@@ -1,0 +1,100 @@
+{
+  "status": "candidate; not yet pinned",
+  "repositories": [
+    {
+      "url": "https://github.com/telosnews/TelosTax",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/cameronehrlich/opentaxengine",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/filedcom/opentax",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/ustaxes/UsTaxes",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/Invaro/opentax-engine",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/mmacpherson/tenforty",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/PolicyEngine/policyengine-us",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/TheAxiomFoundation/rulespec-us",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/TheAxiomFoundation/axiom-rules-engine",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/Ebonsignori/income-tax-calculator",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/jsaponara/opentaxforms",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/IRS-Public/fact-graph",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/IRS-Public/direct-file",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/morluto/rea",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/PaddlePaddle/PaddleOCR",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/ollama/ollama",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/openclaw/openclaw",
+      "revision": null,
+      "license_review": "pending"
+    },
+    {
+      "url": "https://github.com/modelcontextprotocol/python-sdk",
+      "revision": null,
+      "license_review": "pending"
+    }
+  ]
+}
