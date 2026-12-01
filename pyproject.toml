@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "taxora"
+version = "0.1.0"
+description = "Deterministic professional tax preparation foundation"
+requires-python = ">=3.13"
+
+[project.scripts]
+taxora = "taxora.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["taxora*"]
