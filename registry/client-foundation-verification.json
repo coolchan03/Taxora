@@ -206,10 +206,40 @@
   },
   "storage_suites": {
     "full_completion_observed": false,
-    "status": "running_at_last_observation",
-    "current_suite_cases": 24,
-    "older_suite_cases": 23,
-    "note": "Separate long-running real-file tests; no duplicate suite was started for integration."
+    "all_passed": false,
+    "original_suite": {
+      "managed_process": 6332,
+      "cases": 23,
+      "status": "failure_and_error_observed_run_continues",
+      "observed_failure_test": "test_simultaneous_writers_do_not_lose_updates",
+      "observed_results": [
+        "FAIL",
+        "ERROR"
+      ],
+      "last_completed_test": "test_tampered_snapshot_or_missing_history_is_rejected",
+      "current_test": "test_transfer_errors_leave_target_and_history_unchanged",
+      "final_traceback_observed": false,
+      "exit_code_observed": false,
+      "loaded_source": "Original runtime before the later constructor busy-error classification change; source hash not reconstructed."
+    },
+    "current_suite": {
+      "managed_process": 24948,
+      "cases": 24,
+      "status": "running_at_last_observation",
+      "failure_observed": false,
+      "last_completed_test": "test_path_extension_and_missing_database_are_rejected",
+      "current_test": "test_reordered_json_keys_have_the_same_digest",
+      "runtime_source_sha256": "9581de8e2ee20d0c412ad1223751b1ae79dba47fba3ad23402b65e8e658352be",
+      "test_source_sha256": "2aaf85110c7bb10f93ff29294f958f4d3788b8c9c780ef71f2813bc04526c70f"
+    },
+    "test_harness_review": {
+      "same_concurrency_method_in_both_suites": true,
+      "finding": "Each worker gets a 20-second join followed by an immediate liveness assertion. Assertion failure can skip remaining joins before registered temporary-directory cleanup. No cleanup owns worker joining.",
+      "observed_failure_cause_established": false,
+      "production_data_loss_established": false,
+      "next_action": "Read the existing run's final traceback, distinguish assertion and cleanup errors, then make the smallest justified correction while retaining winner/conflict/draft/history assertions."
+    },
+    "preservation": "Neither existing suite was stopped or duplicated; no source change was made while the failure cause remains unresolved."
   },
   "limitations": [
     "synthetic development data only",
@@ -313,5 +343,6 @@
     "stdout": "Taxora 0.1.0 foundation",
     "python": "3.13.15",
     "captured_at": "2026-12-01T05:53:30.697810+00:00"
-  }
+  },
+  "storage_observation_updated_at": "2026-12-01T06:17:45.055466+00:00"
 }

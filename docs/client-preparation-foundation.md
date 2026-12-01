@@ -28,7 +28,9 @@ The earlier functional run separately verified actual entry edits, recalculation
 
 The 36-test numeric-label case first reproduced one failure, then passed after correction. Independent review closed the form-identity and unrelated-metadata-overwrite findings.
 
-The long-running 23-test original and 24-test current real-file storage suites remain separate evidence. Their full completion had not been observed at this checkpoint; they continue naturally. Passing individual cases must not be presented as a completed storage suite.
+The long-running 23-test original and 24-test current real-file storage suites remain separate evidence. The original run has now emitted both FAIL and ERROR for test_simultaneous_writers_do_not_lose_updates and continued to its last test; its final traceback and exit were not yet observed. The current run has passed path-extension validation and is running the reordered-JSON-keys case, with no failure observed so far. Neither is a completed passing suite.
+
+Read-only review found that a 20-second join assertion can leave another worker active when registered temporary-directory cleanup begins. The concurrency method is the same in both source versions. This is a concrete test-lifetime weakness, but its responsibility for the observed failure/error and any production storage defect remain unestablished until the traceback is available. Neither job was stopped or duplicated, and no speculative source fix was applied. The latest scoped observation is in registry/client-foundation-verification.json.
 
 ## Use
 
