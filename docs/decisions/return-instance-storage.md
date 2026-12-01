@@ -1,6 +1,6 @@
 # Decision: separate return instances within a permanent client file
 
-Status: accepted architecture direction. The v2 schema and migration are not implemented in this milestone. The current synthetic storage provider still holds one working draft per client and tax year.
+Status: accepted architecture direction. The bounded synthetic v2 provider and lossless migration utility are now implemented in the continuation described in [return-instance-storage-v2.md](return-instance-storage-v2.md). The native interface continues to use v1 and its one working draft per client and tax year. Dated fact records, cross-return atomic operations, dependent calculation invalidation, cross-client links and automatic cutover remain future work.
 
 ## Decision and reason
 
@@ -12,7 +12,7 @@ Independent logical revisions do not imply simultaneous physical writes. The SQL
 
 This decision is a data-model choice. It does not establish tax-law eligibility, calculation coverage, filing authorization, encryption, or a production security release.
 
-## Proposed records
+## Target records
 
 | Record | Identity and responsibility |
 |---|---|
@@ -53,10 +53,10 @@ Record the source snapshot's client-metadata and head/digest fingerprint. Cutove
 
 Append-only access and content digests are integrity contracts for the storage implementation. They are not a claim of cryptographic authentication or protection against a writer who can alter both data and hashes. Security and encrypted storage remain separate release gates.
 
-## Decisions still required before implementation
+## Implemented boundary and remaining decisions
 
-The implementation plan must settle the jurisdiction/form identifier catalogs and their versions; which confirmed return identity dimensions become immutable; how a mistaken identity is corrected without losing history; relationship anchors when no filed revision is known; and the exact date-bound semantics for each class of dated fact.
+The v2 implementation accepts explicit opaque catalog references without asserting tax coverage. It fixes the tax-year label at instance creation, permits an unknown filing kind to become known, freezes a known filing kind, freezes all confirmed identity dimensions, and represents corrections as separate instances with pinned provenance. Unconfirmed relationships may remain unresolved; confirmation requires a valid retained target revision. These decisions are specified in [return-instance-storage-v2.md](return-instance-storage-v2.md).
 
-It must also define overlap and correction rules for ownership/classification records, cross-client or combined-return references, and the cutover/reconciliation workflow. These are explicit design gaps, not implicit defaults or implemented capabilities.
+Catalog membership and tax-period eligibility still require year-specific rule packages. The exact date-bound semantics, overlap and correction rules for ownership/classification records, cross-client or combined-return references, cross-return atomic editing, dependent calculation invalidation and automatic cutover/reconciliation remain open implementation work. They are explicit gaps, not implicit defaults or implemented capabilities.
 
 The existing provider remains limited to synthetic development data. This decision neither migrates an existing client file nor expands tax or filing coverage.

@@ -11,7 +11,7 @@ Taxora is a professional tax-preparation application under active development. T
 - Upstream archives and build evidence: canonical `.artifacts\upstream`
 - Official references and Excel1040 originals: canonical `references`
 
-All development files, workspaces, dependencies, caches, and generated artifacts remain on P:. Acquisition work uses pinned revisions and provenance records. Binaries, client files, downloaded references, and upstream workspaces are excluded from published source.
+Project source, references, workspaces and retained build artifacts are stored on P:. Continuation runners explicitly bind temporary directories and package caches to P:; an earlier Cameron pip log records a temporary C: wheel-cache path, preserved and documented in PROGRESS.md. Acquisition uses pinned revisions and provenance records. Binaries, client files, downloaded references, and upstream workspaces are excluded from published source.
 
 ## Current calculation coverage
 
@@ -49,6 +49,8 @@ This prints a source-preserving review proposal and performs no posting. It chec
 
 The storage module uses one SQLite-backed `.taxora` file for one permanent client/entity and its years. Annual drafts use transactions, optimistic revision checks, history, and consistent backups. Identity transfers preserve existing target information and do not automatically transfer financial amounts or carryforwards backward.
 
+An opt-in schema-v2 provider now adds independently versioned return instances within that same permanent client identity, explicit period/filing relationships, immutable histories and lossless v1 migration into a separate review candidate. The native application continues to use v1. See [storage-v2.md](docs/storage-v2.md) for the API, migration command and point-in-time source reconciliation; [verification evidence](docs/storage-v2-verification.md) records exact results and limits.
+
 The native client is integrated. Run `Launch_Taxora.cmd --demo` from the source directory to open a clearly synthetic preparation workspace. It includes client/year navigation, dense entry, live calculations, source details, diagnostics, coalesced autosave, revision history, identity transfer, and backups. The form display is a preparation worksheet, not an official government-form PDF.
 
 The integrated core/session checks passed 42 and 36 tests respectively. The final native-window verification passed 131 visual-only checks in light, dark and compact views. Both historical real-file storage runs failed the old concurrency harness; the current run's other 23 cases passed, and the corrected concurrency case passed separately. No clean post-promotion full storage-suite rerun is claimed. See `docs/client-preparation-foundation.md`, `docs/storage-verification.md` and their machine-readable records for the exact scope.
@@ -72,7 +74,10 @@ The accounting profile is adapted to a dense native desktop workflow: one client
 - `docs/milestone-gates.md`: evidence required for each production milestone.
 - `docs/aera-import-boundary.md`: implemented proposal checks and unfinished exporter/posting contracts.
 - `docs/storage-design.md`: implemented storage behavior, recovery, and security limits.
-- `docs/decisions/return-instance-storage.md`: accepted direction for independently versioned returns and lossless migration; not yet implemented.
+- `docs/decisions/return-instance-storage.md`: target return-instance architecture and explicitly deferred fact/dependency workflows.
+- `docs/decisions/return-instance-storage-v2.md`: implemented synthetic v2 persistence and migration boundary.
+- `docs/storage-v2.md`: opt-in API/CLI and source reconciliation; native UI remains v1.
+- `docs/storage-v2-verification.md`: current v2 test evidence, review findings and remaining limitations.
 - `docs/storage-verification.md`: failed historical harness runs, the separately passing correction, and exact evidence.
 - `PROGRESS.md`: actual implementation, test evidence, changed files, pending jobs, and blockers.
 
