@@ -58,3 +58,17 @@ The calculation result exposes `source_catalog` with each cited source's title, 
 Fractional rates use a distinct exact parser for values from 0 through 1 with at most 12 fractional digits. It does not quantize a rate to cents. A synthetic 3.5% test validates numeric behavior only; it does not add statutory coverage. The current tax operation's explicit rate bounds must be revisited separately for future operations requiring different multiplier semantics.
 
 The graph validator currently covers identities, known dependencies, cycles, source years, and allowed operations. Complete operand-kind and required-parameter validation is a remaining gate before accepting external rule packages. The public calculation entry point selects only the installed reviewed package.
+
+## Return-instance migration boundary
+
+The current foundation stores one working return draft per permanent client and tax year. This is a limited first schema, not a complete representation of professional return sets.
+
+Multiple jurisdictions, short periods, and original, amended, and superseding returns will require stable return-instance identities within the same client file. The accepted design uses separately indexed return-instance tables to record jurisdiction, primary return form, tax-period start and end, and the relationship to the original or superseded return. Separate return instances must retain independently identifiable calculation package versions, source evidence, diagnostics, elections, attachment decisions, and saved snapshots.
+
+The migration must preserve the permanent client UUID and immutable client number, historical draft revisions, hashes, and imported-source provenance. Independent return editing requires compare-and-swap revision checks at the return-instance level. An edit revision is not an amendment identity. Unknown dates or filing relationships in a legacy draft remain unresolved for preparer review; migration must not invent periods or duplicate client identities to represent state returns or short years.
+
+Supporting schedules and worksheets remain associated with their parent return, with government attachments distinguished from retained workpapers. Cross-return values and multistate allocation will require explicit dependency links and reviewable source provenance rather than copying one return's mutable draft into another.
+
+Tax-year labels alone do not describe short or fiscal periods. Future package selection must validate explicit period dates against the chosen form revision and rule package; missing dates remain diagnostic inputs rather than receiving a calendar-year default. Permanent legal-entity identity must also be distinguished from time-bounded tax classification and ownership history. Classification or ownership changes belong to reviewed, dated records under the same client, with separately versioned return evidence. The foundation's immutable entity_type field does not implement that future classification history.
+
+The accepted direction and migration invariants are recorded in [the return-instance storage decision](decisions/return-instance-storage.md). It is a design decision; the v2 schema and migration are not implemented.

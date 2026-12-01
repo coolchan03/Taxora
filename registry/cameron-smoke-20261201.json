@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "candidate": "cameronehrlich/opentaxengine",
+  "evaluation_kind": "supplemental_engine_example_smoke",
+  "status": "executed_with_observed_failures",
+  "process_exit_code": 1,
+  "started_utc": "2026-12-01T05:36:10.526405+00:00",
+  "finished_utc": "2026-12-01T05:37:06.062872+00:00",
+  "revision": "90035119e91513e6eae1473f47e9eb8abb2467e8",
+  "archive_sha256": "b1bc6852cd1954c3328f5b3a43264e41b4148fad240c62445ed6b1789322d54a",
+  "engine_sha256": "17470bcb3db172138628bc4ade6ae9b5bdc480cb944812faf2add27915163fb5",
+  "cli_sha256": "6491427159bde100740c4f8e856e426bae6583011a563e2f3c638d769f5fbe59",
+  "routing_helper_sha256": "e08b64e4c8e1c540746d9d86374837b5d54562b4eb6d7677576774e33b1160b0",
+  "source_integrity": {
+    "files_checked_before": 19,
+    "files_checked_after": 19,
+    "unchanged_before": true,
+    "unchanged_after": true
+  },
+  "runtime": {
+    "python": "3.13.15",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "new_virtual_environment": false,
+    "pip_install": false
+  },
+  "dependency": {
+    "name": "PyYAML",
+    "version": "6.0.4",
+    "filename": "pyyaml-6.0.4-cp313-cp313-win_amd64.whl",
+    "bytes": 154298,
+    "sha256": "0a3a351f04dc124f9357512bdb80ac37cd1750cf1371da33e7cbb96d80ac865f",
+    "source": "https://pypi.org/project/PyYAML/6.0.4/",
+    "loader": "zipimporter",
+    "pure_python": true,
+    "license": "MIT",
+    "license_member": "pyyaml-6.0.4.dist-info/licenses/LICENSE",
+    "license_member_sha256": "8d3928f9dc4490fd635707cb88eb26bd764102a7282954307d3e5167a577e8a4"
+  },
+  "examples": [
+    {
+      "fixture": "examples/sample_family_2025.yaml",
+      "fixture_sha256": "2dda43026decacb9cc363ef440bd99e93cd894d08d404f8e165f617bab11d869",
+      "synthetic": true,
+      "tax_year": 2025,
+      "declared_computed_fields": 23,
+      "computed_fields_returned": 23,
+      "unresolved_computed_fields": 0,
+      "missing_computation_provenance": 0,
+      "nonfinite_outputs": 0,
+      "exact_expectations": {
+        "checked": 6,
+        "matched": 4,
+        "failed": 2,
+        "scope": "authored exact sample comments"
+      },
+      "exact_failures": [
+        {
+          "field": "line_19",
+          "expected": "4000",
+          "actual": null,
+          "reason": "expected field absent"
+        },
+        {
+          "field": "line_22",
+          "expected": "11800",
+          "actual": "14886",
+          "reason": "value differs"
+        }
+      ],
+      "approximate_refund": {
+        "comment_nominal": "10200",
+        "observed": "7114",
+        "difference": "-3086",
+        "pass_asserted": false,
+        "tolerance_defined_by_author": false
+      },
+      "computed_tax": "14886"
+    },
+    {
+      "fixture": "examples/sample_individual_2025.yaml",
+      "fixture_sha256": "a66d62a4c5121ce80cdd94ffe41ab057a099f6c5188036bfcb90a70560a36b96",
+      "synthetic": true,
+      "tax_year": 2025,
+      "declared_computed_fields": 23,
+      "computed_fields_returned": 23,
+      "unresolved_computed_fields": 0,
+      "missing_computation_provenance": 0,
+      "nonfinite_outputs": 0,
+      "exact_expectations": {
+        "checked": 4,
+        "matched": 4,
+        "failed": 0,
+        "scope": "income and deduction fields only"
+      },
+      "exact_failures": [],
+      "approximate_refund": {
+        "comment_nominal": "1787",
+        "observed": "4443",
+        "difference": "2656",
+        "pass_asserted": false,
+        "tolerance_defined_by_author": false
+      },
+      "computed_tax": "7557",
+      "declared_filing_status": "single",
+      "filing_status_finding": {
+        "status": "mismatch",
+        "observed_bracket_thresholds": [
+          "23850",
+          "96950"
+        ],
+        "irs_2025_single_thresholds": [
+          "11925",
+          "48475"
+        ],
+        "observed_thresholds_match": "married_filing_jointly",
+        "source": "https://www.irs.gov/filing/federal-income-tax-rates-and-brackets",
+        "corrected_final_tax_or_refund_claimed": false
+      }
+    }
+  ],
+  "scope_exclusions": [
+    "authored CLI",
+    "PDF output",
+    "full package install",
+    "wheel build",
+    "pytest suite",
+    "independent complete tax-law validation",
+    "filing certification"
+  ],
+  "license_admission": "isolated evaluation only; accompanying upstream MIT grant remains unconfirmed",
+  "evidence_directory": ".artifacts/upstream/cameron-smoke-20261201T053252789489Z",
+  "local_evidence_files": [
+    "result.json",
+    "smoke.log",
+    "run_cameron_engine_smoke.py",
+    "review-summary-20261201T054234112939Z.md"
+  ],
+  "executed_harness_sha256": "ef3b3c568dcb6ef7f6922dc1ea012957c69a4a08738f928eb2f6bced6ac22f5c",
+  "interpretation": "Computed-field completeness and exact sample subtotal matches do not establish correct tax or refund. The raw individual pass label excludes approximate refund checks and does not override the filing-status mismatch.",
+  "raw_result_sha256": "9c158d266ba12d47a0a7dcd032e19939bc792d7080416ea7f53ba28f820280ee",
+  "committed_harness_sha256": "0cc75ea7796af1584ce55138af240df083ffd83b73ada7107f5cc8e3f9414b1c",
+  "harness_text_normalization": "CRLF to LF and single trailing newline; Python AST unchanged; original executed source retained locally"
+}

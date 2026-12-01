@@ -49,7 +49,9 @@ This prints a source-preserving review proposal and performs no posting. It chec
 
 The storage module uses one SQLite-backed `.taxora` file for one permanent client/entity and its years. Annual drafts use transactions, optimistic revision checks, history, and consistent backups. Identity transfers preserve existing target information and do not automatically transfer financial amounts or carryforwards backward.
 
-The native interface and its verification status are recorded in `PROGRESS.md`. The launcher must be used only when that checkpoint confirms the UI module is integrated and tested. The current form display is a preparation worksheet, not an official government-form PDF.
+The native client is integrated. Run `Launch_Taxora.cmd --demo` from the source directory to open a clearly synthetic preparation workspace. It includes client/year navigation, dense entry, live calculations, source details, diagnostics, coalesced autosave, revision history, identity transfer, and backups. The form display is a preparation worksheet, not an official government-form PDF.
+
+The integrated core/session checks passed 42 and 36 tests respectively. The final native-window verification passed 131 visual-only checks in light, dark and compact views. Both historical real-file storage runs failed the old concurrency harness; the current run's other 23 cases passed, and the corrected concurrency case passed separately. No clean post-promotion full storage-suite rerun is claimed. See `docs/client-preparation-foundation.md`, `docs/storage-verification.md` and their machine-readable records for the exact scope.
 
 Real-client use remains gated on reviewed encryption, access control, key recovery, encrypted backups, and sensitive temporary-file handling. There is no pretend password or encryption control in this foundation.
 
@@ -69,7 +71,13 @@ The accounting profile is adapted to a dense native desktop workflow: one client
 - `docs/architecture.md`: runtime, package, storage, import, document, AI, and filing boundaries.
 - `docs/milestone-gates.md`: evidence required for each production milestone.
 - `docs/aera-import-boundary.md`: implemented proposal checks and unfinished exporter/posting contracts.
-- `docs/storage-design.md`: storage behavior, recovery, and security limits when integrated.
+- `docs/storage-design.md`: implemented storage behavior, recovery, and security limits.
+- `docs/decisions/return-instance-storage.md`: accepted direction for independently versioned returns and lossless migration; not yet implemented.
+- `docs/storage-verification.md`: failed historical harness runs, the separately passing correction, and exact evidence.
 - `PROGRESS.md`: actual implementation, test evidence, changed files, pending jobs, and blockers.
 
 Upstream engines are independent research and test references. They are not combined into Taxora's production calculation runtime. No passing test count or downloaded reference automatically upgrades a return to complete.
+
+## Supplemental upstream execution
+
+The unchanged Cameron OpenTaxEngine sample run exposed exact sample failures and a filing-status mismatch. See docs/cameron-smoke-20261201.md for the completed supplemental evidence; full candidate installation/build results remain separate.
