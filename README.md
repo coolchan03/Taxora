@@ -81,3 +81,9 @@ Upstream engines are independent research and test references. They are not comb
 ## Supplemental upstream execution
 
 The unchanged Cameron OpenTaxEngine sample run exposed exact sample failures and a filing-status mismatch. See docs/cameron-smoke-20261201.md for the completed supplemental evidence; full candidate installation/build results remain separate.
+
+## Reference library evidence
+
+[Reference acquisition coverage](docs/reference-coverage.md) and the [artifact registry](registry/reference_sources.json) preserve the completed 2026-12-01T04:29:32.055573+00:00 snapshot: 22 Excel1040 files, 155 IRS documents and 114 selected Louisiana/Mississippi documents. Main workbooks cover 2010-2025; the 2026 forecast is separately labeled. All 22 workbooks were rehashed, within 56 retained-artifact checks. The complete PDF corpus was not independently rehashed.
+
+This is acquisition evidence, not implemented tax coverage or a nationwide completed collection. The full originals remain outside Git on P:. The [export verification record](registry/reference-export-verification.json) distinguishes the completed data review from the separate export-helper safety-test workflow.

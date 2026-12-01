@@ -203,3 +203,17 @@ Require authoritative per-year citations, independent exact-value fixtures, expl
 A separate unchanged-source observation completed on 2026-12-01 at 05:37:06 UTC. Both selected synthetic examples returned all 23 declared computed fields, but the family case failed two exact author-comment expectations. The single fixture's observed formulas applied joint-filer bracket thresholds; the IRS 2025 table distinguishes the relevant statuses. Approximate refund differences are recorded without an invented passing tolerance.
 
 The completed supplemental process exited 1. All 19 authored files matched the pinned archive before and after. See docs/cameron-smoke-20261201.md and registry/cameron-smoke-20261201.json for source/dependency pins, outputs and scope. This does not convert the separate full installation/CLI/build baseline into a pass. No candidate implementation has been adopted into the production calculation runtime.
+
+## Scoped baseline continuation
+
+Observation: 2026-12-01T07:20:04.381113+00:00. These additional jobs supplement the full baseline workflow recorded above. They do not replace its results or convert a pending baseline into a pass.
+
+TelosTax's isolated shared-workspace job was still running. Its last extraction marker reported 100 of 972 pinned source files at 2026-12-01T06:51:10.250840+00:00. No completed dependency installation, shared build or authored calculation-test result had been observed.
+
+The first Filed scoped attempt exited 1 before runtime execution or upstream commands because our validator required full MIT boilerplate inside Bun's licensing notice. That requirement was incorrect for the pinned notice's explicit MIT designation by reference. The original failed attempt and source remain retained. Focused classifier checks reproduced the old rejection, accepted the exact reviewed notice, and rejected changed, unrelated and incomplete notices. The approved commands, child environment and source-integrity functions were unchanged, and no process-stop calls were introduced.
+
+The fresh continuation uses evaluation-selected Bun 1.4.5; this is not an upstream-authored runtime pin. The downloaded 54,438,042-byte Windows baseline archive matched SHA-256 3c081c73865e7a3453a9d514cc2ba3d699880621bcf67bb17241ff5194cb1d4b, with publisher-checksum agreement. The runner recorded runtime verification at 2026-12-01T07:11:07.700541+00:00. The upstream build and calculation-test results remain pending.
+
+The [pinned publisher notice](https://raw.githubusercontent.com/oven-sh/bun/a7733435cf40429e3b35c36072769df2052b80f1/LICENSE.md) designates Bun itself as MIT-licensed and retains the bundled-component notices. The binary has mixed licensing, including statically linked JavaScriptCore/WebKit under LGPL-2; it is not classified as wholly MIT. See the [publisher's licensing documentation](https://bun.sh/docs/project/license) and [MIT reference](https://opensource.org/license/mit). This local evaluation record does not establish redistribution compliance.
+
+The exact source/runtime pins, approved command sequences and observed stages are in registry/upstream_baselines.json. The Filed forms child exit, authored known-failure gate and JUnit counts must remain distinct when results arrive. Its benchmark tolerance is an authored reference tolerance, not a tax-law rule. Restricted filing schemas, live MeF/ATS, LLM calls and execution of the compiled Filed output remain outside this run. Existing jobs and original artifacts were preserved.

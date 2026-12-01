@@ -395,7 +395,7 @@
       "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
       "checked_at": "2026-12-01T03:26:44.526859+00:00",
       "tax_rule_coverage": "not_implemented",
-      "form_collection_status": "priority_in_progress",
+      "form_collection_status": "selected_assets_acquired; coverage_incomplete",
       "minimum_tax_year": 2010,
       "taxation_agencies": [
         {
@@ -406,7 +406,8 @@
       ],
       "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/louisiana",
       "status": "authority_link_discovered",
-      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained",
+      "acquired_reference_records": 61
     },
     {
       "jurisdiction": "US-ME",
@@ -520,7 +521,7 @@
       "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
       "checked_at": "2026-12-01T03:31:03.798034+00:00",
       "tax_rule_coverage": "not_implemented",
-      "form_collection_status": "priority_in_progress",
+      "form_collection_status": "selected_assets_acquired; coverage_incomplete",
       "minimum_tax_year": 2010,
       "taxation_agencies": [
         {
@@ -531,7 +532,8 @@
       ],
       "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/mississippi",
       "status": "authority_link_discovered",
-      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained",
+      "acquired_reference_records": 53
     },
     {
       "jurisdiction": "US-MO",

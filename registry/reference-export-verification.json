@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "record_type": "completed_reference_data_export_review",
+  "captured_at": "2026-12-01T07:40:40.453819+00:00",
+  "source_snapshot_at": "2026-12-01T04:29:32.055573+00:00",
+  "scope": "Public provenance metadata and completed acquisition snapshot; original reference binaries remain outside Git.",
+  "source_files": [
+    {
+      "path": "registry/reference_sources.json",
+      "source_bytes": 446888,
+      "source_sha256": "2841e0bb32f287a930c3c46fdaf7464c99e204a6f7dc1bd987adfc3baed1330c",
+      "repository_text_bytes": 437558,
+      "repository_text_sha256": "90b0ead63c73561c057be199754773c71225c517e594afecba559bf3d033393c",
+      "normalization": "CRLF to LF; one final newline; parsed JSON unchanged where applicable"
+    },
+    {
+      "path": "docs/reference-coverage.md",
+      "source_bytes": 4694,
+      "source_sha256": "93a33f12b68ef276e5bf4a8c11ed5aa77bc8bb5f2185165078b7ebd350e82ea2",
+      "repository_text_bytes": 4620,
+      "repository_text_sha256": "9589a3dd9a94e385d171692b0a0612de73f141a0ffb92007bc931785d2e08856",
+      "normalization": "CRLF to LF; one final newline; parsed JSON unchanged where applicable"
+    },
+    {
+      "path": "registry/tax_authorities.json",
+      "source_bytes": 46619,
+      "source_sha256": "22d32ac571d5e8114391f863301d4448125e9d0d303c5d301e3e7f0e0b5e7fca",
+      "repository_text_bytes": 45560,
+      "repository_text_sha256": "6b257195bce81d8a702fbbd38704875f6167ad8e5a7f475c6fd0b645b8860086",
+      "normalization": "CRLF to LF; one final newline; parsed JSON unchanged where applicable"
+    }
+  ],
+  "independent_root_checks": {
+    "frozen_raw_hashes_verified": 3,
+    "json_parse_and_count_invariants_checked": true,
+    "flagged_authentication_session_fields_or_urls_found": 0,
+    "authority_semantic_changes": "Only the two Louisiana/Mississippi acquisition counts and their explicitly incomplete collection statuses."
+  },
+  "stored_artifact_verification": {
+    "stored_hash_checks": 56,
+    "all_workbook_hashes_checked": true,
+    "pdf_hash_check_scope": "oldest/latest recorded core product stems and selected state/local jurisdictions",
+    "all_pdf_files_rehashed": false,
+    "syntax_validation": "all four workflow scripts parsed successfully"
+  },
+  "collection_counts": {
+    "excel1040": {
+      "planned": 23,
+      "successful_download_records": 22,
+      "unique_recorded_files": 22,
+      "unique_content_hashes": 22,
+      "failed": 1,
+      "pending": 0,
+      "recorded_unique_file_bytes": 44994112,
+      "reference_years": [
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025,
+        2026
+      ],
+      "tax_year_unknown": 0
+    },
+    "irs": {
+      "planned": 3369,
+      "successful_download_records": 155,
+      "unique_recorded_files": 155,
+      "unique_content_hashes": 155,
+      "failed": 0,
+      "pending": 3214,
+      "recorded_unique_file_bytes": 90347303,
+      "reference_years": [
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025,
+        2026
+      ],
+      "tax_year_unknown": 7
+    },
+    "state-local": {
+      "planned": 821,
+      "successful_download_records": 114,
+      "unique_recorded_files": 114,
+      "unique_content_hashes": 114,
+      "failed": 0,
+      "pending": 707,
+      "recorded_unique_file_bytes": 60881493,
+      "reference_years": [
+        2010,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025,
+        2026
+      ],
+      "tax_year_unknown": 6
+    }
+  },
+  "all_pdf_files_independently_rehashed": false,
+  "export_helper_observation_at": "2026-12-01T07:25:46.152569+00:00",
+  "new_export_helper_safety_tests": "No PASS or completed source-freeze was observed in the recorded status probe.",
+  "code_validation_scope": "The completed audit parsed the four original workflow sources; this is not a passing result for the separately running export-helper hardening tests.",
+  "source_hygiene_scan_scope": "Recursive scan for flagged authorization/cookie/token fields, credential-bearing URLs, flagged session query keys and known sign-in hosts; this is not a general security certification.",
+  "reference_acquisition_implies_tax_coverage": false
+}

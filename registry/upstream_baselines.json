@@ -36,5 +36,90 @@
       "scope": "unchanged engine/example observation; separate from full installation/CLI/build baseline"
     }
   ],
-  "supplemental_updated_utc": "2026-12-01T06:07:43.874722+00:00"
+  "supplemental_updated_utc": "2026-12-01T06:07:43.874722+00:00",
+  "scoped_observation_utc": "2026-12-01T07:20:04.381113+00:00",
+  "scoped_evaluations": [
+    {
+      "candidate": "telosnews--TelosTax",
+      "pinned_revision": "989fa6e6b7e4f712676dc17072267a8a7ad93978",
+      "local_evidence_directory": "telos-shared-20261201T054254263680Z",
+      "status": "running; no completed build or calculation-test result observed",
+      "observed_process_exit_code": null,
+      "source_extraction": {
+        "observed_at": "2026-12-01T06:51:10.250840+00:00",
+        "files": 100,
+        "total": 972
+      },
+      "approved_commands": [
+        "npm ci --workspace shared --include-workspace-root=false --ignore-scripts --include=dev",
+        "npm run build:shared",
+        "npm run test --workspace shared"
+      ],
+      "upstream_command_results_observed": [],
+      "original_source_integrity": "final comparison pending"
+    },
+    {
+      "candidate": "filedcom--opentax",
+      "pinned_revision": "2cee5550347c19779153ab6f380a09e90d30d1e9",
+      "local_evidence_directory": "filed-scoped-v2-20261201T070113338787Z",
+      "status": "runtime verified; upstream build and calculation-test results pending",
+      "observed_process_exit_code": null,
+      "original_attempt": {
+        "local_evidence_directory": "filed-scoped-20261201T061912411879Z",
+        "status": "blocked before runtime execution or upstream commands",
+        "runner_sha256": "9a7d79387a266ade03c8260dd987795429e489ddc520378cad26c645eaade913",
+        "observed_command_count": 0,
+        "exit_code": 1,
+        "cause": "Our validator incorrectly required full MIT boilerplate inside the publisher's licensing notice. This was not an upstream engine test failure."
+      },
+      "runtime": {
+        "evaluation_selected_version": "1.4.5",
+        "upstream_prescribed_version": false,
+        "tag_commit": "a7733435cf40429e3b35c36072769df2052b80f1",
+        "asset": "bun-windows-x64-baseline.zip",
+        "downloaded_bytes": 54438042,
+        "downloaded_sha256": "3c081c73865e7a3453a9d514cc2ba3d699880621bcf67bb17241ff5194cb1d4b",
+        "publisher_checksum_agreed": true,
+        "downloaded_at": "2026-12-01T07:10:07.991323+00:00",
+        "runtime_verified_event_at": "2026-12-01T07:11:07.700541+00:00"
+      },
+      "license_review": {
+        "notice_sha256": "362fe32c954ec829240bd7429c53d705eef08c6bfa45ffc2d02005f857cba4dd",
+        "notice_bytes": 14778,
+        "publisher_declared_license": "MIT by reference for Bun itself",
+        "binary_scope": "Mixed; complete bundled notices retained, including static JavaScriptCore/WebKit LGPL-2 and other components",
+        "notice_url": "https://raw.githubusercontent.com/oven-sh/bun/a7733435cf40429e3b35c36072769df2052b80f1/LICENSE.md",
+        "publisher_documentation": "https://bun.sh/docs/project/license",
+        "canonical_mit_reference": "https://opensource.org/license/mit",
+        "redistribution_compliance_established": false
+      },
+      "validator_correction": {
+        "runner_sha256": "5e2a64e344c9e3db1e5a81baeccde92554f82ea61831a5c9c30f65993fb7652b",
+        "old_gate_rejection_reproduced": true,
+        "exact_notice_accepted": true,
+        "negative_notices_rejected": [
+          "changed notice",
+          "unrelated grant text",
+          "missing third-party sections"
+        ],
+        "approved_commands_and_environment_integrity_contracts_unchanged": true,
+        "process_stop_calls_found": 0
+      },
+      "approved_commands": [
+        "bun install --frozen-lockfile --ignore-scripts",
+        "bun run test:unit",
+        "bun run test:forms",
+        "bun run bench --form f1040 --year 2025 --json",
+        "bun run compile"
+      ],
+      "upstream_command_results_observed": [],
+      "original_source_integrity": "final comparison pending",
+      "interpretation_limits": [
+        "The forms child exit, authored known-failure gate exit and JUnit counts must be recorded separately when available.",
+        "The local 1040/2025 benchmark uses its authored $5 tolerance; that tolerance is not an IRS rule.",
+        "No live MeF, ATS, LLM invocation, restricted schema acquisition, or execution of the compiled Filed output is included.",
+        "Runtime/validator verification does not establish an upstream build or calculation-test pass."
+      ]
+    }
+  ]
 }
