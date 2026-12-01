@@ -49,7 +49,9 @@ This prints a source-preserving review proposal and performs no posting. It chec
 
 The storage module uses one SQLite-backed `.taxora` file for one permanent client/entity and its years. Annual drafts use transactions, optimistic revision checks, history, and consistent backups. Identity transfers preserve existing target information and do not automatically transfer financial amounts or carryforwards backward.
 
-The native interface and its verification status are recorded in `PROGRESS.md`. The launcher must be used only when that checkpoint confirms the UI module is integrated and tested. The current form display is a preparation worksheet, not an official government-form PDF.
+The native client is integrated. Run `Launch_Taxora.cmd --demo` from the source directory to open a clearly synthetic preparation workspace. It includes client/year navigation, dense entry, live calculations, source details, diagnostics, coalesced autosave, revision history, identity transfer, and backups. The form display is a preparation worksheet, not an official government-form PDF.
+
+The integrated core/session checks passed 42 and 36 tests respectively. The final native-window verification passed 131 checks in light, dark and compact views. Both long-running real-file storage suites retain separate, pending completion evidence. See `docs/client-preparation-foundation.md` and `registry/client-foundation-verification.json` for the exact scope.
 
 Real-client use remains gated on reviewed encryption, access control, key recovery, encrypted backups, and sensitive temporary-file handling. There is no pretend password or encryption control in this foundation.
 
@@ -73,3 +75,7 @@ The accounting profile is adapted to a dense native desktop workflow: one client
 - `PROGRESS.md`: actual implementation, test evidence, changed files, pending jobs, and blockers.
 
 Upstream engines are independent research and test references. They are not combined into Taxora's production calculation runtime. No passing test count or downloaded reference automatically upgrades a return to complete.
+
+## Supplemental upstream execution
+
+The unchanged Cameron OpenTaxEngine sample run exposed exact sample failures and a filing-status mismatch. See docs/cameron-smoke-20261201.md for the completed supplemental evidence; full candidate installation/build results remain separate.

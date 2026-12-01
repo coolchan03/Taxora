@@ -196,3 +196,10 @@ The acquisition command reuses reviewed full-SHA pins, verifies recorded archive
 ## Remaining admission gates
 
 Require authoritative per-year citations, independent exact-value fixtures, explicit form/jurisdiction coverage, missing-input diagnostics, carryforward/ownership continuity tests where applicable, and a documented license/dependency decision before admitting any rule implementation. Unsupported business forms, jurisdictions, years, and filing pathways must remain blocked.
+
+
+## Supplemental Cameron execution evidence
+
+A separate unchanged-source observation completed on 2026-12-01 at 05:37:06 UTC. Both selected synthetic examples returned all 23 declared computed fields, but the family case failed two exact author-comment expectations. The single fixture's observed formulas applied joint-filer bracket thresholds; the IRS 2025 table distinguishes the relevant statuses. Approximate refund differences are recorded without an invented passing tolerance.
+
+The completed supplemental process exited 1. All 19 authored files matched the pinned archive before and after. See docs/cameron-smoke-20261201.md and registry/cameron-smoke-20261201.json for source/dependency pins, outputs and scope. This does not convert the separate full installation/CLI/build baseline into a pass. No candidate implementation has been adopted into the production calculation runtime.

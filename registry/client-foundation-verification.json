@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "scope": "synthetic native preparation client and partial calculation integration",
+  "base_commit": "bf27707d8158684bd88720af8345932cc1b6c4f9",
+  "native_ui": {
+    "passed": true,
+    "checks": 131,
+    "mode": "visual-only",
+    "report_sha256": "525c37c97210727835bd9c78c09559ba7b1ea93a2ec80e5a8f97cfd0110459cf",
+    "report_bytes": 11820,
+    "finished_at": "2026-12-01T05:42:20.521589+00:00",
+    "capture_backend": "Own-HWND PrintWindow",
+    "visual_review": {
+      "approved": true,
+      "views": [
+        "Light1280x820",
+        "Dark1280x820",
+        "Compact1000x680"
+      ]
+    },
+    "saved_data_unchanged": true,
+    "local_evidence_directory": "P:/AI Projects/Taxora-Workspaces/client-storage/.artifacts/ui-visual-v4",
+    "check_names": [
+      "The real window opens the supported synthetic return",
+      "The demonstration is explicitly marked synthetic",
+      "Partial coverage remains filing-blocked",
+      "The worksheet follows the return's reading order",
+      "The line column does not duplicate its matching description prefix",
+      "Keyboard focus reveals an input below the visible scroll region",
+      "F6 moves from any input to the worksheet panel",
+      "F6 focuses the visible Source detail panel",
+      "F6 focuses the visible Diagnostics (3) panel",
+      "Light: toolbar is visible",
+      "Light: toolbar stays inside the window",
+      "Light: navigation is visible",
+      "Light: navigation stays inside the window",
+      "Light: main is visible",
+      "Light: main stays inside the window",
+      "Light: input_panel is visible",
+      "Light: input_panel stays inside the window",
+      "Light: input_canvas is visible",
+      "Light: input_canvas stays inside the window",
+      "Light: notebook is visible",
+      "Light: notebook stays inside the window",
+      "Light: status_label is visible",
+      "Light: status_label stays inside the window",
+      "Light: context_actions is visible",
+      "Light: context_actions stays inside the window",
+      "Light: input association_type fits its scroll pane",
+      "Light: input dividends fits its scroll pane",
+      "Light: input interest fits its scroll pane",
+      "Light: input rents fits its scroll pane",
+      "Light: input royalties fits its scroll pane",
+      "Light: input capital_gain fits its scroll pane",
+      "Light: input gain_4797 fits its scroll pane",
+      "Light: input other_income fits its scroll pane",
+      "Light: input wages fits its scroll pane",
+      "Light: input repairs fits its scroll pane",
+      "Light: input rent_expense fits its scroll pane",
+      "Light: input taxes fits its scroll pane",
+      "Light: input interest_expense fits its scroll pane",
+      "Light: input depreciation fits its scroll pane",
+      "Light: input other_deductions fits its scroll pane",
+      "Light: input tax_credits fits its scroll pane",
+      "Light: input credit_recapture fits its scroll pane",
+      "Light: input prior_overpayment fits its scroll pane",
+      "Light: input estimated_payments fits its scroll pane",
+      "Light: input extension_payment fits its scroll pane",
+      "Light: input capital_gain_credit fits its scroll pane",
+      "Light: input fuel_credit fits its scroll pane",
+      "Light: input elective_payment fits its scroll pane",
+      "Light: input backup_withholding fits its scroll pane",
+      "Dark: toolbar is visible",
+      "Dark: toolbar stays inside the window",
+      "Dark: navigation is visible",
+      "Dark: navigation stays inside the window",
+      "Dark: main is visible",
+      "Dark: main stays inside the window",
+      "Dark: input_panel is visible",
+      "Dark: input_panel stays inside the window",
+      "Dark: input_canvas is visible",
+      "Dark: input_canvas stays inside the window",
+      "Dark: notebook is visible",
+      "Dark: notebook stays inside the window",
+      "Dark: status_label is visible",
+      "Dark: status_label stays inside the window",
+      "Dark: context_actions is visible",
+      "Dark: context_actions stays inside the window",
+      "Dark: input association_type fits its scroll pane",
+      "Dark: input dividends fits its scroll pane",
+      "Dark: input interest fits its scroll pane",
+      "Dark: input rents fits its scroll pane",
+      "Dark: input royalties fits its scroll pane",
+      "Dark: input capital_gain fits its scroll pane",
+      "Dark: input gain_4797 fits its scroll pane",
+      "Dark: input other_income fits its scroll pane",
+      "Dark: input wages fits its scroll pane",
+      "Dark: input repairs fits its scroll pane",
+      "Dark: input rent_expense fits its scroll pane",
+      "Dark: input taxes fits its scroll pane",
+      "Dark: input interest_expense fits its scroll pane",
+      "Dark: input depreciation fits its scroll pane",
+      "Dark: input other_deductions fits its scroll pane",
+      "Dark: input tax_credits fits its scroll pane",
+      "Dark: input credit_recapture fits its scroll pane",
+      "Dark: input prior_overpayment fits its scroll pane",
+      "Dark: input estimated_payments fits its scroll pane",
+      "Dark: input extension_payment fits its scroll pane",
+      "Dark: input capital_gain_credit fits its scroll pane",
+      "Dark: input fuel_credit fits its scroll pane",
+      "Dark: input elective_payment fits its scroll pane",
+      "Dark: input backup_withholding fits its scroll pane",
+      "Compact: toolbar is visible",
+      "Compact: toolbar stays inside the window",
+      "Compact: navigation is visible",
+      "Compact: navigation stays inside the window",
+      "Compact: main is visible",
+      "Compact: main stays inside the window",
+      "Compact: input_panel is visible",
+      "Compact: input_panel stays inside the window",
+      "Compact: input_canvas is visible",
+      "Compact: input_canvas stays inside the window",
+      "Compact: notebook is visible",
+      "Compact: notebook stays inside the window",
+      "Compact: status_label is visible",
+      "Compact: status_label stays inside the window",
+      "Compact: context_actions is visible",
+      "Compact: context_actions stays inside the window",
+      "Compact: input association_type fits its scroll pane",
+      "Compact: input dividends fits its scroll pane",
+      "Compact: input interest fits its scroll pane",
+      "Compact: input rents fits its scroll pane",
+      "Compact: input royalties fits its scroll pane",
+      "Compact: input capital_gain fits its scroll pane",
+      "Compact: input gain_4797 fits its scroll pane",
+      "Compact: input other_income fits its scroll pane",
+      "Compact: input wages fits its scroll pane",
+      "Compact: input repairs fits its scroll pane",
+      "Compact: input rent_expense fits its scroll pane",
+      "Compact: input taxes fits its scroll pane",
+      "Compact: input interest_expense fits its scroll pane",
+      "Compact: input depreciation fits its scroll pane",
+      "Compact: input other_deductions fits its scroll pane",
+      "Compact: input tax_credits fits its scroll pane",
+      "Compact: input credit_recapture fits its scroll pane",
+      "Compact: input prior_overpayment fits its scroll pane",
+      "Compact: input estimated_payments fits its scroll pane",
+      "Compact: input extension_payment fits its scroll pane",
+      "Compact: input capital_gain_credit fits its scroll pane",
+      "Compact: input fuel_credit fits its scroll pane",
+      "Compact: input elective_payment fits its scroll pane",
+      "Compact: input backup_withholding fits its scroll pane",
+      "Visual verification leaves every saved input, metadata value, and revision unchanged",
+      "The window completed its workflow without an error dialog"
+    ],
+    "bounds": {
+      "Light": {
+        "window": {
+          "width": 1280,
+          "height": 820
+        },
+        "sashes": {
+          "navigation": 239,
+          "input": 459
+        },
+        "input_canvas": {
+          "x": 271,
+          "y": 290,
+          "width": 444,
+          "height": 491
+        }
+      },
+      "Dark": {
+        "window": {
+          "width": 1280,
+          "height": 820
+        },
+        "sashes": {
+          "navigation": 239,
+          "input": 459
+        },
+        "input_canvas": {
+          "x": 271,
+          "y": 290,
+          "width": 444,
+          "height": 491
+        }
+      },
+      "Compact": {
+        "window": {
+          "width": 1000,
+          "height": 680
+        },
+        "sashes": {
+          "navigation": 239,
+          "input": 319
+        },
+        "input_canvas": {
+          "x": 271,
+          "y": 290,
+          "width": 304,
+          "height": 351
+        }
+      }
+    }
+  },
+  "storage_suites": {
+    "full_completion_observed": false,
+    "status": "running_at_last_observation",
+    "current_suite_cases": 24,
+    "older_suite_cases": 23,
+    "note": "Separate long-running real-file tests; no duplicate suite was started for integration."
+  },
+  "limitations": [
+    "synthetic development data only",
+    "partial 2024 US 1120-H arithmetic; filing blocked",
+    "metadata lacks same-field CAS",
+    "one working draft per client/year; future return-instance migration required",
+    "encryption/access controls, documents, official PDF packages and e-filing remain gated"
+  ],
+  "unchanged_source_policy": "All 8 owned source files rehashed before snapshot;6 runtime/helper/document files integrated byte-for-byte; tests used the integrated runtime; Git text normalized to LF with a single trailing newline; Python AST unchanged; both hashes recorded.",
+  "captured_at": "2026-12-01T06:07:43.874722+00:00",
+  "source_files": [
+    {
+      "path": "taxora/storage.py",
+      "source_bytes": 21536,
+      "source_sha256": "9581de8e2ee20d0c412ad1223751b1ae79dba47fba3ad23402b65e8e658352be",
+      "committed_bytes": 21021,
+      "committed_sha256": "29eb43c5309c410ee967259b7e6d98a89c9e7dc09e769407d216cce08757cfb5",
+      "text_normalization": "CRLF to LF; single trailing newline; Python AST unchanged"
+    },
+    {
+      "path": "tests/test_storage.py",
+      "source_bytes": 20764,
+      "source_sha256": "2aaf85110c7bb10f93ff29294f958f4d3788b8c9c780ef71f2813bc04526c70f",
+      "committed_bytes": 20372,
+      "committed_sha256": "6fb95f5f881edacee80c768a3ffd103024b1ff3b683ace73f80dbe9d8e171950",
+      "text_normalization": "CRLF to LF; single trailing newline; Python AST unchanged"
+    },
+    {
+      "path": "docs/storage-design.md",
+      "source_bytes": 11266,
+      "source_sha256": "1dae969015f2940a99ce8c33bbdf7fc0f9cc7efb5a0398eeb7891480c940fe56",
+      "committed_bytes": 11266,
+      "committed_sha256": "1dae969015f2940a99ce8c33bbdf7fc0f9cc7efb5a0398eeb7891480c940fe56",
+      "text_normalization": "CRLF to LF; single trailing newline; Python AST unchanged"
+    },
+    {
+      "path": "taxora/ui_session.py",
+      "source_bytes": 15187,
+      "source_sha256": "569b5c51b873a73424325324dfff5066933aec1ca051b580d432d7413a99e7f9",
+      "committed_bytes": 15187,
+      "committed_sha256": "569b5c51b873a73424325324dfff5066933aec1ca051b580d432d7413a99e7f9",
+      "text_normalization": "CRLF to LF; single trailing newline; Python AST unchanged"
+    },
+    {
+      "path": "tests/test_ui_session.py",
+      "source_bytes": 24784,
+      "source_sha256": "d57290e1856b92102f2208f6efbe4ec694b0cc05ad8b91030c2950e4f7a6156c",
+      "committed_bytes": 24784,
+      "committed_sha256": "d57290e1856b92102f2208f6efbe4ec694b0cc05ad8b91030c2950e4f7a6156c",
+      "text_normalization": "CRLF to LF; single trailing newline; Python AST unchanged"
+    },
+    {
+      "path": "taxora/ui_theme.py",
+      "source_bytes": 5188,
+      "source_sha256": "ce5c8ad1f9e9e6515e3e7f60f07208cc2d8a87f7f10de24ed3868162c9789d2f",
+      "committed_bytes": 5188,
+      "committed_sha256": "ce5c8ad1f9e9e6515e3e7f60f07208cc2d8a87f7f10de24ed3868162c9789d2f",
+      "text_normalization": "CRLF to LF; single trailing newline; Python AST unchanged"
+    },
+    {
+      "path": "taxora/ui.py",
+      "source_bytes": 87210,
+      "source_sha256": "8b6257815ee9ab1a1e5b3cc70236a6663fecce5cce0dcfbcba1f9b80e32ea4c7",
+      "committed_bytes": 87210,
+      "committed_sha256": "8b6257815ee9ab1a1e5b3cc70236a6663fecce5cce0dcfbcba1f9b80e32ea4c7",
+      "text_normalization": "CRLF to LF; single trailing newline; Python AST unchanged"
+    },
+    {
+      "path": "scripts/verify_ui.py",
+      "source_bytes": 19058,
+      "source_sha256": "ab4e326a41dc25bec763ba88463d4fb83a20b1a3003a70973cb708098d95c581",
+      "committed_bytes": 19058,
+      "committed_sha256": "ab4e326a41dc25bec763ba88463d4fb83a20b1a3003a70973cb708098d95c581",
+      "text_normalization": "CRLF to LF; single trailing newline; Python AST unchanged"
+    }
+  ],
+  "integrated_tests": [
+    {
+      "suite": "core",
+      "tests": 42,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.194,
+      "passed": true
+    },
+    {
+      "suite": "client_session",
+      "tests": 36,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.042,
+      "passed": true
+    }
+  ],
+  "launcher": {
+    "verified": true,
+    "command": "Launch_Taxora.cmd --version",
+    "exit_code": 0,
+    "stdout": "Taxora 0.1.0 foundation",
+    "python": "3.13.15",
+    "captured_at": "2026-12-01T05:53:30.697810+00:00"
+  }
+}

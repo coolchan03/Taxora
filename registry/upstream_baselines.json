@@ -27,5 +27,14 @@
   ],
   "scope": "Unchanged upstream build/calculation tests do not independently certify tax law, business/year coverage, or e-file authorization.",
   "evidence_root": "P:\\AI Projects\\Taxora\\.artifacts\\upstream",
-  "report_generated_utc": "2026-12-01T04:35:23.872000+00:00"
+  "report_generated_utc": "2026-12-01T04:35:23.872000+00:00",
+  "supplemental_evaluations": [
+    {
+      "candidate": "cameronehrlich--opentaxengine",
+      "status": "executed_with_observed_failures",
+      "evidence": "registry/cameron-smoke-20261201.json",
+      "scope": "unchanged engine/example observation; separate from full installation/CLI/build baseline"
+    }
+  ],
+  "supplemental_updated_utc": "2026-12-01T06:07:43.874722+00:00"
 }
