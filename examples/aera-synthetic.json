@@ -1,0 +1,37 @@
+{
+  "schema_version": "aera-taxora/1.0",
+  "export_id": "export-001",
+  "company_id": "synthetic-company-001",
+  "tax_year": 2024,
+  "currency": "USD",
+  "accounting_basis": "accrual",
+  "source_revision": "book-revision-7",
+  "trial_balance": [
+    {
+      "account_id": "cash",
+      "debit": "1000.10",
+      "credit": "0.00",
+      "source_split_ids": [
+        "split-cash-1"
+      ],
+      "tax_mapping": null
+    },
+    {
+      "account_id": "interest",
+      "debit": "0.00",
+      "credit": "1000.10",
+      "source_split_ids": [
+        "split-interest-1"
+      ],
+      "tax_mapping": {
+        "form": "1120-H",
+        "field": "interest",
+        "normal_balance": "credit"
+      }
+    }
+  ],
+  "assets": [],
+  "vehicles": [],
+  "payroll": [],
+  "ownership": []
+}

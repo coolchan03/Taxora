@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "candidate": "cameronehrlich--opentaxengine",
+      "status": "pending; no completed baseline metadata observed",
+      "commands": [],
+      "pinned_revision": "90035119e91513e6eae1473f47e9eb8abb2467e8",
+      "archive_sha256": "b1bc6852cd1954c3328f5b3a43264e41b4148fad240c62445ed6b1789322d54a",
+      "original_source_integrity": "not_yet_verified"
+    },
+    {
+      "candidate": "telosnews--TelosTax",
+      "status": "pending; no completed baseline metadata observed",
+      "commands": [],
+      "pinned_revision": "989fa6e6b7e4f712676dc17072267a8a7ad93978",
+      "archive_sha256": "b5b8db2c45fcc6f4dd424d607615677cc523a44566e86890f1f39e89aa9af4f4",
+      "original_source_integrity": "not_yet_verified"
+    },
+    {
+      "candidate": "filedcom--opentax",
+      "status": "pending; no completed baseline metadata observed",
+      "commands": [],
+      "pinned_revision": "2cee5550347c19779153ab6f380a09e90d30d1e9",
+      "archive_sha256": "daa56b0328ae5328d41be6c056598c77426a36f461e8f63a76f030e980f1fed5",
+      "original_source_integrity": "not_yet_verified"
+    }
+  ],
+  "scope": "Unchanged upstream build/calculation tests do not independently certify tax law, business/year coverage, or e-file authorization.",
+  "evidence_root": "P:\\AI Projects\\Taxora\\.artifacts\\upstream",
+  "report_generated_utc": "2026-12-01T04:35:23.872000+00:00"
+}

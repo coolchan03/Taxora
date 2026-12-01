@@ -1,0 +1,1057 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-01T03:50:42.018492+00:00",
+  "source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+  "expected_jurisdictions": 51,
+  "jurisdiction_count": 51,
+  "authority_discovered_count": 51,
+  "scope": "50 states and DC; local agencies and territories require separate registry entries",
+  "coverage_warning": "Agency source registry is not nationwide form acquisition or tax-rule support.",
+  "authorities": [
+    {
+      "jurisdiction": "US-AL",
+      "name": "Alabama",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:16:27.550625+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Alabama Department of Revenue - Businesses",
+          "url": "https://www.revenue.alabama.gov/businesses/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/alabama",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-AK",
+      "name": "Alaska",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:16:27.554189+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Alaska Department of Revenue, Tax Division",
+          "url": "https://tax.alaska.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/alaska",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-AZ",
+      "name": "Arizona",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:16:27.566009+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Arizona Department of Revenue",
+          "url": "https://www.azdor.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        },
+        {
+          "name": "AZTaxes",
+          "url": "https://www.aztaxes.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/arizona",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-AR",
+      "name": "Arkansas",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:17:48.933433+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Arkansas Taxpayer Access Point",
+          "url": "https://atap.arkansas.gov/_/?_ga=2.263861637.827727976.1633365198-1772481852.1633365198",
+          "authority_basis": "linked by IRS under state taxation"
+        },
+        {
+          "name": "Arkansas Department of Finance & Administration",
+          "url": "http://www.dfa.arkansas.gov",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/arkansas",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-CA",
+      "name": "California",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:18:15.777768+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Board of Equalization",
+          "url": "http://www.boe.ca.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        },
+        {
+          "name": "Franchise Tax Board",
+          "url": "https://www.ftb.ca.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/california",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-CO",
+      "name": "Colorado",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:18:44.341088+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Colorado Department of Revenue",
+          "url": "https://cdor.colorado.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/colorado",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-CT",
+      "name": "Connecticut",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:19:09.332632+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Connecticut Department of Revenue Services",
+          "url": "https://portal.ct.gov/drs",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/connecticut",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-DE",
+      "name": "Delaware",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:20:07.625961+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Finance - Division of Revenue",
+          "url": "https://revenue.delaware.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/delaware",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-DC",
+      "name": "District of Columbia",
+      "level": "district",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:20:29.446662+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Office of Tax and Revenue",
+          "url": "https://otr.cfo.dc.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/district-of-columbia",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-FL",
+      "name": "Florida",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:21:20.273817+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue - Businesses",
+          "url": "http://floridarevenue.com/Pages/info_business.aspx",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/florida",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-GA",
+      "name": "Georgia",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:21:48.080820+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue",
+          "url": "https://dor.georgia.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/georgia",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-HI",
+      "name": "Hawaii",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:22:28.682761+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Taxation",
+          "url": "http://tax.hawaii.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        },
+        {
+          "name": "Department of Taxation's E-Services Information",
+          "url": "http://tax.hawaii.gov/eservices/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/hawaii",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-ID",
+      "name": "Idaho",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:23:06.895432+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "State Tax Commission",
+          "url": "https://tax.idaho.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/idaho",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-IL",
+      "name": "Illinois",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:23:45.925039+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Illinois Department of Revenue - Businesses",
+          "url": "https://tax.illinois.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/illinois",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-IN",
+      "name": "Indiana",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:24:23.932051+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Indiana Department of Revenue",
+          "url": "https://www.in.gov/dor/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/indiana",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-IA",
+      "name": "Iowa",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:24:50.597684+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Iowa Department of Revenue",
+          "url": "https://tax.iowa.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/iowa",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-KS",
+      "name": "Kansas",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:25:34.641741+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Kansas Department of Revenue",
+          "url": "https://www.ksrevenue.org/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/kansas",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-KY",
+      "name": "Kentucky",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:26:23.815934+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Kentucky Department of Revenue",
+          "url": "https://revenue.ky.gov/Pages/index.aspx",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/kentucky",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-LA",
+      "name": "Louisiana",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:26:44.526859+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "priority_in_progress",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Louisiana Department of Revenue - Business",
+          "url": "https://revenue.louisiana.gov/businesses/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/louisiana",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-ME",
+      "name": "Maine",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:27:33.656227+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Revenue Services",
+          "url": "https://www.maine.gov/revenue/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/maine",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-MD",
+      "name": "Maryland",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:28:21.322749+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Comptroller of Maryland - Information for Business Taxpayers",
+          "url": "https://www.marylandtaxes.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        },
+        {
+          "name": "Charter Business Services",
+          "url": "https://dat.maryland.gov/businesses/Pages/default.aspx",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/maryland",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-MA",
+      "name": "Massachusetts",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:28:49.750706+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue",
+          "url": "https://www.mass.gov/orgs/massachusetts-department-of-revenue",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/massachusetts",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-MI",
+      "name": "Michigan",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:29:25.127050+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Treasury - Business Taxes",
+          "url": "https://www.michigan.gov/taxes/0,4676,7-238-43519---,00.html",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/michigan",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-MN",
+      "name": "Minnesota",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:29:52.217415+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue - Business Taxpayers",
+          "url": "https://www.revenue.state.mn.us/minnesota-department-revenue-divisions",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/minnesota",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-MS",
+      "name": "Mississippi",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:31:03.798034+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "priority_in_progress",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue",
+          "url": "https://www.dor.ms.gov/Pages/default.aspx",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/mississippi",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-MO",
+      "name": "Missouri",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:31:46.568891+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue - Business Tax",
+          "url": "https://dor.mo.gov/taxation/business/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/missouri",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-MT",
+      "name": "Montana",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:31:57.732427+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue",
+          "url": "https://mtrevenue.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/montana",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-NE",
+      "name": "Nebraska",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:32:55.594222+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue",
+          "url": "https://revenue.nebraska.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/nebraska",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-NV",
+      "name": "Nevada",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:33:51.765950+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Taxation",
+          "url": "https://tax.nv.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/nevada",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-NH",
+      "name": "New Hampshire",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:34:20.934009+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue Administration",
+          "url": "https://www.revenue.nh.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/new-hampshire",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-NJ",
+      "name": "New Jersey",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:34:44.964632+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Division of Taxation",
+          "url": "https://www.state.nj.us/treasury/taxation/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/new-jersey",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-NM",
+      "name": "New Mexico",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:35:58.965455+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "New Mexico Taxation and Revenue Department",
+          "url": "http://www.tax.newmexico.gov/Default.aspx",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/new-mexico",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-NY",
+      "name": "New York",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:36:27.396652+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Taxation and Finance",
+          "url": "https://www.tax.ny.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/new-york",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-NC",
+      "name": "North Carolina",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:36:33.337599+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "North Carolina Department of Revenue",
+          "url": "https://www.ncdor.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/north-carolina",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-ND",
+      "name": "North Dakota",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:37:40.537743+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Office of State Tax Commissioner",
+          "url": "https://www.nd.gov/tax/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/north-dakota",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-OH",
+      "name": "Ohio",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:38:07.804478+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Taxation",
+          "url": "https://tax.ohio.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/ohio",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-OK",
+      "name": "Oklahoma",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:38:16.938458+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Oklahoma Tax Commission",
+          "url": "https://www.ok.gov/tax/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/oklahoma",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-OR",
+      "name": "Oregon",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:38:54.520274+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Oregon Department of Revenue",
+          "url": "https://www.oregon.gov/DOR/pages/index.aspx",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/oregon",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-PA",
+      "name": "Pennsylvania",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:40:19.786560+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue",
+          "url": "https://www.revenue.pa.gov/Pages/default.aspx",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/pennsylvania",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-RI",
+      "name": "Rhode Island",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:40:31.391990+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Division of Taxation",
+          "url": "http://www.tax.ri.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/rhode-island",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-SC",
+      "name": "South Carolina",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:40:49.248465+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "South Carolina Department of Revenue",
+          "url": "https://dor.sc.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/south-carolina",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-SD",
+      "name": "South Dakota",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:42:00.141969+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Department of Revenue",
+          "url": "https://dor.sd.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/south-dakota",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-TN",
+      "name": "Tennessee",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:42:32.338406+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Tennessee Department of Revenue",
+          "url": "https://www.tn.gov/revenue/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/tennessee",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-TX",
+      "name": "Texas",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:42:54.346173+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "priority_in_progress",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Texas comptroller of public accounts - Texas taxes",
+          "url": "https://comptroller.texas.gov/taxes/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/texas",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-UT",
+      "name": "Utah",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:44:10.454350+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Utah State Tax Commission - Information for Utah Businesses",
+          "url": "https://tax.utah.gov/business",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/utah",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-VT",
+      "name": "Vermont",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:44:20.411161+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Vermont Department of Taxes",
+          "url": "https://tax.vermont.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/vermont",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-VA",
+      "name": "Virginia",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:44:56.180360+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Virginia Department of Taxation",
+          "url": "https://tax.virginia.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/virginia",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-WA",
+      "name": "Washington",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:46:56.107647+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Washington Department of Revenue",
+          "url": "https://dor.wa.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/washington",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-WV",
+      "name": "West Virginia",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:47:11.857440+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "West Virginia Tax Division",
+          "url": "https://tax.wv.gov/Pages/default.aspx",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/west-virginia",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-WI",
+      "name": "Wisconsin",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:47:18.690536+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Wisconsin Department of Revenue - Businesses",
+          "url": "https://www.revenue.wi.gov/Pages/Businesses/home.aspx",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/wisconsin",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    },
+    {
+      "jurisdiction": "US-WY",
+      "name": "Wyoming",
+      "level": "state",
+      "directory_source": "https://www.irs.gov/businesses/small-businesses-self-employed/state-government-websites",
+      "checked_at": "2026-12-01T03:49:27.327548+00:00",
+      "tax_rule_coverage": "not_implemented",
+      "form_collection_status": "not_collected",
+      "minimum_tax_year": 2010,
+      "taxation_agencies": [
+        {
+          "name": "Wyoming Department of Revenue",
+          "url": "http://revenue.wyo.gov/",
+          "authority_basis": "linked by IRS under state taxation"
+        }
+      ],
+      "irs_state_page": "https://www.irs.gov/businesses/small-businesses-self-employed/wyoming",
+      "status": "authority_link_discovered",
+      "authority_endpoint_status": "not independently checked; IRS link provenance retained"
+    }
+  ]
+}

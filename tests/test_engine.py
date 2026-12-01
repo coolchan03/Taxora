@@ -1,0 +1,129 @@
+import dataclasses
+import unittest
+from decimal import Decimal
+from taxora.engine import Input, Rule, Source, Package, evaluate, money
+from taxora.rules import calculate, package_1120h
+
+def complete_inputs(**changes):
+    package = package_1120h(2024)
+    values = {item.name: "0.00" for item in package.inputs if item.kind == "money"}
+    values["association_type"] = "residential"
+    values.update(changes)
+    return values
+
+class MoneyTests(unittest.TestCase):
+    def test_exact_addition(self):
+        self.assertEqual(money("0.10") + money("0.20"), Decimal("0.30"))
+    def test_invalid_money(self):
+        for value in (0.1, True, "NaN", "Infinity", "1e4", "0.001", "1,000", " 1", None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                money(value)
+    def test_canonical_negative_zero(self):
+        self.assertEqual(str(money("-0.00")), "0.00")
+
+class HomeownersTests(unittest.TestCase):
+    def test_official_line_arithmetic_and_source_trace(self):
+        result = calculate(2024, "1120-H", complete_inputs(interest="1000.10", other_deductions="90.25"))
+        self.assertEqual(result.lines["line8"], "1000.10")
+        self.assertEqual(result.lines["line16"], "90.25")
+        self.assertEqual(result.lines["line17"], "909.85")
+        self.assertEqual(result.lines["line19"], "809.85")
+        self.assertEqual(result.lines["line20"], "242.96")
+        self.assertFalse(result.can_file)
+        self.assertIn("COVERAGE_PARTIAL", [d.code for d in result.diagnostics])
+        self.assertIn("interest", result.trace["line20"]["inputs"])
+        self.assertIn("irs-1120h-2024-instructions", result.trace["line20"]["sources"])
+    def test_timeshare_rate(self):
+        result = calculate(2024, "1120-H", complete_inputs(interest="1100.00", association_type="timeshare"))
+        self.assertEqual(result.lines["line20"], "320.00")
+    def test_negative_tax_base_keeps_loss_and_never_negative_tax(self):
+        result = calculate(2024, "1120-H", complete_inputs(interest="20", repairs="100"))
+        self.assertEqual(result.lines["line19"], "-180.00")
+        self.assertEqual(result.lines["line20"], "0.00")
+    def test_missing_is_not_zero(self):
+        values = complete_inputs()
+        del values["interest"]
+        result = calculate(2024, "1120-H", values)
+        self.assertNotIn("line8", result.lines)
+        self.assertNotIn("line20", result.lines)
+        self.assertIn("MISSING_INPUT", [d.code for d in result.diagnostics])
+    def test_unknown_field_cannot_be_silently_ignored(self):
+        result = calculate(2024, "1120-H", complete_inputs(nol_deduction="500"))
+        self.assertIn("UNSUPPORTED_INPUT", [d.code for d in result.diagnostics])
+        self.assertFalse(result.can_file)
+    def test_unsupported_attachments_activate_blockers(self):
+        result = calculate(2024, "1120-H", complete_inputs(depreciation="100", capital_gain="200"))
+        required = {x["form"] for x in result.required_attachments}
+        self.assertTrue({"4562", "1120-Schedule-D"}.issubset(required))
+        self.assertIn("UNSUPPORTED_ATTACHMENT", [d.code for d in result.diagnostics])
+    def test_sources_and_repeatability(self):
+        values = complete_inputs(interest="1100")
+        refs = {"interest": "statement-1/page-2/interest"}
+        a = calculate(2024, "1120-H", values, input_sources=refs)
+        b = calculate(2024, "1120-H", dict(reversed(list(values.items()))), input_sources=refs)
+        self.assertEqual(a.to_dict(), b.to_dict())
+        self.assertEqual(a.trace["line20"]["input_sources"]["interest"], refs["interest"])
+        changed = calculate(2024, "1120-H", complete_inputs(interest="1101"))
+        self.assertNotEqual(a.input_digest, changed.input_digest)
+    def test_unsupported_year_and_form_never_use_other_year(self):
+        for year, form in [(2010, "1120-H"), (2025, "1120-H"), (2024, "1065"), (2024, "1120")]:
+            result = calculate(year, form, {})
+            self.assertEqual(result.lines, {})
+            self.assertFalse(result.can_file)
+            self.assertIn("UNSUPPORTED_RETURN", [d.code for d in result.diagnostics])
+        for year in (2009, True, "2024"):
+            with self.assertRaises(ValueError):
+                calculate(year, "1120-H", {})
+    def test_invalid_association_and_negative_deduction(self):
+        result = calculate(2024, "1120-H", complete_inputs(association_type="unknown", depreciation="-1"))
+        self.assertGreaterEqual(sum(d.code == "INVALID_INPUT" for d in result.diagnostics), 2)
+
+class GraphTests(unittest.TestCase):
+    def test_cycle_rejected(self):
+        package = package_1120h(2024)
+        rules = (Rule("a", "a", "sum", ("b",), (), ("irs-1120h-2024-form",)),
+                 Rule("b", "b", "sum", ("a",), (), ("irs-1120h-2024-form",)))
+        with self.assertRaises(ValueError):
+            evaluate(dataclasses.replace(package, rules=rules), complete_inputs())
+    def test_unknown_dependency_rejected(self):
+        package = package_1120h(2024)
+        rule = Rule("a", "a", "sum", ("not_a_field",), (), ("irs-1120h-2024-form",))
+        with self.assertRaises(ValueError):
+            evaluate(dataclasses.replace(package, rules=(rule,)), complete_inputs())
+    def test_package_fingerprint_changes_with_rule_revision(self):
+        package = package_1120h(2024)
+        a = evaluate(package, complete_inputs())
+        b = evaluate(dataclasses.replace(package, version="different"), complete_inputs())
+        self.assertNotEqual(a.package_digest, b.package_digest)
+    def test_global_decimal_context_cannot_change_result(self):
+        import decimal
+        with decimal.localcontext() as context:
+            context.prec = 5
+            context.rounding = decimal.ROUND_DOWN
+            result = calculate(2024, "1120-H", complete_inputs(interest="1000000.05"))
+        self.assertEqual(result.lines["line20"], "299970.02")
+
+
+class AdditionalTaxTests(unittest.TestCase):
+    def test_credit_recapture_is_required_and_added_to_tax(self):
+        result = calculate(2024, "1120-H", complete_inputs(interest="1100", credit_recapture="25"))
+        self.assertEqual(result.lines["line22"], "325.00")
+        self.assertIn("Credit-recapture-support", {x["form"] for x in result.required_attachments})
+    def test_overpayment_and_backup_withholding(self):
+        result = calculate(2024, "1120-H", complete_inputs(interest="1100", estimated_payments="200", backup_withholding="150"))
+        self.assertEqual(result.lines["line23g"], "350.00")
+        self.assertEqual(result.lines["line24"], "0.00")
+        self.assertEqual(result.lines["line25"], "50.00")
+
+
+class RuntimeIsolationTests(unittest.TestCase):
+    def test_host_decimal_traps_cannot_break_cent_rounding(self):
+        import decimal
+        with decimal.localcontext() as context:
+            context.traps[decimal.Inexact] = True
+            context.traps[decimal.Rounded] = True
+            result = calculate(2024, "1120-H", complete_inputs(interest="100.05"))
+        self.assertEqual(result.lines["line20"], "0.02")
+
+if __name__ == "__main__":
+    unittest.main()

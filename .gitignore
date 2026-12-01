@@ -1,5 +1,5 @@
 upstream/
-references/
+/references/
 *.aera
 *.taxora
 .env
@@ -12,3 +12,11 @@ build/
 *.xlsx
 *.xls
 *.pdf
+
+.artifacts/
+__pycache__/
+.venv/
+.pytest_cache/
+dist/
+*.egg-info/
+*.taxora-*

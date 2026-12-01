@@ -1,100 +1,1049 @@
 {
-  "status": "candidate; not yet pinned",
+  "status": "pinned evaluation; restricted candidates isolated; no upstream code admitted",
+  "generated_utc": "2026-12-01T04:35:23.872000+00:00",
+  "acquired_count": 19,
+  "candidate_count": 19,
   "repositories": [
     {
       "url": "https://github.com/telosnews/TelosTax",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "989fa6e6b7e4f712676dc17072267a8a7ad93978",
+      "license_review": "MIT",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\telosnews--TelosTax-989fa6e6b7e4f712676dc17072267a8a7ad93978.zip",
+      "archive_sha256": "b5b8db2c45fcc6f4dd424d607615677cc523a44566e86890f1f39e89aa9af4f4",
+      "archive_bytes": 125665507,
+      "retrieved_utc": "2026-12-01T02:55:03.921397+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "permissive candidate; dependency and rule validation required",
+      "evaluation_notes": "Actual MIT grant. Individual-return TypeScript engine; JS number/round2 and optional-zero behavior need explicit input validation and exact-money boundary.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "336608f103bfbd326f8f29df4c0c0d076e066bcf1ada71fff899c78429319969",
+          "bytes": 1078,
+          "source_url": "https://github.com/telosnews/TelosTax/blob/989fa6e6b7e4f712676dc17072267a8a7ad93978/LICENSE"
+        },
+        {
+          "path": "shared/LICENSE",
+          "sha256": "3d8e0da26938f159ab40857d4fc4e7b5a502c6d33f01d99511d1e1e0666afb3d",
+          "bytes": 1065,
+          "source_url": "https://github.com/telosnews/TelosTax/blob/989fa6e6b7e4f712676dc17072267a8a7ad93978/shared/LICENSE"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "pending; no completion evidence yet"
     },
     {
       "url": "https://github.com/cameronehrlich/opentaxengine",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "90035119e91513e6eae1473f47e9eb8abb2467e8",
+      "license_review": "Unconfirmed MIT claim",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\cameronehrlich--opentaxengine-90035119e91513e6eae1473f47e9eb8abb2467e8.zip",
+      "archive_sha256": "b1bc6852cd1954c3328f5b3a43264e41b4148fad240c62445ed6b1789322d54a",
+      "archive_bytes": 45028,
+      "retrieved_utc": "2026-12-01T02:55:04.995369+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "isolated evaluation; no source adoption until actual grant established",
+      "evaluation_notes": "README claims MIT; no root license grant was visible. 2025 prototype includes business form names but not complete professional business coverage.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "pending; no completion evidence yet"
     },
     {
       "url": "https://github.com/filedcom/opentax",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "2cee5550347c19779153ab6f380a09e90d30d1e9",
+      "license_review": "AGPL-3.0 + commercial terms + MeF notice",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\filedcom--opentax-2cee5550347c19779153ab6f380a09e90d30d1e9.zip",
+      "archive_sha256": "daa56b0328ae5328d41be6c056598c77426a36f461e8f63a76f030e980f1fed5",
+      "archive_bytes": 12982248,
+      "retrieved_utc": "2026-12-01T02:55:41.172639+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "isolated evaluation; resolve licensing and MeF-rights restrictions before integration",
+      "evaluation_notes": "NOTICE and LICENSE.commercial reserve MeF developer/transmitter-related rights. Unit/form tests do not establish filing authorization.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+          "bytes": 34523,
+          "source_url": "https://github.com/filedcom/opentax/blob/2cee5550347c19779153ab6f380a09e90d30d1e9/LICENSE"
+        },
+        {
+          "path": "LICENSE.commercial",
+          "sha256": "26dbe8ee4121a612194975fae5ccaeb664c6d79ef556927a566a0c2335ae7771",
+          "bytes": 1306,
+          "source_url": "https://github.com/filedcom/opentax/blob/2cee5550347c19779153ab6f380a09e90d30d1e9/LICENSE.commercial"
+        },
+        {
+          "path": "NOTICE",
+          "sha256": "91925c4d8a2ecc97869ee5e13ef5d3cbf1c8ffccbf3267ef954853b3f6f0307c",
+          "bytes": 916,
+          "source_url": "https://github.com/filedcom/opentax/blob/2cee5550347c19779153ab6f380a09e90d30d1e9/NOTICE"
+        },
+        {
+          "path": "benchmark/taxcalcbench/LICENSE.upstream",
+          "sha256": "09a7ea1cc015edba75f6c02bd3b2d62d4c1c58e1618dcc2fc669dc84ee17625c",
+          "bytes": 1072,
+          "source_url": "https://github.com/filedcom/opentax/blob/2cee5550347c19779153ab6f380a09e90d30d1e9/benchmark/taxcalcbench/LICENSE.upstream"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "pending; no completion evidence yet"
     },
     {
       "url": "https://github.com/ustaxes/UsTaxes",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "2d1c3739079619ae7f67e5aa7242686e60511c6f",
+      "license_review": "AGPL-3.0",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\ustaxes--UsTaxes-2d1c3739079619ae7f67e5aa7242686e60511c6f.zip",
+      "archive_sha256": "ae27d027fbd53bb7bdbe5f9947b31a57d8ec1b5e3c42460440c7b6e1bc562954",
+      "archive_bytes": 12876694,
+      "retrieved_utc": "2026-12-01T02:59:12.058287+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "isolated comparator; copyleft adoption requires a deliberate product-license strategy",
+      "evaluation_notes": "Individual-return application; do not infer business-return or 2010-onward coverage from project-level claims.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "20b067f86de375aae6db0f283ab2e65de24d537733b89bd58432c101259d84cf",
+          "bytes": 34522,
+          "source_url": "https://github.com/ustaxes/UsTaxes/blob/2d1c3739079619ae7f67e5aa7242686e60511c6f/LICENSE"
+        },
+        {
+          "path": "notice.js",
+          "sha256": "e2de438cab57553666f8750fdc5864f92a07a6e0a97a2588eb2a4c04e14ab527",
+          "bytes": 853,
+          "source_url": "https://github.com/ustaxes/UsTaxes/blob/2d1c3739079619ae7f67e5aa7242686e60511c6f/notice.js"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/Invaro/opentax-engine",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "af4a2a1ec7e348d0f30d57ccee91eb58353d4b98",
+      "license_review": "BSL-1.1 (current)",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\Invaro--opentax-engine-af4a2a1ec7e348d0f30d57ccee91eb58353d4b98.zip",
+      "archive_sha256": "b186c0266c96784186eb4687023e1f2975ade420339c9fae984d7d00e4a27243",
+      "archive_bytes": 18864323,
+      "retrieved_utc": "2026-12-01T02:59:57.462030+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "current external product integration restricted; historical versions require separate pin/audit",
+      "evaluation_notes": "Current license applies from 2026-10-26. Internal organization use, including client work, is permitted by the additional-use grant; external apps/APIs/portals/AI tools require commercial rights. Releases through v0.2.1 retain Apache-2.0; later historical releases have distinct terms.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "3d788bd570ab1693762ec706ae00d5933c6efb019bd35132e224f82ee79f918d",
+          "bytes": 6151,
+          "source_url": "https://github.com/Invaro/opentax-engine/blob/af4a2a1ec7e348d0f30d57ccee91eb58353d4b98/LICENSE"
+        },
+        {
+          "path": "packages/mcp/LICENSE",
+          "sha256": "3d788bd570ab1693762ec706ae00d5933c6efb019bd35132e224f82ee79f918d",
+          "bytes": 6151,
+          "source_url": "https://github.com/Invaro/opentax-engine/blob/af4a2a1ec7e348d0f30d57ccee91eb58353d4b98/packages/mcp/LICENSE"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/mmacpherson/tenforty",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "53a08c4c47826008d5c880d7007006a001549c94",
+      "license_review": "MIT wrapper; bundled OTS requires separate audit",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\mmacpherson--tenforty-53a08c4c47826008d5c880d7007006a001549c94.zip",
+      "archive_sha256": "d0cbb4f297c7b6f035a105200f3958e15b6f4566c093d4953ea54d9e3ee7b730",
+      "archive_bytes": 95576123,
+      "retrieved_utc": "2026-12-01T03:02:30.119080+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "evaluate graph backend and bundled-source obligations separately",
+      "evaluation_notes": "Windows wheels are graph-only; README reports OTS crashes on Windows. Stated graph coverage is narrower than full package history; MS2025 has a rounding refusal.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE.txt",
+          "sha256": "db0a8987354c5ecaf6772fa791a2948a1d00fc6fc473c78a55a76c1059be23bf",
+          "bytes": 1072,
+          "source_url": "https://github.com/mmacpherson/tenforty/blob/53a08c4c47826008d5c880d7007006a001549c94/LICENSE.txt"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/PolicyEngine/policyengine-us",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "ab596b0733d1d9794b9f273103c1a84025ab19fe",
+      "license_review": "AGPL-3.0",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\PolicyEngine--policyengine-us-ab596b0733d1d9794b9f273103c1a84025ab19fe.zip",
+      "archive_sha256": "080fba38f0795eab595fbb1d99963e229a12cfafc7336aedcd7c03ee58b968cf",
+      "archive_bytes": 38749153,
+      "retrieved_utc": "2026-12-01T03:03:19.170302+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "isolated comparator; no copying into a permissive core without compatible license strategy",
+      "evaluation_notes": "Policy simulation scope and broad coverage claims are not a professional filing certification.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "d8de517917a591daa447d6be28ffb2fac866703e4feb65e86221be9a22d3033a",
+          "bytes": 34519,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/LICENSE"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ak/dpa/ccap/rates/licensed_center.yaml",
+          "sha256": "e304b062c1ba913ec4e32076e0289e2e8a46da277c813f248bb72aece064e512",
+          "bytes": 21226,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ak/dpa/ccap/rates/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ak/dpa/ccap/rates/licensed_group_home.yaml",
+          "sha256": "d67fcf8a91decec6c7de4d5089e0eb53e170d39a97b8bfe6d8823f9ec193744e",
+          "bytes": 21153,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ak/dpa/ccap/rates/licensed_group_home.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ak/dpa/ccap/rates/licensed_home.yaml",
+          "sha256": "309688438c2f5e2794e98fd2c3632d8b8af5800f9acfd2efb526fb568276f5af",
+          "bytes": 21135,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ak/dpa/ccap/rates/licensed_home.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ia/hhs/cca/payment/rates/licensed_center.yaml",
+          "sha256": "606930891065db9688c88f2e1f5dc8d8cbe9cfc3c766b78fd8f71c087ef1bea2",
+          "bytes": 1496,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ia/hhs/cca/payment/rates/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/il/dhs/ccap/rates/license_exempt_center.yaml",
+          "sha256": "9f82591f282ee14915e43ac83cc8934c45eccaa34503b37f166ae64b8fa7acb6",
+          "bytes": 2677,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/il/dhs/ccap/rates/license_exempt_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/il/dhs/ccap/rates/license_exempt_home.yaml",
+          "sha256": "c978232c750c03225fdfaaa7c4ae082bac79833dc50abf3da49a86460d66ba09",
+          "bytes": 2191,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/il/dhs/ccap/rates/license_exempt_home.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/il/dhs/ccap/rates/licensed_center.yaml",
+          "sha256": "2a51587e84af2f2d04a1119a6f83ef4550861d65d762b13ec694a1f5e73b71af",
+          "bytes": 3685,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/il/dhs/ccap/rates/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/il/dhs/ccap/rates/licensed_home.yaml",
+          "sha256": "1ecedf5a24a0e121e67f4b0576f6c04e08b3830ee5e9f7a7429959c54539d4fc",
+          "bytes": 5751,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/il/dhs/ccap/rates/licensed_home.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/in/fssa/ssp/rcap/per_diem/licensed.yaml",
+          "sha256": "08549da274aacbdf6b5067587b94dab812d4c692f13742aec1e1ff3664589135",
+          "bytes": 855,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/in/fssa/ssp/rcap/per_diem/licensed.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ks/dcf/ccap/rates/licensed_home.yaml",
+          "sha256": "eada07d59bcddda18bb11f00b88e234f5cf27aa27a7b432da50e29d8b498eaa9",
+          "bytes": 994,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ks/dcf/ccap/rates/licensed_home.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ky/dcbs/ccap/rates/licensed_type_i.yaml",
+          "sha256": "8837b480d4d662bb09f662461920f55aca01331eb2735253a315a7bf7050563e",
+          "bytes": 3245,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ky/dcbs/ccap/rates/licensed_type_i.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ky/dcbs/ccap/rates/licensed_type_ii.yaml",
+          "sha256": "1564f79413a781b1e2a9dc2d288dee300ea26181ee70baf882947436d29026ac",
+          "bytes": 3247,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ky/dcbs/ccap/rates/licensed_type_ii.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/md/msde/ccs/payment/formal/licensed_center.yaml",
+          "sha256": "bc9f42af86e7f7d92bc61cacc58ee0206e3c7424d1b19ce3a4020f247af0e2c6",
+          "bytes": 1585,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/md/msde/ccs/payment/formal/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/md/msde/ccs/payment/formal/licensed_family.yaml",
+          "sha256": "d7cd33b103edad64c8066b43d4dd7ed0c3769c1709bbd2683180688e6f5a71b5",
+          "bytes": 1590,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/md/msde/ccs/payment/formal/licensed_family.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/me/dhhs/ccap/market_rate/license_exempt.yaml",
+          "sha256": "3498497b2d368c5c2c03373d5089ed17bed5495168d28639c3e8e9c736c3843b",
+          "bytes": 15026,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/me/dhhs/ccap/market_rate/license_exempt.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/me/dhhs/ccap/market_rate/licensed_center.yaml",
+          "sha256": "dbd75f689897a74e4746e57e5d7321c2c60de8068206c775cf6b5aaa6471b73c",
+          "bytes": 15022,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/me/dhhs/ccap/market_rate/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/me/dhhs/ccap/market_rate/licensed_family.yaml",
+          "sha256": "58b6e09718f1ef0490292a84830d79676fa0cd0e4588be48a075cb3442b50be6",
+          "bytes": 14997,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/me/dhhs/ccap/market_rate/licensed_family.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ne/dhhs/child_care_subsidy/rates/license_exempt_family_home.yaml",
+          "sha256": "89e3ec29d8c001f7974bc4d10f5e80fa5e6cb266b5d52d7e945a5bf4acc7976c",
+          "bytes": 872,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ne/dhhs/child_care_subsidy/rates/license_exempt_family_home.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ne/dhhs/child_care_subsidy/rates/license_exempt_in_home.yaml",
+          "sha256": "86fb25af5e9e1482742775243ee694974bd0c058ab60d75bcb15af17cf442ddd",
+          "bytes": 539,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ne/dhhs/child_care_subsidy/rates/license_exempt_in_home.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/ne/dhhs/child_care_subsidy/rates/licensed.yaml",
+          "sha256": "5ecd2613058ef18010eb03ada2eca4c04b01d3dbd9b8e814398f8839af4257e5",
+          "bytes": 11845,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/ne/dhhs/child_care_subsidy/rates/licensed.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/nh/dhhs/ccap/payment/rates/licensed_center.yaml",
+          "sha256": "8c55f8f1f8b9c47346019d0dd9ac154e4edd152ce6bb578b73e3f01aa730916f",
+          "bytes": 1440,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/nh/dhhs/ccap/payment/rates/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/nh/dhhs/ccap/payment/rates/licensed_family.yaml",
+          "sha256": "7e5710832400e86c8c50f2ac2b8662347c65b0d0a1dfca83b2530fffab16227b",
+          "bytes": 1438,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/nh/dhhs/ccap/payment/rates/licensed_family.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/nj/njdhs/ccap/rates/licensed_center.yaml",
+          "sha256": "e6e587e16a5148a6f9cc5a7b04cb25ffc47ea28dd9dfc04a41e08146f4871882",
+          "bytes": 8553,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/nj/njdhs/ccap/rates/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/or/delc/erdc/age_group/license_exempt_infant_max_months.yaml",
+          "sha256": "0a76d7c3b69f0fe1639c93d335f1ab2eb37c27538f50ba0afa87479d652d97ee",
+          "bytes": 838,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/or/delc/erdc/age_group/license_exempt_infant_max_months.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/or/delc/erdc/age_group/licensed_infant_max_months.yaml",
+          "sha256": "600a927c35e1faa96ce3992de14d447e116a310cf02f8348d8b9816ee89e1a5a",
+          "bytes": 826,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/or/delc/erdc/age_group/licensed_infant_max_months.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/or/delc/erdc/hours/full_time_threshold/licensed.yaml",
+          "sha256": "dce1497b2cdec7b251328f02179d7e3590f802bfaba156105bf1a9c66baa0447",
+          "bytes": 950,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/or/delc/erdc/hours/full_time_threshold/licensed.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/sc/dss/ccap/rates/licensed_family_home.yaml",
+          "sha256": "f83f05c9c34d637e736a4800238ada40d0d854ed55fb8f881b841d880aa4b672",
+          "bytes": 7062,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/sc/dss/ccap/rates/licensed_family_home.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/sd/dss/cca/rates/hourly/licensed_center.yaml",
+          "sha256": "a5e195ddc70f80f77b17a9f12f04f3da469c8be90a2e6fb8f53de796cc9570dd",
+          "bytes": 9087,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/sd/dss/cca/rates/hourly/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/sd/dss/cca/rates/weekly/licensed_center.yaml",
+          "sha256": "9045ad4aa8bae2dd9fbf76b075f92e938ba0d7372ab27d3ee1e800099d16a71e",
+          "bytes": 2173,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/sd/dss/cca/rates/weekly/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/vt/dcf/ccfap/rates/licensed_center.yaml",
+          "sha256": "9040ee5002e560cb888c4f1a2c0d01fd6568d7c734aea0a74271ec6da8eafeb1",
+          "bytes": 1639,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/vt/dcf/ccfap/rates/licensed_center.yaml"
+        },
+        {
+          "path": "policyengine_us/parameters/gov/states/wy/dfs/ccap/rates/licensed_family.yaml",
+          "sha256": "501a57aaa8c2b75daa9fcc0373039c5fda119a133b02faf3350d6035dc57aa3e",
+          "bytes": 1651,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/policyengine_us/parameters/gov/states/wy/dfs/ccap/rates/licensed_family.yaml"
+        },
+        {
+          "path": "source_conflicts/sources/us/notice-2023-62-p4-5.txt",
+          "sha256": "b5beb0aa3eca6a5b6c793ea9e7d52a8915a92c5d766fb493333f82d613940190",
+          "bytes": 3984,
+          "source_url": "https://github.com/PolicyEngine/policyengine-us/blob/ab596b0733d1d9794b9f273103c1a84025ab19fe/source_conflicts/sources/us/notice-2023-62-p4-5.txt"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/TheAxiomFoundation/rulespec-us",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "475bff3308d583be03062c924f75e1f0bae01281",
+      "license_review": "CC0-1.0 corpus; Apache-2.0 tooling",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\TheAxiomFoundation--rulespec-us-475bff3308d583be03062c924f75e1f0bae01281.zip",
+      "archive_sha256": "cdd591960d86cdfe303da24be682f53205c51a5480397c803680e93491cd3d32",
+      "archive_bytes": 21755455,
+      "retrieved_utc": "2026-12-01T03:05:36.448760+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "candidate rule corpus; independently verify authoritative citations and year coverage",
+      "evaluation_notes": "Actual LICENSE/NOTICE split differs from stale GitHub badge. Encodings/tests/parameters/provenance are CC0; incidental tooling is Apache-2.0.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+          "bytes": 7048,
+          "source_url": "https://github.com/TheAxiomFoundation/rulespec-us/blob/475bff3308d583be03062c924f75e1f0bae01281/LICENSE"
+        },
+        {
+          "path": "LICENSE-CODE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "bytes": 11357,
+          "source_url": "https://github.com/TheAxiomFoundation/rulespec-us/blob/475bff3308d583be03062c924f75e1f0bae01281/LICENSE-CODE"
+        },
+        {
+          "path": "NOTICE",
+          "sha256": "788b072a92f2abd4e52f23d064abdedc739a1bd1a4087d7ff7a1f688aa94edba",
+          "bytes": 718,
+          "source_url": "https://github.com/TheAxiomFoundation/rulespec-us/blob/475bff3308d583be03062c924f75e1f0bae01281/NOTICE"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/TheAxiomFoundation/axiom-rules-engine",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "a4322e45a035ba9fd412d01bebe078aeaa46cd54",
+      "license_review": "MIT",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\TheAxiomFoundation--axiom-rules-engine-a4322e45a035ba9fd412d01bebe078aeaa46cd54.zip",
+      "archive_sha256": "aa2a5fd7eb62c1b4e259b6bb97b6ba5670bca93e98c94d4d15275e23b381887f",
+      "archive_bytes": 1846356,
+      "retrieved_utc": "2026-12-01T03:08:03.430041+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "candidate infrastructure; exact arithmetic and execution behavior still need evaluation",
+      "evaluation_notes": "Runtime is distinct from country policy content; no build/accuracy conclusion from license alone.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "aa5fbd1c6285c949ee47ac344ebfe2f88ba3a855afb6994f5c24284057141ee9",
+          "bytes": 1082,
+          "source_url": "https://github.com/TheAxiomFoundation/axiom-rules-engine/blob/a4322e45a035ba9fd412d01bebe078aeaa46cd54/LICENSE"
+        },
+        {
+          "path": "wasm/LICENSE",
+          "sha256": "aa5fbd1c6285c949ee47ac344ebfe2f88ba3a855afb6994f5c24284057141ee9",
+          "bytes": 1082,
+          "source_url": "https://github.com/TheAxiomFoundation/axiom-rules-engine/blob/a4322e45a035ba9fd412d01bebe078aeaa46cd54/wasm/LICENSE"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/Ebonsignori/income-tax-calculator",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "9b6a324415df427c35eeb959db8b39b135cc7b58",
+      "license_review": "Proprietary / all rights reserved",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\Ebonsignori--income-tax-calculator-9b6a324415df427c35eeb959db8b39b135cc7b58.zip",
+      "archive_sha256": "51a06784618ee26f035f30dca2890e78d2e3e68606eaa18fcd2206ba63d0a203",
+      "archive_bytes": 29282798,
+      "retrieved_utc": "2026-12-01T03:11:33.285175+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "no code or asset adoption",
+      "evaluation_notes": "Actual LICENSE.txt prohibits unauthorized copying and describes proprietary/confidential material. Preserve requested original; do not silently substitute its successor repository.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE.txt",
+          "sha256": "80bc973572d8b1a31554e7f68c8dd9468914a427d41217160e7f83503272ff32",
+          "bytes": 240,
+          "source_url": "https://github.com/Ebonsignori/income-tax-calculator/blob/9b6a324415df427c35eeb959db8b39b135cc7b58/LICENSE.txt"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/jsaponara/opentaxforms",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "0b4d297d172131b425e5c9faf1b5a0be9c2508b9",
+      "license_review": "AGPL-3.0",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\jsaponara--opentaxforms-0b4d297d172131b425e5c9faf1b5a0be9c2508b9.zip",
+      "archive_sha256": "f734025e043cc8536f2afa4ea0608ea46f275654905460105a62b8b43c9d2bae",
+      "archive_bytes": 644592,
+      "retrieved_utc": "2026-12-01T03:14:15.714342+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "isolated evaluator; copyleft review before incorporation",
+      "evaluation_notes": "Form extraction/modeling aid; not an authoritative full tax engine.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE.txt",
+          "sha256": "57c8ff33c9c0cfc3ef00e650a1cc910d7ee479a8bc509f6c9209a7c2a11399d6",
+          "bytes": 34520,
+          "source_url": "https://github.com/jsaponara/opentaxforms/blob/0b4d297d172131b425e5c9faf1b5a0be9c2508b9/LICENSE.txt"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/IRS-Public/fact-graph",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "5599f75ba3047294c1b46e16eb3141dcde046643",
+      "license_review": "U.S. public domain + worldwide CC0",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\IRS-Public--fact-graph-5599f75ba3047294c1b46e16eb3141dcde046643.zip",
+      "archive_sha256": "6c39decf727e5721efdb4ae576a2f90d87ccdd4666272af66fe20afa57fb0e1c",
+      "archive_bytes": 3414691,
+      "retrieved_utc": "2026-12-01T03:14:17.925925+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "candidate architecture; audit third-party dependencies",
+      "evaluation_notes": "Public-domain/CC0 grant does not imply government endorsement, universal filing coverage, or permission for unrelated third-party materials.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE.md",
+          "sha256": "f59b3f81d754ce7e45abcd82c97f149300ec703a3f6eecbe3f9191e22b524a9a",
+          "bytes": 1308,
+          "source_url": "https://github.com/IRS-Public/fact-graph/blob/5599f75ba3047294c1b46e16eb3141dcde046643/LICENSE.md"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/IRS-Public/direct-file",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "e365f9f43446010af36cccf7edecc52953c00fe9",
+      "license_review": "U.S. public domain + worldwide CC0",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\IRS-Public--direct-file-e365f9f43446010af36cccf7edecc52953c00fe9.zip",
+      "archive_sha256": "4db4c521337d97815e6faacda53518cf89430976354ba61af916a80a41d8e60b",
+      "archive_bytes": 124983004,
+      "retrieved_utc": "2026-12-01T03:17:08.744342+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "candidate workflow/reference; audit dependencies and licensed assets",
+      "evaluation_notes": "Project scope does not establish nationwide professional business-return support.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "8a2c197266fcf7dbf4af0138ecea6cdf97f7b430e0428523d8f41fbf1b29bc1b",
+          "bytes": 1368,
+          "source_url": "https://github.com/IRS-Public/direct-file/blob/e365f9f43446010af36cccf7edecc52953c00fe9/LICENSE"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "8dcc92c1970fa40d204dcdcce42bda9862371501",
+      "license_review": "MIT",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\nextlevelbuilder--ui-ux-pro-max-skill-8dcc92c1970fa40d204dcdcce42bda9862371501.zip",
+      "archive_sha256": "3290332295ff6734311751f1432c63df83f0c4c21bb438987776dd1eed1f7740",
+      "archive_bytes": 8992893,
+      "retrieved_utc": "2026-12-01T02:54:31.455584+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "project-local design skill permitted with retained notices",
+      "evaluation_notes": "Use pinned source scripts/data and a generated Taxora design system; avoid global installers and user-profile writes.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": ".claude/skills/ui-styling/LICENSE.txt",
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "bytes": 11357,
+          "source_url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/8dcc92c1970fa40d204dcdcce42bda9862371501/.claude/skills/ui-styling/LICENSE.txt"
+        },
+        {
+          "path": "LICENSE",
+          "sha256": "738f69dfa83db5c347c678fb9d90e560877059f0de93a327c39001bff92dc014",
+          "bytes": 1075,
+          "source_url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/8dcc92c1970fa40d204dcdcce42bda9862371501/LICENSE"
+        },
+        {
+          "path": "cli/assets/skills/ui-styling/LICENSE.txt",
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "bytes": 11357,
+          "source_url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/8dcc92c1970fa40d204dcdcce42bda9862371501/cli/assets/skills/ui-styling/LICENSE.txt"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/morluto/rea",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "1c00958431c4b3d691e2607890473acabe12cbb3",
+      "license_review": "MIT author code; third-party notices separate",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\morluto--rea-1c00958431c4b3d691e2607890473acabe12cbb3.zip",
+      "archive_sha256": "5de1bf4a8a0a4d2bcaf58fb6ae9bdca9d0488ba6308b8eb1fe4e5c36853620ac",
+      "archive_bytes": 39454292,
+      "retrieved_utc": "2026-12-01T02:54:31.457556+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "project-local interoperability tooling only",
+      "evaluation_notes": "Inspect THIRD_PARTY_NOTICES and installer destinations; do not execute against proprietary software or infer rights to external native analysis providers.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "798f9e4d18e49b30bf2f12696c8ced73dc4e1413da375a333d01281543a1ea8b",
+          "bytes": 1064,
+          "source_url": "https://github.com/morluto/rea/blob/1c00958431c4b3d691e2607890473acabe12cbb3/LICENSE"
+        },
+        {
+          "path": "tests/fixtures/graphql/LICENSE",
+          "sha256": "35a11da7e877009ddc57405844209908cfc567adda0ec1daf410368c9f5b0d01",
+          "bytes": 1072,
+          "source_url": "https://github.com/morluto/rea/blob/1c00958431c4b3d691e2607890473acabe12cbb3/tests/fixtures/graphql/LICENSE"
+        },
+        {
+          "path": "tests/fixtures/openapi/LICENSE.petstore.txt",
+          "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+          "bytes": 11357,
+          "source_url": "https://github.com/morluto/rea/blob/1c00958431c4b3d691e2607890473acabe12cbb3/tests/fixtures/openapi/LICENSE.petstore.txt"
+        },
+        {
+          "path": "third_party/evmole/LICENSE",
+          "sha256": "701d6a12a5032369058ad20f89f46af29873c8896e09f7cd3ef4f8de588d8575",
+          "bytes": 1070,
+          "source_url": "https://github.com/morluto/rea/blob/1c00958431c4b3d691e2607890473acabe12cbb3/third_party/evmole/LICENSE"
+        },
+        {
+          "path": "third_party/pwndbg/LICENSE.md",
+          "sha256": "74cea7f91601cc4bd9ccd9333fd4c8b29b0245cda0675c5c3edecd6bfedd3a8d",
+          "bytes": 1098,
+          "source_url": "https://github.com/morluto/rea/blob/1c00958431c4b3d691e2607890473acabe12cbb3/third_party/pwndbg/LICENSE.md"
+        },
+        {
+          "path": "THIRD_PARTY_NOTICES.md",
+          "sha256": "ee37c5d2f73a71e0ab06f246d39aedff80fc806c696ce99475bc8a4bab0719ac",
+          "bytes": 27781,
+          "evidence_kind": "license-notice-file",
+          "source_url": "https://github.com/morluto/rea/blob/1c00958431c4b3d691e2607890473acabe12cbb3/THIRD_PARTY_NOTICES.md"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/PaddlePaddle/PaddleOCR",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf",
+      "license_review": "Apache-2.0 code",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\PaddlePaddle--PaddleOCR-dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf.zip",
+      "archive_sha256": "b6b946dd693523666d3949dd8b9074507da2f191e4f89fb09f939c246a33ec59",
+      "archive_bytes": 107066816,
+      "retrieved_utc": "2026-12-01T03:17:10.921619+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "optional local OCR candidate; models/data require separate audit",
+      "evaluation_notes": "Code license does not establish license or accuracy of selected model weights and training data.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "3840c5c0c61c294264d2dd77b8777be6ddd90121ef4e0e64abcd22edea581d6e",
+          "bytes": 11376,
+          "source_url": "https://github.com/PaddlePaddle/PaddleOCR/blob/dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf/LICENSE"
+        },
+        {
+          "path": "benchmark/PaddleOCR_DBNet/LICENSE.md",
+          "sha256": "50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a",
+          "bytes": 11324,
+          "source_url": "https://github.com/PaddlePaddle/PaddleOCR/blob/dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf/benchmark/PaddleOCR_DBNet/LICENSE.md"
+        },
+        {
+          "path": "deploy/cpp_infer/THIRD_PARTY_LICENSES/tensorRT_Pro/LICENSE",
+          "sha256": "2a9a99a55e3174acd3b6a9ce1634f14b3fd829734dcb597855e999385a3285e0",
+          "bytes": 1068,
+          "source_url": "https://github.com/PaddlePaddle/PaddleOCR/blob/dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf/deploy/cpp_infer/THIRD_PARTY_LICENSES/tensorRT_Pro/LICENSE"
+        },
+        {
+          "path": "deploy/ios_demo/NOTICE",
+          "sha256": "5f228c47d624ff0b4ee28dc7d102ec02b9f2ff4e01302c0b1464a489c7a86e26",
+          "bytes": 1382,
+          "source_url": "https://github.com/PaddlePaddle/PaddleOCR/blob/dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf/deploy/ios_demo/NOTICE"
+        },
+        {
+          "path": "deploy/ios_demo/PaddleOCRDemo/ThirdParty/Clipper1/LICENSE",
+          "sha256": "c256cde3b70bdf669c850f607e80ce2ecb7e8efb13e8302fbaa7f31910bafecd",
+          "bytes": 1338,
+          "source_url": "https://github.com/PaddlePaddle/PaddleOCR/blob/dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf/deploy/ios_demo/PaddleOCRDemo/ThirdParty/Clipper1/LICENSE"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/ollama/ollama",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "07798c63ed74a0ec8bfec0d825b01df8350f9bdc",
+      "license_review": "MIT runtime",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\ollama--ollama-07798c63ed74a0ec8bfec0d825b01df8350f9bdc.zip",
+      "archive_sha256": "d5a58f4057646787d0ab6b9d400a57cd85341e48b096e6de3702a692e4885a4f",
+      "archive_bytes": 28332183,
+      "retrieved_utc": "2026-12-01T03:22:27.174429+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "optional local model runtime; model licenses separate",
+      "evaluation_notes": "Do not infer model permissions from runtime license. No model has been installed by this evaluation.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "5934ed2ce0d15154bcdb9c85203210abac0da4314af34081e36df4599f90b226",
+          "bytes": 1058,
+          "source_url": "https://github.com/ollama/ollama/blob/07798c63ed74a0ec8bfec0d825b01df8350f9bdc/LICENSE"
+        },
+        {
+          "path": "app/dialog/LICENSE",
+          "sha256": "669701ec80712fc9b331f0901bf63b1b8ed213130c81d0a6aed749b5af0f2f38",
+          "bytes": 750,
+          "source_url": "https://github.com/ollama/ollama/blob/07798c63ed74a0ec8bfec0d825b01df8350f9bdc/app/dialog/LICENSE"
+        },
+        {
+          "path": "cmd/bench/prompts/LICENSE",
+          "sha256": "bcba3de214851cce46ed5af42d6698044616eeace887c3231bc7a20474ab639e",
+          "bytes": 1083,
+          "source_url": "https://github.com/ollama/ollama/blob/07798c63ed74a0ec8bfec0d825b01df8350f9bdc/cmd/bench/prompts/LICENSE"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/openclaw/openclaw",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "d464f20f6bc3b0b633d79cf3e7e27ec881665025",
+      "license_review": "MIT",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\openclaw--openclaw-d464f20f6bc3b0b633d79cf3e7e27ec881665025.zip",
+      "archive_sha256": "c6401cd37aafc768c9cd9913982e8f3ae99cc8d3c84f2037bd05e5ff5ec0d326",
+      "archive_bytes": 278818083,
+      "retrieved_utc": "2026-12-01T03:31:10.546806+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "optional permission-scoped integration; no unrestricted activation",
+      "evaluation_notes": "Agent actions need explicit scopes and human approval for sensitive operations; no production integration is implied by source acquisition.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+          "bytes": 1076,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/LICENSE"
+        },
+        {
+          "path": "apps/ios/Sources/Design/LicenseDocuments.swift",
+          "sha256": "afa0acd663814bae7615cb8caafd8917c7978c58e08f5d0347cfd7d7625d55af",
+          "bytes": 3096,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/ios/Sources/Design/LicenseDocuments.swift"
+        },
+        {
+          "path": "apps/ios/Tests/LicenseDocumentLoaderTests.swift",
+          "sha256": "8e6810899b3676f826e8047dfd1f709e0abfaf570252c06a9b3a51e283be99c3",
+          "bytes": 3136,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/ios/Tests/LicenseDocumentLoaderTests.swift"
+        },
+        {
+          "path": "apps/ios/ThirdParty/ESPProvision/LICENSE",
+          "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+          "bytes": 11356,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/ios/ThirdParty/ESPProvision/LICENSE"
+        },
+        {
+          "path": "apps/linux/src-tauri/updater-plugin/LICENSE.spdx",
+          "sha256": "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef",
+          "bytes": 888,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/linux/src-tauri/updater-plugin/LICENSE.spdx"
+        },
+        {
+          "path": "apps/linux/src-tauri/updater-plugin/LICENSE_APACHE-2.0",
+          "sha256": "0cec06e0e55fbc3dc5cee4fca9b607f66cb8f4e4dbcf3b3c013594dd156732e9",
+          "bytes": 10173,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/linux/src-tauri/updater-plugin/LICENSE_APACHE-2.0"
+        },
+        {
+          "path": "apps/linux/src-tauri/updater-plugin/LICENSE_MIT",
+          "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607",
+          "bytes": 1089,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/linux/src-tauri/updater-plugin/LICENSE_MIT"
+        },
+        {
+          "path": "apps/macos/Sources/OpenClaw/Resources/DeviceModels/LICENSE.apple-device-identifiers.txt",
+          "sha256": "d0540793459c1549debd39e393b459273a9404af680ec7b29517b1b39d0a50ec",
+          "bytes": 1074,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/macos/Sources/OpenClaw/Resources/DeviceModels/LICENSE.apple-device-identifiers.txt"
+        },
+        {
+          "path": "apps/macos/Sources/OpenClaw/Resources/DeviceModels/NOTICE.md",
+          "sha256": "1785ac0884e0deac5939bae8b49db075da8486380b0bd54b15eaca2c85b3259b",
+          "bytes": 413,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/macos/Sources/OpenClaw/Resources/DeviceModels/NOTICE.md"
+        },
+        {
+          "path": "apps/macos/Sources/OpenClaw/Resources/ProviderIcons/NOTICE.md",
+          "sha256": "359646742269ab493af0b2d62f3f5420d4320143e9f23dcd4a4ca89cf5799d91",
+          "bytes": 1897,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/macos/Sources/OpenClaw/Resources/ProviderIcons/NOTICE.md"
+        },
+        {
+          "path": "apps/swabble/LICENSE",
+          "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+          "bytes": 1076,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/apps/swabble/LICENSE"
+        },
+        {
+          "path": "crates/openclaw-iroh-ffi/LICENSE",
+          "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+          "bytes": 1076,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/crates/openclaw-iroh-ffi/LICENSE"
+        },
+        {
+          "path": "extensions/beam/packet-contract/LICENSE",
+          "sha256": "6ae2daf92d73e912aef033d56ce374df997ae0ad1d88ca9ef76f0c11123aae27",
+          "bytes": 1065,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/extensions/beam/packet-contract/LICENSE"
+        },
+        {
+          "path": "extensions/facetime/LICENSE",
+          "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+          "bytes": 1076,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/extensions/facetime/LICENSE"
+        },
+        {
+          "path": "extensions/skill-workshop/src/notice.ts",
+          "sha256": "1ec9a348f0b3a435ce4756a86eeef0c5c90df6ba697b9b46e1a1e8b4f07cfab1",
+          "bytes": 771,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/extensions/skill-workshop/src/notice.ts"
+        },
+        {
+          "path": "extensions/typesafe/LICENSE",
+          "sha256": "73571b25326281d369087f469842c02444fe39faaecebda4d82ed21ff3a1c29d",
+          "bytes": 1170,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/extensions/typesafe/LICENSE"
+        },
+        {
+          "path": "packages/ai/LICENSE",
+          "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+          "bytes": 1076,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/packages/ai/LICENSE"
+        },
+        {
+          "path": "packages/gateway-client/LICENSE",
+          "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+          "bytes": 1076,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/packages/gateway-client/LICENSE"
+        },
+        {
+          "path": "packages/gateway-protocol/LICENSE",
+          "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+          "bytes": 1076,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/packages/gateway-protocol/LICENSE"
+        },
+        {
+          "path": "packages/mermaid-renderer/native/NOTICE.txt",
+          "sha256": "8fa2c2d1c8534983370570b9646fe07a25ee8afad54b37f3abb7bec67544dde2",
+          "bytes": 13527,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/packages/mermaid-renderer/native/NOTICE.txt"
+        },
+        {
+          "path": "scripts/lib/codex-live-docker-security/LICENSE",
+          "sha256": "7c87873291f289713ac5df48b1f2010eb6963752bbd6b530416ab99fc37914a8",
+          "bytes": 10765,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/scripts/lib/codex-live-docker-security/LICENSE"
+        },
+        {
+          "path": "scripts/lib/codex-live-docker-security/NOTICE",
+          "sha256": "b40ec5b16182103ef1cd69d42a21c98369e35bd483b3973902da4807c0755446",
+          "bytes": 642,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/scripts/lib/codex-live-docker-security/NOTICE"
+        },
+        {
+          "path": "skills/skill-creator/license.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/skills/skill-creator/license.txt"
+        },
+        {
+          "path": "src/agents/blobster-fixtures/LICENSE.txt",
+          "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+          "bytes": 1076,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/src/agents/blobster-fixtures/LICENSE.txt"
+        },
+        {
+          "path": "test/fixtures/beam-live-handoff-client/LICENSE",
+          "sha256": "6ae2daf92d73e912aef033d56ce374df997ae0ad1d88ca9ef76f0c11123aae27",
+          "bytes": 1065,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/test/fixtures/beam-live-handoff-client/LICENSE"
+        },
+        {
+          "path": "ui/public/cloud-provider-icons/LICENSE-devicon",
+          "sha256": "121194741d4a915b9f5890fdd6dd95121f9b1f816517c792358d72d7c838d664",
+          "bytes": 1072,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/ui/public/cloud-provider-icons/LICENSE-devicon"
+        },
+        {
+          "path": "ui/public/cloud-provider-icons/LICENSE-simple-icons",
+          "sha256": "9046848b63a5c92bff14e4accca80bd987e0623b74adf9226ce5198d312b79d5",
+          "bytes": 6569,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/ui/public/cloud-provider-icons/LICENSE-simple-icons"
+        },
+        {
+          "path": "ui/public/provider-icons/NOTICE.md",
+          "sha256": "9a53371da3fdb78180dd771b951b4184806d90232cbbecf9734c08ac2fbc5957",
+          "bytes": 908,
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/ui/public/provider-icons/NOTICE.md"
+        },
+        {
+          "path": "THIRD_PARTY_NOTICES.md",
+          "sha256": "22a4a6a5792c99c23c8ff22c007aa7a8c0755a62075c1b66b4f98adf0486dc6b",
+          "bytes": 15002,
+          "evidence_kind": "license-notice-file",
+          "source_url": "https://github.com/openclaw/openclaw/blob/d464f20f6bc3b0b633d79cf3e7e27ec881665025/THIRD_PARTY_NOTICES.md"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     },
     {
       "url": "https://github.com/modelcontextprotocol/python-sdk",
-      "revision": null,
-      "license_review": "pending"
+      "revision": "77001c96f9507be0f4d009b83210a384a5e08bda",
+      "license_review": "MIT",
+      "acquisition_status": "acquired-pinned-archive",
+      "archive_path": "P:\\AI Projects\\Taxora\\.artifacts\\upstream\\archives\\modelcontextprotocol--python-sdk-77001c96f9507be0f4d009b83210a384a5e08bda.zip",
+      "archive_sha256": "2a002a07014187e792c452a447ed65abd89288ffeb7062fa08819a94ed49ab0a",
+      "archive_bytes": 5633725,
+      "retrieved_utc": "2026-12-01T03:35:21.485992+00:00",
+      "source_state": "immutable GitHub archive; no Git history; no upstream implementation imported into core",
+      "reuse_decision": "candidate scoped local integration boundary",
+      "evaluation_notes": "Preserve notices and use project-local dependencies; no servers or external account access were enabled by acquisition.",
+      "license_review_basis": "pinned archive notices",
+      "notice_check_warnings": [],
+      "license_evidence": [
+        {
+          "path": "LICENSE",
+          "sha256": "5e13dbbc1d120fc2a03cecde7c91424ae2d7de11b63d58ded2f4431e261ee50d",
+          "bytes": 1071,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/LICENSE"
+        },
+        {
+          "path": "i18n/de/notices.md",
+          "sha256": "6982688ca227377f0dff3844443eec0c73535ee21a4e3e16fd853b6f264b4be1",
+          "bytes": 1102,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/de/notices.md"
+        },
+        {
+          "path": "i18n/es/notices.md",
+          "sha256": "4a1df8740bc381847590254aede19093d51f6cb2e02d49b566f3e42e6f21b05c",
+          "bytes": 1100,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/es/notices.md"
+        },
+        {
+          "path": "i18n/fr/notices.md",
+          "sha256": "dfea3ec1b97cfb981e3c5b71e325e53faa5b39d7c178fc60bab4e2acbe3cd3b7",
+          "bytes": 1090,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/fr/notices.md"
+        },
+        {
+          "path": "i18n/hi/notices.md",
+          "sha256": "d21f31c6550ff9d0fcbe343d58f4bc78722857bf95febebe7234afe46a5b1d9e",
+          "bytes": 1847,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/hi/notices.md"
+        },
+        {
+          "path": "i18n/ja/notices.md",
+          "sha256": "d48d6c968ab81d36a1cadfd12a0cc64885cd2e04a1dfc34d2402ad6a4708552d",
+          "bytes": 1236,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/ja/notices.md"
+        },
+        {
+          "path": "i18n/ko/notices.md",
+          "sha256": "5292e6766e616a5f98aab10b390973ce5f439506fa5f589c4e91b7386a243f4a",
+          "bytes": 1143,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/ko/notices.md"
+        },
+        {
+          "path": "i18n/notices.md",
+          "sha256": "870c00ee5071b3de0a24b6246d6ffb45132d55922a7d01c28d857f2e6abbab68",
+          "bytes": 854,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/notices.md"
+        },
+        {
+          "path": "i18n/pt/notices.md",
+          "sha256": "f1a2e87322d22dcc091c99dea4251101cce8d0dbe0bd53bfb3c886f10c3a60cf",
+          "bytes": 1056,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/pt/notices.md"
+        },
+        {
+          "path": "i18n/ru/notices.md",
+          "sha256": "73696fb8ba96f943e989e6f8c63add5cbfed22bb231c8c9c525739e47304a5a3",
+          "bytes": 1749,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/ru/notices.md"
+        },
+        {
+          "path": "i18n/tr/notices.md",
+          "sha256": "253eb6050ed3b13279809715b15095021882bb5e429310110ee349133a2e1691",
+          "bytes": 1111,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/tr/notices.md"
+        },
+        {
+          "path": "i18n/uk/notices.md",
+          "sha256": "b863153b677919c1b62280ced35ae2ba87234958530901dc19665da0fc3b05cb",
+          "bytes": 1714,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/uk/notices.md"
+        },
+        {
+          "path": "i18n/zh-hant/notices.md",
+          "sha256": "71408a73f0418b1639d67e4969c778b2e28521e4206b99f1700b573786aa6d7b",
+          "bytes": 879,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/zh-hant/notices.md"
+        },
+        {
+          "path": "i18n/zh/notices.md",
+          "sha256": "0b06ca8942fa082b70e21c3f903d3edb0f04ae92090c92e163c377150ee40b74",
+          "bytes": 873,
+          "source_url": "https://github.com/modelcontextprotocol/python-sdk/blob/77001c96f9507be0f4d009b83210a384a5e08bda/i18n/zh/notices.md"
+        }
+      ],
+      "license_review_scope": "repository-level technical screening; dependencies, models, and restricted rights require separate admission",
+      "baseline_status": "not selected for unchanged build baseline"
     }
-  ]
+  ],
+  "audit_warnings": []
 }
