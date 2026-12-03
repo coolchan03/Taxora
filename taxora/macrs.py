@@ -7,10 +7,11 @@ Scope (deliberately limited):
 - No Section 179, bonus depreciation, ADS, listed-property limits, or
   dispositions/recapture. Those belong in other modules.
 
-Rates are percentages from IRS Publication 946, Table A-1, stored as exact
-decimal strings. The 7-year row was cross-checked against published MACRS
-tables; the other rows must be verified against Publication 946 Table A-1
-before the module is treated as accepted (see CLAUDE_PROGRESS.md).
+Rates are percentages from IRS Publication 946, Table A-1 (3-, 5-, 7-, 10-,
+15- and 20-year half-year rows), stored as exact decimal strings. All six rows
+were checked against the official IRS Publication 946 PDF
+(https://www.irs.gov/pub/irs-pdf/p946.pdf, Table A-1 on printed page 71 of the
+copy read in cycle 14). tests/test_macrs.py pins the exact published values.
 
 Every table is checked to sum to exactly 1 and to have period+1 rows.
 Amounts are Decimal, rounded half-up to whole cents; the final recovery year

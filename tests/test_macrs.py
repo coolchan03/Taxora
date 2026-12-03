@@ -22,6 +22,27 @@ class MacrsTableTests(unittest.TestCase):
                     macrs.rates(bad)
 
 
+PUBLISHED_TABLE_A1 = {
+    3: ["33.33", "44.45", "14.81", "7.41"],
+    5: ["20.00", "32.00", "19.20", "11.52", "11.52", "5.76"],
+    7: ["14.29", "24.49", "17.49", "12.49", "8.93", "8.92", "8.93", "4.46"],
+    10: ["10.00", "18.00", "14.40", "11.52", "9.22", "7.37", "6.55", "6.55", "6.56", "6.55", "3.28"],
+    15: ["5.00", "9.50", "8.55", "7.70", "6.93", "6.23", "5.90", "5.90", "5.91", "5.90",
+         "5.91", "5.90", "5.91", "5.90", "5.91", "2.95"],
+    20: ["3.750", "7.219", "6.677", "6.177", "5.713", "5.285", "4.888", "4.522", "4.462",
+         "4.461", "4.462", "4.461", "4.462", "4.461", "4.462", "4.461", "4.462", "4.461",
+         "4.462", "4.461", "2.231"],
+}
+
+
+class MacrsPublishedTableTests(unittest.TestCase):
+    def test_rates_match_irs_publication_946_table_a1_exactly(self):
+        for period, published in PUBLISHED_TABLE_A1.items():
+            with self.subTest(period=period):
+                expected = tuple(Decimal(p) / Decimal(100) for p in published)
+                self.assertEqual(macrs.rates(period), expected)
+
+
 class MacrsScheduleTests(unittest.TestCase):
     def test_seven_year_first_year_known_amount(self):
         rows = macrs.schedule(Decimal("10000.00"), 7)

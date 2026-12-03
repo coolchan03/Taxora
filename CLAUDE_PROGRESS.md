@@ -29,3 +29,8 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 - Form 4562 Part III workpaper (taxora/form4562_depreciation.py) with 14 tests in tests/test_form4562_depreciation.py.
 - Full suite: 1164 tests OK (python -B -m unittest discover -s tests -v, 1690 s on the P: drive). Log: .artifacts/cycle14-verbose.log (git-ignored).
 - MACRS 3/5/10/15/20-year rates still need Pub 946 Table A-1 verification before acceptance.
+
+## Cycle 14: MACRS rates verified
+- All six Table A-1 half-year rows (3/5/7/10/15/20-year) match the official IRS Publication 946 PDF (https://www.irs.gov/pub/irs-pdf/p946.pdf, Table A-1, PDF page 71), extracted locally with pypdf.
+- tests/test_macrs.py pins the exact published values (new test: MacrsPublishedTableTests). 22 tests OK with the Form 4562 workpaper.
+- Remaining MACRS scope gaps: mid-quarter and mid-month conventions, Section 179, bonus, ADS, dispositions.
