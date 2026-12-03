@@ -43,6 +43,42 @@ class MacrsPublishedTableTests(unittest.TestCase):
                 self.assertEqual(macrs.rates(period), expected)
 
 
+MID_QUARTER = ("mid_quarter_q1", "mid_quarter_q2", "mid_quarter_q3", "mid_quarter_q4")
+
+
+class MacrsMidQuarterTests(unittest.TestCase):
+    def test_every_mid_quarter_table_sums_to_one_with_period_plus_one_rows(self):
+        for convention in MID_QUARTER:
+            for period in (3, 5, 7, 10, 15, 20):
+                with self.subTest(convention=convention, period=period):
+                    table = macrs.rates(period, convention)
+                    self.assertEqual(len(table), period + 1)
+                    self.assertEqual(sum(table), Decimal(1))
+
+    def test_pinned_first_year_rates_by_quarter_from_publication_946(self):
+        # Table A-2 to A-5, first-year rates as printed.
+        expected = {
+            ("mid_quarter_q1", 7): "25.00",
+            ("mid_quarter_q2", 3): "41.67",
+            ("mid_quarter_q3", 10): "7.50",
+            ("mid_quarter_q4", 5): "5.00",
+        }
+        for (convention, period), percent in expected.items():
+            with self.subTest(convention=convention, period=period):
+                self.assertEqual(macrs.rates(period, convention)[0], Decimal(percent) / Decimal(100))
+
+    def test_mid_quarter_schedule_sums_to_basis(self):
+        rows = macrs.schedule(Decimal("10000.00"), 7, "mid_quarter_q4")
+        self.assertEqual(rows[0]["amount"], Decimal("357.00"))
+        self.assertEqual(sum(r["amount"] for r in rows), Decimal("10000.00"))
+
+    def test_unknown_convention_rejected(self):
+        for bad in ("mid_month", "Half_Year", None):
+            with self.subTest(bad=bad):
+                with self.assertRaises(macrs.MacrsError):
+                    macrs.rates(5, bad)
+
+
 class MacrsScheduleTests(unittest.TestCase):
     def test_seven_year_first_year_known_amount(self):
         rows = macrs.schedule(Decimal("10000.00"), 7)

@@ -34,3 +34,9 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 - All six Table A-1 half-year rows (3/5/7/10/15/20-year) match the official IRS Publication 946 PDF (https://www.irs.gov/pub/irs-pdf/p946.pdf, Table A-1, PDF page 71), extracted locally with pypdf.
 - tests/test_macrs.py pins the exact published values (new test: MacrsPublishedTableTests). 22 tests OK with the Form 4562 workpaper.
 - Remaining MACRS scope gaps: mid-quarter and mid-month conventions, Section 179, bonus, ADS, dispositions.
+
+## Cycle 14: mid-quarter MACRS tables
+- Added Tables A-2 to A-5 (mid-quarter, Q1-Q4) to taxora/macrs.py, read from the same official Publication 946 PDF (printed pages 71-72). Every row was parsed programmatically and matched with 0 mismatches against the module.
+- The module takes an explicit convention; it does not decide whether the 40-percent mid-quarter test applies. That test remains a caller/workpaper input.
+- Tests: tests/test_macrs.py (26 tests with the Form 4562 workpaper, all OK).
+- Still not implemented: mid-month convention (Table A-6 and A-7 for real property), Section 179, bonus, ADS.

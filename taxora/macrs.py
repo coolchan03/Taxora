@@ -1,29 +1,29 @@
-"""MACRS General Depreciation System, half-year convention, Table A-1 rates.
+"""MACRS General Depreciation System: half-year and mid-quarter conventions.
 
 Scope (deliberately limited):
 - Recovery periods 3, 5, 7, 10, 15 and 20 years.
-- Half-year convention only. Mid-quarter and mid-month conventions are not
-  implemented and are rejected by the caller (not supported here).
-- No Section 179, bonus depreciation, ADS, listed-property limits, or
-  dispositions/recapture. Those belong in other modules.
+- Conventions: "half_year" (Table A-1) and "mid_quarter_q1".."mid_quarter_q4"
+  (Tables A-2 to A-5). The caller must establish that the mid-quarter
+  convention applies (the 40-percent test); this module does not decide it.
+- No Section 179, bonus depreciation, ADS, listed-property limits,
+  mid-month convention, or dispositions/recapture. Those belong in other modules.
 
-Rates are percentages from IRS Publication 946, Table A-1 (3-, 5-, 7-, 10-,
-15- and 20-year half-year rows), stored as exact decimal strings. All six rows
-were checked against the official IRS Publication 946 PDF
-(https://www.irs.gov/pub/irs-pdf/p946.pdf, Table A-1 on printed page 71 of the
-copy read in cycle 14). tests/test_macrs.py pins the exact published values.
+Rates are percentages from IRS Publication 946, Tables A-1 to A-5, stored as
+exact decimal strings. All rows were read from the official IRS Publication 946
+PDF (https://www.irs.gov/pub/irs-pdf/p946.pdf, printed pages 71-72) and every
+class sums to exactly 100 percent. tests/test_macrs.py pins the published values.
 
-Every table is checked to sum to exactly 1 and to have period+1 rows.
 Amounts are Decimal, rounded half-up to whole cents; the final recovery year
 absorbs rounding so cumulative depreciation equals basis exactly.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "2025.US.4562.macrs-hy-gds.1"
-SOURCE = "IRS Publication 946, Table A-1 (General Depreciation System, half-year convention)"
+VERSION = "2025.US.4562.macrs-gds.2"
+SOURCE = "IRS Publication 946, Tables A-1 to A-5 (General Depreciation System)"
+CONVENTIONS = ("half_year", "mid_quarter_q1", "mid_quarter_q2", "mid_quarter_q3", "mid_quarter_q4")
 
-# Percentages per recovery year (exact decimal strings).
-_TABLES_PCT = {
+# Table A-1, half-year convention (percent per recovery year).
+_HALF_YEAR_PCT = {
     3: ("33.33", "44.45", "14.81", "7.41"),
     5: ("20.00", "32.00", "19.20", "11.52", "11.52", "5.76"),
     7: ("14.29", "24.49", "17.49", "12.49", "8.93", "8.92", "8.93", "4.46"),
@@ -35,6 +35,42 @@ _TABLES_PCT = {
          "4.462", "4.461", "4.462", "4.461", "2.231"),
 }
 
+# Tables A-2 to A-5, mid-quarter convention, keyed by quarter placed in service.
+_MID_QUARTER_PCT = {
+    1: {
+        3: ("58.33", "27.78", "12.35", "1.54"),
+        5: ("35.00", "26.00", "15.60", "11.01", "11.01", "1.38"),
+        7: ("25.00", "21.43", "15.31", "10.93", "8.75", "8.74", "8.75", "1.09"),
+        10: ("17.50", "16.50", "13.20", "10.56", "8.45", "6.76", "6.55", "6.55", "6.56", "6.55", "0.82"),
+        15: ("8.75", "9.13", "8.21", "7.39", "6.65", "5.99", "5.90", "5.91", "5.90", "5.91", "5.90", "5.91", "5.90", "5.91", "5.90", "0.74"),
+        20: ("6.563", "7.000", "6.482", "5.996", "5.546", "5.130", "4.746", "4.459", "4.459", "4.459", "4.459", "4.460", "4.459", "4.460", "4.459", "4.460", "4.459", "4.460", "4.459", "4.460", "0.565"),
+    },
+    2: {
+        3: ("41.67", "38.89", "14.14", "5.30"),
+        5: ("25.00", "30.00", "18.00", "11.37", "11.37", "4.26"),
+        7: ("17.85", "23.47", "16.76", "11.97", "8.87", "8.87", "8.87", "3.34"),
+        10: ("12.50", "17.50", "14.00", "11.20", "8.96", "7.17", "6.55", "6.55", "6.56", "6.55", "2.46"),
+        15: ("6.25", "9.38", "8.44", "7.59", "6.83", "6.15", "5.91", "5.90", "5.91", "5.90", "5.91", "5.90", "5.91", "5.90", "5.91", "2.21"),
+        20: ("4.688", "7.148", "6.612", "6.116", "5.658", "5.233", "4.841", "4.478", "4.463", "4.463", "4.463", "4.463", "4.463", "4.463", "4.462", "4.463", "4.462", "4.463", "4.462", "4.463", "1.673"),
+    },
+    3: {
+        3: ("25.00", "50.00", "16.67", "8.33"),
+        5: ("15.00", "34.00", "20.40", "12.24", "11.30", "7.06"),
+        7: ("10.71", "25.51", "18.22", "13.02", "9.30", "8.85", "8.86", "5.53"),
+        10: ("7.50", "18.50", "14.80", "11.84", "9.47", "7.58", "6.55", "6.55", "6.56", "6.55", "4.10"),
+        15: ("3.75", "9.63", "8.66", "7.80", "7.02", "6.31", "5.90", "5.90", "5.91", "5.90", "5.91", "5.90", "5.91", "5.90", "5.91", "3.69"),
+        20: ("2.813", "7.289", "6.742", "6.237", "5.769", "5.336", "4.936", "4.566", "4.460", "4.460", "4.460", "4.460", "4.461", "4.460", "4.461", "4.460", "4.461", "4.460", "4.461", "4.460", "2.788"),
+    },
+    4: {
+        3: ("8.33", "61.11", "20.37", "10.19"),
+        5: ("5.00", "38.00", "22.80", "13.68", "10.94", "9.58"),
+        7: ("3.57", "27.55", "19.68", "14.06", "10.04", "8.73", "8.73", "7.64"),
+        10: ("2.50", "19.50", "15.60", "12.48", "9.98", "7.99", "6.55", "6.55", "6.56", "6.55", "5.74"),
+        15: ("1.25", "9.88", "8.89", "8.00", "7.20", "6.48", "5.90", "5.90", "5.90", "5.91", "5.90", "5.91", "5.90", "5.91", "5.90", "5.17"),
+        20: ("0.938", "7.430", "6.872", "6.357", "5.880", "5.439", "5.031", "4.654", "4.458", "4.458", "4.458", "4.458", "4.458", "4.458", "4.458", "4.458", "4.458", "4.459", "4.458", "4.459", "3.901"),
+    },
+}
+
 CENT = Decimal("0.01")
 
 
@@ -42,30 +78,34 @@ class MacrsError(ValueError):
     pass
 
 
-def _tables():
+def _tables(source, label):
     out = {}
-    for period, pcts in _TABLES_PCT.items():
+    for period, pcts in source.items():
         rates = tuple(Decimal(p) / Decimal(100) for p in pcts)
         if len(rates) != period + 1:
-            raise MacrsError(f"{period}-year table has {len(rates)} rows, expected {period + 1}.")
+            raise MacrsError(f"{label} {period}-year table has {len(rates)} rows, expected {period + 1}.")
         if sum(rates) != Decimal(1):
-            raise MacrsError(f"{period}-year table sums to {sum(rates)}, not 1.")
+            raise MacrsError(f"{label} {period}-year table sums to {sum(rates)}, not 1.")
         out[period] = rates
     return out
 
 
-_RATES = _tables()
+_RATES = {"half_year": _tables(_HALF_YEAR_PCT, "half-year")}
+for _quarter, _table in _MID_QUARTER_PCT.items():
+    _RATES[f"mid_quarter_q{_quarter}"] = _tables(_table, f"mid-quarter Q{_quarter}")
 
 
-def rates(recovery_years):
-    """Half-year Table A-1 rates as exact Decimal fractions."""
-    if type(recovery_years) is not int or recovery_years not in _RATES:
+def rates(recovery_years, convention="half_year"):
+    """Table rates as exact Decimal fractions for a recovery period and convention."""
+    if convention not in _RATES:
+        raise MacrsError("Unsupported MACRS convention.")
+    if type(recovery_years) is not int or recovery_years not in _RATES[convention]:
         raise MacrsError("Unsupported MACRS recovery period.")
-    return _RATES[recovery_years]
+    return _RATES[convention][recovery_years]
 
 
-def schedule(basis, recovery_years):
-    """Yearly MACRS depreciation for a basis, half-year convention, to cents."""
+def schedule(basis, recovery_years, convention="half_year"):
+    """Yearly MACRS depreciation for a basis, to cents, for the given convention."""
     if type(basis) is not Decimal or not basis.is_finite():
         raise MacrsError("Basis must be a finite Decimal.")
     if basis < 0:
@@ -73,7 +113,7 @@ def schedule(basis, recovery_years):
     target = basis.quantize(CENT, rounding=ROUND_HALF_UP)
     rows = []
     total = Decimal("0.00")
-    for year, rate in enumerate(rates(recovery_years), start=1):
+    for year, rate in enumerate(rates(recovery_years, convention), start=1):
         amount = (basis * rate).quantize(CENT, rounding=ROUND_HALF_UP)
         rows.append({"recovery_year": year, "rate": rate, "amount": amount})
         total += amount
