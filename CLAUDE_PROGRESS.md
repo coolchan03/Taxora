@@ -18,3 +18,9 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 
 ## Next
 - Choose the next uncovered area from registry/coverage.json and implement it with tests.
+
+## Cycle 14: MACRS half-year schedule (taxora/macrs.py)
+- Added exact-Decimal MACRS schedule for 3/5/7/10/15/20-year property, half-year convention, with cent-exact cumulative totals.
+- Tests: tests/test_macrs.py, 7 tests, all OK (python -B -m unittest tests.test_macrs).
+- Verification status: the 7-year row was cross-checked against published MACRS tables (Paychex 2025, ustax.tools). The 3/5/10/15/20-year rows are entered from Publication 946 Table A-1 but NOT yet checked against the IRS source; they must be verified before acceptance.
+- Not implemented: mid-quarter/mid-month conventions, Section 179, bonus, ADS, listed property, dispositions/recapture. Form 4562 is not yet wired to this module.
