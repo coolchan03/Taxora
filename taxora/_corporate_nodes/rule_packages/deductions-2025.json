@@ -1,0 +1,17 @@
+{
+  "schema": "taxora/deductions-package/1",
+  "tax_year": 2025,
+  "effective_start": "2025-01-01",
+  "effective_end": "2025-12-31",
+  "currency": "USD",
+  "scope": "Reviewed resident individual and ordinary domestic C corporation workpapers only",
+  "capital_loss": {"ordinary_limit": "3000", "mfs_limit": "1500"},
+  "nol": {"post_2017_rate": "0.80", "pre_2018_last_origin": 2017, "pre_2018_carry_years": 20, "earliest_origin": 2010},
+  "qbi": {"rate": "0.20", "other_threshold": "197300", "joint_threshold": "394600", "other_phase_range": "50000", "joint_phase_range": "100000", "wage_rate": "0.50", "alternative_wage_rate": "0.25", "ubia_rate": "0.025"},
+  "sources": {
+    "capital": ["https://www.irs.gov/publications/p550", "https://www.irs.gov/instructions/i1040sd"],
+    "nol": ["https://www.irs.gov/instructions/i172", "https://www.irs.gov/pub/irs-pdf/f172.pdf", "https://www.irs.gov/instructions/i1120"],
+    "qbi": ["https://www.irs.gov/instructions/i8995", "https://www.irs.gov/instructions/i8995a", "https://www.irs.gov/pub/irs-prior/f8995--2025.pdf", "https://www.irs.gov/pub/irs-prior/f8995a--2025.pdf"]
+  },
+  "rounding": "Exact cents and rational percentages; floor final positive limits to cents; not government whole-dollar serialization."
+}

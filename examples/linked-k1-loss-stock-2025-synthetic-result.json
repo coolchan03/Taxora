@@ -1,0 +1,286 @@
+{
+  "activity_links": [
+    {
+      "activity_id": "business",
+      "basis_allowed_loss": "949.57",
+      "basis_suspended": "3550.43",
+      "box": "1",
+      "current_net": "-4000.00",
+      "issuer_id": "issuer-scorp",
+      "net_after_basis": "-949.57",
+      "net_before_basis": "-4500.00",
+      "owner_id": "owner-b",
+      "prior_basis_loss": "500.00",
+      "source_fingerprint": "9872ff468be8be775df8e7b068d8e9da5d056b47e95b7e383e0e4cf0a29a9e97",
+      "source_id": "ordinary-activity-review"
+    }
+  ],
+  "basis_receipts": [
+    {
+      "digest": "2ad294994fa5744cdd052f57a897efa42c69e85818c468ea40a589e76d11847e",
+      "issuer_form": "1120S",
+      "issuer_id": "issuer-scorp",
+      "owner_id": "owner-b",
+      "source_fingerprint": "9872ff468be8be775df8e7b068d8e9da5d056b47e95b7e383e0e4cf0a29a9e97"
+    }
+  ],
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "owner-b",
+  "component_reconciled": true,
+  "controls": {
+    "business.basis_suspended": {
+      "calculated": "3550.43",
+      "difference": "0.00",
+      "reviewed": "3550.43",
+      "source_id": "business-basis-carryout"
+    },
+    "business.net_after_basis_control": {
+      "calculated": "-949.57",
+      "difference": "0.00",
+      "reviewed": "-949.57",
+      "source_id": "business-after-control"
+    },
+    "business.net_before_basis": {
+      "calculated": "-4500.00",
+      "difference": "0.00",
+      "reviewed": "-4500.00",
+      "source_id": "business-before"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "K1.ACTIVITY_REVIEW_ONLY",
+      "message": "Only ordinary box 1 and real-estate box 2 activity limitations; separately stated items and other return limitations remain.",
+      "severity": "critical"
+    }
+  ],
+  "input_digest": "8dbad38e49cedaf0028797ee8cfa53b26c02da33cbe705ba6850278593783c9a",
+  "linked_k1_digest": "360b635e15887a42aff4466b387f479f217734db35e4955255fa2240a0da0567",
+  "loss_result": {
+    "activities": {
+      "business": {
+        "at_risk_carryin": "0.00",
+        "at_risk_source_id": "business-risk-review",
+        "at_risk_suspended": "449.57",
+        "basis_suspended": "3550.43",
+        "class": "other_passive",
+        "classification_source_id": "business-classification",
+        "form6198": {
+          "10a": "500.00",
+          "10b": "500.00",
+          "20": "500.00",
+          "21": "-500.00",
+          "5": "-949.57",
+          "6": "500.00",
+          "7": "100.00",
+          "8": "600.00",
+          "9": "100.00"
+        },
+        "issuer_id": "issuer-scorp",
+        "loss_allowed_after_passive": "0.00",
+        "net_after_at_risk": "-500.00",
+        "net_after_basis": "-949.57",
+        "net_before_basis": "-4500.00",
+        "net_reportable_candidate": "0.00",
+        "passive_carryin": "0.00",
+        "passive_suspended": "500.00",
+        "reporting": "schedule_e_k1_ordinary",
+        "reviewed_class": "other_passive",
+        "source_ids": {
+          "at_risk_carryin": "business-ar-carryin",
+          "basis_suspended": "business-basis-carryout",
+          "net_after_basis_control": "business-after-control",
+          "net_before_basis": "business-before",
+          "passive_carryin": "business-pal-carryin"
+        },
+        "special_allowance_allocated": "0.00"
+      }
+    },
+    "can_efile": false,
+    "can_file": false,
+    "can_finalize": false,
+    "client_id": "owner-b",
+    "component_reconciled": true,
+    "controls": {
+      "business.6198.10a": {
+        "calculated": "500.00",
+        "difference": "0.00",
+        "reviewed": "500.00",
+        "source_id": "business-risk-control"
+      },
+      "business.net_after_basis": {
+        "calculated": "-949.57",
+        "difference": "0.00",
+        "reviewed": "-949.57",
+        "source_id": "business-after-control"
+      },
+      "total.at_risk_carryin": {
+        "calculated": "0.00",
+        "difference": "0.00",
+        "reviewed": "0.00",
+        "source_id": "control-at_risk_carryin"
+      },
+      "total.basis_suspended": {
+        "calculated": "3550.43",
+        "difference": "0.00",
+        "reviewed": "3550.43",
+        "source_id": "control-basis_suspended"
+      },
+      "total.net_after_basis": {
+        "calculated": "-949.57",
+        "difference": "0.00",
+        "reviewed": "-949.57",
+        "source_id": "control-net_after_basis"
+      },
+      "total.net_before_basis": {
+        "calculated": "-4500.00",
+        "difference": "0.00",
+        "reviewed": "-4500.00",
+        "source_id": "control-net_before_basis"
+      },
+      "total.passive_carryin": {
+        "calculated": "0.00",
+        "difference": "0.00",
+        "reviewed": "0.00",
+        "source_id": "control-passive_carryin"
+      }
+    },
+    "diagnostics": [
+      {
+        "code": "LOSS.FURTHER_LIMITATIONS",
+        "message": "Review excess business loss and other item-specific limitations before any return posting.",
+        "severity": "critical"
+      },
+      {
+        "code": "LOSS.REVIEW_ONLY",
+        "message": "Reviewed ordinary activities only; no final forms, automatic K-1 admission, or filing.",
+        "severity": "critical"
+      }
+    ],
+    "form8582": {
+      "line_candidates": {
+        "10": "0.00",
+        "11": "0.00",
+        "1a": "0.00",
+        "1b": "0.00",
+        "1c": "0.00",
+        "1d": "0.00",
+        "2a": "0.00",
+        "2b": "-500.00",
+        "2c": "0.00",
+        "2d": "-500.00",
+        "3": "-500.00",
+        "4": null,
+        "5": null,
+        "6": null,
+        "7": null,
+        "8": null,
+        "9": "0.00"
+      },
+      "part_iv": {},
+      "part_v": {
+        "business": {
+          "a": "0.00",
+          "b": "-500.00",
+          "c": "0.00",
+          "d": "0.00",
+          "e": "-500.00"
+        }
+      },
+      "part_vi": {},
+      "part_vii": {
+        "business": {
+          "remaining_loss": "500.00",
+          "suspended": "500.00"
+        }
+      },
+      "part_viii": {
+        "business": {
+          "allowed": "0.00",
+          "claimed": "500.00",
+          "suspended": "500.00"
+        }
+      },
+      "passive_activity_present": true
+    },
+    "input_digest": "305edb440bb0ff4cc17c970b1eb66630c6babd2d6bd83f472b3ddb5ef1fc86d3",
+    "return_id": "recipient-return",
+    "revision_id": "recipient-rev1",
+    "rounding_policy": "Exact conserved internal cents; half-cent special allowance rounded down; government rounding not implemented.",
+    "schema": "taxora/ordinary-loss-limitations-workpaper/1",
+    "sources": {
+      "6198": "https://www.irs.gov/instructions/i6198",
+      "8582": "https://www.irs.gov/instructions/i8582",
+      "925": "https://www.irs.gov/publications/p925"
+    },
+    "summary": {
+      "at_risk_suspended": "449.57",
+      "basis_suspended": "3550.43",
+      "net_reportable_candidate": "0.00",
+      "passive_losses_allowed": "0.00",
+      "passive_net_loss_before_special": "500.00",
+      "passive_suspended": "500.00",
+      "special_rental_allowance": "0.00"
+    },
+    "tax_year": 2025,
+    "version": "2025.US.ordinary-loss-limitations.1"
+  },
+  "loss_review_digest": "305edb440bb0ff4cc17c970b1eb66630c6babd2d6bd83f472b3ddb5ef1fc86d3",
+  "loss_source_controls": {
+    "business.6198.10a": {
+      "calculated": "500.00",
+      "difference": "0.00",
+      "reviewed": "500.00",
+      "source_id": "business-risk-control"
+    },
+    "business.net_after_basis": {
+      "calculated": "-949.57",
+      "difference": "0.00",
+      "reviewed": "-949.57",
+      "source_id": "business-after-control"
+    },
+    "total.at_risk_carryin": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-at_risk_carryin"
+    },
+    "total.basis_suspended": {
+      "calculated": "3550.43",
+      "difference": "0.00",
+      "reviewed": "3550.43",
+      "source_id": "control-basis_suspended"
+    },
+    "total.net_after_basis": {
+      "calculated": "-949.57",
+      "difference": "0.00",
+      "reviewed": "-949.57",
+      "source_id": "control-net_after_basis"
+    },
+    "total.net_before_basis": {
+      "calculated": "-4500.00",
+      "difference": "0.00",
+      "reviewed": "-4500.00",
+      "source_id": "control-net_before_basis"
+    },
+    "total.passive_carryin": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-passive_carryin"
+    }
+  },
+  "return_id": "recipient-return",
+  "revision_id": "recipient-rev1",
+  "schema": "taxora/linked-k1-loss-workpaper/1",
+  "sources": {
+    "6198": "https://www.irs.gov/instructions/i6198",
+    "8582": "https://www.irs.gov/instructions/i8582",
+    "partner": "https://www.irs.gov/instructions/i1065sk1",
+    "shareholder": "https://www.irs.gov/instructions/i1120ssk"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.K1.ordinary-activity-limit-link.1"
+}

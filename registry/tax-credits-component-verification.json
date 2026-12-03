@@ -1,0 +1,39 @@
+{
+  "schema": "taxora/component-verification/1",
+  "date": "2026-12-01",
+  "scope": "2025 reviewed individual tax and child credits",
+  "worktree": "P:\\AI Projects\\Taxora-Workspaces\\integration-recovery-20261201",
+  "candidate_regression": {
+    "distinct_passed": 487,
+    "failed": 0
+  },
+  "saved_native_widget_smoke": {
+    "passed": 7,
+    "failed": 0
+  },
+  "tax_table": {
+    "bands": 2062,
+    "values": 8248,
+    "independent_discrepancies": 0,
+    "canonical_sha256": "b25902514e7325d4c5e9f317aad4aaba75e086257576bc1f426894048abdb602"
+  },
+  "partial_targets": 21,
+  "filing_ready": false,
+  "full_application_suite_verified": false,
+  "files": {
+    "taxora/tax_table_2025.py": "c0a0cffe7c7da2f63eb9c711c95d52a7c1fe175d89af2d2505daab835a89e9df",
+    "taxora/individual_regular_tax.py": "5b503b06f4845f6b9e9f6a9cfcb1baa59bb27c4f703d8aa42ccc1955ef23083e",
+    "taxora/individual_credits.py": "ba0fdb0ad27a4e745b8c41e5cb7fc642b3cea63c6aaf5361d0972d23bc076252",
+    "taxora/individual_workpapers.py": "3c832889bab3f21181cf489d35593533646c4c5c476bef4a0baa22e852761332",
+    "taxora/coverage.py": "942ec14ec4f2853688f0737663ac013e340ed8ded080bb6c60d2f5c344107515",
+    "taxora/workpaper_viewer.py": "46fe36455086d3627907f4fcf03022613995d7880fb895b5b4c6c6ad8cacf770",
+    "tests/test_individual_regular_tax.py": "15e40d37a34d401163078f839c97f433366e3464b1def23e5785935670e28560",
+    "tests/test_individual_credits.py": "72ee123747a64a26060852ee6250df0bead1cd6858fbdc4914607b6c519e9285",
+    "tests/test_regular_tax_cli.py": "bccdd620172b27073c7aee84f3ce1ebf455786292c08683508bd86e64dac87d0",
+    "tests/test_child_credits_cli.py": "43c3f58a642c66b95c6a9503a38e9ce6841e75f78111e590a7eb749927f1360d",
+    "tests/test_workpaper_viewer.py": "b11a5dc4ed4d63953e1ec1e503513a423e171a4ff6932122586b927165757d0c",
+    "registry/coverage.json": "0604abf7c984f50785b9e0ab14c828e103f722fb34f79ac608e2f6bce9e77009",
+    "docs/child-credits-2025.md": "1890751d433cd4762e74e5e4334b11211fc36bca8bab31e8040270c8d0f5fab0",
+    "docs/workpaper-viewer.md": "81b3df79feb40eb08d3bb40dc7b4384643799c574be75190f86ed93a9c327fc2"
+  }
+}

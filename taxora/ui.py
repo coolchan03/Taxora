@@ -319,6 +319,13 @@ class TaxoraApp:
         self.root.after(65, self._poll)
         self._job("scan", {"demo": demo}, self._scanned)
 
+    def _open_workpaper_viewer(self):
+        from .workpaper_viewer import WorkpaperViewer
+        existing = getattr(self, "_workpaper_viewer", None)
+        if existing is not None and existing.raise_window():
+            return
+        self._workpaper_viewer = WorkpaperViewer(self.root)
+
     def _build(self):
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(2, weight=1)
@@ -334,6 +341,8 @@ class TaxoraApp:
         self.save_button = ttk.Button(self.toolbar, text="Save", command=self.save)
         self.save_button.grid(row=0, column=3)
         self.save_button.state(["disabled"])
+        ttk.Button(self.toolbar, text="Workpapers", command=self._open_workpaper_viewer).grid(
+            row=0, column=4, sticky="w", padx=(10, 0))
         ttk.Label(self.toolbar, text="Theme", style="Muted.TLabel").grid(
             row=0, column=5, padx=(8, 5))
         theme = ttk.Combobox(self.toolbar, textvariable=self.theme_name, width=7,

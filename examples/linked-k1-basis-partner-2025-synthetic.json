@@ -1,0 +1,927 @@
+{
+  "basis": {
+    "allocation": {
+      "client_id": "issuer-partner",
+      "contribution_control": {
+        "amount": "3000",
+        "reviewed": true,
+        "source_id": "entity-contributions"
+      },
+      "liability_controls": {
+        "closing": {
+          "nonrecourse": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "entity-closing-nonrecourse"
+          },
+          "qualified_nonrecourse": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "entity-closing-qualified_nonrecourse"
+          },
+          "recourse": {
+            "amount": "12000",
+            "reviewed": true,
+            "source_id": "entity-closing-recourse"
+          }
+        },
+        "opening": {
+          "nonrecourse": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "entity-opening-nonrecourse"
+          },
+          "qualified_nonrecourse": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "entity-opening-qualified_nonrecourse"
+          },
+          "recourse": {
+            "amount": "15000",
+            "reviewed": true,
+            "source_id": "entity-opening-recourse"
+          }
+        }
+      },
+      "ordinary": {
+        "cogs": {
+          "amount": "40000",
+          "reviewed": true,
+          "source_id": "ordinary-cogs"
+        },
+        "gross_receipts": {
+          "amount": "200000",
+          "reviewed": true,
+          "source_id": "ordinary-gross_receipts"
+        },
+        "guaranteed_payments": {
+          "amount": "20000",
+          "reviewed": true,
+          "source_id": "ordinary-guaranteed_payments"
+        },
+        "officer_compensation": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "ordinary-officer_compensation"
+        },
+        "other_deductible_expenses": {
+          "amount": "60000",
+          "reviewed": true,
+          "source_id": "ordinary-other_deductible_expenses"
+        },
+        "other_ordinary_income": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "ordinary-other_ordinary_income"
+        },
+        "returns_allowances": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "ordinary-returns_allowances"
+        },
+        "tax_depreciation": {
+          "amount": "10000",
+          "reviewed": true,
+          "source_id": "ordinary-tax_depreciation"
+        },
+        "wages": {
+          "amount": "30000",
+          "reviewed": true,
+          "source_id": "ordinary-wages"
+        }
+      },
+      "owners": [
+        {
+          "agreement_source_id": "agreement-A",
+          "allocation_units": 60,
+          "liabilities": {
+            "closing": {
+              "nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "debt-A-closing-nonrecourse"
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "debt-A-closing-qualified_nonrecourse"
+              },
+              "recourse": {
+                "amount": "4000",
+                "reviewed": true,
+                "source_id": "debt-A-closing-recourse"
+              }
+            },
+            "opening": {
+              "nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "debt-A-opening-nonrecourse"
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "debt-A-opening-qualified_nonrecourse"
+              },
+              "recourse": {
+                "amount": "10000",
+                "reviewed": true,
+                "source_id": "debt-A-opening-recourse"
+              }
+            }
+          },
+          "owner_id": "owner-a",
+          "reviewed": true
+        },
+        {
+          "agreement_source_id": "agreement-B",
+          "allocation_units": 40,
+          "liabilities": {
+            "closing": {
+              "nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "debt-B-closing-nonrecourse"
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "debt-B-closing-qualified_nonrecourse"
+              },
+              "recourse": {
+                "amount": "8000",
+                "reviewed": true,
+                "source_id": "debt-B-closing-recourse"
+              }
+            },
+            "opening": {
+              "nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "debt-B-opening-nonrecourse"
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "debt-B-opening-qualified_nonrecourse"
+              },
+              "recourse": {
+                "amount": "5000",
+                "reviewed": true,
+                "source_id": "debt-B-opening-recourse"
+              }
+            }
+          },
+          "owner_id": "owner-b",
+          "reviewed": true
+        }
+      ],
+      "page1_line23": {
+        "amount": "40000",
+        "reviewed": true,
+        "source_id": "independent-page1"
+      },
+      "payments": [
+        {
+          "allocation_id": "txn-1",
+          "amount": "18000",
+          "date": "2025-12-31",
+          "line": "4a",
+          "owner_id": "owner-a",
+          "reviewed": true,
+          "source_id": "bank-1"
+        },
+        {
+          "allocation_id": "txn-2",
+          "amount": "2000",
+          "date": "2025-12-31",
+          "line": "4b",
+          "owner_id": "owner-b",
+          "reviewed": true,
+          "source_id": "bank-2"
+        },
+        {
+          "allocation_id": "txn-3",
+          "amount": "20000",
+          "date": "2025-12-31",
+          "line": "19A",
+          "owner_id": "owner-a",
+          "reviewed": true,
+          "source_id": "bank-3"
+        },
+        {
+          "allocation_id": "txn-4",
+          "amount": "1000",
+          "date": "2025-12-31",
+          "line": "19A",
+          "owner_id": "owner-b",
+          "reviewed": true,
+          "source_id": "bank-4"
+        },
+        {
+          "allocation_id": "txn-5",
+          "amount": "1000",
+          "date": "2025-12-31",
+          "line": "contribution",
+          "owner_id": "owner-a",
+          "reviewed": true,
+          "source_id": "bank-5"
+        },
+        {
+          "allocation_id": "txn-6",
+          "amount": "2000",
+          "date": "2025-12-31",
+          "line": "contribution",
+          "owner_id": "owner-b",
+          "reviewed": true,
+          "source_id": "bank-6"
+        }
+      ],
+      "return_id": "return-partner",
+      "revision_id": "issuer-rev1",
+      "schedule_k": {
+        "1": {
+          "amount": "40000",
+          "reviewed": true,
+          "source_id": "k-1"
+        },
+        "10": {
+          "amount": "-2000",
+          "reviewed": true,
+          "source_id": "k-10"
+        },
+        "12": {
+          "amount": "6000",
+          "reviewed": true,
+          "source_id": "k-12"
+        },
+        "13A": {
+          "amount": "1000",
+          "reviewed": true,
+          "source_id": "k-13A"
+        },
+        "13B": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "k-13B"
+        },
+        "13H": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "k-13H"
+        },
+        "18A": {
+          "amount": "500",
+          "reviewed": true,
+          "source_id": "k-18A"
+        },
+        "18B": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "k-18B"
+        },
+        "18C": {
+          "amount": "1000",
+          "reviewed": true,
+          "source_id": "k-18C"
+        },
+        "19A": {
+          "amount": "21000",
+          "reviewed": true,
+          "source_id": "k-19A"
+        },
+        "19D": {
+          "amount": "6000",
+          "reviewed": true,
+          "source_id": "k-19D"
+        },
+        "2": {
+          "amount": "-10000",
+          "reviewed": true,
+          "source_id": "k-2"
+        },
+        "3": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "k-3"
+        },
+        "4a": {
+          "amount": "18000",
+          "reviewed": true,
+          "source_id": "k-4a"
+        },
+        "4b": {
+          "amount": "2000",
+          "reviewed": true,
+          "source_id": "k-4b"
+        },
+        "4c": {
+          "amount": "20000",
+          "reviewed": true,
+          "source_id": "k-4c"
+        },
+        "5": {
+          "amount": "1000",
+          "reviewed": true,
+          "source_id": "k-5"
+        },
+        "6a": {
+          "amount": "2000",
+          "reviewed": true,
+          "source_id": "k-6a"
+        },
+        "6b": {
+          "amount": "1500",
+          "reviewed": true,
+          "source_id": "k-6b"
+        },
+        "6c": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "k-6c"
+        },
+        "7": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "k-7"
+        },
+        "8": {
+          "amount": "-3000",
+          "reviewed": true,
+          "source_id": "k-8"
+        },
+        "9a": {
+          "amount": "5000",
+          "reviewed": true,
+          "source_id": "k-9a"
+        }
+      },
+      "schema": "taxora/reviewed-partnership-allocation/1",
+      "scope": {
+        "annual_basis_timing_appropriate": true,
+        "calendar_year_domestic_reviewed": true,
+        "cash_only_nonliquidating_transactions": true,
+        "complete_k1_inventory_reviewed": true,
+        "guaranteed_payments_currently_paid_and_deductible_on_page1": true,
+        "no_bie_ebie_depletion_or_other_special_basis_adjustments": true,
+        "no_special_allocations_704c_743b_or_ptp": true,
+        "ordinary_tax_classifications_reviewed": true,
+        "section752_shares_independently_reviewed_no_direct_assumptions": true,
+        "single_activity_or_reviewed_normalized_items": true,
+        "unchanged_roster_and_uniform_allocation_rights": true
+      },
+      "tax_year": 2025,
+      "unhandled_items": []
+    },
+    "allocation_digest": "d62b27e6488ffc8d6beaa4edf20641f68953dd47c3a7693073a12a49f14f1faa",
+    "carryin_controls": {
+      "1": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "carry-control-1"
+      },
+      "10": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "carry-control-10"
+      },
+      "12": {
+        "amount": "1000",
+        "reviewed": true,
+        "source_id": "carry-control-12"
+      },
+      "13A": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "carry-control-13A"
+      },
+      "13B": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "carry-control-13B"
+      },
+      "13H": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "carry-control-13H"
+      },
+      "18C": {
+        "amount": "100",
+        "reviewed": true,
+        "source_id": "carry-control-18C"
+      },
+      "2": {
+        "amount": "500",
+        "reviewed": true,
+        "source_id": "carry-control-2"
+      },
+      "3": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "carry-control-3"
+      },
+      "8": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "carry-control-8"
+      },
+      "9a": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "carry-control-9a"
+      }
+    },
+    "carryins": [
+      {
+        "activity_id": "rent",
+        "amount": "500",
+        "box": "2",
+        "character_id": "rental",
+        "item_id": "prior-rent",
+        "reviewed": true,
+        "source_id": "prior-rent-source"
+      },
+      {
+        "activity_id": "business",
+        "amount": "1000",
+        "box": "12",
+        "character_id": "179",
+        "item_id": "prior-179",
+        "reviewed": true,
+        "source_id": "prior-179-source"
+      },
+      {
+        "activity_id": "business",
+        "amount": "100",
+        "box": "18C",
+        "character_id": "nd",
+        "item_id": "prior-nd",
+        "reviewed": true,
+        "source_id": "prior-nd-source"
+      }
+    ],
+    "client_id": "owner-a",
+    "issuer_id": "issuer-partner",
+    "issuer_return_id": "return-partner",
+    "issuer_revision_id": "issuer-rev1",
+    "opening_basis": {
+      "amount": "1000",
+      "reviewed": true,
+      "source_id": "outside-basis-2024"
+    },
+    "opening_year": 2024,
+    "return_id": "recipient-return",
+    "revision_id": "recipient-rev1",
+    "schema": "taxora/reviewed-partnership-basis/1",
+    "scope": {
+      "all_other_basis_adjustments_reviewed_absent": true,
+      "annual_basis_worksheet_timing_reviewed": true,
+      "no_partner_interest_acquisition_disposition_or_direct_assumptions": true,
+      "not_tax_capital": true,
+      "opening_outside_basis_independently_reviewed": true,
+      "prior_basis_carryins_complete": true
+    },
+    "tax_year": 2025
+  },
+  "basis_digest": "5c08a4d2aeff5c721bcd1b39c04aceb8084a8e442903e78ce54f27ec1ce77192",
+  "client_id": "owner-a",
+  "issuer_id": "issuer-partner",
+  "linked_k1": {
+    "client_id": "owner-a",
+    "destination_sequence": 1,
+    "filing_status": "single",
+    "income_controls": {
+      "interest": {
+        "amount": "600.00",
+        "reviewed": true,
+        "source_id": "independent-interest"
+      },
+      "ordinary_dividends": {
+        "amount": "1200.00",
+        "reviewed": true,
+        "source_id": "independent-ordinary-dividends"
+      },
+      "qualified_dividends": {
+        "amount": "900.00",
+        "reviewed": true,
+        "source_id": "independent-qualified-dividends"
+      },
+      "tax_exempt_interest": {
+        "amount": "300.00",
+        "reviewed": true,
+        "source_id": "independent-tax-exempt-interest"
+      }
+    },
+    "owner_ids": [
+      "owner-a"
+    ],
+    "return_id": "recipient-return",
+    "reviewer_id": "reviewer-one",
+    "revision_id": "recipient-rev1",
+    "schema": "taxora/reviewed-linked-k1/1",
+    "scope": {
+      "calendar_individual_return_reviewed": true,
+      "complete_linked_issuer_inventory_reviewed": true,
+      "current_issuer_revisions_independently_reviewed": true,
+      "no_external_manual_duplicates_reviewed": true,
+      "opaque_identity_mapping_reviewed": true,
+      "source_statement_inventory_reviewed": true
+    },
+    "sources": [
+      {
+        "allocation": {
+          "client_id": "issuer-partner",
+          "contribution_control": {
+            "amount": "3000",
+            "reviewed": true,
+            "source_id": "entity-contributions"
+          },
+          "liability_controls": {
+            "closing": {
+              "nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "entity-closing-nonrecourse"
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "entity-closing-qualified_nonrecourse"
+              },
+              "recourse": {
+                "amount": "12000",
+                "reviewed": true,
+                "source_id": "entity-closing-recourse"
+              }
+            },
+            "opening": {
+              "nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "entity-opening-nonrecourse"
+              },
+              "qualified_nonrecourse": {
+                "amount": "0",
+                "reviewed": true,
+                "source_id": "entity-opening-qualified_nonrecourse"
+              },
+              "recourse": {
+                "amount": "15000",
+                "reviewed": true,
+                "source_id": "entity-opening-recourse"
+              }
+            }
+          },
+          "ordinary": {
+            "cogs": {
+              "amount": "40000",
+              "reviewed": true,
+              "source_id": "ordinary-cogs"
+            },
+            "gross_receipts": {
+              "amount": "200000",
+              "reviewed": true,
+              "source_id": "ordinary-gross_receipts"
+            },
+            "guaranteed_payments": {
+              "amount": "20000",
+              "reviewed": true,
+              "source_id": "ordinary-guaranteed_payments"
+            },
+            "officer_compensation": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "ordinary-officer_compensation"
+            },
+            "other_deductible_expenses": {
+              "amount": "60000",
+              "reviewed": true,
+              "source_id": "ordinary-other_deductible_expenses"
+            },
+            "other_ordinary_income": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "ordinary-other_ordinary_income"
+            },
+            "returns_allowances": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "ordinary-returns_allowances"
+            },
+            "tax_depreciation": {
+              "amount": "10000",
+              "reviewed": true,
+              "source_id": "ordinary-tax_depreciation"
+            },
+            "wages": {
+              "amount": "30000",
+              "reviewed": true,
+              "source_id": "ordinary-wages"
+            }
+          },
+          "owners": [
+            {
+              "agreement_source_id": "agreement-A",
+              "allocation_units": 60,
+              "liabilities": {
+                "closing": {
+                  "nonrecourse": {
+                    "amount": "0",
+                    "reviewed": true,
+                    "source_id": "debt-A-closing-nonrecourse"
+                  },
+                  "qualified_nonrecourse": {
+                    "amount": "0",
+                    "reviewed": true,
+                    "source_id": "debt-A-closing-qualified_nonrecourse"
+                  },
+                  "recourse": {
+                    "amount": "4000",
+                    "reviewed": true,
+                    "source_id": "debt-A-closing-recourse"
+                  }
+                },
+                "opening": {
+                  "nonrecourse": {
+                    "amount": "0",
+                    "reviewed": true,
+                    "source_id": "debt-A-opening-nonrecourse"
+                  },
+                  "qualified_nonrecourse": {
+                    "amount": "0",
+                    "reviewed": true,
+                    "source_id": "debt-A-opening-qualified_nonrecourse"
+                  },
+                  "recourse": {
+                    "amount": "10000",
+                    "reviewed": true,
+                    "source_id": "debt-A-opening-recourse"
+                  }
+                }
+              },
+              "owner_id": "owner-a",
+              "reviewed": true
+            },
+            {
+              "agreement_source_id": "agreement-B",
+              "allocation_units": 40,
+              "liabilities": {
+                "closing": {
+                  "nonrecourse": {
+                    "amount": "0",
+                    "reviewed": true,
+                    "source_id": "debt-B-closing-nonrecourse"
+                  },
+                  "qualified_nonrecourse": {
+                    "amount": "0",
+                    "reviewed": true,
+                    "source_id": "debt-B-closing-qualified_nonrecourse"
+                  },
+                  "recourse": {
+                    "amount": "8000",
+                    "reviewed": true,
+                    "source_id": "debt-B-closing-recourse"
+                  }
+                },
+                "opening": {
+                  "nonrecourse": {
+                    "amount": "0",
+                    "reviewed": true,
+                    "source_id": "debt-B-opening-nonrecourse"
+                  },
+                  "qualified_nonrecourse": {
+                    "amount": "0",
+                    "reviewed": true,
+                    "source_id": "debt-B-opening-qualified_nonrecourse"
+                  },
+                  "recourse": {
+                    "amount": "5000",
+                    "reviewed": true,
+                    "source_id": "debt-B-opening-recourse"
+                  }
+                }
+              },
+              "owner_id": "owner-b",
+              "reviewed": true
+            }
+          ],
+          "page1_line23": {
+            "amount": "40000",
+            "reviewed": true,
+            "source_id": "independent-page1"
+          },
+          "payments": [
+            {
+              "allocation_id": "txn-1",
+              "amount": "18000",
+              "date": "2025-12-31",
+              "line": "4a",
+              "owner_id": "owner-a",
+              "reviewed": true,
+              "source_id": "bank-1"
+            },
+            {
+              "allocation_id": "txn-2",
+              "amount": "2000",
+              "date": "2025-12-31",
+              "line": "4b",
+              "owner_id": "owner-b",
+              "reviewed": true,
+              "source_id": "bank-2"
+            },
+            {
+              "allocation_id": "txn-3",
+              "amount": "20000",
+              "date": "2025-12-31",
+              "line": "19A",
+              "owner_id": "owner-a",
+              "reviewed": true,
+              "source_id": "bank-3"
+            },
+            {
+              "allocation_id": "txn-4",
+              "amount": "1000",
+              "date": "2025-12-31",
+              "line": "19A",
+              "owner_id": "owner-b",
+              "reviewed": true,
+              "source_id": "bank-4"
+            },
+            {
+              "allocation_id": "txn-5",
+              "amount": "1000",
+              "date": "2025-12-31",
+              "line": "contribution",
+              "owner_id": "owner-a",
+              "reviewed": true,
+              "source_id": "bank-5"
+            },
+            {
+              "allocation_id": "txn-6",
+              "amount": "2000",
+              "date": "2025-12-31",
+              "line": "contribution",
+              "owner_id": "owner-b",
+              "reviewed": true,
+              "source_id": "bank-6"
+            }
+          ],
+          "return_id": "return-partner",
+          "revision_id": "issuer-rev1",
+          "schedule_k": {
+            "1": {
+              "amount": "40000",
+              "reviewed": true,
+              "source_id": "k-1"
+            },
+            "10": {
+              "amount": "-2000",
+              "reviewed": true,
+              "source_id": "k-10"
+            },
+            "12": {
+              "amount": "6000",
+              "reviewed": true,
+              "source_id": "k-12"
+            },
+            "13A": {
+              "amount": "1000",
+              "reviewed": true,
+              "source_id": "k-13A"
+            },
+            "13B": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "k-13B"
+            },
+            "13H": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "k-13H"
+            },
+            "18A": {
+              "amount": "500",
+              "reviewed": true,
+              "source_id": "k-18A"
+            },
+            "18B": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "k-18B"
+            },
+            "18C": {
+              "amount": "1000",
+              "reviewed": true,
+              "source_id": "k-18C"
+            },
+            "19A": {
+              "amount": "21000",
+              "reviewed": true,
+              "source_id": "k-19A"
+            },
+            "19D": {
+              "amount": "6000",
+              "reviewed": true,
+              "source_id": "k-19D"
+            },
+            "2": {
+              "amount": "-10000",
+              "reviewed": true,
+              "source_id": "k-2"
+            },
+            "3": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "k-3"
+            },
+            "4a": {
+              "amount": "18000",
+              "reviewed": true,
+              "source_id": "k-4a"
+            },
+            "4b": {
+              "amount": "2000",
+              "reviewed": true,
+              "source_id": "k-4b"
+            },
+            "4c": {
+              "amount": "20000",
+              "reviewed": true,
+              "source_id": "k-4c"
+            },
+            "5": {
+              "amount": "1000",
+              "reviewed": true,
+              "source_id": "k-5"
+            },
+            "6a": {
+              "amount": "2000",
+              "reviewed": true,
+              "source_id": "k-6a"
+            },
+            "6b": {
+              "amount": "1500",
+              "reviewed": true,
+              "source_id": "k-6b"
+            },
+            "6c": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "k-6c"
+            },
+            "7": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "k-7"
+            },
+            "8": {
+              "amount": "-3000",
+              "reviewed": true,
+              "source_id": "k-8"
+            },
+            "9a": {
+              "amount": "5000",
+              "reviewed": true,
+              "source_id": "k-9a"
+            }
+          },
+          "schema": "taxora/reviewed-partnership-allocation/1",
+          "scope": {
+            "annual_basis_timing_appropriate": true,
+            "calendar_year_domestic_reviewed": true,
+            "cash_only_nonliquidating_transactions": true,
+            "complete_k1_inventory_reviewed": true,
+            "guaranteed_payments_currently_paid_and_deductible_on_page1": true,
+            "no_bie_ebie_depletion_or_other_special_basis_adjustments": true,
+            "no_special_allocations_704c_743b_or_ptp": true,
+            "ordinary_tax_classifications_reviewed": true,
+            "section752_shares_independently_reviewed_no_direct_assumptions": true,
+            "single_activity_or_reviewed_normalized_items": true,
+            "unchanged_roster_and_uniform_allocation_rights": true
+          },
+          "tax_year": 2025,
+          "unhandled_items": []
+        },
+        "allocation_digest": "d62b27e6488ffc8d6beaa4edf20641f68953dd47c3a7693073a12a49f14f1faa",
+        "document_id": "doc-1065-owner-a",
+        "form": "1065",
+        "issuer_sequence": 1,
+        "owner_id": "owner-a",
+        "reviewed": true,
+        "statement_refs": []
+      }
+    ],
+    "tax_year": 2025
+  },
+  "linked_k1_digest": "698b205c154875e19df797dff4b9e11d40255ddeaa2f2ce99964ef3adbd9e9cf",
+  "return_id": "recipient-return",
+  "revision_id": "recipient-rev1",
+  "schema": "taxora/reviewed-linked-k1-basis/1",
+  "scope": {
+    "complete_basis_affecting_source_inventory_reviewed": true,
+    "prior_basis_and_carryins_independently_reviewed": true,
+    "recipient_identity_and_issuer_revision_reviewed": true,
+    "single_uniform_stock_or_ordinary_partnership_scope_reviewed": true
+  },
+  "tax_year": 2025
+}

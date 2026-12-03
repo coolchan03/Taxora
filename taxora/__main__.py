@@ -30,12 +30,172 @@ def main(argv=None):
     actions.add_argument("--coverage", action="store_true", help="Inspect exact registered calculation coverage.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
+    actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate the reviewed 2025 employment-tax workpaper without posting.")
+    actions.add_argument("--individual-workpaper", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate a reviewed 2025 individual workpaper without posting.")
+    actions.add_argument("--corporate-workpaper", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed 2025 Form 1120 book reconciliation without posting.")
+    actions.add_argument("--corporate-return-chain", type=Path, metavar="REVIEWED_JSON",
+        help="Recompute reviewed ordinary 2025 Form 1120 income, reconciliation and settlement.")
+    actions.add_argument("--scorp-allocation", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed 2025 S-corporation Schedule K-1 allocations without posting.")
+    actions.add_argument("--shareholder-basis", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed 2025 single-block shareholder stock and debt basis.")
+    actions.add_argument("--partnership-allocation", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed fixed-rights 2025 partnership K-1 allocations.")
+    actions.add_argument("--partnership-basis", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed partner outside basis from linked K-1 allocations.")
+    actions.add_argument("--loss-limitations", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 ordinary loss limitations.")
+    actions.add_argument("--excess-business-loss", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 Form 461 after earlier loss limitations.")
+    actions.add_argument("--individual-nol", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 individual Form 172 and NOL continuity.")
+    actions.add_argument("--linked-k1", type=Path, metavar="REVIEWED_JSON", help="Recompute reviewed 2025 K-1 issuer sources for an individual return.")
+    actions.add_argument("--linked-k1-basis", type=Path, metavar="REVIEWED_JSON", help="Reconcile reviewed K-1 issuer sources with recipient basis.")
+    actions.add_argument("--linked-k1-loss", type=Path, metavar="REVIEWED_JSON", help="Reconcile linked K-1 basis and ordinary activity loss limitations.")
+    actions.add_argument("--linked-k1-nol", type=Path, metavar="REVIEWED_JSON", help="Reconcile reviewed linked K-1 loss limitations through Form 461 and Form 172.")
+    actions.add_argument("--linked-k1-income", type=Path, metavar="REVIEWED_JSON", help="Reconcile reviewed linked K-1 sources with individual income and AGI.")
+    actions.add_argument("--reviewed-package", type=Path, metavar="REVIEWED_JSON", help="Recompute a supported reviewed request with a separately supplied canonical SHA-256.")
+    actions.add_argument("--linked-k1-tax", type=Path, metavar="REVIEWED_JSON", help="Reconcile linked K-1 income through reviewed individual tax, credits and settlement.")
+    actions.add_argument("--list-reviewed-returns", action="store_true", help="List eligible synthetic return revision anchors and retained review receipts.")
+    actions.add_argument("--bind-reviewed-workpaper", type=Path, metavar="REVIEWED_JSON", help="Preview a request bound to a synthetic immutable return revision; do not save.")
+    actions.add_argument("--attach-reviewed-workpaper", type=Path, metavar="REVIEWED_JSON", help="Explicitly append review evidence to a synthetic return without posting values.")
+    actions.add_argument("--replay-reviewed-workpaper", metavar="RECORD_ID", help="Recompute retained review evidence from its historical source revision.")
+    parser.add_argument("--return-db", type=Path, help="Existing synthetic schema-v2 return database for workpaper binding.")
+    parser.add_argument("--return-id", help="Permanent return ID for workpaper binding.")
+    parser.add_argument("--expected-revision", type=int, help="Exact current immutable return revision.")
+    parser.add_argument("--snapshot-digest", help="Expected SHA-256 of the source return snapshot.")
+    parser.add_argument("--review-digest", help="Expected digest from reviewed workpaper storage.")
+    parser.add_argument("--item-type", choices=("form","schedule","worksheet","jurisdiction-family"), default="form")
     parser.add_argument("--year", type=int, default=2024)
     parser.add_argument("--form", default="1120-H")
     parser.add_argument("--jurisdiction", default="US")
     parser.add_argument("--company-id", help="Expected stable Aera company ID for a review proposal.")
     args = parser.parse_args(argv)
     try:
+        if args.list_reviewed_returns:
+            from .reviewed_return_binding import inspect_file
+            if args.return_db is None or any(v is not None for v in (args.return_id,args.expected_revision,args.snapshot_digest,args.review_digest)):
+                raise ValueError("--list-reviewed-returns requires only --return-db.")
+            print(json.dumps(inspect_file(args.return_db),indent=2,allow_nan=False))
+            return 0
+        if any(v is not None for v in (args.bind_reviewed_workpaper,args.attach_reviewed_workpaper,args.replay_reviewed_workpaper)):
+            from .reviewed_return_binding import operate_file
+            operation="preview" if args.bind_reviewed_workpaper is not None else "attach" if args.attach_reviewed_workpaper is not None else "replay"
+            request_path=args.bind_reviewed_workpaper if operation=="preview" else args.attach_reviewed_workpaper if operation=="attach" else None
+            result=operate_file(operation,args.return_db,args.return_id,request_path=request_path,
+                expected_revision=args.expected_revision,snapshot_digest=args.snapshot_digest,
+                review_digest=args.review_digest,record_id=args.replay_reviewed_workpaper)
+            print(json.dumps(result,indent=2,allow_nan=False))
+            return 0
+        if any(v is not None for v in (args.return_db,args.return_id,args.expected_revision,args.snapshot_digest)):
+            raise ValueError("Return binding options require an explicit preview, attach or replay action.")
+        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None:
+            raise ValueError("--review-digest requires a supported reviewed workpaper.")
+        if args.linked_k1_tax is not None:
+            from .linked_k1_tax import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 tax.")
+            print(json.dumps(calculate(_json_file(args.linked_k1_tax),args.review_digest),indent=2,allow_nan=False))
+            return 0
+        if args.linked_k1_income is not None or args.reviewed_package is not None:
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed request.")
+            from .reviewed_package import calculate_file
+            if args.linked_k1_income is not None:
+                from .linked_k1_income import calculate
+                print(json.dumps(calculate(_json_file(args.linked_k1_income), args.review_digest), indent=2, allow_nan=False))
+            else:
+                print(json.dumps(calculate_file(args.reviewed_package, args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.linked_k1_nol is not None:
+            from .linked_k1_nol import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 NOL continuity.")
+            print(json.dumps(calculate(_json_file(args.linked_k1_nol), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.linked_k1_loss is not None:
+            from .linked_k1_loss import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 activity limits.")
+            print(json.dumps(calculate(_json_file(args.linked_k1_loss), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.linked_k1_basis is not None:
+            from .linked_basis import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 basis.")
+            print(json.dumps(calculate(_json_file(args.linked_k1_basis), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.linked_k1 is not None:
+            from .linked_k1 import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 sources.")
+            print(json.dumps(calculate(_json_file(args.linked_k1), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.individual_nol is not None:
+            from .individual_nol import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed individual NOL.")
+            print(json.dumps(calculate(_json_file(args.individual_nol), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.excess_business_loss is not None:
+            from .excess_business_loss import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed excess business losses.")
+            print(json.dumps(calculate(_json_file(args.excess_business_loss), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.loss_limitations is not None:
+            from .loss_limitations import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed loss limitations.")
+            print(json.dumps(calculate(_json_file(args.loss_limitations), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.partnership_allocation is not None or args.partnership_basis is not None:
+            from .partnership_workpapers import allocate, basis
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed partnership workpapers.")
+            fn, path = (allocate, args.partnership_allocation) if args.partnership_allocation is not None else (basis, args.partnership_basis)
+            print(json.dumps(fn(_json_file(path), args.review_digest), indent=2, allow_nan=False))
+            return 0  # review calculation only
+        if args.shareholder_basis is not None:
+            from .shareholder_basis import calculate as shareholder_basis
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed shareholder basis workpaper.")
+            result = shareholder_basis(_json_file(args.shareholder_basis), args.review_digest)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only
+        if args.scorp_allocation is not None:
+            from .scorp_allocation import calculate as scorp_allocation
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed S-corporation allocation.")
+            result = scorp_allocation(_json_file(args.scorp_allocation), args.review_digest)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only
+        if args.corporate_return_chain is not None:
+            from .corporate_chain import calculate as corporate_chain
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed corporate return chain.")
+            result = corporate_chain(_json_file(args.corporate_return_chain), args.review_digest)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only
+        if args.corporate_workpaper is not None:
+            from .corporate_workpapers import calculate as corporate_workpaper
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed corporate workpaper.")
+            result = corporate_workpaper(_json_file(args.corporate_workpaper), args.review_digest)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only, including reconciliation diagnostics
+        if args.employment_tax is not None:
+            from .individual_payroll import calculate as calculate_employment_tax
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed employment-tax workpaper.")
+            result = calculate_employment_tax(_json_file(args.employment_tax), args.review_digest)
+            print(json.dumps(result, indent=2))
+            return 0  # workpaper succeeded, never filing authorization
+        if args.individual_workpaper is not None:
+            from .individual_workpapers import run
+            result = run(_json_file(args.individual_workpaper))
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only
         if args.calculate is not None:
             from .rules import calculate
             data = _json_file(args.calculate)
@@ -51,7 +211,7 @@ def main(argv=None):
             return 0 if result.can_file else 2
         if args.coverage:
             from .coverage import coverage
-            result = coverage(args.year, args.jurisdiction, args.form)
+            result = coverage(args.year, args.jurisdiction, args.form, item_type=args.item_type)
             print(json.dumps(result, indent=2))
             return 0
         if args.prepare_import is not None:

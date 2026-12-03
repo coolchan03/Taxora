@@ -1,0 +1,276 @@
+"""2025 Form 1065: fixed reviewed allocations and linked partner outside basis.
+
+Only ordinary domestic calendar-year partnerships with unchanged rights, cash
+transactions, and independently reviewed section 752 shares. The schedule_k
+record contains normalized K-1 box totals (not literal Schedule K line names). No inference of
+special allocations, liability allocation rules, ownership, or tax capital.
+"""
+from fractions import Fraction
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .scorp_allocation import _allocate, _allocate_dividends, _date
+from ._corporate_nodes.business import ordinary_income
+from ._corporate_nodes.common import InputError
+
+ALLOCATION_VERSION="2025.US.1065.fixed-allocation.1"
+BASIS_VERSION="2025.US.1065.linked-outside-basis.1"
+ALLOCATION_SCHEMA="taxora/reviewed-partnership-allocation/1"
+BASIS_SCHEMA="taxora/reviewed-partnership-basis/1"
+ALLOCATION_RESULT="taxora/partnership-allocation-workpaper/1"
+BASIS_RESULT="taxora/partnership-basis-workpaper/1"
+SOURCES={"1065":"https://www.irs.gov/instructions/i1065",
+         "partner":"https://www.irs.gov/instructions/i1065sk1",
+         "basis":"https://www.irs.gov/publications/p541"}
+SCOPE=("calendar_year_domestic_reviewed","unchanged_roster_and_uniform_allocation_rights",
+       "no_special_allocations_704c_743b_or_ptp","complete_k1_inventory_reviewed",
+       "ordinary_tax_classifications_reviewed","cash_only_nonliquidating_transactions",
+       "guaranteed_payments_currently_paid_and_deductible_on_page1",
+       "section752_shares_independently_reviewed_no_direct_assumptions",
+       "no_bie_ebie_depletion_or_other_special_basis_adjustments",
+       "single_activity_or_reviewed_normalized_items","annual_basis_timing_appropriate")
+PRO_RATA=("1","2","3","5","6a","6b","6c","7","8","9a","10","12","13A","13B","13H","18A","18B","18C")
+SIGNED=frozenset(("1","2","3","8","9a","10"))
+PAYMENTS=("4a","4b","19A","contribution")
+DEBT=("nonrecourse","qualified_nonrecourse","recourse")
+PERIODS=("opening","closing")
+K_LINES=PRO_RATA+("4a","4b","4c","19A","19D")
+ROOT=("schema","tax_year","client_id","return_id","revision_id","scope","ordinary",
+      "page1_line23","schedule_k","owners","payments","liability_controls","contribution_control","unhandled_items")
+ORDINARY_FIELDS=("gross_receipts","returns_allowances","cogs","other_ordinary_income","wages",
+                 "officer_compensation","guaranteed_payments","other_deductible_expenses","tax_depreciation")
+AMOUNT=("amount","source_id","reviewed")
+OWNER=("owner_id","allocation_units","agreement_source_id","reviewed","liabilities")
+PAYMENT=("allocation_id","source_id","date","owner_id","line","amount","reviewed")
+BASIS_SCOPE=("opening_outside_basis_independently_reviewed","not_tax_capital",
+             "no_partner_interest_acquisition_disposition_or_direct_assumptions",
+             "prior_basis_carryins_complete","annual_basis_worksheet_timing_reviewed",
+             "all_other_basis_adjustments_reviewed_absent")
+BASIS_ROOT=("schema","tax_year","client_id","return_id","revision_id","issuer_id",
+            "issuer_return_id","issuer_revision_id","allocation","allocation_digest","scope",
+            "opening_year","opening_basis","carryins","carryin_controls")
+INCOME_MAP={"1":"4a","2":"4b","3":"4c","5":"4d","6a":"4e","6c":"4f","7":"4g",
+            "8":"4h","9a":"4i","10":"4j","18A":"4l","18B":"4l"}
+LOSS_MAP={"1":"15a","2":"15b","3":"15c","8":"15e","9a":"15f","10":"15g",
+          "12":"15i","13A":"15j","13B":"15j","13H":"15k"}
+# 13A/B share worksheet line 15j but keep distinct tax categories.
+CARRY_BOXES=("18C",)+tuple(LOSS_MAP)
+ALL_LOSS_LINES=tuple("15"+c for c in "abcdefghijklmnopqr")
+CARRY_ITEM=("item_id","box","activity_id","character_id","amount","source_id","reviewed")
+
+def amount(v,signed=False):
+    shape(v,AMOUNT);reviewed(v["reviewed"]);ident(v["source_id"])
+    return cents(v["amount"],signed=signed)
+
+def _money_map(v,keys,signed=()):
+    shape(v,keys)
+    return {k:amount(v[k],k in signed) for k in keys}
+
+def _scope(v,keys):
+    shape(v,keys)
+    for k in keys:reviewed(v[k])
+
+def _validate(q,schema,fields,h):
+    shape(q,fields)
+    if q["schema"]!=schema or type(q["tax_year"]) is not int or q["tax_year"]!=2025:
+        raise WorkpaperError("Only the reviewed 2025 partnership scope is supported.")
+    if type(h) is not str or digest(q)!=h:
+        raise WorkpaperError("Reviewed partnership input digest mismatch.")
+    for k in ("client_id","return_id","revision_id"):ident(q[k])
+
+def _control(controls,diagnostics,key,actual,record,signed=False):
+    expected=amount(record,signed)
+    diff=actual-expected
+    controls[key]={"calculated":usd(actual),"reviewed":usd(expected),
+                   "difference":usd(diff),"source_id":record["source_id"]}
+    if diff:diagnostics.append({"code":"1065.CONTROL_MISMATCH","severity":"critical",
+        "field":key,"difference":usd(diff),"message":"Resolve independent reviewed source mismatch."})
+
+def _base(q,h,version,schema,controls,diags,matched):
+    return {"schema":schema,"version":version,"tax_year":2025,
+            **{k:q[k] for k in ("client_id","return_id","revision_id")},
+            "input_digest":h,"controls":controls,"diagnostics":diags,
+            "component_reconciled":matched,"sources":dict(SOURCES),
+            "can_finalize":False,"can_file":False,"can_efile":False}
+
+def allocate(q,h):
+    _validate(q,ALLOCATION_SCHEMA,ROOT,h);_scope(q["scope"],SCOPE)
+    k=_money_map(q["schedule_k"],K_LINES,SIGNED)
+    values=_money_map(q["ordinary"],ORDINARY_FIELDS)
+    try:
+        ordinary=ordinary_income(2025,"1065",{n:usd(v) for n,v in values.items()} |
+                                {"classified_and_reviewed":True})
+    except InputError:
+        raise WorkpaperError("Unsupported or conflicting ordinary partnership income classification.") from None
+    line23=cents(ordinary["outputs"]["page_1_line_23"],signed=True)
+    if k["6b"]>k["6a"]:raise WorkpaperError("Qualified dividends exceed ordinary dividends.")
+    owners={};units={};debts={}
+    for o in rows(q["owners"],100):
+        shape(o,OWNER);reviewed(o["reviewed"]);key=ident(o["owner_id"]);ident(o["agreement_source_id"])
+        weight=o["allocation_units"]
+        if key in owners or type(weight) is not int or not 0<weight<=1000000000:
+            raise WorkpaperError("Unique partner and positive whole allocation units required.")
+        owners[key]=o;units[key]=weight
+        shape(o["liabilities"],PERIODS)
+        debts[key]={p:_money_map(o["liabilities"][p],DEBT) for p in PERIODS}
+    if len(owners)<2:raise WorkpaperError("At least two reviewed partners required.")
+    weights={o:Fraction(n,sum(units.values())) for o,n in units.items()}
+    allocations={n:_allocate(k[n],weights) for n in PRO_RATA}
+    allocations["6a"],allocations["6b"]=_allocate_dividends(k["6a"],k["6b"],weights)
+    actual={o:dict.fromkeys(PAYMENTS,0) for o in owners};payment_refs={o:[] for o in owners}
+    seen_ids=set();seen_sources=set()
+    for p in rows(q["payments"],10000):
+        shape(p,PAYMENT);reviewed(p["reviewed"])
+        item,source,o=(ident(p[n]) for n in ("allocation_id","source_id","owner_id"))
+        line=p["line"];_date(p["date"])
+        if o not in owners or type(line) is not str or line not in PAYMENTS:
+            raise WorkpaperError("Unknown partner or payment category.")
+        if item in seen_ids or source in seen_sources:raise WorkpaperError("Duplicate payment evidence.")
+        seen_ids.add(item);seen_sources.add(source)
+        n=cents(p["amount"])
+        if not n:raise WorkpaperError("Omit zero payments; explicit reviewed controls retain zeros.")
+        actual[o][line]+=n;payment_refs[o].append(dict(p))
+    controls={};diags=[]
+    _control(controls,diags,"1065.23",line23,q["page1_line23"],True)
+    _control(controls,diags,"K.1",line23,q["schedule_k"]["1"],True)
+    _control(controls,diags,"K.4c/page1.guaranteed_payments",values["guaranteed_payments"],q["schedule_k"]["4c"])
+    shape(q["liability_controls"],PERIODS)
+    for p in PERIODS:
+        shape(q["liability_controls"][p],DEBT)
+        for d in DEBT:
+            _control(controls,diags,"K1."+p+"."+d,sum(debts[o][p][d] for o in owners),q["liability_controls"][p][d])
+    output={}
+    for o in sorted(owners):
+        a=actual[o];b=debts[o]
+        opening=sum(b["opening"].values());closing=sum(b["closing"].values())
+        boxes={n:allocations[n][o] for n in PRO_RATA}
+        boxes.update({"4a":a["4a"],"4b":a["4b"],"4c":a["4a"]+a["4b"],"19A":a["19A"],
+                      "19D":max(0,opening-closing)})
+        output[o]={"allocation_fraction":{"numerator":weights[o].numerator,"denominator":weights[o].denominator},
+                   "agreement_source_id":owners[o]["agreement_source_id"],
+                   "box_candidates":{n:usd(v) for n,v in boxes.items()},
+                   "liability_shares":{p:{n:usd(v) for n,v in b[p].items()} for p in PERIODS},
+                   "liability_source_ids":{p:{n:owners[o]["liabilities"][p][n]["source_id"] for n in DEBT} for p in PERIODS},
+                   "cash_contributions":usd(a["contribution"]),"payment_evidence":payment_refs[o]}
+    for line in K_LINES:
+        _control(controls,diags,"allocation."+line,sum(cents(o["box_candidates"][line],signed=True) for o in output.values()),
+                 q["schedule_k"][line],line in SIGNED)
+    _control(controls,diags,"cash_contributions",sum(a["contribution"] for a in actual.values()),q["contribution_control"])
+    unhandled=[];seen=set()
+    for u in rows(q["unhandled_items"],1000):
+        shape(u,("item_id","source_id","reviewed"));reviewed(u["reviewed"])
+        item=ident(u["item_id"]);ident(u["source_id"])
+        if item in seen or item in K_LINES:raise WorkpaperError("Duplicate or supported item marked unhandled.")
+        seen.add(item);unhandled.append(dict(u))
+    matched=not diags
+    if unhandled:diags.append({"code":"1065.UNHANDLED_ITEMS","severity":"critical",
+        "message":"Additional source items require review before linked basis computation."})
+    diags.append({"code":"1065.RETURN_INCOMPLETE","severity":"critical",
+        "message":"Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain."})
+    return _base(q,h,ALLOCATION_VERSION,ALLOCATION_RESULT,controls,diags,matched) | {
+        "ordinary_income":ordinary["outputs"],"schedule_k_candidates":{n:usd(v) for n,v in k.items()},
+        "schedule_k_key_convention":"Normalized K-1 box totals, including coded items, not literal form line identifiers.",
+        "owners":output,"unhandled_items":unhandled,
+        "rounding_policy":"Internal exact-cent allocation; filing rounding not authorized."}
+
+def _loss_share(capacity,values):
+    total=sum(values.values())
+    if capacity>=total:return dict(values)
+    return _allocate(capacity,{k:Fraction(v,total) for k,v in values.items() if v}) | {
+        k:0 for k,v in values.items() if not v}
+
+def basis(q,h):
+    _validate(q,BASIS_SCHEMA,BASIS_ROOT,h);_scope(q["scope"],BASIS_SCOPE)
+    for n in ("issuer_id","issuer_return_id","issuer_revision_id"):ident(q[n])
+    if type(q["opening_year"]) is not int or q["opening_year"]!=2024:
+        raise WorkpaperError("Prior-year reviewed outside basis required.")
+    source=q["allocation"]
+    if type(source) is not dict or any(source.get(k)!=q[v] for k,v in (
+        ("client_id","issuer_id"),("return_id","issuer_return_id"),("revision_id","issuer_revision_id"))):
+        raise WorkpaperError("Issuer identity or revision differs from reviewed linked source.")
+    result=allocate(source,q["allocation_digest"])
+    if not result["component_reconciled"] or result["unhandled_items"]:
+        raise WorkpaperError("Linked allocation must reconcile and have no unresolved source items.")
+    partner=q["client_id"]
+    if partner not in result["owners"]:
+        raise WorkpaperError("Recipient is not the reviewed partner.")
+    owner=result["owners"][partner];boxes={k:cents(v,signed=True) for k,v in owner["box_candidates"].items()}
+    opening=amount(q["opening_basis"]);_money_map(q["carryin_controls"],CARRY_BOXES)
+    prior={k:0 for k in CARRY_BOXES};items={};seen=set()
+    for i in rows(q["carryins"],1000):
+        shape(i,CARRY_ITEM);reviewed(i["reviewed"])
+        key,source_id,activity,char=(ident(i[n]) for n in ("item_id","source_id","activity_id","character_id"))
+        box=i["box"]
+        if key in seen or type(box) is not str or box not in CARRY_BOXES:
+            raise WorkpaperError("Unique supported prior basis loss item required.")
+        n=cents(i["amount"])
+        if not n:raise WorkpaperError("Omit zero carryin items.")
+        seen.add(key);prior[box]+=n
+        items["prior:"+key]={"box":box,"activity_id":activity,"character_id":char,
+                            "source_id":source_id,"current":0,"prior":n}
+    controls={};diags=[]
+    for box in CARRY_BOXES:
+        _control(controls,diags,"prior."+box,prior[box],q["carryin_controls"][box])
+    # Guaranteed payments and qualified dividends are not additional basis
+    # income. K-1 box 19D is computed from liability shares and counted once.
+    inc=dict.fromkeys(("4"+c for c in "abcdefghijklmn"),0)
+    for box,line in INCOME_MAP.items():inc[line]+=max(0,boxes[box])
+    for box in CARRY_BOXES:
+        n=boxes[box] if box=="18C" or box in ("12","13A","13B","13H") else max(0,-boxes[box])
+        if n:items["current:"+box]={"box":box,"activity_id":"reviewed-normalized",
+                    "character_id":box,"source_id":q["allocation_digest"],"current":n,"prior":0}
+    matched=not diags
+    p1=p2=out=None
+    if matched:
+        liabilities=owner["liability_shares"]
+        start=sum(cents(v) for v in liabilities["opening"].values())
+        end=sum(cents(v) for v in liabilities["closing"].values())
+        delta=end-start;contribution=cents(owner["cash_contributions"]);distribution=boxes["19A"]
+        if boxes["19D"]!=max(0,-delta):raise WorkpaperError("Linked liability reduction control failed.")
+        before=opening+contribution+max(0,delta)+sum(inc.values())
+        decreases=distribution+max(0,-delta)
+        after=max(0,before-decreases);gain=max(0,decreases-before)
+        nd={key:v["current"]+v["prior"] for key,v in items.items() if v["box"]=="18C"}
+        losses={key:v["current"]+v["prior"] for key,v in items.items() if v["box"]!="18C"}
+        nd_allowed=_loss_share(after,nd);after_nd=after-sum(nd_allowed.values())
+        # Allocate between statutory worksheet loss categories first. Within
+        # each category preserve individual tax-character and source carryins.
+        by_line={}
+        for key,n in losses.items():
+            line=LOSS_MAP[items[key]["box"]]
+            by_line.setdefault(line,{})[key]=n
+        category_capacity=_loss_share(after_nd,{k:sum(v.values()) for k,v in by_line.items()})
+        allowed={}
+        for line,category in by_line.items():
+            allowed.update(_loss_share(category_capacity[line],category))
+        applied=nd_allowed|allowed
+        detail=[];lines={line:dict.fromkeys("abcde",0) for line in ("12","13")+ALL_LOSS_LINES}
+        for key,v in sorted(items.items()):
+            box=v["box"];line="12" if box=="18C" else LOSS_MAP[box]
+            a,b=v["current"],v["prior"];c=a+b;d=applied[key];e=c-d
+            for col,n in zip("abcde",(a,b,c,d,e)):lines[line][col]-=n
+            detail.append({"item_id":key,"worksheet_line":line,"box":box,"activity_id":v["activity_id"],
+                           "character_id":v["character_id"],"source_id":v["source_id"],
+                           "current":usd(a),"prior":usd(b),"basis_reduction":usd(d),"suspended":usd(e)})
+        lines["15s"]={c:sum(lines[k][c] for k in ALL_LOSS_LINES) for c in "abcde"}
+        final=after_nd-sum(allowed.values())
+        p1={"1":opening,"2":contribution,"3a":end,"3b":start,"3c":delta,"3d":0,"3e":max(0,delta),
+            **inc,"4o":sum(inc.values()),"5":0,"6":0,"7":before,"8a":-distribution,"8b":0,"8c":0,
+            "8d":-distribution,"9a":min(0,delta),"9b":0,"9c":min(0,delta),"10":-decreases,"11a":after,"11b":gain}
+        p2={"lines":{k:{c:usd(n) for c,n in v.items()} for k,v in lines.items()},
+            "14":usd(after_nd),"15t":usd(lines["15s"]["c"]),"16":usd(-sum(allowed.values())),
+            "17":"0.00","18":usd(final)}
+        out={"outside_basis_end":usd(final),"distribution_gain_candidate":usd(gain),
+             "basis_allowed_losses":usd(sum(allowed.values())),
+             "basis_suspended_losses":usd(sum(losses.values())-sum(allowed.values())),
+             "nondeductible_suspended_carryout":usd(sum(nd.values())-sum(nd_allowed.values())),
+             "guaranteed_payments_excluded_from_basis":usd(boxes["4c"]),
+             "qualified_dividends_subset":usd(boxes["6b"]),"loss_items":detail}
+        if final<0:raise WorkpaperError("Outside basis conservation failed.")
+    diags.extend([{"code":"1065.BASIS.LATER_LIMITS","severity":"critical",
+        "message":"At-risk, passive, excess business loss and item-specific rules remain; no tax posting."},
+        {"code":"1065.BASIS.REVIEW_ONLY","severity":"critical",
+        "message":"Ordinary linked cash-only worksheet, not capital account or final tax return."}])
+    return _base(q,h,BASIS_VERSION,BASIS_RESULT,controls,diags,matched) | {
+        "issuer_id":q["issuer_id"],"issuer_return_id":q["issuer_return_id"],"issuer_revision_id":q["issuer_revision_id"],
+        "issuer_input_digest":q["allocation_digest"],"linked_k1_candidates":dict(owner["box_candidates"]),
+        "part_i":None if p1 is None else {k:usd(v) for k,v in p1.items()},"part_ii":p2,"outputs":out}
+

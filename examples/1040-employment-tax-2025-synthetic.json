@@ -1,0 +1,60 @@
+{
+  "schema": "taxora/individual-workpaper-request/1",
+  "tax_year": 2025,
+  "workpaper": "employment-tax",
+  "records": {
+    "payroll": {
+      "schema": "taxora/reviewed-employment-tax/1",
+      "tax_year": 2025,
+      "client_id": "demo",
+      "revision_id": "r1",
+      "filing_status": "single",
+      "scope_reviewed": true,
+      "people": [
+        {
+          "owner_id": "p1",
+          "role": "taxpayer"
+        }
+      ],
+      "w2s": [
+        {
+          "document_id": "w1",
+          "owner_id": "p1",
+          "employer_id": "e1",
+          "box3": "170000",
+          "box7": "0",
+          "box4": "10540.00",
+          "box5": "170000",
+          "box6": "2465.00",
+          "reviewed": true
+        }
+      ],
+      "activities": [
+        {
+          "document_id": "c",
+          "owner_id": "p1",
+          "activity_id": "activity:c",
+          "source": "schedule_c_31",
+          "net_se_income": "50000",
+          "reviewed": true
+        }
+      ],
+      "controls": [
+        {
+          "owner_id": "p1",
+          "source_document_id": "control:p1",
+          "reviewed": true,
+          "ss_wages_tips": "170000.00",
+          "ss_withheld": "10540.00",
+          "medicare_wages": "170000.00",
+          "medicare_withheld": "2465.00",
+          "farm_income": "0.00",
+          "nonfarm_income": "50000.00"
+        }
+      ]
+    }
+  },
+  "trusted": {
+    "payroll": "b7d9f5655dd83f108b0154e9787068368f61f5808e7f6d28fe3cbe801bcc6bf8"
+  }
+}

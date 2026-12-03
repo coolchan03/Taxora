@@ -1,0 +1,361 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "owner-a",
+  "component_reconciled": true,
+  "controls": {
+    "1040.2a": {
+      "calculated": "500.00",
+      "difference": "0.00",
+      "linked_amount": "300.00",
+      "nonlinked_amount": "200.00",
+      "nonlinked_source_id": "nonlinked-2a",
+      "reviewed": "500.00"
+    },
+    "1040.2b": {
+      "calculated": "20600.00",
+      "difference": "0.00",
+      "linked_amount": "600.00",
+      "nonlinked_amount": "20000.00",
+      "nonlinked_source_id": "nonlinked-2b",
+      "reviewed": "20600.00"
+    },
+    "1040.3a": {
+      "calculated": "1000.00",
+      "difference": "0.00",
+      "linked_amount": "900.00",
+      "nonlinked_amount": "100.00",
+      "nonlinked_source_id": "nonlinked-3a",
+      "reviewed": "1000.00"
+    },
+    "1040.3b": {
+      "calculated": "1600.00",
+      "difference": "0.00",
+      "linked_amount": "1200.00",
+      "nonlinked_amount": "400.00",
+      "nonlinked_source_id": "nonlinked-3b",
+      "reviewed": "1600.00"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "K1.1040_REVIEW_ONLY",
+      "message": "Reviewed portfolio and scoped ordinary loss/NOL income only; other K-1 treatment, return calculations and filing remain required.",
+      "severity": "critical"
+    }
+  ],
+  "filing_status": "single",
+  "income_result": {
+    "1040_line_candidates": {
+      "10": "0.00",
+      "11a": "26050.00",
+      "11b": "26050.00",
+      "1z": "0.00",
+      "2a": "500.00",
+      "2b": "20600.00",
+      "3a": "1000.00",
+      "3b": "1600.00",
+      "4a": "0.00",
+      "4b": "0.00",
+      "5a": "0.00",
+      "5b": "0.00",
+      "6a": "20000.00",
+      "6b": "3850.00",
+      "7a": "0.00",
+      "8": "0.00",
+      "9": "26050.00"
+    },
+    "can_efile": false,
+    "can_file": false,
+    "can_finalize": false,
+    "client_id": "owner-a",
+    "control_source_document_id": "income-control",
+    "diagnostics": [
+      {
+        "code": "INCOME.PARTIAL",
+        "message": "Reviewed income and AGI candidates only; no final return or eligibility admission.",
+        "severity": "error"
+      }
+    ],
+    "filing_status": "single",
+    "input_digests": {
+      "income": "6c400a0ec1ddcced0583c652529ada7840cb4da03dc415948f9dde1d8d018b7a",
+      "payroll": "38249eb74206686d47cd243c33c775e8831e8055e7e7d619f695a87437cb5c75",
+      "retirement": "b6972b5fa56a2816dc71e3283a7b5c16915c51aa11f9893fd3db8f18ad719c94",
+      "retirement_prior": "941729a9a9c134df8bea6fcbd40e8403f1c5ddb8179735e7c88c0cbb232da050"
+    },
+    "payroll": {
+      "1040.25c.additional_medicare_component": "0.00",
+      "schedule1.15": "0.00",
+      "schedule2.11": "0.00",
+      "schedule2.4": "0.00",
+      "schedule3.11": "0.00"
+    },
+    "retirement": {
+      "can_efile": false,
+      "can_file": false,
+      "can_finalize": false,
+      "client_id": "owner-a",
+      "diagnostics": [
+        {
+          "code": "RETIREMENT.PARTIAL",
+          "message": "Review retirement classification, QCD and distribution/additional-tax applicability separately; not a return.",
+          "severity": "error"
+        }
+      ],
+      "filing_status": "single",
+      "input_digests": {
+        "current": "b6972b5fa56a2816dc71e3283a7b5c16915c51aa11f9893fd3db8f18ad719c94",
+        "prior": "941729a9a9c134df8bea6fcbd40e8403f1c5ddb8179735e7c88c0cbb232da050"
+      },
+      "ira_by_person": {
+        "owner-a": {
+          "basis_available_for_2025_distributions": "0.00",
+          "basis_recovered": "0.00",
+          "ending_basis": "0.00",
+          "line_candidates": {},
+          "next_year_candidate": {
+            "basis": "0.00",
+            "reviewed": false,
+            "tax_year": 2026
+          },
+          "nondeductible_current": "0.00",
+          "opening_basis": "0.00",
+          "owner_id": "owner-a",
+          "part_i_required_candidate": false,
+          "part_ii_required_candidate": false,
+          "source_totals": {
+            "federal_withholding": "0.00",
+            "nondeductible_paid_2025": "0.00",
+            "nondeductible_paid_2026": "0.00",
+            "opening_basis": "0.00",
+            "pension_fully_taxable": "0.00",
+            "pension_rollover": "0.00",
+            "pension_simplified_gross": "0.00",
+            "roth_qualified": "0.00",
+            "traditional_cash": "0.00",
+            "traditional_conversion": "0.00",
+            "traditional_rollover": "0.00",
+            "year_end_value": "0.00"
+          },
+          "taxable_cash": "0.00",
+          "taxable_conversion": "0.00"
+        }
+      },
+      "pensions": {},
+      "people": {
+        "owner-a": "taxpayer"
+      },
+      "presentation": {
+        "4a_blank_if_fully_taxable": false,
+        "4c_rollover": false,
+        "5a_blank_if_fully_taxable": false,
+        "5c_rollover": false
+      },
+      "return_line_candidates": {
+        "1040.25b.retirement_component": "0.00",
+        "1040.4a": "0.00",
+        "1040.4b": "0.00",
+        "1040.5a": "0.00",
+        "1040.5b": "0.00"
+      },
+      "revision_id": "recipient-rev1",
+      "schema": "taxora/retirement-workpaper/1",
+      "source_trace": [
+        {
+          "owner_id": "owner-a",
+          "source_document_id": "opening:p1"
+        },
+        {
+          "owner_id": "owner-a",
+          "source_document_id": "retcontrol:p1"
+        }
+      ],
+      "sources": {
+        "1040": "https://www.irs.gov/instructions/i1040gi",
+        "575": "https://www.irs.gov/publications/p575",
+        "590b": "https://www.irs.gov/publications/p590b",
+        "8606": "https://www.irs.gov/pub/irs-prior/f8606--2025.pdf",
+        "instructions_8606": "https://www.irs.gov/instructions/i8606"
+      },
+      "tax_year": 2025,
+      "version": "2025.US.1040.retirement.1"
+    },
+    "revision_id": "recipient-rev1",
+    "schedule1_adjustment_candidates": {
+      "11": "0.00",
+      "12": "0.00",
+      "13": "0.00",
+      "14": "0.00",
+      "15": "0.00",
+      "16": "0.00",
+      "17": "0.00",
+      "18": "0.00",
+      "19a": "0.00",
+      "20": "0.00",
+      "21": "0.00",
+      "23": "0.00",
+      "25": "0.00",
+      "26": "0.00"
+    },
+    "schema": "taxora/income-workpaper/1",
+    "social_security": {
+      "line6d_apart_candidate": false,
+      "line_candidates": {
+        "1": "20000.00",
+        "10": "9000.00",
+        "11": "0.00",
+        "12": "7700.00",
+        "13": "3850.00",
+        "14": "3850.00",
+        "15": "0.00",
+        "16": "3850.00",
+        "17": "17000.00",
+        "18": "3850.00",
+        "2": "10000.00",
+        "3": "22200.00",
+        "4": "500.00",
+        "5": "32700.00",
+        "6": "0.00",
+        "7": "32700.00",
+        "8": "25000.00",
+        "9": "7700.00"
+      },
+      "nontaxable_benefits": "16150.00",
+      "provisional_income_unfloored": "32700.00",
+      "stopped_before_line18": false,
+      "taxable_benefits": "3850.00"
+    },
+    "source_trace": [
+      {
+        "amount": "0.00",
+        "line": "1z",
+        "source_document_id": "income:1z"
+      },
+      {
+        "amount": "500.00",
+        "line": "2a",
+        "source_document_id": "income:2a"
+      },
+      {
+        "amount": "20600.00",
+        "line": "2b",
+        "source_document_id": "income:2b"
+      },
+      {
+        "amount": "1000.00",
+        "line": "3a",
+        "source_document_id": "income:3a"
+      },
+      {
+        "amount": "1600.00",
+        "line": "3b",
+        "source_document_id": "income:3b"
+      },
+      {
+        "amount": "0.00",
+        "line": "7a",
+        "source_document_id": "income:7a"
+      },
+      {
+        "amount": "0.00",
+        "line": "8",
+        "source_document_id": "income:8"
+      },
+      {
+        "amount": "0.00",
+        "line": "11",
+        "source_document_id": "adjust:11"
+      },
+      {
+        "amount": "0.00",
+        "line": "12",
+        "source_document_id": "adjust:12"
+      },
+      {
+        "amount": "0.00",
+        "line": "13",
+        "source_document_id": "adjust:13"
+      },
+      {
+        "amount": "0.00",
+        "line": "14",
+        "source_document_id": "adjust:14"
+      },
+      {
+        "amount": "0.00",
+        "line": "16",
+        "source_document_id": "adjust:16"
+      },
+      {
+        "amount": "0.00",
+        "line": "17",
+        "source_document_id": "adjust:17"
+      },
+      {
+        "amount": "0.00",
+        "line": "18",
+        "source_document_id": "adjust:18"
+      },
+      {
+        "amount": "0.00",
+        "line": "19a",
+        "source_document_id": "adjust:19a"
+      },
+      {
+        "amount": "0.00",
+        "line": "20",
+        "source_document_id": "adjust:20"
+      },
+      {
+        "amount": "0.00",
+        "line": "21",
+        "source_document_id": "adjust:21"
+      },
+      {
+        "amount": "0.00",
+        "line": "23",
+        "source_document_id": "adjust:23"
+      },
+      {
+        "amount": "0.00",
+        "line": "25",
+        "source_document_id": "adjust:25"
+      }
+    ],
+    "sources": {
+      "1040": "https://www.irs.gov/instructions/i1040gi",
+      "915": "https://www.irs.gov/publications/p915",
+      "schedule1": "https://www.irs.gov/pub/irs-prior/f1040s1--2025.pdf"
+    },
+    "tax_year": 2025,
+    "version": "2025.US.1040.income.1",
+    "withholding_candidates": {
+      "1040.25b.retirement_and_ss_component": "0.00"
+    }
+  },
+  "income_workpaper_digest": "4ef6d27e0e1890fbc60591448b31d728792e6f0f14c3534627a326fb0488c92e",
+  "input_digest": "df21827a76b171cc93a2b533f0c306ab6804fbc1643f612ae90b45f17f0f8576",
+  "linked_k1_digest": "698b205c154875e19df797dff4b9e11d40255ddeaa2f2ce99964ef3adbd9e9cf",
+  "linked_source_count": 1,
+  "loss_nol_chain_digest": null,
+  "loss_nol_result": null,
+  "mode": "portfolio",
+  "return_id": "recipient-return",
+  "revision_id": "recipient-rev1",
+  "schedule1_components": null,
+  "schema": "taxora/linked-k1-income-workpaper/1",
+  "source_fingerprints": [
+    "95ed39d9d06b1b795fa96b3d7c18fd57a76655195fb01041bb8fea930af2a445"
+  ],
+  "sources": {
+    "1040": "https://www.irs.gov/instructions/i1040gi",
+    "172": "https://www.irs.gov/instructions/i172",
+    "461": "https://www.irs.gov/instructions/i461",
+    "partner": "https://www.irs.gov/instructions/i1065sk1",
+    "shareholder": "https://www.irs.gov/instructions/i1120ssk"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.K1.1040-income-link.1"
+}

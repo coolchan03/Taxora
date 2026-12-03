@@ -1,0 +1,292 @@
+{
+  "schema": "taxora/sales-itemized-and-standard-workpaper/1",
+  "tax_year": 2025,
+  "input_digests": {
+    "sales": "bce8fcc4cd3812d3705278fb66c58a8a06486ab782be7b280d1d712bf056b127",
+    "current": "522ca15fabb1c907dfce4ade033eef0b4f179c56c73caf25c147f037e282d8ee",
+    "prior": "6919cda5b0debfa2513c4b81d546c7ffd95ae0c0d9bebc66910cc3bb9af81d41",
+    "deductions": "1f1f004c201b5bf4b93cd3513a4a3e49aef2f65dfa6d3549dd28dd5355ff5e0a"
+  },
+  "sales_tax": {
+    "schema": "taxora/optional-sales-tax-workpaper/1",
+    "version": "2025.US.Schedule-A.sales-tax.1",
+    "tax_year": 2025,
+    "client_id": "c1",
+    "revision_id": "r1",
+    "workpaper_id": "sales:worksheet",
+    "filing_status": "single",
+    "agi": "100000.00",
+    "input_digest": "bce8fcc4cd3812d3705278fb66c58a8a06486ab782be7b280d1d712bf056b127",
+    "table_digest": "8ba0eaf517193d3842a4bf1ae76744fa670d5b36955efb44772407697b5ab891",
+    "source": "https://www.irs.gov/instructions/i1040sca",
+    "state": "TX",
+    "local_table": null,
+    "table_income": "100000.00",
+    "family_column": 1,
+    "income_band_index": 9,
+    "lines": {
+      "1": "931.00",
+      "2": "0.00",
+      "3": "2.000000",
+      "4": "6.2500",
+      "5": "0.320000",
+      "6": "297.92",
+      "7": "0.00",
+      "8": "1228.92"
+    },
+    "rate_periods": [
+      {
+        "source_document_id": "rate1",
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "days": 365,
+        "percent_units": 20000
+      }
+    ],
+    "income_sources": [],
+    "specified_item_sources": [],
+    "schedule_a_line5a_candidate": "1228.92",
+    "sales_tax_election_candidate": true,
+    "can_finalize": false,
+    "can_file": false,
+    "can_efile": false
+  },
+  "schedule_a": {
+    "schema": "taxora/schedule-a-workpaper/1",
+    "version": "2025.US.Schedule-A.reviewed.1",
+    "tax_year": 2025,
+    "client_id": "c1",
+    "revision_id": "r1",
+    "filing_status": "single",
+    "agi": "100000.00",
+    "magi": "100000.00",
+    "input_digests": {
+      "current": "522ca15fabb1c907dfce4ade033eef0b4f179c56c73caf25c147f037e282d8ee",
+      "prior": "6919cda5b0debfa2513c4b81d546c7ffd95ae0c0d9bebc66910cc3bb9af81d41"
+    },
+    "sources": {
+      "form": "https://www.irs.gov/pub/irs-prior/f1040sa--2025.pdf",
+      "instructions": "https://www.irs.gov/instructions/i1040sca",
+      "medical": "https://www.irs.gov/publications/p502",
+      "mortgage": "https://www.irs.gov/publications/p936",
+      "charity": "https://www.irs.gov/publications/p526"
+    },
+    "line_candidates": {
+      "1": "0.00",
+      "2": "100000.00",
+      "3": "7500.00",
+      "4": "0.00",
+      "5a": "1228.92",
+      "5b": "20000.00",
+      "5c": "0.00",
+      "5d": "21228.92",
+      "5e": "21228.92",
+      "6": "0.00",
+      "7": "21228.92",
+      "8a": "0.00",
+      "8b": "0.00",
+      "8c": "0.00",
+      "8e": "0.00",
+      "9": "0.00",
+      "10": "0.00",
+      "11": "0.00",
+      "12": "0.00",
+      "13": "0.00",
+      "14": "0.00",
+      "15": "0.00",
+      "16": "0.00",
+      "17": "21228.92"
+    },
+    "sales_tax_election": true,
+    "tax_election": "sales_table",
+    "alternative_tax_totals": {
+      "state_income": "0.00",
+      "sales_actual": "0.00",
+      "sales_table": "1228.92"
+    },
+    "salt": {
+      "threshold": "500000.00",
+      "excess_magi": "0.00",
+      "phaseout_before_mfs_split": "0.00",
+      "limit_before_mfs_split": "40000.00",
+      "effective_limit": "40000.00"
+    },
+    "mortgage": {
+      "average_balances": {
+        "grandfathered": "0.00",
+        "pre2017": "0.00",
+        "post2017": "0.00"
+      },
+      "payments_before_limit": {
+        "interest_1098": "0.00",
+        "interest_other": "0.00",
+        "points_1098": "0.00",
+        "points_other": "0.00"
+      },
+      "table1_lines": {
+        "1": "0.00",
+        "2": "0.00",
+        "3": "1000000.00",
+        "4": "1000000.00",
+        "5": "0.00",
+        "6": "0.00",
+        "7": "0.00",
+        "8": "750000.00",
+        "9": "750000.00",
+        "10": "0.00",
+        "11": "0.00",
+        "12": "0.00",
+        "13": "0.00",
+        "15": "0.00",
+        "16": "0.00"
+      },
+      "ratio": "1.000",
+      "deductible_points": "0.00",
+      "nondeductible_interest_points": "0.00",
+      "reviewed_loan_sources": [],
+      "table1_limitation_applies": false
+    },
+    "charity": {
+      "cash60_limit": "60000.00",
+      "current_allowed": "0.00",
+      "current_excess": "0.00",
+      "prior_allowed": "0.00",
+      "expired_after_2025_if_itemized": "0.00",
+      "detail": [],
+      "next_year_if_itemized_unreviewed": [],
+      "carryout_admission": "requires_review",
+      "continuity_requires_separate_review": true
+    },
+    "itemize": true,
+    "expense_trace": [
+      {
+        "item_id": "real_estate",
+        "source_document_id": "doc:real_estate",
+        "category": "real_estate",
+        "net": "20000.00"
+      },
+      {
+        "item_id": "sales_table",
+        "source_document_id": "sales:worksheet",
+        "category": "sales_table",
+        "net": "1228.92"
+      }
+    ],
+    "control_source_document_id": "independent:totals",
+    "return_line_candidate_if_itemized": "21228.92",
+    "diagnostics": [
+      {
+        "code": "SCHEDULE_A.PARTIAL",
+        "severity": "error",
+        "message": "Reviewed Schedule A arithmetic only; classification and filing require review."
+      }
+    ],
+    "can_finalize": false,
+    "can_file": false,
+    "can_efile": false,
+    "line18_election_candidate": false
+  },
+  "deductions": {
+    "schema": "taxora/1040-deductions-workpaper/1",
+    "version": "2025.US.1040.deductions.1",
+    "tax_year": 2025,
+    "client_id": "c1",
+    "revision_id": "r1",
+    "input_digest": "1f1f004c201b5bf4b93cd3513a4a3e49aef2f65dfa6d3549dd28dd5355ff5e0a",
+    "sources": [
+      "https://www.irs.gov/instructions/i1040gi#en_US_2025_publink1000256286",
+      "https://www.irs.gov/pub/irs-prior/f1040s1a--2025.pdf"
+    ],
+    "standard": {
+      "regular": "15750.00",
+      "basic_after_dependent_limit": "15750.00",
+      "additional_box_count": 0,
+      "additional": "0.00",
+      "standard_allowed": "15750.00",
+      "itemized_allowed": "21228.92",
+      "selected_method": "itemized",
+      "selected": "21228.92"
+    },
+    "schedule1a": {
+      "line_candidates": {
+        "1": "100000.00",
+        "2a": "0.00",
+        "2b": "0.00",
+        "2c": "0.00",
+        "2d": "0.00",
+        "2e": "0.00",
+        "3": "100000.00",
+        "4a": "0.00",
+        "4b": "0.00",
+        "4c": "0.00",
+        "5": "0.00",
+        "6": "0.00",
+        "7": "0.00",
+        "8": "100000.00",
+        "9": "150000.00",
+        "10": "-50000.00",
+        "12": "0.00",
+        "13": "0.00",
+        "14a": "0.00",
+        "14b": "0.00",
+        "14c": "0.00",
+        "15": "0.00",
+        "16": "100000.00",
+        "17": "150000.00",
+        "18": "-50000.00",
+        "20": "0.00",
+        "21": "0.00",
+        "23": "0.00",
+        "24": "0.00",
+        "25": "100000.00",
+        "26": "100000.00",
+        "27": "0.00",
+        "29": "0.00",
+        "30": "0.00",
+        "31": "100000.00",
+        "32": "75000.00",
+        "33": "25000.00",
+        "34": "1500.00",
+        "35": "4500.00",
+        "36a": "0.00",
+        "36b": "0.00",
+        "37": "0.00",
+        "38": "0.00",
+        "11": 0,
+        "19": 0,
+        "28": 0
+      },
+      "vehicles": [],
+      "source_records": [],
+      "part_applicability": {
+        "II": false,
+        "III": false,
+        "IV": false,
+        "V": false
+      }
+    },
+    "return_line_candidates": {
+      "1040.12e": "21228.92",
+      "1040.13b": "0.00"
+    },
+    "income_before_qbi_unfloored": "78771.08",
+    "diagnostics": [
+      {
+        "code": "DEDUCTIONS.PARTIAL",
+        "severity": "error",
+        "message": "Reviewed standard and Schedule 1-A arithmetic only; Schedule A, QBI, AGI, source eligibility and filing require separate workpapers."
+      }
+    ],
+    "can_finalize": false,
+    "can_file": false,
+    "can_efile": false
+  },
+  "return_line_candidates": {
+    "1040.12e": "21228.92",
+    "1040.13b": "0.00"
+  },
+  "income_before_qbi_unfloored": "78771.08",
+  "can_finalize": false,
+  "can_file": false,
+  "can_efile": false
+}

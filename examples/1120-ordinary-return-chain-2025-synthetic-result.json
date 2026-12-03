@@ -1,0 +1,892 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "synthetic-corp",
+  "component_reconciled": true,
+  "diagnostics": [
+    {
+      "code": "CORP.RETURN.REVIEW",
+      "input_path": "corporate",
+      "message": "Partial ordinary return only; reconciliation, complete tax, payments, supporting forms, and admission remain required",
+      "severity": "critical"
+    },
+    {
+      "code": "1120.SETTLEMENT.REVIEW",
+      "message": "Review complete credit, tax, payment, penalty, attachment and return eligibility; filing disabled.",
+      "severity": "critical"
+    },
+    {
+      "code": "1120.RETURN_INCOMPLETE",
+      "field": "1120",
+      "message": "Partial reconciliation only; full return, attachment and review gates unavailable.",
+      "severity": "critical"
+    }
+  ],
+  "difference_totals": {
+    "permanent": "352.80",
+    "temporary": "-6952.80",
+    "unclassified": "0.00"
+  },
+  "input_digest": "350d4cf64b2d6a098ac368d0aacb8c8359827812a099c45baa751aba062b92c0",
+  "input_digests": {
+    "current": "d2d05f72733ce32b5e7763b868243a875c9584193b042488e7f25ecee41ef6a5",
+    "prior_charity": "9db4edd3469445053c19cd8c74f11b09a4b2e577d06f68f7281c13ddb54cdad3",
+    "prior_interest": "0ba03f372368092ae189230c244cd85b99cd45e023b39237a8624b7ae250c254",
+    "prior_nol": "f7d479db85e0f002f8b1d04220eca6f9d70c5707ef1505b6ec5f9670d510b3a9",
+    "receipts": "4a5a31ef78f58f428985640ca1adab80c45bdd534bf38ca4b0e21dd6b345c665",
+    "reconciliation": "b6210f926210322c39d2f818f51e4bcb8853708091f4bcc148665a45d209555c",
+    "settlement": "097ba3cbf5e7424ed49e76d32795fdb63bbb35f060153a9c739ace9bc4203687"
+  },
+  "m2_itemization_required": [],
+  "ordinary": {
+    "can_efile": false,
+    "can_finalize": false,
+    "diagnostics": [
+      {
+        "code": "CORP.RETURN.REVIEW",
+        "input_path": "corporate",
+        "message": "Partial ordinary return only; reconciliation, complete tax, payments, supporting forms, and admission remain required",
+        "severity": "critical"
+      }
+    ],
+    "node": "1120.ordinary_reviewed_chain",
+    "outputs": {
+      "carryout_candidates": {
+        "charity": {
+          "client_id": "synthetic-corp",
+          "reviewed": false,
+          "schema": "taxora/reviewed-corporate-charity-carryout/1",
+          "source_revision_id": "rev-2025",
+          "tax_year": 2025,
+          "vintages": []
+        },
+        "interest": {
+          "client_id": "synthetic-corp",
+          "reviewed": false,
+          "schema": "taxora/reviewed-corporate-interest-carryout/1",
+          "source_revision_id": "rev-2025",
+          "tax_year": 2025,
+          "vintages": [
+            {
+              "amount": "10000.00",
+              "origin_year": 2024,
+              "reviewed": false,
+              "source_document_id": "year-2024-workpaper"
+            },
+            {
+              "amount": "3400.00",
+              "origin_year": 2025,
+              "reviewed": false,
+              "source_document_id": "reviewed-2025"
+            }
+          ]
+        },
+        "nol": {
+          "client_id": "synthetic-corp",
+          "reviewed": false,
+          "schema": "taxora/reviewed-nol-carryout/1",
+          "source_revision_id": "rev-2025",
+          "tax_year": 2025,
+          "taxpayer_kind": "c_corporation",
+          "vintages": [
+            {
+              "amount": "3280.00",
+              "origin_year": 2021,
+              "reviewed": false,
+              "source_document_id": "year-2021-workpaper"
+            }
+          ]
+        }
+      },
+      "charity": {
+        "carryout": "0.00",
+        "charitable_limit": "3840.00",
+        "current_used": "0.00",
+        "expired": "0.00",
+        "expired_by_year": {},
+        "form1120_line19_candidate": "0.00",
+        "next_year_candidate": {
+          "client_id": "synthetic-corp",
+          "reviewed": false,
+          "schema": "taxora/reviewed-corporate-charity-carryout/1",
+          "source_revision_id": "rev-2025",
+          "tax_year": 2025,
+          "vintages": []
+        },
+        "prior_used_by_year": {},
+        "remaining_vintages": [],
+        "taxable_after_charity_before_nol": "38400.00"
+      },
+      "interest": {
+        "adjusted_taxable_income": "72000.00",
+        "carryout": "13400.00",
+        "current_used": "26600.00",
+        "deductible_interest": "26600.00",
+        "disallowed_interest": "13400.00",
+        "expired": "0.00",
+        "expired_by_year": {},
+        "form1120_line18_candidate": "26600.00",
+        "form8990_lines": {
+          "1": "30000.00",
+          "10": "0.00",
+          "11": "12000.00",
+          "12": "0.00",
+          "13": "0.00",
+          "14": "0.00",
+          "15": "0.00",
+          "16": "77000.00",
+          "17": "0.00",
+          "18": "5000.00",
+          "19": "0.00",
+          "2": "10000.00",
+          "20": "0.00",
+          "21": "-5000.00",
+          "22": "72000.00",
+          "23": "5000.00",
+          "24": "0.00",
+          "25": "5000.00",
+          "26": "21600.00",
+          "27": "5000.00",
+          "28": "0.00",
+          "29": "26600.00",
+          "3": "0.00",
+          "30": "26600.00",
+          "31": "13400.00",
+          "4": "0.00",
+          "5": "40000.00",
+          "6": "0.00",
+          "7": "0.00",
+          "8": "40000.00",
+          "9": "25000.00"
+        },
+        "form8990_required_candidate": true,
+        "income_after_interest_before_nol": "38400.00",
+        "interest_limit_if_subject": "26600.00",
+        "next_year_candidate": {
+          "client_id": "synthetic-corp",
+          "reviewed": false,
+          "schema": "taxora/reviewed-corporate-interest-carryout/1",
+          "source_revision_id": "rev-2025",
+          "tax_year": 2025,
+          "vintages": [
+            {
+              "amount": "10000.00",
+              "origin_year": 2024,
+              "reviewed": false,
+              "source_document_id": "year-2024-workpaper"
+            },
+            {
+              "amount": "3400.00",
+              "origin_year": 2025,
+              "reviewed": false,
+              "source_document_id": "reviewed-2025"
+            }
+          ]
+        },
+        "prior_used_by_year": {
+          "2024": "0.00"
+        },
+        "raw_ati": "72000.00",
+        "remaining_vintages": [
+          {
+            "amount": "10000.00",
+            "origin_year": 2024,
+            "reviewed": false,
+            "source_document_id": "year-2024-workpaper"
+          },
+          {
+            "amount": "3400.00",
+            "origin_year": 2025,
+            "reviewed": false,
+            "source_document_id": "reviewed-2025"
+          }
+        ],
+        "small_business_exempt_candidate": false
+      },
+      "nol": {
+        "deduction_line_candidate": "1120 line 29a",
+        "post2017_limit": "6720.00",
+        "post2017_remaining": "3280.00",
+        "post2017_used": "6720.00",
+        "pre2018_remaining": "0.00",
+        "pre2018_used": "30000.00",
+        "remaining_taxable_income": "1680.00",
+        "remaining_vintages": [
+          {
+            "amount": "3280.00",
+            "origin_year": 2021,
+            "reviewed": false,
+            "source_document_id": "year-2021-workpaper"
+          }
+        ],
+        "taxable_after_nol_unfloored": "1680.00",
+        "taxpayer_kind": "c_corporation",
+        "total_carryout_from_prior_years": "3280.00",
+        "total_nol_deduction": "36720.00",
+        "used_by_vintage": {
+          "2016": "30000.00",
+          "2021": "6720.00"
+        }
+      },
+      "page1_line_candidates": {
+        "10": "0.00",
+        "11": "150000.00",
+        "12": "20000.00",
+        "13": "30000.00",
+        "14": "4000.00",
+        "15": "0.00",
+        "16": "6000.00",
+        "17": "5000.00",
+        "18": "26600.00",
+        "19": "0.00",
+        "1a": "200000.00",
+        "1b": "5000.00",
+        "1c": "195000.00",
+        "2": "50000.00",
+        "20": "10000.00",
+        "21": "0.00",
+        "22": "2000.00",
+        "23": "1000.00",
+        "24": "1000.00",
+        "25": "0.00",
+        "26": "6000.00",
+        "27": "111600.00",
+        "28": "38400.00",
+        "29a": "36720.00",
+        "29b": "0.00",
+        "29c": "36720.00",
+        "3": "145000.00",
+        "30": "1680.00",
+        "4": "0.00",
+        "5": "5000.00",
+        "6": "0.00",
+        "7": "0.00",
+        "8": "0.00",
+        "9": "0.00"
+      },
+      "required_support_candidates": [
+        "1125-A",
+        "4562",
+        "line26-statement",
+        "8990",
+        "NOL-deduction-computation",
+        "Schedule-K-item12-review"
+      ],
+      "schedule_j_line1a_candidate": "352.80",
+      "schedule_k_item12_candidate": "40000.00"
+    },
+    "schema": "taxora/offline-node/1",
+    "scope": "partial_review_only",
+    "tax_year": 2025,
+    "trace": {
+      "authority": "https://www.irs.gov/instructions/i1120",
+      "inputs": {
+        "current": {
+          "client_id": "synthetic-corp",
+          "controls": {
+            "charity_carryin": "0",
+            "current_nol": "0",
+            "income_before_interest_charity_nol": "65000",
+            "income_before_nol": "38400",
+            "interest_carryin": "10000",
+            "modified_income_before_nol": "38400",
+            "nol_carryin": "40000",
+            "tentative_nol_deduction": "25000",
+            "tentative_taxable_income": "0"
+          },
+          "current_cash_contributions": "0",
+          "current_floor_plan_interest": "0",
+          "current_nonfloor_interest": "30000",
+          "floor_plan_depreciation_reviewed": true,
+          "page1": {
+            "advertising": "2000",
+            "amortization_in_other_deductions": "2000",
+            "bad_debts": "0",
+            "business_interest_income": "5000",
+            "cogs": "50000",
+            "depletion": "0",
+            "depreciation": "10000",
+            "employee_benefits": "1000",
+            "gross_receipts": "200000",
+            "officer_compensation": "20000",
+            "other_deductions": "6000",
+            "other_income": "0",
+            "pension": "1000",
+            "rents": "6000",
+            "repairs": "4000",
+            "returns_allowances": "5000",
+            "taxes_and_licenses": "5000",
+            "wages": "30000"
+          },
+          "schema": "taxora/reviewed-1120-ordinary/1",
+          "scope_reviewed": true,
+          "source_document_id": "reviewed-2025",
+          "source_revision_id": "rev-2025",
+          "tax_year": 2025
+        },
+        "receipt_digest": "4d93c18d7295980506311df2773a6cc51a24e06b9241a8d748713553c5c34404",
+        "trusted_records": {
+          "current": "d2d05f72733ce32b5e7763b868243a875c9584193b042488e7f25ecee41ef6a5",
+          "prior_charity": "9db4edd3469445053c19cd8c74f11b09a4b2e577d06f68f7281c13ddb54cdad3",
+          "prior_interest": "0ba03f372368092ae189230c244cd85b99cd45e023b39237a8624b7ae250c254",
+          "prior_nol": "f7d479db85e0f002f8b1d04220eca6f9d70c5707ef1505b6ec5f9670d510b3a9",
+          "receipts": "4a5a31ef78f58f428985640ca1adab80c45bdd534bf38ca4b0e21dd6b345c665"
+        }
+      },
+      "review_bindings": {
+        "charity_digest": "22edff6f6fd1e9ce8794ca6d0e99ee92ee9e5ec5cc896123096144a7e2f749b1",
+        "charity_opening": {
+          "prior_digest": "9db4edd3469445053c19cd8c74f11b09a4b2e577d06f68f7281c13ddb54cdad3",
+          "prior_revision_id": "rev-2024"
+        },
+        "interest_digest": "16111a573dad5721150b6e3f0a07c584c9b5727308c62909743b816aae7d3f14",
+        "interest_opening": {
+          "prior_digest": "0ba03f372368092ae189230c244cd85b99cd45e023b39237a8624b7ae250c254",
+          "prior_revision_id": "rev-2024"
+        },
+        "nol_carryout_digest": "0b69c457a9fece25245e47cde52ede611e961349ace157e7f23c1e070e0fd5bf",
+        "nol_digest": "2cae6f7f51f1bcdabd58bdb52a277a31618d4c37565d11bb319b80071529f257",
+        "original_sources": {
+          "current": "d2d05f72733ce32b5e7763b868243a875c9584193b042488e7f25ecee41ef6a5",
+          "prior_charity": "9db4edd3469445053c19cd8c74f11b09a4b2e577d06f68f7281c13ddb54cdad3",
+          "prior_interest": "0ba03f372368092ae189230c244cd85b99cd45e023b39237a8624b7ae250c254",
+          "prior_nol": "f7d479db85e0f002f8b1d04220eca6f9d70c5707ef1505b6ec5f9670d510b3a9",
+          "receipts": "4a5a31ef78f58f428985640ca1adab80c45bdd534bf38ca4b0e21dd6b345c665"
+        }
+      }
+    }
+  },
+  "page1_line_candidates": {
+    "10": "0.00",
+    "11": "150000.00",
+    "12": "20000.00",
+    "13": "30000.00",
+    "14": "4000.00",
+    "15": "0.00",
+    "16": "6000.00",
+    "17": "5000.00",
+    "18": "26600.00",
+    "19": "0.00",
+    "1a": "200000.00",
+    "1b": "5000.00",
+    "1c": "195000.00",
+    "2": "50000.00",
+    "20": "10000.00",
+    "21": "0.00",
+    "22": "2000.00",
+    "23": "1000.00",
+    "24": "1000.00",
+    "25": "0.00",
+    "26": "6000.00",
+    "27": "111600.00",
+    "28": "38400.00",
+    "29a": "36720.00",
+    "29b": "0.00",
+    "29c": "36720.00",
+    "3": "145000.00",
+    "30": "1680.00",
+    "31": "352.80",
+    "32": "0.00",
+    "33": "500.00",
+    "34": "0.00",
+    "35": "0.00",
+    "36": "147.20",
+    "37a": "100.00",
+    "37b": "47.20",
+    "4": "0.00",
+    "5": "5000.00",
+    "6": "0.00",
+    "7": "0.00",
+    "8": "0.00",
+    "9": "0.00"
+  },
+  "reconciliation": {
+    "can_efile": false,
+    "can_file": false,
+    "can_finalize": false,
+    "client_id": "synthetic-corp",
+    "component_reconciled": true,
+    "diagnostics": [
+      {
+        "code": "1120.RETURN_INCOMPLETE",
+        "field": "1120",
+        "message": "Partial reconciliation only; full return, attachment and review gates unavailable.",
+        "severity": "critical"
+      }
+    ],
+    "difference_totals": {
+      "permanent": "352.80",
+      "temporary": "-6952.80",
+      "unclassified": "0.00"
+    },
+    "form": "1120",
+    "input_digest": "b6210f926210322c39d2f818f51e4bcb8853708091f4bcc148665a45d209555c",
+    "jurisdiction": "US",
+    "m2_itemization_required": [],
+    "m2_source_evidence": {
+      "1": [
+        "book-25"
+      ],
+      "2": [
+        "book-income"
+      ],
+      "3": [],
+      "5a": [
+        {
+          "allocation_id": "cash-distribution",
+          "amount": "5000.00",
+          "source_ref": "cash-distribution-doc"
+        }
+      ],
+      "5b": [],
+      "5c": [],
+      "6": [],
+      "closing_control": [
+        "book-25"
+      ]
+    },
+    "required_l_statements": [],
+    "return_id": "synthetic-return",
+    "revision_id": "rev-2025",
+    "schedule_l": {
+      "closing": {
+        "1": "130000.00",
+        "10a": "0.00",
+        "10b": "0.00",
+        "11a": "0.00",
+        "11b": "0.00",
+        "12": "0.00",
+        "13a": "0.00",
+        "13b": "0.00",
+        "14": "0.00",
+        "15": "130000.00",
+        "16": "10000.00",
+        "17": "0.00",
+        "18": "0.00",
+        "19": "0.00",
+        "20": "0.00",
+        "21": "0.00",
+        "22": "10000.00",
+        "22a": "0.00",
+        "22b": "10000.00",
+        "23": "0.00",
+        "24": "0.00",
+        "25": "110000.00",
+        "26": "0.00",
+        "27": "0.00",
+        "28": "130000.00",
+        "2a": "0.00",
+        "2b": "0.00",
+        "3": "0.00",
+        "4": "0.00",
+        "5": "0.00",
+        "6": "0.00",
+        "7": "0.00",
+        "8": "0.00",
+        "9": "0.00",
+        "net_10": "0.00",
+        "net_11": "0.00",
+        "net_13": "0.00",
+        "net_2": "0.00"
+      },
+      "opening": {
+        "1": "100000.00",
+        "10a": "0.00",
+        "10b": "0.00",
+        "11a": "0.00",
+        "11b": "0.00",
+        "12": "0.00",
+        "13a": "0.00",
+        "13b": "0.00",
+        "14": "0.00",
+        "15": "100000.00",
+        "16": "20000.00",
+        "17": "0.00",
+        "18": "0.00",
+        "19": "0.00",
+        "20": "0.00",
+        "21": "0.00",
+        "22": "10000.00",
+        "22a": "0.00",
+        "22b": "10000.00",
+        "23": "0.00",
+        "24": "0.00",
+        "25": "70000.00",
+        "26": "0.00",
+        "27": "0.00",
+        "28": "100000.00",
+        "2a": "0.00",
+        "2b": "0.00",
+        "3": "0.00",
+        "4": "0.00",
+        "5": "0.00",
+        "6": "0.00",
+        "7": "0.00",
+        "8": "0.00",
+        "9": "0.00",
+        "net_10": "0.00",
+        "net_11": "0.00",
+        "net_13": "0.00",
+        "net_2": "0.00"
+      }
+    },
+    "schedule_m1": {
+      "1": "45000.00",
+      "10": "38400.00",
+      "2": "352.80",
+      "3": "0.00",
+      "4": "0.00",
+      "5": "0.00",
+      "5a": "0.00",
+      "5b": "0.00",
+      "5c": "0.00",
+      "5other": "0.00",
+      "6": "45352.80",
+      "7": "0.00",
+      "7interest": "0.00",
+      "7other": "0.00",
+      "8": "6952.80",
+      "8a": "0.00",
+      "8b": "0.00",
+      "8other": "6952.80",
+      "9": "6952.80"
+    },
+    "schedule_m2": {
+      "1": "70000.00",
+      "2": "45000.00",
+      "3": "0.00",
+      "4": "115000.00",
+      "5a": "5000.00",
+      "5b": "0.00",
+      "5c": "0.00",
+      "6": "0.00",
+      "7": "5000.00",
+      "8": "110000.00"
+    },
+    "schema": "taxora/corporate-reconciliation-workpaper/1",
+    "sources": {
+      "form": "https://www.irs.gov/pub/irs-prior/f1120--2025.pdf#page=6",
+      "instructions": "https://www.irs.gov/instructions/i1120"
+    },
+    "tax_year": 2025,
+    "version": "2025.US.1120.book-reconciliation.1"
+  },
+  "required_l_statements": [],
+  "required_support_candidates": [
+    "1125-A",
+    "4562",
+    "line26-statement",
+    "8990",
+    "NOL-deduction-computation",
+    "Schedule-K-item12-review"
+  ],
+  "return_id": "synthetic-return",
+  "revision_id": "rev-2025",
+  "schedule_j_line_candidates": {
+    "10": "0.00",
+    "11a": "352.80",
+    "11b": "0.00",
+    "11c": "0.00",
+    "12": "352.80",
+    "13": "0.00",
+    "14": "500.00",
+    "15": "0.00",
+    "17": "0.00",
+    "18": "0.00",
+    "19": "500.00",
+    "1a": "352.80",
+    "1b": "0.00",
+    "1c": "0.00",
+    "1d": "0.00",
+    "1e": "0.00",
+    "1f": "0.00",
+    "1g": "0.00",
+    "1z": "0.00",
+    "2": "352.80",
+    "20a": "0.00",
+    "20b": "0.00",
+    "20c": "0.00",
+    "20z": "0.00",
+    "21": "0.00",
+    "22a": "0.00",
+    "22b": "0.00",
+    "23": "500.00",
+    "3": "0.00",
+    "4": "352.80",
+    "5a": "0.00",
+    "5b": "0.00",
+    "5c": "0.00",
+    "5d": "0.00",
+    "5e": "0.00",
+    "5f": "0.00",
+    "6": "0.00",
+    "7": "352.80",
+    "8": "0.00",
+    "9a": "0.00",
+    "9b": "0.00",
+    "9c": "0.00",
+    "9d": "0.00",
+    "9e": "0.00",
+    "9f": "0.00",
+    "9g": "0.00",
+    "9z": "0.00"
+  },
+  "schedule_l": {
+    "closing": {
+      "1": "130000.00",
+      "10a": "0.00",
+      "10b": "0.00",
+      "11a": "0.00",
+      "11b": "0.00",
+      "12": "0.00",
+      "13a": "0.00",
+      "13b": "0.00",
+      "14": "0.00",
+      "15": "130000.00",
+      "16": "10000.00",
+      "17": "0.00",
+      "18": "0.00",
+      "19": "0.00",
+      "20": "0.00",
+      "21": "0.00",
+      "22": "10000.00",
+      "22a": "0.00",
+      "22b": "10000.00",
+      "23": "0.00",
+      "24": "0.00",
+      "25": "110000.00",
+      "26": "0.00",
+      "27": "0.00",
+      "28": "130000.00",
+      "2a": "0.00",
+      "2b": "0.00",
+      "3": "0.00",
+      "4": "0.00",
+      "5": "0.00",
+      "6": "0.00",
+      "7": "0.00",
+      "8": "0.00",
+      "9": "0.00",
+      "net_10": "0.00",
+      "net_11": "0.00",
+      "net_13": "0.00",
+      "net_2": "0.00"
+    },
+    "opening": {
+      "1": "100000.00",
+      "10a": "0.00",
+      "10b": "0.00",
+      "11a": "0.00",
+      "11b": "0.00",
+      "12": "0.00",
+      "13a": "0.00",
+      "13b": "0.00",
+      "14": "0.00",
+      "15": "100000.00",
+      "16": "20000.00",
+      "17": "0.00",
+      "18": "0.00",
+      "19": "0.00",
+      "20": "0.00",
+      "21": "0.00",
+      "22": "10000.00",
+      "22a": "0.00",
+      "22b": "10000.00",
+      "23": "0.00",
+      "24": "0.00",
+      "25": "70000.00",
+      "26": "0.00",
+      "27": "0.00",
+      "28": "100000.00",
+      "2a": "0.00",
+      "2b": "0.00",
+      "3": "0.00",
+      "4": "0.00",
+      "5": "0.00",
+      "6": "0.00",
+      "7": "0.00",
+      "8": "0.00",
+      "9": "0.00",
+      "net_10": "0.00",
+      "net_11": "0.00",
+      "net_13": "0.00",
+      "net_2": "0.00"
+    }
+  },
+  "schedule_m1": {
+    "1": "45000.00",
+    "10": "38400.00",
+    "2": "352.80",
+    "3": "0.00",
+    "4": "0.00",
+    "5": "0.00",
+    "5a": "0.00",
+    "5b": "0.00",
+    "5c": "0.00",
+    "5other": "0.00",
+    "6": "45352.80",
+    "7": "0.00",
+    "7interest": "0.00",
+    "7other": "0.00",
+    "8": "6952.80",
+    "8a": "0.00",
+    "8b": "0.00",
+    "8other": "6952.80",
+    "9": "6952.80"
+  },
+  "schedule_m2": {
+    "1": "70000.00",
+    "2": "45000.00",
+    "3": "0.00",
+    "4": "115000.00",
+    "5a": "5000.00",
+    "5b": "0.00",
+    "5c": "0.00",
+    "6": "0.00",
+    "7": "5000.00",
+    "8": "110000.00"
+  },
+  "schema": "taxora/corporate-return-chain-workpaper/1",
+  "settlement": {
+    "can_efile": false,
+    "can_file": false,
+    "can_finalize": false,
+    "client_id": "synthetic-corp",
+    "diagnostics": [
+      {
+        "code": "1120.SETTLEMENT.REVIEW",
+        "message": "Review complete credit, tax, payment, penalty, attachment and return eligibility; filing disabled.",
+        "severity": "critical"
+      }
+    ],
+    "form2220_attached_candidate": false,
+    "input_digest": "097ba3cbf5e7424ed49e76d32795fdb63bbb35f060153a9c739ace9bc4203687",
+    "ordinary_digest": "e5e8750e779a1509c750e76ecb6a5939ae8aa02b2fd5e0dfaeeffbb0498cc87f",
+    "page1_line_candidates": {
+      "31": "352.80",
+      "32": "0.00",
+      "33": "500.00",
+      "34": "0.00",
+      "35": "0.00",
+      "36": "147.20",
+      "37a": "100.00",
+      "37b": "47.20"
+    },
+    "penalty_uncomputed": false,
+    "required_support_candidates": [],
+    "return_id": "synthetic-return",
+    "schedule_j_line_candidates": {
+      "10": "0.00",
+      "11a": "352.80",
+      "11b": "0.00",
+      "11c": "0.00",
+      "12": "352.80",
+      "13": "0.00",
+      "14": "500.00",
+      "15": "0.00",
+      "17": "0.00",
+      "18": "0.00",
+      "19": "500.00",
+      "1a": "352.80",
+      "1b": "0.00",
+      "1c": "0.00",
+      "1d": "0.00",
+      "1e": "0.00",
+      "1f": "0.00",
+      "1g": "0.00",
+      "1z": "0.00",
+      "2": "352.80",
+      "20a": "0.00",
+      "20b": "0.00",
+      "20c": "0.00",
+      "20z": "0.00",
+      "21": "0.00",
+      "22a": "0.00",
+      "22b": "0.00",
+      "23": "500.00",
+      "3": "0.00",
+      "4": "352.80",
+      "5a": "0.00",
+      "5b": "0.00",
+      "5c": "0.00",
+      "5d": "0.00",
+      "5e": "0.00",
+      "5f": "0.00",
+      "6": "0.00",
+      "7": "352.80",
+      "8": "0.00",
+      "9a": "0.00",
+      "9b": "0.00",
+      "9c": "0.00",
+      "9d": "0.00",
+      "9e": "0.00",
+      "9f": "0.00",
+      "9g": "0.00",
+      "9z": "0.00"
+    },
+    "schema": "taxora/1120-settlement-workpaper/1",
+    "source_evidence": {
+      "13": [
+        {
+          "amount": "0.00",
+          "control_source_document_id": "control-prior_overpayment"
+        }
+      ],
+      "14": [
+        {
+          "allocation_id": "estimated_payments-allocation",
+          "amount": "500.00",
+          "source_document_id": "estimated_payments-doc"
+        },
+        {
+          "amount": "500.00",
+          "control_source_document_id": "control-estimated_payments"
+        }
+      ],
+      "15": [
+        {
+          "amount": "0.00",
+          "control_source_document_id": "control-quick_refund"
+        }
+      ],
+      "17": [
+        {
+          "amount": "0.00",
+          "control_source_document_id": "control-extension_payment"
+        }
+      ],
+      "18": [
+        {
+          "amount": "0.00",
+          "control_source_document_id": "control-backup_withholding"
+        }
+      ],
+      "20b": [
+        {
+          "amount": "0.00",
+          "control_source_document_id": "control-allowed_fuel_credit"
+        }
+      ],
+      "5c": [
+        {
+          "amount": "0.00",
+          "control_source_document_id": "control-allowed_general_business_credit"
+        }
+      ]
+    },
+    "source_revision_id": "rev-2025",
+    "sources": {
+      "form": "https://www.irs.gov/pub/irs-prior/f1120--2025.pdf",
+      "instructions": "https://www.irs.gov/instructions/i1120"
+    },
+    "tax_year": 2025,
+    "version": "2025.US.1120.settlement.1"
+  },
+  "sources": {
+    "form": "https://www.irs.gov/pub/irs-prior/f1120--2025.pdf",
+    "instructions": "https://www.irs.gov/instructions/i1120"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.1120.ordinary-return-chain.1"
+}

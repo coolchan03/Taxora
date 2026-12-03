@@ -1,0 +1,526 @@
+{
+  "schema": "taxora/individual-workpaper-request/1",
+  "tax_year": 2025,
+  "workpaper": "child-credits-settlement",
+  "records": {
+    "credits": {
+      "schema": "taxora/reviewed-child-credits/1",
+      "tax_year": 2025,
+      "client_id": "demo",
+      "revision_id": "r1",
+      "source_document_id": "credits:review",
+      "filing_status": "hoh",
+      "scope_reviewed": true,
+      "ordinary_earned_income_reviewed": true,
+      "no_worksheet_b_or_disallowance_reviewed": true,
+      "agi": "30000",
+      "magi": "30000",
+      "filers": [
+        {
+          "owner_id": "p1",
+          "role": "taxpayer",
+          "tin_status": "valid_ssn",
+          "reviewed": true
+        }
+      ],
+      "dependents": [
+        {
+          "dependent_id": "child",
+          "source_document_id": "dep:child",
+          "claim": "ctc",
+          "age_at_year_end": 10,
+          "domestic_eligible": true,
+          "qualifying_child_reviewed": true,
+          "tin_status": "valid_ssn",
+          "reviewed": true
+        }
+      ],
+      "line18_tax": "638",
+      "priority_credits": "0",
+      "earned_income": "30000",
+      "social_medicare_withheld": "2295",
+      "half_se_tax": "0",
+      "eitc": "0",
+      "excess_ss_credit": "0",
+      "controls": {
+        "source_document_id": "credits:control",
+        "ctc_count": 1,
+        "odc_count": 0,
+        "reviewed": true,
+        "19": "638",
+        "28": "1562"
+      }
+    },
+    "tax_settlement": {
+      "schema": "taxora/individual-workpaper-request/1",
+      "tax_year": 2025,
+      "workpaper": "income-tax-settlement",
+      "records": {
+        "income_chain": {
+          "schema": "taxora/individual-workpaper-request/1",
+          "tax_year": 2025,
+          "workpaper": "income-and-deductions",
+          "records": {
+            "income": {
+              "schema": "taxora/reviewed-income/1",
+              "tax_year": 2025,
+              "client_id": "demo",
+              "revision_id": "r1",
+              "filing_status": "hoh",
+              "mfs_lived_apart_all_year": false,
+              "income_lines": [
+                {
+                  "line": "1z",
+                  "amount": "30000.00",
+                  "source_document_id": "income:1z",
+                  "reviewed": true
+                },
+                {
+                  "line": "2a",
+                  "amount": "0.00",
+                  "source_document_id": "income:2a",
+                  "reviewed": true
+                },
+                {
+                  "line": "2b",
+                  "amount": "0.00",
+                  "source_document_id": "income:2b",
+                  "reviewed": true
+                },
+                {
+                  "line": "3a",
+                  "amount": "0.00",
+                  "source_document_id": "income:3a",
+                  "reviewed": true
+                },
+                {
+                  "line": "3b",
+                  "amount": "0.00",
+                  "source_document_id": "income:3b",
+                  "reviewed": true
+                },
+                {
+                  "line": "7a",
+                  "amount": "0.00",
+                  "source_document_id": "income:7a",
+                  "reviewed": true
+                },
+                {
+                  "line": "8",
+                  "amount": "0.00",
+                  "source_document_id": "income:8",
+                  "reviewed": true
+                }
+              ],
+              "adjustments": [
+                {
+                  "line": "11",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:11",
+                  "reviewed": true
+                },
+                {
+                  "line": "12",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:12",
+                  "reviewed": true
+                },
+                {
+                  "line": "13",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:13",
+                  "reviewed": true
+                },
+                {
+                  "line": "14",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:14",
+                  "reviewed": true
+                },
+                {
+                  "line": "16",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:16",
+                  "reviewed": true
+                },
+                {
+                  "line": "17",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:17",
+                  "reviewed": true
+                },
+                {
+                  "line": "18",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:18",
+                  "reviewed": true
+                },
+                {
+                  "line": "19a",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:19a",
+                  "reviewed": true
+                },
+                {
+                  "line": "20",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:20",
+                  "reviewed": true
+                },
+                {
+                  "line": "21",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:21",
+                  "reviewed": true
+                },
+                {
+                  "line": "23",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:23",
+                  "reviewed": true
+                },
+                {
+                  "line": "25",
+                  "amount": "0.00",
+                  "source_document_id": "adjust:25",
+                  "reviewed": true
+                }
+              ],
+              "benefits": [
+                {
+                  "document_id": "ss1",
+                  "owner_id": "p1",
+                  "kind": "SSA-1099",
+                  "net_benefits_box5": "0",
+                  "federal_withholding": "0",
+                  "reviewed": true
+                }
+              ],
+              "controls": {
+                "source_document_id": "income-control",
+                "totals": {
+                  "1z": "30000.00",
+                  "2a": "0.00",
+                  "2b": "0.00",
+                  "3a": "0.00",
+                  "3b": "0.00",
+                  "7a": "0.00",
+                  "8": "0.00",
+                  "4a": "0.00",
+                  "4b": "0.00",
+                  "5a": "0.00",
+                  "5b": "0.00",
+                  "6a": "0.00",
+                  "6b": "0.00",
+                  "9": "30000.00",
+                  "10": "0.00",
+                  "11a": "30000.00",
+                  "11b": "30000.00",
+                  "s1.11": "0.00",
+                  "s1.12": "0.00",
+                  "s1.13": "0.00",
+                  "s1.14": "0.00",
+                  "s1.16": "0.00",
+                  "s1.17": "0.00",
+                  "s1.18": "0.00",
+                  "s1.19a": "0.00",
+                  "s1.20": "0.00",
+                  "s1.21": "0.00",
+                  "s1.23": "0.00",
+                  "s1.25": "0.00",
+                  "s1.15": "0.00",
+                  "s1.26": "0.00",
+                  "25b.retirement_and_ss": "0.00"
+                },
+                "reviewed": true
+              },
+              "scope_reviewed": true,
+              "no_ira_social_security_interaction_reviewed": true,
+              "no_lump_sum_election_reviewed": true
+            },
+            "retirement": {
+              "schema": "taxora/reviewed-retirement/1",
+              "tax_year": 2025,
+              "client_id": "demo",
+              "filing_status": "hoh",
+              "revision_id": "r1",
+              "people": [
+                {
+                  "owner_id": "p1",
+                  "role": "taxpayer",
+                  "age50_or_older": true
+                }
+              ],
+              "prior_revision_id": "r0",
+              "distributions": [],
+              "balances": [],
+              "contributions": [],
+              "pensions": [],
+              "controls": [
+                {
+                  "owner_id": "p1",
+                  "source_document_id": "retcontrol:p1",
+                  "totals": {
+                    "traditional_cash": "0.00",
+                    "traditional_conversion": "0.00",
+                    "traditional_rollover": "0.00",
+                    "roth_qualified": "0.00",
+                    "pension_fully_taxable": "0.00",
+                    "pension_rollover": "0.00",
+                    "pension_simplified_gross": "0.00",
+                    "federal_withholding": "0.00",
+                    "year_end_value": "0.00",
+                    "nondeductible_paid_2025": "0.00",
+                    "nondeductible_paid_2026": "0.00",
+                    "opening_basis": "0.00"
+                  },
+                  "reviewed": true
+                }
+              ],
+              "no_circular_ira_deduction_reviewed": true,
+              "scope_reviewed": true
+            },
+            "retirement_prior": {
+              "schema": "taxora/reviewed-retirement-opening/1",
+              "tax_year": 2024,
+              "client_id": "demo",
+              "filing_status": "hoh",
+              "revision_id": "r0",
+              "reviewed": true,
+              "ira_basis": [
+                {
+                  "owner_id": "p1",
+                  "source_document_id": "opening:p1",
+                  "basis": "0",
+                  "reviewed": true
+                }
+              ],
+              "pensions": []
+            },
+            "payroll": {
+              "schema": "taxora/reviewed-employment-tax/1",
+              "tax_year": 2025,
+              "client_id": "demo",
+              "revision_id": "r1",
+              "filing_status": "hoh",
+              "scope_reviewed": true,
+              "people": [
+                {
+                  "owner_id": "p1",
+                  "role": "taxpayer"
+                }
+              ],
+              "w2s": [
+                {
+                  "document_id": "w1",
+                  "owner_id": "p1",
+                  "employer_id": "e1",
+                  "box3": "30000",
+                  "box7": "0",
+                  "box4": "1860.00",
+                  "box5": "30000",
+                  "box6": "435.00",
+                  "reviewed": true
+                }
+              ],
+              "activities": [],
+              "controls": [
+                {
+                  "owner_id": "p1",
+                  "source_document_id": "control:p1",
+                  "reviewed": true,
+                  "ss_wages_tips": "30000.00",
+                  "ss_withheld": "1860.00",
+                  "medicare_wages": "30000.00",
+                  "medicare_withheld": "435.00",
+                  "farm_income": "0.00",
+                  "nonfarm_income": "0.00"
+                }
+              ]
+            },
+            "deductions": {
+              "schema": "taxora/reviewed-1040-deductions/1",
+              "tax_year": 2025,
+              "client_id": "demo",
+              "revision_id": "r1",
+              "source_document_id": "review1",
+              "filing_status": "hoh",
+              "scope_reviewed": true,
+              "agi": "30000",
+              "magi": "30000",
+              "people": [
+                {
+                  "owner_id": "p1",
+                  "role": "taxpayer",
+                  "birth_date": "1980-01-01",
+                  "blind_qualified": false,
+                  "can_be_claimed": false,
+                  "valid_ssn": true,
+                  "reviewed": true
+                }
+              ],
+              "standard": {
+                "method": "standard",
+                "itemized_allowed": "0",
+                "dependent_earned_income": "0",
+                "mfs_spouse_itemizes": false,
+                "mfs_spouse_additional_boxes": 0,
+                "mfs_spouse_eligible_reviewed": false,
+                "reviewed": true
+              },
+              "employee_tips": [],
+              "business_tips": [],
+              "overtime": [],
+              "vehicles": []
+            }
+          },
+          "trusted": {
+            "income": "61f5b38a327d5fed39e7a2cf4ae975360d84457177d87732f36f7cc1d2215a6c",
+            "retirement": "db1f71aebcf090ca1d87ddb8304d5ef0472a9ee4ba4e9f1bc6473f36293864e4",
+            "retirement_prior": "1ae59c61dcb7bf9982320aa03c7bce891cec37663070040c4eb47d531c469506",
+            "payroll": "ea30b31c3cdbe872dd0f331d304b6f5344dc51533cd2af41cdf9eec2f4a8c5c5",
+            "deductions": "872d57e2670fd35872b62811811dc0e3b2632fe6f789f78cbe545aa955e21444"
+          }
+        },
+        "tax": {
+          "schema": "taxora/reviewed-regular-tax/1",
+          "tax_year": 2025,
+          "client_id": "demo",
+          "revision_id": "r1",
+          "filing_status": "hoh",
+          "source_document_id": "tax:review",
+          "prior_revision_id": "r0",
+          "agi": "30000",
+          "selected_deduction": "23625",
+          "schedule1a": "0",
+          "capital": {
+            "mode": "none",
+            "source_document_id": "capital:review",
+            "ordinary_dividends": "0",
+            "qualified_dividends": "0",
+            "schedule_d_7": "0",
+            "schedule_d_15": "0",
+            "schedule_d_16": "0",
+            "1040_7a": "0",
+            "schedule_d_18": "0",
+            "schedule_d_19": "0",
+            "reviewed": true
+          },
+          "qbi_items": [],
+          "scope_reviewed": true,
+          "ordinary_tax_method_reviewed": true,
+          "qbi_complete_reviewed": true,
+          "controls": {
+            "source_document_id": "tax:control",
+            "business_total": "0.00",
+            "reit_ptp_total": "0.00",
+            "income_before_qbi": "6375.00",
+            "reviewed": true,
+            "13a": "0",
+            "15": "6375.00",
+            "16": "638"
+          }
+        },
+        "qbi_prior": {
+          "schema": "taxora/reviewed-qbi-opening/1",
+          "tax_year": 2024,
+          "client_id": "demo",
+          "revision_id": "r0",
+          "filing_status": "hoh",
+          "source_document_id": "qbi:opening",
+          "business_loss": "0",
+          "reit_ptp_loss": "0",
+          "reviewed": true
+        },
+        "settlement_current": {
+          "schema": "taxora/reviewed-1040-settlement/1",
+          "tax_year": 2025,
+          "client_id": "demo",
+          "revision_id": "r1",
+          "source_document_id": "return:review",
+          "filing_status": "hoh",
+          "scope_reviewed": true,
+          "line_controls": {
+            "16": "638.00",
+            "17": "0.00",
+            "19": "638.00",
+            "20": "0.00",
+            "23": "0.00",
+            "24": "0.00",
+            "25a": "1000.00",
+            "25b": "0.00",
+            "25c": "0.00",
+            "25d": "1000.00",
+            "26": "0.00",
+            "27a": "0.00",
+            "28": "1562.00",
+            "29": "0.00",
+            "30": "0.00",
+            "31": "0.00",
+            "32": "1562.00",
+            "33": "2562.00"
+          },
+          "penalty": {
+            "mode": "reviewed_calculation",
+            "amount": "0",
+            "source_document_id": "penalty:review",
+            "reviewed": true
+          },
+          "refund_allocation": {
+            "apply_to_next_year": "0",
+            "reviewed": true
+          }
+        },
+        "settlement_inventory": {
+          "schema": "taxora/reviewed-1040-settlement-inventory/1",
+          "tax_year": 2025,
+          "client_id": "demo",
+          "revision_id": "r1",
+          "source_document_id": "ledger:review",
+          "scope_reviewed": true,
+          "items": [
+            {
+              "item_id": "item:16",
+              "source_document_id": "doc:16",
+              "category": "16",
+              "amount": "638.00",
+              "reviewed": true
+            },
+            {
+              "item_id": "item:19",
+              "source_document_id": "doc:19",
+              "category": "19",
+              "amount": "638.00",
+              "reviewed": true
+            },
+            {
+              "item_id": "item:25a",
+              "source_document_id": "doc:25a",
+              "category": "25a",
+              "amount": "1000.00",
+              "reviewed": true
+            },
+            {
+              "item_id": "item:28",
+              "source_document_id": "doc:28",
+              "category": "28",
+              "amount": "1562.00",
+              "reviewed": true
+            }
+          ]
+        }
+      },
+      "trusted": {
+        "income_chain": "9a5f79bb98edb216d515b8111f8838d5ae95a79b13caf0f654dc7dcf43b056f1",
+        "tax": "5e32f0a74b611a2085bcee8ac81d145162fcb34836c0ee98ac8c44a72b989af3",
+        "qbi_prior": "41f55415bbeb08141f904f93f4394a4224b26a25eac31cfffd01890b944b8d83",
+        "settlement_current": "b2380d25526dba91651597fbd2fe68a2ae4638951aed7eba7fa0045d77c546fa",
+        "settlement_inventory": "099d98865cb6e46ebaa3cdf7ce75195ed54bf8e92d4f1b8035a6e8bb248035e4"
+      }
+    }
+  },
+  "trusted": {
+    "credits": "e24bf2584f86ba515533854e8f976dda3cba2ae60bb35ffd37c38cdaa97ad645",
+    "tax_settlement": "276d46ebfe0315c7879037a72afb23c8f7135b656a49027a15616131d312a667"
+  }
+}

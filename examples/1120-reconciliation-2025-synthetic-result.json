@@ -1,0 +1,198 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "synthetic-corp",
+  "component_reconciled": true,
+  "diagnostics": [
+    {
+      "code": "1120.RETURN_INCOMPLETE",
+      "field": "1120",
+      "message": "Partial reconciliation only; full return, attachment and review gates unavailable.",
+      "severity": "critical"
+    }
+  ],
+  "difference_totals": {
+    "permanent": "8000.00",
+    "temporary": "-8000.00",
+    "unclassified": "0.00"
+  },
+  "form": "1120",
+  "input_digest": "414433e5beb69a0a6df5c0f3393523d0a928e0e56f0ff55c672a3bac5e3953cf",
+  "jurisdiction": "US",
+  "m2_itemization_required": [
+    "3",
+    "6"
+  ],
+  "m2_source_evidence": {
+    "1": [
+      "book-25"
+    ],
+    "2": [
+      "book-pl"
+    ],
+    "3": [
+      {
+        "allocation_id": "other-increase",
+        "amount": "2500.00",
+        "source_ref": "other-increase-source"
+      }
+    ],
+    "5a": [
+      {
+        "allocation_id": "cash",
+        "amount": "40000.00",
+        "source_ref": "cash-source"
+      }
+    ],
+    "5b": [
+      {
+        "allocation_id": "stock",
+        "amount": "5000.00",
+        "source_ref": "stock-source"
+      }
+    ],
+    "5c": [
+      {
+        "allocation_id": "property",
+        "amount": "2500.00",
+        "source_ref": "property-source"
+      }
+    ],
+    "6": [
+      {
+        "allocation_id": "other-decrease",
+        "amount": "5000.00",
+        "source_ref": "other-decrease-source"
+      }
+    ],
+    "closing_control": [
+      "book-25"
+    ]
+  },
+  "required_l_statements": [],
+  "return_id": "synthetic-return",
+  "revision_id": "synthetic-revision",
+  "schedule_l": {
+    "closing": {
+      "1": "150000.00",
+      "10a": "40000.00",
+      "10b": "10000.00",
+      "11a": "0.00",
+      "11b": "0.00",
+      "12": "0.00",
+      "13a": "0.00",
+      "13b": "0.00",
+      "14": "0.00",
+      "15": "180000.00",
+      "16": "30000.00",
+      "17": "0.00",
+      "18": "0.00",
+      "19": "0.00",
+      "20": "0.00",
+      "21": "0.00",
+      "22": "0.00",
+      "22a": "0.00",
+      "22b": "0.00",
+      "23": "0.00",
+      "24": "0.00",
+      "25": "150000.00",
+      "26": "0.00",
+      "27": "0.00",
+      "28": "180000.00",
+      "2a": "0.00",
+      "2b": "0.00",
+      "3": "0.00",
+      "4": "0.00",
+      "5": "0.00",
+      "6": "0.00",
+      "7": "0.00",
+      "8": "0.00",
+      "9": "0.00",
+      "net_10": "30000.00",
+      "net_11": "0.00",
+      "net_13": "0.00",
+      "net_2": "0.00"
+    },
+    "opening": {
+      "1": "100000.00",
+      "10a": "30000.00",
+      "10b": "5000.00",
+      "11a": "0.00",
+      "11b": "0.00",
+      "12": "0.00",
+      "13a": "0.00",
+      "13b": "0.00",
+      "14": "0.00",
+      "15": "125000.00",
+      "16": "25000.00",
+      "17": "0.00",
+      "18": "0.00",
+      "19": "0.00",
+      "20": "0.00",
+      "21": "0.00",
+      "22": "0.00",
+      "22a": "0.00",
+      "22b": "0.00",
+      "23": "0.00",
+      "24": "0.00",
+      "25": "100000.00",
+      "26": "0.00",
+      "27": "0.00",
+      "28": "125000.00",
+      "2a": "0.00",
+      "2b": "0.00",
+      "3": "0.00",
+      "4": "0.00",
+      "5": "0.00",
+      "6": "0.00",
+      "7": "0.00",
+      "8": "0.00",
+      "9": "0.00",
+      "net_10": "25000.00",
+      "net_11": "0.00",
+      "net_13": "0.00",
+      "net_2": "0.00"
+    }
+  },
+  "schedule_m1": {
+    "1": "100000.00",
+    "10": "100000.00",
+    "2": "7000.00",
+    "3": "0.00",
+    "4": "0.00",
+    "5": "14000.00",
+    "5a": "12000.00",
+    "5b": "0.00",
+    "5c": "2000.00",
+    "5other": "0.00",
+    "6": "121000.00",
+    "7": "1000.00",
+    "7interest": "1000.00",
+    "7other": "0.00",
+    "8": "20000.00",
+    "8a": "20000.00",
+    "8b": "0.00",
+    "8other": "0.00",
+    "9": "21000.00"
+  },
+  "schedule_m2": {
+    "1": "100000.00",
+    "2": "100000.00",
+    "3": "2500.00",
+    "4": "202500.00",
+    "5a": "40000.00",
+    "5b": "5000.00",
+    "5c": "2500.00",
+    "6": "5000.00",
+    "7": "52500.00",
+    "8": "150000.00"
+  },
+  "schema": "taxora/corporate-reconciliation-workpaper/1",
+  "sources": {
+    "form": "https://www.irs.gov/pub/irs-prior/f1120--2025.pdf#page=6",
+    "instructions": "https://www.irs.gov/instructions/i1120"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.1120.book-reconciliation.1"
+}

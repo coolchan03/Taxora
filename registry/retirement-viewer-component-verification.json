@@ -1,0 +1,40 @@
+{
+  "schema": "taxora/retirement-viewer-component-verification/1",
+  "utc": "2026-12-01T23:38:31.916948+00:00",
+  "worktree": "P:\\AI Projects\\Taxora-Workspaces\\integration-recovery-20261201",
+  "individual_regression": {
+    "count": 356,
+    "passed": true
+  },
+  "viewer_regression": {
+    "count": 17,
+    "passed": true
+  },
+  "hidden_widget_smoke": {
+    "success": true,
+    "detail": "Hidden Tk construction and all four example displays, filter and close"
+  },
+  "overnight_candidate_tests": 346,
+  "registry_entries": 5151,
+  "partial_targets": 15,
+  "source_sha256": {
+    "taxora/individual_retirement.py": "d4cd6d1e08f8ed15daf0611d132bdd008664bba17f343857bd706789c706bac6",
+    "taxora/individual_income.py": "ffc3c50fe1b42144eecaac9076016438d54070a87372e504a107eb6533a42a28",
+    "taxora/individual_workpapers.py": "642605d856a1f77be77e685b14a548000b65aa74d151868638c2d33d94ab5624",
+    "taxora/coverage.py": "8566854b441e27b6bcc20a0a5cbab684f50af947d4efc1a5f2d743ba68b91b1e",
+    "taxora/workpaper_viewer.py": "56f41ab8e0f2731521398b27a7fdecc224f10a409900a9be5a7d438ac6ba5e90",
+    "taxora/ui.py": "f92a64e2bdb97b6154e84155a43443daa75700ea005d28e8bb4aea907b907ffc",
+    "tests/test_individual_retirement_income.py": "698ba30c6b883ecee945074cab4c4bc3d8733a15b6e7889f44fb85a653458b91",
+    "tests/test_retirement_income_cli.py": "421e1b7e63e71d3c9bbcd0117bbef77a28fe4abe8f7b1bf0be5a8d6d796ff6f4",
+    "tests/test_workpaper_viewer.py": "65840de4c484590ad1dc7b191b0e4b82a4d21b81f3dcf1d4f9420c5978e6d81b",
+    "registry/coverage.json": "d056a0d270c367ebdfd54b04630399f55801bcfa6aaa2fa04dde987eb0743d07",
+    "docs/individual-retirement-income-2025.md": "0c7c8181149c5ae3ca765c87e80968dc849b57834feacca7eb141022914b3e46",
+    "docs/retirement-income-cli-2025.md": "f7584f05cf1855f943446d8ba3c1d077c7a5f244f21868105b9f7fb17e65013c",
+    "docs/workpaper-viewer.md": "4691bb99b2c4d4d7e241c6bf434347494b539dbddb6f6f26c2e4cbed06ee0d00",
+    "examples/1040-retirement-income-2025-synthetic.json": "a24dfc6adb7148137704ad1fb6babcb0c6a3875e19afd210895e4d40b2a7ebbf",
+    "examples/1040-schedule-a-sales-2025-synthetic.json": "0a2f1f1cf12bb8046b5a36c0f2f1fa7fbb0962a3e005da0ecb9739138db5ab26",
+    "examples/1040-employment-tax-2025-synthetic.json": "03743e84a619ce2bda7ca333f5d4eee5e695732e2cd1d4ef6e81403e3bcf3d40",
+    "examples/1040-settlement-2025-synthetic.json": "c1667680e887d9c931a344b9ab2d39975fbdb06b395e28de5614e34a055b4886"
+  },
+  "scope": "Component evidence; no filing or complete return coverage."
+}

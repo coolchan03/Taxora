@@ -1,0 +1,468 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "demo-scorp",
+  "component_reconciled": true,
+  "controls": {
+    "1120-S.22/K.1": {
+      "calculated": "365000.00",
+      "difference": "0.00",
+      "reviewed": "365000.00",
+      "source_id": "independent-line22"
+    },
+    "K.1": {
+      "calculated": "365000.00",
+      "difference": "0.00",
+      "reviewed": "365000.00",
+      "source_id": "schedule-k-1"
+    },
+    "K.11": {
+      "calculated": "730.00",
+      "difference": "0.00",
+      "reviewed": "730.00",
+      "source_id": "schedule-k-11"
+    },
+    "K.16a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "schedule-k-16a"
+    },
+    "K.16b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "schedule-k-16b"
+    },
+    "K.16c": {
+      "calculated": "1095.00",
+      "difference": "0.00",
+      "reviewed": "1095.00",
+      "source_id": "schedule-k-16c"
+    },
+    "K.16d": {
+      "calculated": "3500.00",
+      "difference": "0.00",
+      "reviewed": "3500.00",
+      "source_id": "schedule-k-16d"
+    },
+    "K.16e": {
+      "calculated": "400.00",
+      "difference": "0.00",
+      "reviewed": "400.00",
+      "source_id": "schedule-k-16e"
+    },
+    "K.2": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "schedule-k-2"
+    },
+    "K.3": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "schedule-k-3"
+    },
+    "K.4": {
+      "calculated": "365.00",
+      "difference": "0.00",
+      "reviewed": "365.00",
+      "source_id": "schedule-k-4"
+    },
+    "K.5a": {
+      "calculated": "1000.03",
+      "difference": "0.00",
+      "reviewed": "1000.03",
+      "source_id": "schedule-k-5a"
+    },
+    "K.5b": {
+      "calculated": "875.01",
+      "difference": "0.00",
+      "reviewed": "875.01",
+      "source_id": "schedule-k-5b"
+    },
+    "K.6": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "schedule-k-6"
+    },
+    "K.7": {
+      "calculated": "-365.00",
+      "difference": "0.00",
+      "reviewed": "-365.00",
+      "source_id": "schedule-k-7"
+    },
+    "K.8a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "schedule-k-8a"
+    },
+    "K.9": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "schedule-k-9"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "SCORP.UNHANDLED_ITEMS",
+      "message": "Additional reviewed Schedule K items require separate treatment.",
+      "severity": "critical"
+    },
+    {
+      "code": "1120-S.RETURN_INCOMPLETE",
+      "message": "Partial K-1 allocation workpaper. Basis, activity statements, elections, other forms and filing remain unverified.",
+      "severity": "critical"
+    }
+  ],
+  "input_digest": "fbaead29f58a6063d26b1218a1ad9406c48c2eab64a6e81274223c3f7b588791",
+  "owners": {
+    "A": {
+      "actual_payment_evidence": [
+        {
+          "allocation_id": "allocation-1",
+          "amount": "1000.00",
+          "date": "2025-06-30",
+          "line": "16d",
+          "source_id": "bank-split-1"
+        }
+      ],
+      "allocation_fraction": {
+        "denominator": 1825,
+        "numerator": 543
+      },
+      "allocation_percent_exact": {
+        "denominator": 73,
+        "numerator": 2172
+      },
+      "box_candidates": {
+        "1": "108600.00",
+        "11": "217.20",
+        "16a": "0.00",
+        "16b": "0.00",
+        "16c": "325.80",
+        "16d": "1000.00",
+        "16e": "0.00",
+        "2": "0.00",
+        "3": "0.00",
+        "4": "108.60",
+        "5a": "297.54",
+        "5b": "260.35",
+        "6": "0.00",
+        "7": "-108.60",
+        "8a": "0.00",
+        "9": "0.00"
+      },
+      "first_allocation_day_shares": 60,
+      "last_allocation_day_shares": 0,
+      "rounding_difference_cents": {
+        "1": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "11": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "16a": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "16b": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "16c": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "2": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "3": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "4": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "5a": {
+          "denominator": 1825,
+          "numerator": -579
+        },
+        "5b": {
+          "denominator": 1825,
+          "numerator": 832
+        },
+        "6": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "7": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "8a": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "9": {
+          "denominator": 1,
+          "numerator": 0
+        }
+      }
+    },
+    "B": {
+      "actual_payment_evidence": [
+        {
+          "allocation_id": "allocation-3",
+          "amount": "400.00",
+          "date": "2025-12-31",
+          "line": "16e",
+          "source_id": "bank-split-3"
+        }
+      ],
+      "allocation_fraction": {
+        "denominator": 5,
+        "numerator": 2
+      },
+      "allocation_percent_exact": {
+        "denominator": 1,
+        "numerator": 40
+      },
+      "box_candidates": {
+        "1": "146000.00",
+        "11": "292.00",
+        "16a": "0.00",
+        "16b": "0.00",
+        "16c": "438.00",
+        "16d": "0.00",
+        "16e": "400.00",
+        "2": "0.00",
+        "3": "0.00",
+        "4": "146.00",
+        "5a": "400.01",
+        "5b": "350.00",
+        "6": "0.00",
+        "7": "-146.00",
+        "8a": "0.00",
+        "9": "0.00"
+      },
+      "first_allocation_day_shares": 40,
+      "last_allocation_day_shares": 40,
+      "rounding_difference_cents": {
+        "1": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "11": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "16a": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "16b": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "16c": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "2": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "3": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "4": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "5a": {
+          "denominator": 5,
+          "numerator": -1
+        },
+        "5b": {
+          "denominator": 5,
+          "numerator": -2
+        },
+        "6": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "7": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "8a": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "9": {
+          "denominator": 1,
+          "numerator": 0
+        }
+      }
+    },
+    "C": {
+      "actual_payment_evidence": [
+        {
+          "allocation_id": "allocation-2",
+          "amount": "2500.00",
+          "date": "2025-12-31",
+          "line": "16d",
+          "source_id": "bank-split-2"
+        }
+      ],
+      "allocation_fraction": {
+        "denominator": 1825,
+        "numerator": 552
+      },
+      "allocation_percent_exact": {
+        "denominator": 73,
+        "numerator": 2208
+      },
+      "box_candidates": {
+        "1": "110400.00",
+        "11": "220.80",
+        "16a": "0.00",
+        "16b": "0.00",
+        "16c": "331.20",
+        "16d": "2500.00",
+        "16e": "0.00",
+        "2": "0.00",
+        "3": "0.00",
+        "4": "110.40",
+        "5a": "302.48",
+        "5b": "264.66",
+        "6": "0.00",
+        "7": "-110.40",
+        "8a": "0.00",
+        "9": "0.00"
+      },
+      "first_allocation_day_shares": 0,
+      "last_allocation_day_shares": 60,
+      "rounding_difference_cents": {
+        "1": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "11": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "16a": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "16b": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "16c": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "2": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "3": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "4": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "5a": {
+          "denominator": 1825,
+          "numerator": 944
+        },
+        "5b": {
+          "denominator": 1825,
+          "numerator": -102
+        },
+        "6": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "7": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "8a": {
+          "denominator": 1,
+          "numerator": 0
+        },
+        "9": {
+          "denominator": 1,
+          "numerator": 0
+        }
+      }
+    }
+  },
+  "ownership_period_evidence": [
+    {
+      "days": 181,
+      "end": "2025-06-30",
+      "outstanding_shares": 100,
+      "source_id": "register-1",
+      "start": "2025-01-01"
+    },
+    {
+      "days": 184,
+      "end": "2025-12-31",
+      "outstanding_shares": 100,
+      "source_id": "register-2",
+      "start": "2025-07-01"
+    }
+  ],
+  "return_id": "demo-1120s-2025",
+  "revision_id": "rev-1",
+  "rounding_policy": "Review-only conserved cents; nested dividend amounts jointly rounded; government rounding not implemented.",
+  "schedule_k_candidates": {
+    "1": "365000.00",
+    "11": "730.00",
+    "16a": "0.00",
+    "16b": "0.00",
+    "16c": "1095.00",
+    "16d": "3500.00",
+    "16e": "400.00",
+    "2": "0.00",
+    "3": "0.00",
+    "4": "365.00",
+    "5a": "1000.03",
+    "5b": "875.01",
+    "6": "0.00",
+    "7": "-365.00",
+    "8a": "0.00",
+    "9": "0.00"
+  },
+  "schema": "taxora/scorp-allocation-workpaper/1",
+  "sources": {
+    "2025 Form 1120-S instructions": "https://www.irs.gov/pub/irs-prior/i1120s--2025.pdf",
+    "IRC 1377(a)(1)": "https://uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title26-section1377",
+    "Treas. Reg. 1.1377-1": "https://www.govinfo.gov/content/pkg/CFR-2024-title26-vol13/xhtml/CFR-2024-title26-vol13-sec1-1377-1.html"
+  },
+  "tax_year": 2025,
+  "unhandled_items": [
+    {
+      "item_id": "17V-QBI-statement",
+      "source_id": "qbi-review"
+    }
+  ],
+  "version": "2025.US.1120-S.shareholder-allocation.1"
+}

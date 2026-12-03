@@ -1,0 +1,912 @@
+{
+  "activity_links": [
+    {
+      "activity_id": "business",
+      "box": "1",
+      "issuer_id": "issuer-scorp",
+      "owner_id": "owner-b",
+      "reviewed": true,
+      "source_id": "ordinary-activity-review"
+    }
+  ],
+  "basis_reviews": [
+    {
+      "digest": "2ad294994fa5744cdd052f57a897efa42c69e85818c468ea40a589e76d11847e",
+      "request": {
+        "basis": {
+          "capital_contributions": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "contribution-control"
+          },
+          "client_id": "owner-b",
+          "controls": {
+            "current_by_line": {
+              "35": {
+                "amount": "4000.00",
+                "reviewed": true,
+                "source_id": "control-current-35"
+              },
+              "36": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-current-36"
+              },
+              "37": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-current-37"
+              },
+              "38": {
+                "amount": "146.00",
+                "reviewed": true,
+                "source_id": "control-current-38"
+              },
+              "39": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-current-39"
+              },
+              "40": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-current-40"
+              },
+              "41": {
+                "amount": "292.00",
+                "reviewed": true,
+                "source_id": "control-current-41"
+              },
+              "42": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-current-42"
+              },
+              "43": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-current-43"
+              },
+              "44": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-current-44"
+              },
+              "45": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-current-45"
+              },
+              "46": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-current-46"
+              }
+            },
+            "distributions": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "control-distribution"
+            },
+            "income_total": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "control-income"
+            },
+            "nondeductible_expenses": {
+              "amount": "438.00",
+              "reviewed": true,
+              "source_id": "control-nd"
+            },
+            "principal_repayments": {
+              "amount": "400.00",
+              "reviewed": true,
+              "source_id": "control-repayments"
+            },
+            "prior_by_line": {
+              "35": {
+                "amount": "500.00",
+                "reviewed": true,
+                "source_id": "control-prior-35"
+              },
+              "36": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-36"
+              },
+              "37": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-37"
+              },
+              "38": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-38"
+              },
+              "39": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-39"
+              },
+              "40": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-40"
+              },
+              "41": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-41"
+              },
+              "42": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-42"
+              },
+              "43": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-43"
+              },
+              "44": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-44"
+              },
+              "45": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-45"
+              },
+              "46": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "control-prior-46"
+              }
+            }
+          },
+          "distributions": {
+            "amount": "0.00",
+            "reviewed": true,
+            "source_id": "k1-distributions"
+          },
+          "income": {
+            "3a": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3a"
+            },
+            "3b": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3b"
+            },
+            "3c": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3c"
+            },
+            "3d": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3d"
+            },
+            "3e": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3e"
+            },
+            "3f": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3f"
+            },
+            "3g": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3g"
+            },
+            "3h": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3h"
+            },
+            "3i": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3i"
+            },
+            "3k": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "k1-3k"
+            }
+          },
+          "issuer_id": "issuer-scorp",
+          "loan": {
+            "closing_principal": {
+              "amount": "600.00",
+              "reviewed": true,
+              "source_id": "note-face-closing"
+            },
+            "new_principal": {
+              "amount": "0",
+              "reviewed": true,
+              "source_id": "note-new"
+            },
+            "note_id": "note1",
+            "opening_basis": {
+              "amount": "800",
+              "reviewed": true,
+              "source_id": "note-basis-prior"
+            },
+            "opening_principal": {
+              "amount": "1000",
+              "reviewed": true,
+              "source_id": "note-face-prior"
+            },
+            "principal_repayments": {
+              "amount": "400.00",
+              "reviewed": true,
+              "source_id": "note-principal-repaid"
+            }
+          },
+          "loss_items": [
+            {
+              "activity_id": "business",
+              "carryin": {
+                "amount": "500.00",
+                "reviewed": true,
+                "source_id": "prior-ordinary"
+              },
+              "character_id": "ordinary",
+              "current": {
+                "amount": "4000.00",
+                "reviewed": true,
+                "source_id": "linked-ordinary"
+              },
+              "line": "35",
+              "loss_id": "ordinary"
+            },
+            {
+              "activity_id": "portfolio",
+              "carryin": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "prior-capital"
+              },
+              "character_id": "short-capital",
+              "current": {
+                "amount": "146.00",
+                "reviewed": true,
+                "source_id": "linked-capital"
+              },
+              "line": "38",
+              "loss_id": "capital"
+            },
+            {
+              "activity_id": "business",
+              "carryin": {
+                "amount": "0.00",
+                "reviewed": true,
+                "source_id": "prior-179"
+              },
+              "character_id": "179",
+              "current": {
+                "amount": "292.00",
+                "reviewed": true,
+                "source_id": "linked-179"
+              },
+              "line": "41",
+              "loss_id": "section179"
+            }
+          ],
+          "nondeductible_expenses": {
+            "amount": "438.00",
+            "reviewed": true,
+            "source_id": "k1-nd"
+          },
+          "opening_stock_basis": {
+            "amount": "1000",
+            "reviewed": true,
+            "source_id": "prior-stock"
+          },
+          "opening_year": 2024,
+          "return_id": "recipient-return",
+          "revision_id": "recipient-rev1",
+          "schema": "taxora/reviewed-shareholder-basis/1",
+          "scope": {
+            "at_most_one_direct_formal_note_no_refinance": true,
+            "calendar_s_corp_all_year": true,
+            "cash_contributions_distributions_reviewed": true,
+            "complete_normalized_k1_reviewed": true,
+            "individual_uniform_stock_block_no_dispositions": true,
+            "loss_character_and_cash_charity_reviewed": true,
+            "no_aep_ptep_special_basis_adjustments": true,
+            "ordinary_order_no_1367_election": true,
+            "prior_basis_and_suspensions_reviewed": true,
+            "taxable_income_reporting_reviewed": true
+          },
+          "tax_year": 2025
+        },
+        "basis_digest": "17d6e9b6eb3aa7833062580a15233b528ccc62fbaa75f3e7de0fa2e456b871dc",
+        "client_id": "owner-b",
+        "issuer_id": "issuer-scorp",
+        "linked_k1": {
+          "client_id": "owner-b",
+          "destination_sequence": 1,
+          "filing_status": "single",
+          "income_controls": {
+            "interest": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "independent-interest"
+            },
+            "ordinary_dividends": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "independent-ordinary-dividends"
+            },
+            "qualified_dividends": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "independent-qualified-dividends"
+            },
+            "tax_exempt_interest": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "independent-tax-exempt-interest"
+            }
+          },
+          "owner_ids": [
+            "owner-b"
+          ],
+          "return_id": "recipient-return",
+          "reviewer_id": "reviewer-one",
+          "revision_id": "recipient-rev1",
+          "schema": "taxora/reviewed-linked-k1/1",
+          "scope": {
+            "calendar_individual_return_reviewed": true,
+            "complete_linked_issuer_inventory_reviewed": true,
+            "current_issuer_revisions_independently_reviewed": true,
+            "no_external_manual_duplicates_reviewed": true,
+            "opaque_identity_mapping_reviewed": true,
+            "source_statement_inventory_reviewed": true
+          },
+          "sources": [
+            {
+              "allocation": {
+                "actual_payments": [
+                  {
+                    "allocation_id": "allocation-1",
+                    "amount": "1000.00",
+                    "date": "2025-06-30",
+                    "line": "16d",
+                    "owner_id": "owner-a",
+                    "reviewed": true,
+                    "source_id": "bank-split-1"
+                  },
+                  {
+                    "allocation_id": "allocation-2",
+                    "amount": "2500.00",
+                    "date": "2025-12-31",
+                    "line": "16d",
+                    "owner_id": "owner-c",
+                    "reviewed": true,
+                    "source_id": "bank-split-2"
+                  },
+                  {
+                    "allocation_id": "allocation-3",
+                    "amount": "400.00",
+                    "date": "2025-12-31",
+                    "line": "16e",
+                    "owner_id": "owner-b",
+                    "reviewed": true,
+                    "source_id": "bank-split-3"
+                  }
+                ],
+                "client_id": "issuer-scorp",
+                "owner_ids": [
+                  "owner-a",
+                  "owner-b",
+                  "owner-c"
+                ],
+                "ownership_periods": [
+                  {
+                    "end": "2025-06-30",
+                    "holdings": {
+                      "owner-a": 60,
+                      "owner-b": 40
+                    },
+                    "outstanding_shares": 100,
+                    "reviewed": true,
+                    "source_id": "register-1",
+                    "start": "2025-01-01"
+                  },
+                  {
+                    "end": "2025-12-31",
+                    "holdings": {
+                      "owner-b": 40,
+                      "owner-c": 60
+                    },
+                    "outstanding_shares": 100,
+                    "reviewed": true,
+                    "source_id": "register-2",
+                    "start": "2025-07-01"
+                  }
+                ],
+                "page1_line22": {
+                  "amount": "-10000.00",
+                  "reviewed": true,
+                  "source_id": "independent-line22"
+                },
+                "return_id": "return-scorp",
+                "revision_id": "rev-1",
+                "schedule_k": {
+                  "1": {
+                    "amount": "-10000.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-1"
+                  },
+                  "11": {
+                    "amount": "730.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-11"
+                  },
+                  "16a": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-16a"
+                  },
+                  "16b": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-16b"
+                  },
+                  "16c": {
+                    "amount": "1095.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-16c"
+                  },
+                  "16d": {
+                    "amount": "3500.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-16d"
+                  },
+                  "16e": {
+                    "amount": "400.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-16e"
+                  },
+                  "2": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-2"
+                  },
+                  "3": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-3"
+                  },
+                  "4": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-4"
+                  },
+                  "5a": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-5a"
+                  },
+                  "5b": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-5b"
+                  },
+                  "6": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-6"
+                  },
+                  "7": {
+                    "amount": "-365.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-7"
+                  },
+                  "8a": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-8a"
+                  },
+                  "9": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "schedule-k-9"
+                  }
+                },
+                "schema": "taxora/reviewed-scorp-allocation/1",
+                "scope": {
+                  "actual_payments_classification_reviewed": true,
+                  "allocation_effective_days_reviewed": true,
+                  "cash_only_no_aep_or_ptep_reviewed": true,
+                  "complete_schedule_k_inventory_reviewed": true,
+                  "eligible_roster_reviewed": true,
+                  "ordinary_allocation_no_elections": true,
+                  "s_status_all_year_reviewed": true,
+                  "single_class_reviewed": true
+                },
+                "tax_year": 2025,
+                "unhandled_items": []
+              },
+              "allocation_digest": "520c29d143aee9ba21dd512d5ee68b59a7a6e06bb7aa34422b3987070eb077b6",
+              "document_id": "doc-1120s-owner-b",
+              "form": "1120S",
+              "issuer_sequence": 1,
+              "owner_id": "owner-b",
+              "reviewed": true,
+              "statement_refs": []
+            }
+          ],
+          "tax_year": 2025
+        },
+        "linked_k1_digest": "360b635e15887a42aff4466b387f479f217734db35e4955255fa2240a0da0567",
+        "return_id": "recipient-return",
+        "revision_id": "recipient-rev1",
+        "schema": "taxora/reviewed-linked-k1-basis/1",
+        "scope": {
+          "complete_basis_affecting_source_inventory_reviewed": true,
+          "prior_basis_and_carryins_independently_reviewed": true,
+          "recipient_identity_and_issuer_revision_reviewed": true,
+          "single_uniform_stock_or_ordinary_partnership_scope_reviewed": true
+        },
+        "tax_year": 2025
+      }
+    }
+  ],
+  "client_id": "owner-b",
+  "linked_k1": {
+    "client_id": "owner-b",
+    "destination_sequence": 1,
+    "filing_status": "single",
+    "income_controls": {
+      "interest": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "independent-interest"
+      },
+      "ordinary_dividends": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "independent-ordinary-dividends"
+      },
+      "qualified_dividends": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "independent-qualified-dividends"
+      },
+      "tax_exempt_interest": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "independent-tax-exempt-interest"
+      }
+    },
+    "owner_ids": [
+      "owner-b"
+    ],
+    "return_id": "recipient-return",
+    "reviewer_id": "reviewer-one",
+    "revision_id": "recipient-rev1",
+    "schema": "taxora/reviewed-linked-k1/1",
+    "scope": {
+      "calendar_individual_return_reviewed": true,
+      "complete_linked_issuer_inventory_reviewed": true,
+      "current_issuer_revisions_independently_reviewed": true,
+      "no_external_manual_duplicates_reviewed": true,
+      "opaque_identity_mapping_reviewed": true,
+      "source_statement_inventory_reviewed": true
+    },
+    "sources": [
+      {
+        "allocation": {
+          "actual_payments": [
+            {
+              "allocation_id": "allocation-1",
+              "amount": "1000.00",
+              "date": "2025-06-30",
+              "line": "16d",
+              "owner_id": "owner-a",
+              "reviewed": true,
+              "source_id": "bank-split-1"
+            },
+            {
+              "allocation_id": "allocation-2",
+              "amount": "2500.00",
+              "date": "2025-12-31",
+              "line": "16d",
+              "owner_id": "owner-c",
+              "reviewed": true,
+              "source_id": "bank-split-2"
+            },
+            {
+              "allocation_id": "allocation-3",
+              "amount": "400.00",
+              "date": "2025-12-31",
+              "line": "16e",
+              "owner_id": "owner-b",
+              "reviewed": true,
+              "source_id": "bank-split-3"
+            }
+          ],
+          "client_id": "issuer-scorp",
+          "owner_ids": [
+            "owner-a",
+            "owner-b",
+            "owner-c"
+          ],
+          "ownership_periods": [
+            {
+              "end": "2025-06-30",
+              "holdings": {
+                "owner-a": 60,
+                "owner-b": 40
+              },
+              "outstanding_shares": 100,
+              "reviewed": true,
+              "source_id": "register-1",
+              "start": "2025-01-01"
+            },
+            {
+              "end": "2025-12-31",
+              "holdings": {
+                "owner-b": 40,
+                "owner-c": 60
+              },
+              "outstanding_shares": 100,
+              "reviewed": true,
+              "source_id": "register-2",
+              "start": "2025-07-01"
+            }
+          ],
+          "page1_line22": {
+            "amount": "-10000.00",
+            "reviewed": true,
+            "source_id": "independent-line22"
+          },
+          "return_id": "return-scorp",
+          "revision_id": "rev-1",
+          "schedule_k": {
+            "1": {
+              "amount": "-10000.00",
+              "reviewed": true,
+              "source_id": "schedule-k-1"
+            },
+            "11": {
+              "amount": "730.00",
+              "reviewed": true,
+              "source_id": "schedule-k-11"
+            },
+            "16a": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-16a"
+            },
+            "16b": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-16b"
+            },
+            "16c": {
+              "amount": "1095.00",
+              "reviewed": true,
+              "source_id": "schedule-k-16c"
+            },
+            "16d": {
+              "amount": "3500.00",
+              "reviewed": true,
+              "source_id": "schedule-k-16d"
+            },
+            "16e": {
+              "amount": "400.00",
+              "reviewed": true,
+              "source_id": "schedule-k-16e"
+            },
+            "2": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-2"
+            },
+            "3": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-3"
+            },
+            "4": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-4"
+            },
+            "5a": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-5a"
+            },
+            "5b": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-5b"
+            },
+            "6": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-6"
+            },
+            "7": {
+              "amount": "-365.00",
+              "reviewed": true,
+              "source_id": "schedule-k-7"
+            },
+            "8a": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-8a"
+            },
+            "9": {
+              "amount": "0.00",
+              "reviewed": true,
+              "source_id": "schedule-k-9"
+            }
+          },
+          "schema": "taxora/reviewed-scorp-allocation/1",
+          "scope": {
+            "actual_payments_classification_reviewed": true,
+            "allocation_effective_days_reviewed": true,
+            "cash_only_no_aep_or_ptep_reviewed": true,
+            "complete_schedule_k_inventory_reviewed": true,
+            "eligible_roster_reviewed": true,
+            "ordinary_allocation_no_elections": true,
+            "s_status_all_year_reviewed": true,
+            "single_class_reviewed": true
+          },
+          "tax_year": 2025,
+          "unhandled_items": []
+        },
+        "allocation_digest": "520c29d143aee9ba21dd512d5ee68b59a7a6e06bb7aa34422b3987070eb077b6",
+        "document_id": "doc-1120s-owner-b",
+        "form": "1120S",
+        "issuer_sequence": 1,
+        "owner_id": "owner-b",
+        "reviewed": true,
+        "statement_refs": []
+      }
+    ],
+    "tax_year": 2025
+  },
+  "linked_k1_digest": "360b635e15887a42aff4466b387f479f217734db35e4955255fa2240a0da0567",
+  "loss_review": {
+    "activities": [
+      {
+        "activity_id": "business",
+        "at_risk": {
+          "capacity_control": {
+            "amount": "500",
+            "reviewed": true,
+            "source_id": "business-risk-control"
+          },
+          "decreases": {
+            "amount": "100",
+            "reviewed": true,
+            "source_id": "business-risk-dec"
+          },
+          "increases": {
+            "amount": "100",
+            "reviewed": true,
+            "source_id": "business-risk-inc"
+          },
+          "method": "simplified",
+          "opening_adjusted_basis": {
+            "amount": "500",
+            "reviewed": true,
+            "source_id": "business-opening-basis"
+          },
+          "reviewed": true,
+          "source_id": "business-risk-review"
+        },
+        "at_risk_carryin": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "business-ar-carryin"
+        },
+        "basis_suspended": {
+          "amount": "3550.43",
+          "reviewed": true,
+          "source_id": "business-basis-carryout"
+        },
+        "classification_source_id": "business-classification",
+        "issuer_id": "issuer-scorp",
+        "net_after_basis_control": {
+          "amount": "-949.57",
+          "reviewed": true,
+          "source_id": "business-after-control"
+        },
+        "net_before_basis": {
+          "amount": "-4500.00",
+          "reviewed": true,
+          "source_id": "business-before"
+        },
+        "passive_carryin": {
+          "amount": "0",
+          "reviewed": true,
+          "source_id": "business-pal-carryin"
+        },
+        "passive_class": "other_passive",
+        "prior_active_participation": false,
+        "reporting": "schedule_e_k1_ordinary",
+        "reviewed": true
+      }
+    ],
+    "client_id": "owner-b",
+    "controls": {
+      "at_risk_carryin": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-at_risk_carryin"
+      },
+      "basis_suspended": {
+        "amount": "3550.43",
+        "reviewed": true,
+        "source_id": "control-basis_suspended"
+      },
+      "net_after_basis": {
+        "amount": "-949.57",
+        "reviewed": true,
+        "source_id": "control-net_after_basis"
+      },
+      "net_before_basis": {
+        "amount": "-4500.00",
+        "reviewed": true,
+        "source_id": "control-net_before_basis"
+      },
+      "passive_carryin": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-passive_carryin"
+      }
+    },
+    "filing_status": "single",
+    "mfs_lived_apart_all_year": false,
+    "passive_magi": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "reviewed-magi"
+    },
+    "return_id": "recipient-return",
+    "revision_id": "recipient-rev1",
+    "schema": "taxora/reviewed-ordinary-loss-limitations/1",
+    "scope": {
+      "basis_first_reviewed": true,
+      "complete_activity_inventory_reviewed": true,
+      "distinct_basis_at_risk_passive_carryins_reviewed": true,
+      "individual_calendar_year_reviewed": true,
+      "no_crd_credits_special_allowance_interactions_or_other_exceptions": true,
+      "no_dispositions_former_passive_ptp_recharacterization_or_portfolio": true,
+      "no_recapture_special_financing_or_detailed_at_risk_computation_needed": true,
+      "one_ordinary_reporting_category_per_activity": true,
+      "participation_and_magi_independently_reviewed": true,
+      "same_activity_grouping_for_at_risk_and_passive_reviewed": true
+    },
+    "tax_year": 2025
+  },
+  "loss_review_digest": "305edb440bb0ff4cc17c970b1eb66630c6babd2d6bd83f472b3ddb5ef1fc86d3",
+  "return_id": "recipient-return",
+  "revision_id": "recipient-rev1",
+  "schema": "taxora/reviewed-linked-k1-loss/1",
+  "scope": {
+    "all_linked_issuer_basis_reviews_present": true,
+    "complete_loss_activity_inventory_reviewed": true,
+    "distinct_prior_basis_at_risk_and_passive_claims_reviewed": true,
+    "one_ordinary_activity_per_linked_box_reviewed": true,
+    "separately_stated_items_not_netted_into_activity": true
+  },
+  "tax_year": 2025
+}

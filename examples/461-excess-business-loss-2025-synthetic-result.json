@@ -1,0 +1,195 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "taxpayer",
+  "component_reconciled": true,
+  "controls": {
+    "461.10": {
+      "calculated": "50000.00",
+      "difference": "0.00",
+      "reviewed": "50000.00",
+      "source_id": "nonbusiness-gain-control"
+    },
+    "461.11": {
+      "calculated": "15000.00",
+      "difference": "0.00",
+      "reviewed": "15000.00",
+      "source_id": "nonbusiness-loss-control"
+    },
+    "461.2": {
+      "calculated": "-600000.00",
+      "difference": "0.00",
+      "reviewed": "-600000.00",
+      "source_id": "return-line-2"
+    },
+    "461.3": {
+      "calculated": "40000.00",
+      "difference": "0.00",
+      "reviewed": "40000.00",
+      "source_id": "return-line-3"
+    },
+    "461.4": {
+      "calculated": "-20000.00",
+      "difference": "0.00",
+      "reviewed": "-20000.00",
+      "source_id": "return-line-4"
+    },
+    "461.5": {
+      "calculated": "135000.00",
+      "difference": "0.00",
+      "reviewed": "135000.00",
+      "source_id": "return-line-5"
+    },
+    "461.6": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "return-line-6"
+    },
+    "461.8": {
+      "calculated": "5000.00",
+      "difference": "0.00",
+      "reviewed": "5000.00",
+      "source_id": "return-line-8"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "461.NOL_REVIEW_REQUIRED",
+      "message": "Review subsequent-year NOL calculations and other deductions; no Form 172 computation or carryover posting.",
+      "severity": "critical"
+    },
+    {
+      "code": "461.REVIEW_ONLY",
+      "message": "Reviewed nonfarm Form 461 component; no automatic return posting, print or filing.",
+      "severity": "critical"
+    }
+  ],
+  "filing_status": "single",
+  "input_digest": "5579adddd3c6771e4961512987eeb33b133f7a93b564d3973ab29ed7b887d38e",
+  "line_candidates": {
+    "1": null,
+    "10": "50000.00",
+    "11": "15000.00",
+    "12": "35000.00",
+    "13": "-35000.00",
+    "14": "-475000.00",
+    "15": "313000.00",
+    "16": "-162000.00",
+    "2": "-600000.00",
+    "3": "40000.00",
+    "4": "-20000.00",
+    "5": "135000.00",
+    "6": "0.00",
+    "7": null,
+    "8": "5000.00",
+    "9": "-440000.00"
+  },
+  "linked_loss_digest": "f3e978e4e7277f358e2847a221cfa3967385583abf406dcb9633fc7cf0e81d0f",
+  "outputs": {
+    "capital_gain_included": "40000.00",
+    "excess_business_loss": "162000.00",
+    "filing_triggers": [
+      "aggregate_business_loss_exceeds_threshold",
+      "part_i_line_2_loss_exceeds_156500"
+    ],
+    "form461_required_candidate": true,
+    "net_business_income_loss_after_461": "-313000.00",
+    "net_business_income_loss_before_461": "-475000.00",
+    "nol_carryover_candidate": {
+      "amount": "162000.00",
+      "current_year_deduction_authorized": false,
+      "first_carryover_tax_year": 2026,
+      "form172_calculation_required": true,
+      "origin_tax_year": 2025
+    },
+    "prior_stage_suspensions": {
+      "at_risk_suspended": "0.00",
+      "basis_suspended": "0.00",
+      "passive_suspended": "0.00"
+    },
+    "schedule1_line8p_candidate": "162000.00",
+    "threshold": "313000.00"
+  },
+  "return_id": "1040-2025",
+  "revision_id": "revision-1",
+  "schema": "taxora/excess-business-loss-workpaper/1",
+  "source_evidence": [
+    {
+      "amount": "-600000.00",
+      "item_id": "A",
+      "line": "2",
+      "origin": "linked_activity",
+      "source_id": "business-review-A",
+      "trade_or_business": true
+    },
+    {
+      "amount": "100000.00",
+      "item_id": "B",
+      "line": "5",
+      "origin": "linked_activity",
+      "source_id": "business-review-B",
+      "trade_or_business": true
+    },
+    {
+      "amount": "-20000.00",
+      "item_id": "4797",
+      "line": "4",
+      "origin": "additional_reviewed_item",
+      "source_id": "source-4797",
+      "trade_or_business": true
+    },
+    {
+      "amount": "50000.00",
+      "item_id": "royalty",
+      "line": "5",
+      "origin": "additional_reviewed_item",
+      "source_id": "source-royalty",
+      "trade_or_business": false
+    },
+    {
+      "amount": "-15000.00",
+      "item_id": "nonbusiness",
+      "line": "5",
+      "origin": "additional_reviewed_item",
+      "source_id": "source-nonbusiness",
+      "trade_or_business": false
+    },
+    {
+      "amount": "10000.00",
+      "item_id": "other-income",
+      "line": "8",
+      "origin": "additional_reviewed_item",
+      "source_id": "source-other-income",
+      "trade_or_business": true
+    },
+    {
+      "amount": "-5000.00",
+      "item_id": "se-adjustment",
+      "line": "8",
+      "origin": "additional_reviewed_item",
+      "source_id": "source-se-adjustment",
+      "trade_or_business": true
+    },
+    {
+      "amount": "40000.00",
+      "business_net": "60000.00",
+      "business_source_id": "business-capital",
+      "included_business_gain": "40000.00",
+      "item_id": "capital-net",
+      "line": "3",
+      "origin": "capital_net_controls",
+      "overall_net": "40000.00",
+      "overall_source_id": "overall-capital"
+    }
+  ],
+  "sources": {
+    "carryover": "https://www.irs.gov/instructions/i172",
+    "form": "https://www.irs.gov/pub/irs-prior/f461--2025.pdf",
+    "instructions": "https://www.irs.gov/instructions/i461",
+    "threshold": "https://www.irs.gov/irb/2024-45_IRB"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.461.linked-nonfarm.1"
+}

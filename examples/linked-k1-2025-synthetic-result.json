@@ -1,0 +1,531 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "owner-a",
+  "component_reconciled": true,
+  "controls": {
+    "interest": {
+      "calculated": "708.60",
+      "difference": "0.00",
+      "reviewed": "708.60",
+      "source_id": "independent-interest"
+    },
+    "ordinary_dividends": {
+      "calculated": "1497.54",
+      "difference": "0.00",
+      "reviewed": "1497.54",
+      "source_id": "independent-ordinary-dividends"
+    },
+    "qualified_dividends": {
+      "calculated": "1160.35",
+      "difference": "0.00",
+      "reviewed": "1160.35",
+      "source_id": "independent-qualified-dividends"
+    },
+    "tax_exempt_interest": {
+      "calculated": "300.00",
+      "difference": "0.00",
+      "reviewed": "300.00",
+      "source_id": "independent-tax-exempt-interest"
+    }
+  },
+  "destination_sequence_candidate": 3,
+  "diagnostics": [
+    {
+      "code": "K1.RECIPIENT_TREATMENT_REQUIRED",
+      "message": "Linked source inventory only. Basis, activity limits, capital, self-employment, QBI and other tax treatment remain required.",
+      "severity": "critical"
+    },
+    {
+      "code": "K1.STATEMENTS_REQUIRE_REVIEW",
+      "message": "Issuer-level unresolved items and statements must be reviewed for this recipient.",
+      "severity": "critical"
+    }
+  ],
+  "entries": [
+    {
+      "disposition": "reviewed_source_only",
+      "document_id": "doc-1065-owner-a",
+      "form": "1065",
+      "issuer_id": "issuer-partner",
+      "issuer_return_id": "return-partner",
+      "issuer_sequence": 1,
+      "lines": [
+        {
+          "amount": "24000.00",
+          "box": "1",
+          "category": "ordinary_business",
+          "evidence_id": "k1-4488b41b606403ad8b034bf580c487adbfcd4be18af463ea6e37dce3754862fc",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "-1200.00",
+          "box": "10",
+          "category": "unsupported_box",
+          "evidence_id": "k1-af2a311acef6d39ee2f90cae822d131533eaee2e898e52efd0bb19c543caa4cc",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "3600.00",
+          "box": "12",
+          "category": "unsupported_box",
+          "evidence_id": "k1-dcf228e4e70653fca29128e811afade021d608c486c351dd4e7656274a4ba3b9",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "600.00",
+          "box": "13:A",
+          "category": "unsupported_box",
+          "evidence_id": "k1-89b9a996b2fb24209b68d44080b673d91c35b3c8d42b12bffc783c61aa0516a8",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "13:B",
+          "category": "unsupported_box",
+          "evidence_id": "k1-1940719c7d6e4708afc2e67200185e2a006a88ef1fe1885e230e8890daed1ea2",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "13:H",
+          "category": "unsupported_box",
+          "evidence_id": "k1-81b4c29f636a62781c391055a1db13ec5d93efef25d10f7849033c4008f24e0e",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "300.00",
+          "box": "18:A",
+          "category": "unsupported_box",
+          "evidence_id": "k1-4667305aba1be680cde32f8764942a45e6252c006d5488474ee8a871719f38b0",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "18:B",
+          "category": "unsupported_box",
+          "evidence_id": "k1-fa56377944ac4991ab35c1949e960cfd555d99bfd83289fd0f4dd969a6f9c8ef",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "600.00",
+          "box": "18:C",
+          "category": "unsupported_box",
+          "evidence_id": "k1-10b17fa8a4ae6989dafe9511a6350b79437e329f3f05055f663755b0a7af4491",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "20000.00",
+          "box": "19:A",
+          "category": "unsupported_box",
+          "evidence_id": "k1-bf9ce29240a3d441868fca26fab19ef040f06838ecc9d84698a6054e5473fdb2",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "6000.00",
+          "box": "19:D",
+          "category": "unsupported_box",
+          "evidence_id": "k1-e14fda767859a7acbd458c8edefa0571c269eb57795dcee1a6d3adc0d6f3bb68",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "-6000.00",
+          "box": "2",
+          "category": "rental_real_estate",
+          "evidence_id": "k1-8b1101f153b65c360e9b6626f0f95a0274eb2a4a74953ef2e7c30c90e6d4b4db",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "3",
+          "category": "other_rental",
+          "evidence_id": "k1-cb1b22ec018b906c2aac7945fdba7ef49321fb7f27289bc5531cb9904bdc9cb7",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "18000.00",
+          "box": "4a",
+          "category": "guaranteed_services",
+          "evidence_id": "k1-e59defa8015834967134e51a3d3b442aac24621dca2f661d4803dea7e9537712",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "4b",
+          "category": "guaranteed_capital",
+          "evidence_id": "k1-974fbf1838d29471979b937371d365e05b087d715d7ef4553c3ccd1fe029d2b7",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "18000.00",
+          "box": "4c",
+          "category": "guaranteed_total",
+          "evidence_id": "k1-3e27abfd89f5365ac392afce98933aa5475b8321f3ac8bfafd934d0a061af1aa",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "600.00",
+          "box": "5",
+          "category": "interest",
+          "evidence_id": "k1-05e1826841d7b0963ed86572a18411d62e76989b075f6e0ddd7892268e6640a9",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "1200.00",
+          "box": "6a",
+          "category": "ordinary_dividends",
+          "evidence_id": "k1-569e379f7039e1f474785e5fa7ff7456c05242e9a9e7555ff3ba8ce6ec2a29b0",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "900.00",
+          "box": "6b",
+          "category": "qualified_dividends",
+          "evidence_id": "k1-df0b46e9a03574e7ff363a8102e4159d52329c89e1d8db4a4e9244b0eaebc8e9",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "6c",
+          "category": "unsupported_box",
+          "evidence_id": "k1-9175a487dc891c42a05a365f1c10884825310fc643f39db86ae8ee130174ecd9",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "7",
+          "category": "royalties",
+          "evidence_id": "k1-462b4707fc252439da8cf6c77fd9fcfe41d18705b876d9cdd88b313abd695c47",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "-1800.00",
+          "box": "8",
+          "category": "short_term_gain",
+          "evidence_id": "k1-86979b83c006f3cd6bcee29f209c7940d6532e04ee4abfeb0ea64e70c65fd499",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "3000.00",
+          "box": "9a",
+          "category": "long_term_gain",
+          "evidence_id": "k1-9e30f4608d65b0339d2bedbca2cb70d9f3898abefefcc37404fab16c72ca0220",
+          "requires_tax_treatment": true
+        }
+      ],
+      "owner_id": "owner-a",
+      "provenance": {
+        "actual_payment_evidence": [
+          {
+            "allocation_id": "txn-1",
+            "amount": "18000",
+            "date": "2025-12-31",
+            "line": "4a",
+            "owner_id": "owner-a",
+            "reviewed": true,
+            "source_id": "bank-1"
+          },
+          {
+            "allocation_id": "txn-3",
+            "amount": "20000",
+            "date": "2025-12-31",
+            "line": "19A",
+            "owner_id": "owner-a",
+            "reviewed": true,
+            "source_id": "bank-3"
+          },
+          {
+            "allocation_id": "txn-5",
+            "amount": "1000",
+            "date": "2025-12-31",
+            "line": "contribution",
+            "owner_id": "owner-a",
+            "reviewed": true,
+            "source_id": "bank-5"
+          }
+        ],
+        "allocation_digest": "d62b27e6488ffc8d6beaa4edf20641f68953dd47c3a7693073a12a49f14f1faa",
+        "allocation_fraction": {
+          "denominator": 5,
+          "numerator": 3
+        },
+        "cash_contributions": "1000.00",
+        "evidence_ids": {
+          "1": "k1-4488b41b606403ad8b034bf580c487adbfcd4be18af463ea6e37dce3754862fc",
+          "10": "k1-af2a311acef6d39ee2f90cae822d131533eaee2e898e52efd0bb19c543caa4cc",
+          "12": "k1-dcf228e4e70653fca29128e811afade021d608c486c351dd4e7656274a4ba3b9",
+          "13:A": "k1-89b9a996b2fb24209b68d44080b673d91c35b3c8d42b12bffc783c61aa0516a8",
+          "13:B": "k1-1940719c7d6e4708afc2e67200185e2a006a88ef1fe1885e230e8890daed1ea2",
+          "13:H": "k1-81b4c29f636a62781c391055a1db13ec5d93efef25d10f7849033c4008f24e0e",
+          "18:A": "k1-4667305aba1be680cde32f8764942a45e6252c006d5488474ee8a871719f38b0",
+          "18:B": "k1-fa56377944ac4991ab35c1949e960cfd555d99bfd83289fd0f4dd969a6f9c8ef",
+          "18:C": "k1-10b17fa8a4ae6989dafe9511a6350b79437e329f3f05055f663755b0a7af4491",
+          "19:A": "k1-bf9ce29240a3d441868fca26fab19ef040f06838ecc9d84698a6054e5473fdb2",
+          "19:D": "k1-e14fda767859a7acbd458c8edefa0571c269eb57795dcee1a6d3adc0d6f3bb68",
+          "2": "k1-8b1101f153b65c360e9b6626f0f95a0274eb2a4a74953ef2e7c30c90e6d4b4db",
+          "3": "k1-cb1b22ec018b906c2aac7945fdba7ef49321fb7f27289bc5531cb9904bdc9cb7",
+          "4a": "k1-e59defa8015834967134e51a3d3b442aac24621dca2f661d4803dea7e9537712",
+          "4b": "k1-974fbf1838d29471979b937371d365e05b087d715d7ef4553c3ccd1fe029d2b7",
+          "4c": "k1-3e27abfd89f5365ac392afce98933aa5475b8321f3ac8bfafd934d0a061af1aa",
+          "5": "k1-05e1826841d7b0963ed86572a18411d62e76989b075f6e0ddd7892268e6640a9",
+          "6a": "k1-569e379f7039e1f474785e5fa7ff7456c05242e9a9e7555ff3ba8ce6ec2a29b0",
+          "6b": "k1-df0b46e9a03574e7ff363a8102e4159d52329c89e1d8db4a4e9244b0eaebc8e9",
+          "6c": "k1-9175a487dc891c42a05a365f1c10884825310fc643f39db86ae8ee130174ecd9",
+          "7": "k1-462b4707fc252439da8cf6c77fd9fcfe41d18705b876d9cdd88b313abd695c47",
+          "8": "k1-86979b83c006f3cd6bcee29f209c7940d6532e04ee4abfeb0ea64e70c65fd499",
+          "9a": "k1-9e30f4608d65b0339d2bedbca2cb70d9f3898abefefcc37404fab16c72ca0220"
+        },
+        "issuer_revision_id": "issuer-rev1",
+        "liability_shares": {
+          "closing": {
+            "nonrecourse": "0.00",
+            "qualified_nonrecourse": "0.00",
+            "recourse": "4000.00"
+          },
+          "opening": {
+            "nonrecourse": "0.00",
+            "qualified_nonrecourse": "0.00",
+            "recourse": "10000.00"
+          }
+        },
+        "schedule_k_source_ids": {
+          "1": "k-1",
+          "10": "k-10",
+          "12": "k-12",
+          "13:A": "k-13A",
+          "13:B": "k-13B",
+          "13:H": "k-13H",
+          "18:A": "k-18A",
+          "18:B": "k-18B",
+          "18:C": "k-18C",
+          "19:A": "k-19A",
+          "19:D": "k-19D",
+          "2": "k-2",
+          "3": "k-3",
+          "4a": "k-4a",
+          "4b": "k-4b",
+          "4c": "k-4c",
+          "5": "k-5",
+          "6a": "k-6a",
+          "6b": "k-6b",
+          "6c": "k-6c",
+          "7": "k-7",
+          "8": "k-8",
+          "9a": "k-9a"
+        },
+        "unhandled_issuer_items": []
+      },
+      "requires_recipient_tax_treatment": true,
+      "source_fingerprint": "95ed39d9d06b1b795fa96b3d7c18fd57a76655195fb01041bb8fea930af2a445",
+      "statement_refs": [],
+      "tax_year": 2025
+    },
+    {
+      "disposition": "reviewed_source_only",
+      "document_id": "doc-1120s-owner-a",
+      "form": "1120S",
+      "issuer_id": "issuer-scorp",
+      "issuer_return_id": "return-scorp",
+      "issuer_sequence": 1,
+      "lines": [
+        {
+          "amount": "108600.00",
+          "box": "1",
+          "category": "ordinary_business",
+          "evidence_id": "k1-7e1c6928c2c020a85b0517fe098aa9e96781d7d39c9be3d002639a4d46803964",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "217.20",
+          "box": "11",
+          "category": "unsupported_box",
+          "evidence_id": "k1-be23a3d369f4518a9c077fa29fdde3f9d97cd968d17ab30ba517c6330a7d21b8",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "16:A",
+          "category": "unsupported_box",
+          "evidence_id": "k1-d2a3fdc9bc497fe3bdb2a232488261f96e557e85382f4b498980454a0b97c553",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "16:B",
+          "category": "unsupported_box",
+          "evidence_id": "k1-ace618303fd89e8a99f3bc00a8f43d69c6da7c4dc36974323c73099ba59a2865",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "325.80",
+          "box": "16:C",
+          "category": "unsupported_box",
+          "evidence_id": "k1-2aac5dc7983a3fa45d0b2ef47cce7ba4e8bc67e1f59f9296d37035836eef9ede",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "1000.00",
+          "box": "16:D",
+          "category": "unsupported_box",
+          "evidence_id": "k1-1e6460cdc9ffbc6eb53ea6e04342fa90bc9f2f4009d5c9367d7a9eea260ce05f",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "16:E",
+          "category": "unsupported_box",
+          "evidence_id": "k1-1116aed6caec79cd3a380c26d38ae547841a275e9e42cc836ed98f43f4427343",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "2",
+          "category": "rental_real_estate",
+          "evidence_id": "k1-b5c689213fd0c5c08e074f4233b9808bc5519faedbd846d528960a58c4ef3b87",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "3",
+          "category": "other_rental",
+          "evidence_id": "k1-5a6da20f65b034a99943820b9b4633cf966b71415359fb5e39b8ec5576df3c88",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "108.60",
+          "box": "4",
+          "category": "interest",
+          "evidence_id": "k1-f6d7103483056b99425f6fae0a2e5a5aa8dd21f056d90097e58e441c9796fa72",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "297.54",
+          "box": "5a",
+          "category": "ordinary_dividends",
+          "evidence_id": "k1-8ddc4df8ead1452c49d17d1bc1b61d58582d55b63c7d04e636bf571b06ad9046",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "260.35",
+          "box": "5b",
+          "category": "qualified_dividends",
+          "evidence_id": "k1-27786534d0f62976240e41fb6249ddc076456b0a82c390400b297d22026a07c6",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "6",
+          "category": "royalties",
+          "evidence_id": "k1-1a08e10a1796f77e93ceaf860bb35b2941b87b46e8c7efa43a184e8f06523930",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "-108.60",
+          "box": "7",
+          "category": "short_term_gain",
+          "evidence_id": "k1-4219330aaf03d23954bf3e857656df8224d7a7b1f632884947d98070b41722d3",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "8a",
+          "category": "long_term_gain",
+          "evidence_id": "k1-0ea2d31f76d8ebda259672e0efea9e7f1fc32a5342506dadff1e557f1896d7e4",
+          "requires_tax_treatment": true
+        },
+        {
+          "amount": "0.00",
+          "box": "9",
+          "category": "unsupported_box",
+          "evidence_id": "k1-fe0467a2b6033679068c2846ea2225c600036fae6ced352a408d2ba247c5f11d",
+          "requires_tax_treatment": true
+        }
+      ],
+      "owner_id": "owner-a",
+      "provenance": {
+        "actual_payment_evidence": [
+          {
+            "allocation_id": "allocation-1",
+            "amount": "1000.00",
+            "date": "2025-06-30",
+            "line": "16d",
+            "source_id": "bank-split-1"
+          }
+        ],
+        "allocation_digest": "98162c2e2df4bf65705dd052d4d9d28b55e9c54eab39690db809d26c96f7e144",
+        "allocation_fraction": {
+          "denominator": 1825,
+          "numerator": 543
+        },
+        "cash_contributions": null,
+        "evidence_ids": {
+          "1": "k1-7e1c6928c2c020a85b0517fe098aa9e96781d7d39c9be3d002639a4d46803964",
+          "11": "k1-be23a3d369f4518a9c077fa29fdde3f9d97cd968d17ab30ba517c6330a7d21b8",
+          "16:A": "k1-d2a3fdc9bc497fe3bdb2a232488261f96e557e85382f4b498980454a0b97c553",
+          "16:B": "k1-ace618303fd89e8a99f3bc00a8f43d69c6da7c4dc36974323c73099ba59a2865",
+          "16:C": "k1-2aac5dc7983a3fa45d0b2ef47cce7ba4e8bc67e1f59f9296d37035836eef9ede",
+          "16:D": "k1-1e6460cdc9ffbc6eb53ea6e04342fa90bc9f2f4009d5c9367d7a9eea260ce05f",
+          "16:E": "k1-1116aed6caec79cd3a380c26d38ae547841a275e9e42cc836ed98f43f4427343",
+          "2": "k1-b5c689213fd0c5c08e074f4233b9808bc5519faedbd846d528960a58c4ef3b87",
+          "3": "k1-5a6da20f65b034a99943820b9b4633cf966b71415359fb5e39b8ec5576df3c88",
+          "4": "k1-f6d7103483056b99425f6fae0a2e5a5aa8dd21f056d90097e58e441c9796fa72",
+          "5a": "k1-8ddc4df8ead1452c49d17d1bc1b61d58582d55b63c7d04e636bf571b06ad9046",
+          "5b": "k1-27786534d0f62976240e41fb6249ddc076456b0a82c390400b297d22026a07c6",
+          "6": "k1-1a08e10a1796f77e93ceaf860bb35b2941b87b46e8c7efa43a184e8f06523930",
+          "7": "k1-4219330aaf03d23954bf3e857656df8224d7a7b1f632884947d98070b41722d3",
+          "8a": "k1-0ea2d31f76d8ebda259672e0efea9e7f1fc32a5342506dadff1e557f1896d7e4",
+          "9": "k1-fe0467a2b6033679068c2846ea2225c600036fae6ced352a408d2ba247c5f11d"
+        },
+        "issuer_revision_id": "rev-1",
+        "liability_shares": null,
+        "schedule_k_source_ids": {
+          "1": "schedule-k-1",
+          "11": "schedule-k-11",
+          "16:A": "schedule-k-16a",
+          "16:B": "schedule-k-16b",
+          "16:C": "schedule-k-16c",
+          "16:D": "schedule-k-16d",
+          "16:E": "schedule-k-16e",
+          "2": "schedule-k-2",
+          "3": "schedule-k-3",
+          "4": "schedule-k-4",
+          "5a": "schedule-k-5a",
+          "5b": "schedule-k-5b",
+          "6": "schedule-k-6",
+          "7": "schedule-k-7",
+          "8a": "schedule-k-8a",
+          "9": "schedule-k-9"
+        },
+        "unhandled_issuer_items": [
+          {
+            "item_id": "17V-QBI-statement",
+            "source_id": "qbi-review"
+          }
+        ]
+      },
+      "requires_recipient_tax_treatment": true,
+      "source_fingerprint": "00d737461b6c97f8411946012c7f2efde51c321f28f100b23d816b7f9a0235f6",
+      "statement_refs": [],
+      "tax_year": 2025
+    }
+  ],
+  "filing_status": "single",
+  "input_digest": "6f15f7b2d5ff11202ce4dbcc5c2ee80e8b26256b6ef0d3e64cdc84ba0cd850d0",
+  "return_id": "recipient-return",
+  "reviewer_id": "reviewer-one",
+  "revision_id": "recipient-rev1",
+  "schema": "taxora/linked-k1-workpaper/1",
+  "source_income_totals": {
+    "interest": "708.60",
+    "ordinary_dividends": "1497.54",
+    "qualified_dividends": "1160.35",
+    "tax_exempt_interest": "300.00"
+  },
+  "sources": {
+    "partner": "https://www.irs.gov/instructions/i1065sk1",
+    "shareholder": "https://www.irs.gov/instructions/i1120ssk"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.K1.issuer-source-review.1"
+}

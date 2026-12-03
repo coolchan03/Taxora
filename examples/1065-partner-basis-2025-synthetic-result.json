@@ -1,0 +1,439 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "A",
+  "component_reconciled": true,
+  "controls": {
+    "prior.1": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "carry-control-1"
+    },
+    "prior.10": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "carry-control-10"
+    },
+    "prior.12": {
+      "calculated": "1000.00",
+      "difference": "0.00",
+      "reviewed": "1000.00",
+      "source_id": "carry-control-12"
+    },
+    "prior.13A": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "carry-control-13A"
+    },
+    "prior.13B": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "carry-control-13B"
+    },
+    "prior.13H": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "carry-control-13H"
+    },
+    "prior.18C": {
+      "calculated": "100.00",
+      "difference": "0.00",
+      "reviewed": "100.00",
+      "source_id": "carry-control-18C"
+    },
+    "prior.2": {
+      "calculated": "500.00",
+      "difference": "0.00",
+      "reviewed": "500.00",
+      "source_id": "carry-control-2"
+    },
+    "prior.3": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "carry-control-3"
+    },
+    "prior.8": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "carry-control-8"
+    },
+    "prior.9a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "carry-control-9a"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "1065.BASIS.LATER_LIMITS",
+      "message": "At-risk, passive, excess business loss and item-specific rules remain; no tax posting.",
+      "severity": "critical"
+    },
+    {
+      "code": "1065.BASIS.REVIEW_ONLY",
+      "message": "Ordinary linked cash-only worksheet, not capital account or final tax return.",
+      "severity": "critical"
+    }
+  ],
+  "input_digest": "75d86c8c6488473251fffe89bc561590c993bd32f82450aff217e3ba09be5115",
+  "issuer_id": "partnership",
+  "issuer_input_digest": "6a68d3f9618630fce5d65a44a5ee191687e06b890de066a4a157ec2a0575f93d",
+  "issuer_return_id": "1065-2025",
+  "issuer_revision_id": "issuer-rev1",
+  "linked_k1_candidates": {
+    "1": "24000.00",
+    "10": "-1200.00",
+    "12": "3600.00",
+    "13A": "600.00",
+    "13B": "0.00",
+    "13H": "0.00",
+    "18A": "300.00",
+    "18B": "0.00",
+    "18C": "600.00",
+    "19A": "20000.00",
+    "19D": "6000.00",
+    "2": "-6000.00",
+    "3": "0.00",
+    "4a": "18000.00",
+    "4b": "0.00",
+    "4c": "18000.00",
+    "5": "600.00",
+    "6a": "1200.00",
+    "6b": "900.00",
+    "6c": "0.00",
+    "7": "0.00",
+    "8": "-1800.00",
+    "9a": "3000.00"
+  },
+  "outputs": {
+    "basis_allowed_losses": "4400.00",
+    "basis_suspended_losses": "10300.00",
+    "distribution_gain_candidate": "0.00",
+    "guaranteed_payments_excluded_from_basis": "18000.00",
+    "loss_items": [
+      {
+        "activity_id": "reviewed-normalized",
+        "basis_reduction": "359.18",
+        "box": "10",
+        "character_id": "10",
+        "current": "1200.00",
+        "item_id": "current:10",
+        "prior": "0.00",
+        "source_id": "6a68d3f9618630fce5d65a44a5ee191687e06b890de066a4a157ec2a0575f93d",
+        "suspended": "840.82",
+        "worksheet_line": "15g"
+      },
+      {
+        "activity_id": "reviewed-normalized",
+        "basis_reduction": "1077.55",
+        "box": "12",
+        "character_id": "12",
+        "current": "3600.00",
+        "item_id": "current:12",
+        "prior": "0.00",
+        "source_id": "6a68d3f9618630fce5d65a44a5ee191687e06b890de066a4a157ec2a0575f93d",
+        "suspended": "2522.45",
+        "worksheet_line": "15i"
+      },
+      {
+        "activity_id": "reviewed-normalized",
+        "basis_reduction": "179.59",
+        "box": "13A",
+        "character_id": "13A",
+        "current": "600.00",
+        "item_id": "current:13A",
+        "prior": "0.00",
+        "source_id": "6a68d3f9618630fce5d65a44a5ee191687e06b890de066a4a157ec2a0575f93d",
+        "suspended": "420.41",
+        "worksheet_line": "15j"
+      },
+      {
+        "activity_id": "reviewed-normalized",
+        "basis_reduction": "600.00",
+        "box": "18C",
+        "character_id": "18C",
+        "current": "600.00",
+        "item_id": "current:18C",
+        "prior": "0.00",
+        "source_id": "6a68d3f9618630fce5d65a44a5ee191687e06b890de066a4a157ec2a0575f93d",
+        "suspended": "0.00",
+        "worksheet_line": "12"
+      },
+      {
+        "activity_id": "reviewed-normalized",
+        "basis_reduction": "1795.92",
+        "box": "2",
+        "character_id": "2",
+        "current": "6000.00",
+        "item_id": "current:2",
+        "prior": "0.00",
+        "source_id": "6a68d3f9618630fce5d65a44a5ee191687e06b890de066a4a157ec2a0575f93d",
+        "suspended": "4204.08",
+        "worksheet_line": "15b"
+      },
+      {
+        "activity_id": "reviewed-normalized",
+        "basis_reduction": "538.78",
+        "box": "8",
+        "character_id": "8",
+        "current": "1800.00",
+        "item_id": "current:8",
+        "prior": "0.00",
+        "source_id": "6a68d3f9618630fce5d65a44a5ee191687e06b890de066a4a157ec2a0575f93d",
+        "suspended": "1261.22",
+        "worksheet_line": "15e"
+      },
+      {
+        "activity_id": "business",
+        "basis_reduction": "299.32",
+        "box": "12",
+        "character_id": "179",
+        "current": "0.00",
+        "item_id": "prior:prior-179",
+        "prior": "1000.00",
+        "source_id": "prior-179-source",
+        "suspended": "700.68",
+        "worksheet_line": "15i"
+      },
+      {
+        "activity_id": "business",
+        "basis_reduction": "100.00",
+        "box": "18C",
+        "character_id": "nd",
+        "current": "0.00",
+        "item_id": "prior:prior-nd",
+        "prior": "100.00",
+        "source_id": "prior-nd-source",
+        "suspended": "0.00",
+        "worksheet_line": "12"
+      },
+      {
+        "activity_id": "rent",
+        "basis_reduction": "149.66",
+        "box": "2",
+        "character_id": "rental",
+        "current": "0.00",
+        "item_id": "prior:prior-rent",
+        "prior": "500.00",
+        "source_id": "prior-rent-source",
+        "suspended": "350.34",
+        "worksheet_line": "15b"
+      }
+    ],
+    "nondeductible_suspended_carryout": "0.00",
+    "outside_basis_end": "0.00",
+    "qualified_dividends_subset": "900.00"
+  },
+  "part_i": {
+    "1": "1000.00",
+    "10": "-26000.00",
+    "11a": "5100.00",
+    "11b": "0.00",
+    "2": "1000.00",
+    "3a": "4000.00",
+    "3b": "10000.00",
+    "3c": "-6000.00",
+    "3d": "0.00",
+    "3e": "0.00",
+    "4a": "24000.00",
+    "4b": "0.00",
+    "4c": "0.00",
+    "4d": "600.00",
+    "4e": "1200.00",
+    "4f": "0.00",
+    "4g": "0.00",
+    "4h": "0.00",
+    "4i": "3000.00",
+    "4j": "0.00",
+    "4k": "0.00",
+    "4l": "300.00",
+    "4m": "0.00",
+    "4n": "0.00",
+    "4o": "29100.00",
+    "5": "0.00",
+    "6": "0.00",
+    "7": "31100.00",
+    "8a": "-20000.00",
+    "8b": "0.00",
+    "8c": "0.00",
+    "8d": "-20000.00",
+    "9a": "-6000.00",
+    "9b": "0.00",
+    "9c": "-6000.00"
+  },
+  "part_ii": {
+    "14": "4400.00",
+    "15t": "-14700.00",
+    "16": "-4400.00",
+    "17": "0.00",
+    "18": "0.00",
+    "lines": {
+      "12": {
+        "a": "-600.00",
+        "b": "-100.00",
+        "c": "-700.00",
+        "d": "-700.00",
+        "e": "0.00"
+      },
+      "13": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15a": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15b": {
+        "a": "-6000.00",
+        "b": "-500.00",
+        "c": "-6500.00",
+        "d": "-1945.58",
+        "e": "-4554.42"
+      },
+      "15c": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15d": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15e": {
+        "a": "-1800.00",
+        "b": "0.00",
+        "c": "-1800.00",
+        "d": "-538.78",
+        "e": "-1261.22"
+      },
+      "15f": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15g": {
+        "a": "-1200.00",
+        "b": "0.00",
+        "c": "-1200.00",
+        "d": "-359.18",
+        "e": "-840.82"
+      },
+      "15h": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15i": {
+        "a": "-3600.00",
+        "b": "-1000.00",
+        "c": "-4600.00",
+        "d": "-1376.87",
+        "e": "-3223.13"
+      },
+      "15j": {
+        "a": "-600.00",
+        "b": "0.00",
+        "c": "-600.00",
+        "d": "-179.59",
+        "e": "-420.41"
+      },
+      "15k": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15l": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15m": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15n": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15o": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15p": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15q": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15r": {
+        "a": "0.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "0.00",
+        "e": "0.00"
+      },
+      "15s": {
+        "a": "-13200.00",
+        "b": "-1500.00",
+        "c": "-14700.00",
+        "d": "-4400.00",
+        "e": "-10300.00"
+      }
+    }
+  },
+  "return_id": "1040-A",
+  "revision_id": "recipient-rev1",
+  "schema": "taxora/partnership-basis-workpaper/1",
+  "sources": {
+    "1065": "https://www.irs.gov/instructions/i1065",
+    "basis": "https://www.irs.gov/publications/p541",
+    "partner": "https://www.irs.gov/instructions/i1065sk1"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.1065.linked-outside-basis.1"
+}

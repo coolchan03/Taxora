@@ -1,0 +1,301 @@
+{
+  "capital_contributions": {
+    "amount": "0",
+    "reviewed": true,
+    "source_id": "contribution-control"
+  },
+  "client_id": "synthetic-shareholder",
+  "controls": {
+    "current_by_line": {
+      "35": {
+        "amount": "1000.00",
+        "reviewed": true,
+        "source_id": "control-current-35"
+      },
+      "36": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-36"
+      },
+      "37": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-37"
+      },
+      "38": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-38"
+      },
+      "39": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-39"
+      },
+      "40": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-40"
+      },
+      "41": {
+        "amount": "500.00",
+        "reviewed": true,
+        "source_id": "control-current-41"
+      },
+      "42": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-42"
+      },
+      "43": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-43"
+      },
+      "44": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-44"
+      },
+      "45": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-45"
+      },
+      "46": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-current-46"
+      }
+    },
+    "distributions": {
+      "amount": "200",
+      "reviewed": true,
+      "source_id": "control-distribution"
+    },
+    "income_total": {
+      "amount": "0.00",
+      "reviewed": true,
+      "source_id": "control-income"
+    },
+    "nondeductible_expenses": {
+      "amount": "100",
+      "reviewed": true,
+      "source_id": "control-nd"
+    },
+    "principal_repayments": {
+      "amount": "250",
+      "reviewed": true,
+      "source_id": "control-repayments"
+    },
+    "prior_by_line": {
+      "35": {
+        "amount": "500.00",
+        "reviewed": true,
+        "source_id": "control-prior-35"
+      },
+      "36": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-36"
+      },
+      "37": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-37"
+      },
+      "38": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-38"
+      },
+      "39": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-39"
+      },
+      "40": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-40"
+      },
+      "41": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-41"
+      },
+      "42": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-42"
+      },
+      "43": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-43"
+      },
+      "44": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-44"
+      },
+      "45": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-45"
+      },
+      "46": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "control-prior-46"
+      }
+    }
+  },
+  "distributions": {
+    "amount": "200",
+    "reviewed": true,
+    "source_id": "k1-distributions"
+  },
+  "income": {
+    "3a": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3a"
+    },
+    "3b": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3b"
+    },
+    "3c": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3c"
+    },
+    "3d": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3d"
+    },
+    "3e": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3e"
+    },
+    "3f": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3f"
+    },
+    "3g": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3g"
+    },
+    "3h": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3h"
+    },
+    "3i": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3i"
+    },
+    "3k": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "k1-3k"
+    }
+  },
+  "issuer_id": "synthetic-scorp",
+  "loan": {
+    "closing_principal": {
+      "amount": "750",
+      "reviewed": true,
+      "source_id": "note-face-closing"
+    },
+    "new_principal": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "note-new"
+    },
+    "note_id": "note1",
+    "opening_basis": {
+      "amount": "800",
+      "reviewed": true,
+      "source_id": "note-basis-prior"
+    },
+    "opening_principal": {
+      "amount": "1000",
+      "reviewed": true,
+      "source_id": "note-face-prior"
+    },
+    "principal_repayments": {
+      "amount": "250",
+      "reviewed": true,
+      "source_id": "note-principal-repaid"
+    }
+  },
+  "loss_items": [
+    {
+      "activity_id": "business1",
+      "carryin": {
+        "amount": "500",
+        "reviewed": true,
+        "source_id": "prior-suspended"
+      },
+      "character_id": "ordinary",
+      "current": {
+        "amount": "1000",
+        "reviewed": true,
+        "source_id": "k1-loss"
+      },
+      "line": "35",
+      "loss_id": "ordinary"
+    },
+    {
+      "activity_id": "business1",
+      "carryin": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "prior-179"
+      },
+      "character_id": "section179",
+      "current": {
+        "amount": "500",
+        "reviewed": true,
+        "source_id": "k1-179"
+      },
+      "line": "41",
+      "loss_id": "179"
+    }
+  ],
+  "nondeductible_expenses": {
+    "amount": "100",
+    "reviewed": true,
+    "source_id": "k1-nd"
+  },
+  "opening_stock_basis": {
+    "amount": "1000",
+    "reviewed": true,
+    "source_id": "prior-stock"
+  },
+  "opening_year": 2024,
+  "return_id": "synthetic-1040",
+  "revision_id": "rev1",
+  "schema": "taxora/reviewed-shareholder-basis/1",
+  "scope": {
+    "at_most_one_direct_formal_note_no_refinance": true,
+    "calendar_s_corp_all_year": true,
+    "cash_contributions_distributions_reviewed": true,
+    "complete_normalized_k1_reviewed": true,
+    "individual_uniform_stock_block_no_dispositions": true,
+    "loss_character_and_cash_charity_reviewed": true,
+    "no_aep_ptep_special_basis_adjustments": true,
+    "ordinary_order_no_1367_election": true,
+    "prior_basis_and_suspensions_reviewed": true,
+    "taxable_income_reporting_reviewed": true
+  },
+  "tax_year": 2025
+}

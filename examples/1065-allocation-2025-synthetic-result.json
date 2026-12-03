@@ -1,0 +1,436 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "partnership",
+  "component_reconciled": true,
+  "controls": {
+    "1065.23": {
+      "calculated": "40000.00",
+      "difference": "0.00",
+      "reviewed": "40000.00",
+      "source_id": "independent-page1"
+    },
+    "K.1": {
+      "calculated": "40000.00",
+      "difference": "0.00",
+      "reviewed": "40000.00",
+      "source_id": "k-1"
+    },
+    "K.4c/page1.guaranteed_payments": {
+      "calculated": "20000.00",
+      "difference": "0.00",
+      "reviewed": "20000.00",
+      "source_id": "k-4c"
+    },
+    "K1.closing.nonrecourse": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "entity-closing-nonrecourse"
+    },
+    "K1.closing.qualified_nonrecourse": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "entity-closing-qualified_nonrecourse"
+    },
+    "K1.closing.recourse": {
+      "calculated": "12000.00",
+      "difference": "0.00",
+      "reviewed": "12000.00",
+      "source_id": "entity-closing-recourse"
+    },
+    "K1.opening.nonrecourse": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "entity-opening-nonrecourse"
+    },
+    "K1.opening.qualified_nonrecourse": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "entity-opening-qualified_nonrecourse"
+    },
+    "K1.opening.recourse": {
+      "calculated": "15000.00",
+      "difference": "0.00",
+      "reviewed": "15000.00",
+      "source_id": "entity-opening-recourse"
+    },
+    "allocation.1": {
+      "calculated": "40000.00",
+      "difference": "0.00",
+      "reviewed": "40000.00",
+      "source_id": "k-1"
+    },
+    "allocation.10": {
+      "calculated": "-2000.00",
+      "difference": "0.00",
+      "reviewed": "-2000.00",
+      "source_id": "k-10"
+    },
+    "allocation.12": {
+      "calculated": "6000.00",
+      "difference": "0.00",
+      "reviewed": "6000.00",
+      "source_id": "k-12"
+    },
+    "allocation.13A": {
+      "calculated": "1000.00",
+      "difference": "0.00",
+      "reviewed": "1000.00",
+      "source_id": "k-13A"
+    },
+    "allocation.13B": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "k-13B"
+    },
+    "allocation.13H": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "k-13H"
+    },
+    "allocation.18A": {
+      "calculated": "500.00",
+      "difference": "0.00",
+      "reviewed": "500.00",
+      "source_id": "k-18A"
+    },
+    "allocation.18B": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "k-18B"
+    },
+    "allocation.18C": {
+      "calculated": "1000.00",
+      "difference": "0.00",
+      "reviewed": "1000.00",
+      "source_id": "k-18C"
+    },
+    "allocation.19A": {
+      "calculated": "21000.00",
+      "difference": "0.00",
+      "reviewed": "21000.00",
+      "source_id": "k-19A"
+    },
+    "allocation.19D": {
+      "calculated": "6000.00",
+      "difference": "0.00",
+      "reviewed": "6000.00",
+      "source_id": "k-19D"
+    },
+    "allocation.2": {
+      "calculated": "-10000.00",
+      "difference": "0.00",
+      "reviewed": "-10000.00",
+      "source_id": "k-2"
+    },
+    "allocation.3": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "k-3"
+    },
+    "allocation.4a": {
+      "calculated": "18000.00",
+      "difference": "0.00",
+      "reviewed": "18000.00",
+      "source_id": "k-4a"
+    },
+    "allocation.4b": {
+      "calculated": "2000.00",
+      "difference": "0.00",
+      "reviewed": "2000.00",
+      "source_id": "k-4b"
+    },
+    "allocation.4c": {
+      "calculated": "20000.00",
+      "difference": "0.00",
+      "reviewed": "20000.00",
+      "source_id": "k-4c"
+    },
+    "allocation.5": {
+      "calculated": "1000.00",
+      "difference": "0.00",
+      "reviewed": "1000.00",
+      "source_id": "k-5"
+    },
+    "allocation.6a": {
+      "calculated": "2000.00",
+      "difference": "0.00",
+      "reviewed": "2000.00",
+      "source_id": "k-6a"
+    },
+    "allocation.6b": {
+      "calculated": "1500.00",
+      "difference": "0.00",
+      "reviewed": "1500.00",
+      "source_id": "k-6b"
+    },
+    "allocation.6c": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "k-6c"
+    },
+    "allocation.7": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "k-7"
+    },
+    "allocation.8": {
+      "calculated": "-3000.00",
+      "difference": "0.00",
+      "reviewed": "-3000.00",
+      "source_id": "k-8"
+    },
+    "allocation.9a": {
+      "calculated": "5000.00",
+      "difference": "0.00",
+      "reviewed": "5000.00",
+      "source_id": "k-9a"
+    },
+    "cash_contributions": {
+      "calculated": "3000.00",
+      "difference": "0.00",
+      "reviewed": "3000.00",
+      "source_id": "entity-contributions"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "1065.RETURN_INCOMPLETE",
+      "message": "Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain.",
+      "severity": "critical"
+    }
+  ],
+  "input_digest": "6a68d3f9618630fce5d65a44a5ee191687e06b890de066a4a157ec2a0575f93d",
+  "ordinary_income": {
+    "deductions": "120000.00",
+    "gross_profit": "160000.00",
+    "net_sales": "200000.00",
+    "ordinary_income_before_deductions": "160000.00",
+    "ordinary_profit_loss": "40000.00",
+    "page_1_line_23": "40000.00",
+    "schedule_k_line_1": "40000.00"
+  },
+  "owners": {
+    "A": {
+      "agreement_source_id": "agreement-A",
+      "allocation_fraction": {
+        "denominator": 5,
+        "numerator": 3
+      },
+      "box_candidates": {
+        "1": "24000.00",
+        "10": "-1200.00",
+        "12": "3600.00",
+        "13A": "600.00",
+        "13B": "0.00",
+        "13H": "0.00",
+        "18A": "300.00",
+        "18B": "0.00",
+        "18C": "600.00",
+        "19A": "20000.00",
+        "19D": "6000.00",
+        "2": "-6000.00",
+        "3": "0.00",
+        "4a": "18000.00",
+        "4b": "0.00",
+        "4c": "18000.00",
+        "5": "600.00",
+        "6a": "1200.00",
+        "6b": "900.00",
+        "6c": "0.00",
+        "7": "0.00",
+        "8": "-1800.00",
+        "9a": "3000.00"
+      },
+      "cash_contributions": "1000.00",
+      "liability_shares": {
+        "closing": {
+          "nonrecourse": "0.00",
+          "qualified_nonrecourse": "0.00",
+          "recourse": "4000.00"
+        },
+        "opening": {
+          "nonrecourse": "0.00",
+          "qualified_nonrecourse": "0.00",
+          "recourse": "10000.00"
+        }
+      },
+      "liability_source_ids": {
+        "closing": {
+          "nonrecourse": "debt-A-closing-nonrecourse",
+          "qualified_nonrecourse": "debt-A-closing-qualified_nonrecourse",
+          "recourse": "debt-A-closing-recourse"
+        },
+        "opening": {
+          "nonrecourse": "debt-A-opening-nonrecourse",
+          "qualified_nonrecourse": "debt-A-opening-qualified_nonrecourse",
+          "recourse": "debt-A-opening-recourse"
+        }
+      },
+      "payment_evidence": [
+        {
+          "allocation_id": "txn-1",
+          "amount": "18000",
+          "date": "2025-12-31",
+          "line": "4a",
+          "owner_id": "A",
+          "reviewed": true,
+          "source_id": "bank-1"
+        },
+        {
+          "allocation_id": "txn-3",
+          "amount": "20000",
+          "date": "2025-12-31",
+          "line": "19A",
+          "owner_id": "A",
+          "reviewed": true,
+          "source_id": "bank-3"
+        },
+        {
+          "allocation_id": "txn-5",
+          "amount": "1000",
+          "date": "2025-12-31",
+          "line": "contribution",
+          "owner_id": "A",
+          "reviewed": true,
+          "source_id": "bank-5"
+        }
+      ]
+    },
+    "B": {
+      "agreement_source_id": "agreement-B",
+      "allocation_fraction": {
+        "denominator": 5,
+        "numerator": 2
+      },
+      "box_candidates": {
+        "1": "16000.00",
+        "10": "-800.00",
+        "12": "2400.00",
+        "13A": "400.00",
+        "13B": "0.00",
+        "13H": "0.00",
+        "18A": "200.00",
+        "18B": "0.00",
+        "18C": "400.00",
+        "19A": "1000.00",
+        "19D": "0.00",
+        "2": "-4000.00",
+        "3": "0.00",
+        "4a": "0.00",
+        "4b": "2000.00",
+        "4c": "2000.00",
+        "5": "400.00",
+        "6a": "800.00",
+        "6b": "600.00",
+        "6c": "0.00",
+        "7": "0.00",
+        "8": "-1200.00",
+        "9a": "2000.00"
+      },
+      "cash_contributions": "2000.00",
+      "liability_shares": {
+        "closing": {
+          "nonrecourse": "0.00",
+          "qualified_nonrecourse": "0.00",
+          "recourse": "8000.00"
+        },
+        "opening": {
+          "nonrecourse": "0.00",
+          "qualified_nonrecourse": "0.00",
+          "recourse": "5000.00"
+        }
+      },
+      "liability_source_ids": {
+        "closing": {
+          "nonrecourse": "debt-B-closing-nonrecourse",
+          "qualified_nonrecourse": "debt-B-closing-qualified_nonrecourse",
+          "recourse": "debt-B-closing-recourse"
+        },
+        "opening": {
+          "nonrecourse": "debt-B-opening-nonrecourse",
+          "qualified_nonrecourse": "debt-B-opening-qualified_nonrecourse",
+          "recourse": "debt-B-opening-recourse"
+        }
+      },
+      "payment_evidence": [
+        {
+          "allocation_id": "txn-2",
+          "amount": "2000",
+          "date": "2025-12-31",
+          "line": "4b",
+          "owner_id": "B",
+          "reviewed": true,
+          "source_id": "bank-2"
+        },
+        {
+          "allocation_id": "txn-4",
+          "amount": "1000",
+          "date": "2025-12-31",
+          "line": "19A",
+          "owner_id": "B",
+          "reviewed": true,
+          "source_id": "bank-4"
+        },
+        {
+          "allocation_id": "txn-6",
+          "amount": "2000",
+          "date": "2025-12-31",
+          "line": "contribution",
+          "owner_id": "B",
+          "reviewed": true,
+          "source_id": "bank-6"
+        }
+      ]
+    }
+  },
+  "return_id": "1065-2025",
+  "revision_id": "issuer-rev1",
+  "rounding_policy": "Internal exact-cent allocation; filing rounding not authorized.",
+  "schedule_k_candidates": {
+    "1": "40000.00",
+    "10": "-2000.00",
+    "12": "6000.00",
+    "13A": "1000.00",
+    "13B": "0.00",
+    "13H": "0.00",
+    "18A": "500.00",
+    "18B": "0.00",
+    "18C": "1000.00",
+    "19A": "21000.00",
+    "19D": "6000.00",
+    "2": "-10000.00",
+    "3": "0.00",
+    "4a": "18000.00",
+    "4b": "2000.00",
+    "4c": "20000.00",
+    "5": "1000.00",
+    "6a": "2000.00",
+    "6b": "1500.00",
+    "6c": "0.00",
+    "7": "0.00",
+    "8": "-3000.00",
+    "9a": "5000.00"
+  },
+  "schedule_k_key_convention": "Normalized K-1 box totals, including coded items, not literal form line identifiers.",
+  "schema": "taxora/partnership-allocation-workpaper/1",
+  "sources": {
+    "1065": "https://www.irs.gov/instructions/i1065",
+    "basis": "https://www.irs.gov/publications/p541",
+    "partner": "https://www.irs.gov/instructions/i1065sk1"
+  },
+  "tax_year": 2025,
+  "unhandled_items": [],
+  "version": "2025.US.1065.fixed-allocation.1"
+}

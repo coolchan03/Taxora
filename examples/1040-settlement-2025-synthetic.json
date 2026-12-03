@@ -1,0 +1,104 @@
+{
+  "schema": "taxora/individual-workpaper-request/1",
+  "tax_year": 2025,
+  "workpaper": "settlement",
+  "records": {
+    "current": {
+      "schema": "taxora/reviewed-1040-settlement/1",
+      "tax_year": 2025,
+      "client_id": "demo",
+      "revision_id": "r1",
+      "source_document_id": "return:review",
+      "filing_status": "single",
+      "scope_reviewed": true,
+      "line_controls": {
+        "16": "10000.00",
+        "17": "0.00",
+        "19": "0.00",
+        "20": "0.00",
+        "23": "0.00",
+        "24": "10000.00",
+        "25a": "12000.00",
+        "25b": "0.00",
+        "25c": "0.00",
+        "25d": "12000.00",
+        "26": "0.00",
+        "27a": "0.00",
+        "28": "0.00",
+        "29": "0.00",
+        "30": "0.00",
+        "31": "0.00",
+        "32": "0.00",
+        "33": "12000.00"
+      },
+      "penalty": {
+        "mode": "reviewed_calculation",
+        "amount": "250",
+        "source_document_id": "penalty:review",
+        "reviewed": true
+      },
+      "refund_allocation": {
+        "apply_to_next_year": "500",
+        "reviewed": true
+      }
+    },
+    "inventory": {
+      "schema": "taxora/reviewed-1040-settlement-inventory/1",
+      "tax_year": 2025,
+      "client_id": "demo",
+      "revision_id": "r1",
+      "source_document_id": "ledger:review",
+      "scope_reviewed": true,
+      "items": [
+        {
+          "item_id": "item:16",
+          "source_document_id": "doc:16",
+          "category": "16",
+          "amount": "10000.00",
+          "reviewed": true
+        },
+        {
+          "item_id": "item:25a",
+          "source_document_id": "doc:25a",
+          "category": "25a",
+          "amount": "12000.00",
+          "reviewed": true
+        }
+      ]
+    },
+    "payroll": {
+      "schema": "taxora/reviewed-employment-tax/1",
+      "tax_year": 2025,
+      "client_id": "demo",
+      "revision_id": "r1",
+      "filing_status": "single",
+      "scope_reviewed": true,
+      "people": [
+        {
+          "owner_id": "p1",
+          "role": "taxpayer"
+        }
+      ],
+      "w2s": [],
+      "activities": [],
+      "controls": [
+        {
+          "owner_id": "p1",
+          "source_document_id": "control:p1",
+          "reviewed": true,
+          "ss_wages_tips": "0.00",
+          "ss_withheld": "0.00",
+          "medicare_wages": "0.00",
+          "medicare_withheld": "0.00",
+          "farm_income": "0.00",
+          "nonfarm_income": "0.00"
+        }
+      ]
+    }
+  },
+  "trusted": {
+    "current": "9f0b1bbbbd9cba7a34ad5a8d2208c5fbd309973b5799daac29791c7aa5cc629a",
+    "inventory": "657d0845e0a6a2cf89ce9d686bd65b92cf3ed1ac65a0340eabbdcdfdff8cf6cb",
+    "payroll": "53f0801443d6852fdf7eade065a6002221c3d6b0c8d41d0b55468ae0fa0dad94"
+  }
+}

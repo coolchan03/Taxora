@@ -1,0 +1,567 @@
+{
+  "client_id": "synthetic-corp",
+  "records": {
+    "current": {
+      "client_id": "synthetic-corp",
+      "controls": {
+        "charity_carryin": "0",
+        "current_nol": "0",
+        "income_before_interest_charity_nol": "65000",
+        "income_before_nol": "38400",
+        "interest_carryin": "10000",
+        "modified_income_before_nol": "38400",
+        "nol_carryin": "40000",
+        "tentative_nol_deduction": "25000",
+        "tentative_taxable_income": "0"
+      },
+      "current_cash_contributions": "0",
+      "current_floor_plan_interest": "0",
+      "current_nonfloor_interest": "30000",
+      "floor_plan_depreciation_reviewed": true,
+      "page1": {
+        "advertising": "2000",
+        "amortization_in_other_deductions": "2000",
+        "bad_debts": "0",
+        "business_interest_income": "5000",
+        "cogs": "50000",
+        "depletion": "0",
+        "depreciation": "10000",
+        "employee_benefits": "1000",
+        "gross_receipts": "200000",
+        "officer_compensation": "20000",
+        "other_deductions": "6000",
+        "other_income": "0",
+        "pension": "1000",
+        "rents": "6000",
+        "repairs": "4000",
+        "returns_allowances": "5000",
+        "taxes_and_licenses": "5000",
+        "wages": "30000"
+      },
+      "schema": "taxora/reviewed-1120-ordinary/1",
+      "scope_reviewed": true,
+      "source_document_id": "reviewed-2025",
+      "source_revision_id": "rev-2025",
+      "tax_year": 2025
+    },
+    "prior_charity": {
+      "client_id": "synthetic-corp",
+      "reviewed": true,
+      "schema": "taxora/reviewed-corporate-charity-carryout/1",
+      "source_revision_id": "rev-2024",
+      "tax_year": 2024,
+      "vintages": []
+    },
+    "prior_interest": {
+      "client_id": "synthetic-corp",
+      "reviewed": true,
+      "schema": "taxora/reviewed-corporate-interest-carryout/1",
+      "source_revision_id": "rev-2024",
+      "tax_year": 2024,
+      "vintages": [
+        {
+          "amount": "10000",
+          "origin_year": 2024,
+          "reviewed": true,
+          "source_document_id": "year-2024-workpaper"
+        }
+      ]
+    },
+    "prior_nol": {
+      "client_id": "synthetic-corp",
+      "reviewed": true,
+      "schema": "taxora/reviewed-nol-carryout/1",
+      "source_revision_id": "rev-2024",
+      "tax_year": 2024,
+      "taxpayer_kind": "c_corporation",
+      "vintages": [
+        {
+          "amount": "30000",
+          "origin_year": 2016,
+          "reviewed": true,
+          "source_document_id": "year-2016-workpaper"
+        },
+        {
+          "amount": "10000",
+          "origin_year": 2021,
+          "reviewed": true,
+          "source_document_id": "year-2021-workpaper"
+        }
+      ]
+    },
+    "receipts": {
+      "client_id": "synthetic-corp",
+      "receipts": [
+        {
+          "gross_receipts": "40000000",
+          "reviewed": true,
+          "source_document_id": "receipts-2022",
+          "tax_year": 2022
+        },
+        {
+          "gross_receipts": "40000000",
+          "reviewed": true,
+          "source_document_id": "receipts-2023",
+          "tax_year": 2023
+        },
+        {
+          "gross_receipts": "40000000",
+          "reviewed": true,
+          "source_document_id": "receipts-2024",
+          "tax_year": 2024
+        }
+      ],
+      "scope_reviewed": true,
+      "source_document_id": "reviewed-2025",
+      "source_revision_id": "rev-2025",
+      "tax_shelter": false
+    },
+    "reconciliation": {
+      "adjustments": {
+        "2": [
+          {
+            "allocation_id": "fed-tax",
+            "amount": {
+              "amount": "352.80",
+              "source_ref": "book-tax"
+            },
+            "difference": "permanent"
+          }
+        ],
+        "3": [],
+        "4": [],
+        "5a": [],
+        "5b": [],
+        "5c": [],
+        "5other": [],
+        "7interest": [],
+        "7other": [],
+        "8a": [],
+        "8b": [],
+        "8other": [
+          {
+            "allocation_id": "timing",
+            "amount": {
+              "amount": "6952.80",
+              "source_ref": "tax-adjustment"
+            },
+            "difference": "temporary"
+          }
+        ]
+      },
+      "applicability_ref": "reviewed-scope",
+      "book_net_income": {
+        "amount": "45000",
+        "source_ref": "book-income"
+      },
+      "book_snapshot_ref": "books",
+      "client_id": "synthetic-corp",
+      "closing": {
+        "balances": {
+          "1": {
+            "amount": "130000",
+            "source_ref": "book-1"
+          },
+          "10a": {
+            "amount": "0",
+            "source_ref": "book-10a"
+          },
+          "10b": {
+            "amount": "0",
+            "source_ref": "book-10b"
+          },
+          "11a": {
+            "amount": "0",
+            "source_ref": "book-11a"
+          },
+          "11b": {
+            "amount": "0",
+            "source_ref": "book-11b"
+          },
+          "12": {
+            "amount": "0",
+            "source_ref": "book-12"
+          },
+          "13a": {
+            "amount": "0",
+            "source_ref": "book-13a"
+          },
+          "13b": {
+            "amount": "0",
+            "source_ref": "book-13b"
+          },
+          "14": {
+            "amount": "0",
+            "source_ref": "book-14"
+          },
+          "16": {
+            "amount": "10000",
+            "source_ref": "book-16"
+          },
+          "17": {
+            "amount": "0",
+            "source_ref": "book-17"
+          },
+          "18": {
+            "amount": "0",
+            "source_ref": "book-18"
+          },
+          "19": {
+            "amount": "0",
+            "source_ref": "book-19"
+          },
+          "20": {
+            "amount": "0",
+            "source_ref": "book-20"
+          },
+          "21": {
+            "amount": "0",
+            "source_ref": "book-21"
+          },
+          "22a": {
+            "amount": "0",
+            "source_ref": "book-22a"
+          },
+          "22b": {
+            "amount": "10000",
+            "source_ref": "book-22b"
+          },
+          "23": {
+            "amount": "0",
+            "source_ref": "book-23"
+          },
+          "24": {
+            "amount": "0",
+            "source_ref": "book-24"
+          },
+          "25": {
+            "amount": "110000",
+            "source_ref": "book-25"
+          },
+          "26": {
+            "amount": "0",
+            "source_ref": "book-26"
+          },
+          "27": {
+            "amount": "0",
+            "source_ref": "book-27"
+          },
+          "2a": {
+            "amount": "0",
+            "source_ref": "book-2a"
+          },
+          "2b": {
+            "amount": "0",
+            "source_ref": "book-2b"
+          },
+          "3": {
+            "amount": "0",
+            "source_ref": "book-3"
+          },
+          "4": {
+            "amount": "0",
+            "source_ref": "book-4"
+          },
+          "5": {
+            "amount": "0",
+            "source_ref": "book-5"
+          },
+          "6": {
+            "amount": "0",
+            "source_ref": "book-6"
+          },
+          "7": {
+            "amount": "0",
+            "source_ref": "book-7"
+          },
+          "8": {
+            "amount": "0",
+            "source_ref": "book-8"
+          },
+          "9": {
+            "amount": "0",
+            "source_ref": "book-9"
+          }
+        },
+        "book_total_assets": {
+          "amount": "130000",
+          "source_ref": "asset-total"
+        },
+        "book_total_liabilities_equity": {
+          "amount": "130000",
+          "source_ref": "equity-total"
+        }
+      },
+      "form": "1120",
+      "jurisdiction": "US",
+      "m3_part_i_line_11": null,
+      "mode": "standalone_m1",
+      "opening": {
+        "balances": {
+          "1": {
+            "amount": "100000",
+            "source_ref": "book-1"
+          },
+          "10a": {
+            "amount": "0",
+            "source_ref": "book-10a"
+          },
+          "10b": {
+            "amount": "0",
+            "source_ref": "book-10b"
+          },
+          "11a": {
+            "amount": "0",
+            "source_ref": "book-11a"
+          },
+          "11b": {
+            "amount": "0",
+            "source_ref": "book-11b"
+          },
+          "12": {
+            "amount": "0",
+            "source_ref": "book-12"
+          },
+          "13a": {
+            "amount": "0",
+            "source_ref": "book-13a"
+          },
+          "13b": {
+            "amount": "0",
+            "source_ref": "book-13b"
+          },
+          "14": {
+            "amount": "0",
+            "source_ref": "book-14"
+          },
+          "16": {
+            "amount": "20000",
+            "source_ref": "book-16"
+          },
+          "17": {
+            "amount": "0",
+            "source_ref": "book-17"
+          },
+          "18": {
+            "amount": "0",
+            "source_ref": "book-18"
+          },
+          "19": {
+            "amount": "0",
+            "source_ref": "book-19"
+          },
+          "20": {
+            "amount": "0",
+            "source_ref": "book-20"
+          },
+          "21": {
+            "amount": "0",
+            "source_ref": "book-21"
+          },
+          "22a": {
+            "amount": "0",
+            "source_ref": "book-22a"
+          },
+          "22b": {
+            "amount": "10000",
+            "source_ref": "book-22b"
+          },
+          "23": {
+            "amount": "0",
+            "source_ref": "book-23"
+          },
+          "24": {
+            "amount": "0",
+            "source_ref": "book-24"
+          },
+          "25": {
+            "amount": "70000",
+            "source_ref": "book-25"
+          },
+          "26": {
+            "amount": "0",
+            "source_ref": "book-26"
+          },
+          "27": {
+            "amount": "0",
+            "source_ref": "book-27"
+          },
+          "2a": {
+            "amount": "0",
+            "source_ref": "book-2a"
+          },
+          "2b": {
+            "amount": "0",
+            "source_ref": "book-2b"
+          },
+          "3": {
+            "amount": "0",
+            "source_ref": "book-3"
+          },
+          "4": {
+            "amount": "0",
+            "source_ref": "book-4"
+          },
+          "5": {
+            "amount": "0",
+            "source_ref": "book-5"
+          },
+          "6": {
+            "amount": "0",
+            "source_ref": "book-6"
+          },
+          "7": {
+            "amount": "0",
+            "source_ref": "book-7"
+          },
+          "8": {
+            "amount": "0",
+            "source_ref": "book-8"
+          },
+          "9": {
+            "amount": "0",
+            "source_ref": "book-9"
+          }
+        },
+        "book_total_assets": {
+          "amount": "100000",
+          "source_ref": "asset-total"
+        },
+        "book_total_liabilities_equity": {
+          "amount": "100000",
+          "source_ref": "equity-total"
+        }
+      },
+      "retained_earnings": {
+        "distributions": {
+          "cash": [
+            {
+              "allocation_id": "cash-distribution",
+              "amount": {
+                "amount": "5000",
+                "source_ref": "cash-distribution-doc"
+              }
+            }
+          ],
+          "property": [],
+          "stock": []
+        },
+        "other_decreases": [],
+        "other_increases": [],
+        "scope_reviewed": true
+      },
+      "return_id": "synthetic-return",
+      "return_item_d": {
+        "amount": "130000",
+        "source_ref": "return-assets"
+      },
+      "return_line_28": {
+        "amount": "38400",
+        "source_ref": "reviewed-return-control"
+      },
+      "revision_id": "rev-2025",
+      "schedule_k_item_9": {
+        "amount": "0",
+        "source_ref": "exempt-interest"
+      },
+      "schema": "taxora/reviewed-corporate-reconciliation/1",
+      "scope_reviewed": true,
+      "tax_year": 2025
+    },
+    "settlement": {
+      "allocations": {
+        "allowed_fuel_credit": [],
+        "allowed_general_business_credit": [],
+        "backup_withholding": [],
+        "estimated_payments": [
+          {
+            "allocation_id": "estimated_payments-allocation",
+            "amount": "500",
+            "reviewed": true,
+            "source_document_id": "estimated_payments-doc"
+          }
+        ],
+        "extension_payment": [],
+        "prior_overpayment": [],
+        "quick_refund": []
+      },
+      "client_id": "synthetic-corp",
+      "controls": {
+        "allowed_fuel_credit": {
+          "amount": "0",
+          "reviewed": true,
+          "source_document_id": "control-allowed_fuel_credit"
+        },
+        "allowed_general_business_credit": {
+          "amount": "0",
+          "reviewed": true,
+          "source_document_id": "control-allowed_general_business_credit"
+        },
+        "backup_withholding": {
+          "amount": "0",
+          "reviewed": true,
+          "source_document_id": "control-backup_withholding"
+        },
+        "estimated_payments": {
+          "amount": "500",
+          "reviewed": true,
+          "source_document_id": "control-estimated_payments"
+        },
+        "extension_payment": {
+          "amount": "0",
+          "reviewed": true,
+          "source_document_id": "control-extension_payment"
+        },
+        "prior_overpayment": {
+          "amount": "0",
+          "reviewed": true,
+          "source_document_id": "control-prior_overpayment"
+        },
+        "quick_refund": {
+          "amount": "0",
+          "reviewed": true,
+          "source_document_id": "control-quick_refund"
+        }
+      },
+      "credit_election": {
+        "amount": "100",
+        "reviewed": true,
+        "source_document_id": "refund-election"
+      },
+      "ordinary_digest": "e5e8750e779a1509c750e76ecb6a5939ae8aa02b2fd5e0dfaeeffbb0498cc87f",
+      "penalty": {
+        "amount": "0",
+        "form2220_attached": false,
+        "mode": "reviewed_amount",
+        "reviewed": true,
+        "source_document_id": "penalty-review"
+      },
+      "return_id": "synthetic-return",
+      "schema": "taxora/reviewed-1120-settlement/1",
+      "scope": {
+        "complete_payment_inventory_reviewed": true,
+        "credit_limits_reviewed": true,
+        "no_foreign_or_trust_payment": true,
+        "no_other_credit_or_special_election": true,
+        "no_other_tax_or_deferral": true,
+        "ordinary_domestic_calendar_c_corp": true,
+        "refund_and_penalty_reviewed": true
+      },
+      "source_revision_id": "rev-2025",
+      "tax_year": 2025
+    }
+  },
+  "return_id": "synthetic-return",
+  "revision_id": "rev-2025",
+  "schema": "taxora/reviewed-corporate-return-chain/1",
+  "tax_year": 2025,
+  "trusted": {
+    "current": "d2d05f72733ce32b5e7763b868243a875c9584193b042488e7f25ecee41ef6a5",
+    "prior_charity": "9db4edd3469445053c19cd8c74f11b09a4b2e577d06f68f7281c13ddb54cdad3",
+    "prior_interest": "0ba03f372368092ae189230c244cd85b99cd45e023b39237a8624b7ae250c254",
+    "prior_nol": "f7d479db85e0f002f8b1d04220eca6f9d70c5707ef1505b6ec5f9670d510b3a9",
+    "receipts": "4a5a31ef78f58f428985640ca1adab80c45bdd534bf38ca4b0e21dd6b345c665",
+    "reconciliation": "b6210f926210322c39d2f818f51e4bcb8853708091f4bcc148665a45d209555c",
+    "settlement": "097ba3cbf5e7424ed49e76d32795fdb63bbb35f060153a9c739ace9bc4203687"
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "actual_payments": [
+    {
+      "allocation_id": "allocation-1",
+      "amount": "1000.00",
+      "date": "2025-06-30",
+      "line": "16d",
+      "owner_id": "A",
+      "reviewed": true,
+      "source_id": "bank-split-1"
+    },
+    {
+      "allocation_id": "allocation-2",
+      "amount": "2500.00",
+      "date": "2025-12-31",
+      "line": "16d",
+      "owner_id": "C",
+      "reviewed": true,
+      "source_id": "bank-split-2"
+    },
+    {
+      "allocation_id": "allocation-3",
+      "amount": "400.00",
+      "date": "2025-12-31",
+      "line": "16e",
+      "owner_id": "B",
+      "reviewed": true,
+      "source_id": "bank-split-3"
+    }
+  ],
+  "client_id": "demo-scorp",
+  "owner_ids": [
+    "A",
+    "B",
+    "C"
+  ],
+  "ownership_periods": [
+    {
+      "end": "2025-06-30",
+      "holdings": {
+        "A": 60,
+        "B": 40
+      },
+      "outstanding_shares": 100,
+      "reviewed": true,
+      "source_id": "register-1",
+      "start": "2025-01-01"
+    },
+    {
+      "end": "2025-12-31",
+      "holdings": {
+        "B": 40,
+        "C": 60
+      },
+      "outstanding_shares": 100,
+      "reviewed": true,
+      "source_id": "register-2",
+      "start": "2025-07-01"
+    }
+  ],
+  "page1_line22": {
+    "amount": "365000.00",
+    "reviewed": true,
+    "source_id": "independent-line22"
+  },
+  "return_id": "demo-1120s-2025",
+  "revision_id": "rev-1",
+  "schedule_k": {
+    "1": {
+      "amount": "365000.00",
+      "reviewed": true,
+      "source_id": "schedule-k-1"
+    },
+    "11": {
+      "amount": "730.00",
+      "reviewed": true,
+      "source_id": "schedule-k-11"
+    },
+    "16a": {
+      "amount": "0.00",
+      "reviewed": true,
+      "source_id": "schedule-k-16a"
+    },
+    "16b": {
+      "amount": "0.00",
+      "reviewed": true,
+      "source_id": "schedule-k-16b"
+    },
+    "16c": {
+      "amount": "1095.00",
+      "reviewed": true,
+      "source_id": "schedule-k-16c"
+    },
+    "16d": {
+      "amount": "3500.00",
+      "reviewed": true,
+      "source_id": "schedule-k-16d"
+    },
+    "16e": {
+      "amount": "400.00",
+      "reviewed": true,
+      "source_id": "schedule-k-16e"
+    },
+    "2": {
+      "amount": "0.00",
+      "reviewed": true,
+      "source_id": "schedule-k-2"
+    },
+    "3": {
+      "amount": "0.00",
+      "reviewed": true,
+      "source_id": "schedule-k-3"
+    },
+    "4": {
+      "amount": "365.00",
+      "reviewed": true,
+      "source_id": "schedule-k-4"
+    },
+    "5a": {
+      "amount": "1000.03",
+      "reviewed": true,
+      "source_id": "schedule-k-5a"
+    },
+    "5b": {
+      "amount": "875.01",
+      "reviewed": true,
+      "source_id": "schedule-k-5b"
+    },
+    "6": {
+      "amount": "0.00",
+      "reviewed": true,
+      "source_id": "schedule-k-6"
+    },
+    "7": {
+      "amount": "-365.00",
+      "reviewed": true,
+      "source_id": "schedule-k-7"
+    },
+    "8a": {
+      "amount": "0.00",
+      "reviewed": true,
+      "source_id": "schedule-k-8a"
+    },
+    "9": {
+      "amount": "0.00",
+      "reviewed": true,
+      "source_id": "schedule-k-9"
+    }
+  },
+  "schema": "taxora/reviewed-scorp-allocation/1",
+  "scope": {
+    "actual_payments_classification_reviewed": true,
+    "allocation_effective_days_reviewed": true,
+    "cash_only_no_aep_or_ptep_reviewed": true,
+    "complete_schedule_k_inventory_reviewed": true,
+    "eligible_roster_reviewed": true,
+    "ordinary_allocation_no_elections": true,
+    "s_status_all_year_reviewed": true,
+    "single_class_reviewed": true
+  },
+  "tax_year": 2025,
+  "unhandled_items": [
+    {
+      "item_id": "17V-QBI-statement",
+      "reviewed": true,
+      "source_id": "qbi-review"
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "schema": "taxora/individual-workpaper-request/1",
+  "tax_year": 2025,
+  "workpaper": "sales-itemized-and-standard",
+  "records": {
+    "sales": {
+      "schema": "taxora/reviewed-optional-sales-tax/1",
+      "tax_year": 2025,
+      "client_id": "c1",
+      "revision_id": "r1",
+      "workpaper_id": "sales:worksheet",
+      "filing_status": "single",
+      "state": "TX",
+      "locality_class": "texas_general",
+      "family_size": 1,
+      "agi": "100000",
+      "nontaxable_income": [],
+      "local_rates": [
+        {
+          "source_document_id": "rate1",
+          "start": "2025-01-01",
+          "end": "2025-12-31",
+          "percent": "2",
+          "reviewed": true
+        }
+      ],
+      "specified_items": [],
+      "scope_reviewed": true,
+      "controls": {
+        "source_document_id": "control1",
+        "nontaxable_total": "0",
+        "specified_net_total": "0.00",
+        "reviewed": true
+      }
+    },
+    "current": {
+      "schema": "taxora/reviewed-schedule-a/1",
+      "tax_year": 2025,
+      "client_id": "c1",
+      "revision_id": "r1",
+      "filing_status": "single",
+      "agi": "100000",
+      "magi": "100000",
+      "tax_election": "sales_table",
+      "itemize": true,
+      "scope_reviewed": true,
+      "expenses": [
+        {
+          "item_id": "sales_table",
+          "source_document_id": "sales:worksheet",
+          "category": "sales_table",
+          "eligible_paid": "1228.92",
+          "reimbursement": "0",
+          "deducted_elsewhere": "0",
+          "reviewed": true
+        },
+        {
+          "item_id": "real_estate",
+          "source_document_id": "doc:real_estate",
+          "category": "real_estate",
+          "eligible_paid": "20000",
+          "reimbursement": "0",
+          "deducted_elsewhere": "0",
+          "reviewed": true
+        }
+      ],
+      "mortgages": [],
+      "prior_revision_id": "r0",
+      "controls": {
+        "source_document_id": "independent:totals",
+        "reviewed": true,
+        "totals": {
+          "medical": "0.00",
+          "state_income": "0.00",
+          "sales_actual": "0.00",
+          "sales_table": "1228.92",
+          "real_estate": "20000.00",
+          "personal_property": "0.00",
+          "cash_charity60": "0.00",
+          "investment_interest_allowed": "0.00",
+          "interest_1098": "0.00",
+          "interest_other": "0.00",
+          "points_1098": "0.00",
+          "points_other": "0.00",
+          "average_debt": "0.00",
+          "prior_charity": "0.00"
+        }
+      }
+    },
+    "prior": {
+      "schema": "taxora/reviewed-charity-opening/1",
+      "tax_year": 2024,
+      "client_id": "c1",
+      "revision_id": "r0",
+      "filing_status": "single",
+      "reviewed": true,
+      "cash60_vintages": []
+    },
+    "deductions": {
+      "schema": "taxora/reviewed-1040-deductions/1",
+      "tax_year": 2025,
+      "client_id": "c1",
+      "revision_id": "r1",
+      "source_document_id": "review1",
+      "filing_status": "single",
+      "scope_reviewed": true,
+      "agi": "100000",
+      "magi": "100000",
+      "people": [
+        {
+          "owner_id": "p1",
+          "role": "taxpayer",
+          "birth_date": "1980-01-01",
+          "blind_qualified": false,
+          "can_be_claimed": false,
+          "valid_ssn": true,
+          "reviewed": true
+        }
+      ],
+      "standard": {
+        "method": "itemized",
+        "itemized_allowed": "21228.92",
+        "dependent_earned_income": "0",
+        "mfs_spouse_itemizes": false,
+        "mfs_spouse_additional_boxes": 0,
+        "mfs_spouse_eligible_reviewed": false,
+        "reviewed": true
+      },
+      "employee_tips": [],
+      "business_tips": [],
+      "overtime": [],
+      "vehicles": []
+    }
+  },
+  "trusted": {
+    "sales": "bce8fcc4cd3812d3705278fb66c58a8a06486ab782be7b280d1d712bf056b127",
+    "current": "522ca15fabb1c907dfce4ade033eef0b4f179c56c73caf25c147f037e282d8ee",
+    "prior": "6919cda5b0debfa2513c4b81d546c7ffd95ae0c0d9bebc66910cc3bb9af81d41",
+    "deductions": "1f1f004c201b5bf4b93cd3513a4a3e49aef2f65dfa6d3549dd28dd5355ff5e0a"
+  }
+}

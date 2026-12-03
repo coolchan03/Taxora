@@ -1,0 +1,234 @@
+"""2025 ordinary Schedule A workpaper, using exact cents and reviewed inventories.
+
+Pure acquisition/grandfathered mortgage debt only, current ordinary 60% cash
+charity and reviewed same-category prior carryovers, reviewed allowed investment
+interest, domestic ordinary AGI. No automatic eligibility classification, no
+posting/filing. Cash-basis annual expense records are reviewed for timing,
+deductibility, reimbursement, and no duplicated business or above-line deductions.
+"""
+from .individual_payroll import WorkpaperError,cents,usd,rate,digest,ident,reviewed,shape,rows
+from .individual_deductions import calculate as deductions
+
+VERSION="2025.US.Schedule-A.reviewed.1"
+SOURCES={"form":"https://www.irs.gov/pub/irs-prior/f1040sa--2025.pdf",
+    "instructions":"https://www.irs.gov/instructions/i1040sca",
+    "medical":"https://www.irs.gov/publications/p502",
+    "mortgage":"https://www.irs.gov/publications/p936",
+    "charity":"https://www.irs.gov/publications/p526"}
+STATUSES={"single","mfj","mfs","hoh","qss"}
+CATEGORIES=("medical","state_income","sales_actual","sales_table","real_estate",
+    "personal_property","cash_charity60","investment_interest_allowed")
+MORTGAGE=("grandfathered","pre2017","post2017")
+MONEY_FIELDS=("interest_1098","interest_other","points_1098","points_other")
+CONTROL_FIELDS=(*CATEGORIES,*MONEY_FIELDS,"average_debt","prior_charity")
+CURRENT=("schema","tax_year","client_id","revision_id","filing_status","agi","magi",
+    "tax_election","itemize","scope_reviewed","expenses","mortgages","controls","prior_revision_id")
+PRIOR=("schema","tax_year","client_id","revision_id","filing_status","reviewed","cash60_vintages")
+EXPENSE=("item_id","source_document_id","category","eligible_paid","reimbursement",
+    "deducted_elsewhere","reviewed")
+LOAN=("loan_id","source_document_id","debt_category","average_balance",*MONEY_FIELDS,"reviewed")
+VINTAGE=("carry_id","origin_year","amount","source_document_id","reviewed")
+
+def need(ok,message):
+    if not ok: raise WorkpaperError(message)
+
+def money_map(v):
+    return {k:usd(n) for k,n in v.items()}
+
+def receipt(r,fields,schema,year,pin,review_key):
+    shape(r,fields)
+    need(r["schema"]==schema and type(r["tax_year"]) is int and r["tax_year"]==year,
+         "Unsupported year or reviewed source schema.")
+    need(type(pin) is str and digest(r)==pin,"Reviewed source digest mismatch.")
+    for k in ("client_id","revision_id"):ident(r[k])
+    need(type(r["filing_status"]) is str and r["filing_status"] in STATUSES,"Unsupported filing status.")
+    reviewed(r[review_key])
+
+def salt_limit(status,magi):
+    # IRS Schedule A SALT worksheet computes reduction from $40k and
+    # applies the one-half factor for MFS at the end, not at the start.
+    separate=status=="mfs"
+    threshold=25_000_000 if separate else 50_000_000
+    excess=max(0,magi-threshold)
+    reduction=rate(excess,30,100)
+    before_split=max(1_000_000,4_000_000-reduction)
+    limit=rate(before_split,1,2) if separate else before_split
+    return limit,{"threshold":usd(threshold),"excess_magi":usd(excess),
+        "phaseout_before_mfs_split":usd(reduction),"limit_before_mfs_split":usd(before_split),
+        "effective_limit":usd(limit)}
+
+def _limited_pair(a,b,n):
+    total=rate(a+b,n,1000)
+    first=rate(a,n,1000)
+    return first,total-first
+
+def mortgage_calculation(loans,status):
+    balances=dict.fromkeys(MORTGAGE,0)
+    payments=dict.fromkeys(MONEY_FIELDS,0)
+    ids=set();docs=set();refs=[]
+    for r in rows(loans,100):
+        shape(r,LOAN);reviewed(r["reviewed"])
+        loan=ident(r["loan_id"]);doc=ident(r["source_document_id"])
+        need(loan not in ids and doc not in docs,"Duplicate reviewed loan or source.")
+        ids.add(loan);docs.add(doc)
+        cat=r["debt_category"]
+        need(type(cat) is str and cat in balances,"Mixed-use or unclassified mortgage debt is unsupported.")
+        bal=cents(r["average_balance"])
+        p={k:cents(r[k]) for k in MONEY_FIELDS}
+        need(bal>0,"Reviewed positive annual average balance required.")
+        balances[cat]+=bal
+        for k,v in p.items():payments[k]+=v
+        refs.append({"loan_id":loan,"source_document_id":doc,"debt_category":cat,"average_balance":usd(bal)})
+    grand,old,new=(balances[k] for k in MORTGAGE)
+    old_cap=50_000_000 if status=="mfs" else 100_000_000
+    new_cap=37_500_000 if status=="mfs" else 75_000_000
+    line4=max(grand,old_cap);line5=grand+old;line6=min(line4,line5)
+    line9=max(line6,new_cap);line10=line6+new
+    limit=line6 if not new or line6>=new_cap else min(line9,line10)
+    total=grand+old+new
+    # Pub 936 Table 1 line 14: ratio rounded to three decimal places.
+    ratio=1000 if total<=limit else rate(limit,1000,total)
+    ir,io=_limited_pair(payments["interest_1098"],payments["interest_other"],ratio)
+    pr,po=_limited_pair(payments["points_1098"],payments["points_other"],ratio)
+    allowed={"8a":ir+pr,"8b":io,"8c":po,"8e":ir+io+pr+po}
+    work={"average_balances":money_map(balances),"payments_before_limit":money_map(payments),
+        "table1_lines":money_map({"1":grand,"2":old,"3":old_cap,"4":line4,"5":line5,"6":line6,
+            "7":new,"8":new_cap,"9":line9,"10":line10,"11":limit,"12":total,
+            "13":payments["interest_1098"]+payments["interest_other"],"15":ir+io,
+            "16":payments["interest_1098"]+payments["interest_other"]-ir-io}),
+        "ratio":f"{ratio//1000}.{ratio%1000:03d}","deductible_points":usd(pr+po),
+        "nondeductible_interest_points":usd(sum(payments.values())-allowed["8e"]),
+        "reviewed_loan_sources":sorted(refs,key=lambda r:r["loan_id"]),
+        "table1_limitation_applies":total>limit}
+    return allowed,payments,total,work
+
+def charity_calculation(current,prior,agi,itemize):
+    cap=max(0,agi)*60//100
+    current_used=min(current,cap)
+    room=cap-current_used
+    valid=[];ids=set();docs=set()
+    for row in rows(prior,1000):
+        shape(row,VINTAGE);reviewed(row["reviewed"])
+        cid=ident(row["carry_id"]);doc=ident(row["source_document_id"])
+        year=row["origin_year"];amount=cents(row["amount"])
+        need(type(year) is int and 2020<=year<=2024 and amount>0,
+            "Expired, future, or empty charitable carryover.")
+        need(cid not in ids and doc not in docs,"Duplicate charitable carryover or source.")
+        ids.add(cid);docs.add(doc);valid.append((year,cid,doc,amount))
+    carry_used=0;expired=0;future=[];detail=[]
+    for year,cid,doc,amount in sorted(valid):
+        used=min(room,amount);room-=used;carry_used+=used
+        left=amount-used;exp=left if year==2020 else 0;expired+=exp
+        detail.append({"carry_id":cid,"origin_year":year,"source_document_id":doc,
+            "opening":usd(amount),"used_if_itemized":usd(used),"expired_if_itemized":usd(exp),
+            "remaining_if_itemized":usd(left-exp)})
+        if left-exp:
+            future.append({"carry_id":cid,"origin_year":year,"amount":usd(left-exp),"source_document_id":doc,"reviewed":False})
+    new=current-current_used
+    if new:
+        future.append({"origin_year":2025,"amount":usd(new),"source_document_id":None,"reviewed":False})
+    return current_used,carry_used,sum(v[3] for v in valid),{"cash60_limit":usd(cap),
+        "current_allowed":usd(current_used),"current_excess":usd(new),"prior_allowed":usd(carry_used),
+        "expired_after_2025_if_itemized":usd(expired),"detail":detail,
+        "next_year_if_itemized_unreviewed":future,
+        "carryout_admission":"requires_review" if itemize else "unsupported_standard_deduction_continuity",
+        "continuity_requires_separate_review":True}
+
+def calculate(current,prior,trusted):
+    """Reviewed domestic 2025 Schedule A, ordinary cash 60% gifts only.
+
+    Scope excludes negative AGI, foreign/territory MAGI adjustments, NOL
+    effects, noncash or other-limit donations, standard-deduction-year
+    continuity, changed filing status/spouse, casualty/disaster adjustments,
+    other taxes or line 16 deductions, mixed-use/refinance exceptions,
+    unreviewed mortgage points, mortgage credit and seller-financed loans.
+    Investment-interest amount must already be reviewed after Form 4952 or
+    its filing exception; no separate calculation or source admission here.
+    Expense amounts are eligible gross amounts before recorded offsets.
+    Alternative actual/table sales-tax totals are reviewed options; table
+    value includes its reviewed specified purchases. Never add alternatives.
+    """
+    shape(trusted,("current","prior"))
+    receipt(current,CURRENT,"taxora/reviewed-schedule-a/1",2025,trusted["current"],"scope_reviewed")
+    receipt(prior,PRIOR,"taxora/reviewed-charity-opening/1",2024,trusted["prior"],"reviewed")
+    need(current["client_id"]==prior["client_id"] and current["filing_status"]==prior["filing_status"]
+        and ident(current["prior_revision_id"])==prior["revision_id"],"Charity opening identity or revision mismatch.")
+    status=current["filing_status"];agi=cents(current["agi"]);magi=cents(current["magi"])
+    need(agi==magi,"Foreign or territorial adjustments require separate review.")
+    itemize=current["itemize"];need(type(itemize) is bool,"Explicit itemization decision required.")
+    election=current["tax_election"]
+    need(type(election) is str and election in ("state_income","sales_actual","sales_table"),
+         "Explicit income or sales tax election required.")
+    amounts=dict.fromkeys(CATEGORIES,0);ids=set();pairs=set();trace=[]
+    for row in rows(current["expenses"],5000):
+        shape(row,EXPENSE);reviewed(row["reviewed"])
+        iid=ident(row["item_id"]);doc=ident(row["source_document_id"]);cat=row["category"]
+        need(type(cat) is str and cat in amounts,"Unknown or unsupported expense category.")
+        need(iid not in ids and (doc,cat) not in pairs,"Duplicate expense allocation or source/category.")
+        ids.add(iid);pairs.add((doc,cat))
+        paid=cents(row["eligible_paid"]);reimb=cents(row["reimbursement"]);elsewhere=cents(row["deducted_elsewhere"])
+        need(reimb+elsewhere<=paid,"Reimbursements and other deductions exceed eligible expense.")
+        if cat in ("sales_table","investment_interest_allowed"):
+            need(not reimb and not elsewhere,"Already reviewed net worksheet amounts cannot be adjusted twice.")
+        if cat=="state_income":
+            # Prior-year state refunds are not reductions of this year's tax
+            # deduction; expected current-year refunds are not subtractions.
+            need(not reimb,"State income tax refund/credit needs separate year-specific review.")
+        amounts[cat]+=paid-reimb-elsewhere
+        trace.append({"item_id":iid,"source_document_id":doc,"category":cat,"net":usd(paid-reimb-elsewhere)})
+    need(sum(1 for x in trace if x["category"]=="sales_table")<=1,"Use one reviewed complete optional sales-tax worksheet.")
+    need(sum(1 for x in trace if x["category"]=="investment_interest_allowed")<=1,
+         "Use one reviewed total allowed investment-interest amount.")
+    mortgage,payments,average,mortgage_trace=mortgage_calculation(current["mortgages"],status)
+    c11,c13,carryin,charity=charity_calculation(amounts["cash_charity60"],prior["cash60_vintages"],agi,itemize)
+    ctrl=current["controls"];shape(ctrl,("source_document_id","totals","reviewed"));reviewed(ctrl["reviewed"])
+    control_id=ident(ctrl["source_document_id"])
+    need(control_id not in {d for d,c in pairs} and control_id not in {r["source_document_id"] for r in current["mortgages"]}
+         and control_id not in {r["source_document_id"] for r in prior["cash60_vintages"]},
+         "Independent control cannot reuse a source document.")
+    totals={**amounts,**payments,"average_debt":average,"prior_charity":carryin}
+    shape(ctrl["totals"],CONTROL_FIELDS)
+    need(all(cents(ctrl["totals"][k])==v for k,v in totals.items()),"Reviewed Schedule A control totals do not reconcile.")
+    limit,salt=salt_limit(status,magi)
+    floor=rate(agi,75,1000)
+    l={"1":amounts["medical"],"2":agi,"3":floor,"4":max(0,amounts["medical"]-floor),
+        "5a":amounts[election],"5b":amounts["real_estate"],"5c":amounts["personal_property"]}
+    l["5d"]=l["5a"]+l["5b"]+l["5c"];l["5e"]=min(limit,l["5d"]);l["6"]=0;l["7"]=l["5e"]
+    l.update(mortgage);l["9"]=amounts["investment_interest_allowed"];l["10"]=l["8e"]+l["9"]
+    l.update({"11":c11,"12":0,"13":c13,"14":c11+c13,"15":0,"16":0})
+    l["17"]=sum(l[k] for k in ("4","7","10","14","15","16"))
+    return {"schema":"taxora/schedule-a-workpaper/1","version":VERSION,"tax_year":2025,
+        "client_id":current["client_id"],"revision_id":current["revision_id"],"filing_status":status,
+        "agi":usd(agi),"magi":usd(magi),"input_digests":dict(trusted),"sources":dict(SOURCES),
+        "line_candidates":money_map(l),"sales_tax_election":election!="state_income",
+        "tax_election":election,"alternative_tax_totals":{k:usd(amounts[k]) for k in CATEGORIES[1:4]},
+        "salt":salt,"mortgage":mortgage_trace,"charity":charity,"itemize":itemize,
+        "expense_trace":sorted(trace,key=lambda x:x["item_id"]),"control_source_document_id":control_id,
+        "return_line_candidate_if_itemized":usd(l["17"]),
+        "diagnostics":[{"code":"SCHEDULE_A.PARTIAL","severity":"error","message":"Reviewed Schedule A arithmetic only; classification and filing require review."}],
+        "can_finalize":False,"can_file":False,"can_efile":False}
+
+def calculate_with_deductions(current,prior,deduction_request,trusted):
+    """Bind Schedule A to the existing standard/Schedule 1-A workpaper.
+    An independently reviewed deduction election is required; never
+    automatically choose the larger number (state effects may differ).
+    """
+    shape(trusted,("current","prior","deductions"))
+    a=calculate(current,prior,{k:trusted[k] for k in ("current","prior")})
+    d=deductions(deduction_request,trusted["deductions"])
+    need(all(current[k]==deduction_request[k] for k in ("client_id","revision_id","filing_status","tax_year")),
+         "Deduction workpaper identity mismatch.")
+    need(cents(current["agi"])==cents(deduction_request["agi"],True) and
+         cents(current["magi"])==cents(deduction_request["magi"],True),"Deduction income mismatch.")
+    std=deduction_request["standard"]
+    selected=std["method"]=="itemized"
+    need(selected==current["itemize"],"Reviewed deduction election mismatch.")
+    need(cents(std["itemized_allowed"])==cents(a["line_candidates"]["17"]),
+         "Entered itemized amount differs from computed Schedule A.")
+    need(not std["mfs_spouse_itemizes"] or selected,"Separate filer whose spouse itemizes cannot elect standard deduction.")
+    a["line18_election_candidate"]=selected and cents(a["line_candidates"]["17"])<cents(d["standard"]["standard_allowed"])
+    return {"schema":"taxora/itemized-and-standard-workpaper/1","tax_year":2025,
+        "client_id":a["client_id"],"revision_id":a["revision_id"],"input_digests":dict(trusted),
+        "schedule_a":a,"deductions":d,"return_line_candidates":d["return_line_candidates"],
+        "income_before_qbi_unfloored":d["income_before_qbi_unfloored"],
+        "can_finalize":False,"can_file":False,"can_efile":False}
