@@ -6,6 +6,26 @@ from .model import CalculationResult, Diagnostic, validate_year
 FORM_SOURCE = "irs-1120h-2024-form"
 INSTRUCTION_SOURCE = "irs-1120h-2024-instructions"
 
+# Per-year source names, URLs and pinned SHA-256 digests of the saved official PDFs.
+# 2025 form and instructions were read from https://www.irs.gov/pub/irs-pdf/f1120h.pdf
+# and https://www.irs.gov/pub/irs-pdf/i1120h.pdf (printed headers confirmed 2025).
+_SOURCE_META = {
+    2024: {
+        "form_name": "irs-1120h-2024-form", "instruction_name": "irs-1120h-2024-instructions",
+        "form_url": "https://www.irs.gov/pub/irs-prior/f1120h--2024.pdf",
+        "form_sha": "9d78b08c745e6f50c4797a77add349d8cb56af5e478e34022ff38d763da9c3ea",
+        "instruction_url": "https://www.irs.gov/pub/irs-prior/i1120h--2024.pdf",
+        "instruction_sha": "724848a5d49161c4d324b8f88df1b1900e6cdc54bc86dc17bf0956a704eb9850",
+    },
+    2025: {
+        "form_name": "irs-1120h-2025-form", "instruction_name": "irs-1120h-2025-instructions",
+        "form_url": "https://www.irs.gov/pub/irs-pdf/f1120h.pdf",
+        "form_sha": "dffaa4d3079cc0ba14e7f50c823bf19ff9595c54c274d03ffe859c60382eab6f",
+        "instruction_url": "https://www.irs.gov/pub/irs-pdf/i1120h.pdf",
+        "instruction_sha": "7d858eda25a2ffba81ebb9f2c1d03b101090bf3c215c8bf1359e6d9230d4428c",
+    },
+}
+
 INCOME_FIELDS = (
     ("dividends", "1  Dividends"), ("interest", "2  Taxable interest"),
     ("rents", "3  Gross rents"), ("royalties", "4  Gross royalties"),
@@ -31,8 +51,10 @@ PAYMENT_FIELDS = (
 
 def package_1120h(tax_year):
     validate_year(tax_year)
-    if tax_year != 2024:
+    if tax_year not in _SOURCE_META:
         raise ValueError("No validated calculation package is installed for this year.")
+    meta = _SOURCE_META[tax_year]
+    form_source, instruction_source = meta["form_name"], meta["instruction_name"]
     inputs = (Input("association_type", "Association type", "choice",
                     ("condominium", "residential", "timeshare")),)
     inputs += tuple(Input(name, label, allow_negative=(name == "gain_4797"))
@@ -41,7 +63,7 @@ def package_1120h(tax_year):
                Input("credit_recapture", "22  Credit recapture tax (support required)"))
     inputs += tuple(Input(name, label) for name, label in PAYMENT_FIELDS)
     def line(name, label, operation, dependencies=(), parameters=(), instructions=False):
-        sources = (FORM_SOURCE, INSTRUCTION_SOURCE) if instructions else (FORM_SOURCE,)
+        sources = (form_source, instruction_source) if instructions else (form_source,)
         return Rule(name, label, operation, tuple(dependencies), tuple(parameters), sources)
     rules = (
         line("line8", "8  Gross income excluding exempt function income", "sum",
@@ -62,19 +84,19 @@ def package_1120h(tax_year):
         line("line25", "25  Overpayment before allocation", "floor_difference", ("line23g", "line22")),
     )
     sources = (
-        Source(FORM_SOURCE, "2024 Form 1120-H",
-               "https://www.irs.gov/pub/irs-prior/f1120h--2024.pdf", 2024,
-               "Page 1, lines 1-25", "9d78b08c745e6f50c4797a77add349d8cb56af5e478e34022ff38d763da9c3ea"),
-        Source(INSTRUCTION_SOURCE, "2024 Instructions for Form 1120-H",
-               "https://www.irs.gov/pub/irs-prior/i1120h--2024.pdf", 2024,
+        Source(form_source, f"{tax_year} Form 1120-H",
+               meta["form_url"], tax_year,
+               "Page 1, lines 1-25", meta["form_sha"]),
+        Source(instruction_source, f"{tax_year} Instructions for Form 1120-H",
+               meta["instruction_url"], tax_year,
                "Tax rate; taxable income; lines 20-23g and recapture instructions",
-               "724848a5d49161c4d324b8f88df1b1900e6cdc54bc86dc17bf0956a704eb9850"),
+               meta["instruction_sha"]),
     )
-    return Package(2024, "US", "1120-H", "2024.US.1120-H.0.1.0", inputs, rules, sources)
+    return Package(tax_year, "US", "1120-H", f"{tax_year}.US.1120-H.0.1.0", inputs, rules, sources)
 
 def calculate(tax_year, form, inputs, *, jurisdiction="US", input_sources=None):
     validate_year(tax_year)
-    if jurisdiction != "US" or form != "1120-H" or tax_year != 2024:
+    if jurisdiction != "US" or form != "1120-H" or tax_year not in _SOURCE_META:
         return CalculationResult(tax_year, jurisdiction, form, None, None, None,
             diagnostics=[Diagnostic("UNSUPPORTED_RETURN", "error",
                 "No calculation package supports this year, jurisdiction and return. Do not file.")])

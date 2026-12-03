@@ -40,3 +40,9 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 - The module takes an explicit convention; it does not decide whether the 40-percent mid-quarter test applies. That test remains a caller/workpaper input.
 - Tests: tests/test_macrs.py (26 tests with the Form 4562 workpaper, all OK).
 - Still not implemented: mid-month convention (Table A-6 and A-7 for real property), Section 179, bonus, ADS.
+
+## Cycle 14: 2025 Form 1120-H arithmetic (HOA returns, partial)
+- taxora/rules.py: 2025 package (lines 8-25) from the official 2025 form and instructions (https://www.irs.gov/pub/irs-pdf/f1120h.pdf, https://www.irs.gov/pub/irs-pdf/i1120h.pdf), each pinned by SHA-256 in _SOURCE_META. 2024 unchanged.
+- registry: (2025, US, 1120-H, form) partial. Coverage-count tests updated 55 -> 56 for the one new partial target.
+- Tests: tests/test_form1120h_2025.py (hand-computed values). Full suite: 1175 tests OK.
+- Still blocking: Section 528 qualification (60%/90% tests), attachments, credits, printed output (see TASKS.md P2-P8).

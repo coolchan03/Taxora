@@ -98,7 +98,7 @@ class LinkedTaxIntegration(unittest.TestCase):
         self.assertFalse(coverage(2025,"US",n,item_type="worksheet")["return_complete"])
         self.assertEqual(coverage(2024,"US",n,item_type="worksheet")["calculation"],"unsupported")
         self.assertEqual(coverage(2025,"US-TX",n,item_type="worksheet")["calculation"],"unsupported")
-        self.assertEqual(sum(r["calculation"]=="partial" for r in registry()["entries"]),55)
+        self.assertEqual(sum(r["calculation"]=="partial" for r in registry()["entries"]),56)
     def test_bind_tax_request_to_native_return(self):
         with memory_store(return_store) as store:
             s=create(store);q=tax_request(s)

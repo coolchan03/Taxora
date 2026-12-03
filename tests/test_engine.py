@@ -66,7 +66,7 @@ class HomeownersTests(unittest.TestCase):
         changed = calculate(2024, "1120-H", complete_inputs(interest="1101"))
         self.assertNotEqual(a.input_digest, changed.input_digest)
     def test_unsupported_year_and_form_never_use_other_year(self):
-        for year, form in [(2010, "1120-H"), (2025, "1120-H"), (2024, "1065"), (2024, "1120")]:
+        for year, form in [(2010, "1120-H"), (2026, "1120-H"), (2024, "1065"), (2025, "1120")]:
             result = calculate(year, form, {})
             self.assertEqual(result.lines, {})
             self.assertFalse(result.can_file)
