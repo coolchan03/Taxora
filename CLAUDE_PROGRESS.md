@@ -24,3 +24,8 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 - Tests: tests/test_macrs.py, 7 tests, all OK (python -B -m unittest tests.test_macrs).
 - Verification status: the 7-year row was cross-checked against published MACRS tables (Paychex 2025, ustax.tools). The 3/5/10/15/20-year rows are entered from Publication 946 Table A-1 but NOT yet checked against the IRS source; they must be verified before acceptance.
 - Not implemented: mid-quarter/mid-month conventions, Section 179, bonus, ADS, listed property, dispositions/recapture. Form 4562 is not yet wired to this module.
+
+## Cycle 14 verification
+- Form 4562 Part III workpaper (taxora/form4562_depreciation.py) with 14 tests in tests/test_form4562_depreciation.py.
+- Full suite: 1164 tests OK (python -B -m unittest discover -s tests -v, 1690 s on the P: drive). Log: .artifacts/cycle14-verbose.log (git-ignored).
+- MACRS 3/5/10/15/20-year rates still need Pub 946 Table A-1 verification before acceptance.
