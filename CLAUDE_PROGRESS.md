@@ -52,3 +52,10 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 - taxora/hoa_qualification.py: 60% gross-income test and 90% expenditure test from the 2025 Form 1120-H instructions (Items B and C), exact decimal comparisons, missing amounts rejected, untestable ratios (zero gross or zero expenditures) not met.
 - tests/test_hoa_qualification.py: 13 tests, all passing (python -m unittest tests.test_hoa_qualification).
 - Not yet wired into taxora/rules.py: the 2025 result stays non-fileable (QUALIFICATION_NOT_VALIDATED) until exempt-function classification (P3) and attachments (P4) are done.
+
+## Cycle 14 - HOA exempt-function classification (P3, done)
+
+- taxora/hoa_income_classification.py: income items must carry a documented category; exempt categories are condominium, residential and timeshare assessments, each matched to the association type; nonexempt categories follow the 2025 instructions list. Every category cites its sentence. Unclassified, negative, mismatched and empty inputs are rejected.
+- qualification() feeds the classified totals into the Section 528 tests.
+- tests/test_hoa_income_classification.py: 11 tests. With test_hoa_qualification: 24 passing.
+- Still blocking filing: attachments (P4), credits and payments (P5), printed output (P6).
