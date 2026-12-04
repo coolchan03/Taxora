@@ -57,7 +57,7 @@ Updated by the loop after each verified change.
 
 ## 7. Corporate (Form 1120)
 - 7.1 PARTIAL  Corporate chain (Schedule J, Form 8990, NOL, charitable)
-- 7.2 TODO  Full 1120 income, deductions and tax computation
+- 7.2 PARTIAL  Full 1120 income, deductions and tax computation (taxora/form1120_chain.py: page 1 lines 1c, 3, 11, 27, 28, 29c, 30, 31, 35, 36 at flat 21%, 8 tests; credits, AMT, Schedule J detail, NOL carryover, Schedule C special deductions TODO; 21% rate to verify against Schedule J instructions)
 - 7.3 TODO  Schedules L, M-1, M-2, M-3 full tie-out
 - 7.4 TODO  Printable Form 1120 set
 
