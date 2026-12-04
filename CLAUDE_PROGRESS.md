@@ -65,3 +65,9 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 - taxora/hoa_attachments.py: lines 5, 6, 7, 14, 15 and 21 of Form 1120-H require the attached form or statement when nonzero (2025 instructions, Assembling the Return and line descriptions). A required attachment is satisfied only by a non-blank reference. A missing line is MISSING_INPUT, not zero.
 - tests/test_hoa_attachments.py: 9 tests, all passing.
 - Still blocking filing: credits and payments (P5), printed output (P6), association types (P7), multi-year coverage (P8).
+
+## Cycle 14 - HOA credits, recapture and payments (P5, partial)
+
+- taxora/hoa_payments.py: line 23g = 23b + 23d + 23e + 23f + backup withholding; line 24 owed and line 25 overpayment from line 22 (input). Nonzero 23d, 23e and 23f need Form 2439, Form 4136 and Form 3800. Lines 23a and 23c are blocked because the instruction text here does not cover them. Line 21 investment credits are blocked (sections 48, 48C, 48E). Line 22 recapture needs the LIHTC, QEV or NMTC label.
+- tests/test_hoa_payments.py: 14 tests, all passing.
+- Not done: line 22 total-tax arithmetic (the instruction text does not state the line 21 treatment, so it is left to the existing total-tax code) and the 23a source.
