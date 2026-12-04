@@ -27,7 +27,7 @@ Updated by the loop after each verified change.
 - 3.5 DONE  Lines 21-25 support, 23g, 24, 25 (taxora/hoa_payments.py)
 - 3.6 PARTIAL  Printable line summary with form captions (taxora/hoa_print.py); official layout TODO
 - 3.7 DONE  Association types: condominium and residential 30%, timeshare 32% (tests/test_hoa_association_types.py)
-- 3.8 TODO  Form 1120-H 2024 and other years, each pinned
+- 3.8 DONE  Multi-year: 2024 and 2025 pinned; other years report unsupported (tests: test_engine unsupported-year cases, test_coverage)
 - 3.9 TODO  HOA user screen: enter income, classify, see tests, see errors with fixes
 
 ## 4. Form 1040 (personal) and schedules
