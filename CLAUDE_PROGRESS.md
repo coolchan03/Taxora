@@ -46,3 +46,9 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 - registry: (2025, US, 1120-H, form) partial. Coverage-count tests updated 55 -> 56 for the one new partial target.
 - Tests: tests/test_form1120h_2025.py (hand-computed values). Full suite: 1175 tests OK.
 - Still blocking: Section 528 qualification (60%/90% tests), attachments, credits, printed output (see TASKS.md P2-P8).
+
+## Cycle 14 - HOA Section 528 qualification tests (P2, partial)
+
+- taxora/hoa_qualification.py: 60% gross-income test and 90% expenditure test from the 2025 Form 1120-H instructions (Items B and C), exact decimal comparisons, missing amounts rejected, untestable ratios (zero gross or zero expenditures) not met.
+- tests/test_hoa_qualification.py: 13 tests, all passing (python -m unittest tests.test_hoa_qualification).
+- Not yet wired into taxora/rules.py: the 2025 result stays non-fileable (QUALIFICATION_NOT_VALIDATED) until exempt-function classification (P3) and attachments (P4) are done.
