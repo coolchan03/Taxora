@@ -227,3 +227,82 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Aera full suite (claude-prod-fixes): 13949 passed, 488 skipped, 0 failed.
 - Taxora bonus depreciation 2025: 100% after Jan 19 2025, 40%/60% transitional and pre-Jan 20 2025. Quoted from Form 4562 (2025) What's New. 11 tests pass. Line 14 election-out text not verified; checklist 9.4 PARTIAL.
+
+## 2026-12-04 - Form 8949 box totals and Schedule D reconciliation (4.3 partial)
+
+- New taxora/form8949.py: box A-L totals, column (g) code required when adjusted, routing to Schedule D lines 1b, 2, 3, 8b, 9, 10, lines 7/15/16.
+- Box and line mapping read from printed 2025 Form 8949 (f8949.pdf, sha256 274513891e4e281d11e14286f14b9df724c24b6030fca0f0681da64fb2e7f525) and Schedule D (f1040sd.pdf, sha256 90564c8b7e49280363612639b804d113ebedb516c2e87c70649f29c844da1d2e), extracted with pdftotext.
+- tests/test_form8949.py: 10 tests, all OK. Ties output to capital_amounts.
+- Not done: printed Form 8949 layout, Schedule D lines 6/14 computation, Form 4797 inputs.
+
+## 2026-12-04 - Code-only checklist batch
+
+- 10.2 DONE: 2025 Schedule D Capital Loss Carryover Worksheet lines 6 and 14 (taxora/capital_loss_carryover.py, tests/test_capital_loss_carryover.py, 5 tests). Transcribed from https://www.irs.gov/pub/irs-pdf/i1040sd.pdf (sha256 650643a686378b7573e4f4476ee4e7c9f9bab1384314dca32dc336f7b2276002). Other years not built.
+- 1.4 DONE: root ARCHITECTURE.md records the single-engine decision (taxora/engine.py, taxora/money.py).
+- 1.5 DONE: cycle, unknown-dependency and missing-input checks verified by tests/test_engine.py (19 tests OK).
+- 2.2 PARTIAL: diagnostics now carry form, line and fix for balance checks, HOA qualification, HOA payments and HOA income classification (taxora/diagnostics.py DiagnosticError; tests/test_hoa_diagnostics.py, 6 tests; all 64 HOA tests OK). Remaining individual_*, corporate and other modules still raise plain errors.
+- 4.3 PARTIAL (unchanged): Form 8949 totals and Schedule D reconciliation, taxora/form8949.py, 10 tests.
+
+## 2026-12-04 - Code-only batch 2
+
+- 12.3 DONE tax-only adjustments: taxora/tax_adjustments.py (tests/test_tax_only_adjustments.py, 4).
+- 12.2 DONE trial balance mapping: taxora/tb_mapping.py (tests/test_tb_mapping.py, 3).
+- 11.4 DONE state registry: taxora/state_registry.py, 51 jurisdictions unsupported (tests/test_state_registry.py, 4).
+- 13.4 DONE audit history: taxora/audit_history.py hash chain (tests/test_audit_history.py, 4). Not yet persisted.
+- 4.6 DONE Pub 915 Worksheet 1: taxora/social_security_taxable.py (tests/test_social_security_taxable.py, 6). Source p915--2025.pdf sha256 44c4053d...; Worksheets 2-4 not built.
+- 4.4 PARTIAL: Form 8960 lines 12-17 in taxora/niit_8960.py (tests/test_niit_8960.py, 7). Schedules 2/3 and 5329 TODO.
+
+## 2026-12-04 - 4.2 schedule verification (2025 printed forms)
+
+- f1040s1--2025.pdf sha256 8dafec719f6a4716c259a2bdaca546d9bb9e262d1eabef885fe116a7327458fa
+- f1040sa--2025.pdf sha256 c14acf3478f4c33f27ac6e8ecd9f94b6fb25b16745b341728bd27847d2ef56bb
+- f1040sse--2025.pdf sha256 05bc2b3e1dfca65d8c6fc6d652af4fa3736e953c6575d6e9f82590484677d347
+- Checked against code: Schedule 1 8a/8p/15; Schedule SE 176,100 base, 92.35%, 12.4%, 2.9%, $400, skip rule; Schedule A 40k/500k SALT rules, lines 1-14 labels. 30% SALT phase-out rate not in form text (unverified). Schedules B, C, E not built.
+
+## 2026-12-04 - Schedules B, C and E Part I built
+
+- 2025 sources: f1040sb--2025.pdf sha256 dd1ec371...; f1040sc--2025.pdf sha256 ddf401db...; f1040se--2025.pdf sha256 c5e2c8fa...
+- taxora/schedule_b.py (7 tests), taxora/schedule_c.py (8 tests), taxora/schedule_e.py Part I (7 tests). All pass.
+
+## 2026-12-04 - Schedule E Part II and line 41; Schedule C Part IV and 8829 requirements
+
+- taxora/schedule_e.py: royalties (line 4) and 23b, Part II partnerships/S corps (lines 29-32), line 41 total; Part III refused (11 tests OK).
+- taxora/schedule_c.py: refuses line 9 without Part IV info and line 30 without Form 8829 (12 tests OK).
+- Still open: Schedule E Part III, Part IV (Form 4835), Form 8582 computation.
+
+## 2026-12-04 - Schedule E Part III/IV, Form 4835, Form 8582 core
+
+- f4835--2025.pdf sha256 8ecc6172e79daf0224b596a4a3f7cc03f481203a71a764544ecd178a939b7b5c
+- f8582--2025.pdf sha256 d929884fe07b58aca9561aefbfe9fe2196d9e8526b4726e49460589501080537
+- taxora/farm_rental_4835.py (4 tests), taxora/form8582.py Parts I-III (7 tests), Schedule E Part III and line 40 added (13 tests). All pass.
+
+## 2026-12-04 - Form 8582 Parts IV-VIII, Form 4835 full lines, Schedule A 30% verified
+
+- f8582--2025.pdf sha256 d929884f...; i8582--2025.pdf sha256 76787e11a385d1205faf70a07924cdec4efd5e66628e6f47e5316d29e6035f71; f4835--2025.pdf sha256 8ecc6172...
+- i1040sca--2025.pdf sha256 b0999b12d9dc4b13868501a9c1879011c00d2fc035f13a1391251d355a6242c8: SALT worksheet line 7 = 30% confirmed.
+- taxora/form8582_allocation.py: 6 tests OK. taxora/farm_rental_4835.py: lines 19a/19b, 21-30g admitted; 24 refused.
+- Note: the i8582.pdf at irs.gov/pub/irs-pdf is the 2026 instructions; used the 2025 archive for allocation rules.
+
+## 2026-12-04 - Open gaps closed where sources allow
+
+- Schedule A SALT worksheet now uses AGI (1040 line 11b) per 2025 instructions; tests/test_schedule_a_salt_agi.py (2 tests).
+- Schedule C Part III COGS computed (lines 35 to 42); tests added (14 total).
+- Form 4835 line 24 (seeds and plants) admitted; printed line verified.
+- Form 8582 prior-year CRD worksheet (2025 instructions); 3 tests. Part IX and CRD allocation refused, not built.
+
+## 2026-12-04 - Step 1 started: 4.5 AMT (partial)
+
+- f6251--2025.pdf sha256 6995bfd29c6fe1b80fdc396c9c4796c7cef58a966070db0346721eae815fea3f
+- taxora/amt_6251.py, 8 tests OK. Capital-gain worksheet and phase-out refused.
+- Not yet started: 4.7 QBI, 9.5 Form 4797, 9.6 Part V, 10.3 NOL, 10.4 Form 8990, 10.5 Form 3800; UI items 2.3, 3.9, 4.10, 14.1-14.5, 15.1-15.3 not started.
+
+## 2026-12-04 - Step 1 batch: 10.4, 10.5, 4.7 status
+
+- f8990--2025.pdf sha256 60eb4a97...; i8990--2025.pdf sha256 001d2a9c...; taxora/business_interest_8990.py (7 tests).
+- f3800--2025.pdf sha256 cdfb169a...; taxora/form3800.py Section A (5 tests).
+- 4.7: 8995-A not built; simplified already present.
+- Not started in this pass: 9.5 Form 4797 (f4797--2025.pdf sha256 e8ab787f...), 9.6 Part V listed property, 10.3 NOL carryforward.
+
+## Batch: Form 4797 Parts I-II (9.5 partial)
+- Source: irs-prior/f4797--2025.pdf sha256 e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54, pdftotext.
+- taxora/form4797.py + tests/test_form4797.py: 9 tests pass.

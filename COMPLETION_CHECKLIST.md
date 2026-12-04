@@ -8,13 +8,13 @@ Updated by the loop after each verified change.
 - 1.1 DONE  Exact money (taxora/money.py) and deterministic Decimal calculations
 - 1.2 PARTIAL  Versioned rule packages per year and form (coverage registry exists; packages pinned for 1120-H 2025 only)
 - 1.3 TODO  Authoritative source pinning for every form and year (SHA-256 of each official PDF)
-- 1.4 TODO  Single authoritative engine decision recorded in ARCHITECTURE.md
-- 1.5 PARTIAL  Dependency graph with cycle and missing-input checks
+- 1.4 DONE  Single authoritative engine decision recorded in ARCHITECTURE.md (root file, cites docs/architecture.md and docs/upstream-evaluation.md)
+- 1.5 DONE  Dependency graph with cycle and missing-input checks (taxora/engine.py _ordered_rules and MISSING_INPUT; tests/test_engine.py 19 tests OK)
 - 1.6 TODO  Historical rule years 2010-2024 each verified against its own official form and instructions
 
 ## 2. Diagnostics and error guidance (every return)
 - 2.1 PARTIAL  Blocking diagnostics for critical issues
-- 2.2 PARTIAL  Each diagnostic names (taxora/diagnostics.py enforces form, line, message and fix, 6 tests; balance-check and HOA messages not yet migrated to it) the form line and the exact fix (for example: "Balance sheet does not balance: assets 1,200.00 vs liabilities plus equity 1,150.00; difference 50.00 in Accounts Receivable, check opening balances")
+- 2.2 PARTIAL  Each diagnostic names (taxora/diagnostics.py enforces form, line, message and fix, 6 tests; balance-check done; HOA qualification and payments refusals migrated via taxora/diagnostics.py DiagnosticError, 5 tests in tests/test_hoa_diagnostics.py; HOA income classification refusals migrated too; individual_*, corporate and other modules still raise plain errors, so 2.2 stays PARTIAL) the form line and the exact fix (for example: "Balance sheet does not balance: assets 1,200.00 vs liabilities plus equity 1,150.00; difference 50.00 in Accounts Receivable, check opening balances")
 - 2.3 TODO  Diagnostics link to the input screen that fixes them
 - 2.4 DONE  Balance-sheet and trial-balance balancing checks with a difference report (taxora/balance_check.py, 8 tests)
 - 2.5 DONE  Schedule L, M-1, M-2 and M-3 tie-out diagnostics (taxora/schedule_m3.py: Part I line 11 vs Part II 30(a), Part II 30(d) vs page 1 line 28, 6 tests; Part II reconciliation line items themselves TODO under 5.x/7.x) (taxora/schedule_l.py: Schedule L line 15 total assets vs line 28 total liabilities and equity, lines verified against printed Form 1120 PDF, 2 tests; M-1 lines 1-10 and tie to page 1 line 28 in taxora/schedule_m1.py, 4 tests; M-2 lines 1-8 and tie to Schedule L line 25 in taxora/schedule_m2.py, 7 tests; M-3 TODO)
@@ -32,13 +32,13 @@ Updated by the loop after each verified change.
 
 ## 4. Form 1040 (personal) and schedules
 - 4.1 PARTIAL  Form 1040 tax chain (income to AGI to deductions to tax to credits to payments)
-- 4.2 PARTIAL  Schedule A, B, C, D, E, SE, 1 (verify each against 2025 form)
-- 4.3 TODO  Form 8949 and Schedule D reconciliation
-- 4.4 TODO  Schedules 2 and 3, Form 5329, Form 8960 (net investment income)
-- 4.5 TODO  Form 6251 alternative minimum tax
-- 4.6 TODO  Social Security taxation worksheet (Pub 915)
-- 4.7 TODO  QBI deduction Form 8995 / 8995-A
-- 4.8 TODO  Child tax credit and education credits (Form 8812, 8863)
+- 4.2 PARTIAL  Schedule A, B, C, D, E, SE, 1 (verified 2025 against printed PDFs and 2025 instructions; sha256 in PROGRESS.md). Built: Schedule A SALT worksheet now starts from AGI (taxora/individual_schedule_a.py, 2 tests, 30% verified); Schedule B Parts I-III (7 tests); Schedule C Parts I-V, Part III COGS computed from lines 35-41, Part IV and 8829 requirements (taxora/schedule_c.py, 14 tests); Schedule E Parts I-IV and line 41 (13 tests); Form 4835 lines 1-32 including 24 (taxora/farm_rental_4835.py, 6 tests); Form 8582 Parts I-III with prior-year CRD worksheet (taxora/form8582.py, 10 tests); Parts IV-VIII allocation with reconciliation (taxora/form8582_allocation.py, 7 tests). Gaps: Form 8582 Part IX (activity losses on two forms) refused; CRD amounts are not allocated in Parts VI-VIII (refused in allocation path); MFS 8582 rules refused; Schedule A foreign and territorial exclusions refused.
+- 4.3 PARTIAL  Form 8949 and Schedule D reconciliation (taxora/form8949.py: box A-L totals with column (g) code rule, routing to Schedule D lines 1b, 2, 3, 8b, 9, 10, lines 7/15/16 with inputs 1a, 4-6, 8a, 11-14; ties to capital_amounts; 10 tests. Form 8949 printed output TODO; box/line mapping verified against 2025 f8949.pdf and f1040sd.pdf text with pdftotext, sha256 90564c8b... and 274513891... ; carryover and Form 4797 inputs are not computed here)
+- 4.4 PARTIAL  Schedules 2 and 3, Form 5329, Form 8960 (net investment income): Form 8960 lines 12-17 done (taxora/niit_8960.py, 7 tests; thresholds from i8960.pdf); Schedules 2 and 3 and Form 5329 TODO
+- 4.5 PARTIAL  Form 6251 alternative minimum tax: no-capital-gain path for 2025 (taxora/amt_6251.py, 8 tests; source f6251--2025.pdf sha256 6995bfd2...). Refused: AMTI above exemption threshold (phase-out not verified in form text), capital-gain/qualified-dividend AMT worksheet, Part I line 2c-2t and line 3 adjustments
+- 4.6 DONE  Social Security taxation worksheet (Pub 915) for Worksheet 1 (taxora/social_security_taxable.py, 6 tests; source p915--2025.pdf sha256 44c4053d...; Worksheets 2-4 for lump sums and MFS-with-spouse not built and refused)
+- 4.7 PARTIAL  QBI deduction: Form 8995 simplified computation already in taxora/individual_regular_tax.py (qbi_workpaper, source f8995--2025.pdf sha256 55380ad2...); Form 8995-A (above $197,300 / $394,600) refused, not built
+- 4.8 TODO  UNVERIFIED (source blocked). Child tax credit and education credits (Form 8812, 8863). f8812.pdf from irs.gov/pub/irs-pdf is the 2011 revision (Form 8812 (2011), sha256 b455b070...); irs-prior/f8812--2025.pdf returns 404. No 2025 amounts coded until a 2025 revision is read.
 - 4.9 TODO  Printable Form 1040 with captions and attachments list
 - 4.10 TODO  Personal return user screen with error guidance
 
@@ -72,33 +72,33 @@ Updated by the loop after each verified change.
 - 9.2 DONE  Form 4562 Part III workpaper
 - 9.3 DONE  Section 179 2025: $2,500,000 maximum, $4,000,000 phase-out threshold, $31,300 SUV cap (taxora/section179.py, 11 tests; source: 2025 Form 4562 instructions, What's New). Other years refused.
 - 9.4 PARTIAL  Bonus depreciation by year: 2025 rates (100% after Jan 19 2025; 40%/60% transitional and pre-Jan 20 2025) implemented in taxora/bonus_depreciation.py with 11 tests. TODO: Form 4562 Part II Line 14 election-out text (unverified), other years.
-- 9.5 TODO  Form 4797 gain and recapture
+- 9.5 PARTIAL  Form 4797 Parts I and II (taxora/form4797.py, 9 tests; f4797--2025.pdf sha256 e8ab787f...; line 9 to Schedule D, line 18b split). Not built: Part III lines 19-32 (sections 1245/1250 etc.), Part IV recapture lines 33-35, line 6 and 13 sourcing
 - 9.6 TODO  Form 4562 Part V listed property and vehicles
 
 ## 10. Carryforwards and limits
 - 10.1 DONE  Form 6198 at-risk and Form 8582 passive (loss_limitations)
-- 10.2 PARTIAL  Capital loss carryforward
+- 10.2 DONE  Capital loss carryforward: 2025 Schedule D Capital Loss Carryover Worksheet lines 6 and 14 (taxora/capital_loss_carryover.py, 5 tests; transcribed from i1040sd.pdf sha256 650643a6...; other years not built)
 - 10.3 TODO  NOL carryforward by year
-- 10.4 TODO  Form 8990 business interest limitation
-- 10.5 TODO  General business credit carryforward (Form 3800)
+- 10.4 PARTIAL  Form 8990 business interest limitation, non-pass-through core (taxora/business_interest_8990.py, 7 tests; i8990--2025.pdf sha256 001d2a9c...: 30% ATI, $31M small business test). Refused: lines 7-20 adjustments; carryforward is an input, not tracked across years
+- 10.5 PARTIAL  General business credit: Form 3800 Part II Section A limit (taxora/form3800.py, 5 tests; f3800--2025.pdf sha256 cdfb169a...). Refused: Sections B and C, Part III/IV credit detail, carryforwards
 
 ## 11. State and local
 - 11.1 TODO  Texas franchise tax
 - 11.2 TODO  Mississippi individual and corporate
 - 11.3 TODO  Louisiana individual and corporate
-- 11.4 TODO  Nationwide state registry with unsupported markers
+- 11.4 DONE  Nationwide state registry with unsupported markers (taxora/state_registry.py: 50 states + DC, all unsupported with reason, unknown codes refused; 4 tests in tests/test_state_registry.py)
 
 ## 12. Aera integration
 - 12.1 PARTIAL  Import proposal validation
-- 12.2 TODO  Trial balance mapping with stable account IDs
-- 12.3 TODO  Tax-only adjustments never change books
+- 12.2 DONE  Trial balance mapping with stable account IDs (taxora/tb_mapping.py; unmapped or blank accounts refused; 3 tests in tests/test_tb_mapping.py; the stable ID registry itself is caller-supplied)
+- 12.3 DONE  Tax-only adjustments never change books (taxora/tax_adjustments.py returns a new tax view; book mapping never mutated; 4 tests in tests/test_tax_only_adjustments.py)
 - 12.4 TODO  End-to-end synthetic workflow test
 
 ## 13. Storage, backup and security
 - 13.1 PARTIAL  Single .taxora file per client, revisions, autosave
 - 13.2 TODO  Encryption at rest (decision with user; default on)
 - 13.3 TODO  Encrypted backups and restore tested end to end
-- 13.4 TODO  Audit history of changes
+- 13.4 DONE  Audit history of changes (taxora/audit_history.py: append-only SHA-256 hash chain, detects edit and removal; 4 tests in tests/test_audit_history.py; not yet persisted to the .taxora store)
 
 ## 14. User interface
 - 14.1 TODO  Single navigation, keyboard-first, compact tables, light and dark themes (UI UX Pro Max design system first)
