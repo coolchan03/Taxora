@@ -16,7 +16,7 @@ Updated by the loop after each verified change.
 - 2.1 PARTIAL  Blocking diagnostics for critical issues
 - 2.2 TODO  Each diagnostic names the form line and the exact fix (for example: "Balance sheet does not balance: assets 1,200.00 vs liabilities plus equity 1,150.00; difference 50.00 in Accounts Receivable, check opening balances")
 - 2.3 TODO  Diagnostics link to the input screen that fixes them
-- 2.4 TODO  Balance-sheet and trial-balance balancing checks with a difference report
+- 2.4 DONE  Balance-sheet and trial-balance balancing checks with a difference report (taxora/balance_check.py, 8 tests)
 - 2.5 TODO  Schedule L, M-1, M-2 and M-3 tie-out diagnostics
 
 ## 3. Form 1120-H (homeowners association), 2025
