@@ -314,3 +314,15 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## Batch: Form 8990 lines 7-22 (10.4 partial)
 - Source: irs-prior/f8990--2025.pdf sha256 60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5.
 - Lines 7-15 added, 17-20 reductions, 16/21/22 computed; 11 tests pass.
+
+## Batch: Form 3800 Sections B-D (10.5 partial)
+- Source: irs-prior/f3800--2025.pdf sha256 cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555.
+- form3800_bcd lines 18-38; 4 new tests; module 9 tests pass.
+
+## Batch: Form 8995-A Parts II-IV (4.7 partial)
+- Source: irs-prior/f8995a--2025.pdf sha256 3362db81b8ef60cfaa93354858c6c92bac16e63984be0805c6479d272a6ec9aa.
+- taxora/form8995a.py + tests/test_form8995a.py: 11 tests pass.
+
+## Batch: Form 6251 exemption phase-out (4.5 partial)
+- Source: i6251--2025.pdf sha256 b130e87362006177794ac29affd2637652cc4c8c03e54227891e2d1b9c976753 Exemption Worksheet (line 5).
+- amt_6251 phase-out worksheet; 10 tests pass.
