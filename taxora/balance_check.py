@@ -6,6 +6,7 @@ raises instead of being treated as zero.
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from taxora.diagnostics import make
 from taxora.money import money
 
 
@@ -16,6 +17,7 @@ class BalanceResult:
     right_total: Decimal
     difference: Decimal  # left_total - right_total
     messages: tuple = field(default_factory=tuple)
+    diagnostics: tuple = field(default_factory=tuple)
 
 
 def _amounts(accounts: dict) -> dict:
@@ -41,11 +43,13 @@ def check_balance_sheet(assets: dict, liabilities: dict, equity: dict) -> Balanc
     diff = left - right
     if diff == 0:
         return BalanceResult(True, left, right, diff)
-    messages = (
+    text = (
         f"Balance sheet does not balance: assets {left} vs liabilities plus equity {right}; "
-        f"difference {diff}. Check the opening balances and the accounts listed for this side.",
+        f"difference {diff}. Check the opening balances and the accounts listed for this side."
     )
-    return BalanceResult(False, left, right, diff, messages)
+    diag = make("blocker", "Balance sheet", "assets vs liabilities plus equity", text,
+                "Correct the opening balances so assets equal liabilities plus equity.")
+    return BalanceResult(False, left, right, diff, (text,), (diag,))
 
 
 def check_trial_balance(debits: dict, credits: dict) -> BalanceResult:
@@ -56,8 +60,10 @@ def check_trial_balance(debits: dict, credits: dict) -> BalanceResult:
     diff = left - right
     if diff == 0:
         return BalanceResult(True, left, right, diff)
-    messages = (
+    text = (
         f"Trial balance does not balance: debits {left} vs credits {right}; "
-        f"difference {diff}. Check the account balances entered on each side.",
+        f"difference {diff}. Check the account balances entered on each side."
     )
-    return BalanceResult(False, left, right, diff, messages)
+    diag = make("blocker", "Trial balance", "debits vs credits", text,
+                "Correct the account balances so total debits equal total credits.")
+    return BalanceResult(False, left, right, diff, (text,), (diag,))

@@ -37,6 +37,26 @@ class BalanceSheetTests(unittest.TestCase):
             check_balance_sheet(["cash"], {}, {})
 
 
+class DiagnosticsMigrationTests(unittest.TestCase):
+    def test_balance_sheet_mismatch_yields_diagnostic_with_line_and_fix(self):
+        r = check_balance_sheet({"cash": "1200.00"}, {"ap": "1150.00"}, {})
+        self.assertEqual(len(r.diagnostics), 1)
+        d = r.diagnostics[0]
+        self.assertEqual(d.form, "Balance sheet")
+        self.assertTrue(d.line)
+        self.assertTrue(d.fix)
+        self.assertIn("50.00", d.message)
+
+    def test_balanced_sheet_has_no_diagnostics(self):
+        r = check_balance_sheet({"cash": "1.00"}, {}, {"e": "1.00"})
+        self.assertEqual(r.diagnostics, ())
+
+    def test_trial_balance_mismatch_yields_diagnostic(self):
+        r = check_trial_balance({"cash": "500.00"}, {"revenue": "450.00"})
+        self.assertEqual(len(r.diagnostics), 1)
+        self.assertEqual(r.diagnostics[0].form, "Trial balance")
+
+
 class TrialBalanceTests(unittest.TestCase):
     def test_balanced_trial_balance_passes(self):
         r = check_trial_balance({"cash": "500.00", "expense": "100.00"}, {"revenue": "600.00"})
