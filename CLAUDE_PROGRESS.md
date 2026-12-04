@@ -59,3 +59,9 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 - qualification() feeds the classified totals into the Section 528 tests.
 - tests/test_hoa_income_classification.py: 11 tests. With test_hoa_qualification: 24 passing.
 - Still blocking filing: attachments (P4), credits and payments (P5), printed output (P6).
+
+## Cycle 14 - HOA attachments (P4, done)
+
+- taxora/hoa_attachments.py: lines 5, 6, 7, 14, 15 and 21 of Form 1120-H require the attached form or statement when nonzero (2025 instructions, Assembling the Return and line descriptions). A required attachment is satisfied only by a non-blank reference. A missing line is MISSING_INPUT, not zero.
+- tests/test_hoa_attachments.py: 9 tests, all passing.
+- Still blocking filing: credits and payments (P5), printed output (P6), association types (P7), multi-year coverage (P8).
