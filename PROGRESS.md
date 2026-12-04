@@ -222,3 +222,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Expanded individual-workpaper dispatcher to eight targets, added 12 CLI/coverage/guard tests; 266 passing individual and CLI regression tests.
 - Saved and verified synthetic full-flow request and result in examples. No full return or e-file authorization. Coverage: ten partial targets; no complete returns.
 - All ten recovered overnight patches applied to integration_candidates (30 files); they are not production-admitted. Separate verification is required.
+
+## 2026-12-04 - Bonus depreciation 2025 and Aera full suite
+
+- Aera full suite (claude-prod-fixes): 13949 passed, 488 skipped, 0 failed.
+- Taxora bonus depreciation 2025: 100% after Jan 19 2025, 40%/60% transitional and pre-Jan 20 2025. Quoted from Form 4562 (2025) What's New. 11 tests pass. Line 14 election-out text not verified; checklist 9.4 PARTIAL.
