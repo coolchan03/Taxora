@@ -310,3 +310,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## Batch: Form 4562 Part V (9.6 partial)
 - Source: irs-prior/f4562--2025.pdf sha256 c05f9d1f5e26b1b21e18b0a13adbbcd3d568bb9f3ca53bd7bba7c795c7799b4a.
 - taxora/form4562_listed_property.py + tests/test_form4562_part_v.py: 7 tests pass.
+
+## Batch: Form 8990 lines 7-22 (10.4 partial)
+- Source: irs-prior/f8990--2025.pdf sha256 60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5.
+- Lines 7-15 added, 17-20 reductions, 16/21/22 computed; 11 tests pass.
