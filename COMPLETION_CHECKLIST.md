@@ -17,7 +17,7 @@ Updated by the loop after each verified change.
 - 2.2 PARTIAL  Each diagnostic names (taxora/diagnostics.py enforces form, line, message and fix, 6 tests; balance-check and HOA messages not yet migrated to it) the form line and the exact fix (for example: "Balance sheet does not balance: assets 1,200.00 vs liabilities plus equity 1,150.00; difference 50.00 in Accounts Receivable, check opening balances")
 - 2.3 TODO  Diagnostics link to the input screen that fixes them
 - 2.4 DONE  Balance-sheet and trial-balance balancing checks with a difference report (taxora/balance_check.py, 8 tests)
-- 2.5 TODO  Schedule L, M-1, M-2 and M-3 tie-out diagnostics
+- 2.5 PARTIAL  Schedule L, M-1, M-2 and M-3 tie-out diagnostics (taxora/schedule_l.py: L line 14 vs line 27 tie-out with 2 tests; line numbers still to be verified against the official form PDF; M-1, M-2, M-3 TODO)
 
 ## 3. Form 1120-H (homeowners association), 2025
 - 3.1 DONE  Lines 8-25 arithmetic (2025 pinned)
