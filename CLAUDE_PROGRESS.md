@@ -71,3 +71,9 @@ Source: recovered from codex-recovered-candidate uncommitted working tree (196 f
 - taxora/hoa_payments.py: line 23g = 23b + 23d + 23e + 23f + backup withholding; line 24 owed and line 25 overpayment from line 22 (input). Nonzero 23d, 23e and 23f need Form 2439, Form 4136 and Form 3800. Lines 23a and 23c are blocked because the instruction text here does not cover them. Line 21 investment credits are blocked (sections 48, 48C, 48E). Line 22 recapture needs the LIHTC, QEV or NMTC label.
 - tests/test_hoa_payments.py: 14 tests, all passing.
 - Not done: line 22 total-tax arithmetic (the instruction text does not state the line 21 treatment, so it is left to the existing total-tax code) and the 23a source.
+
+## Cycle 14 - HOA printed summary (P6, partial)
+
+- taxora/hoa_print.py: prints lines 1-25 with the 2025 form's printed captions (taken from the saved 2025 form PDF). Missing lines print MISSING, never 0.00. Output is marked DRAFT unless fileable.
+- tests/test_hoa_print.py: 6 tests, all passing.
+- Not done: the government-format layout and attachment list on the printed package, and the official copy.
