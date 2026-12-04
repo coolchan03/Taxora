@@ -1,17 +1,15 @@
 """Schedule L end-of-year tie-out: total assets must equal total liabilities and equity.
 
-Line numbers used for the diagnostics:
-  * Form 1120 / 1120-S Schedule L, line 14 = total assets (end of year column)
-  * Form 1120 / 1120-S Schedule L, line 27 = total liabilities and stockholders' equity
-These two line numbers are the ones to re-verify against the official form PDF before this
-rule is marked DONE in COMPLETION_CHECKLIST.md (item 2.5 stays PARTIAL until then).
+Line numbers verified against the printed Form 1120 PDF (irs.gov/pub/irs-pdf/f1120.pdf,
+text extracted locally with pdftotext): Schedule L line 15 = "Total assets" and line 28 =
+"Total liabilities and shareholders' equity". Form 1120-S uses the same Schedule L layout.
 """
 from taxora.balance_check import check_balance_sheet
 from taxora.diagnostics import make
 
 FORM = "Schedule L"
-ASSETS_LINE = "14"
-LIABILITIES_EQUITY_LINE = "27"
+ASSETS_LINE = "15"
+LIABILITIES_EQUITY_LINE = "28"
 
 
 def tie_out(assets: dict, liabilities: dict, equity: dict):
@@ -26,6 +24,6 @@ def tie_out(assets: dict, liabilities: dict, equity: dict):
         f"Total assets {result.left_total} do not equal total liabilities and equity "
         f"{result.right_total}; difference {result.difference}.",
         "Correct the end-of-year balances in the accounts listed for the side with the difference "
-        "so that line 14 equals line 27.",
+        "so that line 15 equals line 28.",
     )
     return False, [diag]

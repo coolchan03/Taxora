@@ -16,7 +16,7 @@ class ScheduleLTests(unittest.TestCase):
         self.assertEqual(len(diags), 1)
         d = diags[0]
         self.assertEqual(d.form, "Schedule L")
-        self.assertEqual(d.line, "14 / 27")
+        self.assertEqual(d.line, "15 / 28")
         self.assertIn("difference 50.00", d.message)
         self.assertTrue(d.fix)
 
