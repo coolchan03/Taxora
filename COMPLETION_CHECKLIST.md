@@ -70,7 +70,7 @@ Updated by the loop after each verified change.
 ## 9. Depreciation and basis
 - 9.1 DONE  MACRS half-year and mid-quarter tables (verified against Pub 946)
 - 9.2 DONE  Form 4562 Part III workpaper
-- 9.3 TODO  Section 179 limits and phase-out (Form 4562 Part I)
+- 9.3 DONE  Section 179 2025: $2,500,000 maximum, $4,000,000 phase-out threshold, $31,300 SUV cap (taxora/section179.py, 11 tests; source: 2025 Form 4562 instructions, What's New). Other years refused.
 - 9.4 TODO  Bonus depreciation by year
 - 9.5 TODO  Form 4797 gain and recapture
 - 9.6 TODO  Form 4562 Part V listed property and vehicles
