@@ -6,7 +6,7 @@ raises instead of being treated as zero.
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from taxora.diagnostics import make
+from taxora.diagnostics import Target, make
 from taxora.money import money
 
 
@@ -48,7 +48,8 @@ def check_balance_sheet(assets: dict, liabilities: dict, equity: dict) -> Balanc
         f"difference {diff}. Check the opening balances and the accounts listed for this side."
     )
     diag = make("blocker", "Balance sheet", "assets vs liabilities plus equity", text,
-                "Correct the opening balances so assets equal liabilities plus equity.")
+                "Correct the opening balances so assets equal liabilities plus equity.",
+                Target("balance_sheet", "opening_balances"))
     return BalanceResult(False, left, right, diff, (text,), (diag,))
 
 
@@ -65,5 +66,6 @@ def check_trial_balance(debits: dict, credits: dict) -> BalanceResult:
         f"difference {diff}. Check the account balances entered on each side."
     )
     diag = make("blocker", "Trial balance", "debits vs credits", text,
-                "Correct the account balances so total debits equal total credits.")
+                "Correct the account balances so total debits equal total credits.",
+                Target("trial_balance", "account_balances"))
     return BalanceResult(False, left, right, diff, (text,), (diag,))

@@ -16,6 +16,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.diagnostics import Target, refuse
+
+HOA_SCREEN = "hoa_1120h"
 
 GROSS_INCOME_MINIMUM = Decimal("0.60")
 EXPENDITURE_MINIMUM = Decimal("0.90")
@@ -33,15 +36,23 @@ class QualificationResult:
         return self.gross_income_test_met and self.expenditure_test_met
 
 
+FORM = "Form 1120-H"
+ITEM_FOR = {"gross_income": "Item B", "exempt_function_income": "Item B",
+            "expenditures": "Item C", "qualifying_expenditures": "Item C"}
+
+
 def _amount(value, name: str) -> Decimal:
+    line = ITEM_FOR[name]
+    target = Target(HOA_SCREEN, name)
     if value is None:
-        raise ValueError(f"{name} is required; a missing amount is not zero.")
+        raise refuse(FORM, line, f"{name} is required; a missing amount is not zero.",
+                     f"Enter {name} from the association books.", target)
     try:
         result = money(value)
     except ValueError as exc:
-        raise ValueError(f"{name}: {exc}") from None
+        raise refuse(FORM, line, f"{name}: {exc}", f"Enter {name} as a valid money amount.", target) from None
     if result < 0:
-        raise ValueError(f"{name} cannot be negative.")
+        raise refuse(FORM, line, f"{name} cannot be negative.", f"Enter {name} as zero or a positive amount.", target)
     return result
 
 
@@ -61,9 +72,13 @@ def evaluate(*, gross_income, exempt_function_income, expenditures, qualifying_e
     qualifying = _amount(qualifying_expenditures, "qualifying_expenditures")
 
     if exempt > gross:
-        raise ValueError("exempt_function_income cannot exceed gross_income.")
+        raise refuse(FORM, "Item B", "exempt_function_income cannot exceed gross_income.",
+                     "Recheck the income classification so exempt income is within gross income.",
+                     Target(HOA_SCREEN, "exempt_function_income"))
     if qualifying > total:
-        raise ValueError("qualifying_expenditures cannot exceed expenditures.")
+        raise refuse(FORM, "Item C", "qualifying_expenditures cannot exceed expenditures.",
+                     "Recheck the expenditure split so qualifying amounts are within total expenditures.",
+                     Target(HOA_SCREEN, "qualifying_expenditures"))
 
     # exempt / gross >= 60%  <=>  exempt * 100 >= gross * 60   (exact)
     gross_met = gross > 0 and exempt * 100 >= gross * 60

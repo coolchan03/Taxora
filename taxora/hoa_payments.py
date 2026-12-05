@@ -22,6 +22,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.diagnostics import Target, refuse
+
+HOA_SCREEN = "hoa_1120h"
 
 RECAPTURE_LABELS = ("LIHTC", "QEV", "NMTC")
 ZERO = Decimal("0.00")
@@ -34,12 +37,15 @@ class Finding:
     message: str
 
 
-def _amount(value, name: str) -> Decimal:
+def _amount(value, name: str, field: str) -> Decimal:
+    target = Target(HOA_SCREEN, field)
     if value is None:
-        raise ValueError(f"{name} is required; a missing amount is not zero.")
+        raise refuse("Form 1120-H", "23", f"{name} is required; a missing amount is not zero.",
+                     f"Enter {name} from the payment records.", target)
     result = money(value)
     if result < 0:
-        raise ValueError(f"{name} cannot be negative.")
+        raise refuse("Form 1120-H", "23", f"{name} cannot be negative.",
+                     f"Enter {name} as zero or a positive amount.", target)
     return result
 
 
@@ -50,15 +56,15 @@ def settle(*, line22: str, estimated: str = "0.00", form2439: str = "0.00",
     attachments = attachments or {}
     findings = []
 
-    tax = _amount(line22, "line22")
-    b = _amount(estimated, "line23b")
-    d = _amount(form2439, "line23d")
-    e = _amount(fuel4136, "line23e")
-    f = _amount(elective3800, "line23f")
-    w = _amount(backup, "backup withholding")
+    tax = _amount(line22, "line22", "line22")
+    b = _amount(estimated, "line23b", "estimated")
+    d = _amount(form2439, "line23d", "form2439")
+    e = _amount(fuel4136, "line23e", "fuel4136")
+    f = _amount(elective3800, "line23f", "elective3800")
+    w = _amount(backup, "backup withholding", "backup")
 
     for name, value in (("line23a", line23a), ("line23c", line23c)):
-        if _amount(value, name) != 0:
+        if _amount(value, name, name) != 0:
             findings.append(Finding("UNSUPPORTED_PAYMENT", name,
                                     f"{name} is not supported by the 2025 instruction text; remove or review manually."))
 
@@ -82,14 +88,14 @@ def recapture_findings(label: str, amount: str) -> tuple:
     if label not in RECAPTURE_LABELS:
         findings.append(Finding("INVALID_RECAPTURE", "line22",
                                 f"Recapture label must be one of {', '.join(RECAPTURE_LABELS)}."))
-    if _amount(amount, "recapture") == 0:
+    if _amount(amount, "recapture", "amount") == 0:
         findings.append(Finding("INVALID_RECAPTURE", "line22", "A recapture of zero is not a recapture; leave it out."))
     return tuple(findings)
 
 
 def credit_findings(investment_credit: str) -> tuple:
     """Investment credits are not claimable on line 21 for an association."""
-    if _amount(investment_credit, "investment credit") != 0:
+    if _amount(investment_credit, "investment credit", "investment_credit") != 0:
         return (Finding("INVESTMENT_CREDIT_NOT_ALLOWED", "line21",
                         "Homeowners associations generally cannot claim the investment credit (sections 48, 48C, 48E). Use the line 23f election or remove it."),)
     return ()

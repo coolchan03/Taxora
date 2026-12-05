@@ -67,3 +67,44 @@ class Form1120ChainTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Form1120NolLimitAndScheduleJTests(unittest.TestCase):
+    def test_nol_at_80_percent_limit_allowed(self):
+        # Line 28 = 398,000; base = 398,000 - special 0; 80% = 318,400.
+        r = compute(**dict(BASE, nol_deduction="318400.00"))
+        self.assertEqual(r["30"], Decimal("79600.00"))
+
+    def test_nol_above_80_percent_refused(self):
+        with self.assertRaises(ValueError):
+            compute(**dict(BASE, nol_deduction="318400.01"))
+
+    def test_special_deductions_reduce_nol_base(self):
+        # Base = 398,000 - 10,000 special = 388,000; 80% = 310,400.
+        with self.assertRaises(ValueError):
+            compute(**dict(BASE, special_deductions="10000.00", nol_deduction="310400.01"))
+
+
+class ScheduleJTests(unittest.TestCase):
+    def test_income_tax_is_21_percent_of_page1_line30(self):
+        from taxora.form1120_chain import schedule_j
+        r = schedule_j(taxable_income="100000.00")
+        self.assertEqual(r["1a"], Decimal("21000.00"))
+        self.assertEqual(r["2"], Decimal("21000.00"))
+        self.assertEqual(r["7"], Decimal("21000.00"))
+        self.assertEqual(r["11a"], Decimal("21000.00"))
+        self.assertEqual(r["12"], Decimal("21000.00"))
+
+    def test_schedule_j_line12_ties_to_page1_line31(self):
+        from taxora.form1120_chain import schedule_j
+        r = schedule_j(taxable_income="398000.00")
+        self.assertEqual(r["12"], compute(**BASE)["31"])
+
+    def test_negative_taxable_income_gives_zero(self):
+        from taxora.form1120_chain import schedule_j
+        self.assertEqual(schedule_j(taxable_income="-5.00")["12"], Decimal("0.00"))
+
+    def test_credits_refused_until_built(self):
+        from taxora.form1120_chain import schedule_j
+        with self.assertRaises(ValueError):
+            schedule_j(taxable_income="100000.00", credits="100.00")

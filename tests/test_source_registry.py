@@ -1,0 +1,103 @@
+import dataclasses
+import os
+import unittest
+
+from taxora import source_registry as sr
+from taxora.source_registry import (
+    BLOCKED, UNVERIFIED, VERIFIED, Source, SourceRegistryError,
+    get_source, require_verified, validate_source, validate_registry,
+)
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class SourceRegistryTests(unittest.TestCase):
+    def test_registry_is_internally_consistent(self):
+        validate_registry()
+
+    def test_every_computing_source_is_verified_with_sha256(self):
+        computing = [s for s in sr.SOURCES if s.used_by]
+        self.assertTrue(computing)
+        for s in computing:
+            with self.subTest(form=s.form_id, year=s.year):
+                self.assertEqual(s.status, VERIFIED)
+                self.assertRegex(s.sha256 or "", r"^[0-9a-f]{64}$")
+
+    def test_computing_modules_exist(self):
+        for s in sr.SOURCES:
+            for module in s.used_by:
+                with self.subTest(module=module):
+                    self.assertTrue(os.path.isfile(os.path.join(REPO, module)))
+
+    def test_missing_sha256_rejected(self):
+        bad = Source("f9999", 2025, "https://www.irs.gov/pub/irs-prior/f9999--2025.pdf",
+                     None, VERIFIED, ("taxora/form4797.py",))
+        with self.assertRaises(SourceRegistryError):
+            validate_source(bad)
+
+    def test_malformed_sha256_rejected(self):
+        bad = Source("f9999", 2025, "https://www.irs.gov/pub/irs-prior/f9999--2025.pdf",
+                     "9d78b08c", VERIFIED)
+        with self.assertRaises(SourceRegistryError):
+            validate_source(bad)
+
+    def test_unverified_entry_used_by_computing_module_rejected(self):
+        bad = Source("f9999", 2025, "https://www.irs.gov/pub/irs-prior/f9999--2025.pdf",
+                     "a" * 64, UNVERIFIED, ("taxora/form4797.py",))
+        with self.assertRaises(SourceRegistryError):
+            validate_source(bad)
+
+    def test_blocked_entry_used_by_computing_module_rejected(self):
+        bad = Source("f9999", 2025, "https://www.irs.gov/pub/irs-prior/f9999--2025.pdf",
+                     None, BLOCKED, ("taxora/form4797.py",))
+        with self.assertRaises(SourceRegistryError):
+            validate_source(bad)
+
+    def test_unknown_status_rejected(self):
+        bad = Source("f9999", 2025, "https://www.irs.gov/pub/irs-prior/f9999--2025.pdf",
+                     "a" * 64, "maybe")
+        with self.assertRaises(SourceRegistryError):
+            validate_source(bad)
+
+    def test_require_verified_refuses_unverified_form(self):
+        with self.assertRaises(SourceRegistryError):
+            require_verified("f1040", 2025)
+
+    def test_unregistered_year_refused(self):
+        with self.assertRaises(SourceRegistryError):
+            get_source("f4797", 2024)
+
+    def test_unknown_form_refused(self):
+        with self.assertRaises(SourceRegistryError):
+            get_source("f0000", 2025)
+
+    def test_seeded_hashes_match_existing_pins(self):
+        expected = {
+            ("f4797", 2025): "e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54",
+            ("f8995a", 2025): "3362db81b8ef60cfaa93354858c6c92bac16e63984be0805c6479d272a6ec9aa",
+            ("f4562", 2025): "c05f9d1f5e26b1b21e18b0a13adbbcd3d568bb9f3ca53bd7bba7c795c7799b4a",
+            ("f8990", 2025): "60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5",
+            ("f3800", 2025): "cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555",
+            ("f6251", 2025): "6995bfd29c6fe1b80fdc396c9c4796c7cef58a966070db0346721eae815fea3f",
+            ("f8949", 2025): "274513891e4e281d11e14286f14b9df724c24b6030fca0f0681da64fb2e7f525",
+            ("f1040sd", 2025): "90564c8b7e49280363612639b804d113ebedb516c2e87c70649f29c844da1d2e",
+            ("i8960", 2025): "b10fbb23ff4a053db197285497a00914c558e3ae0cdf5c956b7c0c7867376428",
+            ("f1120", 2025): "016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e",
+            ("i1120", 2025): "49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358",
+            ("f8582", 2025): "d929884fe07b58aca9561aefbfe9fe2196d9e8526b4726e49460589501080537",
+            ("i8582", 2025): "76787e11a385d1205faf70a07924cdec4efd5e66628e6f47e5316d29e6035f71",
+            ("f4835", 2025): "8ecc6172e79daf0224b596a4a3f7cc03f481203a71a764544ecd178a939b7b5c",
+            ("i1040sd", 2025): "650643a686378b7573e4f4476ee4e7c9f9bab1384314dca32dc336f7b2276002",
+        }
+        for key, sha in expected.items():
+            with self.subTest(key=key):
+                self.assertEqual(get_source(*key).sha256, sha)
+
+    def test_source_is_immutable(self):
+        s = get_source("f4797", 2025)
+        with self.assertRaises(dataclasses.FrozenInstanceError):
+            s.status = UNVERIFIED
+
+
+if __name__ == "__main__":
+    unittest.main()

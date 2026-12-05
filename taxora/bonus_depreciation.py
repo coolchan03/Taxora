@@ -7,9 +7,9 @@ Source: Instructions for Form 4562 (2025), "What's New" (https://www.irs.gov/ins
   * Qualified property acquired before January 20, 2025 and placed in service in 2025: 40%
     (60% for long production period property and certain aircraft).
 
-NOT implemented here (text not verified from the official instructions Part II, Line 14):
-  the election-out statement mechanics and any acquisition-date edge cases beyond the
-  before/after January 19/20, 2025 split.
+Election-out statement text: election_out_statement, from the printed 2025 Form 4562 instructions
+(https://www.irs.gov/pub/irs-prior/i4562--2025.pdf, sha256 5c1c95b7...). Acquisition-date edge cases
+beyond the before/after January 19/20, 2025 split are not implemented.
 Only 2025 is pinned. Any other year raises.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -46,3 +46,18 @@ def allowance(tax_year: int, depreciable_basis, **kwargs) -> Decimal:
         raise ValueError("Depreciable basis cannot be negative.")
     r = rate(tax_year, **kwargs)
     return (basis * r).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def election_out_statement(tax_year: int, property_class: str) -> str:
+    """Statement text for the Form 4562 Part II line 14 election out (per class of property).
+
+    Wording from the printed 2025 Instructions for Form 4562, "Election out" (sha256 5c1c95b7...),
+    which requires the statement to name the class of property and say that no special
+    depreciation allowance is claimed for that class.
+    """
+    _year(tax_year)
+    if not isinstance(property_class, str) or not property_class.strip():
+        raise ValueError("Name the class of property for the election out.")
+    cls = property_class.strip()
+    return (f"Election out under Form 4562 line 14 for class of property: {cls}. "
+            f"For this class, you are not to claim any special depreciation allowance.")

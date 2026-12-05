@@ -57,7 +57,7 @@ Updated by the loop after each verified change.
 
 ## 7. Corporate (Form 1120)
 - 7.1 PARTIAL  Corporate chain (Schedule J, Form 8990, NOL, charitable)
-- 7.2 PARTIAL  Full 1120 income, deductions and tax computation (taxora/form1120_chain.py: page 1 lines 1c, 3, 11, 27, 28, 29c, 30, 31, 35, 36 at flat 21%, 8 tests; credits, AMT, Schedule J detail, NOL carryover, Schedule C special deductions TODO; 21% rate to verify against Schedule J instructions)
+- 7.2 PARTIAL  Full 1120 income, deductions and tax computation (taxora/form1120_chain.py, 15 tests): page 1 lines 1c, 3, 11, 27, 28, 29c, 30, 31, 35, 36; line 29a NOL limited to 80% of line 28 less special deductions (post-2017 NOLs only); Schedule J lines 1a, 2, 4, 6, 7, 10, 11a, 12 with 1a = 21% of line 30 (i1120--2025.pdf sha256 49476a6f..., line 1a text verified). Refused: Schedule J credits 5a-5f, AMT, other taxes, pre-2018 NOL layer, Schedule C special deduction detail; 21% rate verified against instructions, Schedule J line-by-line tie pending
 - 7.3 TODO  Schedules L, M-1, M-2, M-3 full tie-out
 - 7.4 TODO  Printable Form 1120 set
 
@@ -71,7 +71,7 @@ Updated by the loop after each verified change.
 - 9.1 DONE  MACRS half-year and mid-quarter tables (verified against Pub 946)
 - 9.2 DONE  Form 4562 Part III workpaper
 - 9.3 DONE  Section 179 2025: $2,500,000 maximum, $4,000,000 phase-out threshold, $31,300 SUV cap (taxora/section179.py, 11 tests; source: 2025 Form 4562 instructions, What's New). Other years refused.
-- 9.4 PARTIAL  Bonus depreciation by year: 2025 rates (100% after Jan 19 2025; 40%/60% transitional and pre-Jan 20 2025) implemented in taxora/bonus_depreciation.py with 11 tests. TODO: Form 4562 Part II Line 14 election-out text (unverified), other years.
+- 9.4 PARTIAL  Bonus depreciation by year: 2025 rates (100% after Jan 19 2025; 40%/60% transitional and pre-Jan 20 2025) in taxora/bonus_depreciation.py, 14 tests. Election-out statement text now from i4562--2025.pdf (sha256 5c1c95b7...), election_out_statement. TODO: acquisition-date edge cases; other years
 - 9.5 PARTIAL  Form 4797 Parts I and II (taxora/form4797.py, 9 tests; f4797--2025.pdf sha256 e8ab787f...; line 9 to Schedule D, line 18b split). Not built: Part III lines 19-32 (sections 1245/1250 etc.), Part IV recapture lines 33-35, line 6 and 13 sourcing
 - 9.6 PARTIAL  Form 4562 Part V listed property (taxora/form4562_listed_property.py, 7 tests; f4562--2025.pdf sha256 c05f9d1f...): Section B lines 30-33 mileage and business %, 24a/24b evidence refusals, Section A line 26/27 routing and lines 28-29. Not built: Section A cost and depreciation columns, Section C employer exceptions, Part VI
 

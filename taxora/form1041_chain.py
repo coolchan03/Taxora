@@ -1,0 +1,172 @@
+"""Form 1041 (estates and trusts) page 1 income, deductions, taxable income, Schedule B
+distribution deduction, and Schedule G Part I line 1a/9 tax via the printed 2025 Tax Rate Schedule.
+
+Sources (pinned, official IRS 2025 text):
+  f1041--2025.pdf page 1 lines 1-23; line 24 = Schedule G Part I line 9 (page 2).
+  f1041--2025.pdf page 2 Schedule B lines 1-15.
+  i1041--2025.pdf: 2025 Tax Rate Schedule (Schedule G line 1a); Line 21 exemptions;
+  Line 23 minimum taxable income; Line 18 Schedule B requirement.
+
+Refused (raise ValueError), never estimated:
+  - any missing input (every page 1 line must be stated; zero must be entered explicitly)
+  - distribution deduction without a complete Schedule B support set, or with
+    total distributions (Schedule B line 11) above accounting income (line 8) (accumulation / Schedule J)
+  - entity types whose exemption/tax rules are not built here (ESBT, grantor, pooled income fund, other)
+  - tax when capital gain (line 4) or qualified dividends (line 2b(2)) are present: Schedule D Tax
+    Worksheet / Qualified Dividends Tax Worksheet not implemented
+  - other Schedule G Part I taxes (lines 1b-8) when nonzero
+Exact Decimal money. Taxable income (line 23) cannot be less than the larger of inversion gain and
+excess inclusions; a negative line 22/23 result is reported as a loss (see instructions) with tax 0.
+Not included: NOL computation, Schedule D, Schedule I/J, AMT, credits, QBI computation (line 20 is an input).
+"""
+from decimal import Decimal, ROUND_HALF_UP
+
+from taxora.money import money
+
+CENT = Decimal("0.01")
+ZERO = Decimal("0.00")
+
+# Exemption amounts printed in i1041--2025.pdf, Line 21--Exemption.
+EXEMPTIONS = {
+    "decedent_estate": Decimal("600.00"),
+    "simple_trust": Decimal("300.00"),              # trust required to distribute all income currently
+    "qualified_disability_trust": Decimal("5100.00"),
+    "other_trust": Decimal("100.00"),               # all other trusts (complex)
+}
+
+# 2025 Tax Rate Schedule printed in i1041--2025.pdf (Schedule G, line 1a).
+# (over, not_over, base_tax, rate, excess_over)
+RATE_SCHEDULE = (
+    (Decimal("0"), Decimal("3150"), Decimal("0"), Decimal("0.10"), Decimal("0")),
+    (Decimal("3150"), Decimal("11450"), Decimal("315.00"), Decimal("0.24"), Decimal("3150")),
+    (Decimal("11450"), Decimal("15650"), Decimal("2307.00"), Decimal("0.35"), Decimal("11450")),
+    (Decimal("15650"), None, Decimal("3777.00"), Decimal("0.37"), Decimal("15650")),
+)
+
+LINE_1_TO_8 = ("interest", "ordinary_dividends", "business_income", "capital_gain",
+               "rents_royalties", "farm_income", "ordinary_gain", "other_income")
+LINE_10_TO_15B = ("interest_expense", "taxes", "fiduciary_fees", "charitable",
+                  "attorney_accountant_fees", "other_deductions", "nol_deduction")
+REQUIRED_PAGE1 = LINE_1_TO_8 + LINE_10_TO_15B + (
+    "qualified_dividends_beneficiaries", "qualified_dividends_estate",
+    "estate_tax_deduction", "qbi_deduction", "inversion_gain", "excess_inclusions",
+    "other_schedule_g_taxes")
+SCHEDULE_B_FIELDS = ("adjusted_total_income", "tax_exempt_interest", "net_gain_schedule_d",
+                     "schedule_a_line4", "schedule_a_line5", "page1_line4_gain",
+                     "accounting_income", "required_current", "other_distributions",
+                     "tax_exempt_in_distributions")
+
+
+def _amt(name, value):
+    if value is None:
+        raise ValueError(f"Missing Form 1041 input: {name}.")
+    if isinstance(value, Decimal):
+        value = str(value)
+    return money(value)
+
+
+def _sum(values):
+    total = ZERO
+    for v in values:
+        total += v
+    return total
+
+
+def exemption_for(entity_type):
+    if entity_type not in EXEMPTIONS:
+        raise ValueError(f"Form 1041 entity type not supported: {entity_type!r}.")
+    return EXEMPTIONS[entity_type]
+
+
+def schedule_b(**kw):
+    """Schedule B lines 1-15 (distribution deduction). All support lines are required."""
+    v = {}
+    for name in SCHEDULE_B_FIELDS:
+        v[name] = _amt(f"Schedule B {name}", kw.get(name))
+    # Line 6: page 1 line 4 gain entered as a negative number (loss entered as positive).
+    line6 = -v["page1_line4_gain"]
+    line1_to_6 = [v["adjusted_total_income"], v["tax_exempt_interest"], v["net_gain_schedule_d"],
+                  v["schedule_a_line4"], v["schedule_a_line5"], line6]
+    line7 = max(_sum(line1_to_6), ZERO)
+    line11 = v["required_current"] + v["other_distributions"]
+    if line11 > v["accounting_income"]:
+        raise ValueError("Schedule B line 11 exceeds line 8 accounting income: "
+                         "accumulation distribution requires Schedule J; refused.")
+    line13 = line11 - v["tax_exempt_in_distributions"]
+    line14 = max(line7 - v["tax_exempt_interest"], ZERO)
+    line15 = min(line13, line14)
+    return {"1": v["adjusted_total_income"], "6": line6, "7": line7, "11": line11,
+            "13": line13, "14": line14, "15": line15}
+
+
+def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_estate="0.00",
+                   other_schedule_g_taxes="0.00"):
+    """Schedule G Part I line 1a and line 9 from the printed 2025 Tax Rate Schedule."""
+    ti = _amt("taxable income (line 23)", taxable_income)
+    if _amt("capital gain (line 4)", capital_gain) != 0:
+        raise ValueError("Capital gain present: Schedule D Tax Worksheet not implemented; refused.")
+    if _amt("qualified dividends (line 2b(2))", qualified_dividends_estate) != 0:
+        raise ValueError("Qualified dividends present: Qualified Dividends Tax Worksheet not "
+                         "implemented; refused.")
+    if _amt("other Schedule G taxes", other_schedule_g_taxes) != 0:
+        raise ValueError("Other Schedule G Part I taxes not implemented; refused.")
+    if ti <= 0:
+        tax = ZERO
+    else:
+        for over, not_over, base, rate, excess_over in RATE_SCHEDULE:
+            if not_over is None or ti <= not_over:
+                tax = base + rate * (ti - excess_over)
+                break
+    tax = tax.quantize(CENT, rounding=ROUND_HALF_UP)
+    return {"1a": tax, "9": tax}
+
+
+def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw):
+    """Form 1041 page 1 lines 1-24. Every line input is required (zero must be stated)."""
+    if entity_type is None:
+        raise ValueError("Missing Form 1041 input: entity_type.")
+    exemption = exemption_for(entity_type)
+    v = {name: _amt(name, kw.get(name)) for name in REQUIRED_PAGE1}
+    x ={name: _amt(name, kw[name]) for name in LINE_1_TO_8}
+    y = {name: _amt(name, kw[name]) for name in LINE_10_TO_15B}
+
+    if v["qualified_dividends_beneficiaries"] + v["qualified_dividends_estate"] > x["ordinary_dividends"]:
+        raise ValueError("Qualified dividends (line 2b) exceed ordinary dividends (line 2a).")
+
+    line9 = _sum(x.values())
+    line16 = _sum(y.values())
+    line17 = line9 - line16
+    if no_distributions and schedule_b is not None:
+        raise ValueError("Give either a Schedule B support set or no_distributions, not both.")
+    if schedule_b is not None:
+        sb = schedule_b_for(schedule_b, line17)
+        line18 = sb["15"]
+        sb_lines = sb
+    elif no_distributions:
+        line18 = ZERO
+        sb_lines = None
+    else:
+        raise ValueError("Income distribution deduction (line 18) refused: Schedule B support "
+                         "not provided. State no_distributions=True only if none were made.")
+    line19 = v["estate_tax_deduction"]
+    line20 = v["qbi_deduction"]
+    line22 = line18 + line19 + line20 + exemption
+    line23_raw = line17 - line22
+    floor = max(v["inversion_gain"], v["excess_inclusions"])
+    loss = line23_raw < 0
+    line23 = max(line23_raw, floor, ZERO)
+    tax = schedule_g_tax(taxable_income=line23,
+                         capital_gain=x["capital_gain"],
+                         qualified_dividends_estate=v["qualified_dividends_estate"],
+                         other_schedule_g_taxes=v["other_schedule_g_taxes"])
+    return {"9": line9, "16": line16, "17": line17, "18": line18, "19": line19,
+            "20": line20, "21": exemption, "22": line22, "23": line23,
+            "loss_see_instructions": loss, "24": tax["9"], "schedule_b": sb_lines}
+
+
+def schedule_b_for(sb_kwargs, line17):
+    """Schedule B with a cross-check: Schedule B line 1 must equal page 1 line 17."""
+    result = schedule_b(**sb_kwargs)
+    if _amt("Schedule B adjusted_total_income", sb_kwargs.get("adjusted_total_income")) != line17:
+        raise ValueError("Schedule B line 1 must equal page 1 line 17; refused.")
+    return result

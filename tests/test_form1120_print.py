@@ -1,0 +1,165 @@
+"""Printable Form 1120 (2025) print model. Synthetic values only.
+
+Captions are the printed 2025 Form 1120 captions (irs-prior/f1120--2025.pdf).
+"""
+import unittest
+
+from taxora import form1120_print as p
+
+
+PAGE1_KEYS = ["1a", "1b", "1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+              "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25",
+              "26", "27", "28", "29a", "29b", "29c", "30", "31", "32", "33", "34", "35",
+              "36", "37a", "37b"]
+
+
+class Page1CaptionTests(unittest.TestCase):
+    def test_page1_keys_in_printed_order(self):
+        self.assertEqual([k for k, _ in p.PAGE1_LINES], PAGE1_KEYS)
+
+    def test_page1_captions_are_printed_text(self):
+        captions = dict(p.PAGE1_LINES)
+        self.assertEqual(captions["1c"], "Balance. Subtract line 1b from line 1a")
+        self.assertEqual(captions["28"],
+                         "Taxable income before net operating loss deduction and special deductions. "
+                         "Subtract line 27 from line 11.")
+        self.assertEqual(captions["31"], "Total tax (Schedule J, line 12)")
+        self.assertEqual(captions["37b"], "Refunded")
+
+    def test_no_empty_captions(self):
+        for key, caption in p.PAGE1_LINES:
+            self.assertTrue(caption.strip(), key)
+
+
+class RefusalTests(unittest.TestCase):
+    def test_unknown_line_key_is_refused(self):
+        with self.assertRaises(ValueError):
+            p.build_page1({"99": "1.00"})
+
+    def test_key_without_caption_is_refused(self):
+        captions = dict(p.PAGE1_LINES)
+        del captions["31"]
+        with self.assertRaises(ValueError):
+            p.build_section("Page 1", p.PAGE1_LINES, {"31": "5.00"}, captions=captions)
+
+    def test_printed_key_missing_from_caption_table_is_refused(self):
+        captions = dict(p.PAGE1_LINES)
+        del captions["36"]
+        with self.assertRaises(ValueError):
+            p.build_section("Page 1", p.PAGE1_LINES, {}, captions=captions)
+
+    def test_bad_money_is_refused(self):
+        with self.assertRaises(ValueError):
+            p.build_page1({"1a": "12.345"})
+
+    def test_missing_value_prints_missing_not_zero(self):
+        section = p.build_page1({"1a": "1000.00"})
+        by_key = {line["key"]: line for line in section["lines"]}
+        self.assertEqual(by_key["1b"]["value"], "MISSING")
+        self.assertNotEqual(by_key["1b"]["value"], "0.00")
+        self.assertFalse(section["complete"])
+        self.assertIn("1b", section["missing"])
+
+    def test_values_are_exact_money_strings(self):
+        section = p.build_page1({"1a": "1234.5"})
+        by_key = {line["key"]: line for line in section["lines"]}
+        self.assertEqual(by_key["1a"]["value"], "1234.50")
+
+    def test_complete_when_every_printed_line_has_value(self):
+        values = {k: "0.00" for k in PAGE1_KEYS}
+        section = p.build_page1(values)
+        self.assertTrue(section["complete"])
+        self.assertEqual(section["missing"], [])
+
+
+class OrderAndSectionTests(unittest.TestCase):
+    def test_sections_in_form_order(self):
+        doc = p.build_form1120(page1={"1a": "10.00"}, schedule_j={"1a": "2.10"},
+                               schedule_l={}, m1={}, m2={}, attachments=[], tax_year=2025)
+        self.assertEqual([s["title"] for s in doc["sections"]],
+                         ["Page 1", "Schedule J", "Schedule L", "Schedule M-1", "Schedule M-2"])
+
+    def test_schedule_j_captions(self):
+        section = p.build_schedule_j({})
+        keys = [line["key"] for line in section["lines"]]
+        self.assertEqual(keys[0], "1a")
+        self.assertIn("12", keys)
+        by_key = {line["key"]: line["caption"] for line in section["lines"]}
+        self.assertEqual(by_key["1a"], "Income tax (see instructions)")
+        self.assertEqual(by_key["12"],
+                         "Total tax. Subtract the sum of lines 11b and 11c from 11a. "
+                         "Enter here and on page 1, line 31")
+
+    def test_schedule_l_two_columns(self):
+        section = p.build_schedule_l({"1": {"c": "500.00", "d": "700.00"},
+                                      "16": {"c": "0.00"}})
+        by_key = {line["key"]: line for line in section["lines"]}
+        self.assertEqual(by_key["1"]["beginning"], "500.00")
+        self.assertEqual(by_key["1"]["end"], "700.00")
+        self.assertEqual(by_key["16"]["beginning"], "0.00")
+        self.assertEqual(by_key["16"]["end"], "MISSING")
+        self.assertEqual(by_key["1"]["caption"], "Cash")
+
+    def test_schedule_l_rejects_unknown_column(self):
+        with self.assertRaises(ValueError):
+            p.build_schedule_l({"1": {"x": "1.00"}})
+
+    def test_m1_and_m2_captions(self):
+        m1 = p.build_schedule_m1({"1": "100.00"})
+        m2 = p.build_schedule_m2({"1": "50.00"})
+        self.assertEqual([l["key"] for l in m1["lines"]][:3], ["1", "2", "3"])
+        self.assertEqual(m1["lines"][0]["caption"], "Net income (loss) per books")
+        self.assertEqual(m2["lines"][0]["caption"], "Balance at beginning of year")
+        self.assertEqual(m2["lines"][0]["value"], "50.00")
+
+
+class AttachmentTests(unittest.TestCase):
+    def test_attachment_cited_by_printed_caption_is_listed(self):
+        att = p.build_attachments([("Form 8990", "K24")])
+        self.assertEqual(att, [{"form": "Form 8990", "cited_on": "Schedule K, line 24"}])
+
+    def test_attachment_not_named_by_printed_caption_is_refused(self):
+        # Form 8949 is not named in any printed 2025 Form 1120 caption.
+        with self.assertRaises(ValueError):
+            p.build_attachments([("Form 8949", "K24")])
+
+    def test_attachment_cited_on_wrong_line_is_refused(self):
+        with self.assertRaises(ValueError):
+            p.build_attachments([("Form 4797", "1a")])
+
+    def test_attachment_cited_on_unknown_line_is_refused(self):
+        with self.assertRaises(ValueError):
+            p.build_attachments([("Form 3800", "99")])
+
+    def test_attachment_list_in_form_order_and_deduplicated(self):
+        att = p.build_attachments([("Form 4797", "9"), ("Form 4562", "20"),
+                                   ("Form 4797", "9")])
+        self.assertEqual([a["form"] for a in att], ["Form 4797", "Form 4562"])
+
+    def test_form_document_carries_attachments(self):
+        doc = p.build_form1120(page1={}, schedule_j={}, schedule_l={}, m1={}, m2={},
+                               attachments=[("Form 8990", "K24")], tax_year=2025)
+        self.assertEqual(doc["attachments"][0]["form"], "Form 8990")
+        self.assertFalse(doc["complete"])
+
+
+class RenderTests(unittest.TestCase):
+    def test_text_render_contains_captions_and_values(self):
+        doc = p.build_form1120(page1={"1a": "1000.00", "1b": "0.00", "1c": "1000.00"},
+                               schedule_j={}, schedule_l={}, m1={}, m2={},
+                               attachments=[], tax_year=2025, entity_name="SYNTHETIC CORP",
+                               ein="00-0000000")
+        text = p.render_text(doc)
+        self.assertIn("Balance. Subtract line 1b from line 1a", text)
+        self.assertIn("1000.00", text)
+        self.assertIn("DRAFT", text)
+        self.assertIn("MISSING", text)
+
+    def test_text_render_lists_attachments(self):
+        doc = p.build_form1120(page1={}, schedule_j={}, schedule_l={}, m1={}, m2={},
+                               attachments=[("Form 8990", "K24")], tax_year=2025)
+        self.assertIn("Form 8990", p.render_text(doc))
+
+
+if __name__ == "__main__":
+    unittest.main()

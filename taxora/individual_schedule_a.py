@@ -189,7 +189,8 @@ def calculate(current,prior,trusted):
     totals={**amounts,**payments,"average_debt":average,"prior_charity":carryin}
     shape(ctrl["totals"],CONTROL_FIELDS)
     need(all(cents(ctrl["totals"][k])==v for k,v in totals.items()),"Reviewed Schedule A control totals do not reconcile.")
-    limit,salt=salt_limit(status,magi)
+    # 2025 Schedule A SALT worksheet line 2 is Form 1040 line 11b (AGI); line 3e exclusions are refused above.
+    limit,salt=salt_limit(status,agi)
     floor=rate(agi,75,1000)
     l={"1":amounts["medical"],"2":agi,"3":floor,"4":max(0,amounts["medical"]-floor),
         "5a":amounts[election],"5b":amounts["real_estate"],"5c":amounts["personal_property"]}

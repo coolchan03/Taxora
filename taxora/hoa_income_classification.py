@@ -53,29 +53,40 @@ class ClassificationResult:
     source: str = SOURCE
 
 
+from taxora.diagnostics import Target, refuse
+
+HOA_SCREEN = "hoa_1120h"
+INCOME_FIELD = Target(HOA_SCREEN, "income_items")
+
+
 def classify(association_type: str, items) -> ClassificationResult:
     if association_type not in ASSESSMENT_FOR_TYPE:
-        raise ValueError(f"Unknown association type: {association_type!r}")
+        raise refuse("Form 1120-H", "Item B", f"Unknown association type: {association_type!r}.",
+                     "Choose condominium, residential or timeshare.", Target(HOA_SCREEN, "association_type"))
     if not items:
-        raise ValueError("No income items supplied; an empty list is not a classification.")
+        raise refuse("Form 1120-H", "Item B", "No income items supplied; an empty list is not a classification.",
+                     "Enter each income item with its documented category.", INCOME_FIELD)
 
     gross = Decimal("0.00")
     exempt = Decimal("0.00")
     lines = []
     for item in items:
         if item.category not in CATEGORIES:
-            raise ValueError(f"Unclassified income item {item.label!r}; choose a documented category.")
+            raise refuse("Form 1120-H", "Item B", f"Unclassified income item {item.label!r}; choose a documented category.",
+                         "Choose a documented income category for this item.", INCOME_FIELD)
         is_exempt, citation = CATEGORIES[item.category]
         if is_exempt and ASSESSMENT_FOR_TYPE[association_type] != item.category:
-            raise ValueError(
-                f"{item.label!r} is {item.category}, which does not match a {association_type} association."
-            )
+            raise refuse("Form 1120-H", "Item B",
+                         f"{item.label!r} is {item.category}, which does not match a {association_type} association.",
+                         "Reclassify the item to this association's assessment category or correct the association type.", INCOME_FIELD)
         try:
             amount = money(item.amount)
         except ValueError as exc:
-            raise ValueError(f"{item.label!r}: {exc}") from None
+            raise refuse("Form 1120-H", "Item B", f"{item.label!r}: {exc}",
+                         "Enter the amount as a valid money value.", INCOME_FIELD) from None
         if amount < 0:
-            raise ValueError(f"{item.label!r}: negative income needs a separate adjustment review.")
+            raise refuse("Form 1120-H", "Item B", f"{item.label!r}: negative income needs a separate adjustment review.",
+                         "Remove the negative amount and record it through the adjustment review.", INCOME_FIELD)
         gross += amount
         if is_exempt:
             exempt += amount

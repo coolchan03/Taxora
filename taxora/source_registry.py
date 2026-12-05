@@ -1,0 +1,175 @@
+"""Authoritative source registry: (form or instruction id, tax year) -> official URL, SHA-256, status.
+
+Status values:
+  verified   - the official PDF was re-downloaded and its SHA-256 matches the pin.
+  unverified - a pin exists or was taken from a fresh download, but the entry is not
+               cleared for computation.
+  blocked    - the official source could not be obtained or read.
+
+Only verified entries with a 64-hex SHA-256 may back a computing module (any entry whose
+``used_by`` is non-empty). Lookups for unregistered (form, year) pairs fail closed.
+Every pin here was checked against a fresh download in the notes for item 1.3.
+"""
+from dataclasses import dataclass
+from typing import Optional
+import re
+
+VERIFIED = "verified"
+UNVERIFIED = "unverified"
+BLOCKED = "blocked"
+STATUSES = (VERIFIED, UNVERIFIED, BLOCKED)
+
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+class SourceRegistryError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Source:
+    form_id: str
+    year: int
+    url: str
+    sha256: Optional[str]
+    status: str
+    used_by: tuple = ()
+    note: str = ""
+
+
+_IRS_PRIOR = "https://www.irs.gov/pub/irs-prior/"
+_IRS_PDF = "https://www.irs.gov/pub/irs-pdf/"
+
+SOURCES = (
+    # Form 1040 family
+    Source("f1040", 2025, _IRS_PRIOR + "f1040--2025.pdf",
+           "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982", UNVERIFIED,
+           note="Fresh download; printed 2025. No repo pin and no computing module yet."),
+    Source("f1040s1", 2025, _IRS_PRIOR + "f1040s1--2025.pdf",
+           "8dafec719f6a4716c259a2bdaca546d9bb9e262d1eabef885fe116a7327458fa", VERIFIED,
+           note="Matches PROGRESS.md pin."),
+    Source("f1040sa", 2025, _IRS_PRIOR + "f1040sa--2025.pdf",
+           "c14acf3478f4c33f27ac6e8ecd9f94b6fb25b16745b341728bd27847d2ef56bb", VERIFIED,
+           note="Matches PROGRESS.md pin."),
+    Source("f1040sb", 2025, _IRS_PRIOR + "f1040sb--2025.pdf",
+           "dd1ec3719954532bd219343d81385a2ada3c8e9573fc755a3893f1fbbecc63e2", VERIFIED,
+           note="Full SHA from fresh download; matches PROGRESS.md 8-char prefix."),
+    Source("f1040sc", 2025, _IRS_PRIOR + "f1040sc--2025.pdf",
+           "ddf401dbe060467d39f90ad2abf645df1de31512821a150dc68a3882bbf19716", VERIFIED,
+           note="Full SHA from fresh download; matches PROGRESS.md 8-char prefix."),
+    Source("f1040se", 2025, _IRS_PRIOR + "f1040se--2025.pdf",
+           "c5e2c8fa0ec5ee9153a0167734df634afe0ea8bb8483040766e5f4b1b12780f3", VERIFIED,
+           note="Full SHA from fresh download; matches PROGRESS.md 8-char prefix."),
+    Source("f1040sse", 2025, _IRS_PRIOR + "f1040sse--2025.pdf",
+           "05bc2b3e1dfca65d8c6fc6d652af4fa3736e953c6575d6e9f82590484677d347", VERIFIED,
+           note="Matches PROGRESS.md pin."),
+    Source("f1040sd", 2025, _IRS_PDF + "f1040sd.pdf",
+           "90564c8b7e49280363612639b804d113ebedb516c2e87c70649f29c844da1d2e", VERIFIED,
+           used_by=(), note="Printed 2025 Schedule D. Matches PROGRESS.md pin."),
+    Source("i1040sd", 2025, _IRS_PRIOR + "i1040sd--2025.pdf",
+           "650643a686378b7573e4f4476ee4e7c9f9bab1384314dca32dc336f7b2276002", VERIFIED,
+           used_by=("taxora/capital_loss_carryover.py",), note="Matches PROGRESS.md pin."),
+    Source("i1040sca", 2025, _IRS_PRIOR + "i1040sca--2025.pdf",
+           "b0999b12d9dc4b13868501a9c1879011c00d2fc035f13a1391251d355a6242c8", VERIFIED,
+           note="Matches PROGRESS.md pin."),
+    Source("f8995", 2025, _IRS_PRIOR + "f8995--2025.pdf",
+           "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde", UNVERIFIED,
+           note="Fresh download; printed 2025. No repo pin. Not computed; Form 8995-A is used."),
+    Source("f8995a", 2025, _IRS_PRIOR + "f8995a--2025.pdf",
+           "3362db81b8ef60cfaa93354858c6c92bac16e63984be0805c6479d272a6ec9aa", VERIFIED,
+           used_by=("taxora/form8995a.py",), note="Matches PROGRESS.md pin."),
+
+    # Business and other forms
+    Source("f1120", 2025, _IRS_PRIOR + "f1120--2025.pdf",
+           "016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e", VERIFIED,
+           note="Matches PROGRESS.md pin."),
+    Source("i1120", 2025, _IRS_PRIOR + "i1120--2025.pdf",
+           "49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358", VERIFIED,
+           used_by=("taxora/corporate_nol_roll.py",), note="Matches PROGRESS.md pin."),
+    Source("f3800", 2025, _IRS_PRIOR + "f3800--2025.pdf",
+           "cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555", VERIFIED,
+           used_by=("taxora/form3800.py",), note="Matches PROGRESS.md pin."),
+    Source("f4562", 2025, _IRS_PRIOR + "f4562--2025.pdf",
+           "c05f9d1f5e26b1b21e18b0a13adbbcd3d568bb9f3ca53bd7bba7c795c7799b4a", VERIFIED,
+           used_by=("taxora/form4562_listed_property.py",), note="Matches PROGRESS.md pin."),
+    Source("i4562", 2025, _IRS_PRIOR + "i4562--2025.pdf",
+           "5c1c95b78d557130f2afa0bd192bef352ef65e42ae6210fbc457f1c7ff086020", VERIFIED,
+           note="Matches PROGRESS.md pin."),
+    Source("f4797", 2025, _IRS_PRIOR + "f4797--2025.pdf",
+           "e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54", VERIFIED,
+           used_by=("taxora/form4797.py",), note="Matches PROGRESS.md pin."),
+    Source("f4835", 2025, _IRS_PRIOR + "f4835--2025.pdf",
+           "8ecc6172e79daf0224b596a4a3f7cc03f481203a71a764544ecd178a939b7b5c", VERIFIED,
+           used_by=("taxora/farm_rental_4835.py",), note="Matches PROGRESS.md pin."),
+    Source("f6251", 2025, _IRS_PRIOR + "f6251--2025.pdf",
+           "6995bfd29c6fe1b80fdc396c9c4796c7cef58a966070db0346721eae815fea3f", VERIFIED,
+           used_by=("taxora/amt_6251.py",), note="Matches PROGRESS.md pin."),
+    Source("i6251", 2025, _IRS_PRIOR + "i6251--2025.pdf",
+           "b130e87362006177794ac29affd2637652cc4c8c03e54227891e2d1b9c976753", VERIFIED,
+           note="Matches PROGRESS.md pin."),
+    Source("f8582", 2025, _IRS_PRIOR + "f8582--2025.pdf",
+           "d929884fe07b58aca9561aefbfe9fe2196d9e8526b4726e49460589501080537", VERIFIED,
+           used_by=("taxora/form8582.py",), note="Matches PROGRESS.md pin."),
+    Source("i8582", 2025, _IRS_PRIOR + "i8582--2025.pdf",
+           "76787e11a385d1205faf70a07924cdec4efd5e66628e6f47e5316d29e6035f71", VERIFIED,
+           used_by=("taxora/form8582_allocation.py",), note="Matches PROGRESS.md pin."),
+    Source("f8949", 2025, _IRS_PDF + "f8949.pdf",
+           "274513891e4e281d11e14286f14b9df724c24b6030fca0f0681da64fb2e7f525", VERIFIED,
+           used_by=("taxora/form8949.py",), note="Printed 2025. Matches PROGRESS.md pin."),
+    Source("f8990", 2025, _IRS_PRIOR + "f8990--2025.pdf",
+           "60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5", VERIFIED,
+           used_by=("taxora/business_interest_8990.py",), note="Matches PROGRESS.md pin."),
+    Source("i8990", 2025, _IRS_PRIOR + "i8990--2025.pdf",
+           "001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3", VERIFIED,
+           note="Full SHA from fresh download; matches PROGRESS.md 8-char prefix."),
+    Source("i8960", 2025, _IRS_PDF + "i8960.pdf",
+           "b10fbb23ff4a053db197285497a00914c558e3ae0cdf5c956b7c0c7867376428", VERIFIED,
+           used_by=("taxora/niit_8960.py",), note="Printed 2025 instructions. Matches niit_8960.py docstring."),
+    Source("p915", 2025, _IRS_PRIOR + "p915--2025.pdf",
+           "44c4053dab046c737e4eadff7cf8a8d23fe55d6147bde995c6055b55af6db22b", VERIFIED,
+           used_by=("taxora/social_security_taxable.py",),
+           note="Full SHA from fresh download; matches PROGRESS.md 8-char prefix."),
+)
+
+
+def _index():
+    return {(s.form_id, s.year): s for s in SOURCES}
+
+
+def validate_source(src):
+    """Raise SourceRegistryError if one entry is not fit to be relied on."""
+    if src.status not in STATUSES:
+        raise SourceRegistryError(f"{src.form_id} {src.year}: unknown status {src.status!r}")
+    if not src.sha256:
+        raise SourceRegistryError(f"{src.form_id} {src.year}: missing sha256")
+    if not _SHA256_RE.match(src.sha256):
+        raise SourceRegistryError(f"{src.form_id} {src.year}: malformed sha256")
+    if src.used_by and src.status != VERIFIED:
+        raise SourceRegistryError(
+            f"{src.form_id} {src.year}: status {src.status!r} cannot back computing modules {src.used_by}")
+
+
+def validate_registry():
+    seen = set()
+    for src in SOURCES:
+        key = (src.form_id, src.year)
+        if key in seen:
+            raise SourceRegistryError(f"duplicate registry entry {key}")
+        seen.add(key)
+        validate_source(src)
+
+
+def get_source(form_id, year):
+    try:
+        return _index()[(form_id, year)]
+    except KeyError:
+        raise SourceRegistryError(f"no registered source for {form_id} {year}") from None
+
+
+def require_verified(form_id, year):
+    """Return the entry only if it is verified with a valid pin; otherwise refuse."""
+    src = get_source(form_id, year)
+    validate_source(src)
+    if src.status != VERIFIED:
+        raise SourceRegistryError(f"{form_id} {year} is {src.status}, not verified")
+    return src

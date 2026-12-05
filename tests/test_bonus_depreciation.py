@@ -57,3 +57,21 @@ class AllowanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ElectionOutStatementTests(unittest.TestCase):
+    def test_statement_names_class_and_no_allowance(self):
+        from taxora.bonus_depreciation import election_out_statement
+        s = election_out_statement(2025, "7-year property")
+        self.assertIn("7-year property", s)
+        self.assertIn("you are not to claim any special depreciation allowance", s)
+
+    def test_other_year_refused(self):
+        from taxora.bonus_depreciation import election_out_statement
+        with self.assertRaises(ValueError):
+            election_out_statement(2024, "7-year property")
+
+    def test_blank_class_refused(self):
+        from taxora.bonus_depreciation import election_out_statement
+        with self.assertRaises(ValueError):
+            election_out_statement(2025, "  ")

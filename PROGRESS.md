@@ -326,3 +326,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## Batch: Form 6251 exemption phase-out (4.5 partial)
 - Source: i6251--2025.pdf sha256 b130e87362006177794ac29affd2637652cc4c8c03e54227891e2d1b9c976753 Exemption Worksheet (line 5).
 - amt_6251 phase-out worksheet; 10 tests pass.
+
+## Batch: Form 4562 election-out statement (9.4 partial)
+- Source: irs-prior/i4562--2025.pdf sha256 5c1c95b78d557130f2afa0bd192bef352ef65e42ae6210fbc457f1c7ff086020, "Election out" text.
+- election_out_statement; 14 tests pass.
+
+## Batch: Form 1120 NOL 80% limit and Schedule J income tax (7.2 partial)
+- Sources: f1120--2025.pdf sha256 016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e; i1120--2025.pdf sha256 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358 (line 1a 21% text; NOL 80% text).
+- 15 tests pass.

@@ -1,0 +1,42 @@
+"""Corporate charitable contribution limit, Form 1120 line 19 (10% limit, 5-year carryover)."""
+import unittest
+from decimal import Decimal
+from taxora.corporate_charitable import charitable_limit
+
+
+class CharitableLimitTests(unittest.TestCase):
+    def test_contributions_capped_at_ten_percent_of_base(self):
+        # Base 100,000 (no NOL, no other deductions); 10% = 10,000; 15,000 contributed -> 5,000 carries out.
+        r = charitable_limit(taxable_before_contributions="100000.00", nol_carryover="0.00",
+                             contributions="15000.00", carryforward_in="0.00")
+        self.assertEqual(r["deductible"], Decimal("10000.00"))
+        self.assertEqual(r["carryforward_out"], Decimal("5000.00"))
+
+    def test_carryforward_used_within_limit(self):
+        # Available 2,000 + 3,000 = 5,000 <= 10,000 -> all deductible, nothing carries out.
+        r = charitable_limit(taxable_before_contributions="100000.00", nol_carryover="0.00",
+                             contributions="2000.00", carryforward_in="3000.00")
+        self.assertEqual(r["deductible"], Decimal("5000.00"))
+        self.assertEqual(r["carryforward_out"], Decimal("0.00"))
+
+    def test_nol_carryover_reduces_base_before_ten_percent(self):
+        # Base 100,000 - NOL 20,000 = 80,000; 10% = 8,000.
+        r = charitable_limit(taxable_before_contributions="100000.00", nol_carryover="20000.00",
+                             contributions="9000.00", carryforward_in="0.00")
+        self.assertEqual(r["deductible"], Decimal("8000.00"))
+        self.assertEqual(r["carryforward_out"], Decimal("1000.00"))
+
+    def test_negative_base_gives_no_deduction(self):
+        r = charitable_limit(taxable_before_contributions="-5000.00", nol_carryover="0.00",
+                             contributions="100.00", carryforward_in="0.00")
+        self.assertEqual(r["deductible"], Decimal("0.00"))
+        self.assertEqual(r["carryforward_out"], Decimal("100.00"))
+
+    def test_negative_contributions_refused(self):
+        with self.assertRaises(ValueError):
+            charitable_limit(taxable_before_contributions="100000.00", nol_carryover="0.00",
+                             contributions="-1.00", carryforward_in="0.00")
+
+
+if __name__ == "__main__":
+    unittest.main()

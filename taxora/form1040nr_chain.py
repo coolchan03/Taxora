@@ -1,0 +1,94 @@
+"""Form 1040-NR (2025) income lines 1 through 8, line 9 effectively connected income, 10, 11a, 11b.
+
+Pinned source: f1040nr--2025.pdf (sha256 aa1c0523595ad630e097e41d42a35cbc7fa04685633a842d9ff4a7aa7b478c7a),
+pages 1-2 printed text.
+Printed lines: 1z = 1a + 1b + 1c + 1d + 1e + 1f + 1g + 1h (1i, 1j reserved; 1k treaty-exempt);
+9 = 1z + 2b + 3b + 4b + 5b + 7a + 8, effectively connected portion only;
+11a = 9 - 10; 11b = 11a.
+
+Effectively-connected split: each of lines 2b, 3b, 4b, 5b, 7a and 8 needs an explicit ECI portion
+in eci_split. The non-effectively-connected remainder is reported as non_effectively_connected and
+is NOT in line 9. Wages (line 1) are treated as effectively connected by the printed line 1 heading.
+
+Refused (no silent defaults): any treaty-exempt amount on line 1k, any nonzero reserved line 6,
+missing inputs, ECI portions outside the sign-bounded range of the item, and withholding inputs
+(not accepted as arguments at all). Line 3a qualified dividends are accepted but not summed.
+Exact Decimal money via taxora.money.
+"""
+from decimal import Decimal
+
+from taxora.money import money
+
+ZERO = Decimal("0.00")
+WAGE_FIELDS = ("w2_wages", "household_wages", "unreported_tips", "medicaid_waiver",
+               "dependent_care", "adoption_benefits", "form_8919_wages", "other_earned")
+ECI_FIELDS = ("taxable_interest", "ordinary_dividends", "ira_taxable", "pensions_taxable",
+              "capital_gain", "schedule1_line8")  # lines 2b, 3b, 4b, 5b, 7a, 8
+
+
+def _req(name, value):
+    if value is None:
+        raise ValueError(f"Missing Form 1040-NR input: {name}.")
+    return money(value)
+
+
+def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waiver,
+                   dependent_care, adoption_benefits, form_8919_wages, other_earned,
+                   treaty_exempt_1k, reserved_line_6, taxable_interest, ordinary_dividends,
+                   ira_taxable, pensions_taxable, capital_gain, schedule1_line8,
+                   adjustments_line10, eci_split, qualified_dividends_3a=None) -> dict:
+    wages = {
+        "1a": _req("line 1a W-2 wages", w2_wages),
+        "1b": _req("line 1b household employee wages", household_wages),
+        "1c": _req("line 1c unreported tip income", unreported_tips),
+        "1d": _req("line 1d Medicaid waiver payments", medicaid_waiver),
+        "1e": _req("line 1e dependent care benefits", dependent_care),
+        "1f": _req("line 1f adoption benefits", adoption_benefits),
+        "1g": _req("line 1g Form 8919 wages", form_8919_wages),
+        "1h": _req("line 1h other earned income", other_earned),
+    }
+    treaty = _req("line 1k treaty-exempt income", treaty_exempt_1k)
+    if treaty != ZERO:
+        raise ValueError("Line 1k treaty-exempt income is refused: treaty claims are not supported.")
+    reserved = _req("line 6 (reserved)", reserved_line_6)
+    if reserved != ZERO:
+        raise ValueError("Line 6 is reserved on Form 1040-NR (2025); a nonzero amount is refused.")
+    if qualified_dividends_3a is not None:
+        _req("line 3a qualified dividends", qualified_dividends_3a)  # accepted, not summed
+
+    l1z = sum(wages.values(), ZERO)
+
+    totals = {
+        "2b": _req("line 2b taxable interest", taxable_interest),
+        "3b": _req("line 3b ordinary dividends", ordinary_dividends),
+        "4b": _req("line 4b IRA taxable amount", ira_taxable),
+        "5b": _req("line 5b pensions taxable amount", pensions_taxable),
+        "7a": _req("line 7a capital gain or loss", capital_gain),
+        "8": _req("line 8 Schedule 1 additional income", schedule1_line8),
+    }
+    eci_by_field = {"2b": "taxable_interest", "3b": "ordinary_dividends", "4b": "ira_taxable",
+                    "5b": "pensions_taxable", "7a": "capital_gain", "8": "schedule1_line8"}
+    if not isinstance(eci_split, dict):
+        raise ValueError("eci_split must be a mapping of effectively connected portions.")
+    eci = {}
+    for line, field in eci_by_field.items():
+        if eci_split.get(field) is None:
+            raise ValueError(f"Missing effectively connected portion for {field}.")
+        portion = _req(f"effectively connected portion of {field}", eci_split[field])
+        total = totals[line]
+        low, high = min(ZERO, total), max(ZERO, total)
+        if not (low <= portion <= high):
+            raise ValueError(f"Effectively connected portion of {field} is outside the item amount.")
+        eci[line] = portion
+
+    non_eci = sum((totals[k] - eci[k] for k in totals), ZERO)
+    l9 = l1z + sum(eci.values(), ZERO)
+    l10 = _req("line 10 adjustments to income", adjustments_line10)
+    l11a = l9 - l10
+
+    result = {**wages, "1z": l1z}
+    result.update({f"{k}_total": v for k, v in totals.items()})
+    result.update({f"{k}_eci": v for k, v in eci.items()})
+    result.update({"9": l9, "10": l10, "11a": l11a, "11b": l11a,
+                   "non_effectively_connected": non_eci})
+    return result

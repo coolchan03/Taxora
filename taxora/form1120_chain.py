@@ -2,7 +2,8 @@
 
 Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10; 27 = 12 through 26;
 28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30; 35 owed; 36 overpayment.
-Scope: page 1 only, one flat rate. No AMT, credits, Schedule J detail, or state items yet.
+Scope: page 1 with one flat 21% rate; Schedule J income tax lines (schedule_j). No AMT, credits, or state items yet.
+NOL 80% limit applied to post-2017 NOLs only (pre-2018 NOL layer not built).
 RATE: 21% flat under IRC 11(b). Verify the Schedule J instruction text before marking DONE.
 Exact Decimal money. Blank input is refused. Negative taxable income yields zero tax.
 """
@@ -41,6 +42,10 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l11 = l3 + sum(income_items.values(), Decimal("0.00"))
     l27 = sum(deduction_items.values(), Decimal("0.00"))
     l28 = l11 - l27
+    base = l28 - special                                   # 80% limit base: taxable income before NOL
+    if nol > Decimal("0.80") * max(base, Decimal("0.00")):
+        raise ValueError("Line 29a NOL deduction exceeds 80% of taxable income before the NOL "
+                         "(Instructions for Form 1120, 2025).")
     l29c = nol + special
     l30 = l28 - l29c
     l31 = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
@@ -48,3 +53,23 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l36 = max(paid - l31, Decimal("0.00"))
     return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,
             "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36}
+
+
+def schedule_j(*, taxable_income, credits="0.00") -> dict:
+    """Schedule J lines 1a through 12 for income tax only (no credits, no other taxes).
+
+    1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
+    Lines 5a-5f credits are refused until built.
+    """
+    l30 = _req("page 1 line 30 taxable income", taxable_income)
+    if money(credits) != 0:
+        raise ValueError("Schedule J credits (lines 5a-5f) are not built.")
+    l1a = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
+    l2 = l1a
+    l4 = l2
+    l6 = Decimal("0.00")
+    l7 = l4 - l6
+    l10 = Decimal("0.00")
+    l11a = l7 + l10
+    l12 = l11a
+    return {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "10": l10, "11a": l11a, "12": l12}
