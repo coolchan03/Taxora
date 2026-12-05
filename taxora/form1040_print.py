@@ -13,8 +13,8 @@ Refusals (never invented, never zeroed):
 
 Attachments that a line value requires are derived only from the printed "from Schedule N"
 references on the lines listed in ATTACHMENT_TRIGGERS. Conditional attachments (Schedule A,
-B, C, D, E, SE, Forms 8949, 6251, 8995, 8995-A) must be named by the caller in `extra`.
-Form 8960 is refused in `extra` until its 2025 sequence number and title are read from the PDF.
+B, C, D, E, SE, Forms 8949, 8960, 6251, 8995, 8995-A) must be named by the caller in `extra`.
+Form 8960 sequence 72 and title are from f8960--2025.pdf.
 This module does not decide whether they are required.
 """
 from decimal import Decimal
@@ -101,6 +101,7 @@ ATTACHMENT_TITLES = {
     "Schedule SE": ("17", "Self-Employment Tax"),
     "Schedule 8812": ("47", "Credits for Qualifying Children and Other Dependents"),
     "Form 6251": ("32", "Alternative Minimum Tax - Individuals"),
+    "Form 8960": ("72", "Net Investment Income Tax - Individuals, Estates, and Trusts"),
     "Form 8995": ("55", "Qualified Business Income Deduction - Simplified Computation"),
     "Form 8995-A": ("55A", "Qualified Business Income Deduction"),
 }
@@ -119,6 +120,7 @@ ATTACHMENT_SOURCES = {
     "Schedule SE": "f1040sse--2025.pdf",
     "Schedule 8812": "f1040s8--2025.pdf",
     "Form 6251": "f6251--2025.pdf",
+    "Form 8960": "f8960--2025.pdf",
     "Form 8995": "f8995--2025.pdf",
     "Form 8995-A": "f8995a--2025.pdf",
 }
