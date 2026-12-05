@@ -39,17 +39,26 @@ class RenderPage1Tests(unittest.TestCase):
 
 
 class K1PrintTests(unittest.TestCase):
-    def test_k1_values_refused_without_verified_captions(self):
-        # The K-1 caption table is empty until verified against the printed 2025 K-1.
+    def test_k1_values_refused_with_empty_caption_table(self):
         with self.assertRaises(p.PrintError):
-            p.render_k1({"1": "100"}, shareholder="Synthetic Holder", tax_year=2025, entity_name="X", ein="00-0000000")
+            p.render_k1({"1": "100"}, shareholder="Synthetic Holder", tax_year=2025,
+                        entity_name="X", ein="00-0000000", captions={})
 
-    def test_k1_renders_with_supplied_captions(self):
-        caps = {"1": "Ordinary business income (loss)"}
+    def test_k1_renders_with_verified_printed_captions(self):
         text = p.render_k1({"1": "100"}, shareholder="Synthetic Holder", tax_year=2025,
-                           entity_name="X", ein="00-0000000", captions=caps)
+                           entity_name="X", ein="00-0000000")
         self.assertIn("Ordinary business income (loss)", text)
         self.assertIn("100.00", text)
+
+    def test_k1_verified_table_covers_amount_boxes_only(self):
+        keys = [k for k, _ in p.K1_LINES]
+        self.assertEqual(keys, ["1", "2", "3", "4", "5a", "5b", "6", "7", "8a", "8b", "8c",
+                                "9", "10", "11", "12", "13"])
+
+    def test_k1_code_or_checkbox_box_refused(self):
+        # Boxes 14 through 19 need codes, checkboxes or statements; not built, so refused.
+        with self.assertRaises(p.PrintError):
+            p.render_k1({"15": "5"}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000")
 
     def test_k1_missing_caption_refused(self):
         with self.assertRaises(p.PrintError):

@@ -2,8 +2,8 @@
 
 Captions for page 1 are the printed 2025 Form 1120-S line captions (IRS irs-prior f1120s--2025.pdf,
 page 1, text extracted from the printed form; dot leaders removed). The Schedule K-1 caption table is
-empty: its printed captions were not verified in this pass, so K-1 values are refused (PrintError)
-until a verified caption table is supplied. No field IDs are invented: a value whose key has no printed
+empty: its verified against the 2025 Schedule K-1 (references f1120ssk--2025.pdf): amount boxes 1 through 13 are
+printed; boxes 14 through 19 are refused (not built). No field IDs are invented: a value whose key has no printed
 caption is refused, never printed under a made-up label. Missing lines print MISSING, never 0.00.
 The page is marked DRAFT unless the return is fileable; this renderer does not decide filing and
 does not produce the official government copy.
@@ -48,9 +48,27 @@ PAGE1_LINES = (
     ("27", "Overpayment. If line 24z is larger than the total of lines 23c and 25, enter amount overpaid"),
 )
 
-# Verified K-1 captions go here, keyed by printed box number. Empty until verified against the printed
-# 2025 Schedule K-1 (Form 1120-S); while empty every K-1 value is refused.
-K1_LINES = ()
+# Printed 2025 Schedule K-1 (Form 1120-S) amount boxes 1 through 13, verbatim from
+# references/federal/irs/2025/f1120ssk--2025.pdf. Boxes 14 through 19 (checkboxes, codes, statements)
+# are not built; a value for them is refused, never printed.
+K1_LINES = (
+    ("1", "Ordinary business income (loss)"),
+    ("2", "Net rental real estate income (loss)"),
+    ("3", "Other net rental income (loss)"),
+    ("4", "Interest income"),
+    ("5a", "Ordinary dividends"),
+    ("5b", "Qualified dividends"),
+    ("6", "Royalties"),
+    ("7", "Net short-term capital gain (loss)"),
+    ("8a", "Net long-term capital gain (loss)"),
+    ("8b", "Collectibles (28%) gain (loss)"),
+    ("8c", "Unrecaptured section 1250 gain"),
+    ("9", "Net section 1231 gain (loss)"),
+    ("10", "Other income (loss)"),
+    ("11", "Section 179 deduction"),
+    ("12", "Other deductions"),
+    ("13", "Credits"),
+)
 
 
 class PrintError(ValueError):

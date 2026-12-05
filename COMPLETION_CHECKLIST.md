@@ -53,7 +53,7 @@ Updated by the loop after each verified change.
 - 6.1 PARTIAL  S-corp allocation and shareholder basis (Form 7203)
 - 6.2 TODO  Form 1120-S income, deductions and tax chain
 - 6.3 PARTIAL  Schedules K line 18, L line 15/27 tie, M-1 (lines 1-8 and result = K line 18), M-2 one-column roll-forward (taxora/form1120s_schedules.py, 12 tests; captions from 2025 f1120s). TODO: Schedule K line-by-line printing, M-2 all four columns, Schedule K-1 printing (captions not verified)
-- 6.4 TODO  Printable Form 1120-S and K-1 set
+- 6.4 PARTIAL  Printable Form 1120-S page 1 (existing) and Schedule K-1 amount boxes 1-13 with printed 2025 captions from f1120ssk--2025.pdf (taxora/form1120s_print.py, K1_LINES; 4 K-1 tests in tests/test_form1120s_print.py). TODO: K-1 boxes 14-19 (K-3 check, AMT, basis items, other info, at-risk/passive checkboxes), K-1 page and attachments set, Schedules K/L/M-1/M-2 printing
 
 ## 7. Corporate (Form 1120)
 - 7.1 PARTIAL  Corporate chain (Schedule J, Form 8990, NOL, charitable): Schedule J income tax lines 1a-12 and NOL 80% limit (taxora/form1120_chain.py, 7.2); Form 8990 lines 7-22 (10.4); charitable 10% limit with 5-year carryover, line 19 (taxora/corporate_charitable.py, 5 tests); NOL carryover roll-forward at the 80% limit (taxora/corporate_nol_roll.py, 5 tests; carryover period not in pinned text, expiry not modeled). TODO: Schedule J credits (5a-5f) and other taxes, carryover-period verification, carryover tracking across years in the file
