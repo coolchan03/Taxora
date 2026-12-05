@@ -83,7 +83,7 @@ Updated by the loop after each verified change.
 - 10.5 PARTIAL  General business credit: Form 3800 Part II Sections A-D (taxora/form3800.py, 9 tests; f3800--2025.pdf sha256 cdfb169a...). Section B/C/D lines 18-38 computed from entered Part III/IV amounts (lines 25, 30, 33-35 are inputs). Refused/not built: Part III and IV credit detail computation, carryforwards tracked across years
 
 ## 11. State and local
-- 11.1 TODO  Texas franchise tax
+- 11.1 PARTIAL  Texas franchise tax, report year 2025, single entity (taxora/state_tx_franchise.py, 30 tests in tests/test_state_tx_franchise.py; source references/state-local/US-TX/2025/05-914.pdf, text-readable: rates 0.75% / 0.375% retail-wholesale / 0.331% EZ, $2,470,000 no-tax-due, $20M EZ limit, margin = lowest of 70%, revenue less COGS, revenue less compensation (capped $450,000 per person), revenue less $1M; apportionment factor rounded to 4 places). TODO: COGS and compensation detail rules, benefits, Item 28 deductions, credits, combined group and tiered partnership, nexus, rounding rule for printed lines (cents used), printed Form 05-158-A layout, and the TX state_registry status (still unsupported)
 - 11.2 TODO  Mississippi individual and corporate
 - 11.3 TODO  Louisiana individual and corporate
 - 11.4 DONE  Nationwide state registry with unsupported markers (taxora/state_registry.py: 50 states + DC, all unsupported with reason, unknown codes refused; 4 tests in tests/test_state_registry.py)

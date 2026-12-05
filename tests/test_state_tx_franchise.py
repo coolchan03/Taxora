@@ -9,6 +9,7 @@ from taxora.state_tx_franchise import (
     compute_tx_franchise_tax,
     NO_TAX_DUE_THRESHOLD_2025,
     EZ_REVENUE_LIMIT_2025,
+    COMP_CAP_PER_PERSON_2025,
 )
 
 
@@ -61,18 +62,125 @@ class TxStatusTests(unittest.TestCase):
         self.assertFalse(tx_franchise_status(Decimal("20000001"))["ez_eligible"])
 
 
-class TxRateRefusalTests(unittest.TestCase):
-    def test_rate_computation_refused_with_diagnostic(self):
-        with self.assertRaises(TxFranchiseError) as ctx:
-            compute_tx_franchise_tax(Decimal("3000000"))
-        msg = str(ctx.exception)
-        self.assertIn("rate", msg.lower())
-        self.assertIn("unverified", msg.lower())
+def _calc(**overrides):
+    args = dict(
+        total_revenue=Decimal("3000000"),
+        tx_gross_receipts=Decimal("3000000"),
+        everywhere_gross_receipts=Decimal("3000000"),
+    )
+    args.update(overrides)
+    return compute_tx_franchise_tax(**args)
 
-    def test_no_tax_due_entity_still_returns_zero_without_rate(self):
-        result = compute_tx_franchise_tax(Decimal("1000000"))
+
+class TxNoTaxDueComputeTests(unittest.TestCase):
+    def test_no_tax_due_entity_returns_zero(self):
+        result = _calc(total_revenue=Decimal("1000000"))
         self.assertEqual(result["tax"], Decimal("0"))
         self.assertEqual(result["reason"], "no_tax_due")
+
+
+class TxMarginTaxTests(unittest.TestCase):
+    # Revenue 3,000,000: 70% = 2,100,000; revenue less $1M = 2,000,000 (lowest, no COGS/comp).
+    def test_standard_rate_on_lowest_margin(self):
+        result = _calc()
+        self.assertEqual(result["margin"], Decimal("2000000.00"))
+        self.assertEqual(result["tax"], Decimal("15000.00"))  # 2,000,000 x 0.75%
+        self.assertEqual(result["rate"], Decimal("0.0075"))
+
+    def test_retail_wholesale_rate(self):
+        result = _calc(rate_class="retail_wholesale")
+        self.assertEqual(result["tax"], Decimal("7500.00"))  # 2,000,000 x 0.375%
+
+    def test_seventy_percent_is_lowest_when_revenue_is_large(self):
+        result = _calc(total_revenue=Decimal("5000000"), tx_gross_receipts=Decimal("5000000"),
+                       everywhere_gross_receipts=Decimal("5000000"))
+        self.assertEqual(result["margin"], Decimal("3500000.00"))  # 70% of 5,000,000
+        self.assertEqual(result["tax"], Decimal("26250.00"))
+
+    def test_cogs_deduction_used_when_lowest(self):
+        result = _calc(cogs=Decimal("2500000"))  # revenue less COGS = 500,000
+        self.assertEqual(result["margin"], Decimal("500000.00"))
+        self.assertEqual(result["tax"], Decimal("3750.00"))
+
+    def test_compensation_deduction_capped_at_450000_per_person(self):
+        # Uncapped, revenue less compensation would be 1,500,000; capped it is 2,550,000,
+        # so the lowest margin is the $1 million deduction at 2,000,000.
+        result = _calc(compensation_by_person={"officer": Decimal("1500000")})
+        self.assertEqual(result["margin"], Decimal("2000000.00"))
+
+    def test_compensation_below_cap_used_when_lowest(self):
+        result = _calc(total_revenue=Decimal("5000000"), tx_gross_receipts=Decimal("5000000"),
+                       everywhere_gross_receipts=Decimal("5000000"),
+                       compensation_by_person={"a": Decimal("400000"), "b": Decimal("600000")})
+        # a: 400,000; b capped at 450,000 -> total 850,000; revenue less = 4,150,000; 70% = 3,500,000 lower
+        self.assertEqual(result["margin"], Decimal("3500000.00"))
+        result = _calc(total_revenue=Decimal("3000000"), tx_gross_receipts=Decimal("3000000"),
+                       everywhere_gross_receipts=Decimal("3000000"),
+                       compensation_by_person={"a": Decimal("2000000")})
+        self.assertEqual(result["margin"], Decimal("2000000.00"))  # capped 450,000 -> 2,550,000
+
+    def test_negative_cogs_refused(self):
+        with self.assertRaises(TxFranchiseError):
+            _calc(cogs=Decimal("-1"))
+
+
+class TxApportionmentTests(unittest.TestCase):
+    def test_half_texas_factor(self):
+        result = _calc(tx_gross_receipts=Decimal("1500000"))
+        self.assertEqual(result["apportionment_factor"], Decimal("0.5000"))
+        self.assertEqual(result["tax"], Decimal("7500.00"))  # 1,000,000 x 0.75%
+
+    def test_factor_rounded_to_four_places(self):
+        result = _calc(total_revenue=Decimal("3000000"), tx_gross_receipts=Decimal("1"),
+                       everywhere_gross_receipts=Decimal("3"))
+        self.assertEqual(result["apportionment_factor"], Decimal("0.3333"))
+        self.assertEqual(result["tax"], Decimal("4999.50"))  # 2,000,000 x 0.3333 x 0.75%
+
+    def test_texas_greater_than_everywhere_is_one(self):
+        result = _calc(tx_gross_receipts=Decimal("3100000"))
+        self.assertEqual(result["apportionment_factor"], Decimal("1.0000"))
+
+    def test_zero_texas_receipts_is_zero_tax(self):
+        result = _calc(tx_gross_receipts=Decimal("0"))
+        self.assertEqual(result["apportionment_factor"], Decimal("0.0000"))
+        self.assertEqual(result["tax"], Decimal("0.00"))
+
+    def test_missing_receipts_refused(self):
+        with self.assertRaises(TxFranchiseError):
+            compute_tx_franchise_tax(total_revenue=Decimal("3000000"),
+                                     tx_gross_receipts=None,
+                                     everywhere_gross_receipts=Decimal("3000000"))
+
+    def test_float_inputs_refused(self):
+        with self.assertRaises(TxFranchiseError):
+            _calc(total_revenue=3000000.0)
+
+
+class TxEzComputationTests(unittest.TestCase):
+    def test_ez_rate_on_total_revenue_without_margin_deductions(self):
+        result = _calc(ez=True)  # revenue 3,000,000 x 0.331%
+        self.assertEqual(result["tax"], Decimal("9930.00"))
+        self.assertEqual(result["rate"], Decimal("0.00331"))
+        self.assertIsNone(result["margin"])
+
+    def test_ez_refused_above_20_million(self):
+        with self.assertRaises(TxFranchiseError):
+            _calc(ez=True, total_revenue=Decimal("20000001"), tx_gross_receipts=Decimal("20000001"),
+                  everywhere_gross_receipts=Decimal("20000001"))
+
+    def test_ez_refused_with_margin_deduction(self):
+        with self.assertRaises(TxFranchiseError):
+            _calc(ez=True, cogs=Decimal("100"))
+
+    def test_ez_and_retail_rate_cannot_both_apply(self):
+        with self.assertRaises(TxFranchiseError):
+            _calc(ez=True, rate_class="retail_wholesale")
+
+
+class TxRateClassTests(unittest.TestCase):
+    def test_unknown_rate_class_refused(self):
+        with self.assertRaises(TxFranchiseError):
+            _calc(rate_class="gaming")
 
 
 if __name__ == "__main__":
