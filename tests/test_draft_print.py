@@ -1,0 +1,32 @@
+"""DRAFT print of Form 1040 and attached Form 5329 (2025). Synthetic values only."""
+import unittest
+
+from taxora.draft_print import render_draft, DraftPrintError
+
+
+class DraftPrint(unittest.TestCase):
+    def test_banner_and_lines_in_printed_order(self):
+        text = render_draft({"9": "58260.89", "1z": "48736.23", "11a": "57985.65", "24": "114.18"})
+        self.assertIn("DRAFT - NOT FOR FILING", text)
+        order = [ln.split()[0] for ln in text.splitlines() if ln[:4].strip() and ln[:4].strip() in ("1z", "9", "11a", "24")]
+        self.assertEqual(order, ["1z", "9", "11a", "24"])
+        self.assertIn("58260.89", text)
+
+    def test_form5329_attached_with_its_captions(self):
+        text = render_draft({"23": "854.00", "24": "854.00"},
+                            attachments={"Form 5329": {"4": "800.00", "17": "54.00"}})
+        self.assertIn("Form 5329 (2025) - attached", text)
+        self.assertIn("Additional tax. Enter 10% (0.10) of line 3", text)
+        self.assertIn("800.00", text)
+
+    def test_attachment_without_captions_refused(self):
+        with self.assertRaises(DraftPrintError):
+            render_draft({"1z": "1.00"}, attachments={"Schedule 8812": {"5": "1.00"}})
+
+    def test_schedule_attachment_listed_from_printed_references(self):
+        text = render_draft({"8": "10.00"})
+        self.assertIn("Attachments listed on Form 1040", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,50 @@
+"""DRAFT print of Form 1040 (2025) and attached forms, built from the existing printed line
+summaries (taxora/form1040_print.py and taxora/form5329_print.py). Not for filing.
+
+Each page is printed in form order with the 2025 captions. Only supplied lines appear; nothing
+is filled in or zeroed. Attachments are Form 5329 (captions available) and nothing else for now;
+an attachment without a printed caption table is refused rather than printed with guessed text.
+Official page layout is not reproduced; this is a readable review copy.
+"""
+from taxora import form1040_print, form5329_print
+
+BANNER = "DRAFT - NOT FOR FILING. Review copy built from printed line summaries; official layout not reproduced."
+ATTACHMENT_RENDERERS = {"Form 5329": form5329_print}
+
+
+class DraftPrintError(ValueError):
+    pass
+
+
+def _section(title, rows, width=78):
+    out = [title, "-" * width]
+    for line, caption, amount in rows:
+        out.append(f"{line:>4}  {caption:<60} {amount:>14}")
+    return out
+
+
+def render_draft(form1040_values, attachments=None, extra_attachments=()):
+    """Return a DRAFT text print.
+
+    form1040_values: lines for Form 1040 (see form1040_print.LINE_CAPTIONS).
+    attachments: {"Form 5329": {line: amount}, ...}; keys must have a caption table here.
+    """
+    attachments = dict(attachments or {})
+    for name in attachments:
+        if name not in ATTACHMENT_RENDERERS:
+            raise DraftPrintError(f"{name!r} has no printed caption table in this draft.")
+    out = [BANNER, ""]
+    out.extend(_section("Form 1040 (2025)", [(r.line, r.caption, r.amount)
+                                              for r in form1040_print.render_lines(form1040_values)]))
+    out.append("")
+    for name, values in attachments.items():
+        mod = ATTACHMENT_RENDERERS[name]
+        rows = [(r.line, r.caption, r.amount) for r in mod.render_lines(values)]
+        out.extend(_section(f"{name} (2025) - attached", rows))
+        out.append("")
+    attached = form1040_print.required_attachments(form1040_values, extra=tuple(extra_attachments))
+    out.append("Attachments listed on Form 1040")
+    for name in attached:
+        seq, title = form1040_print.ATTACHMENT_TITLES[name]
+        out.append(f"  {name} (Sequence No. {seq}) - {title}")
+    return "\n".join(out) + "\n"
