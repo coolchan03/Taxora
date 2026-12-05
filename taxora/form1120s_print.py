@@ -1,9 +1,9 @@
 """Printable line summary for Form 1120-S (2025), page 1, plus a Schedule K-1 print block and an attachments list.
 
 Captions for page 1 are the printed 2025 Form 1120-S line captions (IRS irs-prior f1120s--2025.pdf,
-page 1, text extracted from the printed form; dot leaders removed). The Schedule K-1 caption table is
-empty: its verified against the 2025 Schedule K-1 (references f1120ssk--2025.pdf): amount boxes 1 through 13 are
-printed; boxes 14 through 19 are refused (not built). No field IDs are invented: a value whose key has no printed
+page 1, text extracted from the printed form; dot leaders removed). The Schedule K-1 caption table covers amount
+boxes 1 through 13, codes for boxes 15, 16 and 17 (captions from the 2025 Schedule K-1 instructions, i1120ssk--2025.pdf,
+and the printed form f1120ssk--2025.pdf). Boxes 14, 18 and 19 are not built and are refused. No field IDs are invented: a value whose key has no printed
 caption is refused, never printed under a made-up label. Missing lines print MISSING, never 0.00.
 The page is marked DRAFT unless the return is fileable; this renderer does not decide filing and
 does not produce the official government copy.
@@ -49,8 +49,10 @@ PAGE1_LINES = (
 )
 
 # Printed 2025 Schedule K-1 (Form 1120-S) amount boxes 1 through 13, verbatim from
-# references/federal/irs/2025/f1120ssk--2025.pdf. Boxes 14 through 19 (checkboxes, codes, statements)
-# are not built; a value for them is refused, never printed.
+# references/federal/irs/2025/f1120ssk--2025.pdf. Box 15 and 16 code captions are the code headings printed in
+# references/federal/irs/2025/i1120ssk--2025.pdf (Instructions for Schedule K-1). Box 17 code captions are the
+# code headings of the same instructions (Box 17, Other Information). Reserved codes are not printed.
+# Boxes 14, 18 and 19 (checkboxes) are not in this table.
 K1_LINES = (
     ("1", "Ordinary business income (loss)"),
     ("2", "Net rental real estate income (loss)"),
@@ -80,6 +82,39 @@ K1_LINES = (
     ("16D", "Distributions"),
     ("16E", "Repayment of loans from shareholders"),
     ("16F", "Foreign taxes paid or accrued"),
+    ("17A", "Investment income"),
+    ("17B", "Investment expenses"),
+    ("17C", "Qualified rehabilitation expenditures (other than rental real estate)"),
+    ("17D", "Basis of energy property"),
+    ("17E", "Recapture of low-income housing credit (section 42(j)(5))"),
+    ("17F", "Recapture of low-income housing credit (other)"),
+    ("17G", "Recapture of investment credit"),
+    ("17H", "Recapture of other credits"),
+    ("17I", "Look-back interest--completed long-term contracts"),
+    ("17J", "Look-back interest--income forecast method"),
+    ("17K", "Dispositions of property with section 179 deductions"),
+    ("17L", "Recapture of section 179 deduction"),
+    ("17M", "Section 453(l)(3) information"),
+    ("17N", "Section 453A(c) information"),
+    ("17O", "Section 1260(b) information"),
+    ("17P", "Interest allocable to production expenditures"),
+    ("17Q", "Capital construction fund (CCF) nonqualified withdrawals"),
+    ("17R", "Depletion information--oil and gas"),
+    ("17U", "Net investment income"),
+    ("17V", "Section 199A information"),
+    ("17AA", "Excess taxable income"),
+    ("17AB", "Excess business interest income"),
+    ("17AC", "Gross receipts for section 448(c)"),
+    ("17AJ", "Excess business loss limitation"),
+    ("17AN", "Farming and fishing income"),
+    ("17AP", "Inversion gain"),
+    ("17AS", "Qualifying advanced coal project and gasification project property"),
+    ("17AT", "Qualifying advanced energy project property"),
+    ("17AU", "Advanced manufacturing investment property"),
+    ("17AV", "Clean electricity investment"),
+    ("17AW", "Reportable transactions"),
+    ("17BA", "Domestic research or experimental expenditures"),
+    ("17ZZ", "Other"),
 )
 
 

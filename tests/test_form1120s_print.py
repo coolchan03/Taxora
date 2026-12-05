@@ -54,7 +54,28 @@ class K1PrintTests(unittest.TestCase):
         keys = [k for k, _ in p.K1_LINES]
         self.assertEqual(keys[:16], ["1", "2", "3", "4", "5a", "5b", "6", "7", "8a", "8b", "8c",
                                      "9", "10", "11", "12", "13"])
-        self.assertEqual(len(keys), 28)
+        self.assertEqual(len(keys), 61)
+
+    def test_k1_box17_codes_have_printed_captions(self):
+        caps = dict(p.K1_LINES)
+        self.assertEqual(caps["17A"], "Investment income")
+        self.assertEqual(caps["17V"], "Section 199A information")
+        self.assertEqual(caps["17BA"], "Domestic research or experimental expenditures")
+        self.assertEqual(caps["17ZZ"], "Other")
+
+    def test_k1_box17_codes_exclude_reserved_letters(self):
+        keys = [k for k, _ in p.K1_LINES if k.startswith("17")]
+        for reserved in ("17S", "17T", "17W", "17X", "17Y", "17Z", "17AD", "17AE", "17AF", "17AG",
+                         "17AH", "17AI", "17AK", "17AL", "17AM", "17AO", "17AQ", "17AR", "17AX",
+                         "17AY", "17AZ", "17BB", "17BC", "17BD"):
+            self.assertNotIn(reserved, keys)
+        self.assertEqual(len(keys), 33)
+
+    def test_k1_box17_code_renders_with_amount(self):
+        text = p.render_k1({"17ZZ": "7.5"}, shareholder="S", tax_year=2025,
+                           entity_name="X", ein="00-0000000")
+        self.assertIn("Other", text)
+        self.assertIn("7.50", text)
 
     def test_k1_box15_and_16_code_rows_render_with_printed_captions(self):
         text = p.render_k1({"15A": "10", "16E": "2"}, shareholder="S", tax_year=2025,
