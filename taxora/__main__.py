@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import sys
 
+from taxora.__version__ import __version__
+
 def _json_file(path):
     def no_float(value):
         raise ValueError("JSON monetary values must be decimal strings, not floating-point numbers.")
@@ -20,7 +22,7 @@ def _json_file(path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Taxora professional preparation foundation")
-    parser.add_argument("--version", action="version", version="Taxora 0.1.0 foundation")
+    parser.add_argument("--version", action="version", version=f"Taxora {__version__} foundation")
     parser.add_argument("--workspace", type=Path,
         default=Path(__file__).resolve().parent.parent / ".artifacts" / "clients")
     parser.add_argument("--demo", action="store_true", help="Open a clearly synthetic development client.")

@@ -334,3 +334,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## Batch: Form 1120 NOL 80% limit and Schedule J income tax (7.2 partial)
 - Sources: f1120--2025.pdf sha256 016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e; i1120--2025.pdf sha256 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358 (line 1a 21% text; NOL 80% text).
 - 15 tests pass.
+
+## Batch: Form 1120 line 19 charitable limit (7.1 partial)
+- Source: i1120--2025.pdf sha256 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358 (Line 19 text).
+- taxora/corporate_charitable.py, 5 tests pass.
+
+## Batch: Corporate NOL roll-forward (7.1 partial)
+- Source: i1120--2025.pdf sha256 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358 (line 29a 80% text).
+- taxora/corporate_nol_roll.py, 5 tests pass. Carryover period not in pinned text; expiry not modeled.

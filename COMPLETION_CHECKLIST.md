@@ -56,7 +56,7 @@ Updated by the loop after each verified change.
 - 6.4 TODO  Printable Form 1120-S and K-1 set
 
 ## 7. Corporate (Form 1120)
-- 7.1 PARTIAL  Corporate chain (Schedule J, Form 8990, NOL, charitable)
+- 7.1 PARTIAL  Corporate chain (Schedule J, Form 8990, NOL, charitable): Schedule J income tax lines 1a-12 and NOL 80% limit (taxora/form1120_chain.py, 7.2); Form 8990 lines 7-22 (10.4); charitable 10% limit with 5-year carryover, line 19 (taxora/corporate_charitable.py, 5 tests); NOL carryover roll-forward at the 80% limit (taxora/corporate_nol_roll.py, 5 tests; carryover period not in pinned text, expiry not modeled). TODO: Schedule J credits (5a-5f) and other taxes, carryover-period verification, carryover tracking across years in the file
 - 7.2 PARTIAL  Full 1120 income, deductions and tax computation (taxora/form1120_chain.py, 15 tests): page 1 lines 1c, 3, 11, 27, 28, 29c, 30, 31, 35, 36; line 29a NOL limited to 80% of line 28 less special deductions (post-2017 NOLs only); Schedule J lines 1a, 2, 4, 6, 7, 10, 11a, 12 with 1a = 21% of line 30 (i1120--2025.pdf sha256 49476a6f..., line 1a text verified). Refused: Schedule J credits 5a-5f, AMT, other taxes, pre-2018 NOL layer, Schedule C special deduction detail; 21% rate verified against instructions, Schedule J line-by-line tie pending
 - 7.3 TODO  Schedules L, M-1, M-2, M-3 full tie-out
 - 7.4 TODO  Printable Form 1120 set

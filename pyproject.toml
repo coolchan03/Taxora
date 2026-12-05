@@ -4,12 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "taxora"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Deterministic professional tax preparation foundation"
 requires-python = ">=3.13"
+dependencies = ["cryptography>=43"]
 
 [project.scripts]
 taxora = "taxora.__main__:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "taxora.__version__.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["taxora*"]

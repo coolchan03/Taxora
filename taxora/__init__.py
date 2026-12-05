@@ -1,2 +1,2 @@
 """Taxora professional tax preparation foundation."""
-__version__ = "0.1.0"
+from taxora.__version__ import __version__
