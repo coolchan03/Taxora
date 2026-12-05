@@ -74,6 +74,14 @@ class AttachmentTests(unittest.TestCase):
         with self.assertRaises(p.UnknownAttachmentError):
             p.required_attachments({}, extra=("Schedule Z",))
 
+    def test_form8960_refused_until_2025_pdf_is_read(self):
+        # f8960--2025.pdf is not in references/federal/irs/2025; its sequence number is unverified.
+        with self.assertRaises(p.UnknownAttachmentError):
+            p.required_attachments({}, extra=("Form 8960",))
+
+    def test_catalog_titles_and_sources_match(self):
+        self.assertEqual(set(p.ATTACHMENT_TITLES), set(p.ATTACHMENT_SOURCES))
+
     def test_attachment_titles_are_printed_titles(self):
         self.assertEqual(p.ATTACHMENT_TITLES["Schedule 1"][1], "Additional Income and Adjustments to Income")
         self.assertEqual(p.ATTACHMENT_TITLES["Form 8949"][1], "Sales and Other Dispositions of Capital Assets")
