@@ -27,9 +27,7 @@ except ModuleNotFoundError:
 class ClientStoreTests(unittest.TestCase):
     def setUp(self):
         self.assertIsNotNone(storage, "The client storage backend is not implemented")
-        root = Path(__file__).resolve().parents[1] / ".test-tmp" / "storage"
-        root.mkdir(parents=True, exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(prefix="case-", dir=root)
+        self.temp = tempfile.TemporaryDirectory(prefix="taxora-storage-")
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / "synthetic.taxora"
         self.store = self.create()
