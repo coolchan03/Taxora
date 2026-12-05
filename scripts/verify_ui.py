@@ -130,7 +130,7 @@ def main():
               "workspace": str(workspace), "checks": [], "screenshots": [],
               "errors": errors, "bounds": {}, "mode": "visual-only" if args.visual_only else "workflow",
               "source_sha256": {str(path.relative_to(REPOSITORY)): hashlib.sha256(path.read_bytes()).hexdigest()
-                                for path in (REPOSITORY / "taxora/ui.py",
+                                for path in (REPOSITORY / "taxora/ui/app.py",
                                              REPOSITORY / "taxora/ui_session.py",
                                              REPOSITORY / "taxora/ui_theme.py",
                                              REPOSITORY / "taxora/storage.py")}}
