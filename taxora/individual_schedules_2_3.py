@@ -1,0 +1,70 @@
+"""Form 1040 Schedule 2 (Additional Taxes) and Schedule 3 (Additional Credits and
+Payments) totals, 2025. Line structure from the printed 2025 PDFs
+(f1040s2--2025.pdf and f1040s3--2025.pdf in the reference tree).
+
+Inputs are the leaf lines as exact money strings; missing leaves are zero.
+Only the arithmetic subtotals and totals are computed here. Leaf values that
+come from other forms (Form 8960, Schedule SE, Form 5329, Form 6251, ...) are
+supplied by the caller. Negative amounts and unknown line names are refused.
+Review-only.
+"""
+from decimal import Decimal
+from taxora.money import money, amount
+
+class ScheduleError(ValueError):
+    pass
+
+S2_LEAVES = ("1a", "1b", "1c", "1d", "1e", "1f", "1y", "2", "4", "5", "6", "8", "9", "10",
+             "11", "12", "13", "14", "15", "16", "17a", "17b", "17c", "17d", "17e", "17f",
+             "17g", "17h", "17i", "17j", "17k", "17l", "17m", "17n", "17o", "17p", "17q",
+             "17z", "19", "20")
+S3_LEAVES = ("1", "2", "3", "4", "5a", "5b", "6a", "6b", "6c", "6d", "6e", "6f", "6g",
+             "6h", "6i", "6j", "6k", "6l", "6m", "6z", "9", "10", "11", "12", "13a", "13b",
+             "13c", "13d", "13z")
+
+
+def _values(lines, allowed):
+    out = {}
+    for key, raw in lines.items():
+        if key not in allowed:
+            raise ScheduleError(f"Unknown schedule line {key}.")
+        value = money(raw)
+        if value < 0:
+            raise ScheduleError(f"Line {key} cannot be negative.")
+        out[key] = value
+    return out
+
+
+def _sum(v, keys):
+    total = Decimal("0")
+    for k in keys:
+        total += v.get(k, Decimal("0"))
+    return total
+
+
+def _result(values, computed):
+    out = {k: amount(v) for k, v in values.items()}
+    out.update({k: amount(v) for k, v in computed.items()})
+    return out
+
+
+def schedule2(lines):
+    v = _values(lines, S2_LEAVES)
+    s17 = ["17" + c for c in "abcdefghijklmnopqz"]
+    line1z = _sum(v, ["1a", "1b", "1c", "1d", "1e", "1f", "1y"])
+    line3 = line1z + v.get("2", Decimal("0"))
+    line7 = _sum(v, ["5", "6"])
+    line18 = _sum(v, s17)
+    line21 = (_sum(v, ["4", "8", "9", "10", "11", "12", "13", "14", "15", "16", "19"])
+              + line7 + line18)
+    return _result(v, {"1z": line1z, "3": line3, "7": line7, "18": line18, "21": line21})
+
+
+def schedule3(lines):
+    v = _values(lines, S3_LEAVES)
+    line7 = _sum(v, ["6a", "6b", "6c", "6d", "6e", "6f", "6g", "6h", "6i", "6j", "6k",
+                     "6l", "6m", "6z"])
+    line8 = _sum(v, ["1", "2", "3", "4", "5a", "5b"]) + line7
+    line14 = _sum(v, ["13a", "13b", "13c", "13d", "13z"])
+    line15 = _sum(v, ["9", "10", "11", "12"]) + line14
+    return _result(v, {"7": line7, "8": line8, "14": line14, "15": line15})
