@@ -17,10 +17,10 @@ from tkinter import filedialog, messagebox, ttk
 from types import SimpleNamespace
 import webbrowser
 
-from .rules import calculate, package_1120h
-from .storage import ClientStore, VersionConflict
-from .ui_session import ConflictingFieldsError, ReturnSession, client_changes, worksheet_rows
-from .ui_theme import apply_theme
+from ..rules import calculate, package_1120h
+from ..storage import ClientStore, VersionConflict
+from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, worksheet_rows
+from ..ui_theme import apply_theme
 
 _FORMS = ("1120-H", "1040", "1120", "1120-S", "1065", "990", "1041")
 _GROUPS = (
@@ -320,7 +320,7 @@ class TaxoraApp:
         self._job("scan", {"demo": demo}, self._scanned)
 
     def _open_workpaper_viewer(self):
-        from .workpaper_viewer import WorkpaperViewer
+        from ..workpaper_viewer import WorkpaperViewer
         existing = getattr(self, "_workpaper_viewer", None)
         if existing is not None and existing.raise_window():
             return
