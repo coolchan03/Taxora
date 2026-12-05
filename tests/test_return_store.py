@@ -7,6 +7,8 @@ import sqlite3
 import tempfile
 import unittest
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_return_identity import full_identity
 
 CLIENT = {
@@ -248,7 +250,7 @@ class ReturnFileTests(unittest.TestCase):
             self.fail("Independent return storage implementation is missing.")
 
     def test_real_file_roundtrip_backup_and_stale_second_connection(self):
-        with tempfile.TemporaryDirectory(prefix="return-v2-", dir=Path(__file__).resolve().parents[1]/".artifacts") as folder:
+        with tempfile.TemporaryDirectory(prefix="return-v2-") as folder:
             path = Path(folder)/"client.taxora"
             backup = Path(folder)/"backup.taxora"
             with self.api.ReturnStore.create(
