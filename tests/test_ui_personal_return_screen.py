@@ -57,6 +57,17 @@ class PersonalReturnScreenTests(unittest.TestCase):
         self.assertEqual(self.screen.guidance_list.size(), 0)
         self.assertIn("ready", self.screen.summary.cget("text"))
 
+    def test_guidance_rows_are_coloured_by_severity(self):
+        from taxora.ui_theme import palette
+        p = palette("Light")
+        self.screen.refresh()
+        rows = self.screen._guidance
+        self.assertTrue(any(g.severity == "blocker" for g in rows))
+        for i, g in enumerate(rows):
+            fg = self.screen.guidance_list.itemcget(i, "foreground")
+            want = {"blocker": p.danger, "warning": p.warning}.get(g.severity, p.text)
+            self.assertEqual(fg.lower(), want.lower(), g.severity)
+
     def test_target_for_maps_guidance_row_to_field(self):
         self.screen._vars["wages"].set("abc")
         self.screen.refresh()

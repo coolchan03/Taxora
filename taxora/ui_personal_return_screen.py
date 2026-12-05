@@ -10,6 +10,9 @@ import tkinter as tk
 from tkinter import ttk
 
 from .personal_return_screen import DEFAULT_CHECKS, FIELDS, SECTIONS, build_screen
+from .ui_theme import palette
+
+_PALETTE = palette("Light")
 
 STATUS_TEXT = {"ok": "OK", "warning": "Review", "blocked": "Blocked"}
 FIELD_TEXT = {"missing": "Missing", "invalid": "Invalid", "warning": "Review", "empty": "", "ok": ""}
@@ -127,7 +130,9 @@ class PersonalReturnScreen(ttk.Frame):
                 self._field_status[field.name].configure(text=FIELD_TEXT.get(field.status, ""))
         self._guidance = model.guidance
         self.guidance_list.delete(0, tk.END)
-        for g in model.guidance:
+        colours = {"blocker": _PALETTE.danger, "warning": _PALETTE.warning}
+        for i, g in enumerate(model.guidance):
             self.guidance_list.insert(tk.END, f"[{g.severity}] {g.form} line {g.line}: {g.message} Fix: {g.fix}")
+            self.guidance_list.itemconfigure(i, foreground=colours.get(g.severity, _PALETTE.text))
         if model.focus:
             self.focus_field(model.focus)

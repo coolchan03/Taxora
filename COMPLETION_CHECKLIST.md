@@ -40,7 +40,7 @@ Updated by the loop after each verified change.
 - 4.7 PARTIAL  QBI deduction: Form 8995 simplified computation (taxora/individual_regular_tax.py, source f8995--2025.pdf sha256 55380ad2...). Form 8995-A Parts II-IV (taxora/form8995a.py, 11 tests; f8995a--2025.pdf sha256 3362db81...): W-2/UBIA limit, Part III phase-in, REIT/PTP component, income limitation. Refused: SSTB, patron reduction (line 14), DPAD (line 38), negative trade QBI (carryforward)
 - 4.8 TODO  UNVERIFIED (source blocked). Child tax credit and education credits (Form 8812, 8863). f8812.pdf from irs.gov/pub/irs-pdf is the 2011 revision (Form 8812 (2011), sha256 b455b070...); irs-prior/f8812--2025.pdf returns 404. No 2025 amounts coded until a 2025 revision is read.
 - 4.9 PARTIAL  Printable Form 1040 with captions and attachments list (taxora/form1040_print.py; 2025 captions and Schedule sequence numbers checked against the PDFs, 18 tests in tests/test_form1040_print.py; Form 8960 removed from the attachment catalog because its 2025 PDF is not in references, so it is refused until read; official page layout TODO)
-- 4.10 TODO  Personal return user screen with error guidance
+- 4.10 PARTIAL  Personal return user screen with error guidance: headless model taxora/personal_return_screen.py and Tk view taxora/ui_personal_return_screen.py; guidance rows coloured by severity from the reviewed ui_theme palette; 44 tests pass (tests/test_personal_return_screen.py, tests/test_ui_personal_return_screen.py). Not yet done: visual check in the running app; design review against design-system/taxora/MASTER.md (generated for an invoice category); printed or exported output
 
 ## 5. Partnership (Form 1065) and K-1s
 - 5.1 PARTIAL  1065 allocation and outside basis workpapers
