@@ -52,7 +52,7 @@ Updated by the loop after each verified change.
 ## 6. S corporation (Form 1120-S) and K-1s
 - 6.1 PARTIAL  S-corp allocation and shareholder basis (Form 7203)
 - 6.2 TODO  Form 1120-S income, deductions and tax chain
-- 6.3 TODO  Schedules K, L, M-1, M-2 and Schedule K-1 printing
+- 6.3 PARTIAL  Schedules K line 18, L line 15/27 tie, M-1 (lines 1-8 and result = K line 18), M-2 one-column roll-forward (taxora/form1120s_schedules.py, 12 tests; captions from 2025 f1120s). TODO: Schedule K line-by-line printing, M-2 all four columns, Schedule K-1 printing (captions not verified)
 - 6.4 TODO  Printable Form 1120-S and K-1 set
 
 ## 7. Corporate (Form 1120)
