@@ -50,10 +50,23 @@ class K1PrintTests(unittest.TestCase):
         self.assertIn("Ordinary business income (loss)", text)
         self.assertIn("100.00", text)
 
-    def test_k1_verified_table_covers_amount_boxes_only(self):
+    def test_k1_verified_table_covers_boxes_1_to_13_and_codes_15_16(self):
         keys = [k for k, _ in p.K1_LINES]
-        self.assertEqual(keys, ["1", "2", "3", "4", "5a", "5b", "6", "7", "8a", "8b", "8c",
-                                "9", "10", "11", "12", "13"])
+        self.assertEqual(keys[:16], ["1", "2", "3", "4", "5a", "5b", "6", "7", "8a", "8b", "8c",
+                                     "9", "10", "11", "12", "13"])
+        self.assertEqual(len(keys), 28)
+
+    def test_k1_box15_and_16_code_rows_render_with_printed_captions(self):
+        text = p.render_k1({"15A": "10", "16E": "2"}, shareholder="S", tax_year=2025,
+                           entity_name="X", ein="00-0000000")
+        self.assertIn("Post-1986 depreciation adjustment", text)
+        self.assertIn("Repayment of loans from shareholders", text)
+        self.assertIn("10.00", text)
+
+    def test_k1_box15_and_16_codes_are_exactly_a_to_f(self):
+        keys = [k for k, _ in p.K1_LINES]
+        self.assertEqual([k for k in keys if k.startswith("15")], [f"15{c}" for c in "ABCDEF"])
+        self.assertEqual([k for k in keys if k.startswith("16")], [f"16{c}" for c in "ABCDEF"])
 
     def test_k1_code_or_checkbox_box_refused(self):
         # Boxes 14 through 19 need codes, checkboxes or statements; not built, so refused.

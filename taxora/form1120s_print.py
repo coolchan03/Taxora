@@ -68,6 +68,18 @@ K1_LINES = (
     ("11", "Section 179 deduction"),
     ("12", "Other deductions"),
     ("13", "Credits"),
+    ("15A", "Post-1986 depreciation adjustment"),
+    ("15B", "Adjusted gain or loss"),
+    ("15C", "Depletion (other than oil & gas)"),
+    ("15D", "Oil, gas, & geothermal properties--gross income"),
+    ("15E", "Oil, gas, & geothermal properties--deductions"),
+    ("15F", "Other AMT items"),
+    ("16A", "Tax-exempt interest income"),
+    ("16B", "Other tax-exempt income"),
+    ("16C", "Nondeductible expenses"),
+    ("16D", "Distributions"),
+    ("16E", "Repayment of loans from shareholders"),
+    ("16F", "Foreign taxes paid or accrued"),
 )
 
 
