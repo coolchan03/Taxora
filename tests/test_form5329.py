@@ -1,7 +1,7 @@
 """Form 5329 (2025) Parts I, III, IV and IX line arithmetic. Synthetic values only."""
 import unittest
 
-from taxora.form5329 import part1, part3, part4, part9, Form5329Error
+from taxora.form5329 import part1, part2, part3, part4, part5, part6, part7, part8, part9, Form5329Error
 
 
 class Part1Tests(unittest.TestCase):
@@ -60,6 +60,47 @@ class Part9Tests(unittest.TestCase):
     def test_negative_input_refused(self):
         with self.assertRaises(Form5329Error):
             part9({"52a": "-1.00", "53a": "0", "52b": "0", "53b": "0"})
+
+
+class Part2Tests(unittest.TestCase):
+    def test_ten_percent_of_line7(self):
+        r = part2({"5": "1000.00", "6": "200.00"})
+        self.assertEqual(r["7"], "800.00")
+        self.assertEqual(r["8"], "80.00")
+
+
+class Part5Tests(unittest.TestCase):
+    def test_coverdell_excess_6_percent_capped_by_value(self):
+        # 30 = 26 - 29 = 500 - (100+50) = 350; 32 = 350 + 0; 33 = 6% of min(350, 10000) = 21.00
+        r = part5({"26": "500.00", "27": "100.00", "28": "50.00", "31": "0", "coverdell_value": "10000.00"})
+        self.assertEqual(r["30"], "350.00")
+        self.assertEqual(r["33"], "21.00")
+
+
+class Part6Tests(unittest.TestCase):
+    def test_archer_msa_6_percent(self):
+        # 38 = 34 - 37 = 400 - 100 = 300; 40 = 300 + 100 = 400; 41 = 6% of min(400, 200) = 12.00
+        r = part6({"34": "400.00", "35": "50.00", "36": "50.00", "39": "100.00", "msa_value": "200.00"})
+        self.assertEqual(r["40"], "400.00")
+        self.assertEqual(r["41"], "12.00")
+
+
+class Part7Tests(unittest.TestCase):
+    def test_hsa_6_percent(self):
+        # 46 = 42 - 45 = 300 - 100 = 200; 48 = 200 + 50 = 250; 49 = 6% of min(250, 5000) = 15.00
+        r = part7({"42": "300.00", "43": "50.00", "44": "50.00", "47": "50.00", "hsa_value": "5000.00"})
+        self.assertEqual(r["48"], "250.00")
+        self.assertEqual(r["49"], "15.00")
+
+
+class Part8Tests(unittest.TestCase):
+    def test_able_6_percent(self):
+        r = part8({"50": "1000.00", "able_value": "500.00"})
+        self.assertEqual(r["51"], "30.00")
+
+    def test_missing_value_refused(self):
+        with self.assertRaises(Form5329Error):
+            part8({"50": "1000.00"})
 
 
 if __name__ == "__main__":

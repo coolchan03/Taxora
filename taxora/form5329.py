@@ -67,3 +67,44 @@ def part9(values):
     line54b = _pct(max(ZERO, v["52b"] - v["53b"]), Decimal("0.25"))
     return {k: amount(x) for k, x in {"54a": line54a, "54b": line54b,
                                       "55": line54a + line54b}.items()}
+
+
+def part2(values):
+    v = _need(values, ("5", "6"))
+    if v["6"] > v["5"]:
+        raise Form5329Error("Line 6 cannot exceed line 5.")
+    line7 = v["5"] - v["6"]
+    return {k: amount(x) for k, x in {"7": line7, "8": _pct(line7, Decimal("0.10"))}.items()}
+
+
+def part5(values):
+    v = _need(values, ("26", "27", "28", "31", "coverdell_value"))
+    line29 = v["27"] + v["28"]
+    line30 = max(ZERO, v["26"] - line29)
+    line32 = line30 + v["31"]
+    line33 = _pct(min(line32, v["coverdell_value"]), Decimal("0.06"))
+    return {k: amount(x) for k, x in {"29": line29, "30": line30, "32": line32, "33": line33}.items()}
+
+
+def part6(values):
+    v = _need(values, ("34", "35", "36", "39", "msa_value"))
+    line37 = v["35"] + v["36"]
+    line38 = max(ZERO, v["34"] - line37)
+    line40 = line38 + v["39"]
+    line41 = _pct(min(line40, v["msa_value"]), Decimal("0.06"))
+    return {k: amount(x) for k, x in {"37": line37, "38": line38, "40": line40, "41": line41}.items()}
+
+
+def part7(values):
+    v = _need(values, ("42", "43", "44", "47", "hsa_value"))
+    line45 = v["43"] + v["44"]
+    line46 = max(ZERO, v["42"] - line45)
+    line48 = line46 + v["47"]
+    line49 = _pct(min(line48, v["hsa_value"]), Decimal("0.06"))
+    return {k: amount(x) for k, x in {"45": line45, "46": line46, "48": line48, "49": line49}.items()}
+
+
+def part8(values):
+    v = _need(values, ("50", "able_value"))
+    line51 = _pct(min(v["50"], v["able_value"]), Decimal("0.06"))
+    return {"51": amount(line51)}
