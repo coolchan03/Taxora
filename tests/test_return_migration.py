@@ -8,6 +8,8 @@ import tempfile
 import unittest
 
 from taxora.storage import ClientStore
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_return_identity import full_identity
 
 
@@ -19,8 +21,7 @@ class ReturnMigrationTests(unittest.TestCase):
             if error.name != "taxora.return_migration":
                 raise
             self.fail("Lossless return migration implementation is missing.")
-        self.folder = tempfile.TemporaryDirectory(
-            prefix="migration-v2-", dir=Path(__file__).resolve().parents[1]/".artifacts")
+        self.folder = tempfile.TemporaryDirectory(prefix="migration-v2-")
         self.addCleanup(self.folder.cleanup)
         self.source = Path(self.folder.name)/"source.taxora"
         self.target = Path(self.folder.name)/"target.taxora"
