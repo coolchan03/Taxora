@@ -20,3 +20,8 @@ __pycache__/
 dist/
 *.egg-info/
 *.taxora-*
+
+# Local-only items, never commit
+.claude/ralph-loop.local.md
+taxora-evidence-adapter-vpjyp1ln/
+tmpgsha3exl/
