@@ -100,6 +100,40 @@ class K1PrintTests(unittest.TestCase):
                         captions={"1": "Ordinary business income (loss)"})
 
 
+class K1CheckboxTests(unittest.TestCase):
+    def test_checkbox_captions_are_printed_2025_text(self):
+        self.assertEqual(dict(p.K1_CHECKBOXES)["14"], "Schedule K-3 is attached if checked")
+        self.assertEqual(dict(p.K1_CHECKBOXES)["18"], "More than one activity for at-risk purposes*")
+        self.assertEqual(dict(p.K1_CHECKBOXES)["19"], "More than one activity for passive activity purposes*")
+
+    def test_checkbox_states_render_x_or_blank(self):
+        text = p.render_k1({}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000",
+                           checkboxes={"14": True, "18": False, "19": None})
+        self.assertIn("[X]", text)
+        self.assertIn("[ ]", text)
+        self.assertIn("MISSING", text)
+        self.assertIn("* See attached statement", text)
+
+    def test_unknown_checkbox_refused(self):
+        with self.assertRaises(p.PrintError):
+            p.render_k1({}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000",
+                        checkboxes={"20": True})
+
+    def test_non_bool_checkbox_refused(self):
+        with self.assertRaises(p.PrintError):
+            p.render_k1({}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000",
+                        checkboxes={"14": "yes"})
+
+    def test_box14_amount_still_refused(self):
+        with self.assertRaises(p.PrintError):
+            p.render_k1({"14": "5"}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000")
+
+    def test_no_checkbox_block_when_not_supplied(self):
+        text = p.render_k1({"1": "1"}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000")
+        self.assertNotIn("[X]", text)
+        self.assertNotIn("* See attached", text)
+
+
 class AttachmentTests(unittest.TestCase):
     def test_attachments_listed(self):
         text = p.render_page1({}, tax_year=2025, entity_name="X", ein="00-0000000", fileable=True,

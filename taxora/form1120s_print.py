@@ -117,6 +117,16 @@ K1_LINES = (
     ("17ZZ", "Other"),
 )
 
+# Printed 2025 Schedule K-1 checkboxes (captions from f1120ssk--2025.pdf, dot leaders removed).
+# PARTIAL: box 14 prints the checkbox only; the Schedule K-3 it refers to is not built.
+# PARTIAL: boxes 18 and 19 print the checkbox only; the attached statements they refer to are not built.
+K1_CHECKBOXES = (
+    ("14", "Schedule K-3 is attached if checked"),
+    ("18", "More than one activity for at-risk purposes*"),
+    ("19", "More than one activity for passive activity purposes*"),
+)
+K1_CHECKBOX_FOOTNOTE = "* See attached statement for additional information."
+
 
 class PrintError(ValueError):
     """Raised when a value cannot be printed under its printed caption."""
@@ -163,7 +173,26 @@ def render_page1(lines, *, tax_year, entity_name, ein, fileable, attachments=Non
     return "\n".join(out) + "\n"
 
 
-def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, attachments=None):
+def _checkbox_block(checkboxes):
+    if checkboxes is None:
+        return []
+    caps = dict(K1_CHECKBOXES)
+    for key, value in checkboxes.items():
+        if key not in caps:
+            raise PrintError(f"Schedule K-1 checkbox {key!r} has no printed caption; refusing to print it.")
+        if value is not None and not isinstance(value, bool):
+            raise PrintError(f"Schedule K-1 checkbox {key!r} must be True, False or None.")
+    out = []
+    for key, caption in K1_CHECKBOXES:
+        value = checkboxes.get(key)
+        state = "MISSING" if value is None else ("[X]" if value else "[ ]")
+        out.append(f"{key:>4}  {caption:<70} {state:>12}")
+    out.append(K1_CHECKBOX_FOOTNOTE)
+    return out
+
+
+def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, attachments=None,
+              checkboxes=None):
     """Return printable text for one Schedule K-1 (Form 1120-S). Refused until a verified caption table exists."""
     caps = dict(K1_LINES) if captions is None else captions
     if not caps:
@@ -175,6 +204,7 @@ def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, 
            "-" * 78]
     for key in caps:
         out.append(f"{key:>4}  {caps[key]:<70} {_value(lines, key):>12}")
+    out.extend(_checkbox_block(checkboxes))
     out.append("-" * 78)
     out.extend(_attachments_block(attachments))
     return "\n".join(out) + "\n"
