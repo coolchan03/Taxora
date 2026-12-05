@@ -5,6 +5,8 @@ from unittest.mock import patch
 from taxora import return_store
 from taxora.individual_payroll import digest
 from taxora.reviewed_return_binding import KEY,preview,attach,replay,ReviewBindingError,LIMIT_RECORDS
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_return_store import memory_store
 from test_return_identity import full_identity
 from test_linked_k1 import fixture as inventory_fixture,refresh as refresh_inventory
@@ -116,7 +118,7 @@ class ReviewBindingTests(unittest.TestCase):
         s=create(self.store,data={"filing_status":"single",KEY:[None]*(LIMIT_RECORDS+1)})
         with self.assertRaises(ReviewBindingError):preview(self.store,*args(s))
     def test_disk_reopen_and_recompute(self):
-        with tempfile.TemporaryDirectory(prefix="taxora-binding-test-",dir=Path.cwd()) as d:
+        with tempfile.TemporaryDirectory(prefix="taxora-binding-test-") as d:
             p=Path(d)/"synthetic.taxora"
             with return_store.ReturnStore.create(p,client_number="SYN-REVIEW",client_code="SYN",display_name="Synthetic",entity_type="individual") as store:
                 s=create(store);x=attach(store,*args(s))
