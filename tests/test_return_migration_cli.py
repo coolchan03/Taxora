@@ -27,7 +27,7 @@ class MigrationCliTests(unittest.TestCase):
         self.assertIn("--check-source", result.stdout)
 
     def test_explicit_synthetic_flag_is_required_before_creating_files(self):
-        with tempfile.TemporaryDirectory(prefix="migration-cli-",dir=ROOT/".artifacts") as folder:
+        with tempfile.TemporaryDirectory(prefix="migration-cli-") as folder:
             target = Path(folder)/"candidate.taxora"
             result = self.run_cli("--source",Path(folder)/"missing.taxora",
                                   "--destination",target)
@@ -35,7 +35,7 @@ class MigrationCliTests(unittest.TestCase):
             self.assertFalse(target.exists())
 
     def test_cli_creates_review_candidate_and_detects_later_source_edit(self):
-        with tempfile.TemporaryDirectory(prefix="migration-cli-",dir=ROOT/".artifacts") as folder:
+        with tempfile.TemporaryDirectory(prefix="migration-cli-") as folder:
             source = Path(folder)/"source.taxora"
             target = Path(folder)/"candidate.taxora"
             with ClientStore.create(source, client_number="SYN-CLI-1", client_code="CLI",
