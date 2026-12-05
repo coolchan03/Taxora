@@ -108,3 +108,24 @@ def part8(values):
     v = _need(values, ("50", "able_value"))
     line51 = _pct(min(v["50"], v["able_value"]), Decimal("0.06"))
     return {"51": amount(line51)}
+
+
+# Printed 2025 Form 5329 lines whose amounts go to Schedule 2 (Form 1040), line 8:
+# Part I line 4, Part II line 8, Part III line 17, Part IV line 25, Part V line 33,
+# Part VI line 41, Part VII line 49, Part VIII line 51, Part IX line 55.
+SCHEDULE2_LINE8_SOURCES = ("4", "8", "17", "25", "33", "41", "49", "51", "55")
+
+
+def schedule2_line8(computed):
+    """Total Form 5329 additional tax for Schedule 2 line 8.
+
+    `computed` is the merged output dict of the parts that were computed (for example
+    {**part1(...), **part3(...)}). A part that was not computed contributes nothing, which
+    is the only reading of an absent part: the caller decides which parts apply.
+    Line numbers do not collide across parts, so the merged dict is unambiguous.
+    """
+    total = ZERO
+    for key in SCHEDULE2_LINE8_SOURCES:
+        if key in computed:
+            total += money(computed[key])
+    return amount(total)

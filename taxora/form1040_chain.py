@@ -34,7 +34,15 @@ def _load(lines):
     return out
 
 
-def chain(lines):
+def chain(lines, schedule2=None):
+    """Form 1040 lines 9-37. When `schedule2` (a schedule2() result) is given, line 23 is
+    Schedule 2 line 21 and must not also be entered as an input."""
+    if schedule2 is not None:
+        if "23" in lines:
+            raise ChainError("Form 1040 line 23 comes from Schedule 2 line 21; do not enter it here too.")
+        if "21" not in schedule2:
+            raise ChainError("Schedule 2 result is missing line 21.")
+        lines = {**lines, "23": schedule2["21"]}
     v = _load(lines)
     line9 = v["1z"] + v["2b"] + v["3b"] + v["4b"] + v["5b"] + v["6b"] + v["7a"] + v["8"]
     line11a = line9 - v["10"]

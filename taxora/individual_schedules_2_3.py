@@ -10,6 +10,7 @@ Review-only.
 """
 from decimal import Decimal
 from taxora.money import money, amount
+from taxora.form5329 import schedule2_line8
 
 class ScheduleError(ValueError):
     pass
@@ -48,7 +49,13 @@ def _result(values, computed):
     return out
 
 
-def schedule2(lines):
+def schedule2(lines, form5329=None):
+    """Schedule 2 totals. When `form5329` (the merged Form 5329 part outputs) is given,
+    line 8 is computed from it and must not also be entered as a leaf."""
+    if form5329 is not None:
+        if "8" in lines:
+            raise ScheduleError("Schedule 2 line 8 comes from Form 5329; do not enter it here too.")
+        lines = {**lines, "8": schedule2_line8(form5329)}
     v = _values(lines, S2_LEAVES)
     s17 = ["17" + c for c in "abcdefghijklmnopqz"]
     line1z = _sum(v, ["1a", "1b", "1c", "1d", "1e", "1f", "1y"])
