@@ -1,0 +1,54 @@
+"""Adapter: Form 1040 chain (lines 9-37) fed from the reviewed regular-tax workpaper.
+
+Inputs come from three places, each already reviewed upstream:
+- income_lines: income workpaper "1040_line_candidates" (1z, 2b, 3b, 4b, 5b, 6b, 7a, 8, and the
+  Schedule 1 adjustments total on line 10);
+- regular: regular-tax workpaper (taxora/individual_regular_tax.calculate or compose), whose
+  "1040_line_candidates" give lines 12e, 13a, 13b and 16, and whose line 11a/14/15 are checked
+  against the chain result;
+- other_lines: caller-supplied lines 17, 19, 20, 25d, 26, 27a, 28, 29, 30, 31 (required, never
+  defaulted), and schedule2 (Schedule 2 result, which supplies line 23).
+
+The adapter refuses a workpaper that is not a 2025 regular-tax workpaper, a missing or extra input,
+and any disagreement between the chain and the regular-tax workpaper on 11a, 14 or 15. It does not
+recompute tax; line 16 is taken from the regular-tax workpaper.
+"""
+from taxora.form1040_chain import chain, ChainError
+from taxora.money import money
+
+REGULAR_SCHEMA = "taxora/regular-tax-workpaper/1"
+INCOME_LINES = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10")
+REGULAR_LINES = ("12e", "13a", "13b", "16")
+OTHER_LINES = ("17", "19", "20", "25d", "26", "27a", "28", "29", "30", "31")
+
+
+class WiringError(ValueError):
+    pass
+
+
+def _take(source, keys, label):
+    out = {}
+    for k in keys:
+        if k not in source:
+            raise WiringError(f"{label} line {k} is required.")
+        out[k] = source[k]
+    return out
+
+
+def chain_from_regular_tax(*, regular, income_lines, other_lines, schedule2):
+    if not isinstance(regular, dict) or regular.get("schema") != REGULAR_SCHEMA:
+        raise WiringError("Form 1040 wiring needs a 2025 regular-tax workpaper.")
+    if regular.get("tax_year") != 2025 or not regular.get("input_digests"):
+        raise WiringError("Regular-tax workpaper must be a digest-bound 2025 workpaper.")
+    if set(other_lines) - set(OTHER_LINES):
+        raise WiringError(f"Unknown Form 1040 line {sorted(set(other_lines) - set(OTHER_LINES))[0]} in other_lines.")
+    reg = regular["1040_line_candidates"]
+    lines = {}
+    lines.update(_take(income_lines, INCOME_LINES, "Income"))
+    lines.update(_take(reg, REGULAR_LINES, "Regular tax"))
+    lines.update(_take(other_lines, OTHER_LINES, "Other 1040"))
+    result = chain(lines, schedule2=schedule2)
+    for key, expected in (("11a", reg["11a"]), ("14", reg["14"]), ("15", reg["15"])):
+        if money(result[key]) != money(expected):
+            raise WiringError(f"Form 1040 line {key} differs from the regular-tax workpaper.")
+    return {"chain": result, "inputs": lines, "regular_tax_digests": dict(regular["input_digests"])}
