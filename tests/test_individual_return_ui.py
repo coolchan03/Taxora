@@ -74,3 +74,60 @@ class ScreenTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+import os
+import tempfile
+
+from taxora import storage
+
+
+SCHEDULE_C_SAMPLE = {
+    "schc_gross": "50000.00", "schc_returns": "0", "schc_cogs": "0",
+    "schc_other_exp": "10000.00", "schc_office": "0",
+}
+
+
+class ScheduleCAndDraftTests(unittest.TestCase):
+    def test_schedule_c_profit_feeds_form1040_line8(self):
+        # Schedule C line 31 = 50000 - 10000 = 40000.00 becomes Form 1040 line 8
+        entries = {**SAMPLE_1, "8": "", **SCHEDULE_C_SAMPLE}
+        entries.pop("8", None)
+        values = ui.build_values(entries)
+        self.assertEqual(values["8"], "40000.00")
+        self.assertEqual(values["9"], "143500.00")  # 1z 100000 + 2b 1000 + 3b 500 + 7a 2000 + 8 40000
+
+    def test_typed_line8_with_schedule_c_is_refused(self):
+        with self.assertRaises(ui.DraftEntryError):
+            ui.build_values({**SAMPLE_1, **SCHEDULE_C_SAMPLE})  # SAMPLE_1 has typed line 8 = 0
+
+    def test_partial_schedule_c_is_refused(self):
+        entries = {**SAMPLE_1, "schc_gross": "1000.00"}
+        entries.pop("8", None)
+        with self.assertRaises(ui.DraftEntryError):
+            ui.build_values(entries)
+
+
+class SaveAndReopenTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self._tmp.name, "sample1.taxora")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_save_then_reopen_returns_same_entries(self):
+        entries = {**SAMPLE_1, "dep_children": "1", "dep_other": "0", "1a": "", **SCHEDULE_C_SAMPLE}
+        entries.pop("8", None)
+        ui.save_entries(self.path, 2025, entries)
+        self.assertEqual(ui.open_entries(self.path, 2025), entries)
+
+    def test_second_save_increments_revision(self):
+        ui.save_entries(self.path, 2025, SAMPLE_1)
+        ui.save_entries(self.path, 2025, {**SAMPLE_1, "2b": "1500.00"})
+        with storage.ClientStore(self.path) as store:
+            self.assertEqual(store.get_draft(2025)["revision"], 2)
+
+    def test_reopen_missing_year_returns_none(self):
+        ui.save_entries(self.path, 2025, SAMPLE_1)
+        self.assertIsNone(ui.open_entries(self.path, 2024))
