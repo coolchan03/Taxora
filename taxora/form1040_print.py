@@ -107,11 +107,13 @@ ATTACHMENT_TITLES = {
     "Form 8995": ("55", "Qualified Business Income Deduction - Simplified Computation"),
     "Form 8995-A": ("55A", "Qualified Business Income Deduction"),
     "Form 1116": ("19", "Foreign Tax Credit"),
+    "Form 8863": ("50", "Education Credits (American Opportunity and Lifetime Learning Credits)"),
 }
 
 ATTACHMENT_SOURCES = {
     "Form 5329": "f5329--2025.pdf",
     "Form 1116": "f1116--2025.pdf",
+    "Form 8863": "f8863--2025.pdf",
     "Schedule EIC": "f1040sei--2025.pdf",
     "Schedule 1": "f1040s1--2025.pdf",
     "Schedule 1-A": "f1040s1a--2025.pdf",
