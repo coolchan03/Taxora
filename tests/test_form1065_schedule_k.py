@@ -49,8 +49,35 @@ class MissingAndRefusalTests(unittest.TestCase):
 
     def test_unknown_line_refused(self):
         with self.assertRaises(k.ScheduleKError):
-            k.compute_schedule_k({"14a": "1.00"})
+            k.compute_schedule_k({"22": "1.00"})
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleKRestTests(unittest.TestCase):
+    def test_captions_14_to_21_printed(self):
+        caps = dict(k.SCHEDULE_K_LINES_14_21)
+        self.assertEqual(caps["14a"], "Net earnings (loss) from self-employment")
+        self.assertEqual(caps["15c"], "Qualified rehabilitation expenditures (rental real estate) (attach Form 3468, if applicable)")
+        self.assertEqual(caps["21"], "Total foreign taxes paid or accrued")
+        self.assertEqual(len(k.SCHEDULE_K_LINES_14_21), 26)
+
+    def test_checkboxes_are_16a_and_16b(self):
+        self.assertEqual(k.CHECKBOX_KEYS, frozenset({"16a", "16b"}))
+
+    def test_incomplete_names_missing_rest_lines(self):
+        entered = {key: "0.00" for key, _ in k.SCHEDULE_K_LINES_14_21}
+        entered["16a"] = False
+        entered["16b"] = False
+        entered.pop("20c")
+        self.assertEqual(k.schedule_k_rest_incomplete(entered), ["20c"])
+
+    def test_checkbox_must_be_bool(self):
+        with self.assertRaises(k.ScheduleKError):
+            k.schedule_k_rest_incomplete({"16a": "yes"})
+
+    def test_rest_lines_refused_by_compute_only_if_unknown(self):
+        out, _, _ = k.compute_schedule_k({"14a": "5.00"})
+        self.assertEqual(out, {"3c": None, "4c": None})

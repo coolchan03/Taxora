@@ -12,7 +12,8 @@ Built here:
 - Line 4c = 4a + 4b ("Add lines 4a and 4b").
 Other lines are entered as printed. Blanks are never treated as zero.
 
-Not built: Schedule K lines 14 onward (self-employment, credits, international, AMT, items affecting basis,
+Lines 14 through 21 are in SCHEDULE_K_LINES_14_21 and checked by schedule_k_rest_incomplete (entries, not totals).
+Not built: the Analysis of Net Income block (self-employment, credits, international, AMT, items affecting basis,
 other information). Their captions are not yet checked against the PDF text; they are the next step.
 """
 from decimal import Decimal
@@ -47,7 +48,40 @@ SCHEDULE_K_LINES = (
     ("13e", "Other deductions (see instructions)"),
 )
 
-_KEYS = {k for k, _ in SCHEDULE_K_LINES}
+# Schedule K lines 14 through 21, as printed in the 2025 PDF (references/federal/irs/2025/f1065--2025.pdf).
+# Captions extracted cleanly from the PDF text; "Type:" entries are noted, not transcribed.
+SCHEDULE_K_LINES_14_21 = (
+    ("14a", "Net earnings (loss) from self-employment"),
+    ("14b", "Gross farming or fishing income"),
+    ("14c", "Gross nonfarm income"),
+    ("15a", "Low-income housing credit (section 42(j)(5))"),
+    ("15b", "Low-income housing credit (other)"),
+    ("15c", "Qualified rehabilitation expenditures (rental real estate) (attach Form 3468, if applicable)"),
+    ("15d", "Other rental real estate credits (see instructions). Type:"),
+    ("15e", "Other rental credits (see instructions). Type:"),
+    ("15f", "Other credits (see instructions). Type:"),
+    ("16a", "Attach Schedule K-2 (Form 1065), Partners' Distributive Share Items--International, and check this box "
+            "to indicate that you are reporting items of international tax relevance"),
+    ("16b", "Check this box if you qualified for an exception to filing Schedule K-2 (Form 1065)"),
+    ("17a", "Post-1986 depreciation adjustment"),
+    ("17b", "Adjusted gain or loss"),
+    ("17c", "Depletion (other than oil and gas)"),
+    ("17d", "Oil, gas, and geothermal properties--gross income"),
+    ("17e", "Oil, gas, and geothermal properties--deductions"),
+    ("17f", "Other AMT items (attach statement)"),
+    ("18a", "Tax-exempt interest income"),
+    ("18b", "Other tax-exempt income"),
+    ("18c", "Nondeductible expenses"),
+    ("19a", "Distributions of cash and marketable securities"),
+    ("19b", "Distributions of other property"),
+    ("20a", "Investment income"),
+    ("20b", "Investment expenses"),
+    ("20c", "Other items and amounts (attach statement)"),
+    ("21", "Total foreign taxes paid or accrued"),
+)
+CHECKBOX_KEYS = frozenset({"16a", "16b"})
+
+_KEYS = {k for k, _ in SCHEDULE_K_LINES} | {k for k, _ in SCHEDULE_K_LINES_14_21}
 
 
 class ScheduleKError(ValueError):
@@ -62,7 +96,7 @@ def compute_schedule_k(values, *, page1_line_23=None):
     """Return (lines, incomplete, checks). lines holds the built totals; incomplete names missing entries."""
     for k in values:
         if k not in _KEYS:
-            raise ScheduleKError(f"Schedule K line {k!r} is not a line 1 through 13e entry; refusing it.")
+            raise ScheduleKError(f"Schedule K line {k!r} is not a Schedule K entry; refusing it.")
     computed_inputs = {"3c", "4c"}
     entry_keys = [k for k, _ in SCHEDULE_K_LINES if k not in computed_inputs]
     incomplete = [k for k in entry_keys if values.get(k) is None]
@@ -76,3 +110,14 @@ def compute_schedule_k(values, *, page1_line_23=None):
         if _m(values["1"]) != _m(page1_line_23):
             checks.append(f"Schedule K line 1 is {_m(values['1'])} but page 1 line 23 is {_m(page1_line_23)}.")
     return out, incomplete, checks
+
+
+def schedule_k_rest_incomplete(values):
+    """Return the names of lines 14a through 21 that are not entered. Checkbox lines 16a and 16b take True or False."""
+    rest_keys = {k for k, _ in SCHEDULE_K_LINES_14_21}
+    for k, v in values.items():
+        if k not in rest_keys:
+            continue
+        if k in CHECKBOX_KEYS and v is not None and not isinstance(v, bool):
+            raise ScheduleKError(f"Schedule K line {k} is a checkbox; give True or False.")
+    return [k for k, _ in SCHEDULE_K_LINES_14_21 if values.get(k) is None]
