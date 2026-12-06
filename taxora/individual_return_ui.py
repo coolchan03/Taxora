@@ -9,7 +9,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from taxora import draft_print, form1040_print
+from taxora import draft_print, form1040_chain, form1040_print
 
 BANNER_LINES = (draft_print.BANNER,)
 
@@ -24,9 +24,27 @@ def collect_values(entries):
     return out
 
 
+CHAIN_OUTPUT = ("9", "11a", "14", "15", "18", "21", "22", "24", "32", "33", "34", "37")
+
+
+class DraftEntryError(ValueError):
+    pass
+
+
+def build_values(entries):
+    """Entries plus the chain-computed lines. Chain inputs must be entered (zero explicitly)."""
+    values = collect_values(entries)
+    for line in CHAIN_OUTPUT:
+        if line in values:
+            raise DraftEntryError(f"Line {line} is computed from the other lines; leave it blank.")
+    inputs = {k: v for k, v in values.items() if k in form1040_chain.INPUTS}
+    computed = form1040_chain.chain(inputs)
+    return {**values, **computed}
+
+
 def draft_text(entries):
     """Return the DRAFT print text for the entries, or raise the print module's refusal."""
-    return draft_print.render_draft(collect_values(entries))
+    return draft_print.render_draft(build_values(entries))
 
 
 class DraftScreen(ttk.Frame):
