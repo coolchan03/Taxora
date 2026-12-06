@@ -69,6 +69,7 @@ Updated by the loop after each verified change.
 ## 8. Other federal returns
 - 8.1 PARTIAL  Form 1041 (estates and trusts): page 1 lines 1-24, Schedule B lines 1-15, Schedule G line 1a/9 tax on 2025 rate schedule (taxora/form1041_chain.py, 2025 f1041 and i1041 pinned; tests in tests/test_form1041_chain.py). Refused: accumulation (Schedule J), ESBT/grantor/other entity types, capital gain and qualified dividend tax worksheets, NOL, Schedule D/I/J, AMT, credits. TODO: printable 1041 layout, user screen
 - 8.7 PARTIAL  Form 1041 page 1 lines 1-24 printed captions checked against the 2025 PDF text, with a print model that shows MISSING for blanks (taxora/form1041_page1_print.py, 5 tests). Arithmetic remains in taxora/form1041_chain.py. Lines 25 onward (payments and tax) not built
+- 8.8 PARTIAL  Form 1120-PC page 1 lines 1-20 arithmetic (4, 7, 9, 10, 14, 15a, 17, 19, 20) with printed inputs required and blanks never zero (taxora/form1120pc_page1.py, 7 tests). Not built: taxable income from Schedule A (line 1 entered), the 21% income tax on line 3a (entered), Schedules A/B/C/F/G/H/PH, Schedule M-3 for 1120-PC, and line 21 refund routing
 - 8.2 TODO  Form 990 family (exempt organizations)
 - 8.3 TODO  Forms 706 and 709 (estate and gift)
 - 8.4 TODO  Form 1040-NR
