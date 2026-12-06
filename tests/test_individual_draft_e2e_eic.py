@@ -3,9 +3,9 @@ qualifying child (age 8). Path: regular-tax workpaper -> Schedule 8812 (child ta
 refundable part) -> Form 1040 chain via the wiring adapter (line 27a is the Earned Income Credit)
 -> DRAFT print with Schedule 8812 and Schedule EIC listed. Synthetic values only.
 
-Earned Income Credit: NOT computed by this repo. The amount is a reviewed input, 4,328.00, read from
-the printed 2025 Earned Income Credit Table in i1040gi--2025.pdf: band 15,000 to 15,050, Single or
-head of household, one qualifying child (the one-child maximum for 2025).
+Earned Income Credit: computed by taxora.eic_2025.credit from the printed 2025 EIC Table and
+Worksheet A (i1040gi--2025.pdf): head of household, one qualifying child, AGI 15,000 is at the
+one-child maximum, 4,328.00. Not taken as an input.
 
 Hand arithmetic: AGI 15000.00; HOH standard deduction 23,625 (printed 2025 instructions), so
 taxable income is zero and regular tax is 0.00. Schedule 8812 refundable part = the smaller of
@@ -20,12 +20,13 @@ import unittest
 sys.path.insert(0, os.path.dirname(__file__))
 
 from taxora.draft_print import render_draft
+from taxora.eic_2025 import credit as eic_credit
 from taxora.form1040_wiring import chain_from_regular_tax
 from taxora.individual_schedules_2_3 import schedule2
 from test_individual_credits import dep, fixture as credit_fixture, calc as credit_calc
 from test_individual_regular_tax import calc as reg_calc, fixture as reg_fixture
 
-EIC_FROM_TABLE = "4328.00"
+EIC_FROM_TABLE = eic_credit(status="hoh", children=1, agi="15000", wages="15000")["credit"]
 INCOME = {"1z": "15000.00", "2b": "0.00", "3b": "0.00", "4b": "0.00", "5b": "0.00", "6b": "0.00",
           "7a": "0.00", "8": "0.00", "10": "0.00"}
 OTHER = {"17": "0.00", "20": "0.00", "25d": "0.00", "26": "0.00", "27a": EIC_FROM_TABLE,
