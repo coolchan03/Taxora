@@ -71,6 +71,7 @@ Updated by the loop after each verified change.
 - 8.7 PARTIAL  Form 1041 page 1 lines 1-24 printed captions checked against the 2025 PDF text, with a print model that shows MISSING for blanks (taxora/form1041_page1_print.py, 5 tests). Arithmetic remains in taxora/form1041_chain.py. Lines 25 onward (payments and tax) not built
 - 8.8 PARTIAL  Form 1120-PC page 1 lines 1-20 arithmetic (4, 7, 9, 10, 14, 15a, 17, 19, 20) with printed inputs required and blanks never zero (taxora/form1120pc_page1.py, 7 tests). Not built: taxable income from Schedule A (line 1 entered), the 21% income tax on line 3a (entered), Schedules A/B/C/F/G/H/PH, Schedule M-3 for 1120-PC, and line 21 refund routing
 - 8.9 PARTIAL  Form 1041 Schedule B lines 1-15: printed captions from the 2025 PDF and print model (taxora/form1041_schedule_b_print.py, 9 tests). Arithmetic is the existing schedule_b in taxora/form1041_chain.py, tested against the printed notes for lines 7, 11, 14 and 15. Not built: accumulation distributions (Schedule J), refused in the chain
+- 8.10 PARTIAL  Form 1120-PC Schedule I (Other Information; the form has no Schedule K): captions for lines 1-20 from the 2025 PDF, with 5pct and 16amt fill-ins and 7a/7b/13a/13b amounts (taxora/form1120pc_schedule_i.py, 10 tests). Print model only; no arithmetic. Not built: Schedule I line 6b/6c detail, line 13c computation, and Schedules A/B/C/F/G/H/PH, M-3 for 1120-PC
 - 8.2 TODO  Form 990 family (exempt organizations)
 - 8.3 TODO  Forms 706 and 709 (estate and gift)
 - 8.4 TODO  Form 1040-NR
