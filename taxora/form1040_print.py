@@ -102,6 +102,7 @@ ATTACHMENT_TITLES = {
     "Schedule 8812": ("47", "Credits for Qualifying Children and Other Dependents"),
     "Form 6251": ("32", "Alternative Minimum Tax - Individuals"),
     "Form 5329": ("29", "Additional Taxes on Qualified Plans (Including IRAs) and Other Tax-Favored Accounts"),
+    "Schedule EIC": ("43", "Earned Income Credit"),
     "Form 8960": ("72", "Net Investment Income Tax - Individuals, Estates, and Trusts"),
     "Form 8995": ("55", "Qualified Business Income Deduction - Simplified Computation"),
     "Form 8995-A": ("55A", "Qualified Business Income Deduction"),
@@ -109,6 +110,7 @@ ATTACHMENT_TITLES = {
 
 ATTACHMENT_SOURCES = {
     "Form 5329": "f5329--2025.pdf",
+    "Schedule EIC": "f1040sei--2025.pdf",
     "Schedule 1": "f1040s1--2025.pdf",
     "Schedule 1-A": "f1040s1a--2025.pdf",
     "Schedule 2": "f1040s2--2025.pdf",
