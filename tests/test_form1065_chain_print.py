@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.form1065_chain_print import render_page1, render_k1
+from taxora.diagnostics import DiagnosticError
 
 
 class Form1065ChainPrintTests(unittest.TestCase):
@@ -23,8 +24,10 @@ class Form1065ChainPrintTests(unittest.TestCase):
         self.assertIn("208000.00", text)
 
     def test_missing_chain_line_is_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             render_page1({}, fileable=True)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1065")
+        self.assertEqual(ctx.exception.diagnostic.line, "page 1")
 
     def test_k1_amounts_render_as_reviewed_draft(self):
         text = render_k1({"1": "100.00", "4a": "25.00"}, partner_name="Synthetic Partner", fileable=False)

@@ -2,6 +2,8 @@
 
 from .form1065_print import build_page_print, build_k1_print, render_text
 from .form1065_schedules import K1_BOX_CAPTIONS
+from .form1065_print import Form1065PrintError
+from taxora.diagnostics import make
 
 
 LINE_ORDER = ("1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
@@ -35,9 +37,16 @@ CAPTIONS = {
 
 def render_page1(lines, *, fileable=False):
     if not isinstance(lines, dict) or set(lines) != set(LINE_ORDER):
-        raise ValueError("Form 1065 page 1 chain output must contain every printable line exactly once.")
-    normalized = {key: f"{value:.2f}" if value is not None else None
-                  for key, value in lines.items()}
+        raise Form1065PrintError(make("blocker", "Form 1065", "page 1",
+                                      "Form 1065 page 1 chain output must contain every printable line exactly once.",
+                                      "Recalculate the reviewed Form 1065 page one before printing."))
+    try:
+        normalized = {key: f"{value:.2f}" if value is not None else None
+                      for key, value in lines.items()}
+    except (TypeError, ValueError) as exc:
+        raise Form1065PrintError(make("blocker", "Form 1065", "page 1",
+                                      f"Form 1065 page 1 contains an invalid amount: {exc}",
+                                      "Recalculate the reviewed Form 1065 page one before printing.")) from exc
     model = build_page_print("Form 1065 page 1", LINE_ORDER, normalized, CAPTIONS)
     text = render_text(model)
     if not fileable:
@@ -48,7 +57,9 @@ def render_page1(lines, *, fileable=False):
 def render_k1(amounts, *, partner_name, fileable=False):
     """Render reviewed plain-amount Schedule K-1 rows with verified captions."""
     if not isinstance(partner_name, str) or not partner_name.strip():
-        raise ValueError("Schedule K-1 partner name is required.")
+        raise Form1065PrintError(make("blocker", "Form 1065", "Schedule K-1",
+                                      "Schedule K-1 partner name is required.",
+                                      "Provide the reviewed partner name before printing Schedule K-1."))
     model = build_k1_print(tuple(K1_BOX_CAPTIONS), amounts, K1_BOX_CAPTIONS)
     text = render_text(model)
     header = f"Schedule K-1 (Form 1065) - {partner_name.strip()}\n"
