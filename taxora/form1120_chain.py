@@ -26,7 +26,7 @@ def _req(name, value):
 
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
-            nol_deduction, special_deductions, **amounts) -> dict:
+            nol_deduction, special_deductions, credits="0.00", other_taxes="0.00", **amounts) -> dict:
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
     cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
@@ -48,7 +48,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
                          "(Instructions for Form 1120, 2025).")
     l29c = nol + special
     l30 = l28 - l29c
-    l31 = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
+    l31 = schedule_j(taxable_income=f"{l30:.2f}", credits=credits, other_taxes=other_taxes)["12"]
     l35 = max(l31 - paid, Decimal("0.00"))
     l36 = max(paid - l31, Decimal("0.00"))
     return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,

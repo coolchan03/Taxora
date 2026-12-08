@@ -84,6 +84,10 @@ class Form1120NolLimitAndScheduleJTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compute(**dict(BASE, special_deductions="10000.00", nol_deduction="310400.01"))
 
+    def test_page_one_line31_includes_reviewed_schedule_j_items(self):
+        r = compute(**dict(BASE, credits="100.00", other_taxes="25.00"))
+        self.assertEqual(r["31"], Decimal("83505.00"))
+
 
 class ScheduleJTests(unittest.TestCase):
     def test_income_tax_is_21_percent_of_page1_line30(self):
