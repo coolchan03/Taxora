@@ -1,5 +1,9 @@
 # Taxora release notes (item 16.3)
 
+> Superseded historical snapshot. For current implementation status, D: drive paths,
+> encrypted launch mode, and the verified test count, use the repository-root
+> [RELEASE_NOTES.md](../RELEASE_NOTES.md) and [COMPLETION_CHECKLIST.md](../COMPLETION_CHECKLIST.md).
+
 Status of this document: snapshot written while other sessions were still building in the shared folder `P:\AI Projects\Taxora-Workspaces\claude-cycle13`. It reflects the state of `COMPLETION_CHECKLIST.md` and `PROGRESS.md` at the time it was written. It is not a release declaration. Items 16.1 (Windows desktop startup test) and 16.2 (installer with version number) are TODO, so no installable release exists.
 
 Scope limits stated in the source files:
