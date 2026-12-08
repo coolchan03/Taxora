@@ -76,6 +76,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Schedule C business profit or loss.")
     actions.add_argument("--schedule-e", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Schedule E rental and pass-through totals.")
+    actions.add_argument("--schedule-se", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Schedule SE self-employment tax.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -464,6 +466,13 @@ def main(argv=None):
             else:
                 raise ValueError("Schedule E mode must be part1 or total.")
             print(json.dumps(result, indent=2))
+            return 0
+        if args.schedule_se is not None:
+            from .schedule_se import schedule_se
+            data = _json_file(args.schedule_se)
+            if not isinstance(data, dict):
+                raise ValueError("Schedule SE input must be a JSON object.")
+            print(json.dumps(schedule_se(**data), indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
