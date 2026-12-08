@@ -180,6 +180,12 @@ def main(argv=None):
     parser.add_argument("--company-id", help="Expected stable Aera company ID for a review proposal.")
     args = parser.parse_args(argv)
     try:
+        if args.encrypted:
+            non_launch_options = {"encrypted", "workspace", "demo", "year", "form",
+                                  "jurisdiction", "item_type"}
+            if any(value not in (None, False) for name, value in vars(args).items()
+                   if name not in non_launch_options):
+                raise ValueError("--encrypted is only valid when launching the desktop workspace.")
         if args.list_reviewed_returns:
             from .reviewed_return_binding import inspect_file
             if args.return_db is None or any(v is not None for v in (args.return_id,args.expected_revision,args.snapshot_digest,args.review_digest)):

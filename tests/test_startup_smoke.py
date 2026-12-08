@@ -61,6 +61,10 @@ class DesktopEntryImportTests(unittest.TestCase):
         result = subprocess.run([sys.executable, "-m", "taxora", "--help"],
                                 cwd=REPO, capture_output=True, text=True, check=True)
         self.assertIn("--encrypted", result.stdout)
+        rejected = subprocess.run([sys.executable, "-m", "taxora", "--encrypted", "--coverage"],
+                                  cwd=REPO, capture_output=True, text=True)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("only valid when launching", rejected.stderr)
 
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
