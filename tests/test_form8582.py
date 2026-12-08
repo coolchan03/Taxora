@@ -1,5 +1,6 @@
 import unittest
 from taxora.form8582 import form8582, Form8582Error
+from taxora.diagnostics import DiagnosticError
 
 def run(**kw):
     d=dict(filing_status="single",magi="100000.00",rental_income="0.00",rental_loss="0.00",rental_prior="0.00",
@@ -34,8 +35,10 @@ class Form8582Tests(unittest.TestCase):
             run(filing_status="mfs",lived_with_spouse=True)
 
     def test_crd_not_supported_refused(self):
-        with self.assertRaises(Form8582Error):
+        with self.assertRaises(DiagnosticError) as cm:
             run(crd="100.00")
+        self.assertEqual(cm.exception.diagnostic.form, "Form 8582")
+        self.assertEqual(cm.exception.diagnostic.line, "3")
 
 if __name__=="__main__":
     unittest.main()

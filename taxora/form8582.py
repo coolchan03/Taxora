@@ -8,17 +8,27 @@ year CRD (line 3), and the Part VI to VIII per-activity allocation. Review-only.
 """
 from decimal import Decimal
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 
 class Form8582Error(ValueError):
     pass
 
 
+class Form8582DiagnosticError(DiagnosticError):
+    """Backward-compatible structured refusal for unsupported Form 8582 paths."""
+
+
+def _refused(line, message, fix):
+    raise Form8582DiagnosticError(make("blocker", "Form 8582", line, message, fix))
+
+
 def form8582(*, filing_status, magi, rental_income, rental_loss, rental_prior,
              other_income, other_loss, other_prior, lived_with_spouse=False, crd=None,
              prior_crd="0.00") -> dict:
     if crd not in (None, "0", "0.00"):
-        raise Form8582Error("Credit carryover (CRD) on line 3 is not built.")
+        _refused("3", "Credit carryover (CRD) on line 3 is not built in the allocation path.",
+                 "Review and allocate prior-year CRD before entering Form 8582 line 3.")
     if filing_status == "mfs":
         raise Form8582Error("MFS special-allowance rules (lived apart, line 5 and line 8) are not built.")
     if filing_status not in ("single", "mfj", "mfs", "hoh", "qss"):
