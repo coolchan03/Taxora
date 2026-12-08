@@ -15,6 +15,17 @@ class StateRegistryTests(unittest.TestCase):
         self.assertTrue(info["reason"])
         self.assertIn("no reviewed",info["reason"].lower())
 
+    def test_reviewed_2025_packages_are_reported_supported(self):
+        for code in ("TX", "MS", "LA"):
+            with self.subTest(code=code):
+                info = jurisdiction_status(code, year=2025)
+                self.assertEqual(info["status"], "pinned_2025")
+                self.assertTrue(info["sources"])
+
+    def test_reviewed_states_remain_unsupported_without_a_pinned_year(self):
+        for year in (2024, 2026):
+            self.assertEqual(jurisdiction_status("LA", year=year)["status"], "unsupported")
+
     def test_unknown_code_refused(self):
         with self.assertRaises(StateRegistryError):
             jurisdiction_status("ZZ")

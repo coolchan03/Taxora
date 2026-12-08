@@ -379,6 +379,8 @@ Extended Form 4797 coverage through Part IV lines 33-35 for Section 179 and Sect
 
 Hardened Form 4562 Part V Section A routing so depreciation and Section 179 amounts reject malformed or negative values with line-specific diagnostics; focused and full regression tests pass.
 
+Integrated reviewed 2025 TX, MS and LA workpaper packages into a year-aware state registry. Calls without an explicit year retain the conservative unsupported status; 2025 returns expose pinned sources, while other years and jurisdictions remain unsupported.
+
 Extended password-only workflows through encrypted backup and restore APIs. Password backups carry the source KDF salt in an authenticated backup wrapper, and wrong-password failures are normalized at the encrypted-storage boundary.
 
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.
