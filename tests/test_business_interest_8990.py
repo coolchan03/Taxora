@@ -58,5 +58,13 @@ class Form8990Tests(unittest.TestCase):
         with self.assertRaises(Form8990Error):
             run(adjustments={"7":"-1.00"})
 
+    def test_negative_interest_carries_form_diagnostic(self):
+        from taxora.diagnostics import DiagnosticError
+        with self.assertRaises(DiagnosticError) as cm:
+            run(current_bie="-1.00")
+        self.assertEqual(cm.exception.diagnostic.form, "Form 8990")
+        self.assertEqual(cm.exception.diagnostic.line, "7")
+        self.assertTrue(cm.exception.diagnostic.fix)
+
 if __name__=="__main__":
     unittest.main()

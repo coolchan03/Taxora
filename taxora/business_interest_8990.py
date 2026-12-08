@@ -12,12 +12,18 @@ Review-only.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 SMALL_BUSINESS_LIMIT = Decimal("31000000")
 APPLICABLE_PERCENTAGE = Decimal("0.30")
 
 
 class Form8990Error(ValueError):
+    pass
+
+
+class Form8990DiagnosticError(DiagnosticError):
+    """Backward-compatible structured refusal for a Form 8990 input."""
     pass
 
 
@@ -39,7 +45,10 @@ def form8990(*, current_bie, carryforward, taxable_income, avg_gross_receipts, b
     cf = money(carryforward)
     fp = money(floor_plan)
     if min(bie, cf, fp) < 0:
-        raise Form8990Error("Interest amounts cannot be negative.")
+        raise Form8990DiagnosticError(make(
+            "blocker", "Form 8990", "7",
+            "Business interest, carryforward and floor-plan interest inputs cannot be negative.",
+            "Enter nonnegative reviewed amounts for the Form 8990 interest lines."))
     line5 = bie + cf + Decimal("0") + fp
     line6 = money(taxable_income)                              # tentative taxable income
     line16 = sum((money(adjustments.get(k, "0")) for k in ADDITION_LINES), Decimal("0"))
