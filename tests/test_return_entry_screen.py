@@ -2,7 +2,8 @@ import unittest
 from types import SimpleNamespace
 
 from taxora.return_entry_screen import (EntryField, EntrySection, build_entry_screen,
-                                        package_entry_sections, personal_return_sections)
+                                        form1120s_sections, package_entry_sections,
+                                        personal_return_sections)
 from taxora.rules import package_1120h
 
 
@@ -66,6 +67,13 @@ class ReturnEntryScreenTests(unittest.TestCase):
         ))
         with self.assertRaises(ValueError):
             package_entry_sections(package)
+
+    def test_form1120s_adapter_reuses_verified_line_captions(self):
+        section = form1120s_sections()[0]
+        gross = next(field for field in section.fields if field.name == "gross_receipts")
+        penalty = next(field for field in section.fields if field.name == "estimated_penalty")
+        self.assertEqual((gross.form, gross.line), ("Form 1120-S", "1a"))
+        self.assertEqual((penalty.form, penalty.line), ("Form 1120-S", "25"))
 
 
 if __name__ == "__main__":

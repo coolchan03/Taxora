@@ -165,13 +165,43 @@ def package_entry_sections(package, *, section_key="return", section_title=None)
         choices = tuple(getattr(spec, "choices", ()) or ())
         if not isinstance(name, str) or not name.strip() or not isinstance(label, str) or not label.strip():
             raise ValueError("Package inputs require non-empty names and captions.")
-        match = re.match(r"^\s*([0-9]+(?:[a-z])?)\b", label, re.IGNORECASE)
+        match = re.match(r"^\s*(?:line\s+)?([0-9]+(?:[a-z])?)\b", label, re.IGNORECASE)
         if match is None:
             raise ValueError(f"Package input {name!r} has no verified printed line.")
         line = match.group(1)
         fields.append(EntryField(
-            name=name, caption=re.sub(r"^\s*[0-9]+(?:[a-z])?\s+", "", label, count=1,
+            name=name, caption=re.sub(r"^\s*(?:line\s+)?[0-9]+(?:[a-z])?\s+", "", label, count=1,
                                       flags=re.IGNORECASE) or label.strip(),
             form=f"Form {package.form}", line=line, kind=kind,
             choices=choices, allow_negative=bool(getattr(spec, "allow_negative", False))))
     return (EntrySection(section_key, section_title or f"{package.form} inputs", tuple(fields)),)
+
+
+def line_entry_sections(form, field_specs, *, section_key="return", section_title=None):
+    """Build an entry section from verified ``(name, caption[, signed])`` rows."""
+    if not isinstance(form, str) or not form.strip():
+        raise ValueError("A verified form identifier is required.")
+    fields = []
+    for row in field_specs:
+        if not isinstance(row, tuple) or len(row) not in (2, 3):
+            raise ValueError("Verified line fields need a name, caption, and optional sign flag.")
+        name, label = row[:2]
+        if not isinstance(name, str) or not name.strip() or not isinstance(label, str) or not label.strip():
+            raise ValueError("Verified line fields need non-empty names and captions.")
+        match = re.match(r"^\s*(?:line\s+)?([0-9]+(?:[a-z])?)\b", label, re.IGNORECASE)
+        if match is None:
+            raise ValueError(f"Line field {name!r} has no verified printed line.")
+        caption = re.sub(r"^\s*(?:line\s+)?[0-9]+(?:[a-z])?\s+", "", label,
+                         count=1, flags=re.IGNORECASE) or label.strip()
+        fields.append(EntryField(name, caption, form, match.group(1),
+                                 allow_negative=(len(row) == 3 and row[2] is True)))
+    return (EntrySection(section_key, section_title or f"{form} inputs", tuple(fields)),)
+
+
+def form1120s_sections():
+    """Adapt the verified Form 1120-S page-1 input rows."""
+    from .form1120s_chain import DEDUCTION_FIELDS, INCOME_FIELDS, PAYMENT_FIELDS, REFUSED_TAX_FIELDS
+    rows = list(INCOME_FIELDS + DEDUCTION_FIELDS + PAYMENT_FIELDS + REFUSED_TAX_FIELDS)
+    rows.append(("estimated_penalty", "line 25 estimated tax penalty"))
+    return line_entry_sections("Form 1120-S", tuple(rows),
+                               section_key="form1120s", section_title="Form 1120-S page 1")
