@@ -2,6 +2,7 @@
 import unittest
 
 from taxora.form1040_chain import chain, ChainError
+from taxora.diagnostics import DiagnosticError
 
 
 class ChainTests(unittest.TestCase):
@@ -66,6 +67,12 @@ class ChainTests(unittest.TestCase):
     def test_unknown_line_refused(self):
         with self.assertRaises(ChainError):
             chain(self.base(**{"99": "1.00"}))
+
+    def test_refusal_has_form_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            chain(self.base(**{"2b": "bad"}))
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1040")
+        self.assertEqual(ctx.exception.diagnostic.line, "2b")
 
 
 if __name__ == "__main__":

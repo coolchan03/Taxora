@@ -10,8 +10,9 @@ Review-only; nothing is filed or written.
 from decimal import Decimal
 
 from taxora.money import money, amount
+from taxora.diagnostics import DiagnosticError, make
 
-class ChainError(ValueError):
+class ChainError(DiagnosticError):
     pass
 
 INPUTS = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a", "13b", "16",
@@ -19,18 +20,30 @@ INPUTS = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a", "13
 ZERO = Decimal("0")
 
 
+def _refused(line, message, fix):
+    raise ChainError(make("blocker", "Form 1040", line, message, fix))
+
+
 def _load(lines):
     out = {}
     for key in INPUTS:
         if key not in lines:
-            raise ChainError(f"Form 1040 line input {key} is required; enter zero explicitly.")
-        value = money(lines[key])
+            _refused(key, f"Form 1040 line input {key} is required; enter zero explicitly.",
+                     f"Enter a reviewed amount for Form 1040 line {key}, including zero when applicable.")
+        try:
+            value = money(lines[key])
+        except (TypeError, ValueError):
+            _refused(key, f"Form 1040 line {key} must be a valid money amount.",
+                     f"Enter a valid reviewed amount for Form 1040 line {key}.")
         if value < 0:
-            raise ChainError(f"Form 1040 line {key} cannot be negative.")
+            _refused(key, f"Form 1040 line {key} cannot be negative.",
+                     f"Enter zero or a positive reviewed amount for Form 1040 line {key}.")
         out[key] = value
     extra = set(lines) - set(INPUTS)
     if extra:
-        raise ChainError(f"Unknown Form 1040 line input {sorted(extra)[0]}.")
+        line = sorted(extra)[0]
+        _refused(line, f"Unknown Form 1040 line input {line}.",
+                 "Use only the verified Form 1040 chain input lines.")
     return out
 
 
@@ -39,9 +52,11 @@ def chain(lines, schedule2=None):
     Schedule 2 line 21 and must not also be entered as an input."""
     if schedule2 is not None:
         if "23" in lines:
-            raise ChainError("Form 1040 line 23 comes from Schedule 2 line 21; do not enter it here too.")
+            _refused("23", "Form 1040 line 23 comes from Schedule 2 line 21; do not enter it here too.",
+                     "Remove line 23 from the direct inputs and provide the reviewed Schedule 2 result.")
         if "21" not in schedule2:
-            raise ChainError("Schedule 2 result is missing line 21.")
+            _refused("Schedule 2 line 21", "Schedule 2 result is missing line 21.",
+                     "Complete Schedule 2 line 21 before calculating Form 1040.")
         lines = {**lines, "23": schedule2["21"]}
     v = _load(lines)
     line9 = v["1z"] + v["2b"] + v["3b"] + v["4b"] + v["5b"] + v["6b"] + v["7a"] + v["8"]
