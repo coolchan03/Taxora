@@ -20,6 +20,7 @@ import webbrowser
 from ..rules import calculate, package_1120h
 from ..return_entry_screen import verified_sections
 from ..print_preview import PrintLine, PrintModel, print_model, render_preview
+from ..package_assembly import assemble_package
 from ..storage import ClientStore, VersionConflict
 from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, worksheet_rows
 from ..ui_theme import apply_theme
@@ -76,6 +77,18 @@ def _preview_model(result, form):
 
 def _preview_is_current(rendered_token, current_token):
     return rendered_token is not None and rendered_token == current_token
+
+
+def _draft_package_model(result):
+    """Translate a current calculation result into the draft package envelope."""
+    if not isinstance(result, dict) or not isinstance(result.get("lines"), dict):
+        raise ValueError("A current calculation is required before assembling a draft package.")
+    pages = [{"kind": "return", "page": 1, "lines": result["lines"]}]
+    diagnostics = result.get("diagnostics", ())
+    if isinstance(diagnostics, list):
+        pages.extend({"kind": "diagnostic", "page": index + 2, "diagnostic": diagnostic}
+                      for index, diagnostic in enumerate(diagnostics))
+    return {"pages": pages, "attachments": []}
 
 
 def _calculation_record(year, form, data):
@@ -396,6 +409,22 @@ class TaxoraApp:
             return
         self._show_detail("Draft print created", f"Preview written to:\n{target}")
 
+    def assemble_draft_package(self):
+        """Assemble and display the non-fileable draft package envelope."""
+        context = self.session.context
+        try:
+            if context is None:
+                raise ValueError("Open a return before assembling a draft package.")
+            if not _preview_is_current(self._rendered_token, self.session.calculation_token):
+                raise ValueError("The worksheet changed; wait for recalculation before assembling.")
+            package = assemble_package(form=context.form, tax_year=context.tax_year,
+                                       model=_draft_package_model(self._result), fileable=False)
+        except (ValueError, TypeError) as exc:
+            self._show_detail("Package unavailable", str(exc))
+            return
+        self._show_detail("Draft package assembled",
+                          json.dumps(package, indent=2, default=str))
+
     def _build(self):
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(2, weight=1)
@@ -417,17 +446,19 @@ class TaxoraApp:
             row=0, column=5, sticky="w", padx=(8, 0))
         ttk.Button(self.toolbar, text="Print", command=self.print_current).grid(
             row=0, column=6, sticky="w", padx=(6, 0))
+        ttk.Button(self.toolbar, text="Draft package", command=self.assemble_draft_package).grid(
+            row=0, column=7, sticky="w", padx=(6, 0))
         ttk.Label(self.toolbar, text="Theme", style="Muted.TLabel").grid(
-            row=0, column=7, padx=(8, 5))
+            row=0, column=8, padx=(8, 5))
         theme = ttk.Combobox(self.toolbar, textvariable=self.theme_name, width=7,
                              values=("Light", "Dark"), state="readonly")
-        theme.grid(row=0, column=8)
+        theme.grid(row=0, column=9)
         theme.bind("<<ComboboxSelected>>", lambda event: self.set_theme())
         ttk.Label(self.toolbar, text="Accent", style="Muted.TLabel").grid(
-            row=0, column=9, padx=(12, 5))
+            row=0, column=10, padx=(12, 5))
         accent = ttk.Combobox(self.toolbar, textvariable=self.accent_name, width=7,
                               values=("Green", "Blue"), state="readonly")
-        accent.grid(row=0, column=10)
+        accent.grid(row=0, column=11)
         accent.bind("<<ComboboxSelected>>", lambda event: self.set_theme())
         ttk.Separator(self.root).grid(row=1, column=0, sticky="ew")
         self.workspace_panes = ttk.Panedwindow(self.root, orient="horizontal")
