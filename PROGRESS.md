@@ -350,3 +350,7 @@ Added UNFINISHED_WORK.md to make the incomplete, parallel, non-production status
 ## 2026-12-08 - Windows integrity and Form 8949 draft output
 
 Made reviewed JSON digest checks portable across Windows CRLF checkouts by hashing canonical LF bytes; added repository LF attributes for tracked JSON. Updated the migrated client/database drive guard from the historical P: path to the current D: path and ensured fresh-checkout artifact tests run. Added reviewed-row Form 8949 draft rendering with box totals and Schedule D 7/15/16 reconciliation, integrated into the Form 1040 draft package. Full suite: 2,114 tests passed, 4 skipped.
+
+## 2026-12-08 - Form 1041 draft output
+
+Added a strict draft renderer for the reviewed 2025 Form 1041 page 1 and Schedule B outputs, with missing-line and incomplete-schedule refusals. Focused Form 1041 tests pass; full-suite verification follows before push.

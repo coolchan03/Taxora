@@ -1,0 +1,27 @@
+import unittest
+from decimal import Decimal
+
+from taxora import form1041_print as p
+
+
+class Form1041PrintTests(unittest.TestCase):
+    def test_render_prints_page_one_and_schedule_b_lines(self):
+        result = {"9": Decimal("1000.00"), "16": Decimal("100.00"), "17": Decimal("900.00"),
+                  "18": Decimal("0.00"), "19": Decimal("0.00"), "20": Decimal("0.00"),
+                  "21": Decimal("100.00"), "22": Decimal("100.00"), "23": Decimal("800.00"),
+                  "24": Decimal("80.00"), "schedule_b": {"1": Decimal("900.00"), "6": Decimal("0.00"),
+                  "7": Decimal("900.00"), "11": Decimal("0.00"), "13": Decimal("0.00"),
+                  "14": Decimal("900.00"), "15": Decimal("0.00")}}
+        text = p.render(result, entity_type="other_trust", fileable=False)
+        self.assertIn("DRAFT - NOT FOR FILING", text)
+        self.assertIn("Form 1041 (2025)", text)
+        self.assertIn("Schedule B", text)
+        self.assertIn("800.00", text)
+
+    def test_missing_required_output_is_refused(self):
+        with self.assertRaises(p.Form1041PrintError):
+            p.render({}, entity_type="other_trust")
+
+
+if __name__ == "__main__":
+    unittest.main()
