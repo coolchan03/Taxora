@@ -72,4 +72,4 @@ class PartnershipIntegrationTests(unittest.TestCase):
             self.assertEqual(coverage(2025,"US-TX",name,item_type=typ)["calculation"],"unsupported")
         self.assertEqual(coverage(2025,"US","1065")["calculation"],"unsupported")
         self.assertEqual(coverage(2025,"US","Schedule-K-1",item_type="schedule")["calculation"],"unsupported")
-        self.assertEqual(sum(x["calculation"]=="partial" for x in registry()["entries"]),58)
+        self.assertEqual(sum(x["calculation"]=="partial" for x in registry()["entries"]),59)

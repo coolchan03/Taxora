@@ -26,7 +26,7 @@ from .partnership_workpapers import ALLOCATION_VERSION as PARTNERSHIP_ALLOCATION
 from ._corporate_nodes.corporate_settlement import VERSION as CORPORATE_SETTLEMENT_VERSION
 
 FEDERAL_FORMS = ("1040", "1040-NR", "1065", "1120-S", "1120", "1120-H",
-                 "1041", "990", "990-EZ", "990-PF", "990-T", "706", "709")
+                 "1041", "990", "990-EZ", "990-PF", "990-T", "990-N", "706", "709")
 STATES = ("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA "
           "MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY").split()
 SUPPORTING_FORMS = ("Schedule-L", "Schedule-M-1", "Schedule-M-2", "Schedule-M-3",
@@ -46,6 +46,7 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2025, "US", "1120-H", "form"): "2025.US.1120-H.0.1.0",
         (2025, "US", "1040-NR", "form"): "2025.US.1040-NR.0.1.0",
         (2025, "US", "1041", "form"): "2025.US.1041.0.1.0",
+        (2025, "US", "990-N", "form"): "2025.US.990-N.0.1.0",
         (2025, "US", "Schedule-SE", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "8959", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "employment-tax", "worksheet"): EMPLOYMENT_TAX_VERSION,
