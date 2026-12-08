@@ -167,6 +167,29 @@ def _refused(error, line, message, fix):
     raise error(make("blocker", "Form 1040", line, message, fix))
 
 
+def _validate_reconciliations(values):
+    checks = (
+        ("1z", ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 1z does not reconcile to lines 1a through 1h."),
+        ("9", ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 9 does not reconcile to the reported income lines."),
+    )
+    for target, components, calculate, message in checks:
+        if target not in values or any(line not in values for line in components):
+            continue
+        try:
+            amounts = [money(values[line]) for line in components]
+            expected = calculate(amounts)
+            actual = money(values[target])
+        except (TypeError, ValueError):
+            continue
+        if actual != expected:
+            _refused(MissingAmountError, target, message,
+                     "Reconcile the supplied Form 1040 component lines before printing.")
+
+
 def _sequence_key(name):
     seq = ATTACHMENT_TITLES[name][0]
     return (int(seq.rstrip("A")), seq.endswith("A"))
@@ -179,11 +202,15 @@ def render_lines(values, captions=LINE_CAPTIONS):
     Only supplied lines are printed; no line is filled in.
     """
     table = dict(captions)
+    if not isinstance(values, dict):
+        _refused(MissingAmountError, "values", "Form 1040 print values must be a mapping.",
+                 "Provide reviewed Form 1040 line amounts before printing.")
     for line in values:
         if line not in dict(LINE_CAPTIONS):
             _refused(UnknownLineError, line, f"Line {line!r} has no printed Form 1040 caption.",
                      "Use a line from the verified 2025 Form 1040 caption table.")
     rows = []
+    _validate_reconciliations(values)
     for line, _ in LINE_CAPTIONS:
         if line not in values:
             continue

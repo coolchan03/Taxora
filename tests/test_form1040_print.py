@@ -53,6 +53,20 @@ class RenderLinesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.render_lines({"8": "1.234"})
 
+    def test_line_1z_reconciles_when_all_components_are_present(self):
+        values = {line: "0.00" for line in ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h")}
+        values.update({"1z": "1.00"})
+        with self.assertRaises(DiagnosticError) as ctx:
+            p.render_lines(values)
+        self.assertEqual(ctx.exception.diagnostic.line, "1z")
+
+    def test_line_9_reconciles_when_all_components_are_present(self):
+        values = {line: "0.00" for line in ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8")}
+        values["9"] = "1.00"
+        with self.assertRaises(DiagnosticError) as ctx:
+            p.render_lines(values)
+        self.assertEqual(ctx.exception.diagnostic.line, "9")
+
 
 class AttachmentTests(unittest.TestCase):
     def test_no_nonzero_trigger_means_no_attachments(self):
