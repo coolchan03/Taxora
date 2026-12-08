@@ -13,6 +13,7 @@ from taxora.form1120s_schedules import (
     m2_roll_forward_columns,
     tie_schedule_l_1120s,
 )
+from taxora.diagnostics import DiagnosticError
 
 
 class ScheduleKLine18Tests(unittest.TestCase):
@@ -24,16 +25,17 @@ class ScheduleKLine18Tests(unittest.TestCase):
         self.assertEqual(k_line18(items), Decimal("97950.00"))
 
     def test_missing_printed_line_is_refused_not_zeroed(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             k_line18({"1": "10.00"})
 
     def test_invalid_amount_is_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             k_line18({"1": "abc"})
 
     def test_unknown_key_is_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             k_line18({"99": "1.00"})
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1120-S")
 
 
 class ScheduleM1Tests(unittest.TestCase):
@@ -88,7 +90,7 @@ class ScheduleM2Tests(unittest.TestCase):
         self.assertEqual(result["a"], Decimal("120.00"))
 
     def test_m2_columns_require_all_four_printed_columns(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             m2_roll_forward_columns({"a": dict(beginning="0", ordinary_income="0",
                                                 other_additions="0", loss="0",
                                                 other_reductions="0", distributions="0")})

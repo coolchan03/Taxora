@@ -12,7 +12,7 @@ Exact Decimal money. Every printed input is required; a missing amount is refuse
 from decimal import Decimal
 
 from taxora.balance_check import check_balance_sheet
-from taxora.diagnostics import make
+from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
 
 ZERO = Decimal("0.00")
@@ -26,20 +26,31 @@ K_SUBTRACT_LINES = ("11", "12a", "12b", "12c", "12d", "12e", "16f")
 K_ALL_LINES = K_ADD_LINES + K_SUBTRACT_LINES
 
 
+class Form1120SScheduleError(DiagnosticError, ValueError):
+    """Backward-compatible structured refusal for invalid S-corporation schedules."""
+
+
+def _refused(line, message, fix):
+    raise Form1120SScheduleError(make("blocker", "Form 1120-S", line, message, fix))
+
+
 def _req(form, label, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing {form} input: {label}.")
+        _refused(label, f"Missing {form} input: {label}.", f"Enter the reviewed amount for {label}.")
     try:
         return money(value)
     except ValueError as exc:
-        raise ValueError(f"Invalid amount for {form} {label}: {exc}") from None
+        _refused(label, f"Invalid amount for {form} {label}: {exc}",
+                 f"Enter a valid reviewed dollar amount for {label}.")
 
 
 def k_line18(items: dict) -> Decimal:
     """Schedule K line 18 from the printed lines. Every printed line must be supplied."""
     unknown = [k for k in items if k not in K_ALL_LINES]
     if unknown:
-        raise ValueError(f"Schedule K line {unknown[0]!r} is not a printed line; refusing.")
+        _refused(f"Schedule K line {unknown[0]}",
+                 f"Schedule K line {unknown[0]!r} is not a printed line; refusing.",
+                 "Use only the reviewed printed Schedule K lines.")
     total = ZERO
     for key in K_ADD_LINES:
         total += _req(FORM_K, f"line {key}", items.get(key))
@@ -93,13 +104,15 @@ def m2_roll_forward_columns(columns: dict) -> dict:
     """Compute Schedule M-2 ending line 8 for all four printed columns."""
     expected = {"a", "b", "c", "d"}
     if not isinstance(columns, dict) or set(columns) != expected:
-        raise ValueError("Schedule M-2 requires columns a, b, c and d.")
+        _refused("Schedule M-2", "Schedule M-2 requires columns a, b, c and d.",
+                 "Provide all four printed Schedule M-2 columns: a, b, c, and d.")
     result = {}
     required = {"beginning", "ordinary_income", "other_additions", "loss",
                 "other_reductions", "distributions"}
     for column, values in columns.items():
         if not isinstance(values, dict) or set(values) != required:
-            raise ValueError(f"Schedule M-2 column {column} is incomplete.")
+            _refused(f"Schedule M-2 column {column}", f"Schedule M-2 column {column} is incomplete.",
+                     "Provide every required amount in each Schedule M-2 column.")
         result[column] = m2_roll_forward(**values)
     return result
 
