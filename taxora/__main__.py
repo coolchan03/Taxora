@@ -385,7 +385,9 @@ def main(argv=None):
                 raise ValueError("Form 709 input must be a JSON object.")
             if "donee_rows" in data:
                 data = dict(data)
-                data["gifts"] = build_donee_entry(data.pop("donee_rows"))["gifts"]
+                normalized = build_donee_entry(data.pop("donee_rows"))["gifts"]
+                data["gifts"] = {donee: f"{amount:.2f}"
+                                  for donee, amount in normalized.items()}
             print(json.dumps(compute(**data), indent=2, default=str))
             return 0
         if args.form709_print is not None:
