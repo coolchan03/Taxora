@@ -146,6 +146,18 @@ def personal_return_sections():
     ) for section in PERSONAL_SECTIONS)
 
 
+def form1040_chain_sections():
+    """Adapt the reviewed Form 1040 line-9-through-37 chain inputs."""
+    from .form1040_chain import INPUTS
+    from .form1040_print import LINE_CAPTIONS
+    captions = dict(LINE_CAPTIONS)
+    return line_entry_sections(
+        "Form 1040",
+        tuple((line, f"line {line} {captions[line]}") for line in INPUTS),
+        section_key="form1040_chain", section_title="Form 1040 reviewed calculation chain",
+    )
+
+
 def package_entry_sections(package, *, section_key="return", section_title=None):
     """Adapt a verified calculation package's inputs to entry-field specs.
 

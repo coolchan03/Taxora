@@ -28,7 +28,7 @@ from ..ui_theme import apply_theme
 from .return_entry_screen import Form709DoneeScreen
 
 _FORMS = ("1120-H", "1040", "1040-NR", "1120", "1120-S", "1065", "706", "709", "990", "990-N", "990-EZ", "1041")
-_APP_CALCULATION_FORMS = frozenset(("1040-NR", "1041", "706", "709", "990-N", "990-EZ", "1065", "1120", "1120-S"))
+_APP_CALCULATION_FORMS = frozenset(("1040", "1040-NR", "1041", "706", "709", "990-N", "990-EZ", "1065", "1120", "1120-S"))
 _CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),
@@ -51,6 +51,15 @@ def _input_specs_for_context(form, tax_year, saved_names=()):
                (("Form 709 donee gifts", ("donee_rows",)),)
     if form == "1120-H" and tax_year in (2024, 2025):
         return list(package_1120h(tax_year).inputs), _GROUPS
+    if form == "1040" and tax_year == 2025:
+        from ..return_entry_screen import form1040_chain_sections
+        sections = form1040_chain_sections()
+        specs = [SimpleNamespace(name=field.name, label=field.caption,
+                                 kind=field.kind, choices=field.choices,
+                                 allow_negative=field.allow_negative)
+                 for section in sections for field in section.fields]
+        return specs, tuple((section.title, tuple(field.name for field in section.fields))
+                            for section in sections)
     try:
         sections = verified_sections(form, tax_year)
     except ValueError:
@@ -127,6 +136,20 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if year == 2025 and form == "1040":
+            from ..form1040_chain import chain as compute_form1040
+            result = compute_form1040(data.get("inputs", {}))
+            return {
+                "tax_year": year, "jurisdiction": "US", "form": form,
+                "package_version": "2025.US.1040.0.1.0", "package_digest": None,
+                "input_digest": None,
+                "lines": {key: str(value) for key, value in result.items()},
+                "trace": {}, "source_catalog": {}, "can_file": False,
+                "required_attachments": [],
+                "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                                 "message": "Reviewed Form 1040 lines 9-37 arithmetic only; credits, withholding detail, official package assembly, and filing are not available.",
+                                 "fields": []}],
+            }
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),
                                input_sources=data.get("input_sources"))

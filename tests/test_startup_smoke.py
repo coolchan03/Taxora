@@ -47,7 +47,7 @@ class DesktopEntryImportTests(unittest.TestCase):
 
     def test_desktop_coverage_marks_reviewed_calculation_forms(self):
         from taxora.ui.app import _APP_CALCULATION_FORMS
-        self.assertTrue({"1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S"}
+        self.assertTrue({"1040", "1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S"}
                         .issubset(_APP_CALCULATION_FORMS))
 
     def test_launcher_runs_the_same_entry_module(self):
@@ -84,6 +84,9 @@ class DesktopEntryImportTests(unittest.TestCase):
         nr, nr_groups = _input_specs_for_context("1040-NR", 2025, ("legacy",))
         self.assertIn("taxable_interest_eci", {spec.name for spec in nr})
         self.assertEqual(nr_groups[0][0], "Form 1040-NR income")
+        individual, individual_groups = _input_specs_for_context("1040", 2025, ("legacy",))
+        self.assertIn("1z", {spec.name for spec in individual})
+        self.assertEqual(individual_groups[0][0], "Form 1040 reviewed calculation chain")
         trust, trust_groups = _input_specs_for_context("1041", 2025, ("legacy",))
         self.assertIn("entity_type", {spec.name for spec in trust})
         self.assertEqual(trust_groups[0][0], "Form 1041 page 1")
@@ -190,6 +193,12 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(exempt["lines"]["total_revenue"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in exempt["diagnostics"]})
+        individual_specs, _ = _input_specs_for_context("1040", 2025, ())
+        individual = _calculation_record(2025, "1040", {"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        }})
+        self.assertEqual(individual["lines"]["9"], "0.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in individual["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
