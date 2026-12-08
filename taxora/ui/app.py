@@ -19,6 +19,7 @@ import webbrowser
 
 from ..rules import calculate, package_1120h
 from ..return_entry_screen import verified_sections
+from ..print_preview import PrintLine, PrintModel, render_preview
 from ..storage import ClientStore, VersionConflict
 from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, worksheet_rows
 from ..ui_theme import apply_theme
@@ -57,6 +58,20 @@ def _input_specs_for_context(form, tax_year, saved_names=()):
                              kind="text", choices=(), allow_negative=False)
              for name in saved_names]
     return specs, (("Saved draft inputs", tuple(spec.name for spec in specs)),)
+
+
+def _preview_model(result, form):
+    """Build a draft preview from a current calculation result."""
+    if not isinstance(result, dict) or not isinstance(result.get("lines"), dict):
+        raise ValueError("A current calculation is required before previewing.")
+    trace = result.get("trace", {})
+    rows = []
+    for key, amount in result["lines"].items():
+        details = trace.get(key, {}) if isinstance(trace, dict) else {}
+        caption = details.get("label", key) if isinstance(details, dict) else key
+        line = key[4:] if isinstance(key, str) and key.startswith("line") else str(key)
+        rows.append(PrintLine(line=line, caption=caption, amount=amount))
+    return PrintModel(title=f"Draft worksheet preview | Form {form}", lines=tuple(rows))
 
 
 def _calculation_record(year, form, data):
@@ -349,6 +364,20 @@ class TaxoraApp:
             return
         self._workpaper_viewer = WorkpaperViewer(self.root)
 
+    def preview_current(self):
+        """Show the current worksheet as a validated draft text preview."""
+        context = self.session.context
+        if context is None:
+            self._show_detail("Preview unavailable", "Open a return before previewing.")
+            return
+        try:
+            model = _preview_model(self._result, context.form)
+            pages = render_preview(model)
+        except (ValueError, TypeError) as exc:
+            self._show_detail("Preview unavailable", str(exc))
+            return
+        self._text_dialog("Draft preview (not an official IRS PDF)", "\n\f\n".join(pages))
+
     def _build(self):
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(2, weight=1)
@@ -366,17 +395,19 @@ class TaxoraApp:
         self.save_button.state(["disabled"])
         ttk.Button(self.toolbar, text="Workpapers", command=self._open_workpaper_viewer).grid(
             row=0, column=4, sticky="w", padx=(10, 0))
+        ttk.Button(self.toolbar, text="Preview", command=self.preview_current).grid(
+            row=0, column=5, sticky="w", padx=(8, 0))
         ttk.Label(self.toolbar, text="Theme", style="Muted.TLabel").grid(
-            row=0, column=5, padx=(8, 5))
+            row=0, column=6, padx=(8, 5))
         theme = ttk.Combobox(self.toolbar, textvariable=self.theme_name, width=7,
                              values=("Light", "Dark"), state="readonly")
-        theme.grid(row=0, column=6)
+        theme.grid(row=0, column=7)
         theme.bind("<<ComboboxSelected>>", lambda event: self.set_theme())
         ttk.Label(self.toolbar, text="Accent", style="Muted.TLabel").grid(
-            row=0, column=7, padx=(12, 5))
+            row=0, column=8, padx=(12, 5))
         accent = ttk.Combobox(self.toolbar, textvariable=self.accent_name, width=7,
                               values=("Green", "Blue"), state="readonly")
-        accent.grid(row=0, column=8)
+        accent.grid(row=0, column=9)
         accent.bind("<<ComboboxSelected>>", lambda event: self.set_theme())
         ttk.Separator(self.root).grid(row=1, column=0, sticky="ew")
         self.workspace_panes = ttk.Panedwindow(self.root, orient="horizontal")

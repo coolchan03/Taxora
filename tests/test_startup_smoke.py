@@ -44,7 +44,7 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(ENTRY_MODULE, "taxora.__main__")
 
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
-        from taxora.ui.app import _input_specs_for_context
+        from taxora.ui.app import _input_specs_for_context, _preview_model
         specs, groups = _input_specs_for_context("1065", 2025, ("legacy",))
         self.assertIn("gross_receipts", {spec.name for spec in specs})
         self.assertEqual(groups[0][0], "Form 1065 page 1")
@@ -54,6 +54,11 @@ class DesktopEntryImportTests(unittest.TestCase):
         fallback, fallback_groups = _input_specs_for_context("990", 2025, ("legacy",))
         self.assertEqual([spec.name for spec in fallback], ["legacy"])
         self.assertEqual(fallback_groups[0][0], "Saved draft inputs")
+        model = _preview_model({"lines": {"line8": "12.00"},
+                                "trace": {"line8": {"label": "8 Gross income"}}}, "1120-H")
+        self.assertEqual(model.lines[0].line, "8")
+        with self.assertRaises(ValueError):
+            _preview_model({}, "1120-H")
 
 
 class DesktopWindowSmokeTests(unittest.TestCase):
