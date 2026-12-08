@@ -11,6 +11,7 @@ Form 1120 page-1 summaries;
 Form 1065 page-1 summaries;
 Form 1120 Schedule J summaries;
 Form 1065 Schedule K-1 summaries;
+Form 1120-S Schedule K-1 summaries;
 an attachment without a printed caption table is refused rather than printed with guessed text.
 Official page layout is not reproduced; this is a readable review copy.
 """
@@ -31,7 +32,8 @@ ATTACHMENT_RENDERERS = {"Form 5329": form5329_print, "Form 8949": form8949_print
                         "Form 1120": form1120_chain_print,
                         "Form 1120 Schedule J": form1120_chain_print,
                         "Form 1065": form1065_chain_print,
-                        "Form 1065 Schedule K-1": form1065_chain_print}
+                        "Form 1065 Schedule K-1": form1065_chain_print,
+                        "Form 1120-S Schedule K-1": form1120s_print}
 
 
 class DraftPrintError(DiagnosticError):
@@ -104,6 +106,19 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
             out.extend(mod.render_k1(values.get("amounts"),
                                      partner_name=values.get("partner_name"),
                                      fileable=False).splitlines()[1:])
+        elif name == "Form 1120-S Schedule K-1":
+            if not isinstance(values, dict):
+                _refused("attachments", "Form 1120-S Schedule K-1 attachment must be an object.",
+                         "Provide shareholder and reviewed K-1 lines.")
+            out.append(f"{name} (2025) - attached")
+            out.extend(mod.render_k1(values.get("lines", {}),
+                                     shareholder=values.get("shareholder", "Review shareholder"),
+                                     tax_year=2025,
+                                     entity_name=values.get("entity_name", "Review worksheet"),
+                                     ein=values.get("ein", "Not supplied"),
+                                     fileable=False,
+                                     checkboxes=values.get("checkboxes"),
+                                     attachments=values.get("attachments")).splitlines()[1:])
         else:
             rows = [(r.line, r.caption, r.amount) for r in mod.render_lines(values)]
             out.extend(_section(f"{name} (2025) - attached", rows))

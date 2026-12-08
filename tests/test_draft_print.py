@@ -143,6 +143,16 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 1065 Schedule K-1 (2025) - attached", text)
         self.assertIn("Schedule K-1 (Form 1065)", text)
 
+    def test_form1120s_k1_can_be_attached(self):
+        text = render_draft({"1z": "1.00"}, attachments={
+            "Form 1120-S Schedule K-1": {
+                "shareholder": "Synthetic Shareholder",
+                "lines": {"1": "100.00"},
+            }
+        })
+        self.assertIn("Form 1120-S Schedule K-1 (2025) - attached", text)
+        self.assertIn("Schedule K-1 (Form 1120-S)", text)
+
     def test_form1040nr_summary_can_be_attached(self):
         from taxora.form1040nr_print import LINE_CAPTIONS
         nr = {line: "0.00" for line, _ in LINE_CAPTIONS}
