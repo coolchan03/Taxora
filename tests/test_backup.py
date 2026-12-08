@@ -31,6 +31,10 @@ class BackupRoundTripTests(unittest.TestCase):
         backup.create_backup(self.source, self.archive, KEY)
         self.assertNotIn(b"TAXORA-SYNTHETIC-STORE", self.archive.read_bytes())
 
+    def test_backup_creation_leaves_no_temporary_file(self):
+        backup.create_backup(self.source, self.archive, KEY)
+        self.assertFalse(any(self.archive.parent.glob(self.archive.name + ".*.backup")))
+
     def test_create_returns_manifest_with_hash(self):
         manifest = backup.create_backup(self.source, self.archive, KEY)
         self.assertEqual(manifest["sha256"], backup.sha256_hex(SYNTHETIC_TAXORA))

@@ -60,7 +60,19 @@ def create_backup(source_path, archive_path, key: bytes) -> dict:
     plaintext = len(manifest_bytes).to_bytes(4, "big") + manifest_bytes + payload
     nonce = os.urandom(NONCE_BYTES)
     ciphertext = AESGCM(key).encrypt(nonce, plaintext, MAGIC)
-    Path(archive_path).write_bytes(MAGIC + nonce + ciphertext)
+    destination = Path(archive_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=destination.parent, prefix=destination.name + ".", suffix=".backup")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(MAGIC + nonce + ciphertext)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, destination)
+    except BaseException:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
     return manifest
 
 
