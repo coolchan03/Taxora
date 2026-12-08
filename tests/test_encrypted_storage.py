@@ -40,6 +40,21 @@ class EncryptedStorageTests(unittest.TestCase):
                                             client_number="1", client_code="SYN",
                                             display_name="Synthetic", entity_type="1040")
 
+    def test_encrypted_backup_and_restore_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = root / "client.taxora"
+            archive = root / "client.taxora.backup"
+            restored = root / "restored.taxora"
+            key = b"k" * 32
+            with EncryptedClientStore.create(path, key, client_number="1", client_code="SYN",
+                                             display_name="Synthetic", entity_type="1040") as store:
+                store.save_draft(2025, {"income": "100.00"}, expected_revision=0)
+                store.backup_encrypted(archive)
+            EncryptedClientStore.restore_encrypted(archive, restored, key)
+            with EncryptedClientStore(restored, key) as reopened:
+                self.assertEqual(reopened.get_draft(2025)["data"]["income"], "100.00")
+
 
 if __name__ == "__main__":
     unittest.main()

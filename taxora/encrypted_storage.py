@@ -14,6 +14,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from . import backup as backup_archive
 from .storage import ClientStore
 
 MAGIC = b"TXENC\x00\x01\n"
@@ -112,6 +113,39 @@ class EncryptedClientStore:
         finally:
             self._tempdir.cleanup()
             self._closed = True
+
+    def backup_encrypted(self, archive_path):
+        """Create an encrypted backup archive from the current transaction state."""
+        if getattr(self, "_closed", True):
+            raise EncryptedStorageError("encrypted client store is closed")
+        self._store._ensure_open()
+        self._store._db.execute("PRAGMA wal_checkpoint(FULL)")
+        self._store._db.commit()
+        return backup_archive.create_backup(self._plain, archive_path, self.key)
+
+    @classmethod
+    def restore_encrypted(cls, archive_path, destination, key):
+        """Restore an encrypted backup into a new encrypted client container."""
+        key = _key(key)
+        destination = Path(destination).expanduser().resolve()
+        if destination.exists():
+            raise FileExistsError(destination)
+        with tempfile.TemporaryDirectory(prefix="taxora-enc-restore-") as folder:
+            plain = Path(folder) / "client.taxora"
+            backup_archive.restore_backup(archive_path, plain, key)
+            payload = plain.read_bytes()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temporary = destination.with_name(destination.name + ".tmp")
+        try:
+            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(_encrypt(payload, key)); handle.flush(); os.fsync(handle.fileno())
+            os.replace(temporary, destination)
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            destination.unlink(missing_ok=True)
+            raise
+        return destination
 
     def __exit__(self, exc_type, exc, tb):
         self.close()

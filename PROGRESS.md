@@ -362,3 +362,5 @@ Added a strict draft renderer for the reviewed Form 1120-S 2025 page-1 chain, in
 ## 2026-12-08 - Encrypted client container
 
 Added taxora/encrypted_storage.py, an AES-256-GCM encrypted-at-rest adapter around the existing transactional ClientStore. Durable .taxora files now contain authenticated ciphertext, writes use atomic replacement, temporary plaintext databases use 0600 permissions and are cleaned up, and wrong-key/tamper/round-trip behavior is tested. This is a partial security milestone: key recovery, access control and default app integration remain open.
+
+Extended the adapter with encrypted backup and restore methods that use the existing authenticated archive format and preserve the no-plaintext-durable-file boundary. End-to-end archive round-trip is covered by tests.
