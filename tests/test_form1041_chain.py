@@ -8,6 +8,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.form1041_chain import compute_page1, schedule_b, schedule_g_tax, exemption_for
+from taxora.diagnostics import DiagnosticError
 
 
 ZERO = "0.00"
@@ -63,6 +64,11 @@ class Form1041PageOneTests(unittest.TestCase):
     def test_missing_input_is_refused(self):
         with self.assertRaises(ValueError):
             page1(interest=None)
+
+    def test_non_string_amount_is_a_structured_refusal(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            page1(interest=1.25)
+        self.assertEqual(ctx.exception.diagnostic.line, "interest")
 
     def test_missing_entity_type_is_refused(self):
         with self.assertRaises(ValueError):

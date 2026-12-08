@@ -75,7 +75,7 @@ def _amt(name, value):
         value = str(value)
     try:
         return money(value)
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         _refused(name, f"Invalid Form 1041 input for {name}: {exc}",
                  "Enter a valid reviewed money amount for this Form 1041 line.")
 
