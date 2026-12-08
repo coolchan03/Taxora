@@ -11,6 +11,7 @@ class ReleasePackagingTests(unittest.TestCase):
         script = (root / "packaging" / "build_windows.ps1").read_text(encoding="utf-8")
         self.assertIn('Drive.Name -ne "D"', script)
         self.assertIn("Taxora-$Version.exe", script)
+        self.assertIn('taxora-{0}.spec" -f $Version', script)
         self.assertIn("pyinstaller", script)
 
     def test_version_is_release_shaped_and_spec_reads_it(self):

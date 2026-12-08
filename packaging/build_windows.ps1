@@ -16,7 +16,10 @@ if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
 }
 $OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
-$Spec = Join-Path $Root "packaging\taxora-0.1.0.spec"
+$Spec = Join-Path $Root ("packaging\taxora-{0}.spec" -f $Version)
+if (-not (Test-Path -LiteralPath $Spec -PathType Leaf)) {
+    throw "Versioned PyInstaller spec was not found: $Spec"
+}
 & pyinstaller --noconfirm --clean --distpath $OutputDirectory --workpath (Join-Path $Root ".artifacts\pyinstaller") $Spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE." }
 $Artifact = Join-Path $OutputDirectory "Taxora-$Version.exe"
