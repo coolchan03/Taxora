@@ -601,7 +601,7 @@ class TaxoraApp:
         self.revision_text = tk.StringVar(root, value="")
         self.client_title = tk.StringVar(root, value="Select a client")
         self.client_subtitle = tk.StringVar(root, value="Open a client file or create a synthetic client.")
-        self.coverage_text = tk.StringVar(root, value="1120-H: partial 2024/2025 worksheet coverage")
+        self.coverage_text = tk.StringVar(root, value="1120-H: reviewed 2024/2025 calculation; filing is blocked")
         self.review_summary = tk.StringVar(root, value="")
         self.search_text = tk.StringVar(root, value="")
         self.client_sort_text = tk.StringVar(root, value="Client number")
@@ -1281,7 +1281,7 @@ class TaxoraApp:
             self.coverage_text.set(f"{self.session.context.tax_year} {self.session.context.form} | "
                                    "Calculation package unavailable. Saved draft inputs are retained.")
         else:
-            self.coverage_text.set("Choose a tax year from 2010 onward. 2024/2025 Form 1120-H has a partial worksheet.")
+            self.coverage_text.set("Choose a tax year from 2010 onward. 2024/2025 Form 1120-H has reviewed calculation coverage.")
         if self._pending_transfers():
             self.identity_review_button.grid()
         else:
@@ -1922,7 +1922,7 @@ class TaxoraApp:
                           lambda result: done(self._context_loaded, result), failed)
 
             self._form_dialog("Add tax year", fields, "Create blank draft", submit,
-                              readonly=(("Coverage", "2024 and 2025 Form 1120-H have partial calculation packages."),))
+                              readonly=(("Coverage", "2024 and 2025 Form 1120-H have reviewed calculation packages; filing is blocked."),))
         self._flush_then(show)
 
     def _pending_transfers(self):
