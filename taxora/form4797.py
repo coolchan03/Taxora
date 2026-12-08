@@ -5,8 +5,8 @@ Transcribed from the printed 2025 Form 4797, https://www.irs.gov/pub/irs-prior/f
 Exact cents; no rounding.
 
 Scope: Part I line 2 property rows (gain = (d) + (e) - (f)), lines 3-8 inputs, lines 9-12,
-Part II lines 10-17 and individual lines 18a/18b, and reviewed Part III lines 20-32 for
-sections 1245/1250/1252/1254/1255. Part IV recapture (lines 33-35) remains refused. Lines
+Part II lines 10-17 and individual lines 18a/18b, reviewed Part III lines 20-32 for
+sections 1245/1250/1252/1254/1255, and Part IV lines 33-35. Lines
 6, 10, 13-16 are carried in as signed amounts from other forms; they are not computed here.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
@@ -141,3 +141,18 @@ def form4797_part3(properties) -> dict:
     total = sum((cents(row["24"], True) for row in out), 0)
     recapture = sum((cents(row[key], True) for row in out for key in ("25b", "26g", "27c", "28b", "29b")), 0)
     return {"properties": out, "lines": {"30": usd(total), "31": usd(recapture), "32": usd(total - recapture)}}
+
+
+def form4797_part4(*, section179_prior="0.00", section179_recomputed="0.00",
+                   section280f_prior="0.00", section280f_recomputed="0.00") -> dict:
+    """Compute Form 4797 Part IV lines 33-35 for both recapture columns."""
+    values = {
+        "33a": _nonneg(section179_prior), "34a": _nonneg(section179_recomputed),
+        "33b": _nonneg(section280f_prior), "34b": _nonneg(section280f_recomputed),
+    }
+    for prior, recomputed in (("33a", "34a"), ("33b", "34b")):
+        if values[recomputed] > values[prior]:
+            raise WorkpaperError(f"Form 4797 Part IV line {recomputed} cannot exceed line {prior}.")
+    return {"lines": {**{key: usd(value) for key, value in values.items()},
+                       "35a": usd(values["33a"] - values["34a"]),
+                       "35b": usd(values["33b"] - values["34b"])}}

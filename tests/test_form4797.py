@@ -1,5 +1,5 @@
 import unittest
-from taxora.form4797 import form4797, form4797_part3
+from taxora.form4797 import form4797, form4797_part3, form4797_part4
 from taxora.individual_payroll import WorkpaperError
 
 
@@ -101,6 +101,16 @@ class Form4797Tests(unittest.TestCase):
         with self.assertRaises(WorkpaperError):
             form4797_part3([{"section": "1250", "proceeds": "2", "basis": "1", "depreciation": "0",
                              "additional_depreciation": "1"}])
+
+    def test_part_iv_calculates_both_recapture_columns(self):
+        r = form4797_part4(section179_prior="5000", section179_recomputed="3200",
+                           section280f_prior="2400", section280f_recomputed="1900")
+        self.assertEqual(r["lines"], {"33a": "5000.00", "34a": "3200.00", "35a": "1800.00",
+                                       "33b": "2400.00", "34b": "1900.00", "35b": "500.00"})
+
+    def test_part_iv_rejects_recomputed_depreciation_above_prior_amount(self):
+        with self.assertRaises(WorkpaperError):
+            form4797_part4(section179_prior="100", section179_recomputed="101")
 
 
 if __name__ == "__main__":
