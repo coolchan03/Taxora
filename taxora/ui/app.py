@@ -1272,7 +1272,7 @@ class TaxoraApp:
         if (has_return and self.session.context.tax_year in (2024, 2025)
                 and self.session.context.form == "1120-H"):
             self.coverage_text.set(f"{self.session.context.tax_year} Form 1120-H | "
-                                   "Partial worksheet. Government PDF and e-file are not available.")
+                                   "Reviewed calculation available; filing and official package assembly are blocked.")
         elif (has_return and self.session.context.tax_year == 2025
               and self.session.context.form in _APP_CALCULATION_FORMS):
             self.coverage_text.set(f"{self.session.context.tax_year} Form {self.session.context.form} | "

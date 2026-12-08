@@ -50,6 +50,10 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertTrue({"1040", "1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S", "1120-H"}
                         .issubset(_APP_CALCULATION_FORMS))
 
+    def test_form_1120h_coverage_text_describes_reviewed_calculation(self):
+        source = (REPO / "taxora" / "ui" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("Reviewed calculation available; filing and official package assembly are blocked.", source)
+
     def test_launcher_runs_the_same_entry_module(self):
         text = (REPO / "Launch_Taxora.cmd").read_text(encoding="ascii", errors="replace")
         match = re.search(r"python\s+-B\s+-m\s+(\S+)", text)
