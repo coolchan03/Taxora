@@ -94,6 +94,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 4835 farm-rental workpaper.")
     actions.add_argument("--tx-franchise", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Texas franchise-tax workpaper.")
+    actions.add_argument("--ms-corporate", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Mississippi corporate income and franchise taxes.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -598,6 +600,18 @@ def main(argv=None):
                     name: Decimal(str(amount)) for name, amount in data["compensation_by_person"].items()
                 }
             print(json.dumps(compute_tx_franchise_tax(**data), indent=2, default=str))
+            return 0
+        if args.ms_corporate is not None:
+            from decimal import Decimal
+            from .state_ms_corporate import corporate_income_tax_2025, franchise_tax_2025
+            data = _json_file(args.ms_corporate)
+            if not isinstance(data, dict) or set(data) != {"taxable_income", "capital"}:
+                raise ValueError("Mississippi corporate input must contain taxable_income and capital.")
+            result = {
+                "income_tax": corporate_income_tax_2025(Decimal(str(data["taxable_income"]))),
+                "franchise_tax": franchise_tax_2025(Decimal(str(data["capital"]))),
+            }
+            print(json.dumps(result, indent=2, default=str))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import

@@ -422,6 +422,18 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--tx-franchise", "synthetic-tx.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["tax"], "26250.00")
+
+    def test_mississippi_corporate_action_prints_income_and_franchise_tax(self):
+        payload = {"taxable_income": "20000.00", "capital": "150000.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--ms-corporate", "synthetic-ms.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["income_tax"], "700.00")
+        self.assertEqual(result["franchise_tax"], "37.50")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
