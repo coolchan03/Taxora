@@ -61,8 +61,9 @@ class Form1040NRIncomeTests(unittest.TestCase):
 
     def test_split_larger_than_total_is_refused(self):
         args = dict(BASE, eci_split=dict(BASE["eci_split"], taxable_interest="1000.01"))
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as raised:
             compute_income(**args)
+        self.assertEqual(raised.exception.diagnostic.line, "2b")
 
     def test_split_missing_for_income_item_is_refused(self):
         split = dict(BASE["eci_split"])

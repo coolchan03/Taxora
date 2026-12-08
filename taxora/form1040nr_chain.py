@@ -85,7 +85,9 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
         total = totals[line]
         low, high = min(ZERO, total), max(ZERO, total)
         if not (low <= portion <= high):
-            raise ValueError(f"Effectively connected portion of {field} is outside the item amount.")
+            _refused(line,
+                     f"Effectively connected portion of {field} is outside the item amount.",
+                     f"Enter an ECI portion between zero and the reported Form 1040-NR line {line} amount.")
         eci[line] = portion
 
     non_eci = sum((totals[k] - eci[k] for k in totals), ZERO)
