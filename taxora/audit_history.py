@@ -1,7 +1,7 @@
 """Append-only audit history with a SHA-256 hash chain.
 
 Each entry commits to the previous entry hash, so edits and removals are detected by
-verify(). Records are plain values; this module does not persist them.
+verify(). Records are plain values and can be exported/imported for persistence.
 """
 from dataclasses import dataclass
 import hashlib
@@ -51,3 +51,29 @@ class AuditLog:
                 return False
             previous = e.entry_hash
         return True
+
+    def records(self) -> list[dict]:
+        """Return a JSON-safe snapshot of the chain without exposing mutable entries."""
+        return [
+            {"sequence": entry.sequence, "actor": entry.actor, "action": entry.action,
+             "detail": entry.detail, "previous_hash": entry.previous_hash,
+             "entry_hash": entry.entry_hash}
+            for entry in self.entries
+        ]
+
+    @classmethod
+    def from_records(cls, records) -> "AuditLog":
+        """Restore a chain and reject malformed or tampered serialized records."""
+        if not isinstance(records, list):
+            raise AuditError("Audit records must be a list.")
+        log = cls()
+        for record in records:
+            if not isinstance(record, dict) or set(record) != {
+                "sequence", "actor", "action", "detail", "previous_hash", "entry_hash"
+            }:
+                raise AuditError("Audit record has an invalid schema.")
+            entry = AuditEntry(**record)
+            log.entries.append(entry)
+        if not log.verify():
+            raise AuditError("Audit record chain is invalid or tampered.")
+        return log
