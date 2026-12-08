@@ -52,6 +52,13 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 706 (2025) - attached", text)
         self.assertIn("Form 709 (2025) - attached", text)
 
+    def test_form990ez_summary_can_be_attached(self):
+        exempt = {"tax_year": 2025, "total_revenue": "100.00", "total_expenses": "40.00",
+                  "excess_or_deficit": "60.00", "beginning_net_assets": "10.00",
+                  "ending_net_assets": "70.00"}
+        text = render_draft({"1z": "1.00"}, attachments={"Form 990-EZ": exempt})
+        self.assertIn("Form 990-EZ (2025) - attached", text)
+
 
 if __name__ == "__main__":
     unittest.main()
