@@ -10,11 +10,12 @@ This is a development foundation release. It is not a filing-ready tax product.
 - SQLite client storage with revisions, audit history, encrypted storage, and encrypted backup APIs.
 - Government/client/preparer copy selection and validated draft package envelopes.
 - D:-drive Windows launcher guard and versioned PyInstaller build entry point.
+- Optional `--encrypted` Windows launch mode with a native password prompt; credentials are not accepted on the command line.
 - Native preparation UI with client sorting, diagnostics navigation, source detail, light/dark themes, and keyboard paths.
 
 ## Verification
 
-The current regression suite passes 2,287 tests with 5 intentional skips. Run:
+The current regression suite passes 2,395 tests with 5 intentional skips. Run:
 
 ```bat
 python -B -m unittest discover -s tests -q
