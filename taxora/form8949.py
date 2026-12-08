@@ -9,18 +9,29 @@ Source: https://www.irs.gov/pub/irs-pdf/f8949.pdf (2025),
 https://www.irs.gov/pub/irs-pdf/f1040sd.pdf (2025).
 """
 from .individual_payroll import WorkpaperError,cents,usd
+from .diagnostics import DiagnosticError, make
 
 SHORT={"A":"1b","G":"1b","B":"2","H":"2","C":"3","I":"3"}
 LONG={"D":"8b","J":"8b","E":"9","K":"9","F":"10","L":"10"}
 BOXES=set(SHORT)|set(LONG)
 ROW_KEYS=("box","description","proceeds","cost","adjustment","code","reviewed")
 
+
+class Form8949Error(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for invalid Form 8949 rows."""
+
 def _need(ok,msg):
-    if not ok: raise WorkpaperError(msg)
+    if not ok:
+        raise Form8949Error(make("blocker", "Form 8949", "row", msg,
+                                 "Correct the reviewed transaction row and recompute Schedule D."))
 
 def box_totals(rows):
     out={}
+    _need(isinstance(rows, list), "Form 8949 rows must be a list.")
     for r in rows:
+        _need(isinstance(r, dict) and set(r) == set(ROW_KEYS),
+              "Form 8949 transaction rows must contain the reviewed printed fields.")
+        _need(r["reviewed"] is True, "Each Form 8949 transaction row must be reviewed.")
         box=r.get("box")
         _need(box in BOXES,"Unknown Form 8949 box.")
         proceeds=cents(r["proceeds"]);cost=cents(r["cost"])

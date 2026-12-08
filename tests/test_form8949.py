@@ -1,6 +1,7 @@
 import unittest
 from taxora.form8949 import schedule_d_totals, box_totals
 from taxora.individual_payroll import WorkpaperError
+from taxora.diagnostics import DiagnosticError
 from taxora.individual_regular_tax import capital_amounts
 from test_individual_regular_tax import cap
 
@@ -15,15 +16,16 @@ class Form8949Tests(unittest.TestCase):
     def test_adjustment_adds_to_gain_and_requires_code(self):
         t=box_totals([row("F","2000.00","1000.00","50.00","B")])
         self.assertEqual(t["F"]["gain"],"1050.00")
-        with self.assertRaises(WorkpaperError):
+        with self.assertRaises(DiagnosticError) as ctx:
             box_totals([row("F","2000.00","1000.00","50.00","")])
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 8949")
 
     def test_negative_adjustment_allowed_with_code(self):
         t=box_totals([row("D","1000.00","1000.00","-25.00","W")])
         self.assertEqual(t["D"]["gain"],"-25.00")
 
     def test_unknown_box_rejected(self):
-        with self.assertRaises(WorkpaperError):
+        with self.assertRaises(DiagnosticError):
             box_totals([row("M","1.00","1.00")])
 
     def test_negative_proceeds_rejected(self):
