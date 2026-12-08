@@ -27,6 +27,15 @@ class Form4797Tests(unittest.TestCase):
         self.assertEqual(r["schedule_d_long_term_gain"], "3000.00")
         self.assertEqual(r["lines"]["17"], "1000.00")
 
+    def test_reviewed_part_i_carry_in_lines_three_through_six_feed_line_seven(self):
+        r = form4797(part1=[row("5000.00", "2000.00")], line3="100.00",
+                     line4="-25.00", line5="50.00", line6="75.00")
+        self.assertEqual(r["lines"]["7"], "3200.00")
+        self.assertEqual(r["lines"]["3"], "100.00")
+        self.assertEqual(r["lines"]["4"], "-25.00")
+        self.assertEqual(r["lines"]["5"], "50.00")
+        self.assertEqual(r["lines"]["6"], "75.00")
+
     def test_gain_fully_offset_by_prior_loss_stays_ordinary(self):
         # Line 7 = 500, line 8 = 800, line 9 = 0, so line 12 = line 7 = 500.
         r = form4797(part1=[row("1500.00", "1000.00")], line8="800.00")

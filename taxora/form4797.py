@@ -34,7 +34,7 @@ def _percent(row, section):
         raise WorkpaperError(f"Form 4797 section {section} percentage is invalid.") from None
 
 
-def form4797(*, part1, line8="0.00", line10="0.00", line13="0.00", line14="0.00",
+def form4797(*, part1, line3="0.00", line4="0.00", line5="0.00", line6="0.00", line8="0.00", line10="0.00", line13="0.00", line14="0.00",
              line15="0.00", line16="0.00", line18a="0.00") -> dict:
     """Return Form 4797 line values and routing amounts.
 
@@ -48,7 +48,11 @@ def form4797(*, part1, line8="0.00", line10="0.00", line13="0.00", line14="0.00"
         dep = _nonneg(r.get("depreciation", "0.00"))
         g_total += proceeds + dep - cost            # line 2 column (g) per row
 
-    l7 = g_total                                    # line 7: combine lines 2-6 (3-6 are 0 here)
+    l3 = _signed(line3)
+    l4 = _signed(line4)
+    l5 = _signed(line5)
+    l6 = _signed(line6)
+    l7 = g_total + l3 + l4 + l5 + l6                 # line 7: combine lines 2-6
     l8 = _nonneg(line8)                             # nonrecaptured net 1231 losses, prior years
     l9 = max(0, l7 - l8)                            # line 9
     if l9 > 0:
@@ -70,7 +74,8 @@ def form4797(*, part1, line8="0.00", line10="0.00", line13="0.00", line14="0.00"
     return {
         "lines": {
             "2g": usd(g_total) if part1 else usd(0),
-            "7": usd(l7), "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
+            "3": usd(l3), "4": usd(l4), "5": usd(l5), "6": usd(l6), "7": usd(l7),
+            "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
             "10": usd(l10), "13": usd(l13), "14": usd(l14), "15": usd(l15), "16": usd(l16),
             "17": usd(l17), "18a": usd(l18a), "18b": usd(l18b),
         },
