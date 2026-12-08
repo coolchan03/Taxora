@@ -58,6 +58,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 6251 no-capital-gain AMT path.")
     actions.add_argument("--form8960", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 8960 net-investment-income tax.")
+    actions.add_argument("--schedules23", type=Path, metavar="INPUT_JSON",
+        help="Calculate reviewed Schedule 2 and Schedule 3 line totals.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -360,6 +362,16 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 8960 input must be a JSON object.")
             print(json.dumps(net_investment_income_tax(**data)))
+            return 0
+        if args.schedules23 is not None:
+            from .individual_schedules_2_3 import schedule2, schedule3
+            data = _json_file(args.schedules23)
+            if not isinstance(data, dict) or set(data) - {"schedule2", "schedule3", "form5329"}:
+                raise ValueError("Schedules 2/3 input must contain schedule2, schedule3 and optional form5329.")
+            if "schedule2" not in data or "schedule3" not in data:
+                raise ValueError("Schedules 2/3 input requires both schedule2 and schedule3.")
+            print(json.dumps({"schedule2": schedule2(data["schedule2"], data.get("form5329")),
+                              "schedule3": schedule3(data["schedule3"])}, indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
