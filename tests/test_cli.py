@@ -445,6 +445,19 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--la-tax", "synthetic-la.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["line11"], 2625)
+
+    def test_corporate_schedules_action_prints_m1_reconciliation(self):
+        payload = {"mode": "m1", "net_income_per_books": "10000.00",
+                   "federal_income_tax_per_books": "1000.00", "excess_capital_losses": "0.00",
+                   "income_not_recorded_on_books": "0.00", "expenses_not_deducted": "0.00",
+                   "income_on_books_not_on_return": "0.00", "deductions_not_charged_to_books": "0.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--corporate-schedules", "synthetic-corporate-schedules.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["10"], "11000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

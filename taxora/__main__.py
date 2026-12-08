@@ -98,6 +98,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Mississippi corporate income and franchise taxes.")
     actions.add_argument("--la-tax", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Louisiana individual or corporate tax workpaper.")
+    actions.add_argument("--corporate-schedules", type=Path, metavar="INPUT_JSON",
+        help="Calculate reviewed Form 1120 Schedule L/M-1/M-2/M-3 tie-outs.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -628,6 +630,28 @@ def main(argv=None):
             else:
                 raise ValueError("Louisiana tax mode must be individual or corporate.")
             print(json.dumps(result, indent=2))
+            return 0
+        if args.corporate_schedules is not None:
+            from .schedule_l import tie_out
+            from .schedule_m1 import reconcile
+            from .schedule_m2 import roll_forward
+            from .schedule_m3 import part1_line11
+            data = _json_file(args.corporate_schedules)
+            if not isinstance(data, dict):
+                raise ValueError("Corporate schedules input must be a JSON object.")
+            mode = data.pop("mode", "m1")
+            if mode == "m1":
+                result = reconcile(**data)
+            elif mode == "m2":
+                result = roll_forward(**data)
+            elif mode == "schedule-l":
+                balanced, diagnostics = tie_out(data["assets"], data["liabilities"], data["equity"])
+                result = {"balanced": balanced, "diagnostics": [d.as_dict() for d in diagnostics]}
+            elif mode == "m3-part1":
+                result = {"line11": part1_line11(data["lines"])}
+            else:
+                raise ValueError("Corporate schedules mode is unsupported.")
+            print(json.dumps(result, indent=2, default=str))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
