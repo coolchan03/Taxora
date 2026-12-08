@@ -9,6 +9,7 @@ from .corporate_reconciliation import (
     M_FIELDS, M1Mode, ReconciliationInput, reconcile,
 )
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .diagnostics import DiagnosticError, make
 
 VERSION = "2025.US.1120.book-reconciliation.1"
 SCHEMA = "taxora/reviewed-corporate-reconciliation/1"
@@ -21,6 +22,13 @@ SOURCES = {
     "form": "https://www.irs.gov/pub/irs-prior/f1120--2025.pdf#page=6",
     "instructions": "https://www.irs.gov/instructions/i1120",
 }
+
+class CorporateWorkpaperError(DiagnosticError, WorkpaperError):
+    """Form 1120 workpaper refusal with legacy WorkpaperError compatibility."""
+
+def _refused(message, line="review"):
+    raise CorporateWorkpaperError(make("blocker", "Form 1120", line, message,
+                                       "Correct the reviewed corporate workpaper input and recalculate."))
 
 
 def _amount(value, signed=True):
@@ -44,7 +52,7 @@ def _adjustments(value):
         for entry in rows(value[line]):
             shape(entry, ("allocation_id", "amount", "difference"))
             if type(entry["difference"]) is not str or entry["difference"] not in {d.value for d in Difference}:
-                raise WorkpaperError("Explicit M-1 difference classification required.")
+                _refused("Explicit M-1 difference classification required.", "Schedule M-1")
             entries.append(Adjustment(ident(entry["allocation_id"]), _amount(entry["amount"]),
                                       Difference(entry["difference"])))
         output[line] = tuple(entries)
@@ -65,7 +73,7 @@ def _m2(value, data):
             shape(entry, ("allocation_id", "amount"))
             allocation = ident(entry["allocation_id"])
             if allocation in seen:
-                raise WorkpaperError("Duplicate M-2 allocation.")
+                _refused("Duplicate M-2 allocation.", "Schedule M-2")
             seen.add(allocation)
             amount = _amount(entry["amount"], signed=False)
             total += amount.cents
@@ -92,15 +100,15 @@ def calculate(request, expected_digest):
     if (request["schema"] != SCHEMA or type(request["tax_year"]) is not int
             or request["tax_year"] != 2025 or request["jurisdiction"] != "US"
             or request["form"] != "1120"):
-        raise WorkpaperError("Unsupported corporate workpaper scope.")
+        _refused("Unsupported corporate workpaper scope.", "header")
     if type(expected_digest) is not str or digest(request) != expected_digest:
-        raise WorkpaperError("Reviewed source digest mismatch.")
+        _refused("Reviewed source digest mismatch.", "header")
     for key in ("client_id", "return_id", "revision_id"):
         ident(request[key])
     reviewed(request["scope_reviewed"])
     if type(request["mode"]) is not str or request["mode"] not in (
             M1Mode.STANDALONE.value, M1Mode.WITH_M3_PART_I.value):
-        raise WorkpaperError("Reviewed Schedule M-1 applicability required.")
+        _refused("Reviewed Schedule M-1 applicability required.", "Schedule M-1")
     try:
         data = ReconciliationInput(
             2025, "1120", ident(request["book_snapshot_ref"]), ident(request["applicability_ref"]),
@@ -111,7 +119,7 @@ def calculate(request, expected_digest):
             None if request["m3_part_i_line_11"] is None else _amount(request["m3_part_i_line_11"]))
         result = reconcile(data)
     except InputError as exc:
-        raise WorkpaperError(str(exc)) from None
+        _refused(str(exc), "Schedule L/M-1")
     m2, m2_difference, m2_evidence = _m2(request["retained_earnings"], data)
     issues = [{"code": x.code, "field": x.field, "severity": "critical",
                "message": "Reconcile the reviewed source amounts before finalization.",

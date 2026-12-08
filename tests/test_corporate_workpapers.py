@@ -4,6 +4,7 @@ import unittest
 from taxora.corporate_workpapers import calculate, SCHEMA
 from taxora.corporate_reconciliation import L_FIELDS, M_FIELDS
 from taxora.individual_payroll import WorkpaperError, digest
+from taxora.diagnostics import DiagnosticError
 
 
 def a(amount, ref="synthetic-source"):
@@ -112,6 +113,13 @@ class CorporateWorkpaperTests(unittest.TestCase):
             q[field] = value
             with self.subTest(field=field,value=value), self.assertRaises(WorkpaperError):
                 run(q)
+
+    def test_refusal_carries_form_1120_diagnostic(self):
+        q = fixture(); q["mode"] = "m3_full"
+        with self.assertRaises(DiagnosticError) as ctx:
+            run(q)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1120")
+        self.assertEqual(ctx.exception.diagnostic.line, "Schedule M-1")
 
     def test_no_missing_or_unknown_fields(self):
         for field in ("retained_earnings","opening","return_id"):
