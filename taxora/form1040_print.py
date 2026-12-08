@@ -163,6 +163,24 @@ class PrintLine(tuple):
     amount = property(lambda self: self[2])
 
 
+def validate_attachment_catalog(titles=ATTACHMENT_TITLES, sources=ATTACHMENT_SOURCES):
+    """Validate the reviewed 2025 attachment title/source catalog."""
+    if not isinstance(titles, dict) or not isinstance(sources, dict) or set(titles) != set(sources):
+        raise ValueError("Form 1040 attachment titles and sources must cover the same catalog.")
+    sequences = set()
+    for name, entry in titles.items():
+        if (not isinstance(name, str) or not name.strip() or not isinstance(entry, tuple)
+                or len(entry) != 2 or not isinstance(entry[0], str) or not entry[0].strip()
+                or not isinstance(entry[1], str) or not entry[1].strip()):
+            raise ValueError("Form 1040 attachment catalog contains an invalid title entry.")
+        if entry[0] in sequences:
+            raise ValueError("Form 1040 attachment catalog contains duplicate sequence numbers.")
+        sequences.add(entry[0])
+        if not isinstance(sources[name], str) or not sources[name].strip():
+            raise ValueError("Form 1040 attachment catalog contains an invalid source entry.")
+    return True
+
+
 def _refused(error, line, message, fix):
     raise error(make("blocker", "Form 1040", line, message, fix))
 
@@ -275,6 +293,8 @@ def render_lines(values, captions=LINE_CAPTIONS):
 
 def required_attachments(values, extra=(), titles=ATTACHMENT_TITLES):
     """Return attachment names: line-triggered ones plus caller-named extras, in printed sequence order."""
+    if titles is ATTACHMENT_TITLES:
+        validate_attachment_catalog(titles, ATTACHMENT_SOURCES)
     names = set()
     for name, lines in ATTACHMENT_TRIGGERS.items():
         for line in lines:

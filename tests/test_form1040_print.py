@@ -135,6 +135,17 @@ class AttachmentTests(unittest.TestCase):
 
     def test_catalog_titles_and_sources_match(self):
         self.assertEqual(set(p.ATTACHMENT_TITLES), set(p.ATTACHMENT_SOURCES))
+        self.assertTrue(p.validate_attachment_catalog())
+
+    def test_catalog_rejects_duplicate_sequence_or_missing_source(self):
+        titles = dict(p.ATTACHMENT_TITLES)
+        titles["Schedule B"] = (titles["Schedule A"][0], titles["Schedule B"][1])
+        with self.assertRaises(ValueError):
+            p.validate_attachment_catalog(titles, p.ATTACHMENT_SOURCES)
+        sources = dict(p.ATTACHMENT_SOURCES)
+        sources["Schedule B"] = ""
+        with self.assertRaises(ValueError):
+            p.validate_attachment_catalog(p.ATTACHMENT_TITLES, sources)
 
     def test_attachment_titles_are_printed_titles(self):
         self.assertEqual(p.ATTACHMENT_TITLES["Schedule 1"][1], "Additional Income and Adjustments to Income")
