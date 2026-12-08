@@ -182,6 +182,19 @@ class CommandLineTests(unittest.TestCase):
         result = json.loads(output.getvalue())
         self.assertEqual(result["lines"]["4"], "100.00")
         self.assertEqual(result["schedule2_line8"], "160.00")
+
+    def test_form6251_action_prints_amt(self):
+        payload = {"filing_status": "single", "agi": "300000.00", "line14": "20000.00",
+                   "sch1a37": "0.00", "salt_addback": "0.00", "refund": "0.00",
+                   "nol": "0.00", "regular_tax": "40000.00", "other_adjustments": {},
+                   "net_capital_gain": "0.00", "qualified_dividends": "0.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form6251", "synthetic-amt.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["line11"], "9894.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

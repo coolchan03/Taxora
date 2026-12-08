@@ -54,6 +54,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 3800 general-business-credit limit.")
     actions.add_argument("--form5329", type=Path, metavar="INPUT_JSON",
         help="Calculate reviewed Form 5329 supported parts and Schedule 2 routing.")
+    actions.add_argument("--form6251", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 6251 no-capital-gain AMT path.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -342,6 +344,13 @@ def main(argv=None):
                 computed.update(functions[name](values))
             print(json.dumps({"lines": computed,
                               "schedule2_line8": form5329.schedule2_line8(computed)}, indent=2))
+            return 0
+        if args.form6251 is not None:
+            from .amt_6251 import amt_2025
+            data = _json_file(args.form6251)
+            if not isinstance(data, dict):
+                raise ValueError("Form 6251 input must be a JSON object.")
+            print(json.dumps(amt_2025(**data), indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
