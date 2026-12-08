@@ -271,6 +271,17 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--form8990", "synthetic-interest.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["line30"], "30000.00")
+
+    def test_corporate_charitable_action_prints_limit_and_carryforward(self):
+        payload = {"taxable_before_contributions": "100000.00", "nol_carryover": "0.00",
+                   "contributions": "15000.00", "carryforward_in": "0.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--corporate-charitable", "synthetic-charity.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["deductible"], "10000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

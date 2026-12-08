@@ -66,6 +66,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 8582 rental-loss limitation or allocation.")
     actions.add_argument("--form8990", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 8990 business-interest limitation.")
+    actions.add_argument("--corporate-charitable", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed Form 1120 charitable-contribution limit.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -412,6 +414,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 8990 input must be a JSON object.")
             print(json.dumps(form8990(**data), indent=2))
+            return 0
+        if args.corporate_charitable is not None:
+            from .corporate_charitable import charitable_limit
+            data = _json_file(args.corporate_charitable)
+            if not isinstance(data, dict):
+                raise ValueError("Corporate charitable input must be a JSON object.")
+            print(json.dumps(charitable_limit(**data), indent=2, default=str))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
