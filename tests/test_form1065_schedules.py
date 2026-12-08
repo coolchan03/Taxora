@@ -19,6 +19,7 @@ from taxora.form1065_schedules import (
     tie_m2_line3_to_m1,
     tie_schedule_l_1065,
 )
+from taxora.diagnostics import DiagnosticError
 
 
 class ScheduleL1065Tests(unittest.TestCase):
@@ -48,7 +49,7 @@ class ScheduleM1_1065Tests(unittest.TestCase):
         self.assertEqual(r["9"], Decimal("-50.00"))
 
     def test_blank_input_refused_not_zeroed(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             m1_1065("1.00", None, "0", "0", "0", "0")
 
     def test_tie_to_analysis_line_1(self):
@@ -100,10 +101,11 @@ class ScheduleK1PrintTests(unittest.TestCase):
         self.assertEqual(totals, {"1": Decimal("60.00"), "2": Decimal("30.00")})
 
     def test_k1_aggregation_refuses_unbuilt_or_empty_inputs(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             aggregate_k1_amounts([])
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             aggregate_k1_amounts([{"11": "1.00"}])
+        self.assertEqual(ctx.exception.diagnostic.line, "K-1 box 11")
 
     def test_supported_k1_boxes_map_to_schedule_k_lines(self):
         result = schedule_k_from_k1([{"1": "100", "3": "20", "4a": "5", "12": "7"},
@@ -127,15 +129,15 @@ class ScheduleK1PrintTests(unittest.TestCase):
 
     def test_unbuilt_box_refused(self):
         for box in ("11", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"):
-            with self.assertRaises(ValueError, msg=box):
+            with self.assertRaises(DiagnosticError, msg=box):
                 build_k1_print({box: "1.00"})
 
     def test_unknown_box_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             build_k1_print({"99": "1.00"})
 
     def test_blank_amount_refused_not_zeroed(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             build_k1_print({"1": None})
 
     def test_built_boxes_all_have_captions(self):

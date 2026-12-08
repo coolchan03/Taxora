@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from taxora.balance_check import check_balance_sheet
-from taxora.diagnostics import make
+from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
 
 SCHEDULE_L = "Schedule L"
@@ -31,20 +31,29 @@ SCHEDULE_M1 = "Schedule M-1"
 SCHEDULE_M2 = "Schedule M-2"
 SCHEDULE_K1 = "Schedule K-1 (Form 1065)"
 
+
+class Form1065ScheduleError(DiagnosticError, ValueError):
+    """Backward-compatible structured refusal for invalid partnership schedules."""
+
+
+def _refused(line, message, fix):
+    raise Form1065ScheduleError(make("blocker", "Form 1065", line, message, fix))
+
 L_TOTAL_ASSETS_LINE = "14"
 L_TOTAL_LIAB_CAPITAL_LINE = "22"
 
 
 def _req(form_name, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing {form_name} input.")
+        _refused(form_name, f"Missing {form_name} input.", f"Enter the reviewed amount for {form_name}.")
     return money(value)
 
 
 def _non_negative(form_name, value) -> Decimal:
     amount = _req(form_name, value)
     if amount < 0:
-        raise ValueError(f"{form_name} cannot be negative; enter it as a positive amount.")
+        _refused(form_name, f"{form_name} cannot be negative; enter it as a positive amount.",
+                 f"Enter {form_name} as a nonnegative reviewed amount.")
     return amount
 
 
@@ -200,9 +209,11 @@ def build_k1_print(amounts: dict) -> K1Print:
     """Build printable Part III rows. Refuses unknown boxes, boxes not built, and blanks."""
     for box in amounts:
         if box not in K1_BOX_CAPTIONS:
-            raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
+            _refused(f"K-1 box {box}", f"Schedule K-1 box {box} is not on the printed 2025 form.",
+                     "Select a box present on the printed 2025 Schedule K-1.")
         if box not in K1_BUILT_BOXES:
-            raise ValueError(f"Schedule K-1 box {box} is not built; refuse rather than print it.")
+            _refused(f"K-1 box {box}", f"Schedule K-1 box {box} is not built; refuse rather than print it.",
+                     "Complete the coded or statement-dependent K-1 workpaper before printing this box.")
     rows = []
     for box in _ORDER:
         if box in amounts:
@@ -218,16 +229,20 @@ def aggregate_k1_amounts(partners: list[dict]) -> dict[str, Decimal]:
     the same allow-list used by :func:`build_k1_print`.
     """
     if not isinstance(partners, list) or not partners:
-        raise ValueError("At least one Schedule K-1 amount mapping is required.")
+        _refused("Schedule K-1", "At least one Schedule K-1 amount mapping is required.",
+                 "Provide at least one partner's reviewed K-1 amount mapping.")
     totals: dict[str, Decimal] = {}
     for index, amounts in enumerate(partners, start=1):
         if not isinstance(amounts, dict):
-            raise ValueError(f"Schedule K-1 partner {index} must be a mapping.")
+            _refused(f"K-1 partner {index}", f"Schedule K-1 partner {index} must be a mapping.",
+                     "Provide each partner's K-1 amounts as a field mapping.")
         for box in amounts:
             if box not in K1_BOX_CAPTIONS:
-                raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
+                _refused(f"K-1 box {box}", f"Schedule K-1 box {box} is not on the printed 2025 form.",
+                         "Select a box present on the printed 2025 Schedule K-1.")
             if box not in K1_BUILT_BOXES:
-                raise ValueError(f"Schedule K-1 box {box} is not built; refuse rather than aggregate it.")
+                _refused(f"K-1 box {box}", f"Schedule K-1 box {box} is not built; refuse rather than aggregate it.",
+                         "Complete the coded or statement-dependent K-1 workpaper before aggregating this box.")
             totals[box] = totals.get(box, Decimal("0.00")) + _req(
                 f"Schedule K-1 partner {index} box {box}", amounts[box])
     return totals
