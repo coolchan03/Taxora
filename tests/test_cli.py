@@ -483,6 +483,20 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("DRAFT - NOT FOR FILING", output.getvalue())
         self.assertIn("Form 1041 (2025) - simple trust", output.getvalue())
+
+    def test_form1120_print_action_renders_draft_page_one(self):
+        payload = {"lines": {"1c": "990000.00", "3": "590000.00", "11": "598000.00",
+                   "27": "200000.00", "28": "398000.00", "29c": "0.00", "30": "398000.00",
+                   "31": "83580.00", "35": "0.00", "36": "0.00"},
+                   "entity_name": "Synthetic C Corp", "ein": "00-0000000"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1120-print", "synthetic-1120-print.json"])
+        self.assertEqual(code, 0)
+        self.assertIn("DRAFT - NOT FOR FILING", output.getvalue())
+        self.assertIn("398000.00", output.getvalue())
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
