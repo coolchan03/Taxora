@@ -74,6 +74,10 @@ def _preview_model(result, form):
     return PrintModel(title=f"Draft worksheet preview | Form {form}", lines=tuple(rows))
 
 
+def _preview_is_current(rendered_token, current_token):
+    return rendered_token is not None and rendered_token == current_token
+
+
 def _calculation_record(year, form, data):
     try:
         return calculate(year, form, data.get("inputs", {}),
@@ -369,6 +373,10 @@ class TaxoraApp:
         context = self.session.context
         if context is None:
             self._show_detail("Preview unavailable", "Open a return before previewing.")
+            return
+        if not _preview_is_current(self._rendered_token, self.session.calculation_token):
+            self._show_detail("Preview unavailable",
+                              "The worksheet changed; wait for recalculation before previewing.")
             return
         try:
             model = _preview_model(self._result, context.form)
