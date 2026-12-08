@@ -59,7 +59,7 @@ class Routes(unittest.TestCase):
             r=coverage(2025,"US",name,item_type=kind)
             self.assertEqual(r["package"],version);self.assertFalse(r["return_complete"])
             self.assertEqual(coverage(2026,"US",name,item_type=kind)["calculation"],"unsupported")
-        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),60)
+        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),61)
         self.assertEqual(coverage(2025,"US","1040")["calculation"],"unsupported")
     def test_qbi_view(self):
         d=build_display(run(qbi_example()))
