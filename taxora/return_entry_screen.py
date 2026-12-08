@@ -339,6 +339,60 @@ def form1040nr_sections():
                                section_key="form1040nr", section_title="Form 1040-NR income")
 
 
+def form706_sections():
+    """Adapt the reviewed 2025 Form 706 page-one tax lines."""
+    rows = (
+        ("gross_estate", "line 1 gross estate"),
+        ("adjusted_taxable_gifts", "line 2 adjusted taxable gifts"),
+        ("gift_tax_paid", "line 3a gift tax paid with gift tax returns"),
+        ("gift_tax_included", "line 3b gift tax included in gross estate"),
+        ("gift_tax_other", "line 3c gift tax other than lines 3a and 3b"),
+        ("funeral_expenses", "line 4 funeral expenses"),
+        ("administration_expenses", "line 5 administration expenses"),
+        ("debts_and_mortgages", "line 6 debts and mortgages"),
+        ("charitable_deductions", "line 7 charitable deductions"),
+        ("marital_deduction", "line 8 marital deduction"),
+        ("other_deductions", "line 9a other deductions"),
+        ("special_deductions", "line 9b special deductions"),
+        ("other_deductions_total", "line 9c other deductions total"),
+        ("deductions_total", "line 9d total deductions"),
+        ("taxable_estate", "line 9e taxable estate"),
+        ("tentative_tax", "line 10 tentative tax"),
+        ("adjusted_taxable_gifts_tax", "line 11 tax on adjusted taxable gifts"),
+        ("total_tax", "line 12 total tax"),
+    )
+    return line_entry_sections("Form 706", rows,
+                               section_key="form706", section_title="Form 706 page 1")
+
+
+def form709_sections():
+    """Adapt the reviewed 2025 Form 709 page-one Part II tax lines."""
+    rows = (
+        ("total_gifts", "line 1 total gifts"),
+        ("annual_exclusions", "line 2 annual exclusions"),
+        ("taxable_gifts", "line 3 taxable gifts"),
+        ("prior_period_gifts", "line 4 prior-period taxable gifts"),
+        ("total_taxable_gifts", "line 5 total taxable gifts"),
+        ("tentative_tax", "line 6 tentative tax"),
+        ("prior_gift_tax", "line 7 prior gift tax"),
+        ("applicable_credit", "line 8 applicable credit"),
+        ("net_tentative_tax", "line 9 net tentative tax"),
+        ("gift_tax_on_prior_transfers", "line 10 gift tax on prior transfers"),
+        ("total_gift_tax", "line 11 total gift tax"),
+        ("gift_tax_paid", "line 12 gift tax paid"),
+        ("balance_due", "line 13 balance due"),
+        ("overpayment", "line 14 overpayment"),
+        ("credit_to_next_year", "line 15 credit to next year"),
+        ("generation_skipping_tax", "line 16 generation-skipping transfer tax"),
+        ("total_tax", "line 17 total tax"),
+        ("payments", "line 18 payments"),
+        ("balance_due_or_overpayment", "line 19 balance due or overpayment"),
+        ("overpayment_refund", "line 20a overpayment refund"),
+    )
+    return line_entry_sections("Form 709", rows,
+                               section_key="form709", section_title="Form 709 Part II")
+
+
 def verified_sections(form, tax_year):
     """Return entry sections for a form/year with verified field metadata.
 
@@ -363,4 +417,8 @@ def verified_sections(form, tax_year):
         return form1041_sections()
     if form == "1040-NR" and tax_year == 2025:
         return form1040nr_sections()
+    if form == "706" and tax_year == 2025:
+        return form706_sections()
+    if form == "709" and tax_year == 2025:
+        return form709_sections()
     raise ValueError(f"No verified entry metadata is installed for {tax_year} Form {form}.")

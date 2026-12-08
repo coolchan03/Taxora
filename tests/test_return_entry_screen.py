@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from taxora.return_entry_screen import (EntryField, EntrySection, build_entry_screen,
-                                        form1040nr_sections, form1041_sections, form1065_sections, form1120_sections, form1120h_sections, form1120s_sections, form990ez_sections, package_entry_sections,
+                                        form1040nr_sections, form1041_sections, form1065_sections, form1120_sections, form1120h_sections, form1120s_sections, form990ez_sections, form706_sections, form709_sections, package_entry_sections,
                                         personal_return_sections, verified_sections)
 from taxora.rules import package_1120h
 
@@ -127,6 +127,20 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertTrue(fields["capital_gain"].allow_negative)
         self.assertEqual(fields["reserved_line_6"].line, "6")
 
+    def test_form706_adapter_reuses_verified_page_one_lines(self):
+        fields = {field.name: field for field in form706_sections()[0].fields}
+        self.assertEqual((fields["gross_estate"].form, fields["gross_estate"].line),
+                         ("Form 706", "1"))
+        self.assertEqual(fields["taxable_estate"].line, "9e")
+        self.assertEqual(fields["total_tax"].line, "12")
+
+    def test_form709_adapter_reuses_verified_part_two_lines(self):
+        fields = {field.name: field for field in form709_sections()[0].fields}
+        self.assertEqual((fields["total_gifts"].form, fields["total_gifts"].line),
+                         ("Form 709", "1"))
+        self.assertEqual(fields["overpayment_refund"].line, "20a")
+
+
     def test_verified_section_resolver_selects_only_supported_metadata(self):
         self.assertEqual(verified_sections("1040", 2025), personal_return_sections())
         self.assertEqual(verified_sections("1065", 2025)[0].key, "form1065")
@@ -135,6 +149,8 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertEqual(verified_sections("990-EZ", 2025)[0].key, "form990ez")
         self.assertEqual(verified_sections("1041", 2025)[0].key, "form1041")
         self.assertEqual(verified_sections("1040-NR", 2025)[0].key, "form1040nr")
+        self.assertEqual(verified_sections("706", 2025)[0].key, "form706")
+        self.assertEqual(verified_sections("709", 2025)[0].key, "form709")
         with self.assertRaises(ValueError):
             verified_sections("1040", 2024)
         with self.assertRaises(ValueError):
