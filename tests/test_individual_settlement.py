@@ -1,5 +1,6 @@
 import unittest,json,copy
-from taxora.individual_settlement import calculate,CONTROLS,CATEGORIES,WorkpaperError
+from taxora.individual_settlement import (calculate, calculate_with_diagnostics,
+    CONTROLS, CATEGORIES, SettlementDiagnosticError, WorkpaperError)
 from taxora.individual_payroll import calculate as payroll,digest,cents,usd
 from test_individual_payroll import req,w,a
 
@@ -100,3 +101,14 @@ class Validation(unittest.TestCase):
         d=fixture();before=copy.deepcopy(d);r=run(d);self.assertEqual(d,before)
         for k in ("can_finalize","can_file","can_efile"):self.assertFalse(r[k])
         self.assertEqual(json.loads(json.dumps(r)),r)
+
+    def test_structured_wrapper_preserves_success(self):
+        self.assertEqual(calculate_with_diagnostics(*fixture(), pins(fixture()))["tax_year"], 2025)
+
+    def test_structured_wrapper_locates_legacy_refusal(self):
+        d = fixture(); d[0]["tax_year"] = 2024
+        with self.assertRaises(SettlementDiagnosticError) as cm:
+            calculate_with_diagnostics(*d, pins(d))
+        self.assertEqual(cm.exception.diagnostic.form, "Form 1040")
+        self.assertEqual(cm.exception.diagnostic.line, "settlement")
+        self.assertIn("Correct the reviewed settlement source", cm.exception.diagnostic.fix)

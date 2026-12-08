@@ -6,6 +6,24 @@ separately reviewed input, not inferred. Never writes a return or files it.
 """
 from .individual_payroll import (calculate as calculate_payroll, cents, usd,
     digest, ident, reviewed, shape, WorkpaperError)
+from .diagnostics import DiagnosticError, make
+
+
+class SettlementDiagnosticError(DiagnosticError, WorkpaperError):
+    """Structured settlement refusal while preserving the legacy exception type."""
+
+
+def calculate_with_diagnostics(current, inventory, payroll_request, trusted):
+    """Run settlement and convert legacy refusals into a located blocker."""
+    try:
+        return calculate(current, inventory, payroll_request, trusted)
+    except DiagnosticError:
+        raise
+    except WorkpaperError as exc:
+        raise SettlementDiagnosticError(make(
+            "blocker", "Form 1040", "settlement", str(exc),
+            "Correct the reviewed settlement source, payroll reconciliation, or payment controls, then recalculate."
+        )) from exc
 
 VERSION="2025.US.1040.settlement.1"
 SOURCES={"form":"https://www.irs.gov/pub/irs-prior/f1040--2025.pdf",
