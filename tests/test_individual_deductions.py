@@ -21,6 +21,18 @@ def ot(a="10000",owner="p1",source="w2",kind="w2"):return dict(owner_id=owner,so
 def car(a="5000",b="0",vehicle="car1",source="l1"):return dict(owner_id="p1",source_document_id=source,vehicle_id=vehicle,qualified_interest=a,deducted_elsewhere=b,reviewed=True)
 
 class StandardTests(unittest.TestCase):
+    def test_cli_action_prints_standard_deduction(self):
+        import contextlib, io, json
+        from unittest.mock import patch
+        from taxora.__main__ import main
+        request = req()
+        payload = {"request": request, "pin": digest(request)}
+        output = io.StringIO()
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--individual-deductions", "synthetic-deductions.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["return_line_candidates"]["1040.12e"], "15750.00")
     def test_filing_status_bases(self):
         for status,expected in (("single","15750.00"),("mfs","15750.00"),("mfj","31500.00"),("qss","31500.00"),("hoh","23625.00")):
             with self.subTest(status=status):self.assertEqual(standard(req(status)),expected)

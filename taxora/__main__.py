@@ -88,6 +88,8 @@ def main(argv=None):
         help="Calculate reviewed Form 1120-S Schedule K/L/M-1/M-2 workpapers.")
     actions.add_argument("--schedule-a", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Schedule A workpaper.")
+    actions.add_argument("--individual-deductions", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 standard-deduction and Schedule 1-A workpaper.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -563,6 +565,13 @@ def main(argv=None):
             if set(data) != set(required):
                 raise ValueError("Schedule A input must contain current, prior and trusted.")
             print(json.dumps(calculate(data["current"], data["prior"], data["trusted"]), indent=2, default=str))
+            return 0
+        if args.individual_deductions is not None:
+            from .individual_deductions import calculate
+            data = _json_file(args.individual_deductions)
+            if not isinstance(data, dict) or set(data) != {"request", "pin"} or not isinstance(data["pin"], str):
+                raise ValueError("Individual deductions input must contain request and reviewed pin.")
+            print(json.dumps(calculate(data["request"], data["pin"]), indent=2, default=str))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
