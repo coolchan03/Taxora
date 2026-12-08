@@ -401,6 +401,16 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--form1120s-schedules", "synthetic-1120s-schedules.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["line18"], "1000.00")
+
+    def test_form4835_action_prints_net_farm_rental_income(self):
+        payload = {"income": {"1": "10000.00"}, "expenses": {"8": "2500.00"}}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form4835", "synthetic-4835.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["line32"], "7500.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

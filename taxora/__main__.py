@@ -90,6 +90,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Schedule A workpaper.")
     actions.add_argument("--individual-deductions", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 standard-deduction and Schedule 1-A workpaper.")
+    actions.add_argument("--form4835", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 4835 farm-rental workpaper.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -572,6 +574,13 @@ def main(argv=None):
             if not isinstance(data, dict) or set(data) != {"request", "pin"} or not isinstance(data["pin"], str):
                 raise ValueError("Individual deductions input must contain request and reviewed pin.")
             print(json.dumps(calculate(data["request"], data["pin"]), indent=2, default=str))
+            return 0
+        if args.form4835 is not None:
+            from .farm_rental_4835 import farm_rental_4835
+            data = _json_file(args.form4835)
+            if not isinstance(data, dict):
+                raise ValueError("Form 4835 input must be a JSON object.")
+            print(json.dumps(farm_rental_4835(**data), indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
