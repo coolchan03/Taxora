@@ -15,13 +15,18 @@ import pypdf
 from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject, NumberObject, TextStringObject
 
 from taxora.money import money, amount
+from taxora.diagnostics import DiagnosticError, make
 
 LABEL = re.compile(r"\d{1,2}[a-z]?\Z")
 DRAFT_TEXT = "DRAFT - NOT FOR FILING"
 
 
-class LayoutError(ValueError):
+class LayoutError(DiagnosticError):
     pass
+
+
+def _refused(line, message, fix):
+    raise LayoutError(make("blocker", "Form 1040", line, message, fix))
 
 
 def _label_positions(page):
@@ -59,7 +64,8 @@ def placements(page):
         hits = [(n, r) for n, r in boxes if r[0] > x and r[1] <= y <= r[3]]
         if len(hits) == 1:
             if line in out:
-                raise LayoutError(f"Line {line} has two labels on this page.")
+                _refused(line, f"Line {line} has two labels on this page.",
+                         "Use a verified Form 1040 PDF page with one printed label for the line.")
             out[line] = (hits[0][0], hits[0][1], y)
     return out
 
@@ -72,7 +78,8 @@ def fill_draft(pdf_bytes, values, page_index=0):
     field_values = {}
     for line, raw in values.items():
         if line not in places:
-            raise LayoutError(f"Line {line} has no single amount box on this page.")
+            _refused(line, f"Line {line} has no single amount box on this page.",
+                     "Use a verified PDF field mapping before placing this value.")
         value = amount(money(raw))
         field_values[places[line][0]] = value
     writer = pypdf.PdfWriter(clone_from=reader)

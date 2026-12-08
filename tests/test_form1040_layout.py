@@ -14,6 +14,7 @@ except ImportError:  # pragma: no cover
     pypdf = None
 
 from taxora import form1040_layout as L
+from taxora.diagnostics import DiagnosticError
 
 PDF = "P:/AI Projects/Taxora/references/federal/irs/2025/f1040--2025.pdf"
 VALUES = {"1z": "48736.23", "9": "58260.89", "11a": "57985.65", "1a": "0", "2b": "67.21"}
@@ -65,6 +66,12 @@ class Form1040LayoutTests(unittest.TestCase):
     def test_unmapped_line_is_refused(self):
         with self.assertRaises(L.LayoutError):
             L.fill_draft(self.data, {"99": "1.00"})
+
+    def test_layout_refusal_has_form_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            L.fill_draft(self.data, {"99": "1.00"})
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1040")
+        self.assertEqual(ctx.exception.diagnostic.line, "99")
 
 
 if __name__ == "__main__":
