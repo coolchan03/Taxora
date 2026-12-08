@@ -6,7 +6,7 @@ raises instead of being treated as zero.
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from taxora.diagnostics import Target, make
+from taxora.diagnostics import DiagnosticError, Target, make
 from taxora.money import money
 
 
@@ -20,14 +20,23 @@ class BalanceResult:
     diagnostics: tuple = field(default_factory=tuple)
 
 
-def _amounts(accounts: dict) -> dict:
+def _amounts(accounts: dict, *, form: str) -> dict:
     if not isinstance(accounts, dict):
-        raise ValueError("Accounts must be a mapping of account name to amount.")
+        raise DiagnosticError(make("blocker", form, "accounts",
+                                   "Accounts must be a mapping of account name to amount.",
+                                   "Provide each account side as a mapping of names to reviewed amounts."))
     out = {}
     for name, value in accounts.items():
         if value is None:
-            raise ValueError(f"Missing amount for {name!r}.")
-        out[name] = money(value)
+            raise DiagnosticError(make("blocker", form, str(name),
+                                       f"Missing amount for {name!r}.",
+                                       "Enter the reviewed account amount, using 0.00 when applicable."))
+        try:
+            out[name] = money(value)
+        except (TypeError, ValueError):
+            raise DiagnosticError(make("blocker", form, str(name),
+                                       f"Invalid amount for {name!r}.",
+                                       "Enter a finite decimal amount with no more than two cents digits."))
     return out
 
 
@@ -37,7 +46,9 @@ def _total(amounts: dict) -> Decimal:
 
 def check_balance_sheet(assets: dict, liabilities: dict, equity: dict) -> BalanceResult:
     """Assets must equal liabilities plus equity. Difference is reported with account names."""
-    a, l, e = _amounts(assets), _amounts(liabilities), _amounts(equity)
+    a, l, e = (_amounts(assets, form="Balance sheet"),
+               _amounts(liabilities, form="Balance sheet"),
+               _amounts(equity, form="Balance sheet"))
     left = _total(a)
     right = _total(l) + _total(e)
     diff = left - right
@@ -55,7 +66,7 @@ def check_balance_sheet(assets: dict, liabilities: dict, equity: dict) -> Balanc
 
 def check_trial_balance(debits: dict, credits: dict) -> BalanceResult:
     """Total debits must equal total credits. Difference is reported."""
-    d, c = _amounts(debits), _amounts(credits)
+    d, c = _amounts(debits, form="Trial balance"), _amounts(credits, form="Trial balance")
     left = _total(d)
     right = _total(c)
     diff = left - right

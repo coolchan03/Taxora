@@ -3,6 +3,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.balance_check import check_balance_sheet, check_trial_balance
+from taxora.diagnostics import DiagnosticError
 
 
 class BalanceSheetTests(unittest.TestCase):
@@ -29,11 +30,11 @@ class BalanceSheetTests(unittest.TestCase):
         self.assertTrue(r.balanced)
 
     def test_missing_amount_is_refused_not_zeroed(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             check_balance_sheet({"cash": None}, {}, {})
 
     def test_non_mapping_is_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             check_balance_sheet(["cash"], {}, {})
 
 
