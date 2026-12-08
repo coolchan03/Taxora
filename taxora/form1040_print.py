@@ -208,6 +208,12 @@ def _validate_reconciliations(values):
         ("33", ("25d", "26", "32"),
          lambda amounts: sum(amounts),
          "Form 1040 line 33 does not reconcile to total payments components."),
+        ("34", ("33", "24"),
+         lambda amounts: max(amounts[0] - amounts[1], money("0")),
+         "Form 1040 line 34 does not reconcile to payments over total tax."),
+        ("37", ("24", "33"),
+         lambda amounts: max(amounts[0] - amounts[1], money("0")),
+         "Form 1040 line 37 does not reconcile to total tax over payments."),
     )
     for target, components, calculate, message in checks:
         if target not in values or any(line not in values for line in components):

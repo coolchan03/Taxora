@@ -87,6 +87,12 @@ class RenderLinesTests(unittest.TestCase):
             p.render_lines(values)
         self.assertEqual(ctx.exception.diagnostic.line, "33")
 
+    def test_settlement_lines_reconcile(self):
+        values = {"24": "100.00", "33": "125.00", "34": "24.00"}
+        with self.assertRaises(DiagnosticError) as ctx:
+            p.render_lines(values)
+        self.assertEqual(ctx.exception.diagnostic.line, "34")
+
 
 class AttachmentTests(unittest.TestCase):
     def test_no_nonzero_trigger_means_no_attachments(self):
