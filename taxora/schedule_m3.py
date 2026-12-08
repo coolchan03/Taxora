@@ -17,6 +17,14 @@ def _refused(line, message, fix):
     raise DiagnosticError(make("blocker", FORM, line, message, fix))
 
 
+def _amount(value, line):
+    try:
+        return money(str(value) if isinstance(value, Decimal) else value)
+    except (TypeError, ValueError):
+        _refused(line, f"{FORM} {line} is not a valid amount.",
+                 "Enter a finite amount with no more than two decimal places.")
+
+
 def part1_line11(lines: dict) -> Decimal:
     total = Decimal("0.00")
     for key in PART1_LINES:
@@ -31,8 +39,8 @@ def part1_line11(lines: dict) -> Decimal:
 
 
 def tie_part1_line11_to_part2_line30a(line11: Decimal, part2_line30a) -> list:
-    part2 = money(part2_line30a)
-    line11 = money(str(line11))
+    part2 = _amount(part2_line30a, "Part II 30(a)")
+    line11 = _amount(line11, "Part I 11")
     if line11 == part2:
         return []
     return [make(
@@ -43,8 +51,8 @@ def tie_part1_line11_to_part2_line30a(line11: Decimal, part2_line30a) -> list:
 
 
 def tie_part2_line30d_to_page1_line28(part2_line30d, page1_line28) -> list:
-    d = money(str(part2_line30d))
-    page1 = money(page1_line28)
+    d = _amount(part2_line30d, "Part II 30(d)")
+    page1 = _amount(page1_line28, "Form 1120 page 1 line 28")
     if d == page1:
         return []
     return [make(

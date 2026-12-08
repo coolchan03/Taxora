@@ -45,6 +45,11 @@ class ScheduleM3Tests(unittest.TestCase):
         diags = tie_part2_line30d_to_page1_line28(Decimal("500.00"), "499.00")
         self.assertEqual(diags[0].line, "Part II 30(d) / Form 1120 page 1 line 28")
 
+    def test_malformed_tie_amount_is_a_targeted_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            tie_part1_line11_to_part2_line30a(Decimal("885.00"), "885.001")
+        self.assertEqual(ctx.exception.diagnostic.line, "Part II 30(a)")
+
 
 if __name__ == "__main__":
     unittest.main()
