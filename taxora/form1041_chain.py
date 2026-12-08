@@ -100,8 +100,8 @@ def schedule_b(**kw):
     line7 = max(_sum(line1_to_6), ZERO)
     line11 = v["required_current"] + v["other_distributions"]
     if line11 > v["accounting_income"]:
-        raise ValueError("Schedule B line 11 exceeds line 8 accounting income: "
-                         "accumulation distribution requires Schedule J; refused.")
+        _refused("11", "Schedule B line 11 exceeds line 8 accounting income; accumulation distribution requires Schedule J.",
+                 "Complete Schedule J accumulation-distribution support before entering these distributions.")
     line13 = line11 - v["tax_exempt_in_distributions"]
     line14 = max(line7 - v["tax_exempt_interest"], ZERO)
     line15 = min(line13, line14)
@@ -120,7 +120,8 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
         _refused("2b(2)", "Qualified dividends are present but the Qualified Dividends Tax Worksheet is not implemented.",
                  "Complete the Qualified Dividends Tax Worksheet before calculating Form 1041 tax.")
     if _amt("other Schedule G taxes", other_schedule_g_taxes) != 0:
-        raise ValueError("Other Schedule G Part I taxes not implemented; refused.")
+        _refused("1b-8", "Other Schedule G Part I taxes are not implemented.",
+                 "Complete the applicable Schedule G tax computation before entering these taxes.")
     if ti <= 0:
         tax = ZERO
     else:
