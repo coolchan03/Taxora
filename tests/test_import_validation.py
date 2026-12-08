@@ -161,6 +161,14 @@ class ImportProposalValidationTests(unittest.TestCase):
         self.assertFalse(report["postable"])
         self.assertTrue(any("more than one" in m.lower() for m in messages(report)))
 
+    def test_malformed_form_and_field_identifiers_are_structured(self):
+        result = proposal()
+        result["proposed_inputs"] = [{"form": None, "field": {"bad": True},
+                                      "source_split_ids": ["split-interest-1"]}]
+        report = validate(result, approval=approval_for(result))
+        self.assertFalse(report["postable"])
+        self.assertTrue(any("form and field" in m.lower() for m in messages(report)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -78,7 +78,14 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
                 "Malformed proposed input; each proposed input must be an object.",
                 "Regenerate the import proposal from a valid Aera export."))
             continue
-        form, line = item.get("form", "IMPORT"), item.get("field", "value")
+        raw_form, raw_line = item.get("form", "IMPORT"), item.get("field", "value")
+        form = raw_form if _is_identifier(raw_form) else "IMPORT"
+        line = raw_line if _is_identifier(raw_line) else "proposed_inputs"
+        if not _is_identifier(raw_form) or not _is_identifier(raw_line):
+            blockers.append(_blocker(form, line,
+                "Malformed proposed input; form and field must be stable identifiers.",
+                "Regenerate the import proposal with valid form and field identifiers."))
+            continue
         splits = item.get("source_split_ids") or []
         if not isinstance(splits, list) or any(not _is_identifier(split) for split in splits):
             blockers.append(_blocker(form, line,
