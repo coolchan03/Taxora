@@ -391,6 +391,8 @@ Added schedule_k_from_k1 to map the supported plain-amount K-1 aggregate into co
 
 Fixed the Texas franchise workpaper to pass its pinned report year into the state registry; 2025 TX results now correctly report pinned_2025 instead of the legacy no-year unsupported status.
 
+Added the verified 2025 Form 1120-S Schedule K-1 Box 13 credit-code caption table (A through BC, excluding reserved codes, plus ZZ) to the draft renderer with tests for single- and multi-letter codes.
+
 Extended password-only workflows through encrypted backup and restore APIs. Password backups carry the source KDF salt in an authenticated backup wrapper, and wrong-password failures are normalized at the encrypted-storage boundary.
 
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.

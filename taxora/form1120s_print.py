@@ -117,6 +117,65 @@ K1_LINES = (
     ("17ZZ", "Other"),
 )
 
+# Printed 2025 Box 13 credit-code captions from the IRS shareholder instructions.
+K1_BOX13_CODES = {
+    "13A": "Zero-emission nuclear power production credit",
+    "13B": "Credit for production from advanced nuclear power facilities",
+    "13C": "Low-income housing credit (section 42(j)(5)) from post-2007 buildings",
+    "13D": "Low-income housing credit (other) from post-2007 buildings",
+    "13E": "Qualified rehabilitation expenditures (rental real estate)",
+    "13F": "Other rental real estate credits",
+    "13G": "Other rental credits",
+    "13H": "Undistributed capital gains credit",
+    "13I": "Biofuel producer credit",
+    "13J": "Work opportunity credit",
+    "13K": "Disabled access credit",
+    "13L": "Empowerment zone employment credit",
+    "13M": "Credit for increasing research activities",
+    "13N": "Credit for employer social security and Medicare taxes",
+    "13O": "Backup withholding",
+    "13P": "Unused investment credit from qualifying advanced coal or gasification project",
+    "13Q": "Unused investment credit from qualifying advanced energy project",
+    "13R": "Unused investment credit from advanced manufacturing investment",
+    "13S": "Unused investment credit from clean electricity",
+    "13T": "Unused investment credit from energy credit",
+    "13U": "Unused investment credit from rehabilitation credit",
+    "13V": "Advanced manufacturing production credit",
+    "13W": "Clean electricity production credit",
+    "13X": "Clean fuel production credit",
+    "13Y": "Clean hydrogen production credit",
+    "13Z": "Orphan drug credit",
+    "13AA": "Enhanced oil recovery credit",
+    "13AB": "Renewable electricity production credit",
+    "13AC": "Biodiesel, renewable diesel, or sustainable aviation fuels credit",
+    "13AD": "New markets credit",
+    "13AE": "Credit for small employer pension plan startup costs",
+    "13AF": "Credit for small employer auto-enrollment",
+    "13AG": "Credit for military spouse participation",
+    "13AH": "Credit for employer-provided childcare facilities and services",
+    "13AI": "Low sulfur diesel fuel production credit",
+    "13AJ": "Qualified railroad track maintenance credit",
+    "13AK": "Credit for oil and gas production from marginal wells",
+    "13AL": "Distilled spirits credit",
+    "13AM": "Energy efficient home credit",
+    "13AO": "Alternative fuel vehicle refueling property credit",
+    "13AP": "Clean renewable energy bond credit",
+    "13AQ": "New clean renewable energy bond credit",
+    "13AR": "Qualified energy conservation bond credit",
+    "13AS": "Qualified zone academy bond credit",
+    "13AT": "Qualified school construction bond credit",
+    "13AU": "Build America bond credit",
+    "13AV": "Credit for employer differential wage payments",
+    "13AW": "Carbon oxide sequestration credit",
+    "13AX": "Carbon oxide sequestration credit recapture",
+    "13AY": "New clean vehicle credit",
+    "13AZ": "Qualified commercial clean vehicle credit",
+    "13BA": "Credit for small employer health insurance premiums",
+    "13BB": "Employer credit for paid family and medical leave",
+    "13BC": "Eligible credits from transferor(s) under section 6418",
+    "13ZZ": "Other credits",
+}
+
 # Printed 2025 Schedule K-1 checkboxes (captions from f1120ssk--2025.pdf, dot leaders removed).
 # PARTIAL: box 14 prints the checkbox only; the Schedule K-3 it refers to is not built.
 # PARTIAL: boxes 18 and 19 print the checkbox only; the attached statements they refer to are not built.
@@ -194,7 +253,11 @@ def _checkbox_block(checkboxes):
 def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, attachments=None,
               checkboxes=None):
     """Return printable text for one Schedule K-1 (Form 1120-S). Refused until a verified caption table exists."""
-    caps = dict(K1_LINES) if captions is None else captions
+    caps = dict(K1_LINES)
+    if captions is None:
+        caps.update(K1_BOX13_CODES)
+    else:
+        caps = captions
     if not caps:
         raise PrintError("Schedule K-1 captions are not verified; K-1 values cannot be printed.")
     _check_keys(lines, caps, "Schedule K-1")

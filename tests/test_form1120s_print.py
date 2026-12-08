@@ -77,6 +77,13 @@ class K1PrintTests(unittest.TestCase):
         self.assertIn("Other", text)
         self.assertIn("7.50", text)
 
+    def test_k1_box13_credit_codes_render_with_printed_captions(self):
+        text = p.render_k1({"13A": "10", "13BC": "2"}, shareholder="S", tax_year=2025,
+                           entity_name="X", ein="00-0000000")
+        self.assertIn("Zero-emission nuclear power production credit", text)
+        self.assertIn("Eligible credits from transferor(s) under section 6418", text)
+        self.assertIn("10.00", text)
+
     def test_k1_box15_and_16_code_rows_render_with_printed_captions(self):
         text = p.render_k1({"15A": "10", "16E": "2"}, shareholder="S", tax_year=2025,
                            entity_name="X", ein="00-0000000")
