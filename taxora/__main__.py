@@ -379,9 +379,13 @@ def main(argv=None):
             return 0
         if args.form709 is not None:
             from .form709 import compute
+            from .form709_entry import build_donee_entry
             data = _json_file(args.form709)
             if not isinstance(data, dict):
                 raise ValueError("Form 709 input must be a JSON object.")
+            if "donee_rows" in data:
+                data = dict(data)
+                data["gifts"] = build_donee_entry(data.pop("donee_rows"))["gifts"]
             print(json.dumps(compute(**data), indent=2, default=str))
             return 0
         if args.form709_print is not None:

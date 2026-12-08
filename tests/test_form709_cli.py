@@ -16,3 +16,14 @@ class Form709CliTests(unittest.TestCase):
             self.assertEqual(cli.main(["--form709", "review.json"]), 0)
         result = json.loads(out.getvalue())
         self.assertEqual(result["total_taxable_gifts_after_exclusion"], "1000.00")
+
+    def test_form709_route_accepts_repeatable_donee_rows(self):
+        out = io.StringIO()
+        with patch.object(cli, "_json_file", return_value={
+            "tax_year": 2025,
+            "donee_rows": [{"donee": "child", "gift": "10000"},
+                           {"donee": "child", "gift": "10000"}],
+        }), redirect_stdout(out):
+            self.assertEqual(cli.main(["--form709", "review.json"]), 0)
+        result = json.loads(out.getvalue())
+        self.assertEqual(result["total_taxable_gifts_after_exclusion"], "1000.00")
