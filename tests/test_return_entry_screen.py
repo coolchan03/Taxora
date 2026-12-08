@@ -127,6 +127,10 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertEqual(fields["interest"].line, "1")
         self.assertEqual(fields["qualified_dividends_estate"].line, "2b")
         self.assertEqual(fields["other_schedule_g_taxes"].line, "24")
+        schedule_b = form1041_sections()[1]
+        self.assertEqual(schedule_b.key, "form1041_schedule_b")
+        schedule_fields = {field.name: field for field in schedule_b.fields}
+        self.assertEqual(schedule_fields["schedule_b_accounting_income"].line, "8")
 
     def test_form1040nr_adapter_exposes_ecI_split_and_reserved_controls(self):
         section = form1040nr_sections()[0]

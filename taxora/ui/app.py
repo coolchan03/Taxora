@@ -276,11 +276,16 @@ def _calculation_record(year, form, data):
                                  "fields": []}],
             }
         if year == 2025 and form == "1041":
-            from ..form1041_chain import compute_page1
+            from ..form1041_chain import SCHEDULE_B_FIELDS, compute_page1
             inputs = dict(data.get("inputs", {}))
             distribution_mode = inputs.pop("distribution_mode", None)
+            schedule_b = None
+            if distribution_mode == "schedule_b_required":
+                schedule_b = {name: inputs.pop(f"schedule_b_{name}", None)
+                              for name in SCHEDULE_B_FIELDS}
             result = compute_page1(entity_type=inputs.pop("entity_type", None),
                                    no_distributions=distribution_mode == "no_distributions",
+                                   schedule_b=schedule_b,
                                    **inputs)
             lines = {key: f"{value:.2f}" for key, value in result.items()
                      if hasattr(value, "quantize")}

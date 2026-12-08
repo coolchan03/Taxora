@@ -312,7 +312,7 @@ def form990n_sections():
 
 def form1041_sections():
     """Adapt the reviewed 2025 Form 1041 page-1 monetary inputs."""
-    from .form1041_chain import LINE_1_TO_8, LINE_10_TO_15B, REQUIRED_PAGE1
+    from .form1041_chain import LINE_1_TO_8, LINE_10_TO_15B, REQUIRED_PAGE1, SCHEDULE_B_FIELDS
     captions = {
         **dict(zip(LINE_1_TO_8, ("line 1 interest", "line 2a ordinary dividends",
                                  "line 3 business income", "line 4 capital gain",
@@ -339,8 +339,17 @@ def form1041_sections():
     distribution_mode = EntryField(
         "distribution_mode", "Beneficiary distributions", "Form 1041", "line 18",
         kind="choice", choices=("no_distributions", "schedule_b_required"))
-    return (EntrySection("form1041", "Form 1041 page 1", (entity,) +
-                         (distribution_mode,) + line_entry_sections("Form 1041", rows)[0].fields),)
+    schedule_b_lines = ("1", "2", "3", "4", "5", "6", "8", "9", "10", "12")
+    schedule_b_rows = tuple(
+        (f"schedule_b_{name}", f"{line} Schedule B {name.replace('_', ' ')}")
+        for name, line in zip(SCHEDULE_B_FIELDS, schedule_b_lines)
+    )
+    return (
+        EntrySection("form1041", "Form 1041 page 1", (entity,) +
+                     (distribution_mode,) + line_entry_sections("Form 1041", rows)[0].fields),
+        EntrySection("form1041_schedule_b", "Form 1041 Schedule B support",
+                     line_entry_sections("Form 1041 Schedule B", schedule_b_rows)[0].fields),
+    )
 
 
 def form1040nr_sections():

@@ -188,8 +188,16 @@ class DesktopEntryImportTests(unittest.TestCase):
         refused = _calculation_record(2025, "1041", {"inputs": {
             **trust_inputs, "distribution_mode": "schedule_b_required"
         }})
-        self.assertEqual(refused["diagnostics"][0]["code"], "CALCULATION_UNAVAILABLE")
-        self.assertIn("Schedule B", refused["diagnostics"][0]["message"])
+        self.assertEqual(refused["diagnostics"][0]["code"], "CALCULATION_PARTIAL")
+        self.assertEqual(refused["lines"]["23"], "0.00")
+        from taxora.form1041_chain import SCHEDULE_B_FIELDS
+        schedule_inputs = {f"schedule_b_{name}": "0.00" for name in SCHEDULE_B_FIELDS}
+        schedule_inputs["schedule_b_accounting_income"] = "100.00"
+        bridged = _calculation_record(2025, "1041", {"inputs": {
+            **trust_inputs, "distribution_mode": "schedule_b_required", **schedule_inputs
+        }})
+        self.assertEqual(bridged["lines"]["23"], "0.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in bridged["diagnostics"]})
         nr_specs, _ = _input_specs_for_context("1040-NR", 2025, ())
         nr_inputs = {spec.name: "0.00" for spec in nr_specs if spec.kind == "money"}
         nr = _calculation_record(2025, "1040-NR", {"inputs": nr_inputs})
