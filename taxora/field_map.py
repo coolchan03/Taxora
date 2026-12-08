@@ -27,6 +27,7 @@ F1065_2025_SHA256 = "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a
 F1120_2025_SHA256 = "016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e"
 F1120H_2025_SHA256 = "dffaa4d3079cc0ba14e7f50c823bf19ff9595c54c274d03ffe859c60382eab6f"
 F709_2025_SHA256 = "e84d666fa09fccceaac3c5408e4b0fab8528efa8122fb528e8fbe43d2a6273dc"
+F706_2025_SHA256 = "7cd9b5370e1eb29f89916a00fe4fd762b13f3244926a4d1d0818385e1415885d"
 
 F1041_2025_LINE_FIELDS = {
     **{str(line): f"topmostSubform[0].Page1[0].f1_{field}[0]"
@@ -106,6 +107,15 @@ F709_2025_LINE_FIELDS = {
     for line, field in zip(
         (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, "20a"),
         range(17, 37),
+    )
+}
+
+F706_2025_LINE_FIELDS = {
+    line: f"topmostSubform[0].Page1[0].f1_{field}[0]"
+    for line, field in zip(
+        ("1", "2", "3a", "3b", "3c", "4", "5", "6", "7", "8",
+         "9a", "9b", "9c", "9d", "9e", "10", "11", "12"),
+        (33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50),
     )
 }
 
@@ -452,6 +462,14 @@ FORM_SOURCES = {
         "verified": True,
         "fields": tuple(F709_2025_LINE_FIELDS.values()),
         "line_fields": F709_2025_LINE_FIELDS,
+    },
+    ("706", 2025): {
+        "form": "Form 706 (2025) United States Estate (and Generation-Skipping Transfer) Tax Return",
+        "source_file": "https://www.irs.gov/pub/irs-prior/f706--2025.pdf",
+        "sha256": F706_2025_SHA256,
+        "verified": True,
+        "fields": tuple(F706_2025_LINE_FIELDS.values()),
+        "line_fields": F706_2025_LINE_FIELDS,
     },
 }
 
