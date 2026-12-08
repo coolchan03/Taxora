@@ -109,7 +109,7 @@ Updated by the loop after each verified change.
 - 14.5 TODO  Print preview and print for every form and schedule
 
 ## 15. Printing and packages
-- 15.1 PARTIAL  Government, client and preparer copy selection is implemented in taxora/copies.py; taxora/package_assembly.py now adds validated form/year identity, fileable-state checks, diagnostic blocking, and CLI exposure through --assemble-package. Full official PDF package assembly remains TODO.
+- 15.1 PARTIAL  Government, client and preparer copy selection is implemented in taxora/copies.py; taxora/package_assembly.py now adds validated form/year identity, fileable-state checks, diagnostic blocking, and CLI exposure through --assemble-package. The shared draft-print review path can attach reviewed Form 5329, Form 8949, Form 706, Form 709, and Form 990-EZ summaries. Full official PDF package assembly remains TODO.
 - 15.2 TODO  Field mapping to official PDF field names (no invented IDs)
 - 15.3 PARTIAL  Fileable government attachments now require unique nonnegative reviewed sequence numbers in taxora/package_assembly.py; authoritative per-form IRS attachment catalogs and complete assembly-order mappings remain TODO.
 
