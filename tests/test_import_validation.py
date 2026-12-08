@@ -131,6 +131,13 @@ class ImportProposalValidationTests(unittest.TestCase):
         self.assertFalse(report["postable"])
         self.assertTrue(any("proposed input" in m.lower() for m in messages(report)))
 
+    def test_missing_proposed_inputs_is_blocked(self):
+        result = proposal()
+        del result["proposed_inputs"]
+        report = validate(result, approval=approval_for(result))
+        self.assertFalse(report["postable"])
+        self.assertTrue(any("proposed input" in m.lower() for m in messages(report)))
+
 
 if __name__ == "__main__":
     unittest.main()

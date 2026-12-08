@@ -57,8 +57,15 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
             "Proposal tax year does not match the selected tax year.",
             "Select the matching tax year or regenerate the proposal for it."))
 
+    proposed_inputs = result.get("proposed_inputs")
+    if not isinstance(proposed_inputs, list):
+        blockers.append(_blocker("IMPORT", "proposed_inputs",
+            "Malformed import proposal; proposed inputs must be a list.",
+            "Regenerate the import proposal from a valid Aera export."))
+        proposed_inputs = []
+
     used_sources = set()
-    for item in result.get("proposed_inputs", []):
+    for item in proposed_inputs:
         if not isinstance(item, dict):
             blockers.append(_blocker("IMPORT", "proposed_inputs",
                 "Malformed proposed input; each proposed input must be an object.",
