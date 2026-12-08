@@ -641,6 +641,9 @@ class CommandLineTests(unittest.TestCase):
         keys = ("1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                 "14", "15", "16c", "17", "18", "19", "20", "21", "22", "23")
         payload = {"lines": {key: "0.00" for key in keys}}
+        payload["lines"]["1c"] = "208000.00"
+        payload["lines"]["3"] = "208000.00"
+        payload["lines"]["8"] = "208000.00"
         payload["lines"]["23"] = "208000.00"
         output = io.StringIO()
         from unittest.mock import patch

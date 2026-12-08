@@ -8,6 +8,8 @@ from taxora.form1065_print import (
     render_text,
 )
 from taxora.diagnostics import DiagnosticError
+from taxora.form1065_chain_print import render_page1
+from taxora.form1065_print import Form1065PrintError
 
 ORDER = ("1a", "1c", "2", "3")
 CAPTIONS = {
@@ -84,6 +86,21 @@ class PagePrintTests(unittest.TestCase):
         text = render_text(build_page_print("1065-p1", ORDER, {"1a": "1.00", "1c": "2", "2": "3", "3": "4"}, CAPTIONS))
         positions = [text.index(f" {line}  ") for line in ORDER]
         self.assertEqual(positions, sorted(positions))
+
+
+class ChainPagePrintTests(unittest.TestCase):
+    def test_page_one_totals_reconcile(self):
+        from decimal import Decimal
+        lines = {key: Decimal("0.00") for key in ("1c", "2", "3", "4", "5", "6", "7",
+                                                    "8", "9", "10", "11", "12", "13", "14", "15",
+                                                    "16c", "17", "18", "19", "20", "21", "22", "23")}
+        lines.update({"1c": Decimal("100.00"), "3": Decimal("100.00"), "8": Decimal("100.00"),
+                      "23": Decimal("100.00")})
+        lines["22"] = Decimal("0.00")
+        lines["23"] = Decimal("99.00")
+        with self.assertRaises(Form1065PrintError) as ctx:
+            render_page1(lines)
+        self.assertEqual(ctx.exception.diagnostic.line, "23")
 
 
 class K1PrintTests(unittest.TestCase):
