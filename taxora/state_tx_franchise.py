@@ -27,6 +27,7 @@ Not built here (refused or left to the caller, never estimated):
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.state_registry import jurisdiction_status
+from taxora.diagnostics import DiagnosticError, make
 
 NO_TAX_DUE_THRESHOLD_2025 = Decimal("2470000")
 EZ_REVENUE_LIMIT_2025 = Decimal("20000000")
@@ -42,8 +43,12 @@ FACTOR_PLACES = Decimal("0.0001")
 RATE_CLASSES = ("standard", "retail_wholesale")
 
 
-class TxFranchiseError(ValueError):
-    pass
+class TxFranchiseError(DiagnosticError):
+    """Backward-compatible structured refusal for Texas franchise-tax inputs."""
+
+    def __init__(self, message, line="state calculation"):
+        super().__init__(make("blocker", "Texas franchise tax", line, message,
+                              "Correct the reviewed Texas franchise-tax input and recalculate."))
 
 
 def _money(value) -> Decimal:
