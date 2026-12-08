@@ -86,6 +86,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 8812 child and other dependent credits.")
     actions.add_argument("--form1120s-schedules", type=Path, metavar="INPUT_JSON",
         help="Calculate reviewed Form 1120-S Schedule K/L/M-1/M-2 workpapers.")
+    actions.add_argument("--schedule-a", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Schedule A workpaper.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -548,6 +550,19 @@ def main(argv=None):
             else:
                 raise ValueError("Form 1120-S schedules mode is unsupported.")
             print(json.dumps(result, indent=2, default=str))
+            return 0
+        if args.schedule_a is not None:
+            from .individual_schedule_a import calculate
+            data = _json_file(args.schedule_a)
+            if not isinstance(data, dict):
+                raise ValueError("Schedule A input must be a JSON object.")
+            mode = data.pop("mode", "calculate")
+            if mode != "calculate":
+                raise ValueError("Schedule A mode must be calculate.")
+            required = ("current", "prior", "trusted")
+            if set(data) != set(required):
+                raise ValueError("Schedule A input must contain current, prior and trusted.")
+            print(json.dumps(calculate(data["current"], data["prior"], data["trusted"]), indent=2, default=str))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import

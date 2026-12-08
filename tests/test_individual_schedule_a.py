@@ -35,6 +35,18 @@ def run(pair):a,p=pair;return calculate(a,p,pins(a,p))
 def lines(pair):return run(pair)["line_candidates"]
 
 class ScheduleAArithmetic(unittest.TestCase):
+    def test_cli_action_prints_reviewed_line_17(self):
+        import contextlib, io, json
+        from unittest.mock import patch
+        from taxora.__main__ import main
+        current, prior = fixture()
+        payload = {"current": current, "prior": prior, "trusted": pins(current, prior)}
+        output = io.StringIO()
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--schedule-a", "synthetic-schedule-a.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["line_candidates"]["17"], "0.00")
     def test_empty_explicit(self):self.assertEqual(lines(fixture())["17"],"0.00")
     def test_medical_floor_net(self):
         l=lines(fixture(expenses=[expense("medical","15000","2000","1000")]))
