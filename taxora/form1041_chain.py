@@ -72,7 +72,11 @@ def _amt(name, value):
                  "Enter a reviewed amount for this Form 1041 line; enter zero explicitly when applicable.")
     if isinstance(value, Decimal):
         value = str(value)
-    return money(value)
+    try:
+        return money(value)
+    except ValueError as exc:
+        _refused(name, f"Invalid Form 1041 input for {name}: {exc}",
+                 "Enter a valid reviewed money amount for this Form 1041 line.")
 
 
 def _sum(values):
@@ -137,7 +141,8 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
 def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw):
     """Form 1041 page 1 lines 1-24. Every line input is required (zero must be stated)."""
     if entity_type is None:
-        raise ValueError("Missing Form 1041 input: entity_type.")
+        _refused("entity type", "Missing Form 1041 input: entity_type.",
+                 "Select a supported estate or trust entity type.")
     exemption = exemption_for(entity_type)
     v = {name: _amt(name, kw.get(name)) for name in REQUIRED_PAGE1}
     x ={name: _amt(name, kw[name]) for name in LINE_1_TO_8}
