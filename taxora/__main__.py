@@ -40,6 +40,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 1041 page-one chain.")
     actions.add_argument("--form990n", type=Path, metavar="INPUT_JSON",
         help="Determine reviewed Form 990-N eligibility.")
+    actions.add_argument("--form990ez", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 990-EZ core.")
     actions.add_argument("--form709", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 709 annual-exclusion workpaper.")
     actions.add_argument("--form706", type=Path, metavar="INPUT_JSON",
@@ -346,6 +348,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 990-N input must be a JSON object.")
             print(json.dumps(form_990n_eligibility(**data), indent=2, default=str))
+            return 0
+        if args.form990ez is not None:
+            from .form990ez import compute
+            data = _json_file(args.form990ez)
+            if not isinstance(data, dict):
+                raise ValueError("Form 990-EZ input must be a JSON object.")
+            print(json.dumps(compute(**data), indent=2, default=str))
             return 0
         if args.form709 is not None:
             from .form709 import compute

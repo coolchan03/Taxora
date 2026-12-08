@@ -44,4 +44,4 @@ class NOLIntegration(unittest.TestCase):
             self.assertEqual(coverage(2025,"US",name,item_type=typ)["calculation"],"partial")
             self.assertEqual(coverage(2024,"US",name,item_type=typ)["calculation"],"unsupported")
             self.assertEqual(coverage(2025,"US-TX",name,item_type=typ)["calculation"],"unsupported")
-        self.assertEqual(sum(r["calculation"]=="partial" for r in registry()["entries"]),61)
+        self.assertEqual(sum(r["calculation"]=="partial" for r in registry()["entries"]),62)
