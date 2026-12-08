@@ -88,8 +88,9 @@ class Form1040NRIncomeTests(unittest.TestCase):
 
     def test_missing_required_input_is_refused(self):
         args = dict(BASE, w2_wages=None)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as raised:
             compute_income(**args)
+        self.assertEqual(raised.exception.diagnostic.line, "1a")
 
     def test_adjusted_gross_income_subtracts_line_10(self):
         r = compute_income(**dict(BASE, adjustments_line10="3000.00"))

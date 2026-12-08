@@ -16,6 +16,7 @@ missing inputs, ECI portions outside the sign-bounded range of the item, and wit
 Exact Decimal money via taxora.money.
 """
 from decimal import Decimal
+import re
 
 from taxora.money import money
 from taxora.diagnostics import refuse
@@ -29,7 +30,11 @@ ECI_FIELDS = ("taxable_interest", "ordinary_dividends", "ira_taxable", "pensions
 
 def _req(name, value):
     if value is None:
-        raise ValueError(f"Missing Form 1040-NR input: {name}.")
+        match = re.search(r"line ([0-9]+[a-z]?)", name)
+        line = match.group(1) if match else "input"
+        raise refuse("Form 1040-NR", line,
+                     f"Required input is missing for {name}.",
+                     "Enter the reviewed amount or explicitly document why the line is zero.")
     return money(value)
 
 
