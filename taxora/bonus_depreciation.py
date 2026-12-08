@@ -12,8 +12,8 @@ Election-out statement text: election_out_statement, from the printed 2025 Form 
 beyond the before/after January 19/20, 2025 split are not implemented.
 Only 2025 is pinned. Any other year raises.
 """
-from decimal import Decimal, ROUND_HALF_UP
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 
@@ -49,7 +49,7 @@ def rate_for_date(tax_year: int, acquisition_date: date, *, long_production_or_a
     is made.
     """
     _year(tax_year)
-    if not isinstance(acquisition_date, date) or isinstance(acquisition_date, type):
+    if not isinstance(acquisition_date, date):
         raise ValueError("Acquisition date must be a date.")
     if acquisition_date.year != tax_year:
         raise ValueError("Acquisition date must be in the tax year.")
