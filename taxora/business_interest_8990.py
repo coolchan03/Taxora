@@ -68,3 +68,35 @@ def form8990(*, current_bie, carryforward, taxable_income, avg_gross_receipts, b
     return {"line5": f(line5), "line16": f(line16), "line21": f(line21), "line22": f(line22),
             "line26": f(line26), "line29": f(line29), "line30": f(line30),
             "line31": f(line31), "carryforward_out": f(line31), "small_business": small}
+
+
+def form8990_rollforward(years) -> dict:
+    """Compute a reviewed, consecutive-year carryforward chain.
+
+    Each entry supplies ``tax_year`` and the keyword inputs accepted by
+    :func:`form8990`, except ``carryforward``.  The returned year rows retain
+    the calculated Form 8990 lines plus explicit beginning and ending balances.
+    """
+    if not isinstance(years, list) or not years:
+        raise Form8990Error("Form 8990 rollforward requires at least one tax year.")
+    carryforward = Decimal("0.00")
+    previous_year = None
+    rows = []
+    required = {"current_bie", "taxable_income", "avg_gross_receipts", "bii",
+                "floor_plan", "adjustments"}
+    for entry in years:
+        if not isinstance(entry, dict) or type(entry.get("tax_year")) is not int:
+            raise Form8990Error("Each Form 8990 rollforward row needs an integer tax_year.")
+        year = entry["tax_year"]
+        if previous_year is not None and year != previous_year + 1:
+            raise Form8990Error("Form 8990 rollforward years must be consecutive.")
+        if not required.issubset(entry) or "carryforward" in entry:
+            raise Form8990Error("Rollforward rows must provide Form 8990 inputs without carryforward.")
+        beginning = carryforward
+        beginning_text = f"{beginning:.2f}"
+        row = form8990(carryforward=beginning_text, **{k: entry[k] for k in required})
+        row = {"tax_year": year, "carryforward_in": beginning_text, **row}
+        carryforward = money(row["carryforward_out"])
+        rows.append(row)
+        previous_year = year
+    return {"years": rows, "ending_carryforward": f"{carryforward:.2f}"}

@@ -1,5 +1,5 @@
 import unittest
-from taxora.business_interest_8990 import form8990, Form8990Error
+from taxora.business_interest_8990 import form8990, form8990_rollforward, Form8990Error
 
 def run(**kw):
     d=dict(current_bie="40000.00",carryforward="0.00",taxable_income="100000.00",avg_gross_receipts="5000000.00",
@@ -65,6 +65,30 @@ class Form8990Tests(unittest.TestCase):
         self.assertEqual(cm.exception.diagnostic.form, "Form 8990")
         self.assertEqual(cm.exception.diagnostic.line, "7")
         self.assertTrue(cm.exception.diagnostic.fix)
+
+    def test_multi_year_rollforward_carries_excess_to_next_year(self):
+        first = dict(current_bie="50000.00", taxable_income="100000.00",
+                     avg_gross_receipts="40000000.00", bii="0.00", floor_plan="0.00",
+                     adjustments={})
+        second = dict(current_bie="10000.00", taxable_income="200000.00",
+                      avg_gross_receipts="40000000.00", bii="0.00", floor_plan="0.00",
+                      adjustments={})
+        result = form8990_rollforward([
+            {"tax_year": 2025, **first}, {"tax_year": 2026, **second}
+        ])
+        self.assertEqual(result["years"][0]["carryforward_in"], "0.00")
+        self.assertEqual(result["years"][0]["carryforward_out"], "20000.00")
+        self.assertEqual(result["years"][1]["carryforward_in"], "20000.00")
+        self.assertEqual(result["ending_carryforward"], "0.00")
+
+    def test_multi_year_rollforward_requires_consecutive_years(self):
+        with self.assertRaises(Form8990Error):
+            form8990_rollforward([{"tax_year": 2025, **{
+                "current_bie": "0", "taxable_income": "0", "avg_gross_receipts": "0",
+                "bii": "0", "floor_plan": "0", "adjustments": {}}},
+                {"tax_year": 2027, **{
+                "current_bie": "0", "taxable_income": "0", "avg_gross_receipts": "0",
+                "bii": "0", "floor_plan": "0", "adjustments": {}}}])
 
 if __name__=="__main__":
     unittest.main()
