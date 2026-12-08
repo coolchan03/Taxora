@@ -388,6 +388,19 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--individual-credits", "synthetic-credits.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["return_line_candidates"]["1040.19"], "0.00")
+
+    def test_form1120s_schedules_action_prints_schedule_k_line18(self):
+        payload = {"mode": "k", "items": {key: "0.00" for key in
+                   ("1", "2", "3c", "4", "5a", "6", "7", "8a", "9", "10",
+                    "11", "12a", "12b", "12c", "12d", "12e", "16f")}}
+        payload["items"]["1"] = "1000.00"
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1120s-schedules", "synthetic-1120s-schedules.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["line18"], "1000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

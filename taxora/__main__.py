@@ -84,6 +84,8 @@ def main(argv=None):
         help="Calculate reviewed Form 1065 Schedule L/M-1/M-2 or supported K-1 workpapers.")
     actions.add_argument("--individual-credits", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 8812 child and other dependent credits.")
+    actions.add_argument("--form1120s-schedules", type=Path, metavar="INPUT_JSON",
+        help="Calculate reviewed Form 1120-S Schedule K/L/M-1/M-2 workpapers.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -522,6 +524,30 @@ def main(argv=None):
             if not isinstance(pin, str):
                 raise ValueError("Individual credits input requires a reviewed pin.")
             print(json.dumps(calculate(data, pin), indent=2, default=str))
+            return 0
+        if args.form1120s_schedules is not None:
+            from .form1120s_schedules import (
+                k_line18, m1_reconcile, m2_roll_forward, m2_roll_forward_columns,
+                tie_schedule_l_1120s,
+            )
+            data = _json_file(args.form1120s_schedules)
+            if not isinstance(data, dict):
+                raise ValueError("Form 1120-S schedules input must be a JSON object.")
+            mode = data.pop("mode", "k")
+            if mode == "k":
+                result = {"line18": k_line18(data["items"])}
+            elif mode == "m1":
+                result = m1_reconcile(**data)
+            elif mode == "m2":
+                result = {"line8": m2_roll_forward(**data)}
+            elif mode == "m2-columns":
+                result = m2_roll_forward_columns(data["columns"])
+            elif mode == "schedule-l":
+                balanced, diagnostics = tie_schedule_l_1120s(data["assets"], data["liabilities"], data["equity"])
+                result = {"balanced": balanced, "diagnostics": [d.as_dict() for d in diagnostics]}
+            else:
+                raise ValueError("Form 1120-S schedules mode is unsupported.")
+            print(json.dumps(result, indent=2, default=str))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
