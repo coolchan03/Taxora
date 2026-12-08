@@ -60,6 +60,14 @@ class DraftPrint(unittest.TestCase):
         text = render_draft({"1z": "1.00"}, attachments={"Form 990-EZ": exempt})
         self.assertIn("Form 990-EZ (2025) - attached", text)
 
+    def test_form990n_summary_can_be_attached(self):
+        eligibility = {"tax_year": 2025, "organization_type": "other_exempt_organization",
+                       "gross_receipts": "50000.00", "threshold": "50000.00",
+                       "eligible": True, "filing_form": "990-N"}
+        text = render_draft({"1z": "1.00"}, attachments={"Form 990-N": eligibility})
+        self.assertIn("Form 990-N (2025) - attached", text)
+        self.assertIn("DRAFT - NOT FOR FILING", text)
+
     def test_form1041_summary_can_be_attached(self):
         fiduciary = {"entity_type": "estate", "9": "100.00", "16": "20.00",
                      "17": "80.00", "18": "0.00", "19": "0.00", "20": "0.00",

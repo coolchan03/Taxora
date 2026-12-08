@@ -4,18 +4,19 @@ taxora/form8949_print.py). Not for filing.
 
 Each page is printed in form order with the 2025 captions. Only supplied lines appear; nothing
 is filled in or zeroed. Attachments include reviewed Form 5329, Form 8949, Form 706, Form 709,
-Form 990-EZ, and Form 1041 summaries;
+Form 990-EZ, Form 990-N, and Form 1041 summaries;
 an attachment without a printed caption table is refused rather than printed with guessed text.
 Official page layout is not reproduced; this is a readable review copy.
 """
 from taxora import (form1040_print, form5329_print, form8949_print, form706_print,
-                    form709_print, form990ez_print, form1041_print)
+                    form709_print, form990ez_print, form990n_print, form1041_print)
 from taxora.diagnostics import DiagnosticError, make
 
 BANNER = "DRAFT - NOT FOR FILING. Review copy built from printed line summaries; official layout not reproduced."
 ATTACHMENT_RENDERERS = {"Form 5329": form5329_print, "Form 8949": form8949_print,
                         "Form 706": form706_print, "Form 709": form709_print,
-                        "Form 990-EZ": form990ez_print, "Form 1041": form1041_print}
+                        "Form 990-EZ": form990ez_print, "Form 990-N": form990n_print,
+                        "Form 1041": form1041_print}
 
 
 class DraftPrintError(DiagnosticError):
@@ -53,7 +54,7 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
         if name == "Form 8949":
             out.append(f"{name} (2025) - attached")
             out.extend(mod.render(values, fileable=False).splitlines()[1:])
-        elif name in ("Form 706", "Form 709", "Form 990-EZ"):
+        elif name in ("Form 706", "Form 709", "Form 990-EZ", "Form 990-N"):
             out.append(f"{name} (2025) - attached")
             out.extend(mod.render(values, fileable=False).splitlines()[1:])
         elif name == "Form 1041":
