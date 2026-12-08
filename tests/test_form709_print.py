@@ -1,0 +1,28 @@
+import unittest
+from decimal import Decimal
+
+from taxora.diagnostics import DiagnosticError
+from taxora.form709_print import render
+
+
+class Form709PrintTests(unittest.TestCase):
+    def result(self):
+        return {"tax_year": 2025, "annual_exclusion": Decimal("19000.00"),
+                "donees": [{"donee": "child-a", "gift": Decimal("20000.00"),
+                            "annual_exclusion": Decimal("19000.00"), "taxable_gift": Decimal("1000.00")}],
+                "total_gifts": Decimal("20000.00"),
+                "total_taxable_gifts_after_exclusion": Decimal("1000.00")}
+
+    def test_render_includes_draft_banner_and_donee(self):
+        text = render(self.result())
+        self.assertIn("DRAFT - NOT FOR FILING", text)
+        self.assertIn("child-a", text)
+        self.assertIn("1,000.00", text)
+
+    def test_incomplete_result_is_structured(self):
+        with self.assertRaises(DiagnosticError):
+            render({})
+
+
+if __name__ == "__main__":
+    unittest.main()
