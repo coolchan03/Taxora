@@ -17,6 +17,7 @@ class DraftPrint(unittest.TestCase):
         text = render_draft({"23": "854.00", "24": "854.00"},
                             attachments={"Form 5329": {"4": "800.00", "17": "54.00"}})
         self.assertIn("Form 5329 (2025) - attached", text)
+        self.assertIn("Attachment Sequence No. 29", text)
         self.assertIn("Additional tax. Enter 10% (0.10) of line 3", text)
         self.assertIn("800.00", text)
 

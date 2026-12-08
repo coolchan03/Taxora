@@ -74,6 +74,9 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
         if name == "Form 8949":
             out.append(f"{name} (2025) - attached")
             out.extend(mod.render(values, fileable=False).splitlines()[1:])
+        elif name == "Form 5329":
+            out.append(f"{name} (2025) - attached")
+            out.extend(mod.render(values).splitlines())
         elif name in ("Form 706", "Form 709", "Form 990-EZ", "Form 990-N", "Form 1040-NR"):
             out.append(f"{name} (2025) - attached")
             out.extend(mod.render(values, fileable=False).splitlines()[1:])
