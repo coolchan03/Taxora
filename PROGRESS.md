@@ -354,3 +354,7 @@ Made reviewed JSON digest checks portable across Windows CRLF checkouts by hashi
 ## 2026-12-08 - Form 1041 draft output
 
 Added a strict draft renderer for the reviewed 2025 Form 1041 page 1 and Schedule B outputs, with missing-line and incomplete-schedule refusals. Focused Form 1041 tests pass; full-suite verification follows before push.
+
+## 2026-12-08 - Form 1120-S page 1 draft output
+
+Added a strict draft renderer for the reviewed Form 1120-S 2025 page-1 chain, including entity/EIN identity, printed line captions, missing-line refusals and DRAFT/fileable modes. Focused tests pass; full-suite verification follows before push.
