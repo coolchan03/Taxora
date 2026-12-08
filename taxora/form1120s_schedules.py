@@ -89,6 +89,21 @@ def m2_roll_forward(*, beginning, ordinary_income, other_additions, loss,
     return (l1 + l2 + l3 - l4 - l5) - l7
 
 
+def m2_roll_forward_columns(columns: dict) -> dict:
+    """Compute Schedule M-2 ending line 8 for all four printed columns."""
+    expected = {"a", "b", "c", "d"}
+    if not isinstance(columns, dict) or set(columns) != expected:
+        raise ValueError("Schedule M-2 requires columns a, b, c and d.")
+    result = {}
+    required = {"beginning", "ordinary_income", "other_additions", "loss",
+                "other_reductions", "distributions"}
+    for column, values in columns.items():
+        if not isinstance(values, dict) or set(values) != required:
+            raise ValueError(f"Schedule M-2 column {column} is incomplete.")
+        result[column] = m2_roll_forward(**values)
+    return result
+
+
 def tie_schedule_l_1120s(assets: dict, liabilities: dict, equity: dict):
     """Schedule L line 15 (total assets) must equal line 27 (liabilities plus equity)."""
     result = check_balance_sheet(assets, liabilities, equity)

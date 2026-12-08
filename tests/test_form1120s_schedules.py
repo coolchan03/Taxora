@@ -10,6 +10,7 @@ from taxora.form1120s_schedules import (
     m1_reconcile,
     m1_tie_to_k18,
     m2_roll_forward,
+    m2_roll_forward_columns,
     tie_schedule_l_1120s,
 )
 
@@ -74,6 +75,23 @@ class ScheduleM2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m2_roll_forward(beginning=None, ordinary_income="0.00", other_additions="0.00",
                             loss="0.00", other_reductions="0.00", distributions="0.00")
+
+    def test_all_four_m2_columns_roll_forward_independently(self):
+        columns = {
+            column: dict(beginning="100.00", ordinary_income="20.00",
+                         other_additions="5.00", loss="0.00",
+                         other_reductions="2.00", distributions="3.00")
+            for column in ("a", "b", "c", "d")
+        }
+        result = m2_roll_forward_columns(columns)
+        self.assertEqual(set(result), {"a", "b", "c", "d"})
+        self.assertEqual(result["a"], Decimal("120.00"))
+
+    def test_m2_columns_require_all_four_printed_columns(self):
+        with self.assertRaises(ValueError):
+            m2_roll_forward_columns({"a": dict(beginning="0", ordinary_income="0",
+                                                other_additions="0", loss="0",
+                                                other_reductions="0", distributions="0")})
 
 
 class ScheduleL1120STests(unittest.TestCase):
