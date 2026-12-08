@@ -104,7 +104,11 @@ class ScheduleJTests(unittest.TestCase):
         from taxora.form1120_chain import schedule_j
         self.assertEqual(schedule_j(taxable_income="-5.00")["12"], Decimal("0.00"))
 
-    def test_credits_refused_until_built(self):
+    def test_credits_reduce_tax_and_other_taxes_are_added(self):
         from taxora.form1120_chain import schedule_j
-        with self.assertRaises(ValueError):
-            schedule_j(taxable_income="100000.00", credits="100.00")
+        r = schedule_j(taxable_income="100000.00", credits="100.00", other_taxes="25.00")
+        self.assertEqual(r["5a"], Decimal("100.00"))
+        self.assertEqual(r["6"], Decimal("100.00"))
+        self.assertEqual(r["7"], Decimal("20900.00"))
+        self.assertEqual(r["10"], Decimal("25.00"))
+        self.assertEqual(r["12"], Decimal("20925.00"))

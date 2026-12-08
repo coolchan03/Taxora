@@ -2,7 +2,7 @@
 
 Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10; 27 = 12 through 26;
 28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30; 35 owed; 36 overpayment.
-Scope: page 1 with one flat 21% rate; Schedule J income tax lines (schedule_j). No AMT, credits, or state items yet.
+Scope: page 1 with one flat 21% rate; Schedule J income tax lines (schedule_j), reviewed aggregate credits and other taxes.
 NOL 80% limit applied to post-2017 NOLs only (pre-2018 NOL layer not built).
 RATE: 21% flat under IRC 11(b). Verify the Schedule J instruction text before marking DONE.
 Exact Decimal money. Blank input is refused. Negative taxable income yields zero tax.
@@ -55,21 +55,26 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36}
 
 
-def schedule_j(*, taxable_income, credits="0.00") -> dict:
-    """Schedule J lines 1a through 12 for income tax only (no credits, no other taxes).
+def schedule_j(*, taxable_income, credits="0.00", other_taxes="0.00") -> dict:
+    """Schedule J lines 1a through 12 with reviewed aggregate credits and other taxes.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
-    Lines 5a-5f credits are refused until built.
+    ``credits`` is a reviewed aggregate for lines 5a-5f, reported on 5a;
+    ``other_taxes`` is a reviewed aggregate for line 9.
     """
     l30 = _req("page 1 line 30 taxable income", taxable_income)
-    if money(credits) != 0:
-        raise ValueError("Schedule J credits (lines 5a-5f) are not built.")
+    credit_total = money(credits)
+    other_tax_total = money(other_taxes)
     l1a = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
     l2 = l1a
     l4 = l2
-    l6 = Decimal("0.00")
+    l5a = credit_total
+    l6 = min(l4, l5a)
     l7 = l4 - l6
-    l10 = Decimal("0.00")
+    l10 = other_tax_total
     l11a = l7 + l10
     l12 = l11a
-    return {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "10": l10, "11a": l11a, "12": l12}
+    return {"1a": l1a, "2": l2, "4": l4, "5a": l5a, "5b": Decimal("0.00"),
+            "5c": Decimal("0.00"), "5d": Decimal("0.00"), "5e": Decimal("0.00"),
+            "5f": Decimal("0.00"), "6": l6, "7": l7, "9": l10, "10": l10,
+            "11a": l11a, "12": l12}
