@@ -1,6 +1,9 @@
 import unittest
+from types import SimpleNamespace
 
-from taxora.return_entry_screen import EntryField, EntrySection, build_entry_screen, personal_return_sections
+from taxora.return_entry_screen import (EntryField, EntrySection, build_entry_screen,
+                                        package_entry_sections, personal_return_sections)
+from taxora.rules import package_1120h
 
 
 SECTIONS = (EntrySection("income", "Income", (
@@ -33,6 +36,36 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertIn("wages", names)
         wages = next(field for section in sections for field in section.fields if field.name == "wages")
         self.assertEqual((wages.form, wages.line), ("Form 1040", "1a"))
+
+    def test_package_adapter_reuses_verified_1120h_lines_and_signed_input(self):
+        package = package_1120h(2025)
+        # The association-type checkbox has no printed line and is intentionally
+        # left outside the generic line-entry adapter.
+        package = SimpleNamespace(form=package.form,
+                                  inputs=tuple(package.inputs[1:]))
+        section = package_entry_sections(package)[0]
+        gain = next(field for field in section.fields if field.name == "gain_4797")
+        self.assertEqual((gain.form, gain.line), ("Form 1120-H", "6"))
+        self.assertTrue(gain.allow_negative)
+        model = build_entry_screen({
+            "dividends": "0", "interest": "0",
+            "rents": "0", "royalties": "0", "capital_gain": "0", "gain_4797": "-12.50",
+            "other_income": "0", "wages": "0", "repairs": "0", "rent_expense": "0",
+            "taxes": "0", "interest_expense": "0", "depreciation": "0",
+            "other_deductions": "0", "tax_credits": "0", "credit_recapture": "0",
+            "prior_overpayment": "0", "estimated_payments": "0", "extension_payment": "0",
+            "capital_gain_credit": "0", "fuel_credit": "0", "elective_payment": "0",
+            "backup_withholding": "0",
+        }, tax_year=2025, sections=(section,))
+        self.assertTrue(model.ready)
+
+    def test_package_adapter_refuses_input_without_printed_line(self):
+        package = SimpleNamespace(form="1120-H", inputs=(
+            SimpleNamespace(name="unmapped", label="Association type", kind="choice",
+                            choices=("condominium",), allow_negative=False),
+        ))
+        with self.assertRaises(ValueError):
+            package_entry_sections(package)
 
 
 if __name__ == "__main__":

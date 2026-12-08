@@ -10,6 +10,7 @@ import re
 from .diagnostics import make
 
 _MONEY = re.compile(r"(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?\Z")
+_SIGNED_MONEY = re.compile(r"-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?\Z")
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class EntryField:
     kind: str = "money"
     required: bool = True
     choices: tuple = ()
+    allow_negative: bool = False
 
 
 @dataclass(frozen=True)
@@ -107,7 +109,8 @@ def build_entry_screen(source: Mapping, *, tax_year: int, sections) -> EntryScre
                 diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,
                     f"{field.caption} is blank.", f"Enter {field.caption.lower()}.", field.name))
             continue
-        if field.kind == "money" and not _MONEY.fullmatch(value):
+        money_pattern = _SIGNED_MONEY if field.allow_negative else _MONEY
+        if field.kind == "money" and not money_pattern.fullmatch(value):
             diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,
                 f"{field.caption} must be a non-negative amount with up to two decimals.",
                 f"Re-enter {field.caption.lower()} as digits such as 1200.50.", field.name))
@@ -138,6 +141,37 @@ def personal_return_sections():
         section.key,
         section.title,
         tuple(EntryField(field.name, field.label, field.form, field.line,
-                         field.kind, field.required, field.choices)
+                         field.kind, field.required, field.choices, getattr(field, "allow_negative", False))
               for field in section.fields),
     ) for section in PERSONAL_SECTIONS)
+
+
+def package_entry_sections(package, *, section_key="return", section_title=None):
+    """Adapt a verified calculation package's inputs to entry-field specs.
+
+    Package labels are the authoritative captions.  The leading printed line
+    token is retained as the line target; inputs without a printed line are
+    refused instead of being assigned an invented mapping.
+    """
+    if package is None or not hasattr(package, "form") or not hasattr(package, "inputs"):
+        raise TypeError("A verified calculation package is required.")
+    if not isinstance(package.form, str) or not package.form.strip():
+        raise ValueError("The calculation package needs a form identifier.")
+    fields = []
+    for spec in package.inputs:
+        label = getattr(spec, "label", None)
+        name = getattr(spec, "name", None)
+        kind = getattr(spec, "kind", "money")
+        choices = tuple(getattr(spec, "choices", ()) or ())
+        if not isinstance(name, str) or not name.strip() or not isinstance(label, str) or not label.strip():
+            raise ValueError("Package inputs require non-empty names and captions.")
+        match = re.match(r"^\s*([0-9]+(?:[a-z])?)\b", label, re.IGNORECASE)
+        if match is None:
+            raise ValueError(f"Package input {name!r} has no verified printed line.")
+        line = match.group(1)
+        fields.append(EntryField(
+            name=name, caption=re.sub(r"^\s*[0-9]+(?:[a-z])?\s+", "", label, count=1,
+                                      flags=re.IGNORECASE) or label.strip(),
+            form=f"Form {package.form}", line=line, kind=kind,
+            choices=choices, allow_negative=bool(getattr(spec, "allow_negative", False))))
+    return (EntrySection(section_key, section_title or f"{package.form} inputs", tuple(fields)),)
