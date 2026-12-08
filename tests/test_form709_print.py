@@ -23,6 +23,13 @@ class Form709PrintTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             render({})
 
+    def test_totals_must_reconcile_to_donee_rows(self):
+        result = self.result()
+        result["total_gifts"] = Decimal("20001.00")
+        with self.assertRaises(DiagnosticError) as ctx:
+            render(result)
+        self.assertEqual(ctx.exception.diagnostic.line, "totals")
+
 
 if __name__ == "__main__":
     unittest.main()
