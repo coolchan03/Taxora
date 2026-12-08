@@ -10,8 +10,15 @@ carryover that is still available. Exact cents.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 TEN_PERCENT = Decimal("0.10")
+
+
+class CharitableDiagnosticError(DiagnosticError):
+    """Line-19 refusal carrying a structured diagnostic."""
+    def __init__(self, diagnostic):
+        super().__init__(diagnostic)
 
 
 def charitable_limit(*, taxable_before_contributions, nol_carryover, contributions, carryforward_in) -> dict:
@@ -20,7 +27,10 @@ def charitable_limit(*, taxable_before_contributions, nol_carryover, contributio
     c = money(contributions)
     cf = money(carryforward_in)
     if c < 0 or cf < 0 or nol < 0:
-        raise ValueError("Contributions, carryover and NOL amounts cannot be negative.")
+        raise CharitableDiagnosticError(make(
+            "blocker", "Form 1120", "19",
+            "Contributions, charitable carryover and NOL inputs cannot be negative.",
+            "Enter nonnegative reviewed amounts for Form 1120 line 19 and the related carryover/NOL inputs."))
     base = max(Decimal("0.00"), base_raw - nol)
     limit = (base * TEN_PERCENT).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     available = c + cf

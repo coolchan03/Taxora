@@ -37,6 +37,15 @@ class CharitableLimitTests(unittest.TestCase):
             charitable_limit(taxable_before_contributions="100000.00", nol_carryover="0.00",
                              contributions="-1.00", carryforward_in="0.00")
 
+    def test_negative_contributions_carries_line19_diagnostic(self):
+        from taxora.diagnostics import DiagnosticError
+        with self.assertRaises(DiagnosticError) as cm:
+            charitable_limit(taxable_before_contributions="100000.00", nol_carryover="0.00",
+                             contributions="-1.00", carryforward_in="0.00")
+        self.assertEqual(cm.exception.diagnostic.form, "Form 1120")
+        self.assertEqual(cm.exception.diagnostic.line, "19")
+        self.assertTrue(cm.exception.diagnostic.fix)
+
 
 if __name__ == "__main__":
     unittest.main()
