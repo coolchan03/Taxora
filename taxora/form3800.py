@@ -9,10 +9,15 @@ credit detail is not built and its line amounts are entered as inputs. Review-on
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 
-class Form3800Error(ValueError):
-    pass
+class Form3800Error(DiagnosticError):
+    """Backward-compatible structured refusal for unsupported Form 3800 inputs."""
+
+
+def _refused(line, message, fix):
+    raise Form3800Error(make("blocker", "Form 3800", line, message, fix))
 
 
 def _q(x):
@@ -21,7 +26,8 @@ def _q(x):
 
 def form3800_limit(*, regular_tax, amt, tmt, ftc, other_10b, credits, **unbuilt) -> dict:
     if unbuilt:
-        raise Form3800Error(f"Form 3800 part not built: {', '.join(sorted(unbuilt))}.")
+        _refused("Part III/IV", f"Form 3800 part not built: {', '.join(sorted(unbuilt))}.",
+                 "Complete the referenced Form 3800 Part III/IV credit detail before entering it.")
     regular = money(regular_tax)
     amt_v = money(amt)
     tmt_v = money(tmt)
@@ -29,7 +35,8 @@ def form3800_limit(*, regular_tax, amt, tmt, ftc, other_10b, credits, **unbuilt)
     other = money(other_10b)
     cr = money(credits)
     if min(regular, amt_v, tmt_v, ftc_v, other, cr) < 0:
-        raise Form3800Error("Tax and credit amounts cannot be negative.")
+        _refused("6-10", "Tax and credit amounts cannot be negative.",
+                 "Enter nonnegative reviewed Form 3800 tax and credit amounts.")
     line9 = regular + amt_v
     line10c = ftc_v + other
     line11 = max(Decimal("0"), line9 - line10c)
@@ -53,7 +60,8 @@ def form3800_bcd(*, line11, line13, line14, line17, line25, line30, line33, line
                                           line25=line25, line30=line30, line33=line33,
                                           line34=line34, line35=line35).items()}
     if min(vals.values()) < 0:
-        raise Form3800Error("Form 3800 amounts cannot be negative.")
+        _refused("18-38", "Form 3800 amounts cannot be negative.",
+                 "Enter nonnegative reviewed amounts for Form 3800 Part II.")
     l18 = _q(vals["line14"] * Decimal("0.75"))                  # line 18
     l19 = max(vals["line13"], l18)                              # line 19
     l20 = max(Decimal("0"), vals["line11"] - l19)               # line 20
