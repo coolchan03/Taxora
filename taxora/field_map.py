@@ -51,6 +51,18 @@ F990EZ_2025_LINE_FIELDS = {
     "19": "topmostSubform[0].Page1[0].p1-t43[0]",
     "20": "topmostSubform[0].Page1[0].p1-t44[0]",
     "21": "topmostSubform[0].Page1[0].p1-t45[0]",
+    "22a": "topmostSubform[0].Page2[0].p2-t346[0]",
+    "22b": "topmostSubform[0].Page2[0].p2-t347[0]",
+    "23a": "topmostSubform[0].Page2[0].p2-t348[0]",
+    "23b": "topmostSubform[0].Page2[0].p2-t349[0]",
+    "24a": "topmostSubform[0].Page2[0].p2-t351[0]",
+    "24b": "topmostSubform[0].Page2[0].p2-t352[0]",
+    "25a": "topmostSubform[0].Page2[0].p2-t353[0]",
+    "25b": "topmostSubform[0].Page2[0].p2-t354[0]",
+    "26a": "topmostSubform[0].Page2[0].p2-t356[0]",
+    "26b": "topmostSubform[0].Page2[0].p2-t357[0]",
+    "27a": "topmostSubform[0].Page2[0].p2-t358[0]",
+    "27b": "topmostSubform[0].Page2[0].p2-t359[0]",
 }
 
 F1040_2025_FIELDS = (
