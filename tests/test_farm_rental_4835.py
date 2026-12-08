@@ -1,5 +1,6 @@
 import unittest
 from taxora.farm_rental_4835 import farm_rental_4835, FarmRentalError
+from taxora.diagnostics import DiagnosticError
 
 class FarmRental4835Tests(unittest.TestCase):
     def test_gross_income_minus_expenses_is_line_32(self):
@@ -19,8 +20,9 @@ class FarmRental4835Tests(unittest.TestCase):
         self.assertEqual(r["line31"],"35.00")
 
     def test_unbuilt_line_refused(self):
-        with self.assertRaises(FarmRentalError):
+        with self.assertRaises(DiagnosticError) as ctx:
             farm_rental_4835(income={"2a":"1.00"},expenses={})
+        self.assertEqual(ctx.exception.diagnostic.line, "2a")
 
     def test_negative_amount_refused(self):
         with self.assertRaises(FarmRentalError):

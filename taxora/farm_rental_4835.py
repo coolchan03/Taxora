@@ -7,6 +7,7 @@ admitted. Income line 2a (1099-PATR gross) is refused: its taxable column is 2b.
 """
 from decimal import Decimal
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 # Right-column income amounts for lines 1 through 6 (printed line 7 instruction).
 INCOME_LINES = ("1", "2b", "3b", "4c", "5b", "5d", "6")
@@ -14,27 +15,33 @@ EXPENSE_LINES = ("8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
                  "22a", "22b", "23", "24", "25", "26", "27", "28", "29", "30a", "30b", "30c", "30d", "30e", "30f", "30g")
 
 
-class FarmRentalError(ValueError):
-    pass
+class FarmRentalError(DiagnosticError):
+    """Backward-compatible structured refusal for invalid Form 4835 inputs."""
+
+
+def _refused(line, message, fix):
+    raise FarmRentalError(make("blocker", "Form 4835", line, message, fix))
 
 
 def _amt(v, label):
     try:
         x = money(v)
     except ValueError as exc:
-        raise FarmRentalError(f"{label}: {exc}") from None
+        _refused(label, f"{label}: {exc}", "Enter a valid nonnegative dollar amount for this Form 4835 line.")
     if x < 0:
-        raise FarmRentalError(f"{label} cannot be negative.")
+        _refused(label, f"{label} cannot be negative.", "Enter a nonnegative reviewed amount.")
     return x
 
 
 def farm_rental_4835(*, income, expenses) -> dict:
     for k in income:
         if k not in INCOME_LINES:
-            raise FarmRentalError(f"Form 4835 income line {k!r} is not built.")
+            _refused(k, f"Form 4835 income line {k!r} is not built.",
+                     "Use a reviewed supported Form 4835 income line.")
     for k in expenses:
         if k not in EXPENSE_LINES:
-            raise FarmRentalError(f"Form 4835 expense line {k!r} is not built.")
+            _refused(k, f"Form 4835 expense line {k!r} is not built.",
+                     "Use a reviewed supported Form 4835 expense line.")
     line7 = sum((_amt(v, f"line {k}") for k, v in income.items()), Decimal("0"))
     line31 = sum((_amt(v, f"line {k}") for k, v in expenses.items()), Decimal("0"))
     line32 = line7 - line31
