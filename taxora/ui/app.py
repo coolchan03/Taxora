@@ -121,6 +121,31 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if year == 2025 and form == "990-EZ":
+            from ..form990ez import compute as compute_form990ez
+            inputs = data.get("inputs", {})
+            result = compute_form990ez(
+                tax_year=year,
+                revenue={key: inputs.get(key) for key in
+                         ("contributions", "program_service", "membership", "investment", "other_revenue")},
+                expenses={key: inputs.get(key) for key in
+                          ("grants", "salaries", "professional_fees", "occupancy", "other_expenses")},
+                beginning_net_assets=inputs.get("beginning_net_assets"),
+                other_changes=inputs.get("other_changes"),
+                balance_sheet={key: inputs.get(key) for key in
+                               ("cash", "land_buildings_equipment", "other_assets", "liabilities", "net_assets")},
+            )
+            lines = {key: f"{value:.2f}" for key, value in result.items()
+                     if hasattr(value, "quantize")}
+            return {
+                "tax_year": year, "jurisdiction": "US", "form": form,
+                "package_version": "2025.US.990-EZ.0.1.0", "package_digest": None,
+                "input_digest": None, "lines": lines, "trace": {},
+                "source_catalog": {}, "can_file": False, "required_attachments": [],
+                "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                                 "message": "Reviewed Form 990-EZ Parts I-II arithmetic only; official package assembly and remaining filing checks are not available.",
+                                 "fields": []}],
+            }
         if year == 2025 and form == "1040-NR":
             from ..form1040nr_chain import ECI_FIELDS, compute_income
             inputs = dict(data.get("inputs", {}))

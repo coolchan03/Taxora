@@ -125,6 +125,12 @@ class DesktopEntryImportTests(unittest.TestCase):
         nr = _calculation_record(2025, "1040-NR", {"inputs": nr_inputs})
         self.assertEqual(nr["lines"]["11b"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in nr["diagnostics"]})
+        exempt_specs, _ = _input_specs_for_context("990-EZ", 2025, ())
+        exempt = _calculation_record(2025, "990-EZ", {"inputs": {
+            spec.name: "0.00" for spec in exempt_specs if spec.kind == "money"
+        }})
+        self.assertEqual(exempt["lines"]["total_revenue"], "0.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in exempt["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
