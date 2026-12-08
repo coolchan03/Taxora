@@ -6,13 +6,22 @@ worksheet "Capital Loss Carryover Worksheet--Lines 6 and 14", extracted with pdf
 Inputs are 2024 return values. Exact cents; no rounding. Review-only.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.diagnostics import DiagnosticError, make
+
+
+class CapitalLossDiagnosticError(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for invalid carryover inputs."""
 
 
 def _loss(v):
     # Input labelled "as a positive amount": must be zero or positive.
     n = cents(v, True)
     if n < 0:
-        raise WorkpaperError("Enter the loss as a positive amount.")
+        raise CapitalLossDiagnosticError(make(
+            "blocker", "Schedule D", "Capital Loss Carryover Worksheet",
+            "The prior-year Schedule D line 21 loss cannot be negative.",
+            "Enter the loss as a positive amount or zero.",
+        ))
     return n
 
 

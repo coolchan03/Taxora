@@ -1,6 +1,7 @@
 import unittest
 from taxora.capital_loss_carryover import carryover_2025
 from taxora.individual_payroll import WorkpaperError
+from taxora.diagnostics import DiagnosticError
 
 class CapitalLossCarryoverTests(unittest.TestCase):
     def test_no_loss_no_carryover(self):
@@ -23,8 +24,10 @@ class CapitalLossCarryoverTests(unittest.TestCase):
         self.assertEqual(r,dict(line6="1000.00",line14="0.00"))
 
     def test_negative_line_21_loss_rejected(self):
-        with self.assertRaises(WorkpaperError):
+        with self.assertRaises(DiagnosticError) as ctx:
             carryover_2025(f1040_line15="0.00",line21_loss="-3000.00",sd_line7="0.00",sd_line15="0.00")
+        self.assertIsInstance(ctx.exception, WorkpaperError)
+        self.assertEqual(ctx.exception.diagnostic.line, "Capital Loss Carryover Worksheet")
 
 if __name__=="__main__":
     unittest.main()
