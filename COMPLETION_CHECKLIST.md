@@ -45,7 +45,7 @@ Updated by the loop after each verified change.
 ## 5. Partnership (Form 1065) and K-1s
 - 5.1 PARTIAL  1065 allocation and outside basis workpapers
 - 5.2 PARTIAL  Form 1065 ordinary income and deductions chain is implemented in taxora/form1065_chain.py for printed page-1 lines 1a-23, with strict validation and tests; K-2/K-3, guaranteed payments and Form 7205 remain refused.
-- 5.3 TODO  Schedules K, L, M-1, M-2, M-3 and Schedule K-1 printing
+- 5.3 PARTIAL  Form 1065 Schedule L, M-1 and M-2 tie-outs plus plain-amount Schedule K-1 printing are implemented in taxora/form1065_schedules.py (32 focused schedule/print tests). Schedule K assembly, M-3, and coded/statement K-1 boxes remain TODO
 - 5.4 TODO  K-2 and K-3 (foreign and international items)
 - 5.5 PARTIAL  Printable Form 1065 page-1 output is now bridged from the reviewed chain through taxora/form1065_chain_print.py and the existing strict print model; official field mapping, full K-1 attachment set and government layout remain TODO.
 
