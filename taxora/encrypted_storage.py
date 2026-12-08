@@ -66,6 +66,19 @@ def password_store_provider(password):
     return opener, creator
 
 
+def key_store_provider(key):
+    """Return opener/creator callbacks for a raw-key encrypted app session."""
+    checked = _key(key)
+
+    def opener(path):
+        return EncryptedClientStore(path, checked)
+
+    def creator(path, **identity):
+        return EncryptedClientStore.create(path, checked, **identity)
+
+    return opener, creator
+
+
 def _key(key):
     if not isinstance(key, (bytes, bytearray)) or len(key) != KEY_BYTES:
         raise EncryptedStorageError(f"encryption key must be exactly {KEY_BYTES} bytes")
