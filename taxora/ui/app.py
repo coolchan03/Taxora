@@ -584,8 +584,12 @@ class TaxoraApp:
         self.client_sort_text = tk.StringVar(root, value="Client number")
         self.client_sort_descending = False
         self.root.title("Taxora | Tax preparation")
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        window_width = min(1280, max(1000, screen_width - 40))
+        window_height = min(820, max(680, screen_height - 100))
         self.root.minsize(1000, 680)
-        self.root.geometry("1280x820")
+        self.root.geometry(f"{window_width}x{window_height}")
         self.palette = apply_theme(root)
         self._build()
         self.set_theme()
