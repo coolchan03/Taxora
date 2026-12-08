@@ -44,6 +44,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 2441 Part II credit chain.")
     actions.add_argument("--form4797", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 4797 Parts I and II chain.")
+    actions.add_argument("--bonus-depreciation", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 bonus-depreciation allowance or rate.")
     actions.add_argument("--form4562", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 4562 Part V listed-property totals.")
     actions.add_argument("--form8949", type=Path, metavar="INPUT_JSON",
@@ -359,6 +361,27 @@ def main(argv=None):
             else:
                 raise ValueError("Form 4797 mode must be part1-2, part3 or part4.")
             print(json.dumps(result, indent=2))
+            return 0
+        if args.bonus_depreciation is not None:
+            from datetime import date
+            from .bonus_depreciation import allowance, election_out_statement, rate, rate_for_date
+            data = _json_file(args.bonus_depreciation)
+            if not isinstance(data, dict):
+                raise ValueError("Bonus depreciation input must be a JSON object.")
+            mode = data.pop("mode", "allowance")
+            if mode == "allowance":
+                basis = data.pop("depreciable_basis")
+                result = {"allowance": allowance(data.pop("tax_year"), basis, **data)}
+            elif mode == "rate":
+                result = {"rate": rate(**data)}
+            elif mode == "rate-for-date":
+                data["acquisition_date"] = date.fromisoformat(data["acquisition_date"])
+                result = {"rate": rate_for_date(**data)}
+            elif mode == "election-out":
+                result = {"statement": election_out_statement(**data)}
+            else:
+                raise ValueError("Bonus depreciation mode is unsupported.")
+            print(json.dumps(result, indent=2, default=str))
             return 0
         if args.form4562 is not None:
             from .form4562_listed_property import part_v_totals, vehicle_mileage

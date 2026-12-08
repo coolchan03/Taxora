@@ -148,6 +148,17 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["lines"]["32"], "2000.00")
 
+    def test_bonus_depreciation_action_prints_allowance(self):
+        payload = {"mode": "allowance", "tax_year": 2025, "depreciable_basis": "10000.00",
+                   "acquired_after_jan19_2025": True, "long_production_or_aircraft": False}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--bonus-depreciation", "synthetic-bonus.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["allowance"], "10000.00")
+
     def test_form4562_action_prints_part_v_totals(self):
         payload = {"rows": [{"pct": "80", "h": "1000.00", "i": "500.00"}]}
         output = io.StringIO()
