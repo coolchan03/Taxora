@@ -5,45 +5,61 @@ from collections.abc import Mapping
 from .money import money, amount, arithmetic_context, rate
 from .model import (Input, Rule, Source, Package, Diagnostic, CalculationResult,
                     validate_year, canonical_json, fingerprint)
+from .diagnostics import make
+
+
+class RulePackageError(ValueError):
+    """Invalid rule-package structure with a structured package diagnostic."""
+
+    def __init__(self, message, line="package"):
+        self.diagnostic = make(
+            "blocker", "Rule package", line, message,
+            "Correct the rule package structure and authoritative source references.",
+        )
+        super().__init__(self.diagnostic.text())
+
+
+def _invalid(message, line="package"):
+    raise RulePackageError(message, line)
 
 def _ordered_rules(package):
     validate_year(package.tax_year)
     if not package.version or package.coverage not in ("partial", "validated"):
-        raise ValueError("Invalid year package identity or coverage.")
+        _invalid("Invalid year package identity or coverage.")
     inputs = {x.name: x for x in package.inputs}
     rules = {x.id: x for x in package.rules}
     sources = {x.id: x for x in package.sources}
     if len(inputs) != len(package.inputs) or len(rules) != len(package.rules) or inputs.keys() & rules.keys():
-        raise ValueError("Duplicate input or rule identifiers.")
+        _invalid("Duplicate input or rule identifiers.")
     if len(sources) != len(package.sources):
-        raise ValueError("Duplicate source identifiers.")
+        _invalid("Duplicate source identifiers.")
     for item in package.inputs:
         if item.kind not in ("money", "choice") or (item.kind == "choice" and not item.choices):
-            raise ValueError("Invalid input schema.")
+            _invalid("Invalid input schema.", item.name)
     available = set(inputs)
     remaining = dict(rules)
     ordered = []
     for rule in remaining.values():
         if len(set(rule.dependencies)) != len(rule.dependencies):
-            raise ValueError("A dependency cannot be counted twice.")
+            _invalid("A dependency cannot be counted twice.", rule.id)
         if any(x not in inputs and x not in rules for x in rule.dependencies):
-            raise ValueError("Unknown rule dependency.")
+            _invalid("Unknown rule dependency.", rule.id)
         if not rule.sources or any(x not in sources for x in rule.sources):
-            raise ValueError("Every rule requires known authoritative sources.")
+            _invalid("Every rule requires known authoritative sources.", rule.id)
         if any(sources[x].tax_year != package.tax_year for x in rule.sources):
-            raise ValueError("Source year must match package year.")
+            _invalid("Source year must match package year.", rule.id)
         if rule.operation not in ("sum", "difference", "floor_difference", "constant", "tax"):
-            raise ValueError("Unsupported rule operation.")
+            _invalid("Unsupported rule operation.", rule.id)
         if rule.operation in ("difference", "floor_difference", "tax") and len(rule.dependencies) != 2:
-            raise ValueError("This operation requires two dependencies.")
+            _invalid("This operation requires two dependencies.", rule.id)
         if rule.operation == "constant" and rule.dependencies:
-            raise ValueError("Constants cannot have dependencies.")
+            _invalid("Constants cannot have dependencies.", rule.id)
         if len(dict(rule.parameters)) != len(rule.parameters):
-            raise ValueError("Duplicate rule parameter.")
+            _invalid("Duplicate rule parameter.", rule.id)
     while remaining:
         ready = sorted(x for x, r in remaining.items() if set(r.dependencies) <= available)
         if not ready:
-            raise ValueError("Calculation graph contains a cycle.")
+            _invalid("Calculation graph contains a cycle.")
         for name in ready:
             ordered.append(remaining.pop(name))
             available.add(name)
@@ -62,7 +78,7 @@ def _apply(rule, values):
         return money(params["value"])
     if rule.operation == "tax":
         return max(Decimal(0), args[0]) * rate(params[args[1]])
-    raise ValueError("Unknown rule operation.")
+    _invalid("Unknown rule operation.", rule.id)
 
 def evaluate(package, inputs, *, input_sources=None):
     ordered = _ordered_rules(package)

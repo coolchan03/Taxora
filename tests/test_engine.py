@@ -1,7 +1,7 @@
 import dataclasses
 import unittest
 from decimal import Decimal
-from taxora.engine import Input, Rule, Source, Package, evaluate, money
+from taxora.engine import Input, Rule, Source, Package, RulePackageError, evaluate, money
 from taxora.rules import calculate, package_1120h
 
 def complete_inputs(**changes):
@@ -79,6 +79,13 @@ class HomeownersTests(unittest.TestCase):
         self.assertGreaterEqual(sum(d.code == "INVALID_INPUT" for d in result.diagnostics), 2)
 
 class GraphTests(unittest.TestCase):
+    def test_invalid_package_has_structured_diagnostic(self):
+        package = package_1120h(2024)
+        rule = Rule("a", "a", "sum", ("not_a_field",), (), ("irs-1120h-2024-form",))
+        with self.assertRaises(RulePackageError) as ctx:
+            evaluate(dataclasses.replace(package, rules=(rule,)), complete_inputs())
+        self.assertEqual(ctx.exception.diagnostic.line, "a")
+
     def test_cycle_rejected(self):
         package = package_1120h(2024)
         rules = (Rule("a", "a", "sum", ("b",), (), ("irs-1120h-2024-form",)),
