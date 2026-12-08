@@ -33,3 +33,8 @@ class Form709Tests(unittest.TestCase):
         for gifts in ({}, {"": "1"}, {"a": "-1"}):
             with self.assertRaises(DiagnosticError):
                 compute(tax_year=2025, gifts=gifts)
+
+    def test_non_string_gift_amount_is_a_structured_refusal(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, gifts={"child": 1.25})
+        self.assertEqual(ctx.exception.diagnostic.line, "gift to child")
