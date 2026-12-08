@@ -371,6 +371,8 @@ Verified and closed checklist item 12.4: the end-to-end synthetic workflow test 
 
 Added rate_for_date to bonus depreciation so the statutory January 19/20, 2025 boundary is represented explicitly and dates outside the tax year are refused; focused and full regression tests pass.
 
+Verified the existing Form 1040 source-input wiring adapter: reviewed income and regular-tax workpapers feed the line 9-37 chain with schema/digest validation, required-line checks and disagreement refusals. The checklist now separates this completed wiring from the remaining official print reconciliation/layout work.
+
 Extended password-only workflows through encrypted backup and restore APIs. Password backups carry the source KDF salt in an authenticated backup wrapper, and wrong-password failures are normalized at the encrypted-storage boundary.
 
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.
