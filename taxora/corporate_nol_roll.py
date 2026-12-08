@@ -9,13 +9,23 @@ before any carryover older than the current year is used. Exact cents.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
+
+
+class NOLDiagnosticError(DiagnosticError):
+    """Backward-compatible structured refusal for Form 1120 line 29a."""
+
+
+def _refused(line, message, fix):
+    raise NOLDiagnosticError(make("blocker", "Form 1120", line, message, fix))
 
 
 def roll_forward(*, prior_balance, base, generated) -> dict:
     prior = money(prior_balance)
     gen = money(generated)
     if prior < 0 or gen < 0:
-        raise ValueError("Prior NOL balance and generated NOL cannot be negative.")
+        _refused("29a", "Prior NOL balance and generated NOL cannot be negative.",
+                 "Enter nonnegative reviewed NOL amounts for Form 1120 line 29a.")
     base_v = money(base)
     limit = (max(base_v, Decimal("0.00")) * Decimal("0.80")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     used = min(prior, limit)
@@ -31,18 +41,22 @@ def roll_forward_years(*, prior_balance, years) -> dict:
     the complete consecutive review window before using the proposal.
     """
     if not isinstance(years, list) or not years:
-        raise ValueError("At least one NOL carryforward year is required.")
+        _refused("29a", "At least one NOL carryforward year is required.",
+                 "Provide the complete reviewed consecutive-year NOL window.")
     balance = money(prior_balance)
     if balance < 0:
-        raise ValueError("Prior NOL balance cannot be negative.")
+        _refused("29a", "Prior NOL balance cannot be negative.",
+                 "Enter a nonnegative reviewed beginning NOL balance.")
     previous = None
     rows = []
     for row in years:
         if not isinstance(row, dict) or set(row) != {"tax_year", "base", "generated"}:
-            raise ValueError("Each NOL year must contain tax_year, base and generated.")
+            _refused("29a", "Each NOL year must contain tax_year, base and generated.",
+                     "Provide exactly the reviewed tax year, base and generated NOL amount.")
         year = row["tax_year"]
         if type(year) is not int or (previous is not None and year != previous + 1):
-            raise ValueError("NOL carryforward years must be consecutive integers.")
+            _refused("29a", "NOL carryforward years must be consecutive integers.",
+                     "Add the missing reviewed year or split the carryforward window.")
         outcome = roll_forward(prior_balance=f"{balance:.2f}", base=row["base"], generated=row["generated"])
         rows.append({"tax_year": year, **outcome})
         balance = outcome["carryover_out"]

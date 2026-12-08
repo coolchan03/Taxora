@@ -2,6 +2,7 @@
 import unittest
 from decimal import Decimal
 from taxora.corporate_nol_roll import roll_forward, roll_forward_years
+from taxora.diagnostics import DiagnosticError
 
 
 class NolRollTests(unittest.TestCase):
@@ -26,8 +27,10 @@ class NolRollTests(unittest.TestCase):
         self.assertEqual(r["used"], Decimal("0.00"))
 
     def test_negative_input_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as cm:
             roll_forward(prior_balance="-1.00", base="100.00", generated="0.00")
+        self.assertEqual(cm.exception.diagnostic.form, "Form 1120")
+        self.assertEqual(cm.exception.diagnostic.line, "29a")
 
     def test_multi_year_roll_forward_preserves_each_year(self):
         result = roll_forward_years(
