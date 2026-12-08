@@ -44,6 +44,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 709 annual-exclusion workpaper.")
     actions.add_argument("--form706", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 706 estate workpaper.")
+    actions.add_argument("--assemble-package", type=Path, metavar="INPUT_JSON",
+        help="Assemble a validated government/client/preparer return package envelope.")
     actions.add_argument("--form1065", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 1065 page-one chain.")
     actions.add_argument("--form1120", type=Path, metavar="INPUT_JSON",
@@ -358,6 +360,16 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 706 input must be a JSON object.")
             print(json.dumps(compute(**data), indent=2, default=str))
+            return 0
+        if args.assemble_package is not None:
+            from .package_assembly import assemble_package
+            data = _json_file(args.assemble_package)
+            if not isinstance(data, dict):
+                raise ValueError("Package input must be a JSON object.")
+            allowed = {"form", "tax_year", "model", "fileable"}
+            if set(data) - allowed or not {"form", "tax_year", "model"} <= set(data):
+                raise ValueError("Package input must contain form, tax_year, model and optional fileable.")
+            print(json.dumps(assemble_package(**data), indent=2, default=str))
             return 0
         if args.form1065 is not None:
             from .form1065_chain import compute
