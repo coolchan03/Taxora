@@ -27,6 +27,7 @@ from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, 
 from ..ui_theme import apply_theme
 
 _FORMS = ("1120-H", "1040", "1040-NR", "1120", "1120-S", "1065", "990", "990-EZ", "1041")
+_APP_CALCULATION_FORMS = frozenset(("1040-NR", "1041", "990-EZ", "1065", "1120", "1120-S"))
 _CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),
@@ -1158,6 +1159,10 @@ class TaxoraApp:
                 and self.session.context.form == "1120-H"):
             self.coverage_text.set(f"{self.session.context.tax_year} Form 1120-H | "
                                    "Partial worksheet. Government PDF and e-file are not available.")
+        elif (has_return and self.session.context.tax_year == 2025
+              and self.session.context.form in _APP_CALCULATION_FORMS):
+            self.coverage_text.set(f"{self.session.context.tax_year} Form {self.session.context.form} | "
+                                   "Reviewed calculation available; filing and official package assembly are blocked.")
         elif has_return:
             self.coverage_text.set(f"{self.session.context.tax_year} {self.session.context.form} | "
                                    "Calculation package unavailable. Saved draft inputs are retained.")

@@ -41,6 +41,11 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertIn("store_opener", inspect.signature(ui.launch).parameters)
         self.assertIn("store_creator", inspect.signature(ui.launch).parameters)
 
+    def test_desktop_coverage_marks_reviewed_calculation_forms(self):
+        from taxora.ui.app import _APP_CALCULATION_FORMS
+        self.assertTrue({"1040-NR", "1041", "990-EZ", "1065", "1120", "1120-S"}
+                        .issubset(_APP_CALCULATION_FORMS))
+
     def test_launcher_runs_the_same_entry_module(self):
         text = (REPO / "Launch_Taxora.cmd").read_text(encoding="ascii", errors="replace")
         match = re.search(r"python\s+-B\s+-m\s+(\S+)", text)
