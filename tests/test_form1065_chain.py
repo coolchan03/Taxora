@@ -69,11 +69,12 @@ class Form1065ChainTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compute(**cfg)
 
-    def test_guaranteed_payments_refused(self):
+    def test_guaranteed_payments_are_included_as_reviewed_line_10_deduction(self):
         cfg = dict(BASE, guaranteed_payments="1000.00")
-        with self.assertRaisesRegex(DiagnosticError, "(?i)guaranteed payments") as cm:
-            compute(**cfg)
-        self.assertEqual(cm.exception.diagnostic.line, "10")
+        result = compute(**cfg)
+        self.assertEqual(result["10"], Decimal("1000.00"))
+        self.assertEqual(result["22"], Decimal("94000.00"))
+        self.assertEqual(result["23"], Decimal("207000.00"))
 
     def test_zero_guaranteed_payments_allowed(self):
         r = compute(**dict(BASE, guaranteed_payments="0.00"))
