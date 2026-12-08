@@ -15,7 +15,7 @@ Updated by the loop after each verified change.
 ## 2. Diagnostics and error guidance (every return)
 - 2.1 PARTIAL  Blocking diagnostics for critical issues
 - 2.2 PARTIAL  Each diagnostic names (taxora/diagnostics.py enforces form, line, message and fix, 6 tests; balance-check done; HOA qualification and payments refusals migrated via taxora/diagnostics.py DiagnosticError, 5 tests in tests/test_hoa_diagnostics.py; HOA income classification refusals migrated too; individual_*, corporate and other modules still raise plain errors, so 2.2 stays PARTIAL) the form line and the exact fix (for example: "Balance sheet does not balance: assets 1,200.00 vs liabilities plus equity 1,150.00; difference 50.00 in Accounts Receivable, check opening balances")
-- 2.3 TODO  Diagnostics link to the input screen that fixes them
+- 2.3 DONE  Diagnostics link to the input screen that fixes them (taxora/diagnostics_panel_model.py resolves explicit form/line targets and taxora/ui/diagnostics_panel.py activates the selected target; tests/test_diagnostics_panel_model.py and tests/test_diagnostics_panel_ui.py)
 - 2.4 DONE  Balance-sheet and trial-balance balancing checks with a difference report (taxora/balance_check.py, 8 tests)
 - 2.5 DONE  Schedule L, M-1, M-2 and M-3 tie-out diagnostics (taxora/schedule_m3.py: Part I line 11 vs Part II 30(a), Part II 30(d) vs page 1 line 28, 6 tests; Part II reconciliation line items themselves TODO under 5.x/7.x) (taxora/schedule_l.py: Schedule L line 15 total assets vs line 28 total liabilities and equity, lines verified against printed Form 1120 PDF, 2 tests; M-1 lines 1-10 and tie to page 1 line 28 in taxora/schedule_m1.py, 4 tests; M-2 lines 1-8 and tie to Schedule L line 25 in taxora/schedule_m2.py, 7 tests; M-3 TODO)
 
@@ -28,7 +28,7 @@ Updated by the loop after each verified change.
 - 3.6 PARTIAL  Printable line summary with form captions (taxora/hoa_print.py); official layout TODO
 - 3.7 DONE  Association types: condominium and residential 30%, timeshare 32% (tests/test_hoa_association_types.py)
 - 3.8 DONE  Multi-year: 2024 and 2025 pinned; other years report unsupported (tests: test_engine unsupported-year cases, test_coverage)
-- 3.9 TODO  HOA user screen: enter income, classify, see tests, see errors with fixes
+- 3.9 PARTIAL  HOA user screen: headless view model taxora/hoa_screen.py and Tk view taxora/ui/hoa_screen.py accept income, classify it, show the Section 528 tests and show targeted errors with fixes (tests/test_hoa_screen.py, tests/test_hoa_screen_ui.py). Visual running-app review and complete return-workflow integration remain TODO
 
 ## 4. Form 1040 (personal) and schedules
 - 4.1 PARTIAL  Form 1040 tax chain (income to AGI to deductions to tax to credits to payments): line arithmetic 9 through 37 with explicit required inputs (taxora/form1040_chain.py, 10 tests in tests/test_form1040_chain.py), exposed through --form1040. Reviewed income and regular-tax workpapers are wired through taxora/form1040_wiring.py with digest/schema checks and disagreement refusals (7 tests). Official Form 1040 printable reconciliation/layout remains TODO
