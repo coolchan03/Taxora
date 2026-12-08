@@ -402,6 +402,8 @@ class TaxoraApp:
         self.root.bind("<Control-s>", lambda event: self.save() or "break")
         self.root.bind("<Control-p>", lambda event: self.print_current() or "break")
         self.root.bind("<Control-Shift-P>", lambda event: self.preview_current() or "break")
+        self.root.bind("<Control-f>", lambda event: self._focus_client_search() or "break")
+        self.root.bind("<Escape>", lambda event: self._clear_client_search() or "break")
         self.root.bind("<F6>", self._next_panel)
         self.root.after(65, self._poll)
         self._job("scan", {"demo": demo}, self._scanned)
@@ -519,8 +521,8 @@ class TaxoraApp:
         sort_choice.bind("<<ComboboxSelected>>", lambda _event: self._render_clients())
         ttk.Button(nav_heading, text="Reverse", command=self._reverse_client_sort).grid(
             row=0, column=3, padx=(4, 0))
-        search = ttk.Entry(self.navigation, textvariable=self.search_text)
-        search.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 8))
+        self.search_entry = ttk.Entry(self.navigation, textvariable=self.search_text)
+        self.search_entry.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         self.search_text.trace_add("write", lambda *_: self._render_clients())
         self.client_tree = ttk.Treeview(self.navigation, show="tree", selectmode="browse")
         self.client_tree.grid(row=2, column=0, sticky="nsew")
@@ -872,6 +874,21 @@ class TaxoraApp:
     def _reverse_client_sort(self):
         self.client_sort_descending = not self.client_sort_descending
         self._render_clients()
+
+    def _focus_client_search(self):
+        """Focus the client filter without changing the active return draft."""
+        entry = getattr(self, "search_entry", None)
+        if entry is not None:
+            entry.focus_set()
+            entry.selection_range(0, "end")
+
+    def _clear_client_search(self):
+        """Clear the client filter when Escape is pressed outside a modal dialog."""
+        if self.search_text.get():
+            self.search_text.set("")
+        entry = getattr(self, "search_entry", None)
+        if entry is not None:
+            entry.selection_clear()
 
     def _render_clients(self):
         query = self.search_text.get().strip().casefold()
