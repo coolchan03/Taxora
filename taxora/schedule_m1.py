@@ -6,16 +6,23 @@ Exact Decimal money. Missing input is refused, never zeroed.
 """
 from decimal import Decimal
 
-from taxora.diagnostics import make
+from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
 
 FORM = "Schedule M-1"
 
 
+def _refused(line, message, fix):
+    raise DiagnosticError(make("blocker", FORM, line, message, fix))
+
+
 def _req(name, value):
     if value is None:
-        raise ValueError(f"Missing M-1 input: {name}.")
-    return money(value)
+        _refused(name, f"Missing M-1 input: {name}.", "Enter the reviewed amount, using 0.00 when the printed line is none.")
+    try:
+        return money(value)
+    except (TypeError, ValueError) as exc:
+        _refused(name, f"M-1 input {name} is not a valid amount.", "Enter a finite amount with no more than two decimal places.")
 
 
 def reconcile(net_income_per_books, federal_income_tax_per_books, excess_capital_losses,

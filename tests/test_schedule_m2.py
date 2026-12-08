@@ -3,6 +3,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.schedule_m2 import roll_forward, tie_to_schedule_l_line25
+from taxora.diagnostics import DiagnosticError
 
 
 class ScheduleM2Tests(unittest.TestCase):
@@ -17,15 +18,15 @@ class ScheduleM2Tests(unittest.TestCase):
         self.assertEqual(r["8"], Decimal("-500.00"))
 
     def test_negative_distribution_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             roll_forward("0", "0", "0", "-1.00", "0", "0", "0")
 
     def test_negative_decrease_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             roll_forward("0", "0", "0", "0", "0", "0", "-1.00")
 
     def test_blank_input_refused_not_zeroed(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             roll_forward(None, "0", "0", "0", "0", "0", "0")
 
     def test_tie_matches_schedule_l_line25(self):

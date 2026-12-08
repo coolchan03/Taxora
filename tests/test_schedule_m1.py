@@ -10,6 +10,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.schedule_m1 import reconcile, tie_to_page1_line28
+from taxora.diagnostics import DiagnosticError
 
 
 class ScheduleM1Tests(unittest.TestCase):
@@ -28,8 +29,9 @@ class ScheduleM1Tests(unittest.TestCase):
         self.assertEqual(r["10"], Decimal("119500.00"))
 
     def test_missing_input_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             reconcile(None, "0", "0", "0", "0", "0", "0")
+        self.assertEqual(ctx.exception.diagnostic.form, "Schedule M-1")
 
     def test_tie_matches_page1_line28(self):
         self.assertEqual(tie_to_page1_line28(Decimal("119500.00"), "119500.00"), [])

@@ -8,22 +8,29 @@ A negative ending balance (deficit) is valid and reported as-is.
 """
 from decimal import Decimal
 
-from taxora.diagnostics import make
+from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
 
 FORM = "Schedule M-2"
 
 
+def _refused(line, message, fix):
+    raise DiagnosticError(make("blocker", FORM, line, message, fix))
+
+
 def _req(name, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing M-2 input: {name}.")
-    return money(value)
+        _refused(name, f"Missing M-2 input: {name}.", "Enter the reviewed amount, using 0.00 when the printed line is none.")
+    try:
+        return money(value)
+    except (TypeError, ValueError):
+        _refused(name, f"M-2 input {name} is not a valid amount.", "Enter a finite amount with no more than two decimal places.")
 
 
 def _non_negative(name, value) -> Decimal:
     amount = _req(name, value)
     if amount < 0:
-        raise ValueError(f"M-2 {name} cannot be negative; enter it as a positive amount.")
+        _refused(name, f"M-2 {name} cannot be negative; enter it as a positive amount.", "Enter a nonnegative amount for this printed distribution or decrease line.")
     return amount
 
 

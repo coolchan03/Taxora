@@ -13,6 +13,7 @@ from taxora.schedule_m3 import (
     tie_part1_line11_to_part2_line30a,
     tie_part2_line30d_to_page1_line28,
 )
+from taxora.diagnostics import DiagnosticError
 
 
 class ScheduleM3Tests(unittest.TestCase):
@@ -24,8 +25,9 @@ class ScheduleM3Tests(unittest.TestCase):
         self.assertEqual(total, Decimal("885.00"))
 
     def test_missing_line_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             part1_line11({"4": None})
+        self.assertEqual(ctx.exception.diagnostic.form, "Schedule M-3")
 
     def test_part1_line11_ties_to_part2_line30a(self):
         self.assertEqual(tie_part1_line11_to_part2_line30a(Decimal("885.00"), "885.00"), [])

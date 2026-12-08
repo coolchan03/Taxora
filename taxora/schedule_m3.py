@@ -6,11 +6,15 @@ must equal Form 1120 page 1 line 28. Exact Decimal money. Blank input is refused
 """
 from decimal import Decimal
 
-from taxora.diagnostics import make
+from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
 
 FORM = "Schedule M-3"
 PART1_LINES = ("4", "5", "6", "7a", "7b", "7c", "8", "9", "10a")
+
+
+def _refused(line, message, fix):
+    raise DiagnosticError(make("blocker", FORM, line, message, fix))
 
 
 def part1_line11(lines: dict) -> Decimal:
@@ -18,8 +22,11 @@ def part1_line11(lines: dict) -> Decimal:
     for key in PART1_LINES:
         value = lines.get(key)
         if value is None:
-            raise ValueError(f"Missing M-3 Part I line {key}; enter 0 if none.")
-        total += money(value)
+            _refused(f"Part I {key}", f"Missing M-3 Part I line {key}; enter 0 if none.", "Enter the reviewed Part I amount, using 0.00 when the printed line is none.")
+        try:
+            total += money(value)
+        except (TypeError, ValueError):
+            _refused(f"Part I {key}", f"M-3 Part I line {key} is not a valid amount.", "Enter a finite amount with no more than two decimal places.")
     return total
 
 
