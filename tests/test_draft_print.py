@@ -67,6 +67,12 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 1041 (2025) - attached", text)
         self.assertIn("Total income", text)
 
+    def test_malformed_form1041_attachment_has_structured_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            render_draft({"1z": "1.00"}, attachments={"Form 1041": []})
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1041")
+        self.assertEqual(ctx.exception.diagnostic.line, "result")
+
 
 if __name__ == "__main__":
     unittest.main()

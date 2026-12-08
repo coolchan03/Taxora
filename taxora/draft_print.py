@@ -57,7 +57,8 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
             out.extend(mod.render(values, fileable=False).splitlines()[1:])
         elif name == "Form 1041":
             out.append(f"{name} (2025) - attached")
-            out.extend(mod.render(values, entity_type=values.get("entity_type", "estate or trust"),
+            entity_type = values.get("entity_type", "estate or trust") if isinstance(values, dict) else None
+            out.extend(mod.render(values, entity_type=entity_type,
                                   fileable=False).splitlines()[1:])
         else:
             rows = [(r.line, r.caption, r.amount) for r in mod.render_lines(values)]
