@@ -128,6 +128,14 @@ class ReturnSession:
     def input_sources(self):
         return deepcopy(self._data.get("input_sources", {}))
 
+    def entry_screen_model(self, sections):
+        """Project the current draft through a verified entry-screen adapter."""
+        if self.context is None:
+            raise ValueError("Open a return before building its entry screen.")
+        from .return_entry_screen import build_entry_screen
+        return build_entry_screen(self.inputs, tax_year=self.context.tax_year,
+                                  sections=sections)
+
     @property
     def calculation_token(self):
         return self._epoch, self._generation

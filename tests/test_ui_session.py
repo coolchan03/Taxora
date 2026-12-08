@@ -5,6 +5,7 @@ from pathlib import Path
 import unittest
 
 from taxora.storage import VersionConflict
+from taxora.return_entry_screen import EntryField, EntrySection
 
 try:
     session_module = importlib.import_module("taxora.ui_session")
@@ -30,6 +31,21 @@ class ReturnSessionTests(unittest.TestCase):
             "custom": {"keep": ["yes"]},
         }
         self.session.load(self.path, 2024, "1120-H", snapshot(self.initial))
+
+    def test_entry_screen_model_uses_current_session_context_and_inputs(self):
+        sections = (EntrySection("income", "Income", (
+            EntryField("interest_income", "Interest income", "Form 1120-H", "2"),
+        )),)
+        model = self.session.entry_screen_model(sections)
+        self.assertEqual(model.tax_year, 2024)
+        self.assertEqual(model.sections[0].fields[0].value, "1000.00")
+        self.session.edit_input("interest_income", "bad")
+        self.assertEqual(self.session.entry_screen_model(sections).focus, "interest_income")
+
+    def test_entry_screen_model_requires_open_return(self):
+        session = session_module.ReturnSession()
+        with self.assertRaises(ValueError):
+            session.entry_screen_model(())
 
     def test_new_year_starts_blank_without_implicit_zero_inputs(self):
         self.session.load(self.path, 2023, "1120-H", None)
