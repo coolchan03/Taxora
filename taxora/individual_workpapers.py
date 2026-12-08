@@ -9,6 +9,7 @@ from .individual_income import calculate as income, calculate_with_deductions as
 
 from .individual_regular_tax import calculate as regular_tax, compose as compose_tax
 from .individual_credits import calculate as child_credits, bind_settlement as bind_child_credits
+from .diagnostics import DiagnosticError, make
 
 INCOME_KEYS=("income","retirement","retirement_prior","payroll")
 TAX_KEYS=("income_chain","tax","qbi_prior")
@@ -27,15 +28,23 @@ TARGETS={"employment-tax":("payroll",),"deductions":("deductions",),
     "income-tax-settlement":(*TAX_KEYS,"settlement_current","settlement_inventory"),
     "child-credits":("credits",),"child-credits-settlement":("credits","tax_settlement")}
 
+
+class IndividualWorkpaperError(DiagnosticError, WorkpaperError):
+    """Individual workpaper admission refusal with legacy compatibility."""
+
+
+def _refused(line, message, fix):
+    raise IndividualWorkpaperError(make("blocker", "Form 1040", line, message, fix))
+
 def run(request):
     if type(request) is not dict or set(request)!={"schema","tax_year","workpaper","records","trusted"}:
-        raise WorkpaperError("Invalid individual-workpaper request")
+        _refused("workpaper request", "Invalid individual-workpaper request", "Provide the complete reviewed workpaper request schema.")
     name=request["workpaper"];year=request["tax_year"]
     if request["schema"]!=SCHEMA or type(year) is not int or year!=2025 or type(name) is not str or name not in TARGETS:
-        raise WorkpaperError("Unsupported individual-workpaper target or year")
+        _refused("workpaper request", "Unsupported individual-workpaper target or year", "Select a supported 2025 individual workpaper target.")
     records=request["records"];trusted=request["trusted"];keys=set(TARGETS[name])
     if type(records) is not dict or set(records)!=keys or type(trusted) is not dict or set(trusted)!=keys:
-        raise WorkpaperError("Unexpected individual-workpaper source inventory")
+        _refused("source inventory", "Unexpected individual-workpaper source inventory", "Provide exactly the reviewed sources required by the selected workpaper.")
     if name=="child-credits":
         out=child_credits(records["credits"],trusted["credits"])
     elif name=="child-credits-settlement":
@@ -53,7 +62,7 @@ def run(request):
         out=income_with_deductions(*(records[k] for k in INCOME_KEYS),records["deductions"],trusted)
         std=records["deductions"]["standard"]
         if std["method"]!="standard" or std["mfs_spouse_itemizes"]:
-            raise WorkpaperError("Itemized election requires the actual Schedule A income-composition route.")
+            _refused("Schedule A", "Itemized election requires the actual Schedule A income-composition route.", "Use the itemized-and-standard composition route.")
     elif name in ("income-itemized-and-standard","income-sales-itemized-and-standard"):
         inc=income(*(records[k] for k in INCOME_KEYS),{k:trusted[k] for k in INCOME_KEYS})
         inner="sales-itemized-and-standard" if name=="income-sales-itemized-and-standard" else "itemized-and-standard"
@@ -61,9 +70,9 @@ def run(request):
                       "records":{k:records[k] for k in TARGETS[inner]},"trusted":{k:trusted[k] for k in TARGETS[inner]}})
         verify_deduction_request(inc,records["deductions"])
         if records["deductions"]["standard"]["method"]!="itemized":
-            raise WorkpaperError("This composition route requires an explicit itemized election.")
+            _refused("Schedule A", "This composition route requires an explicit itemized election.", "Set the reviewed deduction election to itemized.")
         if inner=="itemized-and-standard" and records["current"]["tax_election"]=="sales_table":
-            raise WorkpaperError("Use the composition route that binds the optional sales-tax worksheet.")
+            _refused("Schedule A", "Use the composition route that binds the optional sales-tax worksheet.", "Use the sales-itemized-and-standard route.")
         out={**selected,"schema":"taxora/"+name+"-workpaper/1","income":inc,"input_digests":dict(trusted)}
     elif name=="employment-tax":out=payroll(records["payroll"],trusted["payroll"])
     elif name=="deductions":out=deductions(records["deductions"],trusted["deductions"])
@@ -80,12 +89,12 @@ def run(request):
         d=calculate_with_deductions(records["current"],records["prior"],records["deductions"],
                                    {k:trusted[k] for k in ("current","prior","deductions")})
         if s["schedule_a"]["line_candidates"]!=d["schedule_a"]["line_candidates"]:
-            raise WorkpaperError("Schedule A composition disagreement")
+            _refused("Schedule A", "Schedule A composition disagreement", "Reconcile the sales-tax and deduction workpapers before admission.")
         out={"schema":"taxora/sales-itemized-and-standard-workpaper/1","tax_year":2025,
              "input_digests":dict(trusted),"sales_tax":s["sales_tax"],"schedule_a":d["schedule_a"],
              "deductions":d["deductions"],"return_line_candidates":d["return_line_candidates"],
              "income_before_qbi_unfloored":d["income_before_qbi_unfloored"],
              "can_finalize":False,"can_file":False,"can_efile":False}
     if any(out.get(k) is not False for k in ("can_finalize","can_file","can_efile")):
-        raise WorkpaperError("Unexpected workpaper admission status")
+        _refused("workpaper status", "Unexpected workpaper admission status", "Recompute the workpaper and verify all finalization gates are false.")
     return out

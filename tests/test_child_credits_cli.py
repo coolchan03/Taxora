@@ -3,6 +3,7 @@ from unittest.mock import patch
 from contextlib import redirect_stdout,redirect_stderr
 from taxora.individual_workpapers import run,SCHEMA,TARGETS
 from taxora.individual_payroll import digest,WorkpaperError
+from taxora.diagnostics import DiagnosticError
 from taxora.individual_credits import VERSION
 from taxora.coverage import coverage,registry
 from taxora import __main__ as cli
@@ -42,6 +43,11 @@ class CreditRoutes(unittest.TestCase):
         q=child_refund_example();q["records"]["tax_settlement"]["workpaper"]="regular-tax"
         q["trusted"]["tax_settlement"]=digest(q["records"]["tax_settlement"])
         with self.assertRaises(WorkpaperError):run(q)
+
+    def test_dispatch_refusal_has_form_diagnostic(self):
+        q=child_refund_example();q["schema"]="wrong"
+        with self.assertRaises(DiagnosticError) as ctx:run(q)
+        self.assertEqual(ctx.exception.diagnostic.form,"Form 1040")
     def test_wrong_earned_income(self):
         q=child_refund_example();q["records"]["credits"]["earned_income"]="29000"
         q["trusted"]["credits"]=digest(q["records"]["credits"])
