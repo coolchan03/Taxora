@@ -27,6 +27,14 @@ class DraftPrint(unittest.TestCase):
         text = render_draft({"8": "10.00"})
         self.assertIn("Attachments listed on Form 1040", text)
 
+    def test_form8949_rows_can_be_attached(self):
+        text = render_draft({"7a": "60.00"}, attachments={"Form 8949": [{
+            "box": "A", "description": "Stock", "proceeds": "100.00", "cost": "40.00",
+            "adjustment": "0.00", "code": "", "reviewed": True,
+        }]})
+        self.assertIn("Form 8949 (2025) - attached", text)
+        self.assertIn("Schedule D line 1b", text)
+
 
 if __name__ == "__main__":
     unittest.main()

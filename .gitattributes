@@ -1,0 +1,2 @@
+# Integrity-pinned JSON is hashed as raw bytes by the application.
+*.json text eol=lf

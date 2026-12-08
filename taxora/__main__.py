@@ -225,8 +225,8 @@ def main(argv=None):
             print(json.dumps(result, indent=2))
             return 0
         workspace = args.workspace.resolve()
-        if sys.platform == "win32" and workspace.drive.upper() != "P:":
-            raise ValueError("Taxora client workspaces must remain on P: for this project.")
+        if sys.platform == "win32" and workspace.drive.upper() != "D:":
+            raise ValueError("Taxora client workspaces must remain on D: for this project.")
         from .ui import launch
         launch(workspace, demo=args.demo)
         return 0

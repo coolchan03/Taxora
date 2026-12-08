@@ -11,7 +11,8 @@ PIN = 'b794e435ddc0a0e728d0fe461d9c453f80500e0be10ba25581a0adddb13b4189'
 def rules(year, directory=None):
     require_year(year, (2025,))
     path = Path(directory) if directory is not None else Path(__file__).resolve().parent / 'rule_packages'
-    raw = (path / 'deductions-2025.json').read_bytes()
+    # Verify canonical repository bytes; Windows checkouts may use CRLF.
+    raw = (path / 'deductions-2025.json').read_bytes().replace(b'\r\n', b'\n')
     if hashlib.sha256(raw).hexdigest() != PIN:
         raise InputError('Deduction rule package differs from reviewed bytes')
     return json.loads(raw)

@@ -1,15 +1,16 @@
 """DRAFT print of Form 1040 (2025) and attached forms, built from the existing printed line
-summaries (taxora/form1040_print.py and taxora/form5329_print.py). Not for filing.
+summaries (taxora/form1040_print.py, taxora/form5329_print.py and
+taxora/form8949_print.py). Not for filing.
 
 Each page is printed in form order with the 2025 captions. Only supplied lines appear; nothing
-is filled in or zeroed. Attachments are Form 5329 (captions available) and nothing else for now;
+is filled in or zeroed. Attachments are Form 5329 and reviewed Form 8949 rows;
 an attachment without a printed caption table is refused rather than printed with guessed text.
 Official page layout is not reproduced; this is a readable review copy.
 """
-from taxora import form1040_print, form5329_print
+from taxora import form1040_print, form5329_print, form8949_print
 
 BANNER = "DRAFT - NOT FOR FILING. Review copy built from printed line summaries; official layout not reproduced."
-ATTACHMENT_RENDERERS = {"Form 5329": form5329_print}
+ATTACHMENT_RENDERERS = {"Form 5329": form5329_print, "Form 8949": form8949_print}
 
 
 class DraftPrintError(ValueError):
@@ -39,8 +40,12 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
     out.append("")
     for name, values in attachments.items():
         mod = ATTACHMENT_RENDERERS[name]
-        rows = [(r.line, r.caption, r.amount) for r in mod.render_lines(values)]
-        out.extend(_section(f"{name} (2025) - attached", rows))
+        if name == "Form 8949":
+            out.append(f"{name} (2025) - attached")
+            out.extend(mod.render(values, fileable=False).splitlines()[1:])
+        else:
+            rows = [(r.line, r.caption, r.amount) for r in mod.render_lines(values)]
+            out.extend(_section(f"{name} (2025) - attached", rows))
         out.append("")
     attached = form1040_print.required_attachments(form1040_values, extra=tuple(extra_attachments))
     out.append("Attachments listed on Form 1040")

@@ -31,7 +31,8 @@ def _ids(value):
 def rules(year, directory=None):
     require_year(year, (2025,))
     root = Path(directory) if directory is not None else Path(__file__).resolve().parent / 'rule_packages'
-    raw = (root / 'corporate-limits-2025.json').read_bytes()
+    # Verify canonical repository bytes; Windows checkouts may use CRLF.
+    raw = (root / 'corporate-limits-2025.json').read_bytes().replace(b'\r\n', b'\n')
     if hashlib.sha256(raw).hexdigest() != PIN:
         raise InputError('Corporate limitation package differs from reviewed bytes')
     return json.loads(raw)

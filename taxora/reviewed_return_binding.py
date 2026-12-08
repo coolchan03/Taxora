@@ -222,8 +222,8 @@ def _database_path(database):
     except (TypeError,ValueError):raise ReviewBindingError("Select an existing synthetic return database.") from None
     _need(not p.is_symlink() and p.suffix.lower()==".taxora" and p.is_file(),
           "Select an existing ordinary synthetic .taxora return database.")
-    _need(sys.platform!="win32" or p.resolve().drive.upper()=="P:",
-          "Taxora return databases must remain on P: for this project.")
+    _need(sys.platform!="win32" or p.resolve().drive.upper()=="D:",
+          "Taxora return databases must remain on D: for this project.")
     return p
 
 def inspect_file(database):

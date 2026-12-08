@@ -346,3 +346,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-07 migration checkpoint
 
 Added UNFINISHED_WORK.md to make the incomplete, parallel, non-production status explicit after the verified P:-to-D: migration. No calculation or filing coverage changed in this checkpoint.
+
+## 2026-12-08 - Windows integrity and Form 8949 draft output
+
+Made reviewed JSON digest checks portable across Windows CRLF checkouts by hashing canonical LF bytes; added repository LF attributes for tracked JSON. Updated the migrated client/database drive guard from the historical P: path to the current D: path and ensured fresh-checkout artifact tests run. Added reviewed-row Form 8949 draft rendering with box totals and Schedule D 7/15/16 reconciliation, integrated into the Form 1040 draft package. Full suite: 2,114 tests passed, 4 skipped.

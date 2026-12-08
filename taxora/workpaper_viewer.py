@@ -173,6 +173,9 @@ def _object(pairs):
 def decode_example(key,raw):
     if key not in EXAMPLES or type(raw) is not bytes or len(raw)>LIMIT_BYTES:
         raise ExampleError("Unknown or oversized synthetic example.")
+    # Git may materialize tracked JSON as CRLF on Windows. Verify the
+    # canonical LF bytes so the pinned digest is portable across checkouts.
+    raw=raw.replace(b"\r\n",b"\n")
     expected=EXAMPLES[key]["sha256"]
     if hashlib.sha256(raw).hexdigest()!=expected:
         raise ExampleError("Bundled synthetic example differs from its verified source.")
