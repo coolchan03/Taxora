@@ -50,6 +50,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 bonus-depreciation allowance or rate.")
     actions.add_argument("--form4562", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 4562 Part V listed-property totals.")
+    actions.add_argument("--form4562-depreciation", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 4562 Part III depreciation workpaper.")
     actions.add_argument("--form8949", type=Path, metavar="INPUT_JSON",
         help="Calculate reviewed Form 8949 box totals and Schedule D routing.")
     actions.add_argument("--form1040", type=Path, metavar="INPUT_JSON",
@@ -403,6 +405,13 @@ def main(argv=None):
             if not result:
                 raise ValueError("Form 4562 input must contain rows or vehicle.")
             print(json.dumps(result, indent=2))
+            return 0
+        if args.form4562_depreciation is not None:
+            from .form4562_depreciation import calculate
+            data = _json_file(args.form4562_depreciation)
+            if not isinstance(data, dict):
+                raise ValueError("Form 4562 depreciation input must be a JSON object.")
+            print(json.dumps(calculate(data), indent=2))
             return 0
         if args.form8949 is not None:
             from .form8949 import schedule_d_totals

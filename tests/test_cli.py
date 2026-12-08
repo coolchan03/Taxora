@@ -181,6 +181,22 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["part_v_totals"]["line28"], "1000.00")
 
+    def test_form4562_depreciation_action_prints_reviewed_asset_result(self):
+        from taxora.form4562_depreciation import SCHEMA, SCOPE
+        payload = {"schema": SCHEMA, "tax_year": 2025, "client_id": "CLIENT-SYN-001",
+                   "return_id": "RET-SYN-001", "revision_id": "REV-SYN-001",
+                   "scope": {key: True for key in SCOPE},
+                   "assets": [{"asset_id": "ASSET-1", "description": "Synthetic equipment",
+                               "basis": "10000.00", "business_use_percent": 100,
+                               "placed_in_service_year": 2025, "recovery_years": 7}]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form4562-depreciation", "synthetic-depreciation-workpaper.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["total_depreciation"], "1429.00")
+
     def test_form8949_action_prints_schedule_d_totals(self):
         payload = {"rows": [{"box": "A", "description": "sample", "proceeds": "5000.00",
                               "cost": "3000.00", "adjustment": "0.00", "code": "",
