@@ -66,15 +66,13 @@ class Form1120SDeductionTests(unittest.TestCase):
 
 
 class Form1120STaxAndPaymentTests(unittest.TestCase):
-    def test_refuses_built_in_gains_tax_from_schedule_d(self):
-        with self.assertRaisesRegex(DiagnosticError, "Schedule D") as cm:
-            compute(**{**BASE, "schedule_d_tax": "100.00"})
-        self.assertEqual(cm.exception.diagnostic.line, "23b")
+    def test_includes_reviewed_built_in_gains_tax_from_schedule_d(self):
+        result = compute(**{**BASE, "schedule_d_tax": "100.00"})
+        self.assertEqual(result["23c"], Decimal("100.00"))
 
-    def test_refuses_excess_net_passive_income_tax(self):
-        with self.assertRaisesRegex(DiagnosticError, "excess net passive") as cm:
-            compute(**{**BASE, "excess_net_passive_income_tax": "50.00"})
-        self.assertEqual(cm.exception.diagnostic.line, "23a")
+    def test_includes_reviewed_excess_net_passive_income_tax(self):
+        result = compute(**{**BASE, "excess_net_passive_income_tax": "50.00"})
+        self.assertEqual(result["23c"], Decimal("50.00"))
 
     def test_line_23c_is_zero_when_no_refused_taxes(self):
         self.assertEqual(compute(**BASE)["23c"], Decimal("0.00"))

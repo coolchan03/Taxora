@@ -20,8 +20,9 @@ Printed 2025 captions (f1120s--2025.pdf, page 1):
   26 amount owed = (23c + 25) - 24z when positive, else 0
   27 overpayment = 24z - (23c + 25) when positive, else 0
 
-Refused, not computed: line 23a excess net passive income tax and line 23b built-in gains tax
-(Schedule D) -- any nonzero input raises. Schedule K, L, M-1, M-2 and K-1 are not here.
+Line 23a excess net passive income tax and line 23b built-in gains tax are accepted as explicit
+reviewed tax inputs; the underlying Schedule D and passive-income workpapers remain outside this
+page-1 chain. Schedule K, L, M-1, M-2 and K-1 are not here.
 Every input is required. Blank or non-exact money is refused. No value is inferred.
 """
 from decimal import Decimal
@@ -93,11 +94,7 @@ def compute(*, estimated_penalty, **amounts) -> dict:
     values = {}
     for name, label in INCOME_FIELDS + DEDUCTION_FIELDS + PAYMENT_FIELDS:
         values[name] = _req(label, amounts.get(name))
-    for name, label in REFUSED_TAX_FIELDS:
-        raw = _req(label, amounts.get(name))
-        if raw != ZERO:
-            _refused(label.split()[1], f"Form 1120-S {label} is not built; refused.",
-                     "Complete the related Form 1120-S tax workpaper before entering this amount.")
+    tax_values = {name: _req(label, amounts.get(name)) for name, label in REFUSED_TAX_FIELDS}
     penalty = _req("line 25 estimated tax penalty", estimated_penalty)
 
     l1c = values["gross_receipts"] - values["returns_allowances"]
@@ -107,7 +104,7 @@ def compute(*, estimated_penalty, **amounts) -> dict:
     l21 = sum((values[n] for n in deduction_names), ZERO)
     l22 = l6 - l21
 
-    l23c = ZERO  # 23a and 23b are refused unless zero, so their sum is zero
+    l23c = sum(tax_values.values(), ZERO)
     l24z = sum((values[n] for n, _ in PAYMENT_FIELDS), ZERO)
     due = l23c + penalty
     l26 = max(due - l24z, ZERO)
