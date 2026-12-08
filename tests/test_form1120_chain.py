@@ -116,3 +116,11 @@ class ScheduleJTests(unittest.TestCase):
         self.assertEqual(r["7"], Decimal("20900.00"))
         self.assertEqual(r["10"], Decimal("25.00"))
         self.assertEqual(r["12"], Decimal("20925.00"))
+
+    def test_explicit_credit_lines_are_aggregated_and_preserved(self):
+        from taxora.form1120_chain import schedule_j
+        r = schedule_j(taxable_income="100000.00", credit_lines={"5b": "40.00", "5f": "60.00"})
+        self.assertEqual(r["5a"], Decimal("0.00"))
+        self.assertEqual(r["5b"], Decimal("40.00"))
+        self.assertEqual(r["5f"], Decimal("60.00"))
+        self.assertEqual(r["6"], Decimal("100.00"))

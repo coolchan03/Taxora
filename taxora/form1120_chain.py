@@ -26,7 +26,8 @@ def _req(name, value):
 
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
-            nol_deduction, special_deductions, credits="0.00", other_taxes="0.00", **amounts) -> dict:
+            nol_deduction, special_deductions, credits="0.00", credit_lines=None,
+            other_taxes="0.00", **amounts) -> dict:
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
     cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
@@ -48,22 +49,41 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
                          "(Instructions for Form 1120, 2025).")
     l29c = nol + special
     l30 = l28 - l29c
-    l31 = schedule_j(taxable_income=f"{l30:.2f}", credits=credits, other_taxes=other_taxes)["12"]
+    l31 = schedule_j(taxable_income=f"{l30:.2f}", credits=credits, credit_lines=credit_lines,
+                     other_taxes=other_taxes)["12"]
     l35 = max(l31 - paid, Decimal("0.00"))
     l36 = max(paid - l31, Decimal("0.00"))
     return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,
             "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36}
 
 
-def schedule_j(*, taxable_income, credits="0.00", other_taxes="0.00") -> dict:
+def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, other_taxes="0.00") -> dict:
     """Schedule J lines 1a through 12 with reviewed aggregate credits and other taxes.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
     ``credits`` is a reviewed aggregate for lines 5a-5f, reported on 5a;
+    alternatively ``credit_lines`` supplies explicit reviewed values for 5a-5f;
     ``other_taxes`` is a reviewed aggregate for line 9.
     """
     l30 = _req("page 1 line 30 taxable income", taxable_income)
     credit_total = money(credits)
+    if credit_total < 0:
+        raise ValueError("Schedule J credits cannot be negative.")
+    lines = {f"5{letter}": Decimal("0.00") for letter in "abcdef"}
+    if credit_lines is not None:
+        if credit_total != 0:
+            raise ValueError("Supply either aggregate credits or explicit Schedule J credit lines, not both.")
+        if not isinstance(credit_lines, dict):
+            raise ValueError("Schedule J credit lines must be a mapping.")
+        for key, value in credit_lines.items():
+            if key not in lines:
+                raise ValueError(f"Unsupported Schedule J credit line: {key}.")
+            lines[key] = money(value)
+            if lines[key] < 0:
+                raise ValueError("Schedule J credits cannot be negative.")
+        credit_total = sum(lines.values(), Decimal("0.00"))
+    else:
+        lines["5a"] = credit_total
     other_tax_total = money(other_taxes)
     l1a = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
     l2 = l1a
@@ -74,7 +94,5 @@ def schedule_j(*, taxable_income, credits="0.00", other_taxes="0.00") -> dict:
     l10 = other_tax_total
     l11a = l7 + l10
     l12 = l11a
-    return {"1a": l1a, "2": l2, "4": l4, "5a": l5a, "5b": Decimal("0.00"),
-            "5c": Decimal("0.00"), "5d": Decimal("0.00"), "5e": Decimal("0.00"),
-            "5f": Decimal("0.00"), "6": l6, "7": l7, "9": l10, "10": l10,
+    return {"1a": l1a, "2": l2, "4": l4, **lines, "6": l6, "7": l7, "9": l10, "10": l10,
             "11a": l11a, "12": l12}
