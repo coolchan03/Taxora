@@ -104,7 +104,7 @@ Updated by the loop after each verified change.
 ## 14. User interface
 - 14.1 TODO  Single navigation, keyboard-first, compact tables, light and dark themes (UI UX Pro Max design system first)
 - 14.2 PARTIAL  Client list with sortable client number is implemented in taxora/client_list.py and taxora/ui/client_list.py with numeric sorting, filtering, heading toggles, and keyboard shortcuts covered by tests; live-app visual review and full client-store integration remain TODO.
-- 14.3 TODO  Return entry screens per form, with line captions
+- 14.3 PARTIAL  Reusable verified-spec return-entry model and Tk screen are implemented in taxora/return_entry_screen.py and taxora/ui/return_entry_screen.py, with Form 1040 metadata adaptation and headless/UI tests in tests/test_return_entry_screen.py and tests/test_ui_return_entry_screen.py. Remaining: adapters for every supported form, integration with the main storage/session app, and live visual review.
 - 14.4 PARTIAL  Diagnostics panel sorting, severity display, Enter/double-click activation, and form/line-to-input target resolution are implemented in taxora/diagnostics_panel_model.py and taxora/ui/diagnostics_panel.py with headless and Tk tests; the main app also provides an integrated diagnostics tree, detail view, and input-jump controls. Full integration into every return-entry screen and live visual review remain TODO.
 - 14.5 TODO  Print preview and print for every form and schedule
 
