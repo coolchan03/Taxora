@@ -47,7 +47,7 @@ class DesktopEntryImportTests(unittest.TestCase):
 
     def test_desktop_coverage_marks_reviewed_calculation_forms(self):
         from taxora.ui.app import _APP_CALCULATION_FORMS
-        self.assertTrue({"1040-NR", "1041", "990-EZ", "1065", "1120", "1120-S"}
+        self.assertTrue({"1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S"}
                         .issubset(_APP_CALCULATION_FORMS))
 
     def test_launcher_runs_the_same_entry_module(self):
@@ -92,7 +92,9 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(exempt_groups[0][0], "Form 990-EZ Parts I-II")
         estate, estate_groups = _input_specs_for_context("706", 2025, ())
         self.assertIn("gross_estate", {spec.name for spec in estate})
-        self.assertEqual(estate_groups[0][0], "Form 706 page 1")
+        self.assertIn("gross_estate_cash", {spec.name for spec in estate})
+        self.assertEqual([group[0] for group in estate_groups],
+                         ["Form 706 page 1", "Form 706 reviewed workpaper"])
         gift, gift_groups = _input_specs_for_context("709", 2025, ())
         self.assertIn("total_gifts", {spec.name for spec in gift})
         self.assertEqual(gift_groups[0][0], "Form 709 Part II")
@@ -124,6 +126,10 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(calculation["lines"]["30"], "1000.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in calculation["diagnostics"]})
+        estate_inputs = {spec.name: "0.00" for spec in estate if spec.kind == "money"}
+        estate = _calculation_record(2025, "706", {"inputs": estate_inputs})
+        self.assertEqual(estate["lines"]["taxable_estate"], "0.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in estate["diagnostics"]})
         scorp_specs, _ = _input_specs_for_context("1120-S", 2025, ())
         scorp = _calculation_record(2025, "1120-S", {"inputs": {
             spec.name: "0.00" for spec in scorp_specs

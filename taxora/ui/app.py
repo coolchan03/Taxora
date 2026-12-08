@@ -27,7 +27,7 @@ from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, 
 from ..ui_theme import apply_theme
 
 _FORMS = ("1120-H", "1040", "1040-NR", "1120", "1120-S", "1065", "990", "990-EZ", "1041")
-_APP_CALCULATION_FORMS = frozenset(("1040-NR", "1041", "990-EZ", "1065", "1120", "1120-S"))
+_APP_CALCULATION_FORMS = frozenset(("1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S"))
 _CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),
@@ -122,6 +122,41 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if year == 2025 and form == "706":
+            from ..form706 import compute as compute_form706
+            inputs = data.get("inputs", {})
+            gross_categories = ("real_estate", "stocks_and_bonds", "cash", "insurance",
+                                "joint_property", "business_interests", "transfers",
+                                "annuities", "trusts", "other_property")
+            deduction_categories = ("debts", "mortgages", "funeral_expenses",
+                                    "administration_expenses", "charitable_deduction",
+                                    "marital_deduction", "other_deductions")
+            gross_estate = {key.removeprefix("gross_estate_"): value
+                            for key, value in inputs.items()
+                            if key.startswith("gross_estate_")
+                            and key.removeprefix("gross_estate_") in gross_categories}
+            deductions = {key.removeprefix("deductions_"): value
+                          for key, value in inputs.items()
+                          if key.startswith("deductions_")
+                          and key.removeprefix("deductions_") in deduction_categories}
+            result = compute_form706(
+                tax_year=year,
+                gross_estate=gross_estate,
+                deductions=deductions,
+                adjusted_taxable_gifts=inputs.get("adjusted_taxable_gifts"),
+            )
+            return {
+                "tax_year": year, "jurisdiction": "US", "form": form,
+                "package_version": "2025.US.706.0.1.0", "package_digest": None,
+                "input_digest": None,
+                "lines": {key: f"{value:.2f}" for key, value in result.items()
+                          if hasattr(value, "quantize")},
+                "trace": {}, "source_catalog": {}, "can_file": False,
+                "required_attachments": [],
+                "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                                 "message": "Reviewed Form 706 gross-estate and taxable-estate arithmetic only; credits, liability, and official package assembly are not available.",
+                                 "fields": []}],
+            }
         if year == 2025 and form == "990-EZ":
             from ..form990ez import compute as compute_form990ez
             inputs = data.get("inputs", {})

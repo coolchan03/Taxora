@@ -361,8 +361,24 @@ def form706_sections():
         ("adjusted_taxable_gifts_tax", "line 11 tax on adjusted taxable gifts"),
         ("total_tax", "line 12 total tax"),
     )
-    return line_entry_sections("Form 706", rows,
-                               section_key="form706", section_title="Form 706 page 1")
+    page = line_entry_sections("Form 706", rows,
+                              section_key="form706", section_title="Form 706 page 1")[0]
+    gross_categories = ("real_estate", "stocks_and_bonds", "cash", "insurance",
+                        "joint_property", "business_interests", "transfers",
+                        "annuities", "trusts", "other_property")
+    deduction_categories = ("debts", "mortgages", "funeral_expenses",
+                            "administration_expenses", "charitable_deduction",
+                            "marital_deduction", "other_deductions")
+    workpaper_fields = tuple(
+        EntryField(f"gross_estate_{name}", f"Gross estate - {name.replace('_', ' ')}",
+                   "Form 706", "1") for name in gross_categories
+    ) + tuple(
+        EntryField(f"deductions_{name}", f"Deductions - {name.replace('_', ' ')}",
+                   "Form 706", "9") for name in deduction_categories
+    )
+    workpaper = EntrySection("form706_workpaper", "Form 706 reviewed workpaper",
+                             workpaper_fields)
+    return (page, workpaper)
 
 
 def form709_sections():

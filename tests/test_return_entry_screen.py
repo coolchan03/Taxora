@@ -128,11 +128,14 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertEqual(fields["reserved_line_6"].line, "6")
 
     def test_form706_adapter_reuses_verified_page_one_lines(self):
-        fields = {field.name: field for field in form706_sections()[0].fields}
+        sections = form706_sections()
+        fields = {field.name: field for section in sections for field in section.fields}
         self.assertEqual((fields["gross_estate"].form, fields["gross_estate"].line),
                          ("Form 706", "1"))
         self.assertEqual(fields["taxable_estate"].line, "9e")
         self.assertEqual(fields["total_tax"].line, "12")
+        self.assertEqual(fields["gross_estate_cash"].line, "1")
+        self.assertEqual(sections[1].key, "form706_workpaper")
 
     def test_form709_adapter_reuses_verified_part_two_lines(self):
         fields = {field.name: field for field in form709_sections()[0].fields}
