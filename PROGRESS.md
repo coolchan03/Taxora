@@ -366,3 +366,5 @@ Added taxora/encrypted_storage.py, an AES-256-GCM encrypted-at-rest adapter arou
 Extended the adapter with encrypted backup and restore methods that use the existing authenticated archive format and preserve the no-plaintext-durable-file boundary. End-to-end archive round-trip is covered by tests.
 
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.
+
+Added the corresponding strict Form 1120 page-1 chain print bridge using the existing 2025 printed-caption model, with exact Decimal normalization and DRAFT/fileable output.
