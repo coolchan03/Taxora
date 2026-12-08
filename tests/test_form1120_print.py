@@ -6,6 +6,8 @@ import unittest
 
 from taxora import form1120_print as p
 from taxora.diagnostics import DiagnosticError
+from taxora.form1120_chain_print import render_page1
+from taxora.form1120_print import Form1120PrintError
 
 
 PAGE1_KEYS = ["1a", "1b", "1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
@@ -142,6 +144,17 @@ class AttachmentTests(unittest.TestCase):
                                attachments=[("Form 8990", "K24")], tax_year=2025)
         self.assertEqual(doc["attachments"][0]["form"], "Form 8990")
         self.assertFalse(doc["complete"])
+
+
+class ChainPagePrintTests(unittest.TestCase):
+    def test_page_one_totals_reconcile(self):
+        from decimal import Decimal
+        lines = {key: Decimal("0.00") for key in PAGE1_KEYS}
+        lines.update({"1a": Decimal("100.00"), "1c": Decimal("99.00"), "3": Decimal("100.00"),
+                      "11": Decimal("100.00"), "28": Decimal("100.00"), "30": Decimal("100.00")})
+        with self.assertRaises(Form1120PrintError) as ctx:
+            render_page1(lines, entity_name="X", ein="00-0000000")
+        self.assertEqual(ctx.exception.diagnostic.line, "1c")
 
 
 class RenderTests(unittest.TestCase):
