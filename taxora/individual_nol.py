@@ -11,6 +11,7 @@ from ._corporate_nodes.tax_loss_continuity import (
 )
 from ._corporate_nodes.exchange import canonical_digest
 from .excess_business_loss import calculate as ebl_calculate
+from .diagnostics import DiagnosticError, make
 
 VERSION="2025.US.172.linked-individual.1"
 SCHEMA="taxora/reviewed-individual-nol/1"
@@ -33,36 +34,54 @@ CONTROLS=("schedule_d_net","form1040_line7a","schedule1_line8a","schedule1_line8
 AMOUNT=("amount","source_id","reviewed")
 STATUSES=("single","mfj","mfs","hoh","qss")
 
+
+class IndividualNOLError(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for individual NOL continuity."""
+
+
+def _refused(line, message, fix):
+    raise IndividualNOLError(make("blocker", "Form 172", line, message, fix))
+
 def _amount(v,signed=False):
     shape(v,AMOUNT);reviewed(v["reviewed"]);ident(v["source_id"])
     return cents(v["amount"],signed=signed)
 
 def _bound(v,h):
-    if type(h) is not str or digest(v)!=h:raise WorkpaperError("Reviewed source digest mismatch.")
+    if type(h) is not str or digest(v)!=h:
+        _refused("source", "Reviewed source digest mismatch.", "Refresh the reviewed source digest before continuing.")
 
 def calculate(q,h):
     shape(q,ROOT)
     if q["schema"]!=SCHEMA or type(q["tax_year"]) is not int or q["tax_year"]!=2025:
-        raise WorkpaperError("Only reviewed 2025 individual NOL continuity is supported.")
+        _refused("Form 172", "Only reviewed 2025 individual NOL continuity is supported.",
+                 "Use the reviewed 2025 Form 172 continuity package.")
     _bound(q,h)
     for k in ("client_id","return_id","revision_id"):ident(q[k])
     status=q["filing_status"]
-    if type(status) is not str or status not in STATUSES:raise WorkpaperError("Reviewed filing status required.")
+    if type(status) is not str or status not in STATUSES:
+        _refused("filing status", "Reviewed filing status required.", "Select a supported reviewed filing status.")
     shape(q["scope"],SCOPE)
     for k in SCOPE:reviewed(q["scope"][k])
     e=q["form461"]
     if type(e) is not dict or any(e.get(k)!=q[k] for k in ("client_id","return_id","revision_id","tax_year","filing_status")):
-        raise WorkpaperError("Form 461 identity, year, status or revision mismatch.")
-    ebl=ebl_calculate(e,q["form461_digest"])
+        _refused("Form 461", "Form 461 identity, year, status or revision mismatch.",
+                 "Reconcile Form 461 to the same client, return, year, status, and revision.")
+    try:
+        ebl=ebl_calculate(e,q["form461_digest"])
+    except WorkpaperError as exc:
+        _refused("Form 461", str(exc), "Correct and refresh the reviewed Form 461 workpaper before continuing.")
     if not ebl["component_reconciled"] or ebl["outputs"] is None:
-        raise WorkpaperError("Reconcile linked Form 461 before NOL continuity.")
+        _refused("Form 461", "Reconcile linked Form 461 before NOL continuity.",
+                 "Resolve the Form 461 component reconciliation before calculating Form 172.")
     capital=q["capital"];_bound(capital,q["capital_digest"]);shape(capital,CAP_FIELDS)
     if capital["client_id"]!=q["client_id"] or capital["filing_status"]!=status or capital["source_revision_id"]!=q["revision_id"]:
-        raise WorkpaperError("Schedule D identity or revision mismatch.")
+        _refused("Schedule D", "Schedule D identity or revision mismatch.",
+                 "Use Schedule D capital data from the same client, filing status, and return revision.")
     prior=q["prior_vintages"];current=q["current_vintages"]
     _bound(prior,q["prior_vintages_digest"]);_bound(current,q["current_vintages_digest"])
     if type(current) is not dict or current.get("client_id")!=q["client_id"] or current.get("source_revision_id")!=q["revision_id"] or current.get("taxpayer_kind")!="individual":
-        raise WorkpaperError("NOL vintage source belongs to another taxpayer or revision.")
+        _refused("NOL vintages", "NOL vintage source belongs to another taxpayer or revision.",
+                 "Reload reviewed NOL vintages for this taxpayer and return revision.")
     # Prior-year data can have a different revision; the recovered node
     # verifies opening-year identity, complete balances and source IDs.
     f=q["formation"];_bound(f,q["formation_digest"]);shape(f,FORM_FIELDS)
@@ -70,7 +89,8 @@ def calculate(q,h):
     try:
         cap=capital_net(2025,capital)
         use=nol_prior(2025,current,prior,canonical_digest(prior))
-    except (InputError,Unsupported) as exc:raise WorkpaperError(str(exc)) from None
+    except (InputError,Unsupported) as exc:
+        _refused("NOL continuity", str(exc), "Correct the reviewed NOL continuity inputs and recompute.")
     c=cap["outputs"];u=use["outputs"]
     sched=cents(c["schedule_d_line16"],signed=True)
     line7a=cents(c["form1040_line7a_candidate"],signed=True)
@@ -80,9 +100,11 @@ def calculate(q,h):
     # with the business-only capital subset used in Form 461.
     business_net=cents(fields["business_capital_gains"])-cents(fields["business_capital_losses"])
     if cents(e["capital"]["overall_net_capital_gain_loss"]["amount"],signed=True)!=sched or cents(e["capital"]["business_net_capital_gain_loss"]["amount"],signed=True)!=business_net:
-        raise WorkpaperError("Form 461 and Form 172 capital classifications differ.")
+        _refused("capital classifications", "Form 461 and Form 172 capital classifications differ.",
+                 "Reconcile the business and total capital classifications across Form 461, Schedule D, and Form 172.")
     if cents(ebl["line_candidates"]["3"],signed=True)!=line7a:
-        raise WorkpaperError("Form 461 and Schedule D reportable capital amounts differ.")
+        _refused("capital amounts", "Form 461 and Schedule D reportable capital amounts differ.",
+                 "Reconcile the reportable capital amounts before continuing.")
     agi=cents(fields["agi"],signed=True);std=cents(fields["standard_or_itemized"])
     taxable_before=agi-std+deduction
     expected={"schedule_d_net":sched,"form1040_line7a":line7a,"schedule1_line8a":-deduction,
@@ -109,10 +131,13 @@ def calculate(q,h):
             formed["trace"]["review_bindings"]={"prior_nol_digest":use_digest,
                 "form461_digest":q["form461_digest"],"capital_digest":q["capital_digest"]}
             carry=individual_nol_carryout(2025,use,use_digest,formed,canonical_digest(formed))
-        except (InputError,Unsupported) as exc:raise WorkpaperError(str(exc)) from None
+        except (InputError,Unsupported) as exc:
+            _refused("Form 172", str(exc), "Correct the reviewed Form 172 continuity inputs and recompute.")
         o=formed["outputs"];lines=o["form172_part1_lines"]
         ordinary=cents(o["ordinary_new_nol"]);new=cents(o["total_current_origin_nol_candidate"])
-        if new!=ordinary+addback:raise WorkpaperError("Current NOL and EBL carryout do not conserve.")
+        if new!=ordinary+addback:
+            _refused("carryout", "Current NOL and EBL carryout do not conserve.",
+                     "Reconcile the current NOL and excess-business-loss carryout amounts.")
         result={"ordinary_new_nol":usd(ordinary),"excess_business_loss_carryover":usd(addback),
                 "current_origin_nol_candidate":usd(new),"prior_nol_deduction":usd(deduction),
                 "schedule1_line8a_candidate":usd(-deduction),"schedule1_line8p_candidate":usd(addback),

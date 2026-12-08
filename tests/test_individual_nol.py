@@ -2,6 +2,7 @@ import copy
 import unittest
 from taxora.individual_payroll import WorkpaperError,digest
 from taxora.individual_nol import SCHEMA,SCOPE,calculate
+from taxora.diagnostics import DiagnosticError
 from test_excess_business_loss import fixture as ebl_fixture
 from test_loss_limitations import m
 
@@ -104,10 +105,10 @@ class NOLTests(unittest.TestCase):
     def test_source_digest_stale(self):
         for k in ("form461","capital","prior_vintages","current_vintages","formation"):
             q=fixture();q[k+"_digest"]="0"*64
-            with self.subTest(k=k),self.assertRaises(WorkpaperError):run(q)
+            with self.subTest(k=k),self.assertRaises(DiagnosticError):run(q)
     def test_wrong_identity(self):
         q=fixture();q["form461"]["revision_id"]="other"
-        with self.assertRaises(WorkpaperError):run(refresh(q))
+        with self.assertRaises(DiagnosticError):run(refresh(q))
         q=fixture();q["capital"]["client_id"]="other"
         with self.assertRaises(WorkpaperError):run(refresh(q))
         q=fixture();q["current_vintages"]["source_revision_id"]="other"
