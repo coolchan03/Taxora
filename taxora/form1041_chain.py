@@ -68,7 +68,8 @@ SCHEDULE_B_FIELDS = ("adjusted_total_income", "tax_exempt_interest", "net_gain_s
 
 def _amt(name, value):
     if value is None:
-        raise ValueError(f"Missing Form 1041 input: {name}.")
+        _refused(name, f"Missing Form 1041 input: {name}.",
+                 "Enter a reviewed amount for this Form 1041 line; enter zero explicitly when applicable.")
     if isinstance(value, Decimal):
         value = str(value)
     return money(value)
@@ -143,13 +144,15 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw)
     y = {name: _amt(name, kw[name]) for name in LINE_10_TO_15B}
 
     if v["qualified_dividends_beneficiaries"] + v["qualified_dividends_estate"] > x["ordinary_dividends"]:
-        raise ValueError("Qualified dividends (line 2b) exceed ordinary dividends (line 2a).")
+        _refused("2b", "Qualified dividends on line 2b exceed ordinary dividends on line 2a.",
+                 "Reconcile qualified dividends to the ordinary-dividend amount before calculating Form 1041.")
 
     line9 = _sum(x.values())
     line16 = _sum(y.values())
     line17 = line9 - line16
     if no_distributions and schedule_b is not None:
-        raise ValueError("Give either a Schedule B support set or no_distributions, not both.")
+        _refused("18", "Give either a Schedule B support set or no_distributions, not both.",
+                 "Provide Schedule B support or set no_distributions=True, but not both.")
     if schedule_b is not None:
         sb = schedule_b_for(schedule_b, line17)
         line18 = sb["15"]
@@ -158,8 +161,8 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw)
         line18 = ZERO
         sb_lines = None
     else:
-        raise ValueError("Income distribution deduction (line 18) refused: Schedule B support "
-                         "not provided. State no_distributions=True only if none were made.")
+        _refused("18", "Income distribution deduction requires Schedule B support.",
+                 "Provide the complete Schedule B support set or state no_distributions=True.")
     line19 = v["estate_tax_deduction"]
     line20 = v["qbi_deduction"]
     line22 = line18 + line19 + line20 + exemption
@@ -180,5 +183,6 @@ def schedule_b_for(sb_kwargs, line17):
     """Schedule B with a cross-check: Schedule B line 1 must equal page 1 line 17."""
     result = schedule_b(**sb_kwargs)
     if _amt("Schedule B adjusted_total_income", sb_kwargs.get("adjusted_total_income")) != line17:
-        raise ValueError("Schedule B line 1 must equal page 1 line 17; refused.")
+        _refused("Schedule B line 1", "Schedule B line 1 must equal page 1 line 17.",
+                 "Reconcile Schedule B adjusted total income to Form 1041 page 1 line 17.")
     return result
