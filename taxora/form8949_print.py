@@ -1,5 +1,7 @@
 """Draft text rendering for reviewed Form 8949 rows and Schedule D totals."""
 
+from decimal import Decimal
+
 from .form8949 import BOXES, SHORT, LONG, box_totals, schedule_d_totals
 
 
@@ -8,7 +10,7 @@ class Form8949PrintError(ValueError):
 
 
 def _money(value):
-    return f"{float(value):,.2f}"
+    return f"{Decimal(value):,.2f}"
 
 
 def _validate(rows):

@@ -18,6 +18,10 @@ class Form8949PrintTests(unittest.TestCase):
         with self.assertRaises(p.Form8949PrintError):
             p.render([row])
 
+    def test_large_decimal_totals_are_not_float_rounded(self):
+        row = {"box": "A", "description": "Asset", "proceeds": "100000000000.01", "cost": "0.00", "adjustment": "0.00", "code": "", "reviewed": True}
+        self.assertIn("100,000,000,000.01", p.render([row]))
+
 
 if __name__ == "__main__":
     unittest.main()
