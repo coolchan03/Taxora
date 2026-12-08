@@ -79,6 +79,16 @@ def _preview_is_current(rendered_token, current_token):
     return rendered_token is not None and rendered_token == current_token
 
 
+def _next_field_name(names, current):
+    ordered = tuple(names)
+    if not ordered:
+        return None
+    try:
+        return ordered[(ordered.index(current) + 1) % len(ordered)]
+    except ValueError:
+        return ordered[0]
+
+
 def _draft_package_model(result):
     """Translate a current calculation result into the draft package envelope."""
     if not isinstance(result, dict) or not isinstance(result.get("lines"), dict):
@@ -1091,6 +1101,7 @@ class TaxoraApp:
                 self.field_source_labels[name] = source_label
                 self._field_rows[name] = row
                 variable.trace_add("write", lambda *_, field=name: self._input_edited(field))
+                widget.bind("<Return>", lambda _event, field=name: self._advance_input(field))
                 widget.bind("<FocusIn>", lambda event, field=name: self._input_selected(field))
                 for child in (row, label, widget, source_label):
                     child.bind("<MouseWheel>", self._scroll_inputs)
@@ -1104,6 +1115,12 @@ class TaxoraApp:
         self.input_canvas.yview_moveto(0)
         self._loading_fields = False
         self._resize_inputs()
+
+    def _advance_input(self, name):
+        target = _next_field_name(self.field_widgets, name)
+        if target is not None:
+            self.field_widgets[target].focus_set()
+        return "break"
 
     @staticmethod
     def _shorten(text, limit=70):

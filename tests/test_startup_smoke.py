@@ -45,6 +45,7 @@ class DesktopEntryImportTests(unittest.TestCase):
 
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
+                                   _next_field_name,
                                    _write_draft_package,
                                    _preview_is_current, _preview_model)
         from taxora.package_assembly import assemble_package
@@ -65,6 +66,9 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertTrue(_preview_is_current((1, 2), (1, 2)))
         self.assertFalse(_preview_is_current(None, (1, 2)))
         self.assertFalse(_preview_is_current((1, 2), (1, 3)))
+        self.assertEqual(_next_field_name(("a", "b", "c"), "b"), "c")
+        self.assertEqual(_next_field_name(("a", "b", "c"), "c"), "a")
+        self.assertIsNone(_next_field_name((), "a"))
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
