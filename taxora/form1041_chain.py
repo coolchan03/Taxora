@@ -22,9 +22,18 @@ Not included: NOL computation, Schedule D, Schedule I/J, AMT, credits, QBI compu
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
+
+
+class Form1041DiagnosticError(DiagnosticError):
+    """Backward-compatible structured refusal for unsupported Form 1041 paths."""
+
+
+def _refused(line, message, fix):
+    raise Form1041DiagnosticError(make("blocker", "Form 1041", line, message, fix))
 
 # Exemption amounts printed in i1041--2025.pdf, Line 21--Exemption.
 EXEMPTIONS = {
@@ -74,7 +83,8 @@ def _sum(values):
 
 def exemption_for(entity_type):
     if entity_type not in EXEMPTIONS:
-        raise ValueError(f"Form 1041 entity type not supported: {entity_type!r}.")
+        _refused("entity type", f"Form 1041 entity type not supported: {entity_type!r}.",
+                 "Select a supported estate or trust entity type before calculating Form 1041.")
     return EXEMPTIONS[entity_type]
 
 
@@ -104,10 +114,11 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
     """Schedule G Part I line 1a and line 9 from the printed 2025 Tax Rate Schedule."""
     ti = _amt("taxable income (line 23)", taxable_income)
     if _amt("capital gain (line 4)", capital_gain) != 0:
-        raise ValueError("Capital gain present: Schedule D Tax Worksheet not implemented; refused.")
+        _refused("4", "Capital gain is present but the Schedule D Tax Worksheet is not implemented.",
+                 "Complete the Schedule D Tax Worksheet before calculating Form 1041 tax.")
     if _amt("qualified dividends (line 2b(2))", qualified_dividends_estate) != 0:
-        raise ValueError("Qualified dividends present: Qualified Dividends Tax Worksheet not "
-                         "implemented; refused.")
+        _refused("2b(2)", "Qualified dividends are present but the Qualified Dividends Tax Worksheet is not implemented.",
+                 "Complete the Qualified Dividends Tax Worksheet before calculating Form 1041 tax.")
     if _amt("other Schedule G taxes", other_schedule_g_taxes) != 0:
         raise ValueError("Other Schedule G Part I taxes not implemented; refused.")
     if ti <= 0:
