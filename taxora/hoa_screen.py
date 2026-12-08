@@ -215,4 +215,5 @@ __all__ = [
     "IncomeRow",
     "TestRow",
     "build_view",
+    "reviewed_return_inputs",
 ]
