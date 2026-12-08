@@ -7,9 +7,17 @@ without such evidence are refused.
 """
 
 from __future__ import annotations
+from taxora.diagnostics import make
 
 class FieldMapError(ValueError):
     """Raised when a print line has no verified official field."""
+
+    def __init__(self, message, *, line="field map"):
+        self.diagnostic = make(
+            "blocker", "Official field map", line, message,
+            "Use a verified official field mapping or keep this line in draft output.",
+        )
+        super().__init__(self.diagnostic.text())
 
 F1040_2025_SHA256 = "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982"
 

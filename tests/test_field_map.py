@@ -32,8 +32,10 @@ class FieldMapTests(unittest.TestCase):
 
     def test_line_without_verified_field_is_refused(self):
         # Line 1b exists on the form but has no verified mapping yet.
-        with self.assertRaises(FieldMapError):
+        with self.assertRaises(FieldMapError) as ctx:
             field_name_for("1040", 2025, "1b")
+        self.assertEqual(ctx.exception.diagnostic.form, "Official field map")
+        self.assertEqual(ctx.exception.diagnostic.line, "field map")
 
     def test_unknown_form_or_year_is_refused(self):
         with self.assertRaises(FieldMapError):
