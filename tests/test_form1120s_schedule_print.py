@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.form1120s_schedule_print import render_schedule_k, render_schedule_lines, render_schedule_l
+from taxora.diagnostics import DiagnosticError
 
 
 class Form1120SSchedulePrintTests(unittest.TestCase):
@@ -18,8 +19,9 @@ class Form1120SSchedulePrintTests(unittest.TestCase):
         self.assertIn("100,000.00", text)
 
     def test_unknown_line_is_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             render_schedule_k({"99": "1.00"}, captions={}, entity_name="Synthetic", ein="00-0000000")
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1120-S")
 
     def test_m1_lines_use_the_same_strict_renderer(self):
         text = render_schedule_lines("Schedule M-1 (Form 1120-S)",
