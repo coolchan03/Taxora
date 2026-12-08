@@ -471,6 +471,18 @@ class CommandLineTests(unittest.TestCase):
         text = output.getvalue()
         self.assertIn("DRAFT - NOT FOR FILING", text)
         self.assertIn("Schedule A (Sequence No. 07)", text)
+
+    def test_form1041_print_action_renders_reviewed_summary(self):
+        result = {line: "0.00" for line in ("9", "16", "17", "18", "19", "20", "21", "22", "23", "24")}
+        payload = {"result": result, "entity_type": "simple trust"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1041-print", "synthetic-1041-print.json"])
+        self.assertEqual(code, 0)
+        self.assertIn("DRAFT - NOT FOR FILING", output.getvalue())
+        self.assertIn("Form 1041 (2025) - simple trust", output.getvalue())
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

@@ -102,6 +102,8 @@ def main(argv=None):
         help="Calculate reviewed Form 1120 Schedule L/M-1/M-2/M-3 tie-outs.")
     actions.add_argument("--form1040-print", type=Path, metavar="INPUT_JSON",
         help="Render a reviewed draft Form 1040 line summary and attachment list.")
+    actions.add_argument("--form1041-print", type=Path, metavar="INPUT_JSON",
+        help="Render a reviewed draft Form 1041 line summary.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -661,6 +663,13 @@ def main(argv=None):
             if not isinstance(data, dict) or set(data) - {"values", "extra", "fileable"} or "values" not in data:
                 raise ValueError("Form 1040 print input must contain values and optional extra/fileable.")
             print(render(data["values"], data.get("extra", ()), data.get("fileable", False)), end="")
+            return 0
+        if args.form1041_print is not None:
+            from .form1041_print import render
+            data = _json_file(args.form1041_print)
+            if not isinstance(data, dict) or set(data) - {"result", "entity_type", "fileable"} or "result" not in data or "entity_type" not in data:
+                raise ValueError("Form 1041 print input must contain result and entity_type.")
+            print(render(data["result"], entity_type=data["entity_type"], fileable=data.get("fileable", False)), end="")
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
