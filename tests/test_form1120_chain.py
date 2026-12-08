@@ -90,6 +90,13 @@ class Form1120NolLimitAndScheduleJTests(unittest.TestCase):
 
 
 class ScheduleJTests(unittest.TestCase):
+    def test_malformed_schedule_j_amount_is_structured(self):
+        from taxora.diagnostics import DiagnosticError
+        from taxora.form1120_chain import schedule_j
+        with self.assertRaises(DiagnosticError) as ctx:
+            schedule_j(taxable_income="100000.00", other_taxes="1.001")
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1120")
+
     def test_income_tax_is_21_percent_of_page1_line30(self):
         from taxora.form1120_chain import schedule_j
         r = schedule_j(taxable_income="100000.00")

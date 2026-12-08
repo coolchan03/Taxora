@@ -82,7 +82,7 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, other_taxes
     ``other_taxes`` is a reviewed aggregate for line 9.
     """
     l30 = _req("page 1 line 30 taxable income", taxable_income)
-    credit_total = money(credits)
+    credit_total = _req("Schedule J credits", credits)
     if credit_total < 0:
         _refused("5a-5f", "Schedule J credits cannot be negative.",
                  "Enter nonnegative reviewed Schedule J credit amounts.")
@@ -98,14 +98,14 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, other_taxes
             if key not in lines:
                 _refused("5a-5f", f"Unsupported Schedule J credit line: {key}.",
                          "Use only Schedule J credit lines 5a through 5f.")
-            lines[key] = money(value)
+            lines[key] = _req(f"Schedule J credit line {key}", value)
             if lines[key] < 0:
                 _refused(key, "Schedule J credits cannot be negative.",
                          "Enter a nonnegative reviewed credit amount.")
         credit_total = sum(lines.values(), Decimal("0.00"))
     else:
         lines["5a"] = credit_total
-    other_tax_total = money(other_taxes)
+    other_tax_total = _req("Schedule J other taxes", other_taxes)
     l1a = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
     l2 = l1a
     l4 = l2
