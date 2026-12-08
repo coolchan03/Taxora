@@ -29,6 +29,10 @@ class PaginationTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             write_to_scratch(["preview"], Path(tempfile.gettempdir()), name="..\\outside")
 
+    def test_scratch_pages_must_be_strings(self):
+        with self.assertRaises(DiagnosticError):
+            write_to_scratch([b"not text"], Path(tempfile.gettempdir()))
+
     def test_splits_lines_into_pages_of_page_size(self):
         pages = render_preview(_model(25), page_size=10)
         self.assertEqual(len(pages), 3)
