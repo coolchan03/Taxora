@@ -85,6 +85,29 @@ class EncryptedStorageTests(unittest.TestCase):
             with self.assertRaises(EncryptedStorageError):
                 EncryptedClientStore.restore_encrypted_with_password(archive, root / "wrong.taxora", "wrong password")
 
+    def test_password_rotation_reencrypts_with_fresh_credentials(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "client.taxora"
+            old = "old password"
+            new = "new password"
+            with EncryptedClientStore.create_with_password(path, old,
+                                                           client_number="1", client_code="SYN",
+                                                           display_name="Synthetic", entity_type="1040") as store:
+                store.save_draft(2025, {"income": "400.00"}, expected_revision=0)
+                store.change_password(new)
+            with self.assertRaises(EncryptedStorageError):
+                EncryptedClientStore.open_with_password(path, old)
+            with EncryptedClientStore.open_with_password(path, new) as store:
+                self.assertEqual(store.get_draft(2025)["data"]["income"], "400.00")
+
+    def test_raw_key_store_cannot_change_password(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "client.taxora"
+            with EncryptedClientStore.create(path, b"k" * 32, client_number="1", client_code="SYN",
+                                             display_name="Synthetic", entity_type="1040") as store:
+                with self.assertRaises(EncryptedStorageError):
+                    store.change_password("new password")
+
 
 if __name__ == "__main__":
     unittest.main()

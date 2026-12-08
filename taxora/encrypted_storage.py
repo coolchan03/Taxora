@@ -192,6 +192,22 @@ class EncryptedClientStore:
         self._store._db.commit()
         return backup_archive.create_backup(self._plain, archive_path, self.key)
 
+    def change_password(self, new_password):
+        """Rotate a password-backed container to a fresh salt and key."""
+        if self._password is None:
+            raise EncryptedStorageError("password rotation requires a password-backed store")
+        self._store._ensure_open()
+        self._store._db.execute("PRAGMA wal_checkpoint(FULL)")
+        self._store._db.commit()
+        payload = self._plain.read_bytes()
+        salt = os.urandom(SALT_BYTES)
+        key = _password_key(new_password, salt)
+        encoded = _encrypt_password(payload, new_password, salt)
+        _write_atomic(self.path, encoded)
+        self.key = key
+        self._password = new_password
+        self._password_salt = salt
+
     def backup_encrypted_with_password(self, archive_path):
         """Create an encrypted backup using this password-backed container's key."""
         if self._password is None:
