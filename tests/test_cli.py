@@ -144,6 +144,19 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--form8949", "synthetic-capital.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["schedule_d_7"], "2000.00")
+
+    def test_form1040_action_prints_tax_chain(self):
+        lines = {name: "0.00" for name in ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8",
+                                             "10", "12e", "13a", "13b", "16", "17", "19", "20",
+                                             "23", "25d", "26", "27a", "28", "29", "30", "31")}
+        lines.update({"1z": "50000.00", "12e": "15000.00", "16": "3500.00"})
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps({"lines": lines})))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1040", "synthetic-individual.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["18"], "3500.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
