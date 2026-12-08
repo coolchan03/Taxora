@@ -27,6 +27,7 @@ from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, 
 from ..ui_theme import apply_theme
 
 _FORMS = ("1120-H", "1040", "1120", "1120-S", "1065", "990", "1041")
+_CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),
     ("Income", ("dividends", "interest", "rents", "royalties", "capital_gain",
@@ -383,6 +384,7 @@ class TaxoraApp:
         self.coverage_text = tk.StringVar(root, value="1120-H: partial 2024/2025 worksheet coverage")
         self.review_summary = tk.StringVar(root, value="")
         self.search_text = tk.StringVar(root, value="")
+        self.client_sort_text = tk.StringVar(root, value="Client number")
         self.root.title("Taxora | Tax preparation")
         self.root.minsize(1000, 680)
         self.root.geometry("1280x820")
@@ -509,6 +511,11 @@ class TaxoraApp:
             row=0, column=0, sticky="w")
         ttk.Button(nav_heading, text="Refresh", command=self.refresh_clients).grid(
             row=0, column=1, padx=(4, 0))
+        sort_choice = ttk.Combobox(nav_heading, textvariable=self.client_sort_text,
+                                   values=tuple(_CLIENT_SORT_COLUMNS), width=13,
+                                   state="readonly")
+        sort_choice.grid(row=0, column=2, padx=(4, 0))
+        sort_choice.bind("<<ComboboxSelected>>", lambda _event: self._render_clients())
         search = ttk.Entry(self.navigation, textvariable=self.search_text)
         search.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         self.search_text.trace_add("write", lambda *_: self._render_clients())
@@ -867,7 +874,8 @@ class TaxoraApp:
         shown = 0
         sortable_records = [{**record["client"], "_app_record": record}
                             for record in self.clients.values()]
-        for sortable in sort_clients(sortable_records, "client_number"):
+        sort_column = _CLIENT_SORT_COLUMNS.get(self.client_sort_text.get(), "client_number")
+        for sortable in sort_clients(sortable_records, sort_column):
             record = sortable["_app_record"]
             client = record["client"]
             searchable = " ".join(str(client.get(key, ""))
