@@ -12,6 +12,7 @@ Only 2025 is pinned. Any other year raises, so no other year's limit is ever ass
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 TAX_YEAR = 2025
 MAXIMUM = Decimal("2500000.00")
@@ -20,9 +21,18 @@ SUV_LIMIT = Decimal("31300.00")
 SOURCE = "irs-4562-instructions-2025"
 
 
+class Section179Error(DiagnosticError, ValueError):
+    """Backward-compatible structured refusal for invalid Form 4562 inputs."""
+
+
+def _refused(line, message, fix):
+    raise Section179Error(make("blocker", "Form 4562", line, message, fix))
+
+
 def _year(tax_year: int) -> None:
     if tax_year != TAX_YEAR:
-        raise ValueError(f"Section 179 limits are pinned for {TAX_YEAR} only; not {tax_year}.")
+        _refused("Part I", f"Section 179 limits are pinned for {TAX_YEAR} only; not {tax_year}.",
+                 f"Select tax year {TAX_YEAR} or provide a reviewed rule package for this year.")
 
 
 def limit(tax_year: int, placed_in_service_cost) -> Decimal:
@@ -30,7 +40,8 @@ def limit(tax_year: int, placed_in_service_cost) -> Decimal:
     _year(tax_year)
     cost = money(placed_in_service_cost)
     if cost < 0:
-        raise ValueError("Cost placed in service cannot be negative.")
+        _refused("1", "Cost placed in service cannot be negative.",
+                 "Enter a nonnegative cost from the reviewed fixed-asset workpaper.")
     excess = max(Decimal("0.00"), cost - PHASE_OUT_THRESHOLD)
     return max(Decimal("0.00"), MAXIMUM - excess)
 
@@ -40,5 +51,6 @@ def suv_cap(tax_year: int, elected) -> Decimal:
     _year(tax_year)
     amount = money(elected)
     if amount < 0:
-        raise ValueError("Elected amount cannot be negative.")
+        _refused("3", "Elected amount cannot be negative.",
+                 "Enter a nonnegative Section 179 election amount.")
     return min(amount, SUV_LIMIT)

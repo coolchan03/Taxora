@@ -3,6 +3,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.section179 import MAXIMUM, PHASE_OUT_THRESHOLD, SOURCE, SUV_LIMIT, limit, suv_cap
+from taxora.diagnostics import DiagnosticError
 
 
 class LimitTests(unittest.TestCase):
@@ -22,12 +23,14 @@ class LimitTests(unittest.TestCase):
 
     def test_other_years_are_refused(self):
         for year in (2024, 2026, 2010):
-            with self.subTest(year=year), self.assertRaises(ValueError):
+            with self.subTest(year=year), self.assertRaises(DiagnosticError) as ctx:
                 limit(year, "1000.00")
+            self.assertEqual(ctx.exception.diagnostic.line, "Part I")
 
     def test_negative_cost_is_rejected(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             limit(2025, "-1.00")
+        self.assertEqual(ctx.exception.diagnostic.line, "1")
 
     def test_missing_cost_is_rejected(self):
         with self.assertRaises(ValueError):
