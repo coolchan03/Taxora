@@ -48,6 +48,24 @@ def open_client_store(path, *, key=None, password=None, plaintext=False):
     return EncryptedClientStore(path, key)
 
 
+def password_store_provider(password):
+    """Return opener/creator callbacks for a password-encrypted app session.
+
+    The password is captured only by the callbacks supplied to a caller-owned
+    session; no global credential or implicit plaintext fallback is created.
+    """
+    if not isinstance(password, str) or not password:
+        raise EncryptedStorageError("password must be a non-empty string")
+
+    def opener(path):
+        return EncryptedClientStore.open_with_password(path, password)
+
+    def creator(path, **identity):
+        return EncryptedClientStore.create_with_password(path, password, **identity)
+
+    return opener, creator
+
+
 def _key(key):
     if not isinstance(key, (bytes, bytearray)) or len(key) != KEY_BYTES:
         raise EncryptedStorageError(f"encryption key must be exactly {KEY_BYTES} bytes")

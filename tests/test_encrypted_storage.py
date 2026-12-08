@@ -3,7 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from taxora.encrypted_storage import EncryptedClientStore, EncryptedStorageError, open_client_store
+from taxora.encrypted_storage import (EncryptedClientStore, EncryptedStorageError,
+                                      open_client_store, password_store_provider)
 
 
 class EncryptedStorageTests(unittest.TestCase):
@@ -129,6 +130,20 @@ class EncryptedStorageTests(unittest.TestCase):
                 open_client_store(path)
             with open_client_store(path, key=b"k" * 32) as store:
                 self.assertEqual(store.client["display_name"], "Synthetic")
+
+    def test_password_provider_supplies_encrypted_open_and_create_callbacks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "client.taxora"
+            opener, creator = password_store_provider("provider password")
+            with creator(path, client_number="1", client_code="SYN",
+                         display_name="Synthetic", entity_type="1040") as store:
+                store.save_draft(2025, {"income": "500.00"}, expected_revision=0)
+            with opener(path) as store:
+                self.assertEqual(store.get_draft(2025)["data"]["income"], "500.00")
+
+    def test_password_provider_rejects_empty_password(self):
+        with self.assertRaises(EncryptedStorageError):
+            password_store_provider("")
 
 
 if __name__ == "__main__":
