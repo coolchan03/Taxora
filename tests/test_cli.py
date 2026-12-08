@@ -337,6 +337,23 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["line30"], "30000.00")
 
+    def test_form8990_action_prints_multi_year_rollforward(self):
+        payload = {"mode": "rollforward", "years": [
+            {"tax_year": 2025, "current_bie": "50000.00", "taxable_income": "100000.00",
+             "avg_gross_receipts": "40000000.00", "bii": "0.00", "floor_plan": "0.00",
+             "adjustments": {}},
+            {"tax_year": 2026, "current_bie": "10000.00", "taxable_income": "200000.00",
+             "avg_gross_receipts": "40000000.00", "bii": "0.00", "floor_plan": "0.00",
+             "adjustments": {}}
+        ]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form8990", "synthetic-interest-rollforward.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["years"][1]["carryforward_in"], "20000.00")
+
     def test_corporate_charitable_action_prints_limit_and_carryforward(self):
         payload = {"taxable_before_contributions": "100000.00", "nol_carryover": "0.00",
                    "contributions": "15000.00", "carryforward_in": "0.00"}

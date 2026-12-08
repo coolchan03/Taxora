@@ -510,11 +510,17 @@ def main(argv=None):
                 raise ValueError("Form 8582 mode must be form or allocation.")
             return 0
         if args.form8990 is not None:
-            from .business_interest_8990 import form8990
+            from .business_interest_8990 import form8990, form8990_rollforward
             data = _json_file(args.form8990)
             if not isinstance(data, dict):
                 raise ValueError("Form 8990 input must be a JSON object.")
-            print(json.dumps(form8990(**data), indent=2))
+            mode = data.pop("mode", "form")
+            if mode == "form":
+                print(json.dumps(form8990(**data), indent=2))
+            elif mode == "rollforward":
+                print(json.dumps(form8990_rollforward(data.get("years")), indent=2))
+            else:
+                raise ValueError("Form 8990 mode must be form or rollforward.")
             return 0
         if args.corporate_charitable is not None:
             from .corporate_charitable import charitable_limit
