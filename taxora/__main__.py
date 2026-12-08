@@ -70,6 +70,8 @@ def main(argv=None):
         help="Calculate the reviewed Form 1120 charitable-contribution limit.")
     actions.add_argument("--corporate-nol", type=Path, metavar="INPUT_JSON",
         help="Roll a reviewed corporate NOL balance through consecutive years.")
+    actions.add_argument("--schedule-b", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Schedule B interest and dividend totals.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -430,6 +432,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Corporate NOL input must be a JSON object.")
             print(json.dumps(roll_forward_years(**data), indent=2, default=str))
+            return 0
+        if args.schedule_b is not None:
+            from .schedule_b import schedule_b
+            data = _json_file(args.schedule_b)
+            if not isinstance(data, dict):
+                raise ValueError("Schedule B input must be a JSON object.")
+            print(json.dumps(schedule_b(**data), indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import

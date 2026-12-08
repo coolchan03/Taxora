@@ -294,6 +294,20 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--corporate-nol", "synthetic-nol.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["carryover_out"], "80000.00")
+
+    def test_schedule_b_action_prints_interest_and_dividend_totals(self):
+        payload = {"interest": [["Bank", "1000.00"]], "excludable": "0.00",
+                   "dividends": [["Fund", "2000.00"]],
+                   "part3": {"7a": False, "8": False}}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--schedule-b", "synthetic-schedule-b.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["line4"], "1000.00")
+        self.assertTrue(result["part3_required"])
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
