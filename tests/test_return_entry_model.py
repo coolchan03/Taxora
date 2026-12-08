@@ -1,31 +1,32 @@
 import unittest
 
 from taxora import return_entry_model as rem
+from taxora.diagnostics import DiagnosticError
 
 SYNTH_SPEC = (("1", "amount"), ("2", "amount"), ("3", "text"))
 
 
 class CaptionRefusalTests(unittest.TestCase):
     def test_field_without_registry_caption_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "missing printed caption"):
+        with self.assertRaisesRegex(DiagnosticError, "missing printed caption"):
             rem.build_form_fields("synth", specs={"synth": SYNTH_SPEC}, registry={})
 
     def test_blank_caption_is_refused(self):
         registry = {("synth", "1"): "   ", ("synth", "2"): "B", ("synth", "3"): "C"}
-        with self.assertRaisesRegex(ValueError, "missing printed caption"):
+        with self.assertRaisesRegex(DiagnosticError, "missing printed caption"):
             rem.build_form_fields("synth", specs={"synth": SYNTH_SPEC}, registry=registry)
 
     def test_one_missing_caption_refuses_the_whole_form(self):
         registry = {("synth", "1"): "A", ("synth", "2"): "B"}
-        with self.assertRaisesRegex(ValueError, "missing printed caption"):
+        with self.assertRaisesRegex(DiagnosticError, "missing printed caption"):
             rem.build_form_fields("synth", specs={"synth": SYNTH_SPEC}, registry=registry)
 
     def test_unknown_form_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "unknown form"):
+        with self.assertRaisesRegex(DiagnosticError, "unknown form"):
             rem.build_form_fields("form_9999", specs={}, registry={})
 
     def test_form_without_a_sourced_line_list_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "no sourced line list"):
+        with self.assertRaisesRegex(DiagnosticError, "no sourced line list"):
             rem.build_form_fields("1040", specs={}, registry={})
 
 

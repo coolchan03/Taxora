@@ -11,6 +11,8 @@ print model exists.
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence, Tuple
 
+from taxora.diagnostics import DiagnosticError, make
+
 FIELD_TYPES = frozenset(("amount", "text", "checkbox"))
 
 SUPPORTED_FORMS = (
@@ -30,6 +32,10 @@ SUPPORTED_FORMS = (
 FORM_SPECS: Mapping[str, Tuple[Tuple[str, str], ...]] = {}
 
 
+def _refused(form, line, message, fix):
+    raise DiagnosticError(make("blocker", form, line, message, fix))
+
+
 @dataclass(frozen=True)
 class EntryField:
     form: str
@@ -46,20 +52,20 @@ def build_form_fields(
 ) -> Tuple[EntryField, ...]:
     """Return the ordered field list for one form. Refuses the form if any field lacks a caption."""
     if form not in SUPPORTED_FORMS and specs is None:
-        raise ValueError(f"unknown form {form!r}")
+        _refused(form, "form", f"unknown form {form!r}.", "Choose a form with a sourced entry specification.")
     source = FORM_SPECS if specs is None else specs
     if form not in source:
         if form not in SUPPORTED_FORMS:
-            raise ValueError(f"unknown form {form!r}")
-        raise ValueError(f"{form}: no sourced line list")
+            _refused(form, "form", f"unknown form {form!r}.", "Choose a form with a sourced entry specification.")
+        _refused(form, "form", f"{form}: no sourced line list.", "Add and verify the official printed line list before entering this form.")
 
     fields = []
     for line, field_type in source[form]:
         if field_type not in FIELD_TYPES:
-            raise ValueError(f"{form}: line {line} has unknown type {field_type!r}")
+            _refused(form, line, f"{form}: line {line} has unknown field type {field_type!r}.", "Use amount, text, or checkbox for the sourced field type.")
         caption = registry.get((form, line))
         if not isinstance(caption, str) or not caption.strip():
-            raise ValueError(f"{form}: missing printed caption for line {line}")
+            _refused(form, line, f"{form}: missing printed caption for line {line}.", "Add the verified official caption before enabling this input.")
         fields.append(EntryField(form=form, line=line, caption=caption.strip(), type=field_type))
     return tuple(fields)
 
