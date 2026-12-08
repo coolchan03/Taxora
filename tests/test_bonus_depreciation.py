@@ -1,8 +1,9 @@
 """Special depreciation allowance, tax year 2025 (Form 4562 instructions). Synthetic amounts only."""
 import unittest
+from datetime import date
 from decimal import Decimal
 
-from taxora.bonus_depreciation import allowance, rate
+from taxora.bonus_depreciation import allowance, rate, rate_for_date
 
 
 class RateTests(unittest.TestCase):
@@ -31,6 +32,14 @@ class RateTests(unittest.TestCase):
     def test_non_boolean_flags_are_refused(self):
         with self.assertRaises(ValueError):
             rate(2025, acquired_after_jan19_2025="yes", long_production_or_aircraft=False)
+
+    def test_statutory_boundary_dates_are_distinguished(self):
+        self.assertEqual(rate_for_date(2025, date(2025, 1, 19), long_production_or_aircraft=False), Decimal("0.40"))
+        self.assertEqual(rate_for_date(2025, date(2025, 1, 20), long_production_or_aircraft=False), Decimal("1.00"))
+
+    def test_date_must_be_a_date_in_the_tax_year(self):
+        with self.assertRaises(ValueError):
+            rate_for_date(2025, date(2024, 12, 31), long_production_or_aircraft=False)
 
 
 class AllowanceTests(unittest.TestCase):

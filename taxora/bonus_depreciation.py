@@ -13,6 +13,7 @@ beyond the before/after January 19/20, 2025 split are not implemented.
 Only 2025 is pinned. Any other year raises.
 """
 from decimal import Decimal, ROUND_HALF_UP
+from datetime import date
 
 from taxora.money import money
 
@@ -37,6 +38,24 @@ def rate(tax_year: int, *, acquired_after_jan19_2025: bool, long_production_or_a
     if acquired_after_jan19_2025 and not elect_transitional:
         return RATE_100
     return RATE_60 if long_production_or_aircraft else RATE_40
+
+
+def rate_for_date(tax_year: int, acquisition_date: date, *, long_production_or_aircraft: bool,
+                  elect_transitional: bool = False) -> Decimal:
+    """Return the 2025 allowance rate from the actual acquisition date.
+
+    January 19, 2025 remains in the transitional period; January 20, 2025 is
+    the first date eligible for the 100% rate unless the transitional election
+    is made.
+    """
+    _year(tax_year)
+    if not isinstance(acquisition_date, date) or isinstance(acquisition_date, type):
+        raise ValueError("Acquisition date must be a date.")
+    if acquisition_date.year != tax_year:
+        raise ValueError("Acquisition date must be in the tax year.")
+    return rate(tax_year, acquired_after_jan19_2025=acquisition_date > date(2025, 1, 19),
+                long_production_or_aircraft=long_production_or_aircraft,
+                elect_transitional=elect_transitional)
 
 
 def allowance(tax_year: int, depreciable_basis, **kwargs) -> Decimal:
