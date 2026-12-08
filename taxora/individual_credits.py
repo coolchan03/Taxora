@@ -6,6 +6,7 @@ Credit Limit A admitted only where B is unnecessary and other credits
 are priority amounts under worksheet A. No raw identity numbers stored.
 """
 from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
+from .diagnostics import DiagnosticError, make
 
 VERSION="2025.US.8812.reviewed.1"
 SOURCES={"form":"https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf",
@@ -24,6 +25,16 @@ CHILD_TINS=(*FILER_TINS,"atin","none_or_late")
 
 def need(ok,msg):
     if not ok:raise WorkpaperError(msg)
+
+class CreditDiagnosticError(WorkpaperError, DiagnosticError):
+    """Backward-compatible credit refusal carrying a structured diagnostic."""
+    def __init__(self, diagnostic):
+        WorkpaperError.__init__(self, diagnostic.text())
+        self.diagnostic = diagnostic
+
+def diagnostic_need(ok, line, message, fix):
+    if not ok:
+        raise CreditDiagnosticError(make("blocker", "Form 8812", line, message, fix))
 def count(n):
     need(type(n) is int and 0<=n<=100,"Invalid reviewed dependent count.");return n
 def boolean(b):
@@ -38,7 +49,9 @@ def calculate(q,pin):
     for k in ("client_id","revision_id","source_document_id"):ident(q[k])
     for k in ("scope_reviewed","ordinary_earned_income_reviewed","no_worksheet_b_or_disallowance_reviewed"):reviewed(q[k])
     status=q["filing_status"];need(type(status) is str and status in STATUS,"Unsupported filing status.")
-    agi=cents(q["agi"],True);magi=cents(q["magi"],True);need(agi==magi,"Foreign/territorial MAGI adjustments need separate review.")
+    agi=cents(q["agi"],True);magi=cents(q["magi"],True)
+    diagnostic_need(agi==magi, "3", "AGI and MAGI do not agree for the reviewed child-credit worksheet.",
+                    "Reconcile Form 8812 line 3 to the reviewed Form 1040 AGI before calculating credits.")
     filers={};roles=set()
     for r in rows(q["filers"],2):
         shape(r,FILER);reviewed(r["reviewed"]);owner=ident(r["owner_id"])
@@ -67,7 +80,8 @@ def calculate(q,pin):
             need(odc_possible,"ODC TIN, residency or CTC overlap requires review.");odc+=1
         trace.append({"dependent_id":did,"source_document_id":doc,"claim":claim})
     tax=cents(q["line18_tax"]);prior=cents(q["priority_credits"])
-    need(prior<=tax,"Priority credit amount exceeds reviewed tax liability.")
+    diagnostic_need(prior<=tax, "13", "Priority credit amount exceeds reviewed tax liability.",
+                    "Enter only reviewed priority credits up to Form 8812 line 12 tax.")
     earned=cents(q["earned_income"]);withheld=cents(q["social_medicare_withheld"])
     half=cents(q["half_se_tax"]);eitc=cents(q["eitc"]);excess=cents(q["excess_ss_credit"])
     l={"1":agi,"2a":0,"2b":0,"2c":0,"2d":0,"3":magi,"5":ctc*220000,"7":odc*50000,

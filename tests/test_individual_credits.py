@@ -67,6 +67,19 @@ class Guards(unittest.TestCase):
     def test_special_credit_scope(self):q=fixture();q["no_worksheet_b_or_disallowance_reviewed"]=False;self.reject(q)
     def test_control_mismatch(self):self.reject(fixture([dep()]))
     def test_agi_mismatch(self):q=fixture();q["magi"]="1000";self.reject(q)
+    def test_agi_mismatch_carries_actionable_diagnostic(self):
+        from taxora.diagnostics import DiagnosticError
+        q=fixture();q["magi"]="1000"
+        with self.assertRaises(DiagnosticError) as cm: calc(q)
+        self.assertEqual(cm.exception.diagnostic.form, "Form 8812")
+        self.assertIn("AGI", cm.exception.diagnostic.message)
+        self.assertTrue(cm.exception.diagnostic.fix)
+    def test_priority_credit_overage_carries_actionable_diagnostic(self):
+        from taxora.diagnostics import DiagnosticError
+        q=fixture(tax="1", priority="2")
+        with self.assertRaises(DiagnosticError) as cm: calc(q)
+        self.assertEqual(cm.exception.diagnostic.line, "13")
+        self.assertTrue(cm.exception.diagnostic.fix)
     def test_stale_digest(self):
         q=fixture();h=digest(q);q["earned_income"]="1"
         with self.assertRaises(WorkpaperError):calculate(q,h)
