@@ -90,6 +90,10 @@ class DesktopEntryImportTests(unittest.TestCase):
         exempt, exempt_groups = _input_specs_for_context("990-EZ", 2025, ())
         self.assertIn("contributions", {spec.name for spec in exempt})
         self.assertEqual(exempt_groups[0][0], "Form 990-EZ Parts I-II")
+        postcard, postcard_groups = _input_specs_for_context("990-N", 2025, ())
+        self.assertEqual({spec.name for spec in postcard},
+                         {"organization_type", "gross_receipts", "terminated"})
+        self.assertEqual(postcard_groups[0][0], "Form 990-N eligibility")
         estate, estate_groups = _input_specs_for_context("706", 2025, ())
         self.assertIn("gross_estate", {spec.name for spec in estate})
         self.assertIn("gross_estate_cash", {spec.name for spec in estate})
@@ -135,6 +139,13 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(gift["lines"]["total_taxable_gifts_after_exclusion"], "1000.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in gift["diagnostics"]})
+        postcard = _calculation_record(2025, "990-N", {"inputs": {
+            "organization_type": "other_exempt_organization",
+            "gross_receipts": "50000.00",
+            "terminated": "no",
+        }})
+        self.assertEqual(postcard["lines"]["gross_receipts"], "50000.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in postcard["diagnostics"]})
         scorp_specs, _ = _input_specs_for_context("1120-S", 2025, ())
         scorp = _calculation_record(2025, "1120-S", {"inputs": {
             spec.name: "0.00" for spec in scorp_specs

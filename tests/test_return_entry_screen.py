@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from taxora.return_entry_screen import (EntryField, EntrySection, build_entry_screen,
-                                        form1040nr_sections, form1041_sections, form1065_sections, form1120_sections, form1120h_sections, form1120s_sections, form990ez_sections, form706_sections, form709_sections, package_entry_sections,
+                                        form1040nr_sections, form1041_sections, form1065_sections, form1120_sections, form1120h_sections, form1120s_sections, form990ez_sections, form990n_sections, form706_sections, form709_sections, package_entry_sections,
                                         personal_return_sections, verified_sections)
 from taxora.rules import package_1120h
 
@@ -111,6 +111,12 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertTrue(fields["excess_or_deficit"].allow_negative)
         self.assertEqual(fields["net_assets"].line, "27")
 
+    def test_form990n_adapter_exposes_reviewed_eligibility_facts(self):
+        fields = {field.name: field for field in form990n_sections()[0].fields}
+        self.assertEqual(fields["organization_type"].kind, "choice")
+        self.assertEqual(fields["terminated"].choices, ("no", "yes"))
+        self.assertEqual(fields["gross_receipts"].line, "eligibility")
+
     def test_form1041_adapter_uses_reviewed_page1_lines_and_entity_control(self):
         section = form1041_sections()[0]
         fields = {field.name: field for field in section.fields}
@@ -150,6 +156,7 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertEqual(verified_sections("1120", 2025)[0].key, "form1120")
         self.assertEqual(verified_sections("1120-H", 2025)[0].key, "form1120h")
         self.assertEqual(verified_sections("990-EZ", 2025)[0].key, "form990ez")
+        self.assertEqual(verified_sections("990-N", 2025)[0].key, "form990n")
         self.assertEqual(verified_sections("1041", 2025)[0].key, "form1041")
         self.assertEqual(verified_sections("1040-NR", 2025)[0].key, "form1040nr")
         self.assertEqual(verified_sections("706", 2025)[0].key, "form706")

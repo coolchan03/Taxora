@@ -27,8 +27,8 @@ from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, 
 from ..ui_theme import apply_theme
 from .return_entry_screen import Form709DoneeScreen
 
-_FORMS = ("1120-H", "1040", "1040-NR", "1120", "1120-S", "1065", "706", "709", "990", "990-EZ", "1041")
-_APP_CALCULATION_FORMS = frozenset(("1040-NR", "1041", "706", "709", "990-EZ", "1065", "1120", "1120-S"))
+_FORMS = ("1120-H", "1040", "1040-NR", "1120", "1120-S", "1065", "706", "709", "990", "990-N", "990-EZ", "1041")
+_APP_CALCULATION_FORMS = frozenset(("1040-NR", "1041", "706", "709", "990-N", "990-EZ", "1065", "1120", "1120-S"))
 _CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),
@@ -127,6 +127,27 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if year == 2025 and form == "990-N":
+            from ..form990 import form_990n_eligibility
+            inputs = data.get("inputs", {})
+            result = form_990n_eligibility(
+                tax_year=year,
+                organization_type=inputs.get("organization_type"),
+                gross_receipts=inputs.get("gross_receipts"),
+                terminated=inputs.get("terminated") == "yes",
+            )
+            return {
+                "tax_year": year, "jurisdiction": "US", "form": form,
+                "package_version": "2025.US.990-N.0.1.0", "package_digest": None,
+                "input_digest": None,
+                "lines": {key: f"{value:.2f}" for key, value in result.items()
+                          if hasattr(value, "quantize")},
+                "trace": {}, "source_catalog": {}, "can_file": False,
+                "required_attachments": [],
+                "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                                 "message": "Reviewed Form 990-N eligibility only; e-Postcard preparation and filing are not available.",
+                                 "fields": []}],
+            }
         if year == 2025 and form == "709":
             from ..form709 import compute as compute_form709
             from ..form709_entry import build_donee_entry

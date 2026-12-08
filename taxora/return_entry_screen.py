@@ -283,6 +283,21 @@ def form990ez_sections():
                                section_key="form990ez", section_title="Form 990-EZ Parts I-II")
 
 
+def form990n_sections():
+    """Adapt the reviewed Form 990-N eligibility facts (not PDF widgets)."""
+    return (EntrySection("form990n", "Form 990-N eligibility", (
+        EntryField("organization_type", "Organization type", "Form 990", "eligibility",
+                   kind="choice", choices=(
+                       "other_exempt_organization", "private_foundation",
+                       "supporting_organization", "church",
+                       "church_controlled_organization", "integrated_auxiliary",
+                       "government_instrumentality")),
+        EntryField("gross_receipts", "Gross receipts", "Form 990", "eligibility"),
+        EntryField("terminated", "Terminated during tax year", "Form 990", "eligibility",
+                   kind="choice", choices=("no", "yes")),
+    )),)
+
+
 def form1041_sections():
     """Adapt the reviewed 2025 Form 1041 page-1 monetary inputs."""
     from .form1041_chain import LINE_1_TO_8, LINE_10_TO_15B, REQUIRED_PAGE1
@@ -429,6 +444,8 @@ def verified_sections(form, tax_year):
         return form1120h_sections(tax_year)
     if form == "990-EZ" and tax_year == 2025:
         return form990ez_sections()
+    if form == "990-N" and tax_year == 2025:
+        return form990n_sections()
     if form == "1041" and tax_year == 2025:
         return form1041_sections()
     if form == "1040-NR" and tax_year == 2025:
