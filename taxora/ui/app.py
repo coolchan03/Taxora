@@ -25,9 +25,10 @@ from ..package_assembly import assemble_package
 from ..storage import ClientStore, VersionConflict
 from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, worksheet_rows
 from ..ui_theme import apply_theme
+from .return_entry_screen import Form709DoneeScreen
 
-_FORMS = ("1120-H", "1040", "1040-NR", "1120", "1120-S", "1065", "990", "990-EZ", "1041")
-_APP_CALCULATION_FORMS = frozenset(("1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S"))
+_FORMS = ("1120-H", "1040", "1040-NR", "1120", "1120-S", "1065", "706", "709", "990", "990-EZ", "1041")
+_APP_CALCULATION_FORMS = frozenset(("1040-NR", "1041", "706", "709", "990-EZ", "1065", "1120", "1120-S"))
 _CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),
@@ -44,6 +45,10 @@ _GROUPS = (
 
 def _input_specs_for_context(form, tax_year, saved_names=()):
     """Return verified field specs/groups, or the safe saved-draft fallback."""
+    if form == "709" and tax_year == 2025:
+        return [SimpleNamespace(name="donee_rows", label="Present-interest gifts by donee",
+                                kind="repeatable", choices=(), allow_negative=False)], \
+               (("Form 709 donee gifts", ("donee_rows",)),)
     if form == "1120-H" and tax_year in (2024, 2025):
         return list(package_1120h(tax_year).inputs), _GROUPS
     try:
@@ -122,6 +127,27 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if year == 2025 and form == "709":
+            from ..form709 import compute as compute_form709
+            from ..form709_entry import build_donee_entry
+            normalized = build_donee_entry(data.get("inputs", {}).get("donee_rows", []))
+            result = compute_form709(
+                tax_year=year,
+                gifts={donee: f"{amount:.2f}"
+                       for donee, amount in normalized["gifts"].items()},
+            )
+            return {
+                "tax_year": year, "jurisdiction": "US", "form": form,
+                "package_version": "2025.US.709.0.1.0", "package_digest": None,
+                "input_digest": None,
+                "lines": {key: f"{value:.2f}" for key, value in result.items()
+                          if hasattr(value, "quantize")},
+                "trace": {}, "source_catalog": {}, "can_file": False,
+                "required_attachments": [],
+                "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                                 "message": "Reviewed Form 709 present-interest gifts and annual exclusion only; gift tax, GST, and official package assembly are not available.",
+                                 "fields": []}],
+            }
         if year == 2025 and form == "706":
             from ..form706 import compute as compute_form706
             inputs = data.get("inputs", {})
@@ -1210,6 +1236,9 @@ class TaxoraApp:
 
     def _set_inputs_enabled(self, enabled):
         for name, widget in self.field_widgets.items():
+            if hasattr(widget, "set_enabled"):
+                widget.set_enabled(enabled)
+                continue
             if getattr(widget, "_structured_value", False):
                 widget.state(["disabled"])
             elif isinstance(widget, ttk.Combobox):
@@ -1275,6 +1304,23 @@ class TaxoraApp:
                 label.grid(row=0, column=0, sticky="w", padx=(0, 8))
                 row._field_label = label
                 value = raw_inputs.get(name, "")
+                if spec.kind == "repeatable":
+                    widget = Form709DoneeScreen(row, rows=value or ())
+                    widget.grid(row=0, column=1, sticky="e")
+                    widget._structured_value = False
+                    widget._on_change = lambda field=name, editor=widget: self._structured_input_edited(field, editor)
+                    source = self._input_source(name)
+                    source_label = ttk.Label(row, text="Source: " + self._shorten(source, 58),
+                                             style="SurfaceMuted.TLabel", font=("Segoe UI", 9), wraplength=350)
+                    source_label.grid(row=1, column=0, columnspan=2, sticky="w", pady=(3, 0))
+                    self.field_widgets[name] = widget
+                    self.field_vars[name] = tk.StringVar(self.root, value=json.dumps(widget.values()))
+                    self.field_source_labels[name] = source_label
+                    self._field_rows[name] = row
+                    for child in (row, label, widget, source_label):
+                        child.bind("<MouseWheel>", self._scroll_inputs)
+                    row_number += 1
+                    continue
                 structured = type(value) not in (str, bool, int, type(None))
                 text_value = (json.dumps(value, ensure_ascii=False) if structured
                               else "" if value is None else str(value))
@@ -1340,6 +1386,22 @@ class TaxoraApp:
         self.root.after(650, lambda: self._save_if_current(token))
         if self.session.save_error is not None:
             self._show_save_error()
+
+    def _structured_input_edited(self, name, editor):
+        if self._loading_fields or self._busy_context or self._closing:
+            return
+        value = editor.values()
+        self.field_vars[name].set(json.dumps(value))
+        if not self.session.edit_input(name, value):
+            return
+        self.field_source_labels[name].configure(text="Source: " + self._input_source(name))
+        self._input_selected(name)
+        self._set_status("Unsaved changes" if self.session.pending is None else
+                         "Saving; newer edits are queued.")
+        self.revision_text.set(f"Revision {self.session.revision} | edited")
+        token = self.session.calculation_token
+        self.root.after(170, lambda: self._calculate_if_current(token))
+        self.root.after(650, lambda: self._save_if_current(token))
 
     def _calculate_if_current(self, token):
         if token == self.session.calculation_token and not self._closing:

@@ -126,10 +126,11 @@ class Form709DoneeScreen(ttk.Frame):
                                                                      sticky="ew", padx=4, pady=2)
         ttk.Button(self._body, text="Remove", command=lambda: self.remove_row(donee_var, gift_var)).grid(
             row=row, column=2, padx=4, pady=2)
-        donee_var.trace_add("write", lambda *_: self.refresh())
-        gift_var.trace_add("write", lambda *_: self.refresh())
+        donee_var.trace_add("write", lambda *_: self._changed())
+        gift_var.trace_add("write", lambda *_: self._changed())
         self._rows.append((donee_var, gift_var))
         self.refresh()
+        self._notify()
 
     def remove_row(self, donee_var, gift_var):
         if len(self._rows) <= 1:
@@ -143,6 +144,7 @@ class Form709DoneeScreen(ttk.Frame):
         for donee, gift in current:
             self.add_row(donee, gift)
         self.refresh()
+        self._notify()
 
     def values(self):
         return [{"donee": donee.get(), "gift": gift.get()} for donee, gift in self._rows]
@@ -155,3 +157,21 @@ class Form709DoneeScreen(ttk.Frame):
             return False
         self.status.configure(text="Ready for Form 709 review")
         return True
+
+    def set_enabled(self, enabled):
+        state = "!disabled" if enabled else "disabled"
+        for child in self._body.winfo_children():
+            if isinstance(child, (ttk.Entry, ttk.Button)):
+                child.state([state])
+        for child in self._controls.winfo_children():
+            if isinstance(child, ttk.Button):
+                child.state([state])
+
+    def _notify(self):
+        callback = getattr(self, "_on_change", None)
+        if callback is not None:
+            callback()
+
+    def _changed(self):
+        self.refresh()
+        self._notify()

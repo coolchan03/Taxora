@@ -96,8 +96,8 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual([group[0] for group in estate_groups],
                          ["Form 706 page 1", "Form 706 reviewed workpaper"])
         gift, gift_groups = _input_specs_for_context("709", 2025, ())
-        self.assertIn("total_gifts", {spec.name for spec in gift})
-        self.assertEqual(gift_groups[0][0], "Form 709 Part II")
+        self.assertEqual([spec.name for spec in gift], ["donee_rows"])
+        self.assertEqual(gift_groups[0][0], "Form 709 donee gifts")
         fallback, fallback_groups = _input_specs_for_context("990", 2025, ("legacy",))
         self.assertEqual([spec.name for spec in fallback], ["legacy"])
         self.assertEqual(fallback_groups[0][0], "Saved draft inputs")
@@ -130,6 +130,11 @@ class DesktopEntryImportTests(unittest.TestCase):
         estate = _calculation_record(2025, "706", {"inputs": estate_inputs})
         self.assertEqual(estate["lines"]["taxable_estate"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in estate["diagnostics"]})
+        gift = _calculation_record(2025, "709", {"inputs": {
+            "donee_rows": [{"donee": "child", "gift": "20000"}]
+        }})
+        self.assertEqual(gift["lines"]["total_taxable_gifts_after_exclusion"], "1000.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in gift["diagnostics"]})
         scorp_specs, _ = _input_specs_for_context("1120-S", 2025, ())
         scorp = _calculation_record(2025, "1120-S", {"inputs": {
             spec.name: "0.00" for spec in scorp_specs
