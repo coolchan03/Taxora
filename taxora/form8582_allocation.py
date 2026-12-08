@@ -10,19 +10,26 @@ two forms) and prior-year CRD are refused, not built. Review-only.
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 from taxora.form8582 import form8582, Form8582Error
+from taxora.diagnostics import make
 
 
 def _q(x):
     return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+def _refused(line, message, fix):
+    raise Form8582Error(make("blocker", "Form 8582", line, message, fix))
+
+
 def allocate_8582(*, filing_status, magi, activities, lived_with_spouse=False) -> dict:
     rows = []
     for a in activities:
         if a.get("split_forms"):
-            raise Form8582Error(f"Activity {a['name']!r} reports losses on two forms; Part IX is not built.")
+            _refused("Part IX", f"Activity {a['name']!r} reports losses on two forms; Part IX is not built.",
+                     "Complete the Part IX two-form activity calculation before allocating this activity.")
         if a["kind"] not in ("rental", "other"):
-            raise Form8582Error(f"Activity {a['name']!r}: kind must be rental or other.")
+            _refused("activity", f"Activity {a['name']!r}: kind must be rental or other.",
+                     "Classify the activity as rental or other passive activity before allocating it.")
         cur = money(a["current"])
         prior = money(a.get("prior", "0"))
         if prior < 0:
