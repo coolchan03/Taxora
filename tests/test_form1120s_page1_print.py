@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora import form1120s_print_page1 as p
+from taxora.diagnostics import DiagnosticError
 
 
 class Form1120SPage1PrintTests(unittest.TestCase):
@@ -18,8 +19,9 @@ class Form1120SPage1PrintTests(unittest.TestCase):
         self.assertIn("132,500.00", text)
 
     def test_missing_line_is_refused(self):
-        with self.assertRaises(p.Form1120SPrintError):
+        with self.assertRaises(DiagnosticError) as ctx:
             p.render({}, entity_name="Synthetic S Corp", ein="00-0000000", fileable=False)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1120-S")
 
 
 if __name__ == "__main__":
