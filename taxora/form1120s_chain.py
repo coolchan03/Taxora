@@ -76,8 +76,13 @@ REFUSED_TAX_FIELDS = (
 
 def _req(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 1120-S input: {label}.")
-    return money(value)
+        _refused(label, f"Missing Form 1120-S input: {label}.",
+                 "Enter the reviewed amount for this Form 1120-S line.")
+    try:
+        return money(value)
+    except ValueError as exc:
+        _refused(label, f"Invalid Form 1120-S amount for {label}: {exc}",
+                 "Enter a valid dollar amount with no more than two decimal places.")
 
 
 def compute(*, estimated_penalty, **amounts) -> dict:

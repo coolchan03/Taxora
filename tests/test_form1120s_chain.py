@@ -103,7 +103,7 @@ class Form1120STaxAndPaymentTests(unittest.TestCase):
 
 class Form1120SInputTests(unittest.TestCase):
     def test_blank_input_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "Missing"):
+        with self.assertRaisesRegex(DiagnosticError, "Missing"):
             compute(**{**BASE, "salaries": None})
 
     def test_float_input_is_refused(self):
