@@ -114,6 +114,12 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(partnership["lines"]["23"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in partnership["diagnostics"]})
+        trust_specs, _ = _input_specs_for_context("1041", 2025, ())
+        trust_inputs = {spec.name: ("decedent_estate" if spec.kind == "choice" else "0.00")
+                        for spec in trust_specs}
+        trust = _calculation_record(2025, "1041", {"inputs": trust_inputs})
+        self.assertEqual(trust["lines"]["23"], "0.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in trust["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],

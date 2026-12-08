@@ -121,6 +121,23 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if year == 2025 and form == "1041":
+            from ..form1041_chain import compute_page1
+            result = compute_page1(entity_type=data.get("inputs", {}).get("entity_type"),
+                                   no_distributions=True,
+                                   **{key: value for key, value in data.get("inputs", {}).items()
+                                      if key != "entity_type"})
+            lines = {key: f"{value:.2f}" for key, value in result.items()
+                     if hasattr(value, "quantize")}
+            return {
+                "tax_year": year, "jurisdiction": "US", "form": form,
+                "package_version": "2025.US.1041.0.1.0", "package_digest": None,
+                "input_digest": None, "lines": lines, "trace": {},
+                "source_catalog": {}, "can_file": False, "required_attachments": [],
+                "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                                 "message": "Reviewed Form 1041 page-1 calculation only; beneficiary allocation and official package assembly are not available.",
+                                 "fields": []}],
+            }
         if year == 2025 and form == "1065":
             from ..form1065_chain import compute as compute_form1065
             result = compute_form1065(**data.get("inputs", {}))
