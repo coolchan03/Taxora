@@ -65,6 +65,8 @@ def part_v_totals(rows) -> dict:
     h (column h depreciation) and i (column i Section 179 cost; line 26 only)."""
     line28 = Decimal(0)
     line29 = Decimal(0)
+    line26_h = Decimal(0)
+    line27_h = Decimal(0)
     classified = []
     for r in rows:
         pct = Decimal(str(r["pct"]))
@@ -77,11 +79,16 @@ def part_v_totals(rows) -> dict:
         line28 += h
         if pct > 50:
             classified.append("26")
+            line26_h += h
             line29 += i
         else:
             classified.append("27")
+            line27_h += h
     return {
         "line28": f"{line28:.2f}",
         "line29": f"{line29:.2f}",
+        "line26_h": f"{line26_h:.2f}",
+        "line27_h": f"{line27_h:.2f}",
+        "line26_i": f"{line29:.2f}",
         "classified": classified,
     }

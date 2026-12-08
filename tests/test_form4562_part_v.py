@@ -38,6 +38,9 @@ class FormPartVTests(unittest.TestCase):
         r = part_v_totals(rows)
         self.assertEqual(r["line28"], "1300.00")
         self.assertEqual(r["line29"], "500.00")
+        self.assertEqual(r["line26_h"], "1000.00")
+        self.assertEqual(r["line27_h"], "300.00")
+        self.assertEqual(r["line26_i"], "500.00")
         self.assertEqual(r["classified"], ["26", "27"])
 
     def test_part_v_rejects_percent_above_100(self):
