@@ -5,6 +5,9 @@ from decimal import Decimal
 from taxora.diagnostics import DiagnosticError, make
 
 
+ANNUAL_EXCLUSION_2025 = Decimal("19000.00")
+
+
 class Form709PrintError(DiagnosticError):
     """Structured refusal for incomplete Form 709 draft output."""
 
@@ -38,6 +41,9 @@ def render(result, *, fileable=False):
     if annual_exclusion_value < 0:
         _refused("annual exclusion", "Form 709 annual exclusion cannot be negative.",
                  "Recalculate the reviewed Form 709 workpaper with a nonnegative annual exclusion.")
+    if annual_exclusion_value != ANNUAL_EXCLUSION_2025:
+        _refused("annual exclusion", "Form 709 annual exclusion does not match the reviewed 2025 amount.",
+                 "Use the pinned 2025 Form 709 annual exclusion before printing.")
     total_gifts = Decimal("0.00")
     total_taxable = Decimal("0.00")
     for index, row in enumerate(donees, start=1):
