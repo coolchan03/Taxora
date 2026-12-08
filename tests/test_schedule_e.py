@@ -1,5 +1,6 @@
 import unittest
 from taxora.schedule_e import schedule_e_part1, ScheduleEError
+from taxora.diagnostics import DiagnosticError
 
 def prop(name,rents="0.00",exp=None,line22=None):
     return dict(name=name,rents=rents,expenses=exp or {},line22=line22)
@@ -35,8 +36,9 @@ class ScheduleEPart1Tests(unittest.TestCase):
             schedule_e_part1([prop("B",rents="1000.00",exp={"18":"5000.00"},line22="9000.00")])
 
     def test_unknown_expense_line_refused(self):
-        with self.assertRaises(ScheduleEError):
+        with self.assertRaises(DiagnosticError) as ctx:
             schedule_e_part1([prop("A",rents="1.00",exp={"99":"1.00"})])
+        self.assertEqual(ctx.exception.diagnostic.form, "Schedule E")
 
 if __name__=="__main__":
     unittest.main()
