@@ -6,12 +6,12 @@ Taxora is a professional tax-preparation application under active development. T
 
 ## Project locations
 
-- Canonical checkout: `P:\AI Projects\Taxora`
-- Foundation worktree: `P:\AI Projects\Taxora-Workspaces\foundation`
+- Canonical checkout: `D:\AI Projects\Taxora`
+- Individual-return worktree: `D:\AI Projects\Taxora-Workspaces\individual-return-ui`
 - Upstream archives and build evidence: canonical `.artifacts\upstream`
 - Official references and Excel1040 originals: canonical `references`
 
-Project source, references, workspaces and retained build artifacts are stored on P:. Continuation runners explicitly bind temporary directories and package caches to P:; an earlier Cameron pip log records a temporary C: wheel-cache path, preserved and documented in PROGRESS.md. Acquisition uses pinned revisions and provenance records. Binaries, client files, downloaded references, and upstream workspaces are excluded from published source.
+Project source, references, workspaces and retained build artifacts are stored on D:. Continuation runners explicitly bind temporary directories and package caches to D:. Acquisition uses pinned revisions and provenance records. Binaries, client files, downloaded references, and upstream workspaces are excluded from published source.
 
 ## Current calculation coverage
 
