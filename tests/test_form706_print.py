@@ -23,6 +23,13 @@ class Form706PrintTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             render({})
 
+    def test_totals_must_reconcile(self):
+        result = self.result()
+        result["taxable_base_before_credits"] = Decimal("1300001.00")
+        with self.assertRaises(DiagnosticError) as ctx:
+            render(result)
+        self.assertEqual(ctx.exception.diagnostic.line, "taxable base")
+
 
 if __name__ == "__main__":
     unittest.main()

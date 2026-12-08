@@ -38,6 +38,21 @@ def render(result, *, fileable=False):
         if key not in result:
             _refused(key, "Reviewed Form 706 result is incomplete.",
                      "Recalculate the reviewed Form 706 workpaper before printing.")
+    try:
+        gross = Decimal(result["gross_estate_total"])
+        deductions = Decimal(result["deductions_total"])
+        gifts = Decimal(result["adjusted_taxable_gifts"])
+        taxable_estate = Decimal(result["taxable_estate"])
+        taxable_base = Decimal(result["taxable_base_before_credits"])
+    except Exception:
+        _refused("result", "Reviewed Form 706 totals contain an invalid amount.",
+                 "Recalculate the reviewed Form 706 workpaper before printing.")
+    if taxable_estate != max(gross - deductions, Decimal("0.00")):
+        _refused("taxable estate", "Form 706 taxable estate does not reconcile to gross estate less deductions.",
+                 "Reconcile gross estate, deductions, and taxable estate before printing.")
+    if taxable_base != taxable_estate + gifts:
+        _refused("taxable base", "Form 706 taxable base does not reconcile to taxable estate plus adjusted taxable gifts.",
+                 "Reconcile taxable estate, adjusted taxable gifts, and taxable base before printing.")
     out = [] if fileable else ["DRAFT - NOT FOR FILING. Reviewed Form 706 summary."]
     out += ["Form 706 (2025) - Estate and taxable-estate workpaper", "-" * 88]
     for key, (line, caption) in CAPTIONS.items():
