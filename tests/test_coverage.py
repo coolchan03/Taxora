@@ -69,3 +69,16 @@ class CoverageTests(unittest.TestCase):
         result["entries"][0]["calculation"] = "partial"
         with self.assertRaises(ValueError):
             validate_registry(result)
+
+        for field, value in (("tax_year", True), ("jurisdiction", 1),
+                             ("form", ""), ("item_type", None),
+                             ("return_complete", "no")):
+            result = registry(2025)
+            result["entries"][0][field] = value
+            with self.assertRaises(ValueError):
+                validate_registry(result)
+
+        result = registry(2025)
+        result["entries"][0]["package"] = 7
+        with self.assertRaises(ValueError):
+            validate_registry(result)

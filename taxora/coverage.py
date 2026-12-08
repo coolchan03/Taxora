@@ -164,12 +164,21 @@ def validate_registry(payload):
         if key in keys:
             raise ValueError("Coverage registry contains duplicate rows.")
         keys.add(key)
+        if (type(entry["tax_year"]) is not int
+                or any(not isinstance(entry[name], str) or not entry[name].strip()
+                       for name in ("jurisdiction", "form", "item_type"))):
+            raise ValueError("Coverage registry row identity fields are invalid.")
         if not minimum <= entry["tax_year"] <= through:
             raise ValueError("Coverage registry row is outside its declared horizon.")
+        if type(entry["return_complete"]) is not bool:
+            raise ValueError("Coverage registry return-complete status must be boolean.")
         if entry["calculation"] == "partial" and not entry["package"]:
             raise ValueError("Partial coverage rows require a package identifier.")
         if entry["calculation"] == "unsupported" and entry["package"] is not None:
             raise ValueError("Unsupported coverage rows cannot carry a package identifier.")
+        if entry["package"] is not None and (not isinstance(entry["package"], str)
+                                               or not entry["package"].strip()):
+            raise ValueError("Coverage registry package identifiers must be non-empty strings.")
         if entry["calculation"] not in {"partial", "validated", "unsupported"}:
             raise ValueError("Coverage registry row has an invalid calculation status.")
         if entry["government_print"] not in print_statuses:
