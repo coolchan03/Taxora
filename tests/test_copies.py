@@ -72,6 +72,16 @@ class BuildCopiesTests(unittest.TestCase):
         build_copies(model)
         self.assertEqual(model, before)
 
+    def test_duplicate_or_missing_ids_fail_closed(self):
+        model = _model()
+        model["pages"].append({"id": "f1040", "kind": "return"})
+        with self.assertRaises(ValueError):
+            build_copies(model)
+        model = _model()
+        del model["attachments"][0]["id"]
+        with self.assertRaises(ValueError):
+            build_copies(model)
+
 
 if __name__ == "__main__":
     unittest.main()

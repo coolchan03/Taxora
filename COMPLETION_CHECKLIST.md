@@ -108,7 +108,7 @@ Updated by the loop after each verified change.
 - 14.5 TODO  Print preview and print for every form and schedule
 
 ## 15. Printing and packages
-- 15.1 PARTIAL  Government, client and preparer copy selection is implemented in taxora/copies.py with fail-closed page-kind/audience rules and tests. Full official package assembly remains TODO.
+- 15.1 PARTIAL  Government, client and preparer copy selection is implemented in taxora/copies.py with fail-closed page-kind/audience and unique-ID rules and tests. Full official package assembly remains TODO.
 - 15.2 TODO  Field mapping to official PDF field names (no invented IDs)
 - 15.3 TODO  Attachments in IRS assembly order
 
