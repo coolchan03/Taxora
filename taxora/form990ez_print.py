@@ -68,6 +68,16 @@ def render(result, *, fileable=False):
         if not isinstance(balance, dict):
             _refused("balance sheet", "Form 990-EZ balance-sheet print data must be a mapping.",
                      "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
+        try:
+            balance_net_assets = Decimal(balance["net_assets"])
+            ending_net_assets = Decimal(result["ending_net_assets"])
+        except Exception:
+            _refused("balance sheet line 30", "Reviewed Form 990-EZ balance-sheet net assets are invalid.",
+                     "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
+        if balance_net_assets != ending_net_assets:
+            _refused("balance sheet line 30",
+                     "Form 990-EZ balance-sheet net assets do not agree with line 22.",
+                     "Reconcile Part II line 30 to Form 990-EZ line 22 before printing.")
         out.append("Part II balance sheet")
         for key, (line, caption) in BALANCE_CAPTIONS.items():
             if key not in balance:

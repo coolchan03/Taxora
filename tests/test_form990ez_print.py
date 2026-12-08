@@ -29,13 +29,13 @@ class Form990EZPrintTests(unittest.TestCase):
                   "beginning_net_assets": Decimal("10.00"),
                   "other_changes": Decimal("0.00"),
                   "ending_net_assets": Decimal("70.00"),
-                  "balance_sheet": {"total_assets": Decimal("3500.00"),
-                                    "liabilities": Decimal("1200.00"),
-                                    "net_assets": Decimal("2300.00"),
-                                    "total_liabilities_net_assets": Decimal("3500.00")}}
+                  "balance_sheet": {"total_assets": Decimal("100.00"),
+                                    "liabilities": Decimal("30.00"),
+                                    "net_assets": Decimal("70.00"),
+                                    "total_liabilities_net_assets": Decimal("100.00")}}
         text = render(result)
         self.assertIn("Total assets", text)
-        self.assertIn("3,500.00", text)
+        self.assertIn("100.00", text)
 
     def test_render_includes_other_changes_line(self):
         result = {"total_revenue": "100.00", "total_expenses": "40.00",
@@ -52,3 +52,13 @@ class Form990EZPrintTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError) as ctx:
             render(result)
         self.assertEqual(ctx.exception.diagnostic.line, "22")
+
+    def test_balance_sheet_net_assets_must_tie_to_line_22(self):
+        result = {"total_revenue": "100.00", "total_expenses": "40.00",
+                  "excess_or_deficit": "60.00", "beginning_net_assets": "10.00",
+                  "other_changes": "5.00", "ending_net_assets": "75.00",
+                  "balance_sheet": {"total_assets": "100.00", "liabilities": "20.00",
+                                    "net_assets": "80.00", "total_liabilities_net_assets": "100.00"}}
+        with self.assertRaises(DiagnosticError) as ctx:
+            render(result)
+        self.assertEqual(ctx.exception.diagnostic.line, "balance sheet line 30")
