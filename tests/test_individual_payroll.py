@@ -130,6 +130,14 @@ class Guards(unittest.TestCase):
         self.assertEqual(error.diagnostic.form, "Reviewed workpaper")
         self.assertEqual(error.diagnostic.line, "W-2")
         self.assertEqual(error.diagnostic.fix, "Correct the reviewed amount.")
+
+    def test_structured_entry_point_exposes_typed_refusal(self):
+        from taxora.diagnostics import DiagnosticError
+        d = req(); d["tax_year"] = 2024
+        with self.assertRaises(PayrollDiagnosticError) as cm:
+            calculate_with_diagnostics(d, digest(d))
+        self.assertIsInstance(cm.exception, DiagnosticError)
+        self.assertEqual(cm.exception.diagnostic.line, "input")
     def reject(self,d):
         with self.assertRaises(WorkpaperError):calc(d)
     def test_wrong_year(self):

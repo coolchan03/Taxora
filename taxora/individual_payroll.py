@@ -1,7 +1,7 @@
 """2025 ordinary Form 1040 employment-tax workpaper; exact cents, review only."""
 import hashlib,json,re
 from collections import defaultdict
-from taxora.diagnostics import make
+from taxora.diagnostics import DiagnosticError, make
 
 VERSION="2025.US.1040.employment-tax.1"
 SS_BASE=17610000
@@ -201,6 +201,18 @@ def calculate(request,expected_digest):
             "1040.25c.additional_medicare_component":usd(m[24]),"schedule3.11":usd(credit_total)},
         "employer_correction_not_return_credit":usd(correction_total),"diagnostics":issues,
         "can_finalize":False,"can_file":False,"can_efile":False}
+
+class PayrollDiagnosticError(DiagnosticError, WorkpaperError):
+    """Structured payroll refusal with legacy WorkpaperError compatibility."""
+
+
+def calculate_with_diagnostics(request, expected_digest):
+    """Run payroll and expose its existing diagnostic as a typed refusal."""
+    try:
+        return calculate(request, expected_digest)
+    except WorkpaperError as exc:
+        raise PayrollDiagnosticError(exc.diagnostic) from exc
+
 
 def load_json(path):
     def pairs(items):
