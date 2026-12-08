@@ -8,10 +8,11 @@ is not in the threshold text reviewed here, so it is refused. Half-up rounding t
 Review-only.
 """
 from decimal import Decimal, ROUND_HALF_UP
+from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
 
 
-class NiitError(ValueError):
+class NiitError(DiagnosticError):
     pass
 
 
@@ -19,13 +20,23 @@ THRESHOLD = {"mfj": Decimal("250000"), "mfs": Decimal("125000"),
              "single": Decimal("200000"), "hoh": Decimal("200000")}
 
 
+def _refused(line: str, message: str, fix: str):
+    raise NiitError(make("blocker", "Form 8960", line, message, fix))
+
+
 def net_investment_income_tax(nii: str, magi: str, status: str) -> str:
     if status not in THRESHOLD:
-        raise NiitError("Filing status not supported for Form 8960 in this package.")
-    line12 = money(nii)
+        _refused("12", "Filing status is not supported for Form 8960 in this package.", "Select a supported filing status.")
+    try:
+        line12 = money(nii)
+    except (TypeError, ValueError):
+        _refused("12", "Net investment income must be a valid amount.", "Enter a dollar amount for net investment income.")
     if line12 < 0:
-        raise NiitError("Net investment income cannot be negative; enter zero.")
-    line13 = money(magi)
+        _refused("12", "Net investment income cannot be negative.", "Enter zero or a positive amount for net investment income.")
+    try:
+        line13 = money(magi)
+    except (TypeError, ValueError):
+        _refused("13", "Modified adjusted gross income must be a valid amount.", "Enter a dollar amount for modified adjusted gross income.")
     line15 = max(Decimal("0"), line13 - THRESHOLD[status])
     line16 = min(line12, line15)
     tax = (line16 * Decimal("0.038")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

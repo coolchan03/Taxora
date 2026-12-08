@@ -1,5 +1,6 @@
 import unittest
-from taxora.niit_8960 import net_investment_income_tax, NiitError
+from taxora.diagnostics import DiagnosticError
+from taxora.niit_8960 import net_investment_income_tax
 
 class Form8960Tests(unittest.TestCase):
     def test_single_magi_over_threshold_limited_by_nii(self):
@@ -20,11 +21,11 @@ class Form8960Tests(unittest.TestCase):
         self.assertEqual(net_investment_income_tax("50000.00","130000.00","mfs"),"190.00")
 
     def test_unsupported_status_refused(self):
-        with self.assertRaises(NiitError):
+        with self.assertRaises(DiagnosticError):
             net_investment_income_tax("1.00","1.00","qss")
 
     def test_negative_nii_refused(self):
-        with self.assertRaises(NiitError):
+        with self.assertRaises(DiagnosticError):
             net_investment_income_tax("-1.00","1.00","single")
 
 if __name__=="__main__":
