@@ -123,6 +123,14 @@ class ImportProposalValidationTests(unittest.TestCase):
         validate(result, approval=approval_for(result))
         self.assertEqual(result, before)
 
+    def test_malformed_proposed_input_is_blocked_without_crashing(self):
+        result = proposal()
+        result["proposed_inputs"] = [None, {"form": "1120-H", "field": "interest",
+                                            "source_split_ids": "split-interest-1"}]
+        report = validate(result, approval=approval_for(result))
+        self.assertFalse(report["postable"])
+        self.assertTrue(any("proposed input" in m.lower() for m in messages(report)))
+
 
 if __name__ == "__main__":
     unittest.main()

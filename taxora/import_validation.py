@@ -59,8 +59,18 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
 
     used_sources = set()
     for item in result.get("proposed_inputs", []):
+        if not isinstance(item, dict):
+            blockers.append(_blocker("IMPORT", "proposed_inputs",
+                "Malformed proposed input; each proposed input must be an object.",
+                "Regenerate the import proposal from a valid Aera export."))
+            continue
         form, line = item.get("form", "IMPORT"), item.get("field", "value")
         splits = item.get("source_split_ids") or []
+        if not isinstance(splits, list) or any(not _is_identifier(split) for split in splits):
+            blockers.append(_blocker(form, line,
+                "Malformed proposed input source split IDs; expected a list of valid IDs.",
+                "Regenerate the import proposal with valid source split mappings."))
+            continue
         if not splits:
             blockers.append(_blocker(form, line,
                 "Proposed value has no source split and therefore no evidence.",

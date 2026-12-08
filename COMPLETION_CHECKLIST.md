@@ -90,7 +90,7 @@ Updated by the loop after each verified change.
 - 11.4 PARTIAL  Nationwide state registry with unsupported markers plus explicit year-aware pinned-2025 status for TX/MS/LA (taxora/state_registry.py: 50 states + DC, unknown codes refused; 6 registry tests). Other jurisdictions and years remain unsupported
 
 ## 12. Aera integration
-- 12.1 PARTIAL  Import proposal validation
+- 12.1 PARTIAL  Import proposal validation (malformed proposal entries and source-split mappings now produce blockers; broader proposal-contract coverage remains)
 - 12.2 DONE  Trial balance mapping with stable account IDs (taxora/tb_mapping.py; unmapped or blank accounts refused; 3 tests in tests/test_tb_mapping.py; the stable ID registry itself is caller-supplied)
 - 12.3 DONE  Tax-only adjustments never change books (taxora/tax_adjustments.py returns a new tax view; book mapping never mutated; 4 tests in tests/test_tax_only_adjustments.py)
 - 12.4 DONE  End-to-end synthetic workflow test (tests/test_e2e_synthetic_workflow.py covers synthetic client store creation, import proposal validation, posting, reopen persistence, Form 8949/Schedule D, Schedule A, Form 6251 and ordered diagnostics)
