@@ -396,6 +396,8 @@ class TaxoraApp:
         self.root.bind("<Control-n>", lambda event: self.new_client() or "break")
         self.root.bind("<Control-o>", lambda event: self.open_client() or "break")
         self.root.bind("<Control-s>", lambda event: self.save() or "break")
+        self.root.bind("<Control-p>", lambda event: self.print_current() or "break")
+        self.root.bind("<Control-Shift-P>", lambda event: self.preview_current() or "break")
         self.root.bind("<F6>", self._next_panel)
         self.root.after(65, self._poll)
         self._job("scan", {"demo": demo}, self._scanned)
