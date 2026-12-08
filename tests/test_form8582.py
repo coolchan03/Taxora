@@ -31,8 +31,9 @@ class Form8582Tests(unittest.TestCase):
         self.assertEqual(r["line1d"],"-3000.00")
 
     def test_mfs_living_with_spouse_refused(self):
-        with self.assertRaises(Form8582Error):
+        with self.assertRaises(DiagnosticError) as cm:
             run(filing_status="mfs",lived_with_spouse=True)
+        self.assertEqual(cm.exception.diagnostic.form, "Form 8582")
 
     def test_crd_not_supported_refused(self):
         with self.assertRaises(DiagnosticError) as cm:
