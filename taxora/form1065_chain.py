@@ -24,8 +24,17 @@ Exact Decimal money via taxora.money.money. No rounding beyond cents inputs.
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 ZERO = Decimal("0.00")
+
+
+class Form1065DiagnosticError(DiagnosticError):
+    """Backward-compatible structured refusal for an unsupported Form 1065 input."""
+
+
+def _refused(line, message, fix):
+    raise Form1065DiagnosticError(make("blocker", "Form 1065", line, message, fix))
 
 # Required page 1 money inputs and their printed line labels for error messages.
 REQUIRED_INPUTS = {
@@ -69,16 +78,19 @@ def _req(key, value):
 def compute(*, k2_k3_required=False, **amounts) -> dict:
     """Return lines 1c through 23 as exact Decimal values keyed by printed line number."""
     if k2_k3_required:
-        raise ValueError("Schedules K-2 and K-3 are not built; refusing Form 1065 chain.")
+        _refused("K-2/K-3", "Schedules K-2 and K-3 are not built; Form 1065 chain is refused.",
+                 "Complete and review Schedules K-2 and K-3 before using this Form 1065 chain.")
     missing = [k for k in REQUIRED_INPUTS if k not in amounts]
     if missing:
         raise ValueError(f"Missing Form 1065 input: {REQUIRED_INPUTS[missing[0]]}.")
     v = {k: _req(k, amounts[k]) for k in REQUIRED_INPUTS}
 
     if v["guaranteed_payments"] != ZERO:
-        raise ValueError("Guaranteed payments to partners (line 10) are not built; refusing.")
+        _refused("10", "Guaranteed payments to partners are not built; Form 1065 line 10 is refused.",
+                 "Complete the guaranteed-payment workpaper before entering line 10.")
     if v["energy_efficient_20"] != ZERO:
-        raise ValueError("Line 20 energy efficient deduction (Form 7205) is not built; refusing.")
+        _refused("20", "Form 7205 energy-efficient deduction is not built; line 20 is refused.",
+                 "Complete Form 7205 and review its deduction before entering line 20.")
 
     for k in ("gross_receipts", "returns_allowances", "cost_of_goods_sold", "salaries", "repairs",
               "bad_debts", "rent", "taxes_licenses", "interest", "depreciation_16a",

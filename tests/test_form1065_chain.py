@@ -7,6 +7,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.form1065_chain import compute
+from taxora.diagnostics import DiagnosticError
 
 
 BASE = dict(
@@ -70,20 +71,23 @@ class Form1065ChainTests(unittest.TestCase):
 
     def test_guaranteed_payments_refused(self):
         cfg = dict(BASE, guaranteed_payments="1000.00")
-        with self.assertRaisesRegex(ValueError, "(?i)guaranteed payments"):
+        with self.assertRaisesRegex(DiagnosticError, "(?i)guaranteed payments") as cm:
             compute(**cfg)
+        self.assertEqual(cm.exception.diagnostic.line, "10")
 
     def test_zero_guaranteed_payments_allowed(self):
         r = compute(**dict(BASE, guaranteed_payments="0.00"))
         self.assertEqual(r["22"], Decimal("93000.00"))
 
     def test_energy_efficient_deduction_refused_when_nonzero(self):
-        with self.assertRaisesRegex(ValueError, "(?i)line 20"):
+        with self.assertRaisesRegex(DiagnosticError, "(?i)line 20") as cm:
             compute(**dict(BASE, energy_efficient_20="250.00"))
+        self.assertEqual(cm.exception.diagnostic.line, "20")
 
     def test_k2_k3_refused(self):
-        with self.assertRaisesRegex(ValueError, "(?i)K-2"):
+        with self.assertRaisesRegex(DiagnosticError, "(?i)K-2") as cm:
             compute(**dict(BASE, k2_k3_required=True))
+        self.assertEqual(cm.exception.diagnostic.line, "K-2/K-3")
 
     def test_k2_k3_false_allowed(self):
         r = compute(**dict(BASE, k2_k3_required=False))
