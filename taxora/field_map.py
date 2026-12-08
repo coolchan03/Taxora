@@ -25,6 +25,7 @@ F1041_2025_SHA256 = "95540fbd b580102735b89866554bb0b556d37f3e6c8781c677c8398db7
 F1120S_2025_SHA256 = "c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d"
 F1065_2025_SHA256 = "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f"
 F1120_2025_SHA256 = "016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e"
+F1120H_2025_SHA256 = "dffaa4d3079cc0ba14e7f50c823bf19ff9595c54c274d03ffe859c60382eab6f"
 
 F1041_2025_LINE_FIELDS = {
     **{str(line): f"topmostSubform[0].Page1[0].f1_{field}[0]"
@@ -80,6 +81,20 @@ F1120_2025_LINE_FIELDS = {
         ("24", 41), ("25", 42), ("26", 43), ("27", 44), ("28", 45),
         ("29a", 46), ("29b", 47), ("29c", 48), ("30", 49), ("31", 50),
         ("32", 51), ("33", 52), ("34", 53), ("35", 54), ("36", 55),
+    )
+}
+
+F1120H_2025_LINE_FIELDS = {
+    line: f"topmostSubform[0].Page1[0].f1_{field}[0]"
+    for line, field in (
+        ("B", 13), ("C", 14), ("D", 15), ("E", 16), ("1", 17),
+        ("2", 18), ("3", 19), ("4", 20), ("5", 21), ("6", 22),
+        ("7", 23), ("8", 24), ("9", 25), ("10", 26), ("11", 27),
+        ("12", 28), ("13", 29), ("14", 30), ("15", 31), ("16", 32),
+        ("17", 33), ("18", 34), ("19", 35), ("20", 36), ("21", 37),
+        ("22", 38), ("23a", 39), ("23b", 40), ("23c", 41), ("23d", 42),
+        ("23e", 43), ("23f", 44), ("23g", 45), ("24", 46), ("25", 47),
+        ("26a", 48), ("26b", 49),
     )
 }
 
@@ -410,6 +425,14 @@ FORM_SOURCES = {
         "verified": True,
         "fields": tuple(F1120_2025_LINE_FIELDS.values()),
         "line_fields": F1120_2025_LINE_FIELDS,
+    },
+    ("1120-H", 2025): {
+        "form": "Form 1120-H (2025) U.S. Income Tax Return for Homeowners Associations",
+        "source_file": "https://www.irs.gov/pub/irs-pdf/f1120h.pdf",
+        "sha256": F1120H_2025_SHA256,
+        "verified": True,
+        "fields": tuple(F1120H_2025_LINE_FIELDS.values()),
+        "line_fields": F1120H_2025_LINE_FIELDS,
     },
 }
 

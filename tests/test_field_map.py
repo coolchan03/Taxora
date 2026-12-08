@@ -81,6 +81,18 @@ class FieldMapTests(unittest.TestCase):
         self.assertRegex(source["sha256"], r"^[0-9a-f]{64}$")
         self.assertEqual(len(inventory("1120", 2025)), 40)
 
+    def test_form_1120h_2025_lines_use_verified_widgets(self):
+        prefix = "topmostSubform[0].Page1[0]."
+        self.assertEqual(field_name_for("1120-H", 2025, "B"), prefix + "f1_13[0]")
+        self.assertEqual(field_name_for("1120-H", 2025, "8"), prefix + "f1_24[0]")
+        self.assertEqual(field_name_for("1120-H", 2025, "23g"), prefix + "f1_45[0]")
+        self.assertEqual(field_name_for("1120-H", 2025, "26b"), prefix + "f1_49[0]")
+
+    def test_form_1120h_source_hash_and_inventory(self):
+        source = FORM_SOURCES[("1120-H", 2025)]
+        self.assertRegex(source["sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(len(inventory("1120-H", 2025)), 37)
+
     def test_every_mapped_field_exists_in_the_official_inventory(self):
         names = inventory("1040", 2025)
         for line in ("1a", "1z", "9"):
