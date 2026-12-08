@@ -33,6 +33,7 @@ class Form990EZCliTests(unittest.TestCase):
         out = io.StringIO()
         result = {"total_revenue": "100.00", "total_expenses": "40.00",
                   "excess_or_deficit": "60.00", "beginning_net_assets": "10.00",
+                  "other_changes": "0.00",
                   "ending_net_assets": "70.00"}
         with patch.object(cli, "_json_file", return_value={"result": result}), redirect_stdout(out):
             self.assertEqual(cli.main(["--form990ez-print", "review.json"]), 0)

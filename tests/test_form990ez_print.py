@@ -10,6 +10,7 @@ class Form990EZPrintTests(unittest.TestCase):
         result = {"total_revenue": Decimal("100.00"), "total_expenses": Decimal("40.00"),
                   "excess_or_deficit": Decimal("60.00"),
                   "beginning_net_assets": Decimal("10.00"),
+                  "other_changes": Decimal("0.00"),
                   "ending_net_assets": Decimal("70.00")}
         text = render(result)
         self.assertIn("DRAFT - NOT FOR FILING", text)
@@ -26,6 +27,7 @@ class Form990EZPrintTests(unittest.TestCase):
         result = {"total_revenue": Decimal("100.00"), "total_expenses": Decimal("40.00"),
                   "excess_or_deficit": Decimal("60.00"),
                   "beginning_net_assets": Decimal("10.00"),
+                  "other_changes": Decimal("0.00"),
                   "ending_net_assets": Decimal("70.00"),
                   "balance_sheet": {"total_assets": Decimal("3500.00"),
                                     "liabilities": Decimal("1200.00"),
@@ -34,3 +36,11 @@ class Form990EZPrintTests(unittest.TestCase):
         text = render(result)
         self.assertIn("Total assets", text)
         self.assertIn("3,500.00", text)
+
+    def test_render_includes_other_changes_line(self):
+        result = {"total_revenue": "100.00", "total_expenses": "40.00",
+                  "excess_or_deficit": "60.00", "beginning_net_assets": "10.00",
+                  "other_changes": "5.00", "ending_net_assets": "75.00"}
+        text = render(result)
+        self.assertIn("Line 20", text)
+        self.assertIn("Other changes in net assets", text)

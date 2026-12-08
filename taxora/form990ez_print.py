@@ -14,6 +14,7 @@ CAPTIONS = {
     "total_expenses": ("17", "Total expenses"),
     "excess_or_deficit": ("18", "Excess or (deficit) for the year"),
     "beginning_net_assets": ("19", "Net assets or fund balances, beginning"),
+    "other_changes": ("20", "Other changes in net assets or fund balances"),
     "ending_net_assets": ("22", "Net assets or fund balances, end"),
 }
 BALANCE_CAPTIONS = {
