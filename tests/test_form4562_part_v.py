@@ -53,6 +53,14 @@ class FormPartVTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             part_v_totals([dict(pct="75", h="1.00", i="-1.00")])
 
+    def test_part_v_totals_include_reviewed_basis_by_use_class(self):
+        rows = [dict(pct="80", basis="10000.00", h="1000.00", i="500.00"),
+                dict(pct="40", basis="2000.00", h="300.00", i="100.00")]
+        result = part_v_totals(rows)
+        self.assertEqual(result["line26_basis"], "10000.00")
+        self.assertEqual(result["line27_basis"], "2000.00")
+        self.assertEqual(result["basis_total"], "12000.00")
+
 
 if __name__ == "__main__":
     unittest.main()

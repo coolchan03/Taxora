@@ -67,6 +67,8 @@ def part_v_totals(rows) -> dict:
     line29 = Decimal(0)
     line26_h = Decimal(0)
     line27_h = Decimal(0)
+    line26_basis = Decimal(0)
+    line27_basis = Decimal(0)
     classified = []
     for r in rows:
         pct = Decimal(str(r["pct"]))
@@ -74,21 +76,27 @@ def part_v_totals(rows) -> dict:
             raise refuse(FORM, "Part V Section A column (c)",
                          "Business/investment percentage must be between 0 and 100.",
                          "Enter the business/investment use percentage as printed.")
+        basis = _amount(r.get("basis", "0.00"), "Part V column (e)")
         h = _amount(r["h"], "Part V column (h)")
         i = _amount(r["i"], "Part V column (i)")
         line28 += h
         if pct > 50:
             classified.append("26")
             line26_h += h
+            line26_basis += basis
             line29 += i
         else:
             classified.append("27")
             line27_h += h
+            line27_basis += basis
     return {
         "line28": f"{line28:.2f}",
         "line29": f"{line29:.2f}",
         "line26_h": f"{line26_h:.2f}",
         "line27_h": f"{line27_h:.2f}",
         "line26_i": f"{line29:.2f}",
+        "line26_basis": f"{line26_basis:.2f}",
+        "line27_basis": f"{line27_basis:.2f}",
+        "basis_total": f"{line26_basis + line27_basis:.2f}",
         "classified": classified,
     }
