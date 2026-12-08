@@ -1,6 +1,7 @@
 import copy
 import unittest
 from taxora.integration import prepare_import, ImportConflict
+from taxora.diagnostics import DiagnosticError
 
 def payload():
     return {"schema_version": "aera-taxora/1.0", "export_id": "export-001",
@@ -36,7 +37,7 @@ class IntegrationTests(unittest.TestCase):
         for field, value in (("company_id", "other"), ("tax_year", 2023), ("tax_year", 2009),
                              ("currency", "EUR"), ("schema_version", "unknown")):
             data = payload(); data[field] = value
-            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+            with self.subTest(field=field, value=value), self.assertRaises(DiagnosticError):
                 prepare(data)
     def test_unbalanced_trial_balance_rejected(self):
         data = payload(); data["trial_balance"][0]["debit"] = "1000.11"

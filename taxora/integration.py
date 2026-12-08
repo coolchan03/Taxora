@@ -8,6 +8,7 @@ from decimal import Decimal, localcontext
 import re
 from .model import fingerprint, validate_year
 from .money import money, amount, arithmetic_context
+from .diagnostics import DiagnosticError, make
 
 SCHEMA_VERSION = "aera-taxora/1.0"
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
@@ -16,12 +17,16 @@ _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}\Z")
 class ImportConflict(ValueError):
     """A previously seen export identity now contains different content."""
 
+
+def _refused(line, message, fix):
+    raise DiagnosticError(make("blocker", "Aera Import", line, message, fix))
+
 def _json(value, depth=0, budget=None):
     if budget is None:
         budget = [200_000]
     budget[0] -= 1
     if budget[0] < 0 or depth > 40:
-        raise ValueError("Import exceeds the supported JSON size or nesting limit.")
+        _refused("payload", "Import exceeds the supported JSON size or nesting limit.", "Reduce the export size or nesting before importing it.")
     if value is None or type(value) in (str, bool, int):
         return
     if isinstance(value, dict) and all(isinstance(key, str) for key in value):
@@ -32,15 +37,22 @@ def _json(value, depth=0, budget=None):
         for item in value:
             _json(item, depth + 1, budget)
         return
-    raise ValueError("Imports must contain JSON values; monetary amounts must be decimal strings, never floats.")
+    _refused("payload", "Imports must contain JSON values; monetary amounts must be decimal strings, never floats.", "Export JSON values and decimal strings from Aera; do not send floats.")
 
 def _identifier(value, label):
     if not isinstance(value, str) or not _IDENTIFIER.fullmatch(value):
-        raise ValueError(label + " must be a nonempty stable identifier (maximum 200 characters).")
+        _refused(label, label + " must be a nonempty stable identifier (maximum 200 characters).", "Provide a stable identifier containing letters, numbers, or approved punctuation.")
     return value
 
 def _diagnostic(code, message):
     return {"code": code, "severity": "review", "message": message}
+
+
+def _year(value, line):
+    try:
+        validate_year(value)
+    except (TypeError, ValueError):
+        _refused(line, f"{line} must be a supported tax year.", "Use a tax year from the supported Taxora range.")
 
 def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_imports=None):
     """Return an immutable-by-copy, source-preserving proposal; never post it.
@@ -51,29 +63,29 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
     """
     _json(payload)
     if not isinstance(payload, dict):
-        raise ValueError("An import must be a JSON object.")
-    validate_year(expected_tax_year)
+        _refused("payload", "An import must be a JSON object.", "Export a JSON object from Aera.")
+    _year(expected_tax_year, "expected_tax_year")
     _identifier(expected_company_id, "Expected company")
     required = ("schema_version", "export_id", "company_id", "tax_year", "currency",
                 "accounting_basis", "source_revision", "trial_balance")
     if any(key not in payload for key in required):
-        raise ValueError("Import is missing a required identity, accounting, or trial-balance field.")
+        _refused("identity", "Import is missing a required identity, accounting, or trial-balance field.", "Regenerate the export with all required identity and accounting fields.")
     if payload["schema_version"] != SCHEMA_VERSION:
-        raise ValueError("Unsupported Aera integration schema version.")
+        _refused("schema_version", "Unsupported Aera integration schema version.", "Export using the supported Aera-Taxora integration schema.")
     if payload["company_id"] != expected_company_id:
-        raise ValueError("Export company does not match the selected Taxora entity.")
-    validate_year(payload["tax_year"])
+        _refused("company_id", "Export company does not match the selected Taxora entity.", "Select the matching Taxora entity or regenerate the export.")
+    _year(payload["tax_year"], "tax_year")
     if payload["tax_year"] != expected_tax_year:
-        raise ValueError("Export year does not match the selected tax year.")
+        _refused("tax_year", "Export year does not match the selected tax year.", "Select the matching tax year or regenerate the export.")
     if payload["currency"] != "USD":
-        raise ValueError("This foundation supports USD imports only.")
+        _refused("currency", "This foundation supports USD imports only.", "Convert or export the source data in USD before importing.")
     if payload["accounting_basis"] not in ("cash", "accrual"):
-        raise ValueError("Accounting basis must explicitly be cash or accrual.")
+        _refused("accounting_basis", "Accounting basis must explicitly be cash or accrual.", "Set the export accounting basis to cash or accrual.")
     _identifier(payload["export_id"], "Export ID")
     _identifier(payload["source_revision"], "Source revision")
     rows = payload["trial_balance"]
     if not isinstance(rows, list) or not 1 <= len(rows) <= 100_000:
-        raise ValueError("A trial balance must contain between 1 and 100,000 account rows.")
+        _refused("trial_balance", "A trial balance must contain between 1 and 100,000 account rows.", "Export a nonempty trial balance within the supported row limit.")
     workpapers = {}
     for name in ("assets", "vehicles", "payroll", "ownership"):
         items = payload.get(name, [])
