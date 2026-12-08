@@ -56,6 +56,8 @@ def main(argv=None):
         help="Calculate reviewed Form 5329 supported parts and Schedule 2 routing.")
     actions.add_argument("--form6251", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 6251 no-capital-gain AMT path.")
+    actions.add_argument("--form8960", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 8960 net-investment-income tax.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -351,6 +353,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 6251 input must be a JSON object.")
             print(json.dumps(amt_2025(**data), indent=2))
+            return 0
+        if args.form8960 is not None:
+            from .niit_8960 import net_investment_income_tax
+            data = _json_file(args.form8960)
+            if not isinstance(data, dict):
+                raise ValueError("Form 8960 input must be a JSON object.")
+            print(json.dumps(net_investment_income_tax(**data)))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
