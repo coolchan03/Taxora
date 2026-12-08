@@ -95,6 +95,11 @@ class ClientListModelTests(unittest.TestCase):
         self.assertFalse(self.model.descending)
         self.assertEqual([r["display_name"] for r in self.model.rows()], ["Birch", "Harbor", "Maple"])
 
+    def test_client_code_column_is_sortable_like_the_view(self):
+        self.model = ClientListModel([client("1", "One", "Z9"), client("2", "Two", "A10")])
+        self.model.set_sort("client_code")
+        self.assertEqual([r["client_code"] for r in self.model.rows()], ["A10", "Z9"])
+
     def test_sort_state_survives_filter_changes(self):
         self.model.set_sort("client_number")
         self.model.set_filter("a")

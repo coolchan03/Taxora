@@ -11,7 +11,7 @@ import re
 
 from .storage import ClientStore
 
-SORTABLE_COLUMNS = ("client_number", "display_name")
+SORTABLE_COLUMNS = ("client_number", "display_name", "client_code")
 _DIGITS = re.compile(r"(\d+)")
 
 
