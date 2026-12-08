@@ -134,6 +134,7 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertEqual(fields["w2_wages"].line, "1a")
         self.assertEqual(fields["taxable_interest_eci"].line, "2b")
         self.assertTrue(fields["capital_gain"].allow_negative)
+        self.assertEqual(fields["reserved_line_6"].line, "6")
 
     def test_form1040_chain_adapter_exposes_only_reviewed_calculation_inputs(self):
         section = form1040_chain_sections()[0]
@@ -144,8 +145,6 @@ class ReturnEntryScreenTests(unittest.TestCase):
             "13a", "13b", "16", "17", "19", "20", "23", "25d", "26", "27a",
             "28", "29", "30", "31",
         })
-        self.assertEqual(fields["reserved_line_6"].line, "6")
-
     def test_form706_adapter_reuses_verified_page_one_lines(self):
         sections = form706_sections()
         fields = {field.name: field for section in sections for field in section.fields}
