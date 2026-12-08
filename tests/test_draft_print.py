@@ -166,6 +166,18 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Schedule 2 (Form 1040) (2025) - attached", text)
         self.assertIn("Total other taxes", text)
 
+    def test_malformed_individual_schedule_has_structured_diagnostic(self):
+        with self.assertRaises(DraftPrintError) as ctx:
+            render_draft({"1z": "1.00"}, attachments={
+                "Schedule 2 (Form 1040)": {
+                    "values": {"99": "1.00"},
+                    "captions": {"8": "Other taxes"},
+                    "line_order": ("8",),
+                }
+            })
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1040")
+        self.assertEqual(ctx.exception.diagnostic.line, "attachments")
+
     def test_form1040nr_summary_can_be_attached(self):
         from taxora.form1040nr_print import LINE_CAPTIONS
         nr = {line: "0.00" for line, _ in LINE_CAPTIONS}

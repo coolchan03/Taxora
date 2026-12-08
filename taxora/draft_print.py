@@ -129,10 +129,15 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
                 _refused("attachments", f"{name} attachment must be an object.",
                          "Provide values, verified captions, and line_order.")
             out.append(f"{name} (2025) - attached")
-            out.extend(mod.render_schedule(
-                name, values.get("values", {}), captions=values.get("captions", {}),
-                entity_name=values.get("entity_name", "Review worksheet"),
-                line_order=values.get("line_order", ()), fileable=False).splitlines()[1:])
+            try:
+                rendered = mod.render_schedule(
+                    name, values.get("values", {}), captions=values.get("captions", {}),
+                    entity_name=values.get("entity_name", "Review worksheet"),
+                    line_order=values.get("line_order", ()), fileable=False)
+            except (TypeError, ValueError) as exc:
+                _refused("attachments", f"{name} attachment is invalid: {exc}",
+                         "Provide reviewed values with verified captions and line order.")
+            out.extend(rendered.splitlines()[1:])
         else:
             rows = [(r.line, r.caption, r.amount) for r in mod.render_lines(values)]
             out.extend(_section(f"{name} (2025) - attached", rows))
