@@ -10,6 +10,13 @@ class WindowsStartupTests(unittest.TestCase):
         self.assertNotIn('"%~d0"=="P:"', text)
         self.assertIn("remain on D:", text)
 
+    def test_current_progress_documentation_uses_d_drive_paths(self):
+        progress = Path(__file__).parents[1] / "PROGRESS.md"
+        text = progress.read_text(encoding="utf-8")
+        self.assertIn(r"D:\AI Projects\Taxora", text)
+        self.assertIn(r"D:\AI Projects\Taxora-Workspaces", text)
+        self.assertNotIn("Canonical project: `P:\\AI Projects\\Taxora`", text)
+
 
 if __name__ == "__main__":
     unittest.main()

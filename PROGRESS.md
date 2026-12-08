@@ -2,7 +2,7 @@
 
 ## Current milestone: initial platform foundation (2026-11-30)
 
-Canonical project: `P:\AI Projects\Taxora`. Development uses isolated `P:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on P:. No real taxpayer data is used.
+Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.
 
 ### Repository and architecture
 
@@ -36,7 +36,7 @@ Canonical project: `P:\AI Projects\Taxora`. Development uses isolated `P:\AI Pro
 
 ### Current operational constraint
 
-New Tunnel intermittently times out, and P: is heavily active because another project is working on the same host. Remote tool calls are sequenced and large source writes are staged through Python on P:. Existing unrelated processes are preserved.
+New Tunnel intermittently times out, and D: is heavily active because another project is working on the same host. Remote tool calls are sequenced and large source writes are staged through Python on D:. Existing unrelated processes are preserved.
 
 ### Remaining foundation gates
 
@@ -48,7 +48,7 @@ No complete production return, professional-data encryption, OCR pipeline, AI/MC
 
 ## Continuation: verified calculation and import additions
 
-The user directed additive development to continue on P: and explicitly declined stopping any running work. No further termination, suspension, repair, dismount, or cleanup is part of this continuation.
+The user directed additive development to continue on D: and explicitly declined stopping any running work. No further termination, suspension, repair, dismount, or cleanup is part of this continuation.
 
 ### Verified root result
 
