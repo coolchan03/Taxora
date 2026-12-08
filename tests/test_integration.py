@@ -78,6 +78,17 @@ class IntegrationTests(unittest.TestCase):
         data = payload(); data["assets"] = [{"cost": float("nan")}]
         with self.assertRaises(ValueError):
             prepare(data)
+
+    def test_import_shape_errors_carry_structured_diagnostics(self):
+        data = payload(); data["assets"] = {"cost": "1.00"}
+        with self.assertRaises(DiagnosticError) as ctx:
+            prepare(data)
+        self.assertEqual(ctx.exception.diagnostic.line, "assets")
+
+        data = payload(); data["trial_balance"][0]["source_split_ids"] = ["split-interest-1"]
+        with self.assertRaises(DiagnosticError) as ctx:
+            prepare(data)
+        self.assertEqual(ctx.exception.diagnostic.line, "Source split ID")
     def test_source_revision_and_accounting_basis_required(self):
         for field in ("source_revision", "accounting_basis"):
             data = payload(); del data[field]

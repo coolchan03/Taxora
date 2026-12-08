@@ -90,7 +90,7 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
     for name in ("assets", "vehicles", "payroll", "ownership"):
         items = payload.get(name, [])
         if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
-            raise ValueError(name + " must be a list of JSON objects.")
+            _refused(name, name + " must be a list of JSON objects.", "Export this supporting workpaper as a list of JSON objects.")
         workpapers[name] = deepcopy(items)
     prior = {} if previous_imports is None else previous_imports
     if not isinstance(prior, dict) or any(
@@ -98,7 +98,7 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
         or not isinstance(value, str) or not _DIGEST.fullmatch(value)
         for key, value in prior.items()
     ):
-        raise ValueError("Previous imports must map SHA-256 import keys to SHA-256 content digests.")
+        _refused("previous_imports", "Previous imports must map SHA-256 import keys to SHA-256 content digests.", "Provide a mapping of accepted import keys to their content digests.")
 
     normalized_rows, accounts, splits, proposed = [], set(), set(), {}
     diagnostics = [_diagnostic("IMPORT_REVIEW_REQUIRED",
@@ -107,21 +107,21 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
     with localcontext(arithmetic_context()):
         for row in rows:
             if not isinstance(row, dict):
-                raise ValueError("Each trial-balance row must be an object.")
+                _refused("trial_balance", "Each trial-balance row must be an object.", "Export each account as a JSON object.")
             account_id = _identifier(row.get("account_id"), "Account ID")
             if account_id in accounts:
-                raise ValueError("Duplicate account ID in trial balance: " + account_id)
+                _refused("Account ID", "Duplicate account ID in trial balance: " + account_id, "Provide one row per stable account ID.")
             accounts.add(account_id)
             debit, credit = money(row.get("debit")), money(row.get("credit"))
             if debit < 0 or credit < 0 or (debit > 0 and credit > 0):
-                raise ValueError("Each account requires nonnegative debit/credit balances with at most one positive side.")
+                _refused("trial_balance", "Each account requires nonnegative debit/credit balances with at most one positive side.", "Correct the debit and credit amounts for this account.")
             source_splits = row.get("source_split_ids")
             if not isinstance(source_splits, list) or not source_splits:
-                raise ValueError("Every account requires at least one original source split ID.")
+                _refused("Source split ID", "Every account requires at least one original source split ID.", "Attach each account row to its original source split IDs.")
             for split in source_splits:
                 _identifier(split, "Source split ID")
                 if split in splits:
-                    raise ValueError("Duplicate source split would count source activity more than once: " + split)
+                    _refused("Source split ID", "Duplicate source split would count source activity more than once: " + split, "Assign each source split to only one trial-balance row.")
                 splits.add(split)
             normalized = deepcopy(row)
             normalized.update(debit=amount(debit), credit=amount(credit),
@@ -129,13 +129,13 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
             mapping = row.get("tax_mapping")
             if mapping is not None:
                 if not isinstance(mapping, dict):
-                    raise ValueError("A tax mapping must be an object or null.")
+                    _refused("tax_mapping", "A tax mapping must be an object or null.", "Provide a reviewed mapping object or leave the mapping null.")
                 form = _identifier(mapping.get("form"), "Mapped form")
                 field = _identifier(mapping.get("field"), "Mapped field")
                 jurisdiction = _identifier(mapping.get("jurisdiction", "US"), "Mapped jurisdiction")
                 side = mapping.get("normal_balance")
                 if side not in ("debit", "credit"):
-                    raise ValueError("Mapped normal balance must explicitly be debit or credit.")
+                    _refused("normal_balance", "Mapped normal balance must explicitly be debit or credit.", "Set the mapping normal balance to debit or credit.")
                 net = debit - credit if side == "debit" else credit - debit
                 # Book expense is evidence for an independent tax asset schedule.
                 # It is never directly accepted as tax depreciation/amortization.
@@ -153,7 +153,7 @@ def prepare_import(payload, *, expected_company_id, expected_tax_year, previous_
             debits += debit
             credits += credit
         if debits != credits:
-            raise ValueError("Trial balance is not balanced: debits " + amount(debits) + ", credits " + amount(credits) + ".")
+            _refused("trial_balance", "Trial balance is not balanced: debits " + amount(debits) + ", credits " + amount(credits) + ".", "Reconcile the source trial balance before importing it.")
         proposed_inputs = []
         for key in sorted(proposed):
             item = proposed[key]
