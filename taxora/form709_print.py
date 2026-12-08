@@ -35,6 +35,9 @@ def render(result, *, fileable=False):
     except Exception:
         _refused("annual exclusion", "Form 709 draft result contains an invalid annual exclusion.",
                  "Recalculate the reviewed Form 709 workpaper before printing.")
+    if annual_exclusion_value < 0:
+        _refused("annual exclusion", "Form 709 annual exclusion cannot be negative.",
+                 "Recalculate the reviewed Form 709 workpaper with a nonnegative annual exclusion.")
     total_gifts = Decimal("0.00")
     total_taxable = Decimal("0.00")
     for index, row in enumerate(donees, start=1):
@@ -48,6 +51,9 @@ def render(result, *, fileable=False):
         except Exception:
             _refused(f"donee {index}", "Form 709 draft contains an invalid donee amount.",
                      "Recalculate the reviewed Form 709 workpaper before printing.")
+        if gift < 0 or exclusion < 0 or taxable < 0:
+            _refused(f"donee {index}", "Form 709 donee amounts cannot be negative.",
+                     "Recalculate the reviewed Form 709 workpaper with nonnegative gift amounts.")
         if exclusion != min(gift, annual_exclusion_value) or taxable != max(gift - exclusion, Decimal("0.00")):
             _refused(f"donee {index}", "Form 709 donee row does not reconcile to the annual exclusion.",
                      "Reconcile each donee gift, exclusion, and taxable-gift amount before printing.")

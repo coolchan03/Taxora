@@ -30,6 +30,13 @@ class Form709PrintTests(unittest.TestCase):
             render(result)
         self.assertEqual(ctx.exception.diagnostic.line, "totals")
 
+    def test_negative_annual_exclusion_is_refused(self):
+        result = self.result()
+        result["annual_exclusion"] = Decimal("-1.00")
+        with self.assertRaises(DiagnosticError) as ctx:
+            render(result)
+        self.assertEqual(ctx.exception.diagnostic.line, "annual exclusion")
+
 
 if __name__ == "__main__":
     unittest.main()
