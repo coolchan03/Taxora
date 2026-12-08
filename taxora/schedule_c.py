@@ -8,22 +8,27 @@ Review-only.
 """
 from decimal import Decimal
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 EXPENSE_LINES = ("8","9","10","11","12","13","14","15","16a","16b","17","18","19","20a","20b",
                  "21","22","23","24a","24b","25","26")
 
 
-class ScheduleCError(ValueError):
-    pass
+class ScheduleCError(DiagnosticError):
+    """Backward-compatible structured refusal for invalid Schedule C inputs."""
+
+
+def _refused(line, message, fix):
+    raise ScheduleCError(make("blocker", "Schedule C", line, message, fix))
 
 
 def _amt(v, label, signed=False):
     try:
         x = money(v)
     except ValueError as exc:
-        raise ScheduleCError(f"{label}: {exc}") from None
+        _refused(label, f"{label}: {exc}", "Enter a valid reviewed dollar amount for this Schedule C line.")
     if not signed and x < 0:
-        raise ScheduleCError(f"{label} cannot be negative.")
+        _refused(label, f"{label} cannot be negative.", "Enter a nonnegative reviewed amount.")
     return x
 
 
@@ -40,11 +45,13 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
     line1 = _amt(gross_receipts, "line 1")
     line2 = _amt(returns, "line 2")
     if line2 > line1:
-        raise ScheduleCError("Line 2 returns cannot exceed line 1 gross receipts.")
+        _refused("2", "Line 2 returns cannot exceed line 1 gross receipts.",
+                 "Review gross receipts and returns so line 2 does not exceed line 1.")
     line3 = line1 - line2
     if part3 is not None:
         if cogs is not None:
-            raise ScheduleCError("Enter cost of goods sold either as line 4 or as Part III, not both.")
+            _refused("4 / Part III", "Enter cost of goods sold either as line 4 or as Part III, not both.",
+                     "Enter COGS in one supported location only.")
         cogs_v = _cogs_part3(part3)
     else:
         cogs_v = _amt(cogs, "line 4 cost of goods sold")
@@ -54,7 +61,7 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
     line7 = line5 + line6
     for k in expenses:
         if k not in EXPENSE_LINES:
-            raise ScheduleCError(f"Unknown Schedule C expense line {k!r}.")
+            _refused(k, f"Unknown Schedule C expense line {k!r}.", "Use a reviewed printed Schedule C expense line.")
     exp_total = sum((_amt(expenses.get(k, "0"), f"line {k}") for k in EXPENSE_LINES), Decimal("0"))
     line27a_v = _amt(line27a, "line 27a")
     line27b = sum((_amt(v, f"Part V {name}") for name, v in other_expenses), Decimal("0"))
@@ -62,13 +69,15 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
     line29 = line7 - line28
     line30 = _amt(home_office, "line 30 home office")
     if _amt(expenses.get("9", "0"), "line 9") > 0 and not vehicle:
-        raise ScheduleCError("Line 9 car and truck expenses require Part IV vehicle information.")
+        _refused("9 / Part IV", "Line 9 car and truck expenses require Part IV vehicle information.",
+                 "Complete the reviewed Part IV vehicle information.")
     if vehicle is not None:
         for key in ("line43", "miles_business", "miles_total", "evidence", "other_vehicle", "available_off_duty"):
             if key not in vehicle:
-                raise ScheduleCError(f"Part IV {key} is required.")
+                _refused(f"Part IV {key}", f"Part IV {key} is required.", "Provide the reviewed Part IV vehicle field.")
     if line30 > 0 and not form8829:
-        raise ScheduleCError("Line 30 home office expenses require Form 8829 attached.")
+        _refused("30 / Form 8829", "Line 30 home office expenses require Form 8829 attached.",
+                 "Attach or complete the reviewed Form 8829 workpaper.")
     line31 = line29 - line30
     f = lambda d: f"{d:.2f}"
     return {"line3": f(line3), "line4": f(line4), "line5": f(line5), "line7": f(line7), "line27b": f(line27b),

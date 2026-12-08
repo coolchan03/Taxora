@@ -1,5 +1,6 @@
 import unittest
 from taxora.schedule_c import schedule_c, ScheduleCError
+from taxora.diagnostics import DiagnosticError
 
 def base(**kw):
     d=dict(gross_receipts="10000.00",returns="0.00",other_income="0.00",cogs="0.00",
@@ -34,8 +35,9 @@ class ScheduleCTests(unittest.TestCase):
             schedule_c(**base(returns="20000.00"))
 
     def test_unknown_expense_line_refused(self):
-        with self.assertRaises(ScheduleCError):
+        with self.assertRaises(DiagnosticError) as ctx:
             schedule_c(**base(expenses={"99":"1.00"}))
+        self.assertEqual(ctx.exception.diagnostic.form, "Schedule C")
 
     def test_negative_expense_refused(self):
         with self.assertRaises(ScheduleCError):
