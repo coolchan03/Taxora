@@ -20,6 +20,38 @@ class FieldMapError(ValueError):
         super().__init__(self.diagnostic.text())
 
 F1040_2025_SHA256 = "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982"
+F990EZ_2025_SHA256 = "290b3f9018ae12837b0ffdc32a8cb7beca78917caffdaf313c85d17d4e73a27c"
+
+F990EZ_2025_LINE_FIELDS = {
+    "1": "topmostSubform[0].Page1[0].p1-t16[0]",
+    "2": "topmostSubform[0].Page1[0].p1-t17[0]",
+    "3": "topmostSubform[0].Page1[0].p1-t18[0]",
+    "4": "topmostSubform[0].Page1[0].p1-t19[0]",
+    "5a": "topmostSubform[0].Page1[0].p1-t20[0]",
+    "5b": "topmostSubform[0].Page1[0].p1-t21[0]",
+    "5c": "topmostSubform[0].Page1[0].p1-t22[0]",
+    "6a": "topmostSubform[0].Page1[0].p1-t24[0]",
+    "6b": "topmostSubform[0].Page1[0].p1-t100[0]",
+    "6c": "topmostSubform[0].Page1[0].p1-t26[0]",
+    "6d": "topmostSubform[0].Page1[0].p1-t101[0]",
+    "7a": "topmostSubform[0].Page1[0].p1-t27[0]",
+    "7b": "topmostSubform[0].Page1[0].p1-t28[0]",
+    "7c": "topmostSubform[0].Page1[0].p1-t29[0]",
+    "8": "topmostSubform[0].Page1[0].p1-t31[0]",
+    "9": "topmostSubform[0].Page1[0].p1-t32[0]",
+    "10": "topmostSubform[0].Page1[0].p1-t33[0]",
+    "11": "topmostSubform[0].Page1[0].p1-t34[0]",
+    "12": "topmostSubform[0].Page1[0].p1-t35[0]",
+    "13": "topmostSubform[0].Page1[0].p1-t36[0]",
+    "14": "topmostSubform[0].Page1[0].p1-t37[0]",
+    "15": "topmostSubform[0].Page1[0].p1-t38[0]",
+    "16": "topmostSubform[0].Page1[0].p1-t40[0]",
+    "17": "topmostSubform[0].Page1[0].p1-t41[0]",
+    "18": "topmostSubform[0].Page1[0].p1-t42[0]",
+    "19": "topmostSubform[0].Page1[0].p1-t43[0]",
+    "20": "topmostSubform[0].Page1[0].p1-t44[0]",
+    "21": "topmostSubform[0].Page1[0].p1-t45[0]",
+}
 
 F1040_2025_FIELDS = (
     'topmostSubform[0]',
@@ -265,6 +297,14 @@ FORM_SOURCES = {
             "1z": "topmostSubform[0].Page1[0].f1_57[0]",
             "9": "topmostSubform[0].Page1[0].f1_73[0]",
         },
+    },
+    ("990-EZ", 2025): {
+        "form": "Form 990-EZ (2025)",
+        "source_file": "irs-prior/f990ez--2025.pdf",
+        "sha256": F990EZ_2025_SHA256,
+        "verified": True,
+        "fields": tuple(F990EZ_2025_LINE_FIELDS.values()),
+        "line_fields": F990EZ_2025_LINE_FIELDS,
     },
 }
 

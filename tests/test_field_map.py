@@ -16,6 +16,21 @@ class FieldMapTests(unittest.TestCase):
         self.assertEqual(field_name_for("1040", 2025, "1z"), F1040 + "f1_57[0]")
         self.assertEqual(field_name_for("1040", 2025, "9"), F1040 + "f1_73[0]")
 
+    def test_form_990ez_2025_part_i_lines_map_to_official_widgets(self):
+        self.assertEqual(field_name_for("990-EZ", 2025, "1"),
+                         "topmostSubform[0].Page1[0].p1-t16[0]")
+        self.assertEqual(field_name_for("990-EZ", 2025, "6d"),
+                         "topmostSubform[0].Page1[0].p1-t101[0]")
+        self.assertEqual(field_name_for("990-EZ", 2025, "21"),
+                         "topmostSubform[0].Page1[0].p1-t45[0]")
+
+    def test_form_990ez_source_hash_and_unmapped_line_refusal(self):
+        source = FORM_SOURCES[("990-EZ", 2025)]
+        self.assertRegex(source["sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(len(inventory("990-EZ", 2025)), 28)
+        with self.assertRaises(FieldMapError):
+            field_name_for("990-EZ", 2025, "27")
+
     def test_every_mapped_field_exists_in_the_official_inventory(self):
         names = inventory("1040", 2025)
         for line in ("1a", "1z", "9"):
