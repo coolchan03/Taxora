@@ -285,10 +285,16 @@ def main(argv=None):
             return 0
         if args.form2441 is not None:
             from .form2441 import credit
+            from .form2441_part3 import part3
             data = _json_file(args.form2441)
             if not isinstance(data, dict):
                 raise ValueError("Form 2441 input must be a JSON object.")
-            print(json.dumps(credit(**data), indent=2))
+            if "part3" in data:
+                if set(data) != {"part3"} or not isinstance(data["part3"], dict):
+                    raise ValueError("Form 2441 Part III input must contain only part3.")
+                print(json.dumps(part3(**data["part3"]), indent=2))
+            else:
+                print(json.dumps(credit(**data), indent=2))
             return 0
         if args.form4797 is not None:
             from .form4797 import form4797

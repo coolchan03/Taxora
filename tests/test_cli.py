@@ -111,6 +111,20 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["11"], "600.00")
 
+    def test_form2441_action_prints_part_three_when_requested(self):
+        payload = {"part3": {"benefits_12": "1000.00", "carryover_13": "0.00",
+                              "forfeited_14": "0.00", "qualified_16": "1000.00",
+                              "earned_18": "5000.00", "qualifying_persons": 1,
+                              "sole_prop_22": "0.00", "sole_prop_flag_22": False,
+                              "column_d_total_30": "1000.00"}}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form2441", "synthetic-care-part3.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["31"], "1000.00")
+
     def test_form4797_action_prints_part_one_and_two_lines(self):
         payload = {"part1": [{"proceeds": "5000.00", "cost": "2000.00", "depreciation": "1000.00"}],
                    "line8": "0.00", "line10": "0.00", "line13": "0.00", "line14": "0.00",
