@@ -59,6 +59,14 @@ class DraftPrint(unittest.TestCase):
         text = render_draft({"1z": "1.00"}, attachments={"Form 990-EZ": exempt})
         self.assertIn("Form 990-EZ (2025) - attached", text)
 
+    def test_form1041_summary_can_be_attached(self):
+        fiduciary = {"entity_type": "estate", "9": "100.00", "16": "20.00",
+                     "17": "80.00", "18": "0.00", "19": "0.00", "20": "0.00",
+                     "21": "100.00", "22": "100.00", "23": "0.00", "24": "0.00"}
+        text = render_draft({"1z": "1.00"}, attachments={"Form 1041": fiduciary})
+        self.assertIn("Form 1041 (2025) - attached", text)
+        self.assertIn("Total income", text)
+
 
 if __name__ == "__main__":
     unittest.main()
