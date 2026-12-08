@@ -4,6 +4,8 @@ from datetime import date
 from decimal import Decimal
 
 from taxora.bonus_depreciation import allowance, rate, rate_for_date
+from taxora.bonus_depreciation import BonusDepreciationError
+from taxora.diagnostics import DiagnosticError
 
 
 class RateTests(unittest.TestCase):
@@ -26,8 +28,10 @@ class RateTests(unittest.TestCase):
 
     def test_other_years_are_refused(self):
         for year in (2024, 2026):
-            with self.subTest(year=year), self.assertRaises(ValueError):
+            with self.subTest(year=year), self.assertRaises(DiagnosticError) as ctx:
                 rate(year, acquired_after_jan19_2025=True, long_production_or_aircraft=False)
+            self.assertIsInstance(ctx.exception, BonusDepreciationError)
+            self.assertEqual(ctx.exception.diagnostic.line, "Part II")
 
     def test_non_boolean_flags_are_refused(self):
         with self.assertRaises(ValueError):
@@ -60,8 +64,9 @@ class AllowanceTests(unittest.TestCase):
                                    long_production_or_aircraft=True), Decimal("0.01"))
 
     def test_negative_basis_is_rejected(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             allowance(2025, "-1.00", acquired_after_jan19_2025=True, long_production_or_aircraft=False)
+        self.assertEqual(ctx.exception.diagnostic.line, "Part II")
 
 
 if __name__ == "__main__":

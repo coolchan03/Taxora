@@ -16,6 +16,7 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 TAX_YEAR = 2025
 SOURCE = "irs-4562-instructions-2025"
@@ -24,9 +25,18 @@ RATE_60 = Decimal("0.60")
 RATE_40 = Decimal("0.40")
 
 
+class BonusDepreciationError(DiagnosticError, ValueError):
+    """Backward-compatible structured refusal for unsupported Form 4562 inputs."""
+
+
+def _refused(line, message, fix):
+    raise BonusDepreciationError(make("blocker", "Form 4562", line, message, fix))
+
+
 def _year(tax_year: int) -> None:
     if tax_year != TAX_YEAR:
-        raise ValueError(f"Bonus depreciation rates are pinned for {TAX_YEAR} only; not {tax_year}.")
+        _refused("Part II", f"Bonus depreciation rates are pinned for {TAX_YEAR} only; not {tax_year}.",
+                 f"Select tax year {TAX_YEAR} or provide a reviewed rule package for this year.")
 
 
 def rate(tax_year: int, *, acquired_after_jan19_2025: bool, long_production_or_aircraft: bool,
@@ -34,7 +44,8 @@ def rate(tax_year: int, *, acquired_after_jan19_2025: bool, long_production_or_a
     """Special depreciation allowance rate for property placed in service in 2025."""
     _year(tax_year)
     if not isinstance(acquired_after_jan19_2025, bool) or not isinstance(long_production_or_aircraft, bool):
-        raise ValueError("Acquisition date and property class flags must be booleans.")
+        _refused("Part II", "Acquisition date and property class flags must be booleans.",
+                 "Enter true or false for each Form 4562 property classification flag.")
     if acquired_after_jan19_2025 and not elect_transitional:
         return RATE_100
     return RATE_60 if long_production_or_aircraft else RATE_40
@@ -50,9 +61,10 @@ def rate_for_date(tax_year: int, acquisition_date: date, *, long_production_or_a
     """
     _year(tax_year)
     if not isinstance(acquisition_date, date):
-        raise ValueError("Acquisition date must be a date.")
+        _refused("Part II", "Acquisition date must be a date.", "Enter the placed-in-service date as a calendar date.")
     if acquisition_date.year != tax_year:
-        raise ValueError("Acquisition date must be in the tax year.")
+        _refused("Part II", "Acquisition date must be in the tax year.",
+                 "Enter a placed-in-service date within the selected tax year.")
     return rate(tax_year, acquired_after_jan19_2025=acquisition_date > date(2025, 1, 19),
                 long_production_or_aircraft=long_production_or_aircraft,
                 elect_transitional=elect_transitional)
@@ -62,7 +74,8 @@ def allowance(tax_year: int, depreciable_basis, **kwargs) -> Decimal:
     """Special depreciation allowance in dollars and cents (rounded half-up)."""
     basis = money(depreciable_basis)
     if basis < 0:
-        raise ValueError("Depreciable basis cannot be negative.")
+        _refused("Part II", "Depreciable basis cannot be negative.",
+                 "Enter a nonnegative depreciable basis from the reviewed fixed-asset workpaper.")
     r = rate(tax_year, **kwargs)
     return (basis * r).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
@@ -76,7 +89,8 @@ def election_out_statement(tax_year: int, property_class: str) -> str:
     """
     _year(tax_year)
     if not isinstance(property_class, str) or not property_class.strip():
-        raise ValueError("Name the class of property for the election out.")
+        _refused("14", "Name the class of property for the election out.",
+                 "Enter the property class named in the Form 4562 election-out statement.")
     cls = property_class.strip()
     return (f"Election out under Form 4562 line 14 for class of property: {cls}. "
             f"For this class, you are not to claim any special depreciation allowance.")
