@@ -24,7 +24,9 @@ FILER_TINS=("valid_ssn","other_ssn","itin")
 CHILD_TINS=(*FILER_TINS,"atin","none_or_late")
 
 def need(ok,msg):
-    if not ok:raise WorkpaperError(msg)
+    if not ok:
+        raise CreditDiagnosticError(make("blocker", "Form 8812", "credit workpaper", msg,
+                                         "Correct the reviewed child-credit input and recompute."))
 
 class CreditDiagnosticError(WorkpaperError, DiagnosticError):
     """Backward-compatible credit refusal carrying a structured diagnostic."""
