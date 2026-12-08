@@ -48,3 +48,9 @@ class Form706Tests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             compute(tax_year=2025, gross_estate=incomplete, deductions=DEDUCTIONS,
                     adjusted_taxable_gifts="0")
+
+    def test_non_string_amount_is_a_structured_refusal(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, gross_estate=dict(GROSS, cash=1.25),
+                    deductions=DEDUCTIONS, adjusted_taxable_gifts="0")
+        self.assertEqual(ctx.exception.diagnostic.line, "gross estate cash")
