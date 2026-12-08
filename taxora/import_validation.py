@@ -6,7 +6,7 @@ sources are detected, and an explicit approval must bind to the reviewed content
 Nothing here posts, persists, or calculates tax; the result only reports blockers.
 """
 import re
-from .diagnostics import make
+from .diagnostics import DiagnosticError, make
 
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
@@ -18,6 +18,10 @@ def _is_identifier(value):
 
 def _blocker(form, line, message, fix):
     return make("blocker", form, line, message, fix)
+
+
+def _refused(line, message, fix):
+    raise DiagnosticError(_blocker("IMPORT", line, message, fix))
 
 
 def _locator_ok(record):
@@ -37,11 +41,13 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
     """
     blockers = []
     if not isinstance(result, dict):
-        raise ValueError("An import proposal must be a dict produced by prepare_import.")
+        _refused("proposal", "An import proposal must be a mapping produced by prepare_import.",
+                 "Regenerate the import proposal from a valid Aera export.")
     prior = set() if prior_accepted is None else set(prior_accepted)
     evidence = {} if evidence is None else evidence
     if not isinstance(evidence, dict):
-        raise ValueError("Evidence must map source split IDs to evidence records.")
+        _refused("evidence", "Evidence must map source split IDs to evidence records.",
+                 "Provide an evidence mapping keyed by source split ID.")
 
     if result.get("status") == "duplicate":
         blockers.append(_blocker("IMPORT", "status",

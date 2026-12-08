@@ -2,6 +2,7 @@ import copy
 import unittest
 from taxora.integration import prepare_import
 from taxora.import_validation import validate_import_proposal
+from taxora.diagnostics import DiagnosticError
 
 TAXPAYER = "synthetic-company-001"
 
@@ -48,6 +49,18 @@ def messages(report):
 
 
 class ImportProposalValidationTests(unittest.TestCase):
+    def test_invalid_top_level_inputs_are_structured_refusals(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            validate_import_proposal(None, expected_company_id=TAXPAYER,
+                                     expected_taxpayer_id=TAXPAYER, expected_tax_year=2024,
+                                     evidence={}, approval=None)
+        self.assertEqual(ctx.exception.diagnostic.form, "IMPORT")
+        result = proposal()
+        with self.assertRaises(DiagnosticError):
+            validate_import_proposal(result, expected_company_id=TAXPAYER,
+                                     expected_taxpayer_id=TAXPAYER, expected_tax_year=2024,
+                                     evidence=[], approval=None)
+
     def test_fully_evidenced_and_approved_proposal_is_postable_only_as_approval_not_post(self):
         result = proposal()
         report = validate(result, approval=approval_for(result))
