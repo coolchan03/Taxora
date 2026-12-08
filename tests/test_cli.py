@@ -344,6 +344,16 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--schedule-se", "synthetic-schedule-se.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["lines"]["12"], "1412.96")
+
+    def test_social_security_action_prints_taxable_benefits(self):
+        payload = {"benefits": "20000.00", "status": "single", "other_income": "30000.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--social-security", "synthetic-social-security.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["taxable_benefits"], "9600.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

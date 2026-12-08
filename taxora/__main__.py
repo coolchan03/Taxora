@@ -78,6 +78,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Schedule E rental and pass-through totals.")
     actions.add_argument("--schedule-se", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Schedule SE self-employment tax.")
+    actions.add_argument("--social-security", type=Path, metavar="INPUT_JSON",
+        help="Calculate taxable Social Security benefits under 2025 Publication 915 Worksheet 1.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -473,6 +475,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Schedule SE input must be a JSON object.")
             print(json.dumps(schedule_se(**data), indent=2))
+            return 0
+        if args.social_security is not None:
+            from .social_security_taxable import taxable_benefits
+            data = _json_file(args.social_security)
+            if not isinstance(data, dict):
+                raise ValueError("Social Security input must be a JSON object.")
+            print(json.dumps({"taxable_benefits": taxable_benefits(**data)}, indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
