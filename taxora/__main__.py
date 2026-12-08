@@ -92,6 +92,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 standard-deduction and Schedule 1-A workpaper.")
     actions.add_argument("--form4835", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 4835 farm-rental workpaper.")
+    actions.add_argument("--tx-franchise", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Texas franchise-tax workpaper.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -581,6 +583,21 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 4835 input must be a JSON object.")
             print(json.dumps(farm_rental_4835(**data), indent=2))
+            return 0
+        if args.tx_franchise is not None:
+            from decimal import Decimal
+            from .state_tx_franchise import compute_tx_franchise_tax
+            data = _json_file(args.tx_franchise)
+            if not isinstance(data, dict):
+                raise ValueError("Texas franchise input must be a JSON object.")
+            for key in ("total_revenue", "tx_gross_receipts", "everywhere_gross_receipts", "cogs", "benefits"):
+                if key in data and data[key] is not None:
+                    data[key] = Decimal(str(data[key]))
+            if "compensation_by_person" in data and data["compensation_by_person"] is not None:
+                data["compensation_by_person"] = {
+                    name: Decimal(str(amount)) for name, amount in data["compensation_by_person"].items()
+                }
+            print(json.dumps(compute_tx_franchise_tax(**data), indent=2, default=str))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
