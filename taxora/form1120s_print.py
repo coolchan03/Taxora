@@ -256,10 +256,16 @@ def _attachments_block(attachments):
     if attachments is None:
         return []
     out = ["Attachments"]
+    seen = set()
     for item in attachments:
         if not isinstance(item, str) or not item.strip():
             _refused("attachments", "Attachment names must be non-empty strings.",
                      "Provide a nonblank reviewed attachment name or remove the attachment entry.")
+        item = item.strip()
+        if item in seen:
+            _refused("attachments", f"Duplicate attachment entry {item!r}.",
+                     "List each reviewed attachment entry once.")
+        seen.add(item)
         out.append(f"  - {item}")
     return out
 

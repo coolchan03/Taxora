@@ -179,6 +179,12 @@ class AttachmentTests(unittest.TestCase):
         self.assertIn("Attachments", text)
         self.assertIn("Form 7203", text)
 
+    def test_duplicate_attachment_entry_is_refused(self):
+        with self.assertRaises(p.PrintError) as ctx:
+            p.render_page1({}, tax_year=2025, entity_name="X", ein="00-0000000",
+                           fileable=True, attachments=["Form 7203", "Form 7203"])
+        self.assertIn("Duplicate attachment", str(ctx.exception))
+
     def test_blank_attachment_refused(self):
         with self.assertRaises(p.PrintError):
             p.render_page1({}, tax_year=2025, entity_name="X", ein="00-0000000", fileable=True, attachments=[""])
