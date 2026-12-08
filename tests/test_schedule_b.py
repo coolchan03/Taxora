@@ -1,5 +1,6 @@
 import unittest
 from taxora.schedule_b import schedule_b, ScheduleBError
+from taxora.diagnostics import DiagnosticError
 
 class ScheduleBTests(unittest.TestCase):
     def test_small_interest_and_dividends_totals(self):
@@ -13,8 +14,9 @@ class ScheduleBTests(unittest.TestCase):
         self.assertEqual(r["line4"],"750.00")
 
     def test_excludable_more_than_interest_refused(self):
-        with self.assertRaises(ScheduleBError):
+        with self.assertRaises(DiagnosticError) as ctx:
             schedule_b(interest=[("A","10.00")],excludable="20.00",dividends=[])
+        self.assertEqual(ctx.exception.diagnostic.form, "Schedule B")
 
     def test_over_1500_requires_part_three_answers(self):
         with self.assertRaises(ScheduleBError):

@@ -7,21 +7,26 @@ line 4 or line 6 is over $1,500. Review-only; no return output.
 """
 from decimal import Decimal
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 THRESHOLD = Decimal("1500")
 
 
-class ScheduleBError(ValueError):
-    pass
+class ScheduleBError(DiagnosticError):
+    """Backward-compatible structured refusal for invalid Schedule B inputs."""
+
+
+def _refused(line, message, fix):
+    raise ScheduleBError(make("blocker", "Schedule B", line, message, fix))
 
 
 def _amount(v, label):
     try:
         x = money(v)
     except ValueError as exc:
-        raise ScheduleBError(f"{label}: {exc}") from None
+        _refused(label, f"{label}: {exc}", "Enter a valid reviewed dollar amount for this Schedule B line.")
     if x < 0:
-        raise ScheduleBError(f"{label} cannot be negative.")
+        _refused(label, f"{label} cannot be negative.", "Enter a nonnegative reviewed amount.")
     return x
 
 
@@ -30,16 +35,18 @@ def schedule_b(*, interest, excludable, dividends, part3=None) -> dict:
     line2 = sum((x for _, x in line1), Decimal("0"))
     line3 = _amount(excludable, "line 3 excludable interest")
     if line3 > line2:
-        raise ScheduleBError("Line 3 cannot exceed line 2.")
+        _refused("3", "Line 3 cannot exceed line 2.", "Review excludable interest so it does not exceed total interest.")
     line4 = line2 - line3
     line5 = [(name, _amount(v, f"dividend {name}")) for name, v in dividends]
     line6 = sum((x for _, x in line5), Decimal("0"))
     required = line4 > THRESHOLD or line6 > THRESHOLD
     if required:
         if not isinstance(part3, dict) or not isinstance(part3.get("7a"), bool) or not isinstance(part3.get("8"), bool):
-            raise ScheduleBError("Part III answers 7a and 8 are required when line 4 or line 6 is over $1,500.")
+            _refused("Part III", "Part III answers 7a and 8 are required when line 4 or line 6 is over $1,500.",
+                     "Complete Schedule B Part III answers 7a and 8.")
         if part3["7a"] and not isinstance(part3.get("7b"), bool):
-            raise ScheduleBError("Line 7b (FinCEN Form 114) answer is required when 7a is Yes.")
+            _refused("7b", "Line 7b (FinCEN Form 114) answer is required when 7a is Yes.",
+                     "Answer Schedule B line 7b for the foreign-account disclosure.")
     fmt = lambda d: f"{d:.2f}"
     return {"line2": fmt(line2), "line3": fmt(line3), "line4": fmt(line4),
             "line6": fmt(line6), "part3_required": required}
