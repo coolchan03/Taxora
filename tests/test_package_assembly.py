@@ -9,6 +9,24 @@ def model(kind="return"):
 
 
 class PackageAssemblyTests(unittest.TestCase):
+    def test_reviewed_1040_attachment_catalog_exposes_source_backed_order(self):
+        from taxora.attachment_catalog import attachment_metadata, reviewed_attachment_catalog
+
+        catalog = reviewed_attachment_catalog("1040", 2025)
+        self.assertEqual(len(catalog), 16)
+        self.assertEqual(catalog[0]["name"], "Schedule 1")
+        self.assertEqual(attachment_metadata("1040", 2025, "Form 8960")["sequence"], "72")
+        self.assertEqual(attachment_metadata("1040", 2025, "Form 8960")["source"],
+                         "f8960--2025.pdf")
+
+    def test_attachment_catalog_fails_closed_for_unreviewed_form_or_name(self):
+        from taxora.attachment_catalog import attachment_metadata, reviewed_attachment_catalog
+
+        with self.assertRaises(ValueError):
+            reviewed_attachment_catalog("709", 2025)
+        with self.assertRaises(ValueError):
+            attachment_metadata("1040", 2025, "Schedule 99")
+
     def test_builds_identity_and_copy_selections(self):
         result = assemble_package(form="Form 709", tax_year=2025, model=model())
         self.assertEqual(result["schema"], "taxora/return-package/1")
