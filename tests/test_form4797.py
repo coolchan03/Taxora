@@ -1,6 +1,7 @@
 import unittest
 from taxora.form4797 import form4797, form4797_part3, form4797_part4
 from taxora.individual_payroll import WorkpaperError
+from taxora.diagnostics import DiagnosticError
 
 
 def row(proceeds, cost, dep="0.00"):
@@ -73,8 +74,10 @@ class Form4797Tests(unittest.TestCase):
         self.assertEqual(r["schedule_a_line16_loss"], "500.00")
 
     def test_negative_proceeds_rejected(self):
-        with self.assertRaises(WorkpaperError):
+        with self.assertRaises(DiagnosticError) as ctx:
             form4797(part1=[row("-1.00", "0.00")])
+        self.assertIsInstance(ctx.exception, WorkpaperError)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 4797")
 
     def test_negative_line8_rejected(self):
         with self.assertRaises(WorkpaperError):
@@ -124,8 +127,9 @@ class Form4797Tests(unittest.TestCase):
                                        "33b": "2400.00", "34b": "1900.00", "35b": "500.00"})
 
     def test_part_iv_rejects_recomputed_depreciation_above_prior_amount(self):
-        with self.assertRaises(WorkpaperError):
+        with self.assertRaises(DiagnosticError) as ctx:
             form4797_part4(section179_prior="100", section179_recomputed="101")
+        self.assertEqual(ctx.exception.diagnostic.line, "34a")
 
 
 if __name__ == "__main__":

@@ -10,14 +10,23 @@ sections 1245/1250/1252/1254/1255, and Part IV lines 33-35. Lines
 6, 10, 13-16 are carried in as signed amounts from other forms; they are not computed here.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.diagnostics import DiagnosticError, make
 from taxora.money import rate
 from decimal import Decimal, ROUND_HALF_UP
+
+
+class Form4797Error(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for invalid Form 4797 inputs."""
+
+
+def _refused(line, message, fix):
+    raise Form4797Error(make("blocker", "Form 4797", line, message, fix))
 
 
 def _nonneg(v):
     n = cents(v, True)
     if n < 0:
-        raise WorkpaperError("Enter this amount as a positive value.")
+        _refused("input", "Enter this amount as a positive value.", "Enter a nonnegative reviewed Form 4797 amount.")
     return n
 
 
@@ -27,11 +36,13 @@ def _signed(v):
 
 def _percent(row, section):
     if "applicable_percentage" not in row:
-        raise WorkpaperError(f"Form 4797 section {section} requires a reviewed applicable percentage.")
+        _refused(section, f"Form 4797 section {section} requires a reviewed applicable percentage.",
+                 "Provide the reviewed applicable percentage for this recapture section.")
     try:
         return rate(row["applicable_percentage"])
     except (TypeError, ValueError):
-        raise WorkpaperError(f"Form 4797 section {section} percentage is invalid.") from None
+        _refused(section, f"Form 4797 section {section} percentage is invalid.",
+                 "Enter the reviewed percentage as a decimal between zero and one.")
 
 
 def form4797(*, part1, line3="0.00", line4="0.00", line5="0.00", line6="0.00", line8="0.00", line10="0.00", line13="0.00", line14="0.00",
@@ -93,14 +104,17 @@ def form4797_part3(properties) -> dict:
     this function does not infer holding-period or statutory percentages.
     """
     if not isinstance(properties, list) or len(properties) > 4:
-        raise WorkpaperError("Form 4797 Part III requires one to four property rows.")
+        _refused("Part III", "Form 4797 Part III requires one to four property rows.",
+                 "Provide one to four reviewed Part III property rows.")
     out = []
     for row in properties:
         if not isinstance(row, dict):
-            raise WorkpaperError("Form 4797 Part III property rows must be mappings.")
+            _refused("Part III", "Form 4797 Part III property rows must be mappings.",
+                     "Provide each Part III property as a reviewed field mapping.")
         section = row.get("section")
         if section not in {"1245", "1250", "1252", "1254", "1255"}:
-            raise WorkpaperError("Form 4797 Part III section must be 1245, 1250, 1252, 1254 or 1255.")
+            _refused("Part III", "Form 4797 Part III section must be 1245, 1250, 1252, 1254 or 1255.",
+                     "Select section 1245, 1250, 1252, 1254, or 1255.")
         proceeds = _nonneg(row.get("proceeds", "0"))
         basis = _nonneg(row.get("basis", "0"))
         depreciation = _nonneg(row.get("depreciation", "0"))
@@ -116,7 +130,8 @@ def form4797_part3(properties) -> dict:
             additional = _nonneg(row.get("additional_depreciation", "0"))
             percentage = _percent(row, section)
             if percentage < 0 or percentage > 1:
-                raise WorkpaperError("Form 4797 section 1250 percentage must be between zero and one.")
+                _refused("1250", "Form 4797 section 1250 percentage must be between zero and one.",
+                         "Enter a reviewed percentage from zero through one.")
             line26b = (min(max(total_gain, 0), additional) * percentage).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
             line26c = total_gain - additional
             old_additional = _nonneg(row.get("pre_1976_additional_depreciation", "0"))
@@ -129,7 +144,8 @@ def form4797_part3(properties) -> dict:
             base = _nonneg(row.get("soil_water_land_expenses", "0"))
             percentage = _percent(row, section)
             if percentage < 0 or percentage > 1:
-                raise WorkpaperError("Form 4797 section 1252 percentage must be between zero and one.")
+                _refused("1252", "Form 4797 section 1252 percentage must be between zero and one.",
+                         "Enter a reviewed percentage from zero through one.")
             line27b = (base * percentage).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
             values.update({"27a": usd(base), "27b": usd(int(line27b)), "27c": usd(min(max(total_gain, 0), int(line27b)))})
         elif section == "1254":
@@ -139,7 +155,8 @@ def form4797_part3(properties) -> dict:
             base = _nonneg(row.get("section_126_payments", "0"))
             percentage = _percent(row, section)
             if percentage < 0 or percentage > 1:
-                raise WorkpaperError("Form 4797 section 1255 percentage must be between zero and one.")
+                _refused("1255", "Form 4797 section 1255 percentage must be between zero and one.",
+                         "Enter a reviewed percentage from zero through one.")
             line29a = (base * percentage).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
             values.update({"29a": usd(int(line29a)), "29b": usd(min(max(total_gain, 0), int(line29a)))})
         out.append(values)
@@ -157,7 +174,8 @@ def form4797_part4(*, section179_prior="0.00", section179_recomputed="0.00",
     }
     for prior, recomputed in (("33a", "34a"), ("33b", "34b")):
         if values[recomputed] > values[prior]:
-            raise WorkpaperError(f"Form 4797 Part IV line {recomputed} cannot exceed line {prior}.")
+            _refused(recomputed, f"Form 4797 Part IV line {recomputed} cannot exceed line {prior}.",
+                     f"Review the Part IV amount so line {recomputed} does not exceed line {prior}.")
     return {"lines": {**{key: usd(value) for key, value in values.items()},
                        "35a": usd(values["33a"] - values["34a"]),
                        "35b": usd(values["33b"] - values["34b"])}}
