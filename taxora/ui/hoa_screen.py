@@ -15,11 +15,15 @@ from taxora.ui_theme import apply_theme
 
 
 class HoaScreen(ttk.Frame):
-    def __init__(self, master, mode="Light", accent="Green", on_save=None, initial_record=None):
+    def __init__(self, master, mode="Light", accent="Green", on_save=None,
+                 on_apply=None, initial_record=None):
         super().__init__(master, padding=8)
         if on_save is not None and not callable(on_save):
             raise TypeError("on_save must be callable")
+        if on_apply is not None and not callable(on_apply):
+            raise TypeError("on_apply must be callable")
         self.on_save = on_save
+        self.on_apply = on_apply
         self.items: list[IncomeItem] = []
         self.view = None
         self._label_to_key = {label: key for key, label, _ in CATEGORY_CHOICES}
@@ -44,6 +48,9 @@ class HoaScreen(ttk.Frame):
         ttk.Label(head, textvariable=self.status_var, font=("", 10, "bold")).pack(side="right")
         if self.on_save is not None:
             ttk.Button(head, text="Save review", command=self.save_review).pack(side="right", padx=(0, 8))
+        if self.on_apply is not None:
+            ttk.Button(head, text="Apply mapped inputs", command=self.apply_inputs).pack(
+                side="right", padx=(0, 8))
 
         entry = ttk.LabelFrame(self, text="Income item (Alt+I to focus)", padding=4)
         entry.grid(row=1, column=0, sticky="ew", pady=4)
@@ -171,6 +178,14 @@ class HoaScreen(ttk.Frame):
         }
         self.on_save(record)
         self.status_var.set("Saved review (screen only)")
+        return True
+
+    def apply_inputs(self):
+        if self.on_apply is None or self.view is None or self.view.status == "blocked":
+            return False
+        mapped = reviewed_return_inputs(self.assoc_var.get(), self.items)
+        self.on_apply(mapped["inputs"])
+        self.status_var.set("Applied mapped inputs; review saved separately")
         return True
 
     # ----- rendering -----

@@ -669,8 +669,20 @@ class TaxoraApp:
             except ValueError as exc:
                 self._show_detail("HOA review unavailable", str(exc))
 
+        def apply_inputs(mapped):
+            try:
+                changed = False
+                for field, value in mapped.items():
+                    changed = self.session.edit_input(field, value) or changed
+                if changed:
+                    self._set_status("Mapped HOA inputs changed; saving...")
+                    token = self.session.calculation_token
+                    self.root.after(650, lambda: self._save_if_current(token))
+            except ValueError as exc:
+                self._show_detail("HOA inputs unavailable", str(exc))
+
         HoaScreen(window, mode=self.theme_name.get(), accent=self.accent_name.get(),
-                  on_save=save_review,
+                  on_save=save_review, on_apply=apply_inputs,
                   initial_record=self.session.data.get("reviews", {}).get(
                       "hoa_income_classification")).pack(
             fill="both", expand=True)
