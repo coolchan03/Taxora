@@ -24,6 +24,7 @@ class Form8990Tests(unittest.TestCase):
         r=run(carryforward="5000.00",avg_gross_receipts="40000000.00")
         self.assertEqual(r["line5"],"45000.00"); self.assertEqual(r["line30"],"30000.00")
         self.assertEqual(r["line31"],"15000.00")
+        self.assertEqual(r["carryforward_out"],"15000.00")
 
     def test_business_interest_income_adds_to_limit(self):
         r=run(bii="10000.00",avg_gross_receipts="40000000.00")

@@ -58,4 +58,4 @@ def form8990(*, current_bie, carryforward, taxable_income, avg_gross_receipts, b
     f = lambda d: f"{d:.2f}"
     return {"line5": f(line5), "line16": f(line16), "line21": f(line21), "line22": f(line22),
             "line26": f(line26), "line29": f(line29), "line30": f(line30),
-            "line31": f(line31), "small_business": small}
+            "line31": f(line31), "carryforward_out": f(line31), "small_business": small}
