@@ -83,10 +83,12 @@ def _draft_package_model(result):
     """Translate a current calculation result into the draft package envelope."""
     if not isinstance(result, dict) or not isinstance(result.get("lines"), dict):
         raise ValueError("A current calculation is required before assembling a draft package.")
-    pages = [{"kind": "return", "page": 1, "lines": result["lines"]}]
+    pages = [{"id": "return-page-1", "kind": "return", "page": 1,
+              "title": "Reviewed worksheet", "body": result["lines"]}]
     diagnostics = result.get("diagnostics", ())
     if isinstance(diagnostics, list):
-        pages.extend({"kind": "diagnostic", "page": index + 2, "diagnostic": diagnostic}
+        pages.extend({"id": f"diagnostic-{index + 1}", "kind": "diagnostic",
+                      "page": index + 2, "title": "Review diagnostic", "body": diagnostic}
                       for index, diagnostic in enumerate(diagnostics))
     return {"pages": pages, "attachments": []}
 
