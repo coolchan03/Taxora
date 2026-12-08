@@ -1,5 +1,6 @@
 import unittest
 from taxora.amt_6251 import amt_2025, AmtError
+from taxora.diagnostics import DiagnosticError
 
 def run(**kw):
     d=dict(filing_status="single",agi="300000.00",line14="20000.00",sch1a37="0.00",salt_addback="0.00",
@@ -41,16 +42,20 @@ class Amt2025Tests(unittest.TestCase):
         self.assertEqual(r["line5"],"0.00"); self.assertEqual(r["line6"],"978750.00")
 
     def test_mfs_above_900350_refused(self):
-        with self.assertRaises(AmtError):
+        with self.assertRaises(DiagnosticError) as ctx:
             run(filing_status="mfs",agi="925350.00")
+        self.assertIsInstance(ctx.exception, AmtError)
+        self.assertEqual(ctx.exception.diagnostic.line, "4")
 
     def test_unbuilt_adjustment_refused(self):
-        with self.assertRaises(AmtError):
+        with self.assertRaises(DiagnosticError) as ctx:
             run(other_adjustments={"2c":"100.00"})
+        self.assertEqual(ctx.exception.diagnostic.line, "2c")
 
     def test_capital_gain_worksheet_refused(self):
-        with self.assertRaises(AmtError):
+        with self.assertRaises(DiagnosticError) as ctx:
             run(net_capital_gain="5000.00")
+        self.assertEqual(ctx.exception.diagnostic.line, "Part III")
 
     def test_mfs_thresholds(self):
         r=run(filing_status="mfs",agi="200000.00",line14="10000.00",regular_tax="0.00")

@@ -9,10 +9,15 @@ capital-gain / qualified-dividend worksheet, and all other line 2 and line 3 adj
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 
-class AmtError(ValueError):
-    pass
+class AmtError(DiagnosticError):
+    """Backward-compatible structured refusal for unsupported Form 6251 paths."""
+
+
+def _refused(line, message, fix):
+    raise AmtError(make("blocker", "Form 6251", line, message, fix))
 
 
 EXEMPTION = {"single": (Decimal("88100"), Decimal("626350")), "hoh": (Decimal("88100"), Decimal("626350")),
@@ -29,12 +34,15 @@ def _q(x):
 def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
              regular_tax, other_adjustments, net_capital_gain, qualified_dividends) -> dict:
     if filing_status not in EXEMPTION:
-        raise AmtError("Unsupported filing status for Form 6251 in this package.")
+        _refused("filing status", "Unsupported filing status for Form 6251 in this package.",
+                 "Select a supported Form 6251 filing status.")
     for k in other_adjustments:
         if k not in ALLOWED_ADJ and money(other_adjustments[k]) != 0:
-            raise AmtError(f"Form 6251 line {k} adjustment is not built.")
+            _refused(k, f"Form 6251 line {k} adjustment is not built.",
+                     "Complete the applicable Form 6251 adjustment workpaper before entering this line.")
     if money(net_capital_gain) != 0 or money(qualified_dividends) != 0:
-        raise AmtError("Capital-gain or qualified-dividend tax worksheet for AMT is not built.")
+        _refused("Part III", "Capital-gain or qualified-dividend tax worksheet for AMT is not built.",
+                 "Complete the Form 6251 Part III worksheet before calculating AMT.")
     line1a = money(line14) - money(sch1a37)
     line1b = money(agi) - line1a
     line2a = money(salt_addback)
@@ -43,7 +51,8 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
     line4 = line1b + line2a + line2b + line2e
     base, phase_start = EXEMPTION[filing_status]
     if filing_status == "mfs" and line4 > Decimal("900350"):
-        raise AmtError("MFS line 4 above $900,350 needs the additional amount in the instructions; not built.")
+        _refused("4", "MFS line 4 above $900,350 needs the additional amount in the instructions.",
+                 "Complete the MFS exemption worksheet before calculating Form 6251.")
     # Exemption Worksheet for line 5 (Instructions for Form 6251, 2025): 25% phase-out of excess over phase_start.
     line5 = max(Decimal("0"), base - _q(max(Decimal("0"), line4 - phase_start) * Decimal("0.25")))
     line6 = max(Decimal("0"), line4 - line5)
