@@ -39,8 +39,8 @@ _GROUPS = (
 
 def _input_specs_for_context(form, tax_year, saved_names=()):
     """Return verified field specs/groups, or the safe saved-draft fallback."""
-    if tax_year == 2024 and form == "1120-H":
-        return list(package_1120h(2024).inputs), _GROUPS
+    if form == "1120-H" and tax_year in (2024, 2025):
+        return list(package_1120h(tax_year).inputs), _GROUPS
     try:
         sections = verified_sections(form, tax_year)
     except ValueError:
@@ -321,7 +321,7 @@ class TaxoraApp:
         self.revision_text = tk.StringVar(root, value="")
         self.client_title = tk.StringVar(root, value="Select a client")
         self.client_subtitle = tk.StringVar(root, value="Open a client file or create a synthetic client.")
-        self.coverage_text = tk.StringVar(root, value="1120-H: partial 2024 worksheet coverage")
+        self.coverage_text = tk.StringVar(root, value="1120-H: partial 2024/2025 worksheet coverage")
         self.review_summary = tk.StringVar(root, value="")
         self.search_text = tk.StringVar(root, value="")
         self.root.title("Taxora | Tax preparation")
@@ -882,13 +882,15 @@ class TaxoraApp:
             allowed = has_return if label in ("Transfer identity", "History") else True
             button.state(["!disabled"] if allowed else ["disabled"])
         self.save_button.state(["!disabled"] if has_return else ["disabled"])
-        if has_return and self.session.context.tax_year == 2024 and self.session.context.form == "1120-H":
-            self.coverage_text.set("2024 Form 1120-H | Partial worksheet. Government PDF and e-file are not available.")
+        if (has_return and self.session.context.tax_year in (2024, 2025)
+                and self.session.context.form == "1120-H"):
+            self.coverage_text.set(f"{self.session.context.tax_year} Form 1120-H | "
+                                   "Partial worksheet. Government PDF and e-file are not available.")
         elif has_return:
             self.coverage_text.set(f"{self.session.context.tax_year} {self.session.context.form} | "
                                    "Calculation package unavailable. Saved draft inputs are retained.")
         else:
-            self.coverage_text.set("Choose a tax year from 2010 onward. 2024 Form 1120-H has a partial worksheet.")
+            self.coverage_text.set("Choose a tax year from 2010 onward. 2024/2025 Form 1120-H has a partial worksheet.")
         if self._pending_transfers():
             self.identity_review_button.grid()
         else:
@@ -1486,7 +1488,7 @@ class TaxoraApp:
                           lambda result: done(self._context_loaded, result), failed)
 
             self._form_dialog("Add tax year", fields, "Create blank draft", submit,
-                              readonly=(("Coverage", "Only 2024 Form 1120-H has a partial calculation package."),))
+                              readonly=(("Coverage", "2024 and 2025 Form 1120-H have partial calculation packages."),))
         self._flush_then(show)
 
     def _pending_transfers(self):
