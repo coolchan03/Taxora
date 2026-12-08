@@ -68,11 +68,13 @@ DEDUCTION_KEYS = ("salaries", "repairs", "bad_debts", "rent", "taxes_licenses", 
 
 def _req(key, value):
     if value is None:
-        raise ValueError(f"Missing Form 1065 input: {REQUIRED_INPUTS[key]}.")
+        _refused(REQUIRED_INPUTS[key].split()[1], f"Missing Form 1065 input: {REQUIRED_INPUTS[key]}.",
+                 "Enter a reviewed amount for this Form 1065 line; enter zero explicitly when applicable.")
     try:
         return money(value)
     except ValueError as exc:
-        raise ValueError(f"Invalid amount for {REQUIRED_INPUTS[key]}: {exc}") from None
+        _refused(REQUIRED_INPUTS[key].split()[1], f"Invalid amount for {REQUIRED_INPUTS[key]}: {exc}",
+                 "Enter a valid reviewed money amount for this Form 1065 line.")
 
 
 def compute(*, k2_k3_required=False, **amounts) -> dict:
@@ -82,7 +84,9 @@ def compute(*, k2_k3_required=False, **amounts) -> dict:
                  "Complete and review Schedules K-2 and K-3 before using this Form 1065 chain.")
     missing = [k for k in REQUIRED_INPUTS if k not in amounts]
     if missing:
-        raise ValueError(f"Missing Form 1065 input: {REQUIRED_INPUTS[missing[0]]}.")
+        _refused(REQUIRED_INPUTS[missing[0]].split()[1],
+                 f"Missing Form 1065 input: {REQUIRED_INPUTS[missing[0]]}.",
+                 "Enter a reviewed amount for every required Form 1065 line.")
     v = {k: _req(k, amounts[k]) for k in REQUIRED_INPUTS}
 
     if v["guaranteed_payments"] != ZERO:
@@ -97,11 +101,14 @@ def compute(*, k2_k3_required=False, **amounts) -> dict:
               "depreciation_1125a_16b", "depletion", "retirement", "employee_benefits",
               "other_deductions"):
         if v[k] < ZERO:
-            raise ValueError(f"{REQUIRED_INPUTS[k].capitalize()} cannot be negative.")
+            _refused(REQUIRED_INPUTS[k].split()[1], f"{REQUIRED_INPUTS[k].capitalize()} cannot be negative.",
+                     "Enter a nonnegative reviewed amount for this Form 1065 line.")
     if v["returns_allowances"] > v["gross_receipts"]:
-        raise ValueError("Line 1b returns and allowances cannot exceed line 1a (refusing).")
+        _refused("1b", "Line 1b returns and allowances cannot exceed line 1a.",
+                 "Reconcile returns and allowances to gross receipts before calculating Form 1065.")
     if v["depreciation_1125a_16b"] > v["depreciation_16a"]:
-        raise ValueError("Line 16b cannot exceed line 16a (refusing).")
+        _refused("16b", "Line 16b cannot exceed line 16a.",
+                 "Reconcile depreciation reported elsewhere to total depreciation on line 16a.")
 
     l1c = v["gross_receipts"] - v["returns_allowances"]
     l3 = l1c - v["cost_of_goods_sold"]
