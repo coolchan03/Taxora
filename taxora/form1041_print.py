@@ -2,9 +2,15 @@
 
 from decimal import Decimal
 
+from taxora.diagnostics import DiagnosticError, make
 
-class Form1041PrintError(ValueError):
-    pass
+
+class Form1041PrintError(DiagnosticError):
+    """Structured refusal for incomplete Form 1041 draft output."""
+
+
+def _refused(line, message, fix):
+    raise Form1041PrintError(make("blocker", "Form 1041", line, message, fix))
 
 
 PAGE1_CAPTIONS = {
@@ -30,29 +36,34 @@ SCHEDULE_B_CAPTIONS = {
 }
 
 
-def _amount(value):
+def _amount(line, value):
     if value is None:
-        raise Form1041PrintError("Form 1041 output contains a missing amount.")
+        _refused(line, "Form 1041 output contains a missing amount.",
+                 "Recalculate the reviewed Form 1041 result before printing.")
     try:
         return f"{Decimal(value):,.2f}"
-    except Exception as exc:
-        raise Form1041PrintError("Form 1041 output contains an invalid amount.") from exc
+    except Exception:
+        _refused(line, "Form 1041 output contains an invalid amount.",
+                 "Recalculate the reviewed Form 1041 result before printing.")
 
 
 def render(result, *, entity_type, fileable=False):
     if not isinstance(result, dict) or not isinstance(entity_type, str) or not entity_type:
-        raise Form1041PrintError("A reviewed Form 1041 result and entity type are required.")
+        _refused("result", "A reviewed Form 1041 result and entity type are required.",
+                 "Provide the reviewed Form 1041 result and entity type before printing.")
     if any(key not in result for key in PAGE1_CAPTIONS):
-        raise Form1041PrintError("Reviewed Form 1041 result is missing a page 1 line.")
+        _refused("page 1", "Reviewed Form 1041 result is missing a page 1 line.",
+                 "Recalculate the reviewed Form 1041 result before printing.")
     out = [] if fileable else ["DRAFT - NOT FOR FILING. Reviewed Form 1041 summary."]
     out += [f"Form 1041 (2025) - {entity_type}", "-" * 78, "Page 1"]
     for line, caption in PAGE1_CAPTIONS.items():
-        out.append(f"  Line {line:>2}  {caption:<42} {_amount(result[line]):>16}")
+        out.append(f"  Line {line:>2}  {caption:<42} {_amount(line, result[line]):>16}")
     schedule = result.get("schedule_b")
     if schedule is not None:
         if not isinstance(schedule, dict) or any(key not in schedule for key in SCHEDULE_B_CAPTIONS):
-            raise Form1041PrintError("Reviewed Form 1041 result has an incomplete Schedule B.")
+            _refused("Schedule B", "Reviewed Form 1041 result has an incomplete Schedule B.",
+                     "Recalculate Schedule B before printing the Form 1041 draft.")
         out += ["", "Schedule B - Income Distribution Deduction"]
         for line, caption in SCHEDULE_B_CAPTIONS.items():
-            out.append(f"  Line {line:>2}  {caption:<42} {_amount(schedule[line]):>16}")
+            out.append(f"  Line {line:>2}  {caption:<42} {_amount('Schedule B ' + line, schedule[line]):>16}")
     return "\n".join(out) + "\n"

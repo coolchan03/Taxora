@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora import form1041_print as p
+from taxora.diagnostics import DiagnosticError
 
 
 class Form1041PrintTests(unittest.TestCase):
@@ -19,8 +20,10 @@ class Form1041PrintTests(unittest.TestCase):
         self.assertIn("800.00", text)
 
     def test_missing_required_output_is_refused(self):
-        with self.assertRaises(p.Form1041PrintError):
+        with self.assertRaises(DiagnosticError) as ctx:
             p.render({}, entity_type="other_trust")
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1041")
+        self.assertEqual(ctx.exception.diagnostic.line, "page 1")
 
 
 if __name__ == "__main__":
