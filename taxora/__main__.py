@@ -345,11 +345,20 @@ def main(argv=None):
                 print(json.dumps(credit(**data), indent=2))
             return 0
         if args.form4797 is not None:
-            from .form4797 import form4797
+            from .form4797 import form4797, form4797_part3, form4797_part4
             data = _json_file(args.form4797)
             if not isinstance(data, dict):
                 raise ValueError("Form 4797 input must be a JSON object.")
-            print(json.dumps(form4797(**data), indent=2))
+            mode = data.pop("mode", "part1-2")
+            if mode == "part1-2":
+                result = form4797(**data)
+            elif mode == "part3":
+                result = form4797_part3(data["properties"])
+            elif mode == "part4":
+                result = form4797_part4(**data)
+            else:
+                raise ValueError("Form 4797 mode must be part1-2, part3 or part4.")
+            print(json.dumps(result, indent=2))
             return 0
         if args.form4562 is not None:
             from .form4562_listed_property import part_v_totals, vehicle_mileage

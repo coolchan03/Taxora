@@ -137,6 +137,17 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["lines"]["17"], "0.00")
 
+    def test_form4797_action_prints_part_three_recap(self):
+        payload = {"mode": "part3", "properties": [{"section": "1245", "proceeds": "12000",
+                   "basis": "10000", "depreciation": "4000"}]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form4797", "synthetic-sale-part3.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["lines"]["32"], "2000.00")
+
     def test_form4562_action_prints_part_v_totals(self):
         payload = {"rows": [{"pct": "80", "h": "1000.00", "i": "500.00"}]}
         output = io.StringIO()
