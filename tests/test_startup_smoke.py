@@ -54,6 +54,10 @@ class DesktopEntryImportTests(unittest.TestCase):
         source = (REPO / "taxora" / "ui" / "app.py").read_text(encoding="utf-8")
         self.assertIn("Reviewed calculation available; filing and official package assembly are blocked.", source)
 
+    def test_main_app_exposes_the_reviewed_hoa_screen_action(self):
+        from taxora.ui.app import TaxoraApp
+        self.assertTrue(callable(getattr(TaxoraApp, "_open_hoa_screen", None)))
+
     def test_launcher_runs_the_same_entry_module(self):
         text = (REPO / "Launch_Taxora.cmd").read_text(encoding="ascii", errors="replace")
         match = re.search(r"python\s+-B\s+-m\s+(\S+)", text)

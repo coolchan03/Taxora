@@ -644,6 +644,26 @@ class TaxoraApp:
             return
         self._workpaper_viewer = WorkpaperViewer(self.root)
 
+    def _open_hoa_screen(self):
+        """Open the reviewed Form 1120-H income-classification screen."""
+        context = self.session.context
+        if context is None or context.form != "1120-H":
+            self._show_detail("HOA review unavailable", "Open a Form 1120-H return first.")
+            return
+        from .hoa_screen import HoaScreen
+        existing = getattr(self, "_hoa_screen_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            return
+        window = tk.Toplevel(self.root)
+        window.title(f"Form 1120-H review — {context.tax_year}")
+        window.geometry("920x720")
+        window.minsize(760, 560)
+        HoaScreen(window, mode=self.theme_name.get(), accent=self.accent_name.get()).pack(
+            fill="both", expand=True)
+        self._hoa_screen_window = window
+
     def preview_current(self):
         """Show the current worksheet as a validated draft text preview."""
         try:
@@ -794,6 +814,10 @@ class TaxoraApp:
             button.grid(row=0, column=column, padx=(0, 5))
             button.state(["disabled"])
             self.context_buttons[label] = button
+        self.hoa_review_button = ttk.Button(self.context_actions, text="HOA review",
+                                            command=self._open_hoa_screen)
+        self.hoa_review_button.grid(row=0, column=len(commands), padx=(0, 5))
+        self.hoa_review_button.state(["disabled"])
         self.identity_review_button = ttk.Button(self.context_actions,
                                                  text="Review copied identity",
                                                  command=self.review_identity)
@@ -1268,6 +1292,8 @@ class TaxoraApp:
         for label, button in self.context_buttons.items():
             allowed = has_return if label in ("Transfer identity", "History") else True
             button.state(["!disabled"] if allowed else ["disabled"])
+        self.hoa_review_button.state(["!disabled"] if has_return and self.session.context.form == "1120-H"
+                                     else ["disabled"])
         self.save_button.state(["!disabled"] if has_return else ["disabled"])
         if (has_return and self.session.context.tax_year in (2024, 2025)
                 and self.session.context.form == "1120-H"):
