@@ -2,6 +2,7 @@ import copy
 import unittest
 
 from taxora.copies import build_copies, COPIES
+from taxora.diagnostics import DiagnosticError
 
 
 def _model():
@@ -57,13 +58,14 @@ class BuildCopiesTests(unittest.TestCase):
     def test_unknown_page_kind_fails_closed(self):
         model = _model()
         model["pages"].append({"id": "odd", "kind": "mystery", "title": "?", "body": "?"})
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             build_copies(model)
+        self.assertEqual(ctx.exception.diagnostic.form, "Return Package")
 
     def test_unknown_attachment_audience_fails_closed(self):
         model = _model()
         model["attachments"].append({"id": "odd", "title": "?", "audience": ["public"]})
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             build_copies(model)
 
     def test_input_model_is_not_mutated(self):
@@ -86,17 +88,17 @@ class BuildCopiesTests(unittest.TestCase):
         for field in ("pages", "attachments"):
             model = _model()
             model[field][0]["sequence"] = -1
-            with self.subTest(field=field), self.assertRaises(ValueError):
+            with self.subTest(field=field), self.assertRaises(DiagnosticError):
                 build_copies(model)
 
     def test_duplicate_or_missing_ids_fail_closed(self):
         model = _model()
         model["pages"].append({"id": "f1040", "kind": "return"})
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             build_copies(model)
         model = _model()
         del model["attachments"][0]["id"]
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             build_copies(model)
 
 
