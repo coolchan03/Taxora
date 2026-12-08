@@ -23,6 +23,7 @@ F1040_2025_SHA256 = "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b
 F990EZ_2025_SHA256 = "290b3f9018ae12837b0ffdc32a8cb7beca78917caffdaf313c85d17d4e73a27c"
 F1041_2025_SHA256 = "95540fbd b580102735b89866554bb0b556d37f3e6c8781c677c8398db7908c10".replace(" ", "")
 F1120S_2025_SHA256 = "c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d"
+F1065_2025_SHA256 = "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f"
 
 F1041_2025_LINE_FIELDS = {
     **{str(line): f"topmostSubform[0].Page1[0].f1_{field}[0]"
@@ -50,6 +51,20 @@ F1120S_2025_LINE_FIELDS = {
         ("23b", 42), ("23c", 43), ("24a", 44), ("24b", 45), ("24c", 46),
         ("24d", 47), ("24z", 48), ("25", 49), ("26", 50), ("27", 51),
         ("28a", 52), ("28b", 53),
+    )
+}
+
+F1065_2025_LINE_FIELDS = {
+    line: f"topmostSubform[0].Page1[0].f1_{field}[0]"
+    for line, field in (
+        ("1a", 19), ("1b", 20), ("1c", 21), ("2", 22), ("3", 23),
+        ("4", 24), ("5", 25), ("6", 26), ("7", 27), ("8", 28),
+        ("9", 29), ("10", 30), ("11", 31), ("12", 32), ("13", 33),
+        ("14", 34), ("15", 35), ("16a", 36), ("16b", 37), ("16c", 38),
+        ("17", 39), ("18", 40), ("19", 41), ("20", 42), ("21", 43),
+        ("22", 44), ("23", 45), ("24", 46), ("25", 47), ("26", 48),
+        ("27", 49), ("28", 50), ("29", 51), ("30", 52), ("31", 53),
+        ("32a", 54),
     )
 }
 
@@ -364,6 +379,14 @@ FORM_SOURCES = {
         "verified": True,
         "fields": tuple(F1120S_2025_LINE_FIELDS.values()),
         "line_fields": F1120S_2025_LINE_FIELDS,
+    },
+    ("1065", 2025): {
+        "form": "Form 1065 (2025) U.S. Return of Partnership Income",
+        "source_file": "https://www.irs.gov/pub/irs-pdf/f1065.pdf",
+        "sha256": F1065_2025_SHA256,
+        "verified": True,
+        "fields": tuple(F1065_2025_LINE_FIELDS.values()),
+        "line_fields": F1065_2025_LINE_FIELDS,
     },
 }
 
