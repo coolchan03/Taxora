@@ -17,7 +17,7 @@ Official page layout is not reproduced; this is a readable review copy.
 """
 from taxora import (form1040_print, form5329_print, form8949_print, form706_print,
                     form709_print, form990ez_print, form990n_print, hoa_print, form1041_print,
-                    form1040nr_print, form1120s_print_page1, form1120_chain_print,
+                    form1040nr_print, form1120s_print_page1, form1120s_print, form1120_chain_print,
                     form1065_chain_print)
 from taxora.diagnostics import DiagnosticError, make
 
