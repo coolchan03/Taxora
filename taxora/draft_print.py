@@ -116,7 +116,6 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
                                      tax_year=2025,
                                      entity_name=values.get("entity_name", "Review worksheet"),
                                      ein=values.get("ein", "Not supplied"),
-                                     fileable=False,
                                      checkboxes=values.get("checkboxes"),
                                      attachments=values.get("attachments")).splitlines()[1:])
         else:
