@@ -80,10 +80,11 @@ class Form1065ChainTests(unittest.TestCase):
         r = compute(**dict(BASE, guaranteed_payments="0.00"))
         self.assertEqual(r["22"], Decimal("93000.00"))
 
-    def test_energy_efficient_deduction_refused_when_nonzero(self):
-        with self.assertRaisesRegex(DiagnosticError, "(?i)line 20") as cm:
-            compute(**dict(BASE, energy_efficient_20="250.00"))
-        self.assertEqual(cm.exception.diagnostic.line, "20")
+    def test_energy_efficient_deduction_is_included_as_reviewed_line_20_amount(self):
+        result = compute(**dict(BASE, energy_efficient_20="250.00"))
+        self.assertEqual(result["20"], Decimal("250.00"))
+        self.assertEqual(result["22"], Decimal("93250.00"))
+        self.assertEqual(result["23"], Decimal("207750.00"))
 
     def test_k2_k3_refused(self):
         with self.assertRaisesRegex(DiagnosticError, "(?i)K-2") as cm:

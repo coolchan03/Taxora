@@ -15,7 +15,8 @@ Printed 2025 captions (references/federal/irs/2025/f1065--2025.pdf, page 1):
 Scope and refusals (no guessing):
 - Line 10 guaranteed payments: accepted as an explicit reviewed deduction input; partner-level
   allocation and Schedule K/K-1 reporting remain outside this page-1 chain.
-- Line 20 Form 7205 deduction: refused when nonzero (not built).
+- Line 20 Form 7205 deduction: accepted as an explicit reviewed page-1 amount; Form 7205
+  underlying eligibility and computation remain outside this chain.
 - K-2/K-3 required (flag): refused (Schedules K-2/K-3 not built).
 - Negative 1a, 1b, 2, 9, 11-21, 16a, 16b are refused; lines 4-7 may be losses.
 - Line 1b cannot exceed 1a; line 16b cannot exceed 16a.
@@ -89,10 +90,6 @@ def compute(*, k2_k3_required=False, **amounts) -> dict:
                  f"Missing Form 1065 input: {REQUIRED_INPUTS[missing[0]]}.",
                  "Enter a reviewed amount for every required Form 1065 line.")
     v = {k: _req(k, amounts[k]) for k in REQUIRED_INPUTS}
-
-    if v["energy_efficient_20"] != ZERO:
-        _refused("20", "Form 7205 energy-efficient deduction is not built; line 20 is refused.",
-                 "Complete Form 7205 and review its deduction before entering line 20.")
 
     for k in ("gross_receipts", "returns_allowances", "cost_of_goods_sold", "salaries", "repairs",
               "bad_debts", "rent", "taxes_licenses", "interest", "depreciation_16a",
