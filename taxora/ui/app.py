@@ -509,7 +509,7 @@ class TaxoraApp:
         self.workspace_panes.grid(row=2, column=0, sticky="nsew", padx=12, pady=(10, 0))
         self.navigation = ttk.Frame(self.workspace_panes, width=228)
         self.navigation.columnconfigure(0, weight=1)
-        self.navigation.rowconfigure(2, weight=1)
+        self.navigation.rowconfigure(3, weight=1)
         self.workspace_panes.add(self.navigation, weight=0)
         nav_heading = ttk.Frame(self.navigation)
         nav_heading.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
@@ -521,10 +521,10 @@ class TaxoraApp:
         sort_choice = ttk.Combobox(nav_heading, textvariable=self.client_sort_text,
                                    values=tuple(_CLIENT_SORT_COLUMNS), width=13,
                                    state="readonly")
-        sort_choice.grid(row=0, column=2, padx=(4, 0))
+        sort_choice.grid(row=1, column=0, sticky="ew", padx=(0, 4))
         sort_choice.bind("<<ComboboxSelected>>", lambda _event: self._render_clients())
         ttk.Button(nav_heading, text="Reverse", command=self._reverse_client_sort).grid(
-            row=0, column=3, padx=(4, 0))
+            row=1, column=1, sticky="ew")
         self.search_entry = ttk.Entry(self.navigation, textvariable=self.search_text)
         self.search_entry.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         self.search_text.trace_add("write", lambda *_: self._render_clients())
