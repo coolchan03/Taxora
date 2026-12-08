@@ -60,6 +60,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 8960 net-investment-income tax.")
     actions.add_argument("--schedules23", type=Path, metavar="INPUT_JSON",
         help="Calculate reviewed Schedule 2 and Schedule 3 line totals.")
+    actions.add_argument("--form8995a", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 8995-A QBI deduction.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -372,6 +374,13 @@ def main(argv=None):
                 raise ValueError("Schedules 2/3 input requires both schedule2 and schedule3.")
             print(json.dumps({"schedule2": schedule2(data["schedule2"], data.get("form5329")),
                               "schedule3": schedule3(data["schedule3"])}, indent=2))
+            return 0
+        if args.form8995a is not None:
+            from .form8995a import form8995a
+            data = _json_file(args.form8995a)
+            if not isinstance(data, dict):
+                raise ValueError("Form 8995-A input must be a JSON object.")
+            print(json.dumps(form8995a(**data), indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import

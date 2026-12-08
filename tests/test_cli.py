@@ -218,6 +218,20 @@ class CommandLineTests(unittest.TestCase):
         result = json.loads(output.getvalue())
         self.assertEqual(result["schedule2"]["21"], "25.00")
         self.assertEqual(result["schedule3"]["8"], "50.00")
+
+    def test_form8995a_action_prints_qbi_lines(self):
+        payload = {"trades": [{"name": "Trade A", "qbi": "100000.00", "w2": "0.00",
+                                "ubia": "0.00", "sstb": False, "patron": "0.00"}],
+                   "taxable_income": "150000.00", "filing_status": "single",
+                   "reit_ptp": "0.00", "reit_ptp_carryforward": "0.00",
+                   "net_capital_gain_and_qualified_dividends": "0.00", "dpad": "0.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form8995a", "synthetic-qbi.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["lines"]["39"], "20000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
