@@ -577,6 +577,20 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("DRAFT - NOT FOR FILING", output.getvalue())
         self.assertIn("5,000.00", output.getvalue())
 
+    def test_form1120s_print_action_can_append_schedule_k1(self):
+        payload = {"lines": {key: "0.00" for key in ("1c", "3", "6", "21", "22", "23c", "24z", "25", "26", "27")}, "entity_name": "Synthetic S Corp",
+                   "ein": "00-0000000", "k1": {"shareholder": "Synthetic Holder",
+                   "lines": {"1": "5000.00"}}}
+        payload["lines"]["22"] = "5000.00"
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1120s-print", "synthetic-1120s-print-with-k1.json"])
+        self.assertEqual(code, 0)
+        self.assertIn("Schedule K-1 (Form 1120-S)", output.getvalue())
+        self.assertIn("5000.00", output.getvalue())
+
     def test_form1065_print_action_renders_draft_page_one(self):
         keys = ("1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                 "14", "15", "16c", "17", "18", "19", "20", "21", "22", "23")

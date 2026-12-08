@@ -745,11 +745,21 @@ def main(argv=None):
         if args.form1120s_print is not None:
             from decimal import Decimal
             from .form1120s_print_page1 import render
+            from .form1120s_print import render_k1
             data = _json_file(args.form1120s_print)
-            if not isinstance(data, dict) or set(data) - {"lines", "entity_name", "ein", "fileable"} or not all(k in data for k in ("lines", "entity_name", "ein")):
+            if not isinstance(data, dict) or set(data) - {"lines", "k1", "entity_name", "ein", "fileable"} or not all(k in data for k in ("lines", "entity_name", "ein")):
                 raise ValueError("Form 1120-S print input must contain lines, entity_name and ein.")
             lines = {key: Decimal(str(value)) if value is not None else None for key, value in data["lines"].items()}
-            print(render(lines, entity_name=data["entity_name"], ein=data["ein"], fileable=data.get("fileable", False)), end="")
+            text = render(lines, entity_name=data["entity_name"], ein=data["ein"], fileable=data.get("fileable", False))
+            if "k1" in data:
+                k1 = data["k1"]
+                if not isinstance(k1, dict) or set(k1) - {"shareholder", "lines", "attachments", "checkboxes"} or not all(k in k1 for k in ("shareholder", "lines")):
+                    raise ValueError("Form 1120-S K-1 print input must contain shareholder and lines.")
+                k1_lines = dict(k1["lines"])
+                text += render_k1(k1_lines, shareholder=k1["shareholder"], tax_year=2025,
+                                  entity_name=data["entity_name"], ein=data["ein"],
+                                  attachments=k1.get("attachments"), checkboxes=k1.get("checkboxes"))
+            print(text, end="")
             return 0
         if args.form1065_print is not None:
             from decimal import Decimal
