@@ -11,9 +11,14 @@ Review-only.
 from decimal import Decimal
 from taxora.money import money, amount
 from taxora.form5329 import schedule2_line8
+from taxora.diagnostics import DiagnosticError, make
 
-class ScheduleError(ValueError):
-    pass
+class ScheduleError(DiagnosticError):
+    """Backward-compatible structured refusal for Schedule 2/3 inputs."""
+
+
+def _refused(line, message, fix):
+    raise ScheduleError(make("blocker", "Schedules 2 and 3", line, message, fix))
 
 S2_LEAVES = ("1a", "1b", "1c", "1d", "1e", "1f", "1y", "2", "4", "5", "6", "8", "9", "10",
              "11", "12", "13", "14", "15", "16", "17a", "17b", "17c", "17d", "17e", "17f",
@@ -28,10 +33,13 @@ def _values(lines, allowed):
     out = {}
     for key, raw in lines.items():
         if key not in allowed:
-            raise ScheduleError(f"Unknown schedule line {key}.")
-        value = money(raw)
+            _refused(key, f"Unknown schedule line {key}.", "Use a printed Schedule 2 or 3 line.")
+        try:
+            value = money(raw)
+        except ValueError as exc:
+            _refused(key, f"Invalid amount for schedule line {key}: {exc}", "Enter a valid reviewed dollar amount.")
         if value < 0:
-            raise ScheduleError(f"Line {key} cannot be negative.")
+            _refused(key, f"Line {key} cannot be negative.", "Enter a zero or positive reviewed amount.")
         out[key] = value
     return out
 
@@ -54,7 +62,7 @@ def schedule2(lines, form5329=None):
     line 8 is computed from it and must not also be entered as a leaf."""
     if form5329 is not None:
         if "8" in lines:
-            raise ScheduleError("Schedule 2 line 8 comes from Form 5329; do not enter it here too.")
+            _refused("8", "Schedule 2 line 8 comes from Form 5329; do not enter it here too.", "Remove the duplicate line 8 input and supply it through Form 5329.")
         lines = {**lines, "8": schedule2_line8(form5329)}
     v = _values(lines, S2_LEAVES)
     s17 = ["17" + c for c in "abcdefghijklmnopqz"]
