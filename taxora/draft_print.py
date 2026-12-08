@@ -8,13 +8,18 @@ an attachment without a printed caption table is refused rather than printed wit
 Official page layout is not reproduced; this is a readable review copy.
 """
 from taxora import form1040_print, form5329_print, form8949_print
+from taxora.diagnostics import DiagnosticError, make
 
 BANNER = "DRAFT - NOT FOR FILING. Review copy built from printed line summaries; official layout not reproduced."
 ATTACHMENT_RENDERERS = {"Form 5329": form5329_print, "Form 8949": form8949_print}
 
 
-class DraftPrintError(ValueError):
+class DraftPrintError(DiagnosticError):
     pass
+
+
+def _refused(line, message, fix):
+    raise DraftPrintError(make("blocker", "Form 1040", line, message, fix))
 
 
 def _section(title, rows, width=78):
@@ -33,7 +38,8 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
     attachments = dict(attachments or {})
     for name in attachments:
         if name not in ATTACHMENT_RENDERERS:
-            raise DraftPrintError(f"{name!r} has no printed caption table in this draft.")
+            _refused("attachments", f"{name!r} has no printed caption table in this draft.",
+                     "Choose a supported attachment or add a verified caption table before printing.")
     out = [BANNER, ""]
     out.extend(_section("Form 1040 (2025)", [(r.line, r.caption, r.amount)
                                               for r in form1040_print.render_lines(form1040_values)]))

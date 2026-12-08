@@ -2,6 +2,7 @@
 import unittest
 
 from taxora.draft_print import render_draft, DraftPrintError
+from taxora.diagnostics import DiagnosticError
 
 
 class DraftPrint(unittest.TestCase):
@@ -22,6 +23,12 @@ class DraftPrint(unittest.TestCase):
     def test_attachment_without_captions_refused(self):
         with self.assertRaises(DraftPrintError):
             render_draft({"1z": "1.00"}, attachments={"Schedule 8812": {"5": "1.00"}})
+
+    def test_attachment_refusal_has_print_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            render_draft({}, attachments={"Schedule 8812": {}})
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1040")
+        self.assertEqual(ctx.exception.diagnostic.line, "attachments")
 
     def test_schedule_attachment_listed_from_printed_references(self):
         text = render_draft({"8": "10.00"})
