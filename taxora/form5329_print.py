@@ -13,6 +13,7 @@ This module prints values computed by taxora.form5329; it does not decide whethe
 is required or whether the tax is reported directly on Schedule 2. Review-only.
 """
 from taxora.money import money, amount
+from taxora.diagnostics import DiagnosticError, make
 
 TAX_YEAR = 2025
 SEQUENCE_NO = "29"
@@ -81,11 +82,11 @@ LINE_CAPTIONS = (
 )
 
 
-class UnknownLineError(ValueError):
+class UnknownLineError(DiagnosticError):
     pass
 
 
-class MissingAmountError(ValueError):
+class MissingAmountError(DiagnosticError):
     pass
 
 
@@ -100,6 +101,10 @@ class PrintLine(tuple):
     amount = property(lambda self: self[2])
 
 
+def _refused(error, line, message, fix):
+    raise error(make("blocker", "Form 5329", line, message, fix))
+
+
 def render_lines(values, captions=LINE_CAPTIONS):
     """Return PrintLine rows for the supplied lines, in printed order.
 
@@ -108,14 +113,16 @@ def render_lines(values, captions=LINE_CAPTIONS):
     table = dict(captions)
     for line in values:
         if line not in table:
-            raise UnknownLineError(f"Line {line!r} is not a printed Form 5329 line.")
+            _refused(UnknownLineError, line, f"Line {line!r} is not a printed Form 5329 line.",
+                     "Use a line from the verified 2025 Form 5329 caption table.")
     rows = []
     for line, _ in captions:
         if line not in values:
             continue
         raw = values[line]
         if raw is None:
-            raise MissingAmountError(f"Line {line} has no amount; refusing to print zero.")
+            _refused(MissingAmountError, line, f"Line {line} has no amount; refusing to print zero.",
+                     "Enter a reviewed amount explicitly, including zero when applicable.")
         rows.append(PrintLine(line, table[line], amount(money(raw))))
     return rows
 

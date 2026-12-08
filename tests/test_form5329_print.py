@@ -4,6 +4,7 @@ import unittest
 
 from taxora import form5329_print as p
 from taxora.form5329 import part1, part3, part9, schedule2_line8
+from taxora.diagnostics import DiagnosticError
 
 
 class CaptionTests(unittest.TestCase):
@@ -41,6 +42,12 @@ class RenderTests(unittest.TestCase):
     def test_unknown_line_refused(self):
         with self.assertRaises(p.UnknownLineError):
             p.render_lines({"56": "1.00"})
+
+    def test_print_refusal_has_form_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            p.render_lines({"56": "1.00"})
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 5329")
+        self.assertEqual(ctx.exception.diagnostic.line, "56")
 
     def test_none_amount_refused_not_printed_as_zero(self):
         with self.assertRaises(p.MissingAmountError):
