@@ -354,6 +354,18 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--social-security", "synthetic-social-security.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["taxable_benefits"], "9600.00")
+
+    def test_form1065_schedules_action_aggregates_supported_k1_boxes(self):
+        payload = {"mode": "schedule-k", "partners": [
+            {"1": "1000.00", "5": "20.00"}, {"1": "500.00", "5": "10.00"}]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1065-schedules", "synthetic-1065-schedules.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["1"], "1500.00")
+        self.assertEqual(json.loads(output.getvalue())["5"], "30.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
