@@ -3,7 +3,8 @@ summaries (taxora/form1040_print.py, taxora/form5329_print.py and
 taxora/form8949_print.py). Not for filing.
 
 Each page is printed in form order with the 2025 captions. Only supplied lines appear; nothing
-is filled in or zeroed. Attachments are Form 5329 and reviewed Form 8949 rows;
+is filled in or zeroed. Attachments include reviewed Form 5329, Form 8949, Form 706, Form 709,
+Form 990-EZ, and Form 1041 summaries;
 an attachment without a printed caption table is refused rather than printed with guessed text.
 Official page layout is not reproduced; this is a readable review copy.
 """
