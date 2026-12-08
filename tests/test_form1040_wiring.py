@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from taxora.form1040_wiring import chain_from_regular_tax, WiringError
 from taxora.form1040_chain import ChainError
+from taxora.diagnostics import DiagnosticError
 from taxora.individual_regular_tax import ordinary_tax
 from taxora.individual_payroll import cents, usd
 from test_individual_regular_tax import fixture, calc
@@ -57,6 +58,12 @@ class WiredChain(unittest.TestCase):
         reg["schema"] = "taxora/something-else/1"
         with self.assertRaises(WiringError):
             chain_from_regular_tax(regular=reg, income_lines=INCOME, other_lines=OTHER, schedule2=SCHED2_ZERO)
+
+    def test_wiring_refusal_has_form_diagnostic(self):
+        reg = copy.deepcopy(_regular()); reg["schema"] = "wrong"
+        with self.assertRaises(DiagnosticError) as ctx:
+            chain_from_regular_tax(regular=reg, income_lines=INCOME, other_lines=OTHER, schedule2=SCHED2_ZERO)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1040")
 
     def test_missing_digests_refused(self):
         reg = copy.deepcopy(_regular())
