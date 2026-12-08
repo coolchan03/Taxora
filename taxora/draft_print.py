@@ -117,7 +117,7 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
                                      entity_name=values.get("entity_name", "Review worksheet"),
                                      ein=values.get("ein", "Not supplied"),
                                      checkboxes=values.get("checkboxes"),
-                                     attachments=values.get("attachments")).splitlines()[1:])
+                                     attachments=values.get("attachments")).splitlines())
         else:
             rows = [(r.line, r.caption, r.amount) for r in mod.render_lines(values)]
             out.extend(_section(f"{name} (2025) - attached", rows))
