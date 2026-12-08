@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.form1040nr_print import render
+from taxora.diagnostics import DiagnosticError
 
 
 class Form1040NRPrintTests(unittest.TestCase):
@@ -19,8 +20,9 @@ class Form1040NRPrintTests(unittest.TestCase):
         self.assertIn("Effectively connected", text)
 
     def test_missing_line_is_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             render({}, fileable=True)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1040-NR")
 
 
 if __name__ == "__main__":
