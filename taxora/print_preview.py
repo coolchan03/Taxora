@@ -143,6 +143,9 @@ def render_preview(model: PrintModel, *, page_size: int = DEFAULT_PAGE_SIZE) -> 
 
 def write_to_scratch(pages: Sequence[str], scratch_dir: Path, *, name: str = "print") -> Path:
     """Write pages to scratch_dir/<name>.txt, separated by form feeds, and return the path."""
+    if not isinstance(name, str) or not name.strip() or name in {".", ".."} or any(c in name for c in "\\/:"):
+        _refused("filename", "Print scratch filename must be a simple name without path separators.",
+                 "Provide a safe filename such as form-1040-preview.")
     scratch_dir = Path(scratch_dir)
     scratch_dir.mkdir(parents=True, exist_ok=True)
     path = scratch_dir / f"{name}.txt"
