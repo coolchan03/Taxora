@@ -125,6 +125,11 @@ class EmploymentTaxTests(unittest.TestCase):
         self.assertEqual(ret(r,"schedule3.11"),"1860.00")
 
 class Guards(unittest.TestCase):
+    def test_workpaper_error_carries_structured_diagnostic(self):
+        error = WorkpaperError("Bad reviewed amount", line="W-2", fix="Correct the reviewed amount.")
+        self.assertEqual(error.diagnostic.form, "Reviewed workpaper")
+        self.assertEqual(error.diagnostic.line, "W-2")
+        self.assertEqual(error.diagnostic.fix, "Correct the reviewed amount.")
     def reject(self,d):
         with self.assertRaises(WorkpaperError):calc(d)
     def test_wrong_year(self):

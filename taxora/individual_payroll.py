@@ -1,6 +1,7 @@
 """2025 ordinary Form 1040 employment-tax workpaper; exact cents, review only."""
 import hashlib,json,re
 from collections import defaultdict
+from taxora.diagnostics import make
 
 VERSION="2025.US.1040.employment-tax.1"
 SS_BASE=17610000
@@ -20,7 +21,15 @@ FARM={"schedule_f_34","1065_k1_14a_farm"}
 NONFARM={"schedule_c_31","1065_k1_14a_nonfarm"}
 
 class WorkpaperError(ValueError):
-    """Controlled, non-sensitive invalid-input error."""
+    """Controlled invalid-input error with a structured navigation diagnostic."""
+
+    def __init__(self, message, *, line="input", fix=None):
+        if not isinstance(message, str) or not message.strip():
+            message = "Invalid reviewed workpaper input."
+        if fix is None:
+            fix = "Review the cited workpaper input and correct it before continuing."
+        self.diagnostic = make("blocker", "Reviewed workpaper", line, message, fix)
+        super().__init__(self.diagnostic.text())
 
 def shape(v,keys):
     if type(v) is not dict or set(v)!=set(keys):
