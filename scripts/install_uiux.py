@@ -47,6 +47,6 @@ def install(project, acquired):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", type=Path, required=True)
-    parser.add_argument("--acquired", type=Path, default=Path(r"P:\AI Projects\Taxora\.artifacts\upstream"))
+    parser.add_argument("--acquired", type=Path, default=Path(r"D:\AI Projects\Taxora\.artifacts\upstream"))
     args = parser.parse_args()
     install(args.project, args.acquired)

@@ -10,7 +10,7 @@ from pathlib import Path
 
 MIN_YEAR = 2010
 MAX_YEAR = dt.datetime.now(dt.timezone.utc).year
-ROOT = Path(r"P:\AI Projects\Taxora\references")
+ROOT = Path(r"D:\AI Projects\Taxora\references")
 LOCK = threading.Lock()
 EXCEL_PAGE = "https://sites.google.com/view/incometaxspreadsheet/home/download"
 IRS_PAGE = "https://www.irs.gov/prior-year-forms-and-instructions"

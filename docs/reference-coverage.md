@@ -56,7 +56,7 @@ Agency registry: 51 jurisdiction rows; 51 with taxation links discovered. Missin
 
 ## Reproduce and resume
 
-Use Python 3.11+ on Windows. Output is restricted to P:. The default corpus is P:\AI Projects\Taxora\references. Resume verifies completed artifact checksums; different content at an existing filename receives a hash suffix.
+Use Python 3.11+ on Windows. Output is restricted to D:. The default corpus is D:\AI Projects\Taxora\references. Resume verifies completed artifact checksums; different content at an existing filename receives a hash suffix.
 
 ```text
 python -B scripts/acquire_references.py excel
