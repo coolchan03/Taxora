@@ -1,7 +1,7 @@
 """Review-only dispatcher for the 2025 individual workpapers."""
-from .individual_payroll import calculate as payroll, WorkpaperError
+from .individual_payroll import calculate_with_diagnostics as payroll, WorkpaperError
 from .individual_deductions import calculate as deductions
-from .individual_settlement import calculate as settlement
+from .individual_settlement import calculate_with_diagnostics as settlement
 from .individual_schedule_a import calculate as schedule_a, calculate_with_deductions
 from .optional_sales_tax import calculate as sales, calculate_with_schedule_a
 from .individual_retirement import calculate as retirement
