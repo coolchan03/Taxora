@@ -180,7 +180,8 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw)
                          other_schedule_g_taxes=v["other_schedule_g_taxes"])
     return {"9": line9, "16": line16, "17": line17, "18": line18, "19": line19,
             "20": line20, "21": exemption, "22": line22, "23": line23,
-            "loss_see_instructions": loss, "24": tax["9"], "schedule_b": sb_lines}
+            "loss_see_instructions": loss, "24": tax["9"], "schedule_b": sb_lines,
+            "schedule_g": tax}
 
 
 def schedule_b_for(sb_kwargs, line17):

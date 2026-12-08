@@ -181,6 +181,10 @@ class ScheduleGTaxTests(unittest.TestCase):
         self.assertEqual(result["1a"], Decimal("759.00"))
         self.assertEqual(result["9"], Decimal("784.00"))
 
+    def test_page_one_result_retains_schedule_g_tax_lines(self):
+        result = page1(interest="1000.00", other_schedule_g_taxes="25.00")
+        self.assertEqual(result["schedule_g"], {"1a": Decimal("90.00"), "9": Decimal("115.00")})
+
     def test_qualified_dividends_cannot_exceed_ordinary_dividends(self):
         with self.assertRaises(ValueError):
             page1(ordinary_dividends="100.00", qualified_dividends_estate="150.00")

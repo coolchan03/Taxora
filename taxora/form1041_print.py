@@ -34,6 +34,10 @@ SCHEDULE_B_CAPTIONS = {
     "14": "Tentative distribution deduction",
     "15": "Income distribution deduction",
 }
+SCHEDULE_G_CAPTIONS = {
+    "1a": "Tax",
+    "9": "Total tax",
+}
 
 
 def _amount(line, value):
@@ -66,4 +70,12 @@ def render(result, *, entity_type, fileable=False):
         out += ["", "Schedule B - Income Distribution Deduction"]
         for line, caption in SCHEDULE_B_CAPTIONS.items():
             out.append(f"  Line {line:>2}  {caption:<42} {_amount('Schedule B ' + line, schedule[line]):>16}")
+    schedule_g = result.get("schedule_g")
+    if schedule_g is not None:
+        if not isinstance(schedule_g, dict) or any(key not in schedule_g for key in SCHEDULE_G_CAPTIONS):
+            _refused("Schedule G", "Reviewed Form 1041 result has an incomplete Schedule G.",
+                     "Recalculate Schedule G before printing the Form 1041 draft.")
+        out += ["", "Schedule G - Tax Computation"]
+        for line, caption in SCHEDULE_G_CAPTIONS.items():
+            out.append(f"  Line {line:>2}  {caption:<42} {_amount('Schedule G ' + line, schedule_g[line]):>16}")
     return "\n".join(out) + "\n"

@@ -25,6 +25,15 @@ class Form1041PrintTests(unittest.TestCase):
         self.assertEqual(ctx.exception.diagnostic.form, "Form 1041")
         self.assertEqual(ctx.exception.diagnostic.line, "page 1")
 
+    def test_render_prints_schedule_g_tax_lines_when_reviewed(self):
+        result = {"9": Decimal("1000.00"), "16": Decimal("100.00"), "17": Decimal("900.00"),
+                  "18": Decimal("0.00"), "19": Decimal("0.00"), "20": Decimal("0.00"),
+                  "21": Decimal("100.00"), "22": Decimal("100.00"), "23": Decimal("800.00"),
+                  "24": Decimal("80.00"), "schedule_g": {"1a": Decimal("80.00"), "9": Decimal("80.00")}}
+        text = p.render(result, entity_type="other_trust")
+        self.assertIn("Schedule G - Tax Computation", text)
+        self.assertIn("Total tax", text)
+
 
 if __name__ == "__main__":
     unittest.main()
