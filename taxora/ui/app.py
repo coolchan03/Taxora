@@ -2063,3 +2063,10 @@ def launch(workspace: Path, demo: bool = False, *, store_opener=ClientStore,
     TaxoraApp(root, Path(workspace), demo=demo, store_opener=store_opener,
               store_creator=store_creator)
     root.mainloop()
+
+
+def launch_encrypted(workspace: Path, password: str, demo: bool = False):
+    """Launch the desktop app with password-encrypted client files."""
+    from ..encrypted_storage import password_store_provider
+    opener, creator = password_store_provider(password)
+    return launch(workspace, demo=demo, store_opener=opener, store_creator=creator)

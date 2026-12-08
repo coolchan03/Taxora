@@ -40,6 +40,7 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertIn("store_creator", inspect.signature(ui.TaxoraApp).parameters)
         self.assertIn("store_opener", inspect.signature(ui.launch).parameters)
         self.assertIn("store_creator", inspect.signature(ui.launch).parameters)
+        self.assertTrue(callable(getattr(ui, "launch_encrypted", None)))
 
     def test_desktop_coverage_marks_reviewed_calculation_forms(self):
         from taxora.ui.app import _APP_CALCULATION_FORMS

@@ -1,4 +1,4 @@
 """Tk user interfaces. Headless view models live in taxora/*.py; these modules only render them."""
-from .app import TaxoraApp, launch
+from .app import TaxoraApp, launch, launch_encrypted
 
-__all__ = ["TaxoraApp", "launch"]
+__all__ = ["TaxoraApp", "launch", "launch_encrypted"]
