@@ -419,6 +419,16 @@ class ClientStoreTests(unittest.TestCase):
         with self.assertRaises(storage.InvalidStoreError):
             storage.ClientStore(textfile)
 
+    def test_version_one_store_gets_additive_audit_migration(self):
+        self.store.close()
+        with closing(sqlite3.connect(self.path)) as raw, raw:
+            raw.execute("DROP TABLE audit_history")
+            raw.execute("PRAGMA user_version=1")
+        with storage.ClientStore(self.path) as migrated:
+            self.assertEqual(migrated.audit_history(), [])
+            migrated.append_audit("alice", "migrate", "audit table added")
+            self.assertEqual(len(migrated.audit_history()), 1)
+
     def test_tampered_snapshot_or_missing_history_is_rejected(self):
         self.store.save_draft(2024, {"amount": "1.00"}, expected_revision=0)
         self.store.close()

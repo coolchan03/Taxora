@@ -272,6 +272,7 @@ class ClientStore:
             raise FileNotFoundError(self.path)
         try:
             self._db = _connection(self.path)
+            self._migrate()
             with self._transaction(write=False):
                 self._validate()
             _configure(self._db)
@@ -328,6 +329,26 @@ class ClientStore:
         if self._db is None:
             raise StorageError("The client store is closed.")
         return self._db
+
+    def _migrate(self):
+        """Apply only the additive v1 -> v2 audit-table migration."""
+        db = self._ensure_open()
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version != 1:
+            return
+        objects = {row[0] for row in db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+        if objects != {"client", "drafts", "draft_history"}:
+            raise InvalidStoreError("Unsupported version-1 client schema.")
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            db.execute(_SCHEMA["audit_history"])
+            db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+            db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
 
     @contextmanager
     def _transaction(self, *, write=True):
