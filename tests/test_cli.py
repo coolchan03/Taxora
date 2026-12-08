@@ -67,6 +67,23 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--form1041", "synthetic-trust.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["24"], "0.00")
+
+    def test_form1065_action_prints_page_one_chain(self):
+        fields = {name: "0.00" for name in (
+            "gross_receipts", "returns_allowances", "cost_of_goods_sold",
+            "ordinary_income_other_partnerships", "net_farm_profit", "net_gain_4797",
+            "other_income", "salaries", "guaranteed_payments", "repairs", "bad_debts",
+            "rent", "taxes_licenses", "interest", "depreciation_16a",
+            "depreciation_1125a_16b", "depletion", "retirement", "employee_benefits",
+            "energy_efficient_20", "other_deductions")}
+        fields.update(gross_receipts="100000.00", salaries="10000.00")
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(fields)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1065", "synthetic-partnership.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["23"], "90000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
