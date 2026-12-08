@@ -14,21 +14,27 @@ Review-only.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 ZERO = Decimal("0")
 
 
-class Form2441Part3Error(ValueError):
-    pass
+class Form2441Part3Error(DiagnosticError):
+    """Backward-compatible structured refusal for Form 2441 Part III inputs."""
+
+
+def _refused(line, message, fix):
+    raise Form2441Part3Error(make("blocker", "Form 2441", line, message, fix))
 
 
 def _amt(raw, label):
     try:
         v = money(raw)
     except ValueError as exc:
-        raise Form2441Part3Error(f"Form 2441 {label}: {exc}") from None
+        _refused(label, f"Form 2441 {label}: {exc}", "Enter a valid reviewed amount for this line.")
     if v < 0:
-        raise Form2441Part3Error(f"Form 2441 {label} cannot be negative.")
+        _refused(label, f"Form 2441 {label} cannot be negative.",
+                 "Enter a nonnegative reviewed amount for this line.")
     return v
 
 
@@ -48,16 +54,19 @@ def part3(*, benefits_12, carryover_13="0", forfeited_14="0", qualified_16, earn
     column_d_total_30: Part II column (d) total, excluding any benefits on line 28 (line 30).
     """
     if mfs:
-        raise Form2441Part3Error("Form 2441 Part III for married filing separately needs the instructions; not built.")
+        _refused("19", "Form 2441 Part III MFS rules need the instructions and are not built.",
+                 "Complete the MFS dependent-care-benefit rules before using Part III.")
     if type(qualifying_persons) is not int or qualifying_persons < 1:
-        raise Form2441Part3Error("Form 2441 needs at least one qualifying person.")
+        _refused("27", "Form 2441 needs at least one qualifying person.",
+                 "Enter at least one reviewed qualifying person.")
 
     l12 = _amt(benefits_12, "line 12")
     l13 = _amt(carryover_13, "line 13")
     l14 = _amt(forfeited_14, "line 14")
     l15 = l12 + l13 - l14
     if l15 < 0:
-        raise Form2441Part3Error("Form 2441 line 14 cannot exceed lines 12 and 13 combined.")
+        _refused("14", "Form 2441 line 14 cannot exceed lines 12 and 13 combined.",
+                 "Review forfeited benefits against benefits received and carryover amounts.")
     l16 = _amt(qualified_16, "line 16")
     l17 = min(l15, l16)
     l18 = _amt(earned_18, "line 18")
