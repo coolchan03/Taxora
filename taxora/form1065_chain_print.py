@@ -1,0 +1,44 @@
+"""Strict draft rendering bridge for the reviewed 2025 Form 1065 page 1 chain."""
+
+from .form1065_print import build_page_print, render_text
+
+
+LINE_ORDER = ("1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
+              "14", "15", "16c", "17", "18", "19", "20", "21", "22", "23")
+CAPTIONS = {
+    "1c": "Balance",
+    "2": "Cost of goods sold",
+    "3": "Gross profit",
+    "4": "Ordinary income (loss) from other partnerships, estates, and trusts",
+    "5": "Net farm profit (loss)",
+    "6": "Net gain (loss) from Form 4797, Part II, line 17",
+    "7": "Other income (loss)",
+    "8": "Total income",
+    "9": "Salaries and wages",
+    "10": "Guaranteed payments to partners",
+    "11": "Repairs and maintenance",
+    "12": "Bad debts",
+    "13": "Rent",
+    "14": "Taxes and licenses",
+    "15": "Interest",
+    "16c": "Depreciation",
+    "17": "Depletion",
+    "18": "Retirement plans",
+    "19": "Employee benefit programs",
+    "20": "Energy efficient commercial buildings deduction",
+    "21": "Other deductions",
+    "22": "Total deductions",
+    "23": "Ordinary business income (loss)",
+}
+
+
+def render_page1(lines, *, fileable=False):
+    if not isinstance(lines, dict) or set(lines) != set(LINE_ORDER):
+        raise ValueError("Form 1065 page 1 chain output must contain every printable line exactly once.")
+    normalized = {key: f"{value:.2f}" if value is not None else None
+                  for key, value in lines.items()}
+    model = build_page_print("Form 1065 page 1", LINE_ORDER, normalized, CAPTIONS)
+    text = render_text(model)
+    if not fileable:
+        text = "DRAFT - NOT FOR FILING. Reviewed Form 1065 page 1.\n" + text
+    return text
