@@ -67,6 +67,24 @@ class EncryptedStorageTests(unittest.TestCase):
             with self.assertRaises(EncryptedStorageError):
                 EncryptedClientStore.open_with_password(path, "wrong password")
 
+    def test_password_based_backup_and_restore_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = root / "client.taxora"
+            archive = root / "client.backup"
+            restored = root / "restored.taxora"
+            password = "correct horse battery staple"
+            with EncryptedClientStore.create_with_password(path, password,
+                                                           client_number="1", client_code="SYN",
+                                                           display_name="Synthetic", entity_type="1040") as store:
+                store.save_draft(2025, {"income": "300.00"}, expected_revision=0)
+                store.backup_encrypted_with_password(archive)
+            EncryptedClientStore.restore_encrypted_with_password(archive, restored, password)
+            with EncryptedClientStore.open_with_password(restored, password) as store:
+                self.assertEqual(store.get_draft(2025)["data"]["income"], "300.00")
+            with self.assertRaises(EncryptedStorageError):
+                EncryptedClientStore.restore_encrypted_with_password(archive, root / "wrong.taxora", "wrong password")
+
 
 if __name__ == "__main__":
     unittest.main()

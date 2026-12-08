@@ -367,6 +367,8 @@ Extended the adapter with encrypted backup and restore methods that use the exis
 
 Added password-based encrypted client containers using Scrypt with a per-file salt while retaining the raw 32-byte key API. Password containers preserve their format across reopen/save, reject wrong passwords, and are covered by round-trip tests.
 
+Extended password-only workflows through encrypted backup and restore APIs. Password backups carry the source KDF salt in an authenticated backup wrapper, and wrong-password failures are normalized at the encrypted-storage boundary.
+
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.
 
 Added the corresponding strict Form 1120 page-1 chain print bridge using the existing 2025 printed-caption model, with exact Decimal normalization and DRAFT/fileable output.

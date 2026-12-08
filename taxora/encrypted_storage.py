@@ -20,6 +20,7 @@ from .storage import ClientStore
 
 MAGIC = b"TXENC\x00\x01\n"
 PASSWORD_MAGIC = b"TXENP\x00\x01\n"
+PASSWORD_BACKUP_MAGIC = b"TXBKP\x00\x01\n"
 NONCE_BYTES = 12
 SALT_BYTES = 16
 KEY_BYTES = 32
@@ -191,6 +192,16 @@ class EncryptedClientStore:
         self._store._db.commit()
         return backup_archive.create_backup(self._plain, archive_path, self.key)
 
+    def backup_encrypted_with_password(self, archive_path):
+        """Create an encrypted backup using this password-backed container's key."""
+        if self._password is None:
+            raise EncryptedStorageError("store was not opened with a password")
+        with tempfile.TemporaryDirectory(prefix="taxora-enc-backup-") as folder:
+            raw_archive = Path(folder) / "backup.bin"
+            manifest = self.backup_encrypted(raw_archive)
+            Path(archive_path).write_bytes(PASSWORD_BACKUP_MAGIC + self._password_salt + raw_archive.read_bytes())
+        return manifest
+
     @classmethod
     def restore_encrypted(cls, archive_path, destination, key):
         """Restore an encrypted backup into a new encrypted client container."""
@@ -213,6 +224,31 @@ class EncryptedClientStore:
             temporary.unlink(missing_ok=True)
             destination.unlink(missing_ok=True)
             raise
+        return destination
+
+    @classmethod
+    def restore_encrypted_with_password(cls, archive_path, destination, password):
+        """Restore an encrypted backup into a password-backed client container."""
+        destination = Path(destination).expanduser().resolve()
+        if destination.exists():
+            raise FileExistsError(destination)
+        raw_archive = Path(archive_path).read_bytes()
+        header_len = len(PASSWORD_BACKUP_MAGIC) + SALT_BYTES
+        if len(raw_archive) <= header_len or not raw_archive.startswith(PASSWORD_BACKUP_MAGIC):
+            raise EncryptedStorageError("not a password-encrypted Taxora backup archive")
+        salt = raw_archive[len(PASSWORD_BACKUP_MAGIC):header_len]
+        key = _password_key(password, salt)
+        with tempfile.TemporaryDirectory(prefix="taxora-enc-restore-") as folder:
+            plain = Path(folder) / "client.taxora"
+            raw_backup = Path(folder) / "backup.bin"
+            raw_backup.write_bytes(raw_archive[header_len:])
+            try:
+                backup_archive.restore_backup(raw_backup, plain, key)
+            except backup_archive.BackupError as exc:
+                raise EncryptedStorageError("wrong password or encrypted backup was tampered with") from exc
+            payload = plain.read_bytes()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        _write_atomic(destination, _encrypt_password(payload, password, salt))
         return destination
 
     def __exit__(self, exc_type, exc, tb):
