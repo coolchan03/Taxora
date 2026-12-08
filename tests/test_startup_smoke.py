@@ -45,6 +45,7 @@ class DesktopEntryImportTests(unittest.TestCase):
 
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
+                                   _write_draft_package,
                                    _preview_is_current, _preview_model)
         from taxora.package_assembly import assemble_package
         specs, groups = _input_specs_for_context("1065", 2025, ("legacy",))
@@ -71,6 +72,12 @@ class DesktopEntryImportTests(unittest.TestCase):
         assembled = assemble_package(form="1120-H", tax_year=2025,
                                      model=package_model, fileable=False)
         self.assertEqual(assembled["schema"], "taxora/return-package/1")
+        with tempfile.TemporaryDirectory() as scratch:
+            exported = _write_draft_package(assembled, scratch, "1120-H", 2025)
+            self.assertTrue(exported.is_file())
+            self.assertIn('"fileable": false', exported.read_text(encoding="utf-8"))
+        with self.assertRaises(ValueError):
+            _write_draft_package({"fileable": True}, tempfile.gettempdir(), "1120-H", 2025)
         with self.assertRaises(ValueError):
             _draft_package_model({})
 

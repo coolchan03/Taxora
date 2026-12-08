@@ -93,6 +93,20 @@ def _draft_package_model(result):
     return {"pages": pages, "attachments": []}
 
 
+def _write_draft_package(package, scratch_dir, form, tax_year):
+    if not isinstance(package, dict) or package.get("fileable") is not False:
+        raise ValueError("Only a non-fileable draft package may be exported from the app.")
+    if not isinstance(form, str) or not form.strip() or type(tax_year) is not int:
+        raise ValueError("A form and integer tax year are required for package export.")
+    scratch_dir = Path(scratch_dir)
+    scratch_dir.mkdir(parents=True, exist_ok=True)
+    safe_form = "".join(char if char.isalnum() else "-" for char in form.strip()).strip("-")
+    path = scratch_dir / f"{tax_year}-{safe_form}-draft-package.json"
+    path.write_text(json.dumps(package, indent=2, sort_keys=True, default=str) + "\n",
+                    encoding="utf-8")
+    return path
+
+
 def _calculation_record(year, form, data):
     try:
         return calculate(year, form, data.get("inputs", {}),
@@ -424,8 +438,14 @@ class TaxoraApp:
         except (ValueError, TypeError) as exc:
             self._show_detail("Package unavailable", str(exc))
             return
+        try:
+            path = _write_draft_package(package, self.workspace / "scratch" / "packages",
+                                        context.form, context.tax_year)
+        except (ValueError, OSError) as exc:
+            self._show_detail("Package export unavailable", str(exc))
+            return
         self._show_detail("Draft package assembled",
-                          json.dumps(package, indent=2, default=str))
+                          f"Non-fileable package written to:\n{path}")
 
     def _build(self):
         self.root.columnconfigure(0, weight=1)
