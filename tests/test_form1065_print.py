@@ -7,6 +7,7 @@ from taxora.form1065_print import (
     build_page_print,
     render_text,
 )
+from taxora.diagnostics import DiagnosticError
 
 ORDER = ("1a", "1c", "2", "3")
 CAPTIONS = {

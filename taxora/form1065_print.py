@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence, Tuple
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 # Verified official field names are not yet available. Do not add entries without a source.
 FIELD_NAME_MAP: Mapping[Tuple[str, str], str] = {}
@@ -26,6 +27,14 @@ FIELD_NAME_MAP: Mapping[Tuple[str, str], str] = {}
 PAGE1_FORM = "Form 1065 page 1"
 K1_FORM = "Schedule K-1 (Form 1065)"
 MISSING = "MISSING"
+
+
+class Form1065PrintError(DiagnosticError):
+    """Structured refusal for incomplete or unsafe Form 1065 print models."""
+
+
+def _refused(form, line, message, fix):
+    raise Form1065PrintError(make("blocker", form, line, message, fix))
 
 
 @dataclass(frozen=True)
@@ -50,10 +59,10 @@ class PrintSet:
 
 def _clean_caption(form: str, line: str, captions: Mapping[str, str]) -> str:
     if line not in captions:
-        raise ValueError(f"{form}: missing printed caption for line {line}")
+        _refused(form, line, f"{form}: missing printed caption for line {line}", "Provide the verified printed caption before rendering this line.")
     caption = captions[line]
     if not isinstance(caption, str) or not caption.strip():
-        raise ValueError(f"{form}: missing printed caption for line {line}")
+        _refused(form, line, f"{form}: missing printed caption for line {line}", "Provide the verified printed caption before rendering this line.")
     return caption.strip()
 
 
@@ -61,7 +70,7 @@ def _clean_attachments(form: str, line: str, names: Sequence[str]) -> Tuple[str,
     cleaned = []
     for name in names:
         if not isinstance(name, str) or not name.strip():
-            raise ValueError(f"{form}: blank attachment name on line {line}")
+            _refused(form, line, f"{form}: blank attachment name on line {line}", "Provide a nonblank reviewed attachment name or remove the attachment entry.")
         cleaned.append(name.strip())
     return tuple(cleaned)
 
@@ -72,17 +81,23 @@ def _build(form: str, line_order: Sequence[str], values: Mapping[str, Optional[s
     order = tuple(line_order)
     unknown = [line for line in values if line not in order]
     if unknown:
-        raise ValueError(f"{form}: unknown line {unknown[0]}")
+        _refused(form, unknown[0], f"{form}: unknown line {unknown[0]}", "Use only lines in the verified printed line order.")
     unknown_att = [line for line in attachments if line not in order]
     if unknown_att:
-        raise ValueError(f"{form}: unknown line {unknown_att[0]} for attachment")
+        _refused(form, unknown_att[0], f"{form}: unknown line {unknown_att[0]} for attachment", "Attach documents only to verified printed lines.")
 
     rows = []
     set_attachments = []
     for line in order:
         caption = _clean_caption(form, line, captions)
         raw = values.get(line)
-        amount = None if raw is None else money(raw)
+        if raw is None:
+            amount = None
+        else:
+            try:
+                amount = money(raw)
+            except ValueError as exc:
+                _refused(form, line, f"{form}: invalid amount for line {line}: {exc}", "Enter a valid reviewed dollar amount with no more than two decimals.")
         line_att = _clean_attachments(form, line, attachments.get(line, ()))
         set_attachments.extend(line_att)
         rows.append(PrintRow(
