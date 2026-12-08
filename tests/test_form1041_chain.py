@@ -170,9 +170,10 @@ class ScheduleGTaxTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="10.00")
 
-    def test_other_schedule_g_taxes_refused_when_nonzero(self):
-        with self.assertRaises(ValueError):
-            schedule_g_tax(taxable_income="5000.00", other_schedule_g_taxes="25.00")
+    def test_other_schedule_g_taxes_are_added_to_line_9(self):
+        result = schedule_g_tax(taxable_income="5000.00", other_schedule_g_taxes="25.00")
+        self.assertEqual(result["1a"], Decimal("759.00"))
+        self.assertEqual(result["9"], Decimal("784.00"))
 
     def test_qualified_dividends_cannot_exceed_ordinary_dividends(self):
         with self.assertRaises(ValueError):

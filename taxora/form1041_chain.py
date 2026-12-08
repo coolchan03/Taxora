@@ -14,7 +14,8 @@ Refused (raise ValueError), never estimated:
   - entity types whose exemption/tax rules are not built here (ESBT, grantor, pooled income fund, other)
   - tax when capital gain (line 4) or qualified dividends (line 2b(2)) are present: Schedule D Tax
     Worksheet / Qualified Dividends Tax Worksheet not implemented
-  - other Schedule G Part I taxes (lines 1b-8) when nonzero
+  - other Schedule G Part I taxes are accepted as an explicit reviewed aggregate for line 9;
+    subtype computation remains outside this chain.
 Exact Decimal money. Taxable income (line 23) cannot be less than the larger of inversion gain and
 excess inclusions; a negative line 22/23 result is reported as a loss (see instructions) with tax 0.
 Not included: NOL computation, Schedule D, Schedule I/J, AMT, credits, QBI computation (line 20 is an input).
@@ -124,9 +125,7 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
     if _amt("qualified dividends (line 2b(2))", qualified_dividends_estate) != 0:
         _refused("2b(2)", "Qualified dividends are present but the Qualified Dividends Tax Worksheet is not implemented.",
                  "Complete the Qualified Dividends Tax Worksheet before calculating Form 1041 tax.")
-    if _amt("other Schedule G taxes", other_schedule_g_taxes) != 0:
-        _refused("1b-8", "Other Schedule G Part I taxes are not implemented.",
-                 "Complete the applicable Schedule G tax computation before entering these taxes.")
+    other_tax = _amt("other Schedule G taxes", other_schedule_g_taxes)
     if ti <= 0:
         tax = ZERO
     else:
@@ -135,7 +134,7 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
                 tax = base + rate * (ti - excess_over)
                 break
     tax = tax.quantize(CENT, rounding=ROUND_HALF_UP)
-    return {"1a": tax, "9": tax}
+    return {"1a": tax, "9": tax + other_tax}
 
 
 def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw):
