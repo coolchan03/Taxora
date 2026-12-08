@@ -18,6 +18,17 @@ class Form990EZCliTests(unittest.TestCase):
             self.assertEqual(cli.main(["--form990ez", "review.json"]), 0)
         self.assertEqual(json.loads(out.getvalue())["total_revenue"], "100.00")
 
+    def test_form990ez_route_preserves_balance_sheet(self):
+        out = io.StringIO()
+        with patch.object(cli, "_json_file", return_value={
+            "tax_year": 2025, "revenue": REV, "expenses": EXP,
+            "beginning_net_assets": "0", "balance_sheet": {
+                "cash": "1000", "land_buildings_equipment": "0",
+                "other_assets": "0", "liabilities": "200", "net_assets": "800"}
+        }), redirect_stdout(out):
+            self.assertEqual(cli.main(["--form990ez", "review.json"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["balance_sheet"]["total_assets"], "1000.00")
+
     def test_form990ez_print_route(self):
         out = io.StringIO()
         result = {"total_revenue": "100.00", "total_expenses": "40.00",
