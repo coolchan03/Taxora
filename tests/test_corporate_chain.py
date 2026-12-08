@@ -10,6 +10,7 @@ from taxora.corporate_chain import SCHEMA, calculate
 from taxora.corporate_workpapers import SCHEMA as BOOK_SCHEMA
 from taxora.corporate_reconciliation import L_FIELDS, M_FIELDS
 from taxora.individual_payroll import digest, WorkpaperError
+from taxora.diagnostics import DiagnosticError
 from taxora._corporate_nodes.exchange import canonical_digest
 from test_corporate_nodes_limits import case, calculate as ordinary_calculate
 from test_corporate_nodes_settlement import record, add
@@ -61,6 +62,10 @@ def run(q): return calculate(q, digest(q))
 
 
 class CorporateChainTests(unittest.TestCase):
+    def test_chain_refusal_has_form_diagnostic(self):
+        q=fixture();q['tax_year']=2024
+        with self.assertRaises(DiagnosticError) as ctx:run(q)
+        self.assertEqual(ctx.exception.diagnostic.form,'Form 1120')
     def test_full_review_chain(self):
         r = run(fixture()); p = r['page1_line_candidates']
         self.assertEqual(p['28'],'38400.00');self.assertEqual(p['29a'],'36720.00');self.assertEqual(p['30'],'1680.00')

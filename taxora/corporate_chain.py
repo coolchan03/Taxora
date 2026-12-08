@@ -8,11 +8,22 @@ Neither caller-supplied calculated totals nor filing readiness are trusted.
 from ._corporate_nodes.common import InputError
 from ._corporate_nodes.corporate_return import SOURCES
 from ._corporate_nodes.corporate_settlement import prepare_ordinary_settlement
+from .diagnostics import DiagnosticError, make
+from .individual_payroll import WorkpaperError
 
 VERSION = '2025.US.1120.ordinary-return-chain.1'
 SCHEMA = 'taxora/reviewed-corporate-return-chain/1'
 ROOT = ('schema', 'tax_year', 'client_id', 'return_id', 'revision_id', 'records', 'trusted')
 KEYS = (*SOURCES, 'reconciliation', 'settlement')
+
+
+class CorporateChainError(DiagnosticError, WorkpaperError):
+    """Corporate chain refusal with legacy ValueError compatibility."""
+
+
+def _refused(line, message):
+    raise CorporateChainError(make("blocker", "Form 1120", line, message,
+                                   "Correct the reviewed corporate chain input and recalculate."))
 
 
 def calculate(request, expected_digest):
@@ -23,9 +34,9 @@ def calculate(request, expected_digest):
     shape(request, ROOT)
     q = request
     if (q['schema'] != SCHEMA or type(q['tax_year']) is not int or q['tax_year'] != 2025):
-        raise WorkpaperError('Unsupported exact corporate return chain scope.')
+        _refused('header', 'Unsupported exact corporate return chain scope.')
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError('Reviewed corporate return chain digest mismatch.')
+        _refused('header', 'Reviewed corporate return chain digest mismatch.')
     for key in ('client_id', 'return_id', 'revision_id'):
         ident(q[key])
     records, trusted = q['records'], q['trusted']
@@ -33,15 +44,15 @@ def calculate(request, expected_digest):
     current = records['current']; book = records['reconciliation']; settlement = records['settlement']
     try:
         if any(type(v) is not dict for v in (current, book, settlement)):
-            raise WorkpaperError('Explicit reviewed corporate source records required.')
+            _refused('source records', 'Explicit reviewed corporate source records required.')
         if any(v.get('client_id') != q['client_id'] for v in (current, book, settlement)):
-            raise WorkpaperError('Corporate source client mismatch.')
+            _refused('client identity', 'Corporate source client mismatch.')
         if (current.get('source_revision_id') != q['revision_id']
                 or book.get('revision_id') != q['revision_id']
                 or settlement.get('source_revision_id') != q['revision_id']):
-            raise WorkpaperError('Corporate source revision mismatch.')
+            _refused('revision', 'Corporate source revision mismatch.')
         if any(v.get('return_id') != q['return_id'] for v in (book, settlement)):
-            raise WorkpaperError('Corporate source return mismatch.')
+            _refused('return identity', 'Corporate source return mismatch.')
         # Calculate both sides independently. An old, independently reviewed
         # line 28 control is never overwritten to manufacture reconciliation.
         chain = prepare_ordinary_settlement({k:records[k] for k in SOURCES},
@@ -49,13 +60,13 @@ def calculate(request, expected_digest):
         reconciliation = detailed_reconciliation(book, trusted['reconciliation'])
         page = chain['page1_line_candidates']
         if cents(book['return_line_28']['amount'], signed=True) != cents(page['28'], signed=True):
-            raise WorkpaperError('Independent Schedule M-1 control differs from calculated Form 1120 line 28.')
+            _refused('Schedule M-1 / line 28', 'Independent Schedule M-1 control differs from calculated Form 1120 line 28.')
     except InputError as exc:
         # The recovered node exceptions may include field names from an
         # untrusted record. Keep this app boundary error non-sensitive.
-        raise WorkpaperError('Corporate tax or settlement record is unsupported or inconsistent.') from exc
+        _refused('corporate records', 'Corporate tax or settlement record is unsupported or inconsistent.')
     except (KeyError, TypeError, AttributeError, IndexError):
-        raise WorkpaperError('Malformed corporate return source record.') from None
+        _refused('source records', 'Malformed corporate return source record.')
     paid = chain['settlement']; ordinary = chain['ordinary']
     supports = list(dict.fromkeys(chain['required_support_candidates'] +
         ['Schedule L line '+k+' statement' for k in reconciliation['required_l_statements']] +
