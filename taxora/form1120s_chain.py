@@ -27,8 +27,17 @@ Every input is required. Blank or non-exact money is refused. No value is inferr
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 ZERO = Decimal("0.00")
+
+
+class Form1120SDiagnosticError(DiagnosticError):
+    """Backward-compatible structured refusal for unsupported Form 1120-S tax inputs."""
+
+
+def _refused(line, message, fix):
+    raise Form1120SDiagnosticError(make("blocker", "Form 1120-S", line, message, fix))
 
 INCOME_FIELDS = (
     ("gross_receipts", "line 1a gross receipts or sales"),
@@ -82,7 +91,8 @@ def compute(*, estimated_penalty, **amounts) -> dict:
     for name, label in REFUSED_TAX_FIELDS:
         raw = _req(label, amounts.get(name))
         if raw != ZERO:
-            raise ValueError(f"Form 1120-S {label} is not built; refused.")
+            _refused(label.split()[1], f"Form 1120-S {label} is not built; refused.",
+                     "Complete the related Form 1120-S tax workpaper before entering this amount.")
     penalty = _req("line 25 estimated tax penalty", estimated_penalty)
 
     l1c = values["gross_receipts"] - values["returns_allowances"]
