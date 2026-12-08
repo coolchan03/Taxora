@@ -290,6 +290,32 @@ def form1041_sections():
                          line_entry_sections("Form 1041", rows)[0].fields),)
 
 
+def form1040nr_sections():
+    """Adapt the reviewed 2025 Form 1040-NR income and ECI split inputs."""
+    from .form1040nr_chain import ECI_FIELDS, WAGE_FIELDS
+    wage_lines = dict(zip(WAGE_FIELDS, ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h")))
+    eci_lines = dict(zip(ECI_FIELDS, ("2b", "3b", "4b", "5b", "7a", "8")))
+    rows = []
+    for name, line in wage_lines.items():
+        rows.append((name, f"line {line} {name.replace('_', ' ')}"))
+    rows.extend((name, f"line {line} {name.replace('_', ' ')}", name == "capital_gain")
+                for name, line in eci_lines.items())
+    rows.extend((f"{name}_eci", f"line {line} effectively connected portion of {name.replace('_', ' ')}",
+                 name == "capital_gain")
+                for name, line in eci_lines.items())
+    rows.extend((
+        ("qualified_dividends_3a", "line 3a qualified dividends"),
+        ("treaty_exempt_1k", "line 1k treaty-exempt income"),
+        ("reserved_line_6", "line 6 reserved"),
+        ("adjustments_line10", "line 10 adjustments to income"),
+        ("line_9", "line 9 effectively connected income"),
+        ("line_11a", "line 11a adjusted effectively connected income"),
+        ("line_11b", "line 11b taxable income"),
+    ))
+    return line_entry_sections("Form 1040-NR", tuple(rows),
+                               section_key="form1040nr", section_title="Form 1040-NR income")
+
+
 def verified_sections(form, tax_year):
     """Return entry sections for a form/year with verified field metadata.
 
@@ -310,4 +336,6 @@ def verified_sections(form, tax_year):
         return form990ez_sections()
     if form == "1041" and tax_year == 2025:
         return form1041_sections()
+    if form == "1040-NR" and tax_year == 2025:
+        return form1040nr_sections()
     raise ValueError(f"No verified entry metadata is installed for {tax_year} Form {form}.")
