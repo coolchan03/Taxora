@@ -5,11 +5,13 @@ Transcribed from the printed 2025 Form 4797, https://www.irs.gov/pub/irs-prior/f
 Exact cents; no rounding.
 
 Scope: Part I line 2 property rows (gain = (d) + (e) - (f)), lines 3-8 inputs, lines 9-12,
-Part II lines 10-17 and individual lines 18a/18b. Not built: Part III (lines 19-32, sections
-1245/1250/1252/1254/1255 detail), Part IV recapture (lines 33-35). Lines 6, 10, 13-16 are
-carried in as signed amounts from other forms; they are not computed here.
+Part II lines 10-17 and individual lines 18a/18b, and reviewed Part III lines 20-32 for
+sections 1245/1250/1252/1254/1255. Part IV recapture (lines 33-35) remains refused. Lines
+6, 10, 13-16 are carried in as signed amounts from other forms; they are not computed here.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.money import money
+from decimal import Decimal
 
 
 def _nonneg(v):
@@ -21,6 +23,15 @@ def _nonneg(v):
 
 def _signed(v):
     return cents(v, True)
+
+
+def _percent(row, section):
+    if "applicable_percentage" not in row:
+        raise WorkpaperError(f"Form 4797 section {section} requires a reviewed applicable percentage.")
+    try:
+        return money(row["applicable_percentage"])
+    except (TypeError, ValueError):
+        raise WorkpaperError(f"Form 4797 section {section} percentage is invalid.") from None
 
 
 def form4797(*, part1, line8="0.00", line10="0.00", line13="0.00", line14="0.00",
@@ -66,3 +77,67 @@ def form4797(*, part1, line8="0.00", line10="0.00", line13="0.00", line14="0.00"
         "schedule_d_long_term_gain": usd(l9),
         "schedule_a_line16_loss": usd(l18a),
     }
+
+
+def form4797_part3(properties) -> dict:
+    """Compute the reviewed arithmetic for Form 4797 Part III (2025).
+
+    Each property must identify one of sections 1245, 1250, 1252, 1254, or
+    1255 and provide gross proceeds, basis, and depreciation/depletion. The
+    section-specific percentage is deliberately an explicit reviewed input;
+    this function does not infer holding-period or statutory percentages.
+    """
+    if not isinstance(properties, list) or len(properties) > 4:
+        raise WorkpaperError("Form 4797 Part III requires one to four property rows.")
+    out = []
+    for row in properties:
+        if not isinstance(row, dict):
+            raise WorkpaperError("Form 4797 Part III property rows must be mappings.")
+        section = row.get("section")
+        if section not in {"1245", "1250", "1252", "1254", "1255"}:
+            raise WorkpaperError("Form 4797 Part III section must be 1245, 1250, 1252, 1254 or 1255.")
+        proceeds = _nonneg(row.get("proceeds", "0"))
+        basis = _nonneg(row.get("basis", "0"))
+        depreciation = _nonneg(row.get("depreciation", "0"))
+        adjusted = basis - depreciation
+        total_gain = proceeds - adjusted
+        values = {"20": usd(proceeds), "21": usd(basis), "22": usd(depreciation),
+                  "23": usd(adjusted), "24": usd(total_gain),
+                  "25b": "0.00", "26g": "0.00", "27c": "0.00", "28b": "0.00", "29b": "0.00"}
+        if section == "1245":
+            values["25a"] = usd(depreciation)
+            values["25b"] = usd(min(max(total_gain, 0), depreciation))
+        elif section == "1250":
+            additional = _nonneg(row.get("additional_depreciation", "0"))
+            percentage = _percent(row, section)
+            if percentage < 0 or percentage > 1:
+                raise WorkpaperError("Form 4797 section 1250 percentage must be between zero and one.")
+            line26b = (min(max(total_gain, 0), additional) * percentage).quantize(Decimal("0.01"))
+            line26c = total_gain - additional
+            old_additional = _nonneg(row.get("pre_1976_additional_depreciation", "0"))
+            line26e = min(max(line26c, 0), old_additional)
+            section291 = _nonneg(row.get("section_291_amount", "0"))
+            values.update({"26a": usd(additional), "26b": usd(int(line26b)), "26c": usd(line26c),
+                           "26d": usd(old_additional), "26e": usd(line26e), "26f": usd(section291),
+                           "26g": usd(int(line26b) + line26e + section291)})
+        elif section == "1252":
+            base = _nonneg(row.get("soil_water_land_expenses", "0"))
+            percentage = _percent(row, section)
+            if percentage < 0 or percentage > 1:
+                raise WorkpaperError("Form 4797 section 1252 percentage must be between zero and one.")
+            line27b = (base * percentage).quantize(Decimal("0.01"))
+            values.update({"27a": usd(base), "27b": usd(int(line27b)), "27c": usd(min(max(total_gain, 0), int(line27b)))})
+        elif section == "1254":
+            base = _nonneg(row.get("intangible_drilling_depletion", "0"))
+            values.update({"28a": usd(base), "28b": usd(min(max(total_gain, 0), base))})
+        else:
+            base = _nonneg(row.get("section_126_payments", "0"))
+            percentage = _percent(row, section)
+            if percentage < 0 or percentage > 1:
+                raise WorkpaperError("Form 4797 section 1255 percentage must be between zero and one.")
+            line29a = (base * percentage).quantize(Decimal("0.01"))
+            values.update({"29a": usd(int(line29a)), "29b": usd(min(max(total_gain, 0), int(line29a)))})
+        out.append(values)
+    total = sum((cents(row["24"], True) for row in out), 0)
+    recapture = sum((cents(row[key], True) for row in out for key in ("25b", "26g", "27c", "28b", "29b")), 0)
+    return {"properties": out, "lines": {"30": usd(total), "31": usd(recapture), "32": usd(total - recapture)}}

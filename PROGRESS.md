@@ -373,6 +373,8 @@ Added rate_for_date to bonus depreciation so the statutory January 19/20, 2025 b
 
 Verified the existing Form 1040 source-input wiring adapter: reviewed income and regular-tax workpapers feed the line 9-37 chain with schema/digest validation, required-line checks and disagreement refusals. The checklist now separates this completed wiring from the remaining official print reconciliation/layout work.
 
+Added reviewed Form 4797 Part III arithmetic for 2025 lines 20-32 across sections 1245, 1250, 1252, 1254 and 1255. Section-specific percentages are explicit inputs, with strict validation and tests for adjusted basis, total gain, recapture and summary totals; Part IV remains refused.
+
 Extended password-only workflows through encrypted backup and restore APIs. Password backups carry the source KDF salt in an authenticated backup wrapper, and wrong-password failures are normalized at the encrypted-storage boundary.
 
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.

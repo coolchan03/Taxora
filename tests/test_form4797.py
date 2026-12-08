@@ -1,5 +1,5 @@
 import unittest
-from taxora.form4797 import form4797
+from taxora.form4797 import form4797, form4797_part3
 from taxora.individual_payroll import WorkpaperError
 
 
@@ -76,6 +76,31 @@ class Form4797Tests(unittest.TestCase):
         self.assertEqual(r["lines"]["7"], "0.00")
         self.assertEqual(r["lines"]["17"], "0.00")
         self.assertEqual(r["schedule_d_long_term_gain"], "0.00")
+
+    def test_part_iii_1245_recapture_and_summary(self):
+        r = form4797_part3([{"section": "1245", "proceeds": "12000", "basis": "10000",
+                             "depreciation": "7000"}])
+        self.assertEqual(r["properties"][0]["23"], "3000.00")
+        self.assertEqual(r["properties"][0]["24"], "9000.00")
+        self.assertEqual(r["properties"][0]["25b"], "7000.00")
+        self.assertEqual(r["lines"]["30"], "9000.00")
+        self.assertEqual(r["lines"]["31"], "7000.00")
+        self.assertEqual(r["lines"]["32"], "2000.00")
+
+    def test_part_iii_1250_uses_explicit_percentage_and_caps_recapture(self):
+        r = form4797_part3([{"section": "1250", "proceeds": "9000", "basis": "10000",
+                             "depreciation": "3000", "additional_depreciation": "2500",
+                             "applicable_percentage": "0.25"}])
+        self.assertEqual(r["properties"][0]["24"], "2000.00")
+        self.assertEqual(r["properties"][0]["26b"], "500.00")
+        self.assertEqual(r["properties"][0]["26g"], "500.00")
+
+    def test_part_iii_rejects_unknown_section_and_missing_percentage(self):
+        with self.assertRaises(WorkpaperError):
+            form4797_part3([{"section": "1231", "proceeds": "1", "basis": "1", "depreciation": "0"}])
+        with self.assertRaises(WorkpaperError):
+            form4797_part3([{"section": "1250", "proceeds": "2", "basis": "1", "depreciation": "0",
+                             "additional_depreciation": "1"}])
 
 
 if __name__ == "__main__":
