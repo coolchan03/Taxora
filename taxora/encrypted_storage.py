@@ -30,6 +30,24 @@ class EncryptedStorageError(RuntimeError):
     pass
 
 
+def open_client_store(path, *, key=None, password=None, plaintext=False):
+    """Open a store with an explicit storage mode and credential.
+
+    Encrypted access requires exactly one of ``key`` or ``password``. Plaintext
+    access is available only when ``plaintext=True`` so callers cannot silently
+    downgrade a protected client file.
+    """
+    if plaintext:
+        if key is not None or password is not None:
+            raise EncryptedStorageError("plaintext mode cannot include encryption credentials")
+        return ClientStore(path)
+    if (key is None) == (password is None):
+        raise EncryptedStorageError("provide exactly one encryption key or password")
+    if password is not None:
+        return EncryptedClientStore.open_with_password(path, password)
+    return EncryptedClientStore(path, key)
+
+
 def _key(key):
     if not isinstance(key, (bytes, bytearray)) or len(key) != KEY_BYTES:
         raise EncryptedStorageError(f"encryption key must be exactly {KEY_BYTES} bytes")

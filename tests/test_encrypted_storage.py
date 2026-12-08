@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from taxora.encrypted_storage import EncryptedClientStore, EncryptedStorageError
+from taxora.encrypted_storage import EncryptedClientStore, EncryptedStorageError, open_client_store
 
 
 class EncryptedStorageTests(unittest.TestCase):
@@ -107,6 +107,17 @@ class EncryptedStorageTests(unittest.TestCase):
                                              display_name="Synthetic", entity_type="1040") as store:
                 with self.assertRaises(EncryptedStorageError):
                     store.change_password("new password")
+
+    def test_open_client_store_requires_explicit_mode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "client.taxora"
+            with EncryptedClientStore.create(path, b"k" * 32, client_number="1", client_code="SYN",
+                                             display_name="Synthetic", entity_type="1040"):
+                pass
+            with self.assertRaises(EncryptedStorageError):
+                open_client_store(path)
+            with open_client_store(path, key=b"k" * 32) as store:
+                self.assertEqual(store.client["display_name"], "Synthetic")
 
 
 if __name__ == "__main__":
