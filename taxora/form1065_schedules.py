@@ -207,6 +207,9 @@ class K1Print:
 
 def build_k1_print(amounts: dict) -> K1Print:
     """Build printable Part III rows. Refuses unknown boxes, boxes not built, and blanks."""
+    if not isinstance(amounts, dict):
+        _refused("K-1", "Schedule K-1 amounts must be a mapping.",
+                 "Provide the reviewed K-1 amount mapping before printing.")
     for box in amounts:
         if box not in K1_BOX_CAPTIONS:
             _refused(f"K-1 box {box}", f"Schedule K-1 box {box} is not on the printed 2025 form.",
@@ -214,10 +217,19 @@ def build_k1_print(amounts: dict) -> K1Print:
         if box not in K1_BUILT_BOXES:
             _refused(f"K-1 box {box}", f"Schedule K-1 box {box} is not built; refuse rather than print it.",
                      "Complete the coded or statement-dependent K-1 workpaper before printing this box.")
+    normalized = dict(amounts)
+    if "4a" in normalized or "4b" in normalized:
+        services = _req("Schedule K-1 box 4a", normalized.get("4a", "0.00"))
+        capital = _req("Schedule K-1 box 4b", normalized.get("4b", "0.00"))
+        total = services + capital
+        if "4c" in normalized and _req("Schedule K-1 box 4c", normalized["4c"]) != total:
+            _refused("K-1 box 4c", "Schedule K-1 box 4c must equal boxes 4a and 4b.",
+                     "Reconcile guaranteed payments for services and capital to box 4c.")
+        normalized["4c"] = format(total, ".2f")
     rows = []
     for box in _ORDER:
-        if box in amounts:
-            amt = _req(f"Schedule K-1 box {box}", amounts[box])
+        if box in normalized:
+            amt = _req(f"Schedule K-1 box {box}", normalized[box])
             rows.append(K1Row(box, K1_BOX_CAPTIONS[box], amt))
     return K1Print(rows)
 
@@ -236,7 +248,16 @@ def aggregate_k1_amounts(partners: list[dict]) -> dict[str, Decimal]:
         if not isinstance(amounts, dict):
             _refused(f"K-1 partner {index}", f"Schedule K-1 partner {index} must be a mapping.",
                      "Provide each partner's K-1 amounts as a field mapping.")
-        for box in amounts:
+        normalized = dict(amounts)
+        if "4a" in normalized or "4b" in normalized:
+            services = _req(f"Schedule K-1 partner {index} box 4a", normalized.get("4a", "0.00"))
+            capital = _req(f"Schedule K-1 partner {index} box 4b", normalized.get("4b", "0.00"))
+            total = services + capital
+            if "4c" in normalized and _req(f"Schedule K-1 partner {index} box 4c", normalized["4c"]) != total:
+                _refused(f"K-1 partner {index} box 4c", "Schedule K-1 box 4c must equal boxes 4a and 4b.",
+                         "Reconcile guaranteed payments for services and capital to box 4c.")
+            normalized["4c"] = format(total, ".2f")
+        for box in normalized:
             if box not in K1_BOX_CAPTIONS:
                 _refused(f"K-1 box {box}", f"Schedule K-1 box {box} is not on the printed 2025 form.",
                          "Select a box present on the printed 2025 Schedule K-1.")
@@ -244,7 +265,7 @@ def aggregate_k1_amounts(partners: list[dict]) -> dict[str, Decimal]:
                 _refused(f"K-1 box {box}", f"Schedule K-1 box {box} is not built; refuse rather than aggregate it.",
                          "Complete the coded or statement-dependent K-1 workpaper before aggregating this box.")
             totals[box] = totals.get(box, Decimal("0.00")) + _req(
-                f"Schedule K-1 partner {index} box {box}", amounts[box])
+                f"Schedule K-1 partner {index} box {box}", normalized[box])
     return totals
 
 

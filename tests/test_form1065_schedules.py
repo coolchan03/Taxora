@@ -127,6 +127,16 @@ class ScheduleK1PrintTests(unittest.TestCase):
         self.assertEqual(model.rows[0].caption, "Ordinary business income (loss)")
         self.assertEqual(str(model.rows[0].amount), "-1250.50")
 
+    def test_guaranteed_payment_total_is_derived_from_components(self):
+        model = build_k1_print({"4a": "10.00", "4b": "5.00"})
+        row = next(item for item in model.rows if item.box == "4c")
+        self.assertEqual(row.amount, Decimal("15.00"))
+
+    def test_guaranteed_payment_total_mismatch_is_refused(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            aggregate_k1_amounts([{"4a": "10.00", "4b": "5.00", "4c": "20.00"}])
+        self.assertEqual(ctx.exception.diagnostic.line, "K-1 partner 1 box 4c")
+
     def test_unbuilt_box_refused(self):
         for box in ("11", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"):
             with self.assertRaises(DiagnosticError, msg=box):
