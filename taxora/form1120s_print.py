@@ -9,6 +9,7 @@ The page is marked DRAFT unless the return is fileable; this renderer does not d
 does not produce the official government copy.
 """
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 PAGE1_LINES = (
     ("1a", "Gross receipts or sales"),
@@ -229,8 +230,12 @@ K1_CHECKBOXES = (
 K1_CHECKBOX_FOOTNOTE = "* See attached statement for additional information."
 
 
-class PrintError(ValueError):
-    """Raised when a value cannot be printed under its printed caption."""
+class PrintError(DiagnosticError):
+    """Structured refusal when a value cannot be printed safely."""
+
+
+def _refused(line, message, fix):
+    raise PrintError(make("blocker", "Form 1120-S", line, message, fix))
 
 
 def _value(lines, key):
@@ -243,7 +248,8 @@ def _value(lines, key):
 def _check_keys(lines, captions, label):
     for key in lines:
         if key not in captions:
-            raise PrintError(f"{label} line {key!r} has no printed caption; refusing to print it.")
+            _refused(key, f"{label} line {key!r} has no printed caption; refusing to print it.",
+                     "Provide the verified printed caption before rendering this line.")
 
 
 def _attachments_block(attachments):
@@ -252,7 +258,8 @@ def _attachments_block(attachments):
     out = ["Attachments"]
     for item in attachments:
         if not isinstance(item, str) or not item.strip():
-            raise PrintError("Attachment names must be non-empty strings.")
+            _refused("attachments", "Attachment names must be non-empty strings.",
+                     "Provide a nonblank reviewed attachment name or remove the attachment entry.")
         out.append(f"  - {item}")
     return out
 
@@ -280,9 +287,11 @@ def _checkbox_block(checkboxes):
     caps = dict(K1_CHECKBOXES)
     for key, value in checkboxes.items():
         if key not in caps:
-            raise PrintError(f"Schedule K-1 checkbox {key!r} has no printed caption; refusing to print it.")
+            _refused(key, f"Schedule K-1 checkbox {key!r} has no printed caption; refusing to print it.",
+                     "Use a printed Schedule K-1 checkbox key.")
         if value is not None and not isinstance(value, bool):
-            raise PrintError(f"Schedule K-1 checkbox {key!r} must be True, False or None.")
+            _refused(key, f"Schedule K-1 checkbox {key!r} must be True, False or None.",
+                     "Enter True, False, or None for the printed checkbox.")
     out = []
     for key, caption in K1_CHECKBOXES:
         value = checkboxes.get(key)
@@ -303,7 +312,8 @@ def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, 
     else:
         caps = captions
     if not caps:
-        raise PrintError("Schedule K-1 captions are not verified; K-1 values cannot be printed.")
+        _refused("K-1", "Schedule K-1 captions are not verified; K-1 values cannot be printed.",
+                 "Supply the verified printed caption table before rendering Schedule K-1 values.")
     _check_keys(lines, caps, "Schedule K-1")
     out = [f"Schedule K-1 (Form 1120-S) - tax year {tax_year}",
            f"Corporation: {entity_name}    EIN: {ein}",
