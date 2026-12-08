@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from taxora.return_entry_screen import (EntryField, EntrySection, build_entry_screen,
-                                        form1120s_sections, package_entry_sections,
+                                        form1065_sections, form1120s_sections, package_entry_sections,
                                         personal_return_sections)
 from taxora.rules import package_1120h
 
@@ -74,6 +74,14 @@ class ReturnEntryScreenTests(unittest.TestCase):
         penalty = next(field for field in section.fields if field.name == "estimated_penalty")
         self.assertEqual((gross.form, gross.line), ("Form 1120-S", "1a"))
         self.assertEqual((penalty.form, penalty.line), ("Form 1120-S", "25"))
+
+    def test_form1065_adapter_preserves_reviewed_loss_rules(self):
+        section = form1065_sections()[0]
+        loss = next(field for field in section.fields if field.name == "net_gain_4797")
+        expense = next(field for field in section.fields if field.name == "salaries")
+        self.assertEqual((loss.form, loss.line), ("Form 1065", "6"))
+        self.assertTrue(loss.allow_negative)
+        self.assertFalse(expense.allow_negative)
 
 
 if __name__ == "__main__":

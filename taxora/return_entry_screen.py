@@ -205,3 +205,12 @@ def form1120s_sections():
     rows.append(("estimated_penalty", "line 25 estimated tax penalty"))
     return line_entry_sections("Form 1120-S", tuple(rows),
                                section_key="form1120s", section_title="Form 1120-S page 1")
+
+
+def form1065_sections():
+    """Adapt the verified Form 1065 page-1 input rows and loss rules."""
+    from .form1065_chain import LOSS_ALLOWED, REQUIRED_INPUTS
+    rows = tuple((name, label, name in LOSS_ALLOWED)
+                 for name, label in REQUIRED_INPUTS.items())
+    return line_entry_sections("Form 1065", rows,
+                               section_key="form1065", section_title="Form 1065 page 1")
