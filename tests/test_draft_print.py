@@ -82,6 +82,13 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 1041 (2025) - attached", text)
         self.assertIn("Total income", text)
 
+    def test_form1120s_summary_can_be_attached(self):
+        from taxora.form1120s_print_page1 import CAPTIONS
+        scorp = {line: "0.00" for line in CAPTIONS}
+        text = render_draft({"1z": "1.00"}, attachments={"Form 1120-S": scorp})
+        self.assertIn("Form 1120-S (2025) - attached", text)
+        self.assertIn("Ordinary business income", text)
+
     def test_form1040nr_summary_can_be_attached(self):
         from taxora.form1040nr_print import LINE_CAPTIONS
         nr = {line: "0.00" for line, _ in LINE_CAPTIONS}

@@ -6,12 +6,13 @@ Each page is printed in form order with the 2025 captions. Only supplied lines a
 is filled in or zeroed. Attachments include reviewed Form 5329, Form 8949, Form 706, Form 709,
 Form 990-EZ, Form 990-N, Form 1120-H, and Form 1041 summaries;
 Form 1040-NR income summaries;
+Form 1120-S page-1 summaries;
 an attachment without a printed caption table is refused rather than printed with guessed text.
 Official page layout is not reproduced; this is a readable review copy.
 """
 from taxora import (form1040_print, form5329_print, form8949_print, form706_print,
                     form709_print, form990ez_print, form990n_print, hoa_print, form1041_print,
-                    form1040nr_print)
+                    form1040nr_print, form1120s_print_page1)
 from taxora.diagnostics import DiagnosticError, make
 
 BANNER = "DRAFT - NOT FOR FILING. Review copy built from printed line summaries; official layout not reproduced."
@@ -20,7 +21,8 @@ ATTACHMENT_RENDERERS = {"Form 5329": form5329_print, "Form 8949": form8949_print
                         "Form 990-EZ": form990ez_print, "Form 990-N": form990n_print,
                         "Form 1120-H": hoa_print,
                         "Form 1041": form1041_print,
-                        "Form 1040-NR": form1040nr_print}
+                        "Form 1040-NR": form1040nr_print,
+                        "Form 1120-S": form1120s_print_page1}
 
 
 class DraftPrintError(DiagnosticError):
@@ -69,6 +71,10 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
             out.append(f"{name} (2025) - attached")
             entity_type = values.get("entity_type", "estate or trust") if isinstance(values, dict) else None
             out.extend(mod.render(values, entity_type=entity_type,
+                                  fileable=False).splitlines()[1:])
+        elif name == "Form 1120-S":
+            out.append(f"{name} (2025) - attached")
+            out.extend(mod.render(values, entity_name="Review worksheet", ein="Not supplied",
                                   fileable=False).splitlines()[1:])
         else:
             rows = [(r.line, r.caption, r.amount) for r in mod.render_lines(values)]
