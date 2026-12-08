@@ -121,6 +121,25 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if year == 2025 and form == "1040-NR":
+            from ..form1040nr_chain import ECI_FIELDS, compute_income
+            inputs = dict(data.get("inputs", {}))
+            eci_split = {name: inputs.pop(f"{name}_eci", None) for name in ECI_FIELDS}
+            for derived in ("line_9", "line_11a", "line_11b"):
+                inputs.pop(derived, None)
+            result = compute_income(eci_split=eci_split, **inputs)
+            lines = {key: f"{value:.2f}" for key, value in result.items()
+                     if hasattr(value, "quantize") and not key.endswith("_total")
+                     and not key.endswith("_eci")}
+            return {
+                "tax_year": year, "jurisdiction": "US", "form": form,
+                "package_version": "2025.US.1040-NR.0.1.0", "package_digest": None,
+                "input_digest": None, "lines": lines, "trace": {},
+                "source_catalog": {}, "can_file": False, "required_attachments": [],
+                "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                                 "message": "Reviewed Form 1040-NR income and ECI split only; withholding, tax, credits, and official package assembly are not available.",
+                                 "fields": []}],
+            }
         if year == 2025 and form == "1041":
             from ..form1041_chain import compute_page1
             result = compute_page1(entity_type=data.get("inputs", {}).get("entity_type"),

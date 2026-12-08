@@ -120,6 +120,11 @@ class DesktopEntryImportTests(unittest.TestCase):
         trust = _calculation_record(2025, "1041", {"inputs": trust_inputs})
         self.assertEqual(trust["lines"]["23"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in trust["diagnostics"]})
+        nr_specs, _ = _input_specs_for_context("1040-NR", 2025, ())
+        nr_inputs = {spec.name: "0.00" for spec in nr_specs if spec.kind == "money"}
+        nr = _calculation_record(2025, "1040-NR", {"inputs": nr_inputs})
+        self.assertEqual(nr["lines"]["11b"], "0.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in nr["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
