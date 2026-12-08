@@ -121,6 +121,20 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if year == 2025 and form == "1120-S":
+            from ..form1120s_chain import compute as compute_form1120s
+            result = compute_form1120s(**data.get("inputs", {}))
+            return {
+                "tax_year": year, "jurisdiction": "US", "form": form,
+                "package_version": "2025.US.1120-S.0.1.0", "package_digest": None,
+                "input_digest": None,
+                "lines": {key: f"{value:.2f}" for key, value in result.items()},
+                "trace": {}, "source_catalog": {}, "can_file": False,
+                "required_attachments": [],
+                "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                                 "message": "Reviewed Form 1120-S page-1 calculation only; schedules and official package assembly are not available.",
+                                 "fields": []}],
+            }
         if year == 2025 and form == "1120":
             from ..form1120_chain import compute as compute_form1120
             result = compute_form1120(**data.get("inputs", {}))

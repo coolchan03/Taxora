@@ -100,6 +100,13 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(calculation["lines"]["30"], "1000.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in calculation["diagnostics"]})
+        scorp_specs, _ = _input_specs_for_context("1120-S", 2025, ())
+        scorp = _calculation_record(2025, "1120-S", {"inputs": {
+            spec.name: "0.00" for spec in scorp_specs
+            if spec.kind == "money"
+        }})
+        self.assertEqual(scorp["lines"]["22"], "0.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in scorp["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
