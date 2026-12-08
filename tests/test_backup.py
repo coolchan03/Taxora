@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from taxora import backup
@@ -78,6 +79,14 @@ class BackupRoundTripTests(unittest.TestCase):
         with self.assertRaises(backup.BackupError):
             backup.create_backup(self.source, self.archive, b"short")
         self.assertFalse(self.archive.exists())
+
+    def test_non_object_manifest_is_refused_as_backup_error(self):
+        backup.create_backup(self.source, self.archive, KEY)
+        dest = self.dir / "restored.taxora"
+        with patch("taxora.backup.json.loads", return_value=[]):
+            with self.assertRaises(backup.BackupError):
+                backup.restore_backup(self.archive, dest, KEY)
+        self.assertFalse(dest.exists())
 
 
 if __name__ == "__main__":

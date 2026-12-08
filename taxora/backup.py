@@ -107,6 +107,8 @@ def restore_backup(archive_path, dest_path, key: bytes, overwrite: bool = False)
         manifest = json.loads(plaintext[4:manifest_end].decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise BackupError("corrupt backup manifest") from None
+    if not isinstance(manifest, dict):
+        raise BackupError("corrupt backup manifest")
     payload = plaintext[manifest_end:]
 
     if (
