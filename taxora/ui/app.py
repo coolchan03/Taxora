@@ -660,7 +660,17 @@ class TaxoraApp:
         window.title(f"Form 1120-H review — {context.tax_year}")
         window.geometry("920x720")
         window.minsize(760, 560)
-        HoaScreen(window, mode=self.theme_name.get(), accent=self.accent_name.get()).pack(
+        def save_review(record):
+            try:
+                if self.session.edit_review("hoa_income_classification", record):
+                    self._set_status("HOA review changed; saving...")
+                    token = self.session.calculation_token
+                    self.root.after(650, lambda: self._save_if_current(token))
+            except ValueError as exc:
+                self._show_detail("HOA review unavailable", str(exc))
+
+        HoaScreen(window, mode=self.theme_name.get(), accent=self.accent_name.get(),
+                  on_save=save_review).pack(
             fill="both", expand=True)
         self._hoa_screen_window = window
 

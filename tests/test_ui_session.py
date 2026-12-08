@@ -63,6 +63,23 @@ class ReturnSessionTests(unittest.TestCase):
         self.assertEqual(data["custom"], self.initial["custom"])
         self.assertTrue(self.session.dirty)
 
+    def test_edit_review_persists_json_review_without_replacing_inputs(self):
+        changed = self.session.edit_review("hoa_income_classification", {
+            "association_type": "residential",
+            "items": [{"label": "Assessments", "category": "assessment_residential",
+                       "amount": "1000.00"}],
+            "status": "qualifies",
+        })
+        self.assertTrue(changed)
+        self.assertEqual(self.session.data["inputs"], self.initial["inputs"])
+        self.assertEqual(self.session.data["reviews"]["hoa_income_classification"]["status"],
+                         "qualifies")
+        self.assertTrue(self.session.dirty)
+
+    def test_edit_review_rejects_non_json_values(self):
+        with self.assertRaises(ValueError):
+            self.session.edit_review("hoa_income_classification", {"items": {1, 2}})
+
     def test_identical_value_does_not_create_false_manual_override(self):
         changed = self.session.edit_input("interest_income", "1000.00")
         self.assertFalse(changed)

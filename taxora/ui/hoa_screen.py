@@ -14,8 +14,11 @@ from taxora.ui_theme import apply_theme
 
 
 class HoaScreen(ttk.Frame):
-    def __init__(self, master, mode="Light", accent="Green"):
+    def __init__(self, master, mode="Light", accent="Green", on_save=None):
         super().__init__(master, padding=8)
+        if on_save is not None and not callable(on_save):
+            raise TypeError("on_save must be callable")
+        self.on_save = on_save
         self.items: list[IncomeItem] = []
         self.view = None
         self._label_to_key = {label: key for key, label, _ in CATEGORY_CHOICES}
@@ -37,6 +40,8 @@ class HoaScreen(ttk.Frame):
         ttk.Label(head, text="Form 1120-H  Items B and C").pack(side="left")
         self.status_var = tk.StringVar()
         ttk.Label(head, textvariable=self.status_var, font=("", 10, "bold")).pack(side="right")
+        if self.on_save is not None:
+            ttk.Button(head, text="Save review", command=self.save_review).pack(side="right", padx=(0, 8))
 
         entry = ttk.LabelFrame(self, text="Income item (Alt+I to focus)", padding=4)
         entry.grid(row=1, column=0, sticky="ew", pady=4)
@@ -131,6 +136,21 @@ class HoaScreen(ttk.Frame):
                                self.expend_var.get().strip() or None,
                                self.qualifying_var.get().strip() or None)
         self._render(self.view)
+
+    def save_review(self):
+        if self.on_save is None or self.view is None or self.view.status == "blocked":
+            return False
+        record = {
+            "association_type": self.assoc_var.get(),
+            "items": [{"label": item.label, "category": item.category, "amount": item.amount}
+                      for item in self.items],
+            "expenditures": self.expend_var.get().strip(),
+            "qualifying_expenditures": self.qualifying_var.get().strip(),
+            "status": self.view.status,
+        }
+        self.on_save(record)
+        self.status_var.set("Saved review (screen only)")
+        return True
 
     # ----- rendering -----
     def _render(self, view):

@@ -5,6 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+import json
 import re
 from typing import Any
 
@@ -234,6 +235,26 @@ class ReturnSession:
         else:
             inputs[field] = value
             sources[field] = "Manual entry"
+        self._data.pop("_calculation", None)
+        self._generation += 1
+        return True
+
+    def edit_review(self, name, value):
+        """Store a reviewed non-filing workpaper record in the draft."""
+        if self.context is None:
+            raise ValueError("Open a return year before saving a review.")
+        if type(name) is not str or not name:
+            raise ValueError("A review name is required.")
+        if type(value) is not dict:
+            raise ValueError("A review record must be an object.")
+        try:
+            json.dumps(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("A review record must contain JSON values.") from exc
+        reviews = self._data.setdefault("reviews", {})
+        if reviews.get(name) == value:
+            return False
+        reviews[name] = deepcopy(value)
         self._data.pop("_calculation", None)
         self._generation += 1
         return True
