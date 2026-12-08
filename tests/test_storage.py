@@ -60,6 +60,19 @@ class ClientStoreTests(unittest.TestCase):
             current["client_number"] = "MUTATED"
             self.assertEqual(reopened.client["client_number"], "C000001")
 
+    def test_audit_history_survives_reopen_and_rejects_tampering(self):
+        first = self.store.append_audit("alice", "update", "draft created")
+        second = self.store.append_audit("bob", "review", "checked")
+        self.assertEqual([row["sequence"] for row in self.store.audit_history()], [1, 2])
+        self.assertEqual(second["previous_hash"], first["entry_hash"])
+        self.store.close()
+        with storage.ClientStore(self.path) as reopened:
+            self.assertEqual(reopened.audit_history(), [first, second])
+        with closing(sqlite3.connect(self.path)) as raw, raw:
+            raw.execute("UPDATE audit_history SET detail='tampered' WHERE sequence=1")
+        with self.assertRaises(storage.InvalidStoreError):
+            storage.ClientStore(self.path)
+
     def test_identity_and_entity_type_cannot_be_changed(self):
         before = self.store.client
         for key in ("client_id", "client_number", "entity_type", "synthetic", "unknown"):

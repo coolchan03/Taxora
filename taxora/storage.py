@@ -13,9 +13,10 @@ import os
 from pathlib import Path
 import sqlite3
 from uuid import UUID, uuid4
+from .audit_history import AuditLog, AuditError
 
 APPLICATION_ID = 0x5441584F
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _SCHEMA = {
     "client": """CREATE TABLE client (
@@ -45,6 +46,14 @@ _SCHEMA = {
         digest TEXT NOT NULL CHECK (length(digest) = 64),
         saved_at TEXT NOT NULL,
         PRIMARY KEY (tax_year, revision)
+    )""",
+    "audit_history": """CREATE TABLE audit_history (
+        sequence INTEGER PRIMARY KEY CHECK (sequence > 0),
+        actor TEXT NOT NULL,
+        action TEXT NOT NULL,
+        detail TEXT NOT NULL,
+        previous_hash TEXT NOT NULL CHECK (length(previous_hash) = 64),
+        entry_hash TEXT NOT NULL CHECK (length(entry_hash) = 64)
     )""",
 }
 _EDITABLE = frozenset({"client_code", "display_name", "preparer", "reviewer"})
@@ -378,6 +387,12 @@ class ClientStore:
                     raise InvalidStoreError("Draft revision history is not contiguous.")
             if last != current:
                 raise InvalidStoreError("Current draft and version history disagree.")
+        try:
+            AuditLog.from_records([dict(row) for row in db.execute(
+                "SELECT sequence,actor,action,detail,previous_hash,entry_hash "
+                "FROM audit_history ORDER BY sequence")])
+        except AuditError as exc:
+            raise InvalidStoreError("Audit history is malformed or tampered.") from exc
 
     @property
     def client(self) -> dict:
@@ -422,6 +437,25 @@ class ClientStore:
         return [_snapshot(row) for row in self._ensure_open().execute(
             "SELECT * FROM draft_history WHERE tax_year=? ORDER BY revision", (year,)
         )]
+
+    def audit_history(self) -> list[dict]:
+        return [dict(row) for row in self._ensure_open().execute(
+            "SELECT sequence,actor,action,detail,previous_hash,entry_hash "
+            "FROM audit_history ORDER BY sequence")]
+
+    def append_audit(self, actor: str, action: str, detail: str) -> dict:
+        with self._transaction() as db:
+            log = AuditLog.from_records(self.audit_history())
+            entry = log.append(actor, action, detail)
+            db.execute(
+                "INSERT INTO audit_history "
+                "(sequence,actor,action,detail,previous_hash,entry_hash) VALUES (?,?,?,?,?,?)",
+                (entry.sequence, entry.actor, entry.action, entry.detail,
+                 entry.previous_hash, entry.entry_hash),
+            )
+            return dict(sequence=entry.sequence, actor=entry.actor, action=entry.action,
+                        detail=entry.detail, previous_hash=entry.previous_hash,
+                        entry_hash=entry.entry_hash)
 
     def _save(self, tax_year, encoded, digest, expected_revision):
         db = self._ensure_open()
