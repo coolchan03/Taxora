@@ -6,6 +6,7 @@ No trust, nonresident, farming carryback allocation, automatic classification,
 Form 172 calculation, or tax posting. All amounts are exact integer cents.
 """
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .diagnostics import DiagnosticError, make
 from .loss_limitations import calculate as loss_calculate
 
 VERSION="2025.US.461.linked-nonfarm.1"
@@ -36,6 +37,12 @@ STATUSES=("single","mfj","mfs","hoh","qss")
 THRESHOLD=31300000
 FILING_LINE_TRIGGER=15650000
 
+class ExcessBusinessLossError(DiagnosticError, WorkpaperError):
+    """Form 461 refusal with a backward-compatible workpaper error type."""
+
+def _refused(message, line="review"):
+    raise ExcessBusinessLossError(make("blocker", "Form 461", line, message, "Correct the reviewed Form 461 input and recalculate."))
+
 def _amount(v,signed=False):
     shape(v,AMOUNT);reviewed(v["reviewed"]);ident(v["source_id"])
     return cents(v["amount"],signed=signed)
@@ -50,28 +57,28 @@ def _ctrl(controls,diags,key,actual,record,signed=False):
 def calculate(q,h):
     shape(q,ROOT)
     if q["schema"]!=SCHEMA or type(q["tax_year"]) is not int or q["tax_year"]!=2025:
-        raise WorkpaperError("Only the reviewed 2025 nonfarm individual Form 461 scope is supported.")
-    if type(h) is not str or digest(q)!=h:raise WorkpaperError("Reviewed Form 461 source digest mismatch.")
+        _refused("Only the reviewed 2025 nonfarm individual Form 461 scope is supported.", "header")
+    if type(h) is not str or digest(q)!=h:_refused("Reviewed Form 461 source digest mismatch.", "header")
     for key in ("client_id","return_id","revision_id"):ident(q[key])
     status=q["filing_status"]
-    if type(status) is not str or status not in STATUSES:raise WorkpaperError("Reviewed filing status required.")
+    if type(status) is not str or status not in STATUSES:_refused("Reviewed filing status required.", "filing status")
     shape(q["scope"],SCOPE)
     for k in SCOPE:reviewed(q["scope"][k])
     source=q["loss_workpaper"]
     if type(source) is not dict or any(source.get(k)!=q[k] for k in ("client_id","return_id","revision_id","tax_year","filing_status")):
-        raise WorkpaperError("Loss workpaper identity, year, revision or filing status mismatch.")
+        _refused("Loss workpaper identity, year, revision or filing status mismatch.", "header")
     prior=loss_calculate(source,q["loss_digest"])
     if not prior["component_reconciled"] or prior["summary"] is None:
-        raise WorkpaperError("Recompute and reconcile prior loss limitations before Form 461.")
+        _refused("Recompute and reconcile prior loss limitations before Form 461.", "prior loss workpaper")
     classes={}
     for c in rows(q["activity_classifications"]):
         shape(c,CLASSIFICATION);reviewed(c["reviewed"])
         key=ident(c["activity_id"]);ident(c["source_id"])
         if key in classes or type(c["trade_or_business"]) is not bool:
-            raise WorkpaperError("Unique reviewed business classification required.")
+            _refused("Unique reviewed business classification required.", "activity classifications")
         classes[key]=c
     if set(classes)!=set(prior["activities"]):
-        raise WorkpaperError("All and only linked activities require explicit business classification.")
+        _refused("All and only linked activities require explicit business classification.", "activity classifications")
     lines=dict.fromkeys(PART_I,0)
     exclusions_gain=exclusions_loss=0
     evidence=[];used_sources=set()
@@ -84,7 +91,7 @@ def calculate(q,h):
                          "source_id":source_id,"origin":origin})
     for key,a in sorted(prior["activities"].items()):
         line=ACTIVITY_LINES.get(a["reporting"])
-        if line is None:raise WorkpaperError("Farming and unsupported reporting require separate treatment.")
+        if line is None:_refused("Farming and unsupported reporting require separate treatment.", "activity classifications")
         c=classes[key]
         for source_id in a["source_ids"].values():used_sources.add(source_id)
         add(key,line,cents(a["net_reportable_candidate"],signed=True),c["trade_or_business"],c["source_id"],"linked_activity")
@@ -94,12 +101,12 @@ def calculate(q,h):
         key,source_id=ident(item["item_id"]),ident(item["source_id"])
         kind=item["kind"];business=item["trade_or_business"]
         if key in seen or key in classes or source_id in used_sources:
-            raise WorkpaperError("Duplicate reviewed amount or linked source.")
+            _refused("Duplicate reviewed amount or linked source.", "additional items")
         if type(kind) is not str or kind not in KIND_LINES or type(business) is not bool:
-            raise WorkpaperError("Unsupported additional source or missing business classification.")
+            _refused("Unsupported additional source or missing business classification.", "additional items")
         line=KIND_LINES[kind];n=cents(item["amount"],signed=True)
         if not n or (line=="8" and not business) or (kind=="other_business_income" and n<0) or (kind=="other_business_deduction" and n>0):
-            raise WorkpaperError("Other business income/deductions need correct sign and reviewed classification.")
+            _refused("Other business income/deductions need correct sign and reviewed classification.", "additional items")
         seen.add(key);used_sources.add(source_id)
         add(key,line,n,business,source_id,"additional_reviewed_item")
     shape(q["capital"],CAPITAL)

@@ -3,6 +3,7 @@ import copy
 import unittest
 from taxora.individual_payroll import WorkpaperError,digest
 from taxora.excess_business_loss import SCHEMA,SCOPE,calculate
+from taxora.diagnostics import DiagnosticError
 from test_loss_limitations import activity,with_activities,fixture as loss_fixture,m
 
 def additional(key,kind,n,business=True):
@@ -124,6 +125,12 @@ class ExcessBusinessLossTests(unittest.TestCase):
         for k,v in (("client_id","other"),("return_id","other"),("revision_id","other"),("filing_status","mfj")):
             q=fixture();q[k]=v
             with self.subTest(k=k),self.assertRaises(WorkpaperError):run(q)
+
+    def test_refusals_carry_form_461_diagnostics(self):
+        q=fixture();q["filing_status"]="unsupported"
+        with self.assertRaises(DiagnosticError) as ctx:run(q)
+        self.assertEqual(ctx.exception.diagnostic.form,"Form 461")
+        self.assertEqual(ctx.exception.diagnostic.line,"filing status")
     def test_review_scope_and_invalid_money(self):
         for flag in SCOPE:
             q=fixture();q["scope"][flag]=False
