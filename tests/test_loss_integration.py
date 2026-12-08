@@ -59,5 +59,4 @@ class LossIntegrationTests(unittest.TestCase):
             self.assertEqual(coverage(2025,"US",form,item_type=typ)["calculation"],"partial")
             self.assertEqual(coverage(2024,"US",form,item_type=typ)["calculation"],"unsupported")
             self.assertEqual(coverage(2025,"US-TX",form,item_type=typ)["calculation"],"unsupported")
-        self.assertEqual(sum(x["calculation"]=="partial" for x in registry()["entries"]),56)
-
+        self.assertEqual(sum(x["calculation"]=="partial" for x in registry()["entries"]),58)

@@ -47,4 +47,4 @@ class K1Integration(unittest.TestCase):
         self.assertFalse(coverage(2025,"US",n,item_type="worksheet")["return_complete"])
         self.assertEqual(coverage(2024,"US",n,item_type="worksheet")["calculation"],"unsupported")
         self.assertEqual(coverage(2025,"US-TX",n,item_type="worksheet")["calculation"],"unsupported")
-        self.assertEqual(sum(r["calculation"]=="partial" for r in registry()["entries"]),56)
+        self.assertEqual(sum(r["calculation"]=="partial" for r in registry()["entries"]),58)
