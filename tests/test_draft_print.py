@@ -82,6 +82,14 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 1041 (2025) - attached", text)
         self.assertIn("Total income", text)
 
+    def test_form1040nr_summary_can_be_attached(self):
+        from taxora.form1040nr_print import LINE_CAPTIONS
+        nr = {line: "0.00" for line, _ in LINE_CAPTIONS}
+        nr["non_effectively_connected"] = "0.00"
+        text = render_draft({"1z": "1.00"}, attachments={"Form 1040-NR": nr})
+        self.assertIn("Form 1040-NR (2025) - attached", text)
+        self.assertIn("Effectively connected income", text)
+
     def test_malformed_form1041_attachment_has_structured_diagnostic(self):
         with self.assertRaises(DiagnosticError) as ctx:
             render_draft({"1z": "1.00"}, attachments={"Form 1041": []})
