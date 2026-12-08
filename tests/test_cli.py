@@ -246,6 +246,19 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--form8995a", "synthetic-qbi.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["lines"]["39"], "20000.00")
+
+    def test_form8582_action_prints_rental_limitations(self):
+        payload = {"mode": "form", "filing_status": "single", "magi": "100000.00",
+                   "rental_income": "0.00", "rental_loss": "-30000.00", "rental_prior": "0.00",
+                   "other_income": "0.00", "other_loss": "0.00", "other_prior": "0.00",
+                   "lived_with_spouse": False}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form8582", "synthetic-passive.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["line9"], "25000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

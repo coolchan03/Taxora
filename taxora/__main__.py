@@ -62,6 +62,8 @@ def main(argv=None):
         help="Calculate reviewed Schedule 2 and Schedule 3 line totals.")
     actions.add_argument("--form8995a", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 8995-A QBI deduction.")
+    actions.add_argument("--form8582", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 8582 rental-loss limitation or allocation.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -387,6 +389,20 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 8995-A input must be a JSON object.")
             print(json.dumps(form8995a(**data), indent=2))
+            return 0
+        if args.form8582 is not None:
+            from .form8582 import form8582
+            from .form8582_allocation import allocate_8582
+            data = _json_file(args.form8582)
+            if not isinstance(data, dict):
+                raise ValueError("Form 8582 input must be a JSON object.")
+            mode = data.pop("mode", "form")
+            if mode == "form":
+                print(json.dumps(form8582(**data), indent=2))
+            elif mode == "allocation":
+                print(json.dumps(allocate_8582(**data), indent=2))
+            else:
+                raise ValueError("Form 8582 mode must be form or allocation.")
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
