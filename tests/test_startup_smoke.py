@@ -146,6 +146,12 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(postcard["lines"]["gross_receipts"], "50000.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in postcard["diagnostics"]})
+        hoa_specs, _ = _input_specs_for_context("1120-H", 2025, ())
+        hoa_inputs = {spec.name: ("residential" if spec.kind == "choice" else "0.00")
+                      for spec in hoa_specs}
+        hoa = _calculation_record(2025, "1120-H", {"inputs": hoa_inputs})
+        self.assertEqual(hoa["lines"]["line24"], "0.00")
+        self.assertIn("FILING_UNAVAILABLE", {d["code"] for d in hoa["diagnostics"]})
         scorp_specs, _ = _input_specs_for_context("1120-S", 2025, ())
         scorp = _calculation_record(2025, "1120-S", {"inputs": {
             spec.name: "0.00" for spec in scorp_specs

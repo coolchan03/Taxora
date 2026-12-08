@@ -127,6 +127,10 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if form == "1120-H" and year in (2024, 2025):
+            result = calculate(year, form, data.get("inputs", {}),
+                               input_sources=data.get("input_sources"))
+            return result.to_dict()
         if year == 2025 and form == "990-N":
             from ..form990 import form_990n_eligibility
             inputs = data.get("inputs", {})
