@@ -86,6 +86,20 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(_next_field_name(("a", "b", "c"), "b"), "c")
         self.assertEqual(_next_field_name(("a", "b", "c"), "c"), "a")
         self.assertIsNone(_next_field_name((), "a"))
+
+        from taxora.ui.app import _calculation_record
+        calculation = _calculation_record(2025, "1120", {"inputs": {
+            "gross_receipts": "1000.00", "returns_allowances": "0.00",
+            "cost_of_goods_sold": "0.00", "dividends": "0.00",
+            "interest": "0.00", "other_income": "0.00",
+            "salaries": "0.00", "taxes_licenses": "0.00",
+            "depreciation": "0.00", "advertising": "0.00",
+            "other_deductions": "0.00", "nol_deduction": "0.00",
+            "special_deductions": "0.00", "credits": "0.00",
+            "other_taxes": "0.00", "payments": "0.00",
+        }})
+        self.assertEqual(calculation["lines"]["30"], "1000.00")
+        self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in calculation["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
