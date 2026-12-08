@@ -231,3 +231,17 @@ def aggregate_k1_amounts(partners: list[dict]) -> dict[str, Decimal]:
             totals[box] = totals.get(box, Decimal("0.00")) + _req(
                 f"Schedule K-1 partner {index} box {box}", amounts[box])
     return totals
+
+
+K1_TO_SCHEDULE_K = {
+    "1": "1", "2": "2", "3": "3c", "4a": "4a", "4b": "4b", "4c": "4c",
+    "5": "5", "6a": "6a", "6b": "6b", "6c": "6c", "7": "7", "8": "8",
+    "9a": "9a", "9b": "9b", "9c": "9c", "10": "10", "12": "12",
+}
+
+
+def schedule_k_from_k1(partners: list[dict]) -> dict[str, Decimal]:
+    """Map the supported plain-amount K-1 aggregate to Schedule K lines."""
+    totals = aggregate_k1_amounts(partners)
+    return {K1_TO_SCHEDULE_K[box]: amount for box, amount in totals.items()
+            if box in K1_TO_SCHEDULE_K}

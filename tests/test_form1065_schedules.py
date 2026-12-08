@@ -11,6 +11,7 @@ from taxora.form1065_schedules import (
     K1_BUILT_BOXES,
     build_k1_print,
     aggregate_k1_amounts,
+    schedule_k_from_k1,
     m1_1065,
     m2_1065,
     tie_k1_capital_to_m2,
@@ -103,6 +104,14 @@ class ScheduleK1PrintTests(unittest.TestCase):
             aggregate_k1_amounts([])
         with self.assertRaises(ValueError):
             aggregate_k1_amounts([{"11": "1.00"}])
+
+    def test_supported_k1_boxes_map_to_schedule_k_lines(self):
+        result = schedule_k_from_k1([{"1": "100", "3": "20", "4a": "5", "12": "7"},
+                                     {"1": "-10", "3": "2", "4a": "3", "12": "1"}])
+        self.assertEqual(result["1"], Decimal("90.00"))
+        self.assertEqual(result["3c"], Decimal("22.00"))
+        self.assertEqual(result["4a"], Decimal("8.00"))
+        self.assertEqual(result["12"], Decimal("8.00"))
 
     def test_captions_are_the_printed_2025_box_captions(self):
         self.assertEqual(K1_BOX_CAPTIONS["1"], "Ordinary business income (loss)")

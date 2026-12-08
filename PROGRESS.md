@@ -387,6 +387,8 @@ Verified and corrected the partnership checklist boundary: Form 1065 Schedule L,
 
 Added aggregate_k1_amounts for the supported plain-amount Form 1065 K-1 boxes, summing partner rows with the same strict allow-list and refusing coded/statement boxes or empty input. Full regression now passes 2,147 tests.
 
+Added schedule_k_from_k1 to map the supported plain-amount K-1 aggregate into corresponding Schedule K lines, with unsupported K-1 classifications still refused. Full regression now passes 2,148 tests.
+
 Extended password-only workflows through encrypted backup and restore APIs. Password backups carry the source KDF salt in an authenticated backup wrapper, and wrong-password failures are normalized at the encrypted-storage boundary.
 
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.
