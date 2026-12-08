@@ -51,7 +51,7 @@ Updated by the loop after each verified change.
 
 ## 6. S corporation (Form 1120-S) and K-1s
 - 6.1 PARTIAL  S-corp allocation and shareholder basis (Form 7203)
-- 6.2 TODO  Form 1120-S income, deductions and tax chain
+- 6.2 PARTIAL  Form 1120-S page-1 income, deductions, ordinary business income, payments and amount-due/overpayment chain is implemented in taxora/form1120s_chain.py with strict required-input/refusal behavior and focused tests. Schedule D built-in-gains and excess-net-passive-income tax remain refused, as do full Schedule K integration and official package assembly.
 - 6.3 PARTIAL  Schedules K line 18, L line 15/27 tie, M-1 (lines 1-8 and result = K line 18), M-2 one-column roll-forward (taxora/form1120s_schedules.py, 12 tests; captions from 2025 f1120s). Strict Schedule K/M-1/M-2/L line rendering and validation are available through taxora/form1120s_schedule_print.py when supplied verified caption tables; TODO: full official caption acquisition, M-2 all four columns, Schedule K-1 printing package and attachments
 - 6.4 PARTIAL  Printable Form 1120-S page 1 and a draft Schedule K-1 text block with attachment-list support are implemented in taxora/form1120s_print_page1.py and taxora/form1120s_print.py. Schedule K-1 amount boxes 1-13, Box 10 codes A-G/I-O/S/ZZ, Box 12 codes A-J/L/M/O/W-Z/AA-AC/ZZ, Box 13 credit codes A-BC/ZZ, box 15 codes A-F, box 16 codes A-F and box 17 codes (A-R, U, V, AA-AC, AJ, AN, AP, AS-AW, BA, ZZ; reserved letters omitted) are captioned using f1120ssk--2025.pdf and i1120ssk--2025.pdf. Boxes 14, 18, 19 print as checkboxes. TODO: official K-1 page/attachment package and Schedules K/L/M-1/M-2 assembly
 
@@ -65,7 +65,7 @@ Updated by the loop after each verified change.
 - 8.1 PARTIAL  Form 1041 (estates and trusts): page 1 lines 1-24, Schedule B lines 1-15, Schedule G line 1a/9 tax on 2025 rate schedule (taxora/form1041_chain.py, 2025 f1041 and i1041 pinned; tests in tests/test_form1041_chain.py). Draft printable line summary now available in taxora/form1041_print.py with tests. Refused: accumulation (Schedule J), ESBT/grantor/other entity types, capital gain and qualified dividend tax worksheets, NOL, Schedule D/I/J, AMT, credits. TODO: user screen and official layout
 - 8.2 TODO  Form 990 family (exempt organizations)
 - 8.3 TODO  Forms 706 and 709 (estate and gift)
-- 8.4 TODO  Form 1040-NR
+- 8.4 PARTIAL  Form 1040-NR 2025 income lines 1-11b with explicit effectively-connected-income splits, non-ECI reporting, treaty/reserved-line refusals and exact Decimal arithmetic are implemented in taxora/form1040nr_chain.py with focused tests. Withholding, treaty claims, deductions, tax and official print/package assembly remain TODO.
 
 ## 9. Depreciation and basis
 - 9.1 DONE  MACRS half-year and mid-quarter tables (verified against Pub 946)
