@@ -135,6 +135,8 @@ def validate_registry(payload):
     """
     if not isinstance(payload, dict) or payload.get("schema") != "taxora.coverage.v1":
         raise ValueError("Unsupported coverage registry schema.")
+    if payload.get("default_status") != "unsupported":
+        raise ValueError("Coverage registry default status must be unsupported.")
     minimum = payload.get("minimum_tax_year")
     through = payload.get("through_tax_year")
     if not isinstance(minimum, int) or isinstance(minimum, bool):
@@ -146,6 +148,8 @@ def validate_registry(payload):
         raise ValueError("Coverage registry entries must be a list.")
     required = {"tax_year", "jurisdiction", "item_type", "form", "calculation",
                 "government_print", "electronic_filing", "return_complete", "package"}
+    print_statuses = {"unsupported", "draft", "validated"}
+    filing_statuses = {"unavailable", "draft", "validated"}
     keys = set()
     for entry in entries:
         if not isinstance(entry, dict) or set(entry) != required:
@@ -162,4 +166,8 @@ def validate_registry(payload):
             raise ValueError("Unsupported coverage rows cannot carry a package identifier.")
         if entry["calculation"] not in {"partial", "validated", "unsupported"}:
             raise ValueError("Coverage registry row has an invalid calculation status.")
+        if entry["government_print"] not in print_statuses:
+            raise ValueError("Coverage registry row has an invalid print status.")
+        if entry["electronic_filing"] not in filing_statuses:
+            raise ValueError("Coverage registry row has an invalid electronic-filing status.")
     return True

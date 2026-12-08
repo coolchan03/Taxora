@@ -56,6 +56,16 @@ class CoverageTests(unittest.TestCase):
             validate_registry(result)
 
         result = registry(2025)
+        result["default_status"] = "partial"
+        with self.assertRaises(ValueError):
+            validate_registry(result)
+
+        result = registry(2025)
+        result["entries"][0]["government_print"] = "bogus"
+        with self.assertRaises(ValueError):
+            validate_registry(result)
+
+        result = registry(2025)
         result["entries"][0]["calculation"] = "partial"
         with self.assertRaises(ValueError):
             validate_registry(result)
