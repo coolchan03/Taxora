@@ -6,6 +6,7 @@ from taxora.individual_payroll import digest,cents,usd,WorkpaperError
 from test_retirement_income_cli import retiree,inc_records
 from test_individual_settlement import fixture as settlement_fixture
 from taxora.individual_workpapers import SCHEMA
+from taxora.diagnostics import DiagnosticError
 
 def cap(mode="none",qd="0",div=None,st="0",lt="0",net="0",seven="0"):
     return dict(mode=mode,source_document_id="capital:review",ordinary_dividends=qd if div is None else div,qualified_dividends=qd,

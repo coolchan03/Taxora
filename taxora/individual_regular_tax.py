@@ -9,6 +9,7 @@ special taxes inferred here. Review-only; no storage, posting or filing.
 from bisect import bisect_right
 from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
 from .tax_table_2025 import TABLE,TABLE_SHA256,HTML_SHA256,SOURCE
+from .diagnostics import DiagnosticError, make
 import hashlib,json
 
 VERSION="2025.US.1040.regular-tax.1"
@@ -39,8 +40,14 @@ CAPITAL=("mode","source_document_id","ordinary_dividends","qualified_dividends",
 QBI_ITEM=("item_id","source_document_id","category","qualified_amount","reviewed")
 CONTROLS=("source_document_id","business_total","reit_ptp_total","income_before_qbi","13a","15","16","reviewed")
 
+
+class IndividualRegularTaxError(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for reviewed Form 1040 tax inputs."""
+
 def need(ok,msg):
-    if not ok:raise WorkpaperError(msg)
+    if not ok:
+        raise IndividualRegularTaxError(make("blocker", "Form 1040", "regular tax/QBI", msg,
+                                             "Correct the reviewed regular-tax or QBI workpaper input and recompute."))
 
 def validate_table(table=TABLE):
     need(type(table) is tuple and len(table)==2062,"Missing IRS tax table.")
