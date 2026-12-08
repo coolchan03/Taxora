@@ -178,14 +178,17 @@ def package_entry_sections(package, *, section_key="return", section_title=None)
 
 
 def form1120h_sections(tax_year):
-    """Adapt the line-mapped Form 1120-H inputs; checkbox metadata stays separate."""
+    """Adapt Form 1120-H inputs, including its non-line association checkbox control."""
     from .rules import package_1120h
     package = package_1120h(tax_year)
     line_inputs = tuple(spec for spec in package.inputs if spec.name != "association_type")
     package = type(package)(package.tax_year, package.jurisdiction, package.form,
                            package.version, line_inputs, package.rules, package.sources)
-    return package_entry_sections(package, section_key="form1120h",
-                                  section_title="Form 1120-H line inputs")
+    section = package_entry_sections(package, section_key="form1120h",
+                                     section_title="Form 1120-H inputs")[0]
+    checkbox = EntryField("association_type", "Association type", "Form 1120-H", "checkbox",
+                          kind="choice", choices=("condominium", "residential", "timeshare"))
+    return (EntrySection(section.key, section.title, (checkbox,) + section.fields),)
 
 
 def line_entry_sections(form, field_specs, *, section_key="return", section_title=None):

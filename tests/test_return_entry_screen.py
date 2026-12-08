@@ -68,11 +68,13 @@ class ReturnEntryScreenTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             package_entry_sections(package)
 
-    def test_form1120h_adapter_excludes_only_unmapped_checkbox(self):
+    def test_form1120h_adapter_represents_checkbox_without_inventing_pdf_id(self):
         section = form1120h_sections(2025)[0]
         names = {field.name for field in section.fields}
-        self.assertNotIn("association_type", names)
+        self.assertIn("association_type", names)
         self.assertIn("interest", names)
+        checkbox = next(field for field in section.fields if field.name == "association_type")
+        self.assertEqual(checkbox.line, "checkbox")
         self.assertEqual(next(field for field in section.fields if field.name == "interest").line, "2")
 
     def test_form1120s_adapter_reuses_verified_line_captions(self):
