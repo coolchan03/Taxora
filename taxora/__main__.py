@@ -32,6 +32,8 @@ def main(argv=None):
     actions.add_argument("--coverage", action="store_true", help="Inspect exact registered calculation coverage.")
     actions.add_argument("--form1040nr", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 1040-NR income chain.")
+    actions.add_argument("--form1040nr-print", type=Path, metavar="INPUT_JSON",
+        help="Render a reviewed draft Form 1040-NR income line summary.")
     actions.add_argument("--form1120s", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 1120-S page-one chain.")
     actions.add_argument("--form1041", type=Path, metavar="INPUT_JSON",
@@ -308,6 +310,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 1040-NR input must be a JSON object.")
             print(json.dumps(compute_income(**data), indent=2, default=str))
+            return 0
+        if args.form1040nr_print is not None:
+            from .form1040nr_print import render
+            data = _json_file(args.form1040nr_print)
+            if not isinstance(data, dict) or set(data) - {"result", "fileable"} or "result" not in data:
+                raise ValueError("Form 1040-NR print input must contain result and optional fileable.")
+            print(render(data["result"], fileable=data.get("fileable", False)), end="")
             return 0
         if args.form1120s is not None:
             from .form1120s_chain import compute

@@ -27,6 +27,21 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["9"], "51000.00")
 
+    def test_form1040nr_print_action_renders_income_summary(self):
+        result = {line: "0.00" for line in ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h", "1z",
+                                             "2b", "3b", "4b", "5b", "7a", "8", "9", "10", "11a", "11b")}
+        result.update({"1a": "50000.00", "1z": "50000.00", "9": "51000.00",
+                       "11a": "51000.00", "11b": "51000.00", "non_effectively_connected": "0.00"})
+        payload = {"result": result}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1040nr-print", "synthetic-nr-print.json"])
+        self.assertEqual(code, 0)
+        self.assertIn("DRAFT - NOT FOR FILING", output.getvalue())
+        self.assertIn("51000.00", output.getvalue())
+
     def test_form1120s_action_prints_page_one_chain(self):
         fields = {
             "gross_receipts": "100000.00", "returns_allowances": "0.00",
