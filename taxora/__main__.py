@@ -763,12 +763,19 @@ def main(argv=None):
             return 0
         if args.form1065_print is not None:
             from decimal import Decimal
-            from .form1065_chain_print import render_page1
+            from .form1065_chain_print import render_page1, render_k1
             data = _json_file(args.form1065_print)
-            if not isinstance(data, dict) or set(data) - {"lines", "fileable"} or "lines" not in data:
+            if not isinstance(data, dict) or set(data) - {"lines", "k1", "fileable"} or "lines" not in data:
                 raise ValueError("Form 1065 print input must contain lines.")
             lines = {key: Decimal(str(value)) if value is not None else None for key, value in data["lines"].items()}
-            print(render_page1(lines, fileable=data.get("fileable", False)), end="")
+            text = render_page1(lines, fileable=data.get("fileable", False))
+            if "k1" in data:
+                k1 = data["k1"]
+                if not isinstance(k1, dict) or set(k1) != {"partner_name", "amounts"}:
+                    raise ValueError("Form 1065 K-1 print input must contain partner_name and amounts.")
+                text += render_k1(k1["amounts"], partner_name=k1["partner_name"],
+                                  fileable=data.get("fileable", False))
+            print(text, end="")
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import

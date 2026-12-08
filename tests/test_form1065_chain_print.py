@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal
 
-from taxora.form1065_chain_print import render_page1
+from taxora.form1065_chain_print import render_page1, render_k1
 
 
 class Form1065ChainPrintTests(unittest.TestCase):
@@ -25,6 +25,12 @@ class Form1065ChainPrintTests(unittest.TestCase):
     def test_missing_chain_line_is_refused(self):
         with self.assertRaises(ValueError):
             render_page1({}, fileable=True)
+
+    def test_k1_amounts_render_as_reviewed_draft(self):
+        text = render_k1({"1": "100.00", "4a": "25.00"}, partner_name="Synthetic Partner", fileable=False)
+        self.assertIn("DRAFT - NOT FOR FILING", text)
+        self.assertIn("Schedule K-1 (Form 1065)", text)
+        self.assertIn("100.00", text)
 
 
 if __name__ == "__main__":

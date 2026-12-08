@@ -1,6 +1,7 @@
 """Strict draft rendering bridge for the reviewed 2025 Form 1065 page 1 chain."""
 
-from .form1065_print import build_page_print, render_text
+from .form1065_print import build_page_print, build_k1_print, render_text
+from .form1065_schedules import K1_BOX_CAPTIONS
 
 
 LINE_ORDER = ("1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
@@ -42,3 +43,15 @@ def render_page1(lines, *, fileable=False):
     if not fileable:
         text = "DRAFT - NOT FOR FILING. Reviewed Form 1065 page 1.\n" + text
     return text
+
+
+def render_k1(amounts, *, partner_name, fileable=False):
+    """Render reviewed plain-amount Schedule K-1 rows with verified captions."""
+    if not isinstance(partner_name, str) or not partner_name.strip():
+        raise ValueError("Schedule K-1 partner name is required.")
+    model = build_k1_print(tuple(K1_BOX_CAPTIONS), amounts, K1_BOX_CAPTIONS)
+    text = render_text(model)
+    header = f"Schedule K-1 (Form 1065) - {partner_name.strip()}\n"
+    if not fileable:
+        header = "DRAFT - NOT FOR FILING. Reviewed Schedule K-1.\n" + header
+    return header + text
