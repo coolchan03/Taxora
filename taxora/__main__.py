@@ -50,6 +50,8 @@ def main(argv=None):
         help="Calculate reviewed Form 8949 box totals and Schedule D routing.")
     actions.add_argument("--form1040", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 1040 tax chain.")
+    actions.add_argument("--form3800", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 3800 general-business-credit limit.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -313,6 +315,13 @@ def main(argv=None):
             if not isinstance(data, dict) or set(data) - {"lines", "schedule2"} or "lines" not in data:
                 raise ValueError("Form 1040 input must contain lines and optional schedule2.")
             print(json.dumps(chain(data["lines"], data.get("schedule2")), indent=2, default=str))
+            return 0
+        if args.form3800 is not None:
+            from .form3800 import form3800_limit
+            data = _json_file(args.form3800)
+            if not isinstance(data, dict):
+                raise ValueError("Form 3800 input must be a JSON object.")
+            print(json.dumps(form3800_limit(**data), indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import

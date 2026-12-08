@@ -157,6 +157,17 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--form1040", "synthetic-individual.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["18"], "3500.00")
+
+    def test_form3800_action_prints_allowed_credit(self):
+        payload = {"regular_tax": "10000.00", "amt": "0.00", "tmt": "0.00",
+                   "ftc": "0.00", "other_10b": "0.00", "credits": "5000.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form3800", "synthetic-credit.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["allowed"], "5000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
