@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import webbrowser
 
 from ..rules import calculate, package_1120h
+from ..return_entry_screen import verified_sections
 from ..storage import ClientStore, VersionConflict
 from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, worksheet_rows
 from ..ui_theme import apply_theme
@@ -34,6 +35,28 @@ _GROUPS = (
                               "capital_gain_credit", "fuel_credit", "elective_payment",
                               "backup_withholding")),
 )
+
+
+def _input_specs_for_context(form, tax_year, saved_names=()):
+    """Return verified field specs/groups, or the safe saved-draft fallback."""
+    if tax_year == 2024 and form == "1120-H":
+        return list(package_1120h(2024).inputs), _GROUPS
+    try:
+        sections = verified_sections(form, tax_year)
+    except ValueError:
+        sections = ()
+    if sections:
+        specs = [SimpleNamespace(name=field.name, label=field.caption,
+                                 kind=field.kind, choices=field.choices,
+                                 allow_negative=field.allow_negative)
+                 for section in sections for field in section.fields]
+        groups = tuple((section.title, tuple(field.name for field in section.fields))
+                       for section in sections)
+        return specs, groups
+    specs = [SimpleNamespace(name=name, label=name.replace("_", " ").capitalize(),
+                             kind="text", choices=(), allow_negative=False)
+             for name in saved_names]
+    return specs, (("Saved draft inputs", tuple(spec.name for spec in specs)),)
 
 
 def _calculation_record(year, form, data):
@@ -915,15 +938,9 @@ class TaxoraApp:
                 row=0, column=0, sticky="w")
             self._loading_fields = False
             return
-        supported = context.tax_year == 2024 and context.form == "1120-H"
-        if supported:
-            specs = list(package_1120h(2024).inputs)
-        else:
-            specs = [SimpleNamespace(name=name, label=name.replace("_", " ").capitalize(),
-                                     kind="text", choices=(), allow_negative=False)
-                     for name in self.session.inputs]
+        specs, groups = _input_specs_for_context(context.form, context.tax_year,
+                                                 self.session.inputs)
         self._field_specs = {spec.name: spec for spec in specs}
-        groups = _GROUPS if supported else (("Saved draft inputs", tuple(self._field_specs)),)
         row_number = 0
         raw_inputs = self.session.inputs
         for title, names in groups:
