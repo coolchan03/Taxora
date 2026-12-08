@@ -308,6 +308,18 @@ class CommandLineTests(unittest.TestCase):
         result = json.loads(output.getvalue())
         self.assertEqual(result["line4"], "1000.00")
         self.assertTrue(result["part3_required"])
+
+    def test_schedule_c_action_prints_profit(self):
+        payload = {"gross_receipts": "10000.00", "returns": "500.00", "other_income": "0.00",
+                   "cogs": "1000.00", "expenses": {}, "line27a": "0.00",
+                   "other_expenses": [], "home_office": "0.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--schedule-c", "synthetic-schedule-c.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["line31"], "8500.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

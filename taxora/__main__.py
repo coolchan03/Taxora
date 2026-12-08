@@ -72,6 +72,8 @@ def main(argv=None):
         help="Roll a reviewed corporate NOL balance through consecutive years.")
     actions.add_argument("--schedule-b", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Schedule B interest and dividend totals.")
+    actions.add_argument("--schedule-c", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Schedule C business profit or loss.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -439,6 +441,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Schedule B input must be a JSON object.")
             print(json.dumps(schedule_b(**data), indent=2))
+            return 0
+        if args.schedule_c is not None:
+            from .schedule_c import schedule_c
+            data = _json_file(args.schedule_c)
+            if not isinstance(data, dict):
+                raise ValueError("Schedule C input must be a JSON object.")
+            print(json.dumps(schedule_c(**data), indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
