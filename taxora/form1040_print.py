@@ -227,6 +227,15 @@ def _validate_reconciliations(values):
         if actual != expected:
             _refused(MissingAmountError, target, message,
                      "Reconcile the supplied Form 1040 component lines before printing.")
+    if all(line in values for line in ("34", "35a", "36")):
+        try:
+            overpaid, refund, applied = (money(values[line]) for line in ("34", "35a", "36"))
+        except (TypeError, ValueError):
+            return
+        if refund < 0 or applied < 0 or refund + applied > overpaid:
+            _refused(MissingAmountError, "35a/36",
+                     "Form 1040 refund and estimated-tax application exceed line 34 overpayment.",
+                     "Reconcile lines 34, 35a, and 36 before printing.")
 
 
 def _sequence_key(name):

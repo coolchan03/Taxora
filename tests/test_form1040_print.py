@@ -93,6 +93,13 @@ class RenderLinesTests(unittest.TestCase):
             p.render_lines(values)
         self.assertEqual(ctx.exception.diagnostic.line, "34")
 
+    def test_refund_and_application_cannot_exceed_overpayment(self):
+        values = {"24": "100.00", "33": "125.00", "34": "25.00",
+                  "35a": "20.00", "36": "6.00"}
+        with self.assertRaises(DiagnosticError) as ctx:
+            p.render_lines(values)
+        self.assertEqual(ctx.exception.diagnostic.line, "35a/36")
+
 
 class AttachmentTests(unittest.TestCase):
     def test_no_nonzero_trigger_means_no_attachments(self):
