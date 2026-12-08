@@ -10,8 +10,8 @@ sections 1245/1250/1252/1254/1255, and Part IV lines 33-35. Lines
 6, 10, 13-16 are carried in as signed amounts from other forms; they are not computed here.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
-from taxora.money import money
-from decimal import Decimal
+from taxora.money import rate
+from decimal import Decimal, ROUND_HALF_UP
 
 
 def _nonneg(v):
@@ -29,7 +29,7 @@ def _percent(row, section):
     if "applicable_percentage" not in row:
         raise WorkpaperError(f"Form 4797 section {section} requires a reviewed applicable percentage.")
     try:
-        return money(row["applicable_percentage"])
+        return rate(row["applicable_percentage"])
     except (TypeError, ValueError):
         raise WorkpaperError(f"Form 4797 section {section} percentage is invalid.") from None
 
@@ -112,7 +112,7 @@ def form4797_part3(properties) -> dict:
             percentage = _percent(row, section)
             if percentage < 0 or percentage > 1:
                 raise WorkpaperError("Form 4797 section 1250 percentage must be between zero and one.")
-            line26b = (min(max(total_gain, 0), additional) * percentage).quantize(Decimal("0.01"))
+            line26b = (min(max(total_gain, 0), additional) * percentage).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
             line26c = total_gain - additional
             old_additional = _nonneg(row.get("pre_1976_additional_depreciation", "0"))
             line26e = min(max(line26c, 0), old_additional)
@@ -125,7 +125,7 @@ def form4797_part3(properties) -> dict:
             percentage = _percent(row, section)
             if percentage < 0 or percentage > 1:
                 raise WorkpaperError("Form 4797 section 1252 percentage must be between zero and one.")
-            line27b = (base * percentage).quantize(Decimal("0.01"))
+            line27b = (base * percentage).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
             values.update({"27a": usd(base), "27b": usd(int(line27b)), "27c": usd(min(max(total_gain, 0), int(line27b)))})
         elif section == "1254":
             base = _nonneg(row.get("intangible_drilling_depletion", "0"))
@@ -135,7 +135,7 @@ def form4797_part3(properties) -> dict:
             percentage = _percent(row, section)
             if percentage < 0 or percentage > 1:
                 raise WorkpaperError("Form 4797 section 1255 percentage must be between zero and one.")
-            line29a = (base * percentage).quantize(Decimal("0.01"))
+            line29a = (base * percentage).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
             values.update({"29a": usd(int(line29a)), "29b": usd(min(max(total_gain, 0), int(line29a)))})
         out.append(values)
     total = sum((cents(row["24"], True) for row in out), 0)

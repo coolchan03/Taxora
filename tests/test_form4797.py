@@ -95,6 +95,12 @@ class Form4797Tests(unittest.TestCase):
         self.assertEqual(r["properties"][0]["26b"], "500.00")
         self.assertEqual(r["properties"][0]["26g"], "500.00")
 
+    def test_part_iii_preserves_fractional_percentage_exactly(self):
+        r = form4797_part3([{"section": "1250", "proceeds": "12000", "basis": "10000",
+                             "depreciation": "0", "additional_depreciation": "10000",
+                             "applicable_percentage": "0.125"}])
+        self.assertEqual(r["properties"][0]["26b"], "250.00")
+
     def test_part_iii_rejects_unknown_section_and_missing_percentage(self):
         with self.assertRaises(WorkpaperError):
             form4797_part3([{"section": "1231", "proceeds": "1", "basis": "1", "depreciation": "0"}])
