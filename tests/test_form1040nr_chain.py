@@ -68,8 +68,9 @@ class Form1040NRIncomeTests(unittest.TestCase):
     def test_split_missing_for_income_item_is_refused(self):
         split = dict(BASE["eci_split"])
         del split["capital_gain"]
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as raised:
             compute_income(**dict(BASE, eci_split=split))
+        self.assertEqual(raised.exception.diagnostic.line, "7a")
 
     def test_treaty_exempt_line_1k_is_refused_when_claimed(self):
         with self.assertRaises(DiagnosticError) as raised:

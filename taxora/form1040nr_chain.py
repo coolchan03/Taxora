@@ -81,11 +81,13 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
     eci_by_field = {"2b": "taxable_interest", "3b": "ordinary_dividends", "4b": "ira_taxable",
                     "5b": "pensions_taxable", "7a": "capital_gain", "8": "schedule1_line8"}
     if not isinstance(eci_split, dict):
-        raise ValueError("eci_split must be a mapping of effectively connected portions.")
+        _refused("ECI split", "ECI split must be a mapping of effectively connected portions.",
+                 "Provide a reviewed effectively connected portion for each supported income line.")
     eci = {}
     for line, field in eci_by_field.items():
         if eci_split.get(field) is None:
-            raise ValueError(f"Missing effectively connected portion for {field}.")
+            _refused(line, f"Missing effectively connected portion for {field}.",
+                     f"Enter the reviewed effectively connected portion for Form 1040-NR line {line}.")
         portion = _req(f"effectively connected portion of {field}", eci_split[field])
         total = totals[line]
         low, high = min(ZERO, total), max(ZERO, total)
