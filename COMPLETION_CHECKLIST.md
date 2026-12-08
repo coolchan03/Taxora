@@ -73,7 +73,7 @@ Updated by the loop after each verified change.
 - 9.3 DONE  Section 179 2025: $2,500,000 maximum, $4,000,000 phase-out threshold, $31,300 SUV cap (taxora/section179.py, 11 tests; source: 2025 Form 4562 instructions, What's New). Other years refused.
 - 9.4 PARTIAL  Bonus depreciation by year: 2025 rates (100% after Jan 19 2025; 40%/60% transitional and pre-Jan 20 2025) in taxora/bonus_depreciation.py, including date-based boundary handling through rate_for_date and 16 tests. Election-out statement text now from i4562--2025.pdf (sha256 5c1c95b7...). TODO: other acquisition/property edge cases; other years
 - 9.5 PARTIAL  Form 4797 Parts I and II plus reviewed Part III lines 20-32 and Part IV lines 33-35 (taxora/form4797.py, 14 tests; 2025 IRS Form 4797). Part III supports explicit reviewed section percentages and 1245/1250/1252/1254/1255 recapture arithmetic; line 6 and line 13 sourcing and other detailed tax-law inputs remain unbuilt
-- 9.6 PARTIAL  Form 4562 Part V listed property (taxora/form4562_listed_property.py, 7 tests; f4562--2025.pdf sha256 c05f9d1f...): Section B lines 30-33 mileage and business %, 24a/24b evidence refusals, Section A line 26/27 routing and lines 28-29. Not built: Section A cost and depreciation columns, Section C employer exceptions, Part VI
+- 9.6 PARTIAL  Form 4562 Part V listed property (taxora/form4562_listed_property.py, 8 tests; f4562--2025.pdf sha256 c05f9d1f...): Section B lines 30-33 mileage and business %, 24a/24b evidence refusals, Section A line 26/27 routing and lines 28-29 with nonnegative amount validation. Not built: Section A cost and depreciation columns, Section C employer exceptions, Part VI
 
 ## 10. Carryforwards and limits
 - 10.1 DONE  Form 6198 at-risk and Form 8582 passive (loss_limitations)

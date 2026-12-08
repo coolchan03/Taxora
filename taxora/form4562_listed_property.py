@@ -25,6 +25,16 @@ def _miles(v, label):
     return d
 
 
+def _amount(v, label):
+    try:
+        d = Decimal(str(v))
+    except Exception:
+        raise refuse(FORM, label, f"{label} is not a number.", "Enter a nonnegative dollar amount.")
+    if d < 0:
+        raise refuse(FORM, label, f"{label} is negative.", "Enter a nonnegative dollar amount.")
+    return d
+
+
 def vehicle_mileage(*, business, commuting, personal, evidence, written) -> dict:
     """Section B lines 30-33 and the 24a/24b evidence gate.
 
@@ -62,8 +72,8 @@ def part_v_totals(rows) -> dict:
             raise refuse(FORM, "Part V Section A column (c)",
                          "Business/investment percentage must be between 0 and 100.",
                          "Enter the business/investment use percentage as printed.")
-        h = Decimal(str(r["h"]))
-        i = Decimal(str(r["i"]))
+        h = _amount(r["h"], "Part V column (h)")
+        i = _amount(r["i"], "Part V column (i)")
         line28 += h
         if pct > 50:
             classified.append("26")

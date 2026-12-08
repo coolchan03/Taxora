@@ -44,6 +44,12 @@ class FormPartVTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             part_v_totals([dict(pct="101", h="1.00", i="0.00")])
 
+    def test_part_v_rejects_negative_depreciation_or_section_179(self):
+        with self.assertRaises(DiagnosticError):
+            part_v_totals([dict(pct="75", h="-1.00", i="0.00")])
+        with self.assertRaises(DiagnosticError):
+            part_v_totals([dict(pct="75", h="1.00", i="-1.00")])
+
 
 if __name__ == "__main__":
     unittest.main()
