@@ -282,6 +282,18 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--corporate-charitable", "synthetic-charity.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["deductible"], "10000.00")
+
+    def test_corporate_nol_action_rolls_consecutive_years(self):
+        payload = {"prior_balance": "100000.00", "years": [
+            {"tax_year": 2025, "base": "50000.00", "generated": "0.00"},
+            {"tax_year": 2026, "base": "0.00", "generated": "20000.00"}]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--corporate-nol", "synthetic-nol.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["carryover_out"], "80000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
