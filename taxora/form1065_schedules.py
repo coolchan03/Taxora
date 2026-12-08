@@ -209,3 +209,25 @@ def build_k1_print(amounts: dict) -> K1Print:
             amt = _req(f"Schedule K-1 box {box}", amounts[box])
             rows.append(K1Row(box, K1_BOX_CAPTIONS[box], amt))
     return K1Print(rows)
+
+
+def aggregate_k1_amounts(partners: list[dict]) -> dict[str, Decimal]:
+    """Aggregate supported plain-amount K-1 boxes for the partnership return.
+
+    Coded, checkbox and statement-dependent boxes continue to be rejected by
+    the same allow-list used by :func:`build_k1_print`.
+    """
+    if not isinstance(partners, list) or not partners:
+        raise ValueError("At least one Schedule K-1 amount mapping is required.")
+    totals: dict[str, Decimal] = {}
+    for index, amounts in enumerate(partners, start=1):
+        if not isinstance(amounts, dict):
+            raise ValueError(f"Schedule K-1 partner {index} must be a mapping.")
+        for box in amounts:
+            if box not in K1_BOX_CAPTIONS:
+                raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
+            if box not in K1_BUILT_BOXES:
+                raise ValueError(f"Schedule K-1 box {box} is not built; refuse rather than aggregate it.")
+            totals[box] = totals.get(box, Decimal("0.00")) + _req(
+                f"Schedule K-1 partner {index} box {box}", amounts[box])
+    return totals

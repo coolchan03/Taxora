@@ -10,6 +10,7 @@ from taxora.form1065_schedules import (
     K1_BOX_CAPTIONS,
     K1_BUILT_BOXES,
     build_k1_print,
+    aggregate_k1_amounts,
     m1_1065,
     m2_1065,
     tie_k1_capital_to_m2,
@@ -92,6 +93,17 @@ class ScheduleM2_1065Tests(unittest.TestCase):
 
 
 class ScheduleK1PrintTests(unittest.TestCase):
+    def test_supported_k1_amounts_aggregate_across_partners(self):
+        totals = aggregate_k1_amounts([{"1": "100.00", "2": "25.00"},
+                                       {"1": "-40.00", "2": "5.00"}])
+        self.assertEqual(totals, {"1": Decimal("60.00"), "2": Decimal("30.00")})
+
+    def test_k1_aggregation_refuses_unbuilt_or_empty_inputs(self):
+        with self.assertRaises(ValueError):
+            aggregate_k1_amounts([])
+        with self.assertRaises(ValueError):
+            aggregate_k1_amounts([{"11": "1.00"}])
+
     def test_captions_are_the_printed_2025_box_captions(self):
         self.assertEqual(K1_BOX_CAPTIONS["1"], "Ordinary business income (loss)")
         self.assertEqual(K1_BOX_CAPTIONS["4c"], "Total guaranteed payments")
