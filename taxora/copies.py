@@ -20,7 +20,8 @@ Rules enforced here:
 - Unknown page kinds or audience values raise ValueError (fail closed) rather than
   being guessed into a copy.
 
-The function returns ids in model order and never mutates the model.
+The function returns ids in model order, or by an explicit nonnegative ``sequence``
+when supplied. Ties retain model order; the model is never mutated.
 """
 
 COPIES = ("government", "client", "preparer")
@@ -45,7 +46,16 @@ def build_copies(model: dict) -> dict:
     selection = {copy_name: {"pages": [], "attachments": []} for copy_name in COPIES}
     seen_ids = set()
 
-    for page in model.get("pages", []):
+    def ordered(items, label):
+        indexed = []
+        for index, item in enumerate(items):
+            sequence = item.get("sequence") if isinstance(item, dict) else None
+            if sequence is not None and (type(sequence) is not int or sequence < 0):
+                raise ValueError(f"{label} sequence must be a nonnegative integer")
+            indexed.append((sequence is None, sequence if sequence is not None else index, index, item))
+        return [item for _, _, _, item in sorted(indexed)]
+
+    for page in ordered(model.get("pages", []), "page"):
         page_id = page.get("id") if isinstance(page, dict) else None
         if not isinstance(page_id, str) or not page_id:
             raise ValueError("every page must have a non-empty string id")
@@ -59,7 +69,7 @@ def build_copies(model: dict) -> dict:
             if copy_name in _PAGE_KIND_COPIES[kind]:
                 selection[copy_name]["pages"].append(page_id)
 
-    for attachment in model.get("attachments", []):
+    for attachment in ordered(model.get("attachments", []), "attachment"):
         attachment_id = attachment.get("id") if isinstance(attachment, dict) else None
         if not isinstance(attachment_id, str) or not attachment_id:
             raise ValueError("every attachment must have a non-empty string id")

@@ -72,6 +72,23 @@ class BuildCopiesTests(unittest.TestCase):
         build_copies(model)
         self.assertEqual(model, before)
 
+    def test_explicit_sequences_drive_assembly_order(self):
+        model = _model()
+        model["pages"][0]["sequence"] = 20
+        model["pages"][1]["sequence"] = 10
+        model["attachments"][0]["sequence"] = 20
+        model["attachments"][1]["sequence"] = 10
+        result = build_copies(model)["government"]
+        self.assertEqual(result["pages"][:2], ["sch1", "f1040"])
+        self.assertEqual(result["attachments"], ["4562", "8949"])
+
+    def test_invalid_sequences_fail_closed(self):
+        for field in ("pages", "attachments"):
+            model = _model()
+            model[field][0]["sequence"] = -1
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                build_copies(model)
+
     def test_duplicate_or_missing_ids_fail_closed(self):
         model = _model()
         model["pages"].append({"id": "f1040", "kind": "return"})
