@@ -17,6 +17,7 @@ from tkinter import filedialog, messagebox, ttk
 from types import SimpleNamespace
 import webbrowser
 
+from ..client_list import sort_clients
 from ..rules import calculate, package_1120h
 from ..return_entry_screen import verified_sections
 from ..print_preview import PrintLine, PrintModel, print_model, render_preview
@@ -864,8 +865,10 @@ class TaxoraApp:
         self.client_tree.delete(*self.client_tree.get_children())
         self._node_context.clear()
         shown = 0
-        for record in sorted(self.clients.values(),
-                             key=lambda item: item["client"]["client_number"].casefold()):
+        sortable_records = [{**record["client"], "_app_record": record}
+                            for record in self.clients.values()]
+        for sortable in sort_clients(sortable_records, "client_number"):
+            record = sortable["_app_record"]
             client = record["client"]
             searchable = " ".join(str(client.get(key, ""))
                                   for key in ("client_number", "client_code", "display_name")).casefold()
