@@ -2,6 +2,7 @@ import copy
 import unittest
 from taxora.individual_payroll import WorkpaperError, digest, cents, usd
 from taxora.linked_k1 import SCHEMA, SCOPE, INCOME_KEYS, BOX_MAP, calculate
+from taxora.diagnostics import DiagnosticError
 from test_partnership_workpapers import fixture as partnership_fixture
 from test_scorp_allocation import fixture as scorp_fixture
 from taxora.partnership_workpapers import allocate
@@ -114,6 +115,11 @@ class LinkedK1Tests(unittest.TestCase):
     def test_filing_status_scope_and_missing_review(self):
         q=fixture();q["filing_status"]="mfj"
         with self.assertRaises(WorkpaperError):run(q)
+
+    def test_link_refusal_has_schedule_k1_diagnostic(self):
+        q=fixture();q["filing_status"]="unsupported"
+        with self.assertRaises(DiagnosticError) as ctx:run(q)
+        self.assertEqual(ctx.exception.diagnostic.form,"Schedule K-1")
         q=fixture();q["scope"][SCOPE[0]]=False
         with self.assertRaises(WorkpaperError):run(q)
         q=fixture();q["sources"][0]["reviewed"]=False
