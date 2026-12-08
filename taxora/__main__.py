@@ -100,6 +100,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Louisiana individual or corporate tax workpaper.")
     actions.add_argument("--corporate-schedules", type=Path, metavar="INPUT_JSON",
         help="Calculate reviewed Form 1120 Schedule L/M-1/M-2/M-3 tie-outs.")
+    actions.add_argument("--form1040-print", type=Path, metavar="INPUT_JSON",
+        help="Render a reviewed draft Form 1040 line summary and attachment list.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -652,6 +654,13 @@ def main(argv=None):
             else:
                 raise ValueError("Corporate schedules mode is unsupported.")
             print(json.dumps(result, indent=2, default=str))
+            return 0
+        if args.form1040_print is not None:
+            from .form1040_print import render
+            data = _json_file(args.form1040_print)
+            if not isinstance(data, dict) or set(data) - {"values", "extra", "fileable"} or "values" not in data:
+                raise ValueError("Form 1040 print input must contain values and optional extra/fileable.")
+            print(render(data["values"], data.get("extra", ()), data.get("fileable", False)), end="")
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import

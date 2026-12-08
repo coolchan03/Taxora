@@ -458,6 +458,19 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--corporate-schedules", "synthetic-corporate-schedules.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["10"], "11000.00")
+
+    def test_form1040_print_action_renders_captioned_draft(self):
+        payload = {"values": {"11a": "50000.00", "15": "30000.00"},
+                   "extra": ["Schedule A"]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1040-print", "synthetic-1040-print.json"])
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertIn("DRAFT - NOT FOR FILING", text)
+        self.assertIn("Schedule A (Sequence No. 07)", text)
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
