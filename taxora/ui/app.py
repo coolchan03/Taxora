@@ -1943,8 +1943,15 @@ class TaxoraApp:
         self.root.destroy()
 
 
-def launch(workspace: Path, demo: bool = False):
-    """Open the native workspace; demo seeding never replaces an existing client."""
+def launch(workspace: Path, demo: bool = False, *, store_opener=ClientStore,
+           store_creator=ClientStore.create):
+    """Open the native workspace with an explicit storage provider.
+
+    The default remains the synthetic plaintext store for development. Callers
+    handling protected data must supply an opener and creator such as those
+    returned by ``taxora.encrypted_storage.password_store_provider``.
+    """
     root = tk.Tk()
-    TaxoraApp(root, Path(workspace), demo=demo)
+    TaxoraApp(root, Path(workspace), demo=demo, store_opener=store_opener,
+              store_creator=store_creator)
     root.mainloop()

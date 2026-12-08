@@ -38,6 +38,8 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertTrue(callable(getattr(ui, "TaxoraApp", None)))
         self.assertIn("store_opener", inspect.signature(ui.TaxoraApp).parameters)
         self.assertIn("store_creator", inspect.signature(ui.TaxoraApp).parameters)
+        self.assertIn("store_opener", inspect.signature(ui.launch).parameters)
+        self.assertIn("store_creator", inspect.signature(ui.launch).parameters)
 
     def test_launcher_runs_the_same_entry_module(self):
         text = (REPO / "Launch_Taxora.cmd").read_text(encoding="ascii", errors="replace")
