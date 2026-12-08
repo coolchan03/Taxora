@@ -17,6 +17,19 @@ class WindowsStartupTests(unittest.TestCase):
         self.assertIn(r"D:\AI Projects\Taxora-Workspaces", text)
         self.assertNotIn("Canonical project: `P:\\AI Projects\\Taxora`", text)
 
+    def test_active_tooling_contains_no_legacy_p_drive_paths(self):
+        root = Path(__file__).parents[1]
+        paths = list((root / "scripts").rglob("*.py"))
+        paths += list((root / "taxora").rglob("*.py"))
+        paths += list((root / "packaging").rglob("*.ps1"))
+        paths += [root / "Launch_Taxora.cmd"]
+        legacy = []
+        for path in paths:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if "P:\\AI Projects" in text or "P:/AI Projects" in text:
+                legacy.append(str(path.relative_to(root)))
+        self.assertEqual(legacy, [], "Active tooling contains legacy P: paths")
+
 
 if __name__ == "__main__":
     unittest.main()
