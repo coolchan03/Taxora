@@ -71,10 +71,16 @@ def _row_block(row: PrintLine) -> list[str]:
     if not isinstance(row.attachments, tuple):
         _refused(row.line, "Print-line attachments must be a tuple of names.",
                  "Provide reviewed attachment names as a tuple.")
+    seen_attachments = set()
     for name in row.attachments:
         if not isinstance(name, str) or not name.strip():
             _refused(row.line, "Print-line attachment names must be non-empty strings.",
                      "Provide a nonblank reviewed attachment name or remove the attachment.")
+        normalized = name.strip()
+        if normalized in seen_attachments:
+            _refused(row.line, f"Print-line attachment {normalized!r} is duplicated.",
+                     "List each attachment name once on the printed line.")
+        seen_attachments.add(normalized)
     captions = textwrap.wrap(row.caption.strip(), width=CAPTION_W) or [""]
     amount = _format_amount(row.amount, line=row.line)
     block = []

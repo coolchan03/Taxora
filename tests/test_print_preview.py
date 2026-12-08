@@ -64,6 +64,10 @@ class AlignmentTests(unittest.TestCase):
             with self.subTest(attachments=attachments), self.assertRaises(DiagnosticError):
                 render_preview(PrintModel("Return", (PrintLine("1", "Caption", "1.00", attachments),)))
 
+    def test_duplicate_attachment_names_are_refused(self):
+        with self.assertRaises(DiagnosticError):
+            render_preview(PrintModel("Return", (PrintLine("1", "Caption", "1.00", ("Form 1040", "Form 1040")),)))
+
     def test_no_row_exceeds_fixed_width(self):
         pages = render_preview(_model(12), page_size=50)
         for row in pages[0].splitlines():
