@@ -1,0 +1,37 @@
+import unittest
+
+from taxora.diagnostics import DiagnosticError
+from taxora.package_assembly import assemble_package
+
+
+def model(kind="return"):
+    return {"pages": [{"id": "return", "kind": kind}], "attachments": []}
+
+
+class PackageAssemblyTests(unittest.TestCase):
+    def test_builds_identity_and_copy_selections(self):
+        result = assemble_package(form="Form 709", tax_year=2025, model=model())
+        self.assertEqual(result["schema"], "taxora/return-package/1")
+        self.assertEqual(result["copies"]["government"]["pages"], ["return"])
+
+    def test_fileable_package_refuses_diagnostics(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            assemble_package(form="Form 1040", tax_year=2025,
+                             model={"pages": [
+                                 {"id": "return", "kind": "return"},
+                                 {"id": "diag", "kind": "diagnostic"}],
+                                 "attachments": []}, fileable=True)
+        self.assertEqual(ctx.exception.diagnostic.line, "diagnostics")
+
+    def test_missing_primary_return_and_bad_copy_data_are_blocked(self):
+        for candidate in (model("schedule"), {"pages": [{"id": "return", "kind": "return"}],
+                                                "attachments": [{"id": "x", "audience": ["public"]}]}):
+            with self.assertRaises(DiagnosticError):
+                assemble_package(form="Form 1040", tax_year=2025, model=candidate)
+
+    def test_invalid_identity_is_blocked(self):
+        for kwargs in ({"form": "", "tax_year": 2025},
+                       {"form": "Form 1040", "tax_year": 2009},
+                       {"form": "Form 1040", "tax_year": 2025, "fileable": "yes"}):
+            with self.assertRaises(DiagnosticError):
+                assemble_package(model=model(), **kwargs)

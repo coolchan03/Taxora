@@ -1,0 +1,51 @@
+"""Fail-closed return-package envelope built on the copy selector."""
+
+from .copies import build_copies
+from .diagnostics import DiagnosticError, make
+
+
+class PackageAssemblyError(DiagnosticError):
+    """A return package cannot be assembled from the supplied print model."""
+
+
+def _refused(line, message, fix):
+    raise PackageAssemblyError(make("blocker", "Return package", line, message, fix))
+
+
+def assemble_package(*, form, tax_year, model, fileable=False):
+    """Return a validated package envelope and three copy selections.
+
+    This does not claim that page bodies are official IRS PDFs.  It provides
+    the common identity, ordering, audience, and filing-state contract that
+    official form adapters must satisfy before they can be attached later.
+    """
+    if not isinstance(form, str) or not form.strip():
+        _refused("form", "A return package requires a form identifier.",
+                 "Provide the verified primary form identifier before assembly.")
+    if type(tax_year) is not int or tax_year < 2010:
+        _refused("tax year", "Return package tax year is invalid.",
+                 "Provide a supported integer tax year for the package.")
+    if type(fileable) is not bool:
+        _refused("filing state", "Return package fileable state must be true or false.",
+                 "Set fileable explicitly after review is complete.")
+    if not isinstance(model, dict) or not isinstance(model.get("pages"), list):
+        _refused("pages", "Return package print model must contain a pages list.",
+                 "Provide the reviewed pages before assembling copies.")
+    return_pages = [page for page in model["pages"]
+                    if isinstance(page, dict) and page.get("kind") == "return"]
+    if not return_pages:
+        _refused("primary return", "Return package has no primary return page.",
+                 "Add the verified primary return page before assembly.")
+    diagnostics = [page for page in model["pages"]
+                   if isinstance(page, dict) and page.get("kind") == "diagnostic"]
+    if fileable and diagnostics:
+        _refused("diagnostics", "A package with unresolved diagnostics cannot be fileable.",
+                 "Resolve preparer diagnostics or assemble the package as a draft.")
+    try:
+        copies = build_copies(model)
+    except ValueError as exc:
+        _refused("copy model", str(exc),
+                 "Correct the page and attachment identity/audience data before assembly.")
+    return {"schema": "taxora/return-package/1", "form": form.strip(),
+            "tax_year": tax_year, "fileable": fileable,
+            "copies": copies, "return_complete": False}
