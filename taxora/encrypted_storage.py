@@ -13,12 +13,15 @@ from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from . import backup as backup_archive
 from .storage import ClientStore
 
 MAGIC = b"TXENC\x00\x01\n"
+PASSWORD_MAGIC = b"TXENP\x00\x01\n"
 NONCE_BYTES = 12
+SALT_BYTES = 16
 KEY_BYTES = 32
 
 
@@ -48,10 +51,59 @@ def _encrypt(payload, key):
     return MAGIC + nonce + AESGCM(key).encrypt(nonce, payload, MAGIC)
 
 
+def _password_key(password, salt):
+    if not isinstance(password, str) or not password:
+        raise EncryptedStorageError("password must be a non-empty string")
+    try:
+        return Scrypt(salt=salt, length=KEY_BYTES, n=2**14, r=8, p=1).derive(password.encode("utf-8"))
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
+        raise EncryptedStorageError("invalid encryption password") from exc
+
+
+def _encrypt_password(payload, password, salt=None):
+    salt = os.urandom(SALT_BYTES) if salt is None else salt
+    if len(salt) != SALT_BYTES:
+        raise EncryptedStorageError("invalid password container salt")
+    key = _password_key(password, salt)
+    nonce = os.urandom(NONCE_BYTES)
+    associated_data = PASSWORD_MAGIC + salt
+    return associated_data + nonce + AESGCM(key).encrypt(nonce, payload, associated_data)
+
+
+def _decrypt_password(path, password):
+    raw = Path(path).read_bytes()
+    minimum = len(PASSWORD_MAGIC) + SALT_BYTES + NONCE_BYTES
+    if len(raw) <= minimum or not raw.startswith(PASSWORD_MAGIC):
+        raise EncryptedStorageError("not a password-encrypted Taxora client file")
+    salt_start = len(PASSWORD_MAGIC)
+    salt = raw[salt_start:salt_start + SALT_BYTES]
+    nonce_start = salt_start + SALT_BYTES
+    nonce = raw[nonce_start:nonce_start + NONCE_BYTES]
+    associated_data = PASSWORD_MAGIC + salt
+    try:
+        key = _password_key(password, salt)
+        payload = AESGCM(key).decrypt(nonce, raw[nonce_start + NONCE_BYTES:], associated_data)
+    except InvalidTag:
+        raise EncryptedStorageError("wrong password or encrypted client file was tampered with") from None
+    return key, salt, payload
+
+
+def _write_atomic(path, payload):
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload); handle.flush(); os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 class EncryptedClientStore:
     """Context-managed encrypted wrapper around :class:`ClientStore`."""
 
-    def __init__(self, path, key):
+    def __init__(self, path, key, *, _payload=None, _password=None, _password_salt=None):
         self.path = Path(path).expanduser().resolve()
         self.key = _key(key)
         if not self.path.is_file():
@@ -59,7 +111,9 @@ class EncryptedClientStore:
         self._tempdir = tempfile.TemporaryDirectory(prefix="taxora-enc-")
         self._plain = Path(self._tempdir.name) / "client.taxora"
         try:
-            self._plain.write_bytes(_decrypt(self.path, self.key))
+            self._password_salt = _password_salt
+            self._password = _password
+            self._plain.write_bytes(_decrypt(self.path, self.key) if _payload is None else _payload)
             os.chmod(self._plain, 0o600)
             self._store = ClientStore(self._plain)
             self._closed = False
@@ -81,17 +135,31 @@ class EncryptedClientStore:
             store = ClientStore.create(plain, **identity)
             store.close()
             payload = plain.read_bytes()
-        temporary = destination.with_name(destination.name + ".tmp")
-        try:
-            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, "wb") as handle:
-                handle.write(_encrypt(payload, key)); handle.flush(); os.fsync(handle.fileno())
-            os.replace(temporary, destination)
-        except BaseException:
-            temporary.unlink(missing_ok=True)
-            destination.unlink(missing_ok=True)
-            raise
+        _write_atomic(destination, _encrypt(payload, key))
         return cls(destination, key)
+
+    @classmethod
+    def create_with_password(cls, path, password, **identity):
+        destination = Path(path).expanduser().resolve()
+        if destination.suffix.lower() != ".taxora":
+            raise ValueError("Client files must use the .taxora extension.")
+        if destination.exists():
+            raise FileExistsError(destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="taxora-enc-create-") as folder:
+            plain = Path(folder) / "client.taxora"
+            store = ClientStore.create(plain, **identity)
+            store.close()
+            payload = plain.read_bytes()
+        salt = os.urandom(SALT_BYTES)
+        key = _password_key(password, salt)
+        _write_atomic(destination, _encrypt_password(payload, password, salt))
+        return cls(destination, key, _payload=payload, _password=password, _password_salt=salt)
+
+    @classmethod
+    def open_with_password(cls, path, password):
+        key, salt, payload = _decrypt_password(path, password)
+        return cls(path, key, _payload=payload, _password=password, _password_salt=salt)
 
     def __enter__(self):
         return self
@@ -105,11 +173,11 @@ class EncryptedClientStore:
         try:
             self._store.close()
             payload = self._plain.read_bytes()
-            temporary = self.path.with_name(self.path.name + ".tmp")
-            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, "wb") as handle:
-                handle.write(_encrypt(payload, self.key)); handle.flush(); os.fsync(handle.fileno())
-            os.replace(temporary, self.path)
+            if self._password_salt is None:
+                encoded = _encrypt(payload, self.key)
+            else:
+                encoded = _encrypt_password(payload, self._password, self._password_salt)
+            _write_atomic(self.path, encoded)
         finally:
             self._tempdir.cleanup()
             self._closed = True
