@@ -393,6 +393,8 @@ Fixed the Texas franchise workpaper to pass its pinned report year into the stat
 
 Added the verified 2025 Form 1120-S Schedule K-1 Box 13 credit-code caption table (A through BC, excluding reserved codes, plus ZZ) to the draft renderer with tests for single- and multi-letter codes.
 
+Added the verified 2025 Form 1120-S Schedule K-1 Box 10 code captions (A-G, I-O, S and ZZ; reserved codes omitted) with rendering tests. Full regression now passes 2,150 tests.
+
 Extended password-only workflows through encrypted backup and restore APIs. Password backups carry the source KDF salt in an authenticated backup wrapper, and wrong-password failures are normalized at the encrypted-storage boundary.
 
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.

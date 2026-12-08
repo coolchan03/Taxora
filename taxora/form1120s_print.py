@@ -176,6 +176,24 @@ K1_BOX13_CODES = {
     "13ZZ": "Other credits",
 }
 
+K1_BOX10_CODES = {
+    "10A": "Other portfolio income (loss)",
+    "10B": "Involuntary conversions",
+    "10C": "Section 1256 contracts and straddles",
+    "10D": "Mining exploration costs recapture",
+    "10E": "Section 951A(a) income inclusions",
+    "10F": "Inclusions of subpart F income",
+    "10G": "Section 951(a)(1)(B) inclusions",
+    "10I": "Gain (loss) from disposition of oil, gas, geothermal, or other mineral properties",
+    "10J": "Recoveries of tax benefit items",
+    "10K": "Gambling gains and losses",
+    "10M": "Gain eligible for section 1045 rollover (replacement stock purchased by the corporation)",
+    "10N": "Gain eligible for section 1045 rollover (replacement stock not purchased by the corporation)",
+    "10O": "Sale or exchange of QSB stock with section 1202 exclusion",
+    "10S": "Non-portfolio capital gain (loss)",
+    "10ZZ": "Other income (loss)",
+}
+
 # Printed 2025 Schedule K-1 checkboxes (captions from f1120ssk--2025.pdf, dot leaders removed).
 # PARTIAL: box 14 prints the checkbox only; the Schedule K-3 it refers to is not built.
 # PARTIAL: boxes 18 and 19 print the checkbox only; the attached statements they refer to are not built.
@@ -256,6 +274,7 @@ def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, 
     caps = dict(K1_LINES)
     if captions is None:
         caps.update(K1_BOX13_CODES)
+        caps.update(K1_BOX10_CODES)
     else:
         caps = captions
     if not caps:
