@@ -230,6 +230,29 @@ def form1065_sections():
                                section_key="form1065", section_title="Form 1065 page 1")
 
 
+def form1120_sections():
+    """Adapt the reviewed Form 1120 page-1 and Schedule J input rows."""
+    from .form1120_chain import DEDUCTION_FIELDS, INCOME_FIELDS
+    rows = [
+        ("gross_receipts", "line 1a gross receipts"),
+        ("returns_allowances", "line 1b returns and allowances"),
+        ("cost_of_goods_sold", "line 2 cost of goods sold"),
+    ]
+    rows.extend((name, f"line {line} {name.replace('_', ' ')}")
+                for name, line in zip(INCOME_FIELDS, ("4", "5", "10")))
+    rows.extend((name, f"line {line} {name.replace('_', ' ')}")
+                for name, line in zip(DEDUCTION_FIELDS, ("13", "17", "20", "22", "26")))
+    rows.extend((
+        ("nol_deduction", "line 29a net operating loss deduction"),
+        ("special_deductions", "line 29b special deductions"),
+        ("credits", "line 5a Schedule J credits"),
+        ("other_taxes", "line 9 Schedule J other taxes"),
+        ("payments", "line 33 total payments"),
+    ))
+    return line_entry_sections("Form 1120", tuple(rows),
+                               section_key="form1120", section_title="Form 1120 page 1")
+
+
 def form990ez_sections():
     """Adapt the reviewed 2025 Form 990-EZ Part I and Part II rows."""
     rows = (
@@ -328,6 +351,8 @@ def verified_sections(form, tax_year):
         return personal_return_sections()
     if form == "1065" and tax_year == 2025:
         return form1065_sections()
+    if form == "1120" and tax_year == 2025:
+        return form1120_sections()
     if form == "1120-S" and tax_year == 2025:
         return form1120s_sections()
     if form == "1120-H" and tax_year in (2024, 2025):
