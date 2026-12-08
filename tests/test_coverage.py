@@ -11,7 +11,7 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(result["minimum_tax_year"], 2010)
         partial = [x for x in result["entries"] if x["calculation"] == "partial"]
         self.assertEqual({(x["tax_year"], x["form"], x["item_type"]) for x in partial},
-             {(2024,"1120-H","form"), (2025,"1120-H","form"), (2025,"1040-NR","form"), (2025,"1041","form"), (2025,"990-N","form"), (2025,"Schedule-SE","schedule"), (2025,"8959","schedule"),
+             {(2024,"1120-H","form"), (2025,"1120-H","form"), (2025,"1040-NR","form"), (2025,"1041","form"), (2025,"990-N","form"), (2025,"709","form"), (2025,"Schedule-SE","schedule"), (2025,"8959","schedule"),
              (2025,"employment-tax","worksheet"), (2025,"excess-social-security","worksheet"),
              (2025,"Schedule-A","schedule"), (2025,"Schedule-1-A","schedule"),
              (2025,"individual-deductions","worksheet"), (2025,"1040-settlement","worksheet"),

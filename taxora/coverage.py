@@ -47,6 +47,7 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2025, "US", "1040-NR", "form"): "2025.US.1040-NR.0.1.0",
         (2025, "US", "1041", "form"): "2025.US.1041.0.1.0",
         (2025, "US", "990-N", "form"): "2025.US.990-N.0.1.0",
+        (2025, "US", "709", "form"): "2025.US.709.0.1.0",
         (2025, "US", "Schedule-SE", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "8959", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "employment-tax", "worksheet"): EMPLOYMENT_TAX_VERSION,

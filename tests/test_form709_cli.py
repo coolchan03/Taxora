@@ -1,0 +1,18 @@
+import io
+import json
+import unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
+
+from taxora import __main__ as cli
+
+
+class Form709CliTests(unittest.TestCase):
+    def test_form709_route(self):
+        out = io.StringIO()
+        with patch.object(cli, "_json_file", return_value={
+            "tax_year": 2025, "gifts": {"child": "20000"}
+        }), redirect_stdout(out):
+            self.assertEqual(cli.main(["--form709", "review.json"]), 0)
+        result = json.loads(out.getvalue())
+        self.assertEqual(result["total_taxable_gifts_after_exclusion"], "1000.00")
