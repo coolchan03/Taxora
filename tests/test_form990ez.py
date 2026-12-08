@@ -39,3 +39,19 @@ class Form990EZTests(unittest.TestCase):
             compute(tax_year=2025, revenue=dict(REV, contributions=1.25),
                     expenses=EXP, beginning_net_assets="0")
         self.assertEqual(ctx.exception.diagnostic.line, "revenue contributions")
+
+    def test_balance_sheet_part_two_reconciles(self):
+        result = compute(tax_year=2025, revenue=REV, expenses=EXP,
+                         beginning_net_assets="100", balance_sheet={
+                             "cash": "1000", "land_buildings_equipment": "2000",
+                             "other_assets": "500", "liabilities": "1200", "net_assets": "2300"})
+        self.assertEqual(result["balance_sheet"]["total_assets"], Decimal("3500.00"))
+        self.assertEqual(result["balance_sheet"]["total_liabilities_net_assets"], Decimal("3500.00"))
+
+    def test_balance_sheet_mismatch_is_blocked(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, revenue=REV, expenses=EXP,
+                    beginning_net_assets="0", balance_sheet={
+                        "cash": "1000", "land_buildings_equipment": "0",
+                        "other_assets": "0", "liabilities": "0", "net_assets": "900"})
+        self.assertEqual(ctx.exception.diagnostic.line, "balance sheet totals")

@@ -14,6 +14,7 @@ REVENUE_CATEGORIES = ("contributions", "program_service", "membership", "investm
                       "other_revenue")
 EXPENSE_CATEGORIES = ("grants", "salaries", "professional_fees", "occupancy",
                       "other_expenses")
+BALANCE_SHEET_ASSETS = ("cash", "land_buildings_equipment", "other_assets")
 
 
 def _refused(line, message, fix):
@@ -43,9 +44,30 @@ def _totals(line, categories, values):
     return normalized, sum(normalized.values(), money("0"))
 
 
+def _balance_sheet(values):
+    if not isinstance(values, Mapping) or set(values) != set(BALANCE_SHEET_ASSETS) | {"liabilities", "net_assets"}:
+        _refused("balance sheet", "Form 990-EZ Part II requires the reviewed asset, liability, and net-asset categories.",
+                 "Provide cash, land/buildings/equipment, other assets, liabilities, and net assets.")
+    assets = {name: _amount(f"balance sheet {name}", values[name]) for name in BALANCE_SHEET_ASSETS}
+    liabilities = _amount("balance sheet liabilities", values["liabilities"])
+    try:
+        net_assets = money(values["net_assets"])
+    except (TypeError, ValueError) as exc:
+        _refused("balance sheet net assets", f"Invalid Form 990-EZ amount: {exc}",
+                 "Enter a valid reviewed net-assets amount.")
+    total_assets = sum(assets.values(), money("0"))
+    total_liabilities_net_assets = liabilities + net_assets
+    if total_assets != total_liabilities_net_assets:
+        _refused("balance sheet totals",
+                 f"Form 990-EZ total assets {total_assets} do not equal liabilities plus net assets {total_liabilities_net_assets}.",
+                 "Reconcile Part II total assets, liabilities, and net assets before printing.")
+    return {**assets, "total_assets": total_assets, "liabilities": liabilities,
+            "net_assets": net_assets, "total_liabilities_net_assets": total_liabilities_net_assets}
+
+
 def compute(*, tax_year, revenue, expenses, beginning_net_assets,
             other_changes="0", private_foundation=False,
-            investment_income_tax=False):
+            investment_income_tax=False, balance_sheet=None):
     if tax_year != 2025:
         _refused("tax year", "Only the reviewed 2025 Form 990-EZ rules are supported.",
                  "Select tax year 2025 or complete a source review for another year.")
@@ -61,8 +83,11 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
     changes = _amount("other changes in net assets", other_changes)
     excess = total_revenue - total_expenses
     ending = beginning + excess + changes
-    return {"tax_year": tax_year, "revenue": revenue_values,
+    result = {"tax_year": tax_year, "revenue": revenue_values,
             "total_revenue": total_revenue, "expenses": expense_values,
             "total_expenses": total_expenses, "excess_or_deficit": excess,
             "beginning_net_assets": beginning, "other_changes": changes,
             "ending_net_assets": ending, "return_complete": False}
+    if balance_sheet is not None:
+        result["balance_sheet"] = _balance_sheet(balance_sheet)
+    return result
