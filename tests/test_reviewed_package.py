@@ -29,6 +29,12 @@ class ReviewedPackageTests(unittest.TestCase):
     def test_missing_or_invalid_digest(self):
         for h in (None,"","f"*63,"g"*64,True,64):
             with self.subTest(h=h),self.assertRaises(ReviewedPackageError):normalize_digest(h)
+
+    def test_import_refusal_carries_structured_diagnostic(self):
+        with self.assertRaises(ReviewedPackageError) as ctx:
+            normalize_digest("bad")
+        self.assertEqual(ctx.exception.diagnostic.form, "Reviewed package")
+        self.assertEqual(ctx.exception.diagnostic.line, "reviewed request")
     def test_malformed_or_ambiguous_json(self):
         for raw in (b"",b"{",b"[]",b"\xff",b'{"tax_year":2025,"tax_year":2025,"schema":"x"}',
                     b'{"tax_year":2025,"schema":"x","amount":1.5}',b'{"tax_year":2025,"schema":"x","amount":NaN}',

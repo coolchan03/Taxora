@@ -8,9 +8,16 @@ No dynamic imports from request data, output persistence or client writes.
 from pathlib import Path
 import json,re,hmac
 from .individual_payroll import digest,WorkpaperError
+from .diagnostics import make
 
 LIMIT_BYTES=1024*1024
-class ReviewedPackageError(ValueError):pass
+class ReviewedPackageError(ValueError):
+    def __init__(self, message, *, line="reviewed request"):
+        self.diagnostic = make(
+            "blocker", "Reviewed package", line, message,
+            "Correct the reviewed request or provide a fresh independently verified package.",
+        )
+        super().__init__(self.diagnostic.text())
 
 def normalize_digest(value):
     if type(value) is not str or not re.fullmatch(r"[a-fA-F0-9]{64}",value.strip()):

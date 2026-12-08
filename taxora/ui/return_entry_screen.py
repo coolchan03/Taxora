@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from ..return_entry_screen import build_entry_screen
-from .ui_theme import palette
+from ..ui_theme import palette
 
 
 class ReturnEntryScreen(ttk.Frame):

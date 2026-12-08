@@ -29,7 +29,9 @@ class WorkpaperError(ValueError):
         if fix is None:
             fix = "Review the cited workpaper input and correct it before continuing."
         self.diagnostic = make("blocker", "Reviewed workpaper", line, message, fix)
-        super().__init__(self.diagnostic.text())
+        # Use ValueError directly: several specialized errors intentionally
+        # multiply inherit DiagnosticError and WorkpaperError.
+        ValueError.__init__(self, self.diagnostic.text())
 
 def shape(v,keys):
     if type(v) is not dict or set(v)!=set(keys):
