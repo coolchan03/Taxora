@@ -175,6 +175,18 @@ def _validate_reconciliations(values):
         ("9", ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8"),
          lambda amounts: sum(amounts),
          "Form 1040 line 9 does not reconcile to the reported income lines."),
+        ("11a", ("9", "10"),
+         lambda amounts: amounts[0] - amounts[1],
+         "Form 1040 line 11a does not reconcile to line 9 less line 10."),
+        ("11b", ("11a",),
+         lambda amounts: amounts[0],
+         "Form 1040 line 11b does not reconcile to line 11a."),
+        ("14", ("12e", "13a", "13b"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 14 does not reconcile to lines 12e, 13a, and 13b."),
+        ("15", ("11b", "14"),
+         lambda amounts: max(amounts[0] - amounts[1], money("0")),
+         "Form 1040 line 15 does not reconcile to adjusted gross income less deductions."),
     )
     for target, components, calculate, message in checks:
         if target not in values or any(line not in values for line in components):

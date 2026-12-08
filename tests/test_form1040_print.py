@@ -67,6 +67,15 @@ class RenderLinesTests(unittest.TestCase):
             p.render_lines(values)
         self.assertEqual(ctx.exception.diagnostic.line, "9")
 
+    def test_agi_and_taxable_income_lines_reconcile(self):
+        values = {"9": "100.00", "10": "20.00", "11a": "80.00", "11b": "80.00",
+                  "12e": "10.00", "13a": "5.00", "13b": "5.00", "14": "20.00",
+                  "15": "60.00"}
+        values["15"] = "61.00"
+        with self.assertRaises(DiagnosticError) as ctx:
+            p.render_lines(values)
+        self.assertEqual(ctx.exception.diagnostic.line, "15")
+
 
 class AttachmentTests(unittest.TestCase):
     def test_no_nonzero_trigger_means_no_attachments(self):
