@@ -3,26 +3,39 @@
 from decimal import Decimal
 
 from .form8949 import BOXES, SHORT, LONG, box_totals, schedule_d_totals
+from taxora.diagnostics import DiagnosticError, make
 
 
-class Form8949PrintError(ValueError):
-    pass
+class Form8949PrintError(DiagnosticError):
+    """Structured refusal for incomplete Form 8949 draft output."""
+
+
+def _refused(line, message, fix):
+    raise Form8949PrintError(make("blocker", "Form 8949", line, message, fix))
 
 
 def _money(value):
-    return f"{Decimal(value):,.2f}"
+    try:
+        return f"{Decimal(value):,.2f}"
+    except Exception:
+        _refused("amount", "Form 8949 output contains an invalid amount.",
+                 "Recalculate the reviewed Form 8949 result before printing.")
 
 
 def _validate(rows):
     if not isinstance(rows, list):
-        raise Form8949PrintError("Form 8949 rows must be a list.")
+        _refused("rows", "Form 8949 rows must be a list.",
+                 "Provide the reviewed Form 8949 transaction rows before printing.")
     for row in rows:
         if not isinstance(row, dict) or row.get("box") not in BOXES:
-            raise Form8949PrintError("Unknown Form 8949 box.")
+            _refused("box", "Unknown Form 8949 box.",
+                     "Use a verified Form 8949 box designation before printing.")
         if not isinstance(row.get("description"), str) or not row["description"].strip():
-            raise Form8949PrintError("Form 8949 row description is required.")
+            _refused("description", "Form 8949 row description is required.",
+                     "Provide a reviewed description for every transaction row.")
         if row.get("reviewed") is not True:
-            raise Form8949PrintError("Only reviewed Form 8949 rows may be printed.")
+            _refused("review", "Only reviewed Form 8949 rows may be printed.",
+                     "Review and approve every Form 8949 transaction before printing.")
 
 
 def render(rows, *, fileable=False, line1a="0", line4="0", line5="0", line6="0",

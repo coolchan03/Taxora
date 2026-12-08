@@ -1,6 +1,7 @@
 import unittest
 
 from taxora import form8949_print as p
+from taxora.diagnostics import DiagnosticError
 
 
 class Form8949PrintTests(unittest.TestCase):
@@ -15,8 +16,10 @@ class Form8949PrintTests(unittest.TestCase):
 
     def test_unknown_box_is_refused(self):
         row = {"box": "Z", "description": "bad", "proceeds": "1.00", "cost": "0.00", "adjustment": "0.00", "code": "", "reviewed": True}
-        with self.assertRaises(p.Form8949PrintError):
+        with self.assertRaises(DiagnosticError) as ctx:
             p.render([row])
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 8949")
+        self.assertEqual(ctx.exception.diagnostic.line, "box")
 
     def test_large_decimal_totals_are_not_float_rounded(self):
         row = {"box": "A", "description": "Asset", "proceeds": "100000000000.01", "cost": "0.00", "adjustment": "0.00", "code": "", "reviewed": True}
