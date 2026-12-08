@@ -6,6 +6,8 @@ display is available; otherwise it is skipped and the skip reason is reported.
 import pathlib
 import re
 import inspect
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -54,6 +56,11 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertIsNotNone(match, "Launch_Taxora.cmd must run python -B -m <module>")
         self.assertEqual(match.group(1), "taxora")
         self.assertEqual(ENTRY_MODULE, "taxora.__main__")
+
+    def test_encrypted_launcher_option_is_documented_by_cli_parser(self):
+        result = subprocess.run([sys.executable, "-m", "taxora", "--help"],
+                                cwd=REPO, capture_output=True, text=True, check=True)
+        self.assertIn("--encrypted", result.stdout)
 
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,

@@ -26,6 +26,8 @@ def main(argv=None):
     parser.add_argument("--workspace", type=Path,
         default=Path(__file__).resolve().parent.parent / ".artifacts" / "clients")
     parser.add_argument("--demo", action="store_true", help="Open a clearly synthetic development client.")
+    parser.add_argument("--encrypted", action="store_true",
+        help="Open the workspace using a native password prompt and encrypted client files.")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--calculate", type=Path, metavar="INPUT_JSON",
         help="Calculate {tax_year,form,jurisdiction,inputs,input_sources}; print evidence as JSON.")
@@ -887,8 +889,11 @@ def main(argv=None):
         workspace = args.workspace.resolve()
         if sys.platform == "win32" and workspace.drive.upper() != "D:":
             raise ValueError("Taxora client workspaces must remain on D: for this project.")
-        from .ui import launch
-        launch(workspace, demo=args.demo)
+        from .ui import launch, launch_encrypted_prompt
+        if args.encrypted:
+            launch_encrypted_prompt(workspace, demo=args.demo)
+        else:
+            launch(workspace, demo=args.demo)
         return 0
     except (ValueError, OSError) as exc:
         print("Taxora: " + str(exc), file=sys.stderr)
