@@ -78,7 +78,7 @@ Updated by the loop after each verified change.
 ## 10. Carryforwards and limits
 - 10.1 DONE  Form 6198 at-risk and Form 8582 passive (loss_limitations)
 - 10.2 DONE  Capital loss carryforward: 2025 Schedule D Capital Loss Carryover Worksheet lines 6 and 14 (taxora/capital_loss_carryover.py, 5 tests; transcribed from i1040sd.pdf sha256 650643a6...; other years not built)
-- 10.3 TODO  NOL carryforward by year
+- 10.3 PARTIAL  Corporate NOL carryforward now supports an explicit consecutive multi-year review window with per-year 80% limits, generated-loss additions and year-by-year balances (taxora/corporate_nol_roll.py, tests/test_corporate_nol_roll.py). Individual and entity-specific carryover periods, expirations and carrybacks remain outside the reviewed scope.
 - 10.4 PARTIAL  Form 8990 business interest limitation, non-pass-through core (taxora/business_interest_8990.py, 11 tests; i8990--2025.pdf sha256 001d2a9c...; f8990--2025.pdf sha256 60eb4a97... Rev. 12-2025). Lines 7-15 and 17-20 combined into lines 16, 21, 22 as printed. Refused/not built: pass-through amounts computed (lines 12, 15, 19 are inputs only), excess carryforward schedules (lines 23-25, 33-46); carryforward is an input, not tracked across years
 - 10.5 PARTIAL  General business credit: Form 3800 Part II Sections A-D (taxora/form3800.py, 9 tests; f3800--2025.pdf sha256 cdfb169a...). Section B/C/D lines 18-38 computed from entered Part III/IV amounts (lines 25, 30, 33-35 are inputs). Refused/not built: Part III and IV credit detail computation, carryforwards tracked across years
 

@@ -21,3 +21,30 @@ def roll_forward(*, prior_balance, base, generated) -> dict:
     used = min(prior, limit)
     carry = prior - used + gen
     return {"limit": limit, "used": used, "carryover_out": carry}
+
+
+def roll_forward_years(*, prior_balance, years) -> dict:
+    """Roll a reviewed NOL balance through an ordered sequence of tax years.
+
+    Each row is an explicit ``tax_year``, ``base`` and ``generated`` amount.
+    No years are inferred and no carryback is performed; callers must provide
+    the complete consecutive review window before using the proposal.
+    """
+    if not isinstance(years, list) or not years:
+        raise ValueError("At least one NOL carryforward year is required.")
+    balance = money(prior_balance)
+    if balance < 0:
+        raise ValueError("Prior NOL balance cannot be negative.")
+    previous = None
+    rows = []
+    for row in years:
+        if not isinstance(row, dict) or set(row) != {"tax_year", "base", "generated"}:
+            raise ValueError("Each NOL year must contain tax_year, base and generated.")
+        year = row["tax_year"]
+        if type(year) is not int or (previous is not None and year != previous + 1):
+            raise ValueError("NOL carryforward years must be consecutive integers.")
+        outcome = roll_forward(prior_balance=f"{balance:.2f}", base=row["base"], generated=row["generated"])
+        rows.append({"tax_year": year, **outcome})
+        balance = outcome["carryover_out"]
+        previous = year
+    return {"years": rows, "carryover_out": balance}

@@ -1,7 +1,7 @@
 """Corporate NOL carryover roll-forward (Form 1120 line 29a, 80% limit; review-only)."""
 import unittest
 from decimal import Decimal
-from taxora.corporate_nol_roll import roll_forward
+from taxora.corporate_nol_roll import roll_forward, roll_forward_years
 
 
 class NolRollTests(unittest.TestCase):
@@ -28,6 +28,26 @@ class NolRollTests(unittest.TestCase):
     def test_negative_input_refused(self):
         with self.assertRaises(ValueError):
             roll_forward(prior_balance="-1.00", base="100.00", generated="0.00")
+
+    def test_multi_year_roll_forward_preserves_each_year(self):
+        result = roll_forward_years(
+            prior_balance="120000.00",
+            years=[
+                {"tax_year": 2025, "base": "100000.00", "generated": "0.00"},
+                {"tax_year": 2026, "base": "25000.00", "generated": "5000.00"},
+            ],
+        )
+        self.assertEqual([row["used"] for row in result["years"]],
+                         [Decimal("80000.00"), Decimal("20000.00")])
+        self.assertEqual(result["years"][0]["carryover_out"], Decimal("40000.00"))
+        self.assertEqual(result["carryover_out"], Decimal("25000.00"))
+
+    def test_multi_year_requires_increasing_unique_years(self):
+        with self.assertRaises(ValueError):
+            roll_forward_years(prior_balance="1.00", years=[
+                {"tax_year": 2026, "base": "1.00", "generated": "0.00"},
+                {"tax_year": 2026, "base": "1.00", "generated": "0.00"},
+            ])
 
 
 if __name__ == "__main__":
