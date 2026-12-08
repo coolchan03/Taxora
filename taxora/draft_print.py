@@ -12,13 +12,14 @@ Form 1065 page-1 summaries;
 Form 1120 Schedule J summaries;
 Form 1065 Schedule K-1 summaries;
 Form 1120-S Schedule K-1 summaries;
+Reviewed Schedule 2 and Schedule 3 summaries;
 an attachment without a printed caption table is refused rather than printed with guessed text.
 Official page layout is not reproduced; this is a readable review copy.
 """
 from taxora import (form1040_print, form5329_print, form8949_print, form706_print,
                     form709_print, form990ez_print, form990n_print, hoa_print, form1041_print,
                     form1040nr_print, form1120s_print_page1, form1120s_print, form1120_chain_print,
-                    form1065_chain_print)
+                    form1065_chain_print, individual_schedules_print)
 from taxora.diagnostics import DiagnosticError, make
 
 BANNER = "DRAFT - NOT FOR FILING. Review copy built from printed line summaries; official layout not reproduced."
@@ -33,7 +34,9 @@ ATTACHMENT_RENDERERS = {"Form 5329": form5329_print, "Form 8949": form8949_print
                         "Form 1120 Schedule J": form1120_chain_print,
                         "Form 1065": form1065_chain_print,
                         "Form 1065 Schedule K-1": form1065_chain_print,
-                        "Form 1120-S Schedule K-1": form1120s_print}
+                        "Form 1120-S Schedule K-1": form1120s_print,
+                        "Schedule 2 (Form 1040)": individual_schedules_print,
+                        "Schedule 3 (Form 1040)": individual_schedules_print}
 
 
 class DraftPrintError(DiagnosticError):
@@ -118,6 +121,15 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
                                      ein=values.get("ein", "Not supplied"),
                                      checkboxes=values.get("checkboxes"),
                                      attachments=values.get("attachments")).splitlines())
+        elif name in ("Schedule 2 (Form 1040)", "Schedule 3 (Form 1040)"):
+            if not isinstance(values, dict):
+                _refused("attachments", f"{name} attachment must be an object.",
+                         "Provide values, verified captions, and line_order.")
+            out.append(f"{name} (2025) - attached")
+            out.extend(mod.render_schedule(
+                name, values.get("values", {}), captions=values.get("captions", {}),
+                entity_name=values.get("entity_name", "Review worksheet"),
+                line_order=values.get("line_order", ()), fileable=False).splitlines()[1:])
         else:
             rows = [(r.line, r.caption, r.amount) for r in mod.render_lines(values)]
             out.extend(_section(f"{name} (2025) - attached", rows))

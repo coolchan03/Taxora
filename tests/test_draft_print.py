@@ -153,6 +153,18 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 1120-S Schedule K-1 (2025) - attached", text)
         self.assertIn("Schedule K-1 (Form 1120-S)", text)
 
+    def test_individual_schedule_can_be_attached_with_verified_captions(self):
+        text = render_draft({"1z": "1.00"}, attachments={
+            "Schedule 2 (Form 1040)": {
+                "values": {"8": "100.00", "21": "100.00"},
+                "captions": {"8": "Other taxes", "21": "Total other taxes"},
+                "line_order": ("8", "21"),
+                "entity_name": "Synthetic Taxpayer",
+            }
+        })
+        self.assertIn("Schedule 2 (Form 1040) (2025) - attached", text)
+        self.assertIn("Total other taxes", text)
+
     def test_form1040nr_summary_can_be_attached(self):
         from taxora.form1040nr_print import LINE_CAPTIONS
         nr = {line: "0.00" for line, _ in LINE_CAPTIONS}
