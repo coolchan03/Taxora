@@ -52,7 +52,7 @@ Updated by the loop after each verified change.
 ## 6. S corporation (Form 1120-S) and K-1s
 - 6.1 PARTIAL  S-corp allocation and shareholder basis (Form 7203)
 - 6.2 TODO  Form 1120-S income, deductions and tax chain
-- 6.3 PARTIAL  Schedules K line 18, L line 15/27 tie, M-1 (lines 1-8 and result = K line 18), M-2 one-column roll-forward (taxora/form1120s_schedules.py, 12 tests; captions from 2025 f1120s). Strict Schedule K print ordering/validation is now available in taxora/form1120s_schedule_print.py but requires a verified caption table; TODO: full verified Schedule K caption set, M-2 all four columns, Schedule K-1 printing package and attachments
+- 6.3 PARTIAL  Schedules K line 18, L line 15/27 tie, M-1 (lines 1-8 and result = K line 18), M-2 one-column roll-forward (taxora/form1120s_schedules.py, 12 tests; captions from 2025 f1120s). Strict Schedule K/M-1/M-2 line rendering and validation are available through taxora/form1120s_schedule_print.py when supplied verified caption tables; TODO: full official caption acquisition, M-2 all four columns, Schedule K-1 printing package and attachments
 - 6.4 PARTIAL  Printable Form 1120-S page 1 now has a strict draft line renderer in taxora/form1120s_print_page1.py. Schedule K-1 amount boxes 1-13 and box 15 codes A-F and box 16 codes A-F and box 17 codes (A-R, U, V, AA-AC, AJ, AN, AP, AS-AW, BA, ZZ; reserved letters omitted) remain in taxora/form1120s_print.py with printed captions from f1120ssk--2025.pdf and the box 17 code headings in i1120ssk--2025.pdf. Boxes 14, 18, 19 print as checkboxes. TODO: box 13 codes (about 45), box 10 codes, K-1 page and attachments set, Schedules K/L/M-1/M-2 printing
 
 ## 7. Corporate (Form 1120)

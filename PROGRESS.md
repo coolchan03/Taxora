@@ -370,3 +370,5 @@ Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation 
 Added the corresponding strict Form 1120 page-1 chain print bridge using the existing 2025 printed-caption model, with exact Decimal normalization and DRAFT/fileable output.
 
 Added strict Schedule K print ordering and validation for Form 1120-S. The renderer deliberately requires a caller-supplied verified caption table so no unsupported labels are invented; full official Schedule K caption acquisition remains open.
+
+Generalized the strict S-corporation schedule renderer for Schedule M-1 and M-2 line sets, preserving caller-supplied verified captions and explicit line order.
