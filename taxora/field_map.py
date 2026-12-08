@@ -26,6 +26,7 @@ F1120S_2025_SHA256 = "c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b28
 F1065_2025_SHA256 = "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f"
 F1120_2025_SHA256 = "016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e"
 F1120H_2025_SHA256 = "dffaa4d3079cc0ba14e7f50c823bf19ff9595c54c274d03ffe859c60382eab6f"
+F709_2025_SHA256 = "e84d666fa09fccceaac3c5408e4b0fab8528efa8122fb528e8fbe43d2a6273dc"
 
 F1041_2025_LINE_FIELDS = {
     **{str(line): f"topmostSubform[0].Page1[0].f1_{field}[0]"
@@ -95,6 +96,16 @@ F1120H_2025_LINE_FIELDS = {
         ("22", 38), ("23a", 39), ("23b", 40), ("23c", 41), ("23d", 42),
         ("23e", 43), ("23f", 44), ("23g", 45), ("24", 46), ("25", 47),
         ("26a", 48), ("26b", 49),
+    )
+}
+
+# Official 2025 Form 709 page 1 Part II numeric tax lines.  Donor identity,
+# preparer fields, and checkboxes are intentionally not inferred from widget order.
+F709_2025_LINE_FIELDS = {
+    str(line): f"topmostSubform[0].Page1[0].f1_{field}[0]"
+    for line, field in zip(
+        (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, "20a"),
+        range(17, 37),
     )
 }
 
@@ -433,6 +444,14 @@ FORM_SOURCES = {
         "verified": True,
         "fields": tuple(F1120H_2025_LINE_FIELDS.values()),
         "line_fields": F1120H_2025_LINE_FIELDS,
+    },
+    ("709", 2025): {
+        "form": "Form 709 (2025) United States Gift (and Generation-Skipping Transfer) Tax Return",
+        "source_file": "https://www.irs.gov/pub/irs-pdf/f709.pdf",
+        "sha256": F709_2025_SHA256,
+        "verified": True,
+        "fields": tuple(F709_2025_LINE_FIELDS.values()),
+        "line_fields": F709_2025_LINE_FIELDS,
     },
 }
 
