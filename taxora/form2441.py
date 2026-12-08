@@ -13,6 +13,7 @@ Review-only.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 ZERO = Decimal("0")
 
@@ -31,17 +32,22 @@ RATE_BANDS = (
 TOP_RATE = Decimal("0.20")
 
 
-class Form2441Error(ValueError):
-    pass
+class Form2441Error(DiagnosticError):
+    """Backward-compatible structured refusal for Form 2441 inputs."""
+
+
+def _refused(line, message, fix):
+    raise Form2441Error(make("blocker", "Form 2441", line, message, fix))
 
 
 def _amount(raw, label):
     try:
         v = money(raw)
     except ValueError as exc:
-        raise Form2441Error(f"Form 2441 {label}: {exc}") from None
+        _refused(label, f"Form 2441 {label}: {exc}", "Enter a valid reviewed amount for this line.")
     if v < 0:
-        raise Form2441Error(f"Form 2441 {label} cannot be negative.")
+        _refused(label, f"Form 2441 {label} cannot be negative.",
+                 "Enter a nonnegative reviewed amount for this line.")
     return v
 
 
@@ -62,7 +68,8 @@ def credit(*, qualified_expenses, qualifying_persons, earned_income, spouse_earn
     tax_limit: amount from the Credit Limit Worksheet (line 10), required and never inferred.
     """
     if type(qualifying_persons) is not int or qualifying_persons < 1:
-        raise Form2441Error("Form 2441 needs at least one qualifying person.")
+        _refused("3", "Form 2441 needs at least one qualifying person.",
+                 "Enter at least one reviewed qualifying person.")
     expenses = _amount(qualified_expenses, "line 2 column (d)")
     cap = Decimal("3000") if qualifying_persons == 1 else Decimal("6000")
     line3 = min(expenses, cap)
