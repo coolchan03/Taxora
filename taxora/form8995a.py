@@ -12,13 +12,18 @@ the threshold.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 ZERO = Decimal("0")
 TWENTY = Decimal("0.20")
 
 
-class Form8995AError(ValueError):
-    pass
+class Form8995AError(DiagnosticError):
+    """Backward-compatible structured refusal for unsupported Form 8995-A paths."""
+
+
+def _refused(line, message, fix):
+    raise Form8995AError(make("blocker", "Form 8995-A", line, message, fix))
 
 
 def _q(x):
@@ -40,7 +45,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     threshold, phase_range = _thresholds(filing_status)
     ti = money(taxable_income)                                   # line 33
     if money(dpad) != 0:
-        raise Form8995AError("Form 8995-A line 38 (DPAD) is not built.")
+        _refused("38", "Form 8995-A line 38 (DPAD) is not built.",
+                 "Complete the section 199A(g) DPAD workpaper before entering line 38.")
     ncg = money(net_capital_gain_and_qualified_dividends)       # line 34
     if ncg < 0:
         raise Form8995AError("Line 34 cannot be negative.")
@@ -50,12 +56,15 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     components = []
     for t in trades:
         if t.get("sstb"):
-            raise Form8995AError("SSTB trades are not built on Form 8995-A here.")
+            _refused("2", "SSTB trades are not built on Form 8995-A here.",
+                     "Complete the SSTB eligibility and limitation workpaper before entering this trade.")
         if money(t.get("patron", "0.00")) != 0:
-            raise Form8995AError("Patron reduction (line 14) is not built.")
+            _refused("14", "Patron reduction (line 14) is not built.",
+                     "Complete the patron-reduction calculation before entering line 14.")
         qbi = money(t["qbi"])
         if qbi < 0:
-            raise Form8995AError("Negative trade QBI (loss carryforward) is not built on this path.")
+            _refused("2", "Negative trade QBI loss carryforward is not built on this path.",
+                     "Complete the negative-QBI carryforward workpaper before entering this trade.")
         w2 = money(t.get("w2", "0.00"))
         ubia = money(t.get("ubia", "0.00"))
         line2 = qbi

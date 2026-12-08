@@ -1,5 +1,6 @@
 import unittest
 from taxora.form8995a import form8995a, Form8995AError
+from taxora.diagnostics import DiagnosticError
 
 
 def trade(qbi, w2="0.00", ubia="0.00", **kw):
@@ -62,20 +63,24 @@ class Form8995ATests(unittest.TestCase):
         self.assertEqual(r["components"][0]["13"], "20000.00")
 
     def test_sstb_flag_refused(self):
-        with self.assertRaises(Form8995AError):
+        with self.assertRaises(DiagnosticError) as cm:
             run(trades=[trade("100000.00", sstb=True)])
+        self.assertEqual(cm.exception.diagnostic.line, "2")
 
     def test_negative_qbi_refused(self):
-        with self.assertRaises(Form8995AError):
+        with self.assertRaises(DiagnosticError) as cm:
             run(trades=[trade("-100.00")])
+        self.assertEqual(cm.exception.diagnostic.line, "2")
 
     def test_patron_reduction_refused(self):
-        with self.assertRaises(Form8995AError):
+        with self.assertRaises(DiagnosticError) as cm:
             run(trades=[trade("100000.00", patron="500.00")])
+        self.assertEqual(cm.exception.diagnostic.line, "14")
 
     def test_dpad_refused(self):
-        with self.assertRaises(Form8995AError):
+        with self.assertRaises(DiagnosticError) as cm:
             run(dpad="100.00")
+        self.assertEqual(cm.exception.diagnostic.line, "38")
 
     def test_negative_carryforward_shown_on_line_40(self):
         # Line 28 + 29 = -4,000 combined; line 40 = -4,000.
