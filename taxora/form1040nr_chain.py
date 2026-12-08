@@ -35,7 +35,13 @@ def _req(name, value):
         raise refuse("Form 1040-NR", line,
                      f"Required input is missing for {name}.",
                      "Enter the reviewed amount or explicitly document why the line is zero.")
-    return money(value)
+    try:
+        return money(value)
+    except (TypeError, ValueError):
+        match = re.search(r"line ([0-9]+[a-z]?)", name)
+        line = match.group(1) if match else "input"
+        _refused(line, f"Invalid amount supplied for {name}.",
+                 "Enter a finite reviewed amount with no more than two decimal places.")
 
 
 def _refused(line, message, fix):

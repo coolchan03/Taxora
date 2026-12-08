@@ -109,6 +109,11 @@ class Form1040NRIncomeTests(unittest.TestCase):
                                                  ordinary_dividends="0.00")))
         self.assertEqual(r["9"], Decimal("0.30"))
 
+    def test_invalid_money_amount_is_a_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as raised:
+            compute_income(**dict(BASE, taxable_interest="1000.001"))
+        self.assertEqual(raised.exception.diagnostic.line, "2b")
+
 
 if __name__ == "__main__":
     unittest.main()
