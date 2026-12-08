@@ -2070,3 +2070,13 @@ def launch_encrypted(workspace: Path, password: str, demo: bool = False):
     from ..encrypted_storage import password_store_provider
     opener, creator = password_store_provider(password)
     return launch(workspace, demo=demo, store_opener=opener, store_creator=creator)
+
+
+def launch_encrypted_prompt(workspace: Path, demo: bool = False):
+    """Prompt for an encryption password, then launch an encrypted session."""
+    from tkinter import simpledialog
+    password = simpledialog.askstring("Taxora encrypted workspace",
+                                      "Enter the client-file password:", show="*")
+    if password is None:
+        raise ValueError("Encrypted workspace launch was cancelled.")
+    return launch_encrypted(workspace, password, demo=demo)
