@@ -22,7 +22,7 @@ class Form990EZCliTests(unittest.TestCase):
         out = io.StringIO()
         with patch.object(cli, "_json_file", return_value={
             "tax_year": 2025, "revenue": REV, "expenses": EXP,
-            "beginning_net_assets": "0", "balance_sheet": {
+            "beginning_net_assets": "800", "balance_sheet": {
                 "cash": "1000", "land_buildings_equipment": "0",
                 "other_assets": "0", "liabilities": "200", "net_assets": "800"}
         }), redirect_stdout(out):

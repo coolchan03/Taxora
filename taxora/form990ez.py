@@ -89,5 +89,10 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
             "beginning_net_assets": beginning, "other_changes": changes,
             "ending_net_assets": ending, "return_complete": False}
     if balance_sheet is not None:
-        result["balance_sheet"] = _balance_sheet(balance_sheet)
+        checked_balance_sheet = _balance_sheet(balance_sheet)
+        if checked_balance_sheet["net_assets"] != ending:
+            _refused("balance sheet net assets",
+                     "Form 990-EZ balance-sheet net assets do not agree with ending net assets on line 22.",
+                     "Reconcile Part II line 30 to the Part I/II net-asset roll-forward before calculating the return.")
+        result["balance_sheet"] = checked_balance_sheet
     return result
