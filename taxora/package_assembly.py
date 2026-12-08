@@ -44,7 +44,8 @@ def assemble_package(*, form, tax_year, model, fileable=False):
             _refused("pages", f"Return package page ID {page_id!r} is duplicated.",
                      "Give each package page a unique stable ID before assembly.")
         page_ids.append(page_id)
-        if page.get("kind") not in ("return", "schedule", "diagnostic"):
+        if page.get("kind") not in ("return", "schedule", "worksheet", "statement",
+                                     "diagnostic", "preparer_notes", "review_notes"):
             _refused(page_id, "Return package page kind is unsupported.",
                      "Use return, schedule, or diagnostic for each package page.")
     if "attachments" in model and not isinstance(model["attachments"], list):
