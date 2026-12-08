@@ -374,3 +374,5 @@ Added strict Schedule K print ordering and validation for Form 1120-S. The rende
 Generalized the strict S-corporation schedule renderer for Schedule M-1 and M-2 line sets, preserving caller-supplied verified captions and explicit line order.
 
 Added strict Schedule L beginning/end-column rendering with caller-supplied verified captions and explicit validation of column shape.
+
+Added a generic strict draft renderer for reviewed individual Schedule 2 and Schedule 3 line sets, requiring verified captions and explicit line order.
