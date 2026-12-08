@@ -148,6 +148,18 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["lines"]["32"], "2000.00")
 
+    def test_schedule_j_action_prints_credit_and_other_tax_lines(self):
+        payload = {"taxable_income": "100000.00", "credits": "100.00", "other_taxes": "25.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--schedule-j", "synthetic-schedule-j.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["6"], "100.00")
+        self.assertEqual(result["12"], "20925.00")
+
     def test_bonus_depreciation_action_prints_allowance(self):
         payload = {"mode": "allowance", "tax_year": 2025, "depreciable_basis": "10000.00",
                    "acquired_after_jan19_2025": True, "long_production_or_aircraft": False}

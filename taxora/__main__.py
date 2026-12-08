@@ -40,6 +40,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 1065 page-one chain.")
     actions.add_argument("--form1120", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 1120 page-one chain.")
+    actions.add_argument("--schedule-j", type=Path, metavar="INPUT_JSON",
+        help="Calculate reviewed Form 1120 Schedule J lines 1a-12.")
     actions.add_argument("--form2441", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 2441 Part II credit chain.")
     actions.add_argument("--form4797", type=Path, metavar="INPUT_JSON",
@@ -332,6 +334,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 1120 input must be a JSON object.")
             print(json.dumps(compute(**data), indent=2, default=str))
+            return 0
+        if args.schedule_j is not None:
+            from .form1120_chain import schedule_j
+            data = _json_file(args.schedule_j)
+            if not isinstance(data, dict):
+                raise ValueError("Schedule J input must be a JSON object.")
+            print(json.dumps(schedule_j(**data), indent=2, default=str))
             return 0
         if args.form2441 is not None:
             from .form2441 import credit
