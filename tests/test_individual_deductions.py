@@ -1,5 +1,6 @@
 import copy, unittest
 from taxora.individual_deductions import calculate, digest, WorkpaperError
+from taxora.diagnostics import DiagnosticError
 
 def person(owner="p1",role="taxpayer",birth="1980-01-01",blind=False,dependent=False,ssn=True):
     return dict(owner_id=owner,role=role,birth_date=birth,blind_qualified=blind,

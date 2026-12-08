@@ -6,6 +6,7 @@ Ordinary full-year resident cases, both spouses alive at year end where applicab
 """
 from datetime import date
 from .individual_payroll import WorkpaperError, cents, usd, digest
+from .diagnostics import DiagnosticError, make
 
 VERSION = "2025.US.1040.deductions.1"
 SOURCES = (
@@ -23,9 +24,14 @@ BUS = {"owner_id","source_document_id","qualified_tips","net_trade_profit","revi
 OT = {"owner_id","source_document_id","kind","qualified_premium","reviewed"}
 CAR = {"owner_id","source_document_id","vehicle_id","qualified_interest","deducted_elsewhere","reviewed"}
 
+
+class IndividualDeductionsError(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for reviewed Form 1040 deductions."""
+
 def need(ok, message):
     if not ok:
-        raise WorkpaperError(message)
+        raise IndividualDeductionsError(make("blocker", "Form 1040", "12e / Schedule 1-A", message,
+                                             "Correct the reviewed deductions workpaper input and recompute."))
 
 def obj(v, fields):
     need(type(v) is dict and set(v) == fields,"unexpected or missing workpaper fields")
@@ -51,8 +57,9 @@ def age65(v):
     need(type(v) is str and len(v)==10,"reviewed ISO birth date required")
     try:
         d=date.fromisoformat(v)
-    except ValueError as e:
-        raise WorkpaperError("invalid birth date") from e
+    except ValueError:
+        raise IndividualDeductionsError(make("blocker", "Form 1040", "Schedule 1-A", "invalid birth date",
+                                             "Enter a valid ISO birth date in YYYY-MM-DD format.")) from None
     need(d.isoformat()==v and date(1900,1,1)<=d<=date(2025,12,31),"birth date outside supported scope")
     return d < date(1961,1,2)
 
