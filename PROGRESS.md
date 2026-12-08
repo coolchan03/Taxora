@@ -358,3 +358,7 @@ Added a strict draft renderer for the reviewed 2025 Form 1041 page 1 and Schedul
 ## 2026-12-08 - Form 1120-S page 1 draft output
 
 Added a strict draft renderer for the reviewed Form 1120-S 2025 page-1 chain, including entity/EIN identity, printed line captions, missing-line refusals and DRAFT/fileable modes. Focused tests pass; full-suite verification follows before push.
+
+## 2026-12-08 - Encrypted client container
+
+Added taxora/encrypted_storage.py, an AES-256-GCM encrypted-at-rest adapter around the existing transactional ClientStore. Durable .taxora files now contain authenticated ciphertext, writes use atomic replacement, temporary plaintext databases use 0600 permissions and are cleaned up, and wrong-key/tamper/round-trip behavior is tested. This is a partial security milestone: key recovery, access control and default app integration remain open.

@@ -96,8 +96,8 @@ Updated by the loop after each verified change.
 
 ## 13. Storage, backup and security
 - 13.1 PARTIAL  Single .taxora file per client, revisions, autosave
-- 13.2 TODO  Encryption at rest (decision with user; default on)
-- 13.3 TODO  Encrypted backups and restore tested end to end
+- 13.2 PARTIAL  AES-GCM encrypted-at-rest client adapter (taxora/encrypted_storage.py) now wraps the transactional store with explicit 32-byte keys, authenticated tamper detection, atomic replacement and temporary plaintext cleanup. Key recovery/access-control policy and default application integration remain TODO.
+- 13.3 PARTIAL  Encrypted backups and restore are implemented in taxora/backup.py and tested; encrypted-container round-trip is now also tested through taxora/encrypted_storage.py. End-to-end operational backup/restore policy and key recovery remain TODO.
 - 13.4 DONE  Audit history of changes (taxora/audit_history.py: append-only SHA-256 hash chain, detects edit and removal; 4 tests in tests/test_audit_history.py; not yet persisted to the .taxora store)
 
 ## 14. User interface
