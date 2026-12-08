@@ -96,6 +96,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Texas franchise-tax workpaper.")
     actions.add_argument("--ms-corporate", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Mississippi corporate income and franchise taxes.")
+    actions.add_argument("--la-tax", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Louisiana individual or corporate tax workpaper.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -612,6 +614,20 @@ def main(argv=None):
                 "franchise_tax": franchise_tax_2025(Decimal(str(data["capital"]))),
             }
             print(json.dumps(result, indent=2, default=str))
+            return 0
+        if args.la_tax is not None:
+            from .state_la import corporate_income_tax, individual_income_tax
+            data = _json_file(args.la_tax)
+            if not isinstance(data, dict):
+                raise ValueError("Louisiana tax input must be a JSON object.")
+            mode = data.pop("mode", "individual")
+            if mode == "individual":
+                result = individual_income_tax(**data)
+            elif mode == "corporate":
+                result = corporate_income_tax(**data)
+            else:
+                raise ValueError("Louisiana tax mode must be individual or corporate.")
+            print(json.dumps(result, indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
