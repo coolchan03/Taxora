@@ -366,6 +366,28 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["1"], "1500.00")
         self.assertEqual(json.loads(output.getvalue())["5"], "30.00")
+
+    def test_credits_action_prints_schedule_8812_candidates(self):
+        from taxora.individual_credits import digest
+        payload = {"schema": "taxora/reviewed-child-credits/1", "tax_year": 2025,
+                   "client_id": "demo", "revision_id": "r1", "source_document_id": "credits:review",
+                   "filing_status": "single", "scope_reviewed": True,
+                   "ordinary_earned_income_reviewed": True,
+                   "no_worksheet_b_or_disallowance_reviewed": True, "agi": "50000.00",
+                   "magi": "50000.00", "filers": [{"owner_id": "p1", "role": "taxpayer",
+                   "tin_status": "valid_ssn", "reviewed": True}], "dependents": [],
+                   "line18_tax": "10000.00", "priority_credits": "0.00", "earned_income": "50000.00",
+                   "social_medicare_withheld": "0.00", "half_se_tax": "0.00", "eitc": "0.00",
+                   "excess_ss_credit": "0.00", "controls": {"source_document_id": "credits:control",
+                   "ctc_count": 0, "odc_count": 0, "19": "0.00", "28": "0.00", "reviewed": True}}
+        payload["pin"] = digest(payload)
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--individual-credits", "synthetic-credits.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["return_line_candidates"]["1040.19"], "0.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
