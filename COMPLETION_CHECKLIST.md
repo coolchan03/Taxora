@@ -105,13 +105,13 @@ Updated by the loop after each verified change.
 - 14.1 TODO  Single navigation, keyboard-first, compact tables, light and dark themes (UI UX Pro Max design system first)
 - 14.2 PARTIAL  Client list with sortable client number is implemented in taxora/client_list.py and taxora/ui/client_list.py with numeric sorting, filtering, heading toggles, and keyboard shortcuts covered by tests; live-app visual review and full client-store integration remain TODO.
 - 14.3 TODO  Return entry screens per form, with line captions
-- 14.4 PARTIAL  Diagnostics panel sorting, severity display, Enter/double-click activation, and form/line-to-input target resolution are implemented in taxora/diagnostics_panel_model.py and taxora/ui/diagnostics_panel.py with headless and Tk tests; full integration into every return-entry screen and live visual review remain TODO.
+- 14.4 PARTIAL  Diagnostics panel sorting, severity display, Enter/double-click activation, and form/line-to-input target resolution are implemented in taxora/diagnostics_panel_model.py and taxora/ui/diagnostics_panel.py with headless and Tk tests; the main app also provides an integrated diagnostics tree, detail view, and input-jump controls. Full integration into every return-entry screen and live visual review remain TODO.
 - 14.5 TODO  Print preview and print for every form and schedule
 
 ## 15. Printing and packages
-- 15.1 PARTIAL  Government, client and preparer copy selection is implemented in taxora/copies.py with fail-closed page-kind/audience and unique-ID rules and tests. Full official package assembly remains TODO.
+- 15.1 PARTIAL  Government, client and preparer copy selection is implemented in taxora/copies.py; taxora/package_assembly.py now adds validated form/year identity, fileable-state checks, diagnostic blocking, and CLI exposure through --assemble-package. Full official PDF package assembly remains TODO.
 - 15.2 TODO  Field mapping to official PDF field names (no invented IDs)
-- 15.3 TODO  Attachments in IRS assembly order
+- 15.3 PARTIAL  Fileable government attachments now require unique nonnegative reviewed sequence numbers in taxora/package_assembly.py; authoritative per-form IRS attachment catalogs and complete assembly-order mappings remain TODO.
 
 ## 16. Release
 - 16.1 PARTIAL  Windows launcher D: drive guard is covered by tests/test_windows_startup.py; live native-app startup verification remains TODO.
