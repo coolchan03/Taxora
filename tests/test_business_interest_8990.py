@@ -35,8 +35,10 @@ class Form8990Tests(unittest.TestCase):
         self.assertEqual(r["line26"],"0.00"); self.assertEqual(r["line30"],"0.00")
 
     def test_unknown_adjustment_line_refused(self):
-        with self.assertRaises(Form8990Error):
+        from taxora.diagnostics import DiagnosticError
+        with self.assertRaises(DiagnosticError) as cm:
             run(adjustments={"21":"100.00"})
+        self.assertEqual(cm.exception.diagnostic.line, "21")
 
     def test_addition_lines_7_to_15_raise_adjusted_taxable_income(self):
         # Line 16 = 20,000 (line 11 depreciation); line 22 = 100,000 + 20,000 = 120,000; line 26 = 36,000.
@@ -55,8 +57,10 @@ class Form8990Tests(unittest.TestCase):
         self.assertEqual(r["line22"],"-40000.00"); self.assertEqual(r["line26"],"0.00")
 
     def test_negative_addition_refused(self):
-        with self.assertRaises(Form8990Error):
+        from taxora.diagnostics import DiagnosticError
+        with self.assertRaises(DiagnosticError) as cm:
             run(adjustments={"7":"-1.00"})
+        self.assertEqual(cm.exception.diagnostic.line, "7")
 
     def test_negative_interest_carries_form_diagnostic(self):
         from taxora.diagnostics import DiagnosticError

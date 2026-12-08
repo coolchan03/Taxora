@@ -18,7 +18,8 @@ SMALL_BUSINESS_LIMIT = Decimal("31000000")
 APPLICABLE_PERCENTAGE = Decimal("0.30")
 
 
-class Form8990Error(ValueError):
+class Form8990Error(DiagnosticError):
+    """Backward-compatible structured refusal for a Form 8990 input."""
     pass
 
 
@@ -31,6 +32,10 @@ def _q(x):
     return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+def _refused(line, message, fix):
+    raise Form8990Error(make("blocker", "Form 8990", line, message, fix))
+
+
 ADDITION_LINES = ("7", "8", "9", "10", "11", "12", "13", "14", "15")
 REDUCTION_LINES = ("17", "18", "19", "20")
 
@@ -38,9 +43,11 @@ REDUCTION_LINES = ("17", "18", "19", "20")
 def form8990(*, current_bie, carryforward, taxable_income, avg_gross_receipts, bii, floor_plan, adjustments) -> dict:
     for k, v in adjustments.items():
         if k not in ADDITION_LINES and k not in REDUCTION_LINES:
-            raise Form8990Error(f"Form 8990 line {k} is not an adjustment line.")
+            _refused(k, f"Form 8990 line {k} is not an adjustment line.",
+                     "Enter only reviewed adjustment lines 7-15 or 17-20.")
         if money(v) < 0:
-            raise Form8990Error(f"Form 8990 line {k} must be entered as a positive amount.")
+            _refused(k, f"Form 8990 line {k} must be entered as a positive amount.",
+                     "Enter a nonnegative reviewed adjustment amount.")
     bie = money(current_bie)
     cf = money(carryforward)
     fp = money(floor_plan)
@@ -78,7 +85,8 @@ def form8990_rollforward(years) -> dict:
     the calculated Form 8990 lines plus explicit beginning and ending balances.
     """
     if not isinstance(years, list) or not years:
-        raise Form8990Error("Form 8990 rollforward requires at least one tax year.")
+        _refused("rollforward", "Form 8990 rollforward requires at least one tax year.",
+                 "Provide at least one reviewed tax-year row.")
     carryforward = Decimal("0.00")
     previous_year = None
     rows = []
@@ -86,12 +94,15 @@ def form8990_rollforward(years) -> dict:
                 "floor_plan", "adjustments"}
     for entry in years:
         if not isinstance(entry, dict) or type(entry.get("tax_year")) is not int:
-            raise Form8990Error("Each Form 8990 rollforward row needs an integer tax_year.")
+            _refused("rollforward", "Each Form 8990 rollforward row needs an integer tax_year.",
+                     "Provide an integer tax year for every row.")
         year = entry["tax_year"]
         if previous_year is not None and year != previous_year + 1:
-            raise Form8990Error("Form 8990 rollforward years must be consecutive.")
+            _refused("rollforward", "Form 8990 rollforward years must be consecutive.",
+                     "Add the missing reviewed year or split the rollforward into separate chains.")
         if not required.issubset(entry) or "carryforward" in entry:
-            raise Form8990Error("Rollforward rows must provide Form 8990 inputs without carryforward.")
+            _refused("rollforward", "Rollforward rows must provide Form 8990 inputs without carryforward.",
+                     "Provide the reviewed Form 8990 inputs and let the chain calculate carryforward.")
         beginning = carryforward
         beginning_text = f"{beginning:.2f}"
         row = form8990(carryforward=beginning_text, **{k: entry[k] for k in required})
