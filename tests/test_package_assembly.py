@@ -44,6 +44,7 @@ class PackageAssemblyTests(unittest.TestCase):
         result = assemble_package(form="Form 1040", tax_year=2025,
                                   model=base, fileable=True)
         self.assertEqual(result["copies"]["government"]["attachments"], ["a", "b"])
+
         for bad in (None, -1):
             candidate = {"pages": base["pages"], "attachments": [
                 {"id": "a", "audience": ["government"], "sequence": bad}]}
@@ -56,3 +57,10 @@ class PackageAssemblyTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             assemble_package(form="Form 1040", tax_year=2025,
                              model=duplicate, fileable=True)
+
+    def test_non_list_attachments_are_refused_with_a_package_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            assemble_package(form="1040", tax_year=2025,
+                             model={"pages": [{"id": "return", "kind": "return"}],
+                                    "attachments": {"id": "bad"}})
+        self.assertEqual(ctx.exception.diagnostic.line, "attachments")

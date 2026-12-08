@@ -31,6 +31,9 @@ def assemble_package(*, form, tax_year, model, fileable=False):
     if not isinstance(model, dict) or not isinstance(model.get("pages"), list):
         _refused("pages", "Return package print model must contain a pages list.",
                  "Provide the reviewed pages before assembling copies.")
+    if "attachments" in model and not isinstance(model["attachments"], list):
+        _refused("attachments", "Return package print model attachments must be a list.",
+                 "Provide reviewed package attachments as a list before assembly.")
     return_pages = [page for page in model["pages"]
                     if isinstance(page, dict) and page.get("kind") == "return"]
     if not return_pages:
