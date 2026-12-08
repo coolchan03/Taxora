@@ -42,6 +42,16 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 8949 (2025) - attached", text)
         self.assertIn("Schedule D line 1b", text)
 
+    def test_estate_and_gift_summaries_can_be_attached(self):
+        estate = {"tax_year": 2025, "gross_estate_total": "100.00", "deductions_total": "0.00",
+                  "adjusted_taxable_gifts": "0.00", "taxable_estate": "100.00",
+                  "taxable_base_before_credits": "100.00"}
+        gift = {"tax_year": 2025, "annual_exclusion": "19000.00", "donees": [],
+                "total_gifts": "0.00", "total_taxable_gifts_after_exclusion": "0.00"}
+        text = render_draft({"1z": "1.00"}, attachments={"Form 706": estate, "Form 709": gift})
+        self.assertIn("Form 706 (2025) - attached", text)
+        self.assertIn("Form 709 (2025) - attached", text)
+
 
 if __name__ == "__main__":
     unittest.main()
