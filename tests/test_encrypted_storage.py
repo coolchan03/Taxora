@@ -85,6 +85,17 @@ class EncryptedStorageTests(unittest.TestCase):
             with self.assertRaises(EncryptedStorageError):
                 EncryptedClientStore.restore_encrypted_with_password(archive, root / "wrong.taxora", "wrong password")
 
+    def test_password_backup_leaves_no_temporary_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = root / "client.taxora"
+            archive = root / "client.backup"
+            with EncryptedClientStore.create_with_password(path, "correct horse battery staple",
+                                                           client_number="1", client_code="SYN",
+                                                           display_name="Synthetic", entity_type="1040") as store:
+                store.backup_encrypted_with_password(archive)
+            self.assertFalse(any(root.glob(archive.name + ".*.tmp")))
+
     def test_password_rotation_reencrypts_with_fresh_credentials(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "client.taxora"

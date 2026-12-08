@@ -233,7 +233,8 @@ class EncryptedClientStore:
         with tempfile.TemporaryDirectory(prefix="taxora-enc-backup-") as folder:
             raw_archive = Path(folder) / "backup.bin"
             manifest = self.backup_encrypted(raw_archive)
-            Path(archive_path).write_bytes(PASSWORD_BACKUP_MAGIC + self._password_salt + raw_archive.read_bytes())
+            _write_atomic(Path(archive_path),
+                          PASSWORD_BACKUP_MAGIC + self._password_salt + raw_archive.read_bytes())
         return manifest
 
     @classmethod
