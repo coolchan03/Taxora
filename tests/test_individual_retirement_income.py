@@ -2,6 +2,7 @@ import unittest,copy,json
 from taxora.individual_retirement import calculate as retirement,ira_workpaper,pension_workpaper,CONTROL_NAMES,KINDS
 from taxora.individual_income import calculate as income,calculate_with_deductions,social_security,INCOME,ADJUST
 from taxora.diagnostics import DiagnosticError
+from taxora.diagnostics import DiagnosticError
 from taxora.individual_payroll import WorkpaperError,cents,usd,digest,calculate as payroll
 from test_individual_payroll import req as payroll_fixture,a as business
 from test_individual_deductions import req as deduction_fixture
@@ -271,4 +272,5 @@ class IncomeChain(unittest.TestCase):
         with self.assertRaises(WorkpaperError):ir(t)
     def test_cross_revision(self):
         t=income_fixture();t[3]["revision_id"]="other"
-        with self.assertRaises(WorkpaperError):ir(t)
+        with self.assertRaises(DiagnosticError) as ctx:ir(t)
+        self.assertEqual(ctx.exception.diagnostic.form,"Form 1040")

@@ -10,6 +10,7 @@ No inference of eligibility or filing, no calculation of retirement penalties.
 from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
 from datetime import date
 from fractions import Fraction
+from .diagnostics import DiagnosticError, make
 
 VERSION="2025.US.1040.retirement.1"
 SOURCES={"8606":"https://www.irs.gov/pub/irs-prior/f8606--2025.pdf",
@@ -36,8 +37,14 @@ CONTROL_NAMES=(*KINDS,"pension_simplified_gross","federal_withholding","year_end
 CONTROL=("owner_id","source_document_id","totals","reviewed")
 STATUS={"single","mfj","mfs","hoh","qss"}
 
+
+class IndividualRetirementError(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for reviewed retirement inputs."""
+
 def need(ok,message):
-    if not ok:raise WorkpaperError(message)
+    if not ok:
+        raise IndividualRetirementError(make("blocker", "Form 8606", "retirement workpaper", message,
+                                             "Correct the reviewed retirement input and recompute."))
 def integer(n,lo,hi):
     need(type(n) is int and lo<=n<=hi,"Invalid reviewed integer input.")
     return n
@@ -46,7 +53,9 @@ def boolean(b):
 def iso(s):
     need(type(s) is str and len(s)==10,"ISO date required.")
     try:d=date.fromisoformat(s)
-    except ValueError:raise WorkpaperError("Invalid date.") from None
+    except ValueError:
+        raise IndividualRetirementError(make("blocker", "Form 8606", "retirement workpaper", "Invalid date.",
+                                             "Enter a valid ISO date in YYYY-MM-DD format.")) from None
     need(d.isoformat()==s,"ISO date required.");return d
 def receipt(obj,fields,schema,year,pin,key):
     shape(obj,fields)
