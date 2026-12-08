@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.form1120_chain_print import render_page1, render_schedule_j
+from taxora.diagnostics import DiagnosticError
 
 
 class Form1120ChainPrintTests(unittest.TestCase):
@@ -17,8 +18,9 @@ class Form1120ChainPrintTests(unittest.TestCase):
         self.assertIn("398000.00", text)
 
     def test_invalid_line_is_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             render_page1({"99": "1.00"}, entity_name="Synthetic", ein="00-0000000", fileable=True)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1120")
 
     def test_schedule_j_lines_render_as_draft(self):
         text = render_schedule_j({"1a": Decimal("21000.00"), "2": Decimal("21000.00"),

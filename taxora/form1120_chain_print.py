@@ -1,13 +1,23 @@
 """Strict draft rendering bridge for the reviewed 2025 Form 1120 page-1 chain."""
 
-from .form1120_print import build_page1, build_schedule_j
+from .form1120_print import Form1120PrintError, build_page1, build_schedule_j
+from taxora.diagnostics import make
+
+
+def _refused(line, message, fix):
+    raise Form1120PrintError(make("blocker", "Form 1120", line, message, fix))
 
 
 def render_page1(lines, *, entity_name, ein, fileable=False):
     if not isinstance(lines, dict) or not entity_name or not ein:
-        raise ValueError("Entity name, EIN and reviewed Form 1120 lines are required.")
-    normalized = {key: f"{value:.2f}" if value is not None else None
-                  for key, value in lines.items()}
+        _refused("result", "Entity name, EIN and reviewed Form 1120 lines are required.",
+                 "Provide the reviewed entity identity and page-one result before printing.")
+    try:
+        normalized = {key: f"{value:.2f}" if value is not None else None
+                      for key, value in lines.items()}
+    except (TypeError, ValueError) as exc:
+        _refused("page 1", f"Form 1120 contains an invalid amount: {exc}",
+                 "Recalculate the reviewed Form 1120 page one before printing.")
     section = build_page1(normalized)
     out = [] if fileable else ["DRAFT - NOT FOR FILING. Reviewed Form 1120 page 1."]
     out += [f"Form 1120 (2025) - {entity_name} - EIN {ein}", "-" * 78, section["title"]]
@@ -19,12 +29,18 @@ def render_page1(lines, *, entity_name, ein, fileable=False):
 def render_schedule_j(lines, *, entity_name, ein, fileable=False):
     """Render reviewed Schedule J lines using the pinned caption table."""
     if not isinstance(lines, dict) or not entity_name or not ein:
-        raise ValueError("Entity name, EIN and reviewed Schedule J lines are required.")
-    normalized = {key: f"{value:.2f}" if value is not None else None
-                  for key, value in lines.items()}
+        _refused("Schedule J", "Entity name, EIN and reviewed Schedule J lines are required.",
+                 "Provide the reviewed entity identity and Schedule J result before printing.")
+    try:
+        normalized = {key: f"{value:.2f}" if value is not None else None
+                      for key, value in lines.items()}
+    except (TypeError, ValueError) as exc:
+        _refused("Schedule J", f"Schedule J contains an invalid amount: {exc}",
+                 "Recalculate the reviewed Schedule J before printing.")
     if "9" in normalized:
         if "9z" in normalized:
-            raise ValueError("Schedule J cannot contain both aggregate line 9 and line 9z.")
+            _refused("Schedule J line 9", "Schedule J cannot contain both aggregate line 9 and line 9z.",
+                     "Provide either aggregate line 9 or detailed line 9z, not both.")
         normalized["9z"] = normalized.pop("9")
     section = build_schedule_j(normalized)
     out = [] if fileable else ["DRAFT - NOT FOR FILING. Reviewed Form 1120 Schedule J."]
