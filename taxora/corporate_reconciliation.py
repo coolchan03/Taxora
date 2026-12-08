@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
 from typing import Mapping, Optional, Tuple
+from taxora.diagnostics import DiagnosticError, make
 
 YEAR = 2025
 FORM = "1120"
@@ -22,8 +23,13 @@ M_FIELDS = ("2", "3", "4", "5a", "5b", "5c", "5other", "7interest",
 STATEMENT_LINES = frozenset(("6", "9", "14", "18", "21", "24", "26"))
 
 
-class InputError(ValueError):
+class InputError(DiagnosticError):
     """Invalid or incomplete input; never a calculated zero."""
+
+
+def _refused(line, message):
+    raise InputError(make("blocker", "Form 1120", line, message,
+                          "Correct the reviewed reconciliation input and recalculate."))
 
 
 class Difference(str, Enum):
@@ -41,20 +47,20 @@ class M1Mode(str, Enum):
 
 def _money(value: int, field: str) -> int:
     if type(value) is not int:  # bool, float, Decimal and None are invalid
-        raise InputError(f"{field}: explicit integer cents required")
+        _refused(field, f"{field}: explicit integer cents required")
     return value
 
 
 def _ref(value: str, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise InputError(f"{field}: nonblank opaque source reference required")
+        _refused(field, f"{field}: nonblank opaque source reference required")
     return value
 
 
 def _keys(mapping: Mapping, expected, field: str) -> None:
     if not isinstance(mapping, Mapping) or set(mapping) != set(expected):
         # Never echo caller-supplied unknown keys (possibly sensitive).
-        raise InputError(f"{field}: missing or unknown field identifiers")
+        _refused(field, f"{field}: missing or unknown field identifiers")
 
 
 @dataclass(frozen=True)
@@ -78,13 +84,13 @@ class BalanceSheet:
         _keys(self.balances, L_FIELDS, "Schedule L")
         for line, value in self.balances.items():
             if not isinstance(value, Amount):
-                raise InputError(f"Schedule L {line}: amount required")
+                _refused(f"Schedule L {line}", f"Schedule L {line}: amount required")
             if line in CONTRA_LINES and value.cents < 0:
-                raise InputError(f"Schedule L {line}: contra magnitude must be nonnegative")
+                _refused(f"Schedule L {line}", f"Schedule L {line}: contra magnitude must be nonnegative")
         if not isinstance(self.book_total_assets, Amount) or not isinstance(
             self.book_total_liabilities_equity, Amount
         ):
-            raise InputError("Schedule L: independent book totals required")
+            _refused("Schedule L", "Schedule L: independent book totals required")
         object.__setattr__(self, "balances", MappingProxyType(dict(self.balances)))
 
 
@@ -103,9 +109,9 @@ class Adjustment:
     def __post_init__(self):
         _ref(self.allocation_id, "allocation ID")
         if not isinstance(self.amount, Amount):
-            raise InputError("adjustment: amount required")
+            _refused("Schedule M-1", "adjustment: amount required")
         if not isinstance(self.difference, Difference):
-            raise InputError("adjustment: difference classification required")
+            _refused("Schedule M-1", "adjustment: difference classification required")
 
 
 @dataclass(frozen=True)
@@ -126,35 +132,35 @@ class ReconciliationInput:
 
     def __post_init__(self):
         if type(self.year) is not int or self.year != YEAR or self.form != FORM:
-            raise InputError("Only 2025 Form 1120 is supported by this package")
+            _refused("header", "Only 2025 Form 1120 is supported by this package")
         _ref(self.book_snapshot_ref, "book snapshot")
         _ref(self.applicability_ref, "applicability decision")
         if self.mode not in (M1Mode.STANDALONE, M1Mode.WITH_M3_PART_I) or not isinstance(self.mode, M1Mode):
-            raise InputError("A verified applicable M-1 mode is required")
+            _refused("Schedule M-1", "A verified applicable M-1 mode is required")
         if not isinstance(self.opening, BalanceSheet) or not isinstance(self.closing, BalanceSheet):
-            raise InputError("Both Schedule L periods required")
+            _refused("Schedule L", "Both Schedule L periods required")
         for value in (self.book_net_income, self.return_line_28, self.return_item_d,
                       self.schedule_k_item_9):
             if not isinstance(value, Amount):
-                raise InputError("Independent book and return amounts required")
+                _refused("Form 1120", "Independent book and return amounts required")
         if self.mode == M1Mode.WITH_M3_PART_I:
             if not isinstance(self.m3_part_i_line_11, Amount):
-                raise InputError("M-3 Part I line 11 required")
+                _refused("Schedule M-3 line 11", "M-3 Part I line 11 required")
         elif self.m3_part_i_line_11 is not None:
-            raise InputError("M-3 Part I line 11 conflicts with standalone M-1")
+            _refused("Schedule M-3 line 11", "M-3 Part I line 11 conflicts with standalone M-1")
         _keys(self.adjustments, M_FIELDS, "Schedule M-1")
         ids = set()
         copy = {}
         for line in M_FIELDS:
             entries = self.adjustments[line]
             if not isinstance(entries, (list, tuple)):
-                raise InputError(f"M-1 {line}: explicit list required (empty means confirmed zero)")
+                _refused(f"M-1 {line}", f"M-1 {line}: explicit list required (empty means confirmed zero)")
             copy[line] = tuple(entries)
             for entry in entries:
                 if not isinstance(entry, Adjustment):
-                    raise InputError(f"M-1 {line}: adjustment required")
+                    _refused(f"M-1 {line}", f"M-1 {line}: adjustment required")
                 if entry.allocation_id in ids:
-                    raise InputError("Duplicate M-1 adjustment allocation ID")
+                    _refused("Schedule M-1", "Duplicate M-1 adjustment allocation ID")
                 ids.add(entry.allocation_id)
         object.__setattr__(self, "adjustments", MappingProxyType(copy))
 
@@ -198,7 +204,7 @@ def _schedule_l(sheet: BalanceSheet) -> dict:
 
 def reconcile(data: ReconciliationInput) -> Result:
     if not isinstance(data, ReconciliationInput):
-        raise InputError("ReconciliationInput required")
+        _refused("Form 1120", "ReconciliationInput required")
     opening = _schedule_l(data.opening)
     closing = _schedule_l(data.closing)
     issues = []

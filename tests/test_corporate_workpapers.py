@@ -2,7 +2,7 @@ import copy
 import json
 import unittest
 from taxora.corporate_workpapers import calculate, SCHEMA
-from taxora.corporate_reconciliation import L_FIELDS, M_FIELDS
+from taxora.corporate_reconciliation import L_FIELDS, M_FIELDS, InputError, reconcile
 from taxora.individual_payroll import WorkpaperError, digest
 from taxora.diagnostics import DiagnosticError
 
@@ -120,6 +120,12 @@ class CorporateWorkpaperTests(unittest.TestCase):
             run(q)
         self.assertEqual(ctx.exception.diagnostic.form, "Form 1120")
         self.assertEqual(ctx.exception.diagnostic.line, "Schedule M-1")
+
+    def test_shared_reconciliation_refusal_carries_diagnostic(self):
+        with self.assertRaises(InputError) as ctx:
+            reconcile(None)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1120")
+        self.assertEqual(ctx.exception.diagnostic.line, "Form 1120")
 
     def test_no_missing_or_unknown_fields(self):
         for field in ("retained_earnings","opening","return_id"):
