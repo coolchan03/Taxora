@@ -8,6 +8,7 @@ deductibility, reimbursement, and no duplicated business or above-line deduction
 """
 from .individual_payroll import WorkpaperError,cents,usd,rate,digest,ident,reviewed,shape,rows
 from .individual_deductions import calculate as deductions
+from .diagnostics import DiagnosticError, make
 
 VERSION="2025.US.Schedule-A.reviewed.1"
 SOURCES={"form":"https://www.irs.gov/pub/irs-prior/f1040sa--2025.pdf",
@@ -29,8 +30,14 @@ EXPENSE=("item_id","source_document_id","category","eligible_paid","reimbursemen
 LOAN=("loan_id","source_document_id","debt_category","average_balance",*MONEY_FIELDS,"reviewed")
 VINTAGE=("carry_id","origin_year","amount","source_document_id","reviewed")
 
+
+class ScheduleAError(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for reviewed Schedule A inputs."""
+
 def need(ok,message):
-    if not ok: raise WorkpaperError(message)
+    if not ok:
+        raise ScheduleAError(make("blocker", "Schedule A", "workpaper", message,
+                                  "Correct the reviewed Schedule A input and recompute."))
 
 def money_map(v):
     return {k:usd(n) for k,n in v.items()}

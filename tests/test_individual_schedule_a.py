@@ -1,5 +1,6 @@
 import copy,unittest
 from taxora.individual_schedule_a import calculate,calculate_with_deductions,CONTROL_FIELDS,digest,cents,usd,WorkpaperError
+from taxora.diagnostics import DiagnosticError
 from test_individual_deductions import req as deduction_fixture
 
 def expense(cat,paid,refund="0",other="0",name=None,doc=None):
