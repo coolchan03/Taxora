@@ -148,9 +148,14 @@ def _client_filename(number):
 class StorageWorker(threading.Thread):
     """One thread owns every connection used for this window."""
 
-    def __init__(self, workspace):
+    def __init__(self, workspace, *, store_opener=ClientStore,
+                 store_creator=ClientStore.create):
         super().__init__(name="Taxora storage", daemon=True)
         self.workspace = Path(workspace)
+        if not callable(store_opener) or not callable(store_creator):
+            raise TypeError("storage opener and creator must be callable")
+        self.store_opener = store_opener
+        self.store_creator = store_creator
         self.jobs = queue.Queue()
         self.results = queue.Queue()
         self._current_path = None
@@ -162,7 +167,7 @@ class StorageWorker(threading.Thread):
             if self._current_store is not None:
                 self._current_store.close()
             self._current_path = None
-            self._current_store = ClientStore(path)
+            self._current_store = self.store_opener(path)
             self._current_path = path
         return self._current_store
 
@@ -199,7 +204,7 @@ class StorageWorker(threading.Thread):
                 if path.absolute() == self._current_path:
                     clients.append(self._summary(path, self._current_store))
                 else:
-                    with ClientStore(path) as store:
+                    with self.store_opener(path) as store:
                         clients.append(self._summary(path, store))
             except Exception as exc:
                 issues.append({"path": str(path), "message": str(exc)})
@@ -213,7 +218,7 @@ class StorageWorker(threading.Thread):
                   if spec.kind == "money"}
         inputs.update(association_type="residential", interest="1000.10",
                       repairs="90.25", estimated_payments="200.00")
-        with ClientStore.create(path, client_number="SYN-DEMO-001", client_code="DEMO",
+        with self.store_creator(path, client_number="SYN-DEMO-001", client_code="DEMO",
                                 display_name="Meadow Court HOA (synthetic)",
                                 entity_type="Homeowners association") as store:
             data = {
@@ -256,7 +261,7 @@ class StorageWorker(threading.Thread):
                 if path.absolute() == self._current_path:
                     existing = self._current_store.client
                 else:
-                    with ClientStore(path) as store:
+                    with self.store_opener(path) as store:
                         existing = store.client
             except Exception as exc:
                 raise ValueError("Client numbers could not be checked because "
@@ -264,7 +269,7 @@ class StorageWorker(threading.Thread):
             if _number_key(existing["client_number"]) == number_key:
                 raise ValueError("Client number " + number + " already exists in this workspace.")
         path = self.workspace / _client_filename(number)
-        with ClientStore.create(path, client_number=number,
+        with self.store_creator(path, client_number=number,
                                 client_code=values["client_code"].strip(),
                                 display_name=values["display_name"].strip(),
                                 entity_type=values["entity_type"].strip()) as store:

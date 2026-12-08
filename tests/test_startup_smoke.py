@@ -94,6 +94,35 @@ class DesktopEntryImportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _draft_package_model({})
 
+    def test_storage_worker_accepts_explicit_store_provider(self):
+        from taxora.storage import ClientStore
+        from taxora.ui.app import StorageWorker
+
+        with tempfile.TemporaryDirectory() as workspace:
+            path = pathlib.Path(workspace) / "client.taxora"
+            with ClientStore.create(path, client_number="SYN-1", client_code="SYN",
+                                    display_name="Synthetic", entity_type="individual"):
+                opened = []
+
+                def opener(candidate):
+                    opened.append(pathlib.Path(candidate))
+                    return ClientStore(candidate)
+
+                worker = StorageWorker(workspace, store_opener=opener,
+                                       store_creator=ClientStore.create)
+                try:
+                    store = worker._store(path)
+                    self.assertEqual(store.client["client_number"], "SYN-1")
+                    self.assertEqual(opened, [path.absolute()])
+                finally:
+                    store.close()
+
+    def test_storage_worker_rejects_non_callable_provider(self):
+        from taxora.ui.app import StorageWorker
+
+        with self.assertRaises(TypeError):
+            StorageWorker(tempfile.gettempdir(), store_opener=None)
+
 
 class DesktopWindowSmokeTests(unittest.TestCase):
     def setUp(self):
