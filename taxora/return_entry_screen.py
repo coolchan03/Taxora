@@ -177,6 +177,17 @@ def package_entry_sections(package, *, section_key="return", section_title=None)
     return (EntrySection(section_key, section_title or f"{package.form} inputs", tuple(fields)),)
 
 
+def form1120h_sections(tax_year):
+    """Adapt the line-mapped Form 1120-H inputs; checkbox metadata stays separate."""
+    from .rules import package_1120h
+    package = package_1120h(tax_year)
+    line_inputs = tuple(spec for spec in package.inputs if spec.name != "association_type")
+    package = type(package)(package.tax_year, package.jurisdiction, package.form,
+                           package.version, line_inputs, package.rules, package.sources)
+    return package_entry_sections(package, section_key="form1120h",
+                                  section_title="Form 1120-H line inputs")
+
+
 def line_entry_sections(form, field_specs, *, section_key="return", section_title=None):
     """Build an entry section from verified ``(name, caption[, signed])`` rows."""
     if not isinstance(form, str) or not form.strip():
@@ -230,4 +241,6 @@ def verified_sections(form, tax_year):
         return form1065_sections()
     if form == "1120-S" and tax_year == 2025:
         return form1120s_sections()
+    if form == "1120-H" and tax_year in (2024, 2025):
+        return form1120h_sections(tax_year)
     raise ValueError(f"No verified entry metadata is installed for {tax_year} Form {form}.")

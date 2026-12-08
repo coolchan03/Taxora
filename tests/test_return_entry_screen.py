@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from taxora.return_entry_screen import (EntryField, EntrySection, build_entry_screen,
-                                        form1065_sections, form1120s_sections, package_entry_sections,
+                                        form1065_sections, form1120h_sections, form1120s_sections, package_entry_sections,
                                         personal_return_sections, verified_sections)
 from taxora.rules import package_1120h
 
@@ -68,6 +68,13 @@ class ReturnEntryScreenTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             package_entry_sections(package)
 
+    def test_form1120h_adapter_excludes_only_unmapped_checkbox(self):
+        section = form1120h_sections(2025)[0]
+        names = {field.name for field in section.fields}
+        self.assertNotIn("association_type", names)
+        self.assertIn("interest", names)
+        self.assertEqual(next(field for field in section.fields if field.name == "interest").line, "2")
+
     def test_form1120s_adapter_reuses_verified_line_captions(self):
         section = form1120s_sections()[0]
         gross = next(field for field in section.fields if field.name == "gross_receipts")
@@ -86,10 +93,11 @@ class ReturnEntryScreenTests(unittest.TestCase):
     def test_verified_section_resolver_selects_only_supported_metadata(self):
         self.assertEqual(verified_sections("1040", 2025), personal_return_sections())
         self.assertEqual(verified_sections("1065", 2025)[0].key, "form1065")
+        self.assertEqual(verified_sections("1120-H", 2025)[0].key, "form1120h")
         with self.assertRaises(ValueError):
             verified_sections("1040", 2024)
         with self.assertRaises(ValueError):
-            verified_sections("1120-H", 2025)
+            verified_sections("1120-H", 2023)
 
 
 if __name__ == "__main__":
