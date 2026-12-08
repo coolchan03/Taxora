@@ -523,11 +523,17 @@ def main(argv=None):
                 raise ValueError("Form 8990 mode must be form or rollforward.")
             return 0
         if args.corporate_charitable is not None:
-            from .corporate_charitable import charitable_limit
+            from .corporate_charitable import charitable_limit, charitable_rollforward
             data = _json_file(args.corporate_charitable)
             if not isinstance(data, dict):
                 raise ValueError("Corporate charitable input must be a JSON object.")
-            print(json.dumps(charitable_limit(**data), indent=2, default=str))
+            mode = data.pop("mode", "form")
+            if mode == "form":
+                print(json.dumps(charitable_limit(**data), indent=2, default=str))
+            elif mode == "rollforward":
+                print(json.dumps(charitable_rollforward(data.get("years")), indent=2, default=str))
+            else:
+                raise ValueError("Corporate charitable mode must be form or rollforward.")
             return 0
         if args.corporate_nol is not None:
             from .corporate_nol_roll import roll_forward_years

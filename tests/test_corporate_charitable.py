@@ -1,7 +1,7 @@
 """Corporate charitable contribution limit, Form 1120 line 19 (10% limit, 5-year carryover)."""
 import unittest
 from decimal import Decimal
-from taxora.corporate_charitable import charitable_limit
+from taxora.corporate_charitable import charitable_limit, charitable_rollforward
 
 
 class CharitableLimitTests(unittest.TestCase):
@@ -45,6 +45,25 @@ class CharitableLimitTests(unittest.TestCase):
         self.assertEqual(cm.exception.diagnostic.form, "Form 1120")
         self.assertEqual(cm.exception.diagnostic.line, "19")
         self.assertTrue(cm.exception.diagnostic.fix)
+
+    def test_multi_year_rollforward_carries_excess(self):
+        result = charitable_rollforward([
+            {"tax_year": 2025, "taxable_before_contributions": "100000.00",
+             "nol_carryover": "0.00", "contributions": "15000.00"},
+            {"tax_year": 2026, "taxable_before_contributions": "100000.00",
+             "nol_carryover": "0.00", "contributions": "2000.00"},
+        ])
+        self.assertEqual(result["years"][0]["carryforward_in"], Decimal("0.00"))
+        self.assertEqual(result["years"][0]["carryforward_out"], Decimal("5000.00"))
+        self.assertEqual(result["years"][1]["carryforward_in"], Decimal("5000.00"))
+        self.assertEqual(result["ending_carryforward"], Decimal("0.00"))
+
+    def test_multi_year_rollforward_requires_consecutive_years(self):
+        with self.assertRaises(ValueError):
+            charitable_rollforward([
+                {"tax_year": 2025, "taxable_before_contributions": "0", "nol_carryover": "0", "contributions": "0"},
+                {"tax_year": 2027, "taxable_before_contributions": "0", "nol_carryover": "0", "contributions": "0"},
+            ])
 
 
 if __name__ == "__main__":

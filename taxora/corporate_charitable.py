@@ -37,3 +37,31 @@ def charitable_limit(*, taxable_before_contributions, nol_carryover, contributio
     deductible = min(available, limit)
     carry_out = available - deductible
     return {"limit": limit, "deductible": deductible, "carryforward_out": carry_out}
+
+
+def charitable_rollforward(years) -> dict:
+    """Apply the reviewed charitable carryforward through consecutive years.
+
+    The caller supplies new contributions and NOL inputs for each year; the
+    prior year's calculated carryforward is the only carryforward input used.
+    The detailed five-year source-vintage schedule remains outside this model.
+    """
+    if not isinstance(years, list) or not years:
+        raise ValueError("Charitable rollforward requires at least one tax year.")
+    carryforward = Decimal("0.00")
+    previous_year = None
+    rows = []
+    required = {"taxable_before_contributions", "nol_carryover", "contributions"}
+    for entry in years:
+        if not isinstance(entry, dict) or type(entry.get("tax_year")) is not int:
+            raise ValueError("Each charitable rollforward row needs an integer tax_year.")
+        year = entry["tax_year"]
+        if previous_year is not None and year != previous_year + 1:
+            raise ValueError("Charitable rollforward years must be consecutive.")
+        if not required.issubset(entry) or "carryforward_in" in entry:
+            raise ValueError("Rollforward rows must provide new inputs without carryforward_in.")
+        row = charitable_limit(carryforward_in=f"{carryforward:.2f}", **{k: entry[k] for k in required})
+        rows.append({"tax_year": year, "carryforward_in": carryforward, **row})
+        carryforward = row["carryforward_out"]
+        previous_year = year
+    return {"years": rows, "ending_carryforward": carryforward}

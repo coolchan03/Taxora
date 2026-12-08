@@ -377,6 +377,20 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["carryover_out"], "80000.00")
 
+    def test_corporate_charitable_action_rolls_consecutive_years(self):
+        payload = {"mode": "rollforward", "years": [
+            {"tax_year": 2025, "taxable_before_contributions": "100000.00",
+             "nol_carryover": "0.00", "contributions": "15000.00"},
+            {"tax_year": 2026, "taxable_before_contributions": "100000.00",
+             "nol_carryover": "0.00", "contributions": "2000.00"}]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--corporate-charitable", "synthetic-charity-rollforward.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["years"][1]["carryforward_in"], "5000.00")
+
     def test_schedule_b_action_prints_interest_and_dividend_totals(self):
         payload = {"interest": [["Bank", "1000.00"]], "excludable": "0.00",
                    "dividends": [["Fund", "2000.00"]],
