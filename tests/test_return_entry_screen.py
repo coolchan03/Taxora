@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from taxora.return_entry_screen import (EntryField, EntrySection, build_entry_screen,
                                         form1065_sections, form1120s_sections, package_entry_sections,
-                                        personal_return_sections)
+                                        personal_return_sections, verified_sections)
 from taxora.rules import package_1120h
 
 
@@ -82,6 +82,14 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertEqual((loss.form, loss.line), ("Form 1065", "6"))
         self.assertTrue(loss.allow_negative)
         self.assertFalse(expense.allow_negative)
+
+    def test_verified_section_resolver_selects_only_supported_metadata(self):
+        self.assertEqual(verified_sections("1040", 2025), personal_return_sections())
+        self.assertEqual(verified_sections("1065", 2025)[0].key, "form1065")
+        with self.assertRaises(ValueError):
+            verified_sections("1040", 2024)
+        with self.assertRaises(ValueError):
+            verified_sections("1120-H", 2025)
 
 
 if __name__ == "__main__":

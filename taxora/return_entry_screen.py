@@ -214,3 +214,20 @@ def form1065_sections():
                  for name, label in REQUIRED_INPUTS.items())
     return line_entry_sections("Form 1065", rows,
                                section_key="form1065", section_title="Form 1065 page 1")
+
+
+def verified_sections(form, tax_year):
+    """Return entry sections for a form/year with verified field metadata.
+
+    Unsupported combinations fail explicitly; callers must not fall back to
+    guessed line identifiers or generic labels.
+    """
+    if type(form) is not str or not form.strip() or type(tax_year) is not int:
+        raise ValueError("A form and integer tax year are required.")
+    if form == "1040" and tax_year == 2025:
+        return personal_return_sections()
+    if form == "1065" and tax_year == 2025:
+        return form1065_sections()
+    if form == "1120-S" and tax_year == 2025:
+        return form1120s_sections()
+    raise ValueError(f"No verified entry metadata is installed for {tax_year} Form {form}.")
