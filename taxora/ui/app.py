@@ -404,6 +404,10 @@ class TaxoraApp:
         self.root.bind("<Control-Shift-P>", lambda event: self.preview_current() or "break")
         self.root.bind("<Control-f>", lambda event: self._focus_client_search() or "break")
         self.root.bind("<Escape>", lambda event: self._clear_client_search() or "break")
+        self.root.bind("<Control-Alt-Key-n>", lambda event: self._set_client_sort("Client number") or "break")
+        self.root.bind("<Control-Alt-Key-d>", lambda event: self._set_client_sort("Name") or "break")
+        self.root.bind("<Control-Alt-Key-c>", lambda event: self._set_client_sort("Code") or "break")
+        self.root.bind("<Control-Alt-Key-r>", lambda event: self._reverse_client_sort() or "break")
         self.root.bind("<F6>", self._next_panel)
         self.root.after(65, self._poll)
         self._job("scan", {"demo": demo}, self._scanned)
@@ -874,6 +878,12 @@ class TaxoraApp:
     def _reverse_client_sort(self):
         self.client_sort_descending = not self.client_sort_descending
         self._render_clients()
+
+    def _set_client_sort(self, label):
+        """Select a client-tree sort key from a keyboard shortcut."""
+        if label in _CLIENT_SORT_COLUMNS:
+            self.client_sort_text.set(label)
+            self._render_clients()
 
     def _focus_client_search(self):
         """Focus the client filter without changing the active return draft."""
