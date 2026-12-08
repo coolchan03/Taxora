@@ -385,6 +385,7 @@ class TaxoraApp:
         self.review_summary = tk.StringVar(root, value="")
         self.search_text = tk.StringVar(root, value="")
         self.client_sort_text = tk.StringVar(root, value="Client number")
+        self.client_sort_descending = False
         self.root.title("Taxora | Tax preparation")
         self.root.minsize(1000, 680)
         self.root.geometry("1280x820")
@@ -516,6 +517,8 @@ class TaxoraApp:
                                    state="readonly")
         sort_choice.grid(row=0, column=2, padx=(4, 0))
         sort_choice.bind("<<ComboboxSelected>>", lambda _event: self._render_clients())
+        ttk.Button(nav_heading, text="Reverse", command=self._reverse_client_sort).grid(
+            row=0, column=3, padx=(4, 0))
         search = ttk.Entry(self.navigation, textvariable=self.search_text)
         search.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         self.search_text.trace_add("write", lambda *_: self._render_clients())
@@ -866,6 +869,10 @@ class TaxoraApp:
         if not self._closing:
             self._job("scan", {}, self._scanned)
 
+    def _reverse_client_sort(self):
+        self.client_sort_descending = not self.client_sort_descending
+        self._render_clients()
+
     def _render_clients(self):
         query = self.search_text.get().strip().casefold()
         self._selection_guard = True
@@ -875,7 +882,8 @@ class TaxoraApp:
         sortable_records = [{**record["client"], "_app_record": record}
                             for record in self.clients.values()]
         sort_column = _CLIENT_SORT_COLUMNS.get(self.client_sort_text.get(), "client_number")
-        for sortable in sort_clients(sortable_records, sort_column):
+        for sortable in sort_clients(sortable_records, sort_column,
+                                     descending=self.client_sort_descending):
             record = sortable["_app_record"]
             client = record["client"]
             searchable = " ".join(str(client.get(key, ""))
