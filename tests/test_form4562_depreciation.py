@@ -3,6 +3,7 @@ import unittest
 
 from taxora.form4562_depreciation import calculate, SCHEMA, SCOPE
 from taxora.individual_payroll import WorkpaperError
+from taxora.diagnostics import DiagnosticError
 
 
 def _base(assets):
@@ -70,8 +71,9 @@ class Form4562DepreciationTests(unittest.TestCase):
             calculate(q)
 
     def test_duplicate_asset_rejected(self):
-        with self.assertRaises(WorkpaperError):
+        with self.assertRaises(DiagnosticError) as ctx:
             calculate(_base([_asset(), _asset()]))
+        self.assertEqual(ctx.exception.diagnostic.line, "Part III")
 
     def test_bad_business_use_rejected(self):
         for bad in (0, 101, 50.5, "50"):
@@ -86,8 +88,9 @@ class Form4562DepreciationTests(unittest.TestCase):
     def test_wrong_tax_year_rejected(self):
         q = _base([_asset()])
         q["tax_year"] = 2024
-        with self.assertRaises(WorkpaperError):
+        with self.assertRaises(DiagnosticError) as ctx:
             calculate(q)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 4562")
 
     def test_empty_inventory_rejected(self):
         with self.assertRaises(WorkpaperError):

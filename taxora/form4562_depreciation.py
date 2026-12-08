@@ -10,6 +10,7 @@ see macrs.py and CLAUDE_PROGRESS.md).
 from decimal import Decimal, ROUND_HALF_UP
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
 from . import macrs
+from .diagnostics import DiagnosticError, make
 
 VERSION = "2025.US.4562.part-iii-macrs-gds-hy.1"
 SCHEMA = "taxora/reviewed-form4562-macrs/1"
@@ -23,6 +24,14 @@ ASSET = ("asset_id", "description", "basis", "business_use_percent", "placed_in_
 SOURCE = "https://www.irs.gov/instructions/i4562"
 
 
+class Form4562DepreciationError(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for the reviewed depreciation scope."""
+
+
+def _refused(line, message, fix):
+    raise Form4562DepreciationError(make("blocker", "Form 4562", line, message, fix))
+
+
 def _year_index(tax_year, placed_year, periods):
     """Recovery year number for the tax year, or None if not depreciated that year."""
     index = tax_year - placed_year + 1
@@ -34,7 +43,8 @@ def _year_index(tax_year, placed_year, periods):
 def calculate(q):
     shape(q, ROOT)
     if q["schema"] != SCHEMA or type(q["tax_year"]) is not int or q["tax_year"] != 2025:
-        raise WorkpaperError("Only reviewed 2025 Form 4562 Part III inputs are supported.")
+        _refused("Part III", "Only reviewed 2025 Form 4562 Part III inputs are supported.",
+                 "Use the reviewed 2025 Part III schema or select a supported depreciation package.")
     for k in ("client_id", "return_id", "revision_id"):
         ident(q[k])
     shape(q["scope"], SCOPE)
@@ -42,7 +52,8 @@ def calculate(q):
         reviewed(q["scope"][k])
     assets = rows(q["assets"], limit=500)
     if not assets:
-        raise WorkpaperError("At least one reviewed depreciable asset is required.")
+        _refused("Part III", "At least one reviewed depreciable asset is required.",
+                 "Add at least one reviewed depreciable asset to the inventory.")
     seen = set()
     out_assets = []
     total = Decimal("0.00")
@@ -50,22 +61,26 @@ def calculate(q):
         shape(raw, ASSET)
         asset_id = ident(raw["asset_id"])
         if asset_id in seen:
-            raise WorkpaperError("Duplicate asset identifier.")
+            _refused("Part III", "Duplicate asset identifier.", "Give each depreciable asset a unique identifier.")
         seen.add(asset_id)
         if type(raw["description"]) is not str or not raw["description"].strip() or len(raw["description"]) > 200:
-            raise WorkpaperError("Asset description required (1-200 characters).")
+            _refused("Part III", "Asset description required (1-200 characters).",
+                     "Enter a description from one through 200 characters.")
         basis_cents = cents(raw["basis"])
         pct = raw["business_use_percent"]
         if type(pct) is not int or not 1 <= pct <= 100:
-            raise WorkpaperError("Business-use percent must be an integer from 1 to 100.")
+            _refused("Part III", "Business-use percent must be an integer from 1 to 100.",
+                     "Enter a whole-number business-use percentage from 1 through 100.")
         placed = raw["placed_in_service_year"]
         if type(placed) is not int or not 1900 <= placed <= 2100:
-            raise WorkpaperError("Placed-in-service year must be a plausible calendar year.")
+            _refused("Part III", "Placed-in-service year must be a plausible calendar year.",
+                     "Enter a placed-in-service year from 1900 through 2100.")
         periods = raw["recovery_years"]
         try:
             macrs.rates(periods)
         except macrs.MacrsError:
-            raise WorkpaperError("Unsupported MACRS recovery period.") from None
+            _refused("Part III", "Unsupported MACRS recovery period.",
+                     "Select a reviewed MACRS recovery period supported by the package.")
         depreciable = (Decimal(basis_cents) / Decimal(100) * Decimal(pct) / Decimal(100)).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP)
         index = _year_index(q["tax_year"], placed, periods)
