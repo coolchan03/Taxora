@@ -68,6 +68,13 @@ def _validate(model: PrintModel) -> None:
 
 def _row_block(row: PrintLine) -> list[str]:
     """Physical rows for one print line: caption (wrapped), amount on the first row, attachments after."""
+    if not isinstance(row.attachments, tuple):
+        _refused(row.line, "Print-line attachments must be a tuple of names.",
+                 "Provide reviewed attachment names as a tuple.")
+    for name in row.attachments:
+        if not isinstance(name, str) or not name.strip():
+            _refused(row.line, "Print-line attachment names must be non-empty strings.",
+                     "Provide a nonblank reviewed attachment name or remove the attachment.")
     captions = textwrap.wrap(row.caption.strip(), width=CAPTION_W) or [""]
     amount = _format_amount(row.amount, line=row.line)
     block = []
