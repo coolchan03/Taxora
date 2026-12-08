@@ -55,7 +55,7 @@ The schema guards immutable records against updates, deletes and replacement ins
 The migration utility accepts only a valid synthetic v1 client and a separate destination. Example from the foundation worktree:
 
 ~~~powershell
-python -I -S -B scripts/migrate_client.py --source "P:\AI Projects\Taxora-Workspaces\foundation\.artifacts\clients\synthetic-source.taxora" --destination "P:\AI Projects\Taxora-Workspaces\foundation\.artifacts\clients\synthetic-candidate-v2.taxora" --synthetic
+python -I -S -B scripts/migrate_client.py --source "D:\AI Projects\Taxora-Workspaces\foundation\.artifacts\clients\synthetic-source.taxora" --destination "D:\AI Projects\Taxora-Workspaces\foundation\.artifacts\clients\synthetic-candidate-v2.taxora" --synthetic
 ~~~
 
 Use the actual installed Python path if python is not on PATH. The source file must already exist. The command does not generate, locate or open real client data.
@@ -73,7 +73,7 @@ Before returning the candidate, the provider verifies archive equality, logical 
 The source remains independently usable. Before considering a switch, compare it with the migration snapshot:
 
 ~~~powershell
-python -I -S -B scripts/migrate_client.py --source "P:\AI Projects\Taxora-Workspaces\foundation\.artifacts\clients\synthetic-source.taxora" --destination "P:\AI Projects\Taxora-Workspaces\foundation\.artifacts\clients\synthetic-candidate-v2.taxora" --synthetic --check-source
+python -I -S -B scripts/migrate_client.py --source "D:\AI Projects\Taxora-Workspaces\foundation\.artifacts\clients\synthetic-source.taxora" --destination "D:\AI Projects\Taxora-Workspaces\foundation\.artifacts\clients\synthetic-candidate-v2.taxora" --synthetic --check-source
 ~~~
 
 The check includes all client metadata and all draft/history rows, including exact payloads, hashes and timestamps. An intervening financial revision or metadata edit raises MigrationConflict and requires reconciliation.

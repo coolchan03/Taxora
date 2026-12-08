@@ -41,7 +41,7 @@ Independent code review accepted the correction. Exact promoted bytes and AST eq
 From the foundation runtime directory:
 
 ~~~text
-P:\AI Projects\Taxora-Workspaces\foundation
+D:\AI Projects\Taxora-Workspaces\foundation
 ~~~
 
 Run the native preparation workspace:
