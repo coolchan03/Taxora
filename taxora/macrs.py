@@ -17,6 +17,7 @@ Amounts are Decimal, rounded half-up to whole cents; the final recovery year
 absorbs rounding so cumulative depreciation equals basis exactly.
 """
 from decimal import Decimal, ROUND_HALF_UP
+from taxora.diagnostics import DiagnosticError, make
 
 VERSION = "2025.US.4562.macrs-gds.2"
 SOURCE = "IRS Publication 946, Tables A-1 to A-5 (General Depreciation System)"
@@ -74,8 +75,12 @@ _MID_QUARTER_PCT = {
 CENT = Decimal("0.01")
 
 
-class MacrsError(ValueError):
-    pass
+class MacrsError(DiagnosticError):
+    """Backward-compatible structured refusal for unsupported MACRS inputs."""
+
+    def __init__(self, message):
+        super().__init__(make("blocker", "Form 4562", "Part III", message,
+                              "Correct the reviewed depreciation basis, recovery period, or convention."))
 
 
 def _tables(source, label):
