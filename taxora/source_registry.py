@@ -156,12 +156,24 @@ def _index():
 
 def validate_source(src):
     """Raise SourceRegistryError if one entry is not fit to be relied on."""
+    if not isinstance(src.form_id, str) or not src.form_id.strip():
+        raise SourceRegistryError("source form id is required")
+    if type(src.year) is not int or src.year < 2010:
+        raise SourceRegistryError(f"{src.form_id}: invalid source year")
+    if (not isinstance(src.url, str) or not src.url.startswith("https://")
+            or "irs.gov/" not in src.url):
+        raise SourceRegistryError(f"{src.form_id} {src.year}: URL must be an official HTTPS IRS source")
     if src.status not in STATUSES:
         raise SourceRegistryError(f"{src.form_id} {src.year}: unknown status {src.status!r}")
     if not src.sha256:
         raise SourceRegistryError(f"{src.form_id} {src.year}: missing sha256")
     if not _SHA256_RE.match(src.sha256):
         raise SourceRegistryError(f"{src.form_id} {src.year}: malformed sha256")
+    if (not isinstance(src.used_by, tuple)
+            or any(not isinstance(module, str) or not module.strip() for module in src.used_by)):
+        raise SourceRegistryError(f"{src.form_id} {src.year}: used_by must contain module path strings")
+    if not isinstance(src.note, str):
+        raise SourceRegistryError(f"{src.form_id} {src.year}: source note must be text")
     if src.used_by and src.status != VERIFIED:
         raise SourceRegistryError(
             f"{src.form_id} {src.year}: status {src.status!r} cannot back computing modules {src.used_by}")

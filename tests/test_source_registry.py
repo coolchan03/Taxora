@@ -59,6 +59,29 @@ class SourceRegistryTests(unittest.TestCase):
         with self.assertRaises(SourceRegistryError):
             validate_source(bad)
 
+    def test_source_identity_and_official_url_are_validated(self):
+        for kwargs in (
+            {"form_id": "", "year": 2025},
+            {"form_id": "f9999", "year": True},
+            {"form_id": "f9999", "year": 2025, "url": "http://example.test/source.pdf"},
+        ):
+            base = dict(form_id="f9999", year=2025,
+                        url="https://www.irs.gov/pub/irs-prior/f9999--2025.pdf",
+                        sha256="a" * 64, status=VERIFIED)
+            base.update(kwargs)
+            with self.assertRaises(SourceRegistryError):
+                validate_source(Source(**base))
+
+    def test_source_metadata_shapes_are_validated(self):
+        base = dict(form_id="f9999", year=2025,
+                    url="https://www.irs.gov/pub/irs-prior/f9999--2025.pdf",
+                    sha256="a" * 64, status=VERIFIED)
+        for field, value in (("used_by", ["taxora/f9999.py"]), ("note", 7)):
+            candidate = dict(base)
+            candidate[field] = value
+            with self.assertRaises(SourceRegistryError):
+                validate_source(Source(**candidate))
+
     def test_require_verified_refuses_unverified_form(self):
         with self.assertRaises(SourceRegistryError):
             require_verified("f1040", 2025)
