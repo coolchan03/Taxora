@@ -60,6 +60,8 @@ def assemble_package(*, form, tax_year, model, fileable=False):
                      "Reconcile the IRS assembly order so each government attachment has one sequence number.")
     try:
         copies = build_copies(model)
+    except DiagnosticError:
+        raise
     except ValueError as exc:
         _refused("copy model", str(exc),
                  "Correct the page and attachment identity/audience data before assembly.")

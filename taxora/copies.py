@@ -85,6 +85,10 @@ def build_copies(model: dict) -> dict:
             _refused(attachment_id, f"Duplicate copy-model id: {attachment_id!r}.", "Use a unique identifier for every page and attachment.")
         seen_ids.add(attachment_id)
         audience = attachment.get("audience", [])
+        if not isinstance(audience, list):
+            _refused(attachment_id, "Attachment audience must be a list.", "Provide a list containing government, client, and/or preparer audiences.")
+        if any(not isinstance(value, str) for value in audience):
+            _refused(attachment_id, "Attachment audience values must be strings.", "Use only string audience names: government, client, or preparer.")
         unknown = [value for value in audience if value not in _AUDIENCE_VALUES]
         if unknown:
             _refused(attachment_id, f"Unknown attachment audience {unknown!r}.", "Use only government, client, or preparer audiences.")

@@ -64,3 +64,16 @@ class PackageAssemblyTests(unittest.TestCase):
                              model={"pages": [{"id": "return", "kind": "return"}],
                                     "attachments": {"id": "bad"}})
         self.assertEqual(ctx.exception.diagnostic.line, "attachments")
+
+    def test_malformed_attachment_audience_is_refused(self):
+        for audience in ("government", ["government", 7]):
+            with self.assertRaises(DiagnosticError) as ctx:
+                assemble_package(
+                    form="Form 1040",
+                    tax_year=2025,
+                    model={
+                        "pages": [{"id": "return", "kind": "return"}],
+                        "attachments": [{"id": "a", "audience": audience}],
+                    },
+                )
+            self.assertEqual(ctx.exception.diagnostic.line, "a")
