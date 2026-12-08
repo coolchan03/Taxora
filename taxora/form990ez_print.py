@@ -16,6 +16,12 @@ CAPTIONS = {
     "beginning_net_assets": ("19", "Net assets or fund balances, beginning"),
     "ending_net_assets": ("22", "Net assets or fund balances, end"),
 }
+BALANCE_CAPTIONS = {
+    "total_assets": (28, "Total assets"),
+    "liabilities": (29, "Total liabilities"),
+    "net_assets": (30, "Net assets or fund balances"),
+    "total_liabilities_net_assets": (31, "Total liabilities and net assets"),
+}
 
 
 def _refused(line, message, fix):
@@ -45,4 +51,15 @@ def render(result, *, fileable=False):
     out += ["Form 990-EZ (2025)", "-" * 78, "Part I and Part II"]
     for key, (line, caption) in CAPTIONS.items():
         out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, result[key]):>16}")
+    if "balance_sheet" in result:
+        balance = result["balance_sheet"]
+        if not isinstance(balance, dict):
+            _refused("balance sheet", "Form 990-EZ balance-sheet print data must be a mapping.",
+                     "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
+        out.append("Part II balance sheet")
+        for key, (line, caption) in BALANCE_CAPTIONS.items():
+            if key not in balance:
+                _refused(f"balance sheet line {line}", "Reviewed Form 990-EZ balance-sheet output is incomplete.",
+                         "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
+            out.append(f"  Line {line:>2}  {caption:<46} {_amount(str(line), balance[key]):>16}")
     return "\n".join(out) + "\n"
