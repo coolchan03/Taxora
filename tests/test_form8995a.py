@@ -82,6 +82,16 @@ class Form8995ATests(unittest.TestCase):
             run(dpad="100.00")
         self.assertEqual(cm.exception.diagnostic.line, "38")
 
+    def test_empty_trades_refused_with_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as cm:
+            run(trades=[])
+        self.assertEqual(cm.exception.diagnostic.line, "2")
+
+    def test_negative_net_capital_gain_refused_with_diagnostic(self):
+        with self.assertRaises(DiagnosticError) as cm:
+            run(net_capital_gain_and_qualified_dividends="-1.00")
+        self.assertEqual(cm.exception.diagnostic.line, "34")
+
     def test_negative_carryforward_shown_on_line_40(self):
         # Line 28 + 29 = -4,000 combined; line 40 = -4,000.
         r = run(reit_ptp="1000.00", reit_ptp_carryforward="-5000.00")

@@ -35,13 +35,15 @@ def _thresholds(filing_status):
         return Decimal("394600"), Decimal("100000")
     if filing_status in ("single", "hoh", "mfs"):
         return Decimal("197300"), Decimal("50000")
-    raise Form8995AError("Filing status must be single, mfj, hoh or mfs.")
+    _refused("filing status", "Filing status must be single, mfj, hoh or mfs.",
+             "Select a supported filing status before calculating Form 8995-A.")
 
 
 def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carryforward,
               net_capital_gain_and_qualified_dividends, dpad) -> dict:
     if not trades:
-        raise Form8995AError("At least one trade or business is required.")
+        _refused("2", "At least one trade or business is required.",
+                 "Enter at least one reviewed trade or business for Form 8995-A.")
     threshold, phase_range = _thresholds(filing_status)
     ti = money(taxable_income)                                   # line 33
     if money(dpad) != 0:
@@ -49,7 +51,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
                  "Complete the section 199A(g) DPAD workpaper before entering line 38.")
     ncg = money(net_capital_gain_and_qualified_dividends)       # line 34
     if ncg < 0:
-        raise Form8995AError("Line 34 cannot be negative.")
+        _refused("34", "Form 8995-A line 34 cannot be negative.",
+                 "Enter a nonnegative reviewed net capital gain and qualified-dividend amount.")
     reit = money(reit_ptp)                                       # line 28
     reit_cf = money(reit_ptp_carryforward)                       # line 29 (negative if loss)
 
