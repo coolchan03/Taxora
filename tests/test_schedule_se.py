@@ -97,11 +97,11 @@ class ScheduleSETests(unittest.TestCase):
         self.assertEqual(r["lines"]["3"], "100000.00")
         self.assertEqual(r["lines"]["12"], "14129.55")
 
-    def test_line_1b_crp_is_refused(self):
-        with self.assertRaises(ScheduleSEError) as ctx:
-            run(line_2="100000.00", line_1b="500.00")
-        self.assertIn("line 1b", str(ctx.exception))
-        self.assertIn("Fix:", str(ctx.exception))
+    def test_line_1b_crp_is_included_in_line_3_and_tax(self):
+        result = run(line_2="100000.00", line_1b="500.00")
+        self.assertEqual(result["lines"]["3"], "100500.00")
+        self.assertEqual(result["lines"]["4a"], "92811.75")
+        self.assertEqual(result["lines"]["12"], "14200.20")
 
     def test_optional_methods_part_ii_is_refused(self):
         with self.assertRaises(ScheduleSEError) as ctx:

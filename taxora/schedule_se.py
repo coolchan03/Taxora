@@ -6,8 +6,9 @@ Sources (sha256 in notes/item-4-2.md):
 Printed constants: line 7 wage base $176,100; lines 4a and 5b factor 92.35% (0.9235); line 10 rate
 12.4%; line 11 rate 2.9%; line 4c $400 stop; line 5b $100 floor; line 13 factor 50%.
 
-Built: Part I lines 3, 4a, 4c, 5a, 5b, 6, 7, 8a-8d, 9, 10, 11, 12, 13.
-Refused, not built: line 1b (CRP payments), Part II optional methods (lines 14-17, which depend
+Built: Part I lines 3, 4a, 4c, 5a, 5b, 6, 7, 8a-8d, 9, 10, 11, 12, 13, including line 1b
+Conservation Reserve Program payments as an explicit reviewed income input.
+Refused, not built: Part II optional methods (lines 14-17, which depend
 on prior-year history), and any line 4b amount. Lines 8b and 8c are caller-supplied amounts
 (Form 4137 and Form 8919 are not modeled here).
 Money is exact Decimal, rounded half-up to cents at each printed line.
@@ -50,9 +51,6 @@ def schedule_se(*, line_1a, line_1b, line_2, line_5a, line_8a, line_8b, line_8c,
     a8b = money(line_8b)
     a8c = money(line_8c)
 
-    if b1 != 0:
-        raise _refuse("1b", "CRP payments on line 1b are not built.",
-                      "Remove the line 1b amount, or compute this schedule by hand from the printed form.")
     if optional_method:
         raise _refuse("Part II", "Optional methods (lines 14-17) are not built.",
                       "Use the regular method, or compute Part II by hand from the printed form.")
