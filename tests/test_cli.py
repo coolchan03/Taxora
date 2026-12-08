@@ -548,6 +548,22 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("DRAFT - NOT FOR FILING", output.getvalue())
         self.assertIn("398000.00", output.getvalue())
 
+    def test_form1120_print_action_can_append_schedule_j(self):
+        payload = {"lines": {"31": "20925.00"},
+                   "schedule_j": {"1a": "21000.00", "2": "21000.00", "4": "21000.00",
+                                  "5a": "100.00", "5b": "0.00", "5c": "0.00", "5d": "0.00",
+                                  "5e": "0.00", "5f": "0.00", "6": "100.00", "7": "20900.00",
+                                  "9": "25.00", "10": "25.00", "11a": "20925.00", "12": "20925.00"},
+                   "entity_name": "Synthetic C Corp", "ein": "00-0000000"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1120-print", "synthetic-1120-print-with-j.json"])
+        self.assertEqual(code, 0)
+        self.assertIn("Schedule J", output.getvalue())
+        self.assertIn("20925.00", output.getvalue())
+
     def test_form1120s_print_action_renders_draft_page_one(self):
         payload = {"lines": {key: "0.00" for key in ("1c", "3", "6", "21", "22", "23c", "24z", "25", "26", "27")},
                    "entity_name": "Synthetic S Corp", "ein": "00-0000000"}

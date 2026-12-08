@@ -729,12 +729,18 @@ def main(argv=None):
             return 0
         if args.form1120_print is not None:
             from decimal import Decimal
-            from .form1120_chain_print import render_page1
+            from .form1120_chain_print import render_page1, render_schedule_j
             data = _json_file(args.form1120_print)
-            if not isinstance(data, dict) or set(data) - {"lines", "entity_name", "ein", "fileable"} or not all(k in data for k in ("lines", "entity_name", "ein")):
+            if not isinstance(data, dict) or set(data) - {"lines", "schedule_j", "entity_name", "ein", "fileable"} or not all(k in data for k in ("lines", "entity_name", "ein")):
                 raise ValueError("Form 1120 print input must contain lines, entity_name and ein.")
             lines = {key: Decimal(str(value)) if value is not None else None for key, value in data["lines"].items()}
-            print(render_page1(lines, entity_name=data["entity_name"], ein=data["ein"], fileable=data.get("fileable", False)), end="")
+            text = render_page1(lines, entity_name=data["entity_name"], ein=data["ein"], fileable=data.get("fileable", False))
+            if "schedule_j" in data:
+                schedule_j = {key: Decimal(str(value)) if value is not None else None
+                              for key, value in data["schedule_j"].items()}
+                text += render_schedule_j(schedule_j, entity_name=data["entity_name"],
+                                          ein=data["ein"], fileable=data.get("fileable", False))
+            print(text, end="")
             return 0
         if args.form1120s_print is not None:
             from decimal import Decimal
