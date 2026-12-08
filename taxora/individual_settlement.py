@@ -6,7 +6,7 @@ separately reviewed input, not inferred. Never writes a return or files it.
 """
 from .individual_payroll import (calculate as calculate_payroll, cents, usd,
     digest, ident, reviewed, shape, WorkpaperError)
-from .diagnostics import DiagnosticError, make
+from .diagnostics import Diagnostic, DiagnosticError, make
 
 
 class SettlementDiagnosticError(DiagnosticError, WorkpaperError):
@@ -20,6 +20,16 @@ def calculate_with_diagnostics(current, inventory, payroll_request, trusted):
     except DiagnosticError:
         raise
     except WorkpaperError as exc:
+        existing = getattr(exc, "diagnostic", None)
+        if isinstance(existing, Diagnostic):
+            raise SettlementDiagnosticError(make(
+                "blocker", "Form 1040",
+                "settlement" if existing.line == "input" else existing.line,
+                existing.message,
+                existing.fix if not existing.fix.startswith("Review the cited workpaper")
+                else "Correct the reviewed settlement source, payroll reconciliation, or payment controls, then recalculate.",
+                existing.target
+            )) from exc
         raise SettlementDiagnosticError(make(
             "blocker", "Form 1040", "settlement", str(exc),
             "Correct the reviewed settlement source, payroll reconciliation, or payment controls, then recalculate."
