@@ -1,5 +1,5 @@
 import unittest
-from taxora.coverage import coverage, registry
+from taxora.coverage import coverage, registry, validate_registry
 
 class CoverageTests(unittest.TestCase):
     def test_unlisted_combination_is_unsupported(self):
@@ -44,3 +44,18 @@ class CoverageTests(unittest.TestCase):
         for year in (2009, True, 2101):
             with self.assertRaises(ValueError):
                 registry(year)
+
+    def test_registry_integrity_contract(self):
+        result = registry(2025)
+        self.assertTrue(validate_registry(result))
+
+    def test_registry_rejects_duplicate_or_inconsistent_rows(self):
+        result = registry(2025)
+        result["entries"].append(dict(result["entries"][0]))
+        with self.assertRaises(ValueError):
+            validate_registry(result)
+
+        result = registry(2025)
+        result["entries"][0]["calculation"] = "partial"
+        with self.assertRaises(ValueError):
+            validate_registry(result)

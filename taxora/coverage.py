@@ -118,8 +118,48 @@ def registry(through_year=2026):
         for state in STATES:
             for kind in ("income", "business", "franchise", "pass-through-entity", "local"):
                 entries.append(coverage(year, "US-" + state, kind, item_type="jurisdiction-family"))
-    return {"schema": "taxora.coverage.v1", "minimum_tax_year": 2010,
-            "through_tax_year": through_year,
-            "default_status": "unsupported",
-            "scope_note": "State/local family rows are unimplemented coverage targets, not a claim that a tax applies or an inventory of every jurisdictional form.",
-            "entries": entries}
+    payload = {"schema": "taxora.coverage.v1", "minimum_tax_year": 2010,
+               "through_tax_year": through_year,
+               "default_status": "unsupported",
+               "scope_note": "State/local family rows are unimplemented coverage targets, not a claim that a tax applies or an inventory of every jurisdictional form.",
+               "entries": entries}
+    validate_registry(payload)
+    return payload
+
+
+def validate_registry(payload):
+    """Validate the machine-readable coverage registry contract.
+
+    This is deliberately strict: consumers may rely on a unique row key and
+    on unsupported rows never carrying a runnable package identifier.
+    """
+    if not isinstance(payload, dict) or payload.get("schema") != "taxora.coverage.v1":
+        raise ValueError("Unsupported coverage registry schema.")
+    minimum = payload.get("minimum_tax_year")
+    through = payload.get("through_tax_year")
+    if not isinstance(minimum, int) or isinstance(minimum, bool):
+        raise ValueError("Coverage registry minimum year must be an integer.")
+    if not isinstance(through, int) or isinstance(through, bool) or through < minimum:
+        raise ValueError("Coverage registry year bounds are invalid.")
+    entries = payload.get("entries")
+    if not isinstance(entries, list):
+        raise ValueError("Coverage registry entries must be a list.")
+    required = {"tax_year", "jurisdiction", "item_type", "form", "calculation",
+                "government_print", "electronic_filing", "return_complete", "package"}
+    keys = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != required:
+            raise ValueError("Coverage registry row has an invalid schema.")
+        key = tuple(entry[name] for name in ("tax_year", "jurisdiction", "form", "item_type"))
+        if key in keys:
+            raise ValueError("Coverage registry contains duplicate rows.")
+        keys.add(key)
+        if not minimum <= entry["tax_year"] <= through:
+            raise ValueError("Coverage registry row is outside its declared horizon.")
+        if entry["calculation"] == "partial" and not entry["package"]:
+            raise ValueError("Partial coverage rows require a package identifier.")
+        if entry["calculation"] == "unsupported" and entry["package"] is not None:
+            raise ValueError("Unsupported coverage rows cannot carry a package identifier.")
+        if entry["calculation"] not in {"partial", "validated", "unsupported"}:
+            raise ValueError("Coverage registry row has an invalid calculation status.")
+    return True
