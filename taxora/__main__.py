@@ -46,6 +46,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 4797 Parts I and II chain.")
     actions.add_argument("--form4562", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 4562 Part V listed-property totals.")
+    actions.add_argument("--form8949", type=Path, metavar="INPUT_JSON",
+        help="Calculate reviewed Form 8949 box totals and Schedule D routing.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -292,6 +294,16 @@ def main(argv=None):
             if not result:
                 raise ValueError("Form 4562 input must contain rows or vehicle.")
             print(json.dumps(result, indent=2))
+            return 0
+        if args.form8949 is not None:
+            from .form8949 import schedule_d_totals
+            data = _json_file(args.form8949)
+            if not isinstance(data, dict):
+                raise ValueError("Form 8949 input must be a JSON object.")
+            rows = data.pop("rows", None)
+            if rows is None:
+                raise ValueError("Form 8949 input must contain rows.")
+            print(json.dumps(schedule_d_totals(rows, **data), indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
