@@ -260,6 +260,36 @@ def form990ez_sections():
                                section_key="form990ez", section_title="Form 990-EZ Parts I-II")
 
 
+def form1041_sections():
+    """Adapt the reviewed 2025 Form 1041 page-1 monetary inputs."""
+    from .form1041_chain import LINE_1_TO_8, LINE_10_TO_15B, REQUIRED_PAGE1
+    captions = {
+        **dict(zip(LINE_1_TO_8, ("line 1 interest", "line 2a ordinary dividends",
+                                 "line 3 business income", "line 4 capital gain",
+                                 "line 5 rents, royalties, partnerships, other estates and trusts, etc.",
+                                 "line 6 farm income", "line 7 ordinary gain or loss",
+                                 "line 8 other income"))),
+        **dict(zip(LINE_10_TO_15B, ("line 10 interest", "line 11 taxes", "line 12 fiduciary fees",
+                                    "line 13 charitable deduction", "line 14 attorney, accountant, and return preparer fees",
+                                    "line 15a other deductions", "line 15b net operating loss deduction"))),
+        "qualified_dividends_beneficiaries": "line 2b(2) qualified dividends distributed to beneficiaries",
+        "qualified_dividends_estate": "line 2b(2) qualified dividends retained by the estate or trust",
+        "estate_tax_deduction": "line 19 estate tax deduction",
+        "qbi_deduction": "line 20 qualified business income deduction",
+        "inversion_gain": "line 22a inversion gain",
+        "excess_inclusions": "line 22b excess inclusions",
+        "other_schedule_g_taxes": "line 24 other Schedule G taxes",
+    }
+    rows = tuple((name, captions[name], name in {
+        "capital_gain", "ordinary_gain", "other_changes", "inversion_gain", "excess_inclusions"
+    }) for name in REQUIRED_PAGE1 if name != "other_changes")
+    entity = EntryField("entity_type", "Entity type", "Form 1041", "checkbox",
+                        kind="choice", choices=("decedent_estate", "simple_trust",
+                                                 "qualified_disability_trust", "other_trust"))
+    return (EntrySection("form1041", "Form 1041 page 1", (entity,) +
+                         line_entry_sections("Form 1041", rows)[0].fields),)
+
+
 def verified_sections(form, tax_year):
     """Return entry sections for a form/year with verified field metadata.
 
@@ -278,4 +308,6 @@ def verified_sections(form, tax_year):
         return form1120h_sections(tax_year)
     if form == "990-EZ" and tax_year == 2025:
         return form990ez_sections()
+    if form == "1041" and tax_year == 2025:
+        return form1041_sections()
     raise ValueError(f"No verified entry metadata is installed for {tax_year} Form {form}.")
