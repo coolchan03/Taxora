@@ -89,6 +89,17 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 1120-S (2025) - attached", text)
         self.assertIn("Ordinary business income", text)
 
+    def test_form1120_summary_can_be_attached(self):
+        from decimal import Decimal
+        corp = {"1c": Decimal("990000.00"), "3": Decimal("590000.00"),
+                "11": Decimal("598000.00"), "27": Decimal("200000.00"),
+                "28": Decimal("398000.00"), "29c": Decimal("0.00"),
+                "30": Decimal("398000.00"), "31": Decimal("83580.00"),
+                "35": Decimal("0.00"), "36": Decimal("0.00")}
+        text = render_draft({"1z": "1.00"}, attachments={"Form 1120": corp})
+        self.assertIn("Form 1120 (2025) - attached", text)
+        self.assertIn("Taxable income", text)
+
     def test_form1040nr_summary_can_be_attached(self):
         from taxora.form1040nr_print import LINE_CAPTIONS
         nr = {line: "0.00" for line, _ in LINE_CAPTIONS}
