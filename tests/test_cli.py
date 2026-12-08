@@ -26,6 +26,29 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--form1040nr", "synthetic-nr.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["9"], "51000.00")
+
+    def test_form1120s_action_prints_page_one_chain(self):
+        fields = {
+            "gross_receipts": "100000.00", "returns_allowances": "0.00",
+            "cost_of_goods_sold": "20000.00", "gain_form_4797": "0.00",
+            "other_income": "0.00", "compensation_officers": "10000.00",
+            "salaries": "10000.00", "repairs": "0.00", "bad_debts": "0.00",
+            "rents": "0.00", "taxes_licenses": "0.00", "interest": "0.00",
+            "depreciation": "0.00", "depletion": "0.00", "advertising": "0.00",
+            "pension": "0.00", "employee_benefits": "0.00",
+            "energy_efficient_buildings": "0.00", "other_deductions": "0.00",
+            "estimated_payments": "0.00", "tax_deposited_7004": "0.00",
+            "fuel_credit": "0.00", "elective_payment_3800": "0.00",
+            "excess_net_passive_income_tax": "0.00", "schedule_d_tax": "0.00",
+            "estimated_penalty": "0.00",
+        }
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(fields)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1120s", "synthetic-scorp.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["22"], "60000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

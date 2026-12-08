@@ -32,6 +32,8 @@ def main(argv=None):
     actions.add_argument("--coverage", action="store_true", help="Inspect exact registered calculation coverage.")
     actions.add_argument("--form1040nr", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 1040-NR income chain.")
+    actions.add_argument("--form1120s", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 1120-S page-one chain.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -224,6 +226,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 1040-NR input must be a JSON object.")
             print(json.dumps(compute_income(**data), indent=2, default=str))
+            return 0
+        if args.form1120s is not None:
+            from .form1120s_chain import compute
+            data = _json_file(args.form1120s)
+            if not isinstance(data, dict):
+                raise ValueError("Form 1120-S input must be a JSON object.")
+            print(json.dumps(compute(**data), indent=2, default=str))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
