@@ -115,5 +115,5 @@ Updated by the loop after each verified change.
 
 ## 16. Release
 - 16.1 PARTIAL  Windows launcher D: drive guard is covered by tests/test_windows_startup.py; live native-app startup verification remains TODO.
-- 16.2 PARTIAL  Versioned Windows build entry point is implemented in packaging/build_windows.ps1 and derives the artifact name from taxora/__version__.py with a D: drive guard; actual PyInstaller execution and signed installer distribution remain TODO.
+- 16.2 PARTIAL  Versioned Windows build entry point is implemented in packaging/build_windows.ps1, derives both the PyInstaller spec path and artifact name from taxora/__version__.py, and enforces the D: drive guard; actual PyInstaller execution and signed installer distribution remain TODO.
 - 16.3 PARTIAL  RELEASE_NOTES.md and docs/integration.md now document the development scope, verification command, D:-drive runtime boundary, CLI/package contracts, storage/security limits, and release workflow; signed installer distribution and production deployment runbook remain TODO.
