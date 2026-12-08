@@ -14,7 +14,7 @@ from taxora.ui_theme import apply_theme
 
 
 class HoaScreen(ttk.Frame):
-    def __init__(self, master, mode="Light", accent="Green", on_save=None):
+    def __init__(self, master, mode="Light", accent="Green", on_save=None, initial_record=None):
         super().__init__(master, padding=8)
         if on_save is not None and not callable(on_save):
             raise TypeError("on_save must be callable")
@@ -23,6 +23,7 @@ class HoaScreen(ttk.Frame):
         self.view = None
         self._label_to_key = {label: key for key, label, _ in CATEGORY_CHOICES}
         self._build()
+        self._load_record(initial_record)
         self._refresh()
         if mode:
             try:
@@ -113,6 +114,24 @@ class HoaScreen(ttk.Frame):
         self.label_entry.focus_set()
 
     # ----- actions -----
+    def _load_record(self, record):
+        if type(record) is not dict:
+            return
+        association_type = record.get("association_type")
+        if association_type in ASSOCIATION_TYPES:
+            self.assoc_var.set(association_type)
+        items = record.get("items")
+        if type(items) is list:
+            loaded = []
+            for item in items:
+                if type(item) is dict and all(type(item.get(key)) is str for key in ("label", "category", "amount")):
+                    loaded.append(IncomeItem(item["label"], item["category"], item["amount"]))
+            self.items = loaded
+        for field, variable in (("expenditures", self.expend_var),
+                                ("qualifying_expenditures", self.qualifying_var)):
+            if type(record.get(field)) is str:
+                variable.set(record[field])
+
     def add_item(self):
         label = self.label_var.get().strip() or f"Item {len(self.items) + 1}"
         key = self._label_to_key.get(self.category_var.get(), "")

@@ -670,7 +670,9 @@ class TaxoraApp:
                 self._show_detail("HOA review unavailable", str(exc))
 
         HoaScreen(window, mode=self.theme_name.get(), accent=self.accent_name.get(),
-                  on_save=save_review).pack(
+                  on_save=save_review,
+                  initial_record=self.session.data.get("reviews", {}).get(
+                      "hoa_income_classification")).pack(
             fill="both", expand=True)
         self._hoa_screen_window = window
 
