@@ -45,6 +45,11 @@ class FieldMapTests(unittest.TestCase):
         with self.assertRaises(FieldMapError):
             field_name_for("4797", 2025, "1")
 
+    def test_official_inventory_is_unique_and_mapped(self):
+        names = inventory("1040", 2025)
+        self.assertEqual(len(names), len(FORM_SOURCES[("1040", 2025)]["fields"]))
+        self.assertTrue(FORM_SOURCES[("1040", 2025)]["line_fields"])
+
 
 if __name__ == "__main__":
     unittest.main()

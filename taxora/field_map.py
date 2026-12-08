@@ -264,7 +264,24 @@ def inventory(form: str, year: int) -> frozenset:
     source = FORM_SOURCES.get((form, year))
     if source is None:
         raise FieldMapError(f"no official field source for form {form} year {year}")
+    _validate_source(form, year, source)
     return frozenset(source["fields"])
+
+
+def _validate_source(form: str, year: int, source: dict) -> None:
+    if not source.get("verified"):
+        raise FieldMapError(f"form {form} year {year} is unverified")
+    fields = source.get("fields")
+    if not isinstance(fields, tuple) or not fields or any(not isinstance(name, str) or not name for name in fields):
+        raise FieldMapError(f"form {form} year {year} has an invalid official field inventory")
+    if len(fields) != len(set(fields)):
+        raise FieldMapError(f"form {form} year {year} has duplicate official field names")
+    line_fields = source.get("line_fields")
+    if not isinstance(line_fields, dict):
+        raise FieldMapError(f"form {form} year {year} has no verified line mapping")
+    for line, name in line_fields.items():
+        if not isinstance(line, str) or not line or not isinstance(name, str) or name not in fields:
+            raise FieldMapError(f"form {form} year {year} has an invalid line-to-field mapping")
 
 
 def field_name_for(form: str, year: int, line: str) -> str:
@@ -276,8 +293,7 @@ def field_name_for(form: str, year: int, line: str) -> str:
     source = FORM_SOURCES.get((form, year))
     if source is None:
         raise FieldMapError(f"no official field source for form {form} year {year}")
-    if not source.get("verified"):
-        raise FieldMapError(f"form {form} year {year} is unverified")
+    _validate_source(form, year, source)
     name = source["line_fields"].get(line)
     if name is None:
         raise FieldMapError(f"line {line!r} of form {form} year {year} has no verified field")
