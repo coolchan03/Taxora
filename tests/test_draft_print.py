@@ -118,6 +118,21 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 1065 (2025) - attached", text)
         self.assertIn("Ordinary business income", text)
 
+    def test_form1120_schedule_j_can_be_attached(self):
+        from decimal import Decimal
+        schedule_j = {"1a": Decimal("21000.00"), "2": Decimal("21000.00"),
+                      "4": Decimal("21000.00"), "5a": Decimal("100.00"),
+                      "5b": Decimal("0.00"), "5c": Decimal("0.00"),
+                      "5d": Decimal("0.00"), "5e": Decimal("0.00"),
+                      "5f": Decimal("0.00"), "6": Decimal("100.00"),
+                      "7": Decimal("20900.00"), "9": Decimal("25.00"),
+                      "10": Decimal("25.00"), "11a": Decimal("20925.00"),
+                      "12": Decimal("20925.00")}
+        text = render_draft({"1z": "1.00"},
+                            attachments={"Form 1120 Schedule J": schedule_j})
+        self.assertIn("Form 1120 Schedule J (2025) - attached", text)
+        self.assertIn("Total tax", text)
+
     def test_form1040nr_summary_can_be_attached(self):
         from taxora.form1040nr_print import LINE_CAPTIONS
         nr = {line: "0.00" for line, _ in LINE_CAPTIONS}

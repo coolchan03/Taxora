@@ -9,6 +9,7 @@ Form 1040-NR income summaries;
 Form 1120-S page-1 summaries;
 Form 1120 page-1 summaries;
 Form 1065 page-1 summaries;
+Form 1120 Schedule J summaries;
 an attachment without a printed caption table is refused rather than printed with guessed text.
 Official page layout is not reproduced; this is a readable review copy.
 """
@@ -27,6 +28,7 @@ ATTACHMENT_RENDERERS = {"Form 5329": form5329_print, "Form 8949": form8949_print
                         "Form 1040-NR": form1040nr_print,
                         "Form 1120-S": form1120s_print_page1,
                         "Form 1120": form1120_chain_print,
+                        "Form 1120 Schedule J": form1120_chain_print,
                         "Form 1065": form1065_chain_print}
 
 
@@ -85,6 +87,10 @@ def render_draft(form1040_values, attachments=None, extra_attachments=()):
             out.append(f"{name} (2025) - attached")
             out.extend(mod.render_page1(values, entity_name="Review worksheet", ein="Not supplied",
                                         fileable=False).splitlines()[1:])
+        elif name == "Form 1120 Schedule J":
+            out.append(f"{name} (2025) - attached")
+            out.extend(mod.render_schedule_j(values, entity_name="Review worksheet", ein="Not supplied",
+                                             fileable=False).splitlines()[1:])
         elif name == "Form 1065":
             out.append(f"{name} (2025) - attached")
             out.extend(mod.render_page1(values, fileable=False).splitlines()[1:])
