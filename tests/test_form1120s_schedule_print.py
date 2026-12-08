@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal
 
-from taxora.form1120s_schedule_print import render_schedule_k, render_schedule_lines
+from taxora.form1120s_schedule_print import render_schedule_k, render_schedule_lines, render_schedule_l
 
 
 class Form1120SSchedulePrintTests(unittest.TestCase):
@@ -30,6 +30,14 @@ class Form1120SSchedulePrintTests(unittest.TestCase):
                                      line_order=("1", "4", "7", "8"))
         self.assertIn("Schedule M-1", text)
         self.assertIn("91,500.00", text)
+
+    def test_schedule_l_renders_beginning_and_end_columns(self):
+        text = render_schedule_l({"1": {"beginning": Decimal("100.00"), "end": Decimal("125.00")}},
+                                 captions={"1": "Printed Schedule L caption 1"},
+                                 entity_name="Synthetic S Corp", ein="00-0000000")
+        self.assertIn("Schedule L", text)
+        self.assertIn("100.00", text)
+        self.assertIn("125.00", text)
 
 
 if __name__ == "__main__":
