@@ -254,10 +254,11 @@ def _calculation_record(year, form, data):
             }
         if year == 2025 and form == "1041":
             from ..form1041_chain import compute_page1
-            result = compute_page1(entity_type=data.get("inputs", {}).get("entity_type"),
-                                   no_distributions=True,
-                                   **{key: value for key, value in data.get("inputs", {}).items()
-                                      if key != "entity_type"})
+            inputs = dict(data.get("inputs", {}))
+            distribution_mode = inputs.pop("distribution_mode", None)
+            result = compute_page1(entity_type=inputs.pop("entity_type", None),
+                                   no_distributions=distribution_mode == "no_distributions",
+                                   **inputs)
             lines = {key: f"{value:.2f}" for key, value in result.items()
                      if hasattr(value, "quantize")}
             return {

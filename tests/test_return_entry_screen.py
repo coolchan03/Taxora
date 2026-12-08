@@ -121,6 +121,9 @@ class ReturnEntryScreenTests(unittest.TestCase):
         section = form1041_sections()[0]
         fields = {field.name: field for field in section.fields}
         self.assertEqual(fields["entity_type"].kind, "choice")
+        self.assertEqual(fields["distribution_mode"].choices,
+                         ("no_distributions", "schedule_b_required"))
+        self.assertEqual(fields["distribution_mode"].line, "line 18")
         self.assertEqual(fields["interest"].line, "1")
         self.assertEqual(fields["qualified_dividends_estate"].line, "2b")
         self.assertEqual(fields["other_schedule_g_taxes"].line, "24")

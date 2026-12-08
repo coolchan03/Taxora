@@ -167,11 +167,18 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(partnership["lines"]["23"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in partnership["diagnostics"]})
         trust_specs, _ = _input_specs_for_context("1041", 2025, ())
-        trust_inputs = {spec.name: ("decedent_estate" if spec.kind == "choice" else "0.00")
+        trust_inputs = {spec.name: ("decedent_estate" if spec.name == "entity_type"
+                                    else "no_distributions" if spec.name == "distribution_mode"
+                                    else "0.00")
                         for spec in trust_specs}
         trust = _calculation_record(2025, "1041", {"inputs": trust_inputs})
         self.assertEqual(trust["lines"]["23"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in trust["diagnostics"]})
+        refused = _calculation_record(2025, "1041", {"inputs": {
+            **trust_inputs, "distribution_mode": "schedule_b_required"
+        }})
+        self.assertEqual(refused["diagnostics"][0]["code"], "CALCULATION_UNAVAILABLE")
+        self.assertIn("Schedule B", refused["diagnostics"][0]["message"])
         nr_specs, _ = _input_specs_for_context("1040-NR", 2025, ())
         nr_inputs = {spec.name: "0.00" for spec in nr_specs if spec.kind == "money"}
         nr = _calculation_record(2025, "1040-NR", {"inputs": nr_inputs})

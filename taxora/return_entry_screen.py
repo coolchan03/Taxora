@@ -324,8 +324,11 @@ def form1041_sections():
     entity = EntryField("entity_type", "Entity type", "Form 1041", "checkbox",
                         kind="choice", choices=("decedent_estate", "simple_trust",
                                                  "qualified_disability_trust", "other_trust"))
+    distribution_mode = EntryField(
+        "distribution_mode", "Beneficiary distributions", "Form 1041", "line 18",
+        kind="choice", choices=("no_distributions", "schedule_b_required"))
     return (EntrySection("form1041", "Form 1041 page 1", (entity,) +
-                         line_entry_sections("Form 1041", rows)[0].fields),)
+                         (distribution_mode,) + line_entry_sections("Form 1041", rows)[0].fields),)
 
 
 def form1040nr_sections():
