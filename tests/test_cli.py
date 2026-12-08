@@ -633,6 +633,18 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Schedule K-1 (Form 1065)", output.getvalue())
         self.assertIn("100.00", output.getvalue())
+
+    def test_form1065_schedules_action_validates_k2_k3_items(self):
+        payload = {"mode": "k2k3", "items": [{"form": "K-3", "part": "II", "line": "1",
+                   "amount": "100.00", "source": "foreign", "country_code": "CA",
+                   "category": "passive category income"}]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1065-schedules", "synthetic-k2-k3.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["items"][0]["country_code"], "CA")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

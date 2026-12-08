@@ -577,6 +577,7 @@ def main(argv=None):
                 aggregate_k1_amounts, build_k1_print, m1_1065, m2_1065,
                 schedule_k_from_k1, tie_schedule_l_1065,
             )
+            from .k2k3 import validate_items
             data = _json_file(args.form1065_schedules)
             if not isinstance(data, dict):
                 raise ValueError("Form 1065 schedules input must be a JSON object.")
@@ -594,6 +595,8 @@ def main(argv=None):
             elif mode == "schedule-l":
                 balanced, diagnostics = tie_schedule_l_1065(data["assets"], data["liabilities"], data["capital"])
                 result = {"balanced": balanced, "diagnostics": [d.as_dict() for d in diagnostics]}
+            elif mode == "k2k3":
+                result = {"items": validate_items(data["items"])}
             else:
                 raise ValueError("Form 1065 schedules mode is unsupported.")
             print(json.dumps(result, indent=2, default=str))
