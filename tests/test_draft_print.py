@@ -68,6 +68,12 @@ class DraftPrint(unittest.TestCase):
         self.assertIn("Form 990-N (2025) - attached", text)
         self.assertIn("DRAFT - NOT FOR FILING", text)
 
+    def test_form1120h_summary_can_be_attached(self):
+        hoa = {"8": "100.00", "22": "0.00", "23g": "0.00", "24": "0.00", "25": "0.00"}
+        text = render_draft({"1z": "1.00"}, attachments={"Form 1120-H": hoa})
+        self.assertIn("Form 1120-H (2025) - attached", text)
+        self.assertIn("Review worksheet", text)
+
     def test_form1041_summary_can_be_attached(self):
         fiduciary = {"entity_type": "estate", "9": "100.00", "16": "20.00",
                      "17": "80.00", "18": "0.00", "19": "0.00", "20": "0.00",
