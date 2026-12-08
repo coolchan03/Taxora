@@ -58,8 +58,9 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(repeated["proposed_inputs"], [])
         data["trial_balance"][0]["debit"] = "2000"
         data["trial_balance"][1]["credit"] = "2000"
-        with self.assertRaises(ImportConflict):
+        with self.assertRaises(ImportConflict) as ctx:
             prepare(data, previous_imports=seen)
+        self.assertEqual(ctx.exception.diagnostic.line, "export identity")
     def test_same_content_new_export_id_stays_duplicate(self):
         data = payload(); first = prepare(data)
         data["export_id"] = "second-id"

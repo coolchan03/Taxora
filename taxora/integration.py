@@ -17,6 +17,13 @@ _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}\Z")
 class ImportConflict(ValueError):
     """A previously seen export identity now contains different content."""
 
+    def __init__(self, message):
+        self.diagnostic = make(
+            "blocker", "Aera Import", "export identity", message,
+            "Investigate the changed export before accepting or posting any amounts.",
+        )
+        super().__init__(self.diagnostic.text())
+
 
 def _refused(line, message, fix):
     raise DiagnosticError(make("blocker", "Aera Import", line, message, fix))
