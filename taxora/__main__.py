@@ -52,6 +52,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 1040 tax chain.")
     actions.add_argument("--form3800", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 3800 general-business-credit limit.")
+    actions.add_argument("--form5329", type=Path, metavar="INPUT_JSON",
+        help="Calculate reviewed Form 5329 supported parts and Schedule 2 routing.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -322,6 +324,24 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 3800 input must be a JSON object.")
             print(json.dumps(form3800_limit(**data), indent=2))
+            return 0
+        if args.form5329 is not None:
+            from . import form5329
+            data = _json_file(args.form5329)
+            if not isinstance(data, dict) or set(data) != {"parts"} or not isinstance(data["parts"], dict):
+                raise ValueError("Form 5329 input must contain a parts mapping.")
+            functions = {"part1": form5329.part1, "part2": form5329.part2,
+                         "part3": form5329.part3, "part4": form5329.part4,
+                         "part5": form5329.part5, "part6": form5329.part6,
+                         "part7": form5329.part7, "part8": form5329.part8,
+                         "part9": form5329.part9}
+            computed = {}
+            for name, values in data["parts"].items():
+                if name not in functions or not isinstance(values, dict):
+                    raise ValueError(f"Unsupported Form 5329 part: {name}.")
+                computed.update(functions[name](values))
+            print(json.dumps({"lines": computed,
+                              "schedule2_line8": form5329.schedule2_line8(computed)}, indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
