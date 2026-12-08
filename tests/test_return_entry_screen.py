@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from taxora.return_entry_screen import (EntryField, EntrySection, build_entry_screen,
-                                        form1065_sections, form1120h_sections, form1120s_sections, package_entry_sections,
+                                        form1065_sections, form1120h_sections, form1120s_sections, form990ez_sections, package_entry_sections,
                                         personal_return_sections, verified_sections)
 from taxora.rules import package_1120h
 
@@ -92,10 +92,20 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertTrue(loss.allow_negative)
         self.assertFalse(expense.allow_negative)
 
+    def test_form990ez_adapter_uses_authoritative_part_i_and_ii_lines(self):
+        section = form990ez_sections()[0]
+        fields = {field.name: field for field in section.fields}
+        self.assertEqual((fields["contributions"].form, fields["contributions"].line),
+                         ("Form 990-EZ", "1"))
+        self.assertEqual(fields["excess_or_deficit"].line, "18")
+        self.assertTrue(fields["excess_or_deficit"].allow_negative)
+        self.assertEqual(fields["net_assets"].line, "27")
+
     def test_verified_section_resolver_selects_only_supported_metadata(self):
         self.assertEqual(verified_sections("1040", 2025), personal_return_sections())
         self.assertEqual(verified_sections("1065", 2025)[0].key, "form1065")
         self.assertEqual(verified_sections("1120-H", 2025)[0].key, "form1120h")
+        self.assertEqual(verified_sections("990-EZ", 2025)[0].key, "form990ez")
         with self.assertRaises(ValueError):
             verified_sections("1040", 2024)
         with self.assertRaises(ValueError):

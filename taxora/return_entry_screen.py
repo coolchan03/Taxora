@@ -230,6 +230,36 @@ def form1065_sections():
                                section_key="form1065", section_title="Form 1065 page 1")
 
 
+def form990ez_sections():
+    """Adapt the reviewed 2025 Form 990-EZ Part I and Part II rows."""
+    rows = (
+        ("contributions", "line 1 contributions, gifts, grants, and similar amounts received"),
+        ("program_service", "line 2 program service revenue"),
+        ("membership", "line 3 membership dues and assessments"),
+        ("investment", "line 4 investment income"),
+        ("other_revenue", "line 8 other revenue"),
+        ("total_revenue", "line 9 total revenue"),
+        ("grants", "line 10 grants and similar amounts paid"),
+        ("salaries", "line 12 salaries, other compensation, and employee benefits"),
+        ("professional_fees", "line 13 professional fees and other payments to independent contractors"),
+        ("occupancy", "line 14 occupancy, rent, utilities, and maintenance"),
+        ("other_expenses", "line 16 other expenses"),
+        ("total_expenses", "line 17 total expenses"),
+        ("excess_or_deficit", "line 18 excess or (deficit) for the year", True),
+        ("beginning_net_assets", "line 19 net assets or fund balances at beginning of year"),
+        ("other_changes", "line 20 other changes in net assets or fund balances", True),
+        ("ending_net_assets", "line 21 net assets or fund balances at end of year"),
+        ("cash", "line 22 cash, savings, and investments"),
+        ("land_buildings_equipment", "line 23 land and buildings"),
+        ("other_assets", "line 24 other assets"),
+        ("total_assets", "line 25 total assets"),
+        ("liabilities", "line 26 total liabilities"),
+        ("net_assets", "line 27 net assets or fund balances"),
+    )
+    return line_entry_sections("Form 990-EZ", rows,
+                               section_key="form990ez", section_title="Form 990-EZ Parts I-II")
+
+
 def verified_sections(form, tax_year):
     """Return entry sections for a form/year with verified field metadata.
 
@@ -246,4 +276,6 @@ def verified_sections(form, tax_year):
         return form1120s_sections()
     if form == "1120-H" and tax_year in (2024, 2025):
         return form1120h_sections(tax_year)
+    if form == "990-EZ" and tax_year == 2025:
+        return form990ez_sections()
     raise ValueError(f"No verified entry metadata is installed for {tax_year} Form {form}.")

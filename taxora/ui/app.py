@@ -26,7 +26,7 @@ from ..storage import ClientStore, VersionConflict
 from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, worksheet_rows
 from ..ui_theme import apply_theme
 
-_FORMS = ("1120-H", "1040", "1120", "1120-S", "1065", "990", "1041")
+_FORMS = ("1120-H", "1040", "1120", "1120-S", "1065", "990", "990-EZ", "1041")
 _CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),
