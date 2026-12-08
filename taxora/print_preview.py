@@ -17,6 +17,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Callable, Iterable, Optional, Sequence
 
+from taxora.diagnostics import DiagnosticError, make
+
 WIDTH = 78
 LINE_W = 4
 AMOUNT_W = 14
@@ -40,28 +42,34 @@ class PrintModel:
     lines: tuple = field(default_factory=tuple)
 
 
-def _format_amount(amount: object) -> str:
+def _refused(line, message, fix):
+    raise DiagnosticError(make("blocker", "Print Preview", line, message, fix))
+
+
+def _format_amount(amount: object, *, line="amount") -> str:
     if amount is None:
         return MISSING
     try:
         value = amount if isinstance(amount, Decimal) else Decimal(str(amount))
         return f"{value.quantize(Decimal('0.01')):,.2f}"
-    except (InvalidOperation, ValueError) as exc:
-        raise ValueError(f"amount is not a number: {amount!r}") from exc
+    except (InvalidOperation, TypeError, ValueError):
+        _refused(line, f"Print amount {amount!r} is not a valid number.",
+                 "Provide a finite reviewed amount with no more than two decimal places.")
 
 
 def _validate(model: PrintModel) -> None:
     if not isinstance(model.title, str) or not model.title.strip():
-        raise ValueError("print model has no title")
+        _refused("title", "Print model has no title.", "Provide the reviewed form or schedule title before printing.")
     for row in model.lines:
         if not isinstance(row.caption, str) or not row.caption.strip():
-            raise ValueError(f"line {row.line!r} has a missing or blank caption")
+            _refused(row.line, f"Line {row.line!r} has a missing or blank caption.",
+                     "Provide the verified printed caption before printing this line.")
 
 
 def _row_block(row: PrintLine) -> list[str]:
     """Physical rows for one print line: caption (wrapped), amount on the first row, attachments after."""
     captions = textwrap.wrap(row.caption.strip(), width=CAPTION_W) or [""]
-    amount = _format_amount(row.amount)
+    amount = _format_amount(row.amount, line=row.line)
     block = []
     for index, text in enumerate(captions):
         number = row.line if index == 0 else ""
@@ -85,7 +93,7 @@ def _header(title: str) -> list[str]:
 def _paginate(blocks: list[list[str]], page_size: int) -> list[list[str]]:
     """Group blocks into pages of at most page_size body rows; a block moves whole to the next page when it fits."""
     if page_size < 1:
-        raise ValueError("page_size must be at least 1")
+        _refused("page size", "Print page size must be at least 1.", "Use a positive page size for the print preview.")
     pages: list[list[str]] = []
     current: list[str] = []
     for block in blocks:

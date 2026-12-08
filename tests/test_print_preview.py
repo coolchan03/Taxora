@@ -11,6 +11,7 @@ from taxora.print_preview import (
     render_preview,
     write_to_scratch,
 )
+from taxora.diagnostics import DiagnosticError
 
 
 def _model(n: int, title: str = "Schedule X") -> PrintModel:
@@ -127,22 +128,23 @@ class AlignmentTests(unittest.TestCase):
 class RefusalTests(unittest.TestCase):
     def test_refuses_line_with_missing_caption(self):
         model = PrintModel(title="T", lines=(PrintLine(line="1", caption=None, amount=Decimal("1")),))
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as ctx:
             render_preview(model, page_size=10)
+        self.assertEqual(ctx.exception.diagnostic.form, "Print Preview")
 
     def test_refuses_blank_caption(self):
         model = PrintModel(title="T", lines=(PrintLine(line="1", caption="   ", amount=Decimal("1")),))
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             render_preview(model, page_size=10)
 
     def test_refuses_model_without_title(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             render_preview(PrintModel(title="", lines=()), page_size=10)
 
     def test_refusal_happens_before_any_output_is_written(self):
         bad = PrintModel(title="T", lines=(PrintLine(line="1", caption="", amount=Decimal("1")),))
         calls = []
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             print_model(bad, sender=lambda pages: calls.append(pages))
         self.assertEqual(calls, [])
 
