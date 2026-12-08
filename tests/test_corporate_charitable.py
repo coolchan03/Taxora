@@ -59,11 +59,13 @@ class CharitableLimitTests(unittest.TestCase):
         self.assertEqual(result["ending_carryforward"], Decimal("0.00"))
 
     def test_multi_year_rollforward_requires_consecutive_years(self):
-        with self.assertRaises(ValueError):
+        from taxora.diagnostics import DiagnosticError
+        with self.assertRaises(DiagnosticError) as cm:
             charitable_rollforward([
                 {"tax_year": 2025, "taxable_before_contributions": "0", "nol_carryover": "0", "contributions": "0"},
                 {"tax_year": 2027, "taxable_before_contributions": "0", "nol_carryover": "0", "contributions": "0"},
             ])
+        self.assertEqual(cm.exception.diagnostic.line, "19")
 
 
 if __name__ == "__main__":

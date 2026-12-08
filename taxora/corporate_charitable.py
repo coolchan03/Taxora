@@ -21,6 +21,10 @@ class CharitableDiagnosticError(DiagnosticError):
         super().__init__(diagnostic)
 
 
+def _rollforward_refused(line, message, fix):
+    raise CharitableDiagnosticError(make("blocker", "Form 1120", line, message, fix))
+
+
 def charitable_limit(*, taxable_before_contributions, nol_carryover, contributions, carryforward_in) -> dict:
     base_raw = money(taxable_before_contributions)
     nol = money(nol_carryover)
@@ -47,19 +51,23 @@ def charitable_rollforward(years) -> dict:
     The detailed five-year source-vintage schedule remains outside this model.
     """
     if not isinstance(years, list) or not years:
-        raise ValueError("Charitable rollforward requires at least one tax year.")
+        _rollforward_refused("19", "Charitable rollforward requires at least one tax year.",
+                             "Provide at least one consecutive reviewed tax-year row.")
     carryforward = Decimal("0.00")
     previous_year = None
     rows = []
     required = {"taxable_before_contributions", "nol_carryover", "contributions"}
     for entry in years:
         if not isinstance(entry, dict) or type(entry.get("tax_year")) is not int:
-            raise ValueError("Each charitable rollforward row needs an integer tax_year.")
+            _rollforward_refused("19", "Each charitable rollforward row needs an integer tax_year.",
+                                 "Enter an integer tax year on every charitable rollforward row.")
         year = entry["tax_year"]
         if previous_year is not None and year != previous_year + 1:
-            raise ValueError("Charitable rollforward years must be consecutive.")
+            _rollforward_refused("19", "Charitable rollforward years must be consecutive.",
+                                 "Add the missing tax-year rows or correct the year sequence.")
         if not required.issubset(entry) or "carryforward_in" in entry:
-            raise ValueError("Rollforward rows must provide new inputs without carryforward_in.")
+            _rollforward_refused("19", "Rollforward rows must provide new inputs without carryforward_in.",
+                                 "Provide only new reviewed inputs; the prior calculated carryforward is supplied automatically.")
         row = charitable_limit(carryforward_in=f"{carryforward:.2f}", **{k: entry[k] for k in required})
         rows.append({"tax_year": year, "carryforward_in": carryforward, **row})
         carryforward = row["carryforward_out"]
