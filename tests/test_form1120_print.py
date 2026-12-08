@@ -5,6 +5,7 @@ Captions are the printed 2025 Form 1120 captions (irs-prior/f1120--2025.pdf).
 import unittest
 
 from taxora import form1120_print as p
+from taxora.diagnostics import DiagnosticError
 
 
 PAGE1_KEYS = ["1a", "1b", "1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
@@ -33,7 +34,7 @@ class Page1CaptionTests(unittest.TestCase):
 
 class RefusalTests(unittest.TestCase):
     def test_unknown_line_key_is_refused(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError):
             p.build_page1({"99": "1.00"})
 
     def test_key_without_caption_is_refused(self):

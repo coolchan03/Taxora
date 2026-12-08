@@ -10,6 +10,15 @@ and are the only text this module prints. Rules enforced here:
 This is a print model, not the official government copy, and it does not decide filing.
 """
 from taxora.money import amount, money
+from taxora.diagnostics import DiagnosticError, make
+
+
+class Form1120PrintError(DiagnosticError):
+    """Structured refusal for incomplete or unsafe Form 1120 print models."""
+
+
+def _refused(line, message, fix):
+    raise Form1120PrintError(make("blocker", "Form 1120", line, message, fix))
 
 # Page 1 lines, printed order (lines 37c-37e bank routing/account fields are intentionally not printed).
 PAGE1_LINES = (
@@ -207,7 +216,7 @@ _CITING_LOCATION = {
 def _check_captions(keys, captions):
     for key in keys:
         if key not in captions or not str(captions[key]).strip():
-            raise ValueError(f"Missing printed caption for line {key}; refusing to print.")
+            _refused(key, f"Missing printed caption for line {key}; refusing to print.", "Provide the verified printed caption before rendering this line.")
 
 
 def _value(raw):
@@ -223,7 +232,7 @@ def build_section(title, lines, values, *, captions=None):
     _check_captions(keys, captions)
     unknown = [k for k in values if k not in keys]
     if unknown:
-        raise ValueError(f"{title}: no printed caption for line(s) {unknown}; refusing.")
+        _refused(str(unknown), f"{title}: no printed caption for line(s) {unknown}; refusing.", "Use only verified printed line keys.")
     out = []
     for key in keys:
         value = _value(values.get(key))
@@ -254,13 +263,13 @@ def build_schedule_l(values):
     _check_captions(keys, dict(SCHEDULE_L_LINES))
     unknown = [k for k in values if k not in keys]
     if unknown:
-        raise ValueError(f"Schedule L: no printed caption for line(s) {unknown}; refusing.")
+        _refused(str(unknown), f"Schedule L: no printed caption for line(s) {unknown}; refusing.", "Use only verified Schedule L line keys.")
     out = []
     for key, caption in SCHEDULE_L_LINES:
         cols = values.get(key, {})
         bad = [c for c in cols if c not in SCHEDULE_L_COLUMNS]
         if bad:
-            raise ValueError(f"Schedule L line {key}: unknown column {bad}; refusing.")
+            _refused(f"Schedule L {key}", f"Schedule L line {key}: unknown column {bad}; refusing.", "Use only printed Schedule L columns c and d.")
         row = {"key": key, "caption": caption}
         for col, name in SCHEDULE_L_COLUMNS.items():
             row[name] = _value(cols.get(col))
@@ -284,10 +293,10 @@ def build_attachments(requests):
                 location = (section, key, caption)
                 break
         if location is None:
-            raise ValueError(f"Attachment {form}: line {cited} is not a printed caption; refusing.")
+            _refused(cited, f"Attachment {form}: line {cited} is not a printed caption; refusing.", "Cite an attachment on a verified printed line.")
         section, key, caption = location
         if form not in caption:
-            raise ValueError(f"Attachment {form} is not named by printed line {key}; refusing.")
+            _refused(key, f"Attachment {form} is not named by printed line {key}; refusing.", "Use only an attachment explicitly named by the printed caption.")
         if form in seen:
             continue
         seen.add(form)
