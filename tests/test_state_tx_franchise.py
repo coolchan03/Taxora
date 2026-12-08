@@ -48,7 +48,7 @@ class TxStatusTests(unittest.TestCase):
         s = tx_franchise_status(Decimal("1000000"))
         self.assertEqual(s["taxable_entity"], False)
         self.assertEqual(s["no_tax_due"], True)
-        self.assertEqual(s["state_status"], "unsupported")
+        self.assertEqual(s["state_status"], "pinned_2025")
         self.assertEqual(s["jurisdiction"], "TX")
 
     def test_above_threshold_is_taxable_entity(self):

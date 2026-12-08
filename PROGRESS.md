@@ -389,6 +389,8 @@ Added aggregate_k1_amounts for the supported plain-amount Form 1065 K-1 boxes, s
 
 Added schedule_k_from_k1 to map the supported plain-amount K-1 aggregate into corresponding Schedule K lines, with unsupported K-1 classifications still refused. Full regression now passes 2,148 tests.
 
+Fixed the Texas franchise workpaper to pass its pinned report year into the state registry; 2025 TX results now correctly report pinned_2025 instead of the legacy no-year unsupported status.
+
 Extended password-only workflows through encrypted backup and restore APIs. Password backups carry the source KDF salt in an authenticated backup wrapper, and wrong-password failures are normalized at the encrypted-storage boundary.
 
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.

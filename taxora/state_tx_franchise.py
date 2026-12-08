@@ -70,7 +70,7 @@ def tx_franchise_status(annualized_total_revenue: Decimal) -> dict:
     return {
         "jurisdiction": "TX",
         "report_year": REPORT_YEAR,
-        "state_status": jurisdiction_status("TX")["status"],
+        "state_status": jurisdiction_status("TX", year=REPORT_YEAR)["status"],
         "no_tax_due": no_tax_due,
         "taxable_entity": not no_tax_due,
         "ez_eligible": annualized_total_revenue <= EZ_REVENUE_LIMIT_2025,
