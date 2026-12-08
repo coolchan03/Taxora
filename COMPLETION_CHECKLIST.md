@@ -115,5 +115,5 @@ Updated by the loop after each verified change.
 
 ## 16. Release
 - 16.1 PARTIAL  Windows launcher D: drive guard is covered by tests/test_windows_startup.py; live native-app startup verification remains TODO.
-- 16.2 TODO  Installer with version number
+- 16.2 PARTIAL  Versioned Windows build entry point is implemented in packaging/build_windows.ps1 and derives the artifact name from taxora/__version__.py with a D: drive guard; actual PyInstaller execution and signed installer distribution remain TODO.
 - 16.3 TODO  Release notes and integration document
