@@ -41,6 +41,20 @@ def assemble_package(*, form, tax_year, model, fileable=False):
     if fileable and diagnostics:
         _refused("diagnostics", "A package with unresolved diagnostics cannot be fileable.",
                  "Resolve preparer diagnostics or assemble the package as a draft.")
+    if fileable:
+        government_attachments = [attachment for attachment in model.get("attachments", [])
+                                  if isinstance(attachment, dict)
+                                  and "government" in attachment.get("audience", [])]
+        sequences = []
+        for attachment in government_attachments:
+            sequence = attachment.get("sequence")
+            if type(sequence) is not int or sequence < 0:
+                _refused("attachments", "Fileable government attachments require reviewed IRS order numbers.",
+                         "Assign a nonnegative sequence to every government attachment before filing.")
+            sequences.append(sequence)
+        if len(sequences) != len(set(sequences)):
+            _refused("attachments", "Government attachment sequence numbers must be unique.",
+                     "Reconcile the IRS assembly order so each government attachment has one sequence number.")
     try:
         copies = build_copies(model)
     except ValueError as exc:

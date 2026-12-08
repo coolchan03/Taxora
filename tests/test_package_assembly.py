@@ -35,3 +35,24 @@ class PackageAssemblyTests(unittest.TestCase):
                        {"form": "Form 1040", "tax_year": 2025, "fileable": "yes"}):
             with self.assertRaises(DiagnosticError):
                 assemble_package(model=model(), **kwargs)
+
+    def test_fileable_government_attachments_require_unique_sequences(self):
+        base = {"pages": [{"id": "return", "kind": "return"}], "attachments": [
+            {"id": "a", "audience": ["government"], "sequence": 10},
+            {"id": "b", "audience": ["government"], "sequence": 20},
+        ]}
+        result = assemble_package(form="Form 1040", tax_year=2025,
+                                  model=base, fileable=True)
+        self.assertEqual(result["copies"]["government"]["attachments"], ["a", "b"])
+        for bad in (None, -1):
+            candidate = {"pages": base["pages"], "attachments": [
+                {"id": "a", "audience": ["government"], "sequence": bad}]}
+            with self.assertRaises(DiagnosticError):
+                assemble_package(form="Form 1040", tax_year=2025,
+                                 model=candidate, fileable=True)
+        duplicate = {"pages": base["pages"], "attachments": [
+            {"id": "a", "audience": ["government"], "sequence": 10},
+            {"id": "b", "audience": ["government"], "sequence": 10}]}
+        with self.assertRaises(DiagnosticError):
+            assemble_package(form="Form 1040", tax_year=2025,
+                             model=duplicate, fileable=True)
