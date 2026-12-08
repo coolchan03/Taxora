@@ -510,6 +510,20 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("DRAFT - NOT FOR FILING", output.getvalue())
         self.assertIn("5,000.00", output.getvalue())
+
+    def test_form1065_print_action_renders_draft_page_one(self):
+        keys = ("1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
+                "14", "15", "16c", "17", "18", "19", "20", "21", "22", "23")
+        payload = {"lines": {key: "0.00" for key in keys}}
+        payload["lines"]["23"] = "208000.00"
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1065-print", "synthetic-1065-print.json"])
+        self.assertEqual(code, 0)
+        self.assertIn("DRAFT - NOT FOR FILING", output.getvalue())
+        self.assertIn("208000.00", output.getvalue())
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

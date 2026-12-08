@@ -48,7 +48,7 @@ Updated by the loop after each verified change.
 - 5.2 PARTIAL  Form 1065 ordinary income and deductions chain is implemented in taxora/form1065_chain.py for printed page-1 lines 1a-23, with strict validation, tests and a --form1065 CLI action; K-2/K-3, guaranteed payments and Form 7205 remain refused.
 - 5.3 PARTIAL  Form 1065 Schedule L, M-1 and M-2 tie-outs plus plain-amount Schedule K-1 printing, supported-box aggregation and limited Schedule K mapping are implemented in taxora/form1065_schedules.py (35 focused schedule/print tests), exposed through --form1065-schedules. Full Schedule K assembly, M-3, and coded/statement K-1 boxes remain TODO
 - 5.4 TODO  K-2 and K-3 (foreign and international items)
-- 5.5 PARTIAL  Printable Form 1065 page-1 output is now bridged from the reviewed chain through taxora/form1065_chain_print.py and the existing strict print model; official field mapping, full K-1 attachment set and government layout remain TODO.
+- 5.5 PARTIAL  Printable Form 1065 page-1 output is now bridged from the reviewed chain through taxora/form1065_chain_print.py and the existing strict print model, exposed through --form1065-print; official field mapping, full K-1 attachment set and government layout remain TODO.
 
 ## 6. S corporation (Form 1120-S) and K-1s
 - 6.1 PARTIAL  S-corp allocation and shareholder basis (Form 7203)
