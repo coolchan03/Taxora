@@ -7,6 +7,7 @@ reviewed upstream line totals, not inferred from raw tax documents.
 from .individual_payroll import calculate as payroll,cents,usd,digest,ident,reviewed,shape,rows,rate,WorkpaperError
 from .individual_retirement import calculate as retirement
 from .individual_deductions import calculate as deductions
+from .diagnostics import DiagnosticError, make
 
 VERSION="2025.US.1040.income.1"
 SOURCES={"1040":"https://www.irs.gov/instructions/i1040gi",
@@ -24,8 +25,14 @@ SSA=("document_id","owner_id","kind","net_benefits_box5","federal_withholding","
 CONTROL=("source_document_id","totals","reviewed")
 STATUS={"single","mfj","mfs","hoh","qss"}
 
+
+class IndividualIncomeError(DiagnosticError, WorkpaperError):
+    """Backward-compatible structured refusal for reviewed Form 1040 income inputs."""
+
 def need(ok,message):
-    if not ok:raise WorkpaperError(message)
+    if not ok:
+        raise IndividualIncomeError(make("blocker", "Form 1040", "income workpaper", message,
+                                         "Correct the reviewed income workpaper input and recompute."))
 def money(x):return {str(k):usd(v) for k,v in x.items()}
 
 def social_security(benefits,other,tax_exempt,adjustments,status,mfs_apart):
