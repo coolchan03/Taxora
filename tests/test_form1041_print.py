@@ -34,6 +34,15 @@ class Form1041PrintTests(unittest.TestCase):
         self.assertIn("Schedule G - Tax Computation", text)
         self.assertIn("Total tax", text)
 
+    def test_schedule_g_total_must_tie_to_page_one_tax(self):
+        result = {"9": "1000.00", "16": "100.00", "17": "900.00", "18": "0.00",
+                  "19": "0.00", "20": "0.00", "21": "100.00", "22": "100.00",
+                  "23": "800.00", "24": "80.00",
+                  "schedule_g": {"1a": "80.00", "9": "81.00"}}
+        with self.assertRaises(DiagnosticError) as ctx:
+            p.render(result, entity_type="other_trust")
+        self.assertEqual(ctx.exception.diagnostic.line, "24")
+
 
 if __name__ == "__main__":
     unittest.main()

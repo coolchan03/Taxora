@@ -75,6 +75,15 @@ def render(result, *, entity_type, fileable=False):
         if not isinstance(schedule_g, dict) or any(key not in schedule_g for key in SCHEDULE_G_CAPTIONS):
             _refused("Schedule G", "Reviewed Form 1041 result has an incomplete Schedule G.",
                      "Recalculate Schedule G before printing the Form 1041 draft.")
+        try:
+            schedule_g_total = Decimal(schedule_g["9"])
+            page_one_tax = Decimal(result["24"])
+        except Exception:
+            _refused("Schedule G", "Reviewed Form 1041 Schedule G contains an invalid amount.",
+                     "Recalculate Schedule G with valid reviewed amounts before printing.")
+        if schedule_g_total != page_one_tax:
+            _refused("24", "Form 1041 page 1 line 24 does not agree with Schedule G line 9.",
+                     "Reconcile the reviewed Schedule G total tax to Form 1041 page 1 line 24 before printing.")
         out += ["", "Schedule G - Tax Computation"]
         for line, caption in SCHEDULE_G_CAPTIONS.items():
             out.append(f"  Line {line:>2}  {caption:<42} {_amount('Schedule G ' + line, schedule_g[line]):>16}")
