@@ -122,6 +122,16 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--form4797", "synthetic-sale.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["lines"]["17"], "0.00")
+
+    def test_form4562_action_prints_part_v_totals(self):
+        payload = {"rows": [{"pct": "80", "h": "1000.00", "i": "500.00"}]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form4562", "synthetic-depreciation.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["part_v_totals"]["line28"], "1000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

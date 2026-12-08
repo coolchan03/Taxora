@@ -44,6 +44,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 2441 Part II credit chain.")
     actions.add_argument("--form4797", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 4797 Parts I and II chain.")
+    actions.add_argument("--form4562", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 4562 Part V listed-property totals.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -278,6 +280,18 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 4797 input must be a JSON object.")
             print(json.dumps(form4797(**data), indent=2))
+            return 0
+        if args.form4562 is not None:
+            from .form4562_listed_property import part_v_totals, vehicle_mileage
+            data = _json_file(args.form4562)
+            if not isinstance(data, dict):
+                raise ValueError("Form 4562 input must be a JSON object.")
+            result = {"part_v_totals": part_v_totals(data["rows"])} if "rows" in data else {}
+            if "vehicle" in data:
+                result["vehicle_mileage"] = vehicle_mileage(**data["vehicle"])
+            if not result:
+                raise ValueError("Form 4562 input must contain rows or vehicle.")
+            print(json.dumps(result, indent=2))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
