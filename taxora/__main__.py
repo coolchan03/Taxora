@@ -34,6 +34,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Form 1040-NR income chain.")
     actions.add_argument("--form1120s", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 1120-S page-one chain.")
+    actions.add_argument("--form1041", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 1041 page-one chain.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -233,6 +235,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 1120-S input must be a JSON object.")
             print(json.dumps(compute(**data), indent=2, default=str))
+            return 0
+        if args.form1041 is not None:
+            from .form1041_chain import compute_page1
+            data = _json_file(args.form1041)
+            if not isinstance(data, dict):
+                raise ValueError("Form 1041 input must be a JSON object.")
+            print(json.dumps(compute_page1(**data), indent=2, default=str))
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import

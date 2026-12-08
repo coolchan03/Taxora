@@ -49,6 +49,24 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--form1120s", "synthetic-scorp.json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["22"], "60000.00")
+
+    def test_form1041_action_prints_page_one_chain(self):
+        fields = {"entity_type": "other_trust", "no_distributions": True}
+        fields.update({name: "0.00" for name in (
+            "interest", "ordinary_dividends", "qualified_dividends_beneficiaries",
+            "qualified_dividends_estate", "business_income", "capital_gain",
+            "rents_royalties", "farm_income", "ordinary_gain", "other_income",
+            "interest_expense", "taxes", "fiduciary_fees", "charitable",
+            "attorney_accountant_fees", "other_deductions", "nol_deduction",
+            "estate_tax_deduction", "qbi_deduction", "inversion_gain",
+            "excess_inclusions", "other_schedule_g_taxes")})
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(fields)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1041", "synthetic-trust.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["24"], "0.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
