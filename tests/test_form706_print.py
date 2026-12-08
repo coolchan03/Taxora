@@ -1,0 +1,28 @@
+import unittest
+from decimal import Decimal
+
+from taxora.diagnostics import DiagnosticError
+from taxora.form706_print import render
+
+
+class Form706PrintTests(unittest.TestCase):
+    def result(self):
+        return {"tax_year": 2025, "gross_estate_total": Decimal("1250000.00"),
+                "deductions_total": Decimal("150000.00"),
+                "adjusted_taxable_gifts": Decimal("200000.00"),
+                "taxable_estate": Decimal("1100000.00"),
+                "taxable_base_before_credits": Decimal("1300000.00")}
+
+    def test_render_includes_draft_banner_and_taxable_base(self):
+        text = render(self.result())
+        self.assertIn("DRAFT - NOT FOR FILING", text)
+        self.assertIn("Taxable base before credits", text)
+        self.assertIn("1,300,000.00", text)
+
+    def test_incomplete_result_is_structured(self):
+        with self.assertRaises(DiagnosticError):
+            render({})
+
+
+if __name__ == "__main__":
+    unittest.main()

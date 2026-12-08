@@ -50,6 +50,8 @@ def main(argv=None):
         help="Render a reviewed draft Form 709 summary.")
     actions.add_argument("--form706", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 706 estate workpaper.")
+    actions.add_argument("--form706-print", type=Path, metavar="INPUT_JSON",
+        help="Render a reviewed draft Form 706 summary.")
     actions.add_argument("--assemble-package", type=Path, metavar="INPUT_JSON",
         help="Assemble a validated government/client/preparer return package envelope.")
     actions.add_argument("--form1065", type=Path, metavar="INPUT_JSON",
@@ -387,6 +389,13 @@ def main(argv=None):
             if not isinstance(data, dict):
                 raise ValueError("Form 706 input must be a JSON object.")
             print(json.dumps(compute(**data), indent=2, default=str))
+            return 0
+        if args.form706_print is not None:
+            from .form706_print import render
+            data = _json_file(args.form706_print)
+            if not isinstance(data, dict) or set(data) - {"result", "fileable"} or "result" not in data:
+                raise ValueError("Form 706 print input must contain result and optional fileable.")
+            print(render(data["result"], fileable=data.get("fileable", False)), end="")
             return 0
         if args.assemble_package is not None:
             from .package_assembly import assemble_package
