@@ -15,6 +15,8 @@ class PackageAssemblyTests(unittest.TestCase):
         catalog = reviewed_attachment_catalog("1040", 2025)
         self.assertEqual(len(catalog), 16)
         self.assertEqual(catalog[0]["name"], "Schedule 1")
+        self.assertEqual(catalog[0]["order"], 1)
+        self.assertEqual(catalog[-1]["order"], 16)
         self.assertEqual(attachment_metadata("1040", 2025, "Form 8960")["sequence"], "72")
         self.assertEqual(attachment_metadata("1040", 2025, "Form 8960")["source"],
                          "f8960--2025.pdf")
