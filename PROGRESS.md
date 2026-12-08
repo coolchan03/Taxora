@@ -342,3 +342,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## Batch: Corporate NOL roll-forward (7.1 partial)
 - Source: i1120--2025.pdf sha256 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358 (line 29a 80% text).
 - taxora/corporate_nol_roll.py, 5 tests pass. Carryover period not in pinned text; expiry not modeled.
+
+## 2026-12-07 migration checkpoint
+
+Added UNFINISHED_WORK.md to make the incomplete, parallel, non-production status explicit after the verified P:-to-D: migration. No calculation or filing coverage changed in this checkpoint.
