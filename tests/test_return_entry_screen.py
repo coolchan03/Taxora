@@ -1,6 +1,6 @@
 import unittest
 
-from taxora.return_entry_screen import EntryField, EntrySection, build_entry_screen
+from taxora.return_entry_screen import EntryField, EntrySection, build_entry_screen, personal_return_sections
 
 
 SECTIONS = (EntrySection("income", "Income", (
@@ -26,6 +26,13 @@ class ReturnEntryScreenTests(unittest.TestCase):
                EntrySection("y", "Y", (EntryField("same", "B", "Form", "2"),)))
         with self.assertRaises(ValueError):
             build_entry_screen({}, tax_year=2025, sections=bad)
+
+    def test_personal_adapter_reuses_verified_form_lines(self):
+        sections = personal_return_sections()
+        names = {field.name for section in sections for field in section.fields}
+        self.assertIn("wages", names)
+        wages = next(field for section in sections for field in section.fields if field.name == "wages")
+        self.assertEqual((wages.form, wages.line), ("Form 1040", "1a"))
 
 
 if __name__ == "__main__":

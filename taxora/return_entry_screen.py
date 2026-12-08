@@ -128,3 +128,16 @@ def build_entry_screen(source: Mapping, *, tax_year: int, sections) -> EntryScre
         views.append(EntrySectionView(section.key, section.title, status, tuple(field_views)))
     return EntryScreenModel(tax_year, tuple(views), tuple(diagnostics), not diagnostics,
                             diagnostics[0].field if diagnostics else None)
+
+
+def personal_return_sections():
+    """Adapt the existing verified Form 1040 screen specs to this generic model."""
+    from .personal_return_screen import SECTIONS as PERSONAL_SECTIONS
+
+    return tuple(EntrySection(
+        section.key,
+        section.title,
+        tuple(EntryField(field.name, field.label, field.form, field.line,
+                         field.kind, field.required, field.choices)
+              for field in section.fields),
+    ) for section in PERSONAL_SECTIONS)
