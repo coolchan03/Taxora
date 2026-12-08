@@ -17,3 +17,12 @@ class Form990EZCliTests(unittest.TestCase):
         }), redirect_stdout(out):
             self.assertEqual(cli.main(["--form990ez", "review.json"]), 0)
         self.assertEqual(json.loads(out.getvalue())["total_revenue"], "100.00")
+
+    def test_form990ez_print_route(self):
+        out = io.StringIO()
+        result = {"total_revenue": "100.00", "total_expenses": "40.00",
+                  "excess_or_deficit": "60.00", "beginning_net_assets": "10.00",
+                  "ending_net_assets": "70.00"}
+        with patch.object(cli, "_json_file", return_value={"result": result}), redirect_stdout(out):
+            self.assertEqual(cli.main(["--form990ez-print", "review.json"]), 0)
+        self.assertIn("Form 990-EZ (2025)", out.getvalue())
