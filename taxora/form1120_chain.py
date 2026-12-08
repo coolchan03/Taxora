@@ -10,6 +10,7 @@ Exact Decimal money. Blank input is refused. Negative taxable income yields zero
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
@@ -19,10 +20,25 @@ DEDUCTION_FIELDS = ("salaries", "taxes_licenses", "depreciation", "advertising",
                     "other_deductions")  # lines 13, 17, 20, 22, 26
 
 
+class Form1120DiagnosticError(DiagnosticError):
+    """Backward-compatible structured refusal for Form 1120 inputs."""
+
+
+def _refused(line, message, fix):
+    raise Form1120DiagnosticError(make("blocker", "Form 1120", line, message, fix))
+
+
 def _req(name, value):
     if value is None:
-        raise ValueError(f"Missing Form 1120 input: {name}.")
-    return money(value)
+        _refused(name.split()[1] if name.startswith("line ") else "input",
+                 f"Missing Form 1120 input: {name}.",
+                 "Enter a reviewed amount for this Form 1120 line; enter zero explicitly when applicable.")
+    try:
+        return money(value)
+    except ValueError as exc:
+        _refused(name.split()[1] if name.startswith("line ") else "input",
+                 f"Invalid Form 1120 input for {name}: {exc}",
+                 "Enter a valid reviewed money amount for this Form 1120 line.")
 
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
@@ -45,8 +61,8 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l28 = l11 - l27
     base = l28 - special                                   # 80% limit base: taxable income before NOL
     if nol > Decimal("0.80") * max(base, Decimal("0.00")):
-        raise ValueError("Line 29a NOL deduction exceeds 80% of taxable income before the NOL "
-                         "(Instructions for Form 1120, 2025).")
+        _refused("29a", "Line 29a NOL deduction exceeds 80% of taxable income before the NOL.",
+                 "Reduce the NOL deduction to the reviewed 80% limitation or complete the applicable NOL workpaper.")
     l29c = nol + special
     l30 = l28 - l29c
     l31 = schedule_j(taxable_income=f"{l30:.2f}", credits=credits, credit_lines=credit_lines,
@@ -68,19 +84,24 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, other_taxes
     l30 = _req("page 1 line 30 taxable income", taxable_income)
     credit_total = money(credits)
     if credit_total < 0:
-        raise ValueError("Schedule J credits cannot be negative.")
+        _refused("5a-5f", "Schedule J credits cannot be negative.",
+                 "Enter nonnegative reviewed Schedule J credit amounts.")
     lines = {f"5{letter}": Decimal("0.00") for letter in "abcdef"}
     if credit_lines is not None:
         if credit_total != 0:
-            raise ValueError("Supply either aggregate credits or explicit Schedule J credit lines, not both.")
+            _refused("5a-5f", "Supply either aggregate credits or explicit Schedule J credit lines, not both.",
+                     "Remove the aggregate credit or the explicit credit lines before recalculating Schedule J.")
         if not isinstance(credit_lines, dict):
-            raise ValueError("Schedule J credit lines must be a mapping.")
+            _refused("5a-5f", "Schedule J credit lines must be a mapping.",
+                     "Provide explicit Schedule J credit lines as a mapping keyed 5a through 5f.")
         for key, value in credit_lines.items():
             if key not in lines:
-                raise ValueError(f"Unsupported Schedule J credit line: {key}.")
+                _refused("5a-5f", f"Unsupported Schedule J credit line: {key}.",
+                         "Use only Schedule J credit lines 5a through 5f.")
             lines[key] = money(value)
             if lines[key] < 0:
-                raise ValueError("Schedule J credits cannot be negative.")
+                _refused(key, "Schedule J credits cannot be negative.",
+                         "Enter a nonnegative reviewed credit amount.")
         credit_total = sum(lines.values(), Decimal("0.00"))
     else:
         lines["5a"] = credit_total
