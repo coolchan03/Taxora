@@ -35,6 +35,19 @@ class FieldMapTests(unittest.TestCase):
         with self.assertRaises(FieldMapError):
             field_name_for("990-EZ", 2025, "28")
 
+    def test_form_1041_2025_page_one_lines_use_verified_widgets(self):
+        prefix = "topmostSubform[0].Page1[0]."
+        self.assertEqual(field_name_for("1041", 2025, "1"), prefix + "f1_16[0]")
+        self.assertEqual(field_name_for("1041", 2025, "24"), prefix + "f1_43[0]")
+        self.assertEqual(field_name_for("1041", 2025, "30b"), prefix + "f1_51[0]")
+        self.assertEqual(field_name_for("1041", 2025, "2b-beneficiaries"),
+                         prefix + "LinesA-B[0].f1_18[0]")
+
+    def test_form_1041_source_hash_and_inventory(self):
+        source = FORM_SOURCES[("1041", 2025)]
+        self.assertRegex(source["sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(len(inventory("1041", 2025)), 35)
+
     def test_every_mapped_field_exists_in_the_official_inventory(self):
         names = inventory("1040", 2025)
         for line in ("1a", "1z", "9"):

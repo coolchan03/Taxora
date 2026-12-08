@@ -21,6 +21,22 @@ class FieldMapError(ValueError):
 
 F1040_2025_SHA256 = "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982"
 F990EZ_2025_SHA256 = "290b3f9018ae12837b0ffdc32a8cb7beca78917caffdaf313c85d17d4e73a27c"
+F1041_2025_SHA256 = "95540fbd b580102735b89866554bb0b556d37f3e6c8781c677c8398db7908c10".replace(" ", "")
+
+F1041_2025_LINE_FIELDS = {
+    **{str(line): f"topmostSubform[0].Page1[0].f1_{field}[0]"
+       for line, field in ((1, 16), ("2a", 17), (3, 20), (4, 21),
+                           (5, 22), (6, 23), (7, 24), ("8", 26),
+                           (9, 27), (10, 28), (11, 29), (12, 30),
+                           (13, 31), (14, 32), ("15a", 33), ("15b", 34),
+                           (16, 35), (17, 36), (18, 37), (19, 38),
+                           (20, 39), (21, 40), (22, 41), (23, 42),
+                           (24, 43), ("25a", 44), ("25b", 45), (26, 46),
+                           (27, 47), (28, 48), (29, 49), ("30b", 51))},
+    "2b-beneficiaries": "topmostSubform[0].Page1[0].LinesA-B[0].f1_18[0]",
+    "2b-estate-or-trust": "topmostSubform[0].Page1[0].LinesA-B[0].f1_19[0]",
+    "30a": "topmostSubform[0].Page1[0].f1_50[0]",
+}
 
 F990EZ_2025_LINE_FIELDS = {
     "1": "topmostSubform[0].Page1[0].p1-t16[0]",
@@ -317,6 +333,14 @@ FORM_SOURCES = {
         "verified": True,
         "fields": tuple(F990EZ_2025_LINE_FIELDS.values()),
         "line_fields": F990EZ_2025_LINE_FIELDS,
+    },
+    ("1041", 2025): {
+        "form": "Form 1041 (2025) U.S. Income Tax Return for Estates and Trusts",
+        "source_file": "https://www.irs.gov/pub/irs-pdf/f1041.pdf",
+        "sha256": F1041_2025_SHA256,
+        "verified": True,
+        "fields": tuple(F1041_2025_LINE_FIELDS.values()),
+        "line_fields": F1041_2025_LINE_FIELDS,
     },
 }
 
