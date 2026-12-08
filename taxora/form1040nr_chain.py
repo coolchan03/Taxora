@@ -18,6 +18,7 @@ Exact Decimal money via taxora.money.
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.diagnostics import refuse
 
 ZERO = Decimal("0.00")
 WAGE_FIELDS = ("w2_wages", "household_wages", "unreported_tips", "medicaid_waiver",
@@ -30,6 +31,10 @@ def _req(name, value):
     if value is None:
         raise ValueError(f"Missing Form 1040-NR input: {name}.")
     return money(value)
+
+
+def _refused(line, message, fix):
+    raise refuse("Form 1040-NR", line, message, fix)
 
 
 def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waiver,
@@ -49,10 +54,12 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
     }
     treaty = _req("line 1k treaty-exempt income", treaty_exempt_1k)
     if treaty != ZERO:
-        raise ValueError("Line 1k treaty-exempt income is refused: treaty claims are not supported.")
+        _refused("1k", "Treaty-exempt income cannot be computed by this reviewed chain.",
+                 "Complete and review the treaty position before entering Form 1040-NR line 1k.")
     reserved = _req("line 6 (reserved)", reserved_line_6)
     if reserved != ZERO:
-        raise ValueError("Line 6 is reserved on Form 1040-NR (2025); a nonzero amount is refused.")
+        _refused("6", "Form 1040-NR line 6 is reserved and cannot contain a nonzero amount.",
+                 "Enter zero for reserved line 6 and report the amount on its applicable line.")
     if qualified_dividends_3a is not None:
         _req("line 3a qualified dividends", qualified_dividends_3a)  # accepted, not summed
 

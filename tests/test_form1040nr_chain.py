@@ -8,6 +8,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.form1040nr_chain import compute_income
+from taxora.diagnostics import DiagnosticError
 
 
 WAGES = dict(
@@ -70,12 +71,15 @@ class Form1040NRIncomeTests(unittest.TestCase):
             compute_income(**dict(BASE, eci_split=split))
 
     def test_treaty_exempt_line_1k_is_refused_when_claimed(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as raised:
             compute_income(**dict(BASE, treaty_exempt_1k="250.00"))
+        self.assertEqual(raised.exception.diagnostic.form, "Form 1040-NR")
+        self.assertEqual(raised.exception.diagnostic.line, "1k")
 
     def test_reserved_line_6_is_refused_when_nonzero(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(DiagnosticError) as raised:
             compute_income(**dict(BASE, reserved_line_6="10.00"))
+        self.assertEqual(raised.exception.diagnostic.line, "6")
 
     def test_withholding_inputs_are_not_accepted(self):
         with self.assertRaises(TypeError):
