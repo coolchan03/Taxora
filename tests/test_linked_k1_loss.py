@@ -2,6 +2,7 @@
 import copy,unittest
 from taxora.individual_payroll import digest,cents,usd,WorkpaperError
 from taxora.linked_k1_loss import SCHEMA,SCOPE,calculate
+from taxora.diagnostics import DiagnosticError
 from taxora.linked_basis import calculate as basis_calculate
 from test_linked_basis import stock,partner
 from test_loss_limitations import activity,with_activities,refresh as refresh_loss
@@ -52,6 +53,10 @@ def run(q=None):
     return calculate(q,digest(q))
 
 class LinkedActivityTests(unittest.TestCase):
+    def test_top_level_refusal_has_schedule_k1_diagnostic(self):
+        q=fixture();q["loss_review"]["filing_status"]="mfs"
+        with self.assertRaises(DiagnosticError) as ctx:run(refresh(q))
+        self.assertEqual(ctx.exception.diagnostic.form,"Schedule K-1")
     def test_stock_loss_sequence(self):
         q=fixture();r=run(q);self.assertTrue(r["component_reconciled"])
         link=r["activity_links"][0];a=r["loss_result"]["activities"]["business"]

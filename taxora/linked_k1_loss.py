@@ -8,6 +8,7 @@ from .individual_payroll import WorkpaperError,shape,ident,reviewed,cents,usd,di
 from .linked_k1 import calculate as inventory_calculate
 from .linked_basis import calculate as basis_calculate
 from .loss_limitations import calculate as loss_calculate,ROOT as LOSS_ROOT,ACTIVITY,amount
+from .diagnostics import DiagnosticError, make
 
 VERSION="2025.US.K1.ordinary-activity-limit-link.1"
 SCHEMA="taxora/reviewed-linked-k1-loss/1"
@@ -24,9 +25,18 @@ SOURCES={"partner":"https://www.irs.gov/instructions/i1065sk1",
          "6198":"https://www.irs.gov/instructions/i6198",
          "8582":"https://www.irs.gov/instructions/i8582"}
 
+
+class LinkedK1LossError(DiagnosticError, WorkpaperError):
+    """Linked K-1 loss refusal with legacy workpaper compatibility."""
+
+
+def _refused(line, message):
+    raise LinkedK1LossError(make("blocker", "Schedule K-1", line, message,
+                                  "Correct the reviewed linked K-1 loss input and recalculate."))
+
 def _bound(q,h):
     if type(q) is not dict or type(h) is not str or digest(q)!=h:
-        raise WorkpaperError("Reviewed linked activity source digest mismatch.")
+        _refused("source digest", "Reviewed linked activity source digest mismatch.")
 
 def _claims(result,box,activity_id):
     form=result["issuer_form"];detail=result["basis_result"]["outputs"]["loss_items"]
@@ -53,7 +63,7 @@ def _claims(result,box,activity_id):
 def calculate(q,h):
     shape(q,ROOT)
     if q["schema"]!=SCHEMA or type(q["tax_year"]) is not int or q["tax_year"]!=2025:
-        raise WorkpaperError("Only reviewed 2025 ordinary linked K-1 activity limitations are supported.")
+        _refused("header", "Only reviewed 2025 ordinary linked K-1 activity limitations are supported.")
     _bound(q,h)
     for k in ("client_id","return_id","revision_id"):ident(q[k])
     shape(q["scope"],SCOPE)
@@ -62,11 +72,11 @@ def calculate(q,h):
     _bound(source,q["linked_k1_digest"]);_bound(loss,q["loss_review_digest"])
     for request in (source,loss):
         if any(request.get(k)!=q[k] for k in ("tax_year","client_id","return_id","revision_id")):
-            raise WorkpaperError("Linked K-1 and loss return identity or revision mismatch.")
+            _refused("return identity", "Linked K-1 and loss return identity or revision mismatch.")
     if source.get("filing_status")!=loss.get("filing_status"):
-        raise WorkpaperError("Linked K-1 and loss filing status differs.")
+        _refused("filing status", "Linked K-1 and loss filing status differs.")
     inventory=inventory_calculate(source,q["linked_k1_digest"])
-    if not inventory["component_reconciled"]:raise WorkpaperError("Reconcile issuer inventory first.")
+    if not inventory["component_reconciled"]:_refused("issuer inventory", "Reconcile issuer inventory first.")
     entries={(e["owner_id"],e["issuer_id"]):e for e in inventory["entries"]}
     bases={};basis_receipts=[];prior_sources=set()
     for row in rows(q["basis_reviews"],1000):
