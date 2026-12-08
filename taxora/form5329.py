@@ -11,22 +11,33 @@ Money is rounded half-up to cents. Review-only.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money, amount
+from taxora.diagnostics import DiagnosticError, make
 
 ZERO = Decimal("0")
 
 
-class Form5329Error(ValueError):
-    pass
+class Form5329Error(DiagnosticError):
+    """Backward-compatible structured refusal for Form 5329 inputs."""
+
+
+def _refused(line, message, fix):
+    raise Form5329Error(make("blocker", "Form 5329", line, message, fix))
 
 
 def _need(values, keys):
     out = {}
     for k in keys:
         if k not in values:
-            raise Form5329Error(f"Form 5329 input {k} is required; enter zero explicitly.")
-        v = money(values[k])
+            _refused(k, f"Form 5329 input {k} is required; enter zero explicitly.",
+                     "Enter a reviewed amount for this Form 5329 line.")
+        try:
+            v = money(values[k])
+        except ValueError as exc:
+            _refused(k, f"Form 5329 input {k} is invalid: {exc}",
+                     "Enter a valid reviewed money amount for this line.")
         if v < 0:
-            raise Form5329Error(f"Form 5329 input {k} cannot be negative.")
+            _refused(k, f"Form 5329 input {k} cannot be negative.",
+                     "Enter a nonnegative reviewed amount for this line.")
         out[k] = v
     return out
 
@@ -38,7 +49,8 @@ def _pct(x, rate):
 def part1(values):
     v = _need(values, ("1", "2"))
     if v["2"] > v["1"]:
-        raise Form5329Error("Line 2 cannot exceed line 1.")
+        _refused("2", "Line 2 cannot exceed line 1.",
+                 "Review the distribution and exception amounts on Form 5329 lines 1 and 2.")
     line3 = v["1"] - v["2"]
     return {k: amount(x) for k, x in {"3": line3, "4": _pct(line3, Decimal("0.10"))}.items()}
 
@@ -72,7 +84,8 @@ def part9(values):
 def part2(values):
     v = _need(values, ("5", "6"))
     if v["6"] > v["5"]:
-        raise Form5329Error("Line 6 cannot exceed line 5.")
+        _refused("6", "Line 6 cannot exceed line 5.",
+                 "Review Form 5329 lines 5 and 6 before calculating the excess contribution.")
     line7 = v["5"] - v["6"]
     return {k: amount(x) for k, x in {"7": line7, "8": _pct(line7, Decimal("0.10"))}.items()}
 
