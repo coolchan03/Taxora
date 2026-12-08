@@ -161,6 +161,12 @@ class AttachmentTests(unittest.TestCase):
         self.assertIn("Form 1125-A", text)
         self.assertIn("Schedule K-1 (one per shareholder)", text)
 
+    def test_k1_attachments_listed(self):
+        text = p.render_k1({"1": "1"}, shareholder="S", tax_year=2025,
+                           entity_name="X", ein="00-0000000", attachments=["Form 7203"])
+        self.assertIn("Attachments", text)
+        self.assertIn("Form 7203", text)
+
     def test_blank_attachment_refused(self):
         with self.assertRaises(p.PrintError):
             p.render_page1({}, tax_year=2025, entity_name="X", ein="00-0000000", fileable=True, attachments=[""])

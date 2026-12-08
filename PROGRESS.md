@@ -397,6 +397,8 @@ Added the verified 2025 Form 1120-S Schedule K-1 Box 10 code captions (A-G, I-O,
 
 Added the verified 2025 Form 1120-S Schedule K-1 Box 12 deduction-code captions (A-J, L/M/O, W-Z, AA-AC and ZZ; reserved codes omitted) with rendering tests. Full regression now passes 2,151 tests.
 
+Verified the existing draft Schedule K-1 attachment-list path for Form 1120-S with a focused test; official government page layout and complete attachment package remain separate open work.
+
 Extended password-only workflows through encrypted backup and restore APIs. Password backups carry the source KDF salt in an authenticated backup wrapper, and wrong-password failures are normalized at the encrypted-storage boundary.
 
 Added a strict Form 1065 page-1 print bridge from the existing 2025 calculation chain to the reviewed printable model, including all lines 1c-23, exact Decimal normalization, printed captions, and DRAFT/fileable output behavior.
