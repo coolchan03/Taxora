@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from ..return_entry_screen import build_entry_screen
+from ..form709_entry import Form709EntryError, build_donee_entry
 from ..ui_theme import palette
 
 
@@ -92,3 +93,65 @@ class ReturnEntryScreen(ttk.Frame):
         index = self._order.index(name)
         self.focus_field(self._order[(index + 1) % len(self._order)])
         return "break"
+
+
+class Form709DoneeScreen(ttk.Frame):
+    """Reusable repeatable donee editor for the reviewed Form 709 workpaper."""
+
+    def __init__(self, master, *, rows=None, **kwargs):
+        super().__init__(master, **kwargs)
+        self._rows = []
+        self._body = ttk.Frame(self)
+        self._body.grid(row=0, column=0, sticky="ew")
+        self._body.columnconfigure(0, weight=1)
+        self._body.columnconfigure(1, weight=1)
+        ttk.Label(self._body, text="Donee").grid(row=0, column=0, sticky="w", padx=4)
+        ttk.Label(self._body, text="Present-interest gift").grid(row=0, column=1, sticky="w", padx=4)
+        self._controls = ttk.Frame(self)
+        self._controls.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        ttk.Button(self._controls, text="Add donee", command=self.add_row).grid(row=0, column=0, padx=4)
+        self.status = ttk.Label(self._controls, text="")
+        self.status.grid(row=0, column=1, sticky="w", padx=8)
+        for row in rows or ({"donee": "", "gift": ""},):
+            self.add_row(row.get("donee", ""), row.get("gift", ""))
+        self.refresh()
+
+    def add_row(self, donee="", gift=""):
+        row = len(self._rows) + 1
+        donee_var = tk.StringVar(self, value=str(donee or ""))
+        gift_var = tk.StringVar(self, value=str(gift or ""))
+        ttk.Entry(self._body, textvariable=donee_var, width=28).grid(row=row, column=0,
+                                                                      sticky="ew", padx=4, pady=2)
+        ttk.Entry(self._body, textvariable=gift_var, width=20).grid(row=row, column=1,
+                                                                     sticky="ew", padx=4, pady=2)
+        ttk.Button(self._body, text="Remove", command=lambda: self.remove_row(donee_var, gift_var)).grid(
+            row=row, column=2, padx=4, pady=2)
+        donee_var.trace_add("write", lambda *_: self.refresh())
+        gift_var.trace_add("write", lambda *_: self.refresh())
+        self._rows.append((donee_var, gift_var))
+        self.refresh()
+
+    def remove_row(self, donee_var, gift_var):
+        if len(self._rows) <= 1:
+            return
+        self._rows = [row for row in self._rows if row != (donee_var, gift_var)]
+        for child in self._body.grid_slaves():
+            if int(child.grid_info().get("row", 0)) > 0:
+                child.destroy()
+        current = [(donee.get(), gift.get()) for donee, gift in self._rows]
+        self._rows = []
+        for donee, gift in current:
+            self.add_row(donee, gift)
+        self.refresh()
+
+    def values(self):
+        return [{"donee": donee.get(), "gift": gift.get()} for donee, gift in self._rows]
+
+    def refresh(self):
+        try:
+            build_donee_entry(self.values())
+        except Form709EntryError as exc:
+            self.status.configure(text=exc.diagnostic.message)
+            return False
+        self.status.configure(text="Ready for Form 709 review")
+        return True
