@@ -106,6 +106,8 @@ def main(argv=None):
         help="Render a reviewed draft Form 1041 line summary.")
     actions.add_argument("--form1120-print", type=Path, metavar="INPUT_JSON",
         help="Render a reviewed draft Form 1120 page-1 line summary.")
+    actions.add_argument("--form1120s-print", type=Path, metavar="INPUT_JSON",
+        help="Render a reviewed draft Form 1120-S page-1 line summary.")
     actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
         help="Validate a draft Aera export and print a review proposal without posting.")
     actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
@@ -681,6 +683,15 @@ def main(argv=None):
                 raise ValueError("Form 1120 print input must contain lines, entity_name and ein.")
             lines = {key: Decimal(str(value)) if value is not None else None for key, value in data["lines"].items()}
             print(render_page1(lines, entity_name=data["entity_name"], ein=data["ein"], fileable=data.get("fileable", False)), end="")
+            return 0
+        if args.form1120s_print is not None:
+            from decimal import Decimal
+            from .form1120s_print_page1 import render
+            data = _json_file(args.form1120s_print)
+            if not isinstance(data, dict) or set(data) - {"lines", "entity_name", "ein", "fileable"} or not all(k in data for k in ("lines", "entity_name", "ein")):
+                raise ValueError("Form 1120-S print input must contain lines, entity_name and ein.")
+            lines = {key: Decimal(str(value)) if value is not None else None for key, value in data["lines"].items()}
+            print(render(lines, entity_name=data["entity_name"], ein=data["ein"], fileable=data.get("fileable", False)), end="")
             return 0
         if args.prepare_import is not None:
             from .integration import prepare_import
