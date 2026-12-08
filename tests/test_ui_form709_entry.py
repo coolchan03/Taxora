@@ -22,6 +22,8 @@ class Form709DoneeScreenUITests(unittest.TestCase):
         self.assertTrue(screen.refresh())
         screen.add_row("Bob", "1000")
         self.assertEqual(len(screen.values()), 2)
+        self.assertTrue(screen._entry_pairs[0][0].bind("<Return>"))
+        self.assertTrue(screen._entry_pairs[0][1].bind("<Return>"))
         screen.remove_row(*screen._rows[1])
         self.assertEqual(screen.values(), [{"donee": "Alice", "gift": "20000"}])
         screen._rows[0][1].set("-1")

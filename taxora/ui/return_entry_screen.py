@@ -101,6 +101,7 @@ class Form709DoneeScreen(ttk.Frame):
     def __init__(self, master, *, rows=None, **kwargs):
         super().__init__(master, **kwargs)
         self._rows = []
+        self._entry_pairs = []
         self._body = ttk.Frame(self)
         self._body.grid(row=0, column=0, sticky="ew")
         self._body.columnconfigure(0, weight=1)
@@ -120,15 +121,18 @@ class Form709DoneeScreen(ttk.Frame):
         row = len(self._rows) + 1
         donee_var = tk.StringVar(self, value=str(donee or ""))
         gift_var = tk.StringVar(self, value=str(gift or ""))
-        ttk.Entry(self._body, textvariable=donee_var, width=28).grid(row=row, column=0,
-                                                                      sticky="ew", padx=4, pady=2)
-        ttk.Entry(self._body, textvariable=gift_var, width=20).grid(row=row, column=1,
-                                                                     sticky="ew", padx=4, pady=2)
+        donee_entry = ttk.Entry(self._body, textvariable=donee_var, width=28)
+        donee_entry.grid(row=row, column=0, sticky="ew", padx=4, pady=2)
+        gift_entry = ttk.Entry(self._body, textvariable=gift_var, width=20)
+        gift_entry.grid(row=row, column=1, sticky="ew", padx=4, pady=2)
+        donee_entry.bind("<Return>", lambda event, index=row - 1: self._focus_gift(index))
+        gift_entry.bind("<Return>", lambda event, index=row - 1: self._focus_next_donee(index))
         ttk.Button(self._body, text="Remove", command=lambda: self.remove_row(donee_var, gift_var)).grid(
             row=row, column=2, padx=4, pady=2)
         donee_var.trace_add("write", lambda *_: self._changed())
         gift_var.trace_add("write", lambda *_: self._changed())
         self._rows.append((donee_var, gift_var))
+        self._entry_pairs.append((donee_entry, gift_entry))
         self.refresh()
         self._notify()
 
@@ -141,6 +145,7 @@ class Form709DoneeScreen(ttk.Frame):
                 child.destroy()
         current = [(donee.get(), gift.get()) for donee, gift in self._rows]
         self._rows = []
+        self._entry_pairs = []
         for donee, gift in current:
             self.add_row(donee, gift)
         self.refresh()
@@ -163,6 +168,17 @@ class Form709DoneeScreen(ttk.Frame):
         for child in self._body.winfo_children():
             if isinstance(child, (ttk.Entry, ttk.Button)):
                 child.state([state])
+
+    def _focus_gift(self, index):
+        if index < len(self._entry_pairs):
+            self._entry_pairs[index][1].focus_set()
+        return "break"
+
+    def _focus_next_donee(self, index):
+        if self._entry_pairs:
+            next_index = (index + 1) % len(self._entry_pairs)
+            self._entry_pairs[next_index][0].focus_set()
+        return "break"
         for child in self._controls.winfo_children():
             if isinstance(child, ttk.Button):
                 child.state([state])
