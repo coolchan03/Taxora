@@ -38,6 +38,18 @@ class RenderPage1Tests(unittest.TestCase):
                            fileable=True, captions={"1a": "Gross receipts or sales"})
 
 
+    def test_page_one_totals_reconcile_when_components_are_present(self):
+        lines = {"1a": "100.00", "1b": "5.00", "1c": "95.00", "2": "10.00",
+                 "3": "85.00", "4": "0.00", "5": "5.00", "6": "90.00",
+                 **{str(n): "0.00" for n in range(7, 21)}, "21": "0.00", "22": "90.00",
+                 "23a": "0.00", "23b": "0.00", "23c": "0.00",
+                 "24a": "100.00", "24b": "0.00", "24c": "0.00", "24d": "0.00",
+                 "24z": "100.00", "25": "0.00", "26": "0.00", "27": "99.00"}
+        with self.assertRaises(p.PrintError) as ctx:
+            p.render_page1(lines, tax_year=2025, entity_name="X", ein="00-0000000", fileable=True)
+        self.assertIn("27", str(ctx.exception))
+
+
 class K1PrintTests(unittest.TestCase):
     def test_k1_values_refused_with_empty_caption_table(self):
         with self.assertRaises(p.PrintError):

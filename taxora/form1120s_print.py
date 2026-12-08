@@ -264,10 +264,36 @@ def _attachments_block(attachments):
     return out
 
 
+def _validate_page1_reconciliations(lines):
+    checks = (
+        ("1c", ("1a", "1b"), lambda v: v[0] - v[1]),
+        ("3", ("1c", "2"), lambda v: v[0] - v[1]),
+        ("6", ("3", "4", "5"), lambda v: sum(v)),
+        ("21", tuple(str(n) for n in range(7, 21)), lambda v: sum(v)),
+        ("22", ("6", "21"), lambda v: v[0] - v[1]),
+        ("23c", ("23a", "23b"), lambda v: sum(v)),
+        ("24z", ("24a", "24b", "24c", "24d"), lambda v: sum(v)),
+        ("26", ("23c", "25", "24z"), lambda v: max(v[0] + v[1] - v[2], money("0"))),
+        ("27", ("24z", "23c", "25"), lambda v: max(v[0] - v[1] - v[2], money("0"))),
+    )
+    for target, components, calculate in checks:
+        if target not in lines or any(key not in lines for key in components):
+            continue
+        try:
+            actual = money(lines[target])
+            expected = calculate([money(lines[key]) for key in components])
+        except (TypeError, ValueError):
+            continue
+        if actual != expected:
+            _refused(target, f"Form 1120-S line {target} does not reconcile to its printed components.",
+                     "Reconcile the supplied Form 1120-S page-one lines before printing.")
+
+
 def render_page1(lines, *, tax_year, entity_name, ein, fileable, attachments=None, captions=None):
     """Return printable text for Form 1120-S page 1. lines maps printed line keys (for example "22", "26") to money."""
     caps = dict(PAGE1_LINES) if captions is None else captions
     _check_keys(lines, caps, "Form 1120-S page 1")
+    _validate_page1_reconciliations(lines)
     banner = "" if fileable else "DRAFT - NOT FOR FILING. Schedules and attachments are not validated.\n"
     out = [banner + f"Form 1120-S (2025 instructions applied) - tax year {tax_year}",
            f"Name: {entity_name}    EIN: {ein}",
