@@ -48,6 +48,17 @@ def render(result, *, fileable=False):
         if key not in result:
             _refused(key, "Reviewed Form 990-EZ result is incomplete.",
                      "Recalculate the reviewed Form 990-EZ core before printing.")
+    try:
+        expected_ending = (Decimal(result["beginning_net_assets"])
+                           + Decimal(result["excess_or_deficit"])
+                           + Decimal(result["other_changes"]))
+        actual_ending = Decimal(result["ending_net_assets"])
+    except Exception:
+        _refused("22", "Reviewed Form 990-EZ net-asset roll-forward contains an invalid amount.",
+                 "Recalculate the reviewed Form 990-EZ net-asset roll-forward before printing.")
+    if expected_ending != actual_ending:
+        _refused("22", "Form 990-EZ ending net assets do not reconcile to the reviewed roll-forward.",
+                 "Reconcile lines 18, 19, 20, and 22 before printing the Form 990-EZ draft.")
     out = [] if fileable else ["DRAFT - NOT FOR FILING. Reviewed Form 990-EZ summary."]
     out += ["Form 990-EZ (2025)", "-" * 78, "Part I and Part II"]
     for key, (line, caption) in CAPTIONS.items():

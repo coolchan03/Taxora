@@ -44,3 +44,11 @@ class Form990EZPrintTests(unittest.TestCase):
         text = render(result)
         self.assertIn("Line 20", text)
         self.assertIn("Other changes in net assets", text)
+
+    def test_net_asset_rollforward_must_reconcile(self):
+        result = {"total_revenue": "100.00", "total_expenses": "40.00",
+                  "excess_or_deficit": "60.00", "beginning_net_assets": "10.00",
+                  "other_changes": "5.00", "ending_net_assets": "74.00"}
+        with self.assertRaises(DiagnosticError) as ctx:
+            render(result)
+        self.assertEqual(ctx.exception.diagnostic.line, "22")
