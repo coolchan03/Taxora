@@ -6,6 +6,26 @@ from unittest.mock import Mock
 from taxora.__main__ import main, _json_file
 
 class CommandLineTests(unittest.TestCase):
+    def test_form1040nr_action_prints_income_chain(self):
+        payload = {
+            "w2_wages": "50000.00", "household_wages": "0.00", "unreported_tips": "0.00",
+            "medicaid_waiver": "0.00", "dependent_care": "0.00", "adoption_benefits": "0.00",
+            "form_8919_wages": "0.00", "other_earned": "0.00", "treaty_exempt_1k": "0.00",
+            "reserved_line_6": "0.00", "taxable_interest": "1000.00", "ordinary_dividends": "0.00",
+            "ira_taxable": "0.00", "pensions_taxable": "0.00", "capital_gain": "0.00",
+            "schedule1_line8": "0.00", "adjustments_line10": "0.00",
+            "eci_split": {"taxable_interest": "1000.00", "ordinary_dividends": "0.00",
+                          "ira_taxable": "0.00", "pensions_taxable": "0.00",
+                          "capital_gain": "0.00", "schedule1_line8": "0.00"},
+        }
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open",
+                   return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1040nr", "synthetic-nr.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["9"], "51000.00")
     def test_coverage_does_not_imply_supported_year(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
