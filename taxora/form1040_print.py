@@ -20,6 +20,7 @@ This module does not decide whether they are required.
 from decimal import Decimal
 
 from taxora.money import money, amount
+from taxora.diagnostics import DiagnosticError, make
 
 TAX_YEAR = 2025
 
@@ -135,19 +136,19 @@ ATTACHMENT_TRIGGERS = {
 }
 
 
-class UnknownLineError(ValueError):
+class UnknownLineError(DiagnosticError):
     pass
 
 
-class MissingAmountError(ValueError):
+class MissingAmountError(DiagnosticError):
     pass
 
 
-class MissingCaptionError(ValueError):
+class MissingCaptionError(DiagnosticError):
     pass
 
 
-class UnknownAttachmentError(ValueError):
+class UnknownAttachmentError(DiagnosticError):
     pass
 
 
@@ -160,6 +161,10 @@ class PrintLine(tuple):
     line = property(lambda self: self[0])
     caption = property(lambda self: self[1])
     amount = property(lambda self: self[2])
+
+
+def _refused(error, line, message, fix):
+    raise error(make("blocker", "Form 1040", line, message, fix))
 
 
 def _sequence_key(name):
@@ -176,16 +181,19 @@ def render_lines(values, captions=LINE_CAPTIONS):
     table = dict(captions)
     for line in values:
         if line not in dict(LINE_CAPTIONS):
-            raise UnknownLineError(f"Line {line!r} has no printed Form 1040 caption.")
+            _refused(UnknownLineError, line, f"Line {line!r} has no printed Form 1040 caption.",
+                     "Use a line from the verified 2025 Form 1040 caption table.")
     rows = []
     for line, _ in LINE_CAPTIONS:
         if line not in values:
             continue
         raw = values[line]
         if raw is None:
-            raise MissingAmountError(f"Line {line} has no amount; refusing to print zero.")
+            _refused(MissingAmountError, line, f"Line {line} has no amount; refusing to print zero.",
+                     "Enter a reviewed amount explicitly, including zero when applicable.")
         if line not in table:
-            raise MissingCaptionError(f"Line {line} has no caption in the supplied table.")
+            _refused(MissingCaptionError, line, f"Line {line} has no caption in the supplied table.",
+                     "Supply a verified caption table before printing.")
         rows.append(PrintLine(line, table[line], amount(money(raw))))
     return rows
 
@@ -200,11 +208,13 @@ def required_attachments(values, extra=(), titles=ATTACHMENT_TITLES):
                 names.add(name)
     for name in extra:
         if name not in ATTACHMENT_SOURCES:
-            raise UnknownAttachmentError(f"{name!r} is not in the attachment catalog.")
+            _refused(UnknownAttachmentError, "attachments", f"{name!r} is not in the attachment catalog.",
+                     "Choose an attachment from the verified 2025 catalog.")
         names.add(name)
     for name in names:
         if name not in titles:
-            raise MissingCaptionError(f"Attachment {name!r} has no printed title.")
+            _refused(MissingCaptionError, "attachments", f"Attachment {name!r} has no printed title.",
+                     "Supply a verified printed title before assembling the package.")
     return sorted(names, key=_sequence_key)
 
 
