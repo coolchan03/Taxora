@@ -304,7 +304,7 @@ def field_name_for(form: str, year: int, line: str) -> str:
     _validate_source(form, year, source)
     name = source["line_fields"].get(line)
     if name is None:
-        raise FieldMapError(f"line {line!r} of form {form} year {year} has no verified field")
+        raise FieldMapError(f"line {line!r} of form {form} year {year} has no verified field", line=line)
     if name not in source["fields"]:
-        raise FieldMapError(f"field {name!r} is not in the official inventory")
+        raise FieldMapError(f"field {name!r} is not in the official inventory", line=line)
     return name

@@ -35,7 +35,7 @@ class FieldMapTests(unittest.TestCase):
         with self.assertRaises(FieldMapError) as ctx:
             field_name_for("1040", 2025, "1b")
         self.assertEqual(ctx.exception.diagnostic.form, "Official field map")
-        self.assertEqual(ctx.exception.diagnostic.line, "field map")
+        self.assertEqual(ctx.exception.diagnostic.line, "1b")
 
     def test_unknown_form_or_year_is_refused(self):
         with self.assertRaises(FieldMapError):
