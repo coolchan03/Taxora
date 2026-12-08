@@ -65,6 +65,18 @@ class PackageAssemblyTests(unittest.TestCase):
                                     "attachments": {"id": "bad"}})
         self.assertEqual(ctx.exception.diagnostic.line, "attachments")
 
+    def test_pages_require_unique_ids_and_supported_kinds(self):
+        for pages, line in (
+            ([{"kind": "return"}], "pages"),
+            ([{"id": "same", "kind": "return"}, {"id": "same", "kind": "schedule"}], "pages"),
+            ([{"id": "bad", "kind": "unknown"}], "bad"),
+            ([{"id": "bad", "kind": "return"}, "not-a-page"], "pages"),
+        ):
+            with self.assertRaises(DiagnosticError) as ctx:
+                assemble_package(form="Form 1040", tax_year=2025,
+                                 model={"pages": pages, "attachments": []})
+            self.assertEqual(ctx.exception.diagnostic.line, line)
+
     def test_malformed_attachment_audience_is_refused(self):
         for audience in ("government", ["government", 7]):
             with self.assertRaises(DiagnosticError) as ctx:

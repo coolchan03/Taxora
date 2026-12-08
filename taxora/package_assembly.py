@@ -31,6 +31,22 @@ def assemble_package(*, form, tax_year, model, fileable=False):
     if not isinstance(model, dict) or not isinstance(model.get("pages"), list):
         _refused("pages", "Return package print model must contain a pages list.",
                  "Provide the reviewed pages before assembling copies.")
+    page_ids = []
+    for page in model["pages"]:
+        if not isinstance(page, dict):
+            _refused("pages", "Every return package page must be an object.",
+                     "Provide page objects with stable IDs and page kinds.")
+        page_id = page.get("id")
+        if not isinstance(page_id, str) or not page_id.strip():
+            _refused("pages", "Every return package page requires a stable ID.",
+                     "Assign a non-empty stable ID to each page before assembly.")
+        if page_id in page_ids:
+            _refused("pages", f"Return package page ID {page_id!r} is duplicated.",
+                     "Give each package page a unique stable ID before assembly.")
+        page_ids.append(page_id)
+        if page.get("kind") not in ("return", "schedule", "diagnostic"):
+            _refused(page_id, "Return package page kind is unsupported.",
+                     "Use return, schedule, or diagnostic for each package page.")
     if "attachments" in model and not isinstance(model["attachments"], list):
         _refused("attachments", "Return package print model attachments must be a list.",
                  "Provide reviewed package attachments as a list before assembly.")
