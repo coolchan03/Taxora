@@ -9,7 +9,8 @@ from tkinter import ttk
 
 from taxora.diagnostics import DiagnosticError
 from taxora.hoa_income_classification import IncomeItem
-from taxora.hoa_screen import ASSOCIATION_TYPES, CATEGORY_CHOICES, CATEGORY_LABELS, build_view
+from taxora.hoa_screen import (ASSOCIATION_TYPES, CATEGORY_CHOICES, CATEGORY_LABELS,
+                               build_view, reviewed_return_inputs)
 from taxora.ui_theme import apply_theme
 
 
@@ -166,6 +167,7 @@ class HoaScreen(ttk.Frame):
             "expenditures": self.expend_var.get().strip(),
             "qualifying_expenditures": self.qualifying_var.get().strip(),
             "status": self.view.status,
+            "reviewed_return_inputs": reviewed_return_inputs(self.assoc_var.get(), self.items),
         }
         self.on_save(record)
         self.status_var.set("Saved review (screen only)")

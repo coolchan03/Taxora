@@ -2,7 +2,7 @@
 import unittest
 
 from taxora.hoa_income_classification import IncomeItem
-from taxora.hoa_screen import ASSOCIATION_TYPES, CATEGORY_CHOICES, build_view
+from taxora.hoa_screen import ASSOCIATION_TYPES, CATEGORY_CHOICES, build_view, reviewed_return_inputs
 
 
 def item(category, amount, label="item"):
@@ -97,6 +97,14 @@ class BuildViewTests(unittest.TestCase):
         self.assertIn("nonmember_payment", keys)
         self.assertIn("assessment_timeshare", keys)
         self.assertEqual(len(keys), len(set(keys)))
+
+    def test_reviewed_return_inputs_excludes_exempt_and_preserves_unmapped_income(self):
+        items = [item("assessment_residential", "900.00"),
+                 item("sinking_fund_interest", "25.00"),
+                 item("tax_exempt_interest", "10.00")]
+        mapped = reviewed_return_inputs("residential", items)
+        self.assertEqual(mapped["inputs"], {"interest": "25.00"})
+        self.assertEqual(mapped["unmapped"][0]["category"], "tax_exempt_interest")
 
 
 if __name__ == "__main__":

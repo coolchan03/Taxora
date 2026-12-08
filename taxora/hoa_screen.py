@@ -11,6 +11,7 @@ The screen is never a filing decision; the 2025 result stays non-fileable until
 attachments and the return workflow are validated (taxora/rules.py).
 """
 from dataclasses import dataclass
+from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError, Diagnostic, make
 from taxora.hoa_income_classification import (
@@ -22,6 +23,33 @@ from taxora.hoa_income_classification import (
 )
 
 FORM = "Form 1120-H"
+
+_RETURN_INCOME_TARGETS = {
+    "sinking_fund_interest": "interest",
+    "nonmember_payment": "other_income",
+    "special_use_payment": "other_income",
+    "nonassociation_work": "other_income",
+    "member_transportation": "other_income",
+}
+
+
+def reviewed_return_inputs(association_type, items):
+    """Map reviewed non-exempt HOA income to Form 1120-H input fields."""
+    items = list(items or [])
+    result = classify(association_type, items)
+    totals = {}
+    unmapped = []
+    for item, line in zip(items, result.lines):
+        _label, category, exempt, amount, _citation = line
+        if exempt:
+            continue
+        target = _RETURN_INCOME_TARGETS.get(category)
+        if target is None:
+            unmapped.append({"label": item.label, "category": category, "amount": amount})
+            continue
+        totals[target] = totals.get(target, Decimal("0.00")) + Decimal(amount)
+    return {"inputs": {key: f"{value:.2f}" for key, value in totals.items()},
+            "unmapped": unmapped}
 
 ASSOCIATION_TYPES = tuple(ASSESSMENT_FOR_TYPE)
 
