@@ -26,7 +26,7 @@ def _amount(line, value):
                  "Enter a reviewed dollar amount; enter zero explicitly when applicable.")
     try:
         result = money(value)
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         _refused(line, f"Invalid Form 990-EZ amount: {exc}",
                  "Enter a valid reviewed dollar amount.")
     if result < 0:
