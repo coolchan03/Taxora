@@ -349,7 +349,8 @@ class CalculationWorker(threading.Thread):
 
 
 class TaxoraApp:
-    def __init__(self, root, workspace, *, demo=False):
+    def __init__(self, root, workspace, *, demo=False,
+                 store_opener=ClientStore, store_creator=ClientStore.create):
         self.root = root
         self.workspace = Path(workspace)
         self.session = ReturnSession()
@@ -397,7 +398,8 @@ class TaxoraApp:
         self.palette = apply_theme(root)
         self._build()
         self.set_theme()
-        self.storage = StorageWorker(self.workspace)
+        self.storage = StorageWorker(self.workspace, store_opener=store_opener,
+                                     store_creator=store_creator)
         self.calculator = CalculationWorker()
         self.storage.start()
         self.calculator.start()

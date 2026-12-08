@@ -5,6 +5,7 @@ display is available; otherwise it is skipped and the skip reason is reported.
 """
 import pathlib
 import re
+import inspect
 import tempfile
 import unittest
 
@@ -35,6 +36,8 @@ class DesktopEntryImportTests(unittest.TestCase):
         from taxora import ui
         self.assertTrue(callable(getattr(ui, "launch", None)))
         self.assertTrue(callable(getattr(ui, "TaxoraApp", None)))
+        self.assertIn("store_opener", inspect.signature(ui.TaxoraApp).parameters)
+        self.assertIn("store_creator", inspect.signature(ui.TaxoraApp).parameters)
 
     def test_launcher_runs_the_same_entry_module(self):
         text = (REPO / "Launch_Taxora.cmd").read_text(encoding="ascii", errors="replace")
