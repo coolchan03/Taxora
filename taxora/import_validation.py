@@ -71,6 +71,7 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
         proposed_inputs = []
 
     used_sources = set()
+    seen_splits = set()
     for item in proposed_inputs:
         if not isinstance(item, dict):
             blockers.append(_blocker("IMPORT", "proposed_inputs",
@@ -89,6 +90,11 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
                 "Proposed value has no source split and therefore no evidence.",
                 "Map the value to original source splits before review."))
         for split in splits:
+            if split in seen_splits:
+                blockers.append(_blocker(form, line,
+                    "Source split " + split + " is mapped to more than one proposed value.",
+                    "Assign each source split to one proposed value or reconcile the source mapping before review."))
+            seen_splits.add(split)
             record = evidence.get(split)
             if not isinstance(record, dict):
                 blockers.append(_blocker(form, line,

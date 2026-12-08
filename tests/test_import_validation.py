@@ -151,6 +151,16 @@ class ImportProposalValidationTests(unittest.TestCase):
         self.assertFalse(report["postable"])
         self.assertTrue(any("proposed input" in m.lower() for m in messages(report)))
 
+    def test_source_split_cannot_back_multiple_proposed_values(self):
+        result = proposal()
+        result["proposed_inputs"] = [
+            {"form": "1120-H", "field": "interest", "source_split_ids": ["split-interest-1"]},
+            {"form": "1120-H", "field": "other", "source_split_ids": ["split-interest-1"]},
+        ]
+        report = validate(result, approval=approval_for(result))
+        self.assertFalse(report["postable"])
+        self.assertTrue(any("more than one" in m.lower() for m in messages(report)))
+
 
 if __name__ == "__main__":
     unittest.main()
