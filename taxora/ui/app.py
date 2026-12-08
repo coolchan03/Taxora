@@ -28,7 +28,7 @@ from ..ui_theme import apply_theme
 from .return_entry_screen import Form709DoneeScreen
 
 _FORMS = ("1120-H", "1040", "1040-NR", "1120", "1120-S", "1065", "706", "709", "990", "990-N", "990-EZ", "1041")
-_APP_CALCULATION_FORMS = frozenset(("1040", "1040-NR", "1041", "706", "709", "990-N", "990-EZ", "1065", "1120", "1120-S"))
+_APP_CALCULATION_FORMS = frozenset(("1040", "1040-NR", "1041", "706", "709", "990-N", "990-EZ", "1065", "1120", "1120-S", "1120-H"))
 _CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),

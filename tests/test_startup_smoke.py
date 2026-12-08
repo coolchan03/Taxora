@@ -47,7 +47,7 @@ class DesktopEntryImportTests(unittest.TestCase):
 
     def test_desktop_coverage_marks_reviewed_calculation_forms(self):
         from taxora.ui.app import _APP_CALCULATION_FORMS
-        self.assertTrue({"1040", "1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S"}
+        self.assertTrue({"1040", "1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S", "1120-H"}
                         .issubset(_APP_CALCULATION_FORMS))
 
     def test_launcher_runs_the_same_entry_module(self):
