@@ -19,7 +19,7 @@ import webbrowser
 
 from ..rules import calculate, package_1120h
 from ..return_entry_screen import verified_sections
-from ..print_preview import PrintLine, PrintModel, render_preview
+from ..print_preview import PrintLine, PrintModel, print_model, render_preview
 from ..storage import ClientStore, VersionConflict
 from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, worksheet_rows
 from ..ui_theme import apply_theme
@@ -370,21 +370,31 @@ class TaxoraApp:
 
     def preview_current(self):
         """Show the current worksheet as a validated draft text preview."""
-        context = self.session.context
-        if context is None:
-            self._show_detail("Preview unavailable", "Open a return before previewing.")
-            return
-        if not _preview_is_current(self._rendered_token, self.session.calculation_token):
-            self._show_detail("Preview unavailable",
-                              "The worksheet changed; wait for recalculation before previewing.")
-            return
         try:
-            model = _preview_model(self._result, context.form)
+            model = self._current_preview_model()
             pages = render_preview(model)
         except (ValueError, TypeError) as exc:
             self._show_detail("Preview unavailable", str(exc))
             return
         self._text_dialog("Draft preview (not an official IRS PDF)", "\n\f\n".join(pages))
+
+    def _current_preview_model(self):
+        context = self.session.context
+        if context is None:
+            raise ValueError("Open a return before previewing.")
+        if not _preview_is_current(self._rendered_token, self.session.calculation_token):
+            raise ValueError("The worksheet changed; wait for recalculation before previewing.")
+        return _preview_model(self._result, context.form)
+
+    def print_current(self):
+        """Write the current validated worksheet preview to workspace scratch."""
+        try:
+            model = self._current_preview_model()
+            target = print_model(model, scratch_dir=self.workspace / "scratch" / "print")
+        except (ValueError, TypeError, OSError) as exc:
+            self._show_detail("Print unavailable", str(exc))
+            return
+        self._show_detail("Draft print created", f"Preview written to:\n{target}")
 
     def _build(self):
         self.root.columnconfigure(0, weight=1)
@@ -405,17 +415,19 @@ class TaxoraApp:
             row=0, column=4, sticky="w", padx=(10, 0))
         ttk.Button(self.toolbar, text="Preview", command=self.preview_current).grid(
             row=0, column=5, sticky="w", padx=(8, 0))
+        ttk.Button(self.toolbar, text="Print", command=self.print_current).grid(
+            row=0, column=6, sticky="w", padx=(6, 0))
         ttk.Label(self.toolbar, text="Theme", style="Muted.TLabel").grid(
-            row=0, column=6, padx=(8, 5))
+            row=0, column=7, padx=(8, 5))
         theme = ttk.Combobox(self.toolbar, textvariable=self.theme_name, width=7,
                              values=("Light", "Dark"), state="readonly")
-        theme.grid(row=0, column=7)
+        theme.grid(row=0, column=8)
         theme.bind("<<ComboboxSelected>>", lambda event: self.set_theme())
         ttk.Label(self.toolbar, text="Accent", style="Muted.TLabel").grid(
-            row=0, column=8, padx=(12, 5))
+            row=0, column=9, padx=(12, 5))
         accent = ttk.Combobox(self.toolbar, textvariable=self.accent_name, width=7,
                               values=("Green", "Blue"), state="readonly")
-        accent.grid(row=0, column=9)
+        accent.grid(row=0, column=10)
         accent.bind("<<ComboboxSelected>>", lambda event: self.set_theme())
         ttk.Separator(self.root).grid(row=1, column=0, sticky="ew")
         self.workspace_panes = ttk.Panedwindow(self.root, orient="horizontal")
