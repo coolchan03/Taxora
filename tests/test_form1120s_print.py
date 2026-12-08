@@ -90,6 +90,12 @@ class K1PrintTests(unittest.TestCase):
         self.assertIn("Other portfolio income (loss)", text)
         self.assertIn("Other income (loss)", text)
 
+    def test_k1_box12_deduction_codes_render_with_printed_captions(self):
+        text = p.render_k1({"12A": "10", "12ZZ": "2"}, shareholder="S", tax_year=2025,
+                           entity_name="X", ein="00-0000000")
+        self.assertIn("Cash contributions (60%)", text)
+        self.assertIn("Other deductions", text)
+
     def test_k1_box15_and_16_code_rows_render_with_printed_captions(self):
         text = p.render_k1({"15A": "10", "16E": "2"}, shareholder="S", tax_year=2025,
                            entity_name="X", ein="00-0000000")

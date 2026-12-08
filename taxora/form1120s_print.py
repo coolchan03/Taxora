@@ -194,6 +194,30 @@ K1_BOX10_CODES = {
     "10ZZ": "Other income (loss)",
 }
 
+K1_BOX12_CODES = {
+    "12A": "Cash contributions (60%)",
+    "12B": "Cash contributions (30%)",
+    "12C": "Noncash contributions (50%)",
+    "12D": "Noncash contributions (30%)",
+    "12E": "Capital gain property to a 50% limit organization (30%)",
+    "12F": "Capital gain property (20%)",
+    "12G": "Contributions (100%)",
+    "12H": "Investment interest expense",
+    "12I": "Deductions—royalty income",
+    "12J": "Section 59(e)(2) expenditures",
+    "12L": "Deductions—portfolio income (other)",
+    "12M": "Preproductive period expenses",
+    "12O": "Reforestation expense deduction",
+    "12W": "Soil and water conservation",
+    "12X": "Film, television, theatrical, and qualified sound recording production expenditures",
+    "12Y": "Expenditures for removal of barriers",
+    "12Z": "Itemized deductions",
+    "12AA": "Contributions to a capital construction fund (CCF)",
+    "12AB": "Penalty on early withdrawal of savings",
+    "12AC": "Interest expense allocated to debt-financed distributions",
+    "12ZZ": "Other deductions",
+}
+
 # Printed 2025 Schedule K-1 checkboxes (captions from f1120ssk--2025.pdf, dot leaders removed).
 # PARTIAL: box 14 prints the checkbox only; the Schedule K-3 it refers to is not built.
 # PARTIAL: boxes 18 and 19 print the checkbox only; the attached statements they refer to are not built.
@@ -275,6 +299,7 @@ def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, 
     if captions is None:
         caps.update(K1_BOX13_CODES)
         caps.update(K1_BOX10_CODES)
+        caps.update(K1_BOX12_CODES)
     else:
         caps = captions
     if not caps:
