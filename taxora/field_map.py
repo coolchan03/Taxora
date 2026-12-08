@@ -22,6 +22,7 @@ class FieldMapError(ValueError):
 F1040_2025_SHA256 = "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982"
 F990EZ_2025_SHA256 = "290b3f9018ae12837b0ffdc32a8cb7beca78917caffdaf313c85d17d4e73a27c"
 F1041_2025_SHA256 = "95540fbd b580102735b89866554bb0b556d37f3e6c8781c677c8398db7908c10".replace(" ", "")
+F1120S_2025_SHA256 = "c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d"
 
 F1041_2025_LINE_FIELDS = {
     **{str(line): f"topmostSubform[0].Page1[0].f1_{field}[0]"
@@ -36,6 +37,20 @@ F1041_2025_LINE_FIELDS = {
     "2b-beneficiaries": "topmostSubform[0].Page1[0].LinesA-B[0].f1_18[0]",
     "2b-estate-or-trust": "topmostSubform[0].Page1[0].LinesA-B[0].f1_19[0]",
     "30a": "topmostSubform[0].Page1[0].f1_50[0]",
+}
+
+F1120S_2025_LINE_FIELDS = {
+    line: f"topmostSubform[0].Page1[0].f1_{field}[0]"
+    for line, field in (
+        ("1a", 17), ("1b", 18), ("1c", 19), ("2", 20), ("3", 21),
+        ("4", 22), ("5", 23), ("6", 24), ("7", 25), ("8", 26),
+        ("9", 27), ("10", 28), ("11", 29), ("12", 30), ("13", 31),
+        ("14", 32), ("15", 33), ("16", 34), ("17", 35), ("18", 36),
+        ("19", 37), ("20", 38), ("21", 39), ("22", 40), ("23a", 41),
+        ("23b", 42), ("23c", 43), ("24a", 44), ("24b", 45), ("24c", 46),
+        ("24d", 47), ("24z", 48), ("25", 49), ("26", 50), ("27", 51),
+        ("28a", 52), ("28b", 53),
+    )
 }
 
 F990EZ_2025_LINE_FIELDS = {
@@ -341,6 +356,14 @@ FORM_SOURCES = {
         "verified": True,
         "fields": tuple(F1041_2025_LINE_FIELDS.values()),
         "line_fields": F1041_2025_LINE_FIELDS,
+    },
+    ("1120-S", 2025): {
+        "form": "Form 1120-S (2025) U.S. Income Tax Return for an S Corporation",
+        "source_file": "https://www.irs.gov/pub/irs-pdf/f1120s.pdf",
+        "sha256": F1120S_2025_SHA256,
+        "verified": True,
+        "fields": tuple(F1120S_2025_LINE_FIELDS.values()),
+        "line_fields": F1120S_2025_LINE_FIELDS,
     },
 }
 

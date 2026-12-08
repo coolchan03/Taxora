@@ -110,7 +110,7 @@ Updated by the loop after each verified change.
 
 ## 15. Printing and packages
 - 15.1 PARTIAL  Government, client and preparer copy selection is implemented in taxora/copies.py; taxora/package_assembly.py now adds validated form/year identity, fileable-state checks, diagnostic blocking, and CLI exposure through --assemble-package. The main app can assemble the current worksheet and diagnostics into a non-fileable draft package envelope, and the shared draft-print review path can attach reviewed Form 5329, Form 8949, Form 706, Form 709, and Form 990-EZ summaries. Full official PDF package assembly remains TODO.
-- 15.2 PARTIAL  Verified official AcroForm inventory and line mappings exist for 2025 Forms 1040 and 1041 in taxora/field_map.py and are validated without invented IDs; the 1041 page-1 mappings are pinned to the IRS PDF SHA-256. Official field inventories/mappings for the remaining forms and complete package wiring remain TODO.
+- 15.2 PARTIAL  Verified official AcroForm inventory and line mappings exist for 2025 Forms 1040, 1041, and 1120-S in taxora/field_map.py and are validated without invented IDs; the 1041 and 1120-S page-1 mappings are pinned to IRS PDF SHA-256 values. Official field inventories/mappings for the remaining forms and complete package wiring remain TODO.
 - 15.3 PARTIAL  Fileable government attachments now require unique nonnegative reviewed sequence numbers in taxora/package_assembly.py; authoritative per-form IRS attachment catalogs and complete assembly-order mappings remain TODO.
 
 ## 16. Release
