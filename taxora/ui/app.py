@@ -255,14 +255,14 @@ def _calculation_record(year, form, data):
                 from ..schedule_c import review_record
                 output["reviewed_schedule_c"] = review_record(reviewed_schedule_c)
                 output["diagnostics"].append({"code": "SCHEDULE_C_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Schedule C profit or loss is recorded; Form 1040 business-income wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Positive reviewed Schedule C profit can be routed to Form 1040 line 8 when its Schedule 1 total reconciles; loss limitations, self-employment tax, official printing, package assembly, and filing remain separate.",
                                                "fields": []})
             reviewed_schedule_e = data.get("reviews", {}).get("schedule_e")
             if reviewed_schedule_e is not None:
                 from ..schedule_e import review_record
                 output["reviewed_schedule_e"] = review_record(reviewed_schedule_e)
                 output["diagnostics"].append({"code": "SCHEDULE_E_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Schedule E results are recorded; Form 1040 rental/partnership-income wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Positive reviewed Schedule E income can be routed to Form 1040 line 8 when its Schedule 1 total reconciles; loss limitations, official printing, package assembly, and filing remain separate.",
                                                "fields": []})
             reviewed_schedule_se = data.get("reviews", {}).get("schedule_se")
             if reviewed_schedule_se is not None:
@@ -512,6 +512,11 @@ def _calculation_record(year, form, data):
                         income_for_wiring=reviewed_tax_workpaper["income"]
                 except (KeyError,TypeError,ValueError) as exc:
                     raise ValueError("Reviewed Schedule A and deduction workpapers do not reconcile: "+str(exc)) from exc
+            schedule1_income_bridge=None
+            if "reviewed_schedule_c" in output or "reviewed_schedule_e" in output:
+                from ..form1040_schedule1_wiring import bind_schedule_c_e
+                schedule1_income_bridge=bind_schedule_c_e(line_inputs,
+                    output.get("reviewed_schedule_c"),output.get("reviewed_schedule_e"),income_for_wiring)
             if ("reviewed_form8960" in output or "reviewed_form5329" in output
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
                     or "reviewed_social_security" in output or "reviewed_form8949" in output
@@ -523,6 +528,7 @@ def _calculation_record(year, form, data):
                         and reviewed_tax_workpaper.get("schema") in tax_chain_schemas)
                     or (isinstance(reviewed_tax_workpaper,dict)
                         and reviewed_tax_workpaper.get("schema") in deduction_schemas)
+                    or schedule1_income_bridge is not None
                     or schedule_record):
                 from ..form1040_niit_wiring import bind_form1040_niit
                 wiring=bind_form1040_niit(line_inputs, output.get("reviewed_form8960"), schedule_record,
@@ -531,7 +537,7 @@ def _calculation_record(year, form, data):
                     output.get("reviewed_form8949"), deductions_for_wiring,
                     income_for_wiring, output.get("reviewed_payroll"),
                     regular_for_wiring, output.get("reviewed_form8863"),
-                    settlement_for_wiring, output.get("reviewed_schedule_b"))
+                    settlement_for_wiring, output.get("reviewed_schedule_b"),schedule1_income_bridge)
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]
@@ -553,6 +559,10 @@ def _calculation_record(year, form, data):
                     output["diagnostics"].append({"code":"SCHEDULE_B_WIRED","severity":"info",
                         "message":"Reviewed Schedule B taxable interest and ordinary dividends were applied to Form 1040 lines 2b and 3b.",
                         "fields":["2b","3b"]})
+                if schedule1_income_bridge is not None:
+                    output["diagnostics"].append({"code":"SCHEDULE1_INCOME_WIRED","severity":"info",
+                        "message":"Reviewed positive Schedule C/E totals were reconciled to Schedule 1 line 10 and applied to Form 1040 line 8.",
+                        "fields":["8","9","11a"]})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

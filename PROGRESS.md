@@ -458,3 +458,7 @@ Connected the digest-bound `income-regular-tax` and `income-tax-settlement` work
 ## Schedule B desktop income wiring (backend)
 
 Reviewed Schedule B taxable interest and ordinary dividends now populate Form 1040 lines 2b/3b through the desktop adapter, preserve the Schedule B result in the reviewed schedule output, and reconcile to any digest-bound income workpaper. Qualified dividends on line 3a cannot exceed ordinary dividends. Focused checks pass; full canonical suite: 2,628 passed, 5 skipped.
+
+## Schedule C/E positive income routing (backend)
+
+Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Schedule E line 41 totals must reconcile to the complete Schedule 1 line 10/Form 1040 line 8 amount and then update the desktop return. Loss cases are refused until Form 461 and passive/at-risk limitations are integrated; other Schedule 1 income and Schedule C self-employment tax remain separate. Focused bridge/desktop checks pass; full canonical suite: 2,633 passed, 5 skipped.

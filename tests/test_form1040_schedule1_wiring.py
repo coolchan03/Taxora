@@ -1,0 +1,34 @@
+import unittest
+
+from taxora.form1040_schedule1_wiring import bind_schedule_c_e
+from taxora.diagnostics import DiagnosticError
+
+
+class Schedule1IncomeBridgeTests(unittest.TestCase):
+    def test_positive_schedule_c_and_e_total(self):
+        result=bind_schedule_c_e({"8":"0.00"},{"line31":"1000.00"},
+            {"total":{"line41":"500.00"}})
+        self.assertEqual(result["line8"],"1500.00")
+        self.assertEqual(result["source_line_candidates"],{
+            "schedule_c_line31":"1000.00","schedule_e_line41":"500.00"})
+        self.assertEqual(result["source"]["sha256"],
+            "8dafec719f6a4716c259a2bdaca546d9bb9e262d1eabef885fe116a7327458fa")
+        self.assertFalse(result["can_file"])
+
+    def test_income_workpaper_must_include_exact_schedule_c_and_e_total(self):
+        with self.assertRaises(DiagnosticError):
+            bind_schedule_c_e({"8":"1500.00"},{"line31":"1000.00"},
+                {"total":{"line41":"500.00"}},
+                {"1040_line_candidates":{"8":"1600.00"}})
+
+    def test_losses_require_limitations_before_posting(self):
+        with self.assertRaises(DiagnosticError):
+            bind_schedule_c_e({"8":"0.00"},{"line31":"-100.00"})
+
+    def test_other_direct_line8_amount_must_be_explicitly_composed(self):
+        with self.assertRaises(DiagnosticError):
+            bind_schedule_c_e({"8":"2000.00"},{"line31":"1000.00"})
+
+
+if __name__=="__main__":
+    unittest.main()

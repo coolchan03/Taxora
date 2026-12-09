@@ -139,6 +139,22 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(result["lines"]["9"],"130.00")
         self.assertIn("SCHEDULE_B_WIRED",{item["code"] for item in result["diagnostics"]})
 
+    def test_reviewed_schedule_c_and_e_route_positive_total_to_form1040_line8(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        specs,_=_input_specs_for_context("1040",2025,())
+        schedule_c={"gross_receipts":"1000.00","returns":"0.00","other_income":"0.00",
+            "cogs":"0.00","expenses":{},"line27a":"0.00","other_expenses":[],
+            "home_office":"0.00","vehicle":None,"form8829":False,"part3":None}
+        schedule_e={"part1":[{"name":"Rental","rents":"500.00","royalties":"0.00",
+            "expenses":{},"line22":None}],"partnerships":[],"estates_trusts":[],"farm_4835_line32":"0.00"}
+        result=_calculation_record(2025,"1040",{"inputs":{
+            spec.name:"0.00" for spec in specs},"reviews":{"schedule_c":schedule_c,"schedule_e":schedule_e}})
+        self.assertEqual(result["reviewed_schedule_c"]["line31"],"1000.00")
+        self.assertEqual(result["reviewed_schedule_e"]["total"]["line41"],"500.00")
+        self.assertEqual(result["lines"]["8"],"1500.00")
+        self.assertEqual(result["lines"]["9"],"1500.00")
+        self.assertIn("SCHEDULE1_INCOME_WIRED",{item["code"] for item in result["diagnostics"]})
+
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
                                    _next_field_name,

@@ -13,7 +13,7 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None,education_result=None,settlement_result=None,schedule_b_result=None):
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None,education_result=None,settlement_result=None,schedule_b_result=None,schedule1_income_result=None):
     """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
@@ -38,6 +38,22 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
                 _refused(key,f"Form 1040 line {key} differs from the reviewed income workpaper.",
                     f"Reconcile Form 1040 line {key} to the reviewed income workpaper.")
         lines=dict(lines);lines.update({key:f"{amounts[key]:.2f}" for key in income_line_keys})
+    if schedule1_income_result is not None:
+        if (type(schedule1_income_result) is not dict
+                or schedule1_income_result.get("schema")!="taxora/schedule1-income-bridge/1"
+                or schedule1_income_result.get("tax_year")!=2025):
+            _refused("8 / Schedule 1","Reviewed Schedule C/E bridge is malformed or unsupported.",
+                "Recompute the supported 2025 Schedule C/E income bridge.")
+        try:
+            income8=money(schedule1_income_result["line8"])
+            stated8=money(lines.get("8","0.00"))
+        except (KeyError,TypeError,ValueError):
+            _refused("8 / Schedule 1","Reviewed Schedule C/E bridge is missing a valid line 8 total.",
+                "Recompute Schedule 1 line 10 from reviewed Schedule C and Schedule E results.")
+        if stated8 not in (money("0"),income8):
+            _refused("8 / Schedule 1","Form 1040 line 8 differs from the reviewed Schedule C/E total.",
+                "Reconcile all Schedule 1 additional-income sources before posting Form 1040 line 8.")
+        lines=dict(lines);lines["8"]=f"{income8:.2f}"
     if schedule_b_result is not None:
         if type(schedule_b_result) is not dict or type(schedule_b_result.get("part3_required")) is not bool:
             _refused("Schedule B","Reviewed Schedule B result is malformed.","Recompute the reviewed Schedule B workpaper.")
@@ -168,7 +184,7 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             and form6251_result is None and form2441_result is None and social_security_result is None
             and form8949_result is None and deductions_result is None and income_result is None
             and employment_tax_result is None and regular_result is None and education_result is None
-            and settlement_result is None and schedule_b_result is None):
+            and settlement_result is None and schedule_b_result is None and schedule1_income_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
     if income_result is not None:
@@ -188,6 +204,7 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if deductions_result is not None:base.update({"12e":lines["12e"],"13b":lines["13b"]})
     schedules={}
     if schedule_b_result is not None:schedules["schedule_b"]=schedule_b_result
+    if schedule1_income_result is not None:schedules["schedule1_income"]=schedule1_income_result
     schedule2_input=None
     schedule3_input=None
     has_schedule2=False
@@ -396,7 +413,8 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             _refused("17","Form 1040 line 17 differs from Schedule 2 line 3.","Reconcile Form 1040 line 17 to the reviewed Schedule 2 line 3 total.")
     else:
         total=schedule2_line3=None
-    if total is None and schedule3_total is None and settlement_result is None and schedule_b_result is None:
+    if (total is None and schedule3_total is None and settlement_result is None
+            and schedule_b_result is None and schedule1_income_result is None):
         return {"form1040":base,"schedules":schedules or None}
     final_lines=dict(lines)
     if schedule2_line3 is not None:final_lines["17"]=f"{schedule2_line3:.2f}"
@@ -450,6 +468,7 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if total is not None:calculated["23"]=f"{total:.2f}"
     if schedule_b_result is not None:
         calculated["2b"]=f"{interest:.2f}";calculated["3b"]=f"{dividends:.2f}"
+    if schedule1_income_result is not None:calculated["8"]=f"{income8:.2f}"
     if settlement_candidates is not None:
         try:
             for key in ("18","21","22","24","32","33","34"):
