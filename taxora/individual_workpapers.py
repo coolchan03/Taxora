@@ -98,3 +98,18 @@ def run(request):
     if any(out.get(k) is not False for k in ("can_finalize","can_file","can_efile")):
         _refused("workpaper status", "Unexpected workpaper admission status", "Recompute the workpaper and verify all finalization gates are false.")
     return out
+
+def review_record(record):
+    """Validate and run a digest-bound individual workpaper request."""
+    if not isinstance(record, dict) or set(record) != {"request", "source_digest"}:
+        _refused("review record", "Individual workpaper review requires request and source_digest fields.",
+                 "Provide exactly the reviewed workpaper request and its source digest.")
+    request, expected = record["request"], record["source_digest"]
+    if not isinstance(request, dict) or not isinstance(expected, str):
+        _refused("review record", "Individual workpaper review record has invalid field types.",
+                 "Provide a request object and a text source digest.")
+    from .individual_payroll import digest
+    if digest(request) != expected:
+        _refused("review record", "Individual workpaper request digest mismatch.",
+                 "Refresh the reviewed workpaper request digest before continuing.")
+    return run(request)

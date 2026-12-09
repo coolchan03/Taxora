@@ -1,7 +1,7 @@
 import unittest,io,json
 from contextlib import redirect_stdout,redirect_stderr
 from unittest.mock import patch
-from taxora.individual_workpapers import run,SCHEMA
+from taxora.individual_workpapers import run,review_record,SCHEMA
 from taxora.individual_payroll import digest,WorkpaperError
 from taxora import __main__ as cli
 from test_individual_deductions import req
@@ -11,6 +11,14 @@ def envelope(name,records,trusted=None):
     return {"schema":SCHEMA,"tax_year":2025,"workpaper":name,"records":records,
             "trusted":trusted if trusted is not None else {k:digest(v) for k,v in records.items()}}
 class DispatchTests(unittest.TestCase):
+    def test_review_record(self):
+        request=envelope("deductions",{"deductions":req()})
+        result=review_record({"request":request,"source_digest":digest(request)})
+        self.assertFalse(result["can_file"])
+    def test_review_record_rejects_stale_digest(self):
+        request=envelope("deductions",{"deductions":req()})
+        with self.assertRaises(WorkpaperError):
+            review_record({"request":request,"source_digest":"bad"})
     def test_deductions(self):
         out=run(envelope("deductions",{"deductions":req()}))
         self.assertEqual(out["return_line_candidates"]["1040.12e"],"15750.00")
