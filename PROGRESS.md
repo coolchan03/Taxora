@@ -534,6 +534,12 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added the reviewed input to the shared Form 706 entry adapter and returned Part II line values from the desktop reviewed-record bridge. Draft text output now includes Part II lines when tax review is present.
 - The Line 7 history worksheet itself remains reviewer-supplied; this feature does not claim historic Forms 709/Schedule B calculation. Focused verification: 57 Form 706, CLI, print, draft, and entry-adapter tests passed.
 
+## Coding update (2026-12-09, Form 4562 Part V listed-property depreciation)
+- Form 4562 Part V now computes column (h) using the existing 2025 MACRS GDS half-year tables and five-year ADS straight-line treatment where the IRS rule permits it for listed property.
+- Reviewer-supplied bonus and Section 179 amounts reduce business-use basis and route to lines 25 and 29. The computation checks business-use and qualified-business-use percentages separately, requires reviewed half-year-convention and no-recapture determinations, refuses passenger-automobile limitation cases, and includes verified Form 4562/instructions evidence.
+- Added a verified 2025 Publication 946 source-registry pin and included it in the MACRS/Part V result evidence.
+- Legacy reviewer-supplied Part V totals remain accepted for compatibility. Computed allowance eligibility/amounts, auto limits, other ADS classes, recapture calculation, Section C and Part VI remain incomplete. Focused verification: 105 tests passed, 200 subtests.
+
 ## Coding update (2026-12-09, bounded Form 709 gift-tax computation)
 
 - Extended the verified 2025 Form 709 annual-exclusion workpaper with Part II lines 1-20a for taxable gifts, using the shared Form 706 unified rate schedule and the $13,990,000 basic exclusion.

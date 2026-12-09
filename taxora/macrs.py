@@ -18,6 +18,11 @@ absorbs rounding so cumulative depreciation equals basis exactly.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.diagnostics import DiagnosticError, make
+from taxora.source_registry import require_verified
+
+_PUB_946_SOURCE = require_verified("p946", 2025)
+SOURCE_EVIDENCE = {"publication_946": {"url": _PUB_946_SOURCE.url,
+                                      "sha256": _PUB_946_SOURCE.sha256}}
 
 VERSION = "2025.US.4562.macrs-gds.2"
 SOURCE = "IRS Publication 946, Tables A-1 to A-5 (General Depreciation System)"

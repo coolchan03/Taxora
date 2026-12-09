@@ -233,6 +233,23 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["part_v_totals"]["line28"], "1000.00")
 
+    def test_form4562_action_calculates_listed_property_depreciation(self):
+        payload = {"rows": [{"business_use_pct":"80", "qualified_business_use_pct":"80",
+            "cost_basis":"10000.00", "section_179":"0.00", "bonus":"0.00",
+            "recovery_years":5, "convention":"half_year", "recovery_year":1,
+            "property_kind":"other", "passenger_automobile":False,
+            "no_recapture_required":True, "placed_in_service_date":"2025-03-01",
+            "half_year_convention_confirmed":True}]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form4562", "synthetic-listed-property.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())["part_v_totals"]
+        self.assertEqual(result["line26_h"], "1600.00")
+        self.assertIn("publication_946", result["source_evidence"])
+
     def test_form4562_depreciation_action_prints_reviewed_asset_result(self):
         from taxora.form4562_depreciation import SCHEMA, SCOPE
         payload = {"schema": SCHEMA, "tax_year": 2025, "client_id": "CLIENT-SYN-001",
