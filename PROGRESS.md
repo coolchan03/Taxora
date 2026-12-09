@@ -66,6 +66,13 @@ No complete production return, professional-data encryption, OCR pipeline, AI/MC
 
 ## Continuation: verified calculation and import additions
 
+### Schedule 1 / Schedule SE integration continuation
+
+- Positive reviewed Schedule C/E activity totals now route to Form 1040 line 8 only when the full reviewed line 8 total reconciles. Loss and additional-income categories remain explicitly unsupported.
+- The desktop Form 1040 bridge checks that all Schedule 1 adjustment candidates sum to line 10. Reviewed Schedule SE lines 12 and 13 now reconcile to the digest-bound employment-tax tax and Schedule 1 line 15 before Schedule 2 posting; the half-tax deduction is not accepted without a reviewed income workpaper so AGI is recomputed consistently.
+- This does not yet tie each Schedule C activity to the payroll activity inventory or cover all Schedule 1 income/adjustment lines; Schedule SE remains review-only and filing is unavailable.
+- Verification: full regression `python -B -m unittest discover -s tests -q` — 2,634 passed, 5 skipped after Schedule 1 adjustment reconciliation; focused `test_form1040_niit_wiring.py` (42) and `test_startup_smoke.py` (16) passed after Schedule SE wiring. Final full regression passed: 2,636 tests, 5 skipped.
+
 The user directed additive development to continue on D: and explicitly declined stopping any running work. No further termination, suspension, repair, dismount, or cleanup is part of this continuation.
 
 ### Verified root result

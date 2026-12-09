@@ -13,7 +13,7 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None,education_result=None,settlement_result=None,schedule_b_result=None,schedule1_income_result=None):
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None,education_result=None,settlement_result=None,schedule_b_result=None,schedule1_income_result=None,schedule_se_result=None):
     """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
@@ -193,7 +193,8 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             and form6251_result is None and form2441_result is None and social_security_result is None
             and form8949_result is None and deductions_result is None and income_result is None
             and employment_tax_result is None and regular_result is None and education_result is None
-            and settlement_result is None and schedule_b_result is None and schedule1_income_result is None):
+            and settlement_result is None and schedule_b_result is None and schedule1_income_result is None
+            and schedule_se_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
     if income_result is not None:
@@ -349,6 +350,33 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
                     _refused(key,"Standalone and income-workpaper employment-tax amounts differ.",
                         "Use matching reviewed payroll and income workpapers before return posting.")
         payroll_candidates=standalone
+    if schedule_se_result is not None:
+        if type(schedule_se_result) is not dict or type(schedule_se_result.get("lines")) is not dict:
+            _refused("Schedule SE","Reviewed Schedule SE result is malformed.","Recompute Schedule SE Part I.")
+        try:
+            se_tax=money(schedule_se_result["lines"]["12"])
+            se_deduction=money(schedule_se_result["lines"]["13"])
+        except (KeyError,TypeError,ValueError):
+            _refused("Schedule SE","Reviewed Schedule SE result is missing line 12 or 13.","Recompute Schedule SE Part I with its self-employment tax and deduction.")
+        if payroll_candidates is not None and money(payroll_candidates["schedule2.4"])!=se_tax:
+            _refused("Schedule 2 line 4","Reviewed Schedule SE tax differs from the digest-bound employment-tax workpaper.",
+                "Reconcile Schedule SE line 12 to the payroll workpaper before posting.")
+        payroll_candidates=dict(payroll_candidates or {"schedule2.4":f"{se_tax:.2f}",
+            "schedule2.11":"0.00","schedule3.11":"0.00"})
+        if money(payroll_candidates["schedule2.4"])!=se_tax:
+            _refused("Schedule 2 line 4","Reviewed Schedule SE tax conflicts with another reviewed tax result.",
+                "Use one reconciled Schedule SE tax amount for Schedule 2 line 4.")
+        if income_result is not None:
+            try:adjustment15=money(income_result["schedule1_adjustment_candidates"]["15"])
+            except (KeyError,TypeError,ValueError):
+                _refused("Schedule 1 line 15","Reviewed income workpaper is missing line 15 self-employment-tax deduction.",
+                    "Recompute the income workpaper with the reviewed Schedule SE deduction.")
+            if adjustment15!=se_deduction:
+                _refused("Schedule 1 line 15","Schedule SE line 13 differs from the income-workpaper adjustment.",
+                    "Reconcile the half self-employment tax deduction to Schedule 1 line 15.")
+        else:
+            _refused("Schedule 1 line 15","Schedule SE deduction needs a reviewed income workpaper to recompute AGI.",
+                "Provide a digest-bound income workpaper containing Schedule 1 line 15 before posting Schedule SE.")
     if payroll_candidates is not None:
         try:
             payroll_s2={"4":money(payroll_candidates["schedule2.4"]),

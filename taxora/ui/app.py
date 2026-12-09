@@ -269,7 +269,7 @@ def _calculation_record(year, form, data):
                 from ..schedule_se import review_record
                 output["reviewed_schedule_se"] = review_record(reviewed_schedule_se)
                 output["diagnostics"].append({"code": "SCHEDULE_SE_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Schedule SE results are recorded; Form 1040 self-employment tax and deduction wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed Schedule SE tax is reconciled to employment-tax records and Schedule 2; its half-tax deduction must also match reviewed income before Form 1040 AGI recalculates. Official printing, package assembly, and filing remain unavailable.",
                                                "fields": []})
             reviewed_income = data.get("reviews", {}).get("individual_income")
             if reviewed_income is not None:
@@ -513,6 +513,7 @@ def _calculation_record(year, form, data):
                 except (KeyError,TypeError,ValueError) as exc:
                     raise ValueError("Reviewed Schedule A and deduction workpapers do not reconcile: "+str(exc)) from exc
             schedule1_income_bridge=None
+            schedule_se_for_wiring=output.get("reviewed_schedule_se") if income_for_wiring is not None else None
             if "reviewed_schedule_c" in output or "reviewed_schedule_e" in output:
                 from ..form1040_schedule1_wiring import bind_schedule_c_e
                 schedule1_income_bridge=bind_schedule_c_e(line_inputs,
@@ -537,7 +538,8 @@ def _calculation_record(year, form, data):
                     output.get("reviewed_form8949"), deductions_for_wiring,
                     income_for_wiring, output.get("reviewed_payroll"),
                     regular_for_wiring, output.get("reviewed_form8863"),
-                    settlement_for_wiring, output.get("reviewed_schedule_b"),schedule1_income_bridge)
+                    settlement_for_wiring, output.get("reviewed_schedule_b"),schedule1_income_bridge,
+                    schedule_se_for_wiring)
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]
