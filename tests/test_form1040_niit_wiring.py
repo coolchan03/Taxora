@@ -17,6 +17,32 @@ def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00",
 
 
 class Form1040NIITWiringTests(unittest.TestCase):
+    def test_reviewed_regular_tax_routes_deductions_and_tax(self):
+        regular={"schema":"taxora/regular-tax-workpaper/1","tax_year":2025,"input_digests":{"tax":"abc"},
+            "1040_line_candidates":{"11a":"50000.00","12e":"15750.00","13a":"100.00",
+                "13b":"20.00","14":"15870.00","15":"34130.00","16":"4000.00"}}
+        result=bind_form1040_niit(form1040_lines(agi="50000.00"),regular_result=regular)
+        self.assertEqual(result["form1040"]["12e"],"15750.00")
+        self.assertEqual(result["form1040"]["13a"],"100.00")
+        self.assertEqual(result["form1040"]["13b"],"20.00")
+        self.assertEqual(result["form1040"]["14"],"15870.00")
+        self.assertEqual(result["form1040"]["15"],"34130.00")
+        self.assertEqual(result["form1040"]["16"],"4000.00")
+
+    def test_regular_tax_workpaper_requires_agi_reconciliation(self):
+        regular={"schema":"taxora/regular-tax-workpaper/1","tax_year":2025,"input_digests":{"tax":"abc"},
+            "1040_line_candidates":{"11a":"51000.00","12e":"15750.00","13a":"0.00",
+                "13b":"0.00","14":"15750.00","15":"35250.00","16":"4000.00"}}
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="50000.00"),regular_result=regular)
+
+    def test_regular_tax_workpaper_line14_and_15_must_recompute(self):
+        regular={"schema":"taxora/regular-tax-workpaper/1","tax_year":2025,"input_digests":{"tax":"abc"},
+            "1040_line_candidates":{"11a":"50000.00","12e":"15750.00","13a":"100.00",
+                "13b":"20.00","14":"16000.00","15":"34000.00","16":"4000.00"}}
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="50000.00"),regular_result=regular)
+
     def test_reviewed_income_candidates_populate_form1040_income_lines(self):
         candidates={"1z":"100000.00","2b":"1000.00","3b":"500.00","4b":"0.00",
             "5b":"0.00","6b":"1000.00","7a":"0.00","8":"-500.00","10":"2000.00",

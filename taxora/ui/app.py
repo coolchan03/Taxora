@@ -364,7 +364,7 @@ def _calculation_record(year, form, data):
                 from ..individual_regular_tax import review_record
                 output["reviewed_regular_tax"] = review_record(reviewed_regular_tax)
                 output["diagnostics"].append({"code": "REGULAR_TAX_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed regular tax and QBI results are recorded; Form 1040 tax posting, special taxes, credits, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed regular tax and QBI results are reconciled and applied to Form 1040 lines 12e-16; special taxes, credits, official printing, package assembly, and filing remain unavailable.",
                                                "fields": []})
             reviewed_settlement = data.get("reviews", {}).get("settlement")
             if reviewed_settlement is not None:
@@ -456,13 +456,14 @@ def _calculation_record(year, form, data):
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
                     or "reviewed_social_security" in output or "reviewed_form8949" in output
                     or "reviewed_individual_deductions" in output or "reviewed_individual_income" in output
-                    or "reviewed_payroll" in output or schedule_record):
+                    or "reviewed_payroll" in output or "reviewed_regular_tax" in output or schedule_record):
                 from ..form1040_niit_wiring import bind_form1040_niit
                 wiring=bind_form1040_niit(line_inputs, output.get("reviewed_form8960"), schedule_record,
                     output.get("reviewed_form5329"), output.get("reviewed_form6251"),
                     output.get("reviewed_form2441"), output.get("reviewed_social_security"),
                     output.get("reviewed_form8949"), output.get("reviewed_individual_deductions"),
-                    output.get("reviewed_individual_income"), output.get("reviewed_payroll"))
+                    output.get("reviewed_individual_income"), output.get("reviewed_payroll"),
+                    output.get("reviewed_regular_tax"))
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]

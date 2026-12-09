@@ -13,7 +13,7 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None):
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None):
     """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
@@ -85,10 +85,32 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             _refused("6b","Form 1040 line 6b differs from the reviewed taxable Social Security amount.",
                 "Reconcile Form 1040 line 6b to the reviewed Publication 915 worksheet.")
         lines=dict(lines);lines["6b"]=f"{taxable_benefits:.2f}"
+    regular_keys=("12e","13a","13b","16")
+    if regular_result is not None:
+        if (type(regular_result) is not dict or regular_result.get("schema")!="taxora/regular-tax-workpaper/1"
+                or regular_result.get("tax_year")!=2025 or type(regular_result.get("input_digests")) is not dict
+                or not regular_result["input_digests"]):
+            _refused("regular tax","Reviewed regular-tax result is not a digest-bound 2025 workpaper.",
+                "Recompute the reviewed 2025 regular-tax workpaper with its source digests.")
+        try:
+            regular_lines=regular_result["1040_line_candidates"]
+            regular_amounts={key:money(regular_lines[key]) for key in ("11a",*regular_keys,"14","15")}
+            direct={key:money(lines.get(key,"0.00")) for key in regular_keys}
+        except (KeyError,TypeError,ValueError):
+            _refused("regular tax","Reviewed regular-tax result is missing Form 1040 lines.",
+                "Recompute the workpaper with AGI, deductions, taxable income, and line 16 tax.")
+        if regular_amounts["11a"]!=money(chain(lines)["11a"]):
+            _refused("11a","Regular-tax workpaper AGI differs from Form 1040 line 11a.",
+                "Reconcile the income workpapers before applying regular tax.")
+        for key in regular_keys:
+            if direct[key]!=0 and direct[key]!=regular_amounts[key]:
+                _refused(key,f"Form 1040 line {key} differs from the regular-tax workpaper.",
+                    f"Reconcile Form 1040 line {key} to the reviewed regular-tax workpaper.")
+        lines=dict(lines);lines.update({key:f"{regular_amounts[key]:.2f}" for key in regular_keys})
     if (niit_result is None and schedule_record is None and form5329_result is None
             and form6251_result is None and form2441_result is None and social_security_result is None
             and form8949_result is None and deductions_result is None and income_result is None
-            and employment_tax_result is None):
+            and employment_tax_result is None and regular_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
     if income_result is not None:
@@ -97,6 +119,12 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             if key in income_result["1040_line_candidates"] and money(base[key])!=money(income_result["1040_line_candidates"][key]):
                 _refused(key,f"Form 1040 line {key} differs from the reviewed income workpaper.",
                     "Reconcile the income source lines and adjustments before using this workpaper.")
+    if regular_result is not None:
+        for key in regular_keys:base[key]=lines[key]
+        for key in ("14","15"):
+            if money(base[key])!=regular_amounts[key]:
+                _refused(key,f"Form 1040 line {key} differs from the regular-tax workpaper.",
+                    "Reconcile the deduction and QBI amounts before applying the regular-tax result.")
     if social_security_result is not None:base["6b"]=lines["6b"]
     if form8949_result is not None:base["7a"]=lines["7a"]
     if deductions_result is not None:base.update({"12e":lines["12e"],"13b":lines["13b"]})
@@ -300,6 +328,8 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     calculated=chain(final_lines)
     if income_result is not None:
         for key in income_line_keys:calculated[key]=lines[key]
+    if regular_result is not None:
+        for key in regular_keys:calculated[key]=lines[key]
     if social_security_result is not None:calculated["6b"]=lines["6b"]
     if form8949_result is not None:calculated["7a"]=lines["7a"]
     if deductions_result is not None:calculated.update({"12e":lines["12e"],"13b":lines["13b"]})
