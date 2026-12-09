@@ -388,6 +388,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "BONUS_DEPRECIATION_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 4562 bonus-depreciation results are recorded; full asset classification, posting, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_179 = data.get("reviews", {}).get("section179")
+            if reviewed_179 is not None:
+                from ..section179 import review_record
+                output["reviewed_section179"] = review_record(reviewed_179)
+                output["diagnostics"].append({"code": "SECTION179_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Section 179 limits are recorded; asset eligibility, deduction posting, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

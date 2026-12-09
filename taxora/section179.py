@@ -54,3 +54,12 @@ def suv_cap(tax_year: int, elected) -> Decimal:
         _refused("3", "Elected amount cannot be negative.",
                  "Enter a nonnegative Section 179 election amount.")
     return min(amount, SUV_LIMIT)
+
+def review_record(record):
+    """Validate and calculate a reviewed 2025 Section 179 record."""
+    if not isinstance(record, dict) or set(record) != {"tax_year", "placed_in_service_cost", "suv_elected"}:
+        raise Section179Error(make("blocker", "Form 4562", "Part I",
+            "Section 179 review requires tax_year, placed_in_service_cost and suv_elected fields.",
+            "Provide exactly the reviewed Section 179 inputs."))
+    return {"limit": str(limit(record["tax_year"], record["placed_in_service_cost"])),
+            "suv_cap": str(suv_cap(record["tax_year"], record["suv_elected"]))}

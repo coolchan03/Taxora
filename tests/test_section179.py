@@ -2,11 +2,18 @@
 import unittest
 from decimal import Decimal
 
-from taxora.section179 import MAXIMUM, PHASE_OUT_THRESHOLD, SOURCE, SUV_LIMIT, limit, suv_cap
+from taxora.section179 import MAXIMUM, PHASE_OUT_THRESHOLD, SOURCE, SUV_LIMIT, limit, review_record, suv_cap
 from taxora.diagnostics import DiagnosticError
 
 
 class LimitTests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"tax_year":2025,"placed_in_service_cost":"100000.00","suv_elected":"40000.00"})
+        self.assertEqual(result["limit"],"2500000.00")
+        self.assertEqual(result["suv_cap"],"31300.00")
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(ValueError):
+            review_record({"tax_year":2025,"placed_in_service_cost":"1","suv_elected":"1","extra":True})
     def test_maximum_applies_at_or_below_the_threshold(self):
         self.assertEqual(limit(2025, "0.00"), MAXIMUM)
         self.assertEqual(limit(2025, "4000000.00"), Decimal("2500000.00"))
