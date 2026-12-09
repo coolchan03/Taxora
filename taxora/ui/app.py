@@ -157,6 +157,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "SCHEDULE_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Schedule 2 and Schedule 3 totals are recorded; supplemental schedule printing, official package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_2441 = data.get("reviews", {}).get("form2441")
+            if reviewed_2441 is not None:
+                from ..form2441 import review_record
+                output["reviewed_form2441"] = review_record(reviewed_2441)
+                output["diagnostics"].append({"code": "FORM2441_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 2441 Part II/III results are recorded; Form 1040 credit wiring, official printing, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

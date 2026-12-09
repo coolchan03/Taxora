@@ -14,6 +14,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.diagnostics import DiagnosticError, make
+import json
 
 ZERO = Decimal("0")
 
@@ -93,3 +94,24 @@ def credit(*, qualified_expenses, qualifying_persons, earned_income, spouse_earn
         q = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         out[key] = format(abs(q) if q == 0 else q, ".2f")
     return out
+
+
+def review_record(record):
+    """Validate a reviewed Form 2441 Part II/III record for desktop integration."""
+    if not isinstance(record, dict):
+        _refused("record", "Form 2441 review must be an object.", "Provide reviewed Form 2441 inputs.")
+    out = {}
+    if "part2" in record:
+        values = record["part2"]
+        if not isinstance(values, dict):
+            _refused("part2", "Form 2441 Part II review must be an object.", "Provide reviewed Part II inputs.")
+        out["part2"] = credit(**values)
+    if "part3" in record:
+        from taxora.form2441_part3 import part3
+        values = record["part3"]
+        if not isinstance(values, dict):
+            _refused("part3", "Form 2441 Part III review must be an object.", "Provide reviewed Part III inputs.")
+        out["part3"] = part3(**values)
+    if not out or any(key not in ("part2", "part3") for key in record):
+        _refused("record", "Form 2441 review contains an unsupported section.", "Use part2 and/or part3 reviewed inputs.")
+    return json.loads(json.dumps(out, sort_keys=True))

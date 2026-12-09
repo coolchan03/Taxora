@@ -5,10 +5,19 @@ input file fails to parse once the Schedule SE import is removed), so this modul
 against hand arithmetic from the printed lines, not an OpenTaxSolver output file."""
 import unittest
 
-from taxora.form2441 import credit, decimal_for_agi, Form2441Error
+from taxora.form2441 import credit, decimal_for_agi, review_record, Form2441Error
 
 
 class Form2441Credit(unittest.TestCase):
+    def test_review_record_normalizes_part_two(self):
+        result = review_record({"part2": {"qualified_expenses": "100.00", "qualifying_persons": 1,
+                                            "earned_income": "200.00", "agi": "1000.00", "tax_limit": "50.00"}})
+        self.assertEqual(result["part2"]["11"], "35.00")
+
+    def test_review_record_refuses_unknown_section(self):
+        with self.assertRaises(Form2441Error):
+            review_record({"part4": {}})
+
     def test_two_persons_cap_6000_and_top_rate(self):
         # Expenses 5555.00 under the 6000 cap; earned income 48736.23; AGI 57985.65 is over 43000 -> 0.20
         r = credit(qualified_expenses="5555.00", qualifying_persons=2, earned_income="48736.23",
