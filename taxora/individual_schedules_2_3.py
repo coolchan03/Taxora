@@ -12,6 +12,7 @@ from decimal import Decimal
 from taxora.money import money, amount
 from taxora.form5329 import schedule2_line8
 from taxora.diagnostics import DiagnosticError, make
+import json
 
 class ScheduleError(DiagnosticError):
     """Backward-compatible structured refusal for Schedule 2/3 inputs."""
@@ -83,3 +84,20 @@ def schedule3(lines):
     line14 = _sum(v, ["13a", "13b", "13c", "13d", "13z"])
     line15 = _sum(v, ["9", "10", "11", "12"]) + line14
     return _result(v, {"7": line7, "8": line8, "14": line14, "15": line15})
+
+
+def review_schedule_record(record):
+    """Validate and normalize a reviewed Schedule 2/3 record for the UI bridge."""
+    if not isinstance(record, dict):
+        _refused("record", "Schedule 2/3 review must be an object.", "Review the supplemental schedule data.")
+    out = {}
+    for key, calculator in (("schedule2", schedule2), ("schedule3", schedule3)):
+        if key not in record:
+            continue
+        lines = record[key]
+        if not isinstance(lines, dict):
+            _refused(key, f"{key} review must contain line amounts.", "Provide a reviewed line map.")
+        out[key] = calculator(lines)
+    if not out or any(key not in ("schedule2", "schedule3") for key in record):
+        _refused("record", "Schedule 2/3 review must contain only schedule2 or schedule3.", "Use the reviewed Schedule 2 and Schedule 3 line maps.")
+    return {key: json.loads(json.dumps(value, sort_keys=True)) for key, value in out.items()}

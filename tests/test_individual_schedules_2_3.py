@@ -1,5 +1,5 @@
 import unittest
-from taxora.individual_schedules_2_3 import schedule2, schedule3, ScheduleError
+from taxora.individual_schedules_2_3 import schedule2, schedule3, review_schedule_record, ScheduleError
 
 
 class Schedule2Tests(unittest.TestCase):
@@ -62,6 +62,17 @@ class Schedule3Tests(unittest.TestCase):
     def test_non_money_refused(self):
         with self.assertRaises(ValueError):
             schedule3({"1": "1e3"})
+
+
+class ScheduleReviewTests(unittest.TestCase):
+    def test_review_record_normalizes_both_schedules(self):
+        result = review_schedule_record({"schedule2": {"4": "10.00"}, "schedule3": {"1": "5.00"}})
+        self.assertEqual(result["schedule2"]["21"], "10.00")
+        self.assertEqual(result["schedule3"]["8"], "5.00")
+
+    def test_review_record_refuses_unknown_sections(self):
+        with self.assertRaises(ScheduleError):
+            review_schedule_record({"schedule4": {"1": "1.00"}})
 
 
 if __name__ == "__main__":

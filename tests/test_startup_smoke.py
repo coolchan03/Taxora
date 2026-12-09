@@ -249,6 +249,13 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(individual["lines"]["9"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in individual["diagnostics"]})
+        reviewed_individual = _calculation_record(2025, "1040", {"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        }, "reviews": {
+            "individual_schedules_2_3": {"schedule2": {"4": "10.00"}, "schedule3": {"1": "5.00"}}
+        }})
+        self.assertEqual(reviewed_individual["reviewed_schedules"]["schedule2"]["21"], "10.00")
+        self.assertIn("SCHEDULE_REVIEW_PARTIAL", {d["code"] for d in reviewed_individual["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],

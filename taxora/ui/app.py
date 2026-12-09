@@ -139,7 +139,7 @@ def _calculation_record(year, form, data):
         if year == 2025 and form == "1040":
             from ..form1040_chain import chain as compute_form1040
             result = compute_form1040(data.get("inputs", {}))
-            return {
+            output = {
                 "tax_year": year, "jurisdiction": "US", "form": form,
                 "package_version": "2025.US.1040.0.1.0", "package_digest": None,
                 "input_digest": None,
@@ -150,6 +150,14 @@ def _calculation_record(year, form, data):
                                  "message": "Reviewed Form 1040 lines 9-37 arithmetic only; credits, withholding detail, official package assembly, and filing are not available.",
                                  "fields": []}],
             }
+            reviewed = data.get("reviews", {}).get("individual_schedules_2_3")
+            if reviewed is not None:
+                from ..individual_schedules_2_3 import review_schedule_record
+                output["reviewed_schedules"] = review_schedule_record(reviewed)
+                output["diagnostics"].append({"code": "SCHEDULE_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Schedule 2 and Schedule 3 totals are recorded; supplemental schedule printing, official package assembly, and filing are not available.",
+                                               "fields": []})
+            return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),
                                input_sources=data.get("input_sources"))
