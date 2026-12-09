@@ -33,7 +33,8 @@ def allocate_8582(*, filing_status, magi, activities, lived_with_spouse=False) -
         cur = money(a["current"])
         prior = money(a.get("prior", "0"))
         if prior < 0:
-            raise Form8582Error(f"Activity {a['name']!r}: prior unallowed loss must be positive.")
+            _refused("Part VIII", f"Activity {a['name']!r}: prior unallowed loss must be positive.",
+                     "Enter a zero or positive prior unallowed loss amount.")
         income = max(cur, Decimal("0"))
         loss = max(-cur, Decimal("0"))
         overall = income - loss - prior
@@ -97,8 +98,8 @@ def allocate_8582(*, filing_status, magi, activities, lived_with_spouse=False) -
     allowed_total = sum((money(x["col_c"]) for x in part8), Decimal("0"))
     expected = line9 + line10
     if allowed_total != expected:
-        raise Form8582Error(
-            f"Allocation does not reconcile: allowed {allowed_total:.2f} vs line 9 plus income {expected:.2f}.")
+        _refused("Part VIII", f"Allocation does not reconcile: allowed {allowed_total:.2f} vs line 9 plus income {expected:.2f}.",
+                 "Review activity amounts and allocation ratios until Part VIII reconciles.")
     unallowed_total = sum((u for _, _, u in part7), Decimal("0"))
     return {"line3": f"{line3:.2f}", "line9": f"{line9:.2f}", "line11": f"{allowed_total:.2f}",
             "all_allowed": False, "part6": part6,

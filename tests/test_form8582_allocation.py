@@ -42,6 +42,13 @@ class Allocation8582Tests(unittest.TestCase):
         with self.assertRaises(Form8582Error):
             allocate_8582(filing_status="single",magi="1.00",activities=[act("X","farm","-1.00")])
 
+    def test_negative_prior_loss_has_structured_diagnostic(self):
+        with self.assertRaises(Form8582Error) as ctx:
+            allocate_8582(filing_status="single",magi="100000.00",
+                          activities=[act("R", "rental", "-1.00", prior="-2.00")])
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 8582")
+        self.assertEqual(ctx.exception.diagnostic.line, "Part VIII")
+
 if __name__=="__main__":
     unittest.main()
 
