@@ -111,3 +111,18 @@ def form8990_rollforward(years) -> dict:
         rows.append(row)
         previous_year = year
     return {"years": rows, "ending_carryforward": f"{carryforward:.2f}"}
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 8990 record."""
+    if not isinstance(record, dict) or set(record) != {"inputs"}:
+        _refused("review record", "Form 8990 review requires an inputs field.",
+                 "Provide exactly the reviewed Form 8990 inputs.")
+    inputs=record["inputs"]
+    if not isinstance(inputs, dict):
+        _refused("review record", "Form 8990 review inputs must be an object.",
+                 "Provide the reviewed Form 8990 input object.")
+    try:
+        return form8990(**inputs)
+    except TypeError:
+        _refused("review record", "Form 8990 review inputs do not match supported fields.",
+                 "Provide every supported Form 8990 input exactly once.")

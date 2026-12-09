@@ -1,5 +1,5 @@
 import unittest
-from taxora.business_interest_8990 import form8990, form8990_rollforward, Form8990Error
+from taxora.business_interest_8990 import form8990, form8990_rollforward, review_record, Form8990Error
 
 def run(**kw):
     d=dict(current_bie="40000.00",carryforward="0.00",taxable_income="100000.00",avg_gross_receipts="5000000.00",
@@ -7,6 +7,13 @@ def run(**kw):
     d.update(kw);return form8990(**d)
 
 class Form8990Tests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"inputs":{"current_bie":"100.00","carryforward":"0.00","taxable_income":"1000.00",
+            "avg_gross_receipts":"32000000.00","bii":"0.00","floor_plan":"0.00","adjustments":{}}})
+        self.assertEqual(result["line31"],"0.00")
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(Form8990Error):
+            review_record({"inputs":{},"extra":True})
     def test_limit_is_30_percent_of_adjusted_taxable_income(self):
         r=run(avg_gross_receipts="40000000.00")
         self.assertEqual(r["line26"],"30000.00"); self.assertEqual(r["line30"],"30000.00")

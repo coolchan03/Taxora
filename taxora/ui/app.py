@@ -395,6 +395,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "SECTION179_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Section 179 limits are recorded; asset eligibility, deduction posting, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_8990 = data.get("reviews", {}).get("form8990")
+            if reviewed_8990 is not None:
+                from ..business_interest_8990 import review_record
+                output["reviewed_form8990"] = review_record(reviewed_8990)
+                output["diagnostics"].append({"code": "FORM8990_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 8990 interest limitation results are recorded; pass-through detail, return posting, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),
