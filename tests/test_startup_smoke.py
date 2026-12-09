@@ -409,6 +409,8 @@ class DesktopEntryImportTests(unittest.TestCase):
         }, "reviews": {"social_security": {"benefits": "10000.00", "status": "single",
             "other_income": "30000.00", "adjustments": "0.00", "schedule1_adjustments": "0.00"}}})
         self.assertEqual(reviewed_ss["reviewed_social_security"]["line6b"], "5350.00")
+        self.assertEqual(reviewed_ss["lines"]["6b"], "5350.00")
+        self.assertEqual(reviewed_ss["lines"]["11a"], "5350.00")
         self.assertIn("SOCIAL_SECURITY_REVIEW_PARTIAL", {d["code"] for d in reviewed_ss["diagnostics"]})
         reviewed_4797 = _calculation_record(2025, "1040", {"inputs": {
             spec.name: "0.00" for spec in individual_specs

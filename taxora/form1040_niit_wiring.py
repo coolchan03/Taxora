@@ -13,16 +13,30 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None):
-    """Bind reviewed Forms 2441, 5329, 6251, and 8960 to schedules and Form 1040.
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None):
+    """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
     special MAGI additions and nonresident cases remain outside its scope.
     """
+    if social_security_result is not None:
+        if type(social_security_result) is not dict:
+            _refused("6b","Reviewed taxable Social Security result must be an object.","Recompute the Social Security worksheet.")
+        try:
+            taxable_benefits=money(social_security_result["line6b"])
+            stated_benefits=money(lines.get("6b","0.00"))
+        except (KeyError,TypeError,ValueError):
+            _refused("6b","Reviewed taxable Social Security result or Form 1040 line 6b is invalid.",
+                "Recompute the Social Security worksheet and enter a valid line 6b amount.")
+        if stated_benefits!=0 and stated_benefits!=taxable_benefits:
+            _refused("6b","Form 1040 line 6b differs from the reviewed taxable Social Security amount.",
+                "Reconcile Form 1040 line 6b to the reviewed Publication 915 worksheet.")
+        lines=dict(lines);lines["6b"]=f"{taxable_benefits:.2f}"
     if (niit_result is None and schedule_record is None and form5329_result is None
-            and form6251_result is None and form2441_result is None):
+            and form6251_result is None and form2441_result is None and social_security_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
+    if social_security_result is not None:base["6b"]=lines["6b"]
     schedules={}
     schedule2_input=None
     schedule3_input=None
@@ -157,6 +171,7 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if total is not None:final_lines["23"]=f"{total:.2f}"
     if schedule3_total is not None:final_lines["20"]=f"{schedule3_total:.2f}"
     calculated=chain(final_lines)
+    if social_security_result is not None:calculated["6b"]=lines["6b"]
     if schedule3_total is not None:calculated["20"]=f"{schedule3_total:.2f}"
     if schedule2_line3 is not None:calculated["17"]=f"{schedule2_line3:.2f}"
     if total is not None:calculated["23"]=f"{total:.2f}"
