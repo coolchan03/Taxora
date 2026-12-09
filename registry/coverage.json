@@ -60543,11 +60543,11 @@
       "jurisdiction": "US",
       "item_type": "worksheet",
       "form": "regular-income-tax",
-      "calculation": "unsupported",
+      "calculation": "partial",
       "government_print": "unsupported",
       "electronic_filing": "unavailable",
       "return_complete": false,
-      "package": null
+      "package": "2026.US.1040.regular-income-tax.0.1.0"
     },
     {
       "tax_year": 2026,
@@ -63606,6 +63606,39 @@
       "electronic_filing": "unavailable",
       "return_complete": false,
       "package": null
+    },
+    {
+      "tax_year": 2026,
+      "jurisdiction": "US-LA",
+      "item_type": "jurisdiction-family",
+      "form": "individual-income-tax",
+      "calculation": "partial",
+      "government_print": "unsupported",
+      "electronic_filing": "unavailable",
+      "return_complete": false,
+      "package": "2026.US-LA.individual-income-tax.0.1.0"
+    },
+    {
+      "tax_year": 2026,
+      "jurisdiction": "US-LA",
+      "item_type": "jurisdiction-family",
+      "form": "corporate-income-tax",
+      "calculation": "partial",
+      "government_print": "unsupported",
+      "electronic_filing": "unavailable",
+      "return_complete": false,
+      "package": "2026.US-LA.corporate-income-tax.0.1.0"
+    },
+    {
+      "tax_year": 2026,
+      "jurisdiction": "US-LA",
+      "item_type": "jurisdiction-family",
+      "form": "franchise-tax",
+      "calculation": "partial",
+      "government_print": "unsupported",
+      "electronic_filing": "unavailable",
+      "return_complete": false,
+      "package": "2026.US-LA.franchise-tax.0.1.0"
     }
   ]
 }

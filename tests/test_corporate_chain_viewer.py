@@ -32,7 +32,7 @@ class ChainViewerTests(unittest.TestCase):
         self.assertEqual(coverage(2025,"US","1120")["calculation"],"unsupported")
         self.assertEqual(coverage(2024,"US","1120-Schedule-J",item_type="schedule")["calculation"],"unsupported")
         self.assertEqual(coverage(2025,"US","8990",item_type="schedule")["calculation"],"unsupported")
-        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),65)
+        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),69)
     def test_filing_flags_fail_closed(self):
         r=run(fixture());r["can_finalize"]=True
         with self.assertRaises(ExampleError):build_display(r)

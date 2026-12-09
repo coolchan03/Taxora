@@ -18,6 +18,9 @@ PINNED_2025 = {
     "MS": ("Mississippi CIT Instructions 83-100, tax year 2025",),
     "LA": ("Louisiana IT-540 and CIT-620 instructions/forms, tax year 2025",),
 }
+PINNED_2026 = {
+    "LA": ("Louisiana 2026 IT-540ES rate", "Louisiana corporate income tax rate and franchise-tax repeal",),
+}
 
 
 def jurisdiction_status(code: str, *, year=None) -> dict:
@@ -30,6 +33,15 @@ def jurisdiction_status(code: str, *, year=None) -> dict:
             "status": "pinned_2025",
             "priority": code in PRIORITY,
             "sources": PINNED_2025[code],
+        }
+    if year == 2026 and code in PINNED_2026:
+        return {
+            "code": code,
+            "year": year,
+            "status": "partial_2026",
+            "priority": code in PRIORITY,
+            "sources": PINNED_2026[code],
+            "scope": "bounded rate/tax slices only; no complete annual return package",
         }
     return {
         "code": code,

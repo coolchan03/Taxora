@@ -1,5 +1,12 @@
 # Taxora progress
 
+## Coding update (2026-12-09, bounded 2026 tax slices and Form 1040-NR draft output)
+
+- Added a 2026 federal regular-tax computation worksheet slice for whole-dollar taxable income of $100,000 or more, with exact-cent arithmetic, explicit refusal for the unpublished tax-table range and CLI access through `--tax-rates-2026`.
+- Added bounded Louisiana 2026 individual tax on reviewed taxable income, C corporation income tax, franchise-repeal status, and S corporation treatment facts; exposed `--la-tax-2026`, partial coverage registry entries, and a state-registry status that does not claim a complete return.
+- Extended the readable 2025 Form 1040-NR draft summary through supported tax/settlement lines. It now refuses incomplete calculation chains and cannot be marked fileable because it is not an official government layout.
+- Verified IRS 2026 worksheet figures and Louisiana rate/tax-change facts against official publications. Final focused checks: 119 passed, 16 subtests; latest full suite: 2,834 passed, 9 skipped, 1,596 subtests. `compileall` and `git diff --check` passed.
+
 ## Coding update (2026-12-09, Mississippi Form 83-105 corporate settlement)
 
 - Added Form 83-105 lines 2-22 settlement calculation: separate franchise and income credits are capped at their respective taxes; total tax, prior overpayment, estimated/extension payments, pass-through entity credits, estimated-tax penalty, interest, late-payment/filing penalties, balance due, overpayment, carryforward, and refund reconcile from explicit inputs.

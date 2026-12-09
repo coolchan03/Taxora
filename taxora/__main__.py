@@ -35,7 +35,7 @@ def main(argv=None):
     actions.add_argument("--form1040nr", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 1040-NR income, taxable-income, or supported tax chain.")
     actions.add_argument("--form1040nr-print", type=Path, metavar="INPUT_JSON",
-        help="Render a reviewed draft Form 1040-NR income line summary.")
+        help="Render a reviewed draft Form 1040-NR line summary.")
     actions.add_argument("--form1120s", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 1120-S page-one chain.")
     actions.add_argument("--form1041", type=Path, metavar="INPUT_JSON",
@@ -130,6 +130,10 @@ def main(argv=None):
         help="Calculate reviewed 2025 Mississippi resident Form 80-105 line arithmetic.")
     actions.add_argument("--la-tax", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Louisiana individual or corporate tax workpaper.")
+    actions.add_argument("--la-tax-2026", type=Path, metavar="INPUT_JSON",
+        help="Calculate bounded reviewed 2026 Louisiana tax slices (not a complete return).")
+    actions.add_argument("--tax-rates-2026", type=Path, metavar="INPUT_JSON",
+        help="Calculate bounded 2026 federal regular tax from the published computation worksheet.")
     actions.add_argument("--corporate-schedules", type=Path, metavar="INPUT_JSON",
         help="Calculate reviewed Form 1120 Schedule L/M-1/M-2/M-3 tie-outs.")
     actions.add_argument("--form1040-print", type=Path, metavar="INPUT_JSON",
@@ -882,6 +886,36 @@ def main(argv=None):
                 result = corporate_income_tax(**data)
             else:
                 raise ValueError("Louisiana tax mode must be individual or corporate.")
+            print(json.dumps(result, indent=2))
+            return 0
+        if args.la_tax_2026 is not None:
+            from .state_la_2026 import (corporate_tax_2026, franchise_tax_2026,
+                                        individual_tax_2026, s_corporation_treatment_2026)
+            data = _json_file(args.la_tax_2026)
+            if not isinstance(data, dict):
+                raise ValueError("Louisiana 2026 input must be a JSON object.")
+            mode = data.pop("mode", "individual")
+            if mode == "individual":
+                result = individual_tax_2026(**data)
+            elif mode == "corporate":
+                result = corporate_tax_2026(**data)
+            elif mode == "franchise":
+                result = franchise_tax_2026(**data)
+            elif mode == "s_corporation":
+                result = s_corporation_treatment_2026(**data)
+            else:
+                raise ValueError("Louisiana 2026 mode must be individual, corporate, franchise, or s_corporation.")
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+        if args.tax_rates_2026 is not None:
+            from .tax_rates_2026 import regular_tax
+            data = _json_file(args.tax_rates_2026)
+            if not isinstance(data, dict) or set(data) != {"taxable_income_cents", "filing_status"}:
+                raise ValueError("2026 tax input must contain taxable_income_cents and filing_status.")
+            result = {"tax_year": 2026, "filing_status": data["filing_status"],
+                      "taxable_income_cents": data["taxable_income_cents"],
+                      "regular_tax_cents": regular_tax(data["taxable_income_cents"], data["filing_status"]),
+                      "can_file": False}
             print(json.dumps(result, indent=2))
             return 0
         if args.corporate_schedules is not None:

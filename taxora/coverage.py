@@ -25,6 +25,10 @@ from .linked_k1_income import VERSION as LINKED_INCOME_VERSION
 from .linked_k1_tax import VERSION as LINKED_TAX_VERSION
 from .partnership_workpapers import ALLOCATION_VERSION as PARTNERSHIP_ALLOCATION_VERSION, BASIS_VERSION as PARTNERSHIP_BASIS_VERSION
 from ._corporate_nodes.corporate_settlement import VERSION as CORPORATE_SETTLEMENT_VERSION
+from .tax_rates_2026 import VERSION as TAX_2026_VERSION
+from .state_la_2026 import (INDIVIDUAL_VERSION as LA_INDIVIDUAL_2026_VERSION,
+                            CORPORATE_VERSION as LA_CORPORATE_2026_VERSION,
+                            FRANCHISE_VERSION as LA_FRANCHISE_2026_VERSION)
 
 FEDERAL_FORMS = ("1040", "1040-NR", "1065", "1120-S", "1120", "1120-H",
                  "1041", "990", "990-EZ", "990-PF", "990-T", "990-N", "706", "709")
@@ -52,6 +56,9 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2025, "US", "709", "form"): "2025.US.709.0.1.0",
         (2025, "US", "706", "form"): "2025.US.706.0.1.0",
         (2025, "US-LA", "IT-540", "form"): "2025.US-LA.IT-540.0.1.0",
+        (2026, "US-LA", "individual-income-tax", "jurisdiction-family"): LA_INDIVIDUAL_2026_VERSION,
+        (2026, "US-LA", "corporate-income-tax", "jurisdiction-family"): LA_CORPORATE_2026_VERSION,
+        (2026, "US-LA", "franchise-tax", "jurisdiction-family"): LA_FRANCHISE_2026_VERSION,
         (2025, "US-MS", "80-105", "form"): "2025.US-MS.80-105.0.1.0",
         (2025, "US", "Schedule-SE", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "8959", "schedule"): EMPLOYMENT_TAX_VERSION,
@@ -69,6 +76,7 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2025, "US", "individual-income", "worksheet"): INCOME_VERSION,
         (2025, "US", "8995", "schedule"): QBI_VERSION,
         (2025, "US", "regular-income-tax", "worksheet"): REGULAR_TAX_VERSION,
+        (2026, "US", "regular-income-tax", "worksheet"): TAX_2026_VERSION,
         (2025, "US", "qualified-dividends-capital-gain-tax", "worksheet"): REGULAR_TAX_VERSION,
         (2025, "US", "individual-tax-chain", "worksheet"): REGULAR_TAX_VERSION,
         (2025, "US", "8812", "schedule"): CHILD_CREDIT_VERSION,
@@ -131,6 +139,9 @@ def registry(through_year=2026):
         if year == 2025:
             entries.append(coverage(year, "US-LA", "IT-540"))
             entries.append(coverage(year, "US-MS", "80-105"))
+        if year == 2026:
+            entries.extend(coverage(year, "US-LA", form, item_type="jurisdiction-family")
+                           for form in ("individual-income-tax", "corporate-income-tax", "franchise-tax"))
     payload = {"schema": "taxora.coverage.v1", "minimum_tax_year": 2010,
                "through_tax_year": through_year,
                "default_status": "unsupported",

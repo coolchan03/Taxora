@@ -23,8 +23,12 @@ class StateRegistryTests(unittest.TestCase):
                 self.assertTrue(info["sources"])
 
     def test_reviewed_states_remain_unsupported_without_a_pinned_year(self):
-        for year in (2024, 2026):
-            self.assertEqual(jurisdiction_status("LA", year=year)["status"], "unsupported")
+        self.assertEqual(jurisdiction_status("LA", year=2024)["status"], "unsupported")
+
+    def test_louisiana_2026_status_is_explicitly_partial(self):
+        info = jurisdiction_status("LA", year=2026)
+        self.assertEqual(info["status"], "partial_2026")
+        self.assertIn("no complete", info["scope"])
 
     def test_unknown_code_refused(self):
         with self.assertRaises(StateRegistryError):
