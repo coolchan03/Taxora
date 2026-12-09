@@ -78,6 +78,15 @@ class PackageAssemblyTests(unittest.TestCase):
             assemble_package(form="Form 1040", tax_year=2025,
                              model=duplicate, fileable=True)
 
+    def test_named_1040_government_attachment_must_match_reviewed_catalog_order(self):
+        valid = {"pages": [{"id": "return", "kind": "return"}], "attachments": [
+            {"id": "schedule-1", "name": "Schedule 1", "audience": ["government"], "sequence": 1}]}
+        assemble_package(form="Form 1040", tax_year=2025, model=valid, fileable=True)
+        invalid = {"pages": valid["pages"], "attachments": [
+            {"id": "schedule-1", "name": "Schedule 1", "audience": ["government"], "sequence": 2}]}
+        with self.assertRaises(DiagnosticError):
+            assemble_package(form="Form 1040", tax_year=2025, model=invalid, fileable=True)
+
     def test_non_list_attachments_are_refused_with_a_package_diagnostic(self):
         with self.assertRaises(DiagnosticError) as ctx:
             assemble_package(form="1040", tax_year=2025,

@@ -61,6 +61,10 @@ def assemble_package(*, form, tax_year, model, fileable=False):
         _refused("diagnostics", "A package with unresolved diagnostics cannot be fileable.",
                  "Resolve preparer diagnostics or assemble the package as a draft.")
     if fileable:
+        catalog = None
+        if form.strip().removeprefix("Form ") == "1040" and tax_year == 2025:
+            from .attachment_catalog import attachment_metadata
+            catalog = attachment_metadata
         government_attachments = [attachment for attachment in model.get("attachments", [])
                                   if isinstance(attachment, dict)
                                   and "government" in attachment.get("audience", [])]
@@ -70,6 +74,16 @@ def assemble_package(*, form, tax_year, model, fileable=False):
             if type(sequence) is not int or sequence < 0:
                 _refused("attachments", "Fileable government attachments require reviewed IRS order numbers.",
                          "Assign a nonnegative sequence to every government attachment before filing.")
+            if catalog is not None and "name" in attachment:
+                try:
+                    metadata = catalog("1040", 2025, attachment["name"])
+                except ValueError as exc:
+                    _refused("attachments", str(exc),
+                             "Use a named attachment from the reviewed 2025 Form 1040 catalog.")
+                if sequence != metadata["order"]:
+                    _refused("attachments", f"Attachment {attachment['name']!r} uses order {sequence}, "
+                             f"but the reviewed catalog requires order {metadata['order']}.",
+                             "Use the reviewed Form 1040 attachment order before filing.")
             sequences.append(sequence)
         if len(sequences) != len(set(sequences)):
             _refused("attachments", "Government attachment sequence numbers must be unique.",
