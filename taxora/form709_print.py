@@ -38,6 +38,10 @@ def render(result, *, fileable=False):
         _refused("donees", "Form 709 draft result is missing donee rows.",
                  "Recalculate the reviewed Form 709 workpaper before printing.")
     annual_exclusion = result.get("annual_exclusion")
+    future_interest = result.get("future_interest", False)
+    if type(future_interest) is not bool:
+        _refused("present interest", "Form 709 draft result contains an invalid gift-interest status.",
+                 "Recalculate the reviewed Form 709 workpaper before printing.")
     try:
         annual_exclusion_value = Decimal(annual_exclusion)
     except Exception:
@@ -46,9 +50,10 @@ def render(result, *, fileable=False):
     if annual_exclusion_value < 0:
         _refused("annual exclusion", "Form 709 annual exclusion cannot be negative.",
                  "Recalculate the reviewed Form 709 workpaper with a nonnegative annual exclusion.")
-    if annual_exclusion_value != ANNUAL_EXCLUSION_2025:
+    expected_annual_exclusion = Decimal("0.00") if future_interest else ANNUAL_EXCLUSION_2025
+    if annual_exclusion_value != expected_annual_exclusion:
         _refused("annual exclusion", "Form 709 annual exclusion does not match the reviewed 2025 amount.",
-                 "Use the pinned 2025 Form 709 annual exclusion before printing.")
+                 "Use the pinned annual exclusion only for present-interest gifts.")
     gift_splitting = result.get("gift_splitting", False)
     if type(gift_splitting) is not bool:
         _refused("gift splitting", "Form 709 draft result contains an invalid gift-splitting status.",
@@ -119,7 +124,8 @@ def render(result, *, fileable=False):
             _refused("gift splitting", "Gift-split Form 709 totals do not reconcile to the donee rows.",
                      "Reconcile spouse, combined, and split totals before printing.")
     out = [] if fileable else ["DRAFT - NOT FOR FILING. Reviewed Form 709 summary."]
-    out += ["Form 709 (2025) - Present-interest gifts", "-" * 112,
+    interest_label = "Future-interest gifts" if future_interest else "Present-interest gifts"
+    out += [f"Form 709 (2025) - {interest_label}", "-" * 112,
             f"Annual exclusion per donee: {_amount('annual exclusion', annual_exclusion)}"]
     if gift_splitting:
         out += ["Gift splitting: each combined donee gift is divided equally between spouses.",

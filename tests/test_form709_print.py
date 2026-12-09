@@ -9,6 +9,7 @@ from taxora.form709_print import render
 class Form709PrintTests(unittest.TestCase):
     def result(self):
         return {"tax_year": 2025, "annual_exclusion": Decimal("19000.00"),
+                "future_interest": False,
                 "donees": [{"donee": "child-a", "gift": Decimal("20000.00"),
                             "annual_exclusion": Decimal("19000.00"), "taxable_gift": Decimal("1000.00")}],
                 "total_gifts": Decimal("20000.00"),
@@ -19,6 +20,14 @@ class Form709PrintTests(unittest.TestCase):
         self.assertIn("DRAFT - NOT FOR FILING", text)
         self.assertIn("child-a", text)
         self.assertIn("1,000.00", text)
+
+    def test_render_labels_future_interest_and_shows_no_annual_exclusion(self):
+        result = compute(tax_year=2025, gifts={"trust": "20000.00"},
+                         future_interest=True)
+        text = render(result)
+        self.assertIn("Future-interest gifts", text)
+        self.assertIn("Annual exclusion per donee: 0.00", text)
+        self.assertIn("20,000.00", text)
 
     def test_render_includes_reviewed_gift_tax_lines(self):
         result = compute(tax_year=2025, gifts={"child": "15000000.00"}, tax_review={

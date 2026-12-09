@@ -735,7 +735,9 @@ def _calculation_record(year, form, data):
                 result = review_form709(reviewed_709)
                 lines = {"total_gifts": f"{result['total_gifts']:.2f}",
                          "taxable_gifts_after_exclusion":
-                             f"{result['total_taxable_gifts_after_exclusion']:.2f}"}
+                             f"{result['total_taxable_gifts_after_exclusion']:.2f}",
+                         "annual_exclusion": f"{result['annual_exclusion']:.2f}",
+                         "future_interest": str(result["future_interest"]).lower()}
                 if "gift_tax" in result:
                     lines.update({f"part_ii_{line}": f"{amount:.2f}"
                                   for line, amount in result["gift_tax"].items()})
@@ -755,7 +757,7 @@ def _calculation_record(year, form, data):
                         "reviewed_form709": reviewed_result,
                         "trace": {}, "source_catalog": {}, "can_file": False,
                         "required_attachments": [], "diagnostics": [{"code":"CALCULATION_PARTIAL","severity":"error",
-                        "message":"Reviewed Form 709 gift, gift-tax, gift-splitting, and inter vivos direct-skip GST calculations are available; indirect-skip calculations, full Schedule A/Part III records, and official package assembly remain unavailable.","fields":[]}]}
+                        "message":"Reviewed Form 709 gift totals, present/future-interest annual-exclusion treatment, gift tax, gift splitting, and inter vivos direct-skip GST calculations are available; indirect-skip calculations, full Schedule A/Part III records, and official package assembly remain unavailable.","fields":[]}]}
             normalized = build_donee_entry(data.get("inputs", {}).get("donee_rows", []))
             result = compute_form709(
                 tax_year=year,

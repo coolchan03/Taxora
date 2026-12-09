@@ -35,6 +35,29 @@ class Form709Tests(unittest.TestCase):
         self.assertEqual(result["total_taxable_gifts_after_exclusion"], Decimal("1000.00"))
         self.assertEqual(result["donees"][1]["taxable_gift"], Decimal("1000.00"))
 
+    def test_future_interest_gifts_do_not_receive_the_annual_exclusion(self):
+        result = compute(tax_year=2025, gifts={"trust": "20000.00"},
+                         future_interest=True)
+        self.assertEqual(result["annual_exclusion"], Decimal("0.00"))
+        self.assertEqual(result["donees"][0]["annual_exclusion"], Decimal("0.00"))
+        self.assertEqual(result["donees"][0]["taxable_gift"], Decimal("20000.00"))
+        self.assertTrue(result["future_interest"])
+
+    def test_future_interest_gst_transfer_cannot_claim_an_annual_exclusion(self):
+        gst_review = {
+            "prior_exemption_used": "0.00", "all_direct_skips_reviewed": True,
+            "automatic_indirect_allocations": "0.00", "other_transfer_allocations": "0.00",
+            "other_allocations_reviewed": True, "transfers": [{
+                "item_number": 1, "donee": "trust", "value": "40000.00",
+                "nontaxable_portion": "19000.00", "exemption_allocated": "0.00",
+                "direct_skip_confirmed": True,
+            }],
+        }
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, gifts={"trust": "40000.00"}, future_interest=True,
+                    gst_allocations=gst_review)
+        self.assertEqual(ctx.exception.diagnostic.line, "Schedule D Part 1")
+
     def test_gift_splitting_applies_one_half_before_each_donee_exclusion(self):
         result = compute(
             tax_year=2025,
@@ -110,7 +133,6 @@ class Form709Tests(unittest.TestCase):
         cases = (
             {"tax_year": 2024, "gifts": {"a": "1"}},
             {"tax_year": 2025, "gifts": {"a": "1"}, "gift_splitting": True},
-            {"tax_year": 2025, "gifts": {"a": "1"}, "future_interest": True},
             {"tax_year": 2025, "gifts": {"a": "1"}, "gst_allocations": {"a": "1"}},
         )
         for kwargs in cases:

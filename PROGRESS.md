@@ -1,9 +1,16 @@
 # Taxora progress
 
+## Coding update (2026-12-09, Form 709 future-interest gift treatment)
+
+- Implemented the reviewed 2025 future-interest path: the annual exclusion is zero, each reported gift remains taxable at its full value, and the draft identifies the gift-interest type. Present-interest entries retain the $19,000 per-donee exclusion.
+- Schedule D direct-skip nontaxable portions now reconcile to the exclusion allowed for that donee, preventing a future-interest transfer from using the annual exclusion in the GST calculation. The desktop reviewed-result bridge carries the zero exclusion, interest status, and taxable gift totals.
+- Verified against the 2025 Instructions for Form 709, which require filing for future-interest gifts even below the annual-exclusion threshold. Focused Form 709, print, CLI, entry, and desktop checks: 127 passed, 13 subtests passed.
+- Limitation: each reviewed amount set uses a single interest-type status; mixed present/future interests for one return, trust-specific present-interest qualification, and complete Schedule A trust detail are not built.
+
 ## Coding update (2026-12-09, Form 706 historical Line 7 gift-tax worksheet)
 
 - Implemented 2025 Form 706 Line 7 Worksheet Part A by reviewed period (1977 half-years, 1978-1981 quarters, and 1982-2025 years): cumulative gift tax at death-year rates including pre-1977 taxable gifts, period exclusion and reviewed DSUE/restored exclusion, available credit adjusted for the pre-1977 specific exemption, gift tax payable, inverse Taxable Gift Amount Table, and cumulative gifts on which tax was payable.
-- The post-1976 period total must reconcile to adjusted taxable gifts on Part II line 4. Special split-gift/ spouse-paid tax adjustments require an explicit confirmation that they do not apply; otherwise the workpaper refuses. Calculated tax routes to line 7 and the cumulative gifts-taxed total reconciles to portability Section C line 2. Unsupported/malformed periods fail with line-specific diagnostics.
+- The post-1976 period total must reconcile to adjusted taxable gifts on Part II line 4. Special split-gift/spouse-paid tax adjustments require an explicit confirmation that they do not apply; otherwise the workpaper refuses. Calculated tax routes to line 7 and the cumulative gifts-taxed total reconciles to portability Section C line 2. Unsupported/malformed periods fail with line-specific diagnostics.
 - The draft renderer prints the worksheet rows and Part B totals. The reviewed desktop result carries the calculation as JSON-safe row detail and Part II line values. Historical Form 709 inputs for each period remain reviewed inputs; complete Worksheet TG details, special split-gift adjustments, valuation alternatives, GST, official layouts, and package assembly remain outstanding.
 - Verified against the pinned 2025 Instructions for Form 706, pp. 6-9. Focused Form 706, draft-print, CLI, and desktop checks: 122 passed, 13 subtests passed.
 

@@ -1,8 +1,8 @@
 """Reviewed 2025 Form 709 annual-exclusion and bounded gift-tax workpaper.
 
-This is a deliberately bounded computation: it handles ordinary present-
-interest gifts grouped by donee and calculates the gifts remaining after the
-annual exclusion. With an explicit tax review, it computes cumulative gift
+This is a deliberately bounded computation: it handles gift amounts grouped
+by donee and applies the annual exclusion only to reviewed present-interest
+gifts. With an explicit tax review, it computes cumulative gift
 tax, unified credit, reviewed prior-period credit, foreign gift-tax credit and
 payment balance. Gift splitting is supported with reviewed eligibility and
 consent confirmations. Inter vivos direct-skip GST taxes are computed from
@@ -99,7 +99,9 @@ def compute_gst(gst_review, donee_rows):
                  "Provide a reviewed list of Schedule D direct-skip transfers.")
     available = GST_EXEMPTION_2025 - prior_exemption
     reviewed_gifts = {row["donee"]: row["taxable_gift"] for row in donee_rows}
+    reviewed_exclusions = {row["donee"]: row["annual_exclusion"] for row in donee_rows}
     used_by_donee = {}
+    nontaxable_by_donee = {}
     item_numbers = set()
     part1, part3 = [], []
     total_allocated = money("0")
@@ -135,6 +137,7 @@ def compute_gst(gst_review, donee_rows):
             _refused(line, "GST exemption allocated to a transfer cannot exceed its net transfer.",
                      "Limit the reviewed exemption allocation to Schedule D column (b).")
         used_by_donee[donee] = used_by_donee.get(donee, money("0")) + net_transfer
+        nontaxable_by_donee[donee] = nontaxable_by_donee.get(donee, money("0")) + nontaxable
         total_allocated += exemption
         exemption_ratio = (exemption / net_transfer).quantize(
             Decimal("0.001"), rounding=ROUND_HALF_UP)
@@ -154,6 +157,9 @@ def compute_gst(gst_review, donee_rows):
                       "applicable_rate": applicable_rate,
                       "gst_tax": gst_tax})
     for donee, net_amount in used_by_donee.items():
+        if nontaxable_by_donee[donee] > reviewed_exclusions[donee]:
+            _refused("Schedule D Part 1", "Direct-skip nontaxable portions exceed the reviewed annual exclusion for that donee.",
+                     "Reconcile Schedule D column (d) to the annual exclusions allowed for the direct-skip gifts.")
         if net_amount > reviewed_gifts[donee]:
             _refused("Schedule D Part 1", "Direct-skip net transfers exceed that donee's reviewed taxable gifts after exclusions.",
                      "Reconcile each Schedule D transfer to Schedule A Part 2 and Form 709 Schedule A Part 4.")
@@ -194,6 +200,9 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
     if type(gift_splitting) is not bool:
         _refused("gift splitting", "Form 709 gift-splitting election must be an explicit yes/no value.",
                  "Confirm whether the donors elect gift splitting for the calendar year.")
+    if type(future_interest) is not bool:
+        _refused("present interest", "Form 709 interest type must be an explicit yes/no value.",
+                 "Confirm whether all gifts in this reviewed amount set are future interests.")
     if not isinstance(gifts, Mapping):
         _refused("gifts", "Form 709 gifts must be a donee-to-amount mapping.",
                  "Enter each donee and the reviewed present-interest gift amount.")
@@ -218,9 +227,7 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
         if spouse_gifts is not None or gift_splitting_review is not None:
             _refused("gift splitting", "Spouse gift totals and consent review require an elected gift-splitting return.",
                      "Elect gift splitting or remove the spouse gift and consent-review inputs.")
-    if future_interest:
-        _refused("present interest", "Future-interest gifts are outside this annual-exclusion path.",
-                 "Review the applicable Form 709 instructions for the gift interest type.")
+    allowed_exclusion = money("0") if future_interest else ANNUAL_EXCLUSION_2025
     own_gifts = {}
     spouse_gift_values = {}
     total_gifts = money("0")
@@ -251,7 +258,7 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
                 Decimal("0.01"), rounding=ROUND_HALF_UP)
         else:
             gift_for_this_donor = own_amount
-        annual_exclusion = min(gift_for_this_donor, ANNUAL_EXCLUSION_2025)
+        annual_exclusion = min(gift_for_this_donor, allowed_exclusion)
         taxable = max(gift_for_this_donor - annual_exclusion, money("0"))
         taxable_gifts += taxable
         row = {"donee": donee, "gift": own_amount,
@@ -264,7 +271,8 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
                   if gst_allocations is not None else None)
     gst_tax = gst_result["total_gst_tax"] if gst_result else money("0")
     taxable_gifts_with_gst = taxable_gifts + gst_tax
-    result = {"tax_year": tax_year, "annual_exclusion": ANNUAL_EXCLUSION_2025,
+    result = {"tax_year": tax_year, "annual_exclusion": allowed_exclusion,
+              "future_interest": future_interest,
               "donees": rows, "total_gifts": total_gifts,
               "total_taxable_gifts_after_exclusion": taxable_gifts,
               "return_complete": False}

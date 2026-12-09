@@ -219,6 +219,17 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(result["reviewed_form709"]["gst"]["total_gst_tax"], "200.00")
         self.assertEqual(result["reviewed_form709"]["donees"][0]["split_gift"], "20000.00")
 
+    def test_form709_future_interest_review_flows_to_desktop(self):
+        from taxora.ui.app import _calculation_record
+        reviewed = {"tax_year": 2025, "gifts": {"trust": "20000.00"},
+                    "gift_splitting": False, "future_interest": True,
+                    "gst_allocations": None}
+        result = _calculation_record(
+            2025, "709", {"inputs": {}, "reviews": {"form709": reviewed}})
+        self.assertEqual(result["lines"]["annual_exclusion"], "0.00")
+        self.assertEqual(result["reviewed_form709"]["future_interest"], True)
+        self.assertEqual(result["reviewed_form709"]["donees"][0]["taxable_gift"], "20000.00")
+
     def test_main_app_exposes_the_reviewed_hoa_screen_action(self):
         from taxora.ui.app import TaxoraApp
         self.assertTrue(callable(getattr(TaxoraApp, "_open_hoa_screen", None)))
