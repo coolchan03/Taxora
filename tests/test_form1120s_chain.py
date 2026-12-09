@@ -6,7 +6,7 @@ Synthetic amounts only. Printed captions verified against the 2025 Form 1120-S p
 import unittest
 from decimal import Decimal
 
-from taxora.form1120s_chain import compute
+from taxora.form1120s_chain import compute, review_record
 from taxora.diagnostics import DiagnosticError
 
 
@@ -29,6 +29,14 @@ BASE = {**INCOME, **DEDUCTIONS, **TAX_AND_PAYMENTS}
 
 
 class Form1120SIncomeTests(unittest.TestCase):
+    def test_review_record(self):
+        result = review_record(BASE)
+        self.assertEqual(result["22"], compute(**BASE)["22"])
+
+    def test_review_record_rejects_incomplete_shape(self):
+        with self.assertRaises(DiagnosticError):
+            review_record({key: value for key, value in BASE.items() if key != "estimated_penalty"})
+
     def test_line_1c_is_gross_receipts_less_returns(self):
         self.assertEqual(compute(**BASE)["1c"], Decimal("495000.00"))
 

@@ -647,8 +647,18 @@ def _calculation_record(year, form, data):
                 })
             return output
         if year == 2025 and form == "1120-S":
-            from ..form1120s_chain import compute as compute_form1120s
+            from ..form1120s_chain import compute as compute_form1120s, review_record as review_form1120s
             from ..form1120s_schedules import review_schedule_record
+            reviews = data.get("reviews", {})
+            reviewed_1120s = reviews.get("form1120s")
+            if reviewed_1120s is not None:
+                result = review_form1120s(reviewed_1120s)
+                return {"tax_year":year,"jurisdiction":"US","form":form,
+                        "package_version":"2025.US.1120-S.0.1.0","package_digest":None,
+                        "input_digest":None,"lines":{key:f"{value:.2f}" for key,value in result.items()},
+                        "trace":{},"source_catalog":{},"can_file":False,"required_attachments":[],
+                        "diagnostics":[{"code":"CALCULATION_PARTIAL","severity":"error",
+                        "message":"Reviewed Form 1120-S page-one arithmetic only; schedules and official package assembly are not available.","fields":[]}]}
             result = compute_form1120s(**data.get("inputs", {}))
             output = {
                 "tax_year": year, "jurisdiction": "US", "form": form,
@@ -661,7 +671,6 @@ def _calculation_record(year, form, data):
                                  "message": "Reviewed Form 1120-S page-1 calculation only; schedules and official package assembly are not available.",
                                  "fields": []}],
             }
-            reviews = data.get("reviews", {})
             if "form1120s_schedules" in reviews:
                 output["reviewed_schedules"] = review_schedule_record(reviews["form1120s_schedules"])
                 output["diagnostics"].append({

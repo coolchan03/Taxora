@@ -112,3 +112,14 @@ def compute(*, estimated_penalty, **amounts) -> dict:
 
     return {"1c": l1c, "3": l3, "6": l6, "21": l21, "22": l22,
             "23c": l23c, "24z": l24z, "25": penalty, "26": l26, "27": l27}
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 1120-S page-one record."""
+    required = {name for name, _ in INCOME_FIELDS + DEDUCTION_FIELDS + PAYMENT_FIELDS}
+    required.update(name for name, _ in REFUSED_TAX_FIELDS)
+    required.add("estimated_penalty")
+    if not isinstance(record, dict) or set(record) != required:
+        raise Form1120SDiagnosticError(make("blocker", "Form 1120-S", "review record",
+            "Form 1120-S review requires all bounded page-one lines and tax controls.",
+            "Provide reviewed amounts for lines 1a-27, including zero values where applicable."))
+    return compute(**record)
