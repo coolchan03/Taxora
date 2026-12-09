@@ -240,6 +240,7 @@ class ScheduleGTaxTests(unittest.TestCase):
             "line18c_estate": "0.00", "line19_estate": "-5000.00",
             "line19_total": "-5000.00", "form4952_line4e": "0.00",
             "form4952_line4e_worksheet_amount": "0.00", "form4952_line4g": "0.00",
+            "line7_total": "-1000.00", "line16_total": "-4000.00",
         }
         result = schedule_g_tax(taxable_income="10000.00", capital_gain="-3000.00",
                                 schedule_d_details=details)
@@ -252,10 +253,27 @@ class ScheduleGTaxTests(unittest.TestCase):
             "line18c_estate": "0.00", "line19_estate": "-5000.00",
             "line19_total": "-5000.00", "form4952_line4e": "0.00",
             "form4952_line4e_worksheet_amount": "0.00", "form4952_line4g": "0.00",
+            "line7_total": "-1000.00", "line16_total": "-4000.00",
         }
         with self.assertRaises(DiagnosticError):
             schedule_g_tax(taxable_income="10000.00", capital_gain="-5000.00",
                            schedule_d_details=details)
+
+    def test_page_one_calculates_schedule_d_capital_loss_carryover(self):
+        result = page1(
+            interest="16100.00", capital_gain="-3000.00",
+            schedule_d_details={
+                "line18a_estate": "0.00", "line18b_estate": "0.00",
+                "line18c_estate": "0.00", "line19_estate": "-5000.00",
+                "line19_total": "-5000.00", "form4952_line4e": "0.00",
+                "form4952_line4e_worksheet_amount": "0.00", "form4952_line4g": "0.00",
+                "line7_total": "-1000.00", "line16_total": "-4000.00",
+            },
+        )
+        carryover = result["schedule_d_capital_loss_carryover"]
+        self.assertEqual(result["23"], Decimal("13000.00"))
+        self.assertEqual(carryover["9"], Decimal("0.00"))
+        self.assertEqual(carryover["14"], Decimal("2000.00"))
 
     def test_schedule_d_tax_worksheet_handles_form4952_adjustment(self):
         details = {

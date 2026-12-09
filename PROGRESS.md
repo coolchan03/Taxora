@@ -521,4 +521,4 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 
 - Added Schedule D Part IV line 20 calculation as the smaller of the reviewed line 19 net loss or $3,000, with reconciliation to Form 1041 line 4.
 - Current-year loss tax uses the estate/trust rate schedule; line 19 losses and unsupported mismatches remain guarded by structured diagnostics.
-- The 2025 capital-loss carryover worksheet and carryforward integration remain open work.
+- Added the 2025 Capital Loss Carryover Worksheet lines 1-14 using reviewed Schedule D lines 7/16 and Form 1041 lines 21/23; focused tests cover the line 20 limit and short/long carryover allocation.

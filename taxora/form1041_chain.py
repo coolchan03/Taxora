@@ -263,21 +263,50 @@ SCHEDULE_D_DETAILS = frozenset({
     "line19_total", "form4952_line4e", "form4952_line4e_worksheet_amount",
     "form4952_line4g",
 })
+SCHEDULE_D_CARRYOVER_DETAILS = frozenset({"line7_total", "line16_total"})
 
 
 def _validated_schedule_d_details(value):
-    if not isinstance(value, dict) or set(value) != SCHEDULE_D_DETAILS:
+    if not isinstance(value, dict) or frozenset(value) not in {
+            SCHEDULE_D_DETAILS, SCHEDULE_D_DETAILS | SCHEDULE_D_CARRYOVER_DETAILS}:
         _refused("Schedule D", "Reviewed Schedule D tax details are incomplete or contain unsupported fields.",
                  "Provide reviewed Schedule D lines 18a-18c and 19 plus Form 4952 lines 4e, its worksheet amount, and 4g.")
     result = {name: _amt(f"Schedule D {name}", value[name]) for name in SCHEDULE_D_DETAILS}
+    if SCHEDULE_D_CARRYOVER_DETAILS <= set(value):
+        result.update({name: _amt(f"Schedule D {name}", value[name])
+                       for name in SCHEDULE_D_CARRYOVER_DETAILS})
     for name, amount in result.items():
-        if amount < 0 and name not in {"line19_estate", "line19_total"}:
+        if amount < 0 and name not in {
+                "line19_estate", "line19_total", "line7_total", "line16_total"}:
             _refused(f"Schedule D {name}", "Schedule D tax worksheet amounts cannot be negative.",
                      "Enter nonnegative reviewed Schedule D and Form 4952 amounts.")
     if result["form4952_line4e_worksheet_amount"] > result["form4952_line4e"]:
         _refused("4952 line 4e", "The Schedule D worksheet amount cannot exceed Form 4952 line 4e.",
                  "Reconcile the Form 4952 line 4e worksheet amount to the reviewed line 4e deduction.")
+    if SCHEDULE_D_CARRYOVER_DETAILS <= result.keys():
+        if result["line7_total"] + result["line16_total"] != result["line19_total"]:
+            _refused("Schedule D lines 7, 16, and 19",
+                     "Schedule D lines 7 and 16 do not reconcile to total line 19.",
+                     "Reconcile the reviewed short-term and long-term totals to Schedule D line 19.")
     return result
+
+
+def _capital_loss_carryover(taxable_income_or_loss, schedule_d_loss, exemption,
+                            line7_short_term, line16_long_term):
+    """2025 Schedule D Capital Loss Carryover Worksheet lines 1-14."""
+    l = {1: taxable_income_or_loss, 2: schedule_d_loss, 3: exemption}
+    l[4] = max(l[1] + l[2] + l[3], ZERO)
+    l[5] = min(l[2], l[4])
+    l[6] = -line7_short_term if line7_short_term < 0 else ZERO
+    l[7] = line16_long_term if line16_long_term > 0 else ZERO
+    l[8] = l[5] + l[7]
+    l[9] = max(l[6] - l[8], ZERO)
+    l[10] = -line16_long_term if line16_long_term < 0 else ZERO
+    l[11] = line7_short_term if line7_short_term > 0 else ZERO
+    l[12] = max(l[5] - l[6], ZERO)
+    l[13] = l[11] + l[12]
+    l[14] = max(l[10] - l[13], ZERO)
+    return {str(line): amount for line, amount in l.items()}
 
 
 def _schedule_d_part_v(taxable_income, qualified_dividends, details):
@@ -407,10 +436,24 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None,
                          other_schedule_g_taxes=v["other_schedule_g_taxes"],
                          schedule_d_not_required=schedule_d_not_required,
                          investment_interest_deduction=investment_interest_deduction)
+    capital_loss_carryover = None
+    if "schedule_d_capital_loss_limitation" in tax:
+        details = _validated_schedule_d_details(schedule_d_details)
+        if details["line19_total"] < Decimal("-3000") or loss:
+            if not SCHEDULE_D_CARRYOVER_DETAILS <= details.keys():
+                _refused("Schedule D capital loss carryover", "The 2025 Capital Loss Carryover Worksheet requires reviewed Schedule D lines 7 and 16.",
+                         "Enter reviewed Schedule D line 7 short-term and line 16 long-term amounts to calculate carryovers.")
+            capital_loss_carryover = _capital_loss_carryover(
+                line23_raw,
+                -tax["schedule_d_capital_loss_limitation"]["20"],
+                exemption,
+                details["line7_total"],
+                details["line16_total"],
+            )
     return {"9": line9, "16": line16, "17": line17, "18": line18, "19": line19,
             "20": line20, "21": exemption, "22": line22, "23": line23,
             "loss_see_instructions": loss, "24": tax["9"], "schedule_b": sb_lines,
-            "schedule_g": tax}
+            "schedule_g": tax, "schedule_d_capital_loss_carryover": capital_loss_carryover}
 
 
 def schedule_b_for(sb_kwargs, line17):
