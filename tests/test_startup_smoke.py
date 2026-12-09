@@ -347,11 +347,13 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertIn("SCHEDULE_REVIEW_PARTIAL", {d["code"] for d in reviewed_individual["diagnostics"]})
         reviewed_2441 = _calculation_record(2025, "1040", {"inputs": {
             spec.name: "0.00" for spec in individual_specs
-        }, "reviews": {"form2441": {"part2": {
+        } | {"1z": "1000.00"}, "reviews": {"form2441": {"part2": {
             "qualified_expenses": "100.00", "qualifying_persons": 1,
             "earned_income": "200.00", "agi": "1000.00", "tax_limit": "50.00"
         }}}})
         self.assertEqual(reviewed_2441["reviewed_form2441"]["part2"]["11"], "35.00")
+        self.assertEqual(reviewed_2441["reviewed_schedules"]["schedule3"]["2"], "35.00")
+        self.assertEqual(reviewed_2441["lines"]["20"], "35.00")
         self.assertIn("FORM2441_REVIEW_PARTIAL", {d["code"] for d in reviewed_2441["diagnostics"]})
         reviewed_8995a = _calculation_record(2025, "1040", {"inputs": {
             spec.name: "0.00" for spec in individual_specs

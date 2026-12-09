@@ -4,17 +4,58 @@ from taxora.form1040_niit_wiring import bind_form1040_niit
 from taxora.form5329 import review_record as review_form5329
 from taxora.niit_8960 import review_record
 from taxora.amt_6251 import review_record as review_form6251
+from taxora.form2441 import review_record as review_form2441
 
 
-def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00", deduction="0.00"):
+def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00", deduction="0.00", line20="0.00"):
     return {"1z":agi,"2b":"0.00","3b":"0.00","4b":"0.00","5b":"0.00",
         "6b":"0.00","7a":"0.00","8":"0.00","10":"0.00","12e":deduction,
         "13a":"0.00","13b":"0.00","16":line16,"17":line17,"19":"0.00",
-        "20":"0.00","23":line23,"25d":"0.00","26":"0.00","27a":"0.00",
+        "20":line20,"23":line23,"25d":"0.00","26":"0.00","27a":"0.00",
         "28":"0.00","29":"0.00","30":"0.00","31":"0.00"}
 
 
 class Form1040NIITWiringTests(unittest.TestCase):
+    def test_form2441_credit_routes_through_schedule3_to_form1040_line20(self):
+        form2441=review_form2441({"part2":{"qualified_expenses":"1000.00","qualifying_persons":1,
+            "earned_income":"2000.00","agi":"1000.00","tax_limit":"500.00"}})
+        result=bind_form1040_niit(form1040_lines(agi="1000.00"),None,None,None,None,form2441)
+        self.assertEqual(form2441["part2"]["11"],"350.00")
+        self.assertEqual(result["schedules"]["schedule3"]["2"],"350.00")
+        self.assertEqual(result["schedules"]["schedule3"]["8"],"350.00")
+        self.assertEqual(result["form1040"]["20"],"350.00")
+        self.assertEqual(result["form1040"]["21"],"350.00")
+
+    def test_form2441_combines_and_reconciles_schedule3(self):
+        form2441=review_form2441({"part2":{"qualified_expenses":"1000.00","qualifying_persons":1,
+            "earned_income":"2000.00","agi":"1000.00","tax_limit":"500.00"}})
+        result=bind_form1040_niit(form1040_lines(agi="1000.00"),None,{"schedule3":{"1":"50.00"}},None,None,form2441)
+        self.assertEqual(result["schedules"]["schedule3"]["8"],"400.00")
+        self.assertEqual(result["form1040"]["20"],"400.00")
+
+    def test_form2441_rejects_conflicting_schedule3_and_form1040_credit(self):
+        form2441=review_form2441({"part2":{"qualified_expenses":"1000.00","qualifying_persons":1,
+            "earned_income":"2000.00","agi":"1000.00","tax_limit":"500.00"}})
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="1000.00"),None,{"schedule3":{"2":"1.00"}},None,None,form2441)
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="1000.00",line20="1.00"),None,
+                {"schedule3":{"1":"50.00"}},None,None,form2441)
+
+    def test_form2441_part3_line31_must_match_part2_line3(self):
+        form2441=review_form2441({"part2":{"qualified_expenses":"1000.00","qualifying_persons":1,
+            "earned_income":"2000.00","agi":"1000.00","tax_limit":"500.00"},
+            "part3":{"benefits_12":"1000.00","qualified_16":"1000.00","earned_18":"2000.00",
+                "qualifying_persons":1,"column_d_total_30":"500.00"}})
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="1000.00"),None,None,None,None,form2441)
+
+    def test_form2441_agi_must_match_form1040(self):
+        form2441=review_form2441({"part2":{"qualified_expenses":"1000.00","qualifying_persons":1,
+            "earned_income":"2000.00","agi":"1000.00","tax_limit":"500.00"}})
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(),None,None,None,None,form2441)
+
     def test_amt_flows_to_schedule2_line2_and_form1040_lines17_18(self):
         amt=review_form6251({"filing_status":"single","agi":"300000.00","line14":"20000.00",
             "sch1a37":"0.00","salt_addback":"0.00","refund":"0.00","nol":"0.00",

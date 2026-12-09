@@ -84,7 +84,7 @@ def credit(*, qualified_expenses, qualifying_persons, earned_income, spouse_earn
     line9c = line9a + line9b
     line10 = _amount(tax_limit, "line 10 tax liability limit")
     line11 = min(line9c, line10)
-    rounded = {"3": line3, "5": line5, "6": line6, "8": rate, "9a": line9a, "9b": line9b,
+    rounded = {"3": line3, "4": line4, "5": line5, "6": line6, "7": line7, "8": rate, "9a": line9a, "9b": line9b,
                "9c": line9c, "10": line10, "11": line11}
     out = {}
     for key, value in rounded.items():

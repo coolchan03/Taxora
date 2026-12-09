@@ -2,7 +2,7 @@
 from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
 from .form1040_chain import chain
-from .individual_schedules_2_3 import review_schedule_record, schedule2
+from .individual_schedules_2_3 import review_schedule_record, schedule2, schedule3
 
 
 class Form1040NIITWiringError(DiagnosticError):
@@ -13,17 +13,19 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None):
-    """Bind reviewed Forms 5329, 6251, and 8960 to Schedule 2 and Form 1040.
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None):
+    """Bind reviewed Forms 2441, 5329, 6251, and 8960 to schedules and Form 1040.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
     special MAGI additions and nonresident cases remain outside its scope.
     """
-    if niit_result is None and schedule_record is None and form5329_result is None and form6251_result is None:
+    if (niit_result is None and schedule_record is None and form5329_result is None
+            and form6251_result is None and form2441_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
     schedules={}
     schedule2_input=None
+    schedule3_input=None
     has_schedule2=False
     if schedule_record is not None:
         if type(schedule_record) is not dict:
@@ -33,11 +35,40 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
         remaining=dict(schedule_record)
         has_schedule2="schedule2" in remaining
         schedule2_input=remaining.pop("schedule2",None)
+        schedule3_input=remaining.get("schedule3")
         if has_schedule2 and type(schedule2_input) is not dict:
             _refused("Schedule 2","Reviewed Schedule 2 lines must be an object.","Provide a reviewed Schedule 2 line map.")
         if remaining:schedules=review_schedule_record(remaining)
     if form5329_result is not None and type(form5329_result) is not dict:
         _refused("Schedule 2 line 8","Reviewed Form 5329 result must be an object.","Recompute Form 5329 before calculating Schedule 2.")
+    if form2441_result is not None:
+        if type(form2441_result) is not dict or type(form2441_result.get("part2")) is not dict:
+            _refused("Schedule 3 line 2","Reviewed Form 2441 result must include Part II.",
+                "Recompute Form 2441 Part II before calculating Schedule 3.")
+        try:
+            form2441_line11=money(form2441_result["part2"]["11"])
+            form2441_line3=money(form2441_result["part2"]["3"])
+            form2441_agi=money(form2441_result["part2"]["7"])
+            part3=form2441_result.get("part3")
+            if part3 is not None and money(part3["31"])!=form2441_line3:
+                _refused("Form 2441 line 3","Form 2441 Part II line 3 differs from Part III line 31.",
+                    "Reconcile Form 2441 Part II line 3 to Part III line 31.")
+        except (KeyError,TypeError,ValueError):
+            _refused("Form 2441 line 11","Reviewed Form 2441 result is missing its calculated credit.",
+                "Recompute Form 2441 and include Part II lines 3, 7, and 11.")
+        if form2441_agi!=money(base["11a"]):
+            _refused("Form 2441 line 7","Form 2441 AGI differs from Form 1040 line 11a.",
+                "Reconcile Form 2441 line 7 to Form 1040 line 11a before routing the credit.")
+        schedule3_input=dict(schedule3_input or {})
+        if "2" in schedule3_input:
+            try:existing_credit=money(schedule3_input["2"])
+            except (TypeError,ValueError):
+                _refused("Schedule 3 line 2","Schedule 3 line 2 is invalid.","Enter the reviewed Form 2441 line 11 amount.")
+            if existing_credit!=form2441_line11:
+                _refused("Schedule 3 line 2","Schedule 3 line 2 differs from Form 2441 line 11.",
+                    "Reconcile Schedule 3 line 2 to Form 2441 line 11.")
+        schedule3_input["2"]=f"{form2441_line11:.2f}"
+        schedules["schedule3"]=schedule3(schedule3_input)
     if form6251_result is not None:
         if type(form6251_result) is not dict:
             _refused("Schedule 2 line 2","Reviewed Form 6251 result must be an object.","Recompute Form 6251 before calculating Schedule 2.")
@@ -95,22 +126,38 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
                     merged_5329[key]=value
         schedules["schedule2"]=schedule2(schedule2_input or {},
             form5329=merged_5329 if form5329_result is not None else None)
-    if "schedule2" not in schedules:
+    if "schedule3" in schedules:
+        schedule3_total=money(schedules["schedule3"]["8"])
+        try:stated_credit=money(lines.get("20","0.00"))
+        except (TypeError,ValueError):
+            _refused("20","Form 1040 line 20 is invalid.","Use the reviewed Schedule 3 line 8 total.")
+        if stated_credit!=0 and stated_credit!=schedule3_total:
+            _refused("20","Form 1040 line 20 differs from Schedule 3 line 8.","Reconcile Form 1040 line 20 to Schedule 3 line 8.")
+    else:
+        schedule3_total=None
+    if "schedule2" in schedules:
+        total=money(schedules["schedule2"]["21"])
+        schedule2_line3=money(schedules["schedule2"]["3"])
+        try:stated=money(lines.get("23","0.00"))
+        except (TypeError,ValueError):
+            _refused("23","Form 1040 line 23 is invalid.","Use the reviewed Schedule 2 line 21 total.")
+        if stated!=0 and stated!=total:
+            _refused("23","Form 1040 line 23 differs from Schedule 2 line 21.","Reconcile Form 1040 line 23 to the reviewed Schedule 2 total.")
+        try:stated_amt=money(lines.get("17","0.00"))
+        except (TypeError,ValueError):
+            _refused("17","Form 1040 line 17 is invalid.","Use the reviewed Schedule 2 line 3 total.")
+        if stated_amt!=0 and stated_amt!=schedule2_line3:
+            _refused("17","Form 1040 line 17 differs from Schedule 2 line 3.","Reconcile Form 1040 line 17 to the reviewed Schedule 2 line 3 total.")
+    else:
+        total=schedule2_line3=None
+    if total is None and schedule3_total is None:
         return {"form1040":base,"schedules":schedules or None}
-    total=money(schedules["schedule2"]["21"])
-    schedule2_line3=money(schedules["schedule2"]["3"])
-    try:stated=money(lines.get("23","0.00"))
-    except (TypeError,ValueError):
-        _refused("23","Form 1040 line 23 is invalid.","Use the reviewed Schedule 2 line 21 total.")
-    if stated!=0 and stated!=total:
-        _refused("23","Form 1040 line 23 differs from Schedule 2 line 21.","Reconcile Form 1040 line 23 to the reviewed Schedule 2 total.")
-    try:stated_amt=money(lines.get("17","0.00"))
-    except (TypeError,ValueError):
-        _refused("17","Form 1040 line 17 is invalid.","Use the reviewed Schedule 2 line 3 total.")
-    if stated_amt!=0 and stated_amt!=schedule2_line3:
-        _refused("17","Form 1040 line 17 differs from Schedule 2 line 3.","Reconcile Form 1040 line 17 to the reviewed Schedule 2 line 3 total.")
-    final_lines=dict(lines);final_lines["17"]=f"{schedule2_line3:.2f}";final_lines["23"]=f"{total:.2f}"
+    final_lines=dict(lines)
+    if schedule2_line3 is not None:final_lines["17"]=f"{schedule2_line3:.2f}"
+    if total is not None:final_lines["23"]=f"{total:.2f}"
+    if schedule3_total is not None:final_lines["20"]=f"{schedule3_total:.2f}"
     calculated=chain(final_lines)
-    calculated["17"]=f"{schedule2_line3:.2f}"
-    calculated["23"]=f"{total:.2f}"
+    if schedule3_total is not None:calculated["20"]=f"{schedule3_total:.2f}"
+    if schedule2_line3 is not None:calculated["17"]=f"{schedule2_line3:.2f}"
+    if total is not None:calculated["23"]=f"{total:.2f}"
     return {"form1040":calculated,"schedules":schedules}
