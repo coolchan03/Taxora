@@ -138,16 +138,18 @@ def _calculation_record(year, form, data):
     try:
         if year == 2025 and form == "1040":
             from ..form1040_chain import chain as compute_form1040
-            result = compute_form1040(data.get("inputs", {}))
+            line_inputs = data.get("inputs", {})
+            result = compute_form1040(line_inputs)
             output = {
                 "tax_year": year, "jurisdiction": "US", "form": form,
                 "package_version": "2025.US.1040.0.1.0", "package_digest": None,
                 "input_digest": None,
-                "lines": {key: str(value) for key, value in result.items()},
+                "lines": {**{key: str(value) for key, value in line_inputs.items()},
+                          **{key: str(value) for key, value in result.items()}},
                 "trace": {}, "source_catalog": {}, "can_file": False,
                 "required_attachments": [],
                 "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
-                                 "message": "Reviewed Form 1040 lines 9-37 arithmetic only; credits, withholding detail, official package assembly, and filing are not available.",
+                                 "message": "Reviewed Form 1040 line arithmetic, with separately reconciled Schedule 8812 lines 19/28 when supplied; other credits, withholding detail, official package assembly, and filing are not available.",
                                  "fields": []}],
             }
             reviewed = data.get("reviews", {}).get("individual_schedules_2_3")
@@ -286,9 +288,25 @@ def _calculation_record(year, form, data):
             reviewed_credits = data.get("reviews", {}).get("form8812")
             if reviewed_credits is not None:
                 from ..individual_credits import review_record
-                output["reviewed_form8812"] = review_record(reviewed_credits)
+                credit_result = review_record(reviewed_credits)
+                questionnaire = reviewed_credits["questionnaire"]
+                from ..individual_payroll import cents
+                if (cents(questionnaire["agi"]) != cents(result["11a"])
+                        or cents(questionnaire["line18_tax"]) != cents(result["18"])
+                        or cents(questionnaire["schedule3_line8"]) != cents(line_inputs["20"])):
+                    raise ValueError("Reviewed Schedule 8812 AGI, tax, or Schedule 3 line 8 does not reconcile to Form 1040.")
+                line_inputs = dict(line_inputs)
+                line_inputs["19"] = credit_result["return_line_candidates"]["1040.19"]
+                line_inputs["28"] = credit_result["return_line_candidates"]["1040.28"]
+                result = compute_form1040(line_inputs)
+                output["lines"] = {**{key: str(value) for key, value in line_inputs.items()},
+                                    **{key: str(value) for key, value in result.items()}}
+                output["reviewed_form8812"] = credit_result
+                output["diagnostics"].append({"code": "FORM8812_WIRED", "severity": "info",
+                    "message": "Reviewed Schedule 8812 credit amounts were reconciled and applied to Form 1040 lines 19 and 28.",
+                    "fields": ["19", "28"]})
                 output["diagnostics"].append({"code": "FORM8812_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Form 8812 child-tax-credit results are recorded; Form 1040 lines 19/28 wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed Form 8812 lines 19/28 are wired; Worksheet B cases, other credit interactions, official printing, package assembly, and filing are not available.",
                                                "fields": []})
             reviewed_ebl = data.get("reviews", {}).get("form461")
             if reviewed_ebl is not None:

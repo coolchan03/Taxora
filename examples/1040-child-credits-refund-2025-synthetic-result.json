@@ -1,23 +1,23 @@
 {
-  "schema": "taxora/child-credits-and-settlement-workpaper/1",
+  "schema": "taxora/child-credits-and-settlement-workpaper/2",
   "tax_year": 2025,
   "client_id": "demo",
   "revision_id": "r1",
   "input_digests": {
-    "credits": "e24bf2584f86ba515533854e8f976dda3cba2ae60bb35ffd37c38cdaa97ad645",
+    "credits": "da033262568f5c39d070c1757fba6d4f58df7d5a799bca76aa68a8ef32253c55",
     "tax_settlement": "276d46ebfe0315c7879037a72afb23c8f7135b656a49027a15616131d312a667"
   },
   "credits": {
-    "schema": "taxora/child-credits-workpaper/1",
+    "schema": "taxora/child-credits-workpaper/2",
     "tax_year": 2025,
-    "version": "2025.US.8812.reviewed.1",
+    "version": "2025.US.8812.reviewed.3",
     "client_id": "demo",
     "revision_id": "r1",
     "filing_status": "hoh",
-    "input_digest": "e24bf2584f86ba515533854e8f976dda3cba2ae60bb35ffd37c38cdaa97ad645",
+    "input_digest": "da033262568f5c39d070c1757fba6d4f58df7d5a799bca76aa68a8ef32253c55",
     "sources": {
       "form": "https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf",
-      "instructions": "https://www.irs.gov/instructions/i1040s8"
+      "instructions": "https://www.irs.gov/pub/irs-prior/i1040s8--2025.pdf"
     },
     "line_candidates": {
       "1": "30000.00",
@@ -60,7 +60,18 @@
       "2": "0.00",
       "3": "638.00",
       "4": "0.00",
-      "5": "638.00"
+      "5": "638.00",
+      "schedule3_lines": {
+        "1": "0.00",
+        "2": "0.00",
+        "3": "0.00",
+        "4": "0.00",
+        "5b": "0.00",
+        "6d": "0.00",
+        "6f": "0.00",
+        "6l": "0.00",
+        "6m": "0.00"
+      }
     },
     "dependent_trace": [
       {
@@ -82,7 +93,11 @@
     ],
     "can_finalize": false,
     "can_file": false,
-    "can_efile": false
+    "can_efile": false,
+    "source_hashes": {
+      "form": "6936462d67e2309d14a795aa0b88ef613cc6d79617431cfda3a2edf44aea52db",
+      "instructions": "bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794"
+    }
   },
   "tax_settlement": {
     "schema": "taxora/individual-tax-and-settlement-workpaper/1",

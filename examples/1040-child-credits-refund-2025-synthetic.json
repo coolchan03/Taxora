@@ -4,7 +4,7 @@
   "workpaper": "child-credits-settlement",
   "records": {
     "credits": {
-      "schema": "taxora/reviewed-child-credits/1",
+      "schema": "taxora/reviewed-child-credits/2",
       "tax_year": 2025,
       "client_id": "demo",
       "revision_id": "r1",
@@ -36,7 +36,6 @@
         }
       ],
       "line18_tax": "638",
-      "priority_credits": "0",
       "earned_income": "30000",
       "social_medicare_withheld": "2295",
       "half_se_tax": "0",
@@ -49,6 +48,18 @@
         "reviewed": true,
         "19": "638",
         "28": "1562"
+      },
+      "schedule3_line8": "0",
+      "credit_limit_schedule3": {
+        "1": "0",
+        "2": "0",
+        "3": "0",
+        "4": "0",
+        "5b": "0",
+        "6d": "0",
+        "6f": "0",
+        "6l": "0",
+        "6m": "0"
       }
     },
     "tax_settlement": {
@@ -520,7 +531,7 @@
     }
   },
   "trusted": {
-    "credits": "e24bf2584f86ba515533854e8f976dda3cba2ae60bb35ffd37c38cdaa97ad645",
+    "credits": "da033262568f5c39d070c1757fba6d4f58df7d5a799bca76aa68a8ef32253c55",
     "tax_settlement": "276d46ebfe0315c7879037a72afb23c8f7135b656a49027a15616131d312a667"
   }
 }

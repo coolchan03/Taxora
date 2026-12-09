@@ -249,6 +249,28 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(individual["lines"]["9"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in individual["diagnostics"]})
+        from test_individual_credits import fixture as credit_fixture, dep
+        from taxora.individual_credits import digest as credit_digest
+        credit_q = credit_fixture([dep()], agi="100", tax="100", earned="0", ctc="100")
+        credit_inputs = {spec.name: "0.00" for spec in individual_specs}
+        credit_inputs.update({"1z": "100.00", "16": "100.00"})
+        wired_credit = _calculation_record(2025, "1040", {"inputs": credit_inputs,
+            "reviews": {"form8812": {"questionnaire": credit_q,
+                "source_digest": credit_digest(credit_q)}}})
+        self.assertEqual(wired_credit["lines"]["19"], "100.00")
+        self.assertEqual(wired_credit["lines"]["28"], "0.00")
+        self.assertEqual(wired_credit["lines"]["22"], "0.00")
+        self.assertIn("FORM8812_WIRED", {d["code"] for d in wired_credit["diagnostics"]})
+        for field, value in (("agi", "99"), ("line18_tax", "99"), ("schedule3_line8", "1")):
+            with self.subTest(form8812_mismatch=field):
+                mismatched = dict(credit_q); mismatched[field] = value
+                mismatched["controls"] = dict(credit_q["controls"])
+                mismatched["controls"]["19"] = "99"
+                result = _calculation_record(2025, "1040", {"inputs": credit_inputs,
+                    "reviews": {"form8812": {"questionnaire": mismatched,
+                        "source_digest": credit_digest(mismatched)}}})
+                self.assertEqual(result["lines"], {})
+                self.assertIn("CALCULATION_UNAVAILABLE", {d["code"] for d in result["diagnostics"]})
         reviewed_individual = _calculation_record(2025, "1040", {"inputs": {
             spec.name: "0.00" for spec in individual_specs
         }, "reviews": {

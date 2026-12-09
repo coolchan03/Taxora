@@ -9,14 +9,14 @@ from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,s
 from .diagnostics import DiagnosticError, make
 from .source_registry import get_source
 
-VERSION="2025.US.8812.reviewed.2"
+VERSION="2025.US.8812.reviewed.3"
 SOURCE_RECORDS={"form":get_source("f1040s8",2025),"instructions":get_source("i1040s8",2025)}
 SOURCES={key:source.url for key,source in SOURCE_RECORDS.items()}
 SOURCE_HASHES={key:source.sha256 for key,source in SOURCE_RECORDS.items()}
 STATUS=("single","mfj","mfs","hoh","qss")
 ROOT=("schema","tax_year","client_id","revision_id","source_document_id","filing_status",
  "scope_reviewed","ordinary_earned_income_reviewed","no_worksheet_b_or_disallowance_reviewed",
- "agi","magi","filers","dependents","line18_tax","priority_credits","earned_income",
+ "agi","magi","filers","dependents","line18_tax","schedule3_line8","credit_limit_schedule3","earned_income",
  "social_medicare_withheld","half_se_tax","eitc","excess_ss_credit","controls")
 FILER=("owner_id","role","tin_status","reviewed")
 DEPENDENT=("dependent_id","source_document_id","claim","age_at_year_end","domestic_eligible",
@@ -24,6 +24,7 @@ DEPENDENT=("dependent_id","source_document_id","claim","age_at_year_end","domest
 CONTROL=("source_document_id","ctc_count","odc_count","19","28","reviewed")
 FILER_TINS=("valid_ssn","other_ssn","itin")
 CHILD_TINS=(*FILER_TINS,"atin","none_or_late")
+CREDIT_LIMIT_KEYS=("1","2","3","4","5b","6d","6f","6l","6m")
 
 def need(ok,msg):
     if not ok:
@@ -47,7 +48,7 @@ def money(x):return {str(k):usd(v) for k,v in x.items()}
 
 def calculate(q,pin):
     shape(q,ROOT)
-    need(q["schema"]=="taxora/reviewed-child-credits/1" and type(q["tax_year"]) is int and q["tax_year"]==2025,
+    need(q["schema"]=="taxora/reviewed-child-credits/2" and type(q["tax_year"]) is int and q["tax_year"]==2025,
          "Unsupported dependent-credit year or schema.")
     need(type(pin) is str and digest(q)==pin,"Reviewed child-credit source digest mismatch.")
     for k in ("client_id","revision_id","source_document_id"):ident(q[k])
@@ -83,9 +84,15 @@ def calculate(q,pin):
         elif claim=="odc":
             need(odc_possible,"ODC TIN, residency or CTC overlap requires review.");odc+=1
         trace.append({"dependent_id":did,"source_document_id":doc,"claim":claim})
-    tax=cents(q["line18_tax"]);prior=cents(q["priority_credits"])
-    diagnostic_need(prior<=tax, "13", "Priority credit amount exceeds reviewed tax liability.",
-                    "Enter only reviewed priority credits up to Form 8812 line 12 tax.")
+    tax=cents(q["line18_tax"]);schedule3_line8=cents(q["schedule3_line8"])
+    diagnostic_need(schedule3_line8<=tax, "20", "Schedule 3 line 8 exceeds reviewed Form 1040 line 18 tax.",
+                    "Reconcile Schedule 3 line 8 with Schedule 3 and Form 1040 line 18.")
+    worksheet_lines=q["credit_limit_schedule3"]
+    shape(worksheet_lines,CREDIT_LIMIT_KEYS)
+    worksheet_priority={k:cents(worksheet_lines[k]) for k in CREDIT_LIMIT_KEYS}
+    prior=sum(worksheet_priority.values())
+    diagnostic_need(prior<=tax, "13", "Credit Limit Worksheet A priority credits exceed line 1 tax.",
+                    "Reconcile the listed Schedule 3 lines to Worksheet A line 1 tax.")
     earned=cents(q["earned_income"]);withheld=cents(q["social_medicare_withheld"])
     half=cents(q["half_se_tax"]);eitc=cents(q["eitc"]);excess=cents(q["excess_ss_credit"])
     l={"1":agi,"2a":0,"2b":0,"2c":0,"2d":0,"3":magi,"5":ctc*220000,"7":odc*50000,
@@ -110,11 +117,12 @@ def calculate(q,pin):
     if not l["16a"] or not l["16b"]:skip.extend(("16b","17","18a","18b","19","20"))
     elif not l["19"]:skip.append("19")
     if not part_b:skip.extend(map(str,range(21,27)))
-    return {"schema":"taxora/child-credits-workpaper/1","tax_year":2025,"version":VERSION,"client_id":q["client_id"],
+    return {"schema":"taxora/child-credits-workpaper/2","tax_year":2025,"version":VERSION,"client_id":q["client_id"],
         "revision_id":q["revision_id"],"filing_status":status,"input_digest":pin,"sources":dict(SOURCES),
         "source_hashes":dict(SOURCE_HASHES),
         "line_candidates":out,"skip_line_candidates":sorted(set(skip)),"part_ii_b_used":part_b,
-        "credit_limit_worksheet_a":money({"1":tax,"2":prior,"3":tax-prior,"4":0,"5":tax-prior}),
+        "credit_limit_worksheet_a":{**money({"1":tax,"2":prior,"3":tax-prior,"4":0,"5":tax-prior}),
+            "schedule3_lines":money(worksheet_priority)},
         "dependent_trace":trace,"return_line_candidates":{"1040.19":usd(l["14"]),"1040.28":usd(l["27"])},
         "diagnostics":[{"code":"CHILD_CREDITS.PARTIAL","severity":"error","message":"Reviewed ordinary Schedule 8812 calculation only; eligibility and filing require separate review."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
@@ -137,7 +145,7 @@ def bind_settlement(q,pin,envelope,expected_digest):
     withholding or earned-income mismatches. Only ordinary employment
     income and self-employment profit, no combat pay, statutory employee,
     special payroll tax or community property allocations. Independently
-    reviewed EIC and priority-credit totals remain upstream inputs.
+    reviewed EIC and Worksheet A Schedule 3 component amounts remain upstream inputs.
     """
     from .individual_workpapers import run
     from .individual_payroll import calculate as payroll
@@ -148,7 +156,7 @@ def bind_settlement(q,pin,envelope,expected_digest):
     inc=out["income_chain"]["income"];l=out["1040_line_candidates"]
     need(inc["filing_status"]==q["filing_status"] and cents(inc["1040_line_candidates"]["11a"],True)==cents(q["agi"],True),
          "Child-credit filing status or AGI mismatch.")
-    need(cents(l["18"])==cents(q["line18_tax"]) and cents(l["20"])==cents(q["priority_credits"])
+    need(cents(l["18"])==cents(q["line18_tax"]) and cents(l["20"])==cents(q["schedule3_line8"])
          and cents(l["19"])==cents(c["return_line_candidates"]["1040.19"]) and cents(l["28"])==cents(c["return_line_candidates"]["1040.28"])
          and cents(l["27a"])==cents(q["eitc"]),"Settlement credits or worksheet A inputs differ.")
     request=envelope["records"]["income_chain"];p=request["records"]["payroll"]
@@ -164,6 +172,6 @@ def bind_settlement(q,pin,envelope,expected_digest):
     if c["part_ii_b_used"]:
         need(not cents(pl["schedule2.11"]) and not cents(pl["1040.25c.additional_medicare_component"]),
              "Part II-B with Additional Medicare Tax requires special worksheet review.")
-    return {"schema":"taxora/child-credits-and-settlement-workpaper/1","tax_year":2025,
+    return {"schema":"taxora/child-credits-and-settlement-workpaper/2","tax_year":2025,
         "client_id":q["client_id"],"revision_id":q["revision_id"],"input_digests":{"credits":pin,"tax_settlement":expected_digest},
         "credits":c,"tax_settlement":out,"1040_line_candidates":dict(l),"can_finalize":False,"can_file":False,"can_efile":False}
