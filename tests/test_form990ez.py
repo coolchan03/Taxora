@@ -54,6 +54,23 @@ class Form990EZTests(unittest.TestCase):
                     beginning_net_assets="0", revenue_details={"gaming_gross": "1"})
         self.assertEqual(ctx.exception.diagnostic.line, "revenue details")
 
+    def test_detailed_expense_lines_10_through_17_are_calculated(self):
+        result = compute(tax_year=2025, revenue=REV, expenses={
+            "grants": "100", "member_benefits": "200", "salaries": "300",
+            "professional_fees": "40", "occupancy": "50",
+            "printing_postage_shipping": "60", "other_expenses": "70",
+        }, beginning_net_assets="0")
+        self.assertEqual(result["total_expenses"], Decimal("820.00"))
+        self.assertEqual(result["expense_lines"]["11"], Decimal("200.00"))
+        self.assertEqual(result["expense_lines"]["15"], Decimal("60.00"))
+
+    def test_detailed_expense_mapping_requires_every_line(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, revenue=REV,
+                    expenses={"grants": "100", "member_benefits": "200"},
+                    beginning_net_assets="0")
+        self.assertEqual(ctx.exception.diagnostic.line, "expenses")
+
     def test_unsupported_paths_are_structured(self):
         for kwargs in ({"tax_year": 2024}, {"tax_year": 2025, "private_foundation": True},
                        {"tax_year": 2025, "investment_income_tax": True}):

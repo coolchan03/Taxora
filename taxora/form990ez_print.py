@@ -44,6 +44,15 @@ REVENUE_DETAIL_CAPTIONS = {
     "7b": "Cost of goods sold",
     "7c": "Gross profit or (loss) on inventory",
 }
+EXPENSE_LINE_CAPTIONS = {
+    "10": "Grants and similar amounts paid",
+    "11": "Benefits paid to or for members",
+    "12": "Salaries, other compensation, and employee benefits",
+    "13": "Professional fees and other payments to contractors",
+    "14": "Occupancy, rent, utilities, and maintenance",
+    "15": "Printing, publications, postage, and shipping",
+    "16": "Other expenses",
+}
 
 
 def _refused(line, message, fix):
@@ -126,6 +135,23 @@ def render(result, *, fileable=False):
         out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, revenue['other_revenue']):>16}")
     line, caption = CAPTIONS["total_revenue"]
     out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, result['total_revenue']):>16}")
+    if "expense_lines" in result:
+        expense_lines = result["expense_lines"]
+        if not isinstance(expense_lines, dict) or set(expense_lines) != set(EXPENSE_LINE_CAPTIONS):
+            _refused("expenses", "Reviewed Form 990-EZ expense lines are incomplete.",
+                     "Recalculate Part I lines 10-16 from detailed expense inputs.")
+        try:
+            line_expenses = {line: Decimal(expense_lines[line]) for line in EXPENSE_LINE_CAPTIONS}
+            total_expenses = Decimal(result["total_expenses"])
+        except Exception:
+            _refused("expenses", "Reviewed Form 990-EZ expense amounts are invalid.",
+                     "Recalculate Part I lines 10-17 from reviewed expense inputs.")
+        if any(amount < 0 for amount in line_expenses.values()) or sum(
+                line_expenses.values(), Decimal("0.00")) != total_expenses:
+            _refused("17", "Form 990-EZ expense lines do not reconcile to line 17.",
+                     "Reconcile lines 10-16 to total expenses on line 17.")
+        for line, caption in EXPENSE_LINE_CAPTIONS.items():
+            out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, line_expenses[line]):>16}")
     for key, (line, caption) in CAPTIONS.items():
         if key == "total_revenue":
             continue

@@ -24,6 +24,10 @@ REVENUE_CATEGORIES = ("contributions", "program_service", "membership", "investm
                       "other_revenue")
 EXPENSE_CATEGORIES = ("grants", "salaries", "professional_fees", "occupancy",
                       "other_expenses")
+DETAILED_EXPENSE_CATEGORIES = (
+    "grants", "member_benefits", "salaries", "professional_fees", "occupancy",
+    "printing_postage_shipping", "other_expenses",
+)
 BALANCE_SHEET_ASSETS = ("cash", "land_buildings_equipment", "other_assets")
 PROGRAM_SERVICE_FIELDS = frozenset({"description", "expenses", "grants", "foreign_grants"})
 REVENUE_DETAIL_FIELDS = frozenset({
@@ -58,6 +62,20 @@ def _totals(line, categories, values):
                  "Provide every category and enter zero explicitly where applicable.")
     normalized = {name: _amount(f"{line} {name}", values[name]) for name in categories}
     return normalized, sum(normalized.values(), money("0"))
+
+
+def _expense_totals(values):
+    if isinstance(values, Mapping) and set(values) == set(DETAILED_EXPENSE_CATEGORIES):
+        normalized, total = _totals("expenses", DETAILED_EXPENSE_CATEGORIES, values)
+        line_names = {
+            "grants": "10", "member_benefits": "11", "salaries": "12",
+            "professional_fees": "13", "occupancy": "14",
+            "printing_postage_shipping": "15", "other_expenses": "16",
+        }
+        return normalized, total, {line_names[name]: normalized[name]
+                                   for name in DETAILED_EXPENSE_CATEGORIES}
+    normalized, total = _totals("expenses", EXPENSE_CATEGORIES, values)
+    return normalized, total, None
 
 
 def _revenue_details(values):
@@ -176,7 +194,7 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
     detail_lines = _revenue_details(revenue_details) if revenue_details is not None else None
     if detail_lines is not None:
         total_revenue += detail_lines["5c"] + detail_lines["6d"] + detail_lines["7c"]
-    expense_values, total_expenses = _totals("expenses", EXPENSE_CATEGORIES, expenses)
+    expense_values, total_expenses, expense_lines = _expense_totals(expenses)
     beginning = _amount("beginning net assets", beginning_net_assets)
     changes = _amount("other changes in net assets", other_changes)
     excess = total_revenue - total_expenses
@@ -189,6 +207,8 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
             "return_complete": False}
     if detail_lines is not None:
         result["revenue_details"] = detail_lines
+    if expense_lines is not None:
+        result["expense_lines"] = expense_lines
     if exempt_status is not None:
         result["exempt_status"] = exempt_status.strip()
     if program_services is not None:

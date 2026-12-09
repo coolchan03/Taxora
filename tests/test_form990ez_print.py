@@ -121,3 +121,14 @@ class Form990EZPrintTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError) as ctx:
             render(result)
         self.assertEqual(ctx.exception.diagnostic.line, "9")
+
+    def test_render_includes_detailed_expense_lines(self):
+        result = compute(tax_year=2025, revenue=REV, expenses={
+            "grants": "100", "member_benefits": "200", "salaries": "300",
+            "professional_fees": "40", "occupancy": "50",
+            "printing_postage_shipping": "60", "other_expenses": "70",
+        }, beginning_net_assets="0")
+        text = render(result)
+        self.assertIn("Line 11  Benefits paid to or for members", text)
+        self.assertIn("Line 15  Printing, publications, postage, and shipping", text)
+        self.assertIn("Line 17  Total expenses", text)
