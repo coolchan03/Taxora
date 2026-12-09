@@ -575,4 +575,3 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added a reviewed eligibility check for Form 990-EZ's $200,000 gross-receipts and $500,000 year-end asset limits. At or above either limit the result recommends Form 990; otherwise it recommends Form 990-EZ.
 - The reviewed computation and draft summary carry and validate this choice. Threshold-boundary and incomplete-input checks are included.
 - Full main suite: 2,715 passed, 5 skipped, and 1,587 subtests passed.
-
