@@ -1,5 +1,5 @@
 import unittest
-from taxora.form8995a import form8995a, Form8995AError
+from taxora.form8995a import form8995a, review_record, Form8995AError
 from taxora.diagnostics import DiagnosticError
 
 
@@ -18,6 +18,17 @@ def run(trades=None, ti="150000.00", filing="single", **kw):
 
 
 class Form8995ATests(unittest.TestCase):
+    def test_review_record_normalizes_verified_inputs(self):
+        result = review_record(dict(trades=[trade("100.00")], taxable_income="150.00",
+                                    filing_status="single", reit_ptp="0.00",
+                                    reit_ptp_carryforward="0.00",
+                                    net_capital_gain_and_qualified_dividends="0.00", dpad="0.00"))
+        self.assertEqual(result["lines"]["39"], "20.00")
+
+    def test_review_record_refuses_missing_fields(self):
+        with self.assertRaises(Form8995AError):
+            review_record({"trades": [trade("1.00")]})
+
     def test_below_threshold_is_twenty_percent_of_qbi(self):
         # Taxable income 150,000 <= 197,300: line 3 goes straight to line 13.
         # line 36 = 20% of 150,000 = 30,000, so line 37 = min(20,000, 30,000) = 20,000.

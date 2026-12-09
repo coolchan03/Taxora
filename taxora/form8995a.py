@@ -119,3 +119,20 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
                   "32": f(line32), "33": f(ti), "35": f(line35), "36": f(line36),
                   "37": f(line37), "39": f(line39), "40": f(line40)},
     }
+
+
+def review_record(record):
+    """Validate a reviewed Form 8995-A record for desktop integration."""
+    if not isinstance(record, dict):
+        _refused("record", "Form 8995-A review must be an object.", "Provide reviewed Form 8995-A inputs.")
+    allowed = {"trades", "taxable_income", "filing_status", "reit_ptp", "reit_ptp_carryforward",
+               "net_capital_gain_and_qualified_dividends", "dpad"}
+    unknown = set(record) - allowed
+    if unknown:
+        _refused("record", f"Unsupported Form 8995-A review field {sorted(unknown)[0]}.",
+                 "Use only the reviewed Form 8995-A input fields.")
+    missing = allowed - set(record)
+    if missing:
+        _refused("record", f"Missing Form 8995-A review field {sorted(missing)[0]}.",
+                 "Provide every reviewed Form 8995-A input field.")
+    return form8995a(**record)

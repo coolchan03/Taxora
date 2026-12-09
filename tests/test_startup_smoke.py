@@ -264,6 +264,17 @@ class DesktopEntryImportTests(unittest.TestCase):
         }}}})
         self.assertEqual(reviewed_2441["reviewed_form2441"]["part2"]["11"], "35.00")
         self.assertIn("FORM2441_REVIEW_PARTIAL", {d["code"] for d in reviewed_2441["diagnostics"]})
+        reviewed_8995a = _calculation_record(2025, "1040", {"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        }, "reviews": {"form8995a": {
+            "trades": [{"name": "Trade A", "qbi": "100.00", "w2": "0.00", "ubia": "0.00",
+                        "sstb": False, "patron": "0.00"}],
+            "taxable_income": "150.00", "filing_status": "single", "reit_ptp": "0.00",
+            "reit_ptp_carryforward": "0.00", "net_capital_gain_and_qualified_dividends": "0.00",
+            "dpad": "0.00"
+        }}})
+        self.assertEqual(reviewed_8995a["reviewed_form8995a"]["lines"]["39"], "20.00")
+        self.assertIn("FORM8995A_REVIEW_PARTIAL", {d["code"] for d in reviewed_8995a["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
