@@ -24,6 +24,14 @@ def se(r,p="p1"):return r["persons"][p]["schedule_se"]["line_candidates"]
 def med(r):return r["form8959"]["line_candidates"]
 def ret(r,k):return r["return_line_candidates"][k]
 class EmploymentTaxTests(unittest.TestCase):
+    def test_review_record(self):
+        q=req(aa=[a("c","p1","100000")])
+        result=review_record({"request":q,"source_digest":digest(q)})
+        self.assertEqual(result["schema"],"taxora/employment-tax-workpaper/1")
+    def test_review_record_rejects_extra_fields(self):
+        q=req()
+        with self.assertRaises(WorkpaperError):
+            review_record({"request":q,"source_digest":digest(q),"extra":True})
     def test_ordinary_se(self):
         r=calc(req(aa=[a("c","p1","100000")]))
         self.assertEqual(se(r)["6"],"92350.00")

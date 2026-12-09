@@ -325,6 +325,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "SETTLEMENT_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 1040 payment, balance, refund, and penalty results are recorded; official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_payroll = data.get("reviews", {}).get("payroll")
+            if reviewed_payroll is not None:
+                from ..individual_payroll import review_record
+                output["reviewed_payroll"] = review_record(reviewed_payroll)
+                output["diagnostics"].append({"code": "PAYROLL_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed employment-tax and payroll results are recorded; Form 1040 payroll-line posting, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

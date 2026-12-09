@@ -205,6 +205,19 @@ def calculate(request,expected_digest):
 class PayrollDiagnosticError(DiagnosticError, WorkpaperError):
     """Structured payroll refusal with legacy WorkpaperError compatibility."""
 
+def review_record(record):
+    """Validate and calculate a reviewed employment-tax record."""
+    if not isinstance(record, dict) or set(record) != {"request", "source_digest"}:
+        raise PayrollDiagnosticError(make("blocker", "Employment tax", "review record",
+            "Reviewed employment tax requires request and source_digest fields.",
+            "Provide exactly the reviewed payroll request and its source digest."))
+    request, expected = record["request"], record["source_digest"]
+    if not isinstance(request, dict) or not isinstance(expected, str):
+        raise PayrollDiagnosticError(make("blocker", "Employment tax", "review record",
+            "Employment-tax review record has invalid field types.",
+            "Provide a request object and a text source digest."))
+    return calculate_with_diagnostics(request, expected)
+
 
 def calculate_with_diagnostics(request, expected_digest):
     """Run payroll and expose its existing diagnostic as a typed refusal."""
