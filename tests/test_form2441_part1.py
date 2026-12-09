@@ -24,8 +24,10 @@ class Part1Tests(unittest.TestCase):
         self.assertEqual(part1([row(identifier="Tax-Exempt"), row(identifier="LAFCP", name="X")]), "2400.00")
 
     def test_bad_identifier_refused(self):
-        with self.assertRaises(Form2441Part1Error):
+        with self.assertRaises(Form2441Part1Error) as ctx:
             part1([row(identifier="12345")])
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 2441")
+        self.assertEqual(ctx.exception.diagnostic.line, "Part I")
 
     def test_household_yes_no_required(self):
         with self.assertRaises(Form2441Part1Error):

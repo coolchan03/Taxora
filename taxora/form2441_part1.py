@@ -14,14 +14,19 @@ import re
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.diagnostics import DiagnosticError, make
 
 SPECIAL_IDS = ("Tax-Exempt", "LAFCP")
 _SSN = re.compile(r"\d{3}-?\d{2}-?\d{4}\Z|\d{9}\Z")
 _EIN = re.compile(r"\d{2}-?\d{7}\Z")
 
 
-class Form2441Part1Error(ValueError):
-    pass
+class Form2441Part1Error(DiagnosticError):
+    """Structured refusal for invalid Form 2441 Part I provider data."""
+
+    def __init__(self, message):
+        super().__init__(make("blocker", "Form 2441", "Part I", str(message),
+                              "Correct the reviewed Part I provider row and recalculate."))
 
 
 def _check_id(value):
