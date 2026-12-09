@@ -7,7 +7,7 @@ $400 stop on line 4c; $100 floor on line 5b.
 """
 import unittest
 
-from taxora.schedule_se import schedule_se, ScheduleSEError
+from taxora.schedule_se import schedule_se, review_record, ScheduleSEError
 
 
 def run(**kw):
@@ -18,6 +18,15 @@ def run(**kw):
 
 
 class ScheduleSETests(unittest.TestCase):
+    def test_review_record_returns_self_employment_tax(self):
+        self.assertEqual(review_record({"line_1a": "0", "line_1b": "0", "line_2": "100000.00",
+            "line_5a": "0", "line_8a": "0", "line_8b": "0", "line_8c": "0",
+            "optional_method": False})["lines"]["12"], "14129.55")
+
+    def test_review_record_requires_complete_inputs(self):
+        with self.assertRaises(ScheduleSEError):
+            review_record({"line_2": "1.00"})
+
     def test_net_profit_100000_full_wage_base_room(self):
         # 100,000 x 92.35% = 92,350.00 (4a). 10 = 92,350 x 12.4% = 11,451.40.
         # 11 = 92,350 x 2.9% = 2,678.15. 12 = 14,129.55. 13 = 7,064.775 -> 7,064.78.

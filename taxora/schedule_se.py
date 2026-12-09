@@ -94,3 +94,12 @@ def schedule_se(*, line_1a, line_1b, line_2, line_5a, line_8a, line_8b, line_8c,
 
 def _result(lines, *, stop):
     return {"form": FORM, "lines": {k: format(_q(v), ".2f") for k, v in lines.items()}, "stop": stop}
+
+
+def review_record(record):
+    """Validate and normalize a reviewed Schedule SE Part I record."""
+    required = {"line_1a", "line_1b", "line_2", "line_5a", "line_8a", "line_8b", "line_8c", "optional_method"}
+    if not isinstance(record, dict) or set(record) != required:
+        raise _refuse("record", "Schedule SE review fields are incomplete or unsupported.",
+                      "Provide the complete reviewed Schedule SE Part I input set.")
+    return schedule_se(**record)
