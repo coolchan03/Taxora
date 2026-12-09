@@ -308,6 +308,36 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "FORM8812_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 8812 lines 19/28 are wired; Worksheet B cases, other credit interactions, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_education = data.get("reviews", {}).get("form8863")
+            if reviewed_education is not None:
+                from ..form8863 import review_record
+                from ..individual_payroll import cents
+                education_result = review_record(reviewed_education)
+                questionnaire = reviewed_education["questionnaire"]
+                child_credit_result = output.get("reviewed_form8812")
+                if (child_credit_result is not None and
+                        cents(child_credit_result["credit_limit_worksheet_a"]["schedule3_lines"]["3"])
+                        != cents(education_result["line_candidates"]["19"])):
+                    raise ValueError("Reviewed Form 8863 line 19 does not reconcile to Schedule 8812 Worksheet A Schedule 3 line 3.")
+                if (cents(questionnaire["magi"]) != cents(result["11a"])
+                        or cents(questionnaire["line18_tax"]) != cents(result["18"])):
+                    raise ValueError("Reviewed Form 8863 MAGI or line 18 tax does not reconcile to Form 1040.")
+                if data.get("filing_status") != questionnaire["filing_status"]:
+                    raise ValueError("Reviewed Form 8863 filing status does not reconcile to Form 1040.")
+                if cents(education_result["schedule3_line8"]) != cents(line_inputs["20"]):
+                    raise ValueError("Reviewed Form 8863 and other Schedule 3 lines do not reconcile to Form 1040 line 20.")
+                line_inputs = dict(line_inputs)
+                line_inputs["29"] = education_result["return_line_candidates"]["1040.29"]
+                result = compute_form1040(line_inputs)
+                output["lines"] = {**{key: str(value) for key, value in line_inputs.items()},
+                                    **{key: str(value) for key, value in result.items()}}
+                output["reviewed_form8863"] = education_result
+                output["diagnostics"].append({"code": "FORM8863_WIRED", "severity": "info",
+                    "message": "Reviewed Form 8863 refundable credit and Schedule 3 total were reconciled to Form 1040.",
+                    "fields": ["20", "29"]})
+                output["diagnostics"].append({"code": "FORM8863_REVIEW_PARTIAL", "severity": "error",
+                    "message": "Reviewed Form 8863 line 29 and Schedule 3 line 8 are reconciled; complete education-credit eligibility, other credit interactions, official printing, package assembly, and filing remain separate review steps.",
+                    "fields": []})
             reviewed_ebl = data.get("reviews", {}).get("form461")
             if reviewed_ebl is not None:
                 from ..excess_business_loss import review_record

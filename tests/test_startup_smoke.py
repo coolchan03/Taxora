@@ -271,6 +271,71 @@ class DesktopEntryImportTests(unittest.TestCase):
                         "source_digest": credit_digest(mismatched)}}})
                 self.assertEqual(result["lines"], {})
                 self.assertIn("CALCULATION_UNAVAILABLE", {d["code"] for d in result["diagnostics"]})
+        from test_form8863 import fixture as education_fixture
+        from taxora.form8863 import digest as education_digest
+        education_q = education_fixture(magi="50000", line18="100.00")
+        education_inputs = {spec.name: "0.00" for spec in individual_specs}
+        education_inputs.update({"1z": "50000.00", "16": "100.00", "20": "100.00"})
+        wired_education = _calculation_record(2025, "1040", {"inputs": education_inputs,
+            "filing_status": "single",
+            "reviews": {"form8863": {"questionnaire": education_q,
+                "source_digest": education_digest(education_q)}}})
+        self.assertEqual(wired_education["lines"]["29"], "1000.00")
+        self.assertEqual(wired_education["reviewed_form8863"]["line_candidates"]["19"], "100.00")
+        self.assertIn("FORM8863_WIRED", {d["code"] for d in wired_education["diagnostics"]})
+        from test_individual_credits import fixture as child_credit_fixture
+        from taxora.individual_credits import digest as child_credit_digest
+        child_credit_q = child_credit_fixture([], agi="50000", tax="100", priority="100",
+            earned="0", credit_limit_lines={"1": "0", "2": "0", "3": "100", "4": "0",
+                                             "5b": "0", "6d": "0", "6f": "0", "6l": "0", "6m": "0"})
+        combined = _calculation_record(2025, "1040", {"inputs": education_inputs,
+            "filing_status": "single", "reviews": {
+                "form8812": {"questionnaire": child_credit_q,
+                    "source_digest": child_credit_digest(child_credit_q)},
+                "form8863": {"questionnaire": education_q,
+                    "source_digest": education_digest(education_q)}}})
+        self.assertEqual(combined["lines"]["29"], "1000.00")
+        self.assertEqual(combined["reviewed_form8812"]["credit_limit_worksheet_a"]["schedule3_lines"]["3"], "100.00")
+        mismatched_child = dict(child_credit_q)
+        mismatched_child["credit_limit_schedule3"] = dict(child_credit_q["credit_limit_schedule3"])
+        mismatched_child["credit_limit_schedule3"]["3"] = "0"
+        blocked_combined = _calculation_record(2025, "1040", {"inputs": education_inputs,
+            "filing_status": "single", "reviews": {
+                "form8812": {"questionnaire": mismatched_child,
+                    "source_digest": child_credit_digest(mismatched_child)},
+                "form8863": {"questionnaire": education_q,
+                    "source_digest": education_digest(education_q)}}})
+        self.assertEqual(blocked_combined["lines"], {})
+        self.assertIn("CALCULATION_UNAVAILABLE", {d["code"] for d in blocked_combined["diagnostics"]})
+        mismatched_education = dict(education_q); mismatched_education["magi"] = "50001"
+        blocked_education = _calculation_record(2025, "1040", {"inputs": education_inputs,
+            "filing_status": "single",
+            "reviews": {"form8863": {"questionnaire": mismatched_education,
+                "source_digest": education_digest(mismatched_education)}}})
+        self.assertEqual(blocked_education["lines"], {})
+        self.assertIn("CALCULATION_UNAVAILABLE", {d["code"] for d in blocked_education["diagnostics"]})
+        for field, value in (("line18_tax", "99.00"),):
+            with self.subTest(form8863_mismatch=field):
+                mismatched = dict(education_q); mismatched[field] = value
+                result = _calculation_record(2025, "1040", {"inputs": education_inputs,
+                    "filing_status": "single",
+                    "reviews": {"form8863": {"questionnaire": mismatched,
+                        "source_digest": education_digest(mismatched)}}})
+                self.assertEqual(result["lines"], {})
+                self.assertIn("CALCULATION_UNAVAILABLE", {d["code"] for d in result["diagnostics"]})
+        bad_schedule3_total = dict(education_inputs); bad_schedule3_total["20"] = "99.00"
+        result = _calculation_record(2025, "1040", {"inputs": bad_schedule3_total,
+            "filing_status": "single",
+            "reviews": {"form8863": {"questionnaire": education_q,
+                "source_digest": education_digest(education_q)}}})
+        self.assertEqual(result["lines"], {})
+        self.assertIn("CALCULATION_UNAVAILABLE", {d["code"] for d in result["diagnostics"]})
+        result = _calculation_record(2025, "1040", {"inputs": education_inputs,
+            "filing_status": "hoh",
+            "reviews": {"form8863": {"questionnaire": education_q,
+                "source_digest": education_digest(education_q)}}})
+        self.assertEqual(result["lines"], {})
+        self.assertIn("CALCULATION_UNAVAILABLE", {d["code"] for d in result["diagnostics"]})
         reviewed_individual = _calculation_record(2025, "1040", {"inputs": {
             spec.name: "0.00" for spec in individual_specs
         }, "reviews": {

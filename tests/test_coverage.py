@@ -1,7 +1,13 @@
 import unittest
+import json
+from pathlib import Path
 from taxora.coverage import coverage, registry, validate_registry
 
 class CoverageTests(unittest.TestCase):
+    def test_checked_in_coverage_snapshot_matches_generator(self):
+        snapshot = Path(__file__).resolve().parents[1] / "registry" / "coverage.json"
+        self.assertEqual(json.loads(snapshot.read_text(encoding="utf-8")), registry())
+
     def test_unlisted_combination_is_unsupported(self):
         result = coverage(2024, "US-TX-HOUSTON", "unknown-local-form")
         self.assertEqual(result["calculation"], "unsupported")
@@ -19,7 +25,7 @@ class CoverageTests(unittest.TestCase):
              (2025,"retirement-income","worksheet"), (2025,"simplified-pension","worksheet"),
              (2025,"social-security-benefits","worksheet"), (2025,"individual-income","worksheet"), (2025,"8995","schedule"),
              (2025,"regular-income-tax","worksheet"), (2025,"qualified-dividends-capital-gain-tax","worksheet"),
-             (2025,"individual-tax-chain","worksheet"), (2025,"8812","schedule"),
+             (2025,"individual-tax-chain","worksheet"), (2025,"8812","schedule"), (2025,"8863","schedule"),
              (2025,"child-dependent-credits","worksheet"),
              (2025,"1120-Schedule-L","schedule"), (2025,"1120-Schedule-M-1","schedule"),
              (2025,"1120-Schedule-M-2","schedule"), (2025,"1120-book-reconciliation","worksheet"),

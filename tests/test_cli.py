@@ -6,6 +6,22 @@ from unittest.mock import Mock
 from taxora.__main__ import main, _json_file
 
 class CommandLineTests(unittest.TestCase):
+    def test_form8863_action_prints_reviewed_education_credit(self):
+        from test_form8863 import fixture
+        from taxora.form8863 import digest
+        questionnaire = fixture()
+        payload = {"questionnaire": questionnaire, "source_digest": digest(questionnaire)}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open",
+                   return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form8863", "synthetic-8863.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["line_candidates"]["8"], "1000.00")
+        self.assertFalse(result["can_file"])
+
     def test_form1040nr_action_prints_income_chain(self):
         payload = {
             "w2_wages": "50000.00", "household_wages": "0.00", "unreported_tips": "0.00",

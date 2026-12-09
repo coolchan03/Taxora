@@ -112,6 +112,8 @@ def main(argv=None):
         help="Calculate reviewed Form 1065 Schedule L/M-1/M-2 or supported K-1 workpapers.")
     actions.add_argument("--individual-credits", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 8812 child and other dependent credits.")
+    actions.add_argument("--form8863", type=Path, metavar="INPUT_JSON",
+        help="Calculate the reviewed 2025 Form 8863 education credits.")
     actions.add_argument("--form1120s-schedules", type=Path, metavar="INPUT_JSON",
         help="Calculate reviewed Form 1120-S Schedule K/L/M-1/M-2 workpapers.")
     actions.add_argument("--schedule-a", type=Path, metavar="INPUT_JSON",
@@ -721,6 +723,11 @@ def main(argv=None):
             if not isinstance(pin, str):
                 raise ValueError("Individual credits input requires a reviewed pin.")
             print(json.dumps(calculate(data, pin), indent=2, default=str))
+            return 0
+        if args.form8863 is not None:
+            from .form8863 import review_record
+            data = _json_file(args.form8863)
+            print(json.dumps(review_record(data), indent=2, default=str))
             return 0
         if args.form1120s_schedules is not None:
             from .form1120s_schedules import (

@@ -9,6 +9,7 @@ from .individual_retirement import VERSION as RETIREMENT_VERSION
 from .individual_income import VERSION as INCOME_VERSION
 from .individual_regular_tax import VERSION as REGULAR_TAX_VERSION, QBI_VERSION
 from .individual_credits import VERSION as CHILD_CREDIT_VERSION
+from .form8863 import VERSION as EDUCATION_CREDIT_VERSION
 from .corporate_workpapers import VERSION as CORPORATE_RECON_VERSION
 from .corporate_chain import VERSION as CORPORATE_CHAIN_VERSION
 from .scorp_allocation import VERSION as SCORP_ALLOCATION_VERSION
@@ -31,7 +32,7 @@ STATES = ("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA "
           "MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY").split()
 SUPPORTING_FORMS = ("Schedule-L", "Schedule-M-1", "Schedule-M-2", "Schedule-M-3",
                    "Schedule-K-1", "Schedule-K-2", "Schedule-K-3", "4562",
-                   "4797", "7203", "6198", "8582", "8990", "Schedule-SE", "8959", "Schedule-A", "Schedule-1-A", "8606", "8995", "8812", "461", "172",
+                   "4797", "7203", "6198", "8582", "8990", "Schedule-SE", "8959", "Schedule-A", "Schedule-1-A", "8606", "8995", "8812", "8863", "461", "172",
                    "1120-Schedule-L", "1120-Schedule-M-1", "1120-Schedule-M-2", "1120-Form-8990", "1120-Schedule-J", "1120-S-Schedule-K-1", "1065-Schedule-K-1")
 WORKSHEETS = ("depreciation", "basis", "carryforwards", "book-to-tax",
               "passive-loss", "at-risk", "multistate-apportionment", "vehicle-expense",
@@ -69,6 +70,7 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2025, "US", "qualified-dividends-capital-gain-tax", "worksheet"): REGULAR_TAX_VERSION,
         (2025, "US", "individual-tax-chain", "worksheet"): REGULAR_TAX_VERSION,
         (2025, "US", "8812", "schedule"): CHILD_CREDIT_VERSION,
+        (2025, "US", "8863", "schedule"): EDUCATION_CREDIT_VERSION,
         (2025, "US", "child-dependent-credits", "worksheet"): CHILD_CREDIT_VERSION,
         (2025, "US", "1120-Schedule-L", "schedule"): CORPORATE_RECON_VERSION,
         (2025, "US", "1120-Schedule-M-1", "schedule"): CORPORATE_RECON_VERSION,
