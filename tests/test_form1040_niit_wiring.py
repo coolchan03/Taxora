@@ -163,9 +163,22 @@ class Form1040NIITWiringTests(unittest.TestCase):
         income={"schema":"taxora/income-workpaper/1","tax_year":2025,"input_digests":{"income":"abc"},
             "1040_line_candidates":candidates,"schedule1_adjustment_candidates":{"15":"1000.00"},
             "payroll":{"schedule2.4":"14129.55","schedule2.11":"0.00","schedule3.11":"0.00"}}
-        se={"lines":{"12":"14129.55","13":"1000.00"}}
-        result=bind_form1040_niit(form1040_lines(agi="0.00"),income_result=income,schedule_se_result=se)
+        se={"lines":{"1a":"0.00","1b":"0.00","2":"100000.00","5a":"0.00",
+            "8b":"0.00","8c":"0.00","12":"14129.55","13":"1000.00"}}
+        result=bind_form1040_niit(form1040_lines(agi="0.00"),income_result=income,
+            schedule_se_result=se,schedule_c_result={"line31":"100000.00"})
         self.assertEqual(result["schedules"]["schedule2"]["4"],"14129.55")
+
+    def test_schedule_c_profit_must_match_schedule_se_line2(self):
+        candidates={key:"0.00" for key in ("1z","2b","3b","4b","5b","6b","7a","8","10")}
+        income={"schema":"taxora/income-workpaper/1","tax_year":2025,"input_digests":{"income":"abc"},
+            "1040_line_candidates":candidates,"schedule1_adjustment_candidates":{"15":"0.00"},
+            "payroll":{"schedule2.4":"14129.55","schedule2.11":"0.00","schedule3.11":"0.00"}}
+        se={"lines":{"1a":"0.00","1b":"0.00","2":"100000.00","5a":"0.00",
+            "8b":"0.00","8c":"0.00","12":"14129.55","13":"0.00"}}
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="0.00"),income_result=income,
+                schedule_se_result=se,schedule_c_result={"line31":"99999.00"})
 
     def test_schedule_se_rejects_deduction_disagreement(self):
         candidates={key:"0.00" for key in ("1z","2b","3b","4b","5b","6b","7a","8","10")}

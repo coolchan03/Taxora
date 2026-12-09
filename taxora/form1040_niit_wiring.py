@@ -13,7 +13,7 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None,education_result=None,settlement_result=None,schedule_b_result=None,schedule1_income_result=None,schedule_se_result=None):
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None,education_result=None,settlement_result=None,schedule_b_result=None,schedule1_income_result=None,schedule_se_result=None,schedule_c_result=None):
     """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
@@ -194,7 +194,7 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             and form8949_result is None and deductions_result is None and income_result is None
             and employment_tax_result is None and regular_result is None and education_result is None
             and settlement_result is None and schedule_b_result is None and schedule1_income_result is None
-            and schedule_se_result is None):
+            and schedule_se_result is None and schedule_c_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
     if income_result is not None:
@@ -358,6 +358,20 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             se_deduction=money(schedule_se_result["lines"]["13"])
         except (KeyError,TypeError,ValueError):
             _refused("Schedule SE","Reviewed Schedule SE result is missing line 12 or 13.","Recompute Schedule SE Part I with its self-employment tax and deduction.")
+        if schedule_c_result is not None:
+            try:
+                schedule_c_profit=money(schedule_c_result["line31"])
+                schedule_se_nonfarm=money(schedule_se_result["lines"]["2"])
+                other_se_sources=[money(schedule_se_result["lines"][key]) for key in ("1a","1b","5a","8b","8c")]
+            except (KeyError,TypeError,ValueError):
+                _refused("Schedule C / Schedule SE","Reviewed schedule results are missing a supported profit or self-employment line.",
+                    "Recompute Schedule C and Schedule SE with explicit line 31 and Part I line amounts.")
+            if schedule_se_nonfarm!=schedule_c_profit:
+                _refused("Schedule SE line 2","Schedule SE nonfarm income differs from Schedule C line 31.",
+                    "Reconcile Schedule C profit to Schedule SE line 2 before routing self-employment tax.")
+            if any(other_se_sources):
+                _refused("Schedule SE","Additional farm, church, or Form 4137/8919 earnings are outside this Schedule C bridge.",
+                    "Separate and review the additional self-employment income sources before calculating combined Schedule SE tax.")
         if payroll_candidates is not None and money(payroll_candidates["schedule2.4"])!=se_tax:
             _refused("Schedule 2 line 4","Reviewed Schedule SE tax differs from the digest-bound employment-tax workpaper.",
                 "Reconcile Schedule SE line 12 to the payroll workpaper before posting.")

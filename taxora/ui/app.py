@@ -539,7 +539,7 @@ def _calculation_record(year, form, data):
                     income_for_wiring, output.get("reviewed_payroll"),
                     regular_for_wiring, output.get("reviewed_form8863"),
                     settlement_for_wiring, output.get("reviewed_schedule_b"),schedule1_income_bridge,
-                    schedule_se_for_wiring)
+                    schedule_se_for_wiring,output.get("reviewed_schedule_c"))
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]
