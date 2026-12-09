@@ -2,7 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError
-from taxora.form706 import compute
+from taxora.form706 import compute, review_record
 
 
 GROSS = {name: "0" for name in (
@@ -14,6 +14,14 @@ DEDUCTIONS = {name: "0" for name in (
 
 
 class Form706Tests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"tax_year":2025,"gross_estate":{k:"0.00" for k in GROSS},
+                              "deductions":{k:"0.00" for k in DEDUCTIONS},"adjusted_taxable_gifts":"0.00",
+                              "portability_election":False,"gst_tax":False,"valuation_method":None})
+        self.assertEqual(result["taxable_estate"],Decimal("0.00"))
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(DiagnosticError):
+            review_record({})
     def test_gross_and_taxable_estate_arithmetic(self):
         gross = dict(GROSS, real_estate="1000000", cash="250000")
         deductions = dict(DEDUCTIONS, debts="50000", charitable_deduction="100000")

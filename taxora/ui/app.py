@@ -460,7 +460,19 @@ def _calculation_record(year, form, data):
                                  "fields": []}],
             }
         if year == 2025 and form == "706":
-            from ..form706 import compute as compute_form706
+            from ..form706 import compute as compute_form706, review_record as review_form706
+            reviewed_706 = data.get("reviews", {}).get("form706")
+            if reviewed_706 is not None:
+                result = review_form706(reviewed_706)
+                return {"tax_year": year, "jurisdiction": "US", "form": form,
+                        "package_version": "2025.US.706.0.1.0", "package_digest": None,
+                        "input_digest": None, "lines": {"gross_estate_total": f"{result['gross_estate_total']:.2f}",
+                            "deductions_total": f"{result['deductions_total']:.2f}",
+                            "taxable_estate": f"{result['taxable_estate']:.2f}",
+                            "taxable_base_before_credits": f"{result['taxable_base_before_credits']:.2f}"},
+                        "trace": {}, "source_catalog": {}, "can_file": False,
+                        "required_attachments": [], "diagnostics": [{"code":"CALCULATION_PARTIAL","severity":"error",
+                        "message":"Reviewed Form 706 estate arithmetic only; unified credit, portability, GST tax, liability, and official package assembly are not available.","fields":[]}]}
             inputs = data.get("inputs", {})
             gross_categories = ("real_estate", "stocks_and_bonds", "cash", "insurance",
                                 "joint_property", "business_interests", "transfers",

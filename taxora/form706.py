@@ -83,3 +83,13 @@ def compute(*, tax_year, gross_estate, deductions, adjusted_taxable_gifts,
         "taxable_base_before_credits": taxable_estate + gifts,
         "return_complete": False,
     }
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 706 record."""
+    required={"tax_year","gross_estate","deductions","adjusted_taxable_gifts",
+              "portability_election","gst_tax","valuation_method"}
+    if not isinstance(record, dict) or set(record) != required:
+        raise Form706DiagnosticError(make("blocker", "Form 706", "review record",
+            "Form 706 review requires all bounded estate-workpaper fields.",
+            "Provide estate categories, deductions, gifts, and explicit unsupported-feature controls."))
+    return compute(**record)
