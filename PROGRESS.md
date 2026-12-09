@@ -510,9 +510,9 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added explicit Schedule D status and Form 4952 line 4g fields to the shared Form 1041 desktop entry path; the calculation bridge converts the reviewed status and passes both required worksheet facts into Form 1041 tax calculation.
 - Verified the desktop bridge calculates qualified-dividend tax end to end and still emits a non-fileable partial result.
 
-## Coding update (2026-12-09, Form 1041 Schedule D Part V)
+## Coding update (2026-12-09, Form 1041 Schedule D tax worksheets)
 
 - Pinned and verified official 2025 Form 1041, instructions, Schedule D and Schedule D instructions in the source registry.
-- Added the standard-rate Schedule D Part V lines 21-45 calculation using reviewed estate/trust Schedule D inputs and Form 4952 lines 4e/4g. Line 19 total must reconcile to Form 1041 line 4; capital losses, special-rate gains and unsupported full-worksheet cases fail closed.
+- Added standard-rate Schedule D Part V lines 21-45 and the full Schedule D Tax Worksheet lines 1-44 using reviewed estate/trust Schedule D inputs and Form 4952 lines 4e/4g. Line 19 total must reconcile to Form 1041 line 4; Form 4952 worksheet line-4e amount and IRS worksheet exception cases are handled explicitly. Capital losses remain refused pending loss limitation/carryover work.
 - Routed reviewed Schedule D inputs and beneficiary qualified dividends through the page-one calculation path. Added calculation, source-pin, reconciliation, refusal and page-one routing coverage.
-- Desktop Schedule D data entry remains a follow-on integration task; no UI behavior changed in this batch.
+- Desktop Schedule D data entry remains a follow-on integration task; no UI behavior changed in this calculation batch.

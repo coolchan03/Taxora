@@ -12,17 +12,16 @@ Refused (raise ValueError), never estimated:
   - distribution deduction without a complete Schedule B support set, or with
     total distributions (Schedule B line 11) above accounting income (line 8) (accumulation / Schedule J)
   - entity types whose exemption/tax rules are not built here (ESBT, grantor, pooled income fund, other)
-  - capital losses (Schedule D loss limitations/carryovers), unrecaptured section 1250 gains,
-    28% rate gains, and cases requiring the full Schedule D Tax Worksheet
+  - capital losses (Schedule D loss limitations/carryovers) and unbuilt Schedule I/J amounts
   - qualified-dividend tax unless the caller explicitly confirms Schedule D is not required and
     provides Form 4952 line 4g (including explicit zero)
   - other Schedule G Part I taxes are accepted as an explicit reviewed aggregate for line 9;
     subtype computation remains outside this chain.
 Exact Decimal money. Taxable income (line 23) cannot be less than the larger of inversion gain and
 excess inclusions; a negative line 22/23 result is reported as a loss (see instructions) with tax 0.
-The standard Schedule D Part V rate worksheet is supported when reviewed Schedule D lines are
-provided and special-rate/recapture cases are absent. Not included: NOL computation, Schedule I/J,
-AMT, credits, QBI computation (line 20 is an input).
+Schedule D Part V and the full Schedule D Tax Worksheet are supported from reviewed Schedule D and
+Form 4952 line inputs. Not included: NOL computation, Schedule I/J, AMT, credits, or QBI computation
+(line 20 is an input).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -165,20 +164,22 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
         if details["line19_total"] != capital:
             _refused("Schedule D line 19", "Schedule D total net gain does not reconcile to Form 1041 line 4.",
                      "Reconcile Schedule D line 19 column (3) to Form 1041 line 4.")
-        if details["line18b_estate"] or details["line18c_estate"]:
-            _refused("Schedule D lines 18b-18c", "Unrecaptured section 1250 or 28% rate gains require the full Schedule D Tax Worksheet.",
-                     "Complete the full Schedule D Tax Worksheet before calculating Form 1041 tax.")
-        if ((beneficiary_qualified > 0 and details["form4952_line4g"] > 0)
-                or (details["form4952_line4e"] > 0 and details["form4952_line4g"] > 0)):
-            _refused("Schedule D tax worksheet", "The Schedule D Tax Worksheet is required for these Form 4952/dividend inputs.",
-                     "Complete the full Schedule D Tax Worksheet before calculating Form 1041 tax.")
-        if details["line18a_estate"] > 0 and details["line19_estate"] > 0:
+        worksheet_required = bool(
+            details["line18b_estate"] or details["line18c_estate"]
+            or (beneficiary_qualified > 0 and details["form4952_line4g"] > 0)
+            or (details["form4952_line4e"] > 0 and details["form4952_line4g"] > 0)
+        )
+        # The IRS exception sends these cases to the ordinary Schedule G rate schedule.
+        if ti <= 0 or details["line18a_estate"] <= 0 or details["line19_estate"] <= 0:
+            tax = _rate_schedule_tax(ti)
+        elif worksheet_required:
+            worksheet = _schedule_d_tax_worksheet(ti, qualified, details)
+            worksheet_kind = "schedule_d_tax_worksheet"
+            tax = worksheet["44"]
+        elif details["line18a_estate"] > 0 and details["line19_estate"] > 0:
             worksheet = _schedule_d_part_v(ti, qualified, details)
             worksheet_kind = "schedule_d_part_v"
             tax = worksheet["45"]
-        elif qualified > 0:
-            _refused("Schedule D", "Retained qualified dividends with Schedule D required need supported Schedule D Part V gain inputs.",
-                     "Reconcile Schedule D lines 18a and 19 column (2), or complete the full Schedule D Tax Worksheet.")
         else:
             tax = _rate_schedule_tax(ti)
     elif capital != 0:
@@ -251,19 +252,23 @@ def _qualified_dividends_tax_worksheet(taxable_income, qualified_dividends, inve
 
 SCHEDULE_D_DETAILS = frozenset({
     "line18a_estate", "line18b_estate", "line18c_estate", "line19_estate",
-    "line19_total", "form4952_line4e", "form4952_line4g",
+    "line19_total", "form4952_line4e", "form4952_line4e_worksheet_amount",
+    "form4952_line4g",
 })
 
 
 def _validated_schedule_d_details(value):
     if not isinstance(value, dict) or set(value) != SCHEDULE_D_DETAILS:
         _refused("Schedule D", "Reviewed Schedule D tax details are incomplete or contain unsupported fields.",
-                 "Provide exactly the reviewed line 18a-18c and line 19 amounts for the estate/trust and total, plus Form 4952 lines 4e and 4g.")
+                 "Provide reviewed Schedule D lines 18a-18c and 19 plus Form 4952 lines 4e, its worksheet amount, and 4g.")
     result = {name: _amt(f"Schedule D {name}", value[name]) for name in SCHEDULE_D_DETAILS}
     for name, amount in result.items():
         if amount < 0:
             _refused(f"Schedule D {name}", "Schedule D tax worksheet amounts cannot be negative.",
                      "Enter nonnegative reviewed Schedule D and Form 4952 amounts.")
+    if result["form4952_line4e_worksheet_amount"] > result["form4952_line4e"]:
+        _refused("4952 line 4e", "The Schedule D worksheet amount cannot exceed Form 4952 line 4e.",
+                 "Reconcile the Form 4952 line 4e worksheet amount to the reviewed line 4e deduction.")
     return result
 
 
@@ -294,6 +299,56 @@ def _schedule_d_part_v(taxable_income, qualified_dividends, details):
     l[43] = l[37] + l[41] + l[42]
     l[44] = _rate_schedule_tax(l[21])
     l[45] = min(l[43], l[44]).quantize(CENT, rounding=ROUND_HALF_UP)
+    return {str(line): amount for line, amount in l.items()}
+
+
+def _schedule_d_tax_worksheet(taxable_income, qualified_dividends, details):
+    """2025 Schedule D Tax Worksheet lines 1-44 from the IRS instructions."""
+    l = {1: taxable_income, 2: qualified_dividends,
+         3: details["form4952_line4g"],
+         4: details["form4952_line4e_worksheet_amount"]}
+    l[5] = max(l[3] - l[4], ZERO)
+    l[6] = max(l[2] - l[5], ZERO)
+    l[7] = min(details["line18a_estate"], details["line19_estate"])
+    l[8] = min(l[3], l[4])
+    l[9] = max(l[7] - l[8], ZERO)
+    l[10] = l[6] + l[9]
+    l[11] = details["line18b_estate"] + details["line18c_estate"]
+    l[12] = min(l[9], l[11])
+    l[13] = max(l[10] - l[12], ZERO)
+    l[14] = max(l[1] - l[13], ZERO)
+    l[15] = min(l[1], Decimal("3250"))
+    l[16] = min(l[14], l[15])
+    l["17a"] = max(l[1] - l[10], ZERO)
+    l["17b"] = min(l[1], Decimal("11450"))
+    l["17c"] = min(l[14], l["17b"])
+    l[18] = max(l["17a"], l["17c"])
+    l[19] = max(l[15] - l[16], ZERO)
+    l[20] = min(l[1], l[13])
+    l[21] = l[19]
+    l[22] = max(l[20] - l[21], ZERO)
+    l[23] = min(l[1], Decimal("15900"))
+    l[24] = l[18] + l[19]
+    l[25] = max(l[23] - l[24], ZERO)
+    l[26] = min(l[22], l[25])
+    l[27] = l[26] * Decimal("0.15")
+    l[28] = ZERO  # Reserved on the printed worksheet.
+    l[29] = l[19] + l[26]
+    l[30] = max(l[20] - l[29], ZERO)
+    l[31] = l[30] * Decimal("0.20")
+    l[32] = min(l[9], details["line18b_estate"])
+    l[33] = l[10] + l[18]
+    l[34] = l[1]
+    l[35] = max(l[33] - l[34], ZERO)
+    l[36] = max(l[32] - l[35], ZERO)
+    l[37] = l[36] * Decimal("0.25")
+    l[38] = l[18] + l[19] + l[26] + l[30] + l[36]
+    l[39] = max(l[1] - l[38], ZERO)
+    l[40] = l[39] * Decimal("0.28")
+    l[41] = _rate_schedule_tax(l[18])
+    l[42] = l[27] + l[31] + l[37] + l[40] + l[41]
+    l[43] = _rate_schedule_tax(l[1])
+    l[44] = min(l[42], l[43]).quantize(CENT, rounding=ROUND_HALF_UP)
     return {str(line): amount for line, amount in l.items()}
 
 

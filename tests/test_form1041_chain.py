@@ -196,7 +196,7 @@ class ScheduleGTaxTests(unittest.TestCase):
                 "line18a_estate": "10000.00", "line18b_estate": "0.00",
                 "line18c_estate": "0.00", "line19_estate": "10000.00",
                 "line19_total": "10000.00", "form4952_line4e": "0.00",
-                "form4952_line4g": "0.00",
+                "form4952_line4e_worksheet_amount": "0.00", "form4952_line4g": "0.00",
             },
         )
         self.assertEqual(result["1a"], Decimal("3664.00"))
@@ -208,6 +208,7 @@ class ScheduleGTaxTests(unittest.TestCase):
             "line18a_estate": "10000.00", "line18b_estate": "0.00",
             "line18c_estate": "0.00", "line19_estate": "10000.00",
             "line19_total": "10000.00", "form4952_line4e": "0.00",
+            "form4952_line4e_worksheet_amount": "0.00",
             "form4952_line4g": "0.00",
         }
         result = page1(
@@ -226,34 +227,67 @@ class ScheduleGTaxTests(unittest.TestCase):
             "line18a_estate": "10000.00", "line18b_estate": "0.00",
             "line18c_estate": "0.00", "line19_estate": "10000.00",
             "line19_total": "9000.00", "form4952_line4e": "0.00",
+            "form4952_line4e_worksheet_amount": "0.00",
             "form4952_line4g": "0.00",
         }
         with self.assertRaises(DiagnosticError):
             schedule_g_tax(taxable_income="20000.00", capital_gain="10000.00",
                            schedule_d_details=details)
 
-    def test_schedule_d_rejects_unimplemented_form4952_worksheet_case(self):
+    def test_schedule_d_tax_worksheet_handles_form4952_adjustment(self):
         details = {
             "line18a_estate": "10000.00", "line18b_estate": "0.00",
             "line18c_estate": "0.00", "line19_estate": "10000.00",
             "line19_total": "10000.00", "form4952_line4e": "50.00",
+            "form4952_line4e_worksheet_amount": "25.00",
             "form4952_line4g": "25.00",
         }
-        with self.assertRaises(DiagnosticError):
-            schedule_g_tax(taxable_income="20000.00", capital_gain="10000.00",
-                           schedule_d_details=details)
+        result = schedule_g_tax(taxable_income="20000.00", capital_gain="10000.00",
+                                schedule_d_details=details)
+        self.assertEqual(result["schedule_d_tax_worksheet"]["4"], Decimal("25.00"))
+        self.assertEqual(result["schedule_d_tax_worksheet"]["44"], result["1a"])
 
-    def test_schedule_d_special_gain_refuses_until_full_tax_worksheet_exists(self):
-        with self.assertRaises(DiagnosticError):
-            schedule_g_tax(
-                taxable_income="20000.00", capital_gain="10000.00",
-                schedule_d_details={
-                    "line18a_estate": "10000.00", "line18b_estate": "1000.00",
-                    "line18c_estate": "0.00", "line19_estate": "10000.00",
-                    "line19_total": "10000.00", "form4952_line4e": "0.00",
-                    "form4952_line4g": "0.00",
-                },
-            )
+    def test_schedule_d_tax_worksheet_handles_special_rate_gain(self):
+        result = schedule_g_tax(
+            taxable_income="20000.00", capital_gain="10000.00",
+            schedule_d_details={
+                "line18a_estate": "10000.00", "line18b_estate": "1000.00",
+                "line18c_estate": "0.00", "line19_estate": "10000.00",
+                "line19_total": "10000.00", "form4952_line4e": "0.00",
+                "form4952_line4e_worksheet_amount": "0.00", "form4952_line4g": "0.00",
+            },
+        )
+        worksheet = result["schedule_d_tax_worksheet"]
+        self.assertEqual(worksheet["32"], Decimal("1000.00"))
+        self.assertEqual(worksheet["36"], Decimal("0.00"))
+        self.assertEqual(result["1a"], Decimal("3754.00"))
+
+    def test_schedule_d_tax_worksheet_applies_28_percent_collectibles_band(self):
+        result = schedule_g_tax(
+            taxable_income="20000.00", capital_gain="10000.00",
+            schedule_d_details={
+                "line18a_estate": "10000.00", "line18b_estate": "0.00",
+                "line18c_estate": "5000.00", "line19_estate": "10000.00",
+                "line19_total": "10000.00", "form4952_line4e": "0.00",
+                "form4952_line4e_worksheet_amount": "0.00", "form4952_line4g": "0.00",
+            },
+        )
+        worksheet = result["schedule_d_tax_worksheet"]
+        self.assertEqual(worksheet["39"], Decimal("3550.00"))
+        self.assertEqual(worksheet["40"], Decimal("994.0000"))
+
+    def test_schedule_d_worksheet_exception_uses_regular_rate_schedule(self):
+        result = schedule_g_tax(
+            taxable_income="20000.00", capital_gain="10000.00",
+            schedule_d_details={
+                "line18a_estate": "0.00", "line18b_estate": "1000.00",
+                "line18c_estate": "0.00", "line19_estate": "10000.00",
+                "line19_total": "10000.00", "form4952_line4e": "0.00",
+                "form4952_line4e_worksheet_amount": "0.00", "form4952_line4g": "0.00",
+            },
+        )
+        self.assertNotIn("schedule_d_tax_worksheet", result)
+        self.assertEqual(result["1a"], Decimal("5386.50"))
 
     def test_qualified_dividends_use_worksheet_when_schedule_d_is_not_required(self):
         result = schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="1000.00",
