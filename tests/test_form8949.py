@@ -12,6 +12,19 @@ class Form8949Tests(unittest.TestCase):
     def test_review_record_returns_schedule_d_totals(self):
         result = review_record({"rows": [row("A", "100.00", "40.00")]})
         self.assertEqual(result["schedule_d_16"], "60.00")
+        self.assertEqual(result["form1040_line7a"], "60.00")
+
+    def test_review_record_limits_capital_loss_by_filing_status(self):
+        result=review_record({"filing_status":"single","rows":[row("A","0.00","5000.00")]})
+        self.assertEqual(result["schedule_d_16"],"-5000.00")
+        self.assertEqual(result["schedule_d_21"],"-3000.00")
+        self.assertEqual(result["form1040_line7a"],"-3000.00")
+        mfs=review_record({"filing_status":"mfs","rows":[row("A","0.00","5000.00")]})
+        self.assertEqual(mfs["form1040_line7a"],"-1500.00")
+
+    def test_review_record_requires_filing_status_for_capital_loss(self):
+        with self.assertRaises(Form8949Error):
+            review_record({"rows":[row("A","0.00","5000.00")]})
 
     def test_review_record_refuses_unknown_fields(self):
         with self.assertRaises(Form8949Error):

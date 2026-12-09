@@ -5,11 +5,12 @@ from taxora.form5329 import review_record as review_form5329
 from taxora.niit_8960 import review_record
 from taxora.amt_6251 import review_record as review_form6251
 from taxora.form2441 import review_record as review_form2441
+from taxora.form8949 import review_record as review_form8949
 
 
-def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00", deduction="0.00", line20="0.00", line6b="0.00"):
+def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00", deduction="0.00", line20="0.00", line6b="0.00", line7a="0.00"):
     return {"1z":agi,"2b":"0.00","3b":"0.00","4b":"0.00","5b":"0.00",
-        "6b":line6b,"7a":"0.00","8":"0.00","10":"0.00","12e":deduction,
+        "6b":line6b,"7a":line7a,"8":"0.00","10":"0.00","12e":deduction,
         "13a":"0.00","13b":"0.00","16":line16,"17":line17,"19":"0.00",
         "20":line20,"23":line23,"25d":"0.00","26":"0.00","27a":"0.00",
         "28":"0.00","29":"0.00","30":"0.00","31":"0.00"}
@@ -66,6 +67,27 @@ class Form1040NIITWiringTests(unittest.TestCase):
     def test_taxable_social_security_rejects_conflicting_line6b(self):
         with self.assertRaises(ValueError):
             bind_form1040_niit(form1040_lines(line6b="1.00"),None,None,None,None,None,{"line6b":"5350.00"})
+
+    def test_schedule_d_gain_routes_to_form1040_line7a(self):
+        capital=review_form8949({"rows":[{"box":"A","description":"sale","proceeds":"1000.00",
+            "cost":"400.00","adjustment":"0.00","code":"","reviewed":True}]})
+        result=bind_form1040_niit(form1040_lines(agi="0.00"),None,None,None,None,None,None,capital)
+        self.assertEqual(result["form1040"]["7a"],"600.00")
+        self.assertEqual(result["form1040"]["9"],"600.00")
+
+    def test_schedule_d_loss_limit_routes_to_form1040_line7a(self):
+        capital=review_form8949({"filing_status":"single","rows":[{"box":"A","description":"sale",
+            "proceeds":"0.00","cost":"5000.00","adjustment":"0.00","code":"","reviewed":True}]})
+        result=bind_form1040_niit(form1040_lines(agi="0.00"),None,None,None,None,None,None,capital)
+        self.assertEqual(capital["form1040_line7a"],"-3000.00")
+        self.assertEqual(result["form1040"]["7a"],"-3000.00")
+        self.assertEqual(result["form1040"]["9"],"-3000.00")
+
+    def test_schedule_d_rejects_conflicting_form1040_line7a(self):
+        capital=review_form8949({"rows":[{"box":"A","description":"sale","proceeds":"1000.00",
+            "cost":"400.00","adjustment":"0.00","code":"","reviewed":True}]})
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="0.00",line7a="700.00"),None,None,None,None,None,None,capital)
 
     def test_amt_flows_to_schedule2_line2_and_form1040_lines17_18(self):
         amt=review_form6251({"filing_status":"single","agi":"300000.00","line14":"20000.00",

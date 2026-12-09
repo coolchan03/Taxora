@@ -199,7 +199,7 @@ def _calculation_record(year, form, data):
                 from ..form8949 import review_record
                 output["reviewed_form8949"] = review_record(reviewed_8949)
                 output["diagnostics"].append({"code": "FORM8949_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Form 8949 and Schedule D totals are recorded; Form 1040 capital-gain wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed Schedule D line 16 gain or line 21 limited loss is routed to Form 1040 line 7a; capital-gain tax worksheets, official printing, package assembly, and filing are not available.",
                                                "fields": []})
             reviewed_ss = data.get("reviews", {}).get("social_security")
             if reviewed_ss is not None:
@@ -454,11 +454,12 @@ def _calculation_record(year, form, data):
             has_schedule2 = isinstance(schedule_record,dict) and "schedule2" in schedule_record
             if ("reviewed_form8960" in output or "reviewed_form5329" in output
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
-                    or "reviewed_social_security" in output or schedule_record):
+                    or "reviewed_social_security" in output or "reviewed_form8949" in output or schedule_record):
                 from ..form1040_niit_wiring import bind_form1040_niit
                 wiring=bind_form1040_niit(line_inputs, output.get("reviewed_form8960"), schedule_record,
                     output.get("reviewed_form5329"), output.get("reviewed_form6251"),
-                    output.get("reviewed_form2441"), output.get("reviewed_social_security"))
+                    output.get("reviewed_form2441"), output.get("reviewed_social_security"),
+                    output.get("reviewed_form8949"))
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]

@@ -65,10 +65,24 @@ def schedule_d_totals(rows,line1a="0",line4="0",line5="0",line6="0",
 
 def review_record(record):
     """Validate a reviewed Form 8949/Schedule D record for desktop integration."""
-    allowed = {"rows", "line1a", "line4", "line5", "line6", "line8a", "line11", "line12", "line13", "line14"}
+    allowed = {"rows", "line1a", "line4", "line5", "line6", "line8a", "line11", "line12", "line13", "line14", "filing_status"}
     if not isinstance(record, dict) or "rows" not in record or set(record) - allowed:
         raise Form8949Error(make("blocker", "Form 8949", "record",
                                   "Form 8949 review fields are incomplete or unsupported.",
                                   "Provide reviewed rows and any explicit Schedule D carry-in lines."))
-    values = {key: record[key] for key in allowed if key in record}
-    return schedule_d_totals(**values)
+    values = {key: record[key] for key in allowed - {"filing_status"} if key in record}
+    result=schedule_d_totals(**values)
+    net=cents(result["schedule_d_16"],True)
+    if net < 0:
+        status=record.get("filing_status")
+        if status not in ("single","mfj","mfs","hoh","qss"):
+            raise Form8949Error(make("blocker","Schedule D","21",
+                "A net capital loss needs a supported filing status to calculate the line 21 limit.",
+                "Select single, married filing jointly, married filing separately, head of household, or qualifying surviving spouse."))
+        limit=cents("1500" if status=="mfs" else "3000")
+        line21=-min(abs(net),limit)
+        result["schedule_d_21"]=usd(line21)
+        result["form1040_line7a"]=usd(line21)
+    else:
+        result["form1040_line7a"]=result["schedule_d_16"]
+    return result

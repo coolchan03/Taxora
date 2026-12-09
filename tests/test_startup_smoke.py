@@ -403,6 +403,8 @@ class DesktopEntryImportTests(unittest.TestCase):
             "proceeds": "100.00", "cost": "40.00", "adjustment": "0.00", "code": "",
             "reviewed": True}]}}})
         self.assertEqual(reviewed_8949["reviewed_form8949"]["schedule_d_16"], "60.00")
+        self.assertEqual(reviewed_8949["lines"]["7a"], "60.00")
+        self.assertEqual(reviewed_8949["lines"]["9"], "60.00")
         self.assertIn("FORM8949_REVIEW_PARTIAL", {d["code"] for d in reviewed_8949["diagnostics"]})
         reviewed_ss = _calculation_record(2025, "1040", {"inputs": {
             spec.name: "0.00" for spec in individual_specs

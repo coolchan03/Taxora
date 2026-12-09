@@ -70,6 +70,10 @@ class ChainTests(unittest.TestCase):
         with self.assertRaises(ChainError):
             chain(self.base(**{"2b": "-1.00"}))
 
+    def test_capital_loss_and_other_income_loss_are_valid(self):
+        result=chain(self.base(**{"7a":"-3000.00","8":"-500.00"}))
+        self.assertEqual(result["9"],"98000.00")
+
     def test_unknown_line_refused(self):
         with self.assertRaises(ChainError):
             chain(self.base(**{"99": "1.00"}))

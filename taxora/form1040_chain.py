@@ -35,9 +35,9 @@ def _load(lines):
         except (TypeError, ValueError):
             _refused(key, f"Form 1040 line {key} must be a valid money amount.",
                      f"Enter a valid reviewed amount for Form 1040 line {key}.")
-        if value < 0:
+        if value < 0 and key not in ("7a", "8"):
             _refused(key, f"Form 1040 line {key} cannot be negative.",
-                     f"Enter zero or a positive reviewed amount for Form 1040 line {key}.")
+                     f"Enter zero or a positive reviewed amount for Form 1040 line {key}; only lines 7a and 8 can be negative in this chain.")
         out[key] = value
     extra = set(lines) - set(INPUTS)
     if extra:
