@@ -1,23 +1,24 @@
-"""2025 Schedule 8812 review-only CTC, ODC and ACTC.
+"""2025 Schedule 8812 review-only CTC, ODC, ACTC and Worksheet B.
 
 Domestic ordinary resident individual cases only. Explicit reviewed
 dependency, citizenship, TIN timing, claim and no prior disallowance.
-Credit Limit A admitted only where B is unnecessary and other credits
-are priority amounts under worksheet A. No raw identity numbers stored.
+Worksheet B calculates the specified adoption, home-energy, mortgage and
+DC homebuyer credit interaction. Additional Medicare/RRTA cases require
+the complete supporting worksheet. No raw identity numbers stored.
 """
 from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
 from .diagnostics import DiagnosticError, make
 from .source_registry import get_source
 
-VERSION="2025.US.8812.reviewed.3"
+VERSION="2025.US.8812.reviewed.4"
 SOURCE_RECORDS={"form":get_source("f1040s8",2025),"instructions":get_source("i1040s8",2025)}
 SOURCES={key:source.url for key,source in SOURCE_RECORDS.items()}
 SOURCE_HASHES={key:source.sha256 for key,source in SOURCE_RECORDS.items()}
 STATUS=("single","mfj","mfs","hoh","qss")
 ROOT=("schema","tax_year","client_id","revision_id","source_document_id","filing_status",
- "scope_reviewed","ordinary_earned_income_reviewed","no_worksheet_b_or_disallowance_reviewed",
+ "scope_reviewed","ordinary_earned_income_reviewed","no_prior_disallowance_reviewed",
  "agi","magi","filers","dependents","line18_tax","schedule3_line8","credit_limit_schedule3","earned_income",
- "social_medicare_withheld","half_se_tax","eitc","excess_ss_credit","controls")
+ "social_medicare_withheld","half_se_tax","eitc","excess_ss_credit","worksheet_b","controls")
 FILER=("owner_id","role","tin_status","reviewed")
 DEPENDENT=("dependent_id","source_document_id","claim","age_at_year_end","domestic_eligible",
  "qualifying_child_reviewed","tin_status","reviewed")
@@ -25,6 +26,11 @@ CONTROL=("source_document_id","ctc_count","odc_count","19","28","reviewed")
 FILER_TINS=("valid_ssn","other_ssn","itin")
 CHILD_TINS=(*FILER_TINS,"atin","none_or_late")
 CREDIT_LIMIT_KEYS=("1","2","3","4","5b","6d","6f","6l","6m")
+WORKSHEET_B=("reviewed","claims","form2555_filed","schedule2_lines","schedule3_lines","line27a",
+             "additional_medicare_or_rrta_present")
+WORKSHEET_B_CLAIMS=("mortgage_interest","adoption","residential_clean_energy","dc_homebuyer")
+WORKSHEET_B_S2=("5","6","13")
+WORKSHEET_B_S3=("5a","6c","6g","6h","11")
 
 def need(ok,msg):
     if not ok:
@@ -48,11 +54,11 @@ def money(x):return {str(k):usd(v) for k,v in x.items()}
 
 def calculate(q,pin):
     shape(q,ROOT)
-    need(q["schema"]=="taxora/reviewed-child-credits/2" and type(q["tax_year"]) is int and q["tax_year"]==2025,
+    need(q["schema"]=="taxora/reviewed-child-credits/3" and type(q["tax_year"]) is int and q["tax_year"]==2025,
          "Unsupported dependent-credit year or schema.")
     need(type(pin) is str and digest(q)==pin,"Reviewed child-credit source digest mismatch.")
     for k in ("client_id","revision_id","source_document_id"):ident(q[k])
-    for k in ("scope_reviewed","ordinary_earned_income_reviewed","no_worksheet_b_or_disallowance_reviewed"):reviewed(q[k])
+    for k in ("scope_reviewed","ordinary_earned_income_reviewed","no_prior_disallowance_reviewed"):reviewed(q[k])
     status=q["filing_status"];need(type(status) is str and status in STATUS,"Unsupported filing status.")
     agi=cents(q["agi"],True);magi=cents(q["magi"],True)
     diagnostic_need(agi==magi, "3", "AGI and MAGI do not agree for the reviewed child-credit worksheet.",
@@ -95,10 +101,59 @@ def calculate(q,pin):
                     "Reconcile the listed Schedule 3 lines to Worksheet A line 1 tax.")
     earned=cents(q["earned_income"]);withheld=cents(q["social_medicare_withheld"])
     half=cents(q["half_se_tax"]);eitc=cents(q["eitc"]);excess=cents(q["excess_ss_credit"])
+    wb=q["worksheet_b"];shape(wb,WORKSHEET_B);reviewed(wb["reviewed"])
+    claims=wb["claims"];shape(claims,WORKSHEET_B_CLAIMS)
+    for value in claims.values():boolean(value)
+    form2555=boolean(wb["form2555_filed"])
+    schedule2=wb["schedule2_lines"];shape(schedule2,WORKSHEET_B_S2)
+    s2={k:cents(schedule2[k]) for k in WORKSHEET_B_S2}
+    schedule3=wb["schedule3_lines"];shape(schedule3,WORKSHEET_B_S3)
+    s3={k:cents(schedule3[k]) for k in WORKSHEET_B_S3}
+    diagnostic_need(s3["11"]==excess,"Schedule 3 line 11",
+        "Worksheet B Schedule 3 line 11 differs from the reviewed excess Social Security credit.",
+        "Reconcile Schedule 3 line 11 with the reviewed payroll workpaper.")
+    worksheet_b_used=any(claims.values()) and not form2555 and ctc>0
+    diagnostic_need(cents(wb["line27a"])==eitc,"Worksheet B line 10",
+        "Worksheet B EITC amount differs from Form 1040 line 27a.",
+        "Reconcile Worksheet B line 10 with Form 1040 line 27a.")
+    additional=boolean(wb["additional_medicare_or_rrta_present"])
     l={"1":agi,"2a":0,"2b":0,"2c":0,"2d":0,"3":magi,"5":ctc*220000,"7":odc*50000,
        "9":40000000 if status=="mfj" else 20000000}
     l["8"]=l["5"]+l["7"];l["10"]=((max(0,magi-l["9"])+99999)//100000)*100000
-    l["11"]=l["10"]//20;l["12"]=max(0,l["8"]-l["11"]);l["13"]=tax-prior
+    l["11"]=l["10"]//20;l["12"]=max(0,l["8"]-l["11"])
+    wb_lines=None;worksheet_b_credit=0
+    if worksheet_b_used:
+        wb_lines={"1":l["12"],"2":ctc*170000,"3":earned}
+        wb_lines["4"]=max(0,wb_lines["3"]-250000)
+        wb_lines["5"]=rate(wb_lines["4"],15,100)
+        if wb_lines["2"]>=510000 and wb_lines["5"]<wb_lines["1"]:
+            diagnostic_need(not additional,"Worksheet B line 7",
+                "Additional Medicare or RRTA tax requires the complete IRS additional Medicare/RRTA worksheet.",
+                "Complete the supporting Form 8959/RRTA worksheet before calculating this credit limit.")
+            wb_lines["7"]=withheld
+            wb_lines["8"]=half+s2["5"]+s2["6"]+s2["13"]
+            wb_lines["9"]=wb_lines["7"]+wb_lines["8"]
+            wb_lines["10"]=eitc+s3["11"]
+            wb_lines["11"]=max(0,wb_lines["9"]-wb_lines["10"])
+        else:
+            wb_lines["11"]=0
+        wb_lines["12"]=max(wb_lines["5"],wb_lines["11"])
+        wb_lines["13"]=min(wb_lines["2"],wb_lines["12"])
+        wb_lines["14"]=max(0,wb_lines["1"]-wb_lines["13"])
+        worksheet_b_credit=sum(s3[k] for k in ("5a","6c","6g","6h"))
+    diagnostic_need(not worksheet_b_used or worksheet_b_credit<=wb_lines["14"],"Worksheet B line 15",
+        "Claimed Worksheet B credits exceed the available tax on line 14.",
+        "Recompute the applicable Schedule 3 credit lines using Worksheet B line 14.")
+    if worksheet_b_used:wb_lines["15"]=worksheet_b_credit
+    diagnostic_need(not worksheet_b_used or schedule3_line8==prior+worksheet_b_credit,"Schedule 3 line 8",
+        "Schedule 3 line 8 does not reconcile to Worksheet A priority credits and Worksheet B line 15.",
+        "Reconcile Schedule 3 line 8 with Credit Limit Worksheet A and Worksheet B.")
+    worksheet_a_line4=worksheet_b_credit if worksheet_b_used else 0
+    worksheet_a_line5=tax-prior-worksheet_a_line4
+    diagnostic_need(worksheet_a_line4<=tax-prior,"Worksheet A line 4",
+        "Worksheet B credit amount exceeds the tax remaining after Worksheet A line 2.",
+        "Reconcile the Worksheet B credits with Credit Limit Worksheet A and Form 1040 line 18.")
+    l["13"]=worksheet_a_line5
     l["14"]=min(l["12"],l["13"])
     l["16a"]=l["12"]-l["14"];l["16b"]=ctc*170000;l["17"]=min(l["16a"],l["16b"])
     l["18a"]=earned;l["18b"]=0;l["19"]=max(0,earned-250000);l["20"]=rate(l["19"],15,100)
@@ -117,12 +172,15 @@ def calculate(q,pin):
     if not l["16a"] or not l["16b"]:skip.extend(("16b","17","18a","18b","19","20"))
     elif not l["19"]:skip.append("19")
     if not part_b:skip.extend(map(str,range(21,27)))
-    return {"schema":"taxora/child-credits-workpaper/2","tax_year":2025,"version":VERSION,"client_id":q["client_id"],
+    return {"schema":"taxora/child-credits-workpaper/3","tax_year":2025,"version":VERSION,"client_id":q["client_id"],
         "revision_id":q["revision_id"],"filing_status":status,"input_digest":pin,"sources":dict(SOURCES),
         "source_hashes":dict(SOURCE_HASHES),
         "line_candidates":out,"skip_line_candidates":sorted(set(skip)),"part_ii_b_used":part_b,
-        "credit_limit_worksheet_a":{**money({"1":tax,"2":prior,"3":tax-prior,"4":0,"5":tax-prior}),
+        "credit_limit_worksheet_a":{**money({"1":tax,"2":prior,"3":tax-prior,"4":worksheet_a_line4,"5":worksheet_a_line5}),
             "schedule3_lines":money(worksheet_priority)},
+        "credit_limit_worksheet_b":money(wb_lines) if worksheet_b_used else None,
+        "credit_limit_worksheet_b_threshold_met":(wb_lines["2"]>=510000) if worksheet_b_used else None,
+        "credit_limit_worksheet_b_used":worksheet_b_used,
         "dependent_trace":trace,"return_line_candidates":{"1040.19":usd(l["14"]),"1040.28":usd(l["27"])},
         "diagnostics":[{"code":"CHILD_CREDITS.PARTIAL","severity":"error","message":"Reviewed ordinary Schedule 8812 calculation only; eligibility and filing require separate review."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
@@ -172,6 +230,6 @@ def bind_settlement(q,pin,envelope,expected_digest):
     if c["part_ii_b_used"]:
         need(not cents(pl["schedule2.11"]) and not cents(pl["1040.25c.additional_medicare_component"]),
              "Part II-B with Additional Medicare Tax requires special worksheet review.")
-    return {"schema":"taxora/child-credits-and-settlement-workpaper/2","tax_year":2025,
+    return {"schema":"taxora/child-credits-and-settlement-workpaper/3","tax_year":2025,
         "client_id":q["client_id"],"revision_id":q["revision_id"],"input_digests":{"credits":pin,"tax_settlement":expected_digest},
         "credits":c,"tax_settlement":out,"1040_line_candidates":dict(l),"can_finalize":False,"can_file":False,"can_efile":False}

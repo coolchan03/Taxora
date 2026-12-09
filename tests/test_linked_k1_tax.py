@@ -85,7 +85,7 @@ class LinkedTaxTests(unittest.TestCase):
     def test_child_credit_bound_to_settlement(self):
         r=run(fixture(route="credits"));l=r["1040_line_candidates"]
         self.assertEqual((l["19"],l["24"],l["28"],l["35a"]),("933.00","0.00","0.00","1000.00"))
-        self.assertEqual(r["individual_tax_result"]["schema"],"taxora/child-credits-and-settlement-workpaper/2")
+        self.assertEqual(r["individual_tax_result"]["schema"],"taxora/child-credits-and-settlement-workpaper/3")
     def test_nol_tax_and_refund(self):
         for route in ("tax","settlement","credits"):
             with self.subTest(route=route):

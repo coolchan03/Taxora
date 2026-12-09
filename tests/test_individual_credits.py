@@ -11,11 +11,15 @@ def fixture(deps=(),status="single",agi="50000",tax="10000",priority="0",earned=
         lines["1"]=priority
     else:
         lines.update(credit_limit_lines)
-    return dict(schema="taxora/reviewed-child-credits/2",tax_year=2025,client_id="demo",revision_id="r1",source_document_id="credits:review",
-        filing_status=status,scope_reviewed=True,ordinary_earned_income_reviewed=True,no_worksheet_b_or_disallowance_reviewed=True,
+    return dict(schema="taxora/reviewed-child-credits/3",tax_year=2025,client_id="demo",revision_id="r1",source_document_id="credits:review",
+        filing_status=status,scope_reviewed=True,ordinary_earned_income_reviewed=True,no_prior_disallowance_reviewed=True,
         agi=agi,magi=agi,filers=filers,dependents=list(deps),line18_tax=tax,
         schedule3_line8=priority,credit_limit_schedule3=lines,earned_income=earned,
         social_medicare_withheld=wh,half_se_tax=half,eitc=eitc,excess_ss_credit=excess,
+        worksheet_b=dict(reviewed=True,claims=dict(mortgage_interest=False,adoption=False,residential_clean_energy=False,dc_homebuyer=False),
+            form2555_filed=False,schedule2_lines={"5":"0","6":"0","13":"0"},
+            schedule3_lines={"5a":"0","6c":"0","6g":"0","6h":"0","11":excess},
+            line27a=eitc,additional_medicare_or_rrta_present=False),
         controls=dict(source_document_id="credits:control",ctc_count=sum(x["claim"]=="ctc" for x in deps),odc_count=sum(x["claim"]=="odc" for x in deps),reviewed=True,**{"19":ctc,"28":actc}))
 def calc(q):return calculate(q,digest(q))
 class Credits(unittest.TestCase):
@@ -40,6 +44,71 @@ class Credits(unittest.TestCase):
     def test_credit_limit(self):
         r=calc(fixture([dep()],tax="1500",priority="500",ctc="1000",actc="1200"))
         self.assertEqual(r["credit_limit_worksheet_a"]["5"],"1000.00");self.assertEqual(r["line_candidates"]["27"],"1200.00")
+    def test_credit_limit_worksheet_b_calculates_available_tax_and_special_credit_total(self):
+        q=fixture([dep("a"),dep("b"),dep("c")],tax="6000",priority="1120",earned="10000",wh="5000",half="100",excess="200",ctc="4880",actc="1720",
+                  credit_limit_lines={"1":"1000"})
+        q["worksheet_b"].update(claims={"mortgage_interest":True,"adoption":False,
+            "residential_clean_energy":False,"dc_homebuyer":False},
+            schedule2_lines={"5":"20","6":"30","13":"50"},
+            schedule3_lines={"5a":"80","6c":"20","6g":"10","6h":"10","11":"200"},
+            line27a="300");q["eitc"]="300"
+        r=calc(q);b=r["credit_limit_worksheet_b"]
+        self.assertEqual({k:b[k] for k in ("1","2","3","5","7","8","9","10","11","12","13","14","15")},
+            {"1":"6600.00","2":"5100.00","3":"10000.00","5":"1125.00","7":"5000.00",
+             "8":"200.00","9":"5200.00","10":"500.00","11":"4700.00","12":"4700.00",
+             "13":"4700.00","14":"1900.00","15":"120.00"})
+        self.assertEqual(r["credit_limit_worksheet_a"]["4"],"120.00")
+        self.assertEqual(r["credit_limit_worksheet_a"]["5"],"4880.00")
+        self.assertEqual(r["return_line_candidates"]["1040.19"],"4880.00")
+    def test_worksheet_b_not_applicable_when_form2555_is_filed(self):
+        q=fixture([dep()],tax="5000",ctc="2200",credit_limit_lines={"1":"1000"})
+        q["worksheet_b"].update(claims={"mortgage_interest":True,"adoption":False,
+            "residential_clean_energy":False,"dc_homebuyer":False},form2555_filed=True)
+        r=calc(q)
+        self.assertFalse(r["credit_limit_worksheet_b_used"])
+        self.assertEqual(r["credit_limit_worksheet_a"]["4"],"0.00")
+    def test_worksheet_b_skips_lines_7_through_10_below_three_child_threshold(self):
+        q=fixture([dep()],tax="10000",priority="200",earned="3000",wh="5000",ctc="2200",
+                  credit_limit_lines={"1":"100"})
+        q["worksheet_b"].update(claims={"mortgage_interest":True,"adoption":False,
+            "residential_clean_energy":False,"dc_homebuyer":False},
+            schedule3_lines={"5a":"100","6c":"0","6g":"0","6h":"0","11":"0"})
+        r=calc(q);b=r["credit_limit_worksheet_b"]
+        self.assertEqual(b["2"],"1700.00")
+        self.assertEqual(b["5"],"75.00")
+        self.assertEqual(b["11"],"0.00")
+        self.assertEqual(b["12"],"75.00")
+        self.assertEqual(b["13"],"75.00")
+        self.assertEqual(b["14"],"2125.00")
+        self.assertFalse(r["credit_limit_worksheet_b_threshold_met"])
+    def test_worksheet_b_skips_lines_7_through_10_when_line5_covers_line1(self):
+        q=fixture([dep("a"),dep("b"),dep("c")],agi="312000",tax="10000",earned="100000",wh="5000",ctc="1000")
+        q["magi"]="312000"
+        q["worksheet_b"].update(claims={"mortgage_interest":True,"adoption":False,
+            "residential_clean_energy":False,"dc_homebuyer":False})
+        r=calc(q);b=r["credit_limit_worksheet_b"]
+        self.assertGreaterEqual(cents(b["5"]),cents(b["1"]))
+        self.assertEqual(b["11"],"0.00")
+        self.assertTrue(r["credit_limit_worksheet_b_threshold_met"])
+        self.assertFalse(any(k in b for k in ("7","8","9","10")))
+    def test_worksheet_b_credit_cannot_exceed_line14_limit(self):
+        q=fixture([dep("a"),dep("b"),dep("c")],tax="10000",priority="3000",earned="0",
+                  credit_limit_lines={"1":"1000"})
+        q["worksheet_b"].update(claims={"mortgage_interest":True,"adoption":False,
+            "residential_clean_energy":False,"dc_homebuyer":False},
+            schedule3_lines={"5a":"2000","6c":"0","6g":"0","6h":"0","11":"0"})
+        with self.assertRaises(WorkpaperError):calc(q)
+    def test_worksheet_b_additional_medicare_path_fails_closed(self):
+        q=fixture([dep("a"),dep("b"),dep("c")],earned="10000",ctc="6600",
+                  priority="0",credit_limit_lines={"1":"0"})
+        q["worksheet_b"].update(claims={"mortgage_interest":True,"adoption":False,
+            "residential_clean_energy":False,"dc_homebuyer":False},additional_medicare_or_rrta_present=True)
+        with self.assertRaises(WorkpaperError):calc(q)
+    def test_worksheet_b_is_not_computed_without_a_qualifying_child_or_special_credit(self):
+        for q in (fixture([dep(claim="none")]),fixture([dep()],ctc="2200")):
+            r=calc(q)
+            self.assertIsNone(r["credit_limit_worksheet_b"])
+            self.assertIsNone(r["credit_limit_worksheet_b_threshold_met"])
     def test_credit_limit_worksheet_a_sums_only_its_specified_schedule3_lines(self):
         r=calc(fixture(tax="10000",priority="7000",credit_limit_lines={"1":"1000","3":"2000","6l":"1500"}))
         self.assertEqual(r["credit_limit_worksheet_a"]["2"],"4500.00")
@@ -105,7 +174,8 @@ class Guards(unittest.TestCase):
     def test_filer_roster(self):q=fixture(status="mfj");q["filers"].pop();self.reject(q)
     def test_priority_excess(self):self.reject(fixture(tax="1",priority="2"))
     def test_unreviewed(self):q=fixture();q["scope_reviewed"]=False;self.reject(q)
-    def test_special_credit_scope(self):q=fixture();q["no_worksheet_b_or_disallowance_reviewed"]=False;self.reject(q)
+    def test_special_credit_scope(self):q=fixture();q["worksheet_b"]["reviewed"]=False;self.reject(q)
+    def test_prior_disallowance_scope(self):q=fixture();q["no_prior_disallowance_reviewed"]=False;self.reject(q)
     def test_control_mismatch(self):self.reject(fixture([dep()]))
     def test_agi_mismatch(self):q=fixture();q["magi"]="1000";self.reject(q)
     def test_agi_mismatch_carries_actionable_diagnostic(self):

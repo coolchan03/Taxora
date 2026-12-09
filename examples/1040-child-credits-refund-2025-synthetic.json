@@ -4,7 +4,7 @@
   "workpaper": "child-credits-settlement",
   "records": {
     "credits": {
-      "schema": "taxora/reviewed-child-credits/2",
+      "schema": "taxora/reviewed-child-credits/3",
       "tax_year": 2025,
       "client_id": "demo",
       "revision_id": "r1",
@@ -12,7 +12,6 @@
       "filing_status": "hoh",
       "scope_reviewed": true,
       "ordinary_earned_income_reviewed": true,
-      "no_worksheet_b_or_disallowance_reviewed": true,
       "agi": "30000",
       "magi": "30000",
       "filers": [
@@ -60,7 +59,32 @@
         "6f": "0",
         "6l": "0",
         "6m": "0"
-      }
+      },
+      "worksheet_b": {
+        "reviewed": true,
+        "claims": {
+          "mortgage_interest": false,
+          "adoption": false,
+          "residential_clean_energy": false,
+          "dc_homebuyer": false
+        },
+        "form2555_filed": false,
+        "schedule2_lines": {
+          "5": "0",
+          "6": "0",
+          "13": "0"
+        },
+        "schedule3_lines": {
+          "5a": "0",
+          "6c": "0",
+          "6g": "0",
+          "6h": "0",
+          "11": "0"
+        },
+        "line27a": "0",
+        "additional_medicare_or_rrta_present": false
+      },
+      "no_prior_disallowance_reviewed": true
     },
     "tax_settlement": {
       "schema": "taxora/individual-workpaper-request/1",
@@ -531,7 +555,7 @@
     }
   },
   "trusted": {
-    "credits": "da033262568f5c39d070c1757fba6d4f58df7d5a799bca76aa68a8ef32253c55",
+    "credits": "7e690c24b105c703db08899aaeccf2242834e2bb40eb02ab2a972cd5441f164a",
     "tax_settlement": "276d46ebfe0315c7879037a72afb23c8f7135b656a49027a15616131d312a667"
   }
 }

@@ -41,10 +41,9 @@
         "half_se_tax": "0",
         "line18_tax": "933.00",
         "magi": "26050.00",
-        "no_worksheet_b_or_disallowance_reviewed": true,
         "ordinary_earned_income_reviewed": true,
         "revision_id": "recipient-rev1",
-        "schema": "taxora/reviewed-child-credits/2",
+        "schema": "taxora/reviewed-child-credits/3",
         "scope_reviewed": true,
         "social_medicare_withheld": "0",
         "source_document_id": "credits:review",
@@ -60,7 +59,32 @@
           "6f": "0",
           "6l": "0",
           "6m": "0"
-        }
+        },
+        "worksheet_b": {
+          "reviewed": true,
+          "claims": {
+            "mortgage_interest": false,
+            "adoption": false,
+            "residential_clean_energy": false,
+            "dc_homebuyer": false
+          },
+          "form2555_filed": false,
+          "schedule2_lines": {
+            "5": "0",
+            "6": "0",
+            "13": "0"
+          },
+          "schedule3_lines": {
+            "5a": "0",
+            "6c": "0",
+            "6g": "0",
+            "6h": "0",
+            "11": "0"
+          },
+          "line27a": "0",
+          "additional_medicare_or_rrta_present": false
+        },
+        "no_prior_disallowance_reviewed": true
       },
       "tax_settlement": {
         "records": {
@@ -514,12 +538,12 @@
     "schema": "taxora/individual-workpaper-request/1",
     "tax_year": 2025,
     "trusted": {
-      "credits": "542ae99e66fba036dec024a08a6ddcace7b9faadd519b2a11f507a8fd1859bb9",
+      "credits": "70d40ef526be406b8d5510fa99e33e7240f70de36f3b2e17901c033ce77b6ce3",
       "tax_settlement": "19d10822fc39ec2a0a8c3344741619a61f67e1437a359576a7bb953e45f68e8b"
     },
     "workpaper": "child-credits-settlement"
   },
-  "individual_tax_digest": "5c67ba80202315e73fdcb9238d248101d153612fcb5e7d20bd8da32fae33a99b",
+  "individual_tax_digest": "2784247f9ffc2116ed40e865a8595a427332f8c43ddf5d8a0c015ad653d6a420",
   "linked_income": {
     "client_id": "owner-b",
     "filing_status": "single",
