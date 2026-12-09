@@ -456,14 +456,15 @@ def _calculation_record(year, form, data):
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
                     or "reviewed_social_security" in output or "reviewed_form8949" in output
                     or "reviewed_individual_deductions" in output or "reviewed_individual_income" in output
-                    or "reviewed_payroll" in output or "reviewed_regular_tax" in output or schedule_record):
+                    or "reviewed_payroll" in output or "reviewed_regular_tax" in output
+                    or "reviewed_form8863" in output or schedule_record):
                 from ..form1040_niit_wiring import bind_form1040_niit
                 wiring=bind_form1040_niit(line_inputs, output.get("reviewed_form8960"), schedule_record,
                     output.get("reviewed_form5329"), output.get("reviewed_form6251"),
                     output.get("reviewed_form2441"), output.get("reviewed_social_security"),
                     output.get("reviewed_form8949"), output.get("reviewed_individual_deductions"),
                     output.get("reviewed_individual_income"), output.get("reviewed_payroll"),
-                    output.get("reviewed_regular_tax"))
+                    output.get("reviewed_regular_tax"), output.get("reviewed_form8863"))
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]

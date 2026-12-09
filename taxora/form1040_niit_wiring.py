@@ -13,7 +13,7 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None):
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None,education_result=None):
     """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
@@ -107,10 +107,27 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
                 _refused(key,f"Form 1040 line {key} differs from the regular-tax workpaper.",
                     f"Reconcile Form 1040 line {key} to the reviewed regular-tax workpaper.")
         lines=dict(lines);lines.update({key:f"{regular_amounts[key]:.2f}" for key in regular_keys})
+    education_credit=None
+    education_refundable=None
+    if education_result is not None:
+        if type(education_result) is not dict:
+            _refused("Schedule 3 line 3","Reviewed Form 8863 result must be an object.","Recompute Form 8863.")
+        try:
+            education_credit=money(education_result["return_line_candidates"]["Schedule3.3"])
+            education_refundable=money(education_result["return_line_candidates"]["1040.29"])
+            education_schedule3={key:money(value) for key,value in education_result["schedule3_other_lines"].items()}
+            existing_29=money(lines.get("29","0.00"))
+        except (KeyError,TypeError,ValueError,AttributeError):
+            _refused("Form 8863","Reviewed education-credit result is missing Schedule 3 or Form 1040 line amounts.",
+                "Recompute Form 8863 and include Schedule 3 lines and Form 1040 line 29.")
+        if existing_29!=0 and existing_29!=education_refundable:
+            _refused("29","Form 1040 line 29 differs from Form 8863 refundable credit.",
+                "Reconcile Form 1040 line 29 to Form 8863 line 8.")
+        lines=dict(lines);lines["29"]=f"{education_refundable:.2f}"
     if (niit_result is None and schedule_record is None and form5329_result is None
             and form6251_result is None and form2441_result is None and social_security_result is None
             and form8949_result is None and deductions_result is None and income_result is None
-            and employment_tax_result is None and regular_result is None):
+            and employment_tax_result is None and regular_result is None and education_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
     if income_result is not None:
@@ -173,6 +190,22 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
                 _refused("Schedule 3 line 2","Schedule 3 line 2 differs from Form 2441 line 11.",
                     "Reconcile Schedule 3 line 2 to Form 2441 line 11.")
         schedule3_input["2"]=f"{form2441_line11:.2f}"
+        schedules["schedule3"]=schedule3(schedule3_input)
+    if education_result is not None:
+        schedule3_input=dict(schedule3_input or {})
+        for line,value in education_schedule3.items():
+            if line in schedule3_input:
+                try:existing=money(schedule3_input[line])
+                except (TypeError,ValueError):
+                    _refused(f"Schedule 3 line {line}","Reviewed Schedule 3 amount is invalid.","Enter the matching Form 8863 Schedule 3 amount.")
+                if existing!=value:
+                    _refused(f"Schedule 3 line {line}",f"Schedule 3 line {line} differs from Form 8863 reviewed amounts.",
+                        f"Reconcile Schedule 3 line {line} to the reviewed Form 8863 inputs.")
+            schedule3_input[line]=f"{value:.2f}"
+        if "3" in schedule3_input and money(schedule3_input["3"])!=education_credit:
+            _refused("Schedule 3 line 3","Schedule 3 line 3 differs from Form 8863 line 19.",
+                "Reconcile Schedule 3 line 3 to Form 8863 line 19.")
+        schedule3_input["3"]=f"{education_credit:.2f}"
         schedules["schedule3"]=schedule3(schedule3_input)
     if form6251_result is not None:
         if type(form6251_result) is not dict:
@@ -291,6 +324,9 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if "schedule3" in schedules:
         schedule3_total=money(schedules["schedule3"]["8"])
         schedule3_payments=money(schedules["schedule3"]["15"])
+        if education_result is not None and money(education_result["schedule3_line8"])!=schedule3_total:
+            _refused("Schedule 3 line 8","Combined Schedule 3 total differs from Form 8863 workpaper.",
+                "Reconcile Form 8863 Schedule 3 inputs to the reviewed Schedule 3 lines.")
         try:stated_credit=money(lines.get("20","0.00"))
         except (TypeError,ValueError):
             _refused("20","Form 1040 line 20 is invalid.","Use the reviewed Schedule 3 line 8 total.")
@@ -325,11 +361,13 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if total is not None:final_lines["23"]=f"{total:.2f}"
     if schedule3_total is not None:final_lines["20"]=f"{schedule3_total:.2f}"
     if schedule3_payments is not None:final_lines["31"]=f"{schedule3_payments:.2f}"
+    if education_result is not None:final_lines["29"]=f"{education_refundable:.2f}"
     calculated=chain(final_lines)
     if income_result is not None:
         for key in income_line_keys:calculated[key]=lines[key]
     if regular_result is not None:
         for key in regular_keys:calculated[key]=lines[key]
+    if education_result is not None:calculated["29"]=f"{education_refundable:.2f}"
     if social_security_result is not None:calculated["6b"]=lines["6b"]
     if form8949_result is not None:calculated["7a"]=lines["7a"]
     if deductions_result is not None:calculated.update({"12e":lines["12e"],"13b":lines["13b"]})

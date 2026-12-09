@@ -302,6 +302,9 @@ class DesktopEntryImportTests(unittest.TestCase):
                 "source_digest": education_digest(education_q)}}})
         self.assertEqual(wired_education["lines"]["29"], "1000.00")
         self.assertEqual(wired_education["reviewed_form8863"]["line_candidates"]["19"], "100.00")
+        self.assertEqual(wired_education["reviewed_schedules"]["schedule3"]["3"], "100.00")
+        self.assertEqual(wired_education["reviewed_schedules"]["schedule3"]["8"], "100.00")
+        self.assertEqual(wired_education["lines"]["20"], "100.00")
         self.assertIn("FORM8863_WIRED", {d["code"] for d in wired_education["diagnostics"]})
         from test_individual_credits import fixture as child_credit_fixture
         from taxora.individual_credits import digest as child_credit_digest
