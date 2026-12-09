@@ -75,6 +75,63 @@ def render(result, *, fileable=False):
         out += ["", "Part II tax calculation"]
         for line, caption in TAX_LINES.items():
             out.append(f"  Line {line:<4} {caption:<40} {_amount(line, estate_tax[line]):>18}")
+    line7 = result.get("line7_workpaper")
+    if line7 is not None:
+        if (not isinstance(line7, dict)
+                or set(line7) != {"part_a", "line7", "cumulative_taxable_gifts_taxed",
+                                  "pre1977_specific_exemption", "pre1977_taxable_gifts",
+                                  "special_gift_tax_adjustments_confirmed_zero", "return_complete"}
+                or line7["return_complete"] is not False
+                or line7["special_gift_tax_adjustments_confirmed_zero"] is not True
+                or not isinstance(line7["part_a"], list)):
+            _refused("Line 7 worksheet", "Calculated Line 7 history is malformed.",
+                     "Recalculate the reviewed Form 706 Line 7 worksheet before printing.")
+        try:
+            line7_total = Decimal(line7["line7"])
+            gifts_taxed = Decimal(line7["cumulative_taxable_gifts_taxed"])
+            Decimal(line7["pre1977_specific_exemption"])
+            pre1977_gifts = Decimal(line7["pre1977_taxable_gifts"])
+            sum_tax = sum((Decimal(row["o"]) for row in line7["part_a"]), Decimal("0.00"))
+            sum_gifts_taxed = sum((Decimal(row["r"]) for row in line7["part_a"]), Decimal("0.00"))
+        except Exception:
+            _refused("Line 7 worksheet", "Calculated Line 7 history contains an invalid amount.",
+                     "Recalculate the reviewed Form 706 Line 7 worksheet before printing.")
+        if (line7_total < 0 or gifts_taxed < 0 or pre1977_gifts < 0 or sum_tax != line7_total
+                or sum_gifts_taxed != gifts_taxed
+                or (estate_tax is not None and Decimal(estate_tax["7"]) != line7_total)):
+            _refused("Line 7 worksheet", "Calculated Line 7 history does not reconcile to Form 706 Part II.",
+                     "Reconcile worksheet Part A rows and Part B totals to Form 706 lines 4 and 7.")
+        if len(line7["part_a"]) > 50:
+            _refused("Line 7 worksheet", "Calculated Line 7 history has too many rows.",
+                     "Recalculate the reviewed Form 706 Line 7 worksheet.")
+        out += ["", "Line 7 Worksheet - Part A",
+                f"  Pre-1977 taxable gifts in cumulative base: {_amount('Line 7 worksheet', pre1977_gifts)}"]
+        for index, row in enumerate(line7["part_a"], 1):
+            expected = {"a", *("bcdefghijklmnopqr")}
+            if not isinstance(row, dict) or set(row) != expected or not isinstance(row["a"], str):
+                _refused(f"Line 7 worksheet row {index}", "Calculated Line 7 row is malformed.",
+                         "Recalculate the reviewed Form 706 Line 7 worksheet before printing.")
+            try:
+                values = {key: Decimal(row[key]) for key in "bcdefghijklmnopqr"}
+            except Exception:
+                _refused(f"Line 7 worksheet row {index}", "Calculated Line 7 row contains an invalid amount.",
+                         "Recalculate the reviewed Form 706 Line 7 worksheet before printing.")
+            if any(value < 0 for value in values.values()):
+                _refused(f"Line 7 worksheet row {index}", "Calculated Line 7 row contains a negative amount.",
+                         "Recalculate the reviewed Form 706 Line 7 worksheet before printing.")
+            out.append(f"  Gift period {row['a']}")
+            for keys in ("bcd", "efg", "hijk", "lmn", "opq", "r"):
+                out.append("    " + "  ".join(
+                    f"({key}) {_amount(f'Line 7 worksheet {key}', values[key])}"
+                    for key in keys))
+        out += ["", "Line 7 Worksheet - Part B",
+                f"  Line 1  Tax on post-1976 gifts: {_amount('Line 7 worksheet', line7_total)}",
+                "  Line 2  Special-treatment gift tax: 0.00 (reviewed as not applicable)",
+                f"  Line 3  Line 1 less line 2: {_amount('Line 7 worksheet', line7_total)}",
+                "  Line 4  Spouse-paid tax on special split gifts: 0.00 (reviewed as not applicable)",
+                f"  Line 5  Form 706 Part II line 7: {_amount('Line 7 worksheet', line7_total)}",
+                f"  Line 6  Cumulative taxable gifts on which tax was paid or payable: "
+                f"{_amount('Line 7 worksheet', gifts_taxed)}"]
     prior_dsue = result.get("prior_dsue")
     if prior_dsue is not None:
         if (not isinstance(prior_dsue, dict)

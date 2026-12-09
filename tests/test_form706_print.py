@@ -30,6 +30,32 @@ class Form706PrintTests(unittest.TestCase):
         self.assertIn("Line 7", text)
         self.assertIn("123.00", text)
 
+    def test_render_includes_calculated_line_7_history_rows(self):
+        result = compute(
+            tax_year=2025,
+            gross_estate={key: "0" for key in (
+                "real_estate", "stocks_and_bonds", "cash", "insurance", "joint_property",
+                "business_interests", "transfers", "annuities", "trusts", "other_property")},
+            deductions={key: "0" for key in (
+                "debts", "mortgages", "funeral_expenses", "administration_expenses",
+                "charitable_deduction", "marital_deduction", "other_deductions")},
+            adjusted_taxable_gifts="15000000", tax_review={
+                "gift_tax_payable": "0", "state_death_tax_deduction": "0",
+                "dsue_amount": "0", "restored_exclusion_amount": "0",
+                "applicable_credit_adjustment": "0", "foreign_death_tax_credit": "0",
+                "prior_transfer_credit": "0", "pre1977_gift_tax_credit": "0",
+                "canadian_protocol_credit": "0", "prior_payments": "0",
+            }, line7_review={"pre1977_specific_exemption": "0",
+                             "pre1977_taxable_gifts": "0",
+                             "special_gift_tax_adjustments_confirmed_zero": True,
+                             "periods": [
+                {"period": "2025", "taxable_gifts": "15000000",
+                 "dsue_restored_exclusion_applied": "0"}]})
+        text = render(result)
+        self.assertIn("Gift period 2025", text)
+        self.assertIn("Line 7 Worksheet - Part B", text)
+        self.assertIn("404,000.00", text)
+
     def test_render_includes_prior_spouse_dsue_schedule(self):
         tax_review = {
             "gift_tax_payable": "0", "state_death_tax_deduction": "0",

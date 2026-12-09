@@ -784,6 +784,25 @@ def _calculation_record(year, form, data):
                 portability_lines = portability.get("section_c", {})
                 prior_dsue = result.get("prior_dsue", {})
                 prior_section_d = prior_dsue.get("section_d", {})
+                line7_workpaper = result.get("line7_workpaper")
+                line7_output = None
+                if line7_workpaper is not None:
+                    line7_output = {
+                        "part_a": [
+                            {key: (f"{value:.2f}" if hasattr(value, "quantize") else value)
+                             for key, value in row.items()}
+                            for row in line7_workpaper["part_a"]
+                        ],
+                        "line7": f"{line7_workpaper['line7']:.2f}",
+                        "cumulative_taxable_gifts_taxed":
+                            f"{line7_workpaper['cumulative_taxable_gifts_taxed']:.2f}",
+                        "pre1977_specific_exemption":
+                            f"{line7_workpaper['pre1977_specific_exemption']:.2f}",
+                        "pre1977_taxable_gifts":
+                            f"{line7_workpaper['pre1977_taxable_gifts']:.2f}",
+                        "special_gift_tax_adjustments_confirmed_zero":
+                            line7_workpaper["special_gift_tax_adjustments_confirmed_zero"],
+                    }
                 prior_dsue_output = None
                 prior_dsue_lines = {}
                 if prior_section_d:
@@ -816,9 +835,11 @@ def _calculation_record(year, form, data):
                             **prior_dsue_lines},
                         **({"reviewed_form706_prior_dsue": prior_dsue_output}
                            if prior_dsue_output is not None else {}),
+                        **({"reviewed_form706_line7": line7_output}
+                           if line7_output is not None else {}),
                         "trace": {}, "source_catalog": {}, "can_file": False,
                         "required_attachments": [], "diagnostics": [{"code":"CALCULATION_PARTIAL","severity":"error",
-                        "message":"Reviewed Form 706 Part II and, when elected, Part VI Sections C-D are calculated from reviewed inputs; GST tax, history-based Line 7 worksheet computation, prior-spouse source-document validation, and official package assembly remain unavailable.","fields":[]}]}
+                        "message":"Reviewed Form 706 Part II, the supported Line 7 gift history, and, when elected, Part VI Sections C-D are calculated from reviewed inputs; GST tax, advanced gift-history adjustments, prior-spouse source-document validation, and official package assembly remain unavailable.","fields":[]}]}
             inputs = data.get("inputs", {})
             gross_categories = ("real_estate", "stocks_and_bonds", "cash", "insurance",
                                 "joint_property", "business_interests", "transfers",

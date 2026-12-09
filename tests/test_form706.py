@@ -262,6 +262,89 @@ class Form706Tests(unittest.TestCase):
         self.assertEqual(result["estate_tax"]["8"], Decimal("6245800.00"))
         self.assertEqual(result["estate_tax"]["22"], Decimal("704000.00"))
 
+    def test_line_7_history_computes_gift_tax_and_portability_gift_base(self):
+        review = dict(TAX_REVIEW, gift_tax_payable="0.00")
+        result = compute(
+            tax_year=2025, gross_estate=GROSS, deductions=DEDUCTIONS,
+            adjusted_taxable_gifts="15000000.00", tax_review=review,
+            portability_election=True,
+            portability_review={"cumulative_gifts_taxed": "1010000.00", "qdot": False,
+                                "filing_eligibility_confirmed": True,
+                                "eligible_decedent_confirmed": True},
+            line7_review={"pre1977_specific_exemption": "0.00",
+                          "pre1977_taxable_gifts": "0.00",
+                          "special_gift_tax_adjustments_confirmed_zero": True,
+                          "periods": [
+                {"period": "2025", "taxable_gifts": "15000000.00",
+                 "dsue_restored_exclusion_applied": "0.00"}
+            ]})
+        self.assertEqual(result["estate_tax"]["7"], Decimal("404000.00"))
+        self.assertEqual(result["line7_workpaper"]["cumulative_taxable_gifts_taxed"],
+                         Decimal("1010000.00"))
+        self.assertEqual(result["line7_workpaper"]["part_a"][0]["o"],
+                         Decimal("404000.00"))
+        self.assertEqual(result["portability"]["section_c"]["2"],
+                         Decimal("1010000.00"))
+        self.assertEqual(result["portability"]["dsue_amount"],
+                         Decimal("0.00"))
+
+    def test_line_7_history_refuses_gift_total_that_does_not_reconcile(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, gross_estate=GROSS, deductions=DEDUCTIONS,
+                    adjusted_taxable_gifts="100000.00", tax_review=dict(TAX_REVIEW),
+                    line7_review={"pre1977_specific_exemption": "0.00",
+                                  "pre1977_taxable_gifts": "0.00",
+                                  "special_gift_tax_adjustments_confirmed_zero": True,
+                                  "periods": [
+                        {"period": "2025", "taxable_gifts": "90000.00",
+                         "dsue_restored_exclusion_applied": "0.00"}
+                    ]})
+        self.assertEqual(ctx.exception.diagnostic.line, "Line 7 worksheet")
+
+    def test_line_7_history_includes_pre1977_gifts_in_later_cumulative_tax_base(self):
+        result = compute(
+            tax_year=2025, gross_estate=GROSS, deductions=DEDUCTIONS,
+            adjusted_taxable_gifts="1000000.00", tax_review=dict(TAX_REVIEW),
+            line7_review={"pre1977_specific_exemption": "0.00",
+                          "pre1977_taxable_gifts": "100000.00",
+                          "special_gift_tax_adjustments_confirmed_zero": True,
+                          "periods": [{"period": "2025", "taxable_gifts": "1000000.00",
+                                       "dsue_restored_exclusion_applied": "0.00"}]})
+        row = result["line7_workpaper"]["part_a"][0]
+        self.assertEqual(row["c"], Decimal("100000.00"))
+        self.assertEqual(row["e"], Decimal("23800.00"))
+        self.assertEqual(row["o"], Decimal("0.00"))
+
+    def test_line_7_history_uses_quarter_periods_and_carries_credit_before_1982(self):
+        result = compute(
+            tax_year=2025, gross_estate=GROSS, deductions=DEDUCTIONS,
+            adjusted_taxable_gifts="140000.00", tax_review=dict(TAX_REVIEW),
+            line7_review={"pre1977_specific_exemption": "0.00",
+                          "pre1977_taxable_gifts": "0.00",
+                          "special_gift_tax_adjustments_confirmed_zero": True,
+                          "periods": [
+                {"period": "1978-Q1", "taxable_gifts": "70000.00",
+                 "dsue_restored_exclusion_applied": "0.00"},
+                {"period": "1978-Q2", "taxable_gifts": "70000.00",
+                 "dsue_restored_exclusion_applied": "0.00"},
+            ]})
+        first, second = result["line7_workpaper"]["part_a"]
+        self.assertEqual(first["k"], Decimal("34000.00"))
+        self.assertEqual(second["k"], Decimal("34000.00"))
+        self.assertEqual(second["l"], Decimal("15600.00"))
+        self.assertEqual(result["estate_tax"]["7"], Decimal("1800.00"))
+
+    def test_line_7_history_requires_confirmation_of_no_special_split_gift_adjustments(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, gross_estate=GROSS, deductions=DEDUCTIONS,
+                    adjusted_taxable_gifts="0.00", tax_review=dict(TAX_REVIEW),
+                    line7_review={"pre1977_specific_exemption": "0.00",
+                                  "pre1977_taxable_gifts": "0.00",
+                                  "special_gift_tax_adjustments_confirmed_zero": False,
+                                  "periods": []})
+        self.assertEqual(ctx.exception.diagnostic.line, "Line 7 worksheet")
+        self.assertIn("special treatment", ctx.exception.diagnostic.message)
+
     def test_line_7_gift_tax_payable_cannot_exceed_line_6(self):
         review = dict(TAX_REVIEW, gift_tax_payable="1")
         with self.assertRaises(DiagnosticError):

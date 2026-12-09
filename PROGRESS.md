@@ -1,5 +1,12 @@
 # Taxora progress
 
+## Coding update (2026-12-09, Form 706 historical Line 7 gift-tax worksheet)
+
+- Implemented 2025 Form 706 Line 7 Worksheet Part A by reviewed period (1977 half-years, 1978-1981 quarters, and 1982-2025 years): cumulative gift tax at death-year rates including pre-1977 taxable gifts, period exclusion and reviewed DSUE/restored exclusion, available credit adjusted for the pre-1977 specific exemption, gift tax payable, inverse Taxable Gift Amount Table, and cumulative gifts on which tax was payable.
+- The post-1976 period total must reconcile to adjusted taxable gifts on Part II line 4. Special split-gift/ spouse-paid tax adjustments require an explicit confirmation that they do not apply; otherwise the workpaper refuses. Calculated tax routes to line 7 and the cumulative gifts-taxed total reconciles to portability Section C line 2. Unsupported/malformed periods fail with line-specific diagnostics.
+- The draft renderer prints the worksheet rows and Part B totals. The reviewed desktop result carries the calculation as JSON-safe row detail and Part II line values. Historical Form 709 inputs for each period remain reviewed inputs; complete Worksheet TG details, special split-gift adjustments, valuation alternatives, GST, official layouts, and package assembly remain outstanding.
+- Verified against the pinned 2025 Instructions for Form 706, pp. 6-9. Focused Form 706, draft-print, CLI, and desktop checks: 122 passed, 13 subtests passed.
+
 ## Coding update (2026-12-09, Mississippi corporate minimum franchise tax)
 
 - Verified against the official 2025 Form 83-100 instructions and Mississippi Department of Revenue FAQ that the franchise minimum is $25. Updated the 2025 calculation so the minimum is charged even when the supplied capital base does not exceed $100,000; the base must still be reviewed/apportioned before use.

@@ -152,6 +152,36 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(result["reviewed_form706_prior_dsue"]["section_d"]["1"]["D"],
                          "1000000.00")
 
+    def test_form706_line7_history_flows_through_desktop_result(self):
+        from taxora.ui.app import _calculation_record
+        gross = {name: "0.00" for name in (
+            "real_estate", "stocks_and_bonds", "cash", "insurance", "joint_property",
+            "business_interests", "transfers", "annuities", "trusts", "other_property")}
+        deductions = {name: "0.00" for name in (
+            "debts", "mortgages", "funeral_expenses", "administration_expenses",
+            "charitable_deduction", "marital_deduction", "other_deductions")}
+        reviewed = {
+            "tax_year": 2025, "gross_estate": gross, "deductions": deductions,
+            "adjusted_taxable_gifts": "15000000.00", "portability_election": False,
+            "gst_tax": False, "valuation_method": None,
+            "tax_review": {
+                "gift_tax_payable": "0.00", "state_death_tax_deduction": "0.00",
+                "dsue_amount": "0.00", "restored_exclusion_amount": "0.00",
+                "applicable_credit_adjustment": "0.00", "foreign_death_tax_credit": "0.00",
+                "prior_transfer_credit": "0.00", "pre1977_gift_tax_credit": "0.00",
+                "canadian_protocol_credit": "0.00", "prior_payments": "0.00",
+            },
+            "line7_review": {"pre1977_specific_exemption": "0.00",
+                             "pre1977_taxable_gifts": "0.00",
+                             "special_gift_tax_adjustments_confirmed_zero": True,
+                             "periods": [
+                {"period": "2025", "taxable_gifts": "15000000.00",
+                 "dsue_restored_exclusion_applied": "0.00"}]},
+        }
+        result = _calculation_record(2025, "706", {"inputs": {}, "reviews": {"form706": reviewed}})
+        self.assertEqual(result["lines"]["part_ii_7"], "404000.00")
+        self.assertEqual(result["reviewed_form706_line7"]["part_a"][0]["o"], "404000.00")
+
     def test_form709_review_bridge_routes_gift_split_and_direct_skip_gst(self):
         from taxora.ui.app import _calculation_record
         reviewed = {

@@ -7,9 +7,10 @@ arithmetic. GST tax, historic gift workpapers, and valuation remain outside it.
 
 from collections.abc import Mapping
 from datetime import date
+from decimal import ROUND_HALF_UP
 
 from taxora.diagnostics import DiagnosticError, make
-from taxora.money import money
+from taxora.money import amount as format_amount, money
 from taxora.source_registry import require_verified
 
 
@@ -231,8 +232,9 @@ def compute_portability(*, estate_tax, portability_review):
 
 def compute(*, tax_year, gross_estate, deductions, adjusted_taxable_gifts,
             portability_election=False, gst_tax=False, valuation_method=None,
-            tax_review=None, portability_review=None, prior_dsue_review=None):
-    """Compute gross estate and taxable estate from reviewed line inputs."""
+            tax_review=None, portability_review=None, prior_dsue_review=None,
+            line7_review=None):
+    """Compute reviewed 2025 Form 706 estate, tax, and supported history workpapers."""
     if tax_year != 2025:
         _refused("tax year", "Only the reviewed 2025 Form 706 rules are supported.",
                  "Select tax year 2025 or complete a source review for another year.")
@@ -257,6 +259,15 @@ def compute(*, tax_year, gross_estate, deductions, adjusted_taxable_gifts,
     estate, gross_total = _category_totals("gross estate", GROSS_ESTATE_CATEGORIES, gross_estate)
     deduction_values, deduction_total = _category_totals("deductions", DEDUCTION_CATEGORIES, deductions)
     gifts = _amount("adjusted taxable gifts", adjusted_taxable_gifts)
+    line7_workpaper = None
+    if line7_review is not None:
+        line7_workpaper = compute_line7_history(
+            line7_review, expected_adjusted_taxable_gifts=gifts, tax_year=tax_year)
+        if not isinstance(tax_review, Mapping):
+            _refused("Line 7 worksheet", "Calculated Line 7 history requires the reviewed Form 706 Part II record.",
+                     "Provide all required Form 706 tax-review amounts with the Line 7 history.")
+        tax_review = dict(tax_review)
+        tax_review["gift_tax_payable"] = format_amount(line7_workpaper["line7"])
     taxable_estate = max(gross_total - deduction_total, money("0"))
     result = {
         "tax_year": tax_year,
@@ -287,8 +298,22 @@ def compute(*, tax_year, gross_estate, deductions, adjusted_taxable_gifts,
         )
         result["estate_tax"] = estate_tax
         if portability_election:
+            if line7_workpaper is not None:
+                if not isinstance(portability_review, Mapping):
+                    _refused("Part VI", "Line 7 history requires the reviewed portability eligibility record.",
+                             "Provide cumulative gifts taxed, QDOT status, filing eligibility, and decedent eligibility.")
+                portability_review = dict(portability_review)
+                if "cumulative_gifts_taxed" in portability_review and _amount(
+                        "Part VI line 2 cumulative gifts taxed",
+                        portability_review["cumulative_gifts_taxed"]) != line7_workpaper["cumulative_taxable_gifts_taxed"]:
+                    _refused("Part VI line 2", "Reviewed cumulative gifts on which tax was payable disagree with Line 7 worksheet Part B.",
+                             "Reconcile the portability review to the calculated Form 706 Line 7 gift history.")
+                portability_review["cumulative_gifts_taxed"] = format_amount(
+                    line7_workpaper["cumulative_taxable_gifts_taxed"])
             result["portability"] = compute_portability(
                 estate_tax=estate_tax, portability_review=portability_review)
+    if line7_workpaper is not None:
+        result["line7_workpaper"] = line7_workpaper
     return result
 
 
@@ -322,6 +347,145 @@ def unified_rate_tax(amount):
         if amount >= threshold:
             return (base_tax + rate * (amount - threshold)).quantize(CENT)
     return ZERO
+
+
+_BASIC_EXCLUSION_BY_YEAR = {
+    "1978": money("134000"), "1979": money("147333"),
+    "1980": money("161563"), "1981": money("175625"),
+    "1982": money("225000"), "1983": money("275000"),
+    "1984": money("325000"), "1985": money("400000"),
+    "1986": money("500000"),
+    **{str(year): money("600000") for year in range(1987, 1998)},
+    "1998": money("625000"), "1999": money("650000"),
+    "2000": money("675000"), "2001": money("675000"),
+    **{str(year): money("1000000") for year in range(2002, 2011)},
+    "2011": money("5000000"), "2012": money("5120000"),
+    "2013": money("5250000"), "2014": money("5340000"),
+    "2015": money("5430000"), "2016": money("5450000"),
+    "2017": money("5490000"), "2018": money("11180000"),
+    "2019": money("11400000"), "2020": money("11580000"),
+    "2021": money("11700000"), "2022": money("12060000"),
+    "2023": money("12920000"), "2024": money("13610000"),
+    "2025": money("13990000"),
+}
+_BASIC_EXCLUSION_BY_PERIOD = {
+    "1977-Q1-Q2": money("30000"), "1977-Q3-Q4": money("120667"),
+}
+for _gift_year in range(1978, 1982):
+    for _quarter in range(1, 5):
+        _BASIC_EXCLUSION_BY_PERIOD[f"{_gift_year}-Q{_quarter}"] = (
+            _BASIC_EXCLUSION_BY_YEAR[str(_gift_year)])
+_BASIC_EXCLUSION_BY_PERIOD.update({
+    year: exclusion for year, exclusion in _BASIC_EXCLUSION_BY_YEAR.items()
+    if int(year) >= 1982
+})
+
+
+def _taxable_gift_amount_for_tax(tax):
+    """Invert the IRS Taxable Gift Amount Table for a tax amount."""
+    tax = max(tax, ZERO)
+    for index, (_, base_tax, rate) in enumerate(UNIFIED_RATE_TABLE):
+        upper_tax = (UNIFIED_RATE_TABLE[index + 1][1]
+                     if index + 1 < len(UNIFIED_RATE_TABLE) else None)
+        if upper_tax is None or tax <= upper_tax:
+            threshold = UNIFIED_RATE_TABLE[index][0]
+            amount = threshold + (tax - base_tax) / rate
+            return max(amount, ZERO).quantize(CENT, rounding=ROUND_HALF_UP)
+    return ZERO
+
+
+def compute_line7_history(review, *, expected_adjusted_taxable_gifts, tax_year):
+    """Compute the supported 2025 Line 7 worksheet from reviewed gift history."""
+    if not isinstance(review, Mapping) or set(review) != {
+            "pre1977_specific_exemption", "pre1977_taxable_gifts",
+            "special_gift_tax_adjustments_confirmed_zero", "periods"}:
+        _refused("Line 7 worksheet", "Line 7 history requires the pre-1977 exclusion/gift amounts, the special-gift adjustment confirmation, and reviewed gift periods.",
+                 "Provide all four worksheet fields, entering zero explicitly where applicable.")
+    if (type(review["special_gift_tax_adjustments_confirmed_zero"]) is not bool
+            or not review["special_gift_tax_adjustments_confirmed_zero"]):
+        _refused("Line 7 worksheet", "The Line 7 workpaper does not calculate special treatment of split gifts or spouse-paid gift tax.",
+                 "Confirm those Part B adjustments are zero or use a completed reviewed special split-gift workpaper.")
+    specific_exemption = _amount(
+        "Line 7 worksheet pre-1977 specific exemption",
+        review["pre1977_specific_exemption"])
+    pre1977_gifts = _amount("Line 7 worksheet pre-1977 taxable gifts",
+                            review["pre1977_taxable_gifts"])
+    if specific_exemption > money("30000"):
+        _refused("Line 7 worksheet", "The pre-1977 specific exemption cannot exceed $30,000.",
+                 "Reconcile the exemption to the amount allowed on pre-1977 gift returns.")
+    periods = review["periods"]
+    if not isinstance(periods, list) or len(periods) > len(_BASIC_EXCLUSION_BY_PERIOD):
+        _refused("Line 7 worksheet", "Line 7 history has too many period records.",
+                 "Enter each post-1976 period with taxable gifts, applied DSUE/restored exclusion, and no duplicate periods.")
+    prior_gifts = pre1977_gifts
+    prior_cumulative_tax = unified_rate_tax(pre1977_gifts)
+    post1977_gifts = ZERO
+    credit_used_prior = ZERO
+    line7_total = ZERO
+    taxable_gifts_taxed = ZERO
+    rows = []
+    seen = set()
+    previous_order = -1
+    order = {period: index for index, period in enumerate(_BASIC_EXCLUSION_BY_PERIOD)}
+    for index, raw in enumerate(periods, 1):
+        line = f"Line 7 worksheet period {index}"
+        if not isinstance(raw, Mapping) or set(raw) != {
+                "period", "taxable_gifts", "dsue_restored_exclusion_applied"}:
+            _refused(line, "Gift-period record is malformed.",
+                     "Provide period, taxable_gifts, and dsue_restored_exclusion_applied.")
+        period = raw["period"]
+        if not isinstance(period, str) or period not in order or int(period[:4]) > tax_year:
+            _refused(line, "Gift period is outside the supported 1977-2025 exclusion table.",
+                     "Use 1977 half-year periods, 1978-1981 calendar quarters, or calendar years from 1982 through the decedent's year of death.")
+        if period in seen or order[period] <= previous_order:
+            _refused(line, "Gift periods must be unique and ordered from earliest to latest.",
+                     "Sort the reviewed periods chronologically and combine any duplicate period amounts.")
+        seen.add(period)
+        previous_order = order[period]
+        gifts = _amount(f"{line} taxable gifts", raw["taxable_gifts"])
+        applied_exclusion = _amount(
+            f"{line} DSUE/restored exclusion applied",
+            raw["dsue_restored_exclusion_applied"])
+        cumulative_gifts = prior_gifts + gifts
+        post1977_gifts += gifts
+        tax_cumulative = unified_rate_tax(cumulative_gifts)
+        tax_prior = prior_cumulative_tax
+        tax_period_gifts = tax_cumulative - tax_prior
+        basic_exclusion = _BASIC_EXCLUSION_BY_PERIOD[period]
+        applicable_credit = max(
+            unified_rate_tax(basic_exclusion + applied_exclusion)
+            - min((specific_exemption * money("0.20")).quantize(
+                CENT, rounding="ROUND_HALF_UP"), money("6000")), ZERO)
+        credit_available = max(applicable_credit - credit_used_prior, ZERO)
+        credit_used = min(tax_period_gifts, credit_available)
+        tax_payable = tax_period_gifts - credit_used
+        tax_after_period = tax_cumulative - tax_payable
+        cumulative_gifts_not_taxed = _taxable_gift_amount_for_tax(tax_after_period)
+        gifts_taxed = (cumulative_gifts - cumulative_gifts_not_taxed
+                       if tax_payable > ZERO else ZERO)
+        rows.append({
+            "a": period, "b": gifts, "c": prior_gifts, "d": cumulative_gifts,
+            "e": tax_prior, "f": tax_cumulative, "g": tax_period_gifts,
+            "h": applied_exclusion, "i": basic_exclusion,
+            "j": basic_exclusion + applied_exclusion, "k": applicable_credit,
+            "l": credit_used_prior, "m": credit_available, "n": credit_used,
+            "o": tax_payable, "p": tax_after_period,
+            "q": cumulative_gifts_not_taxed, "r": gifts_taxed,
+        })
+        line7_total += tax_payable
+        taxable_gifts_taxed += gifts_taxed
+        credit_used_prior += credit_used
+        prior_gifts = cumulative_gifts
+        prior_cumulative_tax = tax_cumulative
+    if post1977_gifts != expected_adjusted_taxable_gifts:
+        _refused("Line 7 worksheet", "Reviewed Line 7 gift history does not reconcile to Form 706 adjusted taxable gifts on line 4.",
+                 "Reconcile the period totals to Worksheet TG and Form 706 line 4, including gifts excluded from adjusted taxable gifts.")
+    return {"part_a": rows, "line7": line7_total,
+            "cumulative_taxable_gifts_taxed": taxable_gifts_taxed,
+            "pre1977_specific_exemption": specific_exemption,
+            "pre1977_taxable_gifts": pre1977_gifts,
+            "special_gift_tax_adjustments_confirmed_zero": True,
+            "return_complete": False}
 
 
 def compute_tax(*, gross_estate, deductions, adjusted_taxable_gifts, tax_review):
@@ -388,6 +552,14 @@ def review_record(record):
         frozenset(required | {"tax_review", "prior_dsue_review"}),
         frozenset(required | {"portability_review", "prior_dsue_review"}),
         frozenset(required | {"tax_review", "portability_review", "prior_dsue_review"}),
+        frozenset(required | {"line7_review"}),
+        frozenset(required | {"tax_review", "line7_review"}),
+        frozenset(required | {"portability_review", "line7_review"}),
+        frozenset(required | {"tax_review", "portability_review", "line7_review"}),
+        frozenset(required | {"prior_dsue_review", "line7_review"}),
+        frozenset(required | {"tax_review", "prior_dsue_review", "line7_review"}),
+        frozenset(required | {"portability_review", "prior_dsue_review", "line7_review"}),
+        frozenset(required | {"tax_review", "portability_review", "prior_dsue_review", "line7_review"}),
     }
     if not isinstance(record, dict) or frozenset(record) not in allowed_fields:
         raise Form706DiagnosticError(make("blocker", "Form 706", "review record",
