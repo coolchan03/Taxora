@@ -241,6 +241,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "RETIREMENT_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed retirement/Form 8606 results are recorded; Form 1040 line wiring, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_schedule_b = data.get("reviews", {}).get("schedule_b")
+            if reviewed_schedule_b is not None:
+                from ..schedule_b import review_record
+                output["reviewed_schedule_b"] = review_record(reviewed_schedule_b)
+                output["diagnostics"].append({"code": "SCHEDULE_B_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Schedule B totals are recorded; Form 1040 lines 2b/3b wiring, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

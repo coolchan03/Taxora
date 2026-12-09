@@ -1,8 +1,18 @@
 import unittest
-from taxora.schedule_b import schedule_b, ScheduleBError
+from taxora.schedule_b import schedule_b, review_record, ScheduleBError
 from taxora.diagnostics import DiagnosticError
 
 class ScheduleBTests(unittest.TestCase):
+    def test_review_record_returns_interest_and_dividend_totals(self):
+        result = review_record({"interest": [("Bank", "100.00")], "excludable": "0.00",
+                                "dividends": [("Fund", "50.00")], "part3": None})
+        self.assertEqual(result["line4"], "100.00")
+        self.assertEqual(result["line6"], "50.00")
+
+    def test_review_record_requires_exact_fields(self):
+        with self.assertRaises(ScheduleBError):
+            review_record({"interest": []})
+
     def test_small_interest_and_dividends_totals(self):
         r=schedule_b(interest=[("Bank A","400.00"),("Bank B","200.00")],excludable="0.00",
                      dividends=[("Fund X","300.00")])

@@ -50,3 +50,11 @@ def schedule_b(*, interest, excludable, dividends, part3=None) -> dict:
     fmt = lambda d: f"{d:.2f}"
     return {"line2": fmt(line2), "line3": fmt(line3), "line4": fmt(line4),
             "line6": fmt(line6), "part3_required": required}
+
+
+def review_record(record):
+    """Validate and normalize a reviewed Schedule B record."""
+    if not isinstance(record, dict) or set(record) != {"interest", "excludable", "dividends", "part3"}:
+        _refused("record", "Schedule B review fields are incomplete or unsupported.",
+                 "Provide interest, excludable interest, dividends, and Part III answers.")
+    return schedule_b(**record)
