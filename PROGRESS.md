@@ -493,3 +493,8 @@ Reviewed Schedule B taxable interest and ordinary dividends now populate Form 10
 ## Schedule C/E positive income routing (backend)
 
 Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Schedule E line 41 totals must reconcile to the complete Schedule 1 line 10/Form 1040 line 8 amount and then update the desktop return. Loss cases are refused until Form 461 and passive/at-risk limitations are integrated; other Schedule 1 income and Schedule C self-employment tax remain separate. Focused bridge/desktop checks pass; full canonical suite: 2,633 passed, 5 skipped.
+## Coding update (2026-12-09, Mississippi corporate assessed-property franchise base)
+
+- Implemented 2025 Form 83-110 lines 15-18 in the Mississippi corporate franchise tax path: larger of reviewed apportioned capital or assessed Mississippi property, short-year proration (except initial returns), capital exemption, and round-up to the next $1,000 before Form 83-105 franchise tax.
+- The `--ms-corporate` contract now requires `assessed_property_value` and accepts optional `months`, `initial_return`, and `capital_exemption`; missing assessed property fails closed.
+- Added direct calculation and CLI coverage for property-driven base, proration, exemption, initial returns, and invalid input. Official Form 83-110/instructions pin the behavior.

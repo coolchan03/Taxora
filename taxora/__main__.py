@@ -801,11 +801,21 @@ def main(argv=None):
             from decimal import Decimal
             from .state_ms_corporate import corporate_income_tax_2025, franchise_tax_2025
             data = _json_file(args.ms_corporate)
-            if not isinstance(data, dict) or set(data) != {"taxable_income", "capital"}:
-                raise ValueError("Mississippi corporate input must contain taxable_income and capital.")
+            required = {"taxable_income", "capital", "assessed_property_value"}
+            optional = {"months", "initial_return", "capital_exemption"}
+            if not isinstance(data, dict) or not required <= set(data) or set(data) - required - optional:
+                raise ValueError("Mississippi corporate input must contain taxable_income, capital, and assessed_property_value; months, initial_return, and capital_exemption are optional.")
+            if "capital_exemption" in data:
+                data["capital_exemption"] = Decimal(str(data["capital_exemption"]))
             result = {
                 "income_tax": corporate_income_tax_2025(Decimal(str(data["taxable_income"]))),
-                "franchise_tax": franchise_tax_2025(Decimal(str(data["capital"]))),
+                "franchise_tax": franchise_tax_2025(
+                    Decimal(str(data["capital"])),
+                    Decimal(str(data["assessed_property_value"])),
+                    months=data.get("months", 12),
+                    initial_return=data.get("initial_return", False),
+                    capital_exemption=data.get("capital_exemption", Decimal("0")),
+                ),
             }
             print(json.dumps(result, indent=2, default=str))
             return 0
