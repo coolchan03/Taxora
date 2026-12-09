@@ -1,5 +1,5 @@
 import unittest
-from taxora.form8949 import schedule_d_totals, box_totals
+from taxora.form8949 import schedule_d_totals, box_totals, review_record, Form8949Error
 from taxora.individual_payroll import WorkpaperError
 from taxora.diagnostics import DiagnosticError
 from taxora.individual_regular_tax import capital_amounts
@@ -9,6 +9,14 @@ def row(box,proceeds,cost,adj="0",code=""):
     return dict(box=box,description="sample",proceeds=proceeds,cost=cost,adjustment=adj,code=code,reviewed=True)
 
 class Form8949Tests(unittest.TestCase):
+    def test_review_record_returns_schedule_d_totals(self):
+        result = review_record({"rows": [row("A", "100.00", "40.00")]})
+        self.assertEqual(result["schedule_d_16"], "60.00")
+
+    def test_review_record_refuses_unknown_fields(self):
+        with self.assertRaises(Form8949Error):
+            review_record({"rows": [], "unsupported": "1.00"})
+
     def test_box_totals_compute_gain_per_row_and_sum(self):
         t=box_totals([row("A","1000.00","800.00"),row("A","500.00","550.00")])
         self.assertEqual(t["A"],dict(proceeds="1500.00",cost="1350.00",adjustment="0.00",gain="150.00"))

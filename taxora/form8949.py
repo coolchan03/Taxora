@@ -61,3 +61,14 @@ def schedule_d_totals(rows,line1a="0",line4="0",line5="0",line6="0",
         "schedule_d_15":usd(lt),
         "schedule_d_16":usd(st+lt),
     }
+
+
+def review_record(record):
+    """Validate a reviewed Form 8949/Schedule D record for desktop integration."""
+    allowed = {"rows", "line1a", "line4", "line5", "line6", "line8a", "line11", "line12", "line13", "line14"}
+    if not isinstance(record, dict) or "rows" not in record or set(record) - allowed:
+        raise Form8949Error(make("blocker", "Form 8949", "record",
+                                  "Form 8949 review fields are incomplete or unsupported.",
+                                  "Provide reviewed rows and any explicit Schedule D carry-in lines."))
+    values = {key: record[key] for key in allowed if key in record}
+    return schedule_d_totals(**values)
