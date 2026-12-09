@@ -63,7 +63,9 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
         tmt = _q(line6 * Decimal("0.28") - SUBTRACT[filing_status])
     line11 = max(Decimal("0"), tmt - money(regular_tax))
     f = lambda d: f"{d:.2f}"
-    return {"line4": f(line4), "line5": f(line5), "line6": f(line6), "line9": f(tmt), "line11": f(line11)}
+    return {"filing_status": filing_status, "agi": f(money(agi)), "line14": f(money(line14)),
+            "regular_tax": f(money(regular_tax)), "line4": f(line4), "line5": f(line5),
+            "line6": f(line6), "line9": f(tmt), "line11": f(line11)}
 
 
 def review_record(record):

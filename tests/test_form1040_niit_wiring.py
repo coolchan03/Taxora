@@ -3,17 +3,50 @@ import unittest
 from taxora.form1040_niit_wiring import bind_form1040_niit
 from taxora.form5329 import review_record as review_form5329
 from taxora.niit_8960 import review_record
+from taxora.amt_6251 import review_record as review_form6251
 
 
-def form1040_lines(agi="300000.00", line23="0.00"):
+def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00", deduction="0.00"):
     return {"1z":agi,"2b":"0.00","3b":"0.00","4b":"0.00","5b":"0.00",
-        "6b":"0.00","7a":"0.00","8":"0.00","10":"0.00","12e":"0.00",
-        "13a":"0.00","13b":"0.00","16":"0.00","17":"0.00","19":"0.00",
+        "6b":"0.00","7a":"0.00","8":"0.00","10":"0.00","12e":deduction,
+        "13a":"0.00","13b":"0.00","16":line16,"17":line17,"19":"0.00",
         "20":"0.00","23":line23,"25d":"0.00","26":"0.00","27a":"0.00",
         "28":"0.00","29":"0.00","30":"0.00","31":"0.00"}
 
 
 class Form1040NIITWiringTests(unittest.TestCase):
+    def test_amt_flows_to_schedule2_line2_and_form1040_lines17_18(self):
+        amt=review_form6251({"filing_status":"single","agi":"300000.00","line14":"20000.00",
+            "sch1a37":"0.00","salt_addback":"0.00","refund":"0.00","nol":"0.00",
+            "regular_tax":"40000.00","other_adjustments":{},"net_capital_gain":"0.00",
+            "qualified_dividends":"0.00"})
+        result=bind_form1040_niit(form1040_lines(line16="40000.00",deduction="20000.00"),None,None,None,amt)
+        self.assertEqual(amt["line11"],"9894.00")
+        self.assertEqual(result["schedules"]["schedule2"]["2"],"9894.00")
+        self.assertEqual(result["schedules"]["schedule2"]["3"],"9894.00")
+        self.assertEqual(result["form1040"]["17"],"9894.00")
+        self.assertEqual(result["form1040"]["18"],"49894.00")
+
+    def test_amt_requires_agi_deductions_and_regular_tax_to_reconcile(self):
+        amt=review_form6251({"filing_status":"single","agi":"300000.00","line14":"20000.00",
+            "sch1a37":"0.00","salt_addback":"0.00","refund":"0.00","nol":"0.00",
+            "regular_tax":"40000.00","other_adjustments":{},"net_capital_gain":"0.00",
+            "qualified_dividends":"0.00"})
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(),None,None,None,amt)
+
+    def test_amt_rejects_conflicting_schedule2_line2_and_form1040_line17(self):
+        amt=review_form6251({"filing_status":"single","agi":"300000.00","line14":"20000.00",
+            "sch1a37":"0.00","salt_addback":"0.00","refund":"0.00","nol":"0.00",
+            "regular_tax":"40000.00","other_adjustments":{},"net_capital_gain":"0.00",
+            "qualified_dividends":"0.00"})
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(line16="40000.00",deduction="20000.00"),None,
+                {"schedule2":{"2":"1.00"}},None,amt)
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(line16="40000.00",line17="1.00",deduction="20000.00"),
+                None,None,None,amt)
+
     def test_niit_flows_to_schedule2_line12_and_form1040_lines23_24(self):
         niit=review_record({"nii":"100000.00","magi":"300000.00","status":"single"})
         result=bind_form1040_niit(form1040_lines(),niit,{"schedule2":{"4":"50.00"}})
