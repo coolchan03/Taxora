@@ -1,8 +1,12 @@
 """Thin reviewed-record adapter for Form 1120 corporate schedules."""
+from decimal import Decimal
 from .diagnostics import DiagnosticError, make
 from .schedule_l import tie_out
 from .schedule_m1 import reconcile
 from .schedule_m2 import roll_forward
+from .schedule_m3 import (part1_line11,
+                           tie_part1_line11_to_part2_line30a,
+                           tie_part2_line30d_to_page1_line28)
 
 
 _M1_FIELDS = ("net_income_per_books", "federal_income_tax_per_books",
@@ -12,7 +16,7 @@ _M1_FIELDS = ("net_income_per_books", "federal_income_tax_per_books",
 _M2_FIELDS = ("beginning", "net_income_per_books", "other_increases",
               "cash_distributions", "stock_distributions", "property_distributions",
               "other_decreases")
-_KNOWN = frozenset(("schedule_l", "schedule_m1", "schedule_m2"))
+_KNOWN = frozenset(("schedule_l", "schedule_m1", "schedule_m2", "schedule_m3"))
 
 
 def _lines(values):
@@ -53,4 +57,22 @@ def review_schedule_record(record: dict) -> dict:
             _refused("Schedule M-2", "Schedule M-2 review must be a mapping.",
                      "Provide all reviewed Schedule M-2 inputs.")
         output["schedule_m2"] = _lines(roll_forward(*(value.get(key) for key in _M2_FIELDS)))
+    if "schedule_m3" in record:
+        value = record["schedule_m3"]
+        if not isinstance(value, dict) or not isinstance(value.get("part1"), dict):
+            _refused("Schedule M-3", "Schedule M-3 review must include Part I line mappings.",
+                     "Provide all reviewed Schedule M-3 Part I lines and Part II tie values.")
+        line11 = part1_line11(value["part1"])
+        line30a = value.get("part2_line30a")
+        line30d = value.get("part2_line30d")
+        page1 = value.get("page1_line28")
+        diagnostics = tie_part1_line11_to_part2_line30a(line11, line30a)
+        if diagnostics:
+            raise DiagnosticError(diagnostics[0])
+        diagnostics = tie_part2_line30d_to_page1_line28(line30d, page1)
+        if diagnostics:
+            raise DiagnosticError(diagnostics[0])
+        output["schedule_m3"] = {"part1_line11": f"{line11:.2f}",
+                                  "part2_line30a": f"{Decimal(str(line30a)):.2f}",
+                                  "part2_line30d": f"{Decimal(str(page1)):.2f}"}
     return output

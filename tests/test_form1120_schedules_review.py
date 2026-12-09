@@ -24,3 +24,11 @@ class Form1120ScheduleReviewTests(unittest.TestCase):
     def test_unknown_schedule_section_is_refused(self):
         with self.assertRaises(DiagnosticError):
             review_schedule_record({"schedule_unknown": {}})
+
+    def test_review_schedule_record_includes_schedule_m3_ties(self):
+        result = review_schedule_record({"schedule_m3": {
+            "part1": {key: "0.00" for key in ("4", "5", "6", "7a", "7b", "7c", "8", "9", "10a")},
+            "part2_line30a": "0.00", "part2_line30d": "0.00", "page1_line28": "0.00",
+        }})
+        self.assertEqual(result["schedule_m3"], {"part1_line11": "0.00", "part2_line30a": "0.00",
+                                                  "part2_line30d": "0.00"})
