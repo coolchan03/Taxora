@@ -170,6 +170,18 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(scorp["lines"]["22"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in scorp["diagnostics"]})
+        from taxora.form1120s_schedules import K_ALL_LINES
+        scorp_schedule = {
+            "schedule_k": {key: "0.00" for key in K_ALL_LINES},
+            "schedule_l": {"assets": {"cash": "100.00"},
+                            "liabilities": {"ap": "40.00"}, "equity": {"capital": "60.00"}},
+        }
+        bridged_scorp = _calculation_record(2025, "1120-S", {
+            "inputs": {spec.name: "0.00" for spec in scorp_specs if spec.kind == "money"},
+            "reviews": {"form1120s_schedules": scorp_schedule},
+        })
+        self.assertEqual(bridged_scorp["reviewed_schedules"]["schedule_k"]["18"], "0.00")
+        self.assertTrue(bridged_scorp["reviewed_schedules"]["schedule_l"]["balanced"])
         partnership_specs, _ = _input_specs_for_context("1065", 2025, ())
         partnership = _calculation_record(2025, "1065", {"inputs": {
             spec.name: "0.00" for spec in partnership_specs

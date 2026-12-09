@@ -12,8 +12,35 @@ from taxora.form1120s_schedules import (
     m2_roll_forward,
     m2_roll_forward_columns,
     tie_schedule_l_1120s,
+    review_schedule_record,
 )
 from taxora.diagnostics import DiagnosticError
+
+
+class ScheduleReviewRecordTests(unittest.TestCase):
+    def test_review_schedule_record_returns_json_safe_schedule_outputs(self):
+        zeros = {key: "0.00" for key in ("1", "2", "3c", "4", "5a", "6", "7", "8a", "9", "10",
+                                          "11", "12a", "12b", "12c", "12d", "12e", "16f")}
+        columns = {column: {key: "0.00" for key in (
+            "beginning", "ordinary_income", "other_additions", "loss", "other_reductions", "distributions")}
+                   for column in ("a", "b", "c", "d")}
+        result = review_schedule_record({
+            "schedule_k": zeros,
+            "schedule_l": {"assets": {"cash": "100.00"},
+                            "liabilities": {"ap": "40.00"}, "equity": {"capital": "60.00"}},
+            "schedule_m1": {"net_income_per_books": "0.00", "income_k_not_books": "0.00",
+                            "expenses_books_not_k": "0.00", "income_books_not_k": "0.00",
+                            "deductions_k_not_books": "0.00"},
+            "schedule_m2": columns,
+        })
+        self.assertEqual(result["schedule_k"]["18"], "0.00")
+        self.assertEqual(result["schedule_m1"]["result"], "0.00")
+        self.assertEqual(result["schedule_m2"]["a"], "0.00")
+        self.assertTrue(result["schedule_l"]["balanced"])
+
+    def test_review_schedule_record_rejects_unknown_schedule_k_line(self):
+        with self.assertRaises(DiagnosticError):
+            review_schedule_record({"schedule_k": {"99": "1.00"}})
 
 
 class ScheduleKLine18Tests(unittest.TestCase):

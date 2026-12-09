@@ -129,3 +129,39 @@ def tie_schedule_l_1120s(assets: dict, liabilities: dict, equity: dict):
         "Correct the end-of-year balances so Schedule L line 15 equals line 27.",
     )
     return False, [diag]
+
+
+def _json_lines(values):
+    return {key: f"{value:.2f}" for key, value in values.items()}
+
+
+def review_schedule_record(record: dict) -> dict:
+    """Validate and calculate a JSON-safe reviewed Form 1120-S schedule record."""
+    if not isinstance(record, dict) or not record:
+        _refused("Schedules", "Form 1120-S schedule review must be a non-empty mapping.",
+                 "Provide a reviewed Schedule K, L, M-1, or M-2 mapping.")
+    output = {}
+    if "schedule_k" in record:
+        schedule_k = record["schedule_k"]
+        output["schedule_k"] = {"18": f"{k_line18(schedule_k):.2f}"}
+    if "schedule_l" in record:
+        value = record["schedule_l"]
+        if not isinstance(value, dict):
+            _refused("Schedule L", "Schedule L review must be a mapping.",
+                     "Provide assets, liabilities, and equity mappings.")
+        balanced, diagnostics = tie_schedule_l_1120s(value.get("assets"),
+                                                      value.get("liabilities"),
+                                                      value.get("equity"))
+        if diagnostics:
+            raise DiagnosticError(diagnostics[0])
+        output["schedule_l"] = {"balanced": balanced}
+    if "schedule_m1" in record:
+        value = record["schedule_m1"]
+        if not isinstance(value, dict):
+            _refused("Schedule M-1", "Schedule M-1 review must be a mapping.",
+                     "Provide the five reviewed Schedule M-1 inputs.")
+        output["schedule_m1"] = _json_lines(m1_reconcile(**value))
+    if "schedule_m2" in record:
+        output["schedule_m2"] = {key: f"{value:.2f}"
+                                  for key, value in m2_roll_forward_columns(record["schedule_m2"]).items()}
+    return output
