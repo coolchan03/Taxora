@@ -64,8 +64,8 @@ class ReturnEntryScreen(ttk.Frame):
         self.model = build_entry_screen(self.values(), tax_year=self.tax_year, sections=self.sections)
         self._guidance = self.model.diagnostics
         blockers = len(self._guidance)
-        self.summary.configure(text=(f"Tax year {self.tax_year}: ready for review"
-                                     if self.model.ready else f"Tax year {self.tax_year}: {blockers} blocker(s)"))
+        self.summary.configure(text=(f"Tax year {self.tax_year}: ready for review · review-only, non-fileable"
+                                     if self.model.ready else f"Tax year {self.tax_year}: {blockers} blocker(s) · review-only, non-fileable"))
         self.guidance_list.delete(0, tk.END)
         for index, diagnostic in enumerate(self._guidance):
             self.guidance_list.insert(tk.END, f"[{diagnostic.severity}] {diagnostic.form} line {diagnostic.line}: {diagnostic.message} Fix: {diagnostic.fix}")
