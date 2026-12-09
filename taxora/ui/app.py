@@ -733,13 +733,29 @@ def _calculation_record(year, form, data):
             reviewed_709 = data.get("reviews", {}).get("form709")
             if reviewed_709 is not None:
                 result = review_form709(reviewed_709)
+                lines = {"total_gifts": f"{result['total_gifts']:.2f}",
+                         "taxable_gifts_after_exclusion":
+                             f"{result['total_taxable_gifts_after_exclusion']:.2f}"}
+                if "gift_tax" in result:
+                    lines.update({f"part_ii_{line}": f"{amount:.2f}"
+                                  for line, amount in result["gift_tax"].items()})
+                if "gst" in result:
+                    lines.update({f"schedule_d_part2_{line}": f"{amount:.2f}"
+                                  for line, amount in result["gst"]["part2"].items()})
+                    lines["schedule_d_gst_tax"] = f"{result['gst']['total_gst_tax']:.2f}"
+                    lines["taxable_gifts_including_gst_tax"] = (
+                        f"{result['taxable_gifts_including_gst_tax']:.2f}")
+                for name in ("spouse_gifts_total", "combined_gifts_total", "split_gifts_total"):
+                    if name in result:
+                        lines[name] = f"{result[name]:.2f}"
+                reviewed_result = json.loads(json.dumps(result, default=str))
                 return {"tax_year": year, "jurisdiction": "US", "form": form,
                         "package_version": "2025.US.709.0.1.0", "package_digest": None,
-                        "input_digest": None, "lines": {"total_gifts": f"{result['total_gifts']:.2f}",
-                            "taxable_gifts_after_exclusion": f"{result['total_taxable_gifts_after_exclusion']:.2f}"},
+                        "input_digest": None, "lines": lines,
+                        "reviewed_form709": reviewed_result,
                         "trace": {}, "source_catalog": {}, "can_file": False,
                         "required_attachments": [], "diagnostics": [{"code":"CALCULATION_PARTIAL","severity":"error",
-                        "message":"Reviewed Form 709 annual-exclusion calculation only; gift tax, GST, gift splitting, and official package assembly are not available.","fields":[]}]}
+                        "message":"Reviewed Form 709 gift, gift-tax, gift-splitting, and inter vivos direct-skip GST calculations are available; indirect-skip calculations, full Schedule A/Part III records, and official package assembly remain unavailable.","fields":[]}]}
             normalized = build_donee_entry(data.get("inputs", {}).get("donee_rows", []))
             result = compute_form709(
                 tax_year=year,

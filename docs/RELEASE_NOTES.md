@@ -142,7 +142,7 @@ Status is copied from `COMPLETION_CHECKLIST.md`. "Evidence" gives what `PROGRESS
 |---|---|---|
 | 8.1 Form 1041 | TODO | Not started. |
 | 8.2 Form 990 family | TODO | Not started. |
-| 8.3 Forms 706 and 709 | PARTIAL | Reviewed 2025 Form 706 Part II and Part VI Sections C-D portability/DSUE calculations flow through the desktop result bridge, plus partial 2025 Form 709 gift-tax calculation, reviewed gift splitting, and Schedule D Parts 1-3 calculation for inter vivos direct skips. Indirect-skip calculations, ETIP, historical workpapers, complete layouts, and package assembly remain incomplete. |
+| 8.3 Forms 706 and 709 | PARTIAL | Reviewed 2025 Form 706 Part II and Part VI Sections C-D portability/DSUE calculations flow through the desktop result bridge. The Form 709 bridge carries reviewed gift-tax, gift-splitting and direct-skip GST results. Indirect-skip calculations, ETIP, historical workpapers, desktop tax/GST input editing, complete layouts, and package assembly remain incomplete. |
 | 8.4 Form 1040-NR | TODO | Not started. |
 
 ### 9. Depreciation and basis

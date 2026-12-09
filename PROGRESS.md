@@ -607,3 +607,9 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - The desktop reviewed-return calculation now carries Part VI Section D lines 3-4 and the spouse detail rows in a JSON-safe reviewed-result field. Part II line 9b and Section C continue to use the reconciled DSUE value.
 - Updated the partial-result diagnostic and completion notes to distinguish supported Section D calculation/bridge from the still-missing spouse-history entry screen and prior-return document validation.
 - Focused desktop/Form 706 checks: 50 passed, 4 subtests. Full main suite: 2,761 passed, 5 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.
+
+## Coding update (2026-12-09, Form 709 reviewed-result desktop bridge)
+
+- The desktop reviewed-return path now accepts the full reviewed Form 709 record and carries Part II gift-tax lines, gift-splitting totals, Schedule D Part 2 totals, direct-skip GST, and the complete JSON-safe reviewed result.
+- The existing simple donee-entry path remains available. Desktop inputs for tax history, spouse gifts/consent, and GST review are not yet provided; these records can currently be supplied through the reviewed-workpaper contract.
+- Focused desktop/Form 709 checks: 119 passed, 13 subtests. Full main suite: 2,762 passed, 5 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.

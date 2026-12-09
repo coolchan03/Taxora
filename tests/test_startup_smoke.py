@@ -152,6 +152,43 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(result["reviewed_form706_prior_dsue"]["section_d"]["1"]["D"],
                          "1000000.00")
 
+    def test_form709_review_bridge_routes_gift_split_and_direct_skip_gst(self):
+        from taxora.ui.app import _calculation_record
+        reviewed = {
+            "tax_year": 2025, "gifts": {"grandchild": "40000.00"},
+            "gift_splitting": True, "future_interest": False,
+            "spouse_gifts": {"grandchild": "0.00"},
+            "gift_splitting_review": {
+                "eligibility_confirmed": True,
+                "spousal_consent_obtained": True,
+                "all_calendar_year_gifts_included": True,
+            },
+            "gst_allocations": {
+                "prior_exemption_used": "0.00",
+                "all_direct_skips_reviewed": True,
+                "automatic_indirect_allocations": "0.00",
+                "other_transfer_allocations": "0.00",
+                "other_allocations_reviewed": True,
+                "transfers": [{
+                    "item_number": 1, "donee": "grandchild", "value": "20000.00",
+                    "nontaxable_portion": "19000.00", "exemption_allocated": "500.00",
+                    "direct_skip_confirmed": True,
+                }],
+            },
+            "tax_review": {
+                "prior_taxable_gifts": "0.00", "prior_period_credit": "0.00",
+                "specific_exemption_adjustment": "0.00", "dsue_amount": "0.00",
+                "restored_exclusion_amount": "0.00", "foreign_gift_tax_credit": "0.00",
+                "extension_payments": "0.00",
+            },
+        }
+        result = _calculation_record(2025, "709", {"inputs": {}, "reviews": {"form709": reviewed}})
+        self.assertEqual(result["lines"]["part_ii_16"], "200.00")
+        self.assertEqual(result["lines"]["schedule_d_part2_7"], "500.00")
+        self.assertEqual(result["lines"]["spouse_gifts_total"], "0.00")
+        self.assertEqual(result["reviewed_form709"]["gst"]["total_gst_tax"], "200.00")
+        self.assertEqual(result["reviewed_form709"]["donees"][0]["split_gift"], "20000.00")
+
     def test_main_app_exposes_the_reviewed_hoa_screen_action(self):
         from taxora.ui.app import TaxoraApp
         self.assertTrue(callable(getattr(TaxoraApp, "_open_hoa_screen", None)))
