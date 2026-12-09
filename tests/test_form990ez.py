@@ -33,6 +33,27 @@ class Form990EZTests(unittest.TestCase):
         self.assertEqual(result["excess_or_deficit"], Decimal("65000.00"))
         self.assertEqual(result["ending_net_assets"], Decimal("270000.00"))
 
+    def test_additional_part_one_revenue_lines_flow_into_line_9(self):
+        result = compute(tax_year=2025, revenue={
+            "contributions": "1000", "program_service": "500", "membership": "100",
+            "investment": "50", "other_revenue": "30",
+        }, expenses=EXP, beginning_net_assets="0", revenue_details={
+            "asset_sale_proceeds": "10000", "asset_sale_basis_expenses": "12000",
+            "gaming_gross": "200", "fundraising_gross": "300",
+            "event_direct_expenses": "600", "inventory_sales": "400",
+            "inventory_cost_of_goods_sold": "250",
+        })
+        self.assertEqual(result["revenue_details"]["5c"], Decimal("-2000.00"))
+        self.assertEqual(result["revenue_details"]["6d"], Decimal("-100.00"))
+        self.assertEqual(result["revenue_details"]["7c"], Decimal("150.00"))
+        self.assertEqual(result["total_revenue"], Decimal("-270.00"))
+
+    def test_additional_revenue_lines_require_every_reviewed_input(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, revenue=REV, expenses=EXP,
+                    beginning_net_assets="0", revenue_details={"gaming_gross": "1"})
+        self.assertEqual(ctx.exception.diagnostic.line, "revenue details")
+
     def test_unsupported_paths_are_structured(self):
         for kwargs in ({"tax_year": 2024}, {"tax_year": 2025, "private_foundation": True},
                        {"tax_year": 2025, "investment_income_tax": True}):

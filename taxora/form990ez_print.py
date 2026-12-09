@@ -10,12 +10,19 @@ class Form990EZPrintError(DiagnosticError):
 
 
 CAPTIONS = {
-    "total_revenue": ("1", "Total revenue"),
+    "total_revenue": ("9", "Total revenue"),
     "total_expenses": ("17", "Total expenses"),
     "excess_or_deficit": ("18", "Excess or (deficit) for the year"),
     "beginning_net_assets": ("19", "Net assets or fund balances, beginning"),
     "other_changes": ("20", "Other changes in net assets or fund balances"),
     "ending_net_assets": ("21", "Net assets or fund balances, end"),
+}
+BASE_REVENUE_CAPTIONS = {
+    "contributions": ("1", "Contributions, gifts, grants, and similar amounts received"),
+    "program_service": ("2", "Program service revenue"),
+    "membership": ("3", "Membership dues and assessments"),
+    "investment": ("4", "Investment income"),
+    "other_revenue": ("8", "Other revenue"),
 }
 BALANCE_CAPTIONS = {
     "cash": (22, "Cash, savings, and investments"),
@@ -24,6 +31,18 @@ BALANCE_CAPTIONS = {
     "total_assets": (25, "Total assets"),
     "liabilities": (26, "Total liabilities"),
     "net_assets": (27, "Net assets or fund balances"),
+}
+REVENUE_DETAIL_CAPTIONS = {
+    "5a": "Gross asset-sale proceeds",
+    "5b": "Asset basis and sale expenses",
+    "5c": "Gain or (loss) on asset sales",
+    "6a": "Gross gaming income",
+    "6b": "Gross fundraising income",
+    "6c": "Direct event expenses",
+    "6d": "Net gaming and fundraising income",
+    "7a": "Gross inventory sales",
+    "7b": "Cost of goods sold",
+    "7c": "Gross profit or (loss) on inventory",
 }
 
 
@@ -63,7 +82,53 @@ def render(result, *, fileable=False):
                  "Reconcile lines 18, 19, 20, and 21 before printing the Form 990-EZ draft.")
     out = [] if fileable else ["DRAFT - NOT FOR FILING. Reviewed Form 990-EZ summary."]
     out += ["Form 990-EZ (2025)", "-" * 78, "Part I and Part II"]
+    revenue = result.get("revenue")
+    if revenue is not None:
+        if not isinstance(revenue, dict) or set(revenue) != set(BASE_REVENUE_CAPTIONS):
+            _refused("revenue", "Reviewed Form 990-EZ revenue lines are incomplete.",
+                     "Recalculate Part I lines 1-4 and 8 from reviewed revenue inputs.")
+        try:
+            base_revenue = sum((Decimal(str(value)) for value in revenue.values()),
+                               Decimal("0.00"))
+            reported_revenue = Decimal(result["total_revenue"])
+        except Exception:
+            _refused("9", "Reviewed Form 990-EZ line 9 or revenue amounts are invalid.",
+                     "Recalculate Part I revenue lines before printing.")
+        if "revenue_details" not in result and base_revenue != reported_revenue:
+            _refused("9", "Form 990-EZ line 9 does not reconcile to revenue lines 1-4 and 8.",
+                     "Reconcile the reported revenue total to the reviewed Part I line amounts.")
+        for key in ("contributions", "program_service", "membership", "investment"):
+            line, caption = BASE_REVENUE_CAPTIONS[key]
+            out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, revenue[key]):>16}")
+    if "revenue_details" in result:
+        details = result["revenue_details"]
+        if not isinstance(details, dict) or set(details) != set(REVENUE_DETAIL_CAPTIONS):
+            _refused("revenue details", "Reviewed Form 990-EZ additional revenue lines are incomplete.",
+                     "Recalculate lines 5a-7c from the reviewed revenue inputs.")
+        try:
+            amounts = {line: Decimal(details[line]) for line in REVENUE_DETAIL_CAPTIONS}
+            base_revenue = sum((Decimal(value) for value in result["revenue"].values()),
+                               Decimal("0.00"))
+            reported_revenue = Decimal(result["total_revenue"])
+        except Exception:
+            _refused("revenue details", "Reviewed Form 990-EZ revenue amounts are invalid.",
+                     "Recalculate lines 5a-7c from the reviewed revenue inputs.")
+        if (amounts["5c"] != amounts["5a"] - amounts["5b"]
+                or amounts["6d"] != amounts["6a"] + amounts["6b"] - amounts["6c"]
+                or amounts["7c"] != amounts["7a"] - amounts["7b"]
+                or reported_revenue != base_revenue + amounts["5c"] + amounts["6d"] + amounts["7c"]):
+            _refused("revenue details", "Form 990-EZ additional revenue lines do not reconcile to line 9.",
+                     "Reconcile lines 5c, 6d, and 7c to total revenue on line 9.")
+        for line, caption in REVENUE_DETAIL_CAPTIONS.items():
+            out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, amounts[line]):>16}")
+    if revenue is not None:
+        line, caption = BASE_REVENUE_CAPTIONS["other_revenue"]
+        out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, revenue['other_revenue']):>16}")
+    line, caption = CAPTIONS["total_revenue"]
+    out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, result['total_revenue']):>16}")
     for key, (line, caption) in CAPTIONS.items():
+        if key == "total_revenue":
+            continue
         out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, result[key]):>16}")
     if "balance_sheet" in result:
         balance = result["balance_sheet"]

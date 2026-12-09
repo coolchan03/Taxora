@@ -549,4 +549,6 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added the Form 990-EZ Part III program-service rows 28-31 and line 32 total, validating row amounts and requiring the total allocation not to exceed Part I line 17. Draft output validates and prints the program services.
 - Enforced verified Form 990-EZ and instructions source pins and included their URL/hash evidence in calculation results.
 - Form 990-EZ Part III is enforced when the reviewed exempt status is 501(c)(3) or 501(c)(4); missing service reporting now returns a structured refusal.
-- Targeted Form 990-EZ computation, draft, CLI, and source-registry checks passed (42 tests, 107 subtests). Main-app beginning/end balance-sheet and Part III entry remain later desktop integration tasks.
+- Added the remaining Part I revenue components as explicit reviewed inputs: asset-sale gain/loss (lines 5a-5c), gaming/fundraising net (lines 6a-6d), and inventory gross profit/loss (lines 7a-7c). These feed line 9; draft rendering now prints the official revenue-line numbers and checks line 9 reconciliation.
+- Focused Form 990-EZ computation, print, CLI, and source-registry checks now pass (46 tests, 107 subtests). Main-app beginning/end balance-sheet, Part I detail, and Part III entry remain later desktop integration tasks.
+- Full main suite: 2,705 passed, 9 skipped, 1,587 subtests passed.

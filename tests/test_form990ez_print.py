@@ -95,3 +95,29 @@ class Form990EZPrintTests(unittest.TestCase):
         self.assertIn("Food assistance", text)
         self.assertIn("Line 32  Total program service expenses", text)
         self.assertIn("50,000.00", text)
+
+    def test_render_includes_part_one_other_revenue_lines(self):
+        result = compute(tax_year=2025, revenue={
+            "contributions": "1000", "program_service": "500", "membership": "100",
+            "investment": "50", "other_revenue": "30",
+        }, expenses=EXP, beginning_net_assets="0", revenue_details={
+            "asset_sale_proceeds": "10000", "asset_sale_basis_expenses": "12000",
+            "gaming_gross": "200", "fundraising_gross": "300",
+            "event_direct_expenses": "600", "inventory_sales": "400",
+            "inventory_cost_of_goods_sold": "250",
+        })
+        text = render(result)
+        self.assertIn("Line  1  Contributions", text)
+        self.assertIn("Line  9  Total revenue", text)
+        self.assertIn("Line 5c", text)
+        self.assertIn("-2,000.00", text)
+        self.assertIn("Line 6d", text)
+        self.assertIn("Line 7c", text)
+
+    def test_render_refuses_line_9_that_does_not_match_revenue_lines(self):
+        result = compute(tax_year=2025, revenue=REV, expenses=EXP,
+                         beginning_net_assets="0")
+        result["total_revenue"] = Decimal("1.00")
+        with self.assertRaises(DiagnosticError) as ctx:
+            render(result)
+        self.assertEqual(ctx.exception.diagnostic.line, "9")

@@ -26,6 +26,11 @@ EXPENSE_CATEGORIES = ("grants", "salaries", "professional_fees", "occupancy",
                       "other_expenses")
 BALANCE_SHEET_ASSETS = ("cash", "land_buildings_equipment", "other_assets")
 PROGRAM_SERVICE_FIELDS = frozenset({"description", "expenses", "grants", "foreign_grants"})
+REVENUE_DETAIL_FIELDS = frozenset({
+    "asset_sale_proceeds", "asset_sale_basis_expenses", "gaming_gross",
+    "fundraising_gross", "event_direct_expenses", "inventory_sales",
+    "inventory_cost_of_goods_sold",
+})
 
 
 def _refused(line, message, fix):
@@ -53,6 +58,26 @@ def _totals(line, categories, values):
                  "Provide every category and enter zero explicitly where applicable.")
     normalized = {name: _amount(f"{line} {name}", values[name]) for name in categories}
     return normalized, sum(normalized.values(), money("0"))
+
+
+def _revenue_details(values):
+    if not isinstance(values, Mapping) or set(values) != REVENUE_DETAIL_FIELDS:
+        _refused("revenue details", "Form 990-EZ additional revenue must contain all seven reviewed line inputs.",
+                 "Provide lines 5a/5b, 6a/6b/6c, and 7a/7b, entering zero explicitly where applicable.")
+    amounts = {name: _amount(name, values[name]) for name in REVENUE_DETAIL_FIELDS}
+    lines = {
+        "5a": amounts["asset_sale_proceeds"],
+        "5b": amounts["asset_sale_basis_expenses"],
+        "6a": amounts["gaming_gross"],
+        "6b": amounts["fundraising_gross"],
+        "6c": amounts["event_direct_expenses"],
+        "7a": amounts["inventory_sales"],
+        "7b": amounts["inventory_cost_of_goods_sold"],
+    }
+    lines["5c"] = lines["5a"] - lines["5b"]
+    lines["6d"] = lines["6a"] + lines["6b"] - lines["6c"]
+    lines["7c"] = lines["7a"] - lines["7b"]
+    return lines
 
 
 def _balance_sheet(values):
@@ -130,7 +155,7 @@ def _program_services(rows, total_expenses):
 def compute(*, tax_year, revenue, expenses, beginning_net_assets,
             other_changes="0", private_foundation=False,
             investment_income_tax=False, balance_sheet=None, program_services=None,
-            exempt_status=None):
+            exempt_status=None, revenue_details=None):
     if tax_year != 2025:
         _refused("tax year", "Only the reviewed 2025 Form 990-EZ rules are supported.",
                  "Select tax year 2025 or complete a source review for another year.")
@@ -148,6 +173,9 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
         _refused("Part III", "Part III program-service reporting is required for this organization's exempt status.",
                  "Enter at least one reviewed program-service accomplishment and its expenses.")
     revenue_values, total_revenue = _totals("revenue", REVENUE_CATEGORIES, revenue)
+    detail_lines = _revenue_details(revenue_details) if revenue_details is not None else None
+    if detail_lines is not None:
+        total_revenue += detail_lines["5c"] + detail_lines["6d"] + detail_lines["7c"]
     expense_values, total_expenses = _totals("expenses", EXPENSE_CATEGORIES, expenses)
     beginning = _amount("beginning net assets", beginning_net_assets)
     changes = _amount("other changes in net assets", other_changes)
@@ -159,6 +187,8 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
             "beginning_net_assets": beginning, "other_changes": changes,
             "ending_net_assets": ending, "source_evidence": SOURCE_EVIDENCE,
             "return_complete": False}
+    if detail_lines is not None:
+        result["revenue_details"] = detail_lines
     if exempt_status is not None:
         result["exempt_status"] = exempt_status.strip()
     if program_services is not None:
@@ -186,8 +216,9 @@ def review_record(record):
     """Validate and calculate a reviewed Form 990-EZ record."""
     required={"tax_year","revenue","expenses","beginning_net_assets","other_changes",
               "private_foundation","investment_income_tax","balance_sheet"}
+    optional = {"revenue_details", "program_services", "exempt_status"}
     if (not isinstance(record, dict) or not required.issubset(record)
-            or set(record) - required - {"program_services", "exempt_status"}):
+            or set(record) - required - optional):
         raise Form990EZDiagnosticError(make("blocker", "Form 990-EZ", "review record",
             "Form 990-EZ review requires all bounded Part I/II fields.",
             "Provide revenue, expenses, net assets, and explicit unsupported-feature controls."))
