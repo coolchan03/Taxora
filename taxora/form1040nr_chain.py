@@ -114,3 +114,18 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
     result.update({"9": l9, "10": l10, "11a": l11a, "11b": l11a,
                    "non_effectively_connected": non_eci})
     return result
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 1040-NR income record."""
+    if not isinstance(record, dict) or set(record) != {"inputs"}:
+        _refused("review record", "Form 1040-NR review requires an inputs field.",
+                 "Provide exactly the reviewed Form 1040-NR income inputs.")
+    inputs=record["inputs"]
+    if not isinstance(inputs, dict):
+        _refused("review record", "Form 1040-NR review inputs must be an object.",
+                 "Provide the reviewed Form 1040-NR income input object.")
+    try:
+        return compute_income(**inputs)
+    except TypeError:
+        _refused("review record", "Form 1040-NR review inputs do not match the supported fields.",
+                 "Provide every supported Form 1040-NR income and ECI input exactly once.")

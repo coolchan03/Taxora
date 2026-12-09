@@ -7,7 +7,7 @@ Printed lines: 1z = 1a..1h; 9 = 1z + 2b + 3b + 4b + 5b + 7a + 8 (effectively con
 import unittest
 from decimal import Decimal
 
-from taxora.form1040nr_chain import compute_income
+from taxora.form1040nr_chain import compute_income, review_record
 from taxora.diagnostics import DiagnosticError
 
 
@@ -35,6 +35,12 @@ BASE = dict(
 
 
 class Form1040NRIncomeTests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"inputs":BASE})
+        self.assertEqual(result["9"],Decimal("53000.00"))
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(DiagnosticError):
+            review_record({"inputs":BASE,"extra":{}})
     def test_line_1z_adds_only_lines_1a_through_1h(self):
         args = dict(BASE, household_wages="100.00", unreported_tips="200.00",
                     medicaid_waiver="300.00", dependent_care="400.00",
