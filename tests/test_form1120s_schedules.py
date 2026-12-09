@@ -42,6 +42,14 @@ class ScheduleReviewRecordTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             review_schedule_record({"schedule_k": {"99": "1.00"}})
 
+    def test_review_schedule_record_accepts_reviewed_k1_summary(self):
+        result = review_schedule_record({"k1": {
+            "lines": {"1": "100.00"}, "shareholder": "Synthetic Holder",
+            "entity_name": "Synthetic S Corp", "ein": "00-0000000",
+        }})
+        self.assertIn("Ordinary business income (loss)", result["k1"])
+        self.assertIn("100.00", result["k1"])
+
 
 class ScheduleKLine18Tests(unittest.TestCase):
     def test_line18_is_lines_1_to_10_less_11_to_12e_and_16f(self):

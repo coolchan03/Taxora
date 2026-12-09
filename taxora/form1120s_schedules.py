@@ -164,4 +164,15 @@ def review_schedule_record(record: dict) -> dict:
     if "schedule_m2" in record:
         output["schedule_m2"] = {key: f"{value:.2f}"
                                   for key, value in m2_roll_forward_columns(record["schedule_m2"]).items()}
+    if "k1" in record:
+        value = record["k1"]
+        if not isinstance(value, dict):
+            _refused("K-1", "Schedule K-1 review must be a mapping.",
+                     "Provide shareholder, entity, EIN, and reviewed K-1 lines.")
+        from .form1120s_print import render_k1
+        output["k1"] = render_k1(
+            value.get("lines"), shareholder=value.get("shareholder"), tax_year=2025,
+            entity_name=value.get("entity_name"), ein=value.get("ein"),
+            captions=value.get("captions"), attachments=value.get("attachments"),
+            checkboxes=value.get("checkboxes"))
     return output
