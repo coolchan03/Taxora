@@ -77,3 +77,18 @@ def form3800_bcd(*, line11, line13, line14, line17, line25, line30, line33, line
     return {"line18": f(l18), "line19": f(l19), "line20": f(l20), "line21": f(l21),
             "line26": f(l26), "line27": f(l27), "line28": f(l28), "line29": f(l29),
             "line36": f(l36), "line37": f(l37), "line38": f(l38)}
+
+
+def review_record(record):
+    """Validate and normalize a reviewed Form 3800 Part II record."""
+    if not isinstance(record, dict) or "part2" not in record:
+        _refused("record", "Form 3800 review requires Part II Section A inputs.",
+                 "Provide the reviewed Form 3800 Part II record.")
+    allowed = {"part2", "part_bcd"}
+    if set(record) - allowed:
+        _refused("record", "Form 3800 review contains an unsupported section.",
+                 "Use part2 and optional part_bcd reviewed inputs.")
+    out = {"part2": form3800_limit(**record["part2"])}
+    if "part_bcd" in record:
+        out["part_bcd"] = form3800_bcd(**record["part_bcd"])
+    return out

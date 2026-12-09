@@ -1,11 +1,21 @@
 import unittest
-from taxora.form3800 import form3800_limit, Form3800Error
+from taxora.form3800 import form3800_limit, review_record, Form3800Error
 
 def run(**kw):
     d=dict(regular_tax="30000.00",amt="0.00",tmt="10000.00",ftc="0.00",other_10b="0.00",credits="15000.00")
     d.update(kw);return form3800_limit(**d)
 
 class Form3800Tests(unittest.TestCase):
+    def test_review_record_returns_allowed_credit(self):
+        self.assertEqual(review_record({"part2": {
+            "regular_tax": "30000.00", "amt": "0.00", "tmt": "10000.00",
+            "ftc": "0.00", "other_10b": "0.00", "credits": "15000.00"
+        }})["part2"]["allowed"], "15000.00")
+
+    def test_review_record_requires_part_two(self):
+        with self.assertRaises(Form3800Error):
+            review_record({})
+
     def test_limit_uses_greater_of_25_percent_excess_or_tmt(self):
         r=run()
         self.assertEqual(r["line13"],"1250.00"); self.assertEqual(r["line15"],"10000.00")

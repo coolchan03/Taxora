@@ -329,6 +329,14 @@ class DesktopEntryImportTests(unittest.TestCase):
         }}})
         self.assertIn("total_depreciation", reviewed_4562["reviewed_form4562_depreciation"])
         self.assertIn("FORM4562_REVIEW_PARTIAL", {d["code"] for d in reviewed_4562["diagnostics"]})
+        reviewed_3800 = _calculation_record(2025, "1040", {"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        }, "reviews": {"form3800": {"part2": {
+            "regular_tax": "30000.00", "amt": "0.00", "tmt": "10000.00",
+            "ftc": "0.00", "other_10b": "0.00", "credits": "15000.00"
+        }}}})
+        self.assertEqual(reviewed_3800["reviewed_form3800"]["part2"]["allowed"], "15000.00")
+        self.assertIn("FORM3800_REVIEW_PARTIAL", {d["code"] for d in reviewed_3800["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
