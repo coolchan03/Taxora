@@ -127,6 +127,18 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(result["lines"]["35a"],composed["settlement"]["line_candidates"]["35a"])
         self.assertIn("TAX_CHAIN_WIRED",{item["code"] for item in result["diagnostics"]})
 
+    def test_reviewed_schedule_b_updates_form1040_interest_and_dividend_lines(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        specs,_=_input_specs_for_context("1040",2025,())
+        schedule_b={"interest":[("Bank","100.00")],"excludable":"20.00",
+            "dividends":[("Fund","50.00")],"part3":None}
+        result=_calculation_record(2025,"1040",{"inputs":{
+            spec.name:"0.00" for spec in specs},"reviews":{"schedule_b":schedule_b}})
+        self.assertEqual(result["lines"]["2b"],"80.00")
+        self.assertEqual(result["lines"]["3b"],"50.00")
+        self.assertEqual(result["lines"]["9"],"130.00")
+        self.assertIn("SCHEDULE_B_WIRED",{item["code"] for item in result["diagnostics"]})
+
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
                                    _next_field_name,

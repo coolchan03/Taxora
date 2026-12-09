@@ -9,6 +9,7 @@ from taxora.form8949 import review_record as review_form8949
 from taxora.individual_settlement import review_record as review_settlement
 from taxora.individual_payroll import digest
 from test_individual_settlement import fixture as settlement_fixture
+from taxora.schedule_b import review_record as review_schedule_b
 
 
 def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00", deduction="0.00", line20="0.00", line6b="0.00", line7a="0.00", deduction_13b="0.00", line29="0.00"):
@@ -20,6 +21,24 @@ def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00",
 
 
 class Form1040NIITWiringTests(unittest.TestCase):
+    def test_schedule_b_routes_interest_and_dividends_and_retains_schedule(self):
+        result=bind_form1040_niit(form1040_lines(agi="0.00"),schedule_b_result=review_schedule_b({
+            "interest":[("Bank","100.00")],"excludable":"20.00","dividends":[("Fund","50.00")],"part3":None}))
+        self.assertEqual(result["form1040"]["2b"],"80.00")
+        self.assertEqual(result["form1040"]["3b"],"50.00")
+        self.assertEqual(result["form1040"]["9"],"130.00")
+        self.assertEqual(result["schedules"]["schedule_b"]["line4"],"80.00")
+
+    def test_schedule_b_rejects_conflicting_income_and_excess_qualified_dividends(self):
+        schedule_b=review_schedule_b({"interest":[("Bank","100.00")],"excludable":"0.00",
+            "dividends":[("Fund","50.00")],"part3":None})
+        direct=form1040_lines(agi="0.00");direct["2b"]="101.00"
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(direct,schedule_b_result=schedule_b)
+        direct=form1040_lines(agi="0.00");direct["3a"]="51.00"
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(direct,schedule_b_result=schedule_b)
+
     def test_reviewed_settlement_routes_payment_and_refund_lines(self):
         current, inventory, payroll = settlement_fixture(values={"16":1000000,"25a":1200000})
         settlement = review_settlement({"current":current,"inventory":inventory,"payroll":payroll,

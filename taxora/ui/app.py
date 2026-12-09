@@ -248,7 +248,7 @@ def _calculation_record(year, form, data):
                 from ..schedule_b import review_record
                 output["reviewed_schedule_b"] = review_record(reviewed_schedule_b)
                 output["diagnostics"].append({"code": "SCHEDULE_B_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Schedule B totals are recorded; Form 1040 lines 2b/3b wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed Schedule B interest and ordinary dividends are reconciled and applied to Form 1040 lines 2b/3b; official printing, package assembly, and filing are not available.",
                                                "fields": []})
             reviewed_schedule_c = data.get("reviews", {}).get("schedule_c")
             if reviewed_schedule_c is not None:
@@ -518,6 +518,7 @@ def _calculation_record(year, form, data):
                     or "reviewed_individual_deductions" in output or "reviewed_individual_income" in output
                     or "reviewed_payroll" in output or "reviewed_regular_tax" in output
                     or "reviewed_form8863" in output or "reviewed_settlement" in output
+                    or "reviewed_schedule_b" in output
                     or (isinstance(reviewed_tax_workpaper,dict)
                         and reviewed_tax_workpaper.get("schema") in tax_chain_schemas)
                     or (isinstance(reviewed_tax_workpaper,dict)
@@ -530,7 +531,7 @@ def _calculation_record(year, form, data):
                     output.get("reviewed_form8949"), deductions_for_wiring,
                     income_for_wiring, output.get("reviewed_payroll"),
                     regular_for_wiring, output.get("reviewed_form8863"),
-                    settlement_for_wiring)
+                    settlement_for_wiring, output.get("reviewed_schedule_b"))
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]
@@ -548,6 +549,10 @@ def _calculation_record(year, form, data):
                     output["diagnostics"].append({"code":"TAX_CHAIN_WIRED","severity":"info",
                         "message":"The digest-bound income, regular-tax and optional settlement workpapers were reconciled and applied to Form 1040.",
                         "fields":["1z","11a","12e","13a","13b","15","16","25d","33","35a","37"]})
+                if "reviewed_schedule_b" in output:
+                    output["diagnostics"].append({"code":"SCHEDULE_B_WIRED","severity":"info",
+                        "message":"Reviewed Schedule B taxable interest and ordinary dividends were applied to Form 1040 lines 2b and 3b.",
+                        "fields":["2b","3b"]})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

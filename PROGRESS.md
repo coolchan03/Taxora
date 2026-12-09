@@ -454,3 +454,7 @@ Connected the digest-bound itemized-and-standard composition workpapers to the d
 ## Composed individual income, tax and settlement desktop wiring (backend)
 
 Connected the digest-bound `income-regular-tax` and `income-tax-settlement` workpapers to the desktop Form 1040 calculation. The desktop reuses their nested validated income, deduction, regular-tax and settlement results; separately submitted versions of the same workpapers must agree on the relevant line candidates. End-to-end synthetic desktop coverage confirms withholding/refund candidates and Form 1040 income/tax lines are applied together. Full canonical suite: 2,625 passed, 5 skipped.
+
+## Schedule B desktop income wiring (backend)
+
+Reviewed Schedule B taxable interest and ordinary dividends now populate Form 1040 lines 2b/3b through the desktop adapter, preserve the Schedule B result in the reviewed schedule output, and reconcile to any digest-bound income workpaper. Qualified dividends on line 3a cannot exceed ordinary dividends. Focused checks pass; full canonical suite: 2,628 passed, 5 skipped.
