@@ -94,3 +94,16 @@ def election_out_statement(tax_year: int, property_class: str) -> str:
     cls = property_class.strip()
     return (f"Election out under Form 4562 line 14 for class of property: {cls}. "
             f"For this class, you are not to claim any special depreciation allowance.")
+
+def review_record(record):
+    """Validate and calculate a reviewed 2025 bonus-depreciation record."""
+    if not isinstance(record, dict) or set(record) != {"tax_year", "depreciable_basis", "rate_options"}:
+        raise BonusDepreciationError(make("blocker", "Form 4562", "Part II",
+            "Bonus-depreciation review requires tax_year, depreciable_basis and rate_options fields.",
+            "Provide exactly the reviewed Form 4562 depreciation inputs."))
+    options=record["rate_options"]
+    if not isinstance(options, dict):
+        _refused("Part II", "Bonus-depreciation rate options must be an object.",
+                 "Provide the reviewed acquisition and property-class flags.")
+    return {"rate": str(rate(record["tax_year"], **options)),
+            "allowance": str(allowance(record["tax_year"], record["depreciable_basis"], **options))}

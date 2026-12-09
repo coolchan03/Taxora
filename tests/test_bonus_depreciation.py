@@ -3,7 +3,7 @@ import unittest
 from datetime import date
 from decimal import Decimal
 
-from taxora.bonus_depreciation import allowance, rate, rate_for_date
+from taxora.bonus_depreciation import allowance, rate, rate_for_date, review_record
 from taxora.bonus_depreciation import BonusDepreciationError
 from taxora.diagnostics import DiagnosticError
 
@@ -47,6 +47,14 @@ class RateTests(unittest.TestCase):
 
 
 class AllowanceTests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"tax_year":2025,"depreciable_basis":"1000.00",
+                              "rate_options":{"acquired_after_jan19_2025":True,
+                                               "long_production_or_aircraft":False}})
+        self.assertEqual(result["allowance"],"1000.00")
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(BonusDepreciationError):
+            review_record({"tax_year":2025,"depreciable_basis":"1","rate_options":{},"extra":True})
     def test_full_expensing_exact_cents(self):
         self.assertEqual(allowance(2025, "12345.67", acquired_after_jan19_2025=True,
                                    long_production_or_aircraft=False), Decimal("12345.67"))
