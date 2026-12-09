@@ -318,6 +318,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "REGULAR_TAX_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed regular tax and QBI results are recorded; Form 1040 tax posting, special taxes, credits, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_settlement = data.get("reviews", {}).get("settlement")
+            if reviewed_settlement is not None:
+                from ..individual_settlement import review_record
+                output["reviewed_settlement"] = review_record(reviewed_settlement)
+                output["diagnostics"].append({"code": "SETTLEMENT_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 1040 payment, balance, refund, and penalty results are recorded; official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

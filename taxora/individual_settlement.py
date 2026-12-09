@@ -149,3 +149,23 @@ def calculate(current,inventory,payroll_request,trusted):
         "penalty_mode":mode,"irs_penalty_unresolved":mode=="irs_calculates",
         "diagnostics":[{"code":"SETTLEMENT.PARTIAL","severity":"error","message":"Reviewed page 2 calculation only; verify complete return, refund allocation, penalties and filing."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
+
+def review_record(record):
+    """Validate and calculate a reviewed settlement record."""
+    if not isinstance(record, dict) or set(record) != {"current", "inventory", "payroll", "trusted"}:
+        raise SettlementDiagnosticError(make("blocker", "Form 1040", "settlement review",
+            "Reviewed settlement requires current, inventory, payroll and trusted fields.",
+            "Provide exactly the reviewed settlement records and source digests."))
+    current, inventory = record["current"], record["inventory"]
+    payroll, trusted = record["payroll"], record["trusted"]
+    if not all(isinstance(v, dict) for v in (current, inventory, payroll, trusted)):
+        raise SettlementDiagnosticError(make("blocker", "Form 1040", "settlement review",
+            "Settlement review record has invalid field types.",
+            "Provide object values for current, inventory, payroll and trusted inputs."))
+    try:
+        return calculate(current, inventory, payroll, trusted)
+    except DiagnosticError:
+        raise
+    except WorkpaperError as exc:
+        raise SettlementDiagnosticError(make("blocker", "Form 1040", "settlement", str(exc),
+            "Correct the reviewed settlement source, payroll reconciliation, or payment controls, then recalculate.")) from exc

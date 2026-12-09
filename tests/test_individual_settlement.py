@@ -1,5 +1,5 @@
 import unittest,json,copy
-from taxora.individual_settlement import (calculate, calculate_with_diagnostics,
+from taxora.individual_settlement import (calculate, calculate_with_diagnostics, review_record,
     CONTROLS, CATEGORIES, SettlementDiagnosticError, WorkpaperError)
 from taxora.individual_payroll import calculate as payroll,digest,cents,usd
 from test_individual_payroll import req,w,a
@@ -31,6 +31,16 @@ def run(d):return calculate(*d,pins(d))
 def lines(d):return run(d)["line_candidates"]
 
 class SettlementArithmetic(unittest.TestCase):
+    def test_review_record(self):
+        current, inventory, payroll = fixture()
+        trusted=pins((current, inventory, payroll))
+        result=review_record({"current":current,"inventory":inventory,"payroll":payroll,"trusted":trusted})
+        self.assertEqual(result["schema"],"taxora/1040-settlement-workpaper/1")
+    def test_review_record_rejects_extra_fields(self):
+        current, inventory, payroll = fixture()
+        trusted=pins((current, inventory, payroll))
+        with self.assertRaises(WorkpaperError):
+            review_record({"current":current,"inventory":inventory,"payroll":payroll,"trusted":trusted,"extra":True})
     def test_refund(self):
         l=lines(fixture());self.assertEqual((l["24"],l["33"],l["34"],l["35a"],l["37"]),("10000.00","12000.00","2000.00","2000.00","0.00"))
     def test_apply_and_penalty(self):
