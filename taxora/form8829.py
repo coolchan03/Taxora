@@ -14,6 +14,7 @@ import re
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money, amount
+from taxora.diagnostics import DiagnosticError, make
 
 ZERO = Decimal("0")
 ROW_A = ("9", "10", "11", "16", "17", "18", "19", "20", "21", "22")   # lines 9-22, columns (a) and (b)
@@ -22,8 +23,12 @@ EXPENSE_LINES = tuple(f"{n}{c}" for n in ROW_A for c in "ab")
 ALL_INPUTS = set(INPUT_LINES) | set(EXPENSE_LINES)
 
 
-class Form8829Error(ValueError):
-    pass
+class Form8829Error(DiagnosticError):
+    """Structured refusal for invalid Form 8829 inputs."""
+
+    def __init__(self, message):
+        super().__init__(make("blocker", "Form 8829", "workpaper", str(message),
+                              "Correct the reviewed Form 8829 input and recalculate."))
 
 
 def _in(values, key):

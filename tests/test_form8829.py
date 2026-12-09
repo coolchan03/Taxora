@@ -28,8 +28,10 @@ class OpenTaxSolverForm8829Example1(unittest.TestCase):
 
 class Form8829Refusals(unittest.TestCase):
     def test_area_larger_than_home_refused(self):
-        with self.assertRaises(Form8829Error):
+        with self.assertRaises(Form8829Error) as ctx:
             form8829({"1": "3000", "2": "2650", "8": "0"})
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 8829")
+        self.assertEqual(ctx.exception.diagnostic.line, "workpaper")
 
     def test_unknown_line_refused(self):
         with self.assertRaises(Form8829Error):
