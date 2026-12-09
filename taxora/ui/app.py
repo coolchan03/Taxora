@@ -348,9 +348,10 @@ def _calculation_record(year, form, data):
             return output
         if year == 2025 and form == "1120":
             from ..form1120_chain import compute as compute_form1120
+            from ..form1120_schedules_review import review_schedule_record
             result = compute_form1120(**data.get("inputs", {}))
             lines = {key: f"{value:.2f}" for key, value in result.items()}
-            return {
+            output = {
                 "tax_year": year, "jurisdiction": "US", "form": form,
                 "package_version": "2025.US.1120.0.1.0", "package_digest": None,
                 "input_digest": None, "lines": lines, "trace": {},
@@ -360,6 +361,15 @@ def _calculation_record(year, form, data):
                                  "message": "Reviewed Form 1120 page-1 and Schedule J calculation only; official package assembly is not available.",
                                  "fields": []}],
             }
+            reviews = data.get("reviews", {})
+            if "form1120_schedules" in reviews:
+                output["reviewed_schedules"] = review_schedule_record(reviews["form1120_schedules"])
+                output["diagnostics"].append({
+                    "code": "SCHEDULE_REVIEW_PARTIAL", "severity": "error",
+                    "message": "Reviewed Form 1120 schedules are attached to the worksheet; official package assembly and filing are not available.",
+                    "fields": [],
+                })
+            return output
         return calculate(year, form, data.get("inputs", {}),
                          input_sources=data.get("input_sources")).to_dict()
     except (ValueError, TypeError) as exc:

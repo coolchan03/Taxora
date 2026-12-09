@@ -189,6 +189,16 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(partnership["lines"]["23"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in partnership["diagnostics"]})
+        corporate_schedules = {
+            "schedule_l": {"assets": {"cash": "100.00"},
+                            "liabilities": {"ap": "40.00"}, "equity": {"capital": "60.00"}},
+        }
+        bridged_corporate = _calculation_record(2025, "1120", {
+            "inputs": {spec.name: "0.00" for spec in _input_specs_for_context("1120", 2025, ())[0]
+                       if spec.kind == "money"},
+            "reviews": {"form1120_schedules": corporate_schedules},
+        })
+        self.assertTrue(bridged_corporate["reviewed_schedules"]["schedule_l"]["balanced"])
         schedule_review = {
             "schedule_l": {"assets": {"cash": "1000.00"},
                            "liabilities": {"ap": "400.00"},
