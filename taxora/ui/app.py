@@ -876,6 +876,10 @@ def _calculation_record(year, form, data):
                                          "message": "Reviewed Form 1041 page-one calculation only; beneficiary allocation and official package assembly are not available.", "fields": []}]}
             inputs = dict(data.get("inputs", {}))
             distribution_mode = inputs.pop("distribution_mode", None)
+            schedule_d_status = inputs.pop("schedule_d_status", None)
+            schedule_d_not_required = (True if schedule_d_status == "not_required" else
+                                       False if schedule_d_status == "required" else None)
+            investment_interest_deduction = inputs.pop("investment_interest_deduction", None)
             schedule_b = None
             if distribution_mode == "schedule_b_required":
                 schedule_b = {name: inputs.pop(f"schedule_b_{name}", None)
@@ -883,6 +887,8 @@ def _calculation_record(year, form, data):
             result = compute_page1(entity_type=inputs.pop("entity_type", None),
                                    no_distributions=distribution_mode == "no_distributions",
                                    schedule_b=schedule_b,
+                                   schedule_d_not_required=schedule_d_not_required,
+                                   investment_interest_deduction=investment_interest_deduction,
                                    **inputs)
             lines = {key: f"{value:.2f}" for key, value in result.items()
                      if hasattr(value, "quantize")}

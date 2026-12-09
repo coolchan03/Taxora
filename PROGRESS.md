@@ -503,4 +503,9 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 
 - Added the 2025 Form 1041 Qualified Dividends Tax Worksheet lines 1-23 for retained qualified dividends, including the $3,250 0% threshold, $15,900 15% threshold, 20% band, and Form 4952 line 4g adjustment.
 - Requires explicit confirmation that Schedule D is not required and a reviewed Form 4952 line 4g amount; capital gains and missing inputs remain structured refusals.
-- Added tax-line/worksheet boundary tests and `--form1041` CLI integration. The existing Form 1041 desktop entry does not yet collect these review facts.
+- Added tax-line/worksheet boundary tests and `--form1041` CLI integration. The shared Form 1041 desktop entry now collects these review facts and passes them to the calculation bridge.
+
+## Coding update (2026-12-09, Form 1041 desktop tax-review linkage)
+
+- Added explicit Schedule D status and Form 4952 line 4g fields to the shared Form 1041 desktop entry path; the calculation bridge converts the reviewed status and passes both required worksheet facts into Form 1041 tax calculation.
+- Verified the desktop bridge calculates qualified-dividend tax end to end and still emits a non-fileable partial result.

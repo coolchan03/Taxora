@@ -24,7 +24,10 @@ class ClientListViewTests(unittest.TestCase):
     def setUp(self):
         from taxora.ui.client_list import ClientListView
 
-        self.root = tk.Tk()
+        try:
+            self.root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"Tk runtime became unavailable after the module probe: {error}")
         self.addCleanup(self.root.destroy)
         self.view = ClientListView(self.root, ClientListModel(RECORDS))
         self.view.pack()

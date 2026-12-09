@@ -339,6 +339,12 @@ def form1041_sections():
     distribution_mode = EntryField(
         "distribution_mode", "Beneficiary distributions", "Form 1041", "line 18",
         kind="choice", choices=("no_distributions", "schedule_b_required"))
+    schedule_d_status = EntryField(
+        "schedule_d_status", "Schedule D (Form 1041)", "Form 1041", "tax calculation review",
+        kind="choice", choices=("required", "not_required"))
+    investment_interest = EntryField(
+        "investment_interest_deduction", "Form 4952 line 4g investment interest",
+        "Form 1041", "4952 line 4g")
     schedule_b_lines = ("1", "2", "3", "4", "5", "6", "8", "9", "10", "12")
     schedule_b_rows = tuple(
         (f"schedule_b_{name}", f"{line} Schedule B {name.replace('_', ' ')}")
@@ -346,7 +352,8 @@ def form1041_sections():
     )
     return (
         EntrySection("form1041", "Form 1041 page 1", (entity,) +
-                     (distribution_mode,) + line_entry_sections("Form 1041", rows)[0].fields),
+                     (distribution_mode, schedule_d_status, investment_interest) +
+                     line_entry_sections("Form 1041", rows)[0].fields),
         EntrySection("form1041_schedule_b", "Form 1041 Schedule B support",
                      line_entry_sections("Form 1041 Schedule B", schedule_b_rows)[0].fields),
     )

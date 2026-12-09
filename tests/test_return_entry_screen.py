@@ -127,6 +127,9 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertEqual(fields["interest"].line, "1")
         self.assertEqual(fields["qualified_dividends_estate"].line, "2b")
         self.assertEqual(fields["other_schedule_g_taxes"].line, "24")
+        self.assertEqual(fields["schedule_d_status"].choices,
+                         ("required", "not_required"))
+        self.assertEqual(fields["investment_interest_deduction"].line, "4952 line 4g")
         schedule_b = form1041_sections()[1]
         self.assertEqual(schedule_b.key, "form1041_schedule_b")
         schedule_fields = {field.name: field for field in schedule_b.fields}
