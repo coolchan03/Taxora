@@ -227,6 +227,83 @@ class Form709Tests(unittest.TestCase):
         self.assertEqual(result["gst"]["part2"]["7"], Decimal("10700.00"))
         self.assertEqual(result["gst"]["part2"]["8"], Decimal("13979300.00"))
 
+    def test_schedule_d_calculates_automatic_allocation_for_a_new_indirect_skip_trust(self):
+        review = {
+            "prior_exemption_used": "0.00", "all_direct_skips_reviewed": True,
+            "all_indirect_skips_reviewed": True,
+            "other_transfer_allocations": "0.00", "other_allocations_reviewed": True,
+            "transfers": [], "indirect_skip_transfers": [{
+                "trust_id": "grandchild-trust", "donee": "grandchild",
+                "gift_date": "2025-06-01", "taxable_transfer_value": "81000.00",
+                "automatic_allocation_applies": True,
+                "new_trust_balance_confirmed_zero": True,
+                "not_subject_to_etip_confirmed": True,
+            }],
+        }
+        result = compute(tax_year=2025, gifts={"grandchild": "100000.00"},
+                         gst_allocations=review)
+        self.assertEqual(result["gst"]["part2"]["5"], Decimal("81000.00"))
+        allocation = result["gst"]["indirect_skip_allocations"][0]
+        self.assertEqual(allocation["exemption_allocated"], Decimal("81000.00"))
+        self.assertEqual(allocation["uncovered_transfer_value"], Decimal("0.00"))
+
+    def test_schedule_d_refuses_indirect_skip_auto_allocation_without_new_trust_basis(self):
+        review = {
+            "prior_exemption_used": "0.00", "all_direct_skips_reviewed": True,
+            "all_indirect_skips_reviewed": True,
+            "other_transfer_allocations": "0.00", "other_allocations_reviewed": True,
+            "transfers": [], "indirect_skip_transfers": [{
+                "trust_id": "grandchild-trust", "donee": "grandchild",
+                "gift_date": "2025-06-01", "taxable_transfer_value": "81000.00",
+                "automatic_allocation_applies": True,
+                "new_trust_balance_confirmed_zero": False,
+                "not_subject_to_etip_confirmed": True,
+            }],
+        }
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, gifts={"grandchild": "100000.00"},
+                    gst_allocations=review)
+        self.assertEqual(ctx.exception.diagnostic.line, "Schedule D indirect skip 1")
+
+    def test_schedule_d_caps_automatic_allocation_at_remaining_exemption(self):
+        review = {
+            "prior_exemption_used": "13940000.00", "all_direct_skips_reviewed": True,
+            "all_indirect_skips_reviewed": True,
+            "other_transfer_allocations": "0.00", "other_allocations_reviewed": True,
+            "transfers": [], "indirect_skip_transfers": [{
+                "trust_id": "grandchild-trust", "donee": "grandchild",
+                "gift_date": "2025-06-01", "taxable_transfer_value": "81000.00",
+                "automatic_allocation_applies": True,
+                "new_trust_balance_confirmed_zero": True,
+                "not_subject_to_etip_confirmed": True,
+            }],
+        }
+        result = compute(tax_year=2025, gifts={"grandchild": "100000.00"},
+                         gst_allocations=review)
+        self.assertEqual(result["gst"]["part2"]["5"], Decimal("50000.00"))
+        self.assertEqual(result["gst"]["indirect_skip_allocations"][0]["uncovered_transfer_value"],
+                         Decimal("31000.00"))
+        self.assertEqual(result["gst"]["part2"]["8"], Decimal("0.00"))
+
+    def test_schedule_d_computes_zero_when_indirect_trust_is_not_automatically_allocable(self):
+        review = {
+            "prior_exemption_used": "0.00", "all_direct_skips_reviewed": True,
+            "all_indirect_skips_reviewed": True,
+            "other_transfer_allocations": "0.00", "other_allocations_reviewed": True,
+            "transfers": [], "indirect_skip_transfers": [{
+                "trust_id": "grandchild-trust", "donee": "grandchild",
+                "gift_date": "2025-06-01", "taxable_transfer_value": "81000.00",
+                "automatic_allocation_applies": False,
+                "new_trust_balance_confirmed_zero": False,
+                "not_subject_to_etip_confirmed": True,
+            }],
+        }
+        result = compute(tax_year=2025, gifts={"grandchild": "100000.00"},
+                         gst_allocations=review)
+        self.assertEqual(result["gst"]["part2"]["5"], Decimal("0.00"))
+        self.assertEqual(result["gst"]["indirect_skip_allocations"][0]["exemption_allocated"],
+                         Decimal("0.00"))
+
     def test_direct_skip_gst_rejects_overallocation_and_gift_mismatch(self):
         base = {
             "prior_exemption_used": "13989000.00",

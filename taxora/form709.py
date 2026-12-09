@@ -7,10 +7,13 @@ tax, unified credit, reviewed prior-period credit, foreign gift-tax credit and
 payment balance. Gift splitting is supported with reviewed eligibility and
 consent confirmations. Inter vivos direct-skip GST taxes are computed from
 reviewed Schedule D inputs; indirect skips, ETIP transfers, and special
-valuation rules remain outside this workpaper.
+valuation rules remain outside this workpaper. Automatic GST allocation is
+calculated only for reviewed new indirect-skip trusts with zero prior assets;
+existing trusts and ETIP transfers require separate history workpapers.
 """
 
 from collections.abc import Mapping
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.diagnostics import DiagnosticError, make
@@ -35,6 +38,7 @@ class Form709DiagnosticError(DiagnosticError):
 ANNUAL_EXCLUSION_2025 = money("19000.00")
 BASIC_EXCLUSION_2025 = money("13990000.00")
 GST_EXEMPTION_2025 = money("13990000.00")
+ZERO = money("0.00")
 TAX_REVIEW_FIELDS = frozenset({
     "prior_taxable_gifts", "prior_period_credit", "specific_exemption_adjustment",
     "dsue_amount", "restored_exclusion_amount",
@@ -69,22 +73,30 @@ GST_TRANSFER_FIELDS = frozenset({
     "item_number", "donee", "value", "nontaxable_portion",
     "exemption_allocated", "direct_skip_confirmed",
 })
+GST_INDIRECT_SKIP_FIELDS = frozenset({
+    "trust_id", "donee", "gift_date", "taxable_transfer_value",
+    "automatic_allocation_applies", "new_trust_balance_confirmed_zero",
+    "not_subject_to_etip_confirmed",
+})
 
 
 def compute_gst(gst_review, donee_rows):
-    """Compute reviewed inter vivos direct-skip Schedule D Parts 1-3."""
-    required = {"prior_exemption_used", "all_direct_skips_reviewed",
-                "automatic_indirect_allocations", "other_transfer_allocations",
-                "other_allocations_reviewed", "transfers"}
-    if not isinstance(gst_review, Mapping) or set(gst_review) != required:
+    """Compute reviewed direct-skip and bounded new-trust GST allocations."""
+    shared_fields = {"prior_exemption_used", "all_direct_skips_reviewed",
+                     "other_transfer_allocations", "other_allocations_reviewed", "transfers"}
+    legacy_fields = shared_fields | {"automatic_indirect_allocations"}
+    indirect_fields = shared_fields | {"all_indirect_skips_reviewed", "indirect_skip_transfers"}
+    if (not isinstance(gst_review, Mapping)
+            or set(gst_review) not in (legacy_fields, indirect_fields)):
         _refused("Schedule D", "GST review requires prior exemption used, a completeness confirmation, and direct-skip transfers.",
-                 "Provide the reviewed Schedule D inputs for all current direct skips.")
+                 "Provide the reviewed Schedule D inputs for all direct skips and, in computed-indirect mode, every indirect-skip trust.")
     if type(gst_review["all_direct_skips_reviewed"]) is not bool or not gst_review["all_direct_skips_reviewed"]:
         _refused("Schedule D", "All current direct-skip transfers must be reviewed and included.",
                  "Confirm the transfer list includes every inter vivos direct skip subject to gift and GST tax.")
     prior_exemption = _amount("Schedule D Part 2 line 2", gst_review["prior_exemption_used"])
-    automatic_allocations = _amount(
-        "Schedule D Part 2 line 5", gst_review["automatic_indirect_allocations"])
+    has_indirect_records = set(gst_review) == indirect_fields
+    automatic_allocations = (money("0") if has_indirect_records else _amount(
+        "Schedule D Part 2 line 5", gst_review["automatic_indirect_allocations"]))
     other_allocations = _amount(
         "Schedule D Part 2 line 6", gst_review["other_transfer_allocations"])
     if (type(gst_review["other_allocations_reviewed"]) is not bool
@@ -163,6 +175,77 @@ def compute_gst(gst_review, donee_rows):
         if net_amount > reviewed_gifts[donee]:
             _refused("Schedule D Part 1", "Direct-skip net transfers exceed that donee's reviewed taxable gifts after exclusions.",
                      "Reconcile each Schedule D transfer to Schedule A Part 2 and Form 709 Schedule A Part 4.")
+    indirect_allocations = []
+    if has_indirect_records:
+        if (type(gst_review["all_indirect_skips_reviewed"]) is not bool
+                or not gst_review["all_indirect_skips_reviewed"]):
+            _refused("Schedule D Part 2 line 5", "The indirect-skip review must include every current trust transfer.",
+                     "Confirm the reviewed trust list is complete for Schedule A Part 3.")
+        raw_indirect = gst_review["indirect_skip_transfers"]
+        if not isinstance(raw_indirect, list) or len(raw_indirect) > 500:
+            _refused("Schedule D Part 2 line 5", "Indirect-skip transfers must be a list of at most 500 reviewed trust records.",
+                     "Provide the reviewed Schedule A Part 3 trust transfers.")
+        seen_trusts = set()
+        taxable_value_by_donee = {}
+        previous_date = None
+        remaining_for_auto = max(available - total_allocated, ZERO)
+        for position, raw in enumerate(raw_indirect, 1):
+            line = f"Schedule D indirect skip {position}"
+            if not isinstance(raw, Mapping) or set(raw) != GST_INDIRECT_SKIP_FIELDS:
+                _refused(line, "Indirect-skip trust record is malformed.",
+                         "Provide trust ID, donee, gift date, taxable transfer value, and reviewed allocation/ETIP facts.")
+            trust_id = raw["trust_id"]
+            if (not isinstance(trust_id, str) or not trust_id.strip()
+                    or trust_id.strip().casefold() in seen_trusts):
+                _refused(line, "Indirect-skip trust IDs must be nonblank and unique.",
+                         "Combine current-year transfers to the same trust into one reviewed trust record.")
+            seen_trusts.add(trust_id.strip().casefold())
+            donee = raw["donee"]
+            if not isinstance(donee, str) or donee not in reviewed_gifts:
+                _refused(line, "Indirect-skip trust must match a reviewed Schedule A donee.",
+                         "Use the same stable trust/donee identifier as the reviewed gift record.")
+            try:
+                gift_date = date.fromisoformat(raw["gift_date"])
+            except (TypeError, ValueError):
+                _refused(line, "Indirect-skip gift date must be a valid ISO calendar date.",
+                         "Enter the gift date as YYYY-MM-DD.")
+            if gift_date.year != 2025 or (previous_date is not None and gift_date < previous_date):
+                _refused(line, "Indirect-skip records must be dated in 2025 and listed chronologically.",
+                         "Sort the reviewed Schedule A Part 3 transfers by their 2025 gift dates.")
+            previous_date = gift_date
+            value = _amount(f"{line} taxable transfer value", raw["taxable_transfer_value"])
+            if value <= ZERO:
+                _refused(line, "Indirect-skip taxable transfer value must be greater than zero.",
+                         "Enter the reviewed trust transfer value after applicable exclusions.")
+            taxable_value_by_donee[donee] = taxable_value_by_donee.get(donee, ZERO) + value
+            applies = raw["automatic_allocation_applies"]
+            if type(applies) is not bool:
+                _refused(line, "Automatic-allocation applicability must be a reviewed yes/no value.",
+                         "Confirm GST-trust status and any section 2632(c) election for this trust.")
+            new_trust = raw["new_trust_balance_confirmed_zero"]
+            if type(new_trust) is not bool:
+                _refused(line, "New-trust balance confirmation must be a reviewed yes/no value.",
+                         "Confirm whether this trust had zero prior assets and GST allocations before this transfer.")
+            if applies and not new_trust:
+                _refused(line, "Automatic allocation for an existing trust requires its prior inclusion-ratio history.",
+                         "Provide the trust's prior assets and GST allocations or use a reviewed allocation workpaper.")
+            if raw["not_subject_to_etip_confirmed"] is not True:
+                _refused(line, "ETIP transfers are outside automatic indirect-skip allocation calculation.",
+                         "Complete the ETIP close-of-period GST workpaper for this transfer.")
+            allocation = min(value, remaining_for_auto) if applies else ZERO
+            remaining_for_auto -= allocation
+            automatic_allocations += allocation
+            indirect_allocations.append({
+                "trust_id": trust_id.strip(), "donee": donee,
+                "gift_date": gift_date.isoformat(), "taxable_transfer_value": value,
+                "automatic_allocation_applies": applies,
+                "exemption_allocated": allocation,
+                "uncovered_transfer_value": value - allocation,
+            })
+        for donee, value in taxable_value_by_donee.items():
+            if value > reviewed_gifts[donee]:
+                _refused("Schedule D Part 2 line 5", "Indirect-skip trust values exceed that donee's reviewed taxable gifts.",
+                         "Reconcile Schedule A Part 3 trust values to the donee's taxable gifts after exclusions.")
     if total_allocated + automatic_allocations + other_allocations > available:
         _refused("Schedule D Part 2", "Current GST exemption allocations exceed exemption available after prior-period use.",
                  "Reduce current allocations or reconcile the $13,990,000 lifetime exemption and prior use.")
@@ -174,7 +257,7 @@ def compute_gst(gst_review, donee_rows):
     line6 = other_allocations
     line7 = line4 + line5 + line6
     line8 = line3 - line7
-    return {
+    result = {
         "part1": part1,
         "part2": {"1": line1, "2": line2, "3": line3, "4": line4,
                   "5": line5, "6": line6, "7": line7, "8": line8},
@@ -183,6 +266,9 @@ def compute_gst(gst_review, donee_rows):
         "total_gst_tax": total_tax,
         "return_complete": False,
     }
+    if has_indirect_records:
+        result["indirect_skip_allocations"] = indirect_allocations
+    return result
 
 
 def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,

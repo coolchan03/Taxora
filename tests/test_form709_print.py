@@ -79,6 +79,25 @@ class Form709PrintTests(unittest.TestCase):
         self.assertIn("grandchild", text)
         self.assertIn("0.524", text)
 
+    def test_render_lists_calculated_indirect_skip_allocation(self):
+        result = compute(tax_year=2025, gifts={"grandchild": "100000.00"},
+                         gst_allocations={
+            "prior_exemption_used": "0.00", "all_direct_skips_reviewed": True,
+            "all_indirect_skips_reviewed": True,
+            "other_transfer_allocations": "0.00", "other_allocations_reviewed": True,
+            "transfers": [], "indirect_skip_transfers": [{
+                "trust_id": "grandchild-trust", "donee": "grandchild",
+                "gift_date": "2025-06-01", "taxable_transfer_value": "81000.00",
+                "automatic_allocation_applies": True,
+                "new_trust_balance_confirmed_zero": True,
+                "not_subject_to_etip_confirmed": True,
+            }],
+        })
+        text = render(result)
+        self.assertIn("Automatic indirect-skip allocation", text)
+        self.assertIn("grandchild-trust", text)
+        self.assertIn("81,000.00", text)
+
     def test_render_refuses_malformed_gst_part1_row(self):
         result = compute(
             tax_year=2025, gifts={"grandchild": "40000.00"},

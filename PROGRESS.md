@@ -1,5 +1,11 @@
 # Taxora progress
 
+## Coding update (2026-12-09, Form 709 indirect-skip GST allocations)
+
+- Schedule D Part 2 line 5 now calculates reviewed automatic GST exemption allocation for 2025 indirect-skip transfers into new trusts, in gift-date order and limited to remaining exemption after direct-skip allocations. Trust transfer amounts are reconciled to the donee's taxable gifts; the draft renderer checks and displays trust-level allocation and uncovered value.
+- The calculation requires complete trust coverage, confirmed automatic-allocation applicability, zero prior trust assets, and no ETIP. Existing-trust inclusion-ratio history and ETIP close-of-period calculations still require a separate reviewed workpaper. The prior reviewer-supplied line 5 contract remains supported.
+- Focused Form 709, print, CLI, entry, and startup checks: 130 passed, 13 subtests. Full main suite: 2,778 passed, 5 skipped, 1,592 subtests; `compileall` and `git diff --check` passed.
+
 ## Coding update (2026-12-09, Form 709 future-interest gift treatment)
 
 - Implemented the reviewed 2025 future-interest path: the annual exclusion is zero, each reported gift remains taxable at its full value, and the draft identifies the gift-interest type. Present-interest entries retain the $19,000 per-donee exclusion.

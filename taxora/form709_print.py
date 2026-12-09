@@ -1,5 +1,6 @@
 """Draft text rendering for reviewed Form 709 gifts and tax workpapers."""
 
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.diagnostics import DiagnosticError, make
@@ -152,9 +153,11 @@ def render(result, *, fileable=False):
                 f"Split gifts on this return: {_amount('split gifts', split_gifts_total)}"]
     gst = result.get("gst")
     if gst is not None:
+        base_gst_fields = {"part1", "part2", "part3", "total_exemption_claimed",
+                           "total_gst_tax", "return_complete"}
         if (not isinstance(gst, dict)
-                or set(gst) != {"part1", "part2", "part3", "total_exemption_claimed",
-                                "total_gst_tax", "return_complete"}
+                or set(gst) not in (base_gst_fields,
+                                    base_gst_fields | {"indirect_skip_allocations"})
                 or gst["return_complete"] is not False
                 or not isinstance(gst["part1"], list)
                 or not isinstance(gst["part3"], list)
@@ -236,13 +239,69 @@ def render(result, *, fileable=False):
                 or part2["4"] + part2["5"] + part2["6"] != exemption_total):
             _refused("Schedule D", "GST Part 3 transfer totals do not reconcile to the Schedule D totals.",
                      "Reconcile Part 3 column (c) exemption and column (g) GST tax totals.")
+        indirect_rows = gst.get("indirect_skip_allocations", [])
+        if not isinstance(indirect_rows, list) or len(indirect_rows) > 500:
+            _refused("Schedule D Part 2 line 5", "Indirect-skip allocation rows are malformed.",
+                     "Recalculate the reviewed automatic-allocation workpaper before printing.")
+        donee_taxable = {row["donee"]: Decimal(row["taxable_gift"]) for row in donees}
+        indirect_value_by_donee = {}
+        indirect_auto_total = Decimal("0.00")
+        previous_gift_date = None
+        seen_trust_ids = set()
+        for index, row in enumerate(indirect_rows, 1):
+            expected_indirect_fields = {"trust_id", "donee", "gift_date", "taxable_transfer_value",
+                                        "automatic_allocation_applies", "exemption_allocated",
+                                        "uncovered_transfer_value"}
+            if (not isinstance(row, dict) or set(row) != expected_indirect_fields
+                    or not isinstance(row["trust_id"], str) or not row["trust_id"].strip()
+                    or not isinstance(row["donee"], str)
+                    or type(row["automatic_allocation_applies"]) is not bool):
+                _refused(f"Schedule D indirect skip {index}", "Indirect-skip allocation row is malformed.",
+                         "Recalculate the reviewed automatic-allocation workpaper before printing.")
+            try:
+                gift_date = date.fromisoformat(row["gift_date"])
+                transfer_value = Decimal(row["taxable_transfer_value"])
+                allocated = Decimal(row["exemption_allocated"])
+                uncovered = Decimal(row["uncovered_transfer_value"])
+            except Exception:
+                _refused(f"Schedule D indirect skip {index}", "Indirect-skip allocation row contains an invalid date or amount.",
+                         "Recalculate the reviewed automatic-allocation workpaper before printing.")
+            trust_key = row["trust_id"].strip().casefold()
+            if (trust_key in seen_trust_ids or gift_date.year != 2025
+                    or (previous_gift_date is not None and gift_date < previous_gift_date)
+                    or transfer_value <= 0 or allocated < 0 or allocated > transfer_value
+                    or uncovered != transfer_value - allocated
+                    or (not row["automatic_allocation_applies"] and allocated != 0)
+                    or row["donee"] not in donee_taxable):
+                _refused(f"Schedule D indirect skip {index}", "Indirect-skip allocation row does not reconcile.",
+                         "Reconcile trust identity, chronology, transfer value, election status, and allocated exemption.")
+            seen_trust_ids.add(trust_key)
+            previous_gift_date = gift_date
+            indirect_value_by_donee[row["donee"]] = (
+                indirect_value_by_donee.get(row["donee"], Decimal("0.00")) + transfer_value)
+            indirect_auto_total += allocated
+        if (("indirect_skip_allocations" in gst
+             and indirect_auto_total != part2["5"])
+                or any(value > donee_taxable[donee]
+                       for donee, value in indirect_value_by_donee.items())):
+            _refused("Schedule D Part 2 line 5", "Indirect-skip transfer values or automatic allocation total do not reconcile.",
+                     "Reconcile the trust records to Schedule A taxable gifts and Schedule D Part 2 line 5.")
         out += ["", "Schedule D - GST tax",
                 f"Prior GST exemption used (line 2): {_amount('Schedule D line 2', part2['2'])}",
                 f"GST exemption available (line 3): {_amount('Schedule D line 3', part2['3'])}",
                 f"GST exemption allocated (line 4): {_amount('Schedule D line 4', part2['4'])}",
+                f"Automatic indirect-skip allocation (line 5): {_amount('Schedule D line 5', part2['5'])}",
+                f"Other exemption allocations (line 6): {_amount('Schedule D line 6', part2['6'])}",
+                f"Total exemption allocated (line 7): {_amount('Schedule D line 7', part2['7'])}",
                 f"GST exemption remaining (line 8): {_amount('Schedule D line 8', part2['8'])}",
                 f"GST tax (Schedule A line 10 / Form 709 line 16): {_amount('Schedule D GST tax', gst_total)}"]
         out.extend(transfer_lines)
+        if indirect_rows:
+            out += ["", "Automatic indirect-skip allocation"]
+            for row in indirect_rows:
+                out.append(f"  {row['trust_id'][:28]:<28} {row['gift_date']}  "
+                           f"allocated {_amount('Schedule D line 5', row['exemption_allocated'])}  "
+                           f"uncovered {_amount('Schedule D line 5', row['uncovered_transfer_value'])}")
     gift_tax = result.get("gift_tax")
     if gift_tax is not None:
         if not isinstance(gift_tax, dict) or set(gift_tax) != set(TAX_LINES):
