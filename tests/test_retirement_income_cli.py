@@ -126,4 +126,4 @@ class Admission(unittest.TestCase):
             self.assertEqual(coverage(2025,"US",name,item_type=kind)["package"],v)
             self.assertEqual(coverage(2026,"US",name,item_type=kind)["calculation"],"unsupported")
         self.assertEqual(coverage(2025,"US","1040")["calculation"],"unsupported")
-        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),63)
+        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),64)

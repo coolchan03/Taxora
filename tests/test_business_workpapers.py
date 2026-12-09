@@ -70,4 +70,4 @@ class BusinessWorkpaperTests(unittest.TestCase):
             self.assertEqual(coverage(2025,"US-TX",name,item_type=typ)["calculation"],"unsupported")
         self.assertEqual(coverage(2025,"US","1120-S")["calculation"],"unsupported")
         self.assertEqual(coverage(2025,"US","basis",item_type="worksheet")["calculation"],"unsupported")
-        self.assertEqual(sum(r["calculation"]=="partial" for r in registry()["entries"]),63)
+        self.assertEqual(sum(r["calculation"]=="partial" for r in registry()["entries"]),64)

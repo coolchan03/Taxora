@@ -27,8 +27,8 @@ from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, 
 from ..ui_theme import apply_theme
 from .return_entry_screen import Form709DoneeScreen
 
-_FORMS = ("1120-H", "1040", "1040-NR", "1120", "1120-S", "1065", "706", "709", "990", "990-N", "990-EZ", "1041")
-_APP_CALCULATION_FORMS = frozenset(("1040", "1040-NR", "1041", "706", "709", "990-N", "990-EZ", "1065", "1120", "1120-S", "1120-H"))
+_FORMS = ("1120-H", "1040", "LA-IT-540", "1040-NR", "1120", "1120-S", "1065", "706", "709", "990", "990-N", "990-EZ", "1041")
+_APP_CALCULATION_FORMS = frozenset(("1040", "1040-NR", "1041", "706", "709", "990-N", "990-EZ", "1065", "1120", "1120-S", "1120-H", "LA-IT-540"))
 _CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),
@@ -45,6 +45,33 @@ _GROUPS = (
 
 def _input_specs_for_context(form, tax_year, saved_names=()):
     """Return verified field specs/groups, or the safe saved-draft fallback."""
+    if form == "LA-IT-540" and tax_year == 2025:
+        specs = [SimpleNamespace(name="filing_status", label="Louisiana filing status (must match federal)",
+                                 kind="choice", choices=("1", "2", "3", "4", "5"), allow_negative=False),
+                 SimpleNamespace(name="federal_filing_required", label="Federal return required?",
+                                 kind="choice", choices=("Yes", "No"), allow_negative=False)]
+        specs.extend(SimpleNamespace(name=name, label=caption, kind="money",
+                                     choices=(), allow_negative=False)
+                     for name, caption in (
+                         ("line7", "Federal AGI / Louisiana Schedule E adjusted income"),
+                         ("line9d", "Excess federal itemized deductions"), ("line12", "Priority 1 nonrefundable credits"),
+                         ("line14", "Refundable child care credit"), ("line15", "Refundable school readiness credit"),
+                         ("line16", "Louisiana earned income credit"), ("line17", "Other Priority 2 refundable credits"),
+                         ("line21", "Priority 3 nonrefundable credits"), ("line23a", "Consumer use tax"),
+                         ("line23b", "Electric/hybrid road usage fee"), ("line26", "Priority 4 refundable credits"),
+                         ("line27", "Louisiana income tax withheld"), ("line28", "Credit carried forward"),
+                         ("line29", "Estimated payments"), ("line30", "Extension payment"),
+                         ("line33", "Underpayment penalty"), ("line35", "Donation from overpayment"),
+                         ("line37", "Overpayment credited forward"), ("line40", "Military family assistance donation"),
+                         ("line41", "Coastal protection donation"), ("line42", "Food bank donation"),
+                         ("line43", "Interest"), ("line44", "Delinquent filing penalty"),
+                         ("line45", "Delinquent payment penalty"), ("line46", "Underpayment penalty due")))
+        return specs, (("Return status", ("filing_status", "federal_filing_required")),
+                       ("Income and credits", ("line7", "line9d", "line12", "line14", "line15",
+                                                "line16", "line17", "line21")),
+                       ("Payments and settlement", ("line23a", "line23b", "line26", "line27", "line28",
+                         "line29", "line30", "line33", "line35", "line37", "line40", "line41",
+                         "line42", "line43", "line44", "line45", "line46")))
     if form == "709" and tax_year == 2025:
         return [SimpleNamespace(name="donee_rows", label="Present-interest gifts by donee",
                                 kind="repeatable", choices=(), allow_negative=False)], \
@@ -136,6 +163,29 @@ def _write_draft_package(package, scratch_dir, form, tax_year):
 
 def _calculation_record(year, form, data):
     try:
+        if form == "LA-IT-540":
+            if year != 2025:
+                raise ValueError("Louisiana IT-540 calculation is supported only for 2025.")
+            from ..state_la import individual_return
+            inputs = dict(data.get("inputs", {}))
+            status = inputs.pop("filing_status", None)
+            required = inputs.pop("federal_filing_required", None)
+            if required not in ("Yes", "No", True, False):
+                raise ValueError("Confirm whether a federal return is required.")
+            for name, value in inputs.items():
+                if type(value) is str and value.isdigit():
+                    inputs[name] = int(value)
+            result = individual_return(year, int(status) if type(status) is str and status.isdigit() else status,
+                                      {**inputs, "federal_filing_required": required in ("Yes", True)})
+            return {"tax_year": year, "jurisdiction": "US-LA", "form": "IT-540",
+                    "package_version": "2025.US-LA.IT-540.0.1.0", "package_digest": None,
+                    "input_digest": None,
+                    "lines": {key: str(value) for key, value in result["lines"].items()},
+                    "trace": {}, "source_catalog": {item["title"]: item for item in result["source_evidence"]},
+                    "can_file": False, "required_attachments": [],
+                    "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                        "message": "Reviewed 2025 Louisiana resident IT-540 arithmetic is available; credit eligibility/workpapers, official print and filing remain blocked.",
+                        "fields": []}]}
         if year == 2025 and form == "1040":
             from ..form1040_chain import chain as compute_form1040
             line_inputs = data.get("inputs", {})

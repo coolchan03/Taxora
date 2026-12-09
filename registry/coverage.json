@@ -59846,6 +59846,17 @@
       "package": null
     },
     {
+      "tax_year": 2025,
+      "jurisdiction": "US-LA",
+      "item_type": "form",
+      "form": "IT-540",
+      "calculation": "partial",
+      "government_print": "unsupported",
+      "electronic_filing": "unavailable",
+      "return_complete": false,
+      "package": "2025.US-LA.IT-540.0.1.0"
+    },
+    {
       "tax_year": 2026,
       "jurisdiction": "US",
       "item_type": "form",

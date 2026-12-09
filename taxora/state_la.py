@@ -19,6 +19,12 @@ IT540_SOURCES = (
     "IT-540 instructions 2025 (IT540i-WEB-2025-Revised-7-26.pdf)",
     "IT-540 form 2025 (IT540WEB-BC-2025-F.pdf)",
 )
+IT540_SOURCE_EVIDENCE = (
+    {"title": IT540_SOURCES[0], "url": "https://dam.ldr.la.gov/taxforms/IT540i-WEB-2025-Revised-7-26.pdf",
+     "sha256": "b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2"},
+    {"title": IT540_SOURCES[1], "url": "https://dam.ldr.la.gov/taxforms/IT540WEB-BC-2025-F.pdf",
+     "sha256": "e6b029c3a113b55f308c4b58fc1d67b5f4eb26079b2247290483fa9673a0cd09"},
+)
 CIT620_SOURCES = (
     "CIT-620 instructions 2025 (Cit620i-2025-revised 4-10-2026 FINAL.pdf)",
     "CIT-620 WEB-BC form 2025 (Cit620WEB-BC-2025-revised 4-10-26-F FINAL.pdf)",
@@ -92,6 +98,85 @@ def individual_income_tax(year, filing_status, line7, line9d=0):
         "line10": line10, "line11": line11,
         "sources": IT540_SOURCES,
     }
+
+
+def _required_amount(inputs, name, default=None):
+    value = inputs.get(name, default)
+    if value is None:
+        raise LaInvalidInput(f"IT-540 {name} is required for this calculation.",
+            form="Louisiana IT-540", line=name.removeprefix("line"),
+            fix=f"Enter the reviewed amount for IT-540 {name}.")
+    amount = _int(name, value)
+    if amount < 0:
+        raise LaInvalidInput(f"IT-540 {name} cannot be negative.", form="Louisiana IT-540",
+            line=name.removeprefix("line"), fix=f"Enter zero or a nonnegative amount for IT-540 {name}.")
+    return amount
+
+
+def individual_return(year, filing_status, inputs):
+    """Compute reviewed IT-540 line arithmetic from complete, explicit input amounts."""
+    if type(inputs) is not dict:
+        raise LaInvalidInput("IT-540 inputs must be an object.", form="Louisiana IT-540",
+            line="inputs", fix="Provide the reviewed IT-540 line inputs as an object.")
+    line7 = _required_amount(inputs, "line7")
+    line9d = _required_amount(inputs, "line9d")
+    base = individual_income_tax(year, filing_status, line7, line9d)
+    federal_filing_required = inputs.get("federal_filing_required")
+    if type(federal_filing_required) is not bool:
+        raise LaInvalidInput("Federal filing requirement must be explicitly reviewed.",
+            form="Louisiana IT-540", line="13", fix="Confirm whether a federal return is required.")
+    line12 = _required_amount(inputs, "line12")
+    line13 = max(0, base["line11"] - line12) if federal_filing_required else 0
+    refundable = {number: _required_amount(inputs, f"line{number}")
+                  for number in (14, 15, 16, 17)}
+    line18 = sum(refundable.values())
+    line19 = max(0, line13 - line18)
+    line20 = max(0, line18 - line13)
+    line21 = min(line19, _required_amount(inputs, "line21"))
+    line22 = max(0, line19 - line21)
+    use_tax = _required_amount(inputs, "line23a")
+    road_fee = _required_amount(inputs, "line23b")
+    line24 = line22 + use_tax + road_fee
+    payments = {number: _required_amount(inputs, f"line{number}")
+                for number in (26, 27, 28, 29, 30)}
+    line31 = line20 + sum(payments.values())
+    line32 = max(0, line31 - line24)
+    penalty = _required_amount(inputs, "line33")
+    line34 = max(0, line32 - penalty)
+    donation = _required_amount(inputs, "line35")
+    if donation > line34:
+        raise LaInvalidInput("IT-540 line 35 cannot exceed line 34.", form="Louisiana IT-540",
+            line="35", fix="Reduce line 35 donations to no more than the line 34 adjusted overpayment.")
+    line36 = line34 - donation
+    line37 = _required_amount(inputs, "line37")
+    if line37 > line36:
+        raise LaInvalidInput("IT-540 line 37 cannot exceed line 36.", form="Louisiana IT-540",
+            line="37", fix="Reduce the credit-forward amount to no more than line 36.")
+    line38 = line36 - line37
+    line39 = max(0, line24 - line31)
+    additional = {number: _required_amount(inputs, f"line{number}")
+                  for number in (40, 41, 42, 43, 44, 45, 46)}
+    excess_overpayment_penalty = max(0, penalty - line32)
+    if excess_overpayment_penalty and any(additional[number] for number in (43, 44, 45)):
+        raise LaInvalidInput("IT-540 lines 43-45 must be zero when line 33 exceeds line 32.",
+            form="Louisiana IT-540", line="43-45",
+            fix="When the line 33 penalty exceeds the overpayment, enter zero on lines 43-45 and recalculate line 47.")
+    line39 += excess_overpayment_penalty
+    line47 = line39 + sum(additional.values())
+    lines = {
+        "line7": line7, "line8": base["line8"], "line9d": line9d,
+        "line10": base["line10"], "line11": base["line11"], "line12": line12,
+        "line13": line13, **{f"line{n}": refundable[n] for n in refundable},
+        "line18": line18, "line19": line19, "line20": line20, "line21": line21,
+        "line22": line22, "line23a": use_tax, "line23b": road_fee, "line24": line24,
+        "line25": line20, **{f"line{n}": payments[n] for n in payments},
+        "line31": line31, "line32": line32, "line33": penalty, "line34": line34,
+        "line35": donation, "line36": line36, "line37": line37, "line38": line38,
+        "line39": line39, **{f"line{n}": additional[n] for n in additional}, "line47": line47,
+    }
+    return {"year": year, "filing_status": filing_status, "lines": lines,
+            "sources": IT540_SOURCES, "source_evidence": IT540_SOURCE_EVIDENCE,
+            "federal_filing_required": federal_filing_required, "can_file": False}
 
 
 def corporate_income_tax(period_start_year, taxable_income):

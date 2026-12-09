@@ -1,5 +1,12 @@
 # Taxora progress
 
+## Coding update (2026-12-09, Louisiana IT-540 backend and desktop bridge)
+
+- Extended the 2025 Louisiana IT-540 workpaper through the basic credit, payment, refund, and balance-due arithmetic (lines 7-13 and 18-47). Each reviewed credit, payment, and penalty amount must be supplied, federal filing status is explicit, credit caps and overpayment allocations are enforced, and filing remains blocked.
+- Added the 2025 LA-IT-540 desktop return type, explicit entry fields, calculation bridge, jurisdiction-specific coverage entry, and structured failure behavior for unsupported years/inputs.
+- Verified the official Louisiana Department of Revenue IT-540 form and instructions from the [official form page](https://revenue.louisiana.gov/tax-forms/individuals/it-540-1-1-25/); the result includes source URLs and SHA-256 hashes (form `e6b029c3a113b55f308c4b58fc1d67b5f4eb26079b2247290483fa9673a0cd09`, instructions `b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2`).
+- Focused Louisiana calculation, desktop bridge, and coverage checks pass. This does not implement credit eligibility worksheets, Louisiana Schedule E adjustments, federal-return linkage, official print layout, or filing.
+
 ## Coding update (2026-12-09)
 
 - Implemented 2025 Schedule 8812 Credit Limit Worksheet B in `taxora/individual_credits.py` with applicability rules, the $5,100 child-credit threshold branch, line 14 available-tax cap, line 15 special-credit total, and Worksheet A reconciliation. The reviewed record schema is now `/3`. Form 8959 Additional Medicare tax is calculated into Worksheet B line 7 and ACTC line 21, and linked returns reconcile those reviewed values to recomputed payroll results. RRTA remains excluded and requires review.

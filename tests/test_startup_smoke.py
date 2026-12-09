@@ -49,6 +49,30 @@ class DesktopEntryImportTests(unittest.TestCase):
         from taxora.ui.app import _APP_CALCULATION_FORMS
         self.assertTrue({"1040", "1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S", "1120-H"}
                         .issubset(_APP_CALCULATION_FORMS))
+        self.assertIn("LA-IT-540", _APP_CALCULATION_FORMS)
+
+    def test_louisiana_it540_desktop_inputs_and_calculation_bridge(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        specs, groups = _input_specs_for_context("LA-IT-540", 2025)
+        names = {spec.name for spec in specs}
+        self.assertIn("filing_status", names)
+        self.assertIn("federal_filing_required", names)
+        self.assertIn("line27", names)
+        self.assertTrue(any(title == "Payments and settlement" for title, _ in groups))
+        inputs = {spec.name: "0" for spec in specs if spec.kind == "money"}
+        inputs.update(filing_status="1", federal_filing_required="Yes", line7="50000")
+        result = _calculation_record(2025, "LA-IT-540", {"inputs": inputs})
+        self.assertEqual(result["jurisdiction"], "US-LA")
+        self.assertEqual(result["form"], "IT-540")
+        self.assertEqual(result["lines"]["line11"], "1125")
+        self.assertIn("sha256", next(iter(result["source_catalog"].values())))
+        self.assertFalse(result["can_file"])
+
+    def test_louisiana_it540_desktop_blocks_unsupported_year(self):
+        from taxora.ui.app import _calculation_record
+        result = _calculation_record(2024, "LA-IT-540", {"inputs": {}})
+        self.assertEqual(result["lines"], {})
+        self.assertEqual(result["diagnostics"][0]["code"], "CALCULATION_UNAVAILABLE")
 
     def test_form_1120h_coverage_text_describes_reviewed_calculation(self):
         source = (REPO / "taxora" / "ui" / "app.py").read_text(encoding="utf-8")
