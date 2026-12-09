@@ -191,3 +191,18 @@ def schedule_b_for(sb_kwargs, line17):
         _refused("Schedule B line 1", "Schedule B line 1 must equal page 1 line 17.",
                  "Reconcile Schedule B adjusted total income to Form 1041 page 1 line 17.")
     return result
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 1041 page-one record."""
+    if not isinstance(record, dict) or set(record) != {"inputs"}:
+        _refused("review record", "Form 1041 review requires an inputs field.",
+                 "Provide exactly the reviewed Form 1041 page-one inputs.")
+    inputs=record["inputs"]
+    if not isinstance(inputs, dict):
+        _refused("review record", "Form 1041 review inputs must be an object.",
+                 "Provide the reviewed Form 1041 input object.")
+    try:
+        return compute_page1(**inputs)
+    except TypeError:
+        _refused("review record", "Form 1041 review inputs do not match supported fields.",
+                 "Provide every supported Form 1041 input exactly once.")

@@ -540,7 +540,17 @@ def _calculation_record(year, form, data):
                                  "fields": []}],
             }
         if year == 2025 and form == "1041":
-            from ..form1041_chain import SCHEDULE_B_FIELDS, compute_page1
+            from ..form1041_chain import SCHEDULE_B_FIELDS, compute_page1, review_record
+            reviewed_1041 = data.get("reviews", {}).get("form1041")
+            if reviewed_1041 is not None:
+                result = review_record(reviewed_1041)
+                return {"tax_year": year, "jurisdiction": "US", "form": form,
+                        "package_version": "2025.US.1041.0.1.0", "package_digest": None,
+                        "input_digest": None, "lines": {k: f"{v:.2f}" for k,v in result.items()
+                            if hasattr(v, "quantize")}, "trace": {}, "source_catalog": {},
+                        "can_file": False, "required_attachments": [],
+                        "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                                         "message": "Reviewed Form 1041 page-one calculation only; beneficiary allocation and official package assembly are not available.", "fields": []}]}
             inputs = dict(data.get("inputs", {}))
             distribution_mode = inputs.pop("distribution_mode", None)
             schedule_b = None

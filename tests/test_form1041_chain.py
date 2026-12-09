@@ -7,7 +7,7 @@ i1041--2025.pdf (Schedule G line 1a; Line 21 instructions; Line 23 instructions)
 import unittest
 from decimal import Decimal
 
-from taxora.form1041_chain import compute_page1, schedule_b, schedule_g_tax, exemption_for
+from taxora.form1041_chain import compute_page1, review_record, schedule_b, schedule_g_tax, exemption_for
 from taxora.diagnostics import DiagnosticError
 
 
@@ -40,6 +40,12 @@ def page1(**overrides):
 
 
 class Form1041PageOneTests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"inputs":PAGE1_BASE})
+        self.assertEqual(result["9"],Decimal("0.00"))
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(DiagnosticError):
+            review_record({"inputs":PAGE1_BASE,"extra":{}})
     def test_total_income_line_9_combines_lines_1_2a_3_through_8(self):
         r = page1(interest="100.00", ordinary_dividends="200.00", business_income="300.00",
                   rents_royalties="50.00", other_income="25.00")
