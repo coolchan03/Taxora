@@ -1,6 +1,6 @@
 import unittest,copy,json
-from taxora.individual_retirement import calculate as retirement,review_record,ira_workpaper,pension_workpaper,CONTROL_NAMES,KINDS,IndividualRetirementError
-from taxora.individual_income import calculate as income,calculate_with_deductions,social_security,INCOME,ADJUST
+from taxora.individual_retirement import calculate as retirement,review_record as retirement_review_record,ira_workpaper,pension_workpaper,CONTROL_NAMES,KINDS,IndividualRetirementError
+from taxora.individual_income import calculate as income,calculate_with_deductions,review_record,social_security,INCOME,ADJUST,IndividualIncomeError
 from taxora.diagnostics import DiagnosticError
 from taxora.diagnostics import DiagnosticError
 from taxora.individual_payroll import WorkpaperError,cents,usd,digest,calculate as payroll
@@ -24,7 +24,11 @@ def popen(cost="26000",monthly="100",recovered="1200",start="2024-01-01",owner="
 class ReviewRecordTests(unittest.TestCase):
     def test_review_record_requires_linked_records(self):
         with self.assertRaises(IndividualRetirementError):
-            review_record({"current": {}})
+            retirement_review_record({"current": {}})
+
+    def test_income_review_record_requires_all_linked_records(self):
+        with self.assertRaises(IndividualIncomeError):
+            review_record({"current": {}, "retirement_current": {}, "retirement_prior": {}, "payroll_request": {}})
 
 def ret_fixture(status="single",opening=None,ds=(),bs=(),cs=(),ps=(),po=(),age50=True):
     opening=opening or {}

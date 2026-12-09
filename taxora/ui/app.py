@@ -269,6 +269,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "SCHEDULE_SE_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Schedule SE results are recorded; Form 1040 self-employment tax and deduction wiring, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_income = data.get("reviews", {}).get("individual_income")
+            if reviewed_income is not None:
+                from ..individual_income import review_record
+                output["reviewed_individual_income"] = review_record(reviewed_income)
+                output["diagnostics"].append({"code": "INDIVIDUAL_INCOME_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed digest-bound Form 1040 income results are recorded; ordinary income, retirement, payroll, and deduction posting remain non-fileable.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

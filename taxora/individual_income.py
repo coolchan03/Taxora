@@ -159,3 +159,12 @@ def calculate_with_deductions(current,retirement_current,retirement_prior,payrol
         "income":i,"deductions":d,"return_line_candidates":d["return_line_candidates"],
         "income_before_qbi_unfloored":d["income_before_qbi_unfloored"],
         "can_finalize":False,"can_file":False,"can_efile":False}
+
+
+def review_record(record):
+    """Validate a digest-bound reviewed ordinary-income record."""
+    required = {"current", "retirement_current", "retirement_prior", "payroll_request", "trusted"}
+    if not isinstance(record, dict) or set(record) != required:
+        need(False, "Income review requires current, retirement, prior-retirement, payroll, and trusted records.")
+    return calculate(record["current"], record["retirement_current"], record["retirement_prior"],
+                     record["payroll_request"], record["trusted"])
