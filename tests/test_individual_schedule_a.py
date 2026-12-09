@@ -1,5 +1,6 @@
 import copy,unittest
 from taxora.individual_schedule_a import calculate,calculate_with_deductions,CONTROL_FIELDS,digest,cents,usd,WorkpaperError
+from taxora.individual_deductions import review_record, IndividualDeductionsError
 from taxora.diagnostics import DiagnosticError
 from test_individual_deductions import req as deduction_fixture
 
@@ -192,3 +193,9 @@ class DeductionBridge(unittest.TestCase):
     def test_income_mismatch(self):
         t=self.bound();t[2]["agi"]=t[2]["magi"]="100001"
         with self.assertRaises(WorkpaperError):self.call(t)
+
+
+class DeductionsReviewRecord(unittest.TestCase):
+    def test_review_record_requires_request_and_digest(self):
+        with self.assertRaises(IndividualDeductionsError):
+            review_record({"request": {}})

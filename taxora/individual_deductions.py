@@ -188,3 +188,10 @@ def calculate(request, expected_digest):
             "diagnostics":[{"code":"DEDUCTIONS.PARTIAL","severity":"error",
                 "message":"Reviewed standard and Schedule 1-A arithmetic only; Schedule A, QBI, AGI, source eligibility and filing require separate workpapers."}],
             "can_finalize":False,"can_file":False,"can_efile":False}
+
+
+def review_record(record):
+    """Validate a reviewed standard-deduction/Schedule 1-A record."""
+    if not isinstance(record, dict) or set(record) != {"request", "expected_digest"}:
+        need(False, "Deductions review requires request and expected digest.")
+    return calculate(record["request"], record["expected_digest"])

@@ -276,6 +276,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "INDIVIDUAL_INCOME_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed digest-bound Form 1040 income results are recorded; ordinary income, retirement, payroll, and deduction posting remain non-fileable.",
                                                "fields": []})
+            reviewed_deductions = data.get("reviews", {}).get("individual_deductions")
+            if reviewed_deductions is not None:
+                from ..individual_deductions import review_record
+                output["reviewed_individual_deductions"] = review_record(reviewed_deductions)
+                output["diagnostics"].append({"code": "INDIVIDUAL_DEDUCTIONS_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed standard-deduction and Schedule 1-A results are recorded; Form 1040 deduction posting, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),
