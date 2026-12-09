@@ -302,6 +302,12 @@ class DesktopEntryImportTests(unittest.TestCase):
             "reviewed": True}]}}})
         self.assertEqual(reviewed_8949["reviewed_form8949"]["schedule_d_16"], "60.00")
         self.assertIn("FORM8949_REVIEW_PARTIAL", {d["code"] for d in reviewed_8949["diagnostics"]})
+        reviewed_ss = _calculation_record(2025, "1040", {"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        }, "reviews": {"social_security": {"benefits": "10000.00", "status": "single",
+            "other_income": "30000.00", "adjustments": "0.00", "schedule1_adjustments": "0.00"}}})
+        self.assertEqual(reviewed_ss["reviewed_social_security"]["line6b"], "5350.00")
+        self.assertIn("SOCIAL_SECURITY_REVIEW_PARTIAL", {d["code"] for d in reviewed_ss["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],

@@ -1,7 +1,16 @@
 import unittest
-from taxora.social_security_taxable import taxable_benefits, SocialSecurityError
+from taxora.social_security_taxable import taxable_benefits, review_record, SocialSecurityError
 
 class SocialSecurityTaxableTests(unittest.TestCase):
+    def test_review_record_returns_line6b(self):
+        self.assertEqual(review_record({"benefits": "10000.00", "status": "single",
+                                        "other_income": "30000.00", "adjustments": "0.00",
+                                        "schedule1_adjustments": "0.00"})["line6b"], "5350.00")
+
+    def test_review_record_requires_complete_inputs(self):
+        with self.assertRaises(SocialSecurityError):
+            review_record({"benefits": "1.00"})
+
     def test_below_base_amount_none_taxable(self):
         self.assertEqual(taxable_benefits("10000.00","single","5000.00"),"0.00")
 

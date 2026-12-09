@@ -56,3 +56,11 @@ def taxable_benefits(benefits: str, status: str, other_income: str,
     line18 = _pct(box5, Decimal("0.85"))
     line19 = min(line17, line18)
     return f"{line19:.2f}"
+
+
+def review_record(record):
+    """Validate a reviewed Publication 915 Worksheet 1 record."""
+    required = {"benefits", "status", "other_income", "adjustments", "schedule1_adjustments"}
+    if not isinstance(record, dict) or set(record) != required:
+        raise SocialSecurityError("Social Security review requires the complete Worksheet 1 input set.")
+    return {"line6b": taxable_benefits(**record)}
