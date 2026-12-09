@@ -908,13 +908,15 @@ def main(argv=None):
             print(json.dumps(result, indent=2, default=str))
             return 0
         if args.tax_rates_2026 is not None:
-            from .tax_rates_2026 import regular_tax
+            from .tax_rates_2026 import regular_tax_details
             data = _json_file(args.tax_rates_2026)
             if not isinstance(data, dict) or set(data) != {"taxable_income_cents", "filing_status"}:
                 raise ValueError("2026 tax input must contain taxable_income_cents and filing_status.")
+            evidence = regular_tax_details(data["taxable_income_cents"], data["filing_status"])
             result = {"tax_year": 2026, "filing_status": data["filing_status"],
                       "taxable_income_cents": data["taxable_income_cents"],
-                      "regular_tax_cents": regular_tax(data["taxable_income_cents"], data["filing_status"]),
+                      "regular_tax_cents": evidence["tax_cents"],
+                      "tax_method": evidence["method"], "tax_evidence": evidence,
                       "can_file": False}
             print(json.dumps(result, indent=2))
             return 0

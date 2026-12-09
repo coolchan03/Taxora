@@ -60547,7 +60547,7 @@
       "government_print": "unsupported",
       "electronic_filing": "unavailable",
       "return_complete": false,
-      "package": "2026.US.1040.regular-income-tax.0.1.0"
+      "package": "2026.US.1040.regular-income-tax.0.2.0"
     },
     {
       "tax_year": 2026,

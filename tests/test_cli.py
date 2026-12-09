@@ -113,6 +113,18 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["regular_tax_cents"], 1_671_200)
 
+    def test_2026_federal_tax_table_action(self):
+        payload = {"taxable_income_cents": 2_530_000, "filing_status": "mfj"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--tax-rates-2026", "synthetic-tax-table-2026.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["regular_tax_cents"], 254_300)
+        self.assertEqual(result["tax_method"], "irs_tax_table")
+
     def test_2026_louisiana_individual_slice_action(self):
         payload = {"mode": "individual", "taxable_income": 50000}
         output = io.StringIO()
