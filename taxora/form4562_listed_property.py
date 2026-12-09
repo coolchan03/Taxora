@@ -100,3 +100,12 @@ def part_v_totals(rows) -> dict:
         "basis_total": f"{line26_basis + line27_basis:.2f}",
         "classified": classified,
     }
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 4562 Part V record."""
+    if not isinstance(record, dict) or set(record) != {"vehicle", "rows"}:
+        raise ValueError("Form 4562 listed-property review requires vehicle and rows fields.")
+    vehicle, rows = record["vehicle"], record["rows"]
+    if not isinstance(vehicle, dict) or not isinstance(rows, list):
+        raise ValueError("Form 4562 listed-property review fields have invalid types.")
+    return {"vehicle": vehicle_mileage(**vehicle), "part_v_totals": part_v_totals(rows)}

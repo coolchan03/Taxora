@@ -1,9 +1,15 @@
 import unittest
 from taxora.diagnostics import DiagnosticError
-from taxora.form4562_listed_property import vehicle_mileage, part_v_totals
+from taxora.form4562_listed_property import vehicle_mileage, part_v_totals, review_record
 
 
 class FormPartVTests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"vehicle":{"business":"8000","commuting":"2000","personal":"1000","evidence":"Yes","written":"Yes"},"rows":[]})
+        self.assertEqual(result["vehicle"]["line33"],"11000")
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(ValueError):
+            review_record({"vehicle":{},"rows":[],"extra":{}})
     def test_vehicle_total_miles_include_commuting_and_personal(self):
         # Form 4562 Part V Section B lines 30-33: line 33 = 30 + 31 + 32.
         r = vehicle_mileage(business="8000", commuting="2000", personal="1000", evidence="Yes", written="Yes")
