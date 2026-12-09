@@ -206,6 +206,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "SOCIAL_SECURITY_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed taxable Social Security benefits are recorded; Form 1040 line 6b wiring, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_4797 = data.get("reviews", {}).get("form4797")
+            if reviewed_4797 is not None:
+                from ..form4797 import review_record
+                output["reviewed_form4797"] = review_record(reviewed_4797)
+                output["diagnostics"].append({"code": "FORM4797_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 4797 results are recorded; Form 1040 capital-gain wiring, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

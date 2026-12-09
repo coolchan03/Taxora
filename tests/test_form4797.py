@@ -1,5 +1,5 @@
 import unittest
-from taxora.form4797 import form4797, form4797_part3, form4797_part4
+from taxora.form4797 import form4797, form4797_part3, form4797_part4, review_record, Form4797Error
 from taxora.individual_payroll import WorkpaperError
 from taxora.diagnostics import DiagnosticError
 
@@ -9,6 +9,14 @@ def row(proceeds, cost, dep="0.00"):
 
 
 class Form4797Tests(unittest.TestCase):
+    def test_review_record_returns_part_one_output(self):
+        result = review_record({"part1": [row("5000.00", "2000.00", "1000.00")]})
+        self.assertEqual(result["part1_2"]["lines"]["7"], "4000.00")
+
+    def test_review_record_requires_part_one(self):
+        with self.assertRaises(Form4797Error):
+            review_record({})
+
     def test_gain_with_no_prior_nonrecaptured_loss_goes_to_schedule_d(self):
         # 2025 Form 4797 line 2 (g) = (d) + (e) - (f) = 5000 + 1000 - 2000 = 4000.
         # Line 7 = 4000; line 8 = 0; line 9 = 4000; line 12 = line 8 = 0.

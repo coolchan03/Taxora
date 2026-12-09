@@ -179,3 +179,22 @@ def form4797_part4(*, section179_prior="0.00", section179_recomputed="0.00",
     return {"lines": {**{key: usd(value) for key, value in values.items()},
                        "35a": usd(values["33a"] - values["34a"]),
                        "35b": usd(values["33b"] - values["34b"])}}
+
+
+def review_record(record):
+    """Validate and normalize a reviewed Form 4797 record."""
+    if not isinstance(record, dict) or "part1" not in record:
+        _refused("record", "Form 4797 review requires Part I rows.",
+                 "Provide the reviewed Form 4797 Part I record.")
+    allowed = {"part1", "line3", "line4", "line5", "line6", "line8", "line10", "line13",
+               "line14", "line15", "line16", "line18a", "part3", "part4"}
+    if set(record) - allowed:
+        _refused("record", "Form 4797 review contains an unsupported field.",
+                 "Use only reviewed Form 4797 Part I-IV fields.")
+    out = {"part1_2": form4797(**{key: record[key] for key in allowed
+                                   if key in record and key not in ("part3", "part4")})}
+    if "part3" in record:
+        out["part3"] = form4797_part3(record["part3"])
+    if "part4" in record:
+        out["part4"] = form4797_part4(**record["part4"])
+    return out
