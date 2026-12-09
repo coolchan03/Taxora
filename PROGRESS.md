@@ -1,5 +1,10 @@
 # Taxora progress
 
+## Coding update (2026-12-09, Mississippi corporate minimum franchise tax)
+
+- Verified against the official 2025 Form 83-100 instructions and Mississippi Department of Revenue FAQ that the franchise minimum is $25. Updated the 2025 calculation so the minimum is charged even when the supplied capital base does not exceed $100,000; the base must still be reviewed/apportioned before use.
+- Pinned the official instruction PDF by URL and SHA-256 (`319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b`) and added boundary/source tests.
+
 ## Coding update (2026-12-09, Mississippi resident return backend)
 
 - Added a source-pinned 2025 Mississippi Form 80-105 resident single-column calculation for filing statuses 3, 4, and 5. It computes exemption, income, adjustment, taxable-income, tax, credit, payment, overpayment, and amount-due lines; required zero values are explicit and unsupported joint/combined/nonresident paths fail closed.

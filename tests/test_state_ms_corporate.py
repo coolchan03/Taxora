@@ -6,6 +6,7 @@ from taxora.state_ms_corporate import (
     MSCorporateError,
     corporate_income_tax_2025,
     franchise_tax_2025,
+    SOURCE_EVIDENCE,
 )
 
 
@@ -38,8 +39,13 @@ class MSCorporateIncomeTaxTests(unittest.TestCase):
 
 class MSCorporateFranchiseTaxTests(unittest.TestCase):
     # $0.75 per $1,000 (or fractional part) of capital in excess of $100,000 for tax year 2025.
-    def test_no_tax_at_or_below_100000_capital(self):
-        self.assertEqual(franchise_tax_2025(Decimal("100000")), Decimal("0.00"))
+    def test_minimum_tax_applies_at_or_below_100000_capital(self):
+        self.assertEqual(franchise_tax_2025(Decimal("0")), Decimal("25.00"))
+        self.assertEqual(franchise_tax_2025(Decimal("100000")), Decimal("25.00"))
+
+    def test_2025_corporate_rules_are_hash_pinned(self):
+        self.assertEqual(len(SOURCE_EVIDENCE["sha256"]), 64)
+        self.assertTrue(SOURCE_EVIDENCE["url"].startswith("https://www.dor.ms.gov/"))
 
     def test_fraction_of_thousand_rounds_up_and_minimum_applies(self):
         # excess 1 -> one fractional thousand -> 0.75, minimum $25
