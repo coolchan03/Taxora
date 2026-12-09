@@ -283,6 +283,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "INDIVIDUAL_DEDUCTIONS_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed standard-deduction and Schedule 1-A results are recorded; Form 1040 deduction posting, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_credits = data.get("reviews", {}).get("form8812")
+            if reviewed_credits is not None:
+                from ..individual_credits import review_record
+                output["reviewed_form8812"] = review_record(reviewed_credits)
+                output["diagnostics"].append({"code": "FORM8812_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 8812 child-tax-credit results are recorded; Form 1040 lines 19/28 wiring, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

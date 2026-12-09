@@ -1,5 +1,5 @@
 import unittest,copy
-from taxora.individual_credits import calculate,bind_settlement,WorkpaperError,digest
+from taxora.individual_credits import calculate,bind_settlement,review_record,WorkpaperError,digest
 from taxora.individual_payroll import usd,cents
 def dep(name="child",age=10,claim="ctc",tin="valid_ssn",child=True,domestic=True):
     return dict(dependent_id=name,source_document_id="dep:"+name,claim=claim,age_at_year_end=age,domestic_eligible=domestic,qualifying_child_reviewed=child,tin_status=tin,reviewed=True)
@@ -49,6 +49,14 @@ class Credits(unittest.TestCase):
     def test_no_mutation(self):
         q=fixture([dep()],ctc="2200");before=copy.deepcopy(q);r=calc(q)
         self.assertEqual(q,before);self.assertFalse(r["can_file"])
+    def test_review_record(self):
+        q=fixture([dep()],ctc="2200")
+        r=review_record({"questionnaire":q,"source_digest":digest(q)})
+        self.assertEqual(r["return_line_candidates"]["1040.19"],"2200.00")
+    def test_review_record_rejects_extra_fields(self):
+        q=fixture()
+        with self.assertRaises(WorkpaperError):
+            review_record({"questionnaire":q,"source_digest":digest(q),"unexpected":True})
 class Guards(unittest.TestCase):
     def reject(self,q):
         with self.assertRaises(WorkpaperError):calc(q)

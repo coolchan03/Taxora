@@ -116,6 +116,19 @@ def calculate(q,pin):
         "diagnostics":[{"code":"CHILD_CREDITS.PARTIAL","severity":"error","message":"Reviewed ordinary Schedule 8812 calculation only; eligibility and filing require separate review."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
 
+def review_record(record):
+    """Validate and calculate a reviewed Form 8812 record."""
+    if not isinstance(record, dict) or set(record) != {"questionnaire", "source_digest"}:
+        raise CreditDiagnosticError(make("blocker", "Form 8812", "review record",
+            "Reviewed Form 8812 requires questionnaire and source_digest fields.",
+            "Provide exactly the reviewed questionnaire and its source digest."))
+    q, pin = record["questionnaire"], record["source_digest"]
+    if not isinstance(q, dict) or not isinstance(pin, str):
+        raise CreditDiagnosticError(make("blocker", "Form 8812", "review record",
+            "Form 8812 review record has invalid field types.",
+            "Provide a questionnaire object and a text source digest."))
+    return calculate(q, pin)
+
 def bind_settlement(q,pin,envelope,expected_digest):
     """Recompute existing income-tax-settlement chain; reject credit, tax,
     withholding or earned-income mismatches. Only ordinary employment
