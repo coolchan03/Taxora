@@ -7,10 +7,12 @@ are priority amounts under worksheet A. No raw identity numbers stored.
 """
 from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
 from .diagnostics import DiagnosticError, make
+from .source_registry import get_source
 
-VERSION="2025.US.8812.reviewed.1"
-SOURCES={"form":"https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf",
- "instructions":"https://www.irs.gov/instructions/i1040s8"}
+VERSION="2025.US.8812.reviewed.2"
+SOURCE_RECORDS={"form":get_source("f1040s8",2025),"instructions":get_source("i1040s8",2025)}
+SOURCES={key:source.url for key,source in SOURCE_RECORDS.items()}
+SOURCE_HASHES={key:source.sha256 for key,source in SOURCE_RECORDS.items()}
 STATUS=("single","mfj","mfs","hoh","qss")
 ROOT=("schema","tax_year","client_id","revision_id","source_document_id","filing_status",
  "scope_reviewed","ordinary_earned_income_reviewed","no_worksheet_b_or_disallowance_reviewed",
@@ -110,6 +112,7 @@ def calculate(q,pin):
     if not part_b:skip.extend(map(str,range(21,27)))
     return {"schema":"taxora/child-credits-workpaper/1","tax_year":2025,"version":VERSION,"client_id":q["client_id"],
         "revision_id":q["revision_id"],"filing_status":status,"input_digest":pin,"sources":dict(SOURCES),
+        "source_hashes":dict(SOURCE_HASHES),
         "line_candidates":out,"skip_line_candidates":sorted(set(skip)),"part_ii_b_used":part_b,
         "credit_limit_worksheet_a":money({"1":tax,"2":prior,"3":tax-prior,"4":0,"5":tax-prior}),
         "dependent_trace":trace,"return_line_candidates":{"1040.19":usd(l["14"]),"1040.28":usd(l["27"])},

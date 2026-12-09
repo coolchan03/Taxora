@@ -13,6 +13,11 @@ def fixture(deps=(),status="single",agi="50000",tax="10000",priority="0",earned=
         controls=dict(source_document_id="credits:control",ctc_count=sum(x["claim"]=="ctc" for x in deps),odc_count=sum(x["claim"]=="odc" for x in deps),reviewed=True,**{"19":ctc,"28":actc}))
 def calc(q):return calculate(q,digest(q))
 class Credits(unittest.TestCase):
+    def test_result_carries_pinned_form_and_instructions_hashes(self):
+        r=calc(fixture())
+        self.assertEqual(r["source_hashes"],{
+            "form":"6936462d67e2309d14a795aa0b88ef613cc6d79617431cfda3a2edf44aea52db",
+            "instructions":"bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794"})
     def test_empty(self):self.assertEqual(calc(fixture())["return_line_candidates"],{"1040.19":"0.00","1040.28":"0.00"})
     def test_full_ctc(self):self.assertEqual(calc(fixture([dep()],ctc="2200"))["line_candidates"]["14"],"2200.00")
     def test_two_children(self):self.assertEqual(calc(fixture([dep("a"),dep("b")],ctc="4400"))["line_candidates"]["5"],"4400.00")
