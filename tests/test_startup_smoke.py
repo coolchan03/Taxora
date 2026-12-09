@@ -109,6 +109,34 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertIn("FORM4562_AMORTIZATION_REVIEW_PARTIAL",
                       {item["code"] for item in result["diagnostics"]})
 
+    def test_form706_portability_review_flows_into_desktop_lines(self):
+        from taxora.ui.app import _calculation_record
+        gross = {name: "0.00" for name in (
+            "real_estate", "stocks_and_bonds", "cash", "insurance", "joint_property",
+            "business_interests", "transfers", "annuities", "trusts", "other_property")}
+        gross["real_estate"] = "10000000.00"
+        deductions = {name: "0.00" for name in (
+            "debts", "mortgages", "funeral_expenses", "administration_expenses",
+            "charitable_deduction", "marital_deduction", "other_deductions")}
+        tax_review = {
+            "gift_tax_payable": "0.00", "state_death_tax_deduction": "0.00",
+            "dsue_amount": "0.00", "restored_exclusion_amount": "0.00",
+            "applicable_credit_adjustment": "0.00", "foreign_death_tax_credit": "0.00",
+            "prior_transfer_credit": "0.00", "pre1977_gift_tax_credit": "0.00",
+            "canadian_protocol_credit": "0.00", "prior_payments": "0.00",
+        }
+        reviewed = {
+            "tax_year": 2025, "gross_estate": gross, "deductions": deductions,
+            "adjusted_taxable_gifts": "0.00", "portability_election": True,
+            "gst_tax": False, "valuation_method": None, "tax_review": tax_review,
+            "portability_review": {
+                "cumulative_gifts_taxed": "0.00", "qdot": False,
+                "filing_eligibility_confirmed": True, "eligible_decedent_confirmed": True,
+            },
+        }
+        result = _calculation_record(2025, "706", {"inputs": {}, "reviews": {"form706": reviewed}})
+        self.assertEqual(result["lines"]["part_vi_10"], "3990000.00")
+
     def test_main_app_exposes_the_reviewed_hoa_screen_action(self):
         from taxora.ui.app import TaxoraApp
         self.assertTrue(callable(getattr(TaxoraApp, "_open_hoa_screen", None)))

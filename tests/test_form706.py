@@ -41,6 +41,64 @@ class Form706Tests(unittest.TestCase):
                   "portability_election": False, "gst_tax": False,
                   "valuation_method": None, "tax_review": TAX_REVIEW}
         self.assertEqual(review_record(record)["estate_tax"]["22"], Decimal("404000.00"))
+
+    def test_portability_election_calculates_dsue_from_form_706_lines(self):
+        record = {"tax_year": 2025, "gross_estate": dict(GROSS, real_estate="10000000"),
+                  "deductions": DEDUCTIONS, "adjusted_taxable_gifts": "0.00",
+                  "portability_election": True, "gst_tax": False,
+                  "valuation_method": None, "tax_review": dict(TAX_REVIEW),
+                  "portability_review": {
+                      "cumulative_gifts_taxed": "0.00", "qdot": False,
+                      "filing_eligibility_confirmed": True,
+                      "eligible_decedent_confirmed": True,
+                  }}
+        result = review_record(record)
+        section_c = result["portability"]["section_c"]
+        self.assertEqual(section_c["1"], Decimal("13990000.00"))
+        self.assertEqual(section_c["5"], Decimal("0.00"))
+        self.assertEqual(section_c["7"], Decimal("10000000.00"))
+        self.assertEqual(section_c["10"], Decimal("3990000.00"))
+        self.assertEqual(result["estate_tax"]["9b"], Decimal("0.00"))
+
+    def test_portability_requires_reviewed_filing_eligibility_and_gifts(self):
+        record = {"tax_year": 2025, "gross_estate": dict(GROSS, real_estate="10000000"),
+                  "deductions": DEDUCTIONS, "adjusted_taxable_gifts": "0.00",
+                  "portability_election": True, "gst_tax": False,
+                  "valuation_method": None, "tax_review": dict(TAX_REVIEW),
+                  "portability_review": {
+                      "cumulative_gifts_taxed": "0.00", "qdot": False,
+                      "filing_eligibility_confirmed": False,
+                      "eligible_decedent_confirmed": True,
+                  }}
+        with self.assertRaises(DiagnosticError):
+            review_record(record)
+
+    def test_qdot_portability_is_marked_preliminary(self):
+        record = {"tax_year": 2025, "gross_estate": dict(GROSS, real_estate="10000000"),
+                  "deductions": DEDUCTIONS, "adjusted_taxable_gifts": "0.00",
+                  "portability_election": True, "gst_tax": False,
+                  "valuation_method": None, "tax_review": dict(TAX_REVIEW),
+                  "portability_review": {
+                      "cumulative_gifts_taxed": "0.00", "qdot": True,
+                      "filing_eligibility_confirmed": True,
+                      "eligible_decedent_confirmed": True,
+                  }}
+        result = review_record(record)
+        self.assertTrue(result["portability"]["dsue_preliminary"])
+        self.assertEqual(result["portability"]["dsue_amount"], Decimal("3990000.00"))
+
+    def test_portability_gift_amount_cannot_exceed_form_706_taxable_gifts(self):
+        record = {"tax_year": 2025, "gross_estate": dict(GROSS, real_estate="10000000"),
+                  "deductions": DEDUCTIONS, "adjusted_taxable_gifts": "100.00",
+                  "portability_election": True, "gst_tax": False,
+                  "valuation_method": None, "tax_review": dict(TAX_REVIEW),
+                  "portability_review": {
+                      "cumulative_gifts_taxed": "101.00", "qdot": False,
+                      "filing_eligibility_confirmed": True,
+                      "eligible_decedent_confirmed": True,
+                  }}
+        with self.assertRaises(DiagnosticError):
+            review_record(record)
     def test_gross_and_taxable_estate_arithmetic(self):
         gross = dict(GROSS, real_estate="1000000", cash="250000")
         deductions = dict(DEDUCTIONS, debts="50000", charitable_deduction="100000")

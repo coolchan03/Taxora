@@ -1,8 +1,8 @@
-"""Reviewed 2025 Form 706 estate workpaper and bounded Part II tax computation.
+"""Reviewed 2025 Form 706 estate workpaper and bounded tax computation.
 
-The calculation is limited to reviewed estate inputs and an explicit reviewed
-Line 7 gift-tax worksheet amount. Portability elections, GST tax, historic gift
-workpapers, and valuation remain outside this calculation.
+The calculation is limited to reviewed estate inputs, an explicit reviewed
+Line 7 gift-tax worksheet amount, and Part VI Section C portability arithmetic.
+GST tax, historic gift workpapers, and valuation remain outside this calculation.
 """
 
 from collections.abc import Mapping
@@ -66,16 +66,69 @@ def _category_totals(line, categories, values):
     return result, sum(result.values(), money("0"))
 
 
+PORTABILITY_REVIEW_FIELDS = frozenset({
+    "cumulative_gifts_taxed", "qdot", "filing_eligibility_confirmed",
+    "eligible_decedent_confirmed",
+})
+
+
+def compute_portability(*, estate_tax, portability_review):
+    """Compute 2025 Form 706 Part VI Section C lines 1-10."""
+    if not isinstance(portability_review, Mapping) or set(portability_review) != PORTABILITY_REVIEW_FIELDS:
+        _refused("Part VI", "Portability requires reviewed cumulative gifts, QDOT, filing, and decedent-eligibility facts.",
+                 "Provide the four required reviewed Part VI facts before calculating portable DSUE.")
+    for field in ("qdot", "filing_eligibility_confirmed", "eligible_decedent_confirmed"):
+        if type(portability_review[field]) is not bool:
+            _refused("Part VI", f"Portability review field {field} must be a reviewed yes/no value.",
+                     "Confirm each Part VI eligibility question with a true or false value.")
+    if not portability_review["filing_eligibility_confirmed"]:
+        _refused("Part VI", "A portability election requires a timely filing or approved late-election relief.",
+                 "Confirm the return is timely or that late-election relief applies before electing portability.")
+    if not portability_review["eligible_decedent_confirmed"]:
+        _refused("Part VI", "The reviewed decedent facts do not establish eligibility for a portability election.",
+                 "Complete the decedent and surviving-spouse eligibility review before electing portability.")
+    cumulative_gifts = _amount("Part VI line 2 cumulative gifts taxed",
+                               portability_review["cumulative_gifts_taxed"])
+    if cumulative_gifts > estate_tax["4"]:
+        _refused("Part VI line 2", "Lifetime gifts on which tax was paid or payable cannot exceed Form 706 line 4 adjusted taxable gifts.",
+                 "Reconcile the Part VI gift-tax worksheet amount to the cumulative adjusted taxable gifts on Part II line 4.")
+    line1 = estate_tax["9d"]
+    line2 = cumulative_gifts
+    line3 = line1 + line2
+    line4 = estate_tax["10"]
+    line5 = (line4 / money("0.40")).quantize(CENT)
+    line6 = line3 - line5
+    line7 = estate_tax["5"]
+    line8 = max(line6 - line7, ZERO)
+    line9 = estate_tax["9a"]
+    line10 = min(line8, line9)
+    return {
+        "section_c": {"1": line1, "2": line2, "3": line3, "4": line4,
+                      "5": line5, "6": line6, "7": line7, "8": line8,
+                      "9": line9, "10": line10},
+        "dsue_amount": line10,
+        "qdot": portability_review["qdot"],
+        "dsue_preliminary": portability_review["qdot"],
+        "return_complete": False,
+    }
+
+
 def compute(*, tax_year, gross_estate, deductions, adjusted_taxable_gifts,
             portability_election=False, gst_tax=False, valuation_method=None,
-            tax_review=None):
+            tax_review=None, portability_review=None):
     """Compute gross estate and taxable estate from reviewed line inputs."""
     if tax_year != 2025:
         _refused("tax year", "Only the reviewed 2025 Form 706 rules are supported.",
                  "Select tax year 2025 or complete a source review for another year.")
-    if portability_election:
-        _refused("portability", "Portability and the DSUE amount are outside this workpaper.",
-                 "Complete the portability calculation and applicable surviving-spouse inputs.")
+    if type(portability_election) is not bool:
+        _refused("portability", "Form 706 portability election must be an explicit yes/no value.",
+                 "Confirm whether the executor elects or opts out of portability.")
+    if portability_election and tax_review is None:
+        _refused("Part VI", "Portability requires the reviewed Form 706 Part II tax calculation.",
+                 "Provide the complete reviewed Part II tax inputs before calculating portable DSUE.")
+    if not portability_election and portability_review is not None:
+        _refused("Part VI", "Portability review facts cannot be supplied when the estate opts out.",
+                 "Elect portability or omit the Part VI election review.")
     if gst_tax:
         _refused("GST tax", "Generation-skipping transfer tax is outside this workpaper.",
                  "Complete the GST tax schedules before filing Form 706.")
@@ -98,12 +151,16 @@ def compute(*, tax_year, gross_estate, deductions, adjusted_taxable_gifts,
         "return_complete": False,
     }
     if tax_review is not None:
-        result["estate_tax"] = compute_tax(
+        estate_tax = compute_tax(
             gross_estate=format(gross_total, "f"),
             deductions=format(deduction_total, "f"),
             adjusted_taxable_gifts=format(gifts, "f"),
             tax_review=tax_review,
         )
+        result["estate_tax"] = estate_tax
+        if portability_election:
+            result["portability"] = compute_portability(
+                estate_tax=estate_tax, portability_review=portability_review)
     return result
 
 
@@ -195,8 +252,12 @@ def review_record(record):
     """Validate and calculate a reviewed Form 706 record."""
     required={"tax_year","gross_estate","deductions","adjusted_taxable_gifts",
               "portability_election","gst_tax","valuation_method"}
-    if not isinstance(record, dict) or frozenset(record) not in {
-            frozenset(required), frozenset(required | {"tax_review"})}:
+    allowed_fields = {
+        frozenset(required), frozenset(required | {"tax_review"}),
+        frozenset(required | {"portability_review"}),
+        frozenset(required | {"tax_review", "portability_review"}),
+    }
+    if not isinstance(record, dict) or frozenset(record) not in allowed_fields:
         raise Form706DiagnosticError(make("blocker", "Form 706", "review record",
             "Form 706 review requires all bounded estate-workpaper fields.",
             "Provide estate categories, deductions, gifts, and explicit unsupported-feature controls."))

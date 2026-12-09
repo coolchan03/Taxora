@@ -534,6 +534,12 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added the reviewed input to the shared Form 706 entry adapter and returned Part II line values from the desktop reviewed-record bridge. Draft text output now includes Part II lines when tax review is present.
 - The Line 7 history worksheet itself remains reviewer-supplied; this feature does not claim historic Forms 709/Schedule B calculation. Focused verification: 57 Form 706, CLI, print, draft, and entry-adapter tests passed.
 
+## Coding update (2026-12-09, Form 706 portability)
+- Added 2025 Form 706 Part VI Section C lines 1-10, calculating the portable DSUE amount from reviewed cumulative taxable gifts and the calculated Part II lines 5, 9a, 9d, and 10.
+- The election requires explicit reviewed QDOT status, filing eligibility, and decedent eligibility; QDOT results are marked preliminary. The desktop reviewed-record bridge exposes Part VI lines and preserves the non-fileable partial status.
+- Part VI Section D prior-spouse history, GST tax, late-election relief determination, Line 7 history workpapers, and official package output remain outside this calculation.
+- Verified against the pinned 2025 Form 706 and instructions. Focused Form 706, desktop, CLI, and source checks: 116 tests passed, 125 subtests. Full main suite: 2,741 passed, 5 skipped, 1,592 subtests.
+
 ## Coding update (2026-12-09, Form 4562 Part V listed-property depreciation)
 - Form 4562 Part V now computes column (h) using the existing 2025 MACRS GDS half-year tables and five-year ADS straight-line treatment where the IRS rule permits it for listed property.
 - Reviewer-supplied bonus and Section 179 amounts reduce business-use basis and route to lines 25 and 29. The computation checks business-use and qualified-business-use percentages separately, requires reviewed half-year-convention and no-recapture determinations, refuses passenger-automobile limitation cases, and includes verified Form 4562/instructions evidence.

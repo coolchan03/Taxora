@@ -764,16 +764,21 @@ def _calculation_record(year, form, data):
             if reviewed_706 is not None:
                 result = review_form706(reviewed_706)
                 estate_tax = result.get("estate_tax", {})
+                portability = result.get("portability", {})
+                portability_lines = portability.get("section_c", {})
                 return {"tax_year": year, "jurisdiction": "US", "form": form,
                         "package_version": "2025.US.706.0.1.0", "package_digest": None,
                         "input_digest": None, "lines": {"gross_estate_total": f"{result['gross_estate_total']:.2f}",
                             "deductions_total": f"{result['deductions_total']:.2f}",
                             "taxable_estate": f"{result['taxable_estate']:.2f}",
                             "taxable_base_before_credits": f"{result['taxable_base_before_credits']:.2f}",
-                            **{f"part_ii_{line}": f"{amount:.2f}" for line, amount in estate_tax.items()}},
+                            **{f"part_ii_{line}": f"{amount:.2f}" for line, amount in estate_tax.items()},
+                            **{f"part_vi_{line}": f"{amount:.2f}" for line, amount in portability_lines.items()},
+                            **({"part_vi_dsue_amount": f"{portability['dsue_amount']:.2f}"}
+                               if portability else {})},
                         "trace": {}, "source_catalog": {}, "can_file": False,
                         "required_attachments": [], "diagnostics": [{"code":"CALCULATION_PARTIAL","severity":"error",
-                        "message":"Reviewed Form 706 Part II tax is calculated when a complete reviewed tax record is supplied; portability election output, GST tax, history-based Line 7 worksheet computation, and official package assembly remain unavailable.","fields":[]}]}
+                        "message":"Reviewed Form 706 Part II and, when elected, Part VI Section C are calculated from reviewed inputs; GST tax, history-based Line 7 worksheet computation, complete spouse-history detail, and official package assembly remain unavailable.","fields":[]}]}
             inputs = data.get("inputs", {})
             gross_categories = ("real_estate", "stocks_and_bonds", "cash", "insurance",
                                 "joint_property", "business_interests", "transfers",
