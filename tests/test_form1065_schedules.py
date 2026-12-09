@@ -18,6 +18,7 @@ from taxora.form1065_schedules import (
     tie_m1_to_analysis,
     tie_m2_line3_to_m1,
     tie_schedule_l_1065,
+    review_schedule_record,
 )
 from taxora.diagnostics import DiagnosticError
 
@@ -35,6 +36,29 @@ class ScheduleL1065Tests(unittest.TestCase):
         self.assertEqual(diags[0].form, "Schedule L")
         self.assertEqual(diags[0].line, "14 / 22")
         self.assertIn("difference 50.00", diags[0].message)
+
+    def test_review_schedule_record_returns_json_safe_reviewed_lines(self):
+        record = {
+            "schedule_l": {"assets": {"cash": "1000.00"},
+                           "liabilities": {"ap": "400.00"},
+                           "capital": {"capital": "600.00"}},
+            "m1": {"net_income_per_books": "100.00", "income_on_k_not_books": "10.00",
+                   "guaranteed_payments": "5.00", "expenses_on_books_not_on_k": "2.00",
+                   "tax_exempt_interest": "4.00", "deductions_on_k_not_books": "20.00"},
+            "m2": {"beginning": "1000.00", "contrib_cash": "100.00", "contrib_property": "0.00",
+                   "net_income": "250.25", "other_increases": "10.00", "distributions_cash": "50.00",
+                   "distributions_property": "5.25", "other_decreases": "20.00"},
+            "k1_partners": [{"1": "100.00", "4a": "2.00", "4b": "3.00"}],
+        }
+        result = review_schedule_record(record)
+        self.assertEqual(result["schedule_l"]["balanced"], True)
+        self.assertEqual(result["m1"]["9"], "93.00")
+        self.assertEqual(result["m2"]["9"], "1285.00")
+        self.assertEqual(result["schedule_k"]["1"], "100.00")
+
+    def test_review_schedule_record_refuses_unknown_k1_box(self):
+        with self.assertRaises(DiagnosticError):
+            review_schedule_record({"k1_partners": [{"ZZ": "1.00"}]})
 
 
 class ScheduleM1_1065Tests(unittest.TestCase):

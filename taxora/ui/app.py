@@ -300,8 +300,9 @@ def _calculation_record(year, form, data):
             }
         if year == 2025 and form == "1065":
             from ..form1065_chain import compute as compute_form1065
+            from ..form1065_schedules import review_schedule_record
             result = compute_form1065(**data.get("inputs", {}))
-            return {
+            output = {
                 "tax_year": year, "jurisdiction": "US", "form": form,
                 "package_version": "2025.US.1065.0.1.0", "package_digest": None,
                 "input_digest": None,
@@ -312,6 +313,15 @@ def _calculation_record(year, form, data):
                                  "message": "Reviewed Form 1065 page-1 calculation only; partner allocations, schedules, and official package assembly are not available.",
                                  "fields": []}],
             }
+            reviews = data.get("reviews", {})
+            if "form1065_schedules" in reviews:
+                output["reviewed_schedules"] = review_schedule_record(reviews["form1065_schedules"])
+                output["diagnostics"].append({
+                    "code": "SCHEDULE_REVIEW_PARTIAL", "severity": "error",
+                    "message": "Reviewed Form 1065 schedules are attached to the worksheet; official schedule package assembly and filing are not available.",
+                    "fields": [],
+                })
+            return output
         if year == 2025 and form == "1120-S":
             from ..form1120s_chain import compute as compute_form1120s
             result = compute_form1120s(**data.get("inputs", {}))

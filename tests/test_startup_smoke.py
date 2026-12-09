@@ -177,6 +177,18 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(partnership["lines"]["23"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in partnership["diagnostics"]})
+        schedule_review = {
+            "schedule_l": {"assets": {"cash": "1000.00"},
+                           "liabilities": {"ap": "400.00"},
+                           "capital": {"capital": "600.00"}},
+            "k1_partners": [{"1": "100.00"}],
+        }
+        bridged_partnership = _calculation_record(2025, "1065", {
+            "inputs": {spec.name: "0.00" for spec in partnership_specs if spec.kind == "money"},
+            "reviews": {"form1065_schedules": schedule_review},
+        })
+        self.assertEqual(bridged_partnership["reviewed_schedules"]["schedule_k"]["1"], "100.00")
+        self.assertEqual(bridged_partnership["lines"]["23"], "0.00")
         trust_specs, _ = _input_specs_for_context("1041", 2025, ())
         trust_inputs = {spec.name: ("decedent_estate" if spec.name == "entity_type"
                                     else "no_distributions" if spec.name == "distribution_mode"

@@ -281,3 +281,56 @@ def schedule_k_from_k1(partners: list[dict]) -> dict[str, Decimal]:
     totals = aggregate_k1_amounts(partners)
     return {K1_TO_SCHEDULE_K[box]: amount for box, amount in totals.items()
             if box in K1_TO_SCHEDULE_K}
+
+
+def _json_lines(values):
+    return {key: f"{value:.2f}" for key, value in values.items()}
+
+
+def review_schedule_record(record: dict) -> dict:
+    """Validate and calculate a JSON-safe reviewed Form 1065 schedule record.
+
+    Each schedule is optional so a preparer can review them incrementally, but
+    an empty record is refused. Existing schedule validators remain the source
+    of truth for required fields, signs, and K-1 box support.
+    """
+    if not isinstance(record, dict) or not record:
+        _refused("Schedules", "Form 1065 schedule review must be a non-empty mapping.",
+                 "Provide at least one reviewed Schedule L, M-1, M-2, or K-1 section.")
+    result = {}
+    if "schedule_l" in record:
+        value = record["schedule_l"]
+        if not isinstance(value, dict):
+            _refused("Schedule L", "Schedule L review must be a mapping.",
+                     "Provide assets, liabilities, and capital mappings for Schedule L.")
+        assets = value.get("assets")
+        liabilities = value.get("liabilities")
+        capital = value.get("capital")
+        balanced, diagnostics = tie_schedule_l_1065(assets, liabilities, capital)
+        if diagnostics:
+            raise DiagnosticError(diagnostics[0])
+        result["schedule_l"] = {"balanced": balanced}
+    if "m1" in record:
+        value = record["m1"]
+        if not isinstance(value, dict):
+            _refused("Schedule M-1", "Schedule M-1 review must be a mapping.",
+                     "Provide the six reviewed Schedule M-1 inputs.")
+        result["m1"] = _json_lines(m1_1065(
+            value.get("net_income_per_books"), value.get("income_on_k_not_books"),
+            value.get("guaranteed_payments"), value.get("expenses_on_books_not_on_k"),
+            value.get("tax_exempt_interest"), value.get("deductions_on_k_not_books")))
+    if "m2" in record:
+        value = record["m2"]
+        if not isinstance(value, dict):
+            _refused("Schedule M-2", "Schedule M-2 review must be a mapping.",
+                     "Provide the eight reviewed Schedule M-2 inputs.")
+        result["m2"] = _json_lines(m2_1065(
+            value.get("beginning"), value.get("contrib_cash"), value.get("contrib_property"),
+            value.get("net_income"), value.get("other_increases"),
+            value.get("distributions_cash"), value.get("distributions_property"),
+            value.get("other_decreases")))
+    if "k1_partners" in record:
+        totals = aggregate_k1_amounts(record["k1_partners"])
+        result["k1_totals"] = _json_lines(totals)
+        result["schedule_k"] = _json_lines(schedule_k_from_k1(record["k1_partners"]))
+    return result

@@ -80,6 +80,14 @@ class ReturnSessionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.session.edit_review("hoa_income_classification", {"items": {1, 2}})
 
+    def test_schedule_review_is_included_in_save_ticket_without_replacing_inputs(self):
+        self.session.edit_review("form1065_schedules", {"k1_partners": [{"1": "10.00"}]})
+        ticket = self.session.begin_save()
+        self.assertIsNotNone(ticket)
+        self.assertEqual(ticket.data["reviews"]["form1065_schedules"]["k1_partners"][0]["1"],
+                         "10.00")
+        self.assertEqual(ticket.data["inputs"], self.initial["inputs"])
+
     def test_identical_value_does_not_create_false_manual_override(self):
         changed = self.session.edit_input("interest_income", "1000.00")
         self.assertFalse(changed)
