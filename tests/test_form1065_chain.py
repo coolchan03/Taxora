@@ -6,7 +6,7 @@ Printed 2025 Form 1065 page 1 (references/federal/irs/2025/f1065--2025.pdf):
 import unittest
 from decimal import Decimal
 
-from taxora.form1065_chain import compute
+from taxora.form1065_chain import compute, review_record
 from taxora.diagnostics import DiagnosticError
 
 
@@ -23,6 +23,14 @@ BASE = dict(
 
 
 class Form1065ChainTests(unittest.TestCase):
+    def test_review_record(self):
+        result = review_record(dict(BASE, k2_k3_required=False))
+        self.assertEqual(result["23"], Decimal("208000.00"))
+
+    def test_review_record_rejects_unbounded_shape(self):
+        with self.assertRaises(DiagnosticError):
+            review_record(BASE)
+
     def test_lines_1c_2_3(self):
         r = compute(**BASE)
         self.assertEqual(r["1c"], Decimal("495000.00"))

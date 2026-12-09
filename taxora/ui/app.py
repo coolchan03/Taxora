@@ -614,8 +614,18 @@ def _calculation_record(year, form, data):
                                  "fields": []}],
             }
         if year == 2025 and form == "1065":
-            from ..form1065_chain import compute as compute_form1065
+            from ..form1065_chain import compute as compute_form1065, review_record as review_form1065
             from ..form1065_schedules import review_schedule_record
+            reviews = data.get("reviews", {})
+            reviewed_1065 = reviews.get("form1065")
+            if reviewed_1065 is not None:
+                result = review_form1065(reviewed_1065)
+                return {"tax_year":year,"jurisdiction":"US","form":form,
+                        "package_version":"2025.US.1065.0.1.0","package_digest":None,
+                        "input_digest":None,"lines":{key:f"{value:.2f}" for key,value in result.items()},
+                        "trace":{},"source_catalog":{},"can_file":False,"required_attachments":[],
+                        "diagnostics":[{"code":"CALCULATION_PARTIAL","severity":"error",
+                        "message":"Reviewed Form 1065 page-1 arithmetic only; partner allocations, schedules, and official package assembly are not available.","fields":[]}]}
             result = compute_form1065(**data.get("inputs", {}))
             output = {
                 "tax_year": year, "jurisdiction": "US", "form": form,
@@ -628,7 +638,6 @@ def _calculation_record(year, form, data):
                                  "message": "Reviewed Form 1065 page-1 calculation only; partner allocations, schedules, and official package assembly are not available.",
                                  "fields": []}],
             }
-            reviews = data.get("reviews", {})
             if "form1065_schedules" in reviews:
                 output["reviewed_schedules"] = review_schedule_record(reviews["form1065_schedules"])
                 output["diagnostics"].append({

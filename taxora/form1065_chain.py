@@ -121,3 +121,12 @@ def compute(*, k2_k3_required=False, **amounts) -> dict:
             "15": v["interest"], "16c": l16c, "17": v["depletion"], "18": v["retirement"],
             "19": v["employee_benefits"], "20": v["energy_efficient_20"],
             "21": v["other_deductions"], "22": l22, "23": l23}
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 1065 page-one record."""
+    required = set(REQUIRED_INPUTS) | {"k2_k3_required"}
+    if not isinstance(record, dict) or set(record) != required:
+        raise Form1065DiagnosticError(make("blocker", "Form 1065", "review record",
+            "Form 1065 review requires every bounded page-one line and the K-2/K-3 control.",
+            "Provide reviewed amounts for lines 1a-23 and explicitly state whether K-2/K-3 is required."))
+    return compute(**record)
