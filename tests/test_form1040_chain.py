@@ -1,11 +1,17 @@
 """Form 1040 (2025) line arithmetic from 1z through 37, given line inputs. Synthetic values only."""
 import unittest
 
-from taxora.form1040_chain import chain, ChainError
+from taxora.form1040_chain import chain, review_record, ChainError
 from taxora.diagnostics import DiagnosticError
 
 
 class ChainTests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"lines":self.base(),"schedule2":None})
+        self.assertEqual(result["9"],"103500.00")
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(ChainError):
+            review_record({"lines":self.base(),"schedule2":None,"extra":{}})
     def base(self, **over):
         v = {"1z": "100000.00", "2b": "1000.00", "3b": "500.00", "4b": "0", "5b": "0",
              "6b": "0", "7a": "2000.00", "8": "0", "10": "3000.00", "12e": "15750.00",

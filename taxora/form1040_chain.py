@@ -75,3 +75,14 @@ def chain(lines, schedule2=None):
                 "21": line21, "22": line22, "24": line24, "32": line32, "33": line33,
                 "34": line34, "37": line37}
     return {k: amount(x) for k, x in computed.items()}
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 1040 chain record."""
+    if not isinstance(record, dict) or set(record) != {"lines", "schedule2"}:
+        _refused("review record", "Form 1040 chain requires lines and schedule2 fields.",
+                 "Provide the reviewed Form 1040 line inputs and Schedule 2 result.")
+    lines, schedule2 = record["lines"], record["schedule2"]
+    if not isinstance(lines, dict) or (schedule2 is not None and not isinstance(schedule2, dict)):
+        _refused("review record", "Form 1040 chain review record has invalid field types.",
+                 "Provide a line-input object and an optional Schedule 2 result object.")
+    return chain(lines, schedule2=schedule2)

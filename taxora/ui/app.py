@@ -353,6 +353,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "OPTIONAL_SALES_TAX_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed optional sales-tax worksheet results are recorded; Schedule A/Form 1040 deduction posting, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_chain = data.get("reviews", {}).get("form1040_chain")
+            if reviewed_chain is not None:
+                from ..form1040_chain import review_record
+                output["reviewed_form1040_chain"] = review_record(reviewed_chain)
+                output["diagnostics"].append({"code": "FORM1040_CHAIN_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 1040 line arithmetic is recorded; official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),
