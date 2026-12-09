@@ -96,6 +96,9 @@ def package_1120h(tax_year):
 
 def calculate(tax_year, form, inputs, *, jurisdiction="US", input_sources=None):
     validate_year(tax_year)
+    if jurisdiction == "US" and form == "regular-income-tax" and tax_year == 2026:
+        from .tax_rates_2026 import calculate_result
+        return calculate_result(inputs, input_sources=input_sources)
     if jurisdiction != "US" or form != "1120-H" or tax_year not in _SOURCE_META:
         return CalculationResult(tax_year, jurisdiction, form, None, None, None,
             diagnostics=[Diagnostic("UNSUPPORTED_RETURN", "error",

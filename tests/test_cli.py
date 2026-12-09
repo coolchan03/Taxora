@@ -6,6 +6,22 @@ from unittest.mock import Mock
 from taxora.__main__ import main, _json_file
 
 class CommandLineTests(unittest.TestCase):
+    def test_standard_calculate_action_routes_2026_regular_tax(self):
+        payload = {"tax_year": 2026, "form": "regular-income-tax",
+                   "inputs": {"taxable_income_cents": 2530000, "filing_status": "mfj"},
+                   "input_sources": {"taxable_income_cents": "reviewed-1040/line15"}}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open",
+                   return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--calculate", "synthetic-2026-regular-tax.json"])
+        self.assertEqual(code, 2)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["lines"]["line16"], "2543.00")
+        self.assertEqual(result["trace"]["line16"]["method"], "irs_tax_table")
+        self.assertFalse(result["can_file"])
+
     def test_form8863_action_prints_reviewed_education_credit(self):
         from test_form8863 import fixture
         from taxora.form8863 import digest

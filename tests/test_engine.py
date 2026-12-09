@@ -22,6 +22,18 @@ class MoneyTests(unittest.TestCase):
         self.assertEqual(str(money("-0.00")), "0.00")
 
 class HomeownersTests(unittest.TestCase):
+    def test_2026_regular_tax_is_available_through_standard_engine_route(self):
+        result = calculate(2026, "regular-income-tax",
+                           {"taxable_income_cents": 2_530_000, "filing_status": "mfj"},
+                           input_sources={"taxable_income_cents": "1040-review/line15"})
+        self.assertEqual(result.lines["line16"], "2543.00")
+        self.assertEqual(result.trace["line16"]["method"], "irs_tax_table")
+        self.assertEqual(result.trace["line16"]["input_sources"]["taxable_income_cents"],
+                         "1040-review/line15")
+        self.assertEqual(result.package_version, "2026.US.1040.regular-income-tax.0.2.0")
+        self.assertFalse(result.can_file)
+        self.assertIn("FILING_UNAVAILABLE", [item.code for item in result.diagnostics])
+
     def test_official_line_arithmetic_and_source_trace(self):
         result = calculate(2024, "1120-H", complete_inputs(interest="1000.10", other_deductions="90.25"))
         self.assertEqual(result.lines["line8"], "1000.10")

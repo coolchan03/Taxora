@@ -10,7 +10,9 @@ from .individual_payroll import WorkpaperError, cents, rate
 from .tax_table_2026 import TABLE, TABLE_SHA256, HTML_SHA256, SOURCE
 import hashlib
 import json
+from collections.abc import Mapping
 
+from .model import CalculationResult, Diagnostic, fingerprint
 TAX_YEAR = 2026
 VERSION = "2026.US.1040.regular-income-tax.0.2.0"
 SOURCES = {
@@ -104,6 +106,67 @@ def regular_tax_details(taxable_income, filing_status):
 def regular_tax(taxable_income, filing_status):
     """Return 2026 ordinary regular tax in cents."""
     return regular_tax_details(taxable_income, filing_status)["tax_cents"]
+
+
+def calculate_result(inputs, *, input_sources=None):
+    """Build a standard Taxora calculation result for the bounded 2026 tax slice."""
+    if not isinstance(inputs, Mapping) or set(inputs) != {"taxable_income_cents", "filing_status"}:
+        raise WorkpaperError("2026 regular-tax input must contain taxable_income_cents and filing_status only.")
+    if input_sources is not None and not isinstance(input_sources, Mapping):
+        raise WorkpaperError("2026 regular-tax source references must be an object.")
+    refs = dict(input_sources or {})
+    if any(type(key) is not str or type(value) is not str or not value.strip()
+           for key, value in refs.items()) or refs.keys() - inputs.keys():
+        raise WorkpaperError("2026 regular-tax source references must name supplied inputs and nonempty source IDs.")
+    evidence = regular_tax_details(inputs["taxable_income_cents"], inputs["filing_status"])
+    normalized = {
+        "taxable_income_cents": inputs["taxable_income_cents"],
+        "filing_status": inputs["filing_status"],
+    }
+    source_id = ("irs-2026-tax-table" if evidence["method"] == "irs_tax_table"
+                 else "irs-2026-tax-computation-worksheet")
+    source_catalog = {
+        source_id: {
+            "id": source_id,
+            "title": "IRS Publication 1040 (2026), Tax Table and line 16 computation worksheet",
+            "url": SOURCE,
+            "tax_year": TAX_YEAR,
+            "locator": "Tax Table through $100,000; line 16 Tax Computation Worksheet at $100,000 and above",
+            "sha256": HTML_SHA256,
+        }
+    }
+    package_spec = {
+        "tax_year": TAX_YEAR, "jurisdiction": "US", "form": "regular-income-tax",
+        "version": VERSION, "worksheet": WORKSHEET,
+        "table_sha256": TABLE_SHA256,
+    }
+    result = CalculationResult(
+        TAX_YEAR, "US", "regular-income-tax", VERSION, fingerprint(package_spec),
+        fingerprint({"values": normalized, "source_references": refs}),
+        lines={
+            "line15": f"{inputs['taxable_income_cents'] // 100}.{inputs['taxable_income_cents'] % 100:02d}",
+            "line16": f"{evidence['tax_cents'] // 100}.{evidence['tax_cents'] % 100:02d}",
+        },
+    )
+    result.source_catalog = source_catalog
+    result.trace["line16"] = {
+        "rule": "line16", "label": "2026 ordinary regular income tax",
+        "operation": evidence["method"], "dependencies": ["line15"],
+        "inputs": ["filing_status", "taxable_income_cents"],
+        "sources": [source_id],
+        "input_sources": {
+            name: refs.get(name, "manual:" + name)
+            for name in ("filing_status", "taxable_income_cents")
+        },
+        **evidence,
+    }
+    result.diagnostics.extend((
+        Diagnostic("COVERAGE_PARTIAL", "error",
+                   "This package computes ordinary regular tax only; it is not a complete Form 1040."),
+        Diagnostic("FILING_UNAVAILABLE", "error",
+                   "Electronic filing is not implemented or authorized in this foundation."),
+    ))
+    return result
 
 
 def tax_from_dollars(taxable_income, filing_status):

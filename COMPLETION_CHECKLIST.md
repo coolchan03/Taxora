@@ -11,7 +11,7 @@ Updated by the loop after each verified change.
 - 1.4 DONE  Single authoritative engine decision recorded in ARCHITECTURE.md (root file, cites docs/architecture.md and docs/upstream-evaluation.md)
 - 1.5 DONE  Dependency graph with cycle and missing-input checks (taxora/engine.py _ordered_rules and MISSING_INPUT; tests/test_engine.py 19 tests OK)
 - 1.6 TODO  Historical rule years 2010-2024 each verified against its own official form and instructions
-- 1.7 PARTIAL  2026 federal ordinary regular tax uses a SHA-256-pinned IRS Tax Table below $100,000 and the published computation worksheet from $100,000 upward, exposed through `--tax-rates-2026` with method/source evidence. Qualified-dividend/capital-gain tax, special methods, credits and full Form 1040 composition remain unsupported (taxora/tax_table_2026.py, taxora/tax_rates_2026.py; tests/test_tax_rates_2026.py).
+- 1.7 PARTIAL  2026 federal ordinary regular tax uses a SHA-256-pinned IRS Tax Table below $100,000 and the published computation worksheet from $100,000 upward, exposed through both `--calculate` (`form=regular-income-tax`) and `--tax-rates-2026`, with method/source evidence, result envelope, digest and line trace. Qualified-dividend/capital-gain tax, special methods, credits and full Form 1040 composition remain unsupported (taxora/tax_table_2026.py, taxora/tax_rates_2026.py; tests/test_tax_rates_2026.py, tests/test_engine.py).
 
 ## 2. Diagnostics and error guidance (every return)
 - 2.1 PARTIAL  Blocking diagnostics for critical issues
