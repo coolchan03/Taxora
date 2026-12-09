@@ -47,3 +47,13 @@ def farm_rental_4835(*, income, expenses) -> dict:
     line32 = line7 - line31
     f = lambda d: f"{d:.2f}"
     return {"line7": f(line7), "line31": f(line31), "line32": f(line32)}
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 4835 record."""
+    if not isinstance(record, dict) or set(record) != {"income", "expenses"}:
+        _refused("review record", "Form 4835 review requires income and expenses fields.",
+                 "Provide exactly the reviewed Form 4835 income and expense lines.")
+    if not isinstance(record["income"], dict) or not isinstance(record["expenses"], dict):
+        _refused("review record", "Form 4835 review fields must be objects.",
+                 "Provide reviewed income and expense line mappings.")
+    return farm_rental_4835(income=record["income"], expenses=record["expenses"])

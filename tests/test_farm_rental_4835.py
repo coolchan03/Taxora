@@ -1,8 +1,14 @@
 import unittest
-from taxora.farm_rental_4835 import farm_rental_4835, FarmRentalError
+from taxora.farm_rental_4835 import farm_rental_4835, review_record, FarmRentalError
 from taxora.diagnostics import DiagnosticError
 
 class FarmRental4835Tests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"income":{"1":"100.00"},"expenses":{"8":"25.00"}})
+        self.assertEqual(result["line32"],"75.00")
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(FarmRentalError):
+            review_record({"income":{},"expenses":{},"extra":{}})
     def test_gross_income_minus_expenses_is_line_32(self):
         r=farm_rental_4835(income={"6":"1000.00","1":"2000.00"},expenses={"14":"500.00","23":"200.00"})
         self.assertEqual(r["line7"],"3000.00"); self.assertEqual(r["line31"],"700.00")

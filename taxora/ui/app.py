@@ -367,6 +367,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "CAPITAL_LOSS_CARRYOVER_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Schedule D capital-loss carryover results are recorded; Form 1040 posting, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_4835 = data.get("reviews", {}).get("form4835")
+            if reviewed_4835 is not None:
+                from ..farm_rental_4835 import review_record
+                output["reviewed_form4835"] = review_record(reviewed_4835)
+                output["diagnostics"].append({"code": "FORM4835_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 4835 results are recorded; Schedule E/Form 1040 wiring, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),
