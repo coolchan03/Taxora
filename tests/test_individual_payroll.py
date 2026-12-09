@@ -24,6 +24,15 @@ def se(r,p="p1"):return r["persons"][p]["schedule_se"]["line_candidates"]
 def med(r):return r["form8959"]["line_candidates"]
 def ret(r,k):return r["return_line_candidates"][k]
 class EmploymentTaxTests(unittest.TestCase):
+    def test_result_carries_pinned_source_hashes(self):
+        result=calc(req())
+        self.assertEqual(result["source_hashes"],{
+            "SE":"05bc2b3e1dfca65d8c6fc6d652af4fa3736e953c6575d6e9f82590484677d347",
+            "SE-instructions":"ea9e3120706f9d5e21ce1c6cbec256b5e2e2bf02c44759773d9236462cf4d800",
+            "8959":"13e64004948331d2b708c80b1b664bf69675028edd0b84f2de6e3ca9afaa996d",
+            "8959-instructions":"1d223be73b4bac959a00e9b55784297bafa73a986567987c083671abf687b68f",
+            "excess-SS":"482e9c487c608f1bbeaceef35bc3c0933e8b35443cfff447e4279d590468364a"})
+
     def test_review_record(self):
         q=req(aa=[a("c","p1","100000")])
         result=review_record({"request":q,"source_digest":digest(q)})

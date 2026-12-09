@@ -2,16 +2,19 @@
 import hashlib,json,re
 from collections import defaultdict
 from taxora.diagnostics import DiagnosticError, make
+from .source_registry import get_source
 
 VERSION="2025.US.1040.employment-tax.1"
 SS_BASE=17610000
 SS_MAX=1091820
 LIMIT={"single":20000000,"mfj":25000000,"mfs":12500000,"hoh":20000000,"qss":20000000}
-SOURCES={"SE":"https://www.irs.gov/pub/irs-prior/f1040sse--2025.pdf",
- "SE-instructions":"https://www.irs.gov/pub/irs-prior/i1040sse--2025.pdf",
- "8959":"https://www.irs.gov/pub/irs-prior/f8959--2025.pdf",
- "8959-instructions":"https://www.irs.gov/pub/irs-prior/i8959--2025.pdf",
- "excess-SS":"https://www.irs.gov/instructions/i1040gi"}
+SOURCE_RECORDS={"SE":get_source("f1040sse",2025),
+ "SE-instructions":get_source("i1040sse",2025),
+ "8959":get_source("f8959",2025),
+ "8959-instructions":get_source("i8959",2025),
+ "excess-SS":get_source("i1040gi",2025)}
+SOURCES={key:source.url for key,source in SOURCE_RECORDS.items()}
+SOURCE_HASHES={key:source.sha256 for key,source in SOURCE_RECORDS.items()}
 ROOT=("schema","tax_year","client_id","revision_id","filing_status","scope_reviewed","people","w2s","activities","controls")
 W2=("document_id","owner_id","employer_id","box3","box4","box5","box6","box7","reviewed")
 ACT=("document_id","owner_id","activity_id","source","net_se_income","reviewed")
@@ -196,7 +199,8 @@ def calculate(request,expected_digest):
     m,required,skip=form8959(status,combined_med,combined_se,combined_mw)
     return {"schema":"taxora/employment-tax-workpaper/1","tax_year":2025,"version":VERSION,
         "client_id":request["client_id"],"revision_id":request["revision_id"],"input_digest":expected_digest,
-        "sources":dict(SOURCES),"persons":persons,"form8959":{"line_candidates":lines(m),"required_candidate":required,"skip_lines":skip},
+        "sources":dict(SOURCES),"source_hashes":dict(SOURCE_HASHES),"persons":persons,
+        "form8959":{"line_candidates":lines(m),"required_candidate":required,"skip_lines":skip},
         "return_line_candidates":{"schedule1.15":usd(deduction),"schedule2.4":usd(se_tax),"schedule2.11":usd(m[18]),
             "1040.25c.additional_medicare_component":usd(m[24]),"schedule3.11":usd(credit_total)},
         "employer_correction_not_return_credit":usd(correction_total),"diagnostics":issues,
