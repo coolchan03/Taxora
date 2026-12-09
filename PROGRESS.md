@@ -660,4 +660,5 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Supports reviewed itemized deductions or the limited India treaty standard-deduction path, reviewed QBI and Schedule 1-A amounts, and estate/trust exemption inputs; refuses unsupported individual exemptions and unconfirmed standard-deduction eligibility.
 - Exposed through `--form1040nr` mode `taxable_income`; the existing income-only CLI mode remains supported. Results include official 2025 form and instructions source links and are explicitly non-fileable.
 - Line 16 tax, credits, Schedule NEC, payments/withholding, deduction workpaper calculations, desktop entry, and official print/package assembly remain TODO.
-- Focused Form 1040-NR chain and CLI checks: 90 passed, 9 subtests. Full main suite: 2,807 passed, 5 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.
+- Added the reviewed individual line 16 tax path using the pinned 2025 IRS tax table and qualified-dividend worksheet for Single, MFS, and QSS. Estates/trusts and cases needing specialized child, parent-election, investment-interest, Schedule D, or income-averaging worksheets are explicitly refused.
+- Focused Form 1040-NR chain and CLI checks: 95 passed, 9 subtests. Full main suite: 2,810 passed, 7 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.

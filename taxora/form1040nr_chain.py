@@ -116,7 +116,7 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
     return result
 
 
-def compute_return(income_inputs, deductions) -> dict:
+def compute_return(income_inputs, deductions, *, tax=None) -> dict:
     """Compose the reviewed income chain with Form 1040-NR lines 12-15.
 
     Itemized deductions, QBI, estate/trust exemptions, and Schedule 1-A are
@@ -179,7 +179,7 @@ def compute_return(income_inputs, deductions) -> dict:
     line14 = sum((amounts[key] for key in ("12", "13a", "13b", "13c")), ZERO)
     line15 = max(ZERO, income["11b"] - line14)
     lines = {"11b": income["11b"], **amounts, "14": line14, "15": line15}
-    return {"tax_year": 2025, "lines": lines, "income_lines": income,
+    result = {"tax_year": 2025, "lines": lines, "income_lines": income,
             "line12_kind": kind,
             "source_evidence": {
                 "form_url": "https://www.irs.gov/pub/irs-prior/f1040nr--2025.pdf",
@@ -187,6 +187,41 @@ def compute_return(income_inputs, deductions) -> dict:
                 "form_sha256": "aa1c0523595ad630e097e41d42a35cbc7fa04685633a842d9ff4a7aa7b478c7a",
             },
             "return_complete": False}
+    if tax is not None:
+        if not isinstance(tax, dict) or set(tax) != {
+            "filing_status", "filing_status_reviewed", "qualified_dividends",
+            "unsupported_tax_forms_absent_reviewed",
+        }:
+            _refused("16", "Form 1040-NR line 16 tax requires a complete reviewed tax-method input.",
+                     "Provide reviewed filing status, effectively connected qualified dividends, and confirmation that unsupported tax forms do not apply.")
+        status = tax["filing_status"]
+        if status not in ("single", "mfs", "qss"):
+            _refused("16", "Form 1040-NR tax status must be Single, Married filing separately, or Qualifying surviving spouse.",
+                     "Enter the reviewed Form 1040-NR filing status; other statuses require a separate return path.")
+        if tax["filing_status_reviewed"] is not True or tax["unsupported_tax_forms_absent_reviewed"] is not True:
+            _refused("16", "Filing status and tax-form applicability must be reviewed before calculating line 16.",
+                     "Confirm individual filing status and that Form 8615, Form 8814, Form 4972, Form 4952 adjustments, Schedule D special-rate worksheet, and Schedule J do not apply.")
+        if entity_type != "individual":
+            _refused("16", "Estate and trust tax requires the Form 1040-NR Tax Rate Schedule W, which is not supported in this path.",
+                     "Use the reviewed Form 1040-NR estate or trust tax-rate workpaper before calculating line 16.")
+        if income["7a_eci"] != ZERO:
+            _refused("16", "Capital gains or losses require the reviewed Schedule D tax worksheet, which is not supported in this path.",
+                     "Complete and review the Form 1040-NR Schedule D tax worksheet before calculating line 16.")
+        qdiv = _req("line 3a qualified dividends", tax["qualified_dividends"])
+        if qdiv < ZERO or qdiv > income["3b_eci"]:
+            _refused("3a", "Effectively connected qualified dividends must be nonnegative and no greater than line 3b effectively connected ordinary dividends.",
+                     "Enter the reviewed qualified-dividend amount included in effectively connected ordinary dividends.")
+        from .individual_regular_tax import preferential_tax
+        from .tax_table_2025 import HTML_SHA256, TABLE_SHA256, SOURCE as TAX_TABLE_SOURCE
+        tax_cents, tax_trace = preferential_tax(
+            int(line15 * 100), int(qdiv * 100), 0, status)
+        lines["3a"] = qdiv
+        lines["16"] = Decimal(tax_cents).scaleb(-2).quantize(Decimal("0.01"))
+        result["tax_trace"] = tax_trace
+        result["source_evidence"]["tax_table_url"] = TAX_TABLE_SOURCE
+        result["source_evidence"]["tax_table_sha256"] = TABLE_SHA256
+        result["source_evidence"]["tax_table_source_html_sha256"] = HTML_SHA256
+    return result
 
 def review_record(record):
     """Validate and calculate a reviewed Form 1040-NR income record."""

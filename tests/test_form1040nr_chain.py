@@ -160,6 +160,46 @@ class Form1040NRTaxableIncomeTests(unittest.TestCase):
             compute_return(BASE, self.deductions(line13b="600.00"))
         self.assertEqual(raised.exception.diagnostic.line, "13b")
 
+    @staticmethod
+    def tax_inputs(**changes):
+        data = {"filing_status": "single", "filing_status_reviewed": True,
+                "qualified_dividends": "0.00", "unsupported_tax_forms_absent_reviewed": True}
+        data.update(changes)
+        return data
+
+    def test_calculates_line16_with_pinned_2025_tax_table(self):
+        result = compute_return(BASE, self.deductions(), tax=self.tax_inputs())
+        from taxora.individual_regular_tax import ordinary_tax
+        expected, _ = ordinary_tax(4300000, "single")
+        self.assertEqual(result["lines"]["16"], Decimal(expected) / 100)
+        self.assertEqual(result["tax_trace"]["method"], "irs_tax_table")
+
+    def test_calculates_qualified_dividend_tax_using_reviewed_eci_amount(self):
+        income = dict(BASE, ordinary_dividends="2000.00",
+                      eci_split=dict(BASE["eci_split"], ordinary_dividends="2000.00"))
+        result = compute_return(income, self.deductions(),
+                                tax=self.tax_inputs(qualified_dividends="1000.00"))
+        self.assertEqual(result["lines"]["3a"], Decimal("1000.00"))
+        self.assertEqual(result["tax_trace"]["method"], "qualified_dividends_capital_gain_tax_worksheet")
+
+    def test_refuses_line16_when_unconnected_capital_gain_worksheet_is_needed(self):
+        income = dict(BASE, capital_gain="1000.00",
+                      eci_split=dict(BASE["eci_split"], capital_gain="1000.00"))
+        with self.assertRaises(DiagnosticError) as raised:
+            compute_return(income, self.deductions(), tax=self.tax_inputs())
+        self.assertEqual(raised.exception.diagnostic.line, "16")
+
+    def test_refuses_unreviewed_filing_status_or_special_tax_scope(self):
+        with self.assertRaises(DiagnosticError) as raised:
+            compute_return(BASE, self.deductions(),
+                           tax=self.tax_inputs(filing_status_reviewed=False))
+        self.assertEqual(raised.exception.diagnostic.line, "16")
+
+    def test_estate_or_trust_uses_separate_tax_rate_schedule(self):
+        with self.assertRaises(DiagnosticError) as raised:
+            compute_return(BASE, self.deductions(entity_type="trust"), tax=self.tax_inputs())
+        self.assertEqual(raised.exception.diagnostic.line, "16")
+
 
 if __name__ == "__main__":
     unittest.main()

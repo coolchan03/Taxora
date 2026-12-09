@@ -33,7 +33,7 @@ def main(argv=None):
         help="Calculate {tax_year,form,jurisdiction,inputs,input_sources}; print evidence as JSON.")
     actions.add_argument("--coverage", action="store_true", help="Inspect exact registered calculation coverage.")
     actions.add_argument("--form1040nr", type=Path, metavar="INPUT_JSON",
-        help="Calculate the reviewed 2025 Form 1040-NR income chain.")
+        help="Calculate the reviewed 2025 Form 1040-NR income, taxable-income, or supported tax chain.")
     actions.add_argument("--form1040nr-print", type=Path, metavar="INPUT_JSON",
         help="Render a reviewed draft Form 1040-NR income line summary.")
     actions.add_argument("--form1120s", type=Path, metavar="INPUT_JSON",
@@ -346,8 +346,12 @@ def main(argv=None):
                 if set(data) != {"income", "deductions"}:
                     raise ValueError("Form 1040-NR taxable-income mode requires reviewed income and deductions objects.")
                 result = compute_return(data["income"], data["deductions"])
+            elif mode == "return":
+                if set(data) != {"income", "deductions", "tax"}:
+                    raise ValueError("Form 1040-NR return mode requires reviewed income, deductions, and tax objects.")
+                result = compute_return(data["income"], data["deductions"], tax=data["tax"])
             else:
-                raise ValueError("Form 1040-NR mode must be income or taxable_income.")
+                raise ValueError("Form 1040-NR mode must be income, taxable_income, or return.")
             print(json.dumps(result, indent=2, default=str))
             return 0
         if args.form1040nr_print is not None:
