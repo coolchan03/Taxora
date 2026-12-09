@@ -64,3 +64,13 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
     line11 = max(Decimal("0"), tmt - money(regular_tax))
     f = lambda d: f"{d:.2f}"
     return {"line4": f(line4), "line5": f(line5), "line6": f(line6), "line9": f(tmt), "line11": f(line11)}
+
+
+def review_record(record):
+    """Validate a reviewed Form 6251 record for desktop integration."""
+    required = {"filing_status", "agi", "line14", "sch1a37", "salt_addback", "refund", "nol",
+                "regular_tax", "other_adjustments", "net_capital_gain", "qualified_dividends"}
+    if not isinstance(record, dict) or set(record) != required:
+        _refused("record", "Form 6251 review fields are incomplete or unsupported.",
+                 "Provide the complete reviewed Form 6251 input set.")
+    return amt_2025(**record)

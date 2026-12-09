@@ -1,5 +1,5 @@
 import unittest
-from taxora.amt_6251 import amt_2025, AmtError
+from taxora.amt_6251 import amt_2025, review_record, AmtError
 from taxora.diagnostics import DiagnosticError
 
 def run(**kw):
@@ -9,6 +9,16 @@ def run(**kw):
     d.update(kw);return amt_2025(**d)
 
 class Amt2025Tests(unittest.TestCase):
+    def test_review_record_returns_reviewed_lines(self):
+        self.assertEqual(review_record(dict(filing_status="single", agi="300000.00", line14="20000.00",
+                                            sch1a37="0.00", salt_addback="0.00", refund="0.00", nol="0.00",
+                                            regular_tax="40000.00", other_adjustments={}, net_capital_gain="0.00",
+                                            qualified_dividends="0.00"))["line11"], "9894.00")
+
+    def test_review_record_requires_complete_input_set(self):
+        with self.assertRaises(AmtError):
+            review_record({"filing_status": "single"})
+
     def test_single_26_percent_bracket(self):
         r=run()
         self.assertEqual(r["line4"],"280000.00"); self.assertEqual(r["line5"],"88100.00")
