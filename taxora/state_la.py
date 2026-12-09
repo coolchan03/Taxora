@@ -12,6 +12,7 @@ Anything outside these pinned rules is refused with a diagnostic. No other year,
 status, election or rate is inferred. Money is integer dollars; rounding is half-up.
 """
 from decimal import Decimal, ROUND_HALF_UP
+from .diagnostics import DiagnosticError, make
 
 YEAR = 2025
 IT540_SOURCES = (
@@ -27,17 +28,26 @@ CORPORATE_RATE = Decimal("0.055")
 STANDARD_DEDUCTION = {1: 12500, 3: 12500, 2: 25000, 4: 25000, 5: 25000}
 
 
-class LaUnsupported(ValueError):
-    """No pinned rule exists for the requested year or scope."""
+class LaUnsupported(DiagnosticError):
+    """No pinned Louisiana rule exists for this year or computation scope."""
+
+    def __init__(self, message, *, form="Louisiana return", line="tax year"):
+        super().__init__(make("blocker", form, line, message,
+            "Use a tax year and Louisiana form supported by a verified rule package."))
 
 
-class LaInvalidInput(ValueError):
-    """An input is missing, malformed or outside the printed form's domain."""
+class LaInvalidInput(DiagnosticError):
+    """Backward-compatible structured refusal for invalid Louisiana inputs."""
+
+    def __init__(self, message, *, form="Louisiana return", line="input", fix=None):
+        super().__init__(make("blocker", form, line, message,
+            fix or "Correct the reviewed Louisiana return input and recalculate."))
 
 
 def _int(name, value):
     if type(value) is not int:
-        raise LaInvalidInput(f"{name} must be an integer dollar amount.")
+        raise LaInvalidInput(f"{name} must be an integer dollar amount.", line=name,
+            fix=f"Enter a whole-dollar amount for {name}.")
     return value
 
 
@@ -47,7 +57,8 @@ def _round_dollar(amount):
 
 def la_status(kind, year):
     if kind not in ("individual", "corporate"):
-        raise LaInvalidInput("Louisiana kind must be 'individual' or 'corporate'.")
+        raise LaInvalidInput("Louisiana kind must be 'individual' or 'corporate'.",
+            line="return type", fix="Choose the Louisiana individual or corporate return.")
     if year != YEAR:
         return {
             "kind": kind, "year": year, "status": "unsupported",
@@ -61,13 +72,17 @@ def la_status(kind, year):
 
 def individual_income_tax(year, filing_status, line7, line9d=0):
     if year != YEAR:
-        raise LaUnsupported(f"No pinned Louisiana individual rule for tax year {year}; only 2025 is verified.")
+        raise LaUnsupported(f"No pinned Louisiana individual rule for tax year {year}; only 2025 is verified.",
+            form="Louisiana IT-540", line="tax year")
     if filing_status not in STANDARD_DEDUCTION:
-        raise LaInvalidInput("Louisiana filing status must be 1 through 5 as printed on IT-540.")
+        raise LaInvalidInput("Louisiana filing status must be 1 through 5 as printed on IT-540.",
+            form="Louisiana IT-540", line="filing status",
+            fix="Select filing status 1, 2, 3, 4, or 5 from the IT-540 instructions.")
     line7 = _int("Line 7 (Louisiana income)", line7)
     line9d = _int("Line 9D (excess federal itemized deductions)", line9d)
     if line9d < 0:
-        raise LaInvalidInput("Line 9D cannot be negative.")
+        raise LaInvalidInput("Line 9D cannot be negative.", form="Louisiana IT-540", line="9D",
+            fix="Enter zero or a nonnegative excess federal itemized deduction on line 9D.")
     line8 = STANDARD_DEDUCTION[filing_status]
     line10 = max(0, line7 - line8 - line9d)
     line11 = _round_dollar(Decimal(line10) * INDIVIDUAL_RATE)
@@ -82,7 +97,8 @@ def individual_income_tax(year, filing_status, line7, line9d=0):
 def corporate_income_tax(period_start_year, taxable_income):
     if period_start_year != YEAR:
         raise LaUnsupported(
-            f"No pinned Louisiana corporate rule for periods beginning {period_start_year}; only 2025 is verified.")
+            f"No pinned Louisiana corporate rule for periods beginning {period_start_year}; only 2025 is verified.",
+            form="Louisiana CIT-620", line="tax period")
     taxable_income = _int("Schedule H Line 1 (net taxable income)", taxable_income)
     negative = taxable_income < 0
     base = max(0, taxable_income)

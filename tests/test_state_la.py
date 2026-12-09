@@ -1,4 +1,5 @@
 import unittest
+from taxora.diagnostics import DiagnosticError
 from taxora.state_la import (
     la_status, individual_income_tax, corporate_income_tax, LaUnsupported, LaInvalidInput,
 )
@@ -59,13 +60,19 @@ class LaIndividualTests(unittest.TestCase):
             individual_income_tax(2025, 1, True)
 
     def test_negative_excess_itemized_refused(self):
-        with self.assertRaises(LaInvalidInput):
+        with self.assertRaises(LaInvalidInput) as ctx:
             individual_income_tax(2025, 1, 50000, line9d=-1)
+        self.assertEqual(ctx.exception.diagnostic.line, "9D")
+        self.assertEqual(ctx.exception.diagnostic.form, "Louisiana IT-540")
 
     def test_other_year_refused_with_diagnostic(self):
         with self.assertRaises(LaUnsupported) as ctx:
             individual_income_tax(2026, 1, 50000)
         self.assertIn("2026", str(ctx.exception))
+        self.assertIsInstance(ctx.exception, DiagnosticError)
+        self.assertEqual(ctx.exception.diagnostic.form, "Louisiana IT-540")
+        self.assertEqual(ctx.exception.diagnostic.line, "tax year")
+        self.assertTrue(ctx.exception.diagnostic.fix)
 
     def test_result_carries_source_lines(self):
         r = individual_income_tax(2025, 1, 50000)
