@@ -371,7 +371,7 @@ def _calculation_record(year, form, data):
                 from ..individual_settlement import review_record
                 output["reviewed_settlement"] = review_record(reviewed_settlement)
                 output["diagnostics"].append({"code": "SETTLEMENT_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Form 1040 payment, balance, refund, and penalty results are recorded; official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed Form 1040 payment, balance, refund, and penalty results are reconciled and applied; official printing, package assembly, and filing are not available.",
                                                "fields": []})
             reviewed_payroll = data.get("reviews", {}).get("payroll")
             if reviewed_payroll is not None:
@@ -457,17 +457,23 @@ def _calculation_record(year, form, data):
                     or "reviewed_social_security" in output or "reviewed_form8949" in output
                     or "reviewed_individual_deductions" in output or "reviewed_individual_income" in output
                     or "reviewed_payroll" in output or "reviewed_regular_tax" in output
-                    or "reviewed_form8863" in output or schedule_record):
+                    or "reviewed_form8863" in output or "reviewed_settlement" in output
+                    or schedule_record):
                 from ..form1040_niit_wiring import bind_form1040_niit
                 wiring=bind_form1040_niit(line_inputs, output.get("reviewed_form8960"), schedule_record,
                     output.get("reviewed_form5329"), output.get("reviewed_form6251"),
                     output.get("reviewed_form2441"), output.get("reviewed_social_security"),
                     output.get("reviewed_form8949"), output.get("reviewed_individual_deductions"),
                     output.get("reviewed_individual_income"), output.get("reviewed_payroll"),
-                    output.get("reviewed_regular_tax"), output.get("reviewed_form8863"))
+                    output.get("reviewed_regular_tax"), output.get("reviewed_form8863"),
+                    output.get("reviewed_settlement"))
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]
+                if "reviewed_settlement" in output:
+                    output["diagnostics"].append({"code":"SETTLEMENT_WIRED","severity":"info",
+                        "message":"Reviewed settlement payment, refund, amount-due, and penalty lines were reconciled to the Form 1040 calculation.",
+                        "fields":["25d","26","27a","28","29","30","31","32","33","34","35a","36","37","38"]})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

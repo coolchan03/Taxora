@@ -13,7 +13,7 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None,education_result=None):
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None,regular_result=None,education_result=None,settlement_result=None):
     """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
@@ -127,7 +127,8 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if (niit_result is None and schedule_record is None and form5329_result is None
             and form6251_result is None and form2441_result is None and social_security_result is None
             and form8949_result is None and deductions_result is None and income_result is None
-            and employment_tax_result is None and regular_result is None and education_result is None):
+            and employment_tax_result is None and regular_result is None and education_result is None
+            and settlement_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
     if income_result is not None:
@@ -354,7 +355,7 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             _refused("17","Form 1040 line 17 differs from Schedule 2 line 3.","Reconcile Form 1040 line 17 to the reviewed Schedule 2 line 3 total.")
     else:
         total=schedule2_line3=None
-    if total is None and schedule3_total is None:
+    if total is None and schedule3_total is None and settlement_result is None:
         return {"form1040":base,"schedules":schedules or None}
     final_lines=dict(lines)
     if schedule2_line3 is not None:final_lines["17"]=f"{schedule2_line3:.2f}"
@@ -362,6 +363,37 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if schedule3_total is not None:final_lines["20"]=f"{schedule3_total:.2f}"
     if schedule3_payments is not None:final_lines["31"]=f"{schedule3_payments:.2f}"
     if education_result is not None:final_lines["29"]=f"{education_refundable:.2f}"
+    settlement_candidates=None
+    if settlement_result is not None:
+        if (type(settlement_result) is not dict
+                or settlement_result.get("schema")!="taxora/1040-settlement-workpaper/1"
+                or settlement_result.get("tax_year")!=2025
+                or type(settlement_result.get("trusted_receipts")) is not dict):
+            _refused("payments","Reviewed settlement result is not a calculated, receipt-bound 2025 workpaper.",
+                "Recompute the reviewed settlement workpaper and preserve its source receipts.")
+        try:
+            settlement_candidates=settlement_result["line_candidates"]
+            settlement_inputs={key:money(settlement_candidates[key]) for key in
+                ("16","17","19","20","23","25d","26","27a","28","29","30","31")}
+            settlement_extra={key:settlement_candidates[key] for key in ("34","35a","36","37","38")}
+            for key,value in settlement_extra.items():
+                if value is not None:
+                    money(value)
+        except (KeyError,TypeError,ValueError):
+            _refused("payments","Reviewed settlement result is missing valid Form 1040 payment or balance lines.",
+                "Recompute the settlement with reviewed lines 25d-38 and all required tax and credit amounts.")
+        for key in ("16","17","19","20","23","25d","26","27a","28","29","30","31"):
+            try:stated=money(final_lines.get(key,"0.00"))
+            except (TypeError,ValueError):
+                _refused(key,f"Form 1040 line {key} is invalid.",f"Reconcile Form 1040 line {key} to the reviewed settlement.")
+            schedule_is_authoritative=(key=="17" and schedule2_line3 is not None
+                or key=="23" and total is not None
+                or key=="20" and schedule3_total is not None
+                or key=="31" and schedule3_payments is not None)
+            if (stated!=settlement_inputs[key] and (stated!=0 or schedule_is_authoritative)):
+                _refused(key,f"Form 1040 line {key} differs from the reviewed settlement.",
+                    f"Reconcile Form 1040 line {key} and its supporting schedule to the reviewed settlement.")
+        final_lines.update({key:f"{value:.2f}" for key,value in settlement_inputs.items()})
     calculated=chain(final_lines)
     if income_result is not None:
         for key in income_line_keys:calculated[key]=lines[key]
@@ -375,4 +407,30 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if schedule3_payments is not None:calculated["31"]=f"{schedule3_payments:.2f}"
     if schedule2_line3 is not None:calculated["17"]=f"{schedule2_line3:.2f}"
     if total is not None:calculated["23"]=f"{total:.2f}"
+    if settlement_candidates is not None:
+        try:
+            for key in ("18","21","22","24","32","33","34"):
+                if money(settlement_candidates[key])!=money(calculated[key]):
+                    _refused(key,f"Reviewed settlement line {key} does not reconcile to Form 1040 arithmetic.",
+                        "Recalculate the settlement from its reviewed tax, credit, and payment lines.")
+            mode=settlement_result["penalty_mode"]
+            penalty=money(settlement_candidates["38"]) if settlement_candidates["38"] is not None else money("0")
+            if mode not in ("reviewed_calculation","reviewed_no_penalty","irs_calculates"):
+                raise ValueError("unknown penalty mode")
+            if mode!="reviewed_calculation" and penalty!=0:
+                raise ValueError("unexpected penalty amount")
+            expected_due=max(money("0"),money(calculated["24"])+penalty-money(calculated["33"]))
+            expected_refund=max(money("0"),money(calculated["34"])-penalty)-money(settlement_candidates["36"])
+            absorbed=min(penalty,money(calculated["34"]))
+            if (money(settlement_candidates["37"])!=expected_due
+                    or money(settlement_candidates["35a"])!=expected_refund
+                    or money(settlement_candidates["36"])+money(settlement_result["penalty_absorbed_by_overpayment"])
+                        +money(settlement_candidates["35a"])!=money(calculated["34"])
+                    or money(settlement_result["penalty_absorbed_by_overpayment"])!=absorbed):
+                raise ValueError("inconsistent penalty or refund allocation")
+        except (KeyError,TypeError,ValueError):
+            _refused("settlement","Reviewed settlement balance, penalty, or refund lines do not reconcile.",
+                "Recalculate the Form 1040 settlement and confirm its penalty and refund allocation.")
+        calculated.update({key:settlement_candidates[key] for key in
+            ("16","17","19","20","23","25d","26","27a","28","29","30","31","32","33","34","35a","36","37","38")})
     return {"form1040":calculated,"schedules":schedules}

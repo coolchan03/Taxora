@@ -6,6 +6,9 @@ from taxora.niit_8960 import review_record
 from taxora.amt_6251 import review_record as review_form6251
 from taxora.form2441 import review_record as review_form2441
 from taxora.form8949 import review_record as review_form8949
+from taxora.individual_settlement import review_record as review_settlement
+from taxora.individual_payroll import digest
+from test_individual_settlement import fixture as settlement_fixture
 
 
 def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00", deduction="0.00", line20="0.00", line6b="0.00", line7a="0.00", deduction_13b="0.00", line29="0.00"):
@@ -17,6 +20,42 @@ def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00",
 
 
 class Form1040NIITWiringTests(unittest.TestCase):
+    def test_reviewed_settlement_routes_payment_and_refund_lines(self):
+        current, inventory, payroll = settlement_fixture(values={"16":1000000,"25a":1200000})
+        settlement = review_settlement({"current":current,"inventory":inventory,"payroll":payroll,
+            "trusted":{"current":digest(current),"inventory":digest(inventory),"payroll":digest(payroll)}})
+        result=bind_form1040_niit(form1040_lines(agi="300000.00",line16="10000.00"),
+            settlement_result=settlement)
+        self.assertEqual(result["form1040"]["25d"],"12000.00")
+        self.assertEqual(result["form1040"]["33"],"12000.00")
+        self.assertEqual(result["form1040"]["34"],"2000.00")
+        self.assertEqual(result["form1040"]["37"],"0.00")
+
+    def test_reviewed_settlement_rejects_tax_line_conflict(self):
+        current, inventory, payroll = settlement_fixture(values={"16":1000000,"25a":1200000})
+        settlement = review_settlement({"current":current,"inventory":inventory,"payroll":payroll,
+            "trusted":{"current":digest(current),"inventory":digest(inventory),"payroll":digest(payroll)}})
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="300000.00",line16="10001.00"),
+                settlement_result=settlement)
+
+    def test_reviewed_settlement_rejects_payment_line_conflict(self):
+        current, inventory, payroll = settlement_fixture(values={"16":1000000,"25a":1200000})
+        settlement = review_settlement({"current":current,"inventory":inventory,"payroll":payroll,
+            "trusted":{"current":digest(current),"inventory":digest(inventory),"payroll":digest(payroll)}})
+        direct=form1040_lines(agi="300000.00",line16="10000.00");direct["25d"]="1.00"
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(direct,settlement_result=settlement)
+
+    def test_reviewed_settlement_rejects_tampered_refund_arithmetic(self):
+        current, inventory, payroll = settlement_fixture(values={"16":1000000,"25a":1200000})
+        settlement = review_settlement({"current":current,"inventory":inventory,"payroll":payroll,
+            "trusted":{"current":digest(current),"inventory":digest(inventory),"payroll":digest(payroll)}})
+        settlement["line_candidates"]["35a"] = "11999.00"
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="300000.00",line16="10000.00"),
+                settlement_result=settlement)
+
     def test_form8863_routes_nonrefundable_and_refundable_credits(self):
         education={"return_line_candidates":{"Schedule3.3":"100.00","1040.29":"1000.00"},
             "schedule3_other_lines":{"1":"50.00"},"schedule3_line8":"150.00"}

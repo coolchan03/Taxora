@@ -74,6 +74,21 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertNotEqual(rejected.returncode, 0)
         self.assertIn("only valid when launching", rejected.stderr)
 
+    def test_reviewed_settlement_updates_desktop_form1040(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        from taxora.individual_payroll import digest
+        from test_individual_settlement import fixture as settlement_fixture
+        specs, _ = _input_specs_for_context("1040", 2025, ())
+        current, inventory, payroll = settlement_fixture(values={"16":1000000,"25a":1200000})
+        reviews = {"settlement":{"current":current,"inventory":inventory,"payroll":payroll,
+            "trusted":{"current":digest(current),"inventory":digest(inventory),"payroll":digest(payroll)}}}
+        result = _calculation_record(2025,"1040",{"inputs":{
+            spec.name:("10000.00" if spec.name=="16" else "0.00") for spec in specs},"reviews":reviews})
+        self.assertEqual(result["lines"]["25d"],"12000.00")
+        self.assertEqual(result["lines"]["33"],"12000.00")
+        self.assertEqual(result["lines"]["34"],"2000.00")
+        self.assertIn("SETTLEMENT_WIRED",{item["code"] for item in result["diagnostics"]})
+
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
                                    _next_field_name,
