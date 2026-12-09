@@ -429,8 +429,18 @@ def _calculation_record(year, form, data):
                                  "fields": []}],
             }
         if year == 2025 and form == "709":
-            from ..form709 import compute as compute_form709
+            from ..form709 import compute as compute_form709, review_record as review_form709
             from ..form709_entry import build_donee_entry
+            reviewed_709 = data.get("reviews", {}).get("form709")
+            if reviewed_709 is not None:
+                result = review_form709(reviewed_709)
+                return {"tax_year": year, "jurisdiction": "US", "form": form,
+                        "package_version": "2025.US.709.0.1.0", "package_digest": None,
+                        "input_digest": None, "lines": {"total_gifts": f"{result['total_gifts']:.2f}",
+                            "taxable_gifts_after_exclusion": f"{result['total_taxable_gifts_after_exclusion']:.2f}"},
+                        "trace": {}, "source_catalog": {}, "can_file": False,
+                        "required_attachments": [], "diagnostics": [{"code":"CALCULATION_PARTIAL","severity":"error",
+                        "message":"Reviewed Form 709 annual-exclusion calculation only; gift tax, GST, gift splitting, and official package assembly are not available.","fields":[]}]}
             normalized = build_donee_entry(data.get("inputs", {}).get("donee_rows", []))
             result = compute_form709(
                 tax_year=year,

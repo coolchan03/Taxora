@@ -79,3 +79,12 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
             "donees": rows, "total_gifts": total_gifts,
             "total_taxable_gifts_after_exclusion": taxable_gifts,
             "return_complete": False}
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 709 record."""
+    required={"tax_year","gifts","gift_splitting","future_interest","gst_allocations"}
+    if not isinstance(record, dict) or set(record) != required:
+        raise Form709DiagnosticError(make("blocker", "Form 709", "review record",
+            "Form 709 review requires all bounded gift-workpaper fields.",
+            "Provide tax year, gifts, and explicit unsupported-feature controls."))
+    return compute(**record)
