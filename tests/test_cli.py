@@ -325,6 +325,22 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["line9"], "25000.00")
 
+    def test_form8582_action_prints_split_form_passive_loss_allocation(self):
+        payload = {"mode": "allocation", "filing_status": "single", "magi": "200000.00",
+                   "activities": [{"name": "Capital activity", "kind": "other", "current": "-4000.00",
+                       "prior": "0.00", "form": "Form 8949", "parts": [
+                           {"form": "Form 8949 28% rate", "loss": "1000.00", "prior": "0.00", "income": "0.00"},
+                           {"form": "Form 8949 non-28% rate", "loss": "3000.00", "prior": "0.00", "income": "0.00"}]}]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form8582", "synthetic-passive-allocation.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["part9"][0]["col_d"], "1000.00")
+        self.assertEqual(result["part9"][1]["col_d"], "3000.00")
+
     def test_form8990_action_prints_interest_limitation(self):
         payload = {"current_bie": "40000.00", "carryforward": "0.00",
                    "taxable_income": "100000.00", "avg_gross_receipts": "50000000.00",
