@@ -43,8 +43,9 @@ _IRS_PDF = "https://www.irs.gov/pub/irs-pdf/"
 SOURCES = (
     # Form 1040 family
     Source("f1040", 2025, _IRS_PRIOR + "f1040--2025.pdf",
-           "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982", UNVERIFIED,
-           note="Fresh download; printed 2025. No repo pin and no computing module yet."),
+           "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982", VERIFIED,
+           used_by=("taxora/form1040_print.py",),
+           note="Fresh IRS download SHA-256 verified during source-registry review; captions and line order back the 2025 Form 1040 print summary."),
     Source("f1040s1", 2025, _IRS_PRIOR + "f1040s1--2025.pdf",
            "8dafec719f6a4716c259a2bdaca546d9bb9e262d1eabef885fe116a7327458fa", VERIFIED,
            used_by=("taxora/form1040_schedule1_wiring.py",),

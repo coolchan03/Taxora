@@ -73,7 +73,8 @@ No complete production return, professional-data encryption, OCR pipeline, AI/MC
 - This does not yet tie each Schedule C activity to the payroll activity inventory or cover all Schedule 1 income/adjustment lines; Schedule SE remains review-only and filing is unavailable.
 - Form 4797 ordinary line 18b now flows to Schedule 1 line 4/Form 1040 line 8. A nonzero line 9 must match the reviewed Schedule D line 11 carry-in; Schedule D then carries the long-term gain into Form 1040 line 7a.
 - Separately reviewed Form 4835 line 32 now reconciles exactly to Schedule E line 40 before Schedule E line 41 flows through Schedule 1; conflicting farm-rental values are blocked.
-- Verification: full regression `python -B -m unittest discover -s tests -q` — 2,636 passed, 5 skipped after Schedule SE wiring. Following the Schedule C to Schedule SE source tie, focused `test_form1040_niit_wiring.py` (43) and `test_startup_smoke.py` (16) pass; final full regression passed: 2,643 tests, 5 skipped.
+- Verified the official 2025 Form 1040 PDF directly from IRS (HTTP 200, 220,237 bytes); the downloaded bytes match SHA-256 `3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982`. The source registry now marks it verified and the printable caption module requires that pin.
+- Verification: full regression `python -B -m unittest discover -s tests -q` — 2,636 passed, 5 skipped after Schedule SE wiring. Following the Schedule C to Schedule SE source tie, focused `test_form1040_niit_wiring.py` (43) and `test_startup_smoke.py` (16) pass; final full regression passed: 2,644 tests, 5 skipped.
 
 The user directed additive development to continue on D: and explicitly declined stopping any running work. No further termination, suspension, repair, dismount, or cleanup is part of this continuation.
 

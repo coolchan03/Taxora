@@ -21,8 +21,10 @@ from decimal import Decimal
 
 from taxora.money import money, amount
 from taxora.diagnostics import DiagnosticError, make
+from taxora.source_registry import require_verified
 
 TAX_YEAR = 2025
+FORM_SOURCE = require_verified("f1040", TAX_YEAR)
 
 # Printed 2025 Form 1040 caption table, in printed order.
 LINE_CAPTIONS = (

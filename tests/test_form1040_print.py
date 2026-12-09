@@ -6,6 +6,10 @@ from taxora.diagnostics import DiagnosticError
 
 
 class CaptionTests(unittest.TestCase):
+    def test_print_caption_source_is_verified(self):
+        self.assertEqual(p.FORM_SOURCE.sha256,
+            "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982")
+
     def test_captions_are_the_printed_2025_text(self):
         table = dict(p.LINE_CAPTIONS)
         self.assertEqual(table["1z"], "Add lines 1a through 1h")

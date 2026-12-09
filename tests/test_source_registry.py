@@ -82,9 +82,9 @@ class SourceRegistryTests(unittest.TestCase):
             with self.assertRaises(SourceRegistryError):
                 validate_source(Source(**candidate))
 
-    def test_require_verified_refuses_unverified_form(self):
-        with self.assertRaises(SourceRegistryError):
-            require_verified("f1040", 2025)
+    def test_require_verified_accepts_download_verified_form1040(self):
+        self.assertEqual(require_verified("f1040", 2025).sha256,
+            "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982")
 
     def test_unregistered_year_refused(self):
         with self.assertRaises(SourceRegistryError):
@@ -96,6 +96,7 @@ class SourceRegistryTests(unittest.TestCase):
 
     def test_seeded_hashes_match_existing_pins(self):
         expected = {
+            ("f1040", 2025): "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982",
             ("f4797", 2025): "e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54",
             ("f8995a", 2025): "3362db81b8ef60cfaa93354858c6c92bac16e63984be0805c6479d272a6ec9aa",
             ("f4562", 2025): "c05f9d1f5e26b1b21e18b0a13adbbcd3d568bb9f3ca53bd7bba7c795c7799b4a",
