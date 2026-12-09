@@ -446,3 +446,7 @@ Implemented a review-only 2025 Form 8863 calculation for American Opportunity an
 ## Form 1040 settlement desktop wiring (backend)
 
 Connected the reviewed 2025 settlement workpaper to the desktop Form 1040 result. Payment lines 25d/26/27a-31, totals 32/33, overpayment 34, refund 35a, carryforward 36, amount due 37, and estimated-tax penalty 38 now populate after core tax/credit/schedule reconciliation. Direct-input conflicts and mismatched/tampered settlement arithmetic are refused with located Form 1040 diagnostics; focused adapter and desktop integration regressions pass. The result remains non-fileable, with official print/package work still open. Full canonical suite: 2,623 passed, 5 skipped.
+
+## Schedule A itemized deduction desktop wiring (backend)
+
+Connected the digest-bound itemized-and-standard composition workpapers to the desktop Form 1040 calculation. Their computed Schedule A line 17 and explicit standard/itemized selection now feed lines 12e/13b, then recalculate total deductions and taxable income; income-composition variants also reuse their reviewed income candidates. When corresponding Schedule A or deduction reviews are supplied separately, their AGI, line candidates, and selected amounts must reconcile. Focused workpaper/Schedule A/desktop tests pass; full canonical suite: 2,624 passed, 5 skipped.

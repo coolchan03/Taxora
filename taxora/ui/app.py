@@ -452,19 +452,53 @@ def _calculation_record(year, form, data):
                                                "fields": []})
             schedule_record = data.get("reviews", {}).get("individual_schedules_2_3")
             has_schedule2 = isinstance(schedule_record,dict) and "schedule2" in schedule_record
+            deductions_for_wiring=output.get("reviewed_individual_deductions")
+            income_for_wiring=output.get("reviewed_individual_income")
+            reviewed_tax_workpaper=output.get("reviewed_workpaper")
+            deduction_schemas={"taxora/itemized-and-standard-workpaper/1",
+                "taxora/sales-itemized-and-standard-workpaper/1",
+                "taxora/income-itemized-and-standard-workpaper/1",
+                "taxora/income-sales-itemized-and-standard-workpaper/1"}
+            if (isinstance(reviewed_tax_workpaper,dict)
+                    and reviewed_tax_workpaper.get("schema") in deduction_schemas):
+                try:
+                    schedule_a=reviewed_tax_workpaper["schedule_a"]
+                    candidates=reviewed_tax_workpaper["return_line_candidates"]
+                    schedule_a_lines=schedule_a["line_candidates"]
+                    bridge={"schedule1a":{"line_candidates":{"1":schedule_a["agi"]}},
+                        "return_line_candidates":candidates}
+                    if deductions_for_wiring is not None:
+                        from ..individual_payroll import cents
+                        for key in ("1040.12e","1040.13b"):
+                            if cents(deductions_for_wiring["return_line_candidates"][key])!=cents(candidates[key]):
+                                raise ValueError("Combined and standalone deduction workpapers disagree.")
+                        if cents(deductions_for_wiring["schedule1a"]["line_candidates"]["1"])!=cents(schedule_a["agi"]):
+                            raise ValueError("Combined and standalone deduction AGI values disagree.")
+                    else:
+                        deductions_for_wiring=bridge
+                    standalone_schedule_a=output.get("reviewed_schedule_a")
+                    if (standalone_schedule_a is not None
+                            and standalone_schedule_a["line_candidates"]!=schedule_a_lines):
+                        raise ValueError("Combined and standalone Schedule A workpapers disagree.")
+                    if income_for_wiring is None and isinstance(reviewed_tax_workpaper.get("income"),dict):
+                        income_for_wiring=reviewed_tax_workpaper["income"]
+                except (KeyError,TypeError,ValueError) as exc:
+                    raise ValueError("Reviewed Schedule A and deduction workpapers do not reconcile: "+str(exc)) from exc
             if ("reviewed_form8960" in output or "reviewed_form5329" in output
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
                     or "reviewed_social_security" in output or "reviewed_form8949" in output
                     or "reviewed_individual_deductions" in output or "reviewed_individual_income" in output
                     or "reviewed_payroll" in output or "reviewed_regular_tax" in output
                     or "reviewed_form8863" in output or "reviewed_settlement" in output
+                    or (isinstance(reviewed_tax_workpaper,dict)
+                        and reviewed_tax_workpaper.get("schema") in deduction_schemas)
                     or schedule_record):
                 from ..form1040_niit_wiring import bind_form1040_niit
                 wiring=bind_form1040_niit(line_inputs, output.get("reviewed_form8960"), schedule_record,
                     output.get("reviewed_form5329"), output.get("reviewed_form6251"),
                     output.get("reviewed_form2441"), output.get("reviewed_social_security"),
-                    output.get("reviewed_form8949"), output.get("reviewed_individual_deductions"),
-                    output.get("reviewed_individual_income"), output.get("reviewed_payroll"),
+                    output.get("reviewed_form8949"), deductions_for_wiring,
+                    income_for_wiring, output.get("reviewed_payroll"),
                     output.get("reviewed_regular_tax"), output.get("reviewed_form8863"),
                     output.get("reviewed_settlement"))
                 output["lines"].update(wiring["form1040"])
@@ -474,6 +508,11 @@ def _calculation_record(year, form, data):
                     output["diagnostics"].append({"code":"SETTLEMENT_WIRED","severity":"info",
                         "message":"Reviewed settlement payment, refund, amount-due, and penalty lines were reconciled to the Form 1040 calculation.",
                         "fields":["25d","26","27a","28","29","30","31","32","33","34","35a","36","37","38"]})
+                if (isinstance(reviewed_tax_workpaper,dict)
+                        and reviewed_tax_workpaper.get("schema") in deduction_schemas):
+                    output["diagnostics"].append({"code":"ITEMIZED_DEDUCTION_WIRED","severity":"info",
+                        "message":"The reviewed Schedule A amount and explicit standard-or-itemized election were reconciled and applied to Form 1040 lines 12e/13b.",
+                        "fields":["12e","13b","14","15"]})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

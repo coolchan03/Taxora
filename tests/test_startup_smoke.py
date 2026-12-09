@@ -89,6 +89,26 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(result["lines"]["34"],"2000.00")
         self.assertIn("SETTLEMENT_WIRED",{item["code"] for item in result["diagnostics"]})
 
+    def test_reviewed_schedule_a_election_updates_desktop_form1040(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        from taxora.individual_payroll import digest
+        from test_individual_schedule_a import fixture as schedule_a_fixture, expense
+        from test_individual_deductions import req as deduction_fixture
+        current, prior = schedule_a_fixture(agi="50000.00",expenses=[expense("state_income","20000.00")])
+        deductions = deduction_fixture("single","50000.00")
+        deductions["standard"].update(method="itemized",itemized_allowed="20000.00")
+        records={"current":current,"prior":prior,"deductions":deductions}
+        trusted={key:digest(value) for key,value in records.items()}
+        request={"schema":"taxora/individual-workpaper-request/1","tax_year":2025,
+            "workpaper":"itemized-and-standard","records":records,"trusted":trusted}
+        specs,_=_input_specs_for_context("1040",2025,())
+        result=_calculation_record(2025,"1040",{"inputs":{
+            spec.name:("50000.00" if spec.name=="1z" else "0.00") for spec in specs},
+            "reviews":{"workpaper":{"request":request,"source_digest":digest(request)}}})
+        self.assertEqual(result["reviewed_workpaper"]["schedule_a"]["line_candidates"]["17"],"20000.00")
+        self.assertEqual(result["lines"]["12e"],"20000.00")
+        self.assertEqual(result["lines"]["15"],"30000.00")
+
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
                                    _next_field_name,
