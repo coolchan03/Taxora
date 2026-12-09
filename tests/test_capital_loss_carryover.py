@@ -1,9 +1,15 @@
 import unittest
-from taxora.capital_loss_carryover import carryover_2025
+from taxora.capital_loss_carryover import carryover_2025,review_record
 from taxora.individual_payroll import WorkpaperError
 from taxora.diagnostics import DiagnosticError
 
 class CapitalLossCarryoverTests(unittest.TestCase):
+    def test_review_record(self):
+        inputs={"f1040_line15":"20000.00","line21_loss":"3000.00","sd_line7":"-2000.00","sd_line15":"-4000.00"}
+        self.assertEqual(review_record({"inputs":inputs})["line14"],"3000.00")
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(WorkpaperError):
+            review_record({"inputs":{"f1040_line15":"0","line21_loss":"0","sd_line7":"0","sd_line15":"0","extra":"0"}})
     def test_no_loss_no_carryover(self):
         r=carryover_2025(f1040_line15="20000.00",line21_loss="0.00",sd_line7="1000.00",sd_line15="500.00")
         self.assertEqual(r,dict(line6="0.00",line14="0.00"))

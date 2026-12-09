@@ -360,6 +360,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "FORM1040_CHAIN_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 1040 line arithmetic is recorded; official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_carryover = data.get("reviews", {}).get("capital_loss_carryover")
+            if reviewed_carryover is not None:
+                from ..capital_loss_carryover import review_record
+                output["reviewed_capital_loss_carryover"] = review_record(reviewed_carryover)
+                output["diagnostics"].append({"code": "CAPITAL_LOSS_CARRYOVER_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Schedule D capital-loss carryover results are recorded; Form 1040 posting, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

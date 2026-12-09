@@ -48,3 +48,16 @@ def carryover_2025(*, f1040_line15: str, line21_loss: str, sd_line7: str, sd_lin
         l13 = max(0, l9 - l12)                   # long-term carryover (line 14 of 2025)
 
     return {"line6": usd(l8), "line14": usd(l13)}
+
+def review_record(record):
+    """Validate and calculate a reviewed Schedule D carryover record."""
+    if not isinstance(record, dict) or set(record) != {"inputs"}:
+        raise CapitalLossDiagnosticError(make("blocker", "Schedule D", "Capital Loss Carryover Worksheet",
+            "Reviewed carryover requires an inputs field.",
+            "Provide exactly the reviewed prior-year carryover inputs."))
+    inputs=record["inputs"]
+    if not isinstance(inputs, dict) or set(inputs) != {"f1040_line15","line21_loss","sd_line7","sd_line15"}:
+        raise CapitalLossDiagnosticError(make("blocker", "Schedule D", "Capital Loss Carryover Worksheet",
+            "Carryover inputs are incomplete or contain unsupported fields.",
+            "Provide all four reviewed worksheet amounts exactly once."))
+    return carryover_2025(**inputs)
