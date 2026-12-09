@@ -216,6 +216,19 @@ def calculate(current,prior,trusted):
         "diagnostics":[{"code":"SCHEDULE_A.PARTIAL","severity":"error","message":"Reviewed Schedule A arithmetic only; classification and filing require review."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
 
+def review_record(record):
+    """Validate and calculate a reviewed Schedule A record."""
+    if not isinstance(record, dict) or set(record) != {"current", "prior", "trusted"}:
+        raise ScheduleAError(make("blocker", "Schedule A", "review record",
+            "Reviewed Schedule A requires current, prior and trusted fields.",
+            "Provide exactly the reviewed Schedule A records and source digests."))
+    current, prior, trusted = record["current"], record["prior"], record["trusted"]
+    if not all(isinstance(v, dict) for v in (current, prior, trusted)):
+        raise ScheduleAError(make("blocker", "Schedule A", "review record",
+            "Schedule A review record has invalid field types.",
+            "Provide object values for current, prior and trusted inputs."))
+    return calculate(current, prior, trusted)
+
 def calculate_with_deductions(current,prior,deduction_request,trusted):
     """Bind Schedule A to the existing standard/Schedule 1-A workpaper.
     An independently reviewed deduction election is required; never

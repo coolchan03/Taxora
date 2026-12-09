@@ -1,5 +1,5 @@
 import copy,unittest
-from taxora.individual_schedule_a import calculate,calculate_with_deductions,CONTROL_FIELDS,digest,cents,usd,WorkpaperError
+from taxora.individual_schedule_a import calculate,calculate_with_deductions,review_record as schedule_a_review_record,CONTROL_FIELDS,digest,cents,usd,WorkpaperError
 from taxora.individual_deductions import review_record, IndividualDeductionsError
 from taxora.diagnostics import DiagnosticError
 from test_individual_deductions import req as deduction_fixture
@@ -37,6 +37,14 @@ def run(pair):a,p=pair;return calculate(a,p,pins(a,p))
 def lines(pair):return run(pair)["line_candidates"]
 
 class ScheduleAArithmetic(unittest.TestCase):
+    def test_review_record(self):
+        q=fixture()
+        result=schedule_a_review_record({"current":q[0],"prior":q[1],"trusted":pins(q[0],q[1])})
+        self.assertEqual(result["schema"],"taxora/schedule-a-workpaper/1")
+    def test_review_record_rejects_extra_fields(self):
+        q=fixture()
+        with self.assertRaises(WorkpaperError):
+            schedule_a_review_record({"current":q[0],"prior":q[1],"trusted":pins(q[0],q[1]),"extra":True})
     def test_cli_action_prints_reviewed_line_17(self):
         import contextlib, io, json
         from unittest.mock import patch
