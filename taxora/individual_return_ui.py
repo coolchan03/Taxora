@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from taxora import draft_print, form1040_chain, form1040_print
+from taxora.diagnostics import DiagnosticError, make
 
 BANNER_LINES = (draft_print.BANNER,)
 
@@ -27,8 +28,12 @@ def collect_values(entries):
 CHAIN_OUTPUT = ("9", "11a", "14", "15", "18", "21", "22", "24", "32", "33", "34", "37")
 
 
-class DraftEntryError(ValueError):
-    pass
+class DraftEntryError(DiagnosticError):
+    """Structured refusal for invalid draft Form 1040 entry data."""
+
+    def __init__(self, message, line="entry"):
+        super().__init__(make("blocker", "Form 1040", line, str(message),
+                              "Correct the draft entry and recalculate."))
 
 
 # --- Schedule C, dependents, and storage -----------------------------------------------

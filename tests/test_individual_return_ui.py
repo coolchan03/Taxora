@@ -41,8 +41,10 @@ class RefusalTests(unittest.TestCase):
             ui.draft_text(entries)
 
     def test_entering_a_computed_line_is_refused(self):
-        with self.assertRaises(ui.DraftEntryError):
+        with self.assertRaises(ui.DraftEntryError) as ctx:
             ui.draft_text({**SAMPLE_1, "24": "1.00"})
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1040")
+        self.assertEqual(ctx.exception.diagnostic.line, "entry")
 
     def test_unknown_line_is_refused(self):
         with self.assertRaises(Exception):
