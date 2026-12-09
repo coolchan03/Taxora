@@ -40,11 +40,13 @@ def sort_clients(records, column: str, *, descending: bool = False) -> list:
 
 
 def filter_clients(records, query: str) -> list:
-    """Return records whose display name contains ``query`` (case-insensitive)."""
+    """Match the query against client number, name, or client code."""
     needle = str(query).strip().casefold()
     if not needle:
         return list(records)
-    return [r for r in records if needle in str(r["display_name"]).casefold()]
+    fields = ("client_number", "display_name", "client_code")
+    return [r for r in records
+            if any(needle in str(r.get(field, "")).casefold() for field in fields)]
 
 
 def load_clients(paths) -> list[dict]:

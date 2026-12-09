@@ -59,7 +59,9 @@ class NaturalSortTests(unittest.TestCase):
 
 class FilterTests(unittest.TestCase):
     def setUp(self):
-        self.records = [client("1", "Harbor Farms"), client("2", "Maple Clinic"), client("3", "harbor Dental")]
+        self.records = [client("1", "Harbor Farms", "HF"),
+                        client("2", "Maple Clinic", "MC"),
+                        client("3", "harbor Dental", "HD")]
 
     def test_empty_query_returns_everything(self):
         self.assertEqual(len(filter_clients(self.records, "")), 3)
@@ -68,8 +70,11 @@ class FilterTests(unittest.TestCase):
     def test_name_filter_is_case_insensitive_substring(self):
         self.assertEqual([r["client_number"] for r in filter_clients(self.records, "HARBOR")], ["1", "3"])
 
-    def test_filter_matches_display_name_only(self):
-        self.assertEqual(filter_clients(self.records, "2"), [])
+    def test_filter_matches_client_number(self):
+        self.assertEqual([r["client_number"] for r in filter_clients(self.records, "2")], ["2"])
+
+    def test_filter_matches_client_code(self):
+        self.assertEqual([r["client_number"] for r in filter_clients(self.records, "MC")], ["2"])
 
     def test_no_match_returns_empty_list(self):
         self.assertEqual(filter_clients(self.records, "zzz"), [])

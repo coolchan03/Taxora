@@ -17,7 +17,7 @@ from tkinter import filedialog, messagebox, ttk
 from types import SimpleNamespace
 import webbrowser
 
-from ..client_list import sort_clients
+from ..client_list import ClientListModel
 from ..rules import calculate, package_1120h
 from ..return_entry_screen import verified_sections
 from ..print_preview import PrintLine, PrintModel, print_model, render_preview
@@ -1925,14 +1925,15 @@ class TaxoraApp:
         sortable_records = [{**record["client"], "_app_record": record}
                             for record in self.clients.values()]
         sort_column = _CLIENT_SORT_COLUMNS.get(self.client_sort_text.get(), "client_number")
-        for sortable in sort_clients(sortable_records, sort_column,
-                                     descending=self.client_sort_descending):
+        client_model = ClientListModel(sortable_records)
+        if sort_column != client_model.sort_column:
+            client_model.set_sort(sort_column)
+        if self.client_sort_descending:
+            client_model.set_sort(sort_column)
+        client_model.set_filter(query)
+        for sortable in client_model.rows():
             record = sortable["_app_record"]
             client = record["client"]
-            searchable = " ".join(str(client.get(key, ""))
-                                  for key in ("client_number", "client_code", "display_name")).casefold()
-            if query and query not in searchable:
-                continue
             path = record["path"]
             node = "c:" + hashlib.sha256(path.casefold().encode("utf-8")).hexdigest()[:20]
             label = client["client_number"] + "  " + (client["client_code"] or client["display_name"])
