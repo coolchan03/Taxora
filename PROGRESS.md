@@ -538,7 +538,12 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Form 4562 Part V now computes column (h) using the existing 2025 MACRS GDS half-year tables and five-year ADS straight-line treatment where the IRS rule permits it for listed property.
 - Reviewer-supplied bonus and Section 179 amounts reduce business-use basis and route to lines 25 and 29. The computation checks business-use and qualified-business-use percentages separately, requires reviewed half-year-convention and no-recapture determinations, refuses passenger-automobile limitation cases, and includes verified Form 4562/instructions evidence.
 - Added a verified 2025 Publication 946 source-registry pin and included it in the MACRS/Part V result evidence.
-- Legacy reviewer-supplied Part V totals remain accepted for compatibility. Computed allowance eligibility/amounts, auto limits, other ADS classes, recapture calculation, Section C and Part VI remain incomplete. Focused verification: 105 tests passed, 200 subtests.
+- Legacy reviewer-supplied Part V totals remain accepted for compatibility. Computed allowance eligibility/amounts, auto limits, other ADS classes, recapture calculation, Section C and official print remain incomplete. Focused verification: 105 tests passed, 200 subtests.
+
+## Coding update (2026-12-09, Form 4562 Part VI amortization)
+- Added a source-pinned Part VI calculation for lines 42-44. It computes current-year months and amortization deductions for reviewed new and prior cost schedules across sections 167(h), 169, 174A, foreign 174, 178, 194, 195, 197, 248, 709, selected section 59(e) categories, and creative property.
+- Added the --form4562 CLI route and the main Form 1040 reviewed-record bridge. Basis, start date, statutory treatment, and no-disposition confirmation are explicit inputs; midpoint costs use the reviewed July start, and all calculations carry the verified 2025 Form 4562/instructions pins.
+- Unsupported: Section 171 bond premium, domestic section 174 transition adjustments from prior years, category eligibility/election statements, disposals, official print, and other tax years. Focused verification: 108 tests passed, 125 subtests.
 
 ## Coding update (2026-12-09, bounded Form 709 gift-tax computation)
 
@@ -570,3 +575,5 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added a reviewed eligibility check for Form 990-EZ's $200,000 gross-receipts and $500,000 year-end asset limits. At or above either limit the result recommends Form 990; otherwise it recommends Form 990-EZ.
 - The reviewed computation and draft summary carry and validate this choice. Threshold-boundary and incomplete-input checks are included.
 - Full main suite: 2,715 passed, 5 skipped, and 1,587 subtests passed.
+
+- Full main suite after this batch: 2,735 passed, 6 skipped, 1,592 subtests passed.

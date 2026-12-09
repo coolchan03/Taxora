@@ -71,7 +71,7 @@ def main(argv=None):
     actions.add_argument("--bonus-depreciation", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 bonus-depreciation allowance or rate.")
     actions.add_argument("--form4562", type=Path, metavar="INPUT_JSON",
-        help="Calculate the reviewed 2025 Form 4562 Part V listed-property totals.")
+        help="Calculate reviewed 2025 Form 4562 Part V listed-property totals or Part VI amortization.")
     actions.add_argument("--form4562-depreciation", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Form 4562 Part III depreciation workpaper.")
     actions.add_argument("--form8949", type=Path, metavar="INPUT_JSON",
@@ -514,8 +514,12 @@ def main(argv=None):
             result = {"part_v_totals": part_v_totals(data["rows"])} if "rows" in data else {}
             if "vehicle" in data:
                 result["vehicle_mileage"] = vehicle_mileage(**data["vehicle"])
+            if "amortizations" in data:
+                from .form4562_amortization import compute as compute_amortization
+                result["part_vi"] = compute_amortization(
+                    tax_year=data.get("tax_year"), amortizations=data["amortizations"])
             if not result:
-                raise ValueError("Form 4562 input must contain rows or vehicle.")
+                raise ValueError("Form 4562 input must contain rows, vehicle, or amortizations.")
             print(json.dumps(result, indent=2))
             return 0
         if args.form4562_depreciation is not None:

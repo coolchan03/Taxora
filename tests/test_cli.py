@@ -250,6 +250,23 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(result["line26_h"], "1600.00")
         self.assertIn("publication_946", result["source_evidence"])
 
+    def test_form4562_action_calculates_part_vi_amortization(self):
+        payload = {"tax_year": 2025, "amortizations": [{
+            "description": "Synthetic acquired goodwill", "code_section": "197",
+            "amortizable_basis": "18000.00", "start_date": "2025-04",
+            "amortization_months": 180, "basis_and_treatment_reviewed": True,
+            "disposed": False,
+        }]}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form4562", "synthetic-amortization.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())["part_vi"]
+        self.assertEqual((result["line42"], result["line43"], result["line44"]),
+                         ("900.00", "0.00", "900.00"))
+
     def test_form4562_depreciation_action_prints_reviewed_asset_result(self):
         from taxora.form4562_depreciation import SCHEMA, SCOPE
         payload = {"schema": SCHEMA, "tax_year": 2025, "client_id": "CLIENT-SYN-001",

@@ -153,7 +153,7 @@ Status is copied from `COMPLETION_CHECKLIST.md`. "Evidence" gives what `PROGRESS
 | 9.3 Section 179 2025 | DONE | `taxora/section179.py`, 11 tests. Other years refused. |
 | 9.4 Bonus depreciation | PARTIAL | `taxora/bonus_depreciation.py`, 14 tests (PROGRESS.md 2026-12-04: 11 tests). Acquisition-date edge cases and other years TODO. |
 | 9.5 Form 4797 Parts I and II | PARTIAL | `taxora/form4797.py`, 9 tests. Parts III and IV not built. |
-| 9.6 Form 4562 Part V | PARTIAL | `taxora/form4562_listed_property.py`, 7 tests. Section A cost columns, Section C and Part VI not built. |
+| 9.6 Form 4562 Part V and Part VI | PARTIAL | `taxora/form4562_listed_property.py`, `taxora/form4562_amortization.py`; reviewed listed-property depreciation and month-based Part VI lines 42-44 for supported amortization categories. Passenger-auto limits, Section C, statutory elections/eligibility, special transitions, dispositions and official print remain incomplete. |
 
 ### 10. Carryforwards and limits
 | Item | Status | Evidence / blocker |

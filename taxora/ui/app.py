@@ -540,6 +540,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "FORM4562_LISTED_PROPERTY_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 4562 listed-property results are recorded; depreciation posting, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_amortization = data.get("reviews", {}).get("form4562_amortization")
+            if reviewed_amortization is not None:
+                from ..form4562_amortization import review_record
+                output["reviewed_form4562_amortization"] = review_record(reviewed_amortization)
+                output["diagnostics"].append({"code": "FORM4562_AMORTIZATION_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 4562 Part VI amortization lines 42-44 are calculated; category-specific election statements, transition adjustments, official printing, package assembly, and filing remain unavailable.",
+                                               "fields": []})
             reviewed_bonus = data.get("reviews", {}).get("bonus_depreciation")
             if reviewed_bonus is not None:
                 from ..bonus_depreciation import review_record

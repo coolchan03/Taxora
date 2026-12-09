@@ -93,6 +93,22 @@ class DesktopEntryImportTests(unittest.TestCase):
         source = (REPO / "taxora" / "ui" / "app.py").read_text(encoding="utf-8")
         self.assertIn("Reviewed calculation available; filing and official package assembly are blocked.", source)
 
+    def test_form4562_amortization_desktop_review_bridge(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        specs, _ = _input_specs_for_context("1040", 2025)
+        inputs = {spec.name: "0.00" for spec in specs if spec.kind == "money"}
+        result = _calculation_record(2025, "1040", {"inputs": inputs, "reviews": {
+            "form4562_amortization": {"tax_year": 2025, "amortizations": [{
+                "description": "Synthetic acquired goodwill", "code_section": "197",
+                "amortizable_basis": "18000.00", "start_date": "2025-04",
+                "amortization_months": 180, "basis_and_treatment_reviewed": True,
+                "disposed": False,
+            }]}
+        }})
+        self.assertEqual(result["reviewed_form4562_amortization"]["line42"], "900.00")
+        self.assertIn("FORM4562_AMORTIZATION_REVIEW_PARTIAL",
+                      {item["code"] for item in result["diagnostics"]})
+
     def test_main_app_exposes_the_reviewed_hoa_screen_action(self):
         from taxora.ui.app import TaxoraApp
         self.assertTrue(callable(getattr(TaxoraApp, "_open_hoa_screen", None)))
