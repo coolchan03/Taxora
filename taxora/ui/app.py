@@ -517,7 +517,16 @@ def _calculation_record(year, form, data):
                                  "fields": []}],
             }
         if year == 2025 and form == "990-EZ":
-            from ..form990ez import compute as compute_form990ez
+            from ..form990ez import compute as compute_form990ez, review_record as review_form990ez
+            reviewed_990ez = data.get("reviews", {}).get("form990ez")
+            if reviewed_990ez is not None:
+                result = review_form990ez(reviewed_990ez)
+                lines={"total_revenue":f"{result['total_revenue']:.2f}","total_expenses":f"{result['total_expenses']:.2f}",
+                       "ending_net_assets":f"{result['ending_net_assets']:.2f}"}
+                return {"tax_year":year,"jurisdiction":"US","form":form,"package_version":"2025.US.990-EZ.0.1.0",
+                        "package_digest":None,"input_digest":None,"lines":lines,"trace":{},"source_catalog":{},
+                        "can_file":False,"required_attachments":[],"diagnostics":[{"code":"CALCULATION_PARTIAL","severity":"error",
+                        "message":"Reviewed Form 990-EZ Parts I-II arithmetic only; official package assembly and remaining filing checks are not available.","fields":[]}]}
             inputs = data.get("inputs", {})
             result = compute_form990ez(
                 tax_year=year,

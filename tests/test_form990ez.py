@@ -2,7 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError
-from taxora.form990ez import compute
+from taxora.form990ez import compute, review_record
 
 
 REV = {name: "0" for name in ("contributions", "program_service", "membership", "investment", "other_revenue")}
@@ -10,6 +10,14 @@ EXP = {name: "0" for name in ("grants", "salaries", "professional_fees", "occupa
 
 
 class Form990EZTests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"tax_year":2025,"revenue":REV,"expenses":EXP,"beginning_net_assets":"0",
+                              "other_changes":"0","private_foundation":False,"investment_income_tax":False,
+                              "balance_sheet":None})
+        self.assertEqual(result["ending_net_assets"],Decimal("0.00"))
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(DiagnosticError):
+            review_record({})
     def test_part_one_and_two_arithmetic(self):
         result = compute(tax_year=2025, revenue=dict(REV, contributions="100000", program_service="25000"),
                          expenses=dict(EXP, salaries="50000", grants="10000"),

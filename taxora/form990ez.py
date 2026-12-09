@@ -96,3 +96,13 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
                      "Reconcile Part II line 30 to the Part I/II net-asset roll-forward before calculating the return.")
         result["balance_sheet"] = checked_balance_sheet
     return result
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 990-EZ record."""
+    required={"tax_year","revenue","expenses","beginning_net_assets","other_changes",
+              "private_foundation","investment_income_tax","balance_sheet"}
+    if not isinstance(record, dict) or set(record) != required:
+        raise Form990EZDiagnosticError(make("blocker", "Form 990-EZ", "review record",
+            "Form 990-EZ review requires all bounded Part I/II fields.",
+            "Provide revenue, expenses, net assets, and explicit unsupported-feature controls."))
+    return compute(**record)
