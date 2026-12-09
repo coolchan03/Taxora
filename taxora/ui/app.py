@@ -283,7 +283,7 @@ def _calculation_record(year, form, data):
                 from ..individual_deductions import review_record
                 output["reviewed_individual_deductions"] = review_record(reviewed_deductions)
                 output["diagnostics"].append({"code": "INDIVIDUAL_DEDUCTIONS_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed standard-deduction and Schedule 1-A results are recorded; Form 1040 deduction posting, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed selected deduction and Schedule 1-A line 38 are reconciled and applied to Form 1040 lines 12e and 13b; official printing, package assembly, and filing remain unavailable.",
                                                "fields": []})
             reviewed_credits = data.get("reviews", {}).get("form8812")
             if reviewed_credits is not None:
@@ -454,12 +454,13 @@ def _calculation_record(year, form, data):
             has_schedule2 = isinstance(schedule_record,dict) and "schedule2" in schedule_record
             if ("reviewed_form8960" in output or "reviewed_form5329" in output
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
-                    or "reviewed_social_security" in output or "reviewed_form8949" in output or schedule_record):
+                    or "reviewed_social_security" in output or "reviewed_form8949" in output
+                    or "reviewed_individual_deductions" in output or schedule_record):
                 from ..form1040_niit_wiring import bind_form1040_niit
                 wiring=bind_form1040_niit(line_inputs, output.get("reviewed_form8960"), schedule_record,
                     output.get("reviewed_form5329"), output.get("reviewed_form6251"),
                     output.get("reviewed_form2441"), output.get("reviewed_social_security"),
-                    output.get("reviewed_form8949"))
+                    output.get("reviewed_form8949"), output.get("reviewed_individual_deductions"))
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]

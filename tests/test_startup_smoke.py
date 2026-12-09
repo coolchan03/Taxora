@@ -249,6 +249,16 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(individual["lines"]["9"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in individual["diagnostics"]})
+        from test_individual_deductions import req as deduction_fixture
+        from taxora.individual_deductions import digest as deduction_digest
+        deduction_request=deduction_fixture(agi="50000.00")
+        individual_deduction_return=_calculation_record(2025,"1040",{"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        } | {"1z":"50000.00"},"reviews":{"individual_deductions":{
+            "request":deduction_request,"expected_digest":deduction_digest(deduction_request)}}})
+        self.assertEqual(individual_deduction_return["lines"]["12e"],"15750.00")
+        self.assertEqual(individual_deduction_return["lines"]["13b"],"0.00")
+        self.assertEqual(individual_deduction_return["lines"]["14"],"15750.00")
         from test_individual_credits import fixture as credit_fixture, dep
         from taxora.individual_credits import digest as credit_digest
         credit_q = credit_fixture([dep()], agi="100", tax="100", earned="0", ctc="100")

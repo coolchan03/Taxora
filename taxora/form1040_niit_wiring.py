@@ -13,7 +13,7 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None):
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None):
     """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
@@ -32,6 +32,27 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             _refused("7a","Form 1040 line 7a differs from the reviewed Schedule D amount.",
                 "Reconcile Form 1040 line 7a to the reviewed Schedule D result.")
         lines=dict(lines);lines["7a"]=f"{capital_line:.2f}"
+    if deductions_result is not None:
+        if type(deductions_result) is not dict:
+            _refused("12e/13b","Reviewed individual-deductions result must be an object.","Recompute the deduction workpaper.")
+        try:
+            deductions_agi=money(deductions_result["schedule1a"]["line_candidates"]["1"])
+            deduction_12e=money(deductions_result["return_line_candidates"]["1040.12e"])
+            deduction_13b=money(deductions_result["return_line_candidates"]["1040.13b"])
+            stated_12e=money(lines.get("12e","0.00"));stated_13b=money(lines.get("13b","0.00"))
+        except (KeyError,TypeError,ValueError):
+            _refused("12e/13b","Reviewed deduction result is missing Form 1040 line candidates or AGI.",
+                "Recompute the deduction workpaper with its AGI and lines 12e and 13b.")
+        if deductions_agi!=money(chain(lines)["11a"]):
+            _refused("Schedule 1-A line 1","Deduction workpaper AGI differs from Form 1040 line 11a.",
+                "Reconcile deduction workpaper AGI to Form 1040 line 11a.")
+        if stated_12e!=0 and stated_12e!=deduction_12e:
+            _refused("12e","Form 1040 line 12e differs from the reviewed deduction workpaper.",
+                "Reconcile Form 1040 line 12e to the selected standard or itemized deduction.")
+        if stated_13b!=0 and stated_13b!=deduction_13b:
+            _refused("13b","Form 1040 line 13b differs from Schedule 1-A line 38.",
+                "Reconcile Form 1040 line 13b to Schedule 1-A line 38.")
+        lines=dict(lines);lines["12e"]=f"{deduction_12e:.2f}";lines["13b"]=f"{deduction_13b:.2f}"
     if social_security_result is not None:
         if type(social_security_result) is not dict:
             _refused("6b","Reviewed taxable Social Security result must be an object.","Recompute the Social Security worksheet.")
@@ -47,11 +68,12 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
         lines=dict(lines);lines["6b"]=f"{taxable_benefits:.2f}"
     if (niit_result is None and schedule_record is None and form5329_result is None
             and form6251_result is None and form2441_result is None and social_security_result is None
-            and form8949_result is None):
+            and form8949_result is None and deductions_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
     if social_security_result is not None:base["6b"]=lines["6b"]
     if form8949_result is not None:base["7a"]=lines["7a"]
+    if deductions_result is not None:base.update({"12e":lines["12e"],"13b":lines["13b"]})
     schedules={}
     schedule2_input=None
     schedule3_input=None
@@ -188,6 +210,7 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     calculated=chain(final_lines)
     if social_security_result is not None:calculated["6b"]=lines["6b"]
     if form8949_result is not None:calculated["7a"]=lines["7a"]
+    if deductions_result is not None:calculated.update({"12e":lines["12e"],"13b":lines["13b"]})
     if schedule3_total is not None:calculated["20"]=f"{schedule3_total:.2f}"
     if schedule2_line3 is not None:calculated["17"]=f"{schedule2_line3:.2f}"
     if total is not None:calculated["23"]=f"{total:.2f}"

@@ -8,15 +8,30 @@ from taxora.form2441 import review_record as review_form2441
 from taxora.form8949 import review_record as review_form8949
 
 
-def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00", deduction="0.00", line20="0.00", line6b="0.00", line7a="0.00"):
+def form1040_lines(agi="300000.00", line23="0.00", line16="0.00", line17="0.00", deduction="0.00", line20="0.00", line6b="0.00", line7a="0.00", deduction_13b="0.00"):
     return {"1z":agi,"2b":"0.00","3b":"0.00","4b":"0.00","5b":"0.00",
         "6b":line6b,"7a":line7a,"8":"0.00","10":"0.00","12e":deduction,
-        "13a":"0.00","13b":"0.00","16":line16,"17":line17,"19":"0.00",
+        "13a":"0.00","13b":deduction_13b,"16":line16,"17":line17,"19":"0.00",
         "20":line20,"23":line23,"25d":"0.00","26":"0.00","27a":"0.00",
         "28":"0.00","29":"0.00","30":"0.00","31":"0.00"}
 
 
 class Form1040NIITWiringTests(unittest.TestCase):
+    def test_reviewed_deductions_route_to_form1040_lines12e_and13b(self):
+        deductions={"schedule1a":{"line_candidates":{"1":"50000.00"}},
+            "return_line_candidates":{"1040.12e":"15750.00","1040.13b":"20.00"}}
+        result=bind_form1040_niit(form1040_lines(agi="50000.00"),None,None,None,None,None,None,None,deductions)
+        self.assertEqual(result["form1040"]["12e"],"15750.00")
+        self.assertEqual(result["form1040"]["13b"],"20.00")
+        self.assertEqual(result["form1040"]["14"],"15770.00")
+        self.assertEqual(result["form1040"]["15"],"34230.00")
+
+    def test_reviewed_deduction_workpaper_agi_must_reconcile(self):
+        deductions={"schedule1a":{"line_candidates":{"1":"51000.00"}},
+            "return_line_candidates":{"1040.12e":"15750.00","1040.13b":"0.00"}}
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="50000.00"),None,None,None,None,None,None,None,deductions)
+
     def test_form2441_credit_routes_through_schedule3_to_form1040_line20(self):
         form2441=review_form2441({"part2":{"qualified_expenses":"1000.00","qualifying_persons":1,
             "earned_income":"2000.00","agi":"1000.00","tax_limit":"500.00"}})
