@@ -1,5 +1,6 @@
 """Draft text rendering for the reviewed Form 706 estate workpaper."""
 
+from datetime import date
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError, make
@@ -74,4 +75,83 @@ def render(result, *, fileable=False):
         out += ["", "Part II tax calculation"]
         for line, caption in TAX_LINES.items():
             out.append(f"  Line {line:<4} {caption:<40} {_amount(line, estate_tax[line]):>18}")
+    prior_dsue = result.get("prior_dsue")
+    if prior_dsue is not None:
+        if (not isinstance(prior_dsue, dict)
+                or set(prior_dsue) != {"section_d", "return_complete"}
+                or prior_dsue["return_complete"] is not False
+                or not isinstance(prior_dsue["section_d"], dict)
+                or set(prior_dsue["section_d"]) != {"1", "2", "3", "4"}
+                or not isinstance(prior_dsue["section_d"]["2"], list)):
+            _refused("Part VI Section D", "Prior-spouse DSUE result is incomplete.",
+                     "Recalculate the reviewed Part VI Section D workpaper before printing.")
+        section_d = prior_dsue["section_d"]
+        rows = [section_d["1"], *section_d["2"]]
+        if not rows or len(rows) > 50:
+            _refused("Part VI Section D", "Prior-spouse DSUE rows are invalid.",
+                     "Recalculate the reviewed Part VI Section D workpaper before printing.")
+        rows = []
+        for index, row in enumerate([section_d["1"], *section_d["2"]], 1):
+            if not isinstance(row, dict) or set(row) != {"A", "B", "C", "D", "E", "F", "G"}:
+                _refused(f"Part VI Section D spouse {index}", "Prior-spouse result row is malformed.",
+                         "Recalculate the reviewed Part VI Section D workpaper before printing.")
+            try:
+                spouse_death = date.fromisoformat(row["B"])
+                received = Decimal(row["D"])
+                used = Decimal(row["E"])
+                remaining = Decimal(row["G"])
+            except Exception:
+                _refused(f"Part VI Section D spouse {index}", "Prior-spouse result contains an invalid date or amount.",
+                         "Recalculate the reviewed Part VI Section D workpaper before printing.")
+            if (not isinstance(row["A"], str) or not row["A"].strip()
+                    or type(row["C"]) is not bool or spouse_death.year <= 2010
+                    or received < 0 or used < 0 or used > received
+                    or remaining != received - used
+                    or (not row["C"] and (received != 0 or used != 0))
+                    or not isinstance(row["F"], list)
+                    or any(type(year) is not int or year < spouse_death.year or year > 2025
+                           for year in row["F"])
+                    or row["F"] != sorted(set(row["F"]))):
+                _refused(f"Part VI Section D spouse {index}", "Prior-spouse DSUE row does not reconcile.",
+                         "Reconcile the election, received DSUE, applied DSUE, use years, and remaining amount.")
+            rows.append(row)
+        try:
+            line3 = Decimal(section_d["3"])
+            line4 = Decimal(section_d["4"])
+        except Exception:
+            _refused("Part VI Section D", "Prior-spouse DSUE totals contain invalid amounts.",
+                     "Recalculate the reviewed Part VI Section D workpaper before printing.")
+        if line3 < 0 or line4 < 0:
+            _refused("Part VI Section D", "Prior-spouse DSUE totals cannot be negative.",
+                     "Recalculate the reviewed Part VI Section D workpaper before printing.")
+        death_dates = [date.fromisoformat(row["B"]) for row in rows]
+        if (any(death_dates[0] <= prior for prior in death_dates[1:])
+                or any(later <= earlier for earlier, later in
+                       zip(death_dates[1:], death_dates[2:]))):
+            _refused("Part VI Section D", "Prior-spouse rows do not identify a unique last deceased spouse.",
+                     "Recalculate Section D with the last deceased spouse on line 1 and earlier spouses on line 2.")
+        expected_line3 = sum((Decimal(row["E"]) for row in rows[1:]), Decimal("0.00"))
+        expected_line4 = expected_line3 + Decimal(rows[0]["D"])
+        if line3 != expected_line3 or line4 != expected_line4:
+            _refused("Part VI Section D", "DSUE totals on lines 3-4 do not reconcile to prior-spouse rows.",
+                     "Reconcile Section D line 3 to earlier-spouse uses and line 4 to line 3 plus the last spouse's DSUE.")
+        try:
+            reported_line9b = Decimal(estate_tax["9b"]) if estate_tax is not None else None
+        except Exception:
+            reported_line9b = None
+        if reported_line9b != line4:
+            _refused("Part II line 9b", "The Section D DSUE total does not match the Part II DSUE amount.",
+                     "Reconcile Part II line 9b to Part VI Section D line 4.")
+        out += ["", "Part VI, Section D - DSUE from predeceased spouses",
+                f"{'Spouse':<24} {'Date of death':<12} {'Election':>9} "
+                f"{'DSUE received':>16} {'DSUE used':>16} {'Use year(s)':>14} {'Remaining':>16}"]
+        for row in rows:
+            years = ", ".join(str(year) for year in row["F"]) or "—"
+            out.append(f"{row['A'][:24]:<24} {row['B']:<12} "
+                       f"{'Yes' if row['C'] else 'No':>9} "
+                       f"{_amount('Part VI Section D', row['D']):>16} "
+                       f"{_amount('Part VI Section D', row['E']):>16} "
+                       f"{years:>14} {_amount('Part VI Section D', row['G']):>16}")
+        out += [f"  Line 3  DSUE used from earlier spouses: {_amount('Part VI line 3', line3)}",
+                f"  Line 4  Total DSUE for Part II line 9b: {_amount('Part VI line 4', line4)}"]
     return "\n".join(out) + "\n"

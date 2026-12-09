@@ -594,3 +594,10 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - GST tax routes to Form 709 Part II line 16 and is included in the Schedule A taxable-gift base. Draft output validates and displays the transfer calculations and totals. The CLI accepts the reviewed Schedule D record.
 - Automatic indirect allocations and other Part 2 allocations remain explicit reviewer-supplied amounts. Indirect-skip transfer calculations, ETIP, prior-year allocation history, and desktop entry/bridge remain TODO; this workpaper is not fileable.
 - Full main suite: 2,753 passed, 6 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.
+
+## Coding update (2026-12-09, Form 706 prior-spouse DSUE)
+
+- Implemented Form 706 Part VI Section D lines 1-4 from reviewed prior-spouse records. It orders post-2010 spouse deaths, reports each spouse's portability election and DSUE, totals DSUE applied to lifetime gifts by year, and excludes unused amounts from spouses who died before the last deceased spouse.
+- Validates gift-use dates against each spouse's death, the later-spouse cutoff, the current decedent's death, and amounts received. Part II line 9b must reconcile to Section D line 4; draft output prints the reviewed spouse schedule.
+- The CLI `--form706` route accepts the reviewed history. Section D desktop entry/bridge and attachment of the prior spouse's Form 706 remain TODO. Verified against the pinned 2025 Form 706 and instructions.
+- Focused Form 706, print, CLI, and source checks: 105 passed, 121 subtests. Full main suite: 2,761 passed, 5 skipped, and 1,592 subtests. `compileall` and `git diff --check` passed.

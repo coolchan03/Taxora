@@ -281,6 +281,40 @@ class CommandLineTests(unittest.TestCase):
         result = json.loads(output.getvalue())
         self.assertEqual(result["gst"]["total_gst_tax"], "4401.60")
 
+    def test_form706_action_calculates_reviewed_prior_spouse_dsue(self):
+        payload = {
+            "tax_year": 2025,
+            "gross_estate": {key: "0.00" for key in (
+                "real_estate", "stocks_and_bonds", "cash", "insurance", "joint_property",
+                "business_interests", "transfers", "annuities", "trusts", "other_property")},
+            "deductions": {key: "0.00" for key in (
+                "debts", "mortgages", "funeral_expenses", "administration_expenses",
+                "charitable_deduction", "marital_deduction", "other_deductions")},
+            "adjusted_taxable_gifts": "0.00", "tax_review": {
+                "gift_tax_payable": "0.00", "state_death_tax_deduction": "0.00",
+                "dsue_amount": "1000000.00", "restored_exclusion_amount": "0.00",
+                "applicable_credit_adjustment": "0.00", "foreign_death_tax_credit": "0.00",
+                "prior_transfer_credit": "0.00", "pre1977_gift_tax_credit": "0.00",
+                "canadian_protocol_credit": "0.00", "prior_payments": "0.00"},
+            "prior_dsue_review": {
+                "decedent_date_of_death": "2025-12-31",
+                "decedent_was_surviving_spouse_confirmed": True,
+                "all_elected_prior_spouses_included": True,
+                "spouses": [{"name": "Prior spouse", "date_of_death": "2020-05-01",
+                             "portability_election": True, "dsue_received": "1000000.00",
+                             "uses": []}],
+            },
+        }
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form706", "synthetic-form706.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["prior_dsue"]["section_d"]["4"], "1000000.00")
+        self.assertEqual(result["estate_tax"]["9b"], "1000000.00")
+
     def test_form4562_action_calculates_listed_property_depreciation(self):
         payload = {"rows": [{"business_use_pct":"80", "qualified_business_use_pct":"80",
             "cost_basis":"10000.00", "section_179":"0.00", "bonus":"0.00",

@@ -99,6 +99,95 @@ class Form706Tests(unittest.TestCase):
                   }}
         with self.assertRaises(DiagnosticError):
             review_record(record)
+
+    def test_prior_spouse_dsue_reconciles_section_d_and_part_ii_line_9b(self):
+        history = {
+            "decedent_date_of_death": "2025-12-31",
+            "decedent_was_surviving_spouse_confirmed": True,
+            "all_elected_prior_spouses_included": True,
+            "spouses": [
+                {"name": "First spouse", "date_of_death": "2015-10-01",
+                 "portability_election": True, "dsue_received": "1000000.00",
+                 "uses": [{"gift_date": "2016-06-01", "amount": "200000.00"}]},
+                {"name": "Last spouse", "date_of_death": "2020-05-01",
+                 "portability_election": True, "dsue_received": "2000000.00",
+                 "uses": [{"gift_date": "2021-07-01", "amount": "300000.00"}]},
+            ],
+        }
+        tax_review = dict(TAX_REVIEW, dsue_amount="2200000.00")
+        record = {"tax_year": 2025, "gross_estate": GROSS,
+                  "deductions": DEDUCTIONS, "adjusted_taxable_gifts": "0.00",
+                  "portability_election": False, "gst_tax": False,
+                  "valuation_method": None, "tax_review": tax_review,
+                  "prior_dsue_review": history}
+        result = review_record(record)
+        section_d = result["prior_dsue"]["section_d"]
+        self.assertEqual(section_d["1"]["D"], Decimal("2000000.00"))
+        self.assertEqual(section_d["1"]["E"], Decimal("300000.00"))
+        self.assertEqual(section_d["1"]["G"], Decimal("1700000.00"))
+        self.assertEqual(section_d["2"][0]["E"], Decimal("200000.00"))
+        self.assertEqual(section_d["3"], Decimal("200000.00"))
+        self.assertEqual(section_d["4"], Decimal("2200000.00"))
+        self.assertEqual(result["estate_tax"]["9b"], Decimal("2200000.00"))
+        self.assertEqual(result["estate_tax"]["9d"], Decimal("16190000.00"))
+
+    def test_prior_spouse_dsue_refuses_use_after_a_later_spouse_died(self):
+        history = {
+            "decedent_date_of_death": "2025-12-31",
+            "decedent_was_surviving_spouse_confirmed": True,
+            "all_elected_prior_spouses_included": True,
+            "spouses": [
+                {"name": "First spouse", "date_of_death": "2015-10-01",
+                 "portability_election": True, "dsue_received": "1000000.00",
+                 "uses": [{"gift_date": "2022-06-01", "amount": "200000.00"}]},
+                {"name": "Last spouse", "date_of_death": "2020-05-01",
+                 "portability_election": True, "dsue_received": "2000000.00",
+                 "uses": []},
+            ],
+        }
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, gross_estate=GROSS, deductions=DEDUCTIONS,
+                    adjusted_taxable_gifts="0.00", tax_review=dict(TAX_REVIEW),
+                    prior_dsue_review=history)
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 706")
+
+    def test_prior_spouse_dsue_requires_line_9b_to_match_section_d(self):
+        history = {
+            "decedent_date_of_death": "2025-12-31",
+            "decedent_was_surviving_spouse_confirmed": True,
+            "all_elected_prior_spouses_included": True,
+            "spouses": [{"name": "Last spouse", "date_of_death": "2020-05-01",
+                         "portability_election": True, "dsue_received": "2000000.00",
+                         "uses": []}],
+        }
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, gross_estate=GROSS, deductions=DEDUCTIONS,
+                    adjusted_taxable_gifts="0.00", tax_review=dict(TAX_REVIEW),
+                    prior_dsue_review=history)
+        self.assertEqual(ctx.exception.diagnostic.line, "Part II line 9b")
+
+    def test_later_spouse_without_portability_cuts_off_unused_prior_dsue(self):
+        history = {
+            "decedent_date_of_death": "2025-12-31",
+            "decedent_was_surviving_spouse_confirmed": True,
+            "all_elected_prior_spouses_included": True,
+            "spouses": [
+                {"name": "Earlier spouse", "date_of_death": "2015-10-01",
+                 "portability_election": True, "dsue_received": "1000000.00",
+                 "uses": [{"gift_date": "2016-06-01", "amount": "200000.00"}]},
+                {"name": "Later spouse", "date_of_death": "2020-05-01",
+                 "portability_election": False, "dsue_received": "0.00", "uses": []},
+            ],
+        }
+        tax_review = dict(TAX_REVIEW, dsue_amount="200000.00")
+        result = compute(tax_year=2025, gross_estate=GROSS, deductions=DEDUCTIONS,
+                         adjusted_taxable_gifts="0.00", tax_review=tax_review,
+                         prior_dsue_review=history)
+        section_d = result["prior_dsue"]["section_d"]
+        self.assertEqual(section_d["1"]["A"], "Later spouse")
+        self.assertEqual(section_d["1"]["D"], Decimal("0.00"))
+        self.assertEqual(section_d["3"], Decimal("200000.00"))
+        self.assertEqual(result["estate_tax"]["9b"], Decimal("200000.00"))
     def test_gross_and_taxable_estate_arithmetic(self):
         gross = dict(GROSS, real_estate="1000000", cash="250000")
         deductions = dict(DEDUCTIONS, debts="50000", charitable_deduction="100000")
