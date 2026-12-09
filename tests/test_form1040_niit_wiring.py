@@ -1,6 +1,7 @@
 import unittest
 
 from taxora.form1040_niit_wiring import bind_form1040_niit
+from taxora.form5329 import review_record as review_form5329
 from taxora.niit_8960 import review_record
 
 
@@ -39,6 +40,27 @@ class Form1040NIITWiringTests(unittest.TestCase):
     def test_manual_form1040_other_tax_must_reconcile(self):
         niit=review_record({"nii":"100000.00","magi":"300000.00","status":"single"})
         with self.assertRaises(ValueError):bind_form1040_niit(form1040_lines(line23="1.00"),niit,None)
+
+    def test_form5329_tax_flows_to_schedule2_line8_and_form1040(self):
+        form5329=review_form5329({"part1":{"1":"100.00","2":"0.00"}})
+        result=bind_form1040_niit(form1040_lines(),None,None,form5329)
+        self.assertEqual(result["schedules"]["schedule2"]["8"],"10.00")
+        self.assertEqual(result["schedules"]["schedule2"]["21"],"10.00")
+        self.assertEqual(result["form1040"]["23"],"10.00")
+
+    def test_form5329_and_niit_combine_in_schedule2(self):
+        form5329=review_form5329({"part1":{"1":"100.00","2":"0.00"}})
+        niit=review_record({"nii":"100000.00","magi":"300000.00","status":"single"})
+        result=bind_form1040_niit(form1040_lines(),niit,None,form5329)
+        self.assertEqual(result["schedules"]["schedule2"]["8"],"10.00")
+        self.assertEqual(result["schedules"]["schedule2"]["12"],"3800.00")
+        self.assertEqual(result["schedules"]["schedule2"]["21"],"3810.00")
+        self.assertEqual(result["form1040"]["23"],"3810.00")
+
+    def test_form5329_rejects_duplicate_schedule2_line8(self):
+        form5329=review_form5329({"part1":{"1":"100.00","2":"0.00"}})
+        with self.assertRaises(ValueError):bind_form1040_niit(
+            form1040_lines(),None,{"schedule2":{"8":"10.00"}},form5329)
 
 
 if __name__=="__main__":

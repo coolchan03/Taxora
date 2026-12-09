@@ -2,7 +2,7 @@
 from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
 from .form1040_chain import chain
-from .individual_schedules_2_3 import review_schedule_record
+from .individual_schedules_2_3 import review_schedule_record, schedule2
 
 
 class Form1040NIITWiringError(DiagnosticError):
@@ -13,22 +13,31 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None):
-    """Bind Form 8960 tax to Schedule 2 line 12 and Form 1040 lines 23/24.
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None):
+    """Bind Form 5329 and Form 8960 tax to Schedule 2 and Form 1040.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
     special MAGI additions and nonresident cases remain outside its scope.
     """
-    if niit_result is None and schedule_record is None:
+    if niit_result is None and schedule_record is None and form5329_result is None:
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
-    schedules=None
+    schedules={}
     schedule2_input=None
+    has_schedule2=False
     if schedule_record is not None:
         if type(schedule_record) is not dict:
             _refused("Schedule 2","Reviewed Schedule 2/3 data must be an object.","Provide reviewed Schedule 2 and Schedule 3 line maps.")
-        schedules=review_schedule_record(schedule_record)
-        schedule2_input=schedule_record.get("schedule2")
+        if not schedule_record:
+            _refused("Schedule 2/3","Reviewed schedule data cannot be empty.","Provide a reviewed Schedule 2 or Schedule 3 line map.")
+        remaining=dict(schedule_record)
+        has_schedule2="schedule2" in remaining
+        schedule2_input=remaining.pop("schedule2",None)
+        if has_schedule2 and type(schedule2_input) is not dict:
+            _refused("Schedule 2","Reviewed Schedule 2 lines must be an object.","Provide a reviewed Schedule 2 line map.")
+        if remaining:schedules=review_schedule_record(remaining)
+    if form5329_result is not None and type(form5329_result) is not dict:
+        _refused("Schedule 2 line 8","Reviewed Form 5329 result must be an object.","Recompute Form 5329 before calculating Schedule 2.")
     if niit_result is not None:
         try:
             niit_line=money(niit_result["line17"])
@@ -46,11 +55,18 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None):
             if existing_niit!=niit_line:
                 _refused("Schedule 2 line 12","Schedule 2 line 12 differs from Form 8960 line 17.","Reconcile Schedule 2 line 12 to Form 8960 line 17.")
         schedule2_input["12"]=f"{niit_line:.2f}"
-        schedule_payload=dict(schedule_record or {})
-        schedule_payload["schedule2"]=schedule2_input
-        schedules=review_schedule_record(schedule_payload)
-    if schedules is None or "schedule2" not in schedules:
-        return {"form1040":base,"schedules":schedules}
+        has_schedule2=True
+    if form5329_result is not None or has_schedule2:
+        merged_5329={}
+        if form5329_result is not None:
+            for key,value in form5329_result.items():
+                if isinstance(value,dict):merged_5329.update(value)
+                elif key in ("4","8","17","25","33","41","49","51","55"):
+                    merged_5329[key]=value
+        schedules["schedule2"]=schedule2(schedule2_input or {},
+            form5329=merged_5329 if form5329_result is not None else None)
+    if "schedule2" not in schedules:
+        return {"form1040":base,"schedules":schedules or None}
     total=money(schedules["schedule2"]["21"])
     try:stated=money(lines.get("23","0.00"))
     except (TypeError,ValueError):

@@ -452,9 +452,10 @@ def _calculation_record(year, form, data):
                                                "fields": []})
             schedule_record = data.get("reviews", {}).get("individual_schedules_2_3")
             has_schedule2 = isinstance(schedule_record,dict) and "schedule2" in schedule_record
-            if "reviewed_form8960" in output or has_schedule2:
+            if "reviewed_form8960" in output or "reviewed_form5329" in output or has_schedule2:
                 from ..form1040_niit_wiring import bind_form1040_niit
-                wiring=bind_form1040_niit(line_inputs,output.get("reviewed_form8960"),schedule_record)
+                wiring=bind_form1040_niit(line_inputs,output.get("reviewed_form8960"),schedule_record,
+                    output.get("reviewed_form5329"))
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]
