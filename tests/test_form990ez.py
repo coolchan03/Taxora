@@ -71,3 +71,25 @@ class Form990EZTests(unittest.TestCase):
                         "cash": "1000", "land_buildings_equipment": "0",
                         "other_assets": "0", "liabilities": "200", "net_assets": "800"})
         self.assertEqual(ctx.exception.diagnostic.line, "balance sheet net assets")
+
+    def test_two_period_balance_sheet_reconciles_to_beginning_and_ending_assets(self):
+        result = compute(tax_year=2025, revenue=REV, expenses=EXP,
+                         beginning_net_assets="1000", balance_sheet={
+            "beginning": {"cash": "1200", "land_buildings_equipment": "500",
+                          "other_assets": "100", "liabilities": "800", "net_assets": "1000"},
+            "end": {"cash": "1500", "land_buildings_equipment": "500",
+                    "other_assets": "100", "liabilities": "1100", "net_assets": "1000"},
+        })
+        self.assertEqual(result["balance_sheet"]["beginning"]["total_assets"], Decimal("1800.00"))
+        self.assertEqual(result["balance_sheet"]["end"]["total_assets"], Decimal("2100.00"))
+
+    def test_two_period_balance_sheet_beginning_net_assets_must_tie_to_line_19(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, revenue=REV, expenses=EXP,
+                    beginning_net_assets="1000", balance_sheet={
+                "beginning": {"cash": "1000", "land_buildings_equipment": "0",
+                              "other_assets": "0", "liabilities": "200", "net_assets": "800"},
+                "end": {"cash": "1000", "land_buildings_equipment": "0",
+                        "other_assets": "0", "liabilities": "0", "net_assets": "1000"},
+            })
+        self.assertEqual(ctx.exception.diagnostic.line, "balance sheet line 27 beginning")

@@ -15,13 +15,15 @@ CAPTIONS = {
     "excess_or_deficit": ("18", "Excess or (deficit) for the year"),
     "beginning_net_assets": ("19", "Net assets or fund balances, beginning"),
     "other_changes": ("20", "Other changes in net assets or fund balances"),
-    "ending_net_assets": ("22", "Net assets or fund balances, end"),
+    "ending_net_assets": ("21", "Net assets or fund balances, end"),
 }
 BALANCE_CAPTIONS = {
-    "total_assets": (28, "Total assets"),
-    "liabilities": (29, "Total liabilities"),
-    "net_assets": (30, "Net assets or fund balances"),
-    "total_liabilities_net_assets": (31, "Total liabilities and net assets"),
+    "cash": (22, "Cash, savings, and investments"),
+    "land_buildings_equipment": (23, "Land and buildings"),
+    "other_assets": (24, "Other assets"),
+    "total_assets": (25, "Total assets"),
+    "liabilities": (26, "Total liabilities"),
+    "net_assets": (27, "Net assets or fund balances"),
 }
 
 
@@ -54,11 +56,11 @@ def render(result, *, fileable=False):
                            + Decimal(result["other_changes"]))
         actual_ending = Decimal(result["ending_net_assets"])
     except Exception:
-        _refused("22", "Reviewed Form 990-EZ net-asset roll-forward contains an invalid amount.",
+        _refused("21", "Reviewed Form 990-EZ net-asset roll-forward contains an invalid amount.",
                  "Recalculate the reviewed Form 990-EZ net-asset roll-forward before printing.")
     if expected_ending != actual_ending:
-        _refused("22", "Form 990-EZ ending net assets do not reconcile to the reviewed roll-forward.",
-                 "Reconcile lines 18, 19, 20, and 22 before printing the Form 990-EZ draft.")
+        _refused("21", "Form 990-EZ ending net assets do not reconcile to the reviewed roll-forward.",
+                 "Reconcile lines 18, 19, 20, and 21 before printing the Form 990-EZ draft.")
     out = [] if fileable else ["DRAFT - NOT FOR FILING. Reviewed Form 990-EZ summary."]
     out += ["Form 990-EZ (2025)", "-" * 78, "Part I and Part II"]
     for key, (line, caption) in CAPTIONS.items():
@@ -69,19 +71,59 @@ def render(result, *, fileable=False):
             _refused("balance sheet", "Form 990-EZ balance-sheet print data must be a mapping.",
                      "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
         try:
-            balance_net_assets = Decimal(balance["net_assets"])
+            balance_values = balance.get("end", balance)
+            balance_net_assets = Decimal(balance_values["net_assets"])
             ending_net_assets = Decimal(result["ending_net_assets"])
         except Exception:
-            _refused("balance sheet line 30", "Reviewed Form 990-EZ balance-sheet net assets are invalid.",
+            _refused("balance sheet line 27", "Reviewed Form 990-EZ balance-sheet net assets are invalid.",
                      "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
         if balance_net_assets != ending_net_assets:
-            _refused("balance sheet line 30",
-                     "Form 990-EZ balance-sheet net assets do not agree with line 22.",
-                     "Reconcile Part II line 30 to Form 990-EZ line 22 before printing.")
+            _refused("balance sheet line 27",
+                     "Form 990-EZ balance-sheet net assets do not agree with line 21.",
+                     "Reconcile Part II line 27, column (B), to Part I line 21 before printing.")
         out.append("Part II balance sheet")
-        for key, (line, caption) in BALANCE_CAPTIONS.items():
-            if key not in balance:
-                _refused(f"balance sheet line {line}", "Reviewed Form 990-EZ balance-sheet output is incomplete.",
-                         "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
-            out.append(f"  Line {line:>2}  {caption:<46} {_amount(str(line), balance[key]):>16}")
+        if "beginning" in balance and "end" in balance:
+            for period in ("beginning", "end"):
+                values = balance[period]
+                if not isinstance(values, dict):
+                    _refused(f"balance sheet {period}", "Form 990-EZ balance-sheet period must be a mapping.",
+                             "Recalculate the reviewed Form 990-EZ beginning and ending balance sheets.")
+                try:
+                    total_assets = sum((Decimal(values[key]) for key in
+                                        ("cash", "land_buildings_equipment", "other_assets")),
+                                       Decimal("0.00"))
+                    stated_assets = Decimal(values["total_assets"])
+                    liabilities_and_net_assets = (Decimal(values["liabilities"])
+                                                  + Decimal(values["net_assets"]))
+                except Exception:
+                    _refused(f"balance sheet {period}", "Form 990-EZ balance-sheet amounts are invalid.",
+                             "Recalculate the reviewed Form 990-EZ beginning and ending balance sheets.")
+                if total_assets != stated_assets or liabilities_and_net_assets != stated_assets:
+                    _refused(f"balance sheet {period}", "Form 990-EZ balance-sheet totals do not reconcile.",
+                             "Reconcile Part II lines 22-27 for each period before printing.")
+            try:
+                beginning_net_assets = Decimal(balance["beginning"]["net_assets"])
+                line_19_net_assets = Decimal(result["beginning_net_assets"])
+            except Exception:
+                _refused("balance sheet line 27 beginning", "Beginning net assets are invalid.",
+                         "Recalculate Part II line 27, column (A), and Part I line 19.")
+            if beginning_net_assets != line_19_net_assets:
+                _refused("balance sheet line 27 beginning",
+                         "Beginning balance-sheet net assets do not agree with Part I line 19.",
+                         "Reconcile Part II line 27, column (A), to Part I line 19 before printing.")
+            out.append(f"  {'':<48} {'Beginning of year':>16} {'End of year':>16}")
+            for key, (line, caption) in BALANCE_CAPTIONS.items():
+                if key not in balance["beginning"] or key not in balance["end"]:
+                    _refused(f"balance sheet line {line}", "Reviewed Form 990-EZ balance-sheet output is incomplete.",
+                             "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
+                out.append(f"  Line {line:>2}  {caption:<46} "
+                           f"{_amount(str(line), balance['beginning'][key]):>16} "
+                           f"{_amount(str(line), balance['end'][key]):>16}")
+        else:
+            for key in ("total_assets", "liabilities", "net_assets"):
+                line, caption = BALANCE_CAPTIONS[key]
+                if key not in balance:
+                    _refused(f"balance sheet line {line}", "Reviewed Form 990-EZ balance-sheet output is incomplete.",
+                             "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
+                out.append(f"  Line {line:>2}  {caption:<46} {_amount(str(line), balance[key]):>16}")
     return "\n".join(out) + "\n"

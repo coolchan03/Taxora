@@ -541,3 +541,9 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Extended Part II lines 1-20a to include the reviewed prior-period taxable gift total and Schedule B credit used in prior periods. Current-period tax is computed as the difference between the unified tax on cumulative gifts and the tax on prior gifts.
 - Added the reviewed pre-1977 specific-exemption credit adjustment for Part II line 10, with the $6,000 maximum. Verified line treatment against the pinned 2025 instructions.
 - Focused checks cover cumulative tax, applied credit, credit cap refusals, CLI output, and draft summary.
+
+## Coding update (2026-12-09, Form 990-EZ balance-sheet lines)
+
+- Corrected draft output to the official 2025 Form 990-EZ line numbers: Part I ending net assets line 21 and Part II cash/land/other assets lines 22-24, total assets line 25, liabilities line 26, and net assets line 27.
+- Added a two-column beginning/end balance-sheet input mode with per-period accounting equation checks and ties to Part I lines 19 and 21. Kept the prior end-only calculation input supported for existing callers.
+- Targeted Form 990-EZ computation, draft, CLI, and source-registry checks passed (36 tests, 107 subtests). Main-app beginning/end balance-sheet entry remains a later desktop integration task.

@@ -2,7 +2,9 @@ import unittest
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError
+from taxora.form990ez import compute
 from taxora.form990ez_print import render
+from test_form990ez import REV, EXP
 
 
 class Form990EZPrintTests(unittest.TestCase):
@@ -45,15 +47,15 @@ class Form990EZPrintTests(unittest.TestCase):
         self.assertIn("Line 20", text)
         self.assertIn("Other changes in net assets", text)
 
-    def test_net_asset_rollforward_must_reconcile(self):
+    def test_net_asset_rollforward_line_21_must_reconcile(self):
         result = {"total_revenue": "100.00", "total_expenses": "40.00",
                   "excess_or_deficit": "60.00", "beginning_net_assets": "10.00",
                   "other_changes": "5.00", "ending_net_assets": "74.00"}
         with self.assertRaises(DiagnosticError) as ctx:
             render(result)
-        self.assertEqual(ctx.exception.diagnostic.line, "22")
+        self.assertEqual(ctx.exception.diagnostic.line, "21")
 
-    def test_balance_sheet_net_assets_must_tie_to_line_22(self):
+    def test_balance_sheet_net_assets_must_tie_to_line_21(self):
         result = {"total_revenue": "100.00", "total_expenses": "40.00",
                   "excess_or_deficit": "60.00", "beginning_net_assets": "10.00",
                   "other_changes": "5.00", "ending_net_assets": "75.00",
@@ -61,4 +63,20 @@ class Form990EZPrintTests(unittest.TestCase):
                                     "net_assets": "80.00", "total_liabilities_net_assets": "100.00"}}
         with self.assertRaises(DiagnosticError) as ctx:
             render(result)
-        self.assertEqual(ctx.exception.diagnostic.line, "balance sheet line 30")
+        self.assertEqual(ctx.exception.diagnostic.line, "balance sheet line 27")
+
+    def test_render_two_period_balance_sheet_uses_official_2025_line_numbers(self):
+        result = compute(tax_year=2025, revenue=REV, expenses=EXP,
+                         beginning_net_assets="1000", balance_sheet={
+            "beginning": {"cash": "1200", "land_buildings_equipment": "500",
+                          "other_assets": "100", "liabilities": "800", "net_assets": "1000"},
+            "end": {"cash": "1500", "land_buildings_equipment": "500",
+                    "other_assets": "100", "liabilities": "1100", "net_assets": "1000"},
+        })
+        text = render(result)
+        self.assertIn("Line 22  Cash, savings, and investments", text)
+        self.assertIn("Line 25  Total assets", text)
+        self.assertIn("Line 26  Total liabilities", text)
+        self.assertIn("Line 27  Net assets or fund balances", text)
+        self.assertIn("Beginning of year", text)
+        self.assertIn("End of year", text)
