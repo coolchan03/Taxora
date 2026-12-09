@@ -7,7 +7,7 @@ Updated by the loop after each verified change.
 ## 1. Engine and rules foundation
 - 1.1 DONE  Exact money (taxora/money.py) and deterministic Decimal calculations
 - 1.2 PARTIAL  Versioned rule packages per year and form (coverage registry exists and now validates row uniqueness/schema/status invariants; packages pinned for 1120-H 2025 only)
-- 1.3 TODO  Authoritative source pinning for every form and year (SHA-256 of each official PDF); 2025 Form 1040 is now byte-hash verified and backs the printed caption module, while broad form/year source coverage remains outstanding.
+- 1.3 TODO  Authoritative source pinning for every form and year (SHA-256 of each official PDF); 2025 Form 1040 is now byte-hash verified and backs the printed caption module, and its verified instructions hash is enforced in regular-tax results, while broad form/year source coverage remains outstanding.
 - 1.4 DONE  Single authoritative engine decision recorded in ARCHITECTURE.md (root file, cites docs/architecture.md and docs/upstream-evaluation.md)
 - 1.5 DONE  Dependency graph with cycle and missing-input checks (taxora/engine.py _ordered_rules and MISSING_INPUT; tests/test_engine.py 19 tests OK)
 - 1.6 TODO  Historical rule years 2010-2024 each verified against its own official form and instructions

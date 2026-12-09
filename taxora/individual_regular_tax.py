@@ -10,11 +10,13 @@ from bisect import bisect_right
 from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
 from .tax_table_2025 import TABLE,TABLE_SHA256,HTML_SHA256,SOURCE
 from .diagnostics import DiagnosticError, make
+from .source_registry import require_verified
 import hashlib,json
 
 VERSION="2025.US.1040.regular-tax.1"
 QBI_VERSION="2025.US.8995.reviewed.1"
-SOURCES={"tax_table":SOURCE,"1040":"https://www.irs.gov/instructions/i1040gi",
+_FORM1040_INSTRUCTIONS=require_verified("i1040gi",2025)
+SOURCES={"tax_table":SOURCE,"1040":_FORM1040_INSTRUCTIONS.url,
  "qbi":"https://www.irs.gov/instructions/i8995","8995":"https://www.irs.gov/pub/irs-prior/f8995--2025.pdf"}
 STATUS=("single","mfj","mfs","hoh","qss")
 COL={"single":2,"mfj":3,"mfs":4,"hoh":5,"qss":3}
@@ -197,6 +199,7 @@ def calculate(tax,prior,trusted):
     return {"schema":"taxora/regular-tax-workpaper/1","tax_year":2025,"version":VERSION,
         "client_id":tax["client_id"],"revision_id":tax["revision_id"],"filing_status":status,
         "input_digests":dict(trusted),"sources":dict(SOURCES),"table_sha256":TABLE_SHA256,"table_source_html_sha256":HTML_SHA256,
+        "instruction_source_hashes":{"1040":_FORM1040_INSTRUCTIONS.sha256},
         "qbi":qbi,"qbi_items":sorted(trace,key=lambda r:r["item_id"]),"tax_worksheet":worksheet,
         "capital":{"ordinary_dividends":usd(ordinary),"qualified_dividends":usd(qualified),"form1040_7a":usd(seven),"net_capital_gain":usd(eligible),"mode":tax["capital"]["mode"]},
         "income_before_qbi_unfloored":usd(before),

@@ -163,6 +163,8 @@ class Workpaper(unittest.TestCase):
     def test_regular_full(self):
         r=calc(fixture(agi="100000",line16="16914"))
         self.assertEqual(r["1040_line_candidates"]["16"],"16914.00");self.assertFalse(r["qbi"]["required_candidate"])
+        self.assertEqual(r["instruction_source_hashes"]["1040"],
+            "482e9c487c608f1bbeaceef35bc3c0933e8b35443cfff447e4279d590468364a")
     def test_qbi_and_capital_full(self):
         c=cap("schedule_d","2000",st="-5000",lt="20000",net="15000",seven="15000")
         f=fixture(agi="100000",ded="15750",capital=c,items=[item("business","50000")],line13a="10000",line15="74250",line16=usd(pref("74250","2000","15000")[0]))
