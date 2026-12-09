@@ -778,6 +778,20 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(result["line29a"]["d"], "0.00")
         self.assertEqual(result["line30"], result["line29a"])
 
+    def test_corporate_schedules_action_prints_m3_part2_income_total(self):
+        payload = {"mode": "m3-income-total", "lines": {
+            str(number): {"a": "0.00", "b": "0.00", "c": "0.00", "d": "0.00"}
+            for number in range(1, 26)
+        }}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--corporate-schedules", "synthetic-corporate-schedules.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue()), {
+            "a": "0.00", "b": "0.00", "c": "0.00", "d": "0.00"})
+
     def test_form1040_print_action_renders_captioned_draft(self):
         payload = {"values": {"11a": "50000.00", "15": "30000.00"},
                    "extra": ["Schedule A"]}

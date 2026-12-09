@@ -12,6 +12,7 @@ from taxora.money import money
 FORM = "Schedule M-3"
 PART1_LINES = ("4", "5", "6", "7a", "7b", "7c", "8", "9", "10a")
 PART2_COLUMNS = ("a", "b", "c", "d")
+PART2_INCOME_LINES = tuple(str(line) for line in range(1, 26))
 
 
 def _refused(line, message, fix):
@@ -32,6 +33,22 @@ def _columns(values, line):
                  "Provide financial statement, temporary difference, permanent difference, and taxable amounts; enter zero explicitly where applicable.")
     return {column: _amount(values[column], f"{line} column ({column})")
             for column in PART2_COLUMNS}
+
+
+def calculate_part2_income_total(lines):
+    """Calculate Schedule M-3 Part II line 26 from reviewed lines 1-25."""
+    if not isinstance(lines, dict) or set(lines) != set(PART2_INCOME_LINES):
+        missing = (sorted(set(PART2_INCOME_LINES) - set(lines), key=int)
+                   if isinstance(lines, dict) else [])
+        target = f"Part II line {missing[0]}" if missing else "Part II lines 1-25"
+        _refused(target, "Schedule M-3 Part II requires every reviewed income/loss line from 1 through 25.",
+                 "Provide all four signed columns for lines 1-25, entering zero in unused lines.")
+    totals = {column: money("0.00") for column in PART2_COLUMNS}
+    for line_number in PART2_INCOME_LINES:
+        values = _columns(lines[line_number], f"Part II line {line_number}")
+        for column in PART2_COLUMNS:
+            totals[column] += values[column]
+    return totals
 
 
 def calculate_part2_summary(*, line26, line27, line28, part1_line11,
@@ -64,7 +81,8 @@ def calculate_part2_summary(*, line26, line27, line28, part1_line11,
         _refused("Part II 30(d) / Form 1120 page 1 line 28",
                  f"Calculated Part II line 30(d) {line29a['d']} does not equal Form 1120 page 1 line 28 {line30d}.",
                  "Correct reviewed Part II line 26-28 subtotals or Form 1120 page 1 line 28 so taxable income agrees.")
-    return {"line29a": line29a, "line30": dict(line29a)}
+    return {"line26": line26_values, "line29a": line29a,
+            "line30": dict(line29a)}
 
 
 def part1_line11(lines: dict) -> Decimal:

@@ -1,10 +1,10 @@
 # Taxora progress
 
-## Coding update (2026-12-09, Form 1120 Schedule M-3 summary)
+## Coding update (2026-12-09, Form 1120 Schedule M-3 Part II calculation)
 
-- Added reviewed Part II line 26-28 four-column summary arithmetic for a standalone, non-mixed Form 1120 filer. The calculation derives line 29a and line 30, enforces line 28's no-difference rule, and reconciles column (a) to Part I line 11 and column (d) to Form 1120 page 1 line 28.
-- Exposed the calculation through the corporate-schedule CLI and the reviewed Form 1120 schedule-record adapter. Item classification and detailed Part II/III inputs, mixed/consolidated group calculations, and official printing remain outside this bounded calculation.
-- Verified against the 2025 Instructions for Schedule M-3 (Form 1120), Part II lines 26-30. Focused checks: 79 passed, 9 subtests; full suite: 2,779 passed, 9 skipped, 1,592 subtests; `compileall` and `git diff --check` passed.
+- Added reviewed Part II line 26 aggregation across columns (a)-(d) and lines 1-25. The standalone, non-mixed Form 1120 path then calculates lines 29a/30 from lines 26-28, enforces line 28's no-difference rule, and reconciles column (a) to Part I line 11 and column (d) to Form 1120 page 1 line 28.
+- Exposed the calculation through the corporate-schedule CLI and reviewed Form 1120 schedule-record adapter. Item classification and source detail for each line, mixed/consolidated group calculations, and official printing remain outside this bounded calculation.
+- Verified against the 2025 Instructions for Schedule M-3 (Form 1120), Part II lines 1-30. Focused checks: 83 passed, 9 subtests; full suite: 2,783 passed, 9 skipped, 1,592 subtests; `compileall` and `git diff --check` passed.
 
 ## Coding update (2026-12-09, Form 709 indirect-skip GST allocations)
 

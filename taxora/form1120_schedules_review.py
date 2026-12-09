@@ -5,6 +5,7 @@ from .schedule_l import tie_out
 from .schedule_m1 import reconcile
 from .schedule_m2 import roll_forward
 from .schedule_m3 import (part1_line11,
+                           calculate_part2_income_total,
                            calculate_part2_summary,
                            tie_part1_line11_to_part2_line30a,
                            tie_part2_line30d_to_page1_line28)
@@ -67,15 +68,23 @@ def review_schedule_record(record: dict) -> dict:
         page1 = value.get("page1_line28")
         if "part2_summary" in value:
             summary = value["part2_summary"]
-            if not isinstance(summary, dict) or set(summary) != {"line26", "line27", "line28"}:
+            if not isinstance(summary, dict):
                 _refused("Schedule M-3", "Part II summary must provide reviewed lines 26, 27, and 28.",
                          "Provide all four columns for each non-mixed Form 1120 Part II subtotal.")
+            if set(summary) == {"lines1_25", "line27", "line28"}:
+                line26 = calculate_part2_income_total(summary["lines1_25"])
+            elif set(summary) == {"line26", "line27", "line28"}:
+                line26 = summary["line26"]
+            else:
+                _refused("Schedule M-3", "Part II summary must provide either line 26 or detailed lines 1-25, plus lines 27 and 28.",
+                         "Provide the reviewed four-column line 26 subtotal or every four-column line from 1 through 25.")
             calculated = calculate_part2_summary(
-                line26=summary["line26"], line27=summary["line27"],
+                line26=line26, line27=summary["line27"],
                 line28=summary["line28"], part1_line11=line11,
                 page1_line28=page1)
             output["schedule_m3"] = {
                 "part1_line11": f"{line11:.2f}",
+                "part2_line26": _lines(calculated["line26"]),
                 "part2_line29a": _lines(calculated["line29a"]),
                 "part2_line30": _lines(calculated["line30"]),
                 "part2_line30a": f"{calculated['line30']['a']:.2f}",
