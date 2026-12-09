@@ -522,3 +522,9 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added Schedule D Part IV line 20 calculation as the smaller of the reviewed line 19 net loss or $3,000, with reconciliation to Form 1041 line 4.
 - Current-year loss tax uses the estate/trust rate schedule; line 19 losses and unsupported mismatches remain guarded by structured diagnostics.
 - Added the 2025 Capital Loss Carryover Worksheet lines 1-14 using reviewed Schedule D lines 7/16 and Form 1041 lines 21/23; focused tests cover the line 20 limit and short/long carryover allocation.
+
+## Coding update (2026-12-09, bounded Form 706 tax computation)
+
+- Added the 2025 Form 706 Part II unified-rate calculation, $13,990,000 basic exclusion and $5,541,800 credit from verified IRS sources.
+- The reviewed tax inputs cover state death tax deduction, DSUE/restored exclusion, the applicable-credit adjustment, Part II lines 13-16 credits and prior payments. Outputs include Part II lines 1-23a.
+- Lifetime taxable gifts fail closed pending the Form 706 Line 4/Line 7 gift-tax workpapers. Portability election output and GST tax remain outside scope; this does not complete Form 706.

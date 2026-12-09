@@ -11,6 +11,17 @@ GROSS = {name: "0" for name in (
 DEDUCTIONS = {name: "0" for name in (
     "debts", "mortgages", "funeral_expenses", "administration_expenses",
     "charitable_deduction", "marital_deduction", "other_deductions")}
+TAX_REVIEW = {
+    "state_death_tax_deduction": "0.00",
+    "dsue_amount": "0.00",
+    "restored_exclusion_amount": "0.00",
+    "applicable_credit_adjustment": "0.00",
+    "foreign_death_tax_credit": "0.00",
+    "prior_transfer_credit": "0.00",
+    "pre1977_gift_tax_credit": "0.00",
+    "canadian_protocol_credit": "0.00",
+    "prior_payments": "0.00",
+}
 
 
 class Form706Tests(unittest.TestCase):
@@ -22,6 +33,13 @@ class Form706Tests(unittest.TestCase):
     def test_review_record_rejects_extra_fields(self):
         with self.assertRaises(DiagnosticError):
             review_record({})
+
+    def test_review_record_routes_optional_tax_review(self):
+        record = {"tax_year": 2025, "gross_estate": dict(GROSS, real_estate="15000000"),
+                  "deductions": DEDUCTIONS, "adjusted_taxable_gifts": "0.00",
+                  "portability_election": False, "gst_tax": False,
+                  "valuation_method": None, "tax_review": TAX_REVIEW}
+        self.assertEqual(review_record(record)["estate_tax"]["22"], Decimal("404000.00"))
     def test_gross_and_taxable_estate_arithmetic(self):
         gross = dict(GROSS, real_estate="1000000", cash="250000")
         deductions = dict(DEDUCTIONS, debts="50000", charitable_deduction="100000")
@@ -62,3 +80,30 @@ class Form706Tests(unittest.TestCase):
             compute(tax_year=2025, gross_estate=dict(GROSS, cash=1.25),
                     deductions=DEDUCTIONS, adjusted_taxable_gifts="0")
         self.assertEqual(ctx.exception.diagnostic.line, "gross estate cash")
+
+    def test_estate_tax_uses_2025_unified_rates_and_basic_credit(self):
+        gross = dict(GROSS, real_estate="15000000.00")
+        result = compute(tax_year=2025, gross_estate=gross, deductions=DEDUCTIONS,
+                         adjusted_taxable_gifts="0.00", tax_review=TAX_REVIEW)
+        tax = result["estate_tax"]
+        self.assertEqual(tax["6"], Decimal("5945800.00"))
+        self.assertEqual(tax["9e"], Decimal("5541800.00"))
+        self.assertEqual(tax["12"], Decimal("404000.00"))
+        self.assertEqual(tax["22"], Decimal("404000.00"))
+
+    def test_estate_tax_accepts_reviewed_deductions_credits_and_payments(self):
+        gross = dict(GROSS, real_estate="15000000.00")
+        tax_review = dict(TAX_REVIEW, state_death_tax_deduction="100000.00",
+                          foreign_death_tax_credit="10000.00", prior_payments="5000.00")
+        result = compute(tax_year=2025, gross_estate=gross, deductions=DEDUCTIONS,
+                         adjusted_taxable_gifts="0.00", tax_review=tax_review)
+        tax = result["estate_tax"]
+        self.assertEqual(tax["3c"], Decimal("14900000.00"))
+        self.assertEqual(tax["18"], Decimal("354000.00"))
+        self.assertEqual(tax["22"], Decimal("349000.00"))
+
+    def test_estate_tax_with_lifetime_gifts_requires_gift_tax_workpapers(self):
+        with self.assertRaises(DiagnosticError):
+            compute(tax_year=2025, gross_estate=dict(GROSS, real_estate="15000000"),
+                    deductions=DEDUCTIONS, adjusted_taxable_gifts="100000.00",
+                    tax_review=TAX_REVIEW)
