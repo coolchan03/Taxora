@@ -133,7 +133,7 @@ UNIFIED_RATE_TABLE = (
 )
 
 
-def _unified_rate_tax(amount):
+def unified_rate_tax(amount):
     """2025 Form 706 Table A—Unified Rate Schedule."""
     for threshold, base_tax, rate in reversed(UNIFIED_RATE_TABLE):
         if amount >= threshold:
@@ -180,10 +180,10 @@ def compute_tax(*, gross_estate, deductions, adjusted_taxable_gifts, tax_review)
          "21": values["prior_payments"]}
     l["3c"] = l["3a"] - l["3b"]
     l["5"] = l["3c"] + l["4"]
-    l["6"] = _unified_rate_tax(l["5"])
+    l["6"] = unified_rate_tax(l["5"])
     l["8"] = max(l["6"] - l["7"], ZERO)
     l["9d"] = l["9a"] + l["9b"] + l["9c"]
-    l["9e"] = _unified_rate_tax(l["9d"])
+    l["9e"] = unified_rate_tax(l["9d"])
     l["11"] = max(l["9e"] - l["10"], ZERO)
     l["12"] = max(l["8"] - l["11"], ZERO)
     l["17"] = l["13"] + l["14"] + l["15"] + l["16"]

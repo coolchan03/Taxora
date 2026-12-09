@@ -1,15 +1,27 @@
-"""Reviewed 2025 Form 709 annual-exclusion workpaper.
+"""Reviewed 2025 Form 709 annual-exclusion and bounded gift-tax workpaper.
 
 This is a deliberately bounded computation: it handles ordinary present-
 interest gifts grouped by donee and calculates the gifts remaining after the
-annual exclusion.  It does not compute gift tax, GST tax, gift splitting,
-prior-period taxable gifts, or special valuation rules.
+annual exclusion. With an explicit tax review, it computes first-period gift
+tax, unified credit, foreign gift-tax credit and payment balance. Prior-period
+gifts, GST tax, gift splitting and special valuation rules are refused.
 """
 
 from collections.abc import Mapping
 
 from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
+from taxora.form706 import unified_rate_tax
+from taxora.source_registry import require_verified
+
+
+_FORM_709_SOURCE = require_verified("f709", 2025)
+_FORM_709_INSTRUCTIONS = require_verified("i709", 2025)
+SOURCE_EVIDENCE = {
+    "form709": {"url": _FORM_709_SOURCE.url, "sha256": _FORM_709_SOURCE.sha256},
+    "form709_instructions": {"url": _FORM_709_INSTRUCTIONS.url,
+                             "sha256": _FORM_709_INSTRUCTIONS.sha256},
+}
 
 
 class Form709DiagnosticError(DiagnosticError):
@@ -17,6 +29,11 @@ class Form709DiagnosticError(DiagnosticError):
 
 
 ANNUAL_EXCLUSION_2025 = money("19000.00")
+BASIC_EXCLUSION_2025 = money("13990000.00")
+TAX_REVIEW_FIELDS = frozenset({
+    "prior_taxable_gifts", "dsue_amount", "restored_exclusion_amount",
+    "foreign_gift_tax_credit", "extension_payments",
+})
 
 
 def _refused(line, message, fix):
@@ -39,7 +56,7 @@ def _amount(line, value):
 
 
 def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
-            gst_allocations=None):
+            gst_allocations=None, tax_review=None):
     """Compute 2025 present-interest gifts after the annual exclusion.
 
     ``gifts`` is a mapping of stable donee identifiers to reviewed gift
@@ -75,15 +92,55 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
         rows.append({"donee": donee, "gift": amount,
                      "annual_exclusion": min(amount, ANNUAL_EXCLUSION_2025),
                      "taxable_gift": taxable})
-    return {"tax_year": tax_year, "annual_exclusion": ANNUAL_EXCLUSION_2025,
-            "donees": rows, "total_gifts": total_gifts,
-            "total_taxable_gifts_after_exclusion": taxable_gifts,
-            "return_complete": False}
+    result = {"tax_year": tax_year, "annual_exclusion": ANNUAL_EXCLUSION_2025,
+              "donees": rows, "total_gifts": total_gifts,
+              "total_taxable_gifts_after_exclusion": taxable_gifts,
+              "return_complete": False}
+    if tax_review is not None:
+        result["gift_tax"] = compute_tax(taxable_gifts, tax_review)
+    return result
+
+
+def compute_tax(taxable_gifts, tax_review):
+    """Compute Form 709 Part II for a first-period, non-GST gift return."""
+    if not isinstance(tax_review, Mapping) or set(tax_review) != TAX_REVIEW_FIELDS:
+        _refused("Part II", "Form 709 tax review must provide the bounded credit, exclusion, and payment amounts.",
+                 "Provide all five reviewed Form 709 tax-review amounts, entering zero explicitly where applicable.")
+    values = {name: _amount(f"Part II {name}", tax_review[name])
+              for name in TAX_REVIEW_FIELDS}
+    if values["prior_taxable_gifts"]:
+        _refused("2", "Prior-period taxable gifts require the cumulative gift-tax and prior-credit workpapers.",
+                 "Complete the prior-period Form 709 and Schedule B credit history before calculating current gift tax.")
+    l = {
+        "1": taxable_gifts,
+        "2": values["prior_taxable_gifts"],
+        "7": unified_rate_tax(BASIC_EXCLUSION_2025 + values["dsue_amount"] +
+                               values["restored_exclusion_amount"]),
+        "8": money("0"),
+        "10": money("0"),
+        "13": values["foreign_gift_tax_credit"],
+        "16": money("0"),
+        "18": values["extension_payments"],
+    }
+    l["3"] = l["1"] + l["2"]
+    l["4"] = unified_rate_tax(l["3"])
+    l["5"] = unified_rate_tax(l["2"])
+    l["6"] = max(l["4"] - l["5"], money("0"))
+    l["9"] = max(l["7"] - l["8"], money("0"))
+    l["11"] = max(l["9"] - l["10"], money("0"))
+    l["12"] = min(l["6"], l["11"])
+    l["14"] = l["12"] + l["13"]
+    l["15"] = max(l["6"] - l["14"], money("0"))
+    l["17"] = l["15"] + l["16"]
+    l["19"] = max(l["17"] - l["18"], money("0"))
+    l["20a"] = max(l["18"] - l["17"], money("0"))
+    return l
 
 def review_record(record):
     """Validate and calculate a reviewed Form 709 record."""
     required={"tax_year","gifts","gift_splitting","future_interest","gst_allocations"}
-    if not isinstance(record, dict) or set(record) != required:
+    if not isinstance(record, dict) or frozenset(record) not in {
+            frozenset(required), frozenset(required | {"tax_review"})}:
         raise Form709DiagnosticError(make("blocker", "Form 709", "review record",
             "Form 709 review requires all bounded gift-workpaper fields.",
             "Provide tax year, gifts, and explicit unsupported-feature controls."))

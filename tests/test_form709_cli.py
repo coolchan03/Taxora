@@ -27,3 +27,16 @@ class Form709CliTests(unittest.TestCase):
             self.assertEqual(cli.main(["--form709", "review.json"]), 0)
         result = json.loads(out.getvalue())
         self.assertEqual(result["total_taxable_gifts_after_exclusion"], "1000.00")
+
+    def test_form709_route_computes_tax_from_explicit_review(self):
+        out = io.StringIO()
+        with patch.object(cli, "_json_file", return_value={
+            "tax_year": 2025, "gifts": {"child": "15000000.00"},
+            "tax_review": {
+                "prior_taxable_gifts": "0", "dsue_amount": "0",
+                "restored_exclusion_amount": "0", "foreign_gift_tax_credit": "0",
+                "extension_payments": "0",
+            },
+        }), redirect_stdout(out):
+            self.assertEqual(cli.main(["--form709", "review.json"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["gift_tax"]["19"], "396400.00")

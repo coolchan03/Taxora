@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError
+from taxora.form709 import compute
 from taxora.form709_print import render
 
 
@@ -18,6 +19,16 @@ class Form709PrintTests(unittest.TestCase):
         self.assertIn("DRAFT - NOT FOR FILING", text)
         self.assertIn("child-a", text)
         self.assertIn("1,000.00", text)
+
+    def test_render_includes_reviewed_gift_tax_lines(self):
+        result = compute(tax_year=2025, gifts={"child": "15000000.00"}, tax_review={
+            "prior_taxable_gifts": "0", "dsue_amount": "0",
+            "restored_exclusion_amount": "0", "foreign_gift_tax_credit": "0",
+            "extension_payments": "0",
+        })
+        text = render(result)
+        self.assertIn("Gift tax due (line 19): 396,400.00", text)
+        self.assertIn("Overpayment (line 20a): 0.00", text)
 
     def test_incomplete_result_is_structured(self):
         with self.assertRaises(DiagnosticError):

@@ -1,4 +1,4 @@
-"""Draft text rendering for the reviewed Form 709 annual-exclusion workpaper."""
+"""Draft text rendering for reviewed Form 709 gifts and tax workpapers."""
 
 from decimal import Decimal
 
@@ -6,6 +6,10 @@ from taxora.diagnostics import DiagnosticError, make
 
 
 ANNUAL_EXCLUSION_2025 = Decimal("19000.00")
+TAX_LINES = (
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11",
+    "12", "13", "14", "15", "16", "17", "18", "19", "20a",
+)
 
 
 class Form709PrintError(DiagnosticError):
@@ -84,4 +88,25 @@ def render(result, *, fileable=False):
                    f"{_amount(f'donee {index}', row.get('taxable_gift')):>16}")
     out += ["", f"Total gifts: {_amount('total gifts', result.get('total_gifts'))}",
             f"Total taxable gifts after exclusion: {_amount('taxable gifts', result.get('total_taxable_gifts_after_exclusion'))}"]
+    gift_tax = result.get("gift_tax")
+    if gift_tax is not None:
+        if not isinstance(gift_tax, dict) or set(gift_tax) != set(TAX_LINES):
+            _refused("Part II", "Form 709 draft result contains incomplete tax lines.",
+                     "Recalculate Part II using the reviewed Form 709 tax workpaper.")
+        amounts = {}
+        for line in TAX_LINES:
+            try:
+                amounts[line] = Decimal(gift_tax[line])
+            except Exception:
+                _refused(line, "Form 709 draft tax line contains an invalid amount.",
+                         "Recalculate Part II using the reviewed Form 709 tax workpaper.")
+            if amounts[line] < 0:
+                _refused(line, "Form 709 draft tax lines cannot be negative.",
+                         "Recalculate Part II using the reviewed Form 709 tax workpaper.")
+        if amounts["19"] and amounts["20a"]:
+            _refused("19/20a", "Form 709 tax due and overpayment cannot both be positive.",
+                     "Reconcile payments to the total gift-tax liability.")
+        out += ["", "Part II — Gift tax (reviewed calculation)",
+                f"Gift tax due (line 19): {_amount('19', amounts['19'])}",
+                f"Overpayment (line 20a): {_amount('20a', amounts['20a'])}"]
     return "\n".join(out) + "\n"

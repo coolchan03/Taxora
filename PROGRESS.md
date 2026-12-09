@@ -528,3 +528,10 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added the 2025 Form 706 Part II unified-rate calculation, $13,990,000 basic exclusion and $5,541,800 credit from verified IRS sources.
 - The reviewed tax inputs cover state death tax deduction, DSUE/restored exclusion, the applicable-credit adjustment, Part II lines 13-16 credits and prior payments. Outputs include Part II lines 1-23a.
 - Lifetime taxable gifts fail closed pending the Form 706 Line 4/Line 7 gift-tax workpapers. Portability election output and GST tax remain outside scope; this does not complete Form 706.
+
+## Coding update (2026-12-09, bounded Form 709 gift-tax computation)
+
+- Extended the verified 2025 Form 709 annual-exclusion workpaper with Part II lines 1-20a for first-period taxable gifts, using the shared Form 706 unified rate schedule and the $13,990,000 basic exclusion.
+- Reviewed tax inputs explicitly cover DSUE/restored exclusion, foreign gift-tax credit, and extension payments; nonzero prior taxable gifts fail closed until cumulative prior-period tax and Schedule B credits are integrated.
+- `--form709` accepts the optional reviewed tax inputs, `review_record` validates them, and `--form709-print` renders the tax due/overpayment summary. Targeted Form 709, entry, print, CLI and source-registry checks passed (37 tests, 107 subtests).
+- Main-app integration still exposes only the annual-exclusion calculation; its tax-review entry/routing is deferred to the desktop-integration phase. Form 709 remains a non-fileable partial workpaper.
