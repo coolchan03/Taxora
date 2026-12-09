@@ -105,3 +105,10 @@ def calculate(q):
         "total_depreciation": f"{total:.2f}",
         "source": SOURCE,
     }
+
+
+def review_record(record):
+    """Validate a reviewed Form 4562 Part III record for desktop integration."""
+    if not isinstance(record, dict):
+        _refused("Part III", "Form 4562 review must be an object.", "Provide the reviewed asset inventory.")
+    return calculate(record)

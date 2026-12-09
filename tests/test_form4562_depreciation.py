@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from taxora.form4562_depreciation import calculate, SCHEMA, SCOPE
+from taxora.form4562_depreciation import calculate, review_record, SCHEMA, SCOPE
 from taxora.individual_payroll import WorkpaperError
 from taxora.diagnostics import DiagnosticError
 
@@ -29,6 +29,12 @@ def _asset(**over):
     }
     a.update(over)
     return a
+
+
+class ReviewRecordTests(unittest.TestCase):
+    def test_review_record_matches_calculation_contract(self):
+        self.assertEqual(review_record(_base([_asset()]))["total_depreciation"],
+                         calculate(_base([_asset()]))["total_depreciation"])
 
 
 class Form4562DepreciationTests(unittest.TestCase):

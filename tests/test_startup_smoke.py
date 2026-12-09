@@ -314,6 +314,21 @@ class DesktopEntryImportTests(unittest.TestCase):
             "depreciation": "0.00"}]}}})
         self.assertEqual(reviewed_4797["reviewed_form4797"]["part1_2"]["lines"]["7"], "60.00")
         self.assertIn("FORM4797_REVIEW_PARTIAL", {d["code"] for d in reviewed_4797["diagnostics"]})
+        reviewed_4562 = _calculation_record(2025, "1040", {"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        }, "reviews": {"form4562_depreciation": {
+            "schema": "taxora/reviewed-form4562-macrs/1", "tax_year": 2025,
+            "client_id": "CLIENT-SYN-001", "return_id": "RET-SYN-001", "revision_id": "REV-SYN-001",
+            "scope": {"complete_depreciable_asset_inventory_reviewed": True,
+                      "gds_half_year_convention_confirmed": True,
+                      "no_section_179_bonus_or_ads_claimed": True,
+                      "business_use_percentages_reviewed": True},
+            "assets": [{"asset_id": "ASSET-1", "description": "Synthetic office equipment",
+                        "basis": "10000.00", "business_use_percent": 100,
+                        "placed_in_service_year": 2025, "recovery_years": 7}]
+        }}})
+        self.assertIn("total_depreciation", reviewed_4562["reviewed_form4562_depreciation"])
+        self.assertIn("FORM4562_REVIEW_PARTIAL", {d["code"] for d in reviewed_4562["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],

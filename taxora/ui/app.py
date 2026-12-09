@@ -213,6 +213,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "FORM4797_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 4797 results are recorded; Form 1040 capital-gain wiring, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_4562 = data.get("reviews", {}).get("form4562_depreciation")
+            if reviewed_4562 is not None:
+                from ..form4562_depreciation import review_record
+                output["reviewed_form4562_depreciation"] = review_record(reviewed_4562)
+                output["diagnostics"].append({"code": "FORM4562_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 4562 Part III depreciation is recorded; Form 1040 depreciation wiring, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),
