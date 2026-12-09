@@ -846,7 +846,7 @@ def main(argv=None):
             from .schedule_l import tie_out
             from .schedule_m1 import reconcile
             from .schedule_m2 import roll_forward
-            from .schedule_m3 import part1_line11
+            from .schedule_m3 import part1_line11, calculate_part2_summary
             data = _json_file(args.corporate_schedules)
             if not isinstance(data, dict):
                 raise ValueError("Corporate schedules input must be a JSON object.")
@@ -860,6 +860,12 @@ def main(argv=None):
                 result = {"balanced": balanced, "diagnostics": [d.as_dict() for d in diagnostics]}
             elif mode == "m3-part1":
                 result = {"line11": part1_line11(data["lines"])}
+            elif mode == "m3-summary":
+                result = calculate_part2_summary(
+                    line26=data.get("line26"), line27=data.get("line27"),
+                    line28=data.get("line28"),
+                    part1_line11=data.get("part1_line11"),
+                    page1_line28=data.get("page1_line28"))
             else:
                 raise ValueError("Corporate schedules mode is unsupported.")
             print(json.dumps(result, indent=2, default=str))

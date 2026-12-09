@@ -1,5 +1,11 @@
 # Taxora progress
 
+## Coding update (2026-12-09, Form 1120 Schedule M-3 summary)
+
+- Added reviewed Part II line 26-28 four-column summary arithmetic for a standalone, non-mixed Form 1120 filer. The calculation derives line 29a and line 30, enforces line 28's no-difference rule, and reconciles column (a) to Part I line 11 and column (d) to Form 1120 page 1 line 28.
+- Exposed the calculation through the corporate-schedule CLI and the reviewed Form 1120 schedule-record adapter. Item classification and detailed Part II/III inputs, mixed/consolidated group calculations, and official printing remain outside this bounded calculation.
+- Verified against the 2025 Instructions for Schedule M-3 (Form 1120), Part II lines 26-30. Focused checks: 79 passed, 9 subtests; full suite: 2,779 passed, 9 skipped, 1,592 subtests; `compileall` and `git diff --check` passed.
+
 ## Coding update (2026-12-09, Form 709 indirect-skip GST allocations)
 
 - Schedule D Part 2 line 5 now calculates reviewed automatic GST exemption allocation for 2025 indirect-skip transfers into new trusts, in gift-date order and limited to remaining exemption after direct-skip allocations. Trust transfer amounts are reconciled to the donee's taxable gifts; the draft renderer checks and displays trust-level allocation and uncovered value.

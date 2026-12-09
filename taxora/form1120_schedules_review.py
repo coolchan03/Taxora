@@ -5,6 +5,7 @@ from .schedule_l import tie_out
 from .schedule_m1 import reconcile
 from .schedule_m2 import roll_forward
 from .schedule_m3 import (part1_line11,
+                           calculate_part2_summary,
                            tie_part1_line11_to_part2_line30a,
                            tie_part2_line30d_to_page1_line28)
 
@@ -63,16 +64,33 @@ def review_schedule_record(record: dict) -> dict:
             _refused("Schedule M-3", "Schedule M-3 review must include Part I line mappings.",
                      "Provide all reviewed Schedule M-3 Part I lines and Part II tie values.")
         line11 = part1_line11(value["part1"])
-        line30a = value.get("part2_line30a")
-        line30d = value.get("part2_line30d")
         page1 = value.get("page1_line28")
-        diagnostics = tie_part1_line11_to_part2_line30a(line11, line30a)
-        if diagnostics:
-            raise DiagnosticError(diagnostics[0])
-        diagnostics = tie_part2_line30d_to_page1_line28(line30d, page1)
-        if diagnostics:
-            raise DiagnosticError(diagnostics[0])
-        output["schedule_m3"] = {"part1_line11": f"{line11:.2f}",
-                                  "part2_line30a": f"{Decimal(str(line30a)):.2f}",
-                                  "part2_line30d": f"{Decimal(str(page1)):.2f}"}
+        if "part2_summary" in value:
+            summary = value["part2_summary"]
+            if not isinstance(summary, dict) or set(summary) != {"line26", "line27", "line28"}:
+                _refused("Schedule M-3", "Part II summary must provide reviewed lines 26, 27, and 28.",
+                         "Provide all four columns for each non-mixed Form 1120 Part II subtotal.")
+            calculated = calculate_part2_summary(
+                line26=summary["line26"], line27=summary["line27"],
+                line28=summary["line28"], part1_line11=line11,
+                page1_line28=page1)
+            output["schedule_m3"] = {
+                "part1_line11": f"{line11:.2f}",
+                "part2_line29a": _lines(calculated["line29a"]),
+                "part2_line30": _lines(calculated["line30"]),
+                "part2_line30a": f"{calculated['line30']['a']:.2f}",
+                "part2_line30d": f"{calculated['line30']['d']:.2f}",
+            }
+        else:
+            line30a = value.get("part2_line30a")
+            line30d = value.get("part2_line30d")
+            diagnostics = tie_part1_line11_to_part2_line30a(line11, line30a)
+            if diagnostics:
+                raise DiagnosticError(diagnostics[0])
+            diagnostics = tie_part2_line30d_to_page1_line28(line30d, page1)
+            if diagnostics:
+                raise DiagnosticError(diagnostics[0])
+            output["schedule_m3"] = {"part1_line11": f"{line11:.2f}",
+                                      "part2_line30a": f"{Decimal(str(line30a)):.2f}",
+                                      "part2_line30d": f"{Decimal(str(page1)):.2f}"}
     return output

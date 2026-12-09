@@ -11,6 +11,7 @@ from taxora.money import money
 
 FORM = "Schedule M-3"
 PART1_LINES = ("4", "5", "6", "7a", "7b", "7c", "8", "9", "10a")
+PART2_COLUMNS = ("a", "b", "c", "d")
 
 
 def _refused(line, message, fix):
@@ -23,6 +24,47 @@ def _amount(value, line):
     except (TypeError, ValueError):
         _refused(line, f"{FORM} {line} is not a valid amount.",
                  "Enter a finite amount with no more than two decimal places.")
+
+
+def _columns(values, line):
+    if not isinstance(values, dict) or set(values) != set(PART2_COLUMNS):
+        _refused(line, f"{FORM} {line} requires all four reviewed columns (a) through (d).",
+                 "Provide financial statement, temporary difference, permanent difference, and taxable amounts; enter zero explicitly where applicable.")
+    return {column: _amount(values[column], f"{line} column ({column})")
+            for column in PART2_COLUMNS}
+
+
+def calculate_part2_summary(*, line26, line27, line28, part1_line11,
+                            page1_line28):
+    """Calculate non-mixed Form 1120 Schedule M-3 Part II lines 29a and 30.
+
+    Lines 26-28 are reviewed four-column subtotals. For a non-mixed filer,
+    line 29a is their column-wise sum and line 30 carries those reconciliation
+    totals. Line 28 contains only no-difference items, so columns (b) and (c)
+    must be zero and columns (a) and (d) must agree.
+    """
+    line26_values = _columns(line26, "Part II line 26")
+    line27_values = _columns(line27, "Part II line 27")
+    line28_values = _columns(line28, "Part II line 28")
+    if (line28_values["b"] != 0 or line28_values["c"] != 0
+            or line28_values["a"] != line28_values["d"]):
+        _refused("Part II line 28", "No-difference items must have equal columns (a) and (d), with zero temporary and permanent differences.",
+                 "Move any item with a book-tax difference to its applicable Schedule M-3 line and reconcile line 28 columns (a) and (d).")
+    line29a = {
+        column: line26_values[column] + line27_values[column] + line28_values[column]
+        for column in PART2_COLUMNS
+    }
+    line30a = _amount(part1_line11, "Part I line 11")
+    line30d = _amount(page1_line28, "Form 1120 page 1 line 28")
+    if line29a["a"] != line30a:
+        _refused("Part I 11 / Part II 30(a)",
+                 f"Calculated Part II line 30(a) {line29a['a']} does not equal Part I line 11 {line30a}.",
+                 "Correct reviewed Part II line 26-28 subtotals or Part I line 11 so the book-income reconciliation agrees.")
+    if line29a["d"] != line30d:
+        _refused("Part II 30(d) / Form 1120 page 1 line 28",
+                 f"Calculated Part II line 30(d) {line29a['d']} does not equal Form 1120 page 1 line 28 {line30d}.",
+                 "Correct reviewed Part II line 26-28 subtotals or Form 1120 page 1 line 28 so taxable income agrees.")
+    return {"line29a": line29a, "line30": dict(line29a)}
 
 
 def part1_line11(lines: dict) -> Decimal:

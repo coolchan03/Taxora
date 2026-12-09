@@ -32,3 +32,16 @@ class Form1120ScheduleReviewTests(unittest.TestCase):
         }})
         self.assertEqual(result["schedule_m3"], {"part1_line11": "0.00", "part2_line30a": "0.00",
                                                   "part2_line30d": "0.00"})
+
+    def test_review_schedule_record_calculates_schedule_m3_part2_summary(self):
+        result = review_schedule_record({"schedule_m3": {
+            "part1": {key: "0.00" for key in ("4", "5", "6", "7a", "7b", "7c", "8", "9", "10a")},
+            "part2_summary": {
+                "line26": {"a": "100.00", "b": "10.00", "c": "0.00", "d": "110.00"},
+                "line27": {"a": "-100.00", "b": "-10.00", "c": "0.00", "d": "-110.00"},
+                "line28": {"a": "0.00", "b": "0.00", "c": "0.00", "d": "0.00"},
+            },
+            "page1_line28": "0.00",
+        }})
+        self.assertEqual(result["schedule_m3"]["part2_line29a"]["d"], "0.00")
+        self.assertEqual(result["schedule_m3"]["part2_line30"], result["schedule_m3"]["part2_line29a"])

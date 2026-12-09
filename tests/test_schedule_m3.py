@@ -9,6 +9,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.schedule_m3 import (
+    calculate_part2_summary,
     part1_line11,
     tie_part1_line11_to_part2_line30a,
     tie_part2_line30d_to_page1_line28,
@@ -17,6 +18,49 @@ from taxora.diagnostics import DiagnosticError
 
 
 class ScheduleM3Tests(unittest.TestCase):
+    def test_part2_summary_computes_lines_29a_and_30_and_reconciles(self):
+        result = calculate_part2_summary(
+            line26={"a": "1200.00", "b": "100.00", "c": "0.00", "d": "1300.00"},
+            line27={"a": "-300.00", "b": "-50.00", "c": "-25.00", "d": "-400.00"},
+            line28={"a": "50.00", "b": "0.00", "c": "0.00", "d": "50.00"},
+            part1_line11="950.00", page1_line28="950.00",
+        )
+        self.assertEqual(result["line29a"], {"a": Decimal("950.00"),
+                         "b": Decimal("50.00"), "c": Decimal("-25.00"),
+                         "d": Decimal("950.00")})
+        self.assertEqual(result["line30"], result["line29a"])
+
+    def test_part2_summary_requires_all_columns_and_line28_no_difference(self):
+        with self.assertRaises(DiagnosticError):
+            calculate_part2_summary(
+                line26={"a": "0", "b": "0", "c": "0"},
+                line27={"a": "0", "b": "0", "c": "0", "d": "0"},
+                line28={"a": "0", "b": "1", "c": "0", "d": "0"},
+                part1_line11="0", page1_line28="0",
+            )
+        with self.assertRaises(DiagnosticError) as ctx:
+            calculate_part2_summary(
+                line26={"a": "0", "b": "0", "c": "0", "d": "0"},
+                line27={"a": "0", "b": "0", "c": "0", "d": "0"},
+                line28={"a": "0", "b": "1", "c": "0", "d": "0"},
+                part1_line11="0", page1_line28="0",
+            )
+        self.assertEqual(ctx.exception.diagnostic.line, "Part II line 28")
+
+    def test_part2_summary_rejects_book_or_taxable_income_mismatch(self):
+        common = {
+            "line26": {"a": "100.00", "b": "0.00", "c": "0.00", "d": "100.00"},
+            "line27": {"a": "-100.00", "b": "0.00", "c": "0.00", "d": "-100.00"},
+            "line28": {"a": "0.00", "b": "0.00", "c": "0.00", "d": "0.00"},
+        }
+        with self.assertRaises(DiagnosticError) as book_error:
+            calculate_part2_summary(**common, part1_line11="1.00", page1_line28="0.00")
+        self.assertEqual(book_error.exception.diagnostic.line, "Part I 11 / Part II 30(a)")
+        with self.assertRaises(DiagnosticError) as tax_error:
+            calculate_part2_summary(**common, part1_line11="0.00", page1_line28="1.00")
+        self.assertEqual(tax_error.exception.diagnostic.line,
+                         "Part II 30(d) / Form 1120 page 1 line 28")
+
     def test_part1_line11_combines_lines_4_through_10(self):
         total = part1_line11(
             {"4": "1000.00", "5": "-100.00", "6": "-50.00", "7a": "0.00",
