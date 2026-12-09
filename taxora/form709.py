@@ -5,7 +5,9 @@ interest gifts grouped by donee and calculates the gifts remaining after the
 annual exclusion. With an explicit tax review, it computes cumulative gift
 tax, unified credit, reviewed prior-period credit, foreign gift-tax credit and
 payment balance. Gift splitting is supported with reviewed eligibility and
-consent confirmations. GST tax and special valuation rules are refused.
+consent confirmations. Inter vivos direct-skip GST taxes are computed from
+reviewed Schedule D inputs; indirect skips, ETIP transfers, and special
+valuation rules remain outside this workpaper.
 """
 
 from collections.abc import Mapping
@@ -32,6 +34,7 @@ class Form709DiagnosticError(DiagnosticError):
 
 ANNUAL_EXCLUSION_2025 = money("19000.00")
 BASIC_EXCLUSION_2025 = money("13990000.00")
+GST_EXEMPTION_2025 = money("13990000.00")
 TAX_REVIEW_FIELDS = frozenset({
     "prior_taxable_gifts", "prior_period_credit", "specific_exemption_adjustment",
     "dsue_amount", "restored_exclusion_amount",
@@ -60,6 +63,120 @@ def _amount(line, value):
         _refused(line, "Form 709 gift amounts cannot be negative.",
                  "Reconcile the gift value to a nonnegative reviewed amount.")
     return amount
+
+
+GST_TRANSFER_FIELDS = frozenset({
+    "item_number", "donee", "value", "nontaxable_portion",
+    "exemption_allocated", "direct_skip_confirmed",
+})
+
+
+def compute_gst(gst_review, donee_rows):
+    """Compute reviewed inter vivos direct-skip Schedule D Parts 1-3."""
+    required = {"prior_exemption_used", "all_direct_skips_reviewed",
+                "automatic_indirect_allocations", "other_transfer_allocations",
+                "other_allocations_reviewed", "transfers"}
+    if not isinstance(gst_review, Mapping) or set(gst_review) != required:
+        _refused("Schedule D", "GST review requires prior exemption used, a completeness confirmation, and direct-skip transfers.",
+                 "Provide the reviewed Schedule D inputs for all current direct skips.")
+    if type(gst_review["all_direct_skips_reviewed"]) is not bool or not gst_review["all_direct_skips_reviewed"]:
+        _refused("Schedule D", "All current direct-skip transfers must be reviewed and included.",
+                 "Confirm the transfer list includes every inter vivos direct skip subject to gift and GST tax.")
+    prior_exemption = _amount("Schedule D Part 2 line 2", gst_review["prior_exemption_used"])
+    automatic_allocations = _amount(
+        "Schedule D Part 2 line 5", gst_review["automatic_indirect_allocations"])
+    other_allocations = _amount(
+        "Schedule D Part 2 line 6", gst_review["other_transfer_allocations"])
+    if (type(gst_review["other_allocations_reviewed"]) is not bool
+            or not gst_review["other_allocations_reviewed"]):
+        _refused("Schedule D Part 2", "Automatic and other current GST exemption allocations must be reviewed.",
+                 "Confirm the current-year Part 2 line 5 and line 6 allocation amounts, entering zero when none apply.")
+    if prior_exemption > GST_EXEMPTION_2025:
+        _refused("Schedule D Part 2 line 2", "Prior GST exemption used cannot exceed the 2025 lifetime GST exemption.",
+                 "Reconcile prior GST allocations to the $13,990,000 2025 maximum.")
+    if not isinstance(gst_review["transfers"], list) or len(gst_review["transfers"]) > 500:
+        _refused("Schedule D Part 1", "Direct-skip transfers must be a list of at most 500 reviewed entries.",
+                 "Provide a reviewed list of Schedule D direct-skip transfers.")
+    available = GST_EXEMPTION_2025 - prior_exemption
+    reviewed_gifts = {row["donee"]: row["taxable_gift"] for row in donee_rows}
+    used_by_donee = {}
+    item_numbers = set()
+    part1, part3 = [], []
+    total_allocated = money("0")
+    total_tax = money("0")
+    for position, raw in enumerate(gst_review["transfers"], 1):
+        line = f"Schedule D transfer {position}"
+        if not isinstance(raw, Mapping) or set(raw) != GST_TRANSFER_FIELDS:
+            _refused(line, "Each direct-skip transfer must contain exactly the reviewed Schedule D fields.",
+                     "Provide item number, donee, value, nontaxable portion, exemption allocation, and direct-skip confirmation.")
+        item = raw["item_number"]
+        if type(item) is not int or item < 1 or item in item_numbers:
+            _refused(f"{line} column (a)", "Schedule D item numbers must be unique positive integers.",
+                     "Use a unique positive Schedule A Part 2 item number for each direct skip.")
+        item_numbers.add(item)
+        donee = raw["donee"]
+        if not isinstance(donee, str) or donee not in reviewed_gifts:
+            _refused(f"{line} donee", "Each GST transfer must match a reviewed Form 709 donee.",
+                     "Use the same stable donee identifier as the reviewed gift record.")
+        if raw["direct_skip_confirmed"] is not True:
+            _refused(line, "GST treatment requires confirmation that the transfer is an inter vivos direct skip subject to gift and GST tax.",
+                     "Confirm the transfer is a reviewed direct skip and is not an ETIP or other unsupported GST event.")
+        value = _amount(f"{line} column (c)", raw["value"])
+        nontaxable = _amount(f"{line} column (d)", raw["nontaxable_portion"])
+        exemption = _amount(f"{line} Schedule D Part 3 column (c)", raw["exemption_allocated"])
+        if value <= 0 or nontaxable > value:
+            _refused(line, "Direct-skip value must be positive and its nontaxable portion cannot exceed value.",
+                     "Reconcile Schedule D columns (c) and (d) to the reviewed gift and exclusion amounts.")
+        net_transfer = value - nontaxable
+        if net_transfer <= 0:
+            _refused(line, "The direct-skip net transfer must be greater than zero for this tax calculation.",
+                     "Include only direct skips with a positive net transfer subject to GST tax.")
+        if exemption > net_transfer:
+            _refused(line, "GST exemption allocated to a transfer cannot exceed its net transfer.",
+                     "Limit the reviewed exemption allocation to Schedule D column (b).")
+        used_by_donee[donee] = used_by_donee.get(donee, money("0")) + net_transfer
+        total_allocated += exemption
+        exemption_ratio = (exemption / net_transfer).quantize(
+            Decimal("0.001"), rounding=ROUND_HALF_UP)
+        inclusion_ratio = Decimal("1.000") - exemption_ratio
+        applicable_rate = inclusion_ratio * Decimal("0.40")
+        gst_tax = (net_transfer * applicable_rate).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP)
+        total_tax += gst_tax
+        part1.append({"item_number": item, "donee": donee, "value": value,
+                      "nontaxable_portion": nontaxable,
+                      "net_transfer": net_transfer})
+        part3.append({"item_number": item, "donee": donee,
+                      "net_transfer": net_transfer,
+                      "exemption_allocated": exemption,
+                      "exemption_ratio": exemption_ratio,
+                      "inclusion_ratio": inclusion_ratio,
+                      "applicable_rate": applicable_rate,
+                      "gst_tax": gst_tax})
+    for donee, net_amount in used_by_donee.items():
+        if net_amount > reviewed_gifts[donee]:
+            _refused("Schedule D Part 1", "Direct-skip net transfers exceed that donee's reviewed taxable gifts after exclusions.",
+                     "Reconcile each Schedule D transfer to Schedule A Part 2 and Form 709 Schedule A Part 4.")
+    if total_allocated + automatic_allocations + other_allocations > available:
+        _refused("Schedule D Part 2", "Current GST exemption allocations exceed exemption available after prior-period use.",
+                 "Reduce current allocations or reconcile the $13,990,000 lifetime exemption and prior use.")
+    line1 = GST_EXEMPTION_2025
+    line2 = prior_exemption
+    line3 = available
+    line4 = total_allocated
+    line5 = automatic_allocations
+    line6 = other_allocations
+    line7 = line4 + line5 + line6
+    line8 = line3 - line7
+    return {
+        "part1": part1,
+        "part2": {"1": line1, "2": line2, "3": line3, "4": line4,
+                  "5": line5, "6": line6, "7": line7, "8": line8},
+        "part3": part3,
+        "total_exemption_claimed": line7,
+        "total_gst_tax": total_tax,
+        "return_complete": False,
+    }
 
 
 def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
@@ -104,9 +221,6 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
     if future_interest:
         _refused("present interest", "Future-interest gifts are outside this annual-exclusion path.",
                  "Review the applicable Form 709 instructions for the gift interest type.")
-    if gst_allocations not in (None, {}, []):
-        _refused("GST allocation", "Generation-skipping transfer allocations are not implemented.",
-                 "Complete the GST allocation and Schedule D computation before filing.")
     own_gifts = {}
     spouse_gift_values = {}
     total_gifts = money("0")
@@ -146,10 +260,17 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
             row.update({"spouse_gift": spouse_amount, "combined_gift": combined_amount,
                         "split_gift": gift_for_this_donor})
         rows.append(row)
+    gst_result = (compute_gst(gst_allocations, rows)
+                  if gst_allocations is not None else None)
+    gst_tax = gst_result["total_gst_tax"] if gst_result else money("0")
+    taxable_gifts_with_gst = taxable_gifts + gst_tax
     result = {"tax_year": tax_year, "annual_exclusion": ANNUAL_EXCLUSION_2025,
               "donees": rows, "total_gifts": total_gifts,
               "total_taxable_gifts_after_exclusion": taxable_gifts,
               "return_complete": False}
+    if gst_result:
+        result["gst"] = gst_result
+        result["taxable_gifts_including_gst_tax"] = taxable_gifts_with_gst
     if gift_splitting:
         result["spouse_gifts_total"] = spouse_gift_total
         result["combined_gifts_total"] = total_gifts + spouse_gift_total
@@ -157,11 +278,12 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
             (row["split_gift"] for row in rows), money("0"))
         result["gift_splitting"] = True
     if tax_review is not None:
-        result["gift_tax"] = compute_tax(taxable_gifts, tax_review)
+        result["gift_tax"] = compute_tax(taxable_gifts_with_gst, tax_review,
+                                         gst_tax=gst_tax)
     return result
 
 
-def compute_tax(taxable_gifts, tax_review):
+def compute_tax(taxable_gifts, tax_review, *, gst_tax=money("0")):
     """Compute Form 709 Part II with reviewed prior gift and credit history."""
     if not isinstance(tax_review, Mapping) or set(tax_review) != TAX_REVIEW_FIELDS:
         _refused("Part II", "Form 709 tax review must provide the bounded credit, exclusion, and payment amounts.",
@@ -176,7 +298,7 @@ def compute_tax(taxable_gifts, tax_review):
         "8": values["prior_period_credit"],
         "10": values["specific_exemption_adjustment"],
         "13": values["foreign_gift_tax_credit"],
-        "16": money("0"),
+        "16": gst_tax,
         "18": values["extension_payments"],
     }
     l["3"] = l["1"] + l["2"]

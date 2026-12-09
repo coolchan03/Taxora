@@ -587,3 +587,10 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added a reviewed eligibility check for Form 990-EZ's $200,000 gross-receipts and $500,000 year-end asset limits. At or above either limit the result recommends Form 990; otherwise it recommends Form 990-EZ.
 - The reviewed computation and draft summary carry and validate this choice. Threshold-boundary and incomplete-input checks are included.
 - Full main suite: 2,715 passed, 5 skipped, and 1,587 subtests passed.
+
+## Coding update (2026-12-09, Form 709 direct-skip GST)
+
+- Implemented reviewed inter vivos direct-skip calculations for Form 709 Schedule D Parts 1-3. The 2025 lifetime exemption balance and reviewer-confirmed prior use are reconciled with current direct-skip and other allocation totals; each transfer computes the exemption ratio rounded to three decimal places, inclusion ratio, 40% maximum rate, and GST tax.
+- GST tax routes to Form 709 Part II line 16 and is included in the Schedule A taxable-gift base. Draft output validates and displays the transfer calculations and totals. The CLI accepts the reviewed Schedule D record.
+- Automatic indirect allocations and other Part 2 allocations remain explicit reviewer-supplied amounts. Indirect-skip transfer calculations, ETIP, prior-year allocation history, and desktop entry/bridge remain TODO; this workpaper is not fileable.
+- Full main suite: 2,753 passed, 6 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.

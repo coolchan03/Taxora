@@ -46,6 +46,47 @@ class Form709PrintTests(unittest.TestCase):
         self.assertIn("21,500.00", text)
         self.assertIn("2,500.00", text)
 
+    def test_render_includes_reviewed_schedule_d_gst_summary(self):
+        tax_review = {
+            "prior_taxable_gifts": "0.00", "prior_period_credit": "0.00",
+            "specific_exemption_adjustment": "0.00", "dsue_amount": "0.00",
+            "restored_exclusion_amount": "0.00", "foreign_gift_tax_credit": "0.00",
+            "extension_payments": "0.00",
+        }
+        result = compute(
+            tax_year=2025, gifts={"grandchild": "40000.00"},
+            gst_allocations={"prior_exemption_used": "0.00",
+                "all_direct_skips_reviewed": True,
+                "automatic_indirect_allocations": "0.00",
+                "other_transfer_allocations": "0.00",
+                "other_allocations_reviewed": True, "transfers": [{
+                    "item_number": 1, "donee": "grandchild", "value": "40000.00",
+                    "nontaxable_portion": "19000.00", "exemption_allocated": "10000.00",
+                    "direct_skip_confirmed": True,
+                }]}, tax_review=tax_review)
+        text = render(result)
+        self.assertIn("Schedule D - GST tax", text)
+        self.assertIn("4,401.60", text)
+        self.assertIn("grandchild", text)
+        self.assertIn("0.524", text)
+
+    def test_render_refuses_malformed_gst_part1_row(self):
+        result = compute(
+            tax_year=2025, gifts={"grandchild": "40000.00"},
+            gst_allocations={"prior_exemption_used": "0.00",
+                "all_direct_skips_reviewed": True,
+                "automatic_indirect_allocations": "0.00",
+                "other_transfer_allocations": "0.00",
+                "other_allocations_reviewed": True, "transfers": [{
+                    "item_number": 1, "donee": "grandchild", "value": "40000.00",
+                    "nontaxable_portion": "19000.00", "exemption_allocated": "10000.00",
+                    "direct_skip_confirmed": True,
+                }]})
+        result["gst"]["part1"][0] = None
+        with self.assertRaises(DiagnosticError) as ctx:
+            render(result)
+        self.assertEqual(ctx.exception.diagnostic.line, "Schedule D transfer 1")
+
     def test_incomplete_result_is_structured(self):
         with self.assertRaises(DiagnosticError):
             render({})

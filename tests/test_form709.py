@@ -142,6 +142,95 @@ class Form709Tests(unittest.TestCase):
                   "gst_allocations": None, "tax_review": TAX_REVIEW}
         self.assertEqual(review_record(record)["gift_tax"]["19"], Decimal("396400.00"))
 
+    def test_direct_skip_gst_tax_uses_reviewed_exemption_and_inclusion_ratio(self):
+        gst_allocations = {
+            "prior_exemption_used": "0.00",
+            "all_direct_skips_reviewed": True,
+            "automatic_indirect_allocations": "0.00",
+            "other_transfer_allocations": "0.00",
+            "other_allocations_reviewed": True,
+            "transfers": [{
+                "item_number": 1, "donee": "grandchild", "value": "40000.00",
+                "nontaxable_portion": "19000.00", "exemption_allocated": "10000.00",
+                "direct_skip_confirmed": True,
+            }],
+        }
+        result = compute(tax_year=2025, gifts={"grandchild": "40000.00"},
+                         gst_allocations=gst_allocations, tax_review=TAX_REVIEW)
+        transfer = result["gst"]["part3"][0]
+        self.assertEqual(transfer["net_transfer"], Decimal("21000.00"))
+        self.assertEqual(transfer["exemption_ratio"], Decimal("0.476"))
+        self.assertEqual(transfer["inclusion_ratio"], Decimal("0.524"))
+        self.assertEqual(transfer["applicable_rate"], Decimal("0.2096"))
+        self.assertEqual(result["gst"]["total_gst_tax"], Decimal("4401.60"))
+        self.assertEqual(result["gift_tax"]["16"], Decimal("4401.60"))
+        self.assertEqual(result["gift_tax"]["1"], Decimal("25401.60"))
+
+    def test_direct_skip_gst_full_exemption_leaves_no_tax_or_exemption(self):
+        gst_review = {
+            "prior_exemption_used": "13969000.00",
+            "all_direct_skips_reviewed": True,
+            "automatic_indirect_allocations": "0.00",
+            "other_transfer_allocations": "0.00",
+            "other_allocations_reviewed": True,
+            "transfers": [{
+                "item_number": 1, "donee": "grandchild", "value": "40000.00",
+                "nontaxable_portion": "19000.00", "exemption_allocated": "21000.00",
+                "direct_skip_confirmed": True,
+            }],
+        }
+        result = compute(tax_year=2025, gifts={"grandchild": "40000.00"},
+                         gst_allocations=gst_review)
+        self.assertEqual(result["gst"]["part3"][0]["inclusion_ratio"], Decimal("0.000"))
+        self.assertEqual(result["gst"]["total_gst_tax"], Decimal("0.00"))
+        self.assertEqual(result["gst"]["part2"]["8"], Decimal("0.00"))
+
+    def test_schedule_d_reconciles_reviewed_indirect_and_other_allocations(self):
+        gst_review = {
+            "prior_exemption_used": "0.00",
+            "all_direct_skips_reviewed": True,
+            "automatic_indirect_allocations": "500.00",
+            "other_transfer_allocations": "200.00",
+            "other_allocations_reviewed": True,
+            "transfers": [{
+                "item_number": 1, "donee": "grandchild", "value": "40000.00",
+                "nontaxable_portion": "19000.00", "exemption_allocated": "10000.00",
+                "direct_skip_confirmed": True,
+            }],
+        }
+        result = compute(tax_year=2025, gifts={"grandchild": "40000.00"},
+                         gst_allocations=gst_review)
+        self.assertEqual(result["gst"]["part2"]["5"], Decimal("500.00"))
+        self.assertEqual(result["gst"]["part2"]["6"], Decimal("200.00"))
+        self.assertEqual(result["gst"]["part2"]["7"], Decimal("10700.00"))
+        self.assertEqual(result["gst"]["part2"]["8"], Decimal("13979300.00"))
+
+    def test_direct_skip_gst_rejects_overallocation_and_gift_mismatch(self):
+        base = {
+            "prior_exemption_used": "13989000.00",
+            "all_direct_skips_reviewed": True,
+            "automatic_indirect_allocations": "0.00",
+            "other_transfer_allocations": "0.00",
+            "other_allocations_reviewed": True,
+            "transfers": [{
+                "item_number": 1, "donee": "grandchild", "value": "40000.00",
+                "nontaxable_portion": "19000.00", "exemption_allocated": "2000.00",
+                "direct_skip_confirmed": True,
+            }],
+        }
+        with self.assertRaises(DiagnosticError):
+            compute(tax_year=2025, gifts={"grandchild": "40000.00"},
+                    gst_allocations=base)
+        mismatch = {"prior_exemption_used": "0.00",
+                    "all_direct_skips_reviewed": True,
+                    "automatic_indirect_allocations": "0.00",
+                    "other_transfer_allocations": "0.00",
+                    "other_allocations_reviewed": True,
+                    "transfers": [dict(base["transfers"][0], exemption_allocated="1000.00")]}
+        with self.assertRaises(DiagnosticError):
+            compute(tax_year=2025, gifts={"grandchild": "20000.00"},
+                    gst_allocations=mismatch)
+
     def test_cumulative_gift_tax_reconciles_reviewed_prior_gifts_and_credit(self):
         tax_review = dict(TAX_REVIEW, prior_taxable_gifts="1000000.00",
                           prior_period_credit="5500000.00")

@@ -3,6 +3,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.diagnostics import DiagnosticError, make
+from taxora.form709 import GST_EXEMPTION_2025
 
 
 ANNUAL_EXCLUSION_2025 = Decimal("19000.00")
@@ -143,6 +144,99 @@ def render(result, *, fileable=False):
         out += [f"Spouse gifts: {_amount('spouse gifts', spouse_gifts_total)}",
                 f"Combined gifts: {_amount('combined gifts', combined_gifts_total)}",
                 f"Split gifts on this return: {_amount('split gifts', split_gifts_total)}"]
+    gst = result.get("gst")
+    if gst is not None:
+        if (not isinstance(gst, dict)
+                or set(gst) != {"part1", "part2", "part3", "total_exemption_claimed",
+                                "total_gst_tax", "return_complete"}
+                or gst["return_complete"] is not False
+                or not isinstance(gst["part1"], list)
+                or not isinstance(gst["part3"], list)
+                or not isinstance(gst["part2"], dict)
+                or set(gst["part2"]) != set(str(line) for line in range(1, 9))):
+            _refused("Schedule D", "Form 709 draft result contains incomplete GST workpaper lines.",
+                     "Recalculate the reviewed Schedule D direct-skip workpaper before printing.")
+        try:
+            part2 = {line: Decimal(gst["part2"][line]) for line in gst["part2"]}
+            gst_total = Decimal(gst["total_gst_tax"])
+            exemption_total = Decimal(gst["total_exemption_claimed"])
+        except Exception:
+            _refused("Schedule D", "Form 709 GST result contains invalid line amounts.",
+                     "Recalculate the reviewed Schedule D direct-skip workpaper before printing.")
+        if (part2["1"] != GST_EXEMPTION_2025
+                or part2["2"] > part2["1"]
+                or part2["3"] != part2["1"] - part2["2"]
+                or part2["7"] != exemption_total
+                or part2["8"] != part2["3"] - part2["7"]
+                or min(*part2.values(), gst_total, exemption_total) < 0):
+            _refused("Schedule D", "Form 709 GST exemption totals do not reconcile.",
+                     "Reconcile Schedule D Part 2 lines 3-8 and Part 3 totals before printing.")
+        transfer_tax = Decimal("0.00")
+        transfer_exemption = Decimal("0.00")
+        transfer_lines = ["", f"{'Item':>4} {'Donee':<24} {'Net transfer':>16} "
+                          f"{'Exemption':>16} {'Inclusion ratio':>16} {'Rate':>10} {'GST tax':>14}"]
+        if len(gst["part1"]) != len(gst["part3"]):
+            _refused("Schedule D", "GST Part 1 and Part 3 transfer counts do not match.",
+                     "Reconcile every direct-skip transfer to its Schedule D tax calculation row.")
+        for index, (part1_row, row) in enumerate(zip(gst["part1"], gst["part3"]), 1):
+            if (not isinstance(part1_row, dict)
+                    or set(part1_row) != {"item_number", "donee", "value",
+                                          "nontaxable_portion", "net_transfer"}
+                    or not isinstance(row, dict)
+                    or set(row) != {"item_number", "donee", "net_transfer",
+                                    "exemption_allocated", "exemption_ratio",
+                                    "inclusion_ratio", "applicable_rate", "gst_tax"}
+                    or type(part1_row["item_number"]) is not int
+                    or not isinstance(part1_row["donee"], str)
+                    or not part1_row["donee"].strip()):
+                _refused(f"Schedule D transfer {index}", "GST transfer result is malformed.",
+                         "Recalculate the reviewed Schedule D transfer before printing.")
+            try:
+                net = Decimal(row["net_transfer"])
+                part1_net = Decimal(part1_row["net_transfer"])
+                transfer_value = Decimal(part1_row["value"])
+                nontaxable = Decimal(part1_row["nontaxable_portion"])
+                allocated = Decimal(row["exemption_allocated"])
+                ratio = Decimal(row["exemption_ratio"])
+                inclusion = Decimal(row["inclusion_ratio"])
+                rate = Decimal(row["applicable_rate"])
+                tax = Decimal(row["gst_tax"])
+            except Exception:
+                _refused(f"Schedule D transfer {index}", "GST transfer contains invalid reviewed tax amounts.",
+                         "Recalculate the reviewed Schedule D transfer before printing.")
+            expected_ratio = (allocated / net).quantize(
+                Decimal("0.001"), rounding=ROUND_HALF_UP) if net > 0 else Decimal("0")
+            if (net <= 0 or allocated < 0 or allocated > net
+                    or part1_net != transfer_value - nontaxable
+                    or nontaxable < 0 or transfer_value <= 0 or nontaxable > transfer_value
+                    or net != part1_net
+                    or row["item_number"] != part1_row["item_number"]
+                    or row["donee"] != part1_row["donee"]
+                    or ratio != expected_ratio
+                    or inclusion != Decimal("1.000") - ratio
+                    or rate != inclusion * Decimal("0.40")
+                    or tax != (net * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)):
+                _refused(f"Schedule D transfer {index}", "GST transfer inclusion ratio, rate, and tax do not reconcile.",
+                         "Reconcile the Schedule D Part 3 exemption allocation and tax arithmetic.")
+            transfer_tax += tax
+            transfer_exemption += allocated
+            transfer_lines.append(
+                f"{part1_row['item_number']:>4} {part1_row['donee'][:24]:<24} "
+                f"{_amount(f'Schedule D transfer {index}', net):>16} "
+                f"{_amount(f'Schedule D transfer {index}', allocated):>16} "
+                f"{inclusion:>16} {rate:>10} "
+                f"{_amount(f'Schedule D transfer {index}', tax):>14}")
+        if (transfer_tax != gst_total or transfer_exemption != part2["4"]
+                or part2["4"] + part2["5"] + part2["6"] != exemption_total):
+            _refused("Schedule D", "GST Part 3 transfer totals do not reconcile to the Schedule D totals.",
+                     "Reconcile Part 3 column (c) exemption and column (g) GST tax totals.")
+        out += ["", "Schedule D - GST tax",
+                f"Prior GST exemption used (line 2): {_amount('Schedule D line 2', part2['2'])}",
+                f"GST exemption available (line 3): {_amount('Schedule D line 3', part2['3'])}",
+                f"GST exemption allocated (line 4): {_amount('Schedule D line 4', part2['4'])}",
+                f"GST exemption remaining (line 8): {_amount('Schedule D line 8', part2['8'])}",
+                f"GST tax (Schedule A line 10 / Form 709 line 16): {_amount('Schedule D GST tax', gst_total)}"]
+        out.extend(transfer_lines)
     gift_tax = result.get("gift_tax")
     if gift_tax is not None:
         if not isinstance(gift_tax, dict) or set(gift_tax) != set(TAX_LINES):
@@ -158,6 +252,15 @@ def render(result, *, fileable=False):
             if amounts[line] < 0:
                 _refused(line, "Form 709 draft tax lines cannot be negative.",
                          "Recalculate Part II using the reviewed Form 709 tax workpaper.")
+        if gst is not None:
+            try:
+                taxable_including_gst = Decimal(result["taxable_gifts_including_gst_tax"])
+            except Exception:
+                _refused("Part II line 1", "Form 709 GST result is missing the grossed-up taxable-gift amount.",
+                         "Recalculate Schedule A and Part II with the reviewed GST tax.")
+            if amounts["16"] != gst_total or amounts["1"] != taxable_including_gst:
+                _refused("Part II", "Form 709 Part II gift-tax base or GST line does not reconcile to Schedule D.",
+                         "Reconcile Schedule A line 10, Part II line 1, and Part II line 16 to Schedule D.")
         if amounts["19"] and amounts["20a"]:
             _refused("19/20a", "Form 709 tax due and overpayment cannot both be positive.",
                      "Reconcile payments to the total gift-tax liability.")

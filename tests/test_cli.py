@@ -255,6 +255,32 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(result["donees"][0]["taxable_gift"], "2500.00")
         self.assertTrue(result["gift_splitting"])
 
+    def test_form709_action_calculates_reviewed_direct_skip_gst(self):
+        payload = {
+            "tax_year": 2025, "gifts": {"grandchild": "40000.00"},
+            "gift_splitting": False, "future_interest": False,
+            "gst_allocations": {
+                "prior_exemption_used": "0.00",
+                "all_direct_skips_reviewed": True,
+                "automatic_indirect_allocations": "0.00",
+                "other_transfer_allocations": "0.00",
+                "other_allocations_reviewed": True,
+                "transfers": [{
+                    "item_number": 1, "donee": "grandchild", "value": "40000.00",
+                    "nontaxable_portion": "19000.00", "exemption_allocated": "10000.00",
+                    "direct_skip_confirmed": True,
+                }],
+            },
+        }
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form709", "synthetic-gst.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["gst"]["total_gst_tax"], "4401.60")
+
     def test_form4562_action_calculates_listed_property_depreciation(self):
         payload = {"rows": [{"business_use_pct":"80", "qualified_business_use_pct":"80",
             "cost_basis":"10000.00", "section_179":"0.00", "bonus":"0.00",
