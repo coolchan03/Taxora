@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from taxora.form1041_chain import compute_page1, review_record, schedule_b, schedule_g_tax, exemption_for
 from taxora.diagnostics import DiagnosticError
+from taxora.source_registry import require_verified
 
 
 ZERO = "0.00"
@@ -40,6 +41,16 @@ def page1(**overrides):
 
 
 class Form1041PageOneTests(unittest.TestCase):
+    def test_form1041_and_schedule_d_tax_sources_are_verified(self):
+        self.assertEqual(require_verified("f1041", 2025).sha256,
+                         "95540fbdb580102735b89866554bb0b556d37f3e6c8781c677c8398db7908c10")
+        self.assertEqual(require_verified("i1041", 2025).sha256,
+                         "46b0412208e267bc26c3fd1542983a9a376c2685279286f5e285773b3196ffbb")
+        self.assertEqual(require_verified("f1041sd", 2025).sha256,
+                         "de162bf099b473b182ff3d15dc0926bead7c1f86444ccbd669705d53db11fc3a")
+        self.assertEqual(require_verified("i1041sd", 2025).sha256,
+                         "edd9b0d88fac965c62da8e9ba5fb8f7ee18a90a3b57f03bac3cc6ea0fdec97c8")
+
     def test_review_record(self):
         result=review_record({"inputs":PAGE1_BASE})
         self.assertEqual(result["9"],Decimal("0.00"))
@@ -177,6 +188,72 @@ class ScheduleGTaxTests(unittest.TestCase):
     def test_capital_gain_refused_schedule_d_needed(self):
         with self.assertRaises(ValueError):
             schedule_g_tax(taxable_income="5000.00", capital_gain="100.00")
+
+    def test_schedule_d_part_v_uses_retained_long_term_gain(self):
+        result = schedule_g_tax(
+            taxable_income="20000.00", capital_gain="10000.00",
+            schedule_d_details={
+                "line18a_estate": "10000.00", "line18b_estate": "0.00",
+                "line18c_estate": "0.00", "line19_estate": "10000.00",
+                "line19_total": "10000.00", "form4952_line4e": "0.00",
+                "form4952_line4g": "0.00",
+            },
+        )
+        self.assertEqual(result["1a"], Decimal("3664.00"))
+        self.assertEqual(result["schedule_d_part_v"]["45"], Decimal("3664.00"))
+        self.assertEqual(result["schedule_d_part_v"]["36"], Decimal("5900.00"))
+
+    def test_page_one_routes_reviewed_schedule_d_and_beneficiary_dividends(self):
+        details = {
+            "line18a_estate": "10000.00", "line18b_estate": "0.00",
+            "line18c_estate": "0.00", "line19_estate": "10000.00",
+            "line19_total": "10000.00", "form4952_line4e": "0.00",
+            "form4952_line4g": "0.00",
+        }
+        result = page1(
+            interest="20000.00", ordinary_dividends="2000.00",
+            qualified_dividends_beneficiaries="500.00",
+            qualified_dividends_estate="1000.00", capital_gain="10000.00",
+            schedule_d_details=details,
+        )
+        worksheet = result["schedule_g"]["schedule_d_part_v"]
+        self.assertEqual(worksheet["23"], Decimal("1000.00"))
+        self.assertEqual(worksheet["21"], result["23"])
+        self.assertEqual(result["24"], result["schedule_g"]["9"])
+
+    def test_schedule_d_total_gain_must_reconcile_to_form1041_line4(self):
+        details = {
+            "line18a_estate": "10000.00", "line18b_estate": "0.00",
+            "line18c_estate": "0.00", "line19_estate": "10000.00",
+            "line19_total": "9000.00", "form4952_line4e": "0.00",
+            "form4952_line4g": "0.00",
+        }
+        with self.assertRaises(DiagnosticError):
+            schedule_g_tax(taxable_income="20000.00", capital_gain="10000.00",
+                           schedule_d_details=details)
+
+    def test_schedule_d_rejects_unimplemented_form4952_worksheet_case(self):
+        details = {
+            "line18a_estate": "10000.00", "line18b_estate": "0.00",
+            "line18c_estate": "0.00", "line19_estate": "10000.00",
+            "line19_total": "10000.00", "form4952_line4e": "50.00",
+            "form4952_line4g": "25.00",
+        }
+        with self.assertRaises(DiagnosticError):
+            schedule_g_tax(taxable_income="20000.00", capital_gain="10000.00",
+                           schedule_d_details=details)
+
+    def test_schedule_d_special_gain_refuses_until_full_tax_worksheet_exists(self):
+        with self.assertRaises(DiagnosticError):
+            schedule_g_tax(
+                taxable_income="20000.00", capital_gain="10000.00",
+                schedule_d_details={
+                    "line18a_estate": "10000.00", "line18b_estate": "1000.00",
+                    "line18c_estate": "0.00", "line19_estate": "10000.00",
+                    "line19_total": "10000.00", "form4952_line4e": "0.00",
+                    "form4952_line4g": "0.00",
+                },
+            )
 
     def test_qualified_dividends_use_worksheet_when_schedule_d_is_not_required(self):
         result = schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="1000.00",

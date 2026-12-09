@@ -12,22 +12,38 @@ Refused (raise ValueError), never estimated:
   - distribution deduction without a complete Schedule B support set, or with
     total distributions (Schedule B line 11) above accounting income (line 8) (accumulation / Schedule J)
   - entity types whose exemption/tax rules are not built here (ESBT, grantor, pooled income fund, other)
-  - tax when capital gain (line 4) is present: Schedule D tax worksheets not implemented
+  - capital losses (Schedule D loss limitations/carryovers), unrecaptured section 1250 gains,
+    28% rate gains, and cases requiring the full Schedule D Tax Worksheet
   - qualified-dividend tax unless the caller explicitly confirms Schedule D is not required and
     provides Form 4952 line 4g (including explicit zero)
   - other Schedule G Part I taxes are accepted as an explicit reviewed aggregate for line 9;
     subtype computation remains outside this chain.
 Exact Decimal money. Taxable income (line 23) cannot be less than the larger of inversion gain and
 excess inclusions; a negative line 22/23 result is reported as a loss (see instructions) with tax 0.
-Not included: NOL computation, Schedule D, Schedule I/J, AMT, credits, QBI computation (line 20 is an input).
+The standard Schedule D Part V rate worksheet is supported when reviewed Schedule D lines are
+provided and special-rate/recapture cases are absent. Not included: NOL computation, Schedule I/J,
+AMT, credits, QBI computation (line 20 is an input).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.diagnostics import DiagnosticError, make
+from taxora.source_registry import require_verified
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
+_FORM_1041_SOURCE = require_verified("f1041", 2025)
+_FORM_1041_INSTRUCTIONS = require_verified("i1041", 2025)
+_SCHEDULE_D_SOURCE = require_verified("f1041sd", 2025)
+_SCHEDULE_D_INSTRUCTIONS = require_verified("i1041sd", 2025)
+SOURCE_EVIDENCE = {
+    "form1041": {"url": _FORM_1041_SOURCE.url, "sha256": _FORM_1041_SOURCE.sha256},
+    "form1041_instructions": {"url": _FORM_1041_INSTRUCTIONS.url,
+                               "sha256": _FORM_1041_INSTRUCTIONS.sha256},
+    "schedule_d": {"url": _SCHEDULE_D_SOURCE.url, "sha256": _SCHEDULE_D_SOURCE.sha256},
+    "schedule_d_instructions": {"url": _SCHEDULE_D_INSTRUCTIONS.url,
+                                 "sha256": _SCHEDULE_D_INSTRUCTIONS.sha256},
+}
 
 
 class Form1041DiagnosticError(DiagnosticError):
@@ -117,22 +133,64 @@ def schedule_b(**kw):
 
 
 def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_estate="0.00",
+                   qualified_dividends_beneficiaries="0.00", schedule_d_details=None,
                    other_schedule_g_taxes="0.00", schedule_d_not_required=None,
                    investment_interest_deduction=None):
-    """Schedule G line 1a/9 with ordinary rates or the qualified-dividend worksheet."""
+    """Schedule G tax using ordinary rates, the QD worksheet, or Schedule D Part V."""
     ti = _amt("taxable income (line 23)", taxable_income)
     if ti < 0:
         _refused("23", "Taxable income cannot be negative for the Schedule G rate calculation.",
                  "Report the Form 1041 line 23 loss separately and enter zero taxable income for the tax worksheet.")
-    if _amt("capital gain (line 4)", capital_gain) != 0:
-        _refused("4", "Capital gain is present but the Schedule D Tax Worksheet is not implemented.",
-                 "Complete the Schedule D Tax Worksheet before calculating Form 1041 tax.")
+    capital = _amt("capital gain (line 4)", capital_gain)
     qualified = _amt("qualified dividends (line 2b(2))", qualified_dividends_estate)
+    beneficiary_qualified = _amt("qualified dividends for beneficiaries (line 2b(1))",
+                                 qualified_dividends_beneficiaries)
     if qualified < 0:
         _refused("2b(2)", "Qualified dividends retained by the estate or trust cannot be negative.",
                  "Reconcile Form 1041 line 2b(2) to the reviewed dividend allocation.")
+    if beneficiary_qualified < 0:
+        _refused("2b(1)", "Qualified dividends allocated to beneficiaries cannot be negative.",
+                 "Reconcile Form 1041 line 2b(1) to the reviewed dividend allocation.")
+
     worksheet = None
-    if qualified != 0:
+    worksheet_kind = None
+    if schedule_d_details is not None:
+        if schedule_d_not_required is True:
+            _refused("Schedule D", "Schedule D details conflict with the review that Schedule D is not required.",
+                     "Reconcile the Schedule D status with the reviewed Schedule D lines.")
+        details = _validated_schedule_d_details(schedule_d_details)
+        if capital < 0:
+            _refused("4", "Capital losses require Form 1041 Schedule D loss-limit and carryover support.",
+                     "Complete the Schedule D capital-loss limitation and carryover workpapers before calculating tax.")
+        if details["line19_total"] != capital:
+            _refused("Schedule D line 19", "Schedule D total net gain does not reconcile to Form 1041 line 4.",
+                     "Reconcile Schedule D line 19 column (3) to Form 1041 line 4.")
+        if details["line18b_estate"] or details["line18c_estate"]:
+            _refused("Schedule D lines 18b-18c", "Unrecaptured section 1250 or 28% rate gains require the full Schedule D Tax Worksheet.",
+                     "Complete the full Schedule D Tax Worksheet before calculating Form 1041 tax.")
+        if ((beneficiary_qualified > 0 and details["form4952_line4g"] > 0)
+                or (details["form4952_line4e"] > 0 and details["form4952_line4g"] > 0)):
+            _refused("Schedule D tax worksheet", "The Schedule D Tax Worksheet is required for these Form 4952/dividend inputs.",
+                     "Complete the full Schedule D Tax Worksheet before calculating Form 1041 tax.")
+        if details["line18a_estate"] > 0 and details["line19_estate"] > 0:
+            worksheet = _schedule_d_part_v(ti, qualified, details)
+            worksheet_kind = "schedule_d_part_v"
+            tax = worksheet["45"]
+        elif qualified > 0:
+            _refused("Schedule D", "Retained qualified dividends with Schedule D required need supported Schedule D Part V gain inputs.",
+                     "Reconcile Schedule D lines 18a and 19 column (2), or complete the full Schedule D Tax Worksheet.")
+        else:
+            tax = _rate_schedule_tax(ti)
+    elif capital != 0:
+        if capital < 0:
+            _refused("4", "Capital losses require Form 1041 Schedule D loss-limit and carryover support.",
+                     "Complete the Schedule D capital-loss limitation and carryover workpapers before calculating tax.")
+        _refused("4", "Capital gain is present but reviewed Schedule D Part V line inputs are missing.",
+                 "Provide reviewed Schedule D lines 18a, 18b, 18c, and 19 plus Form 4952 lines 4e and 4g.")
+    elif schedule_d_not_required is False:
+        _refused("Schedule D", "Schedule D is marked required but its reviewed tax lines are missing.",
+                 "Provide reviewed Schedule D Part III line inputs and Form 4952 lines 4e and 4g.")
+    elif qualified != 0:
         if schedule_d_not_required is not True:
             _refused("2b(2)", "Qualified dividends require an explicit review confirming Schedule D (Form 1041) is not required.",
                      "Complete Schedule D when required, or confirm its Part I and Part II are not required before using the Qualified Dividends Tax Worksheet.")
@@ -144,15 +202,15 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
             _refused("4952 line 4g", "Investment-interest deduction cannot be negative.",
                      "Enter the nonnegative reviewed amount from Form 4952 line 4g.")
         worksheet = _qualified_dividends_tax_worksheet(ti, qualified, investment_interest)
+        worksheet_kind = "qualified_dividends_tax_worksheet"
         tax = worksheet["23"]
-    elif ti <= 0:
-        tax = ZERO
     else:
         tax = _rate_schedule_tax(ti)
+
     other_tax = _amt("other Schedule G taxes", other_schedule_g_taxes)
     result = {"1a": tax, "9": tax + other_tax}
     if worksheet is not None:
-        result["qualified_dividends_tax_worksheet"] = worksheet
+        result[worksheet_kind] = worksheet
     return result
 
 
@@ -191,8 +249,57 @@ def _qualified_dividends_tax_worksheet(taxable_income, qualified_dividends, inve
     return {str(line): amount for line, amount in l.items()}
 
 
+SCHEDULE_D_DETAILS = frozenset({
+    "line18a_estate", "line18b_estate", "line18c_estate", "line19_estate",
+    "line19_total", "form4952_line4e", "form4952_line4g",
+})
+
+
+def _validated_schedule_d_details(value):
+    if not isinstance(value, dict) or set(value) != SCHEDULE_D_DETAILS:
+        _refused("Schedule D", "Reviewed Schedule D tax details are incomplete or contain unsupported fields.",
+                 "Provide exactly the reviewed line 18a-18c and line 19 amounts for the estate/trust and total, plus Form 4952 lines 4e and 4g.")
+    result = {name: _amt(f"Schedule D {name}", value[name]) for name in SCHEDULE_D_DETAILS}
+    for name, amount in result.items():
+        if amount < 0:
+            _refused(f"Schedule D {name}", "Schedule D tax worksheet amounts cannot be negative.",
+                     "Enter nonnegative reviewed Schedule D and Form 4952 amounts.")
+    return result
+
+
+def _schedule_d_part_v(taxable_income, qualified_dividends, details):
+    """2025 Schedule D (Form 1041) Part V, lines 21-45, standard-rate case."""
+    l = {21: taxable_income,
+         22: min(details["line18a_estate"], details["line19_estate"]),
+         23: qualified_dividends,
+         25: details["form4952_line4g"]}
+    l[24] = l[22] + l[23]
+    l[26] = max(l[24] - l[25], ZERO)
+    l[27] = max(l[21] - l[26], ZERO)
+    l[28] = min(l[21], Decimal("3250"))
+    l[29] = min(l[27], l[28])
+    l[30] = max(l[28] - l[29], ZERO)
+    l[31] = min(l[21], l[26])
+    l[32] = max(l[26] - l[30], ZERO)
+    l[33] = min(l[21], Decimal("15900"))
+    l[34] = l[27] + l[30]
+    l[35] = max(l[33] - l[34], ZERO)
+    l[36] = min(l[32], l[35])
+    l[37] = l[36] * Decimal("0.15")
+    l[38] = l[31]
+    l[39] = l[30] + l[36]
+    l[40] = max(l[38] - l[39], ZERO)
+    l[41] = l[40] * Decimal("0.20")
+    l[42] = _rate_schedule_tax(l[27])
+    l[43] = l[37] + l[41] + l[42]
+    l[44] = _rate_schedule_tax(l[21])
+    l[45] = min(l[43], l[44]).quantize(CENT, rounding=ROUND_HALF_UP)
+    return {str(line): amount for line, amount in l.items()}
+
+
 def compute_page1(*, entity_type, no_distributions=False, schedule_b=None,
-                  schedule_d_not_required=None, investment_interest_deduction=None, **kw):
+                  schedule_d_not_required=None, schedule_d_details=None,
+                  investment_interest_deduction=None, **kw):
     """Form 1041 page 1 lines 1-24. Every line input is required (zero must be stated)."""
     if entity_type is None:
         _refused("entity type", "Missing Form 1041 input: entity_type.",
@@ -232,6 +339,8 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None,
     tax = schedule_g_tax(taxable_income=line23,
                          capital_gain=x["capital_gain"],
                          qualified_dividends_estate=v["qualified_dividends_estate"],
+                         qualified_dividends_beneficiaries=v["qualified_dividends_beneficiaries"],
+                         schedule_d_details=schedule_d_details,
                          other_schedule_g_taxes=v["other_schedule_g_taxes"],
                          schedule_d_not_required=schedule_d_not_required,
                          investment_interest_deduction=investment_interest_deduction)
