@@ -408,7 +408,17 @@ def _calculation_record(year, form, data):
                                input_sources=data.get("input_sources"))
             return result.to_dict()
         if year == 2025 and form == "990-N":
-            from ..form990 import form_990n_eligibility
+            from ..form990 import form_990n_eligibility, review_record
+            reviewed_990n = data.get("reviews", {}).get("form990n")
+            if reviewed_990n is not None:
+                result = review_record(reviewed_990n)
+                return {"tax_year": year, "jurisdiction": "US", "form": form,
+                        "package_version": "2025.US.990-N.0.1.0", "package_digest": None,
+                        "input_digest": None, "lines": {"gross_receipts": f"{result['gross_receipts']:.2f}",
+                            "threshold": f"{result['threshold']:.2f}"}, "trace": {"eligible": result["eligible"]},
+                        "source_catalog": {}, "can_file": False, "required_attachments": [],
+                        "diagnostics": [{"code":"CALCULATION_PARTIAL","severity":"error",
+                        "message":"Reviewed Form 990-N eligibility only; e-Postcard preparation and filing are not available.","fields":[]}]}
             inputs = data.get("inputs", {})
             result = form_990n_eligibility(
                 tax_year=year,

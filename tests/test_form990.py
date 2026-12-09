@@ -2,10 +2,18 @@ import unittest
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError
-from taxora.form990 import form_990n_eligibility
+from taxora.form990 import form_990n_eligibility, review_record
 
 
 class Form990Tests(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"tax_year":2025,"organization_type":"other_exempt_organization",
+                              "gross_receipts":"50000.00","terminated":False})
+        self.assertTrue(result["eligible"])
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(DiagnosticError):
+            review_record({"tax_year":2025,"organization_type":"other_exempt_organization",
+                           "gross_receipts":"1","terminated":False,"extra":True})
     def test_threshold_is_inclusive(self):
         result = form_990n_eligibility(
             tax_year=2025,

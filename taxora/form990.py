@@ -118,3 +118,12 @@ def form_990n_eligibility(*, tax_year, organization_type, gross_receipts,
         "filing_form": "990-N" if eligible else "990 or 990-EZ",
         "return_complete": False,
     }
+
+def review_record(record):
+    """Validate and calculate a reviewed Form 990-N eligibility record."""
+    required={"tax_year","organization_type","gross_receipts","terminated"}
+    if not isinstance(record, dict) or set(record) != required:
+        raise Form990DiagnosticError(make("blocker", "Form 990", "review record",
+            "Form 990-N review requires all eligibility fields.",
+            "Provide tax year, organization type, gross receipts, and termination status."))
+    return form_990n_eligibility(**record)
