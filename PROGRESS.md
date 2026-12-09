@@ -543,7 +543,7 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 ## Coding update (2026-12-09, Form 4562 Part VI amortization)
 - Added a source-pinned Part VI calculation for lines 42-44. It computes current-year months and amortization deductions for reviewed new and prior cost schedules across sections 167(h), 169, 174A, foreign 174, 178, 194, 195, 197, 248, 709, selected section 59(e) categories, and creative property.
 - Added the --form4562 CLI route and the main Form 1040 reviewed-record bridge. Basis, start date, statutory treatment, and no-disposition confirmation are explicit inputs; midpoint costs use the reviewed July start, and all calculations carry the verified 2025 Form 4562/instructions pins.
-- Unsupported: Section 171 bond premium, domestic section 174 transition adjustments from prior years, category eligibility/election statements, disposals, official print, and other tax years. Focused verification: 108 tests passed, 125 subtests.
+- Unsupported: Section 171 bond premium, domestic section 174 transition adjustments from prior years, category eligibility/election statements, disposals, official print, and other tax years. Focused verification: 108 tests passed, 125 subtests. Full main suite: 2,735 passed, 6 skipped, 1,592 subtests passed.
 
 ## Coding update (2026-12-09, bounded Form 709 gift-tax computation)
 
@@ -576,4 +576,3 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - The reviewed computation and draft summary carry and validate this choice. Threshold-boundary and incomplete-input checks are included.
 - Full main suite: 2,715 passed, 5 skipped, and 1,587 subtests passed.
 
-- Full main suite after this batch: 2,735 passed, 6 skipped, 1,592 subtests passed.
