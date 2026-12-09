@@ -19,7 +19,8 @@ def fixture(deps=(),status="single",agi="50000",tax="10000",priority="0",earned=
         worksheet_b=dict(reviewed=True,claims=dict(mortgage_interest=False,adoption=False,residential_clean_energy=False,dc_homebuyer=False),
             form2555_filed=False,schedule2_lines={"5":"0","6":"0","13":"0"},
             schedule3_lines={"5a":"0","6c":"0","6g":"0","6h":"0","11":excess},
-            line27a=eitc,additional_medicare_or_rrta_present=False),
+            line27a=eitc,form8959_lines={"7":"0","13":"0","22":"0"},
+            rrta_not_applicable_reviewed=True),
         controls=dict(source_document_id="credits:control",ctc_count=sum(x["claim"]=="ctc" for x in deps),odc_count=sum(x["claim"]=="odc" for x in deps),reviewed=True,**{"19":ctc,"28":actc}))
 def calc(q):return calculate(q,digest(q))
 class Credits(unittest.TestCase):
@@ -27,7 +28,9 @@ class Credits(unittest.TestCase):
         r=calc(fixture())
         self.assertEqual(r["source_hashes"],{
             "form":"6936462d67e2309d14a795aa0b88ef613cc6d79617431cfda3a2edf44aea52db",
-            "instructions":"bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794"})
+            "instructions":"bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794",
+            "form8959":"13e64004948331d2b708c80b1b664bf69675028edd0b84f2de6e3ca9afaa996d",
+            "instructions8959":"1d223be73b4bac959a00e9b55784297bafa73a986567987c083671abf687b68f"})
     def test_empty(self):self.assertEqual(calc(fixture())["return_line_candidates"],{"1040.19":"0.00","1040.28":"0.00"})
     def test_full_ctc(self):self.assertEqual(calc(fixture([dep()],ctc="2200"))["line_candidates"]["14"],"2200.00")
     def test_two_children(self):self.assertEqual(calc(fixture([dep("a"),dep("b")],ctc="4400"))["line_candidates"]["5"],"4400.00")
@@ -49,14 +52,16 @@ class Credits(unittest.TestCase):
                   credit_limit_lines={"1":"1000"})
         q["worksheet_b"].update(claims={"mortgage_interest":True,"adoption":False,
             "residential_clean_energy":False,"dc_homebuyer":False},
+            form8959_lines={"7":"100","13":"40","22":"80"},
             schedule2_lines={"5":"20","6":"30","13":"50"},
             schedule3_lines={"5a":"80","6c":"20","6g":"10","6h":"10","11":"200"},
             line27a="300");q["eitc"]="300"
         r=calc(q);b=r["credit_limit_worksheet_b"]
         self.assertEqual({k:b[k] for k in ("1","2","3","5","7","8","9","10","11","12","13","14","15")},
-            {"1":"6600.00","2":"5100.00","3":"10000.00","5":"1125.00","7":"5000.00",
-             "8":"200.00","9":"5200.00","10":"500.00","11":"4700.00","12":"4700.00",
-             "13":"4700.00","14":"1900.00","15":"120.00"})
+            {"1":"6600.00","2":"5100.00","3":"10000.00","5":"1125.00","7":"5040.00",
+             "8":"200.00","9":"5240.00","10":"500.00","11":"4740.00","12":"4740.00",
+             "13":"4740.00","14":"1860.00","15":"120.00"})
+        self.assertEqual(r["line_candidates"]["21"],"5040.00")
         self.assertEqual(r["credit_limit_worksheet_a"]["4"],"120.00")
         self.assertEqual(r["credit_limit_worksheet_a"]["5"],"4880.00")
         self.assertEqual(r["return_line_candidates"]["1040.19"],"4880.00")
@@ -102,7 +107,7 @@ class Credits(unittest.TestCase):
         q=fixture([dep("a"),dep("b"),dep("c")],earned="10000",ctc="6600",
                   priority="0",credit_limit_lines={"1":"0"})
         q["worksheet_b"].update(claims={"mortgage_interest":True,"adoption":False,
-            "residential_clean_energy":False,"dc_homebuyer":False},additional_medicare_or_rrta_present=True)
+            "residential_clean_energy":False,"dc_homebuyer":False},rrta_not_applicable_reviewed=False)
         with self.assertRaises(WorkpaperError):calc(q)
     def test_worksheet_b_is_not_computed_without_a_qualifying_child_or_special_credit(self):
         for q in (fixture([dep(claim="none")]),fixture([dep()],ctc="2200")):
@@ -207,4 +212,9 @@ class Bound(unittest.TestCase):
     def test_earned_income_mismatch(self):
         from test_regular_tax_cli import refund_example
         env=refund_example();q=fixture(agi="43780",tax="2105",earned="1000")
+        with self.assertRaises(WorkpaperError):bind_settlement(q,digest(q),env,digest(env))
+    def test_form8959_inputs_are_recomputed_from_payroll_sources(self):
+        from test_regular_tax_cli import refund_example
+        env=refund_example();q=fixture(agi="43780",tax="2105",earned="0")
+        q["worksheet_b"]["form8959_lines"]["7"]="1"
         with self.assertRaises(WorkpaperError):bind_settlement(q,digest(q),env,digest(env))

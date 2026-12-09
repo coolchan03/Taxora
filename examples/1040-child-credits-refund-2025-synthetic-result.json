@@ -1,27 +1,31 @@
 {
-  "schema": "taxora/child-credits-and-settlement-workpaper/3",
+  "schema": "taxora/child-credits-and-settlement-workpaper/4",
   "tax_year": 2025,
   "client_id": "demo",
   "revision_id": "r1",
   "input_digests": {
-    "credits": "7e690c24b105c703db08899aaeccf2242834e2bb40eb02ab2a972cd5441f164a",
+    "credits": "065d2b36abe3a877216b740ea66143a6f40941e44d08b253c397c4946481d91e",
     "tax_settlement": "276d46ebfe0315c7879037a72afb23c8f7135b656a49027a15616131d312a667"
   },
   "credits": {
-    "schema": "taxora/child-credits-workpaper/3",
+    "schema": "taxora/child-credits-workpaper/4",
     "tax_year": 2025,
-    "version": "2025.US.8812.reviewed.4",
+    "version": "2025.US.8812.reviewed.5",
     "client_id": "demo",
     "revision_id": "r1",
     "filing_status": "hoh",
-    "input_digest": "7e690c24b105c703db08899aaeccf2242834e2bb40eb02ab2a972cd5441f164a",
+    "input_digest": "065d2b36abe3a877216b740ea66143a6f40941e44d08b253c397c4946481d91e",
     "sources": {
       "form": "https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf",
-      "instructions": "https://www.irs.gov/pub/irs-prior/i1040s8--2025.pdf"
+      "instructions": "https://www.irs.gov/pub/irs-prior/i1040s8--2025.pdf",
+      "form8959": "https://www.irs.gov/pub/irs-prior/f8959--2025.pdf",
+      "instructions8959": "https://www.irs.gov/pub/irs-prior/i8959--2025.pdf"
     },
     "source_hashes": {
       "form": "6936462d67e2309d14a795aa0b88ef613cc6d79617431cfda3a2edf44aea52db",
-      "instructions": "bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794"
+      "instructions": "bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794",
+      "form8959": "13e64004948331d2b708c80b1b664bf69675028edd0b84f2de6e3ca9afaa996d",
+      "instructions8959": "1d223be73b4bac959a00e9b55784297bafa73a986567987c083671abf687b68f"
     },
     "line_candidates": {
       "1": "30000.00",

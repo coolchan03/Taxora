@@ -99,7 +99,7 @@
     }
   ],
   "filing_status": "single",
-  "individual_tax_digest": "2784247f9ffc2116ed40e865a8595a427332f8c43ddf5d8a0c015ad653d6a420",
+  "individual_tax_digest": "da2dad13eb03c16fa9fd30edf79996499da9dfc8a556133cb50182a8e1391c7b",
   "individual_tax_result": {
     "1040_line_candidates": {
       "10": "0.00",
@@ -196,7 +196,7 @@
         }
       ],
       "filing_status": "single",
-      "input_digest": "70d40ef526be406b8d5510fa99e33e7240f70de36f3b2e17901c033ce77b6ce3",
+      "input_digest": "1cfa5f46b9a1e604d764b4a21bc58db026c841ef4391840caa1376c4bccd01f8",
       "line_candidates": {
         "1": "26050.00",
         "10": "0.00",
@@ -230,7 +230,7 @@
         "1040.28": "0.00"
       },
       "revision_id": "recipient-rev1",
-      "schema": "taxora/child-credits-workpaper/3",
+      "schema": "taxora/child-credits-workpaper/4",
       "skip_line_candidates": [
         "19",
         "21",
@@ -242,21 +242,25 @@
       ],
       "source_hashes": {
         "form": "6936462d67e2309d14a795aa0b88ef613cc6d79617431cfda3a2edf44aea52db",
-        "instructions": "bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794"
+        "form8959": "13e64004948331d2b708c80b1b664bf69675028edd0b84f2de6e3ca9afaa996d",
+        "instructions": "bb9788cdf068f9d3a666b2fc351b6bd963e1e848f295d0d01df63848628e1794",
+        "instructions8959": "1d223be73b4bac959a00e9b55784297bafa73a986567987c083671abf687b68f"
       },
       "sources": {
         "form": "https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf",
-        "instructions": "https://www.irs.gov/pub/irs-prior/i1040s8--2025.pdf"
+        "form8959": "https://www.irs.gov/pub/irs-prior/f8959--2025.pdf",
+        "instructions": "https://www.irs.gov/pub/irs-prior/i1040s8--2025.pdf",
+        "instructions8959": "https://www.irs.gov/pub/irs-prior/i8959--2025.pdf"
       },
       "tax_year": 2025,
-      "version": "2025.US.8812.reviewed.4"
+      "version": "2025.US.8812.reviewed.5"
     },
     "input_digests": {
-      "credits": "70d40ef526be406b8d5510fa99e33e7240f70de36f3b2e17901c033ce77b6ce3",
+      "credits": "1cfa5f46b9a1e604d764b4a21bc58db026c841ef4391840caa1376c4bccd01f8",
       "tax_settlement": "19d10822fc39ec2a0a8c3344741619a61f67e1437a359576a7bb953e45f68e8b"
     },
     "revision_id": "recipient-rev1",
-    "schema": "taxora/child-credits-and-settlement-workpaper/3",
+    "schema": "taxora/child-credits-and-settlement-workpaper/4",
     "tax_settlement": {
       "1040_line_candidates": {
         "10": "0.00",
@@ -918,7 +922,7 @@
     },
     "tax_year": 2025
   },
-  "input_digest": "a1552ffa2508a1186c3ec79aa94a4bcb258483ce251dea9b9af16b8b52d25ea0",
+  "input_digest": "e261ba6b94696f3c37321ed746539bba252d4f143c6e04902fce767047ebc315",
   "linked_income_digest": "5f294e9e06d1d063341e69942987bf97fa6387ad29235b4c220b72355a9abdca",
   "linked_income_result": {
     "can_efile": false,

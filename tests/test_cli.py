@@ -513,7 +513,8 @@ class CommandLineTests(unittest.TestCase):
                    "residential_clean_energy": False, "dc_homebuyer": False},
                    "form2555_filed": False, "schedule2_lines": {"5": "0", "6": "0", "13": "0"},
                    "schedule3_lines": {"5a": "0", "6c": "0", "6g": "0", "6h": "0", "11": "0"},
-                   "line27a": "0.00", "additional_medicare_or_rrta_present": False},
+                   "line27a": "0.00", "form8959_lines": {"7": "0", "13": "0", "22": "0"},
+                   "rrta_not_applicable_reviewed": True},
                    "controls": {"source_document_id": "credits:control",
                    "ctc_count": 0, "odc_count": 0, "19": "0.00", "28": "0.00", "reviewed": True}}
         payload["pin"] = digest(payload)

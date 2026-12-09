@@ -82,7 +82,12 @@
             "11": "0"
           },
           "line27a": "0",
-          "additional_medicare_or_rrta_present": false
+          "form8959_lines": {
+            "7": "0",
+            "13": "0",
+            "22": "0"
+          },
+          "rrta_not_applicable_reviewed": true
         },
         "no_prior_disallowance_reviewed": true
       },
@@ -538,12 +543,12 @@
     "schema": "taxora/individual-workpaper-request/1",
     "tax_year": 2025,
     "trusted": {
-      "credits": "70d40ef526be406b8d5510fa99e33e7240f70de36f3b2e17901c033ce77b6ce3",
+      "credits": "1cfa5f46b9a1e604d764b4a21bc58db026c841ef4391840caa1376c4bccd01f8",
       "tax_settlement": "19d10822fc39ec2a0a8c3344741619a61f67e1437a359576a7bb953e45f68e8b"
     },
     "workpaper": "child-credits-settlement"
   },
-  "individual_tax_digest": "2784247f9ffc2116ed40e865a8595a427332f8c43ddf5d8a0c015ad653d6a420",
+  "individual_tax_digest": "da2dad13eb03c16fa9fd30edf79996499da9dfc8a556133cb50182a8e1391c7b",
   "linked_income": {
     "client_id": "owner-b",
     "filing_status": "single",

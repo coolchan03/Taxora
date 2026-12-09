@@ -15,8 +15,9 @@ calculates the tax available for the four Worksheet B credits, reconciles
 their Schedule 3 amounts with Worksheet A, and follows the $5,100 threshold
 for Worksheet B lines 7-10. Worksheet A priority amounts and applicable
 Schedule 3 lines are independently reviewed inputs. Part II-B uses reviewed
-ordinary FICA, half SE tax, EIC and excess Social Security credit; special
-Additional Medicare/RRTA and territorial computations excluded. No combat pay, statutory
+ordinary FICA, half SE tax, EIC and excess Social Security credit. Additional
+Medicare tax is included through Form 8959 lines 7, 13 and 22; RRTA and
+territorial computations remain excluded. No combat pay, statutory
 employee, special clergy, optional SE, prior disallowance or Form 8862.
 Dependency, TIN timing and claim eligibility are reviewed upstream.
 No child birth/death-year documentation exception handled here.
@@ -25,8 +26,9 @@ The settlement binding recomputes the prior tax/settlement envelope,
 checks AGI, filer identities, regular tax plus other tax in line 18,
 priority credits, nonrefundable and refundable credit lines, actual
 reviewed wages and SE earnings, payroll and EIC. EIC is not calculated
-by this component. Additional Medicare/RRTA Worksheet B cases are refused
-until the complete IRS tax worksheet is supported. Other credits and source
+by this component. Form 8959 inputs are recomputed and reconciled to the
+reviewed payroll workpaper; RRTA cases are refused pending RRTA support.
+Other credits and source
 qualification remain reviewed. Review-only: no storage, finalization, filing or government
 print. CLI targets child-credits (credits record) and
 child-credits-settlement (credits, tax_settlement envelope); use the

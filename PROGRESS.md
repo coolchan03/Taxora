@@ -2,10 +2,10 @@
 
 ## Coding update (2026-12-09)
 
-- Implemented 2025 Schedule 8812 Credit Limit Worksheet B in `taxora/individual_credits.py` with its applicability rules, $5,100 child-credit threshold branch, line 14 available-tax cap, line 15 special-credit total, and Worksheet A line 4/5 reconciliation. The reviewed record schema is now `/3`; additional Medicare/RRTA Worksheet B cases refuse pending the complete supporting worksheet.
-- Added focused arithmetic, threshold, applicability, refusal and Schedule 3 reconciliation coverage. Updated CLI and linked-return synthetic records and their generated results; the coverage snapshot now matches its generator.
-- IRS basis: 2025 Instructions for Schedule 8812, Credit Limit Worksheet A/B and Earned Income Chart; official instructions are pinned in `taxora/source_registry.py`.
-- Focused Schedule 8812 tests: 57 passed. Full regression: `python -B -m unittest discover -s tests -q` — 2,573 tests passed, 5 skipped. Coverage snapshot verification: 6 tests passed. Taxora remains a partial review-only application and is not filing-ready.
+- Implemented 2025 Schedule 8812 Credit Limit Worksheet B in `taxora/individual_credits.py` with applicability rules, the $5,100 child-credit threshold branch, line 14 available-tax cap, line 15 special-credit total, and Worksheet A reconciliation. The reviewed record schema is now `/3`. Form 8959 Additional Medicare tax is calculated into Worksheet B line 7 and ACTC line 21, and linked returns reconcile those reviewed values to recomputed payroll results. RRTA remains excluded and requires review.
+- Added focused arithmetic, threshold, applicability, refusal, Form 8959 binding and Schedule 3 reconciliation coverage. Updated CLI and linked-return synthetic records and generated results; the coverage snapshot matches its generator.
+- IRS basis: 2025 Schedule 8812 and instructions, Form 8959 and instructions, and the Earned Income Chart; official source URLs and SHA-256 hashes are pinned in `taxora/source_registry.py` and included in result evidence.
+- Focused Schedule 8812 tests: 58 passed. Full regression: `python -B -m unittest discover -s tests -q` — 2,574 tests passed, 5 skipped. Coverage snapshot verification: 6 tests passed. Taxora remains a partial review-only application and is not filing-ready.
 
 ## Current milestone: initial platform foundation (2026-11-30)
 

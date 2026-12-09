@@ -3,15 +3,17 @@
 Domestic ordinary resident individual cases only. Explicit reviewed
 dependency, citizenship, TIN timing, claim and no prior disallowance.
 Worksheet B calculates the specified adoption, home-energy, mortgage and
-DC homebuyer credit interaction. Additional Medicare/RRTA cases require
-the complete supporting worksheet. No raw identity numbers stored.
+DC homebuyer credit interaction. Additional Medicare tax is included in
+Worksheet B and ACTC limits; RRTA remains outside this package.
+No raw identity numbers stored.
 """
 from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
 from .diagnostics import DiagnosticError, make
 from .source_registry import get_source
 
-VERSION="2025.US.8812.reviewed.4"
-SOURCE_RECORDS={"form":get_source("f1040s8",2025),"instructions":get_source("i1040s8",2025)}
+VERSION="2025.US.8812.reviewed.5"
+SOURCE_RECORDS={"form":get_source("f1040s8",2025),"instructions":get_source("i1040s8",2025),
+                "form8959":get_source("f8959",2025),"instructions8959":get_source("i8959",2025)}
 SOURCES={key:source.url for key,source in SOURCE_RECORDS.items()}
 SOURCE_HASHES={key:source.sha256 for key,source in SOURCE_RECORDS.items()}
 STATUS=("single","mfj","mfs","hoh","qss")
@@ -27,10 +29,11 @@ FILER_TINS=("valid_ssn","other_ssn","itin")
 CHILD_TINS=(*FILER_TINS,"atin","none_or_late")
 CREDIT_LIMIT_KEYS=("1","2","3","4","5b","6d","6f","6l","6m")
 WORKSHEET_B=("reviewed","claims","form2555_filed","schedule2_lines","schedule3_lines","line27a",
-             "additional_medicare_or_rrta_present")
+             "form8959_lines","rrta_not_applicable_reviewed")
 WORKSHEET_B_CLAIMS=("mortgage_interest","adoption","residential_clean_energy","dc_homebuyer")
 WORKSHEET_B_S2=("5","6","13")
 WORKSHEET_B_S3=("5a","6c","6g","6h","11")
+FORM8959_LINES=("7","13","22")
 
 def need(ok,msg):
     if not ok:
@@ -116,7 +119,13 @@ def calculate(q,pin):
     diagnostic_need(cents(wb["line27a"])==eitc,"Worksheet B line 10",
         "Worksheet B EITC amount differs from Form 1040 line 27a.",
         "Reconcile Worksheet B line 10 with Form 1040 line 27a.")
-    additional=boolean(wb["additional_medicare_or_rrta_present"])
+    rrta_reviewed=boolean(wb["rrta_not_applicable_reviewed"])
+    form8959=wb["form8959_lines"];shape(form8959,FORM8959_LINES)
+    f8959={k:cents(form8959[k]) for k in FORM8959_LINES}
+    diagnostic_need(withheld+f8959["7"]>=f8959["22"],"Worksheet B line 7",
+        "Form 8959 withholding exceeds the reviewed Social Security and Medicare tax base.",
+        "Reconcile Form 8959 line 22 with W-2 boxes 4 and 6 and Form 8959 line 7.")
+    payment_tax=withheld+f8959["7"]-f8959["22"]+rate(f8959["13"],1,2)
     l={"1":agi,"2a":0,"2b":0,"2c":0,"2d":0,"3":magi,"5":ctc*220000,"7":odc*50000,
        "9":40000000 if status=="mfj" else 20000000}
     l["8"]=l["5"]+l["7"];l["10"]=((max(0,magi-l["9"])+99999)//100000)*100000
@@ -127,10 +136,10 @@ def calculate(q,pin):
         wb_lines["4"]=max(0,wb_lines["3"]-250000)
         wb_lines["5"]=rate(wb_lines["4"],15,100)
         if wb_lines["2"]>=510000 and wb_lines["5"]<wb_lines["1"]:
-            diagnostic_need(not additional,"Worksheet B line 7",
-                "Additional Medicare or RRTA tax requires the complete IRS additional Medicare/RRTA worksheet.",
-                "Complete the supporting Form 8959/RRTA worksheet before calculating this credit limit.")
-            wb_lines["7"]=withheld
+            diagnostic_need(rrta_reviewed,"Worksheet B line 7",
+                "RRTA facts are not reviewed for the Additional Medicare/RRTA worksheet.",
+                "Review the return for railroad compensation and complete its RRTA tax worksheet if applicable.")
+            wb_lines["7"]=payment_tax
             wb_lines["8"]=half+s2["5"]+s2["6"]+s2["13"]
             wb_lines["9"]=wb_lines["7"]+wb_lines["8"]
             wb_lines["10"]=eitc+s3["11"]
@@ -159,7 +168,10 @@ def calculate(q,pin):
     l["18a"]=earned;l["18b"]=0;l["19"]=max(0,earned-250000);l["20"]=rate(l["19"],15,100)
     part_b=ctc>=3 and l["17"]>l["20"]
     if part_b:
-        l["21"]=withheld;l["22"]=half;l["23"]=withheld+half;l["24"]=eitc+excess
+        diagnostic_need(rrta_reviewed,"Schedule 8812 line 21",
+            "RRTA facts are not reviewed for the Additional Medicare/RRTA worksheet.",
+            "Review railroad compensation and complete the applicable Additional Medicare/RRTA worksheet.")
+        l["21"]=payment_tax;l["22"]=half;l["23"]=payment_tax+half;l["24"]=eitc+excess
         l["25"]=max(0,l["23"]-l["24"]);l["26"]=max(l["20"],l["25"])
     l["27"]=min(l["17"],l["26"] if part_b else l["20"])
     ctrl=q["controls"];shape(ctrl,CONTROL);reviewed(ctrl["reviewed"])
@@ -172,7 +184,7 @@ def calculate(q,pin):
     if not l["16a"] or not l["16b"]:skip.extend(("16b","17","18a","18b","19","20"))
     elif not l["19"]:skip.append("19")
     if not part_b:skip.extend(map(str,range(21,27)))
-    return {"schema":"taxora/child-credits-workpaper/3","tax_year":2025,"version":VERSION,"client_id":q["client_id"],
+    return {"schema":"taxora/child-credits-workpaper/4","tax_year":2025,"version":VERSION,"client_id":q["client_id"],
         "revision_id":q["revision_id"],"filing_status":status,"input_digest":pin,"sources":dict(SOURCES),
         "source_hashes":dict(SOURCE_HASHES),
         "line_candidates":out,"skip_line_candidates":sorted(set(skip)),"part_ii_b_used":part_b,
@@ -209,7 +221,13 @@ def bind_settlement(q,pin,envelope,expected_digest):
     from .individual_payroll import calculate as payroll
     need(type(envelope) is dict and envelope.get("workpaper")=="income-tax-settlement"
          and digest(envelope)==expected_digest,"Reviewed tax settlement chain required.")
-    out=run(envelope);c=calculate(q,pin)
+    out=run(envelope)
+    request=envelope["records"]["income_chain"];p=request["records"]["payroll"]
+    pr=payroll(p,request["trusted"]["payroll"]);pl=pr["return_line_candidates"]
+    form8959=pr["form8959"]["line_candidates"]
+    need(all(cents(q["worksheet_b"]["form8959_lines"][line])==cents(form8959[line]) for line in FORM8959_LINES),
+         "Reviewed Form 8959 inputs differ from the recomputed payroll workpaper.")
+    c=calculate(q,pin)
     need(all(out[k]==q[k] for k in ("tax_year","client_id","revision_id")),"Child-credit return identity mismatch.")
     inc=out["income_chain"]["income"];l=out["1040_line_candidates"]
     need(inc["filing_status"]==q["filing_status"] and cents(inc["1040_line_candidates"]["11a"],True)==cents(q["agi"],True),
@@ -217,8 +235,6 @@ def bind_settlement(q,pin,envelope,expected_digest):
     need(cents(l["18"])==cents(q["line18_tax"]) and cents(l["20"])==cents(q["schedule3_line8"])
          and cents(l["19"])==cents(c["return_line_candidates"]["1040.19"]) and cents(l["28"])==cents(c["return_line_candidates"]["1040.28"])
          and cents(l["27a"])==cents(q["eitc"]),"Settlement credits or worksheet A inputs differ.")
-    request=envelope["records"]["income_chain"];p=request["records"]["payroll"]
-    pr=payroll(p,request["trusted"]["payroll"]);pl=pr["return_line_candidates"]
     half=cents(pl["schedule1.15"]);excess=cents(pl["schedule3.11"])
     wages=cents(inc["1040_line_candidates"]["1z"])
     business=sum(cents(a["net_se_income"],True) for a in p["activities"])
@@ -227,9 +243,6 @@ def bind_settlement(q,pin,envelope,expected_digest):
     need(earned==cents(q["earned_income"]) and half==cents(q["half_se_tax"]) and excess==cents(q["excess_ss_credit"])
          and withheld==cents(q["social_medicare_withheld"]),"Earned-income or payroll credit inputs differ.")
     need({r["owner_id"]:r["role"] for r in q["filers"]}=={r["owner_id"]:r["role"] for r in p["people"]},"Child-credit filer roster mismatch.")
-    if c["part_ii_b_used"]:
-        need(not cents(pl["schedule2.11"]) and not cents(pl["1040.25c.additional_medicare_component"]),
-             "Part II-B with Additional Medicare Tax requires special worksheet review.")
-    return {"schema":"taxora/child-credits-and-settlement-workpaper/3","tax_year":2025,
+    return {"schema":"taxora/child-credits-and-settlement-workpaper/4","tax_year":2025,
         "client_id":q["client_id"],"revision_id":q["revision_id"],"input_digests":{"credits":pin,"tax_settlement":expected_digest},
         "credits":c,"tax_settlement":out,"1040_line_candidates":dict(l),"can_finalize":False,"can_file":False,"can_efile":False}
