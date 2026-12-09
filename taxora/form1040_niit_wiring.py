@@ -13,7 +13,7 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None):
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None,employment_tax_result=None):
     """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
@@ -87,7 +87,8 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
         lines=dict(lines);lines["6b"]=f"{taxable_benefits:.2f}"
     if (niit_result is None and schedule_record is None and form5329_result is None
             and form6251_result is None and form2441_result is None and social_security_result is None
-            and form8949_result is None and deductions_result is None and income_result is None):
+            and form8949_result is None and deductions_result is None and income_result is None
+            and employment_tax_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
     if income_result is not None:
@@ -193,6 +194,63 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
                 _refused("Schedule 2 line 12","Schedule 2 line 12 differs from Form 8960 line 17.","Reconcile Schedule 2 line 12 to Form 8960 line 17.")
         schedule2_input["12"]=f"{niit_line:.2f}"
         has_schedule2=True
+    payroll_candidates=None
+    if income_result is not None:
+        try:
+            payroll_candidates=income_result["payroll"]
+        except (KeyError,TypeError,ValueError):
+            _refused("employment tax","Reviewed payroll result is missing Schedule 2/3 line candidates.",
+                "Recompute the income workpaper with self-employment, Additional Medicare, and excess withholding amounts.")
+    if employment_tax_result is not None:
+        if (type(employment_tax_result) is not dict
+                or employment_tax_result.get("schema")!="taxora/employment-tax-workpaper/1"
+                or employment_tax_result.get("tax_year")!=2025
+                or not employment_tax_result.get("input_digest")):
+            _refused("employment tax","Reviewed employment-tax result is not a digest-bound 2025 workpaper.",
+                "Recompute the reviewed 2025 employment-tax workpaper with its source digest.")
+        standalone=employment_tax_result.get("return_line_candidates")
+        if type(standalone) is not dict:
+            _refused("employment tax","Reviewed employment-tax result is missing return line candidates.",
+                "Recompute the workpaper with Schedule 2 and Schedule 3 amounts.")
+        if payroll_candidates is not None:
+            for key in ("schedule2.4","schedule2.11","schedule3.11"):
+                try:matches=money(payroll_candidates[key])==money(standalone[key])
+                except (KeyError,TypeError,ValueError):matches=False
+                if not matches:
+                    _refused(key,"Standalone and income-workpaper employment-tax amounts differ.",
+                        "Use matching reviewed payroll and income workpapers before return posting.")
+        payroll_candidates=standalone
+    if payroll_candidates is not None:
+        try:
+            payroll_s2={"4":money(payroll_candidates["schedule2.4"]),
+                        "11":money(payroll_candidates["schedule2.11"])}
+            payroll_s3=money(payroll_candidates["schedule3.11"])
+        except (KeyError,TypeError,ValueError):
+            _refused("employment tax","Reviewed payroll result is missing Schedule 2/3 line candidates.",
+                "Recompute the workpaper with self-employment, Additional Medicare, and excess withholding amounts.")
+        if any(payroll_s2.values()) or has_schedule2:
+            schedule2_input=dict(schedule2_input or {})
+            for line,value in payroll_s2.items():
+                if line in schedule2_input:
+                    try:existing=money(schedule2_input[line])
+                    except (TypeError,ValueError):
+                        _refused(f"Schedule 2 line {line}","Reviewed Schedule 2 amount is invalid.","Enter the matching payroll tax result.")
+                    if existing!=value:
+                        _refused(f"Schedule 2 line {line}",f"Schedule 2 line {line} differs from the reviewed payroll result.",
+                            f"Reconcile Schedule 2 line {line} to the employment-tax workpaper.")
+                schedule2_input[line]=f"{value:.2f}"
+            has_schedule2=True
+        if payroll_s3 or schedule3_input is not None:
+            schedule3_input=dict(schedule3_input or {})
+            if "11" in schedule3_input:
+                try:existing=money(schedule3_input["11"])
+                except (TypeError,ValueError):
+                    _refused("Schedule 3 line 11","Reviewed Schedule 3 line 11 is invalid.","Enter the reviewed excess Social Security withholding credit.")
+                if existing!=payroll_s3:
+                    _refused("Schedule 3 line 11","Schedule 3 line 11 differs from the reviewed payroll result.",
+                        "Reconcile Schedule 3 line 11 to excess Social Security withholding.")
+            schedule3_input["11"]=f"{payroll_s3:.2f}"
+            schedules["schedule3"]=schedule3(schedule3_input)
     if form5329_result is not None or has_schedule2:
         merged_5329={}
         if form5329_result is not None:
@@ -204,13 +262,19 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             form5329=merged_5329 if form5329_result is not None else None)
     if "schedule3" in schedules:
         schedule3_total=money(schedules["schedule3"]["8"])
+        schedule3_payments=money(schedules["schedule3"]["15"])
         try:stated_credit=money(lines.get("20","0.00"))
         except (TypeError,ValueError):
             _refused("20","Form 1040 line 20 is invalid.","Use the reviewed Schedule 3 line 8 total.")
         if stated_credit!=0 and stated_credit!=schedule3_total:
             _refused("20","Form 1040 line 20 differs from Schedule 3 line 8.","Reconcile Form 1040 line 20 to Schedule 3 line 8.")
+        try:stated_payment=money(lines.get("31","0.00"))
+        except (TypeError,ValueError):
+            _refused("31","Form 1040 line 31 is invalid.","Use the reviewed Schedule 3 line 15 total.")
+        if stated_payment!=0 and stated_payment!=schedule3_payments:
+            _refused("31","Form 1040 line 31 differs from Schedule 3 line 15.","Reconcile Form 1040 line 31 to Schedule 3 line 15.")
     else:
-        schedule3_total=None
+        schedule3_total=schedule3_payments=None
     if "schedule2" in schedules:
         total=money(schedules["schedule2"]["21"])
         schedule2_line3=money(schedules["schedule2"]["3"])
@@ -232,6 +296,7 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if schedule2_line3 is not None:final_lines["17"]=f"{schedule2_line3:.2f}"
     if total is not None:final_lines["23"]=f"{total:.2f}"
     if schedule3_total is not None:final_lines["20"]=f"{schedule3_total:.2f}"
+    if schedule3_payments is not None:final_lines["31"]=f"{schedule3_payments:.2f}"
     calculated=chain(final_lines)
     if income_result is not None:
         for key in income_line_keys:calculated[key]=lines[key]
@@ -239,6 +304,7 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if form8949_result is not None:calculated["7a"]=lines["7a"]
     if deductions_result is not None:calculated.update({"12e":lines["12e"],"13b":lines["13b"]})
     if schedule3_total is not None:calculated["20"]=f"{schedule3_total:.2f}"
+    if schedule3_payments is not None:calculated["31"]=f"{schedule3_payments:.2f}"
     if schedule2_line3 is not None:calculated["17"]=f"{schedule2_line3:.2f}"
     if total is not None:calculated["23"]=f"{total:.2f}"
     return {"form1040":calculated,"schedules":schedules}

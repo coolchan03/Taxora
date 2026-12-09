@@ -22,19 +22,49 @@ class Form1040NIITWiringTests(unittest.TestCase):
             "5b":"0.00","6b":"1000.00","7a":"0.00","8":"-500.00","10":"2000.00",
             "9":"102000.00","11a":"100000.00"}
         income={"schema":"taxora/income-workpaper/1","tax_year":2025,"input_digests":{"income":"abc"},
-            "1040_line_candidates":candidates}
+            "1040_line_candidates":candidates,"payroll":{"schedule2.4":"1400.00",
+                "schedule2.11":"300.00","schedule3.11":"20.00"}}
         result=bind_form1040_niit(form1040_lines(agi="0.00"),None,None,None,None,None,None,None,None,income)
         for key in ("1z","2b","3b","4b","5b","6b","7a","8","10"):
             self.assertEqual(result["form1040"][key],candidates[key])
         self.assertEqual(result["form1040"]["9"],"102000.00")
         self.assertEqual(result["form1040"]["11a"],"100000.00")
+        self.assertEqual(result["schedules"]["schedule2"]["4"],"1400.00")
+        self.assertEqual(result["schedules"]["schedule2"]["11"],"300.00")
+        self.assertEqual(result["form1040"]["23"],"1700.00")
+        self.assertEqual(result["schedules"]["schedule3"]["11"],"20.00")
+        self.assertEqual(result["form1040"]["31"],"20.00")
+        self.assertEqual(result["form1040"]["32"],"20.00")
 
     def test_reviewed_income_candidates_must_match_existing_return_inputs(self):
         candidates={key:"0.00" for key in ("1z","2b","3b","4b","5b","6b","7a","8","10")}
         income={"schema":"taxora/income-workpaper/1","tax_year":2025,"input_digests":{"income":"abc"},
-            "1040_line_candidates":candidates}
+            "1040_line_candidates":candidates,"payroll":{"schedule2.4":"0.00","schedule2.11":"0.00",
+                "schedule3.11":"0.00"}}
         with self.assertRaises(ValueError):
             bind_form1040_niit(form1040_lines(agi="0.00",line6b="100.00"),None,None,None,None,None,None,None,None,income)
+
+    def test_reviewed_payroll_rejects_conflicting_schedule_lines(self):
+        candidates={key:"0.00" for key in ("1z","2b","3b","4b","5b","6b","7a","8","10")}
+        income={"schema":"taxora/income-workpaper/1","tax_year":2025,"input_digests":{"income":"abc"},
+            "1040_line_candidates":candidates,"payroll":{"schedule2.4":"1400.00",
+                "schedule2.11":"300.00","schedule3.11":"20.00"}}
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="0.00"),None,{"schedule2":{"4":"100.00"}},
+                None,None,None,None,None,None,income)
+        with self.assertRaises(ValueError):
+            bind_form1040_niit(form1040_lines(agi="0.00"),None,{"schedule3":{"11":"100.00"}},
+                None,None,None,None,None,None,income)
+
+    def test_standalone_payroll_routes_taxes_and_excess_withholding(self):
+        payroll={"schema":"taxora/employment-tax-workpaper/1","tax_year":2025,"input_digest":"abc",
+            "return_line_candidates":{"schedule2.4":"1400.00","schedule2.11":"300.00","schedule3.11":"20.00"}}
+        result=bind_form1040_niit(form1040_lines(agi="0.00"),employment_tax_result=payroll)
+        self.assertEqual(result["schedules"]["schedule2"]["4"],"1400.00")
+        self.assertEqual(result["schedules"]["schedule2"]["11"],"300.00")
+        self.assertEqual(result["form1040"]["23"],"1700.00")
+        self.assertEqual(result["schedules"]["schedule3"]["11"],"20.00")
+        self.assertEqual(result["form1040"]["31"],"20.00")
     def test_reviewed_deductions_route_to_form1040_lines12e_and13b(self):
         deductions={"schedule1a":{"line_candidates":{"1":"50000.00"}},
             "return_line_candidates":{"1040.12e":"15750.00","1040.13b":"20.00"}}
