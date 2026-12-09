@@ -531,7 +531,13 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 
 ## Coding update (2026-12-09, bounded Form 709 gift-tax computation)
 
-- Extended the verified 2025 Form 709 annual-exclusion workpaper with Part II lines 1-20a for first-period taxable gifts, using the shared Form 706 unified rate schedule and the $13,990,000 basic exclusion.
-- Reviewed tax inputs explicitly cover DSUE/restored exclusion, foreign gift-tax credit, and extension payments; nonzero prior taxable gifts fail closed until cumulative prior-period tax and Schedule B credits are integrated.
-- `--form709` accepts the optional reviewed tax inputs, `review_record` validates them, and `--form709-print` renders the tax due/overpayment summary. Targeted Form 709, entry, print, CLI and source-registry checks passed (37 tests, 107 subtests).
+- Extended the verified 2025 Form 709 annual-exclusion workpaper with Part II lines 1-20a for taxable gifts, using the shared Form 706 unified rate schedule and the $13,990,000 basic exclusion.
+- Reviewed tax inputs explicitly cover prior taxable gifts and Schedule B credit used in prior periods, DSUE/restored exclusion, foreign gift-tax credit, and extension payments. The computation reconciles cumulative current-rate tax and refuses prior credits above the applicable credit; the detailed historic Form 709/Schedule B source records remain reviewer supplied.
+- `--form709` accepts the optional reviewed tax inputs, `review_record` validates them, and `--form709-print` renders the tax due/overpayment summary. Targeted Form 709, entry, print, CLI and source-registry checks passed (38 tests, 107 subtests).
 - Main-app integration still exposes only the annual-exclusion calculation; its tax-review entry/routing is deferred to the desktop-integration phase. Form 709 remains a non-fileable partial workpaper.
+
+## Coding update (2026-12-09, cumulative Form 709 gift tax)
+
+- Extended Part II lines 1-20a to include the reviewed prior-period taxable gift total and Schedule B credit used in prior periods. Current-period tax is computed as the difference between the unified tax on cumulative gifts and the tax on prior gifts.
+- Added the reviewed pre-1977 specific-exemption credit adjustment for Part II line 10, with the $6,000 maximum. Verified line treatment against the pinned 2025 instructions.
+- Focused checks cover cumulative tax, applied credit, credit cap refusals, CLI output, and draft summary.

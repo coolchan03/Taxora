@@ -22,7 +22,8 @@ class Form709PrintTests(unittest.TestCase):
 
     def test_render_includes_reviewed_gift_tax_lines(self):
         result = compute(tax_year=2025, gifts={"child": "15000000.00"}, tax_review={
-            "prior_taxable_gifts": "0", "dsue_amount": "0",
+            "prior_taxable_gifts": "0", "prior_period_credit": "0",
+            "specific_exemption_adjustment": "0", "dsue_amount": "0",
             "restored_exclusion_amount": "0", "foreign_gift_tax_credit": "0",
             "extension_payments": "0",
         })

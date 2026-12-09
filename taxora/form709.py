@@ -2,9 +2,9 @@
 
 This is a deliberately bounded computation: it handles ordinary present-
 interest gifts grouped by donee and calculates the gifts remaining after the
-annual exclusion. With an explicit tax review, it computes first-period gift
-tax, unified credit, foreign gift-tax credit and payment balance. Prior-period
-gifts, GST tax, gift splitting and special valuation rules are refused.
+annual exclusion. With an explicit tax review, it computes cumulative gift
+tax, unified credit, reviewed prior-period credit, foreign gift-tax credit and
+payment balance. GST tax, gift splitting and special valuation rules are refused.
 """
 
 from collections.abc import Mapping
@@ -31,7 +31,8 @@ class Form709DiagnosticError(DiagnosticError):
 ANNUAL_EXCLUSION_2025 = money("19000.00")
 BASIC_EXCLUSION_2025 = money("13990000.00")
 TAX_REVIEW_FIELDS = frozenset({
-    "prior_taxable_gifts", "dsue_amount", "restored_exclusion_amount",
+    "prior_taxable_gifts", "prior_period_credit", "specific_exemption_adjustment",
+    "dsue_amount", "restored_exclusion_amount",
     "foreign_gift_tax_credit", "extension_payments",
 })
 
@@ -57,7 +58,7 @@ def _amount(line, value):
 
 def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
             gst_allocations=None, tax_review=None):
-    """Compute 2025 present-interest gifts after the annual exclusion.
+    """Compute reviewed 2025 present-interest gifts and optional Part II tax.
 
     ``gifts`` is a mapping of stable donee identifiers to reviewed gift
     amounts.  A donee's gifts are aggregated before applying one annual
@@ -102,22 +103,19 @@ def compute(*, tax_year, gifts, gift_splitting=False, future_interest=False,
 
 
 def compute_tax(taxable_gifts, tax_review):
-    """Compute Form 709 Part II for a first-period, non-GST gift return."""
+    """Compute Form 709 Part II with reviewed prior gift and credit history."""
     if not isinstance(tax_review, Mapping) or set(tax_review) != TAX_REVIEW_FIELDS:
         _refused("Part II", "Form 709 tax review must provide the bounded credit, exclusion, and payment amounts.",
-                 "Provide all five reviewed Form 709 tax-review amounts, entering zero explicitly where applicable.")
+                 "Provide all seven reviewed Form 709 tax-review amounts, entering zero explicitly where applicable.")
     values = {name: _amount(f"Part II {name}", tax_review[name])
               for name in TAX_REVIEW_FIELDS}
-    if values["prior_taxable_gifts"]:
-        _refused("2", "Prior-period taxable gifts require the cumulative gift-tax and prior-credit workpapers.",
-                 "Complete the prior-period Form 709 and Schedule B credit history before calculating current gift tax.")
     l = {
         "1": taxable_gifts,
         "2": values["prior_taxable_gifts"],
         "7": unified_rate_tax(BASIC_EXCLUSION_2025 + values["dsue_amount"] +
                                values["restored_exclusion_amount"]),
-        "8": money("0"),
-        "10": money("0"),
+        "8": values["prior_period_credit"],
+        "10": values["specific_exemption_adjustment"],
         "13": values["foreign_gift_tax_credit"],
         "16": money("0"),
         "18": values["extension_payments"],
@@ -126,6 +124,12 @@ def compute_tax(taxable_gifts, tax_review):
     l["4"] = unified_rate_tax(l["3"])
     l["5"] = unified_rate_tax(l["2"])
     l["6"] = max(l["4"] - l["5"], money("0"))
+    if l["10"] > money("6000"):
+        _refused("10", "The specific-exemption credit adjustment cannot exceed $6,000.",
+                 "Enter 20% of the reviewed pre-1977 specific exemption, capped at $6,000.")
+    if l["8"] > l["7"]:
+        _refused("8", "Prior-period credit cannot exceed the reviewed applicable credit amount.",
+                 "Reconcile Schedule B credit used in prior periods to the total applicable credit on line 7.")
     l["9"] = max(l["7"] - l["8"], money("0"))
     l["11"] = max(l["9"] - l["10"], money("0"))
     l["12"] = min(l["6"], l["11"])

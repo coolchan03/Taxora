@@ -33,7 +33,8 @@ class Form709CliTests(unittest.TestCase):
         with patch.object(cli, "_json_file", return_value={
             "tax_year": 2025, "gifts": {"child": "15000000.00"},
             "tax_review": {
-                "prior_taxable_gifts": "0", "dsue_amount": "0",
+                "prior_taxable_gifts": "0", "prior_period_credit": "0",
+                "specific_exemption_adjustment": "0", "dsue_amount": "0",
                 "restored_exclusion_amount": "0", "foreign_gift_tax_credit": "0",
                 "extension_payments": "0",
             },

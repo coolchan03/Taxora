@@ -7,6 +7,8 @@ from taxora.form709 import compute, review_record
 
 TAX_REVIEW = {
     "prior_taxable_gifts": "0.00",
+    "prior_period_credit": "0.00",
+    "specific_exemption_adjustment": "0.00",
     "dsue_amount": "0.00",
     "restored_exclusion_amount": "0.00",
     "foreign_gift_tax_credit": "0.00",
@@ -74,8 +76,34 @@ class Form709Tests(unittest.TestCase):
                   "gst_allocations": None, "tax_review": TAX_REVIEW}
         self.assertEqual(review_record(record)["gift_tax"]["19"], Decimal("396400.00"))
 
-    def test_first_period_gift_tax_refuses_prior_taxable_gifts(self):
-        tax_review = dict(TAX_REVIEW, prior_taxable_gifts="100.00")
+    def test_cumulative_gift_tax_reconciles_reviewed_prior_gifts_and_credit(self):
+        tax_review = dict(TAX_REVIEW, prior_taxable_gifts="1000000.00",
+                          prior_period_credit="5500000.00")
+        result = compute(tax_year=2025, gifts={"child": "2000000.00"},
+                         tax_review=tax_review)
+        tax = result["gift_tax"]
+        self.assertEqual(tax["3"], Decimal("2981000.00"))
+        self.assertEqual(tax["4"], Decimal("1138200.00"))
+        self.assertEqual(tax["5"], Decimal("345800.00"))
+        self.assertEqual(tax["6"], Decimal("792400.00"))
+        self.assertEqual(tax["9"], Decimal("41800.00"))
+        self.assertEqual(tax["19"], Decimal("750600.00"))
+
+    def test_prior_period_credit_cannot_exceed_unified_credit(self):
+        tax_review = dict(TAX_REVIEW, prior_period_credit="5541800.01")
+        with self.assertRaises(DiagnosticError):
+            compute(tax_year=2025, gifts={"child": "20000.00"},
+                    tax_review=tax_review)
+
+    def test_pre_1977_specific_exemption_reduces_available_credit(self):
+        tax_review = dict(TAX_REVIEW, specific_exemption_adjustment="1000.00")
+        result = compute(tax_year=2025, gifts={"child": "15000000.00"},
+                         tax_review=tax_review)
+        self.assertEqual(result["gift_tax"]["11"], Decimal("5540800.00"))
+        self.assertEqual(result["gift_tax"]["19"], Decimal("397400.00"))
+
+    def test_pre_1977_specific_exemption_adjustment_is_capped(self):
+        tax_review = dict(TAX_REVIEW, specific_exemption_adjustment="6000.01")
         with self.assertRaises(DiagnosticError):
             compute(tax_year=2025, gifts={"child": "20000.00"},
                     tax_review=tax_review)
