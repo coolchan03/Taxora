@@ -41,3 +41,11 @@ def net_investment_income_tax(nii: str, magi: str, status: str) -> str:
     line16 = min(line12, line15)
     tax = (line16 * Decimal("0.038")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     return f"{tax:.2f}"
+
+
+def review_record(record):
+    """Validate a reviewed Form 8960 record for desktop integration."""
+    if not isinstance(record, dict) or set(record) != {"nii", "magi", "status"}:
+        _refused("record", "Form 8960 review requires nii, magi and status.",
+                 "Provide the three reviewed Form 8960 inputs.")
+    return {"line17": net_investment_income_tax(record["nii"], record["magi"], record["status"])}

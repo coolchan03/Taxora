@@ -280,6 +280,11 @@ class DesktopEntryImportTests(unittest.TestCase):
         }, "reviews": {"form5329": {"part1": {"1": "100.00", "2": "0.00"}}}})
         self.assertEqual(reviewed_5329["reviewed_form5329"]["schedule2_line8"], "10.00")
         self.assertIn("FORM5329_REVIEW_PARTIAL", {d["code"] for d in reviewed_5329["diagnostics"]})
+        reviewed_8960 = _calculation_record(2025, "1040", {"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        }, "reviews": {"form8960": {"nii": "100000.00", "magi": "300000.00", "status": "single"}}})
+        self.assertEqual(reviewed_8960["reviewed_form8960"]["line17"], "3800.00")
+        self.assertIn("FORM8960_REVIEW_PARTIAL", {d["code"] for d in reviewed_8960["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],

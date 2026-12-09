@@ -178,6 +178,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "FORM5329_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 5329 results are recorded, including Schedule 2 line 8; official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_8960 = data.get("reviews", {}).get("form8960")
+            if reviewed_8960 is not None:
+                from ..niit_8960 import review_record
+                output["reviewed_form8960"] = review_record(reviewed_8960)
+                output["diagnostics"].append({"code": "FORM8960_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 8960 net investment income tax is recorded; Form 1040 line 17 wiring, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

@@ -1,8 +1,15 @@
 import unittest
 from taxora.diagnostics import DiagnosticError
-from taxora.niit_8960 import net_investment_income_tax
+from taxora.niit_8960 import net_investment_income_tax, review_record, NiitError
 
 class Form8960Tests(unittest.TestCase):
+    def test_review_record_returns_line17(self):
+        self.assertEqual(review_record({"nii": "100000.00", "magi": "300000.00", "status": "single"})["line17"], "3800.00")
+
+    def test_review_record_requires_exact_fields(self):
+        with self.assertRaises(NiitError):
+            review_record({"nii": "1.00"})
+
     def test_single_magi_over_threshold_limited_by_nii(self):
         # line 15 = 230000-200000 = 30000; line 16 = min(50000, 30000); tax 3.8% = 1140.00
         self.assertEqual(net_investment_income_tax("50000.00","230000.00","single"),"1140.00")
