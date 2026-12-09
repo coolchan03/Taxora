@@ -1,5 +1,5 @@
 import unittest,copy,json
-from taxora.individual_retirement import calculate as retirement,ira_workpaper,pension_workpaper,CONTROL_NAMES,KINDS
+from taxora.individual_retirement import calculate as retirement,review_record,ira_workpaper,pension_workpaper,CONTROL_NAMES,KINDS,IndividualRetirementError
 from taxora.individual_income import calculate as income,calculate_with_deductions,social_security,INCOME,ADJUST
 from taxora.diagnostics import DiagnosticError
 from taxora.diagnostics import DiagnosticError
@@ -19,6 +19,12 @@ def pension(gross="24000",cost="26000",age=65,joint=None,months=12,start="2025-0
 def popen(cost="26000",monthly="100",recovered="1200",start="2024-01-01",owner="p1"):
     return dict(owner_id=owner,contract_id="contract:"+owner,source_document_id="oldpension:"+owner,
         starting_date=start,cost=cost,monthly_exclusion=monthly,recovered=recovered,reviewed=True)
+
+
+class ReviewRecordTests(unittest.TestCase):
+    def test_review_record_requires_linked_records(self):
+        with self.assertRaises(IndividualRetirementError):
+            review_record({"current": {}})
 
 def ret_fixture(status="single",opening=None,ds=(),bs=(),cs=(),ps=(),po=(),age50=True):
     opening=opening or {}

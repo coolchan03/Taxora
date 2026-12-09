@@ -250,3 +250,10 @@ def calculate(current,prior,trusted):
         "source_trace":sorted(trace,key=lambda x:(x["owner_id"],x["source_document_id"])),
         "diagnostics":[{"code":"RETIREMENT.PARTIAL","severity":"error","message":"Review retirement classification, QCD and distribution/additional-tax applicability separately; not a return."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
+
+
+def review_record(record):
+    """Validate a reviewed Form 8606/retirement record without weakening linkage checks."""
+    if not isinstance(record, dict) or set(record) != {"current", "prior", "trusted"}:
+        need(False, "Retirement review requires current, prior and trusted records.")
+    return calculate(record["current"], record["prior"], record["trusted"])
