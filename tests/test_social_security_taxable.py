@@ -29,8 +29,10 @@ class SocialSecurityTaxableTests(unittest.TestCase):
         self.assertEqual(taxable_benefits("10000.00","single","500000.00"),"8500.00")
 
     def test_mfs_living_with_spouse_refused(self):
-        with self.assertRaises(SocialSecurityError):
+        with self.assertRaises(SocialSecurityError) as ctx:
             taxable_benefits("10000.00","mfs","30000.00")
+        self.assertEqual(ctx.exception.diagnostic.form, "Form 1040")
+        self.assertEqual(ctx.exception.diagnostic.line, "6b")
 
     def test_negative_or_bad_input_refused(self):
         with self.assertRaises(SocialSecurityError):
