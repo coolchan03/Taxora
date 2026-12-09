@@ -926,6 +926,7 @@ class TaxoraApp:
         self.root.bind("<Control-s>", lambda event: self.save() or "break")
         self.root.bind("<Control-p>", lambda event: self.print_current() or "break")
         self.root.bind("<Control-Shift-P>", lambda event: self.preview_current() or "break")
+        self.root.bind("<Control-Shift-W>", lambda event: self._open_workpaper_viewer() or "break")
         self.root.bind("<Control-f>", lambda event: self._focus_client_search() or "break")
         self.root.bind("<Escape>", lambda event: self._clear_client_search() or "break")
         self.root.bind("<Control-Alt-Key-n>", lambda event: self._set_client_sort("Client number") or "break")
