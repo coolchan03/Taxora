@@ -63,3 +63,14 @@ def chain_from_regular_tax(*, regular, income_lines, other_lines, schedule2):
             _refused(key, f"Form 1040 line {key} differs from the regular-tax workpaper.",
                      "Reconcile the income, deduction, and regular-tax workpapers before wiring the return.")
     return {"chain": result, "inputs": lines, "regular_tax_digests": dict(regular["input_digests"])}
+
+def review_record(record):
+    """Validate and wire a reviewed Form 1040 line-chain record."""
+    if not isinstance(record, dict) or set(record) != {"regular", "income_lines", "other_lines", "schedule2"}:
+        _refused("review record", "Form 1040 wiring requires regular, income_lines, other_lines and schedule2 fields.",
+                 "Provide exactly the reviewed Form 1040 wiring inputs.")
+    if not all(isinstance(record[k], dict) for k in record):
+        _refused("review record", "Form 1040 wiring review record has invalid field types.",
+                 "Provide object values for each reviewed wiring input.")
+    return chain_from_regular_tax(regular=record["regular"], income_lines=record["income_lines"],
+                                 other_lines=record["other_lines"], schedule2=record["schedule2"])

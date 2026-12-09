@@ -339,6 +339,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "WORKPAPER_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed individual workpaper results are recorded; automatic filing, official printing, package assembly, and filing remain unavailable.",
                                                "fields": []})
+            reviewed_wiring = data.get("reviews", {}).get("form1040_wiring")
+            if reviewed_wiring is not None:
+                from ..form1040_wiring import review_record
+                output["reviewed_form1040_wiring"] = review_record(reviewed_wiring)
+                output["diagnostics"].append({"code": "FORM1040_WIRING_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 1040 line wiring is recorded; official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

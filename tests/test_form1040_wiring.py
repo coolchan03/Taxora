@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from taxora.form1040_wiring import chain_from_regular_tax, WiringError
+from taxora.form1040_wiring import chain_from_regular_tax, review_record, WiringError
 from taxora.form1040_chain import ChainError
 from taxora.diagnostics import DiagnosticError
 from taxora.individual_regular_tax import ordinary_tax
@@ -34,6 +34,12 @@ OTHER = {"17": "0.00", "19": "0.00", "20": "0.00", "25d": "0.00", "26": "0.00", 
 
 
 class WiredChain(unittest.TestCase):
+    def test_review_record(self):
+        result=review_record({"regular":_regular(),"income_lines":INCOME,"other_lines":OTHER,"schedule2":SCHED2_ZERO})
+        self.assertIn("chain",result)
+    def test_review_record_rejects_extra_fields(self):
+        with self.assertRaises(WiringError):
+            review_record({"regular":_regular(),"income_lines":INCOME,"other_lines":OTHER,"schedule2":SCHED2_ZERO,"extra":{}})
     def test_chain_reproduces_regular_tax_lines(self):
         reg = _regular()
         out = chain_from_regular_tax(regular=reg, income_lines=INCOME, other_lines=OTHER,
