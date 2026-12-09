@@ -185,7 +185,7 @@ def _calculation_record(year, form, data):
                 from ..niit_8960 import review_record
                 output["reviewed_form8960"] = review_record(reviewed_8960)
                 output["diagnostics"].append({"code": "FORM8960_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Form 8960 net investment income tax is recorded; Form 1040 line 17 wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed Form 8960 tax is routed to Schedule 2 line 12 and Form 1040 lines 23-24 when MAGI reconciles; special MAGI cases, official printing, package assembly, and filing remain unavailable.",
                                                "fields": []})
             reviewed_6251 = data.get("reviews", {}).get("form6251")
             if reviewed_6251 is not None:
@@ -450,6 +450,14 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "FORM8990_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 8990 interest limitation results are recorded; pass-through detail, return posting, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            schedule_record = data.get("reviews", {}).get("individual_schedules_2_3")
+            has_schedule2 = isinstance(schedule_record,dict) and "schedule2" in schedule_record
+            if "reviewed_form8960" in output or has_schedule2:
+                from ..form1040_niit_wiring import bind_form1040_niit
+                wiring=bind_form1040_niit(line_inputs,output.get("reviewed_form8960"),schedule_record)
+                output["lines"].update(wiring["form1040"])
+                if wiring["schedules"] is not None:
+                    output["reviewed_schedules"]=wiring["schedules"]
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

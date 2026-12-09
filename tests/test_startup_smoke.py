@@ -342,6 +342,8 @@ class DesktopEntryImportTests(unittest.TestCase):
             "individual_schedules_2_3": {"schedule2": {"4": "10.00"}, "schedule3": {"1": "5.00"}}
         }})
         self.assertEqual(reviewed_individual["reviewed_schedules"]["schedule2"]["21"], "10.00")
+        self.assertEqual(reviewed_individual["lines"]["23"], "10.00")
+        self.assertEqual(reviewed_individual["lines"]["24"], "10.00")
         self.assertIn("SCHEDULE_REVIEW_PARTIAL", {d["code"] for d in reviewed_individual["diagnostics"]})
         reviewed_2441 = _calculation_record(2025, "1040", {"inputs": {
             spec.name: "0.00" for spec in individual_specs
@@ -369,8 +371,12 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertIn("FORM5329_REVIEW_PARTIAL", {d["code"] for d in reviewed_5329["diagnostics"]})
         reviewed_8960 = _calculation_record(2025, "1040", {"inputs": {
             spec.name: "0.00" for spec in individual_specs
-        }, "reviews": {"form8960": {"nii": "100000.00", "magi": "300000.00", "status": "single"}}})
+        } | {"1z": "300000.00"}, "reviews": {
+            "form8960": {"nii": "100000.00", "magi": "300000.00", "status": "single"}}})
         self.assertEqual(reviewed_8960["reviewed_form8960"]["line17"], "3800.00")
+        self.assertEqual(reviewed_8960["reviewed_schedules"]["schedule2"]["12"], "3800.00")
+        self.assertEqual(reviewed_8960["lines"]["23"], "3800.00")
+        self.assertEqual(reviewed_8960["lines"]["24"], "3800.00")
         self.assertIn("FORM8960_REVIEW_PARTIAL", {d["code"] for d in reviewed_8960["diagnostics"]})
         reviewed_6251 = _calculation_record(2025, "1040", {"inputs": {
             spec.name: "0.00" for spec in individual_specs

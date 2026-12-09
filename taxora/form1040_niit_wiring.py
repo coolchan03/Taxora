@@ -1,0 +1,63 @@
+"""Reviewed 2025 Form 8960 and Schedule 2 to Form 1040 wiring."""
+from taxora.diagnostics import DiagnosticError, make
+from taxora.money import money
+from .form1040_chain import chain
+from .individual_schedules_2_3 import review_schedule_record
+
+
+class Form1040NIITWiringError(DiagnosticError):
+    """Form 8960/ Schedule 2 mismatch with a line-specific repair."""
+
+
+def _refused(line,message,fix):
+    raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
+
+
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None):
+    """Bind Form 8960 tax to Schedule 2 line 12 and Form 1040 lines 23/24.
+
+    MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
+    special MAGI additions and nonresident cases remain outside its scope.
+    """
+    if niit_result is None and schedule_record is None:
+        return {"form1040":chain(lines),"schedules":None}
+    base=chain(lines)
+    schedules=None
+    schedule2_input=None
+    if schedule_record is not None:
+        if type(schedule_record) is not dict:
+            _refused("Schedule 2","Reviewed Schedule 2/3 data must be an object.","Provide reviewed Schedule 2 and Schedule 3 line maps.")
+        schedules=review_schedule_record(schedule_record)
+        schedule2_input=schedule_record.get("schedule2")
+    if niit_result is not None:
+        try:
+            niit_line=money(niit_result["line17"])
+            niit_magi=money(niit_result["line_candidates"]["13"])
+        except (KeyError,TypeError,ValueError):
+            _refused("Schedule 2 line 12","Reviewed Form 8960 result is incomplete.","Recompute Form 8960 and include its line 13 MAGI and line 17 tax.")
+        if niit_magi!=money(base["11a"]):
+            _refused("Form 8960 line 13","Form 8960 MAGI differs from Form 1040 AGI in the supported ordinary-income scope.",
+                "Reconcile Form 8960 line 13 to Form 1040 line 11a or use a separately reviewed MAGI adjustment workflow.")
+        schedule2_input=dict(schedule2_input or {})
+        if "12" in schedule2_input:
+            try:existing_niit=money(schedule2_input["12"])
+            except (TypeError,ValueError):
+                _refused("Schedule 2 line 12","Schedule 2 line 12 is invalid.","Enter the reviewed Form 8960 line 17 amount.")
+            if existing_niit!=niit_line:
+                _refused("Schedule 2 line 12","Schedule 2 line 12 differs from Form 8960 line 17.","Reconcile Schedule 2 line 12 to Form 8960 line 17.")
+        schedule2_input["12"]=f"{niit_line:.2f}"
+        schedule_payload=dict(schedule_record or {})
+        schedule_payload["schedule2"]=schedule2_input
+        schedules=review_schedule_record(schedule_payload)
+    if schedules is None or "schedule2" not in schedules:
+        return {"form1040":base,"schedules":schedules}
+    total=money(schedules["schedule2"]["21"])
+    try:stated=money(lines.get("23","0.00"))
+    except (TypeError,ValueError):
+        _refused("23","Form 1040 line 23 is invalid.","Use the reviewed Schedule 2 line 21 total.")
+    if stated!=0 and stated!=total:
+        _refused("23","Form 1040 line 23 differs from Schedule 2 line 21.","Reconcile Form 1040 line 23 to the reviewed Schedule 2 total.")
+    final_lines=dict(lines);final_lines["23"]=f"{total:.2f}"
+    calculated=chain(final_lines)
+    calculated["23"]=f"{total:.2f}"
+    return {"form1040":calculated,"schedules":schedules}
