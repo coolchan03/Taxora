@@ -13,6 +13,7 @@ when capital is above $100,000 only (applied here when any excess exists, zero o
 Money is exact Decimal; results are rounded to cents with ROUND_HALF_UP.
 """
 from decimal import Decimal, ROUND_HALF_UP, ROUND_CEILING
+from .diagnostics import DiagnosticError, make
 
 CENT = Decimal("0.01")
 INCOME_BAND_1 = Decimal("5000")
@@ -24,20 +25,25 @@ FRANCHISE_PER_1000 = Decimal("0.75")
 FRANCHISE_MINIMUM = Decimal("25")
 
 
-class MSCorporateError(ValueError):
-    pass
+class MSCorporateError(DiagnosticError):
+    """Backward-compatible structured Mississippi corporate-tax refusal."""
+
+    def __init__(self, message, *, line="input", fix="Correct the reviewed Mississippi corporate-tax input and recalculate."):
+        super().__init__(make("blocker", "Mississippi Form 83-105", line, message, fix))
 
 
-def _non_negative_decimal(value, label):
+def _non_negative_decimal(value, label, line):
     if not isinstance(value, Decimal):
-        raise MSCorporateError(f"{label} must be Decimal; floats are refused.")
+        raise MSCorporateError(f"{label} must be Decimal; floats are refused.",line=line,
+            fix=f"Enter {label} as an exact Decimal value, not a float.")
     if value < 0:
-        raise MSCorporateError(f"{label} cannot be negative.")
+        raise MSCorporateError(f"{label} cannot be negative.",line=line,
+            fix=f"Enter zero or a positive reviewed amount for {label}.")
     return value
 
 
 def corporate_income_tax_2025(taxable_income: Decimal) -> Decimal:
-    income = _non_negative_decimal(taxable_income, "Mississippi taxable income")
+    income = _non_negative_decimal(taxable_income, "Mississippi taxable income", "83-105 taxable income")
     tax = Decimal("0")
     if income > INCOME_BAND_1:
         tax += (min(income, INCOME_BAND_2) - INCOME_BAND_1) * RATE_BAND_2
@@ -47,7 +53,7 @@ def corporate_income_tax_2025(taxable_income: Decimal) -> Decimal:
 
 
 def franchise_tax_2025(capital: Decimal) -> Decimal:
-    value = _non_negative_decimal(capital, "Mississippi apportioned capital")
+    value = _non_negative_decimal(capital, "Mississippi apportioned capital", "83-105 capital")
     excess = value - CAPITAL_EXEMPT
     if excess <= 0:
         return Decimal("0.00")

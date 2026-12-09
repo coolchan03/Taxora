@@ -76,6 +76,7 @@ No complete production return, professional-data encryption, OCR pipeline, AI/MC
 - Verified the official 2025 Form 1040 PDF directly from IRS (HTTP 200, 220,237 bytes); the downloaded bytes match SHA-256 `3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982`. The source registry now marks it verified and the printable caption module requires that pin.
 - The regular-tax workpaper now requires the verified 2025 Form 1040 instructions registry entry and includes its SHA-256 in result provenance; a workpaper regression checks the exact pin.
 - Louisiana IT-540/CIT-620 unsupported-year and invalid-input refusals now use structured line-specific diagnostics while preserving their prior ValueError-compatible exception types. Focused Louisiana tests: 18 passed.
+- Mississippi corporate tax exact-money and negative-input refusals now expose line-specific Form 83-105 diagnostics without breaking ValueError-compatible callers. Focused Mississippi tests: 11 passed.
 - Verification: full regression `python -B -m unittest discover -s tests -q` — 2,636 passed, 5 skipped after Schedule SE wiring. Following the Schedule C to Schedule SE source tie, focused `test_form1040_niit_wiring.py` (43) and `test_startup_smoke.py` (16) pass; final full regression passed: 2,644 tests, 5 skipped.
 
 The user directed additive development to continue on D: and explicitly declined stopping any running work. No further termination, suspension, repair, dismount, or cleanup is part of this continuation.

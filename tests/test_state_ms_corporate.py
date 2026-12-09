@@ -1,5 +1,6 @@
 import unittest
 from decimal import Decimal
+from taxora.diagnostics import DiagnosticError
 
 from taxora.state_ms_corporate import (
     MSCorporateError,
@@ -23,8 +24,12 @@ class MSCorporateIncomeTaxTests(unittest.TestCase):
         self.assertEqual(corporate_income_tax_2025(Decimal("30000")), Decimal("1200.00"))  # 200 + 20,000 x 5%
 
     def test_negative_income_refused(self):
-        with self.assertRaises(MSCorporateError):
+        with self.assertRaises(MSCorporateError) as ctx:
             corporate_income_tax_2025(Decimal("-1"))
+        self.assertIsInstance(ctx.exception, DiagnosticError)
+        self.assertEqual(ctx.exception.diagnostic.form, "Mississippi Form 83-105")
+        self.assertEqual(ctx.exception.diagnostic.line, "83-105 taxable income")
+        self.assertTrue(ctx.exception.diagnostic.fix)
 
     def test_float_refused(self):
         with self.assertRaises(MSCorporateError):
@@ -49,8 +54,9 @@ class MSCorporateFranchiseTaxTests(unittest.TestCase):
         self.assertEqual(franchise_tax_2025(Decimal("600001")), Decimal("375.75"))
 
     def test_negative_capital_refused(self):
-        with self.assertRaises(MSCorporateError):
+        with self.assertRaises(MSCorporateError) as ctx:
             franchise_tax_2025(Decimal("-1"))
+        self.assertEqual(ctx.exception.diagnostic.line, "83-105 capital")
 
 
 if __name__ == "__main__":
