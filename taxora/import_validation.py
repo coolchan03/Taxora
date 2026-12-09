@@ -43,6 +43,20 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
     if not isinstance(result, dict):
         _refused("proposal", "An import proposal must be a mapping produced by prepare_import.",
                  "Regenerate the import proposal from a valid Aera export.")
+    required = {"schema_version", "status", "company_id", "tax_year", "content_digest", "import_key"}
+    missing = required - result.keys()
+    if missing:
+        _refused("proposal", "Import proposal is missing required contract fields: " + ", ".join(sorted(missing)) + ".",
+                 "Regenerate the proposal using the current Aera export contract.")
+    if result.get("schema_version") != "aera-taxora/1.0":
+        _refused("schema_version", "Unsupported import proposal schema version.",
+                 "Regenerate the proposal using the current Aera-Taxora integration schema.")
+    if type(expected_tax_year) is not int or not 1900 <= expected_tax_year <= 9999:
+        _refused("tax_year", "Selected tax year must be a four-digit integer.",
+                 "Select a valid tax year before reviewing this import.")
+    if not _is_identifier(expected_company_id) or not _is_identifier(expected_taxpayer_id):
+        _refused("identity", "Selected company and taxpayer IDs must be stable identifiers.",
+                 "Select a valid client identity before reviewing this import.")
     prior = set() if prior_accepted is None else set(prior_accepted)
     evidence = {} if evidence is None else evidence
     if not isinstance(evidence, dict):
@@ -53,6 +67,9 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
         blockers.append(_blocker("IMPORT", "status",
             "Duplicate import: this export or content was already accepted.",
             "Do not re-import; review the existing accepted import instead."))
+    elif result.get("status") != "review_required":
+        blockers.append(_blocker("IMPORT", "status", "Import proposal is not in a reviewable state.",
+            "Resolve preparation errors and regenerate the proposal."))
 
     if result.get("company_id") != expected_company_id or expected_taxpayer_id != expected_company_id:
         blockers.append(_blocker("IMPORT", "identity",
@@ -72,6 +89,7 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
 
     used_sources = set()
     seen_splits = set()
+    seen_targets = set()
     for item in proposed_inputs:
         if not isinstance(item, dict):
             blockers.append(_blocker("IMPORT", "proposed_inputs",
@@ -86,6 +104,17 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
                 "Malformed proposed input; form and field must be stable identifiers.",
                 "Regenerate the import proposal with valid form and field identifiers."))
             continue
+        target = (raw_form, raw_line)
+        if target in seen_targets:
+            blockers.append(_blocker(form, line, "Multiple proposal rows target the same form field.",
+                "Merge source splits into one reviewed value for this form field."))
+        seen_targets.add(target)
+        if "amount" not in item or not isinstance(item.get("amount"), str) or not item["amount"].strip():
+            blockers.append(_blocker(form, line, "Proposed input is missing its reviewed amount.",
+                "Regenerate the proposal with a reviewed amount for every mapped form field."))
+        elif not re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?", item["amount"]):
+            blockers.append(_blocker(form, line, "Proposed amount is not a valid exact dollar value.",
+                "Provide a decimal amount with no more than two fractional digits."))
         splits = item.get("source_split_ids") or []
         if not isinstance(splits, list) or any(not _is_identifier(split) for split in splits):
             blockers.append(_blocker(form, line,
@@ -131,6 +160,12 @@ def validate_import_proposal(result, *, expected_company_id, expected_taxpayer_i
                 "Remove the duplicate source or confirm it is a distinct document."))
 
     digest = result.get("content_digest")
+    if not isinstance(digest, str) or not _DIGEST.fullmatch(digest):
+        blockers.append(_blocker("IMPORT", "content_digest", "Proposal content digest is malformed.",
+            "Regenerate the proposal and review its valid SHA-256 content digest."))
+    if not _DIGEST.fullmatch(result.get("import_key", "")):
+        blockers.append(_blocker("IMPORT", "import_key", "Proposal import key is malformed.",
+            "Regenerate the proposal with a valid SHA-256 import key."))
     if not isinstance(approval, dict) or not _is_identifier(approval.get("approved_by")):
         blockers.append(_blocker("IMPORT", "approval",
             "Explicit approval is missing; nothing is posted without a reviewer approval.",

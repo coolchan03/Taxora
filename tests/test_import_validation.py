@@ -169,6 +169,28 @@ class ImportProposalValidationTests(unittest.TestCase):
         self.assertFalse(report["postable"])
         self.assertTrue(any("form and field" in m.lower() for m in messages(report)))
 
+    def test_proposal_contract_requires_fields_and_supported_schema(self):
+        result = proposal()
+        del result["import_key"]
+        with self.assertRaises(DiagnosticError):
+            validate(result, approval=None)
+        result = proposal()
+        result["schema_version"] = "aera-taxora/99"
+        with self.assertRaises(DiagnosticError):
+            validate(result, approval=None)
+
+    def test_duplicate_target_missing_or_invalid_amount_blocked(self):
+        result = proposal()
+        original = result["proposed_inputs"][0]
+        duplicate = dict(original, amount="1.001", source_split_ids=["split-other"])
+        result["proposed_inputs"].append(duplicate)
+        ev = evidence()
+        ev["split-other"] = ev["split-interest-1"]
+        report = validate(result, ev=ev, approval=approval_for(result))
+        self.assertFalse(report["postable"])
+        self.assertTrue(any("same form field" in m for m in messages(report)))
+        self.assertTrue(any("exact dollar" in m for m in messages(report)))
+
 
 if __name__ == "__main__":
     unittest.main()
