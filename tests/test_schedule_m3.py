@@ -11,6 +11,7 @@ from decimal import Decimal
 from taxora.schedule_m3 import (
     calculate_part2_summary,
     calculate_part2_income_total,
+    calculate_part3_expense_total,
     part1_line11,
     tie_part1_line11_to_part2_line30a,
     tie_part2_line30d_to_page1_line28,
@@ -19,6 +20,22 @@ from taxora.diagnostics import DiagnosticError
 
 
 class ScheduleM3Tests(unittest.TestCase):
+    def test_part3_line39_combines_expense_lines_1_through_38_by_column(self):
+        lines = {
+            str(number): {"a": "1.00", "b": "2.00", "c": "3.00", "d": "4.00"}
+            for number in range(1, 39)
+        }
+        lines["12"] = {"a": "5.00", "b": "-2.00", "c": "0.00", "d": "1.00"}
+        self.assertEqual(calculate_part3_expense_total(lines), {
+            "a": Decimal("42.00"), "b": Decimal("72.00"),
+            "c": Decimal("111.00"), "d": Decimal("149.00"),
+        })
+
+    def test_part3_line39_requires_all_lines_and_columns(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            calculate_part3_expense_total({"1": {"a": "0", "b": "0", "c": "0", "d": "0"}})
+        self.assertEqual(ctx.exception.diagnostic.line, "Part III line 2")
+
     def test_part2_line26_combines_income_lines_1_through_25_by_column(self):
         lines = {
             str(number): {"a": "1.00", "b": "2.00", "c": "3.00", "d": "4.00"}

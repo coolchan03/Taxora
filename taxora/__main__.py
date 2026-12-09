@@ -847,6 +847,7 @@ def main(argv=None):
             from .schedule_m1 import reconcile
             from .schedule_m2 import roll_forward
             from .schedule_m3 import (part1_line11, calculate_part2_income_total,
+                                     calculate_part3_expense_total,
                                      calculate_part2_summary)
             data = _json_file(args.corporate_schedules)
             if not isinstance(data, dict):
@@ -869,6 +870,11 @@ def main(argv=None):
                     page1_line28=data.get("page1_line28"))
             elif mode == "m3-income-total":
                 result = calculate_part2_income_total(data.get("lines"))
+            elif mode == "m3-expense-total":
+                line39 = calculate_part3_expense_total(data.get("lines"))
+                result = {"line39": line39,
+                          "part2_line27": {column: -amount
+                                           for column, amount in line39.items()}}
             else:
                 raise ValueError("Corporate schedules mode is unsupported.")
             print(json.dumps(result, indent=2, default=str))

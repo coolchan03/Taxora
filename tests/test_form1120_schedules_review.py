@@ -57,3 +57,17 @@ class Form1120ScheduleReviewTests(unittest.TestCase):
             "page1_line28": "0.00",
         }})
         self.assertEqual(result["schedule_m3"]["part2_line26"], zero_columns)
+
+    def test_review_schedule_record_derives_part2_line27_from_part3_lines(self):
+        zero_columns = {"a": "0.00", "b": "0.00", "c": "0.00", "d": "0.00"}
+        result = review_schedule_record({"schedule_m3": {
+            "part1": {key: "0.00" for key in ("4", "5", "6", "7a", "7b", "7c", "8", "9", "10a")},
+            "part2_summary": {
+                "lines1_25": {str(number): dict(zero_columns) for number in range(1, 26)},
+                "part3_lines1_38": {str(number): dict(zero_columns) for number in range(1, 39)},
+                "line28": dict(zero_columns),
+            },
+            "page1_line28": "0.00",
+        }})
+        self.assertEqual(result["schedule_m3"]["part3_line39"], zero_columns)
+        self.assertEqual(result["schedule_m3"]["part2_line27"], zero_columns)

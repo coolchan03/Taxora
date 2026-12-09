@@ -13,6 +13,7 @@ FORM = "Schedule M-3"
 PART1_LINES = ("4", "5", "6", "7a", "7b", "7c", "8", "9", "10a")
 PART2_COLUMNS = ("a", "b", "c", "d")
 PART2_INCOME_LINES = tuple(str(line) for line in range(1, 26))
+PART3_EXPENSE_LINES = tuple(str(line) for line in range(1, 39))
 
 
 def _refused(line, message, fix):
@@ -51,6 +52,22 @@ def calculate_part2_income_total(lines):
     return totals
 
 
+def calculate_part3_expense_total(lines):
+    """Calculate Schedule M-3 Part III line 39 from reviewed lines 1-38."""
+    if not isinstance(lines, dict) or set(lines) != set(PART3_EXPENSE_LINES):
+        missing = (sorted(set(PART3_EXPENSE_LINES) - set(lines), key=int)
+                   if isinstance(lines, dict) else [])
+        target = f"Part III line {missing[0]}" if missing else "Part III lines 1-38"
+        _refused(target, "Schedule M-3 Part III requires every reviewed expense/deduction line from 1 through 38.",
+                 "Provide all four signed columns for lines 1-38, entering zero in unused lines.")
+    totals = {column: money("0.00") for column in PART2_COLUMNS}
+    for line_number in PART3_EXPENSE_LINES:
+        values = _columns(lines[line_number], f"Part III line {line_number}")
+        for column in PART2_COLUMNS:
+            totals[column] += values[column]
+    return totals
+
+
 def calculate_part2_summary(*, line26, line27, line28, part1_line11,
                             page1_line28):
     """Calculate non-mixed Form 1120 Schedule M-3 Part II lines 29a and 30.
@@ -81,7 +98,8 @@ def calculate_part2_summary(*, line26, line27, line28, part1_line11,
         _refused("Part II 30(d) / Form 1120 page 1 line 28",
                  f"Calculated Part II line 30(d) {line29a['d']} does not equal Form 1120 page 1 line 28 {line30d}.",
                  "Correct reviewed Part II line 26-28 subtotals or Form 1120 page 1 line 28 so taxable income agrees.")
-    return {"line26": line26_values, "line29a": line29a,
+    return {"line26": line26_values, "line27": line27_values,
+            "line29a": line29a,
             "line30": dict(line29a)}
 
 
