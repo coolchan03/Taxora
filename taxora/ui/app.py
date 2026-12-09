@@ -766,6 +766,27 @@ def _calculation_record(year, form, data):
                 estate_tax = result.get("estate_tax", {})
                 portability = result.get("portability", {})
                 portability_lines = portability.get("section_c", {})
+                prior_dsue = result.get("prior_dsue", {})
+                prior_section_d = prior_dsue.get("section_d", {})
+                prior_dsue_output = None
+                prior_dsue_lines = {}
+                if prior_section_d:
+                    def format_dsue_row(row):
+                        return {column: (f"{amount:.2f}" if column in ("D", "E", "G")
+                                         else amount)
+                                for column, amount in row.items()}
+                    prior_dsue_output = {
+                        "section_d": {
+                            "1": format_dsue_row(prior_section_d["1"]),
+                            "2": [format_dsue_row(row) for row in prior_section_d["2"]],
+                            "3": f"{prior_section_d['3']:.2f}",
+                            "4": f"{prior_section_d['4']:.2f}",
+                        },
+                    }
+                    prior_dsue_lines = {
+                        "part_vi_d_3": f"{prior_section_d['3']:.2f}",
+                        "part_vi_d_4": f"{prior_section_d['4']:.2f}",
+                    }
                 return {"tax_year": year, "jurisdiction": "US", "form": form,
                         "package_version": "2025.US.706.0.1.0", "package_digest": None,
                         "input_digest": None, "lines": {"gross_estate_total": f"{result['gross_estate_total']:.2f}",
@@ -775,10 +796,13 @@ def _calculation_record(year, form, data):
                             **{f"part_ii_{line}": f"{amount:.2f}" for line, amount in estate_tax.items()},
                             **{f"part_vi_{line}": f"{amount:.2f}" for line, amount in portability_lines.items()},
                             **({"part_vi_dsue_amount": f"{portability['dsue_amount']:.2f}"}
-                               if portability else {})},
+                               if portability else {}),
+                            **prior_dsue_lines},
+                        **({"reviewed_form706_prior_dsue": prior_dsue_output}
+                           if prior_dsue_output is not None else {}),
                         "trace": {}, "source_catalog": {}, "can_file": False,
                         "required_attachments": [], "diagnostics": [{"code":"CALCULATION_PARTIAL","severity":"error",
-                        "message":"Reviewed Form 706 Part II and, when elected, Part VI Section C are calculated from reviewed inputs; GST tax, history-based Line 7 worksheet computation, complete spouse-history detail, and official package assembly remain unavailable.","fields":[]}]}
+                        "message":"Reviewed Form 706 Part II and, when elected, Part VI Sections C-D are calculated from reviewed inputs; GST tax, history-based Line 7 worksheet computation, prior-spouse source-document validation, and official package assembly remain unavailable.","fields":[]}]}
             inputs = data.get("inputs", {})
             gross_categories = ("real_estate", "stocks_and_bonds", "cash", "insurance",
                                 "joint_property", "business_interests", "transfers",

@@ -601,3 +601,9 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Validates gift-use dates against each spouse's death, the later-spouse cutoff, the current decedent's death, and amounts received. Part II line 9b must reconcile to Section D line 4; draft output prints the reviewed spouse schedule.
 - The CLI `--form706` route accepts the reviewed history. Section D desktop entry/bridge and attachment of the prior spouse's Form 706 remain TODO. Verified against the pinned 2025 Form 706 and instructions.
 - Focused Form 706, print, CLI, and source checks: 105 passed, 121 subtests. Full main suite: 2,761 passed, 5 skipped, and 1,592 subtests. `compileall` and `git diff --check` passed.
+
+## Coding update (2026-12-09, Form 706 Section D desktop bridge)
+
+- The desktop reviewed-return calculation now carries Part VI Section D lines 3-4 and the spouse detail rows in a JSON-safe reviewed-result field. Part II line 9b and Section C continue to use the reconciled DSUE value.
+- Updated the partial-result diagnostic and completion notes to distinguish supported Section D calculation/bridge from the still-missing spouse-history entry screen and prior-return document validation.
+- Focused desktop/Form 706 checks: 50 passed, 4 subtests. Full main suite: 2,761 passed, 5 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.

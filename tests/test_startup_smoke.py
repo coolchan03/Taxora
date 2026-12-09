@@ -120,7 +120,7 @@ class DesktopEntryImportTests(unittest.TestCase):
             "charitable_deduction", "marital_deduction", "other_deductions")}
         tax_review = {
             "gift_tax_payable": "0.00", "state_death_tax_deduction": "0.00",
-            "dsue_amount": "0.00", "restored_exclusion_amount": "0.00",
+            "dsue_amount": "1000000.00", "restored_exclusion_amount": "0.00",
             "applicable_credit_adjustment": "0.00", "foreign_death_tax_credit": "0.00",
             "prior_transfer_credit": "0.00", "pre1977_gift_tax_credit": "0.00",
             "canadian_protocol_credit": "0.00", "prior_payments": "0.00",
@@ -133,9 +133,24 @@ class DesktopEntryImportTests(unittest.TestCase):
                 "cumulative_gifts_taxed": "0.00", "qdot": False,
                 "filing_eligibility_confirmed": True, "eligible_decedent_confirmed": True,
             },
+            "prior_dsue_review": {
+                "decedent_date_of_death": "2025-12-31",
+                "decedent_was_surviving_spouse_confirmed": True,
+                "all_elected_prior_spouses_included": True,
+                "spouses": [{"name": "Prior spouse", "date_of_death": "2020-05-01",
+                             "portability_election": True, "dsue_received": "1000000.00",
+                             "uses": []}],
+            },
         }
         result = _calculation_record(2025, "706", {"inputs": {}, "reviews": {"form706": reviewed}})
-        self.assertEqual(result["lines"]["part_vi_10"], "3990000.00")
+        self.assertEqual(result["lines"]["part_vi_10"], "4990000.00")
+        self.assertEqual(result["lines"]["part_ii_9b"], "1000000.00")
+        self.assertEqual(result["lines"]["part_vi_d_3"], "0.00")
+        self.assertEqual(result["lines"]["part_vi_d_4"], "1000000.00")
+        self.assertEqual(result["reviewed_form706_prior_dsue"]["section_d"]["1"]["A"],
+                         "Prior spouse")
+        self.assertEqual(result["reviewed_form706_prior_dsue"]["section_d"]["1"]["D"],
+                         "1000000.00")
 
     def test_main_app_exposes_the_reviewed_hoa_screen_action(self):
         from taxora.ui.app import TaxoraApp
