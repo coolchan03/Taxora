@@ -113,6 +113,20 @@ def schedule_e_total(*, part1, partnerships, estates_trusts, farm_4835_line32="0
             "line40": f(line40), "line41": f(line41)}
 
 
+def reconcile_form4835(schedule_e_result, form4835_result):
+    """Ensure a separate reviewed Form 4835 is the amount carried to Schedule E line 40."""
+    try:
+        schedule_e_line40=money(schedule_e_result["total"]["line40"])
+        form4835_line32=money(form4835_result["line32"])
+    except (KeyError,TypeError,ValueError):
+        _refused("40", "Reviewed Schedule E/Form 4835 result is missing a valid farm-rental amount.",
+            "Recompute Schedule E line 40 and Form 4835 line 32.")
+    if schedule_e_line40!=form4835_line32:
+        _refused("40", "Schedule E line 40 differs from Form 4835 line 32.",
+            "Reconcile the reviewed Form 4835 net farm-rental income to Schedule E line 40.")
+    return schedule_e_line40
+
+
 def review_record(record):
     """Validate and normalize a reviewed Schedule E record."""
     required = {"part1", "partnerships", "estates_trusts", "farm_4835_line32"}

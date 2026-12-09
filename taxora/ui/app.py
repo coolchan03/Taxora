@@ -420,8 +420,11 @@ def _calculation_record(year, form, data):
                 from ..farm_rental_4835 import review_record
                 output["reviewed_form4835"] = review_record(reviewed_4835)
                 output["diagnostics"].append({"code": "FORM4835_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Form 4835 results are recorded; Schedule E/Form 1040 wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed Form 4835 line 32 must reconcile to Schedule E line 40 before farm-rental income flows to Form 1040; official printing, package assembly, and filing remain unavailable.",
                                                "fields": []})
+            if "reviewed_form4835" in output and "reviewed_schedule_e" in output:
+                from ..schedule_e import reconcile_form4835
+                reconcile_form4835(output["reviewed_schedule_e"],output["reviewed_form4835"])
             reviewed_listed = data.get("reviews", {}).get("form4562_listed_property")
             if reviewed_listed is not None:
                 from ..form4562_listed_property import review_record

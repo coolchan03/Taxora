@@ -1,11 +1,18 @@
 import unittest
-from taxora.schedule_e import schedule_e_part1, review_record, ScheduleEError
+from taxora.schedule_e import schedule_e_part1, review_record, ScheduleEError, reconcile_form4835
 from taxora.diagnostics import DiagnosticError
 
 def prop(name,rents="0.00",exp=None,line22=None):
     return dict(name=name,rents=rents,expenses=exp or {},line22=line22)
 
 class ScheduleEPart1Tests(unittest.TestCase):
+    def test_form4835_line32_must_match_schedule_e_line40(self):
+        schedule=review_record({"part1": [],"partnerships": [],"estates_trusts": [],
+            "farm_4835_line32":"150.00"})
+        self.assertEqual(reconcile_form4835(schedule,{"line32":"150.00"}),150)
+        with self.assertRaises(DiagnosticError):
+            reconcile_form4835(schedule,{"line32":"149.99"})
+
     def test_review_record_returns_schedule_e_line41(self):
         result = review_record({"part1": [prop("A", rents="12000.00", exp={"14": "2000.00"})],
                                 "partnerships": [], "estates_trusts": [], "farm_4835_line32": "0.00"})

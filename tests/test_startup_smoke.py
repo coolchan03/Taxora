@@ -1,4 +1,4 @@
-﻿"""Windows desktop startup smoke test (checklist 16.1).
+"""Windows desktop startup smoke test (checklist 16.1).
 
 Import-level checks always run. The window-construction check runs only when a
 display is available; otherwise it is skipped and the skip reason is reported.
@@ -174,6 +174,17 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(result["reviewed_form4797"]["part1_2"]["lines"]["9"],"60.00")
         self.assertEqual(result["reviewed_form8949"]["carry_in_lines"]["11"],"60.00")
         self.assertEqual(result["lines"]["7a"],"60.00")
+
+    def test_form4835_reconciles_to_schedule_e_and_form1040_line8(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        specs,_=_input_specs_for_context("1040",2025,())
+        reviews={"form4835":{"income":{"1":"1000.00"},"expenses":{"8":"850.00"}},
+            "schedule_e":{"part1":[],"partnerships":[],"estates_trusts":[],"farm_4835_line32":"150.00"}}
+        result=_calculation_record(2025,"1040",{"inputs":{
+            spec.name:"0.00" for spec in specs},"reviews":reviews})
+        self.assertEqual(result["reviewed_form4835"]["line32"],"150.00")
+        self.assertEqual(result["reviewed_schedule_e"]["total"]["line40"],"150.00")
+        self.assertEqual(result["lines"]["8"],"150.00")
 
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
