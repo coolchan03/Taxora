@@ -742,6 +742,34 @@ class CommandLineTests(unittest.TestCase):
         result = json.loads(output.getvalue())
         self.assertEqual(result["lines"]["19"], "518.00")
 
+    def test_mississippi_corporate_action_calculates_form_83_122_income(self):
+        amount_fields = {
+            "federal_taxable_income": "100000", "state_income_taxes": "0",
+            "other_state_interest": "0", "depletion_excess": "0",
+            "federal_capital_loss": "0", "federal_special_depreciation": "0",
+            "other_additions": "0", "us_obligation_interest": "0",
+            "credit_wage_reduction": "0", "flow_through_income": "0",
+            "contracting_mineral_income": "0", "state_depreciation_difference": "0",
+            "other_deductions": "0", "nonbusiness_income_adjustment": "0",
+            "nonbusiness_income_mississippi": "0", "flow_through_income_mississippi": "0",
+            "contracting_mineral_income_mississippi": "0", "credit_adjustments": "0",
+            "capital_loss_deduction": "0", "other_mississippi_adjustments": "0",
+            "nol_deduction": "0", "income_exemption": "0",
+        }
+        payload = {"mode": "income", **amount_fields,
+                   "all_income_mississippi": True, "apportionment_ratio": None}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with (
+            patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))),
+            contextlib.redirect_stdout(output),
+        ):
+            code = main(["--ms-corporate", "synthetic-ms.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["lines"]["30"], "100000")
+        self.assertFalse(result["return_complete"])
+
     def test_mississippi_individual_action_prints_reviewed_return(self):
         from test_state_ms_individual import reviewed_inputs
         payload = reviewed_inputs(line38=40000, line24=1000)

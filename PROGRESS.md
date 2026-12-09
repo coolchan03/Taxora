@@ -645,3 +645,11 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - The desktop reviewed-return path now accepts the full reviewed Form 709 record and carries Part II gift-tax lines, gift-splitting totals, Schedule D Part 2 totals, direct-skip GST, and the complete JSON-safe reviewed result.
 - The existing simple donee-entry path remains available. Desktop inputs for tax history, spouse gifts/consent, and GST review are not yet provided; these records can currently be supplied through the reviewed-workpaper contract.
 - Focused desktop/Form 709 checks: 119 passed, 13 subtests. Full main suite: 2,762 passed, 5 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.
+
+## Coding update (2026-12-09, Mississippi corporate taxable income)
+
+- Implemented the ordinary 2025 Form 83-122 line 1-30 arithmetic: federal taxable income, state additions/deductions, nonbusiness adjustment, reviewed multistate apportionment, Mississippi allocations/adjustments, NOL and income exemption.
+- Requires the complete reviewed input contract, exact Decimal amounts, an explicit wholly-Mississippi decision or reviewed 0-to-1 apportionment fraction, and a supported NOL deduction. It refuses missing or excess NOL inputs and preserves negative line 30 income.
+- Exposed through `--ms-corporate` mode `income`, retaining the existing tax and settlement modes. Source evidence includes the official 2025 Form 83-122 and pinned 83-100 instructions.
+- Direct-accounting and construction/mineral Form 83-124 calculations, mixed/combined groups, desktop entry/bridge, and filing remain unsupported.
+- Focused Mississippi and CLI checks: 96 passed, 9 subtests. Full main suite: 2,801 passed, 6 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.

@@ -804,7 +804,7 @@ def main(argv=None):
         if args.ms_corporate is not None:
             from decimal import Decimal
             from .state_ms_corporate import (corporate_income_tax_2025, franchise_tax_2025,
-                                             corporate_return_2025)
+                                             corporate_return_2025, net_taxable_income_2025)
             data = _json_file(args.ms_corporate)
             if not isinstance(data, dict):
                 raise ValueError("Mississippi corporate input must be a JSON object.")
@@ -839,8 +839,15 @@ def main(argv=None):
                 if "capital_exemption" in data:
                     data["capital_exemption"] = Decimal(str(data["capital_exemption"]))
                 result = corporate_return_2025(**data)
+            elif mode == "income":
+                for key, value in data.items():
+                    if key not in {"all_income_mississippi", "apportionment_ratio"} and not isinstance(value, bool):
+                        data[key] = Decimal(str(value))
+                    elif key == "apportionment_ratio" and value is not None:
+                        data[key] = Decimal(str(value))
+                result = net_taxable_income_2025(data)
             else:
-                raise ValueError("Mississippi corporate mode must be tax or return.")
+                raise ValueError("Mississippi corporate mode must be tax, income, or return.")
             print(json.dumps(result, indent=2, default=str))
             return 0
         if args.ms_individual is not None:

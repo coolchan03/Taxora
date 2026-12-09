@@ -7,6 +7,7 @@ from taxora.state_ms_corporate import (
     corporate_income_tax_2025,
     franchise_tax_2025,
     corporate_return_2025,
+    net_taxable_income_2025,
     SOURCE_EVIDENCE,
 )
 
@@ -150,6 +151,91 @@ class MSCorporateReturnTests(unittest.TestCase):
                 late_filing_penalty=Decimal("0"), overpayment_to_next_year=Decimal("1"),
             )
         self.assertEqual(ctx.exception.diagnostic.line, "83-105 line 21")
+
+
+class MSNetTaxableIncomeTests(unittest.TestCase):
+    @staticmethod
+    def inputs():
+        return {
+            "federal_taxable_income": Decimal("100000"),
+            "state_income_taxes": Decimal("0"),
+            "other_state_interest": Decimal("0"),
+            "depletion_excess": Decimal("0"),
+            "federal_capital_loss": Decimal("0"),
+            "federal_special_depreciation": Decimal("0"),
+            "other_additions": Decimal("0"),
+            "us_obligation_interest": Decimal("0"),
+            "credit_wage_reduction": Decimal("0"),
+            "flow_through_income": Decimal("0"),
+            "contracting_mineral_income": Decimal("0"),
+            "state_depreciation_difference": Decimal("0"),
+            "other_deductions": Decimal("0"),
+            "all_income_mississippi": True,
+            "nonbusiness_income_adjustment": Decimal("0"),
+            "apportionment_ratio": None,
+            "nonbusiness_income_mississippi": Decimal("0"),
+            "flow_through_income_mississippi": Decimal("0"),
+            "contracting_mineral_income_mississippi": Decimal("0"),
+            "credit_adjustments": Decimal("0"),
+            "capital_loss_deduction": Decimal("0"),
+            "other_mississippi_adjustments": Decimal("0"),
+            "nol_deduction": Decimal("0"),
+            "income_exemption": Decimal("0"),
+        }
+
+    def test_wholly_mississippi_return_calculates_lines_8_16_20_and_30(self):
+        data = self.inputs()
+        data.update({"federal_taxable_income": Decimal("100000"),
+                     "state_income_taxes": Decimal("5000"),
+                     "us_obligation_interest": Decimal("1000"),
+                     "credit_wage_reduction": Decimal("2000"),
+                     "capital_loss_deduction": Decimal("1000"),
+                     "other_mississippi_adjustments": Decimal("500"),
+                     "nol_deduction": Decimal("10000")})
+        result = net_taxable_income_2025(data)
+        self.assertEqual(result["lines"]["8"], Decimal("5000"))
+        self.assertEqual(result["lines"]["15"], Decimal("3000"))
+        self.assertEqual(result["lines"]["16"], Decimal("102000"))
+        self.assertEqual(result["lines"]["20"], Decimal("102000"))
+        self.assertEqual(result["lines"]["27"], Decimal("103500"))
+        self.assertEqual(result["lines"]["30"], Decimal("93500"))
+
+    def test_multistate_return_apportions_business_income_and_allocates_nonbusiness(self):
+        data = self.inputs()
+        data.update({"all_income_mississippi": False,
+                     "nonbusiness_income_adjustment": Decimal("20000"),
+                     "apportionment_ratio": Decimal("0.50"),
+                     "nonbusiness_income_mississippi": Decimal("5000"),
+                     "flow_through_income_mississippi": Decimal("1000"),
+                     "credit_adjustments": Decimal("500"),
+                     "nol_deduction": Decimal("1000")})
+        result = net_taxable_income_2025(data)
+        self.assertEqual(result["lines"]["16"], Decimal("100000"))
+        self.assertEqual(result["lines"]["18"], Decimal("80000"))
+        self.assertEqual(result["lines"]["20"], Decimal("40000"))
+        self.assertEqual(result["lines"]["27"], Decimal("46500"))
+        self.assertEqual(result["lines"]["30"], Decimal("45500"))
+
+    def test_negative_net_income_is_reported_but_zero_nol_is_allowed(self):
+        data = self.inputs()
+        data["federal_taxable_income"] = Decimal("-1000")
+        result = net_taxable_income_2025(data)
+        self.assertEqual(result["lines"]["30"], Decimal("-1000"))
+
+    def test_nol_deduction_cannot_exceed_positive_line27_income(self):
+        data = self.inputs()
+        data["nol_deduction"] = Decimal("100001")
+        with self.assertRaises(MSCorporateError) as ctx:
+            net_taxable_income_2025(data)
+        self.assertEqual(ctx.exception.diagnostic.line, "83-122 line 28")
+
+    def test_multistate_apportionment_ratio_outside_zero_to_one_is_refused(self):
+        data = self.inputs()
+        data.update({"all_income_mississippi": False,
+                     "apportionment_ratio": Decimal("1.01")})
+        with self.assertRaises(MSCorporateError) as ctx:
+            net_taxable_income_2025(data)
+        self.assertEqual(ctx.exception.diagnostic.line, "83-122 line 19")
 
 
 if __name__ == "__main__":

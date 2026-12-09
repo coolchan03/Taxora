@@ -29,6 +29,7 @@ SOURCE_EVIDENCE = {
     "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf",
     "sha256": "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b",
 }
+FORM_83_122_URL = "https://www.dor.ms.gov/sites/default/files/tax-forms/business/83122258.pdf"
 
 
 class MSCorporateError(DiagnosticError):
@@ -153,4 +154,108 @@ def corporate_return_2025(*, taxable_income, capital, assessed_property_value,
         "19": line19, "20": line20, "21": overpayment_to_next_year, "22": line22,
     }
     return {"tax_year": 2025, "lines": lines, "source_evidence": SOURCE_EVIDENCE,
+            "return_complete": False}
+
+
+_MS_83_122_FIELDS = frozenset({
+    "federal_taxable_income", "state_income_taxes", "other_state_interest",
+    "depletion_excess", "federal_capital_loss", "federal_special_depreciation",
+    "other_additions", "us_obligation_interest", "credit_wage_reduction",
+    "flow_through_income", "contracting_mineral_income",
+    "state_depreciation_difference", "other_deductions", "all_income_mississippi",
+    "nonbusiness_income_adjustment", "apportionment_ratio",
+    "nonbusiness_income_mississippi", "flow_through_income_mississippi",
+    "contracting_mineral_income_mississippi", "credit_adjustments",
+    "capital_loss_deduction", "other_mississippi_adjustments", "nol_deduction",
+    "income_exemption",
+})
+
+
+def _signed_whole_dollar(value, label, line):
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise MSCorporateError(f"{label} must be a finite exact Decimal value.",
+            line=line, fix=f"Enter a finite Decimal amount for {label}.")
+    return value.quantize(DOLLAR, rounding=ROUND_HALF_UP)
+
+
+def net_taxable_income_2025(review):
+    """Compute reviewed Form 83-122 lines 1-30 for ordinary 2025 filers.
+
+    The caller supplies source-supported adjustments and the reviewed
+    apportionment ratio; this calculation performs the printed line arithmetic.
+    Special direct-accounting, construction/mineral Form 83-124, and mixed
+    combined-group schedules remain separate workpapers.
+    """
+    if not isinstance(review, dict) or set(review) != _MS_83_122_FIELDS:
+        raise MSCorporateError("Form 83-122 review must include exactly the reviewed lines 1-30 inputs.",
+            line="83-122 inputs",
+            fix="Provide each reviewed federal, state-adjustment, apportionment, loss, and exemption amount; enter zero explicitly when none applies.")
+    all_ms = review["all_income_mississippi"]
+    if type(all_ms) is not bool:
+        raise MSCorporateError("Wholly Mississippi business status must be a reviewed yes/no value.",
+            line="83-122 line 19", fix="Confirm whether all income is attributable to Mississippi.")
+    ratio = review["apportionment_ratio"]
+    if all_ms:
+        if ratio is not None:
+            raise MSCorporateError("A wholly Mississippi return must not provide an apportionment ratio.",
+                line="83-122 line 19", fix="Leave the apportionment ratio blank for a 100% Mississippi return.")
+    elif (not isinstance(ratio, Decimal) or not ratio.is_finite()
+          or ratio < 0 or ratio > 1):
+        raise MSCorporateError("Apportionment ratio must be an exact fraction from zero through one.",
+            line="83-122 line 19", fix="Enter the reviewed Form 83-125 percentage as a decimal fraction from 0 through 1.")
+    values = {}
+    for key in _MS_83_122_FIELDS - {"all_income_mississippi", "apportionment_ratio"}:
+        values[key] = _signed_whole_dollar(review[key], key, f"83-122 {key}")
+    if values["nol_deduction"] < 0 or values["income_exemption"] < 0:
+        invalid = "nol_deduction" if values["nol_deduction"] < 0 else "income_exemption"
+        line = "83-122 line 28" if invalid == "nol_deduction" else "83-122 line 29"
+        raise MSCorporateError("NOL deduction and income exemption cannot be negative.",
+            line=line, fix="Enter zero or the reviewed allowable deduction amount.")
+
+    additions = sum((values[key] for key in (
+        "state_income_taxes", "other_state_interest", "depletion_excess",
+        "federal_capital_loss", "federal_special_depreciation", "other_additions")), DOLLAR * 0)
+    deductions = sum((values[key] for key in (
+        "us_obligation_interest", "credit_wage_reduction", "flow_through_income",
+        "contracting_mineral_income", "state_depreciation_difference",
+        "other_deductions")), DOLLAR * 0)
+    line1 = values["federal_taxable_income"]
+    line8 = additions
+    line15 = deductions
+    line16 = line1 + line8 - line15
+    line17 = values["nonbusiness_income_adjustment"]
+    line18 = line16 - line17
+    line19 = None if all_ms else ratio
+    apportioned = line16 if all_ms else (line18 * ratio).quantize(DOLLAR, rounding=ROUND_HALF_UP)
+    line20 = apportioned
+    line21 = values["nonbusiness_income_mississippi"]
+    line22 = values["flow_through_income_mississippi"]
+    line23 = values["contracting_mineral_income_mississippi"]
+    line24 = values["credit_adjustments"]
+    line25 = values["capital_loss_deduction"]
+    line26 = values["other_mississippi_adjustments"]
+    line27 = sum((line20, line21, line22, line23, line24, line25, line26), DOLLAR * 0)
+    line28 = values["nol_deduction"]
+    if line28 > max(line27, DOLLAR * 0):
+        raise MSCorporateError("Mississippi NOL deduction cannot exceed positive line 27 income.",
+            line="83-122 line 28", fix="Limit the NOL deduction to Form 83-155 amounts available against line 27.")
+    line29 = values["income_exemption"]
+    line30 = line27 - line28 - line29
+    lines = {
+        "1": line1, "2": values["state_income_taxes"],
+        "3": values["other_state_interest"], "4": values["depletion_excess"],
+        "5": values["federal_capital_loss"],
+        "6": values["federal_special_depreciation"], "7": values["other_additions"],
+        "8": line8, "9": values["us_obligation_interest"],
+        "10": values["credit_wage_reduction"], "11": values["flow_through_income"],
+        "12": values["contracting_mineral_income"],
+        "13": values["state_depreciation_difference"],
+        "14": values["other_deductions"], "15": line15, "16": line16,
+        "17": line17, "18": line18, "19": line19, "20": line20,
+        "21": line21, "22": line22, "23": line23, "24": line24,
+        "25": line25, "26": line26, "27": line27, "28": line28,
+        "29": line29, "30": line30,
+    }
+    return {"tax_year": 2025, "lines": lines, "apportionment_ratio_basis": "fraction",
+            "source_evidence": {**SOURCE_EVIDENCE, "form_83_122_url": FORM_83_122_URL},
             "return_complete": False}
