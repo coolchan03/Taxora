@@ -1,7 +1,7 @@
 """Form 5329 (2025) Parts I, III, IV and IX line arithmetic. Synthetic values only."""
 import unittest
 
-from taxora.form5329 import part1, part2, part3, part4, part5, part6, part7, part8, part9, Form5329Error
+from taxora.form5329 import part1, part2, part3, part4, part5, part6, part7, part8, part9, review_record, Form5329Error
 
 
 class Part1Tests(unittest.TestCase):
@@ -101,6 +101,18 @@ class Part8Tests(unittest.TestCase):
     def test_missing_value_refused(self):
         with self.assertRaises(Form5329Error):
             part8({"50": "1000.00"})
+
+class ReviewRecordTests(unittest.TestCase):
+    def test_review_record_returns_part_outputs_and_schedule2_line8(self):
+        result = review_record({"part1": {"1": "100.00", "2": "0.00"},
+                                "part3": {"9": "0.00", "10": "0.00", "11": "0.00",
+                                           "12": "0.00", "15": "0.00", "ira_value": "0.00"}})
+        self.assertEqual(result["part1"]["4"], "10.00")
+        self.assertEqual(result["schedule2_line8"], "10.00")
+
+    def test_review_record_refuses_unknown_part(self):
+        with self.assertRaises(Form5329Error):
+            review_record({"part10": {}})
 
 
 if __name__ == "__main__":

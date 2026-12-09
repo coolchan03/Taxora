@@ -142,3 +142,20 @@ def schedule2_line8(computed):
         if key in computed:
             total += money(computed[key])
     return amount(total)
+
+
+def review_record(record):
+    """Validate and normalize a reviewed Form 5329 parts record."""
+    if not isinstance(record, dict):
+        _refused("record", "Form 5329 review must be an object.", "Provide reviewed Form 5329 part inputs.")
+    calculators = {"part1": part1, "part2": part2, "part3": part3, "part4": part4,
+                   "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9}
+    if not record or any(key not in calculators for key in record):
+        _refused("record", "Form 5329 review contains an unsupported or empty part.",
+                 "Use one or more reviewed Form 5329 parts.")
+    computed = {key: calculator(record[key]) for key, calculator in calculators.items() if key in record}
+    merged = {}
+    for values in computed.values():
+        merged.update(values)
+    computed["schedule2_line8"] = schedule2_line8(merged)
+    return computed
