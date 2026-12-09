@@ -304,6 +304,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "SCHEDULE_A_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Schedule A results are recorded; Form 1040 deduction selection, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_nol = data.get("reviews", {}).get("form172")
+            if reviewed_nol is not None:
+                from ..individual_nol import review_record
+                output["reviewed_form172"] = review_record(reviewed_nol)
+                output["diagnostics"].append({"code": "FORM172_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 172 continuity results are recorded; Form 1040 Schedule 1 wiring, carryover posting, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

@@ -1,7 +1,7 @@
 import copy
 import unittest
 from taxora.individual_payroll import WorkpaperError,digest
-from taxora.individual_nol import SCHEMA,SCOPE,calculate
+from taxora.individual_nol import SCHEMA,SCOPE,calculate,review_record
 from taxora.diagnostics import DiagnosticError
 from test_excess_business_loss import fixture as ebl_fixture
 from test_loss_limitations import m
@@ -41,6 +41,13 @@ def run(q=None):
     return calculate(q,digest(q))
 
 class NOLTests(unittest.TestCase):
+    def test_review_record(self):
+        q=fixture();r=review_record({"questionnaire":q,"source_digest":digest(q)})
+        self.assertEqual(r["schema"],"taxora/individual-nol-workpaper/1")
+    def test_review_record_rejects_extra_fields(self):
+        q=fixture()
+        with self.assertRaises(WorkpaperError):
+            review_record({"questionnaire":q,"source_digest":digest(q),"extra":True})
     def test_current_ordinary_and_ebl(self):
         r=run(); self.assertTrue(r["component_reconciled"]);o=r["outputs"];l=r["line_candidates"]
         self.assertEqual(l["1"],"-195750.00");self.assertEqual(l["22"],"20000.00")

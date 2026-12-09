@@ -154,3 +154,14 @@ def calculate(q,h):
             "line_candidates":lines,"outputs":result,"diagnostics":diags,"sources":dict(SOURCES),
             "can_finalize":False,"can_file":False,"can_efile":False}
 
+def review_record(record):
+    """Validate and calculate a reviewed Form 172 record."""
+    if not isinstance(record, dict) or set(record) != {"questionnaire", "source_digest"}:
+        _refused("Reviewed Form 172 requires questionnaire and source_digest fields.", "review record",
+                 "Provide exactly the reviewed Form 172 questionnaire and its source digest.")
+    q, h = record["questionnaire"], record["source_digest"]
+    if not isinstance(q, dict) or not isinstance(h, str):
+        _refused("Form 172 review record has invalid field types.", "review record",
+                 "Provide a questionnaire object and a text source digest.")
+    return calculate(q, h)
+
