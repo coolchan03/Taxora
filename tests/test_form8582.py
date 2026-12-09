@@ -1,5 +1,5 @@
 import unittest
-from taxora.form8582 import form8582, Form8582Error
+from taxora.form8582 import form8582, review_record, Form8582Error
 from taxora.diagnostics import DiagnosticError
 
 def run(**kw):
@@ -8,6 +8,16 @@ def run(**kw):
     d.update(kw);return form8582(**d)
 
 class Form8582Tests(unittest.TestCase):
+    def test_review_record_returns_limit_lines(self):
+        self.assertEqual(review_record({"filing_status": "single", "magi": "100000.00",
+            "rental_income": "0.00", "rental_loss": "-10000.00", "rental_prior": "0.00",
+            "other_income": "0.00", "other_loss": "0.00", "other_prior": "0.00",
+            "lived_with_spouse": False, "crd": None, "prior_crd": "0.00"})["line9"], "10000.00")
+
+    def test_review_record_requires_complete_inputs(self):
+        with self.assertRaises(Form8582Error):
+            review_record({"filing_status": "single"})
+
     def test_special_allowance_caps_at_25000(self):
         r=run(rental_loss="-30000.00")
         self.assertEqual(r["line4"],"30000.00"); self.assertEqual(r["line9"],"25000.00")

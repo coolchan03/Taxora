@@ -75,3 +75,13 @@ def form8582(*, filing_status, magi, rental_income, rental_loss, rental_prior,
                line9=f"{line9:.2f}", line10=f"{line10:.2f}", unallowed=f"{max(Decimal('0'), unallowed):.2f}",
                crd_allowed=f"{crd_allowed:.2f}", all_allowed=False)
     return out
+
+
+def review_record(record):
+    """Validate a reviewed Form 8582 Parts I-III record."""
+    required = {"filing_status", "magi", "rental_income", "rental_loss", "rental_prior",
+                "other_income", "other_loss", "other_prior", "lived_with_spouse", "crd", "prior_crd"}
+    if not isinstance(record, dict) or set(record) != required:
+        _refused("record", "Form 8582 review fields are incomplete or unsupported.",
+                 "Provide the complete reviewed Form 8582 input set.")
+    return form8582(**record)

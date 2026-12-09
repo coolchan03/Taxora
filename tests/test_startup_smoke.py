@@ -337,6 +337,14 @@ class DesktopEntryImportTests(unittest.TestCase):
         }}}})
         self.assertEqual(reviewed_3800["reviewed_form3800"]["part2"]["allowed"], "15000.00")
         self.assertIn("FORM3800_REVIEW_PARTIAL", {d["code"] for d in reviewed_3800["diagnostics"]})
+        reviewed_8582 = _calculation_record(2025, "1040", {"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        }, "reviews": {"form8582": {"filing_status": "single", "magi": "100000.00",
+            "rental_income": "0.00", "rental_loss": "-10000.00", "rental_prior": "0.00",
+            "other_income": "0.00", "other_loss": "0.00", "other_prior": "0.00",
+            "lived_with_spouse": False, "crd": None, "prior_crd": "0.00"}}})
+        self.assertEqual(reviewed_8582["reviewed_form8582"]["line9"], "10000.00")
+        self.assertIn("FORM8582_REVIEW_PARTIAL", {d["code"] for d in reviewed_8582["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
