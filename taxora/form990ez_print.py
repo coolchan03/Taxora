@@ -126,4 +126,42 @@ def render(result, *, fileable=False):
                     _refused(f"balance sheet line {line}", "Reviewed Form 990-EZ balance-sheet output is incomplete.",
                              "Recalculate the reviewed Form 990-EZ balance sheet before printing.")
                 out.append(f"  Line {line:>2}  {caption:<46} {_amount(str(line), balance[key]):>16}")
+    if "program_services" in result or "total_program_service_expenses" in result:
+        services = result.get("program_services")
+        if not isinstance(services, list) or len(services) > 4 or "total_program_service_expenses" not in result:
+            _refused("Part III", "Reviewed Form 990-EZ program-service output is incomplete.",
+                     "Recalculate Part III with up to four complete program-service rows.")
+        service_total = Decimal("0.00")
+        out.append("Part III program services")
+        for index, service in enumerate(services):
+            line = str(28 + index)
+            if (not isinstance(service, dict) or service.get("line") != line
+                    or not isinstance(service.get("description"), str)
+                    or not service["description"].strip()
+                    or not isinstance(service.get("foreign_grants"), bool)):
+                _refused(line, "Reviewed Form 990-EZ program-service row is invalid.",
+                         "Recalculate Part III with a description and reviewed expense and grant amounts.")
+            try:
+                expenses = Decimal(service["expenses"])
+                grants = Decimal(service["grants"])
+            except Exception:
+                _refused(line, "Reviewed Form 990-EZ program-service amounts are invalid.",
+                         "Recalculate Part III using nonnegative reviewed amounts.")
+            if expenses < 0 or grants < 0 or grants > expenses:
+                _refused(line, "Reviewed program-service expenses or grants do not reconcile.",
+                         "Reconcile the grants disclosure to the program-service expenses.")
+            service_total += expenses
+            foreign = "Yes" if service["foreign_grants"] else "No"
+            out.append(f"  Line {line}  {service['description']} — expenses {_amount(line, expenses)}; "
+                       f"grants {_amount(line, grants)}; foreign grants {foreign}")
+        try:
+            reported_service_total = Decimal(result["total_program_service_expenses"])
+            reported_expenses = Decimal(result["total_expenses"])
+        except Exception:
+            _refused("32", "Reviewed Form 990-EZ program-service total is invalid.",
+                     "Recalculate line 32 from the reviewed Part III rows.")
+        if service_total != reported_service_total or service_total > reported_expenses:
+            _refused("32", "Form 990-EZ program-service expenses do not reconcile to line 32 or line 17.",
+                     "Reconcile the sum of lines 28a-31a to line 32 and line 17.")
+        out.append(f"  Line 32  Total program service expenses {_amount('32', service_total)}")
     return "\n".join(out) + "\n"

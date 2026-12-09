@@ -80,3 +80,18 @@ class Form990EZPrintTests(unittest.TestCase):
         self.assertIn("Line 27  Net assets or fund balances", text)
         self.assertIn("Beginning of year", text)
         self.assertIn("End of year", text)
+
+    def test_render_includes_program_service_accomplishments(self):
+        result = compute(tax_year=2025, revenue=REV,
+                         expenses=dict(EXP, salaries="50000"),
+                         beginning_net_assets="0", program_services=[
+            {"description": "Food assistance", "expenses": "30000",
+             "grants": "5000", "foreign_grants": False},
+            {"description": "Youth education", "expenses": "20000",
+             "grants": "0", "foreign_grants": True},
+        ])
+        text = render(result)
+        self.assertIn("Part III program services", text)
+        self.assertIn("Food assistance", text)
+        self.assertIn("Line 32  Total program service expenses", text)
+        self.assertIn("50,000.00", text)

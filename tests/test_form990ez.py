@@ -2,7 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError
-from taxora.form990ez import compute, review_record
+from taxora.form990ez import SOURCE_EVIDENCE, compute, review_record
 
 
 REV = {name: "0" for name in ("contributions", "program_service", "membership", "investment", "other_revenue")}
@@ -10,6 +10,12 @@ EXP = {name: "0" for name in ("grants", "salaries", "professional_fees", "occupa
 
 
 class Form990EZTests(unittest.TestCase):
+    def test_result_carries_verified_form_and_instruction_sources(self):
+        result = compute(tax_year=2025, revenue=REV, expenses=EXP,
+                         beginning_net_assets="0")
+        self.assertEqual(result["source_evidence"], SOURCE_EVIDENCE)
+        self.assertEqual(set(SOURCE_EVIDENCE), {"form990ez", "form990ez_instructions"})
+
     def test_review_record(self):
         result=review_record({"tax_year":2025,"revenue":REV,"expenses":EXP,"beginning_net_assets":"0",
                               "other_changes":"0","private_foundation":False,"investment_income_tax":False,
@@ -93,3 +99,40 @@ class Form990EZTests(unittest.TestCase):
                         "other_assets": "0", "liabilities": "0", "net_assets": "1000"},
             })
         self.assertEqual(ctx.exception.diagnostic.line, "balance sheet line 27 beginning")
+
+    def test_program_service_lines_sum_to_line_32_and_fit_total_expenses(self):
+        result = compute(tax_year=2025, revenue=REV,
+                         expenses=dict(EXP, salaries="100000"),
+                         beginning_net_assets="0", program_services=[
+            {"description": "Food assistance", "expenses": "30000",
+             "grants": "5000", "foreign_grants": False},
+            {"description": "Youth education", "expenses": "20000",
+             "grants": "0", "foreign_grants": True},
+        ])
+        self.assertEqual(result["total_program_service_expenses"], Decimal("50000.00"))
+        self.assertEqual(result["program_services"][0]["line"], "28")
+        self.assertEqual(result["program_services"][1]["line"], "29")
+
+    def test_program_service_expenses_cannot_exceed_total_expenses(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, revenue=REV, expenses=EXP,
+                    beginning_net_assets="0", program_services=[
+                {"description": "Food assistance", "expenses": "1",
+                 "grants": "0", "foreign_grants": False},
+            ])
+        self.assertEqual(ctx.exception.diagnostic.line, "32")
+
+    def test_program_service_rows_are_bounded_and_structured(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, revenue=REV, expenses=EXP,
+                    beginning_net_assets="0", program_services=[
+                {"description": f"Program {i}", "expenses": "0",
+                 "grants": "0", "foreign_grants": False} for i in range(5)
+            ])
+        self.assertEqual(ctx.exception.diagnostic.line, "program services")
+
+    def test_501c3_requires_program_service_reporting(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            compute(tax_year=2025, revenue=REV, expenses=EXP,
+                    beginning_net_assets="0", exempt_status="501(c)(3)")
+        self.assertEqual(ctx.exception.diagnostic.line, "Part III")

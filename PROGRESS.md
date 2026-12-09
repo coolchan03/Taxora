@@ -546,4 +546,7 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 
 - Corrected draft output to the official 2025 Form 990-EZ line numbers: Part I ending net assets line 21 and Part II cash/land/other assets lines 22-24, total assets line 25, liabilities line 26, and net assets line 27.
 - Added a two-column beginning/end balance-sheet input mode with per-period accounting equation checks and ties to Part I lines 19 and 21. Kept the prior end-only calculation input supported for existing callers.
-- Targeted Form 990-EZ computation, draft, CLI, and source-registry checks passed (36 tests, 107 subtests). Main-app beginning/end balance-sheet entry remains a later desktop integration task.
+- Added the Form 990-EZ Part III program-service rows 28-31 and line 32 total, validating row amounts and requiring the total allocation not to exceed Part I line 17. Draft output validates and prints the program services.
+- Enforced verified Form 990-EZ and instructions source pins and included their URL/hash evidence in calculation results.
+- Form 990-EZ Part III is enforced when the reviewed exempt status is 501(c)(3) or 501(c)(4); missing service reporting now returns a structured refusal.
+- Targeted Form 990-EZ computation, draft, CLI, and source-registry checks passed (42 tests, 107 subtests). Main-app beginning/end balance-sheet and Part III entry remain later desktop integration tasks.

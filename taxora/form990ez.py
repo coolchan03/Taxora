@@ -1,9 +1,19 @@
-"""Reviewed 2025 Form 990-EZ Part I and two-column Part II arithmetic."""
+"""Reviewed 2025 Form 990-EZ Parts I-III arithmetic."""
 
 from collections.abc import Mapping
 
 from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
+from taxora.source_registry import require_verified
+
+
+_FORM_990EZ_SOURCE = require_verified("f990ez", 2025)
+_FORM_990EZ_INSTRUCTIONS = require_verified("i990ez", 2025)
+SOURCE_EVIDENCE = {
+    "form990ez": {"url": _FORM_990EZ_SOURCE.url, "sha256": _FORM_990EZ_SOURCE.sha256},
+    "form990ez_instructions": {"url": _FORM_990EZ_INSTRUCTIONS.url,
+                               "sha256": _FORM_990EZ_INSTRUCTIONS.sha256},
+}
 
 
 class Form990EZDiagnosticError(DiagnosticError):
@@ -15,6 +25,7 @@ REVENUE_CATEGORIES = ("contributions", "program_service", "membership", "investm
 EXPENSE_CATEGORIES = ("grants", "salaries", "professional_fees", "occupancy",
                       "other_expenses")
 BALANCE_SHEET_ASSETS = ("cash", "land_buildings_equipment", "other_assets")
+PROGRAM_SERVICE_FIELDS = frozenset({"description", "expenses", "grants", "foreign_grants"})
 
 
 def _refused(line, message, fix):
@@ -83,9 +94,43 @@ def _balance_sheet(values):
              "Provide beginning and end mappings with cash, land/buildings/equipment, other assets, liabilities, and net assets.")
 
 
+def _program_services(rows, total_expenses):
+    if not isinstance(rows, (list, tuple)) or len(rows) > 4:
+        _refused("program services", "Form 990-EZ Part III accepts up to four program-service rows.",
+                 "Enter up to three largest programs and combine remaining programs on line 31.")
+    normalized = []
+    total = money("0")
+    for index, row in enumerate(rows):
+        line = str(28 + index)
+        if not isinstance(row, Mapping) or set(row) != PROGRAM_SERVICE_FIELDS:
+            _refused(line, "Each Form 990-EZ program-service row requires a description, expenses, grants, and foreign-grant indicator.",
+                     "Provide all four reviewed fields for every program-service row.")
+        description = row["description"]
+        if not isinstance(description, str) or not description.strip():
+            _refused(line, "Form 990-EZ program-service description cannot be blank.",
+                     "Enter a short description of the program service or grant.")
+        if not isinstance(row["foreign_grants"], bool):
+            _refused(line, "Form 990-EZ foreign-grant indicator must be true or false.",
+                     "Mark whether the reported program grants include foreign grants.")
+        expenses = _amount(f"line {line} expenses", row["expenses"])
+        grants = _amount(f"line {line} grants", row["grants"])
+        if grants > expenses:
+            _refused(line, "Program grants cannot exceed the expenses reported for that service.",
+                     "Reconcile the grants disclosure to the program-service expense amount.")
+        total += expenses
+        normalized.append({"line": line, "description": description.strip(),
+                           "expenses": expenses, "grants": grants,
+                           "foreign_grants": row["foreign_grants"]})
+    if total > total_expenses:
+        _refused("32", "Total program-service expenses cannot exceed Form 990-EZ line 17 total expenses.",
+                 "Reconcile program-service allocations to total expenses on line 17.")
+    return normalized, total
+
+
 def compute(*, tax_year, revenue, expenses, beginning_net_assets,
             other_changes="0", private_foundation=False,
-            investment_income_tax=False, balance_sheet=None):
+            investment_income_tax=False, balance_sheet=None, program_services=None,
+            exempt_status=None):
     if tax_year != 2025:
         _refused("tax year", "Only the reviewed 2025 Form 990-EZ rules are supported.",
                  "Select tax year 2025 or complete a source review for another year.")
@@ -95,6 +140,13 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
     if investment_income_tax:
         _refused("tax", "Form 990-EZ investment-income tax is outside this core workpaper.",
                  "Complete the applicable tax computation before filing Form 990-EZ.")
+    if exempt_status is not None and (not isinstance(exempt_status, str)
+                                      or not exempt_status.strip()):
+        _refused("exempt status", "Form 990-EZ exempt status must be a nonblank selection.",
+                 "Select the organization's exemption type from Form 990-EZ item J.")
+    if exempt_status in {"501(c)(3)", "501(c)(4)"} and not program_services:
+        _refused("Part III", "Part III program-service reporting is required for this organization's exempt status.",
+                 "Enter at least one reviewed program-service accomplishment and its expenses.")
     revenue_values, total_revenue = _totals("revenue", REVENUE_CATEGORIES, revenue)
     expense_values, total_expenses = _totals("expenses", EXPENSE_CATEGORIES, expenses)
     beginning = _amount("beginning net assets", beginning_net_assets)
@@ -105,7 +157,14 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
             "total_revenue": total_revenue, "expenses": expense_values,
             "total_expenses": total_expenses, "excess_or_deficit": excess,
             "beginning_net_assets": beginning, "other_changes": changes,
-            "ending_net_assets": ending, "return_complete": False}
+            "ending_net_assets": ending, "source_evidence": SOURCE_EVIDENCE,
+            "return_complete": False}
+    if exempt_status is not None:
+        result["exempt_status"] = exempt_status.strip()
+    if program_services is not None:
+        service_rows, service_total = _program_services(program_services, total_expenses)
+        result["program_services"] = service_rows
+        result["total_program_service_expenses"] = service_total
     if balance_sheet is not None:
         checked_balance_sheet = _balance_sheet(balance_sheet)
         if "beginning" in checked_balance_sheet:
@@ -127,7 +186,8 @@ def review_record(record):
     """Validate and calculate a reviewed Form 990-EZ record."""
     required={"tax_year","revenue","expenses","beginning_net_assets","other_changes",
               "private_foundation","investment_income_tax","balance_sheet"}
-    if not isinstance(record, dict) or set(record) != required:
+    if (not isinstance(record, dict) or not required.issubset(record)
+            or set(record) - required - {"program_services", "exempt_status"}):
         raise Form990EZDiagnosticError(make("blocker", "Form 990-EZ", "review record",
             "Form 990-EZ review requires all bounded Part I/II fields.",
             "Provide revenue, expenses, net assets, and explicit unsupported-feature controls."))
