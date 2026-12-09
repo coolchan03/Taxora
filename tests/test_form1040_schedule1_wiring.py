@@ -35,10 +35,16 @@ class Schedule1IncomeBridgeTests(unittest.TestCase):
         self.assertEqual(result["line4"],"250.00")
         self.assertEqual(result["line8"],"250.00")
 
-    def test_form4797_long_term_gain_requires_schedule_d_bridge(self):
+    def test_form4797_long_term_gain_requires_matching_schedule_d_line11(self):
         form4797={"part1_2":{"lines":{"18b":"250.00"},"schedule_d_long_term_gain":"500.00"}}
         with self.assertRaises(DiagnosticError):
             bind_schedule_c_e({"8":"0.00"},form4797_result=form4797)
+        with self.assertRaises(DiagnosticError):
+            bind_schedule_c_e({"8":"0.00"},form4797_result=form4797,
+                schedule_d_result={"carry_in_lines":{"11":"499.00"}})
+        result=bind_schedule_c_e({"8":"0.00"},form4797_result=form4797,
+            schedule_d_result={"carry_in_lines":{"11":"500.00"}})
+        self.assertEqual(result["line8"],"250.00")
 
 
 if __name__=="__main__":

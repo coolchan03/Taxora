@@ -515,13 +515,17 @@ def _calculation_record(year, form, data):
             schedule1_income_bridge=None
             schedule_se_for_wiring=output.get("reviewed_schedule_se") if income_for_wiring is not None else None
             form4797_schedule1_safe=("reviewed_form4797" in output and
-                output["reviewed_form4797"]["part1_2"]["lines"]["9"]=="0.00")
+                (output["reviewed_form4797"]["part1_2"]["lines"]["9"]=="0.00" or
+                 ("reviewed_form8949" in output and
+                  output["reviewed_form8949"].get("carry_in_lines",{}).get("11")==
+                  output["reviewed_form4797"]["part1_2"]["lines"]["9"])))
             if ("reviewed_schedule_c" in output or "reviewed_schedule_e" in output
                     or form4797_schedule1_safe):
                 from ..form1040_schedule1_wiring import bind_schedule_c_e
                 schedule1_income_bridge=bind_schedule_c_e(line_inputs,
                     output.get("reviewed_schedule_c"),output.get("reviewed_schedule_e"),income_for_wiring,
-                    output.get("reviewed_form4797") if form4797_schedule1_safe else None)
+                    output.get("reviewed_form4797") if form4797_schedule1_safe else None,
+                    output.get("reviewed_form8949"))
             if ("reviewed_form8960" in output or "reviewed_form5329" in output
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
                     or "reviewed_social_security" in output or "reviewed_form8949" in output

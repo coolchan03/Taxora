@@ -21,7 +21,7 @@ def _refused(message, fix):
 
 
 def bind_schedule_c_e(lines, schedule_c_result=None, schedule_e_result=None, income_result=None,
-                      form4797_result=None):
+                      form4797_result=None, schedule_d_result=None):
     """Reconcile supported Schedule 1 lines 3-5 to Form 1040 line 8."""
     if schedule_c_result is None and schedule_e_result is None and form4797_result is None:
         return None
@@ -41,9 +41,15 @@ def bind_schedule_c_e(lines, schedule_c_result=None, schedule_e_result=None, inc
                 raise ValueError("Form 4797 result must be an object.")
             form4797_lines=form4797_result["part1_2"]["lines"]
             ordinary_gain=money(form4797_lines["18b"])
-            if money(form4797_result["part1_2"]["schedule_d_long_term_gain"])!=money("0"):
-                _refused("Form 4797 line 9 must be posted to Schedule D before using its line 18b amount.",
-                    "Reconcile Form 4797 section 1231 gain to Schedule D before routing Form 4797 line 18b.")
+            long_term_gain=money(form4797_result["part1_2"]["schedule_d_long_term_gain"])
+            if long_term_gain:
+                try: schedule_d_line11=money(schedule_d_result["carry_in_lines"]["11"])
+                except (KeyError,TypeError,ValueError):
+                    _refused("Form 4797 line 9 must be posted to Schedule D line 11 before using its line 18b amount.",
+                        "Recompute Schedule D with Form 4797 line 9 on its line 11 carry-in.")
+                if schedule_d_line11!=long_term_gain:
+                    _refused("Schedule D line 11 differs from Form 4797 line 9.",
+                        "Reconcile the Form 4797 section 1231 gain to Schedule D line 11.")
             sources["form4797_line18b"]=ordinary_gain
         total=sum(sources.values(),money("0"))
         if any(sources.get(key,money("0"))<0 for key in ("schedule_c_line31","schedule_e_line41")):

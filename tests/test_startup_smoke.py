@@ -164,6 +164,17 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(result["reviewed_schedules"]["schedule1_income"]["line4"],"250.00")
         self.assertEqual(result["lines"]["8"],"250.00")
 
+    def test_form4797_section1231_gain_reconciles_to_schedule_d_line11(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        specs,_=_input_specs_for_context("1040",2025,())
+        reviews={"form4797":{"part1":[{"proceeds":"100.00","cost":"40.00","depreciation":"0.00"}]},
+            "form8949":{"rows":[],"line11":"60.00"}}
+        result=_calculation_record(2025,"1040",{"inputs":{
+            spec.name:"0.00" for spec in specs},"reviews":reviews})
+        self.assertEqual(result["reviewed_form4797"]["part1_2"]["lines"]["9"],"60.00")
+        self.assertEqual(result["reviewed_form8949"]["carry_in_lines"]["11"],"60.00")
+        self.assertEqual(result["lines"]["7a"],"60.00")
+
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
                                    _next_field_name,

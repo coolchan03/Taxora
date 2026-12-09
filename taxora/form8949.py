@@ -57,6 +57,9 @@ def schedule_d_totals(rows,line1a="0",line4="0",line5="0",line6="0",
     lt=lt_8949+cents(line8a,True)+cents(line11,True)+cents(line12,True)+cents(line13,True)+cents(line14,True)
     return {
         "lines":{k:usd(v) for k,v in lines.items()},
+        "carry_in_lines":{k:usd(cents(v,True)) for k,v in {
+            "1a":line1a,"4":line4,"5":line5,"6":line6,"8a":line8a,
+            "11":line11,"12":line12,"13":line13,"14":line14}.items()},
         "schedule_d_7":usd(st),
         "schedule_d_15":usd(lt),
         "schedule_d_16":usd(st+lt),

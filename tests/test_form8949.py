@@ -13,6 +13,9 @@ class Form8949Tests(unittest.TestCase):
         result = review_record({"rows": [row("A", "100.00", "40.00")]})
         self.assertEqual(result["schedule_d_16"], "60.00")
         self.assertEqual(result["form1040_line7a"], "60.00")
+        carried = review_record({"rows": [], "line11": "500.00"})
+        self.assertEqual(carried["carry_in_lines"]["11"], "500.00")
+        self.assertEqual(carried["schedule_d_15"], "500.00")
 
     def test_review_record_limits_capital_loss_by_filing_status(self):
         result=review_record({"filing_status":"single","rows":[row("A","0.00","5000.00")]})
