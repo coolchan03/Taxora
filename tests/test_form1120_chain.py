@@ -8,7 +8,8 @@ to verify against Schedule J instructions before DONE); 35 owed; 36 overpayment.
 import unittest
 from decimal import Decimal
 
-from taxora.form1120_chain import compute
+from taxora.form1120_chain import compute, review_record
+from taxora.diagnostics import DiagnosticError
 
 
 BASE = dict(
@@ -21,6 +22,14 @@ BASE = dict(
 
 
 class Form1120ChainTests(unittest.TestCase):
+    def test_review_record(self):
+        result = review_record(dict(BASE, credits="0.00", credit_lines=None, other_taxes="0.00"))
+        self.assertEqual(result["31"], Decimal("83580.00"))
+
+    def test_review_record_rejects_unbounded_shape(self):
+        with self.assertRaises(DiagnosticError):
+            review_record(BASE)
+
     def test_gross_profit_and_total_income(self):
         r = compute(**BASE)
         self.assertEqual(r["1c"], Decimal("990000.00"))

@@ -72,6 +72,17 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,
             "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36}
 
+def review_record(record):
+    """Validate and calculate a reviewed Form 1120 page-one record."""
+    required = {"gross_receipts", "returns_allowances", "cost_of_goods_sold", "payments",
+                "nol_deduction", "special_deductions", *INCOME_FIELDS, *DEDUCTION_FIELDS,
+                "credits", "credit_lines", "other_taxes"}
+    if not isinstance(record, dict) or set(record) != required:
+        raise Form1120DiagnosticError(make("blocker", "Form 1120", "review record",
+            "Form 1120 review requires all bounded page-one and Schedule J inputs.",
+            "Provide reviewed amounts for page one and explicitly provide credits, credit lines, and other taxes."))
+    return compute(**record)
+
 
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, other_taxes="0.00") -> dict:
     """Schedule J lines 1a through 12 with reviewed aggregate credits and other taxes.
