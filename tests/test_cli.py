@@ -723,6 +723,25 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["franchise_tax"], "150.00")
 
+    def test_mississippi_corporate_action_prints_full_settlement(self):
+        payload = {
+            "mode": "return", "taxable_income": "30000", "capital": "300000",
+            "assessed_property_value": "300000", "franchise_credit": "50",
+            "income_credit": "200", "prior_overpayment": "100",
+            "estimated_payments": "500", "pte_credit": "0",
+            "estimated_tax_penalty": "10", "interest": "5",
+            "late_payment_penalty": "3", "late_filing_penalty": "0",
+            "overpayment_to_next_year": "0",
+        }
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--ms-corporate", "synthetic-ms.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["lines"]["19"], "518.00")
+
     def test_mississippi_individual_action_prints_reviewed_return(self):
         from test_state_ms_individual import reviewed_inputs
         payload = reviewed_inputs(line38=40000, line24=1000)

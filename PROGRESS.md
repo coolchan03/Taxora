@@ -1,5 +1,11 @@
 # Taxora progress
 
+## Coding update (2026-12-09, Mississippi Form 83-105 corporate settlement)
+
+- Added Form 83-105 lines 2-22 settlement calculation: separate franchise and income credits are capped at their respective taxes; total tax, prior overpayment, estimated/extension payments, pass-through entity credits, estimated-tax penalty, interest, late-payment/filing penalties, balance due, overpayment, carryforward, and refund reconcile from explicit inputs.
+- Exposed a `return` mode through `--ms-corporate` while preserving the existing tax-only mode. All settlement amounts are required explicitly, including zero, and invalid carryforward elections return a line-specific diagnostic. The reviewed result includes the pinned 2025 Mississippi source evidence and remains non-fileable.
+- Verified against the official 2025 Form 83-100 instructions for Form 83-105 lines 2-22. Focused Mississippi corporate and CLI checks: 90 passed, 9 subtests. Full suite: 2,796 passed, 5 skipped, 1,592 subtests; `compileall` and `git diff --check` passed.
+
 ## Coding update (2026-12-09, Form 1120 Schedule M-3 Part II-III rollups)
 
 - Added reviewed Part II line 26 aggregation across columns (a)-(d) and lines 1-25, plus Part III line 39 aggregation from lines 1-38. Part II line 27 is the negative of Part III line 39. The standalone, non-mixed Form 1120 path calculates lines 29a/30 from lines 26-28, enforces line 28's no-difference rule, and reconciles book income and taxable income to Part I and Form 1120 page 1.

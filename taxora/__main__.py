@@ -803,24 +803,44 @@ def main(argv=None):
             return 0
         if args.ms_corporate is not None:
             from decimal import Decimal
-            from .state_ms_corporate import corporate_income_tax_2025, franchise_tax_2025
+            from .state_ms_corporate import (corporate_income_tax_2025, franchise_tax_2025,
+                                             corporate_return_2025)
             data = _json_file(args.ms_corporate)
-            required = {"taxable_income", "capital", "assessed_property_value"}
+            if not isinstance(data, dict):
+                raise ValueError("Mississippi corporate input must be a JSON object.")
+            mode = data.pop("mode", "tax")
+            tax_fields = {"taxable_income", "capital", "assessed_property_value"}
             optional = {"months", "initial_return", "capital_exemption"}
-            if not isinstance(data, dict) or not required <= set(data) or set(data) - required - optional:
-                raise ValueError("Mississippi corporate input must contain taxable_income, capital, and assessed_property_value; months, initial_return, and capital_exemption are optional.")
-            if "capital_exemption" in data:
-                data["capital_exemption"] = Decimal(str(data["capital_exemption"]))
-            result = {
-                "income_tax": corporate_income_tax_2025(Decimal(str(data["taxable_income"]))),
-                "franchise_tax": franchise_tax_2025(
-                    Decimal(str(data["capital"])),
-                    Decimal(str(data["assessed_property_value"])),
-                    months=data.get("months", 12),
-                    initial_return=data.get("initial_return", False),
-                    capital_exemption=data.get("capital_exemption", Decimal("0")),
-                ),
-            }
+            if mode == "tax":
+                if not tax_fields <= set(data) or set(data) - tax_fields - optional:
+                    raise ValueError("Mississippi corporate tax input must contain taxable_income, capital, and assessed_property_value; months, initial_return, and capital_exemption are optional.")
+                result = {
+                    "income_tax": corporate_income_tax_2025(Decimal(str(data["taxable_income"]))),
+                    "franchise_tax": franchise_tax_2025(
+                        Decimal(str(data["capital"])),
+                        Decimal(str(data["assessed_property_value"])),
+                        months=data.get("months", 12),
+                        initial_return=data.get("initial_return", False),
+                        capital_exemption=Decimal(str(data.get("capital_exemption", "0"))),
+                    ),
+                }
+            elif mode == "return":
+                settlement_fields = {
+                    "franchise_credit", "income_credit", "prior_overpayment",
+                    "estimated_payments", "pte_credit", "estimated_tax_penalty",
+                    "interest", "late_payment_penalty", "late_filing_penalty",
+                    "overpayment_to_next_year",
+                }
+                required = tax_fields | settlement_fields
+                if not required <= set(data) or set(data) - required - optional:
+                    raise ValueError("Mississippi corporate return input must include all reviewed 83-105 credit, payment, penalty, and overpayment amounts; enter zero explicitly when none apply.")
+                for key in required - {"months", "initial_return"}:
+                    data[key] = Decimal(str(data[key]))
+                if "capital_exemption" in data:
+                    data["capital_exemption"] = Decimal(str(data["capital_exemption"]))
+                result = corporate_return_2025(**data)
+            else:
+                raise ValueError("Mississippi corporate mode must be tax or return.")
             print(json.dumps(result, indent=2, default=str))
             return 0
         if args.ms_individual is not None:

@@ -6,6 +6,7 @@ from taxora.state_ms_corporate import (
     MSCorporateError,
     corporate_income_tax_2025,
     franchise_tax_2025,
+    corporate_return_2025,
     SOURCE_EVIDENCE,
 )
 
@@ -91,6 +92,64 @@ class MSCorporateFranchiseTaxTests(unittest.TestCase):
         with self.assertRaises(MSCorporateError) as ctx:
             franchise_tax_2025(Decimal("300000"), Decimal("0"), months=13)
         self.assertEqual(ctx.exception.diagnostic.line, "83-110 line 16")
+
+
+class MSCorporateReturnTests(unittest.TestCase):
+    def test_return_computes_credits_payments_balance_due_and_carryforward(self):
+        result = corporate_return_2025(
+            taxable_income=Decimal("30000"), capital=Decimal("300000"),
+            assessed_property_value=Decimal("300000"),
+            franchise_credit=Decimal("50"), income_credit=Decimal("200"),
+            prior_overpayment=Decimal("100"), estimated_payments=Decimal("500"),
+            pte_credit=Decimal("0"), estimated_tax_penalty=Decimal("10"),
+            interest=Decimal("5"), late_payment_penalty=Decimal("3"),
+            late_filing_penalty=Decimal("0"), overpayment_to_next_year=Decimal("0"),
+        )
+        self.assertEqual(result["lines"]["4"], Decimal("100.00"))
+        self.assertEqual(result["lines"]["8"], Decimal("1000.00"))
+        self.assertEqual(result["lines"]["9"], Decimal("1100.00"))
+        self.assertEqual(result["lines"]["13"], Decimal("600.00"))
+        self.assertEqual(result["lines"]["19"], Decimal("518.00"))
+
+    def test_return_computes_overpayment_and_refunds_remainder(self):
+        result = corporate_return_2025(
+            taxable_income=Decimal("5000"), capital=Decimal("0"),
+            assessed_property_value=Decimal("0"),
+            franchise_credit=Decimal("0"), income_credit=Decimal("0"),
+            prior_overpayment=Decimal("100"), estimated_payments=Decimal("0"),
+            pte_credit=Decimal("0"), estimated_tax_penalty=Decimal("10"),
+            interest=Decimal("0"), late_payment_penalty=Decimal("0"),
+            late_filing_penalty=Decimal("0"), overpayment_to_next_year=Decimal("25"),
+        )
+        self.assertEqual(result["lines"]["20"], Decimal("65.00"))
+        self.assertEqual(result["lines"]["21"], Decimal("25"))
+        self.assertEqual(result["lines"]["22"], Decimal("40.00"))
+
+    def test_credits_are_limited_to_each_tax_liability(self):
+        result = corporate_return_2025(
+            taxable_income=Decimal("5000"), capital=Decimal("0"),
+            assessed_property_value=Decimal("0"),
+            franchise_credit=Decimal("100"), income_credit=Decimal("100"),
+            prior_overpayment=Decimal("0"), estimated_payments=Decimal("0"),
+            pte_credit=Decimal("0"), estimated_tax_penalty=Decimal("0"),
+            interest=Decimal("0"), late_payment_penalty=Decimal("0"),
+            late_filing_penalty=Decimal("0"), overpayment_to_next_year=Decimal("0"),
+        )
+        self.assertEqual(result["lines"]["4"], Decimal("0.00"))
+        self.assertEqual(result["lines"]["8"], Decimal("0.00"))
+
+    def test_return_refuses_overpayment_carryforward_above_line20(self):
+        with self.assertRaises(MSCorporateError) as ctx:
+            corporate_return_2025(
+                taxable_income=Decimal("5000"), capital=Decimal("0"),
+                assessed_property_value=Decimal("0"),
+                franchise_credit=Decimal("0"), income_credit=Decimal("0"),
+                prior_overpayment=Decimal("0"), estimated_payments=Decimal("0"),
+                pte_credit=Decimal("0"), estimated_tax_penalty=Decimal("0"),
+                interest=Decimal("0"), late_payment_penalty=Decimal("0"),
+                late_filing_penalty=Decimal("0"), overpayment_to_next_year=Decimal("1"),
+            )
+        self.assertEqual(ctx.exception.diagnostic.line, "83-105 line 21")
 
 
 if __name__ == "__main__":

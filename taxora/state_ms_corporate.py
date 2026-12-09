@@ -104,3 +104,53 @@ def franchise_tax_2025(
     thousands = (max(excess, Decimal("0")) / Decimal("1000")).to_integral_value(rounding=ROUND_CEILING)
     tax = max(thousands * FRANCHISE_PER_1000, FRANCHISE_MINIMUM)
     return tax.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def corporate_return_2025(*, taxable_income, capital, assessed_property_value,
+                          franchise_credit, income_credit, prior_overpayment,
+                          estimated_payments, pte_credit, estimated_tax_penalty,
+                          interest, late_payment_penalty, late_filing_penalty,
+                          overpayment_to_next_year, months=12,
+                          initial_return=False, capital_exemption=Decimal("0")):
+    """Compute reviewed Form 83-105 lines 2-22 for the supported 2025 path."""
+    franchise_credit = _non_negative_decimal(franchise_credit, "Mississippi franchise credit", "83-105 line 3")
+    income_credit = _non_negative_decimal(income_credit, "Mississippi income tax credit", "83-105 line 7")
+    prior_overpayment = _non_negative_decimal(prior_overpayment, "Prior-year overpayment", "83-105 line 10")
+    estimated_payments = _non_negative_decimal(estimated_payments, "Estimated and extension payments", "83-105 line 11")
+    pte_credit = _non_negative_decimal(pte_credit, "Electing pass-through entity tax credit", "83-105 line 12")
+    estimated_tax_penalty = _non_negative_decimal(estimated_tax_penalty, "Estimated-tax penalty", "83-105 line 15")
+    interest = _non_negative_decimal(interest, "Interest", "83-105 line 16")
+    late_payment_penalty = _non_negative_decimal(late_payment_penalty, "Late-payment penalty", "83-105 line 17")
+    late_filing_penalty = _non_negative_decimal(late_filing_penalty, "Late-filing penalty", "83-105 line 18")
+    overpayment_to_next_year = _non_negative_decimal(
+        overpayment_to_next_year, "Overpayment applied to next year", "83-105 line 21")
+
+    franchise_tax = franchise_tax_2025(
+        capital, assessed_property_value, months=months,
+        initial_return=initial_return, capital_exemption=capital_exemption)
+    income_tax = corporate_income_tax_2025(taxable_income)
+    line4 = max(franchise_tax - franchise_credit, Decimal("0.00"))
+    line8 = max(income_tax - income_credit, Decimal("0.00"))
+    line9 = line4 + line8
+    line13 = prior_overpayment + estimated_payments + pte_credit
+    line14 = line9 - line13
+    line19 = (line14 + estimated_tax_penalty + interest
+              + late_payment_penalty + late_filing_penalty
+              if line9 > line13 else Decimal("0.00"))
+    line20 = max(line13 - line9 - estimated_tax_penalty, Decimal("0.00"))
+    if overpayment_to_next_year > line20:
+        raise MSCorporateError("The amount applied to next year's tax cannot exceed the overpayment.",
+            line="83-105 line 21",
+            fix="Limit the carryforward to line 20 and report the remaining overpayment as a refund.")
+    line22 = line20 - overpayment_to_next_year
+    lines = {
+        "2": franchise_tax, "3": franchise_credit, "4": line4,
+        "5": _non_negative_decimal(taxable_income, "Mississippi taxable income", "83-105 line 5"),
+        "6": income_tax, "7": income_credit, "8": line8, "9": line9,
+        "10": prior_overpayment, "11": estimated_payments, "12": pte_credit,
+        "13": line13, "14": line14, "15": estimated_tax_penalty,
+        "16": interest, "17": late_payment_penalty, "18": late_filing_penalty,
+        "19": line19, "20": line20, "21": overpayment_to_next_year, "22": line22,
+    }
+    return {"tax_year": 2025, "lines": lines, "source_evidence": SOURCE_EVIDENCE,
+            "return_complete": False}
