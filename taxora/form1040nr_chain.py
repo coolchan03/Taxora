@@ -115,6 +115,79 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
                    "non_effectively_connected": non_eci})
     return result
 
+
+def compute_return(income_inputs, deductions) -> dict:
+    """Compose the reviewed income chain with Form 1040-NR lines 12-15.
+
+    Itemized deductions, QBI, estate/trust exemptions, and Schedule 1-A are
+    supplied as reviewed source amounts. Eligibility is not inferred here.
+    """
+    if not isinstance(income_inputs, dict):
+        _refused("income inputs", "Form 1040-NR income inputs must be an object.",
+                 "Provide the reviewed Form 1040-NR income and ECI split inputs.")
+    if not isinstance(deductions, dict) or set(deductions) != {
+        "line12", "line12_kind", "india_standard_eligible_reviewed",
+        "line13a", "qbi_eligibility_reviewed", "line13b", "entity_type",
+        "line13c", "line13c_reviewed",
+    }:
+        _refused("12-15 inputs", "Form 1040-NR deductions must include the complete reviewed lines 12-13c input set.",
+                 "Provide reviewed line 12-13c amounts, deduction basis, entity type, and eligibility confirmations.")
+    try:
+        income = compute_income(**income_inputs)
+    except TypeError:
+        _refused("income inputs", "Form 1040-NR income inputs do not match the supported income fields.",
+                 "Provide every supported income line and ECI split input exactly once.")
+
+    kind = deductions["line12_kind"]
+    if kind not in ("itemized", "india_standard"):
+        _refused("12", "Line 12 must be reviewed itemized deductions or the limited India treaty standard deduction.",
+                 "Select Schedule A (Form 1040-NR) itemized deductions or confirm Article 21(2) standard-deduction eligibility.")
+    india_reviewed = deductions["india_standard_eligible_reviewed"]
+    if type(india_reviewed) is not bool:
+        _refused("12", "India treaty standard-deduction eligibility must be a reviewed yes/no value.",
+                 "Confirm the taxpayer qualifies under Article 21(2) of the U.S.-India treaty.")
+    if kind == "india_standard" and not india_reviewed:
+        _refused("12", "The standard deduction is limited to reviewed eligible India treaty students or apprentices.",
+                 "Use reviewed Schedule A (Form 1040-NR) itemized deductions unless Article 21(2) eligibility is confirmed.")
+    qbi_reviewed = deductions["qbi_eligibility_reviewed"]
+    line13c_reviewed = deductions["line13c_reviewed"]
+    if type(qbi_reviewed) is not bool or type(line13c_reviewed) is not bool:
+        _refused("13a/13c", "QBI and additional-deduction review confirmations must be boolean values.",
+                 "Confirm the source workpapers and eligibility for lines 13a and 13c.")
+    entity_type = deductions["entity_type"]
+    if entity_type not in ("individual", "estate", "trust"):
+        _refused("13b", "Form 1040-NR entity type must be individual, estate, or trust.",
+                 "Select the reviewed taxpayer entity type.")
+
+    amounts = {}
+    for line in ("12", "13a", "13b", "13c"):
+        value = _req(f"line {line}", deductions[f"line{line}"])
+        if value < ZERO:
+            _refused(line, f"Form 1040-NR line {line} deduction cannot be negative.",
+                     "Enter zero or the reviewed allowable deduction amount.")
+        amounts[line] = value
+    if amounts["13a"] and not qbi_reviewed:
+        _refused("13a", "A QBI deduction requires a reviewed eligibility determination.",
+                 "Complete the Form 8995 or 8995-A review before entering line 13a.")
+    if amounts["13b"] and entity_type == "individual":
+        _refused("13b", "Individuals cannot claim the Form 1040-NR line 13b estate or trust exemption.",
+                 "Enter zero for an individual; estates and trusts must provide their reviewed exemption amount.")
+    if not line13c_reviewed:
+        _refused("13c", "Additional deductions require a reviewed Schedule 1-A result.",
+                 "Complete the applicable Schedule 1-A review before entering line 13c.")
+
+    line14 = sum((amounts[key] for key in ("12", "13a", "13b", "13c")), ZERO)
+    line15 = max(ZERO, income["11b"] - line14)
+    lines = {"11b": income["11b"], **amounts, "14": line14, "15": line15}
+    return {"tax_year": 2025, "lines": lines, "income_lines": income,
+            "line12_kind": kind,
+            "source_evidence": {
+                "form_url": "https://www.irs.gov/pub/irs-prior/f1040nr--2025.pdf",
+                "instructions_url": "https://www.irs.gov/instructions/i1040nr",
+                "form_sha256": "aa1c0523595ad630e097e41d42a35cbc7fa04685633a842d9ff4a7aa7b478c7a",
+            },
+            "return_complete": False}
+
 def review_record(record):
     """Validate and calculate a reviewed Form 1040-NR income record."""
     if not isinstance(record, dict) or set(record) != {"inputs"}:

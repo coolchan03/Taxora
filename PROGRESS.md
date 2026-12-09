@@ -653,3 +653,11 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Exposed through `--ms-corporate` mode `income`, retaining the existing tax and settlement modes. Source evidence includes the official 2025 Form 83-122 and pinned 83-100 instructions.
 - Direct-accounting and construction/mineral Form 83-124 calculations, mixed/combined groups, desktop entry/bridge, and filing remain unsupported.
 - Focused Mississippi and CLI checks: 96 passed, 9 subtests. Full main suite: 2,801 passed, 6 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.
+
+## Coding update (2026-12-09, Form 1040-NR taxable income)
+
+- Composed the existing Form 1040-NR income/ECI calculation with reviewed lines 12-13c and added Form lines 14-15 arithmetic.
+- Supports reviewed itemized deductions or the limited India treaty standard-deduction path, reviewed QBI and Schedule 1-A amounts, and estate/trust exemption inputs; refuses unsupported individual exemptions and unconfirmed standard-deduction eligibility.
+- Exposed through `--form1040nr` mode `taxable_income`; the existing income-only CLI mode remains supported. Results include official 2025 form and instructions source links and are explicitly non-fileable.
+- Line 16 tax, credits, Schedule NEC, payments/withholding, deduction workpaper calculations, desktop entry, and official print/package assembly remain TODO.
+- Focused Form 1040-NR chain and CLI checks: 90 passed, 9 subtests. Full main suite: 2,807 passed, 5 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.

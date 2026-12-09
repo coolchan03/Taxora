@@ -43,6 +43,35 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["9"], "51000.00")
 
+    def test_form1040nr_action_calculates_taxable_income_core(self):
+        income = {
+            "w2_wages": "50000.00", "household_wages": "0.00", "unreported_tips": "0.00",
+            "medicaid_waiver": "0.00", "dependent_care": "0.00", "adoption_benefits": "0.00",
+            "form_8919_wages": "0.00", "other_earned": "0.00", "treaty_exempt_1k": "0.00",
+            "reserved_line_6": "0.00", "taxable_interest": "1000.00", "ordinary_dividends": "0.00",
+            "ira_taxable": "0.00", "pensions_taxable": "0.00", "capital_gain": "0.00",
+            "schedule1_line8": "0.00", "adjustments_line10": "0.00",
+            "eci_split": {"taxable_interest": "1000.00", "ordinary_dividends": "0.00",
+                          "ira_taxable": "0.00", "pensions_taxable": "0.00",
+                          "capital_gain": "0.00", "schedule1_line8": "0.00"},
+        }
+        payload = {"mode": "taxable_income", "income": income,
+                   "deductions": {"line12": "10000.00", "line12_kind": "itemized",
+                                  "india_standard_eligible_reviewed": False,
+                                  "line13a": "0.00", "qbi_eligibility_reviewed": True,
+                                  "line13b": "0.00", "entity_type": "individual",
+                                  "line13c": "0.00", "line13c_reviewed": True}}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with (
+            patch("pathlib.Path.open",
+                  return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))),
+            contextlib.redirect_stdout(output),
+        ):
+            code = main(["--form1040nr", "synthetic-nr.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["lines"]["15"], "41000.00")
+
     def test_form1040nr_print_action_renders_income_summary(self):
         result = {line: "0.00" for line in ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h", "1z",
                                              "2b", "3b", "4b", "5b", "7a", "8", "9", "10", "11a", "11b")}

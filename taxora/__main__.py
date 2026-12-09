@@ -335,11 +335,20 @@ def main(argv=None):
             print(json.dumps(result, indent=2))
             return 0
         if args.form1040nr is not None:
-            from .form1040nr_chain import compute_income
+            from .form1040nr_chain import compute_income, compute_return
             data = _json_file(args.form1040nr)
             if not isinstance(data, dict):
                 raise ValueError("Form 1040-NR input must be a JSON object.")
-            print(json.dumps(compute_income(**data), indent=2, default=str))
+            mode = data.pop("mode", "income")
+            if mode == "income":
+                result = compute_income(**data)
+            elif mode == "taxable_income":
+                if set(data) != {"income", "deductions"}:
+                    raise ValueError("Form 1040-NR taxable-income mode requires reviewed income and deductions objects.")
+                result = compute_return(data["income"], data["deductions"])
+            else:
+                raise ValueError("Form 1040-NR mode must be income or taxable_income.")
+            print(json.dumps(result, indent=2, default=str))
             return 0
         if args.form1040nr_print is not None:
             from .form1040nr_print import render

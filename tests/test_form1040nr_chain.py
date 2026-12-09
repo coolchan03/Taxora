@@ -7,7 +7,7 @@ Printed lines: 1z = 1a..1h; 9 = 1z + 2b + 3b + 4b + 5b + 7a + 8 (effectively con
 import unittest
 from decimal import Decimal
 
-from taxora.form1040nr_chain import compute_income, review_record
+from taxora.form1040nr_chain import compute_income, compute_return, review_record
 from taxora.diagnostics import DiagnosticError
 
 
@@ -119,6 +119,46 @@ class Form1040NRIncomeTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError) as raised:
             compute_income(**dict(BASE, taxable_interest="1000.001"))
         self.assertEqual(raised.exception.diagnostic.line, "2b")
+
+
+class Form1040NRTaxableIncomeTests(unittest.TestCase):
+    @staticmethod
+    def deductions(**changes):
+        data = {
+            "line12": "10000.00", "line12_kind": "itemized",
+            "india_standard_eligible_reviewed": False,
+            "line13a": "0.00", "qbi_eligibility_reviewed": True,
+            "line13b": "0.00", "entity_type": "individual",
+            "line13c": "0.00", "line13c_reviewed": True,
+        }
+        data.update(changes)
+        return data
+
+    def test_computes_lines_12_through_15_from_reviewed_income(self):
+        result = compute_return(BASE, self.deductions(line12="12000.00", line13a="2000.00",
+                                                      line13c="500.00"))
+        self.assertEqual(result["lines"]["11b"], Decimal("53000.00"))
+        self.assertEqual(result["lines"]["14"], Decimal("14500.00"))
+        self.assertEqual(result["lines"]["15"], Decimal("38500.00"))
+
+    def test_taxable_income_is_zero_when_deductions_exceed_agi(self):
+        result = compute_return(BASE, self.deductions(line12="60000.00"))
+        self.assertEqual(result["lines"]["15"], Decimal("0.00"))
+
+    def test_standard_deduction_requires_reviewed_india_treaty_eligibility(self):
+        data = self.deductions(line12_kind="india_standard", line12="15750.00",
+                               india_standard_eligible_reviewed=True)
+        result = compute_return(BASE, data)
+        self.assertEqual(result["lines"]["12"], Decimal("15750.00"))
+        with self.assertRaises(DiagnosticError) as raised:
+            compute_return(BASE, self.deductions(line12_kind="india_standard",
+                                                  india_standard_eligible_reviewed=False))
+        self.assertEqual(raised.exception.diagnostic.line, "12")
+
+    def test_individual_cannot_claim_estate_or_trust_exemption(self):
+        with self.assertRaises(DiagnosticError) as raised:
+            compute_return(BASE, self.deductions(line13b="600.00"))
+        self.assertEqual(raised.exception.diagnostic.line, "13b")
 
 
 if __name__ == "__main__":
