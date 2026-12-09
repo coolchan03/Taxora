@@ -1163,7 +1163,7 @@ class TaxoraApp:
                   font=("Segoe UI Semibold", 11), padding=(10, 9, 10, 0)).grid(
             row=0, column=0, columnspan=2, sticky="w")
         self.input_note = ttk.Label(
-            self.input_panel, text="Blank means not entered. Enter zero explicitly. Review-only, non-fileable workspace.",
+            self.input_panel, text="Blank means not entered. Enter zero explicitly. Review-only, non-fileable workspace. Ctrl+Shift+W opens workpapers.",
             style="SurfaceMuted.TLabel", font=("Segoe UI", 9), wraplength=320,
             padding=(10, 4, 10, 8))
         self.input_note.grid(row=1, column=0, columnspan=2, sticky="w")
