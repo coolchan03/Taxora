@@ -63,7 +63,15 @@ class CommandLineTests(unittest.TestCase):
                                   "line13c": "0.00", "line13c_reviewed": True},
                    "tax": {"filing_status": "single", "filing_status_reviewed": True,
                            "qualified_dividends": "0.00",
-                           "unsupported_tax_forms_absent_reviewed": True}}
+                           "unsupported_tax_forms_absent_reviewed": True},
+                   "settlement": {
+                       "line17": "0.00", "line19": "0.00", "line20": "0.00",
+                       "line23a": "0.00", "line23b": "0.00", "line23c": "0.00",
+                       "line25a": "5000.00", "line25b": "0.00", "line25c": "0.00",
+                       "line25e": "0.00", "line25f": "0.00", "line25g": "0.00",
+                       "line26": "0.00", "line27": "0.00", "line28": "0.00",
+                       "line29": "0.00", "line30": "0.00", "line31": "0.00",
+                       "line35a": "315.00", "line36": "0.00", "line38": "0.00"}}
         output = io.StringIO()
         from unittest.mock import patch
         with (
@@ -76,6 +84,9 @@ class CommandLineTests(unittest.TestCase):
         result = json.loads(output.getvalue())
         self.assertEqual(result["lines"]["15"], "41000.00")
         self.assertEqual(result["lines"]["16"], "4685.00")
+        self.assertEqual(result["lines"]["24"], "4685.00")
+        self.assertEqual(result["lines"]["33"], "5000.00")
+        self.assertEqual(result["lines"]["34"], "315.00")
 
     def test_form1040nr_print_action_renders_income_summary(self):
         result = {line: "0.00" for line in ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h", "1z",

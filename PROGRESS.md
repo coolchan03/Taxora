@@ -654,11 +654,12 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Direct-accounting and construction/mineral Form 83-124 calculations, mixed/combined groups, desktop entry/bridge, and filing remain unsupported.
 - Focused Mississippi and CLI checks: 96 passed, 9 subtests. Full main suite: 2,801 passed, 6 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.
 
-## Coding update (2026-12-09, Form 1040-NR taxable income)
+## Coding update (2026-12-09, Form 1040-NR core and settlement)
 
-- Composed the existing Form 1040-NR income/ECI calculation with reviewed lines 12-13c and added Form lines 14-15 arithmetic.
-- Supports reviewed itemized deductions or the limited India treaty standard-deduction path, reviewed QBI and Schedule 1-A amounts, and estate/trust exemption inputs; refuses unsupported individual exemptions and unconfirmed standard-deduction eligibility.
-- Exposed through `--form1040nr` mode `taxable_income`; the existing income-only CLI mode remains supported. Results include official 2025 form and instructions source links and are explicitly non-fileable.
-- Line 16 tax, credits, Schedule NEC, payments/withholding, deduction workpaper calculations, desktop entry, and official print/package assembly remain TODO.
-- Added the reviewed individual line 16 tax path using the pinned 2025 IRS tax table and qualified-dividend worksheet for Single, MFS, and QSS. Estates/trusts and cases needing specialized child, parent-election, investment-interest, Schedule D, or income-averaging worksheets are explicitly refused.
-- Focused Form 1040-NR chain and CLI checks: 95 passed, 9 subtests. Full main suite: 2,810 passed, 7 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.
+- Composed the existing Form 1040-NR income/ECI calculation with reviewed lines 12-13c and calculated lines 14-15.
+- Supports reviewed itemized deductions or limited India treaty standard-deduction eligibility, reviewed QBI and Schedule 1-A amounts, and estate/trust exemption inputs; refuses unsupported individual exemptions and unconfirmed standard-deduction eligibility.
+- Added line 16 tax using the pinned 2025 IRS tax table and qualified-dividend worksheet for Single, MFS, and QSS. Estates/trusts and cases requiring specialized child, parent-election, investment-interest, Schedule D, or income-averaging worksheets are refused.
+- Added Form 1040-NR lines 17-38 settlement arithmetic from reviewed Schedule 2/3, Schedule NEC, withholding, payment, refundable-credit, refund/carryforward and penalty amounts. Checks reserved line 27, the nonrefundable-credit cap, and complete allocation of the line 34 overpayment.
+- Exposed through `--form1040nr` modes `taxable_income` and `return`; income-only mode remains supported. Results cite the official 2025 form/instructions and include pinned tax-table hashes. All results remain explicitly non-fileable.
+- Focused Form 1040-NR chain and CLI checks: 99 passed, 9 subtests. Full main suite: 2,816 passed, 5 skipped, and 1,592 subtests; `compileall` and `git diff --check` passed.
+- Deduction/tax/settlement entry screens, detailed credits/Schedule NEC workpapers, payment-source adapters, treaty claims, official print/package assembly and filing remain TODO.

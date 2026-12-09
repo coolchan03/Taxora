@@ -347,9 +347,11 @@ def main(argv=None):
                     raise ValueError("Form 1040-NR taxable-income mode requires reviewed income and deductions objects.")
                 result = compute_return(data["income"], data["deductions"])
             elif mode == "return":
-                if set(data) != {"income", "deductions", "tax"}:
-                    raise ValueError("Form 1040-NR return mode requires reviewed income, deductions, and tax objects.")
-                result = compute_return(data["income"], data["deductions"], tax=data["tax"])
+                if set(data) not in ({"income", "deductions", "tax"},
+                                     {"income", "deductions", "tax", "settlement"}):
+                    raise ValueError("Form 1040-NR return mode requires reviewed income, deductions, and tax objects, with optional settlement.")
+                result = compute_return(data["income"], data["deductions"], tax=data["tax"],
+                                        settlement=data.get("settlement"))
             else:
                 raise ValueError("Form 1040-NR mode must be income, taxable_income, or return.")
             print(json.dumps(result, indent=2, default=str))

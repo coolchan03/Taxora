@@ -200,6 +200,47 @@ class Form1040NRTaxableIncomeTests(unittest.TestCase):
             compute_return(BASE, self.deductions(entity_type="trust"), tax=self.tax_inputs())
         self.assertEqual(raised.exception.diagnostic.line, "16")
 
+    @staticmethod
+    def settlement_inputs(**changes):
+        data = {"line17": "0.00", "line19": "0.00", "line20": "0.00",
+                "line23a": "0.00", "line23b": "0.00", "line23c": "0.00",
+                "line25a": "5000.00", "line25b": "0.00", "line25c": "0.00",
+                "line25e": "0.00", "line25f": "0.00", "line25g": "0.00",
+                "line26": "0.00", "line27": "0.00", "line28": "0.00",
+                "line29": "0.00", "line30": "0.00", "line31": "0.00",
+                "line35a": "75.00", "line36": "0.00", "line38": "0.00"}
+        data.update(changes)
+        return data
+
+    def test_calculates_total_tax_payments_and_refund(self):
+        result = compute_return(BASE, self.deductions(), tax=self.tax_inputs(),
+                                settlement=self.settlement_inputs())
+        self.assertEqual(result["lines"]["24"], Decimal("4925.00"))
+        self.assertEqual(result["lines"]["33"], Decimal("5000.00"))
+        self.assertEqual(result["lines"]["34"], Decimal("75.00"))
+        self.assertEqual(result["lines"]["35a"], Decimal("75.00"))
+        self.assertEqual(result["lines"]["37"], Decimal("0.00"))
+
+    def test_calculates_amount_due_without_refund(self):
+        result = compute_return(BASE, self.deductions(), tax=self.tax_inputs(),
+                                settlement=self.settlement_inputs(
+                                    line25a="1000.00", line35a="0.00"))
+        self.assertEqual(result["lines"]["33"], Decimal("1000.00"))
+        self.assertEqual(result["lines"]["34"], Decimal("0.00"))
+        self.assertEqual(result["lines"]["37"], Decimal("3925.00"))
+
+    def test_refuses_refund_and_carryforward_above_overpayment(self):
+        with self.assertRaises(DiagnosticError) as raised:
+            compute_return(BASE, self.deductions(), tax=self.tax_inputs(),
+                           settlement=self.settlement_inputs(line35a="400.00"))
+        self.assertEqual(raised.exception.diagnostic.line, "35a/36")
+
+    def test_refuses_nonzero_reserved_payment_line(self):
+        with self.assertRaises(DiagnosticError) as raised:
+            compute_return(BASE, self.deductions(), tax=self.tax_inputs(),
+                           settlement=self.settlement_inputs(line27="1.00"))
+        self.assertEqual(raised.exception.diagnostic.line, "27")
+
 
 if __name__ == "__main__":
     unittest.main()

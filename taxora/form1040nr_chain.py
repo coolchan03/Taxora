@@ -116,11 +116,12 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
     return result
 
 
-def compute_return(income_inputs, deductions, *, tax=None) -> dict:
-    """Compose the reviewed income chain with Form 1040-NR lines 12-15.
+def compute_return(income_inputs, deductions, *, tax=None, settlement=None) -> dict:
+    """Compose reviewed Form 1040-NR income, deductions, tax, and settlement.
 
     Itemized deductions, QBI, estate/trust exemptions, and Schedule 1-A are
     supplied as reviewed source amounts. Eligibility is not inferred here.
+    Optional tax and settlement inputs extend the result through line 38.
     """
     if not isinstance(income_inputs, dict):
         _refused("income inputs", "Form 1040-NR income inputs must be an object.",
@@ -221,6 +222,58 @@ def compute_return(income_inputs, deductions, *, tax=None) -> dict:
         result["source_evidence"]["tax_table_url"] = TAX_TABLE_SOURCE
         result["source_evidence"]["tax_table_sha256"] = TABLE_SHA256
         result["source_evidence"]["tax_table_source_html_sha256"] = HTML_SHA256
+    if settlement is not None:
+        if tax is None:
+            _refused("17-38", "Form 1040-NR settlement requires a calculated line 16 tax result.",
+                     "Calculate and review the Form 1040-NR income tax before entering settlement amounts.")
+        fields = {
+            "line17", "line19", "line20", "line23a", "line23b", "line23c",
+            "line25a", "line25b", "line25c", "line25e", "line25f", "line25g",
+            "line26", "line27", "line28", "line29", "line30", "line31",
+            "line35a", "line36", "line38",
+        }
+        if not isinstance(settlement, dict) or set(settlement) != fields:
+            _refused("17-38", "Form 1040-NR settlement requires the complete reviewed lines 17-38 input set.",
+                     "Provide each reviewed tax, credit, withholding, payment, refund, carryforward, and penalty amount; enter zero explicitly when none applies.")
+        payment = {}
+        for line, value in settlement.items():
+            payment[line] = _req(f"line {line.removeprefix('line')}", value)
+            if payment[line] < ZERO:
+                _refused(line.removeprefix("line"), "Form 1040-NR tax, credit, payment, refund, or penalty amount cannot be negative.",
+                         "Enter zero or the reviewed positive amount for this line.")
+        if payment["line27"] != ZERO:
+            _refused("27", "Form 1040-NR line 27 is reserved.",
+                     "Enter zero on reserved line 27 and report any payment on its applicable line.")
+        line18 = lines["16"] + payment["line17"]
+        line21 = payment["line19"] + payment["line20"]
+        if line21 > line18:
+            _refused("19/20", "Nonrefundable credits on lines 19 and 20 cannot exceed tax on line 18.",
+                     "Reconcile the child/dependent and Schedule 3 credits to their applicable tax limits.")
+        line22 = line18 - line21
+        line23d = payment["line23a"] + payment["line23b"] + payment["line23c"]
+        line24 = line22 + line23d
+        line25d = payment["line25a"] + payment["line25b"] + payment["line25c"]
+        line32 = sum((payment[f"line{number}"] for number in (28, 29, 30, 31)), ZERO)
+        line33 = sum((line25d, payment["line25e"], payment["line25f"],
+                      payment["line25g"], payment["line26"], line32), ZERO)
+        line34 = max(ZERO, line33 - line24)
+        if payment["line35a"] + payment["line36"] != line34:
+            _refused("35a/36", "Refund and estimated-tax carryforward must equal the Form 1040-NR overpayment on line 34.",
+                     "Allocate the full line 34 overpayment between the line 35a refund and line 36 carryforward.")
+        line37 = max(ZERO, line24 - line33)
+        lines.update({"17": payment["line17"], "18": line18,
+                      "19": payment["line19"], "20": payment["line20"], "21": line21,
+                      "22": line22, "23a": payment["line23a"], "23b": payment["line23b"],
+                      "23c": payment["line23c"], "23d": line23d, "24": line24,
+                      "25a": payment["line25a"], "25b": payment["line25b"],
+                      "25c": payment["line25c"], "25d": line25d,
+                      "25e": payment["line25e"], "25f": payment["line25f"],
+                      "25g": payment["line25g"], "26": payment["line26"],
+                      "27": payment["line27"], "28": payment["line28"],
+                      "29": payment["line29"], "30": payment["line30"],
+                      "31": payment["line31"], "32": line32, "33": line33,
+                      "34": line34, "35a": payment["line35a"],
+                      "36": payment["line36"], "37": line37, "38": payment["line38"]})
     return result
 
 def review_record(record):
