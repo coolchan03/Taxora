@@ -52,6 +52,7 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2025, "US", "709", "form"): "2025.US.709.0.1.0",
         (2025, "US", "706", "form"): "2025.US.706.0.1.0",
         (2025, "US-LA", "IT-540", "form"): "2025.US-LA.IT-540.0.1.0",
+        (2025, "US-MS", "80-105", "form"): "2025.US-MS.80-105.0.1.0",
         (2025, "US", "Schedule-SE", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "8959", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "employment-tax", "worksheet"): EMPLOYMENT_TAX_VERSION,
@@ -129,6 +130,7 @@ def registry(through_year=2026):
                 entries.append(coverage(year, "US-" + state, kind, item_type="jurisdiction-family"))
         if year == 2025:
             entries.append(coverage(year, "US-LA", "IT-540"))
+            entries.append(coverage(year, "US-MS", "80-105"))
     payload = {"schema": "taxora.coverage.v1", "minimum_tax_year": 2010,
                "through_tax_year": through_year,
                "default_status": "unsupported",

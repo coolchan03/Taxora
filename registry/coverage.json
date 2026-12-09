@@ -59857,6 +59857,17 @@
       "package": "2025.US-LA.IT-540.0.1.0"
     },
     {
+      "tax_year": 2025,
+      "jurisdiction": "US-MS",
+      "item_type": "form",
+      "form": "80-105",
+      "calculation": "partial",
+      "government_print": "unsupported",
+      "electronic_filing": "unavailable",
+      "return_complete": false,
+      "package": "2025.US-MS.80-105.0.1.0"
+    },
+    {
       "tax_year": 2026,
       "jurisdiction": "US",
       "item_type": "form",

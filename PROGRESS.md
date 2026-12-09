@@ -1,5 +1,11 @@
 # Taxora progress
 
+## Coding update (2026-12-09, Mississippi resident return backend)
+
+- Added a source-pinned 2025 Mississippi Form 80-105 resident single-column calculation for filing statuses 3, 4, and 5. It computes exemption, income, adjustment, taxable-income, tax, credit, payment, overpayment, and amount-due lines; required zero values are explicit and unsupported joint/combined/nonresident paths fail closed.
+- Added official form and instructions SHA-256 evidence, `--ms-individual`, a desktop 2025 MS-80-105 adapter, and a state-specific coverage row.
+- Mississippi calculation, CLI, desktop, coverage, and source-pinning checks pass. Credit workpaper eligibility, Form 80-320 excess penalty routing, nonresident/joint cases, official print and filing remain unsupported.
+
 ## Coding update (2026-12-09, Louisiana IT-540 backend and desktop bridge)
 
 - Extended the 2025 Louisiana IT-540 workpaper through the basic credit, payment, refund, and balance-due arithmetic (lines 7-13 and 18-47). Each reviewed credit, payment, and penalty amount must be supplied, federal filing status is explicit, credit caps and overpayment allocations are enforced, and filing remains blocked.

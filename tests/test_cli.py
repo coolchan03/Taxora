@@ -574,6 +574,19 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(result["income_tax"], "700.00")
         self.assertEqual(result["franchise_tax"], "37.50")
 
+    def test_mississippi_individual_action_prints_reviewed_return(self):
+        from test_state_ms_individual import reviewed_inputs
+        payload = reviewed_inputs(line38=40000, line24=1000)
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--ms-individual", "synthetic-ms-individual.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["lines"]["line17"], "954.80")
+        self.assertFalse(result["can_file"])
+
     def test_louisiana_action_prints_individual_tax(self):
         payload = {"mode": "individual", "year": 2025, "filing_status": 1,
                    "line7": 100000, "line9d": 0}

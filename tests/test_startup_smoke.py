@@ -50,6 +50,21 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertTrue({"1040", "1040-NR", "1041", "706", "990-EZ", "1065", "1120", "1120-S", "1120-H"}
                         .issubset(_APP_CALCULATION_FORMS))
         self.assertIn("LA-IT-540", _APP_CALCULATION_FORMS)
+        self.assertIn("MS-80-105", _APP_CALCULATION_FORMS)
+
+    def test_mississippi_80105_desktop_bridge_is_source_backed_and_partial(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        specs, groups = _input_specs_for_context("MS-80-105", 2025)
+        inputs = {spec.name: "0" for spec in specs if spec.kind == "money"}
+        inputs.update({"filing_status": "5", "deduction_kind": "standard", "amended": "No",
+                       "line7_dependents": "0", "line8_exemptions": "0", "line38": "40000"})
+        result = _calculation_record(2025, "MS-80-105", {"inputs": inputs})
+        self.assertEqual(result["jurisdiction"], "US-MS")
+        self.assertEqual(result["form"], "80-105")
+        self.assertEqual(result["lines"]["line17"], "954.80")
+        self.assertEqual(len(result["source_catalog"]), 2)
+        self.assertFalse(result["can_file"])
+        self.assertTrue(any(title == "Mississippi income" for title, _ in groups))
 
     def test_louisiana_it540_desktop_inputs_and_calculation_bridge(self):
         from taxora.ui.app import _calculation_record, _input_specs_for_context

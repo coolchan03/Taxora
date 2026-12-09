@@ -126,6 +126,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 Texas franchise-tax workpaper.")
     actions.add_argument("--ms-corporate", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Mississippi corporate income and franchise taxes.")
+    actions.add_argument("--ms-individual", type=Path, metavar="INPUT_JSON",
+        help="Calculate reviewed 2025 Mississippi resident Form 80-105 line arithmetic.")
     actions.add_argument("--la-tax", type=Path, metavar="INPUT_JSON",
         help="Calculate the reviewed 2025 Louisiana individual or corporate tax workpaper.")
     actions.add_argument("--corporate-schedules", type=Path, metavar="INPUT_JSON",
@@ -806,6 +808,11 @@ def main(argv=None):
                 "franchise_tax": franchise_tax_2025(Decimal(str(data["capital"]))),
             }
             print(json.dumps(result, indent=2, default=str))
+            return 0
+        if args.ms_individual is not None:
+            from .state_ms_individual import individual_return_2025
+            data = _json_file(args.ms_individual)
+            print(json.dumps(individual_return_2025(data), indent=2, default=str))
             return 0
         if args.la_tax is not None:
             from .state_la import corporate_income_tax, individual_income_tax

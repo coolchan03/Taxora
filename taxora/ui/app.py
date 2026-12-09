@@ -27,8 +27,8 @@ from ..ui_session import ConflictingFieldsError, ReturnSession, client_changes, 
 from ..ui_theme import apply_theme
 from .return_entry_screen import Form709DoneeScreen
 
-_FORMS = ("1120-H", "1040", "LA-IT-540", "1040-NR", "1120", "1120-S", "1065", "706", "709", "990", "990-N", "990-EZ", "1041")
-_APP_CALCULATION_FORMS = frozenset(("1040", "1040-NR", "1041", "706", "709", "990-N", "990-EZ", "1065", "1120", "1120-S", "1120-H", "LA-IT-540"))
+_FORMS = ("1120-H", "1040", "LA-IT-540", "MS-80-105", "1040-NR", "1120", "1120-S", "1065", "706", "709", "990", "990-N", "990-EZ", "1041")
+_APP_CALCULATION_FORMS = frozenset(("1040", "1040-NR", "1041", "706", "709", "990-N", "990-EZ", "1065", "1120", "1120-S", "1120-H", "LA-IT-540", "MS-80-105"))
 _CLIENT_SORT_COLUMNS = {"Client number": "client_number", "Name": "display_name", "Code": "client_code"}
 _GROUPS = (
     ("Association", ("association_type",)),
@@ -72,6 +72,38 @@ def _input_specs_for_context(form, tax_year, saved_names=()):
                        ("Payments and settlement", ("line23a", "line23b", "line26", "line27", "line28",
                          "line29", "line30", "line33", "line35", "line37", "line40", "line41",
                          "line42", "line43", "line44", "line45", "line46")))
+    if form == "MS-80-105" and tax_year == 2025:
+        specs = [SimpleNamespace(name="filing_status", label="Mississippi filing status",
+                                 kind="choice", choices=("3", "4", "5"), allow_negative=False),
+                 SimpleNamespace(name="deduction_kind", label="Deduction type",
+                                 kind="choice", choices=("standard", "itemized"), allow_negative=False),
+                 SimpleNamespace(name="amended", label="Amended return?", kind="choice",
+                                 choices=("No", "Yes"), allow_negative=False),
+                 SimpleNamespace(name="line7_dependents", label="Line 7 qualifying dependent count",
+                                 kind="text", choices=(), allow_negative=False),
+                 SimpleNamespace(name="line8_exemptions", label="Line 8 age/blindness exemption count",
+                                 kind="text", choices=(), allow_negative=False)]
+        specs.extend(SimpleNamespace(name=f"line{number}", label=caption, kind="money",
+                                     choices=(), allow_negative=number in tuple(range(38, 49)))
+                     for number, caption in (
+                         *((n, caption) for n, caption in zip(range(38, 49), (
+                             "Wages", "Business income or loss", "Capital gain or loss", "Rent/royalty/partnership income",
+                             "Farm income or loss", "Interest", "Dividends", "Alimony received", "Taxable pensions",
+                             "Unemployment compensation", "Other income or loss"))),
+                         *((n, f"Reviewed Mississippi adjustment line {n}") for n in range(50, 65)),
+                         (14, "Reviewed Mississippi itemized deductions (itemized only)"),
+                         (18, "Credit for tax paid to another state"), (19, "Other reviewed nonrefundable credits"),
+                         (21, "Consumer use tax"), (22, "Catastrophe savings tax"), (24, "Mississippi withholding"),
+                         (25, "Estimated/extension/original-return payments"), (26, "Electing pass-through entity tax credit"),
+                         (27, "Original refund/credit (amended returns only)"), (30, "Overpayment interest/penalty"),
+                         (32, "Amount credited to next year"), (33, "Voluntary contribution"),
+                         (36, "Balance-due interest/penalty")))
+        return specs, (("Return status", ("filing_status", "deduction_kind", "amended",
+                                           "line7_dependents", "line8_exemptions")),
+                       ("Mississippi income", tuple(f"line{n}" for n in range(38, 49))),
+                       ("Mississippi adjustments", tuple(f"line{n}" for n in range(50, 65))),
+                       ("Tax, credits, and payments", tuple(f"line{n}" for n in
+                         (14, 18, 19, 21, 22, 24, 25, 26, 27, 30, 32, 33, 36))))
     if form == "709" and tax_year == 2025:
         return [SimpleNamespace(name="donee_rows", label="Present-interest gifts by donee",
                                 kind="repeatable", choices=(), allow_negative=False)], \
@@ -173,7 +205,8 @@ def _calculation_record(year, form, data):
             if required not in ("Yes", "No", True, False):
                 raise ValueError("Confirm whether a federal return is required.")
             for name, value in inputs.items():
-                if type(value) is str and value.isdigit():
+                if type(value) is str and (value.isdigit() or
+                        value.startswith("-") and value[1:].isdigit()):
                     inputs[name] = int(value)
             result = individual_return(year, int(status) if type(status) is str and status.isdigit() else status,
                                       {**inputs, "federal_filing_required": required in ("Yes", True)})
@@ -185,6 +218,31 @@ def _calculation_record(year, form, data):
                     "can_file": False, "required_attachments": [],
                     "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
                         "message": "Reviewed 2025 Louisiana resident IT-540 arithmetic is available; credit eligibility/workpapers, official print and filing remain blocked.",
+                        "fields": []}]}
+        if form == "MS-80-105":
+            if year != 2025:
+                raise ValueError("Mississippi Form 80-105 calculation is supported only for 2025.")
+            from ..state_ms_individual import individual_return_2025
+            inputs = dict(data.get("inputs", {}))
+            for name, value in tuple(inputs.items()):
+                if type(value) is str and (value.isdigit() or
+                        value.startswith("-") and value[1:].isdigit()):
+                    inputs[name] = int(value)
+            status = inputs.get("filing_status")
+            if type(status) is str and status.isdigit():
+                inputs["filing_status"] = int(status)
+            amended = inputs.get("amended")
+            if amended in ("Yes", "No"):
+                inputs["amended"] = amended == "Yes"
+            result = individual_return_2025(inputs)
+            return {"tax_year": year, "jurisdiction": "US-MS", "form": "80-105",
+                    "package_version": "2025.US-MS.80-105.0.1.0", "package_digest": None,
+                    "input_digest": None,
+                    "lines": {key: str(value) for key, value in result["lines"].items()},
+                    "trace": {}, "source_catalog": {item["title"]: item for item in result["source_evidence"]},
+                    "can_file": False, "required_attachments": [],
+                    "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
+                        "message": "Reviewed 2025 resident Form 80-105 single-column arithmetic only; joint/combined returns, nonresident returns, detailed credit eligibility, official printing, and filing remain blocked.",
                         "fields": []}]}
         if year == 2025 and form == "1040":
             from ..form1040_chain import chain as compute_form1040

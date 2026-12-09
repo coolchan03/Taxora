@@ -20,12 +20,12 @@ class MSStatusTests(unittest.TestCase):
     def test_no_package_pinned_by_default(self):
         self.assertEqual(PINNED_PACKAGES, {})
 
-    def test_individual_status_refuses_without_pin(self):
+    def test_individual_status_reports_pinned_partial_scope(self):
         st = individual_status(2025)
-        self.assertEqual(st["status"], "unverified")
-        self.assertFalse(st["computable"])
+        self.assertEqual(st["status"], "partially_supported")
+        self.assertTrue(st["computable"])
+        self.assertEqual(len(st["sources"]), 2)
         self.assertTrue(any("80-105" in d for d in st["diagnostics"]))
-        self.assertTrue(any("2025" in d for d in st["diagnostics"]))
 
     def test_corporate_status_refuses_without_pin(self):
         st = corporate_status(2025)
