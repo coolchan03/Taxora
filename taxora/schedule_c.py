@@ -82,3 +82,13 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
     f = lambda d: f"{d:.2f}"
     return {"line3": f(line3), "line4": f(line4), "line5": f(line5), "line7": f(line7), "line27b": f(line27b),
             "line28": f(line28), "line29": f(line29), "line31": f(line31)}
+
+
+def review_record(record):
+    """Validate and normalize a reviewed Schedule C record."""
+    required = {"gross_receipts", "returns", "other_income", "cogs", "expenses", "line27a",
+                "other_expenses", "home_office", "vehicle", "form8829", "part3"}
+    if not isinstance(record, dict) or set(record) != required:
+        _refused("record", "Schedule C review fields are incomplete or unsupported.",
+                 "Provide the complete reviewed Schedule C input set.")
+    return schedule_c(**record)

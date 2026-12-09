@@ -1,5 +1,5 @@
 import unittest
-from taxora.schedule_c import schedule_c, ScheduleCError
+from taxora.schedule_c import schedule_c, review_record, ScheduleCError
 from taxora.diagnostics import DiagnosticError
 
 def base(**kw):
@@ -8,6 +8,14 @@ def base(**kw):
     d.update(kw);return d
 
 class ScheduleCTests(unittest.TestCase):
+    def test_review_record_returns_profit(self):
+        record = {**base(), "vehicle": None, "form8829": False, "part3": None}
+        self.assertEqual(review_record(record)["line31"], "9300.00")
+
+    def test_review_record_requires_complete_inputs(self):
+        with self.assertRaises(ScheduleCError):
+            review_record({"gross_receipts": "1.00"})
+
     def test_profit_flows_lines_1_to_31(self):
         r=schedule_c(**base())
         self.assertEqual(r["line3"],"10000.00"); self.assertEqual(r["line7"],"10000.00")
