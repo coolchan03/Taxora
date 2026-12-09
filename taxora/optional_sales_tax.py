@@ -139,6 +139,15 @@ def calculate(q,pin):
         "schedule_a_line5a_candidate":usd(total),"sales_tax_election_candidate":True,
         "can_finalize":False,"can_file":False,"can_efile":False}
 
+def review_record(record):
+    """Validate and calculate a reviewed optional sales-tax record."""
+    if not isinstance(record, dict) or set(record) != {"questionnaire", "source_digest"}:
+        raise WorkpaperError("Optional sales-tax review requires questionnaire and source_digest fields.")
+    q, pin = record["questionnaire"], record["source_digest"]
+    if not isinstance(q, dict) or not isinstance(pin, str):
+        raise WorkpaperError("Optional sales-tax review record has invalid field types.")
+    return calculate(q, pin)
+
 def calculate_with_schedule_a(q,current,prior,trusted):
     shape(trusted,("sales","current","prior"))
     s=calculate(q,trusted["sales"])

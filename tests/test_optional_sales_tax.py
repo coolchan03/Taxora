@@ -1,5 +1,5 @@
 import unittest,copy
-from taxora.optional_sales_tax import calculate,calculate_with_schedule_a,table_value,PACKAGE,PACKAGE_DIGEST,digest,WorkpaperError
+from taxora.optional_sales_tax import calculate,calculate_with_schedule_a,review_record,table_value,PACKAGE,PACKAGE_DIGEST,digest,WorkpaperError
 from test_individual_schedule_a import fixture as schedule_a_fixture,expense
 
 def period(p="2",start="2025-01-01",end="2025-12-31",doc="rate1"):
@@ -16,6 +16,14 @@ def fixture(state="TX",locality="texas_general",agi="100000",family=1,rates=None
         controls=dict(source_document_id="control1",nontaxable_total="0",specified_net_total=usd(sum(cents(r["qualifying_tax_after_rate_limit"])-cents(r["current_year_refund"]) for r in items)),reviewed=True))
 def run(q):return calculate(q,digest(q))
 class Tables(unittest.TestCase):
+    def test_review_record(self):
+        q=fixture()
+        result=review_record({"questionnaire":q,"source_digest":digest(q)})
+        self.assertTrue(result["sales_tax_election_candidate"])
+    def test_review_record_rejects_extra_fields(self):
+        q=fixture()
+        with self.assertRaises(WorkpaperError):
+            review_record({"questionnaire":q,"source_digest":digest(q),"extra":True})
     def test_dimensions_and_positive_cells(self):
         for t in PACKAGE["tables"].values():
             self.assertEqual(len(t),19)
