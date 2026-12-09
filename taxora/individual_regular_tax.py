@@ -204,6 +204,19 @@ def calculate(tax,prior,trusted):
         "diagnostics":[{"code":"REGULAR_TAX.PARTIAL","severity":"error","message":"Ordinary line 16 and simplified QBI only. Other taxes, credits and special computation methods require separate review."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
 
+def review_record(record):
+    """Validate and calculate a reviewed regular-tax/QBI record."""
+    if not isinstance(record, dict) or set(record) != {"tax", "prior", "trusted"}:
+        raise IndividualRegularTaxError(make("blocker", "Form 1040", "regular tax/QBI review",
+            "Reviewed regular tax requires tax, prior and trusted fields.",
+            "Provide exactly the reviewed regular-tax records and source digests."))
+    tax, prior, trusted = record["tax"], record["prior"], record["trusted"]
+    if not all(isinstance(v, dict) for v in (tax, prior, trusted)):
+        raise IndividualRegularTaxError(make("blocker", "Form 1040", "regular tax/QBI review",
+            "Regular-tax review record has invalid field types.",
+            "Provide object values for tax, prior and trusted inputs."))
+    return calculate(tax, prior, trusted)
+
 ALLOWED_INCOME_ROUTES=("income-and-deductions","income-itemized-and-standard","income-sales-itemized-and-standard")
 def compose(records,trusted,*,settle=False):
     """Recompute actual existing income/deduction workpaper, then regular tax.

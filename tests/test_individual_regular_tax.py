@@ -26,6 +26,14 @@ def fixture(agi="60000",ded="0",s1a="0",capital=None,status="single",items=(),ol
     return q,p
 def pins(q,p):return {"tax":digest(q),"qbi_prior":digest(p)}
 def calc(f):return calculate(*f,pins(*f))
+class ReviewRecord(unittest.TestCase):
+    def test_review_record(self):
+        q=fixture(line16=tax("60000"));r=review_record({"tax":q[0],"prior":q[1],"trusted":pins(*q)})
+        self.assertEqual(r["schema"],"taxora/regular-tax-workpaper/1")
+    def test_review_record_rejects_extra_fields(self):
+        q=fixture(line16=tax("60000"))
+        with self.assertRaises(WorkpaperError):
+            review_record({"tax":q[0],"prior":q[1],"trusted":pins(*q),"extra":True})
 def tax(t,s="single"):return usd(ordinary_tax(cents(t),s)[0])
 def pref(t,q,g,s="single"):return preferential_tax(cents(t),cents(q),cents(g),s)
 

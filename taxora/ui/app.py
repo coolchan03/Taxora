@@ -311,6 +311,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "FORM172_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 172 continuity results are recorded; Form 1040 Schedule 1 wiring, carryover posting, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_regular_tax = data.get("reviews", {}).get("regular_tax")
+            if reviewed_regular_tax is not None:
+                from ..individual_regular_tax import review_record
+                output["reviewed_regular_tax"] = review_record(reviewed_regular_tax)
+                output["diagnostics"].append({"code": "REGULAR_TAX_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed regular tax and QBI results are recorded; Form 1040 tax posting, special taxes, credits, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),
