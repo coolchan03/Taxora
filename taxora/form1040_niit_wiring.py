@@ -37,6 +37,15 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
             if stated[key]!=0 and stated[key]!=amounts[key]:
                 _refused(key,f"Form 1040 line {key} differs from the reviewed income workpaper.",
                     f"Reconcile Form 1040 line {key} to the reviewed income workpaper.")
+        try:
+            adjustment_candidates=income_result["schedule1_adjustment_candidates"]
+            adjustment_total=sum((money(value) for value in adjustment_candidates.values()),money("0"))
+            if adjustment_total!=amounts["10"]:
+                _refused("10 / Schedule 1","Schedule 1 adjustment lines do not add to Form 1040 line 10.",
+                    "Reconcile the reviewed Schedule 1 adjustment lines to line 26 and Form 1040 line 10.")
+        except (KeyError,TypeError,ValueError,AttributeError):
+            _refused("10 / Schedule 1","Reviewed income workpaper is missing valid Schedule 1 adjustment candidates.",
+                "Recompute the income workpaper with reviewed Schedule 1 adjustments totaling line 26.")
         lines=dict(lines);lines.update({key:f"{amounts[key]:.2f}" for key in income_line_keys})
     if schedule1_income_result is not None:
         if (type(schedule1_income_result) is not dict
