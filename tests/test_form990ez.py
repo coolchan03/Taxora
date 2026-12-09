@@ -2,7 +2,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError
-from taxora.form990ez import SOURCE_EVIDENCE, compute, review_record
+from taxora.form990ez import SOURCE_EVIDENCE, check_eligibility, compute, review_record
 
 
 REV = {name: "0" for name in ("contributions", "program_service", "membership", "investment", "other_revenue")}
@@ -10,6 +10,21 @@ EXP = {name: "0" for name in ("grants", "salaries", "professional_fees", "occupa
 
 
 class Form990EZTests(unittest.TestCase):
+    def test_990ez_eligibility_uses_strict_filing_thresholds(self):
+        eligible = check_eligibility(gross_receipts="199999.99", total_assets="499999.99")
+        self.assertTrue(eligible["eligible_for_990ez"])
+        self.assertEqual(eligible["recommended_form"], "990-EZ")
+        for facts in ({"gross_receipts": "200000", "total_assets": "0"},
+                      {"gross_receipts": "0", "total_assets": "500000"}):
+            result = check_eligibility(**facts)
+            self.assertFalse(result["eligible_for_990ez"])
+            self.assertEqual(result["recommended_form"], "990")
+
+    def test_990ez_eligibility_requires_reviewed_receipts_and_assets(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            check_eligibility(gross_receipts=None, total_assets="0")
+        self.assertEqual(ctx.exception.diagnostic.line, "gross receipts")
+
     def test_result_carries_verified_form_and_instruction_sources(self):
         result = compute(tax_year=2025, revenue=REV, expenses=EXP,
                          beginning_net_assets="0")

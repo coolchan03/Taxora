@@ -553,3 +553,9 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added a fully detailed expense input path for Form 990-EZ lines 10-16 (including member benefits and printing/postage) and line 17 total. The prior aggregated expense input remains supported.
 - Focused Form 990-EZ computation, print, CLI, and source-registry checks pass (49 tests, 107 subtests). Main-app beginning/end balance-sheet, detailed Part I, and Part III entry remain later desktop integration tasks.
 - Full main suite: 2,711 passed, 6 skipped, and 1,587 subtests passed.
+
+## Coding update (2026-12-09, Form 990-EZ eligibility threshold)
+
+- Added a reviewed eligibility check for Form 990-EZ's $200,000 gross-receipts and $500,000 year-end asset limits. At or above either limit the result recommends Form 990; otherwise it recommends Form 990-EZ.
+- The reviewed computation and draft summary carry and validate this choice. Threshold-boundary and incomplete-input checks are included.
+- Full main suite: 2,715 passed, 5 skipped, and 1,587 subtests passed.

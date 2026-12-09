@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError, make
+from taxora.form990ez import check_eligibility
 
 
 class Form990EZPrintError(DiagnosticError):
@@ -156,6 +157,21 @@ def render(result, *, fileable=False):
         if key == "total_revenue":
             continue
         out.append(f"  Line {line:>2}  {caption:<46} {_amount(line, result[key]):>16}")
+    if "eligibility" in result:
+        eligibility = result["eligibility"]
+        if not isinstance(eligibility, dict) or set(eligibility) != {
+                "gross_receipts", "total_assets", "eligible_for_990ez", "recommended_form"}:
+            _refused("eligibility", "Reviewed Form 990-EZ eligibility result is incomplete.",
+                     "Recalculate the gross-receipts and total-assets threshold review.")
+        expected_eligibility = check_eligibility(
+            gross_receipts=str(eligibility["gross_receipts"]),
+            total_assets=str(eligibility["total_assets"]),
+        )
+        if any(eligibility[key] != expected_eligibility[key]
+               for key in expected_eligibility):
+            _refused("eligibility", "Form 990-EZ eligibility result does not match its reviewed amounts.",
+                     "Recalculate the gross-receipts and total-assets threshold review.")
+        out.append(f"Recommended return: Form {eligibility['recommended_form']}")
     if "balance_sheet" in result:
         balance = result["balance_sheet"]
         if not isinstance(balance, dict):

@@ -28,6 +28,8 @@ DETAILED_EXPENSE_CATEGORIES = (
     "grants", "member_benefits", "salaries", "professional_fees", "occupancy",
     "printing_postage_shipping", "other_expenses",
 )
+MAX_GROSS_RECEIPTS_FOR_990EZ = money("200000.00")
+MAX_ASSETS_FOR_990EZ = money("500000.00")
 BALANCE_SHEET_ASSETS = ("cash", "land_buildings_equipment", "other_assets")
 PROGRAM_SERVICE_FIELDS = frozenset({"description", "expenses", "grants", "foreign_grants"})
 REVENUE_DETAIL_FIELDS = frozenset({
@@ -54,6 +56,20 @@ def _amount(line, value):
         _refused(line, "Form 990-EZ amounts cannot be negative.",
                  "Reconcile the reviewed books before calculating the return.")
     return result
+
+
+def check_eligibility(*, gross_receipts, total_assets):
+    """Check the 2025 Form 990-EZ gross-receipts and asset thresholds."""
+    receipts = _amount("gross receipts", gross_receipts)
+    assets = _amount("total assets", total_assets)
+    eligible = (receipts < MAX_GROSS_RECEIPTS_FOR_990EZ
+                and assets < MAX_ASSETS_FOR_990EZ)
+    return {
+        "gross_receipts": receipts,
+        "total_assets": assets,
+        "eligible_for_990ez": eligible,
+        "recommended_form": "990-EZ" if eligible else "990",
+    }
 
 
 def _totals(line, categories, values):
@@ -173,7 +189,7 @@ def _program_services(rows, total_expenses):
 def compute(*, tax_year, revenue, expenses, beginning_net_assets,
             other_changes="0", private_foundation=False,
             investment_income_tax=False, balance_sheet=None, program_services=None,
-            exempt_status=None, revenue_details=None):
+            exempt_status=None, revenue_details=None, eligibility_review=None):
     if tax_year != 2025:
         _refused("tax year", "Only the reviewed 2025 Form 990-EZ rules are supported.",
                  "Select tax year 2025 or complete a source review for another year.")
@@ -211,6 +227,12 @@ def compute(*, tax_year, revenue, expenses, beginning_net_assets,
         result["expense_lines"] = expense_lines
     if exempt_status is not None:
         result["exempt_status"] = exempt_status.strip()
+    if eligibility_review is not None:
+        if (not isinstance(eligibility_review, Mapping)
+                or set(eligibility_review) != {"gross_receipts", "total_assets"}):
+            _refused("eligibility", "Form 990-EZ eligibility review requires gross receipts and total assets.",
+                     "Provide both reviewed Form 990-EZ gross receipts and year-end total assets.")
+        result["eligibility"] = check_eligibility(**eligibility_review)
     if program_services is not None:
         service_rows, service_total = _program_services(program_services, total_expenses)
         result["program_services"] = service_rows
@@ -236,7 +258,7 @@ def review_record(record):
     """Validate and calculate a reviewed Form 990-EZ record."""
     required={"tax_year","revenue","expenses","beginning_net_assets","other_changes",
               "private_foundation","investment_income_tax","balance_sheet"}
-    optional = {"revenue_details", "program_services", "exempt_status"}
+    optional = {"revenue_details", "program_services", "exempt_status", "eligibility_review"}
     if (not isinstance(record, dict) or not required.issubset(record)
             or set(record) - required - optional):
         raise Form990EZDiagnosticError(make("blocker", "Form 990-EZ", "review record",

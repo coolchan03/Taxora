@@ -132,3 +132,11 @@ class Form990EZPrintTests(unittest.TestCase):
         self.assertIn("Line 11  Benefits paid to or for members", text)
         self.assertIn("Line 15  Printing, publications, postage, and shipping", text)
         self.assertIn("Line 17  Total expenses", text)
+
+    def test_render_surfaces_form_990_ineligibility(self):
+        result = compute(tax_year=2025, revenue=REV, expenses=EXP,
+                         beginning_net_assets="0", eligibility_review={
+            "gross_receipts": "200000", "total_assets": "0",
+        })
+        text = render(result)
+        self.assertIn("Recommended return: Form 990", text)
