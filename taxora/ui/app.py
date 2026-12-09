@@ -454,11 +454,39 @@ def _calculation_record(year, form, data):
             has_schedule2 = isinstance(schedule_record,dict) and "schedule2" in schedule_record
             deductions_for_wiring=output.get("reviewed_individual_deductions")
             income_for_wiring=output.get("reviewed_individual_income")
+            regular_for_wiring=output.get("reviewed_regular_tax")
+            settlement_for_wiring=output.get("reviewed_settlement")
             reviewed_tax_workpaper=output.get("reviewed_workpaper")
             deduction_schemas={"taxora/itemized-and-standard-workpaper/1",
                 "taxora/sales-itemized-and-standard-workpaper/1",
                 "taxora/income-itemized-and-standard-workpaper/1",
                 "taxora/income-sales-itemized-and-standard-workpaper/1"}
+            tax_chain_schemas={"taxora/individual-tax-chain-workpaper/1",
+                "taxora/individual-tax-and-settlement-workpaper/1"}
+            if (isinstance(reviewed_tax_workpaper,dict)
+                    and reviewed_tax_workpaper.get("schema") in tax_chain_schemas):
+                try:
+                    composed_income=reviewed_tax_workpaper["income_chain"]["income"]
+                    composed_regular=reviewed_tax_workpaper["regular_tax"]
+                    if income_for_wiring is not None and (
+                            income_for_wiring["1040_line_candidates"]!=composed_income["1040_line_candidates"]):
+                        raise ValueError("Composed and standalone income workpapers disagree.")
+                    if regular_for_wiring is not None:
+                        for key in ("11a","12e","13a","13b","15","16"):
+                            if regular_for_wiring["1040_line_candidates"][key]!=composed_regular["1040_line_candidates"][key]:
+                                raise ValueError("Composed and standalone regular-tax workpapers disagree.")
+                    if income_for_wiring is None:
+                        income_for_wiring=composed_income
+                    if regular_for_wiring is None:
+                        regular_for_wiring=composed_regular
+                    if "settlement" in reviewed_tax_workpaper:
+                        composed_settlement=reviewed_tax_workpaper["settlement"]
+                        if (settlement_for_wiring is not None
+                                and settlement_for_wiring["line_candidates"]!=composed_settlement["line_candidates"]):
+                            raise ValueError("Composed and standalone settlement workpapers disagree.")
+                        settlement_for_wiring=composed_settlement
+                except (KeyError,TypeError,ValueError) as exc:
+                    raise ValueError("Reviewed income/tax/settlement workpapers do not reconcile: "+str(exc)) from exc
             if (isinstance(reviewed_tax_workpaper,dict)
                     and reviewed_tax_workpaper.get("schema") in deduction_schemas):
                 try:
@@ -491,6 +519,8 @@ def _calculation_record(year, form, data):
                     or "reviewed_payroll" in output or "reviewed_regular_tax" in output
                     or "reviewed_form8863" in output or "reviewed_settlement" in output
                     or (isinstance(reviewed_tax_workpaper,dict)
+                        and reviewed_tax_workpaper.get("schema") in tax_chain_schemas)
+                    or (isinstance(reviewed_tax_workpaper,dict)
                         and reviewed_tax_workpaper.get("schema") in deduction_schemas)
                     or schedule_record):
                 from ..form1040_niit_wiring import bind_form1040_niit
@@ -499,12 +529,12 @@ def _calculation_record(year, form, data):
                     output.get("reviewed_form2441"), output.get("reviewed_social_security"),
                     output.get("reviewed_form8949"), deductions_for_wiring,
                     income_for_wiring, output.get("reviewed_payroll"),
-                    output.get("reviewed_regular_tax"), output.get("reviewed_form8863"),
-                    output.get("reviewed_settlement"))
+                    regular_for_wiring, output.get("reviewed_form8863"),
+                    settlement_for_wiring)
                 output["lines"].update(wiring["form1040"])
                 if wiring["schedules"] is not None:
                     output["reviewed_schedules"]=wiring["schedules"]
-                if "reviewed_settlement" in output:
+                if settlement_for_wiring is not None:
                     output["diagnostics"].append({"code":"SETTLEMENT_WIRED","severity":"info",
                         "message":"Reviewed settlement payment, refund, amount-due, and penalty lines were reconciled to the Form 1040 calculation.",
                         "fields":["25d","26","27a","28","29","30","31","32","33","34","35a","36","37","38"]})
@@ -513,6 +543,11 @@ def _calculation_record(year, form, data):
                     output["diagnostics"].append({"code":"ITEMIZED_DEDUCTION_WIRED","severity":"info",
                         "message":"The reviewed Schedule A amount and explicit standard-or-itemized election were reconciled and applied to Form 1040 lines 12e/13b.",
                         "fields":["12e","13b","14","15"]})
+                if (isinstance(reviewed_tax_workpaper,dict)
+                        and reviewed_tax_workpaper.get("schema") in tax_chain_schemas):
+                    output["diagnostics"].append({"code":"TAX_CHAIN_WIRED","severity":"info",
+                        "message":"The digest-bound income, regular-tax and optional settlement workpapers were reconciled and applied to Form 1040.",
+                        "fields":["1z","11a","12e","13a","13b","15","16","25d","33","35a","37"]})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

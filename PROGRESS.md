@@ -450,3 +450,7 @@ Connected the reviewed 2025 settlement workpaper to the desktop Form 1040 result
 ## Schedule A itemized deduction desktop wiring (backend)
 
 Connected the digest-bound itemized-and-standard composition workpapers to the desktop Form 1040 calculation. Their computed Schedule A line 17 and explicit standard/itemized selection now feed lines 12e/13b, then recalculate total deductions and taxable income; income-composition variants also reuse their reviewed income candidates. When corresponding Schedule A or deduction reviews are supplied separately, their AGI, line candidates, and selected amounts must reconcile. Focused workpaper/Schedule A/desktop tests pass; full canonical suite: 2,624 passed, 5 skipped.
+
+## Composed individual income, tax and settlement desktop wiring (backend)
+
+Connected the digest-bound `income-regular-tax` and `income-tax-settlement` workpapers to the desktop Form 1040 calculation. The desktop reuses their nested validated income, deduction, regular-tax and settlement results; separately submitted versions of the same workpapers must agree on the relevant line candidates. End-to-end synthetic desktop coverage confirms withholding/refund candidates and Form 1040 income/tax lines are applied together. Full canonical suite: 2,625 passed, 5 skipped.

@@ -109,6 +109,24 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertEqual(result["lines"]["12e"],"20000.00")
         self.assertEqual(result["lines"]["15"],"30000.00")
 
+    def test_composed_income_tax_and_settlement_updates_desktop_form1040(self):
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        from taxora.individual_payroll import digest
+        from test_individual_regular_tax import Composition, chain_pins
+        from taxora.individual_workpapers import SCHEMA
+        records=Composition().settlement()
+        request={"schema":SCHEMA,"tax_year":2025,"workpaper":"income-tax-settlement",
+            "records":records,"trusted":chain_pins(records)}
+        specs,_=_input_specs_for_context("1040",2025,())
+        result=_calculation_record(2025,"1040",{"inputs":{
+            spec.name:"0.00" for spec in specs},
+            "reviews":{"workpaper":{"request":request,"source_digest":digest(request)}}})
+        composed=result["reviewed_workpaper"]
+        self.assertEqual(result["lines"]["16"],composed["regular_tax"]["1040_line_candidates"]["16"])
+        self.assertEqual(result["lines"]["25d"],composed["settlement"]["line_candidates"]["25d"])
+        self.assertEqual(result["lines"]["35a"],composed["settlement"]["line_candidates"]["35a"])
+        self.assertIn("TAX_CHAIN_WIRED",{item["code"] for item in result["diagnostics"]})
+
     def test_input_builder_uses_verified_fields_before_saved_draft_fallback(self):
         from taxora.ui.app import (_draft_package_model, _input_specs_for_context,
                                    _next_field_name,
