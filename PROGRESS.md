@@ -1,6 +1,6 @@
 # Taxora progress
 
-## Coding update (2026-12-09, Form 1120 Schedule M-3 Parts II-III rollups)
+## Coding update (2026-12-09, Form 1120 Schedule M-3 Part II-III rollups)
 
 - Added reviewed Part II line 26 aggregation across columns (a)-(d) and lines 1-25, plus Part III line 39 aggregation from lines 1-38. Part II line 27 is the negative of Part III line 39. The standalone, non-mixed Form 1120 path calculates lines 29a/30 from lines 26-28, enforces line 28's no-difference rule, and reconciles book income and taxable income to Part I and Form 1120 page 1.
 - Exposed line 26 and line 39 calculations through the corporate-schedule CLI and the combined calculation through the reviewed Form 1120 schedule-record adapter. Tax classification and supporting detail for each source item, mixed/consolidated group calculations, and official printing remain outside this bounded calculation.
