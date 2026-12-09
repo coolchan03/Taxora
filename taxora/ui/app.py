@@ -290,6 +290,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "FORM8812_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Form 8812 child-tax-credit results are recorded; Form 1040 lines 19/28 wiring, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_ebl = data.get("reviews", {}).get("form461")
+            if reviewed_ebl is not None:
+                from ..excess_business_loss import review_record
+                output["reviewed_form461"] = review_record(reviewed_ebl)
+                output["diagnostics"].append({"code": "FORM461_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Form 461 results are recorded; Form 1040 Schedule 1 wiring, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),
