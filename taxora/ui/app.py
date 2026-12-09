@@ -756,15 +756,17 @@ def _calculation_record(year, form, data):
             reviewed_706 = data.get("reviews", {}).get("form706")
             if reviewed_706 is not None:
                 result = review_form706(reviewed_706)
+                estate_tax = result.get("estate_tax", {})
                 return {"tax_year": year, "jurisdiction": "US", "form": form,
                         "package_version": "2025.US.706.0.1.0", "package_digest": None,
                         "input_digest": None, "lines": {"gross_estate_total": f"{result['gross_estate_total']:.2f}",
                             "deductions_total": f"{result['deductions_total']:.2f}",
                             "taxable_estate": f"{result['taxable_estate']:.2f}",
-                            "taxable_base_before_credits": f"{result['taxable_base_before_credits']:.2f}"},
+                            "taxable_base_before_credits": f"{result['taxable_base_before_credits']:.2f}",
+                            **{f"part_ii_{line}": f"{amount:.2f}" for line, amount in estate_tax.items()}},
                         "trace": {}, "source_catalog": {}, "can_file": False,
                         "required_attachments": [], "diagnostics": [{"code":"CALCULATION_PARTIAL","severity":"error",
-                        "message":"Reviewed Form 706 estate arithmetic only; unified credit, portability, GST tax, liability, and official package assembly are not available.","fields":[]}]}
+                        "message":"Reviewed Form 706 Part II tax is calculated when a complete reviewed tax record is supplied; portability election output, GST tax, history-based Line 7 worksheet computation, and official package assembly remain unavailable.","fields":[]}]}
             inputs = data.get("inputs", {})
             gross_categories = ("real_estate", "stocks_and_bonds", "cash", "insurance",
                                 "joint_property", "business_interests", "transfers",
@@ -795,7 +797,7 @@ def _calculation_record(year, form, data):
                 "trace": {}, "source_catalog": {}, "can_file": False,
                 "required_attachments": [],
                 "diagnostics": [{"code": "CALCULATION_PARTIAL", "severity": "error",
-                                 "message": "Reviewed Form 706 gross-estate and taxable-estate arithmetic only; credits, liability, and official package assembly are not available.",
+                                 "message": "Reviewed Form 706 gross-estate and taxable-estate arithmetic only; provide the complete reviewed Part II tax record to calculate liability. Official package assembly remains unavailable.",
                                  "fields": []}],
             }
         if year == 2025 and form == "990-EZ":

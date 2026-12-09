@@ -19,6 +19,16 @@ class Form706PrintTests(unittest.TestCase):
         self.assertIn("Taxable base before credits", text)
         self.assertIn("1,300,000.00", text)
 
+    def test_render_includes_calculated_part_ii_lines(self):
+        result = self.result()
+        result["estate_tax"] = {line: Decimal("0.00") for line in (
+            "1", "2", "3c", "4", "5", "6", "7", "8", "9e", "11", "12",
+            "17", "18", "20", "21", "22", "23a")}
+        result["estate_tax"]["7"] = Decimal("123.00")
+        text = render(result)
+        self.assertIn("Line 7", text)
+        self.assertIn("123.00", text)
+
     def test_incomplete_result_is_structured(self):
         with self.assertRaises(DiagnosticError):
             render({})

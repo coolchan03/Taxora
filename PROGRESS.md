@@ -529,6 +529,11 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - The reviewed tax inputs cover state death tax deduction, DSUE/restored exclusion, the applicable-credit adjustment, Part II lines 13-16 credits and prior payments. Outputs include Part II lines 1-23a.
 - Lifetime taxable gifts fail closed pending the Form 706 Line 4/Line 7 gift-tax workpapers. Portability election output and GST tax remain outside scope; this does not complete Form 706.
 
+## Coding update (2026-12-09, Form 706 reviewed Line 7 worksheet amount)
+- Form 706 Part II now accepts a reviewed Line 7 gift-tax worksheet amount, includes it in line 8, and computes lines 5-6 with adjusted taxable gifts. Values above line 6 are rejected.
+- Added the reviewed input to the shared Form 706 entry adapter and returned Part II line values from the desktop reviewed-record bridge. Draft text output now includes Part II lines when tax review is present.
+- The Line 7 history worksheet itself remains reviewer-supplied; this feature does not claim historic Forms 709/Schedule B calculation. Focused verification: 57 Form 706, CLI, print, draft, and entry-adapter tests passed.
+
 ## Coding update (2026-12-09, bounded Form 709 gift-tax computation)
 
 - Extended the verified 2025 Form 709 annual-exclusion workpaper with Part II lines 1-20a for taxable gifts, using the shared Form 706 unified rate schedule and the $13,990,000 basic exclusion.

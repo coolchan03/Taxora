@@ -1,10 +1,8 @@
 """Reviewed 2025 Form 706 estate workpaper and bounded Part II tax computation.
 
-The calculation is intentionally limited to the arithmetic supported by the
-reviewed input package. Part II tax is available when adjusted taxable gifts are
-zero and all supported credit, exclusion and payment amounts are explicitly reviewed.
-Portability elections, GST tax, lifetime gift-tax workpapers and valuation are
-outside this calculation.
+The calculation is limited to reviewed estate inputs and an explicit reviewed
+Line 7 gift-tax worksheet amount. Portability elections, GST tax, historic gift
+workpapers, and valuation remain outside this calculation.
 """
 
 from collections.abc import Mapping
@@ -110,7 +108,7 @@ def compute(*, tax_year, gross_estate, deductions, adjusted_taxable_gifts,
 
 
 TAX_REVIEW_FIELDS = frozenset({
-    "state_death_tax_deduction", "dsue_amount", "restored_exclusion_amount",
+    "gift_tax_payable", "state_death_tax_deduction", "dsue_amount", "restored_exclusion_amount",
     "applicable_credit_adjustment", "foreign_death_tax_credit",
     "prior_transfer_credit", "pre1977_gift_tax_credit",
     "canadian_protocol_credit", "prior_payments",
@@ -142,16 +140,13 @@ def unified_rate_tax(amount):
 
 
 def compute_tax(*, gross_estate, deductions, adjusted_taxable_gifts, tax_review):
-    """Compute bounded 2025 Form 706 Part II tax lines for a no-gift-tax return."""
+    """Compute bounded 2025 Form 706 Part II lines with reviewed Line 7."""
     gross = _amount("gross estate", gross_estate)
     deductions_amount = _amount("deductions", deductions)
     gifts = _amount("adjusted taxable gifts", adjusted_taxable_gifts)
-    if gifts != ZERO:
-        _refused("4/7", "Lifetime taxable gifts require the Form 706 Line 4 and Line 7 gift-tax workpapers.",
-                 "Reconcile prior Forms 709 and provide the completed Form 706 gift-tax worksheets before computing estate tax.")
     if not isinstance(tax_review, Mapping) or set(tax_review) != TAX_REVIEW_FIELDS:
         _refused("Part II", "Form 706 tax review must provide every supported deduction, exclusion, credit, and payment amount.",
-                 "Provide all nine reviewed Form 706 Part II tax-review amounts, entering zero explicitly when none apply.")
+                 "Provide all ten reviewed Form 706 Part II tax-review amounts, including the Line 7 worksheet result; enter zero explicitly when applicable.")
     values = {name: _amount(f"Part II {name}", tax_review[name])
               for name in TAX_REVIEW_FIELDS}
     if values["applicable_credit_adjustment"] > money("6000"):
@@ -167,7 +162,7 @@ def compute_tax(*, gross_estate, deductions, adjusted_taxable_gifts, tax_review)
          "3a": taxable_before_state_tax,
          "3b": state_tax_deduction,
          "4": gifts,
-         "7": ZERO,
+         "7": values["gift_tax_payable"],
          "9a": BASIC_EXCLUSION_2025,
          "9b": values["dsue_amount"],
          "9c": values["restored_exclusion_amount"],
@@ -181,6 +176,9 @@ def compute_tax(*, gross_estate, deductions, adjusted_taxable_gifts, tax_review)
     l["3c"] = l["3a"] - l["3b"]
     l["5"] = l["3c"] + l["4"]
     l["6"] = unified_rate_tax(l["5"])
+    if l["7"] > l["6"]:
+        _refused("7", "Reviewed Form 706 line 7 cannot exceed line 6 tax on the cumulative taxable base.",
+                 "Reconcile adjusted taxable gifts and the official Line 7 worksheet against Form 706 lines 5 and 6.")
     l["8"] = max(l["6"] - l["7"], ZERO)
     l["9d"] = l["9a"] + l["9b"] + l["9c"]
     l["9e"] = unified_rate_tax(l["9d"])

@@ -422,8 +422,23 @@ def form706_sections():
         EntryField(f"deductions_{name}", f"Deductions - {name.replace('_', ' ')}",
                    "Form 706", "9") for name in deduction_categories
     )
+    tax_review_fields = tuple(
+        EntryField(f"form706_{name}", label, "Form 706", line)
+        for name, label, line in (
+            ("gift_tax_payable", "Part II Line 7 worksheet result", "7"),
+            ("state_death_tax_deduction", "Part II state death tax deduction", "3b"),
+            ("dsue_amount", "Part II deceased spousal unused exclusion", "9b"),
+            ("restored_exclusion_amount", "Part II restored exclusion amount", "9c"),
+            ("applicable_credit_adjustment", "Part II applicable credit adjustment", "10"),
+            ("foreign_death_tax_credit", "Part II foreign death tax credit", "13"),
+            ("prior_transfer_credit", "Part II prior transfer credit", "14"),
+            ("pre1977_gift_tax_credit", "Part II pre-1977 gift tax credit", "15"),
+            ("canadian_protocol_credit", "Part II Canadian protocol credit", "16"),
+            ("prior_payments", "Part II prior payments", "21"),
+        )
+    )
     workpaper = EntrySection("form706_workpaper", "Form 706 reviewed workpaper",
-                             workpaper_fields)
+                             workpaper_fields + tax_review_fields)
     return (page, workpaper)
 
 

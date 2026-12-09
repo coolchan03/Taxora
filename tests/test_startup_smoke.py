@@ -259,6 +259,7 @@ class DesktopEntryImportTests(unittest.TestCase):
         estate, estate_groups = _input_specs_for_context("706", 2025, ())
         self.assertIn("gross_estate", {spec.name for spec in estate})
         self.assertIn("gross_estate_cash", {spec.name for spec in estate})
+        self.assertIn("form706_gift_tax_payable", {spec.name for spec in estate})
         self.assertEqual([group[0] for group in estate_groups],
                          ["Form 706 page 1", "Form 706 reviewed workpaper"])
         gift, gift_groups = _input_specs_for_context("709", 2025, ())
