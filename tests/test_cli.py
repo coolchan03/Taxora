@@ -99,6 +99,27 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["24"], "0.00")
 
+    def test_form1041_action_computes_qualified_dividend_tax(self):
+        fields = {"entity_type": "other_trust", "no_distributions": True,
+                  "interest": "8000.00", "ordinary_dividends": "1000.00",
+                  "qualified_dividends_beneficiaries": "0.00",
+                  "qualified_dividends_estate": "1000.00", "business_income": "0.00",
+                  "capital_gain": "0.00", "rents_royalties": "0.00", "farm_income": "0.00",
+                  "ordinary_gain": "0.00", "other_income": "0.00", "interest_expense": "0.00",
+                  "taxes": "0.00", "fiduciary_fees": "0.00", "charitable": "0.00",
+                  "attorney_accountant_fees": "0.00", "other_deductions": "0.00",
+                  "nol_deduction": "0.00", "estate_tax_deduction": "0.00",
+                  "qbi_deduction": "0.00", "inversion_gain": "0.00", "excess_inclusions": "0.00",
+                  "other_schedule_g_taxes": "0.00", "schedule_d_not_required": True,
+                  "investment_interest_deduction": "0.00"}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(fields)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form1041", "synthetic-trust.json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["24"], "1605.00")
+
     def test_form1065_action_prints_page_one_chain(self):
         fields = {name: "0.00" for name in (
             "gross_receipts", "returns_allowances", "cost_of_goods_sold",

@@ -498,3 +498,9 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Implemented 2025 Form 83-110 lines 15-18 in the Mississippi corporate franchise tax path: larger of reviewed apportioned capital or assessed Mississippi property, short-year proration (except initial returns), capital exemption, and round-up to the next $1,000 before Form 83-105 franchise tax.
 - The `--ms-corporate` contract now requires `assessed_property_value` and accepts optional `months`, `initial_return`, and `capital_exemption`; missing assessed property fails closed.
 - Added direct calculation and CLI coverage for property-driven base, proration, exemption, initial returns, and invalid input. Official Form 83-110/instructions pin the behavior.
+
+## Coding update (2026-12-09, Form 1041 qualified-dividend tax)
+
+- Added the 2025 Form 1041 Qualified Dividends Tax Worksheet lines 1-23 for retained qualified dividends, including the $3,250 0% threshold, $15,900 15% threshold, 20% band, and Form 4952 line 4g adjustment.
+- Requires explicit confirmation that Schedule D is not required and a reviewed Form 4952 line 4g amount; capital gains and missing inputs remain structured refusals.
+- Added tax-line/worksheet boundary tests and `--form1041` CLI integration. The existing Form 1041 desktop entry does not yet collect these review facts.

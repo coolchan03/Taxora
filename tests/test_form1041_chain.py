@@ -178,9 +178,52 @@ class ScheduleGTaxTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             schedule_g_tax(taxable_income="5000.00", capital_gain="100.00")
 
-    def test_qualified_dividends_refused_worksheet_needed(self):
+    def test_qualified_dividends_use_worksheet_when_schedule_d_is_not_required(self):
+        result = schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="1000.00",
+                                schedule_d_not_required=True,
+                                investment_interest_deduction="0.00")
+        self.assertEqual(result["1a"], Decimal("669.00"))
+        self.assertEqual(result["qualified_dividends_tax_worksheet"]["4"], Decimal("1000.00"))
+
+    def test_qualified_dividend_worksheet_accounts_for_investment_interest(self):
+        result = schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="1000.00",
+                                schedule_d_not_required=True,
+                                investment_interest_deduction="500.00")
+        self.assertEqual(result["qualified_dividends_tax_worksheet"]["4"], Decimal("500.00"))
+        self.assertEqual(result["1a"], Decimal("714.00"))
+
+    def test_qualified_dividends_require_explicit_no_schedule_d_review(self):
         with self.assertRaises(ValueError):
-            schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="10.00")
+            schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="10.00",
+                           investment_interest_deduction="0.00")
+
+    def test_qualified_dividends_require_reviewed_investment_interest_amount(self):
+        with self.assertRaises(ValueError):
+            schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="10.00",
+                           schedule_d_not_required=True)
+
+    def test_qualified_dividend_worksheet_refuses_negative_investment_interest(self):
+        with self.assertRaises(ValueError):
+            schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="10.00",
+                           schedule_d_not_required=True,
+                           investment_interest_deduction="-1.00")
+
+    def test_qualified_dividend_worksheet_applies_zero_fifteen_and_twenty_percent_bands(self):
+        result = schedule_g_tax(taxable_income="20000.00", qualified_dividends_estate="17000.00",
+                                schedule_d_not_required=True,
+                                investment_interest_deduction="0.00")
+        lines = result["qualified_dividends_tax_worksheet"]
+        self.assertEqual(lines["8"], Decimal("250.00"))
+        self.assertEqual(lines["14"], Decimal("12650.00"))
+        self.assertEqual(lines["18"], Decimal("4100.00"))
+        self.assertEqual(result["1a"], Decimal("3017.50"))
+
+    def test_qualified_dividend_worksheet_refuses_negative_dividends_and_taxable_income(self):
+        with self.assertRaises(ValueError):
+            schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="-1.00",
+                           schedule_d_not_required=True, investment_interest_deduction="0.00")
+        with self.assertRaises(ValueError):
+            schedule_g_tax(taxable_income="-1.00")
 
     def test_other_schedule_g_taxes_are_added_to_line_9(self):
         result = schedule_g_tax(taxable_income="5000.00", other_schedule_g_taxes="25.00")
@@ -190,6 +233,14 @@ class ScheduleGTaxTests(unittest.TestCase):
     def test_page_one_result_retains_schedule_g_tax_lines(self):
         result = page1(interest="1000.00", other_schedule_g_taxes="25.00")
         self.assertEqual(result["schedule_g"], {"1a": Decimal("90.00"), "9": Decimal("115.00")})
+
+    def test_page_one_routes_retained_qualified_dividends_through_worksheet(self):
+        result = page1(interest="8000.00", ordinary_dividends="1000.00",
+                       qualified_dividends_estate="1000.00",
+                       schedule_d_not_required=True, investment_interest_deduction="0.00")
+        self.assertEqual(result["24"], Decimal("1605.00"))
+        self.assertEqual(result["schedule_g"]["qualified_dividends_tax_worksheet"]["23"],
+                         Decimal("1605.00"))
 
     def test_qualified_dividends_cannot_exceed_ordinary_dividends(self):
         with self.assertRaises(ValueError):
