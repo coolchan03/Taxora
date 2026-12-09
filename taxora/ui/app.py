@@ -213,7 +213,7 @@ def _calculation_record(year, form, data):
                 from ..form4797 import review_record
                 output["reviewed_form4797"] = review_record(reviewed_4797)
                 output["diagnostics"].append({"code": "FORM4797_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Form 4797 results are recorded; Form 1040 capital-gain wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed Form 4797 ordinary gain routes through Schedule 1 when its long-term gain is separately reconciled to Schedule D; official printing, package assembly, and filing are not available.",
                                                "fields": []})
             reviewed_4562 = data.get("reviews", {}).get("form4562_depreciation")
             if reviewed_4562 is not None:
@@ -514,10 +514,14 @@ def _calculation_record(year, form, data):
                     raise ValueError("Reviewed Schedule A and deduction workpapers do not reconcile: "+str(exc)) from exc
             schedule1_income_bridge=None
             schedule_se_for_wiring=output.get("reviewed_schedule_se") if income_for_wiring is not None else None
-            if "reviewed_schedule_c" in output or "reviewed_schedule_e" in output:
+            form4797_schedule1_safe=("reviewed_form4797" in output and
+                output["reviewed_form4797"]["part1_2"]["lines"]["9"]=="0.00")
+            if ("reviewed_schedule_c" in output or "reviewed_schedule_e" in output
+                    or form4797_schedule1_safe):
                 from ..form1040_schedule1_wiring import bind_schedule_c_e
                 schedule1_income_bridge=bind_schedule_c_e(line_inputs,
-                    output.get("reviewed_schedule_c"),output.get("reviewed_schedule_e"),income_for_wiring)
+                    output.get("reviewed_schedule_c"),output.get("reviewed_schedule_e"),income_for_wiring,
+                    output.get("reviewed_form4797") if form4797_schedule1_safe else None)
             if ("reviewed_form8960" in output or "reviewed_form5329" in output
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
                     or "reviewed_social_security" in output or "reviewed_form8949" in output

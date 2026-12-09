@@ -29,6 +29,17 @@ class Schedule1IncomeBridgeTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             bind_schedule_c_e({"8":"2000.00"},{"line31":"1000.00"})
 
+    def test_form4797_ordinary_gain_routes_as_schedule1_line4(self):
+        form4797={"part1_2":{"lines":{"18b":"250.00"},"schedule_d_long_term_gain":"0.00"}}
+        result=bind_schedule_c_e({"8":"0.00"},form4797_result=form4797)
+        self.assertEqual(result["line4"],"250.00")
+        self.assertEqual(result["line8"],"250.00")
+
+    def test_form4797_long_term_gain_requires_schedule_d_bridge(self):
+        form4797={"part1_2":{"lines":{"18b":"250.00"},"schedule_d_long_term_gain":"500.00"}}
+        with self.assertRaises(DiagnosticError):
+            bind_schedule_c_e({"8":"0.00"},form4797_result=form4797)
+
 
 if __name__=="__main__":
     unittest.main()
