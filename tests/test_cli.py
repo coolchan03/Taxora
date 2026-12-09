@@ -299,7 +299,9 @@ class CommandLineTests(unittest.TestCase):
                 contextlib.redirect_stdout(output):
             code = main(["--form8960", "synthetic-niit.json"])
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(output.getvalue()), "380.00")
+        result=json.loads(output.getvalue())
+        self.assertEqual(result["line17"],"380.00")
+        self.assertEqual(result["line_candidates"]["14"],"200000.00")
 
     def test_schedules23_action_prints_schedule_totals(self):
         payload = {"schedule2": {"1a": "100.00", "8": "25.00"},

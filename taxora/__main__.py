@@ -573,11 +573,11 @@ def main(argv=None):
             print(json.dumps(amt_2025(**data), indent=2))
             return 0
         if args.form8960 is not None:
-            from .niit_8960 import net_investment_income_tax
+            from .niit_8960 import review_record
             data = _json_file(args.form8960)
             if not isinstance(data, dict):
                 raise ValueError("Form 8960 input must be a JSON object.")
-            print(json.dumps(net_investment_income_tax(**data)))
+            print(json.dumps(review_record(data), indent=2))
             return 0
         if args.schedules23 is not None:
             from .individual_schedules_2_3 import schedule2, schedule3
