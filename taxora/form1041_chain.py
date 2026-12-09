@@ -158,9 +158,17 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
             _refused("Schedule D", "Schedule D details conflict with the review that Schedule D is not required.",
                      "Reconcile the Schedule D status with the reviewed Schedule D lines.")
         details = _validated_schedule_d_details(schedule_d_details)
-        if capital < 0:
-            _refused("4", "Capital losses require Form 1041 Schedule D loss-limit and carryover support.",
-                     "Complete the Schedule D capital-loss limitation and carryover workpapers before calculating tax.")
+        if details["line19_total"] < 0:
+            allowed_loss = -min(abs(details["line19_total"]), Decimal("3000"))
+            if capital != allowed_loss:
+                _refused("Schedule D line 20", "Form 1041 line 4 does not match the Schedule D capital-loss limitation.",
+                         "Enter the smaller of the Schedule D line 19 loss or $3,000 as the negative line 20 amount on Form 1041 line 4.")
+            tax = _rate_schedule_tax(ti)
+            other_tax = _amt("other Schedule G taxes", other_schedule_g_taxes)
+            return {"1a": tax, "9": tax + other_tax,
+                    "schedule_d_capital_loss_limitation": {
+                        "19": details["line19_total"], "20": capital,
+                    }}
         if details["line19_total"] != capital:
             _refused("Schedule D line 19", "Schedule D total net gain does not reconcile to Form 1041 line 4.",
                      "Reconcile Schedule D line 19 column (3) to Form 1041 line 4.")
@@ -263,7 +271,7 @@ def _validated_schedule_d_details(value):
                  "Provide reviewed Schedule D lines 18a-18c and 19 plus Form 4952 lines 4e, its worksheet amount, and 4g.")
     result = {name: _amt(f"Schedule D {name}", value[name]) for name in SCHEDULE_D_DETAILS}
     for name, amount in result.items():
-        if amount < 0:
+        if amount < 0 and name not in {"line19_estate", "line19_total"}:
             _refused(f"Schedule D {name}", "Schedule D tax worksheet amounts cannot be negative.",
                      "Enter nonnegative reviewed Schedule D and Form 4952 amounts.")
     if result["form4952_line4e_worksheet_amount"] > result["form4952_line4e"]:

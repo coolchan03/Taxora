@@ -234,6 +234,29 @@ class ScheduleGTaxTests(unittest.TestCase):
             schedule_g_tax(taxable_income="20000.00", capital_gain="10000.00",
                            schedule_d_details=details)
 
+    def test_schedule_d_loss_is_limited_to_three_thousand(self):
+        details = {
+            "line18a_estate": "0.00", "line18b_estate": "0.00",
+            "line18c_estate": "0.00", "line19_estate": "-5000.00",
+            "line19_total": "-5000.00", "form4952_line4e": "0.00",
+            "form4952_line4e_worksheet_amount": "0.00", "form4952_line4g": "0.00",
+        }
+        result = schedule_g_tax(taxable_income="10000.00", capital_gain="-3000.00",
+                                schedule_d_details=details)
+        self.assertEqual(result["schedule_d_capital_loss_limitation"]["20"], Decimal("-3000.00"))
+        self.assertEqual(result["1a"], Decimal("1959.00"))
+
+    def test_schedule_d_loss_line_four_must_match_limited_loss(self):
+        details = {
+            "line18a_estate": "0.00", "line18b_estate": "0.00",
+            "line18c_estate": "0.00", "line19_estate": "-5000.00",
+            "line19_total": "-5000.00", "form4952_line4e": "0.00",
+            "form4952_line4e_worksheet_amount": "0.00", "form4952_line4g": "0.00",
+        }
+        with self.assertRaises(DiagnosticError):
+            schedule_g_tax(taxable_income="10000.00", capital_gain="-5000.00",
+                           schedule_d_details=details)
+
     def test_schedule_d_tax_worksheet_handles_form4952_adjustment(self):
         details = {
             "line18a_estate": "10000.00", "line18b_estate": "0.00",

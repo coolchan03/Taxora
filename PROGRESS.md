@@ -516,3 +516,9 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added standard-rate Schedule D Part V lines 21-45 and the full Schedule D Tax Worksheet lines 1-44 using reviewed estate/trust Schedule D inputs and Form 4952 lines 4e/4g. Line 19 total must reconcile to Form 1041 line 4; Form 4952 worksheet line-4e amount and IRS worksheet exception cases are handled explicitly. Capital losses remain refused pending loss limitation/carryover work.
 - Routed reviewed Schedule D inputs and beneficiary qualified dividends through the page-one calculation path. Added calculation, source-pin, reconciliation, refusal and page-one routing coverage.
 - Desktop Schedule D data entry remains a follow-on integration task; no UI behavior changed in this calculation batch.
+
+## Coding update (2026-12-09, Form 1041 capital-loss limitation)
+
+- Added Schedule D Part IV line 20 calculation as the smaller of the reviewed line 19 net loss or $3,000, with reconciliation to Form 1041 line 4.
+- Current-year loss tax uses the estate/trust rate schedule; line 19 losses and unsupported mismatches remain guarded by structured diagnostics.
+- The 2025 capital-loss carryover worksheet and carryforward integration remain open work.
