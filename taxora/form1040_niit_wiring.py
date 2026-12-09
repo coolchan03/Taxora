@@ -13,12 +13,31 @@ def _refused(line,message,fix):
     raise Form1040NIITWiringError(make("blocker","Form 1040",line,message,fix))
 
 
-def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None):
+def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_result=None,form6251_result=None,form2441_result=None,social_security_result=None,form8949_result=None,deductions_result=None,income_result=None):
     """Bind reviewed Form 1040 workpapers and schedules to their return lines.
 
     MAGI must equal Form 1040 AGI in this ordinary domestic individual path;
     special MAGI additions and nonresident cases remain outside its scope.
     """
+    income_line_keys=("1z","2b","3b","4b","5b","6b","7a","8","10")
+    if income_result is not None:
+        if (type(income_result) is not dict or income_result.get("schema")!="taxora/income-workpaper/1"
+                or income_result.get("tax_year")!=2025 or type(income_result.get("input_digests")) is not dict
+                or not income_result["input_digests"]):
+            _refused("income","Reviewed Form 1040 income result is not a digest-bound 2025 workpaper.",
+                "Recompute the reviewed 2025 income workpaper with its source digests.")
+        try:
+            income_candidates=income_result["1040_line_candidates"]
+            amounts={key:money(income_candidates[key]) for key in income_line_keys}
+            stated={key:money(lines.get(key,"0.00")) for key in income_line_keys}
+        except (KeyError,TypeError,ValueError):
+            _refused("income","Reviewed income workpaper is missing a required Form 1040 line candidate.",
+                "Recompute the workpaper with Form 1040 lines 1z, 2b-8, and 10.")
+        for key in income_line_keys:
+            if stated[key]!=0 and stated[key]!=amounts[key]:
+                _refused(key,f"Form 1040 line {key} differs from the reviewed income workpaper.",
+                    f"Reconcile Form 1040 line {key} to the reviewed income workpaper.")
+        lines=dict(lines);lines.update({key:f"{amounts[key]:.2f}" for key in income_line_keys})
     if form8949_result is not None:
         if type(form8949_result) is not dict:
             _refused("7a","Reviewed Form 8949/Schedule D result must be an object.","Recompute Form 8949 and Schedule D.")
@@ -68,9 +87,15 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
         lines=dict(lines);lines["6b"]=f"{taxable_benefits:.2f}"
     if (niit_result is None and schedule_record is None and form5329_result is None
             and form6251_result is None and form2441_result is None and social_security_result is None
-            and form8949_result is None and deductions_result is None):
+            and form8949_result is None and deductions_result is None and income_result is None):
         return {"form1040":chain(lines),"schedules":None}
     base=chain(lines)
+    if income_result is not None:
+        for key in income_line_keys:base[key]=lines[key]
+        for key in ("9","11a"):
+            if key in income_result["1040_line_candidates"] and money(base[key])!=money(income_result["1040_line_candidates"][key]):
+                _refused(key,f"Form 1040 line {key} differs from the reviewed income workpaper.",
+                    "Reconcile the income source lines and adjustments before using this workpaper.")
     if social_security_result is not None:base["6b"]=lines["6b"]
     if form8949_result is not None:base["7a"]=lines["7a"]
     if deductions_result is not None:base.update({"12e":lines["12e"],"13b":lines["13b"]})
@@ -208,6 +233,8 @@ def bind_form1040_niit(lines,niit_result=None,schedule_record=None,form5329_resu
     if total is not None:final_lines["23"]=f"{total:.2f}"
     if schedule3_total is not None:final_lines["20"]=f"{schedule3_total:.2f}"
     calculated=chain(final_lines)
+    if income_result is not None:
+        for key in income_line_keys:calculated[key]=lines[key]
     if social_security_result is not None:calculated["6b"]=lines["6b"]
     if form8949_result is not None:calculated["7a"]=lines["7a"]
     if deductions_result is not None:calculated.update({"12e":lines["12e"],"13b":lines["13b"]})

@@ -12,7 +12,8 @@
 - Reviewed taxable Social Security benefits now populate Form 1040 line 6b and recalculate lines 9 and 11a; conflicting nonzero direct line 6b entries are refused.
 - Reviewed Schedule D line 16 gains now route to Form 1040 line 7a. Net losses require filing status and use the Schedule D line 21 $3,000/$1,500 limit; Form 1040 chain validation now permits negative lines 7a and 8.
 - Reviewed deduction workpapers now reconcile AGI and post the selected standard/itemized deduction and Schedule 1-A line 38 to Form 1040 lines 12e/13b before recalculating total deductions and taxable income.
-- Focused Schedule 8812 tests: 58 passed. Payroll/provenance, credits, linked-return, registry, and end-to-end focused checks are recorded in prior batches; Form 5329/NIIT, Form 6251, Form 2441/Schedule 3, Social Security line 6b, Form 8949/Schedule D, and deduction posting checks passed. Desktop startup smoke checks: 11 passed. Full regression: `python -B -m unittest discover -s tests -q` — 2,608 tests passed, 5 skipped. Taxora remains a partial review-only application and is not filing-ready.
+- Digest-bound individual income workpapers now populate Form 1040 income lines 1z, 2b-8, and 10; line 9 and AGI line 11a are recomputed and reconciled before dependent calculations run.
+- Focused Schedule 8812 tests: 58 passed. Payroll/provenance, credits, linked-return, registry, and end-to-end focused checks are recorded in prior batches; Form 5329/NIIT, Form 6251, Form 2441/Schedule 3, Social Security line 6b, Form 8949/Schedule D, deduction posting, and digest-bound income posting checks passed. Desktop startup smoke checks: 11 passed. Full regression: `python -B -m unittest discover -s tests -q` — 2,610 tests passed, 5 skipped. Taxora remains a partial review-only application and is not filing-ready.
 
 ## Current milestone: initial platform foundation (2026-11-30)
 

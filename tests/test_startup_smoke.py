@@ -249,6 +249,16 @@ class DesktopEntryImportTests(unittest.TestCase):
         }})
         self.assertEqual(individual["lines"]["9"], "0.00")
         self.assertIn("CALCULATION_PARTIAL", {d["code"] for d in individual["diagnostics"]})
+        from test_individual_retirement_income import income_fixture, ipins
+        income_input=income_fixture(vals={"2b":"30000"},benefits="20000",expected_ss="9600")
+        income_review={"current":income_input[0],"retirement_current":income_input[1],
+            "retirement_prior":income_input[2],"payroll_request":income_input[3],"trusted":ipins(income_input)}
+        income_return=_calculation_record(2025,"1040",{"inputs":{
+            spec.name:"0.00" for spec in individual_specs},"reviews":{"individual_income":income_review}})
+        self.assertEqual(income_return["lines"]["2b"],"30000.00")
+        self.assertEqual(income_return["lines"]["6b"],"9600.00")
+        self.assertEqual(income_return["lines"]["9"],"39600.00")
+        self.assertEqual(income_return["lines"]["11a"],"39600.00")
         from test_individual_deductions import req as deduction_fixture
         from taxora.individual_deductions import digest as deduction_digest
         deduction_request=deduction_fixture(agi="50000.00")
