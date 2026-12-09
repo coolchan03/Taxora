@@ -2,7 +2,7 @@
 import copy
 import unittest
 from taxora.individual_payroll import WorkpaperError,digest
-from taxora.excess_business_loss import SCHEMA,SCOPE,calculate
+from taxora.excess_business_loss import SCHEMA,SCOPE,calculate,review_record
 from taxora.diagnostics import DiagnosticError
 from test_loss_limitations import activity,with_activities,fixture as loss_fixture,m
 
@@ -31,6 +31,15 @@ def fixture():
 def run(q=None):
     q=fixture() if q is None else q
     return calculate(q,digest(q))
+
+class ReviewRecord(unittest.TestCase):
+    def test_review_record(self):
+        q=fixture();r=review_record({"questionnaire":q,"source_digest":digest(q)})
+        self.assertEqual(r["schema"],"taxora/excess-business-loss-workpaper/1")
+    def test_review_record_rejects_extra_fields(self):
+        q=fixture()
+        with self.assertRaises(DiagnosticError):
+            review_record({"questionnaire":q,"source_digest":digest(q),"extra":True})
 
 def simple(loss_amount,status="single"):
     q=fixture()
