@@ -1,6 +1,6 @@
 """Draft text rendering for reviewed Form 709 gifts and tax workpapers."""
 
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.diagnostics import DiagnosticError, make
 
@@ -48,7 +48,14 @@ def render(result, *, fileable=False):
     if annual_exclusion_value != ANNUAL_EXCLUSION_2025:
         _refused("annual exclusion", "Form 709 annual exclusion does not match the reviewed 2025 amount.",
                  "Use the pinned 2025 Form 709 annual exclusion before printing.")
+    gift_splitting = result.get("gift_splitting", False)
+    if type(gift_splitting) is not bool:
+        _refused("gift splitting", "Form 709 draft result contains an invalid gift-splitting status.",
+                 "Recalculate the reviewed Form 709 workpaper before printing.")
     total_gifts = Decimal("0.00")
+    spouse_gifts_total = Decimal("0.00")
+    combined_gifts_total = Decimal("0.00")
+    split_gifts_total = Decimal("0.00")
     total_taxable = Decimal("0.00")
     for index, row in enumerate(donees, start=1):
         if not isinstance(row, dict) or not isinstance(row.get("donee"), str) or not row["donee"].strip():
@@ -61,13 +68,32 @@ def render(result, *, fileable=False):
         except Exception:
             _refused(f"donee {index}", "Form 709 draft contains an invalid donee amount.",
                      "Recalculate the reviewed Form 709 workpaper before printing.")
-        if gift < 0 or exclusion < 0 or taxable < 0:
+        spouse_gift = Decimal("0.00")
+        combined_gift = gift
+        taxable_basis = gift
+        if gift_splitting:
+            try:
+                spouse_gift = Decimal(row["spouse_gift"])
+                combined_gift = Decimal(row["combined_gift"])
+                taxable_basis = Decimal(row["split_gift"])
+            except Exception:
+                _refused(f"donee {index}", "Gift-split Form 709 row is missing reviewed split amounts.",
+                         "Recalculate the gift-splitting workpaper before printing.")
+            expected_split = (combined_gift / Decimal("2")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if combined_gift != gift + spouse_gift or taxable_basis != expected_split:
+                _refused(f"donee {index}", "Form 709 split amounts do not reconcile to both spouses' gifts.",
+                         "Reconcile each combined gift and equal split before printing.")
+        if min(gift, spouse_gift, combined_gift, taxable_basis, exclusion, taxable) < 0:
             _refused(f"donee {index}", "Form 709 donee amounts cannot be negative.",
                      "Recalculate the reviewed Form 709 workpaper with nonnegative gift amounts.")
-        if exclusion != min(gift, annual_exclusion_value) or taxable != max(gift - exclusion, Decimal("0.00")):
+        if exclusion != min(taxable_basis, annual_exclusion_value) or taxable != max(taxable_basis - exclusion, Decimal("0.00")):
             _refused(f"donee {index}", "Form 709 donee row does not reconcile to the annual exclusion.",
                      "Reconcile each donee gift, exclusion, and taxable-gift amount before printing.")
         total_gifts += gift
+        spouse_gifts_total += spouse_gift
+        combined_gifts_total += combined_gift
+        split_gifts_total += taxable_basis
         total_taxable += taxable
     try:
         reported_gifts = Decimal(result["total_gifts"])
@@ -78,16 +104,45 @@ def render(result, *, fileable=False):
     if reported_gifts != total_gifts or reported_taxable != total_taxable:
         _refused("totals", "Form 709 totals do not reconcile to the reviewed donee rows.",
                  "Reconcile total gifts and total taxable gifts to the donee rows before printing.")
+    if gift_splitting:
+        try:
+            reported_spouse_gifts = Decimal(result["spouse_gifts_total"])
+            reported_combined_gifts = Decimal(result["combined_gifts_total"])
+            reported_split_gifts = Decimal(result["split_gifts_total"])
+        except Exception:
+            _refused("gift splitting", "Gift-split Form 709 result is missing reconciled totals.",
+                     "Recalculate the gift-splitting workpaper before printing.")
+        if (reported_spouse_gifts != spouse_gifts_total
+                or reported_combined_gifts != combined_gifts_total
+                or reported_split_gifts != split_gifts_total):
+            _refused("gift splitting", "Gift-split Form 709 totals do not reconcile to the donee rows.",
+                     "Reconcile spouse, combined, and split totals before printing.")
     out = [] if fileable else ["DRAFT - NOT FOR FILING. Reviewed Form 709 summary."]
-    out += ["Form 709 (2025) - Present-interest gifts", "-" * 88,
-            f"Annual exclusion per donee: {_amount('annual exclusion', annual_exclusion)}",
-            "", f"{'Donee':<32} {'Gift':>16} {'Exclusion':>16} {'Taxable gift':>16}"]
-    for index, row in enumerate(donees, start=1):
-        out.append(f"{row['donee'][:32]:<32} {_amount(f'donee {index}', row.get('gift')):>16} "
-                   f"{_amount(f'donee {index}', row.get('annual_exclusion')):>16} "
-                   f"{_amount(f'donee {index}', row.get('taxable_gift')):>16}")
+    out += ["Form 709 (2025) - Present-interest gifts", "-" * 112,
+            f"Annual exclusion per donee: {_amount('annual exclusion', annual_exclusion)}"]
+    if gift_splitting:
+        out += ["Gift splitting: each combined donee gift is divided equally between spouses.",
+                "", f"{'Donee':<18} {'Donor gift':>12} {'Spouse gift':>12} {'Combined':>12} "
+                f"{'Split share':>12} {'Exclusion':>12} {'Taxable':>12}"]
+        for index, row in enumerate(donees, start=1):
+            out.append(f"{row['donee'][:18]:<18} {_amount(f'donee {index}', row.get('gift')):>12} "
+                       f"{_amount(f'donee {index}', row.get('spouse_gift')):>12} "
+                       f"{_amount(f'donee {index}', row.get('combined_gift')):>12} "
+                       f"{_amount(f'donee {index}', row.get('split_gift')):>12} "
+                       f"{_amount(f'donee {index}', row.get('annual_exclusion')):>12} "
+                       f"{_amount(f'donee {index}', row.get('taxable_gift')):>12}")
+    else:
+        out += ["", f"{'Donee':<32} {'Gift':>16} {'Exclusion':>16} {'Taxable gift':>16}"]
+        for index, row in enumerate(donees, start=1):
+            out.append(f"{row['donee'][:32]:<32} {_amount(f'donee {index}', row.get('gift')):>16} "
+                       f"{_amount(f'donee {index}', row.get('annual_exclusion')):>16} "
+                       f"{_amount(f'donee {index}', row.get('taxable_gift')):>16}")
     out += ["", f"Total gifts: {_amount('total gifts', result.get('total_gifts'))}",
             f"Total taxable gifts after exclusion: {_amount('taxable gifts', result.get('total_taxable_gifts_after_exclusion'))}"]
+    if gift_splitting:
+        out += [f"Spouse gifts: {_amount('spouse gifts', spouse_gifts_total)}",
+                f"Combined gifts: {_amount('combined gifts', combined_gifts_total)}",
+                f"Split gifts on this return: {_amount('split gifts', split_gifts_total)}"]
     gift_tax = result.get("gift_tax")
     if gift_tax is not None:
         if not isinstance(gift_tax, dict) or set(gift_tax) != set(TAX_LINES):

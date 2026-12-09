@@ -31,6 +31,21 @@ class Form709PrintTests(unittest.TestCase):
         self.assertIn("Gift tax due (line 19): 396,400.00", text)
         self.assertIn("Overpayment (line 20a): 0.00", text)
 
+    def test_render_reconciles_and_displays_gift_split_values(self):
+        result = compute(
+            tax_year=2025, gifts={"child": "23000.00"},
+            spouse_gifts={"child": "20000.00"}, gift_splitting=True,
+            gift_splitting_review={
+                "eligibility_confirmed": True,
+                "spousal_consent_obtained": True,
+                "all_calendar_year_gifts_included": True,
+            },
+        )
+        text = render(result)
+        self.assertIn("Gift splitting", text)
+        self.assertIn("21,500.00", text)
+        self.assertIn("2,500.00", text)
+
     def test_incomplete_result_is_structured(self):
         with self.assertRaises(DiagnosticError):
             render({})

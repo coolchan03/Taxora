@@ -49,7 +49,7 @@ def main(argv=None):
     actions.add_argument("--form990ez-print", type=Path, metavar="INPUT_JSON",
         help="Render a reviewed draft Form 990-EZ summary.")
     actions.add_argument("--form709", type=Path, metavar="INPUT_JSON",
-        help="Calculate the reviewed 2025 Form 709 annual-exclusion workpaper.")
+        help="Calculate the reviewed 2025 Form 709 annual-exclusion and gift-tax workpaper.")
     actions.add_argument("--form709-print", type=Path, metavar="INPUT_JSON",
         help="Render a reviewed draft Form 709 summary.")
     actions.add_argument("--form706", type=Path, metavar="INPUT_JSON",

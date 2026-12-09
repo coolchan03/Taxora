@@ -233,6 +233,28 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["part_v_totals"]["line28"], "1000.00")
 
+    def test_form709_action_calculates_reviewed_gift_splitting(self):
+        payload = {
+            "tax_year": 2025, "gifts": {"Morgan": "23000.00"},
+            "spouse_gifts": {"Morgan": "20000.00"},
+            "gift_splitting": True, "future_interest": False,
+            "gst_allocations": None,
+            "gift_splitting_review": {
+                "eligibility_confirmed": True,
+                "spousal_consent_obtained": True,
+                "all_calendar_year_gifts_included": True,
+            },
+        }
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open", return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--form709", "synthetic-gift-splitting.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["donees"][0]["taxable_gift"], "2500.00")
+        self.assertTrue(result["gift_splitting"])
+
     def test_form4562_action_calculates_listed_property_depreciation(self):
         payload = {"rows": [{"business_use_pct":"80", "qualified_business_use_pct":"80",
             "cost_basis":"10000.00", "section_179":"0.00", "bonus":"0.00",

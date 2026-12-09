@@ -564,6 +564,12 @@ Added a strict Schedule C/E income bridge: positive Schedule C line 31 and Sched
 - Added the reviewed pre-1977 specific-exemption credit adjustment for Part II line 10, with the $6,000 maximum. Verified line treatment against the pinned 2025 instructions.
 - Focused checks cover cumulative tax, applied credit, credit cap refusals, CLI output, and draft summary.
 
+## Coding update (2026-12-09, Form 709 gift splitting)
+- Implemented reviewed 2025 gift splitting using both spouses' per-donee gift totals. The return computes this donor's one-half share, applies the $19,000 exclusion per donee, and routes the resulting taxable-gift amount into the existing cumulative gift-tax workpaper.
+- Requires reviewer confirmation of statutory eligibility, spouse consent/Notice of Consent, and inclusion of all calendar-year gifts. The draft summary validates and displays donor, spouse, combined, split, exclusion, and taxable amounts; the CLI accepts the same reviewed contract.
+- Main-app spouse gift entry and full Schedule A/Part III forms remain outside this backend slice; results remain non-fileable.
+- Focused Form 709, print, entry, CLI, and source checks: 104 passed, 121 subtests. Full main suite: 2,743 passed, 9 skipped, 1,592 subtests.
+
 ## Coding update (2026-12-09, Form 990-EZ balance-sheet lines)
 
 - Corrected draft output to the official 2025 Form 990-EZ line numbers: Part I ending net assets line 21 and Part II cash/land/other assets lines 22-24, total assets line 25, liabilities line 26, and net assets line 27.

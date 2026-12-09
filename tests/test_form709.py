@@ -35,6 +35,72 @@ class Form709Tests(unittest.TestCase):
         self.assertEqual(result["total_taxable_gifts_after_exclusion"], Decimal("1000.00"))
         self.assertEqual(result["donees"][1]["taxable_gift"], Decimal("1000.00"))
 
+    def test_gift_splitting_applies_one_half_before_each_donee_exclusion(self):
+        result = compute(
+            tax_year=2025,
+            gifts={"Morgan": "23000.00", "Avery": "40000.00"},
+            spouse_gifts={"Jo": "20000.00"},
+            gift_splitting=True,
+            gift_splitting_review={
+                "eligibility_confirmed": True,
+                "spousal_consent_obtained": True,
+                "all_calendar_year_gifts_included": True,
+            },
+            tax_review=TAX_REVIEW,
+        )
+        by_donee = {row["donee"]: row for row in result["donees"]}
+        self.assertEqual(by_donee["Morgan"]["split_gift"], Decimal("11500.00"))
+        self.assertEqual(by_donee["Morgan"]["taxable_gift"], Decimal("0.00"))
+        self.assertEqual(by_donee["Avery"]["split_gift"], Decimal("20000.00"))
+        self.assertEqual(by_donee["Avery"]["taxable_gift"], Decimal("1000.00"))
+        self.assertEqual(by_donee["Jo"]["taxable_gift"], Decimal("0.00"))
+        self.assertEqual(result["total_taxable_gifts_after_exclusion"], Decimal("1000.00"))
+        self.assertEqual(result["split_gifts_total"], Decimal("41500.00"))
+        self.assertEqual(result["gift_tax"]["1"], Decimal("1000.00"))
+
+    def test_gift_splitting_combines_both_donors_before_per_donee_exclusion(self):
+        result = compute(
+            tax_year=2025,
+            gifts={"Morgan": "23000.00"},
+            spouse_gifts={"Morgan": "20000.00"},
+            gift_splitting=True,
+            gift_splitting_review={
+                "eligibility_confirmed": True,
+                "spousal_consent_obtained": True,
+                "all_calendar_year_gifts_included": True,
+            },
+        )
+        row = result["donees"][0]
+        self.assertEqual(row["combined_gift"], Decimal("43000.00"))
+        self.assertEqual(row["split_gift"], Decimal("21500.00"))
+        self.assertEqual(row["taxable_gift"], Decimal("2500.00"))
+
+    def test_gift_splitting_refuses_incomplete_or_negative_review(self):
+        with self.assertRaises(DiagnosticError):
+            compute(tax_year=2025, gifts={"Avery": "23000.00"},
+                    gift_splitting=True, spouse_gifts={})
+        review = {"eligibility_confirmed": True,
+                  "spousal_consent_obtained": False,
+                  "all_calendar_year_gifts_included": True}
+        with self.assertRaises(DiagnosticError):
+            compute(tax_year=2025, gifts={"Avery": "23000.00"},
+                    spouse_gifts={}, gift_splitting=True,
+                    gift_splitting_review=review)
+
+    def test_review_record_accepts_reviewed_gift_splitting(self):
+        record = {
+            "tax_year": 2025, "gifts": {"Morgan": "23000.00"},
+            "spouse_gifts": {"Jo": "20000.00"}, "gift_splitting": True,
+            "gift_splitting_review": {
+                "eligibility_confirmed": True,
+                "spousal_consent_obtained": True,
+                "all_calendar_year_gifts_included": True,
+            },
+            "future_interest": False, "gst_allocations": None,
+        }
+        result = review_record(record)
+        self.assertEqual(result["total_taxable_gifts_after_exclusion"], Decimal("0.00"))
+
     def test_small_gift_is_fully_excluded(self):
         result = compute(tax_year=2025, gifts={"friend": "100"})
         self.assertEqual(result["donees"][0]["annual_exclusion"], Decimal("100.00"))
