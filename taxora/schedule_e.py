@@ -111,3 +111,15 @@ def schedule_e_total(*, part1, partnerships, estates_trusts, farm_4835_line32="0
     return {"line30": f(h_total), "line31": f(g_i_j_total), "line32": f(line32),
             "line35": f(d_f_total), "line36": f(c_e_total), "line37": f(line37),
             "line40": f(line40), "line41": f(line41)}
+
+
+def review_record(record):
+    """Validate and normalize a reviewed Schedule E record."""
+    required = {"part1", "partnerships", "estates_trusts", "farm_4835_line32"}
+    if not isinstance(record, dict) or set(record) != required:
+        _refused("record", "Schedule E review fields are incomplete or unsupported.",
+                 "Provide property, partnership, estate/trust, and farm totals.")
+    part1 = schedule_e_part1(record["part1"])
+    return {"part1": part1, "total": schedule_e_total(part1=part1,
+        partnerships=record["partnerships"], estates_trusts=record["estates_trusts"],
+        farm_4835_line32=record["farm_4835_line32"])}

@@ -1,11 +1,20 @@
 import unittest
-from taxora.schedule_e import schedule_e_part1, ScheduleEError
+from taxora.schedule_e import schedule_e_part1, review_record, ScheduleEError
 from taxora.diagnostics import DiagnosticError
 
 def prop(name,rents="0.00",exp=None,line22=None):
     return dict(name=name,rents=rents,expenses=exp or {},line22=line22)
 
 class ScheduleEPart1Tests(unittest.TestCase):
+    def test_review_record_returns_schedule_e_line41(self):
+        result = review_record({"part1": [prop("A", rents="12000.00", exp={"14": "2000.00"})],
+                                "partnerships": [], "estates_trusts": [], "farm_4835_line32": "0.00"})
+        self.assertEqual(result["total"]["line41"], "10000.00")
+
+    def test_review_record_requires_complete_sections(self):
+        with self.assertRaises(ScheduleEError):
+            review_record({"part1": []})
+
     def test_profitable_property_positive_income(self):
         r=schedule_e_part1([prop("A",rents="12000.00",exp={"14":"2000.00","16":"1000.00"})])
         self.assertEqual(r["properties"][0]["line21"],"9000.00")

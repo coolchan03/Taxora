@@ -255,6 +255,13 @@ def _calculation_record(year, form, data):
                 output["diagnostics"].append({"code": "SCHEDULE_C_REVIEW_PARTIAL", "severity": "error",
                                                "message": "Reviewed Schedule C profit or loss is recorded; Form 1040 business-income wiring, official printing, package assembly, and filing are not available.",
                                                "fields": []})
+            reviewed_schedule_e = data.get("reviews", {}).get("schedule_e")
+            if reviewed_schedule_e is not None:
+                from ..schedule_e import review_record
+                output["reviewed_schedule_e"] = review_record(reviewed_schedule_e)
+                output["diagnostics"].append({"code": "SCHEDULE_E_REVIEW_PARTIAL", "severity": "error",
+                                               "message": "Reviewed Schedule E results are recorded; Form 1040 rental/partnership-income wiring, official printing, package assembly, and filing are not available.",
+                                               "fields": []})
             return output
         if form == "1120-H" and year in (2024, 2025):
             result = calculate(year, form, data.get("inputs", {}),

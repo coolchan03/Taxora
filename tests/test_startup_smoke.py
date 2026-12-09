@@ -359,6 +359,13 @@ class DesktopEntryImportTests(unittest.TestCase):
             "form8829": False, "part3": None}}})
         self.assertEqual(reviewed_schedule_c["reviewed_schedule_c"]["line31"], "9300.00")
         self.assertIn("SCHEDULE_C_REVIEW_PARTIAL", {d["code"] for d in reviewed_schedule_c["diagnostics"]})
+        reviewed_schedule_e = _calculation_record(2025, "1040", {"inputs": {
+            spec.name: "0.00" for spec in individual_specs
+        }, "reviews": {"schedule_e": {"part1": [{"name": "Rental A", "rents": "12000.00",
+            "royalties": "0.00", "expenses": {"14": "2000.00"}, "line22": None}],
+            "partnerships": [], "estates_trusts": [], "farm_4835_line32": "0.00"}}})
+        self.assertEqual(reviewed_schedule_e["reviewed_schedule_e"]["total"]["line41"], "10000.00")
+        self.assertIn("SCHEDULE_E_REVIEW_PARTIAL", {d["code"] for d in reviewed_schedule_e["diagnostics"]})
         package_model = _draft_package_model({"lines": {"line8": "12.00"},
                                               "diagnostics": [{"code": "review"}]})
         self.assertEqual([page["kind"] for page in package_model["pages"]],
