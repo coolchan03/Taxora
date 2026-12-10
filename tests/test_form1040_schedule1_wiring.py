@@ -33,6 +33,17 @@ class Schedule1IncomeBridgeTests(unittest.TestCase):
         self.assertEqual(result["line8"],"-150.00")
         self.assertEqual(result["source_line_candidates"]["form461_line8p"],"150.00")
 
+    def test_real_reviewed_form461_calculation_routes_line8p(self):
+        from test_excess_business_loss import fixture as form461_fixture
+        from taxora.excess_business_loss import review_record
+        from taxora.individual_payroll import digest
+        questionnaire=form461_fixture()
+        reviewed=review_record({"questionnaire":questionnaire,"source_digest":digest(questionnaire)})
+        self.assertEqual(reviewed["outputs"]["schedule1_line8p_candidate"],"162000.00")
+        result=bind_schedule_c_e({"8":"-303000.00"},{"line31":"-600000.00"},
+            {"total":{"line41":"135000.00"}},form461_result=reviewed)
+        self.assertEqual(result["line8"],"-303000.00")
+
     def test_form461_must_reconcile_to_schedule_c_and_e(self):
         form461={"component_reconciled":True,"line_candidates":{"2":"-99.00","5":"-200.00"},
             "outputs":{"schedule1_line8p_candidate":"150.00"}}
