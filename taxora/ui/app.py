@@ -644,7 +644,9 @@ def _calculation_record(year, form, data):
                 schedule1_income_bridge=bind_schedule_c_e(line_inputs,
                     output.get("reviewed_schedule_c"),output.get("reviewed_schedule_e"),income_for_wiring,
                     output.get("reviewed_form4797") if form4797_schedule1_safe else None,
-                    output.get("reviewed_form8949"),output.get("reviewed_form461"))
+                    output.get("reviewed_form8949"),output.get("reviewed_form461"),
+                    output.get("reviewed_form172"),
+                    data.get("reviews",{}).get("form461"),data.get("reviews",{}).get("form172"))
             if ("reviewed_form8960" in output or "reviewed_form5329" in output
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
                     or "reviewed_social_security" in output or "reviewed_form8949" in output
@@ -659,11 +661,21 @@ def _calculation_record(year, form, data):
                     or schedule1_income_bridge is not None
                     or schedule_record):
                 from ..form1040_niit_wiring import bind_form1040_niit
+                income_for_return_wiring=income_for_wiring
+                if schedule1_income_bridge is not None and income_for_wiring is not None:
+                    from ..money import money
+                    income_for_return_wiring=dict(income_for_wiring)
+                    income_candidates=dict(income_for_wiring["1040_line_candidates"])
+                    delta=money(schedule1_income_bridge["line8"])-money(income_candidates["8"])
+                    income_candidates["8"]=schedule1_income_bridge["line8"]
+                    for key in ("9","11a","11b"):
+                        income_candidates[key]=f"{money(income_candidates[key])+delta:.2f}"
+                    income_for_return_wiring["1040_line_candidates"]=income_candidates
                 wiring=bind_form1040_niit(line_inputs, output.get("reviewed_form8960"), schedule_record,
                     output.get("reviewed_form5329"), output.get("reviewed_form6251"),
                     output.get("reviewed_form2441"), output.get("reviewed_social_security"),
                     output.get("reviewed_form8949"), deductions_for_wiring,
-                    income_for_wiring, output.get("reviewed_payroll"),
+                    income_for_return_wiring, output.get("reviewed_payroll"),
                     regular_for_wiring, output.get("reviewed_form8863"),
                     settlement_for_wiring, output.get("reviewed_schedule_b"),schedule1_income_bridge,
                     schedule_se_for_wiring,output.get("reviewed_schedule_c"))

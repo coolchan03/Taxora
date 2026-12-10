@@ -54,13 +54,47 @@ class DesktopEntryImportTests(unittest.TestCase):
 
     def test_form461_line8p_routes_through_reviewed_schedule_c_and_e(self):
         from test_excess_business_loss import fixture as form461_fixture
+        from test_individual_nol import fixture as nol_fixture, refresh as refresh_nol, vintage
+        from test_individual_retirement_income import income_fixture, ipins
         from taxora.individual_payroll import digest
         from taxora.ui.app import _calculation_record, _input_specs_for_context
         specs, _ = _input_specs_for_context("1040", 2025)
         inputs = {spec.name: "0.00" for spec in specs}
         questionnaire = form461_fixture()
+        questionnaire["client_id"] = "demo"
+        questionnaire["revision_id"] = "r1"
+        questionnaire["loss_workpaper"]["client_id"] = "demo"
+        questionnaire["loss_workpaper"]["revision_id"] = "r1"
+        questionnaire["loss_digest"] = digest(questionnaire["loss_workpaper"])
+        questionnaire["additional_items"] = [item for item in questionnaire["additional_items"]
+            if item["kind"] not in ("ordinary_form4797", "other_business_income", "other_business_deduction")]
+        questionnaire["line_controls"]["4"]["amount"] = "0"
+        questionnaire["line_controls"]["8"]["amount"] = "0"
+        form461_record = {"questionnaire": questionnaire, "source_digest": digest(questionnaire)}
+
+        nol = nol_fixture(100000, [vintage(2021, 100000)], 80000)
+        nol["client_id"] = "demo"
+        nol["revision_id"] = "r1"
+        nol["form461"] = questionnaire
+        nol["form461_digest"] = form461_record["source_digest"]
+        nol["capital"]["client_id"] = "demo"
+        nol["capital"]["source_revision_id"] = "r1"
+        nol["prior_vintages"]["client_id"] = "demo"
+        nol["current_vintages"]["client_id"] = "demo"
+        nol["current_vintages"]["source_revision_id"] = "r1"
+        nol["controls"]["schedule1_line8p"]["amount"] = "147000"
+        refresh_nol(nol)
+        form172_record = {"questionnaire": nol, "source_digest": digest(nol)}
+
+        income_records = income_fixture(vals={"7a": "40000"}, benefits="0", expected_ss="0")
+        income_record = {"current": income_records[0], "retirement_current": income_records[1],
+            "retirement_prior": income_records[2], "payroll_request": income_records[3],
+            "trusted": ipins(income_records)}
+        inputs["7a"] = "40000.00"
         result = _calculation_record(2025, "1040", {"inputs": inputs, "reviews": {
-            "form461": {"questionnaire": questionnaire, "source_digest": digest(questionnaire)},
+            "form461": form461_record,
+            "form172": form172_record,
+            "individual_income": income_record,
             "schedule_c": {"gross_receipts": "0.00", "returns": "0.00", "other_income": "0.00",
                 "cogs": "0.00", "expenses": {"8": "600000.00"}, "line27a": "0.00",
                 "other_expenses": [], "home_office": "0.00", "vehicle": None,
@@ -69,8 +103,9 @@ class DesktopEntryImportTests(unittest.TestCase):
                 "passive_loss_allowed": "0.00", "passive_income": "135000.00",
                 "nonpassive_loss": "0.00", "sec179": "0.00", "nonpassive_income": "0.00"}],
                 "estates_trusts": [], "farm_4835_line32": "0.00"}}})
-        self.assertEqual(result["lines"]["8"], "-303000.00")
-        self.assertEqual(result["reviewed_form461"]["outputs"]["schedule1_line8p_candidate"], "162000.00")
+        self.assertEqual(result.get("lines",{}).get("8"), "-398000.00", result)
+        self.assertEqual(result["reviewed_form461"]["outputs"]["schedule1_line8p_candidate"], "147000.00")
+        self.assertEqual(result["reviewed_form172"]["outputs"]["schedule1_line8a_candidate"], "-80000.00")
         self.assertIn("SCHEDULE1_INCOME_WIRED", {d["code"] for d in result["diagnostics"]})
         self.assertFalse(result["can_file"])
 
