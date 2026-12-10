@@ -13,7 +13,7 @@ Printed 2025 captions (references/federal/irs/2025/f1065--2025.pdf, page 1):
 22 total deductions = 9 through 21 (with 16c); 23 ordinary business income (loss) = 8 - 22.
 
 Scope and refusals (no guessing):
-- Line 10 guaranteed payments: refused when nonzero (not built).
+- Line 10 guaranteed payments: allowed; tie to K-1 box 4c via form1065_schedules.
 - Line 20 Form 7205 deduction: refused when nonzero (not built).
 - K-2/K-3 required (flag): refused (Schedules K-2/K-3 not built).
 - Negative 1a, 1b, 2, 9, 11-21, 16a, 16b are refused; lines 4-7 may be losses.
@@ -75,8 +75,7 @@ def compute(*, k2_k3_required=False, **amounts) -> dict:
         raise ValueError(f"Missing Form 1065 input: {REQUIRED_INPUTS[missing[0]]}.")
     v = {k: _req(k, amounts[k]) for k in REQUIRED_INPUTS}
 
-    if v["guaranteed_payments"] != ZERO:
-        raise ValueError("Guaranteed payments to partners (line 10) are not built; refusing.")
+    # Line 10 flows into line 22. Tie to partners' K-1 box 4c: form1065_schedules.tie_k1_guaranteed_to_line10.
     if v["energy_efficient_20"] != ZERO:
         raise ValueError("Line 20 energy efficient deduction (Form 7205) is not built; refusing.")
 
