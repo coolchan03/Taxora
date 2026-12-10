@@ -86,3 +86,12 @@ class BeneficiaryTests(unittest.TestCase):
             beneficiaries=[{"name": "A", "13": ["3000.00"], "14": ["400.00"], "16": ["0.00"]},
                            {"name": "B", "13": ["2000.00"], "14": ["314.29"], "16": ["0.00"]}])
         self.assertEqual(len(r), 2)
+
+
+class ScheduleGLink(unittest.TestCase):
+    def test_line8_amount_is_sum_of_part_iii_line25(self):
+        from taxora.form1041_schedule_j import schedule_g_line8_amount
+        r = schedule_j(line1="10000.00", line2="8000.00", line3="3000.00",
+                       years=[year("2018", regular_tax="1000.00"), year("2019", regular_tax="500.00")])
+        total = sum(y["9"] for y in r["years"])
+        self.assertEqual(schedule_g_line8_amount(r), total)

@@ -124,3 +124,14 @@ def allocate_to_beneficiaries(*, totals_line13, totals_line14, totals_line16, be
                 raise ValueError(f"Beneficiary shares of line {key} year {i + 1} do not sum to "
                                  f"the Schedule J total.")
     return result
+
+
+def schedule_g_line8_amount(schedule_j_result: dict) -> Decimal:
+    """Draft link: total Schedule J Part III line 25 tax (undistributed net income) per throwback year.
+
+    Target: Form 1041 Schedule G, Part I, line 8 ("Other taxes and amounts due"). The 2025 Schedule J
+    form says line 25 goes to "page 1, line 9" without naming the page; the instructions for
+    Schedule G line 8 do not list Schedule J by name. Mapping to line 8 is therefore UNVERIFIED
+    and is returned as a value for the caller to place, not written into Schedule G here.
+    """
+    return sum((y["9"] for y in schedule_j_result["years"]), Decimal("0.00"))
