@@ -1,5 +1,14 @@
 # Agent 1 queue — engine and calculation integrity
 
+## P0 — Type-check dependency graph edges
+
+- **Dependencies:** Rule parameter schema validation.
+- **Blockers:** None known; scoped to `taxora/engine.py` and engine tests.
+- **Acceptance criteria:** Package validation proves every arithmetic dependency is monetary and every tax selector is a declared choice input; malformed graphs raise a structured package diagnostic before any arithmetic. Valid existing 2024/2025 rules and the 2026 ordinary-tax route stay stable.
+- **Status:** Implemented in `taxora/engine.py`.
+- **Evidence:** Package validation checks choice schema shape and uniqueness, requires arithmetic operands to be monetary, and requires a `tax` selector to be a declared choice input before graph execution.
+- **Tests:** Agent-reported: 68 passed, 153 subtests; integration-owner focused suite: 59 passed, 136 subtests. Compile and diff checks passed.
+
 ## P0 — Refuse calculations backed by incomplete source evidence
 
 - **Dependencies:** None.

@@ -169,6 +169,18 @@ class GraphTests(unittest.TestCase):
             evaluate(package, complete_inputs(interest="1100"))
         self.assertIn("HTTPS", ctx.exception.diagnostic.message)
 
+    def test_dependency_graph_rejects_choice_inputs_in_monetary_arithmetic(self):
+        package = package_1120h(2024)
+        broken_rules = (
+            dataclasses.replace(package.rules[0], dependencies=("association_type", "interest")),
+            dataclasses.replace(package.rules[2], dependencies=("association_type", "line16")),
+            dataclasses.replace(package.rules[5], dependencies=("line19", "line16")),
+        )
+        for broken in broken_rules:
+            rules = tuple(broken if rule.id == broken.id else rule for rule in package.rules)
+            with self.subTest(rule=broken.id), self.assertRaises(RulePackageError):
+                evaluate(dataclasses.replace(package, rules=rules), complete_inputs())
+
     def test_invalid_package_has_structured_diagnostic(self):
         package = package_1120h(2024)
         rule = Rule("a", "a", "sum", ("not_a_field",), (), ("irs-1120h-2024-form",))

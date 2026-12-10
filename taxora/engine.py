@@ -65,6 +65,14 @@ def _ordered_rules(package):
     for item in package.inputs:
         if item.kind not in ("money", "choice") or (item.kind == "choice" and not item.choices):
             _invalid("Invalid input schema.", item.name)
+        if (not isinstance(item.name, str) or not item.name.strip()
+                or not isinstance(item.label, str) or not item.label.strip()):
+            _invalid("Input identifiers and labels must be nonempty text.")
+        if (not isinstance(item.choices, tuple)
+                or any(not isinstance(choice, str) or not choice for choice in item.choices)
+                or len(set(item.choices)) != len(item.choices)
+                or (item.kind == "money" and item.choices)):
+            _invalid("Input choices must be unique nonempty labels on choice inputs only.", item.name)
     available = set(inputs)
     remaining = dict(rules)
     ordered = []
@@ -79,6 +87,18 @@ def _ordered_rules(package):
             _invalid("Unsupported rule operation.", rule.id)
         if rule.operation in ("difference", "floor_difference", "tax") and len(rule.dependencies) != 2:
             _invalid("This operation requires two dependencies.", rule.id)
+        monetary_dependencies = rule.dependencies
+        if rule.operation == "tax":
+            monetary_dependencies = rule.dependencies[:1]
+            selector = inputs.get(rule.dependencies[1])
+            if selector is None or selector.kind != "choice":
+                _invalid("Tax selectors must reference a declared choice input.", rule.id)
+            if set(dict(rule.parameters)) != set(selector.choices):
+                _invalid("Tax rates must match every declared selector choice exactly.", rule.id)
+        for dependency in monetary_dependencies:
+            input_item = inputs.get(dependency)
+            if input_item is not None and input_item.kind != "money":
+                _invalid("Arithmetic dependencies must be monetary inputs or rule results.", rule.id)
         if rule.operation == "constant" and rule.dependencies:
             _invalid("Constants cannot have dependencies.", rule.id)
         if len(dict(rule.parameters)) != len(rule.parameters):
