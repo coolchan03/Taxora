@@ -14,7 +14,7 @@ Printed 2025 captions (references/federal/irs/2025/f1065--2025.pdf, page 1):
 
 Scope and refusals (no guessing):
 - Line 10 guaranteed payments: allowed; tie to K-1 box 4c via form1065_schedules.
-- Line 20 Form 7205 deduction: refused when nonzero (not built).
+- Line 20 Form 7205 deduction: recomputed from one or more reviewed building workpapers; independent line 20 amount must reconcile.
 - K-2/K-3 required (flag): refused (Schedules K-2/K-3 not built).
 - Negative 1a, 1b, 2, 9, 11-21, 16a, 16b are refused; lines 4-7 may be losses.
 - Line 1b cannot exceed 1a; line 16b cannot exceed 16a.
@@ -66,7 +66,7 @@ def _req(key, value):
         raise ValueError(f"Invalid amount for {REQUIRED_INPUTS[key]}: {exc}") from None
 
 
-def compute(*, k2_k3_required=False, **amounts) -> dict:
+def compute(*, k2_k3_required=False, form7205_buildings=None, **amounts) -> dict:
     """Return lines 1c through 23 as exact Decimal values keyed by printed line number."""
     if k2_k3_required:
         raise ValueError("Schedules K-2 and K-3 are not built; refusing Form 1065 chain.")
@@ -76,8 +76,25 @@ def compute(*, k2_k3_required=False, **amounts) -> dict:
     v = {k: _req(k, amounts[k]) for k in REQUIRED_INPUTS}
 
     # Line 10 flows into line 22. Tie to partners' K-1 box 4c: form1065_schedules.tie_k1_guaranteed_to_line10.
-    if v["energy_efficient_20"] != ZERO:
-        raise ValueError("Line 20 energy efficient deduction (Form 7205) is not built; refusing.")
+    if form7205_buildings is None:
+        if v["energy_efficient_20"] != ZERO:
+            raise ValueError("Line 20 requires Form 7205 building workpaper inputs; refusing.")
+        line20 = ZERO
+    else:
+        if type(form7205_buildings) is not list or not form7205_buildings:
+            raise ValueError("Form 1065 line 20 requires a nonempty list of Form 7205 building inputs.")
+        from taxora.form7205 import building_deduction
+        computed_buildings = []
+        for building in form7205_buildings:
+            if type(building) is not dict:
+                raise ValueError("Each Form 7205 building input must be an object.")
+            computed_buildings.append(building_deduction(**building)["line3"])
+        line20 = sum(computed_buildings, ZERO)
+        if v["energy_efficient_20"] != line20:
+            raise ValueError("Form 1065 line 20 independent amount does not match Form 7205 building deductions.")
+    if line20 < ZERO:
+        raise ValueError("Form 1065 line 20 energy efficient deduction cannot be negative.")
+    v["energy_efficient_20"] = line20
 
     for k in ("gross_receipts", "returns_allowances", "cost_of_goods_sold", "salaries", "repairs",
               "bad_debts", "rent", "taxes_licenses", "interest", "depreciation_16a",

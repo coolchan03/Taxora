@@ -79,7 +79,23 @@ class Form1065ChainTests(unittest.TestCase):
         r = compute(**dict(BASE, guaranteed_payments="0.00"))
         self.assertEqual(r["22"], Decimal("93000.00"))
 
-    def test_energy_efficient_deduction_refused_when_nonzero(self):
+    def test_form7205_building_amount_routes_to_line20_and_total_deductions(self):
+        building={"energy_savings_pct":"54","box_1d_checked":True,
+                  "building_sqft":"10000","eep_cost":"100000"}
+        r=compute(**dict(BASE, energy_efficient_20="58100.00"),form7205_buildings=[building])
+        self.assertEqual(r["20"],Decimal("58100.00"))
+        self.assertEqual(r["22"],Decimal("151100.00"))
+        self.assertEqual(r["23"],Decimal("149900.00"))
+
+    def test_multiple_form7205_buildings_sum_and_reconcile_to_line20(self):
+        common={"energy_savings_pct":"54","box_1d_checked":True,"building_sqft":"10000"}
+        buildings=[dict(common,eep_cost="100000"),dict(common,eep_cost="100000",owner_share_pct="50")]
+        r=compute(**dict(BASE, energy_efficient_20="87150.00"),form7205_buildings=buildings)
+        self.assertEqual(r["20"],Decimal("87150.00"))
+        with self.assertRaisesRegex(ValueError,"line 20"):
+            compute(**dict(BASE, energy_efficient_20="87149.99"),form7205_buildings=buildings)
+
+    def test_nonzero_form7205_control_requires_building_workpaper(self):
         with self.assertRaisesRegex(ValueError, "(?i)line 20"):
             compute(**dict(BASE, energy_efficient_20="250.00"))
 
