@@ -52,9 +52,17 @@ def tie_part1_line11(*, net_4a_through_9, line10a, line10b, line10c, line11) -> 
     )]
 
 
-def part1_net_4a_to_9(*, line4a, line5, line6a, line6b, line7, line8, line9) -> Decimal:
-    """Draft: net of Part I lines 4a-9 using the signs above. Blank input is refused."""
-    l4a = _amt("line 4a", line4a)
-    removed = _amt("line 5", line5) + _amt("line 6a", line6a) + _amt("line 6b", line6b)
-    added = _amt("line 7", line7) + _amt("line 8", line8) + _amt("line 9", line9)
-    return l4a - removed + added
+def part1_line11(*, line4a, line5a, line5b, line6a, line6b, line7a, line7b, line7c, line8, line9,
+                 line10a, line10b, line10c) -> Decimal:
+    """Schedule M-3 (Form 1120) Part I line 11 = lines 4 through 10 combined (Rev. 12-2019 form text).
+
+    Signs: line 5a and 6a are net income (removed, so subtracted); 5b and 6b are net losses entered
+    as positive amounts (removed, so added back); 7a-7c are included entities, added; 8-10c as entered.
+    Line 11 must equal Part II line 30 column (a). Blank input is refused.
+    """
+    return (_amt("line 4a", line4a)
+            - _amt("line 5a", line5a) + _amt("line 5b", line5b)
+            - _amt("line 6a", line6a) + _amt("line 6b", line6b)
+            + _amt("line 7a", line7a) + _amt("line 7b", line7b) + _amt("line 7c", line7c)
+            + _amt("line 8", line8) + _amt("line 9", line9)
+            + _amt("line 10a", line10a) + _amt("line 10b", line10b) + _amt("line 10c", line10c))
