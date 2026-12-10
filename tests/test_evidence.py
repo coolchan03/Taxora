@@ -34,7 +34,8 @@ class EvidenceTests(unittest.TestCase):
                 rate(invalid)
         # This is only an arithmetic fixture, not a statutory rule package.
         source = Source("fixture", "Synthetic arithmetic fixture",
-            "urn:taxora:test:fractional-rate", 2024, "No legal or filing coverage", "0" * 64)
+            "https://example.test/fractional-rate", 2024,
+            "Synthetic test only; no legal or filing coverage", "0" * 64)
         package = Package(2024, "TEST", "SYNTHETIC", "fixture.1",
             (Input("base", "Base"), Input("selector", "Selector", "choice", ("test",))),
             (Rule("tax", "Synthetic rate product", "tax", ("base", "selector"),
