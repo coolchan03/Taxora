@@ -101,3 +101,18 @@ def tie_schedule_l_1120s(assets: dict, liabilities: dict, equity: dict):
         "Correct the end-of-year balances so Schedule L line 15 equals line 27.",
     )
     return False, [diag]
+
+
+def tie_k1_ordinary_to_line22(total_k1_box1, line22) -> list:
+    """Sum of shareholders' K-1 box 1 ordinary business income must equal page 1 line 22
+    (ordinary business income (loss), as laid out in taxora/form1120s_chain.py)."""
+    total = _req("Form 1120-S", "sum of Schedule K-1 box 1", total_k1_box1)
+    line = _req("Form 1120-S", "page 1 line 22", line22)
+    if total == line:
+        return []
+    return [make(
+        "blocker", "Form 1120-S", "22 / K-1 box 1",
+        f"Form 1120-S page 1 line 22 ordinary business income {line} does not equal the total of "
+        f"shareholders' K-1 box 1 amounts {total}.",
+        "Correct the box 1 allocations on the K-1s or the page 1 computation so both match.",
+    )]

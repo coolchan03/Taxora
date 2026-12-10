@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from taxora.form1120s_schedules import (
     k_line18,
+    tie_k1_ordinary_to_line22,
     m1_reconcile,
     m1_tie_to_k18,
     m2_roll_forward,
@@ -99,3 +100,18 @@ class ScheduleL1120STests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class K1ToLine22TieTests(unittest.TestCase):
+    def test_matching_box1_total_has_no_diagnostics(self):
+        self.assertEqual(tie_k1_ordinary_to_line22("-500.00", "-500.00"), [])
+
+    def test_mismatch_names_line22_and_box1(self):
+        diags = tie_k1_ordinary_to_line22("1000.00", "990.00")
+        self.assertEqual(len(diags), 1)
+        self.assertEqual(diags[0].form, "Form 1120-S")
+        self.assertEqual(diags[0].line, "22 / K-1 box 1")
+
+    def test_blank_input_refused_not_zeroed(self):
+        with self.assertRaises(ValueError):
+            tie_k1_ordinary_to_line22(None, "0.00")
