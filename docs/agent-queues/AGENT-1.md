@@ -9,6 +9,16 @@
 - **Evidence:** Package validation checks choice schema shape and uniqueness, requires arithmetic operands to be monetary, and requires a `tax` selector to be a declared choice input before graph execution.
 - **Tests:** Agent-reported: 68 passed, 153 subtests; integration-owner focused suite: 59 passed, 136 subtests. Compile and diff checks passed.
 
+## P0 — Validate package schema before graph indexing
+
+- **Dependencies:** Rule operation and dependency validation.
+- **Blockers:** None known.
+- **Acceptance criteria:** Malformed package identity and input/rule/source records raise a structured `RulePackageError` before dictionary indexing, graph evaluation, or raw Python exceptions.
+- **Status:** Implemented in `taxora/engine.py`.
+- **Evidence:** Validates package type, year, jurisdiction/form/version identity, immutable source/input/rule collections, record types, and nonempty identifiers before constructing graph indexes. Added malformed identity regressions.
+- **Integration finding:** A tax rule with a monetary second dependency is explicitly rejected as an invalid selector; selector choices must exactly match declared rates.
+- **Tests:** Integration-owner focused suite: 65 passed, 140 subtests; compileall and diff checks passed.
+
 ## P0 — Refuse calculations backed by incomplete source evidence
 
 - **Dependencies:** None.

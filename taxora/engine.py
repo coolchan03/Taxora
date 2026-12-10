@@ -29,7 +29,7 @@ def _validate_source(source, tax_year):
     if not isinstance(source, Source):
         _invalid("Every source must use the versioned Source contract.")
     if not isinstance(source.id, str) or not source.id.strip():
-        _invalid("Every source requires a nonempty identifier.")
+        _invalid("Every source requires a nonempty identifier.", "sources")
     if not isinstance(source.title, str) or not source.title.strip():
         _invalid("Every source requires a title.", source.id)
     if type(source.tax_year) is not int or source.tax_year != tax_year:
@@ -50,9 +50,39 @@ def _validate_source(source, tax_year):
 
 
 def _ordered_rules(package):
-    validate_year(package.tax_year)
-    if not package.version or package.coverage not in ("partial", "validated"):
+    if not isinstance(package, Package):
+        _invalid("Calculation requires a versioned Package object.")
+    try:
+        validate_year(package.tax_year)
+    except ValueError:
+        _invalid("Package tax year must be an integer from 2010 onward.")
+    if (not isinstance(package.jurisdiction, str) or not package.jurisdiction.strip()
+            or not isinstance(package.form, str) or not package.form.strip()
+            or not isinstance(package.version, str) or not package.version.strip()
+            or package.coverage not in ("partial", "validated")):
         _invalid("Invalid year package identity or coverage.")
+    if any(not isinstance(collection, tuple)
+           for collection in (package.inputs, package.rules, package.sources)):
+        _invalid("Package inputs, rules, and sources must be immutable tuples.")
+    for item in package.inputs:
+        if not isinstance(item, Input):
+            _invalid("Every package input must use the versioned Input contract.")
+        if (not isinstance(item.name, str) or not item.name.strip()
+                or not isinstance(item.label, str) or not item.label.strip()):
+            _invalid("Input identifiers and labels must be nonempty text.", "inputs")
+    for rule in package.rules:
+        if not isinstance(rule, Rule):
+            _invalid("Every package rule must use the versioned Rule contract.")
+        if (not isinstance(rule.id, str) or not rule.id.strip()
+                or not isinstance(rule.label, str) or not rule.label.strip()
+                or not isinstance(rule.operation, str) or not rule.operation):
+            _invalid("Rule identifiers, labels, and operations must be nonempty text.", "rules")
+        if (not isinstance(rule.sources, tuple)
+                or any(not isinstance(source_id, str) or not source_id
+                       for source_id in rule.sources)):
+            _invalid("Rule source references must be an immutable tuple.", rule.id)
+    for source in package.sources:
+        _validate_source(source, package.tax_year)
     inputs = {x.name: x for x in package.inputs}
     rules = {x.id: x for x in package.rules}
     sources = {x.id: x for x in package.sources}
@@ -60,14 +90,12 @@ def _ordered_rules(package):
         _invalid("Duplicate input or rule identifiers.")
     if len(sources) != len(package.sources):
         _invalid("Duplicate source identifiers.")
-    for source in package.sources:
-        _validate_source(source, package.tax_year)
     for item in package.inputs:
         if item.kind not in ("money", "choice") or (item.kind == "choice" and not item.choices):
             _invalid("Invalid input schema.", item.name)
         if (not isinstance(item.name, str) or not item.name.strip()
                 or not isinstance(item.label, str) or not item.label.strip()):
-            _invalid("Input identifiers and labels must be nonempty text.")
+            _invalid("Input identifiers and labels must be nonempty text.", "inputs")
         if (not isinstance(item.choices, tuple)
                 or any(not isinstance(choice, str) or not choice for choice in item.choices)
                 or len(set(item.choices)) != len(item.choices)

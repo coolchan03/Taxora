@@ -181,6 +181,31 @@ class GraphTests(unittest.TestCase):
             with self.subTest(rule=broken.id), self.assertRaises(RulePackageError):
                 evaluate(dataclasses.replace(package, rules=rules), complete_inputs())
 
+    def test_tax_rule_rejects_monetary_selector_dependency(self):
+        package = package_1120h(2024)
+        tax_rule = package.rules[5]
+        rules = tuple(dataclasses.replace(tax_rule, dependencies=("line19", "line16"))
+                      if rule.id == tax_rule.id else rule for rule in package.rules)
+        with self.assertRaises(RulePackageError) as ctx:
+            evaluate(dataclasses.replace(package, rules=rules), complete_inputs())
+        self.assertIn("choice input", ctx.exception.diagnostic.message)
+
+    def test_malformed_package_identifiers_fail_with_structured_diagnostic(self):
+        package = package_1120h(2024)
+        malformed = (
+            dataclasses.replace(package, inputs=(
+                dataclasses.replace(package.inputs[0], name=[]), *package.inputs[1:])),
+            dataclasses.replace(package, rules=(
+                dataclasses.replace(package.rules[0], id=[]), *package.rules[1:])),
+            dataclasses.replace(package, sources=(
+                dataclasses.replace(package.sources[0], id=[]), *package.sources[1:])),
+            dataclasses.replace(package, form=[]),
+        )
+        for candidate in malformed:
+            with self.subTest(candidate=candidate):
+                with self.assertRaises(RulePackageError):
+                    evaluate(candidate, complete_inputs())
+
     def test_invalid_package_has_structured_diagnostic(self):
         package = package_1120h(2024)
         rule = Rule("a", "a", "sum", ("not_a_field",), (), ("irs-1120h-2024-form",))
