@@ -9,6 +9,15 @@ Line numbers and captions below are taken from the 2025 instructions text where 
 Not drafted: Part I lines 1-8 sign conventions, Parts II and III columns, and the 1065 variant.
 Those need the 2025 form PDF before any line is trusted.
 
+Part I net of lines 4a through 9 (draft, signs from the instructions text):
+  line 4a worldwide consolidated net income: taken as reported.
+  line 5 (nonincludible foreign entities) and lines 6a/6b (nonincludible U.S. entities): removed,
+    so subtracted ("Remove ... the financial net income").
+  line 7 (other includible entities): added.
+  line 8 (consolidation eliminations, minority interest, intercompany dividends): signed amount, added.
+  line 9 (period adjustment): signed amount, added.
+  The sign convention for line 8 is UNVERIFIED against the form layout.
+
 Only the identity the instructions state is checked here:
   line 11 = (net of lines 4a through 9 as reported) + (line 10a + line 10b + line 10c).
 Blank input is refused, never zeroed.
@@ -24,6 +33,8 @@ FORM = "Schedule M-3 (draft)"
 def _amt(label, value) -> Decimal:
     if value is None:
         raise ValueError(f"Missing Schedule M-3 input: {label}.")
+    if isinstance(value, Decimal):
+        value = str(value)
     return money(value)
 
 
@@ -39,3 +50,11 @@ def tie_part1_line11(*, net_4a_through_9, line10a, line10b, line10c, line11) -> 
         f"Part I line 11 {l11} does not equal lines 4a-9 net {net} plus lines 10a-10c {adj}.",
         "Correct the reconciling adjustments on lines 10a-10c or the line 4a-9 amounts.",
     )]
+
+
+def part1_net_4a_to_9(*, line4a, line5, line6a, line6b, line7, line8, line9) -> Decimal:
+    """Draft: net of Part I lines 4a-9 using the signs above. Blank input is refused."""
+    l4a = _amt("line 4a", line4a)
+    removed = _amt("line 5", line5) + _amt("line 6a", line6a) + _amt("line 6b", line6b)
+    added = _amt("line 7", line7) + _amt("line 8", line8) + _amt("line 9", line9)
+    return l4a - removed + added
