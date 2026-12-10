@@ -2,6 +2,7 @@
 from dataclasses import asdict
 from decimal import Decimal, localcontext
 from collections.abc import Mapping
+from urllib.parse import urlsplit
 from .money import money, amount, arithmetic_context, rate
 from .model import (Input, Rule, Source, Package, Diagnostic, CalculationResult,
                     validate_year, canonical_json, fingerprint)
@@ -22,6 +23,31 @@ class RulePackageError(ValueError):
 def _invalid(message, line="package"):
     raise RulePackageError(message, line)
 
+
+def _validate_source(source, tax_year):
+    if not isinstance(source, Source):
+        _invalid("Every source must use the versioned Source contract.")
+    if not isinstance(source.id, str) or not source.id.strip():
+        _invalid("Every source requires a nonempty identifier.")
+    if not isinstance(source.title, str) or not source.title.strip():
+        _invalid("Every source requires a title.", source.id)
+    if type(source.tax_year) is not int or source.tax_year != tax_year:
+        _invalid("Source year must match package year.", source.id)
+    if not isinstance(source.url, str):
+        _invalid("Every source requires an HTTPS citation.", source.id)
+    try:
+        parsed = urlsplit(source.url)
+    except ValueError:
+        _invalid("Every source requires a valid HTTPS citation.", source.id)
+    if parsed.scheme != "https" or not parsed.netloc:
+        _invalid("Every source requires an HTTPS citation.", source.id)
+    if not isinstance(source.locator, str) or not source.locator.strip():
+        _invalid("Every source requires a specific page, section, or table locator.", source.id)
+    if (not isinstance(source.sha256, str) or len(source.sha256) != 64
+            or any(char not in "0123456789abcdef" for char in source.sha256)):
+        _invalid("Every source requires a valid lowercase SHA-256 pin.", source.id)
+
+
 def _ordered_rules(package):
     validate_year(package.tax_year)
     if not package.version or package.coverage not in ("partial", "validated"):
@@ -33,6 +59,8 @@ def _ordered_rules(package):
         _invalid("Duplicate input or rule identifiers.")
     if len(sources) != len(package.sources):
         _invalid("Duplicate source identifiers.")
+    for source in package.sources:
+        _validate_source(source, package.tax_year)
     for item in package.inputs:
         if item.kind not in ("money", "choice") or (item.kind == "choice" and not item.choices):
             _invalid("Invalid input schema.", item.name)
@@ -46,8 +74,6 @@ def _ordered_rules(package):
             _invalid("Unknown rule dependency.", rule.id)
         if not rule.sources or any(x not in sources for x in rule.sources):
             _invalid("Every rule requires known authoritative sources.", rule.id)
-        if any(sources[x].tax_year != package.tax_year for x in rule.sources):
-            _invalid("Source year must match package year.", rule.id)
         if rule.operation not in ("sum", "difference", "floor_difference", "constant", "tax"):
             _invalid("Unsupported rule operation.", rule.id)
         if rule.operation in ("difference", "floor_difference", "tax") and len(rule.dependencies) != 2:
@@ -141,11 +167,6 @@ def evaluate(package, inputs, *, input_sources=None):
                 "operation": rule.operation, "dependencies": list(rule.dependencies),
                 "inputs": sorted(leaves), "sources": sorted(citations),
                 "input_sources": {x: refs.get(x, "manual:" + x) for x in sorted(leaves)}}
-    if any(not isinstance(source.sha256, str) or len(source.sha256) != 64
-           or any(char not in "0123456789abcdef" for char in source.sha256)
-           for source in package.sources):
-        result.diagnostics.append(Diagnostic("SOURCE_EVIDENCE_INCOMPLETE", "error",
-            "One or more authoritative sources lack a valid SHA-256 pin. Source evidence requires verification."))
     if package.coverage != "validated":
         result.diagnostics.append(Diagnostic("COVERAGE_PARTIAL", "error",
             "Arithmetic foundation only: return qualification, all schedules and complete filing coverage are not validated."))

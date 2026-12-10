@@ -107,6 +107,26 @@ class HomeownersTests(unittest.TestCase):
         self.assertGreaterEqual(sum(d.code == "INVALID_INPUT" for d in result.diagnostics), 2)
 
 class GraphTests(unittest.TestCase):
+    def test_unpinned_rule_source_refuses_to_produce_calculation_lines(self):
+        package = package_1120h(2024)
+        sources = tuple(dataclasses.replace(source, sha256="")
+                        if source.id == "irs-1120h-2024-form" else source
+                        for source in package.sources)
+        package = dataclasses.replace(package, sources=sources)
+        with self.assertRaises(RulePackageError) as ctx:
+            evaluate(package, complete_inputs(interest="1100"))
+        self.assertIn("SHA-256", ctx.exception.diagnostic.message)
+
+    def test_non_https_rule_source_refuses_to_produce_calculation_lines(self):
+        package = package_1120h(2024)
+        sources = tuple(dataclasses.replace(source, url="http://example.test/form.pdf")
+                        if source.id == "irs-1120h-2024-form" else source
+                        for source in package.sources)
+        package = dataclasses.replace(package, sources=sources)
+        with self.assertRaises(RulePackageError) as ctx:
+            evaluate(package, complete_inputs(interest="1100"))
+        self.assertIn("HTTPS", ctx.exception.diagnostic.message)
+
     def test_invalid_package_has_structured_diagnostic(self):
         package = package_1120h(2024)
         rule = Rule("a", "a", "sum", ("not_a_field",), (), ("irs-1120h-2024-form",))
