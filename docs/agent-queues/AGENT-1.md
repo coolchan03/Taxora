@@ -12,12 +12,14 @@
 
 - **Dependencies:** P0 source contract.
 - **Blockers:** None known.
-- **Acceptance criteria:** A reusable verifier recomputes the expected package and normalized-input digests and checks the result's trace/source catalog against the active package. It rejects stale or modified digests, absent trace citations, source metadata drift, and mismatched result identity. Valid 2025 and 2026 ordinary calculation results pass with reproducible evidence.
-- **Status:** Queued; audit indicates calculation results are mutable and no shared API verifies persisted result digests before reuse.
+- **Acceptance criteria:** A reusable verifier recomputes the expected package and normalized-input digests and checks the result's trace/source catalog against the active package. It rejects stale or modified digests, absent trace citations, source metadata drift, and mismatched result identity. Valid 2025 and 2026 ordinary calculation results pass with reproducible evidence. Local artifact pins report VERIFIED only when the retained artifact's byte count and SHA-256 match; missing/mismatched sources stay UNVERIFIED.
+- **Status:** Implemented. `taxora.result_evidence` compares the complete serialized result with a fresh calculation; `taxora.engine.verify_result` and `taxora.tax_rates_2026.verify_result` expose recalculation-based checks. The 2026 package digest now includes its source URLs and complete hash bundle. Ported `taxora.source_pins` provides safe local-file verification with verification-root confinement.
+- **External workspace review:** Inspected `D:\AI Projects\Taxora-Workspaces\codex-parallel-20261204` read-only. Ported its distinct local source-file hash verification concept, with path-escape and expected-byte-count checks. Did not port its `coverage.py` `status` field: the candidate did not update the strict registry row schema or checked-in coverage snapshot, and the proposed status duplicates the current supported/unsupported calculation field.
+- **Evidence:** `python -m pytest tests/test_engine.py tests/test_source_pins.py tests/test_source_registry.py tests/test_tax_rates_2026.py -q` — 52 passed, 126 subtests passed. `python -m compileall -q taxora tests` and `git diff --check` passed. New evidence refusal checks were observed failing before implementation and passing after.
 
 ## P2 — Define year-package validation contract
 
 - **Dependencies:** P0/P1 evidence contracts.
 - **Blockers:** Historical rule packages are not yet installed; do not imply tax-law coverage.
 - **Acceptance criteria:** A reusable registry/schema validates uniqueness, required identity, source-year alignment, graph completeness, and explicit supported/unsupported year-form paths. Tests reject duplicate, missing, or inconsistent entries. 2025/2026 entries are explicitly enumerated only where installed; years 2024 backward remain unsupported until validated packages are added sequentially.
-- **Status:** Queued.
+- **Status:** Next, unblocked task.

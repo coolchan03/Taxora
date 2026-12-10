@@ -7,6 +7,7 @@ from .money import money, amount, arithmetic_context, rate
 from .model import (Input, Rule, Source, Package, Diagnostic, CalculationResult,
                     validate_year, canonical_json, fingerprint)
 from .diagnostics import make
+from .result_evidence import verify_result_evidence
 
 
 class RulePackageError(ValueError):
@@ -173,3 +174,9 @@ def evaluate(package, inputs, *, input_sources=None):
     result.diagnostics.append(Diagnostic("FILING_UNAVAILABLE", "error",
         "Electronic filing is not implemented or authorized in this foundation."))
     return result
+
+
+def verify_result(package, inputs, result, *, input_sources=None):
+    """Verify a stored result by recalculating against the active package and request."""
+    expected = evaluate(package, inputs, input_sources=input_sources)
+    return verify_result_evidence(result, expected)

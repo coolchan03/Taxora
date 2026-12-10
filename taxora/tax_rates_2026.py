@@ -13,6 +13,7 @@ import json
 from collections.abc import Mapping
 
 from .model import CalculationResult, Diagnostic, fingerprint
+from .result_evidence import verify_result_evidence
 TAX_YEAR = 2026
 VERSION = "2026.US.1040.regular-income-tax.0.2.0"
 SOURCES = {
@@ -113,6 +114,7 @@ def calculate_result(inputs, *, input_sources=None):
     package_spec = {
         "tax_year": TAX_YEAR, "jurisdiction": "US", "form": "regular-income-tax",
         "version": VERSION, "worksheet": WORKSHEET,
+        "sources": SOURCES, "source_hashes": SOURCE_HASHES,
         "table_sha256": TABLE_SHA256,
     }
     package_digest = fingerprint(package_spec)
@@ -158,6 +160,7 @@ def calculate_result(inputs, *, input_sources=None):
             "tax_year": TAX_YEAR,
             "locator": "Tax Table through $100,000; line 16 Tax Computation Worksheet at $100,000 and above",
             "sha256": HTML_SHA256,
+                "source_hashes": dict(SOURCE_HASHES),
         }
     }
     result = CalculationResult(
@@ -187,6 +190,12 @@ def calculate_result(inputs, *, input_sources=None):
                    "Electronic filing is not implemented or authorized in this foundation."),
     ))
     return result
+
+
+def verify_result(inputs, result, *, input_sources=None):
+    """Verify a stored 2026 result against a fresh calculation and source pins."""
+    expected = calculate_result(inputs, input_sources=input_sources)
+    return verify_result_evidence(result, expected)
 
 
 def tax_from_dollars(taxable_income, filing_status):

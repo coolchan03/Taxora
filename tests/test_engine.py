@@ -1,7 +1,9 @@
 import dataclasses
+import copy
 import unittest
 from decimal import Decimal
-from taxora.engine import Input, Rule, Source, Package, RulePackageError, evaluate, money
+from taxora.engine import (Input, Rule, Source, Package, RulePackageError,
+                           evaluate, money, verify_result)
 from taxora.rules import calculate, package_1120h
 
 def complete_inputs(**changes):
@@ -23,9 +25,9 @@ class MoneyTests(unittest.TestCase):
 
 class HomeownersTests(unittest.TestCase):
     def test_2026_regular_tax_is_available_through_standard_engine_route(self):
-        result = calculate(2026, "regular-income-tax",
-                           {"taxable_income_cents": 2_530_000, "filing_status": "mfj"},
-                           input_sources={"taxable_income_cents": "1040-review/line15"})
+        inputs = {"taxable_income_cents": 2_530_000, "filing_status": "mfj"}
+        refs = {"taxable_income_cents": "1040-review/line15"}
+        result = calculate(2026, "regular-income-tax", inputs, input_sources=refs)
         self.assertEqual(result.lines["line16"], "2543.00")
         self.assertEqual(result.trace["line16"]["method"], "irs_tax_table")
         self.assertEqual(result.trace["line16"]["input_sources"]["taxable_income_cents"],
@@ -33,6 +35,46 @@ class HomeownersTests(unittest.TestCase):
         self.assertEqual(result.package_version, "2026.US.1040.regular-income-tax.0.2.0")
         self.assertFalse(result.can_file)
         self.assertIn("FILING_UNAVAILABLE", [item.code for item in result.diagnostics])
+
+    def test_2026_result_evidence_rejects_stale_digests_and_source_catalog(self):
+        from taxora.tax_rates_2026 import verify_result as verify_2026_result
+        inputs = {"taxable_income_cents": 2_530_000, "filing_status": "mfj"}
+        refs = {"taxable_income_cents": "1040-review/line15"}
+        result = calculate(2026, "regular-income-tax", inputs, input_sources=refs)
+        self.assertTrue(verify_2026_result(inputs, result, input_sources=refs))
+        self.assertIn("source_hashes", next(iter(result.source_catalog.values())))
+        with self.assertRaises(ValueError):
+            verify_2026_result(
+                inputs, result,
+                input_sources={"taxable_income_cents": "revised-1040-review/line15"})
+        for field, mutate in (
+            ("input_digest", lambda value: "0" * 64),
+            ("package_digest", lambda value: "f" * 64),
+        ):
+            altered = copy.deepcopy(result)
+            setattr(altered, field, mutate(getattr(altered, field)))
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify_2026_result(inputs, altered, input_sources=refs)
+        altered = copy.deepcopy(result)
+        next(iter(altered.source_catalog.values()))["sha256"] = "0" * 64
+        with self.assertRaises(ValueError):
+            verify_2026_result(inputs, altered, input_sources=refs)
+
+    def test_2025_result_evidence_rejects_stale_digests_and_source_catalog(self):
+        package = package_1120h(2025)
+        inputs = {item.name: "0.00" for item in package.inputs if item.kind == "money"}
+        inputs["association_type"] = "residential"
+        refs = {"interest": "bank-statement/page-1"}
+        result = evaluate(package, inputs, input_sources=refs)
+        self.assertTrue(verify_result(package, inputs, result, input_sources=refs))
+        altered = copy.deepcopy(result)
+        altered.input_digest = "0" * 64
+        with self.assertRaises(ValueError):
+            verify_result(package, inputs, altered, input_sources=refs)
+        altered = copy.deepcopy(result)
+        next(iter(altered.source_catalog.values()))["sha256"] = "0" * 64
+        with self.assertRaises(ValueError):
+            verify_result(package, inputs, altered, input_sources=refs)
 
     def test_2026_regular_tax_invalid_input_returns_standard_diagnostic(self):
         result = calculate(2026, "regular-income-tax",
