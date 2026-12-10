@@ -2,10 +2,10 @@
 
 ## Coding update (2026-12-09, 2026 federal tax table and bounded Louisiana slices)
 
-- Added the complete 2026 federal Tax Table through $100,000, verified its 2,062-row continuity and SHA-256 against IRS Publication 1040, and integrated exact band lookup with the existing $100,000+ computation worksheet through both `--tax-rates-2026` and the standard engine/`--calculate` route. The standard result includes line trace, source catalog, input/package digests, and non-filing blockers.
+- Added the complete 2026 federal Tax Table through $100,000, verified its 2,062-row continuity and SHA-256 against IRS Publication 1040, and integrated exact band lookup with the existing $100,000+ computation worksheet through both `--tax-rates-2026` and the standard engine/`--calculate` route. The standard result includes line trace, source catalog, input/package digests, and non-filing blockers; invalid values produce standard field diagnostics without a traceback.
 - Added bounded Louisiana 2026 individual tax on reviewed taxable income, C corporation income tax, franchise-repeal status, and S corporation treatment facts; exposed `--la-tax-2026`, partial coverage registry entries, and a state-registry status that does not claim a complete return.
 - Extended the readable 2025 Form 1040-NR draft summary through supported tax/settlement lines. It now refuses incomplete calculation chains and cannot be marked fileable because it is not an official government layout.
-- Verified IRS table examples and worksheet figures plus Louisiana rate/tax-change facts against official publications. Full suite after 2026 engine integration: 2,843 passed, 6 skipped, 1,595 subtests; compileall and diff-check passed.
+- Verified IRS table examples and worksheet figures plus Louisiana rate/tax-change facts against official publications. Full suite after 2026 engine integration and invalid-input diagnostics: 2,847 passed, 5 skipped, 1,595 subtests; compileall and diff-check passed.
 
 ## Coding update (2026-12-09, Mississippi Form 83-105 corporate settlement)
 

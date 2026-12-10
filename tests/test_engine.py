@@ -34,6 +34,22 @@ class HomeownersTests(unittest.TestCase):
         self.assertFalse(result.can_file)
         self.assertIn("FILING_UNAVAILABLE", [item.code for item in result.diagnostics])
 
+    def test_2026_regular_tax_invalid_input_returns_standard_diagnostic(self):
+        result = calculate(2026, "regular-income-tax",
+                           {"taxable_income_cents": -1, "filing_status": "single"})
+        self.assertFalse(result.can_file)
+        self.assertNotIn("line16", result.lines)
+        self.assertIn("INVALID_INPUT", [item.code for item in result.diagnostics])
+        self.assertEqual(result.diagnostics[0].fields, ("taxable_income_cents",))
+
+    def test_2026_regular_tax_invalid_filing_status_returns_status_diagnostic(self):
+        result = calculate(2026, "regular-income-tax",
+                           {"taxable_income_cents": 10000000, "filing_status": "invalid"})
+        self.assertFalse(result.can_file)
+        self.assertNotIn("line16", result.lines)
+        self.assertEqual(result.diagnostics[0].code, "INVALID_INPUT")
+        self.assertEqual(result.diagnostics[0].fields, ("filing_status",))
+
     def test_official_line_arithmetic_and_source_trace(self):
         result = calculate(2024, "1120-H", complete_inputs(interest="1000.10", other_deductions="90.25"))
         self.assertEqual(result.lines["line8"], "1000.10")

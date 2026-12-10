@@ -22,6 +22,20 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(result["trace"]["line16"]["method"], "irs_tax_table")
         self.assertFalse(result["can_file"])
 
+    def test_standard_calculate_returns_diagnostic_for_invalid_2026_tax_input(self):
+        payload = {"tax_year": 2026, "form": "regular-income-tax",
+                   "inputs": {"taxable_income_cents": -1, "filing_status": "single"}}
+        output = io.StringIO()
+        from unittest.mock import patch
+        with patch("pathlib.Path.open",
+                   return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--calculate", "synthetic-2026-invalid-tax.json"])
+        self.assertEqual(code, 2)
+        result = json.loads(output.getvalue())
+        self.assertIn("INVALID_INPUT", [item["code"] for item in result["diagnostics"]])
+        self.assertFalse(result["can_file"])
+
     def test_form8863_action_prints_reviewed_education_credit(self):
         from test_form8863 import fixture
         from taxora.form8863 import digest

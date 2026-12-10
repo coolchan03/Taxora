@@ -74,14 +74,14 @@ validate_table()
 def regular_tax_details(taxable_income, filing_status):
     """Return ordinary tax and method evidence from the exact IRS table/worksheet."""
     if type(taxable_income) is not int or taxable_income < 0:
-        raise WorkpaperError("Nonnegative exact-cent taxable income required.")
+        raise WorkpaperError("Nonnegative exact-cent taxable income required.", line="taxable income")
     if type(filing_status) is not str or filing_status not in WORKSHEET:
-        raise WorkpaperError("Unsupported 2026 individual filing status.")
+        raise WorkpaperError("Unsupported 2026 individual filing status.", line="filing status")
     if taxable_income < 10_000_000:
         index = bisect_right(TABLE_LOWER, taxable_income) - 1
         row = TABLE[index]
         if not row[0] * 100 <= taxable_income < row[1] * 100:
-            raise WorkpaperError("The 2026 IRS tax table lookup did not find a covering income band.")
+            raise WorkpaperError("The 2026 IRS tax table lookup did not find a covering income band.", line="taxable income")
         return {
             "tax_cents": row[TABLE_COLUMNS[filing_status]] * 100,
             "method": "irs_tax_table",
@@ -90,7 +90,7 @@ def regular_tax_details(taxable_income, filing_status):
         }
     dollars, cents = divmod(taxable_income, 100)
     if cents:
-        raise WorkpaperError("IRS worksheet bracket thresholds require whole-dollar taxable income.")
+        raise WorkpaperError("IRS worksheet bracket thresholds require whole-dollar taxable income.", line="taxable income")
     for upper, percent, subtraction in WORKSHEET[filing_status]:
         if upper is None or dollars <= upper:
             return {
@@ -100,7 +100,7 @@ def regular_tax_details(taxable_income, filing_status):
                 "rate_percent": percent,
                 "subtraction_cents": subtraction,
             }
-    raise WorkpaperError("No matching 2026 tax computation worksheet row.")
+    raise WorkpaperError("No matching 2026 tax computation worksheet row.", line="taxable income")
 
 
 def regular_tax(taxable_income, filing_status):
@@ -110,15 +110,40 @@ def regular_tax(taxable_income, filing_status):
 
 def calculate_result(inputs, *, input_sources=None):
     """Build a standard Taxora calculation result for the bounded 2026 tax slice."""
-    if not isinstance(inputs, Mapping) or set(inputs) != {"taxable_income_cents", "filing_status"}:
-        raise WorkpaperError("2026 regular-tax input must contain taxable_income_cents and filing_status only.")
-    if input_sources is not None and not isinstance(input_sources, Mapping):
-        raise WorkpaperError("2026 regular-tax source references must be an object.")
-    refs = dict(input_sources or {})
-    if any(type(key) is not str or type(value) is not str or not value.strip()
-           for key, value in refs.items()) or refs.keys() - inputs.keys():
-        raise WorkpaperError("2026 regular-tax source references must name supplied inputs and nonempty source IDs.")
-    evidence = regular_tax_details(inputs["taxable_income_cents"], inputs["filing_status"])
+    package_spec = {
+        "tax_year": TAX_YEAR, "jurisdiction": "US", "form": "regular-income-tax",
+        "version": VERSION, "worksheet": WORKSHEET,
+        "table_sha256": TABLE_SHA256,
+    }
+    package_digest = fingerprint(package_spec)
+    try:
+        if not isinstance(inputs, Mapping) or set(inputs) != {"taxable_income_cents", "filing_status"}:
+            raise WorkpaperError("2026 regular-tax input must contain taxable_income_cents and filing_status only.", line="inputs")
+        if input_sources is not None and not isinstance(input_sources, Mapping):
+            raise WorkpaperError("2026 regular-tax source references must be an object.", line="input sources")
+        refs = dict(input_sources or {})
+        if any(type(key) is not str or type(value) is not str or not value.strip()
+               for key, value in refs.items()) or refs.keys() - inputs.keys():
+            raise WorkpaperError("2026 regular-tax source references must name supplied inputs and nonempty source IDs.", line="input sources")
+        evidence = regular_tax_details(inputs["taxable_income_cents"], inputs["filing_status"])
+    except WorkpaperError as exc:
+        diagnostic = exc.diagnostic
+        if diagnostic.line == "filing status":
+            fields = ("filing_status",)
+        elif diagnostic.line == "input sources":
+            fields = ("input_sources",)
+        elif diagnostic.line == "taxable income":
+            fields = ("taxable_income_cents",)
+        else:
+            fields = ("taxable_income_cents", "filing_status")
+        return CalculationResult(
+            TAX_YEAR, "US", "regular-income-tax", VERSION, package_digest, None,
+            diagnostics=[Diagnostic("INVALID_INPUT", "error", diagnostic.text(), fields)],
+            source_catalog={"irs-2026-p1040": {
+                "id": "irs-2026-p1040", "title": "IRS Publication 1040 (2026)",
+                "url": SOURCE, "tax_year": TAX_YEAR, "sha256": HTML_SHA256,
+            }},
+        )
     normalized = {
         "taxable_income_cents": inputs["taxable_income_cents"],
         "filing_status": inputs["filing_status"],
@@ -135,13 +160,8 @@ def calculate_result(inputs, *, input_sources=None):
             "sha256": HTML_SHA256,
         }
     }
-    package_spec = {
-        "tax_year": TAX_YEAR, "jurisdiction": "US", "form": "regular-income-tax",
-        "version": VERSION, "worksheet": WORKSHEET,
-        "table_sha256": TABLE_SHA256,
-    }
     result = CalculationResult(
-        TAX_YEAR, "US", "regular-income-tax", VERSION, fingerprint(package_spec),
+        TAX_YEAR, "US", "regular-income-tax", VERSION, package_digest,
         fingerprint({"values": normalized, "source_references": refs}),
         lines={
             "line15": f"{inputs['taxable_income_cents'] // 100}.{inputs['taxable_income_cents'] % 100:02d}",
