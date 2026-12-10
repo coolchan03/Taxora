@@ -166,9 +166,24 @@ class ScheduleGTaxTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             schedule_g_tax(taxable_income="5000.00", capital_gain="100.00")
 
-    def test_qualified_dividends_refused_worksheet_needed(self):
-        with self.assertRaises(ValueError):
-            schedule_g_tax(taxable_income="5000.00", qualified_dividends_estate="10.00")
+    def test_qualified_dividends_worksheet_hand_checked(self):
+        # Hand-worked worksheet: TI 20000, QD 5000. Line 15 = 135, line 19 = 820,
+        # line 20 = tax(15000) = 3549.50, line 21 = 4504.50; line 22 = tax(20000) = 5386.50.
+        self.assertEqual(schedule_g_tax(taxable_income="20000.00",
+                                        qualified_dividends_estate="5000.00")["1a"],
+                         Decimal("4504.50"))
+
+    def test_qualified_dividends_all_in_zero_band(self):
+        # TI 3000, QD 2000: qualified dividends sit in the 0% band (line 8 = 2000); the
+        # ordinary 1000 (line 5) is taxed at 10% on the 2025 rate schedule = 100.00.
+        self.assertEqual(schedule_g_tax(taxable_income="3000.00",
+                                        qualified_dividends_estate="2000.00")["1a"],
+                         Decimal("100.00"))
+
+    def test_qualified_dividends_never_exceed_regular_tax(self):
+        qd = schedule_g_tax(taxable_income="20000.00", qualified_dividends_estate="5000.00")["1a"]
+        regular = schedule_g_tax(taxable_income="20000.00")["1a"]
+        self.assertLessEqual(qd, regular)
 
     def test_other_schedule_g_taxes_refused_when_nonzero(self):
         with self.assertRaises(ValueError):

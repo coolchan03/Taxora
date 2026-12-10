@@ -99,24 +99,67 @@ def schedule_b(**kw):
             "13": line13, "14": line14, "15": line15}
 
 
+def rate_tax(amount) -> Decimal:
+    """Tax on an amount from the printed 2025 Tax Rate Schedule (unrounded)."""
+    if amount <= 0:
+        return ZERO
+    for _over, not_over, base, rate, excess_over in RATE_SCHEDULE:
+        if not_over is None or amount <= not_over:
+            return base + rate * (amount - excess_over)
+    raise AssertionError("unreachable: rate schedule is open-ended")
+
+
+def qualified_dividends_worksheet(*, taxable_income, qualified_dividends,
+                                  investment_interest_4952="0.00") -> Decimal:
+    """Qualified Dividends Tax Worksheet--Schedule G, Part I, Line 1a (2025 i1041, 23 lines).
+
+    Only for estates/trusts that do not have to complete Schedule D (no line 4 capital gain).
+    Thresholds 3,250 (0% band) and 15,900 (15% band) are the printed 2025 worksheet amounts.
+    Returns the tax on all taxable income (worksheet line 23), before rounding.
+    """
+    l1 = _amt("taxable income (form line 23)", taxable_income)
+    l2 = _amt("qualified dividends (line 2b(2))", qualified_dividends)
+    l3 = _amt("investment interest (Form 4952 line 4g)", investment_interest_4952)
+    l4 = max(l2 - l3, ZERO)
+    l5 = max(l1 - l4, ZERO)
+    l6 = min(l1, Decimal("3250.00"))
+    l7 = min(l5, l6)
+    l8 = max(l6 - l7, ZERO)
+    l9 = min(l1, l4)
+    l10 = l4 - l8
+    l11 = min(l1, Decimal("15900.00"))
+    l12 = l5 + l8
+    l13 = max(l11 - l12, ZERO)
+    l14 = min(l10, l13)
+    l15 = l14 * Decimal("0.15")
+    l16 = l9
+    l17 = l8 + l14
+    l18 = max(l16 - l17, ZERO)
+    l19 = l18 * Decimal("0.20")
+    l20 = rate_tax(l5)
+    l21 = l15 + l19 + l20
+    l22 = rate_tax(l1)
+    return min(l21, l22)
+
+
 def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_estate="0.00",
-                   other_schedule_g_taxes="0.00"):
-    """Schedule G Part I line 1a and line 9 from the printed 2025 Tax Rate Schedule."""
+                   other_schedule_g_taxes="0.00", investment_interest_4952="0.00"):
+    """Schedule G Part I line 1a and line 9 from the printed 2025 Tax Rate Schedule.
+
+    With qualified dividends and no capital gain, the Qualified Dividends Tax Worksheet is used.
+    Capital gain (line 4) needs the Schedule D Tax Worksheet, which is not built: refused.
+    """
     ti = _amt("taxable income (line 23)", taxable_income)
     if _amt("capital gain (line 4)", capital_gain) != 0:
         raise ValueError("Capital gain present: Schedule D Tax Worksheet not implemented; refused.")
-    if _amt("qualified dividends (line 2b(2))", qualified_dividends_estate) != 0:
-        raise ValueError("Qualified dividends present: Qualified Dividends Tax Worksheet not "
-                         "implemented; refused.")
     if _amt("other Schedule G taxes", other_schedule_g_taxes) != 0:
         raise ValueError("Other Schedule G Part I taxes not implemented; refused.")
-    if ti <= 0:
-        tax = ZERO
+    qd = _amt("qualified dividends (line 2b(2))", qualified_dividends_estate)
+    if qd > 0 and ti > 0:
+        tax = qualified_dividends_worksheet(taxable_income=ti, qualified_dividends=qd,
+                                            investment_interest_4952=investment_interest_4952)
     else:
-        for over, not_over, base, rate, excess_over in RATE_SCHEDULE:
-            if not_over is None or ti <= not_over:
-                tax = base + rate * (ti - excess_over)
-                break
+        tax = rate_tax(ti)
     tax = tax.quantize(CENT, rounding=ROUND_HALF_UP)
     return {"1a": tax, "9": tax}
 
