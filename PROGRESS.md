@@ -3,7 +3,7 @@
 ## Coding update (2026-12-09, Form 461 to Form 1040 line 8)
 
 - The desktop Form 1040 bridge now includes the reviewed Form 461 Schedule 1 line 8p excess-business-loss adjustment in Form 1040 line 8. It requires Form 461 Part I line 2 and line 5 to match the separately reviewed Schedule C line 31 and Schedule E line 41; unreconciled results, mismatched schedules, and losses without Form 461 remain blocked.
-- Updated the desktop partial diagnostic and completion checklist. Focused Schedule 1 wiring, Form 461 and desktop checks: 58 passed, 36 subtests. The Schedule 1 bridge was also exercised with a real reviewed Form 461 result. Full regression: `python -m pytest tests -q` — 2,851 passed, 5 skipped, 1,595 subtests; `compileall` and `git diff --check` passed.
+- Updated the desktop partial diagnostic and completion checklist. Focused Schedule 1 wiring, Form 461 and desktop checks: 59 passed, 36 subtests. The bridge is covered using a real reviewed Form 461 result and through the complete desktop Form 1040 calculation. Full regression: `python -m pytest tests -q` — 2,852 passed, 5 skipped, 1,595 subtests; `compileall` and `git diff --check` passed.
 
 ## Coding update (2026-12-09, 2026 federal tax table and bounded Louisiana slices)
 

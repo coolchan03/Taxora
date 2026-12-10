@@ -52,6 +52,28 @@ class DesktopEntryImportTests(unittest.TestCase):
         self.assertIn("LA-IT-540", _APP_CALCULATION_FORMS)
         self.assertIn("MS-80-105", _APP_CALCULATION_FORMS)
 
+    def test_form461_line8p_routes_through_reviewed_schedule_c_and_e(self):
+        from test_excess_business_loss import fixture as form461_fixture
+        from taxora.individual_payroll import digest
+        from taxora.ui.app import _calculation_record, _input_specs_for_context
+        specs, _ = _input_specs_for_context("1040", 2025)
+        inputs = {spec.name: "0.00" for spec in specs}
+        questionnaire = form461_fixture()
+        result = _calculation_record(2025, "1040", {"inputs": inputs, "reviews": {
+            "form461": {"questionnaire": questionnaire, "source_digest": digest(questionnaire)},
+            "schedule_c": {"gross_receipts": "0.00", "returns": "0.00", "other_income": "0.00",
+                "cogs": "0.00", "expenses": {"8": "600000.00"}, "line27a": "0.00",
+                "other_expenses": [], "home_office": "0.00", "vehicle": None,
+                "form8829": False, "part3": None},
+            "schedule_e": {"part1": [], "partnerships": [{"name": "K1",
+                "passive_loss_allowed": "0.00", "passive_income": "135000.00",
+                "nonpassive_loss": "0.00", "sec179": "0.00", "nonpassive_income": "0.00"}],
+                "estates_trusts": [], "farm_4835_line32": "0.00"}}})
+        self.assertEqual(result["lines"]["8"], "-303000.00")
+        self.assertEqual(result["reviewed_form461"]["outputs"]["schedule1_line8p_candidate"], "162000.00")
+        self.assertIn("SCHEDULE1_INCOME_WIRED", {d["code"] for d in result["diagnostics"]})
+        self.assertFalse(result["can_file"])
+
     def test_mississippi_80105_desktop_bridge_is_source_backed_and_partial(self):
         from taxora.ui.app import _calculation_record, _input_specs_for_context
         specs, groups = _input_specs_for_context("MS-80-105", 2025)
