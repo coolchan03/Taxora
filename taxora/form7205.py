@@ -1,0 +1,92 @@
+"""Form 7205
+
+Sources (read-only, references/federal/irs/2025):
+  - f7205-2025.pdf: Form 7205 (Rev. December 2023), sha256 fe61e0c1e5797859d00e03306f22d988c1de9086fed75ffa56b3dc7ca8b33ae1.
+  - i7205-2025.pdf: Instructions for Form 7205 (Rev. December 2025), sha256 78ecddf3c82c17234d9e80cf0a8098fa5f68d1204de7749b2ef712d8b96694dd.
+    Its text says tax years 2025 use the December 2023 form revision.
+
+Scope: one building, owner only (designer allocation Part IV is refused). Computes the Part I column (f)
+potential amount from the 2025 worksheet, then Part II columns (a) through (k) and line 3.
+Refused: energy savings below 25%; designer claims; more than one building in one call.
+Defaults chosen (flagged): money is rounded to cents at column (i) and (k) only; amounts are not
+inflation-indexed beyond the 2025 figures printed in the instructions.
+"""
+from decimal import Decimal, ROUND_HALF_UP
+
+from taxora.money import money
+
+CENT = Decimal("0.01")
+ZERO = Decimal("0")
+MAX_FULL_2025 = Decimal("5.81")     # Maximum full amount allowed, tax years beginning 2025 (box 1(d) checked)
+MAX_PARTIAL_2025 = Decimal("1.16")  # Maximum partial amount allowed, 2025 (box 1(d) not checked)
+
+
+def _amt(label, value) -> Decimal:
+    if value is None:
+        raise ValueError(f"Missing Form 7205 input: {label}.")
+    if isinstance(value, Decimal):
+        value = str(value)
+    return money(value)
+
+
+def potential_per_sqft(*, energy_savings_pct, box_1d_checked) -> dict:
+    """Worksheet for Form 7205, Line 1, Column (f), 2025 tax years.
+
+    energy_savings_pct: a percentage such as 54 (54%); the worksheet rounds it to two decimals as a fraction.
+    Returns the worksheet lines 2b through 5 as Decimals.
+    """
+    pct = _amt("Part I line 1(c) energy savings percentage", energy_savings_pct) / 100
+    if pct < Decimal("0.25"):
+        raise ValueError("Energy savings below 25 percent: the deduction cannot be claimed for this building.")
+    l2a = pct.quantize(Decimal("0.01"))
+    l2b = l2a - Decimal("0.25")
+    l2c = l2b * 2
+    l2d = l2c + Decimal("0.58")
+    l3 = min(l2d, Decimal("1.16"))
+    if box_1d_checked:
+        l4a = l2b
+        l4b = l4a * 12
+        l4c = l4b + Decimal("2.90")
+        l4d = min(l4c, Decimal("5.81"))
+        l5 = l4d
+    else:
+        l4c = None
+        l4d = None
+        l5 = l3
+    return {"2b": l2b, "3": l3, "4c": l4c, "4d": l4d, "5": l5}
+
+
+def building_deduction(*, energy_savings_pct, box_1d_checked, building_sqft, prior_claimed_total="0",
+                       eep_cost, owner_share_pct="100", designer=False) -> dict:
+    """Part I and Part II for one building (owner). Returns line 3 and the intermediate columns."""
+    if designer:
+        raise ValueError("Designer allocation (Part IV) is not drafted; refused.")
+    sqft = _amt("Part I column 1(g) building square footage", building_sqft)
+    if sqft <= 0:
+        raise ValueError("Building square footage must be positive.")
+    prior = _amt("Part II column 2(a) prior claimed total", prior_claimed_total)
+    cost = _amt("Part II column 2(g) cost of EEP placed in service", eep_cost)
+    share = _amt("owner share percentage", owner_share_pct) / 100
+    ws = potential_per_sqft(energy_savings_pct=energy_savings_pct, box_1d_checked=box_1d_checked)
+    col1f = ws["5"]
+    col1h = col1f * sqft
+    # Part II
+    col2a = prior / sqft
+    max_amt = MAX_FULL_2025 if box_1d_checked else MAX_PARTIAL_2025
+    col2b = max_amt - col2a
+    col2c = col2b >= col1f
+    if col2c:
+        col2d = col1h
+        col2e = False
+        col2f = ZERO
+    else:
+        col2d = ZERO
+        col2e = col2b < col1f
+        col2f = col2b * sqft if col2e else ZERO
+    col2g = cost
+    col2h = max(col2d, col2f)
+    col2i = min(col2g, col2h) * share
+    col2i = col2i.quantize(CENT, rounding=ROUND_HALF_UP)
+    line3 = col2i
+    return {"1f": col1f, "1h": col1h, "2a": col2a, "2b": col2b, "2c": col2c, "2d": col2d,
+            "2e": col2e, "2f": col2f, "2g": col2g, "2h": col2h, "2i": col2i, "line3": line3}
