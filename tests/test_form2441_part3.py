@@ -81,6 +81,25 @@ class Form2441Part3Tests(unittest.TestCase):
             part3(benefits_12="0", qualified_16="0", earned_18="0", qualifying_persons=0,
                   column_d_total_30="0")
 
+    def test_mfs_unmarried_treatment_uses_line18(self):
+        # Instructions, Married Persons Filing Separately: all four facts affirmed, line 19 = line 18
+        r = part3(benefits_12="6000", qualified_16="5000", earned_18="800", qualifying_persons=1,
+                   column_d_total_30="5000", mfs=True, mfs_unmarried_affirmed=(True, True, True, True))
+        self.assertEqual((r["19"], r["20"]), ("800.00", "800.00"))
+
+    def test_mfs_refused_without_all_facts(self):
+        for facts in (None, (True, True, True), (True, True, True, False)):
+            with self.subTest(facts=facts):
+                with self.assertRaises(Form2441Part3Error):
+                    part3(benefits_12="6000", qualified_16="5000", earned_18="800", qualifying_persons=1,
+                          column_d_total_30="5000", mfs=True, mfs_unmarried_affirmed=facts)
+
+    def test_mfs_refuses_spouse_earned_income(self):
+        with self.assertRaises(Form2441Part3Error):
+            part3(benefits_12="6000", qualified_16="5000", earned_18="800", spouse_earned_19="300",
+                  qualifying_persons=1, column_d_total_30="5000", mfs=True,
+                  mfs_unmarried_affirmed=(True, True, True, True))
+
 
 if __name__ == "__main__":
     unittest.main()
