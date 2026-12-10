@@ -42,24 +42,29 @@ def tx():
     return out
 def ms():
     base="https://www.dor.ms.gov/forms-resources/form-search"
+    out=[]
+    for division in ("business_forms","individual_forms"):
+        out.extend(ms_division(base,division))
+    return out
+def ms_division(base,division):
     out=[];page=0;pages=1
     while page<pages:
-        url=base+"?"+urllib.parse.urlencode({"division":"business_forms","items_per_page":100,"page":page})
-        try:p,s=a.source(url,f"ms-business-{page}.html")
+        url=base+"?"+urllib.parse.urlencode({"division":division,"items_per_page":100,"page":page})
+        try:p,s=a.source(url,f"ms-{division}-{page}.html")
         except Exception as exc:
             a.append("state-discovery-errors",{"source_url":url,"error":str(exc),"status":"failed"});break
         for href,label in p.links:
             q=urllib.parse.parse_qs(urllib.parse.urlsplit(href).query)
             if q.get("page",[""])[0].isdigit():pages=max(pages,int(q["page"][0])+1)
         for cells,links in p.rows:
-            if len(cells)<3 or not re.match(r"^(83|84)-",cells[2]):continue
+            if len(cells)<3 or not re.match(r"^(8[0-4])-",cells[2]):continue
             if not re.fullmatch(r"20[0-9]{2}",cells[1]):continue
             year=int(cells[1])
             if not 2010<=year<=a.MAX_YEAR:continue
             for href,label in links:
                 absolute=urllib.parse.urljoin(url,href)
                 if urllib.parse.urlsplit(absolute).path.lower().endswith(".pdf"):
-                    out.append(item(absolute,label,url,"US-MS",year,tax_year=year,
+                    out.append(item(absolute,label,url,"US-MS",year,tax_year=year,division=division,
                         product_number=cells[2],catalog_cells=cells,year_basis="Mississippi official catalog Year column"))
         page+=1
     return out
@@ -131,10 +136,12 @@ def phila():
     return [item(url,label,page,"US-PA-PHILADELPHIA",year,tax_year=year,
         year_basis="official annual PDF title; selected local examples only",
         discovery_basis="primary-source web search confirmed exact official PDF") for url,label,year in seeds]
-def run():
+JURISDICTIONS={"tx":tx,"ms":ms,"la":la,"nyc":nyc,"phila":phila}
+def run(only=None):
     items=[]
+    chosen=[JURISDICTIONS[k] for k in (only or JURISDICTIONS)]
     with futures.ThreadPoolExecutor(max_workers=3) as pool:
-        for f in futures.as_completed({pool.submit(fn):fn.__name__ for fn in (tx,ms,la,nyc,phila)}):
+        for f in futures.as_completed({pool.submit(fn):fn.__name__ for fn in chosen}):
             try:rows=f.result();items.extend(rows);print("State/local discovery",len(rows),flush=True)
             except Exception as exc:print("Discovery error",type(exc).__name__,str(exc),flush=True)
     unique={}
@@ -149,7 +156,9 @@ def run():
             row["year_basis"]="same published URL linked from multiple years; do not assume historical content"
     a.acquire("state-local",list(unique.values()),6)
 if __name__=="__main__":
-    parser=argparse.ArgumentParser();parser.add_argument("--root");args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument("--root")
+    parser.add_argument("--only",nargs="+",choices=sorted(JURISDICTIONS),help="limit to these jurisdictions")
+    args=parser.parse_args()
     if args.root:a.ROOT=Path(args.root)
     if a.ROOT.drive.upper()!="P:":raise SystemExit("Output must remain on P:")
-    run()
+    run(args.only)
