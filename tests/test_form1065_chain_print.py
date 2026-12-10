@@ -1,0 +1,49 @@
+"""Form 1065 chain-to-print bridge tests."""
+import unittest
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+from tests.test_form1065_chain import BASE
+from taxora.form1065_chain_print import build_page1_print, build_k1_print
+from taxora.form1065_print import render_text
+from taxora.__main__ import main
+
+
+class Form1065ChainPrintTests(unittest.TestCase):
+    def test_page1_bridge_uses_calculated_lines_and_2025_captions(self):
+        model=build_page1_print(BASE)
+        self.assertTrue(model.complete)
+        text=render_text(model)
+        self.assertIn("Form 1065 page 1",text)
+        self.assertIn("1a  Gross receipts or sales",text)
+        self.assertIn("23  Ordinary business income (loss)",text)
+        self.assertIn("208000.00",text)
+
+    def test_k1_bridge_is_explicitly_incomplete_for_unbuilt_codes(self):
+        model=build_k1_print({"1":"100.00","4a":"10.00","4b":"5.00","4c":"15.00"})
+        self.assertFalse(model.complete)
+        text=render_text(model)
+        self.assertIn("Schedule K-1 (Form 1065)",text)
+        self.assertIn("MISSING",text)
+
+    def test_k1_bridge_refuses_coded_items_without_code_implementation(self):
+        with self.assertRaisesRegex(ValueError,"not built"):
+            build_k1_print({"13":"100.00"})
+
+    def test_page1_print_bridge_is_available_through_cli(self):
+        data={"mode":"page1","inputs":BASE}
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"form1065-print.json"
+            path.write_text(json.dumps(data),encoding="utf-8")
+            stdout,stderr=io.StringIO(),io.StringIO()
+            with contextlib.redirect_stdout(stdout),contextlib.redirect_stderr(stderr):
+                code=main(["--form1065-print",str(path)])
+        self.assertEqual(code,0,stderr.getvalue())
+        self.assertFalse(stderr.getvalue())
+        self.assertIn("208000.00",stdout.getvalue())
+
+
+if __name__=="__main__":
+    unittest.main()

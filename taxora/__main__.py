@@ -48,6 +48,12 @@ def main(argv=None):
         help="Calculate reviewed fixed-rights 2025 partnership K-1 allocations.")
     actions.add_argument("--partnership-basis", type=Path, metavar="REVIEWED_JSON",
         help="Calculate reviewed partner outside basis from linked K-1 allocations.")
+    actions.add_argument("--form1065", type=Path, metavar="INPUT_JSON",
+        help="Calculate the 2025 Form 1065 page-1 ordinary income and deduction chain.")
+    actions.add_argument("--form1065-schedules", type=Path, metavar="INPUT_JSON",
+        help="Validate reviewed 2025 Form 1065 Schedule K-2/K-3 foreign items (mode k2k3).")
+    actions.add_argument("--form1065-print", type=Path, metavar="INPUT_JSON",
+        help="Build a strict text preview for a 2025 Form 1065 page 1 or Schedule K-1.")
     actions.add_argument("--loss-limitations", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 ordinary loss limitations.")
     actions.add_argument("--excess-business-loss", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 Form 461 after earlier loss limitations.")
     actions.add_argument("--individual-nol", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 individual Form 172 and NOL continuity.")
@@ -158,6 +164,44 @@ def main(argv=None):
             fn, path = (allocate, args.partnership_allocation) if args.partnership_allocation is not None else (basis, args.partnership_basis)
             print(json.dumps(fn(_json_file(path), args.review_digest), indent=2, allow_nan=False))
             return 0  # review calculation only
+        if args.form1065 is not None:
+            from .form1065_chain import compute as form1065
+            data = _json_file(args.form1065)
+            if type(data) is not dict:
+                raise ValueError("Form 1065 input must be a JSON object.")
+            result = form1065(**data)
+            print(json.dumps({key: str(value) for key, value in result.items()}, indent=2,
+                             allow_nan=False))
+            return 0  # calculation only; not a filing authorization
+        if args.form1065_schedules is not None:
+            from .k2k3 import caption, validate_items
+            data = _json_file(args.form1065_schedules)
+            if type(data) is not dict or set(data) != {"mode", "items"}:
+                raise ValueError("Use a Form 1065 schedules object with mode and items only.")
+            if data["mode"] != "k2k3":
+                raise ValueError("Unsupported Form 1065 schedules mode; supported mode is k2k3.")
+            if type(data["items"]) is not list:
+                raise ValueError("Form 1065 K-2/K-3 items must be a list.")
+            items = validate_items(data["items"])
+            for item in items:
+                item["caption"] = caption(item["form"], item["part"], item["line"])
+            print(json.dumps({"schema":"taxora/form1065-k2k3-validation/1","items":items},
+                             indent=2,allow_nan=False))
+            return 0  # validation only; no foreign tax credit is computed
+        if args.form1065_print is not None:
+            from .form1065_chain_print import build_k1_print, build_page1_print
+            from .form1065_print import render_text
+            data = _json_file(args.form1065_print)
+            if type(data) is not dict or data.get("mode") not in ("page1", "k1"):
+                raise ValueError("Form 1065 print mode must be page1 or k1.")
+            mode = data["mode"]
+            payload_key = "inputs" if mode == "page1" else "amounts"
+            if set(data) - {"mode", payload_key, "attachments"} or payload_key not in data:
+                raise ValueError("Form 1065 print input has missing or unknown fields.")
+            model = (build_page1_print(data[payload_key], data.get("attachments"))
+                     if mode == "page1" else build_k1_print(data[payload_key], data.get("attachments")))
+            print(render_text(model), end="")
+            return 0  # text preview only; not a fileable government copy
         if args.shareholder_basis is not None:
             from .shareholder_basis import calculate as shareholder_basis
             if not args.review_digest:
