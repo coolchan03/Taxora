@@ -10,9 +10,12 @@ from taxora.form1065_schedules import (
     K1_BOX_CAPTIONS,
     K1_BUILT_BOXES,
     build_k1_print,
+    k1_total_guaranteed_payments,
     m1_1065,
     m2_1065,
     tie_k1_capital_to_m2,
+    tie_k1_guaranteed_to_line10,
+    tie_k1_ordinary_to_line23,
     tie_m1_to_analysis,
     tie_m2_line3_to_m1,
     tie_schedule_l_1065,
@@ -89,6 +92,36 @@ class ScheduleM2_1065Tests(unittest.TestCase):
         self.assertEqual(len(diags), 1)
         self.assertEqual(diags[0].form, "Schedule M-2")
         self.assertEqual(diags[0].line, "9 / K-1 item L")
+
+
+class K1ToPage1TieTests(unittest.TestCase):
+    def test_box_4c_is_4a_plus_4b(self):
+        self.assertEqual(k1_total_guaranteed_payments("1200.00", "300.00"), Decimal("1500.00"))
+
+    def test_box_4c_refuses_blank_not_zeroed(self):
+        with self.assertRaises(ValueError):
+            k1_total_guaranteed_payments("1200.00", None)
+
+    def test_guaranteed_payments_tie_to_line10(self):
+        self.assertEqual(tie_k1_guaranteed_to_line10("1500.00", "1500.00"), [])
+        diags = tie_k1_guaranteed_to_line10("1500.00", "1400.00")
+        self.assertEqual(len(diags), 1)
+        self.assertEqual(diags[0].form, "Form 1065")
+        self.assertEqual(diags[0].line, "10 / K-1 box 4c")
+
+    def test_guaranteed_payments_negative_refused(self):
+        with self.assertRaises(ValueError):
+            tie_k1_guaranteed_to_line10("-1.00", "0.00")
+
+    def test_ordinary_income_ties_to_line23(self):
+        self.assertEqual(tie_k1_ordinary_to_line23("-250.00", "-250.00"), [])
+        diags = tie_k1_ordinary_to_line23("1000.00", "990.00")
+        self.assertEqual(len(diags), 1)
+        self.assertEqual(diags[0].line, "23 / K-1 box 1")
+
+    def test_ordinary_income_blank_refused_not_zeroed(self):
+        with self.assertRaises(ValueError):
+            tie_k1_ordinary_to_line23(None, "0.00")
 
 
 class ScheduleK1PrintTests(unittest.TestCase):

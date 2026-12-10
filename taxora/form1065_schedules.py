@@ -142,6 +142,41 @@ def tie_k1_capital_to_m2(line9: Decimal, total_k1_ending_capital) -> list:
     )]
 
 
+# ---------- Schedule K-1 to page 1 ties ----------
+
+def k1_total_guaranteed_payments(box_4a, box_4b) -> Decimal:
+    """Schedule K-1 box 4c = box 4a + box 4b (printed caption: Total guaranteed payments)."""
+    return _non_negative("Schedule K-1 box 4a", box_4a) + _non_negative("Schedule K-1 box 4b", box_4b)
+
+
+def tie_k1_guaranteed_to_line10(total_k1_4c, line10) -> list:
+    """Sum of partners' K-1 box 4c must equal Form 1065 page 1 line 10 (guaranteed payments)."""
+    total = _non_negative("sum of Schedule K-1 box 4c", total_k1_4c)
+    line = _non_negative("Form 1065 line 10", line10)
+    if total == line:
+        return []
+    return [make(
+        "blocker", "Form 1065", "10 / K-1 box 4c",
+        f"Form 1065 line 10 guaranteed payments {line} does not equal the total of partners' "
+        f"K-1 box 4c guaranteed payments {total}.",
+        "Correct the guaranteed payment amounts on the K-1s or on page 1 line 10 so both match.",
+    )]
+
+
+def tie_k1_ordinary_to_line23(total_k1_box1, line23) -> list:
+    """Sum of partners' K-1 box 1 ordinary business income must equal Form 1065 line 23."""
+    total = _req("sum of Schedule K-1 box 1", total_k1_box1)
+    line = _req("Form 1065 line 23", line23)
+    if total == line:
+        return []
+    return [make(
+        "blocker", "Form 1065", "23 / K-1 box 1",
+        f"Form 1065 line 23 ordinary business income {line} does not equal the total of partners' "
+        f"K-1 box 1 amounts {total}.",
+        "Correct the box 1 allocations on the K-1s or the page 1 computation so both match.",
+    )]
+
+
 # ---------- Schedule K-1 print model ----------
 
 # Printed 2025 Schedule K-1 (Form 1065), Part III captions, in form order.
