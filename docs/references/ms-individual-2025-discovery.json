@@ -1,0 +1,161 @@
+{
+  "jurisdiction": "US-MS",
+  "output_root": "D:/AI Projects/Taxora/references",
+  "discovered_individual_2025": 22,
+  "items": [
+    {
+      "product_number": "80-100",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+      "label": "Individual Income Tax Instructions"
+    },
+    {
+      "product_number": "80-105",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80105258%201.pdf",
+      "label": "Resident Return"
+    },
+    {
+      "product_number": "80-106",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80106258%201.pdf",
+      "label": "Individual/Fiduciary Income Tax Voucher"
+    },
+    {
+      "product_number": "80-107",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80107258%201.pdf",
+      "label": "Income/Withholding Tax Schedule"
+    },
+    {
+      "product_number": "80-108",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80108258%201.pdf",
+      "label": "Itemized Deductions Schedule"
+    },
+    {
+      "product_number": "80-115",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80115258%201.pdf",
+      "label": "Declaration for E-File"
+    },
+    {
+      "product_number": "80-155",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80155258%201.pdf",
+      "label": "Net Operating Loss Schedule"
+    },
+    {
+      "product_number": "80-160",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80160258%201.pdf",
+      "label": "Credit for Tax Paid Another State"
+    },
+    {
+      "product_number": "80-161",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80161258%201.pdf",
+      "label": "Tax Credit For Income Tax Paid By Electing PTE"
+    },
+    {
+      "product_number": "80-205",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80205258%201.pdf",
+      "label": "Non-Resident and Part-Year Resident Return"
+    },
+    {
+      "product_number": "80-315",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80315258%201.pdf",
+      "label": "Re-forestation Tax Credit"
+    },
+    {
+      "product_number": "80-315i",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80315251i.pdf",
+      "label": "Re-forestation Tax Credit Instructions"
+    },
+    {
+      "product_number": "80-320",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80320258%201.pdf",
+      "label": "Interest and Penalty Worksheet"
+    },
+    {
+      "product_number": "80-340",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80340258%201.pdf",
+      "label": "Reservation Indian Exclusion"
+    },
+    {
+      "product_number": "80-401",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80401258%201.pdf",
+      "label": "Tax Credit Summary Schedule"
+    },
+    {
+      "product_number": "80-491",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80491258%201.pdf",
+      "label": "Additional Dependents"
+    },
+    {
+      "product_number": "80-700",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/Tax%20Transcript%20Request%20032116%20-%20Fillable.pdf",
+      "label": "Request for Tax Transcript"
+    },
+    {
+      "product_number": "81-100",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/81100251%201.pdf",
+      "label": "Fiduciary Return Instructions"
+    },
+    {
+      "product_number": "81-110",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/81110258%201.pdf",
+      "label": "Fiduciary Return"
+    },
+    {
+      "product_number": "81-115",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/81115258%201.pdf",
+      "label": "Fiduciary Declaration for E-File"
+    },
+    {
+      "product_number": "81-131",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/81131258%201.pdf",
+      "label": "Fiduciary Beneficiaries Shares of Income"
+    },
+    {
+      "product_number": "81-132",
+      "division": "individual_forms",
+      "tax_year": 2025,
+      "source_url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/81132258%201.pdf",
+      "label": "Fiduciary Schedule K-1"
+    }
+  ]
+}

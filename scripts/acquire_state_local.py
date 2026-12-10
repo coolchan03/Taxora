@@ -158,7 +158,11 @@ def run(only=None):
 if __name__=="__main__":
     parser=argparse.ArgumentParser();parser.add_argument("--root")
     parser.add_argument("--only",nargs="+",choices=sorted(JURISDICTIONS),help="limit to these jurisdictions")
+    parser.add_argument("--allow-d-drive",action="store_true",
+        help="explicit opt-in: permit an output root on D: (user-directed; default remains P: only)")
     args=parser.parse_args()
     if args.root:a.ROOT=Path(args.root)
-    if a.ROOT.drive.upper()!="P:":raise SystemExit("Output must remain on P:")
+    allowed={"P:"} | ({"D:"} if args.allow_d_drive else set())
+    if a.ROOT.drive.upper() not in allowed:raise SystemExit("Output must remain on P: (or D: with --allow-d-drive)")
+    print("Output root:",a.ROOT,flush=True)
     run(args.only)
