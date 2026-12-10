@@ -41,7 +41,14 @@ class PackageAssemblyTests(unittest.TestCase):
                                  {"id": "return", "kind": "return"},
                                  {"id": "diag", "kind": "diagnostic"}],
                                  "attachments": []}, fileable=True)
-        self.assertEqual(ctx.exception.diagnostic.line, "diagnostics")
+        self.assertEqual(ctx.exception.diagnostic.line, "filing state")
+
+    def test_generic_assembler_never_claims_fileability_or_completeness(self):
+        with self.assertRaises(DiagnosticError) as ctx:
+            assemble_package(form="Form 1040", tax_year=2025,
+                             model={"pages": [{"id": "return", "kind": "return"}],
+                                    "attachments": []}, fileable=True)
+        self.assertEqual(ctx.exception.diagnostic.line, "filing state")
 
     def test_missing_primary_return_and_bad_copy_data_are_blocked(self):
         for candidate in (model("schedule"), {"pages": [{"id": "return", "kind": "return"}],
@@ -61,27 +68,15 @@ class PackageAssemblyTests(unittest.TestCase):
             {"id": "a", "audience": ["government"], "sequence": 10},
             {"id": "b", "audience": ["government"], "sequence": 20},
         ]}
-        result = assemble_package(form="Form 1040", tax_year=2025,
-                                  model=base, fileable=True)
-        self.assertEqual(result["copies"]["government"]["attachments"], ["a", "b"])
-
-        for bad in (None, -1):
-            candidate = {"pages": base["pages"], "attachments": [
-                {"id": "a", "audience": ["government"], "sequence": bad}]}
-            with self.assertRaises(DiagnosticError):
-                assemble_package(form="Form 1040", tax_year=2025,
-                                 model=candidate, fileable=True)
-        duplicate = {"pages": base["pages"], "attachments": [
-            {"id": "a", "audience": ["government"], "sequence": 10},
-            {"id": "b", "audience": ["government"], "sequence": 10}]}
         with self.assertRaises(DiagnosticError):
             assemble_package(form="Form 1040", tax_year=2025,
-                             model=duplicate, fileable=True)
+                             model=base, fileable=True)
 
     def test_named_1040_government_attachment_must_match_reviewed_catalog_order(self):
         valid = {"pages": [{"id": "return", "kind": "return"}], "attachments": [
             {"id": "schedule-1", "name": "Schedule 1", "audience": ["government"], "sequence": 1}]}
-        assemble_package(form="Form 1040", tax_year=2025, model=valid, fileable=True)
+        with self.assertRaises(DiagnosticError):
+            assemble_package(form="Form 1040", tax_year=2025, model=valid, fileable=True)
         invalid = {"pages": valid["pages"], "attachments": [
             {"id": "schedule-1", "name": "Schedule 1", "audience": ["government"], "sequence": 2}]}
         with self.assertRaises(DiagnosticError):
