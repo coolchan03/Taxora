@@ -108,6 +108,18 @@ ATTACHMENT_TITLES = {
     "Form 8995-A": ("55A", "Qualified Business Income Deduction"),
     "Form 1116": ("19", "Foreign Tax Credit"),
     "Form 8863": ("50", "Education Credits (American Opportunity and Lifetime Learning Credits)"),
+    "Schedule F": ("14", "Profit or Loss From Farming"),
+    "Schedule H": ("44", "Household Employment Taxes"),
+    "Schedule J": ("20", "Income Averaging for Individuals With Income From Farming or Fishing"),
+    "Schedule R": ("16", "Credit for the Elderly or the Disabled"),
+    "Form 2441": ("21", "Child and Dependent Care Expenses"),
+    "Form 4797": ("27", "Sales of Business Property"),
+    "Form 8829": ("176", "Expenses for Business Use of Your Home"),
+    "Form 4562": ("179", "Depreciation and Amortization"),
+    "Form 8582": ("858", "Passive Activity Loss Limitations"),
+    "Form 8889": ("52", "Health Savings Accounts (HSAs)"),
+    "Form 8959": ("71", "Additional Medicare Tax"),
+    "Form 8962": ("73", "Premium Tax Credit (PTC)"),
 }
 
 ATTACHMENT_SOURCES = {
@@ -131,6 +143,18 @@ ATTACHMENT_SOURCES = {
     "Form 8960": "f8960--2025.pdf",
     "Form 8995": "f8995--2025.pdf",
     "Form 8995-A": "f8995a--2025.pdf",
+    "Schedule F": "f1040sf--2025.pdf",
+    "Schedule H": "f1040sh--2025.pdf",
+    "Schedule J": "f1040sj--2025.pdf",
+    "Schedule R": "f1040sr--2025.pdf",
+    "Form 2441": "f2441--2025.pdf",
+    "Form 4797": "f4797--2025.pdf",
+    "Form 8829": "f8829--2025.pdf",
+    "Form 4562": "f4562--2025.pdf",
+    "Form 8582": "f8582--2025.pdf",
+    "Form 8889": "f8889--2025.pdf",
+    "Form 8959": "f8959--2025.pdf",
+    "Form 8962": "f8962--2025.pdf",
 }
 
 # Lines whose printed caption names a schedule or form: nonzero value requires it.
