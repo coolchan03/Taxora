@@ -7,7 +7,9 @@ i1041--2025.pdf (Schedule G line 1a; Line 21 instructions; Line 23 instructions)
 import unittest
 from decimal import Decimal
 
-from taxora.form1041_chain import compute_page1, schedule_b, schedule_g_tax, exemption_for
+from taxora.form1041_chain import (
+    compute_page1, schedule_b, schedule_d_tax_worksheet, schedule_g_tax, exemption_for,
+)
 
 
 ZERO = "0.00"
@@ -162,9 +164,31 @@ class ScheduleGTaxTests(unittest.TestCase):
                 self.assertEqual(r["1a"], Decimal(expected))
                 self.assertEqual(r["9"], Decimal(expected))
 
-    def test_capital_gain_refused_schedule_d_needed(self):
+    def test_capital_gain_refused_without_schedule_d_amounts(self):
         with self.assertRaises(ValueError):
             schedule_g_tax(taxable_income="5000.00", capital_gain="100.00")
+
+    def test_schedule_d_worksheet_hand_checked_15pct_gain(self):
+        # TI 20000; 18a col(2) = 19 col(2) = 5000 (15% gain). Worksheet line 42 = 135 + 820 + 3549.50 = 4504.50.
+        self.assertEqual(schedule_d_tax_worksheet(
+            taxable_income="20000.00", qualified_dividends="0.00", sd_18a_col2="5000.00",
+            sd_18b_col2="0.00", sd_18c_col2="0.00", sd_19_col2="5000.00"), Decimal("4504.50"))
+
+    def test_schedule_d_worksheet_no_gain_is_regular_tax(self):
+        self.assertEqual(schedule_d_tax_worksheet(
+            taxable_income="20000.00", qualified_dividends="0.00", sd_18a_col2="0.00",
+            sd_18b_col2="0.00", sd_18c_col2="0.00", sd_19_col2="0.00"), Decimal("5386.50"))
+
+    def test_schedule_d_worksheet_blank_input_refused(self):
+        with self.assertRaises(ValueError):
+            schedule_d_tax_worksheet(taxable_income="20000.00", qualified_dividends="0.00",
+                                     sd_18a_col2=None, sd_18b_col2="0.00", sd_18c_col2="0.00",
+                                     sd_19_col2="0.00")
+
+    def test_schedule_g_uses_worksheet_when_schedule_d_given(self):
+        r = schedule_g_tax(taxable_income="20000.00", capital_gain="5000.00", schedule_d=dict(
+            sd_18a_col2="5000.00", sd_18b_col2="0.00", sd_18c_col2="0.00", sd_19_col2="5000.00"))
+        self.assertEqual(r["1a"], Decimal("4504.50"))
 
     def test_qualified_dividends_worksheet_hand_checked(self):
         # Hand-worked worksheet: TI 20000, QD 5000. Line 15 = 135, line 19 = 820,

@@ -142,20 +142,89 @@ def qualified_dividends_worksheet(*, taxable_income, qualified_dividends,
     return min(l21, l22)
 
 
+def schedule_d_tax_worksheet(*, taxable_income, qualified_dividends, sd_18a_col2, sd_18b_col2,
+                             sd_18c_col2, sd_19_col2, form4952_4e="0.00", form4952_4g="0.00") -> Decimal:
+    """Schedule D Tax Worksheet (2025 Instructions for Schedule D (Form 1041), lines 1-44).
+
+    Inputs are the Schedule D column (2) amounts 18a, 18b, 18c and 19 and Form 4952 lines 4e and 4g.
+    Blank inputs are refused. Lines 20-40 are skipped exactly where the worksheet says to skip.
+    Returns line 44 (tax on all taxable income), unrounded.
+    """
+    l1 = _amt("taxable income (line 23)", taxable_income)
+    l2 = _amt("qualified dividends (line 2b(2))", qualified_dividends)
+    l3 = _amt("Form 4952 line 4g", form4952_4g)
+    l4 = _amt("Form 4952 line 4e", form4952_4e)
+    s18a = _amt("Schedule D line 18a col (2)", sd_18a_col2)
+    s18b = _amt("Schedule D line 18b col (2)", sd_18b_col2)
+    s18c = _amt("Schedule D line 18c col (2)", sd_18c_col2)
+    s19 = _amt("Schedule D line 19 col (2)", sd_19_col2)
+    l5 = max(l3 - l4, ZERO)
+    l6 = max(l2 - l5, ZERO)
+    l7 = min(s18a, s19)
+    l8 = min(l3, l4)
+    l9 = max(l7 - l8, ZERO)
+    l10 = l6 + l9
+    l11 = s18b + s18c
+    l12 = min(l9, l11)
+    l13 = l10 - l12
+    l14 = max(l1 - l13, ZERO)
+    l15 = min(l1, Decimal("3250.00"))
+    l16 = min(l14, l15)
+    l17a = max(l1 - l10, ZERO)
+    l17b = min(l1, Decimal("11450.00"))
+    l17c = min(l14, l17b)
+    l18 = max(l17a, l17c)
+    l19 = l15 - l16
+    l41 = rate_tax(l18)
+    l43 = rate_tax(l1)
+    if l1 == l15:  # skip lines 20 through 40
+        return min(l41, l43)
+    l20 = min(l1, l13)
+    l21 = l19
+    l22 = max(l20 - l21, ZERO)
+    l23 = min(l1, Decimal("15900.00"))
+    l24 = l18 + l19
+    l25 = max(l23 - l24, ZERO)
+    l26 = min(l22, l25)
+    l27 = l26 * Decimal("0.15")
+    l29 = l19 + l26
+    if l1 == l29:  # skip lines 30 through 40
+        return min(l27 + l41, l43)
+    l30 = max(l20 - l29, ZERO)
+    l31 = l30 * Decimal("0.20")
+    l32 = min(l9, s18b)
+    l33 = l10 + l18
+    l35 = max(l33 - l1, ZERO)
+    l36 = max(l32 - l35, ZERO)
+    l37 = l36 * Decimal("0.25")
+    if s18c == 0:  # skip lines 38 through 40
+        l40 = ZERO
+    else:
+        l38 = l18 + l19 + l26 + l30 + l36
+        l39 = l1 - l38
+        l40 = l39 * Decimal("0.28")
+    l42 = l27 + l31 + l37 + l40 + l41
+    return min(l42, l43)
+
+
 def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_estate="0.00",
-                   other_schedule_g_taxes="0.00", investment_interest_4952="0.00"):
+                   other_schedule_g_taxes="0.00", investment_interest_4952="0.00",
+                   schedule_d=None):
     """Schedule G Part I line 1a and line 9 from the printed 2025 Tax Rate Schedule.
 
     With qualified dividends and no capital gain, the Qualified Dividends Tax Worksheet is used.
-    Capital gain (line 4) needs the Schedule D Tax Worksheet, which is not built: refused.
+    Capital gain (line 4) uses schedule_d_tax_worksheet when schedule_d amounts are given; refused otherwise.
     """
     ti = _amt("taxable income (line 23)", taxable_income)
-    if _amt("capital gain (line 4)", capital_gain) != 0:
-        raise ValueError("Capital gain present: Schedule D Tax Worksheet not implemented; refused.")
     if _amt("other Schedule G taxes", other_schedule_g_taxes) != 0:
         raise ValueError("Other Schedule G Part I taxes not implemented; refused.")
     qd = _amt("qualified dividends (line 2b(2))", qualified_dividends_estate)
-    if qd > 0 and ti > 0:
+    if _amt("capital gain (line 4)", capital_gain) != 0:
+        if schedule_d is None:
+            raise ValueError("Capital gain present: Schedule D Tax Worksheet needs Schedule D "
+                             "column (2) amounts; refused.")
+        tax = schedule_d_tax_worksheet(taxable_income=ti, qualified_dividends=qd, **schedule_d)
+    elif qd > 0 and ti > 0:
         tax = qualified_dividends_worksheet(taxable_income=ti, qualified_dividends=qd,
                                             investment_interest_4952=investment_interest_4952)
     else:
