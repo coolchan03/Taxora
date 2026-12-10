@@ -164,7 +164,22 @@ ATTACHMENT_TRIGGERS = {
     "Schedule 2": ("17", "23"),
     "Schedule 3": ("20", "31"),
     "Schedule 8812": ("19", "28"),
+    # Verified against the printed captions (2025 PDFs). Dotted keys name the printed line of the
+    # schedule or form in the caption: schedule1.4 = Schedule 1 line 4, and so on.
+    "Schedule F": ("schedule1.6",),         # Schedule 1 line 6 "Attach Schedule F"
+    "Schedule H": ("schedule2.9",),         # Schedule 2 line 9 "Attach Schedule H"
+    "Form 8959": ("schedule2.11",),         # Schedule 2 line 11 "Attach Form 8959"
+    "Form 8962": ("schedule3.9",),          # Schedule 3 line 9 "Attach Form 8962"
+    "Form 2441": ("schedule3.2",),          # Schedule 3 line 2 "Attach Form 2441"
+    "Schedule R": ("schedule3.6d",),        # Schedule 3 line 6d "Attach Schedule R"
+    "Form 4797": ("schedule1.4",),          # Schedule 1 line 4 "Check if any from Form(s): 4797"
+    "Form 8889": ("schedule1.13", "schedule1.8f"),  # Schedule 1 line 13 "Attach Form 8889"; line 8f income
+    "Form 8829": ("schedulec.30",),         # Schedule C line 30 "Attach Form 8829 unless simplified"
 }
+# Caller-declared only (no printed caption names a trigger line): Schedule J (1040 line 16 caption names
+# Forms 8814 and 4972 only; farm averaging is a caller answer), Form 4562 (depreciation, per the instructions)
+# and Form 8582 (Schedule E "attach if required" is conditional on the passive-loss answer).
+CALLER_DECLARED_ATTACHMENTS = ("Schedule J", "Form 4562", "Form 8582")
 
 
 class UnknownLineError(ValueError):
