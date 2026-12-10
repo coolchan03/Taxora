@@ -7,7 +7,7 @@ Sources (read-only, references/federal/irs/2025):
 
 Scope: one building, owner only (designer allocation Part IV is refused). Computes the Part I column (f)
 potential amount from the 2025 worksheet, then Part II columns (a) through (k) and line 3.
-Refused: energy savings below 25%; designer claims; more than one building in one call.
+Refused: energy savings below 25%; more than one building in one call. Designer path (Part IV) is drafted: column 2(j) is caller input.
 Defaults chosen (flagged): money is rounded to cents at column (i) and (k) only; amounts are not
 inflation-indexed beyond the 2025 figures printed in the instructions.
 """
@@ -57,10 +57,13 @@ def potential_per_sqft(*, energy_savings_pct, box_1d_checked) -> dict:
 
 
 def building_deduction(*, energy_savings_pct, box_1d_checked, building_sqft, prior_claimed_total="0",
-                       eep_cost, owner_share_pct="100", designer=False) -> dict:
-    """Part I and Part II for one building (owner). Returns line 3 and the intermediate columns."""
-    if designer:
-        raise ValueError("Designer allocation (Part IV) is not drafted; refused.")
+                       eep_cost, owner_share_pct="100", designer=False,
+                       designer_allocated_amount=None) -> dict:
+    """Part I and Part II for one building. Owners: column 2(k) = column 2(i) (owner share applied).
+    Designers (Form 7205 Part IV): column 2(j) is the amount the building owner allocated to the designer;
+    column 2(k) = the lesser of 2(i) or 2(j) (instructions, line 2 column (k)). The designer path
+    does not apply the owner percentage.
+    """
     sqft = _amt("Part I column 1(g) building square footage", building_sqft)
     if sqft <= 0:
         raise ValueError("Building square footage must be positive.")
@@ -85,8 +88,15 @@ def building_deduction(*, energy_savings_pct, box_1d_checked, building_sqft, pri
         col2f = col2b * sqft if col2e else ZERO
     col2g = cost
     col2h = max(col2d, col2f)
-    col2i = min(col2g, col2h) * share
-    col2i = col2i.quantize(CENT, rounding=ROUND_HALF_UP)
-    line3 = col2i
+    if designer:
+        col2i = min(col2g, col2h).quantize(CENT, rounding=ROUND_HALF_UP)
+        col2j = _amt("Part II column 2(j) designer allocated amount", designer_allocated_amount)
+        col2k = min(col2i, col2j)
+    else:
+        col2i = (min(col2g, col2h) * share).quantize(CENT, rounding=ROUND_HALF_UP)
+        col2j = None
+        col2k = col2i
+    line3 = col2k
     return {"1f": col1f, "1h": col1h, "2a": col2a, "2b": col2b, "2c": col2c, "2d": col2d,
-            "2e": col2e, "2f": col2f, "2g": col2g, "2h": col2h, "2i": col2i, "line3": line3}
+            "2e": col2e, "2f": col2f, "2g": col2g, "2h": col2h, "2i": col2i, "2j": col2j,
+            "2k": col2k, "line3": line3}

@@ -55,10 +55,17 @@ class BuildingDeductionTests(unittest.TestCase):
                                building_sqft="10000", eep_cost="100000", owner_share_pct="50")
         self.assertEqual(r["line3"], Decimal("29050.00"))
 
-    def test_designer_claim_refused(self):
+    def test_designer_takes_lesser_of_2i_and_2j(self):
+        # 2(i) = 58100 (full amount, owner share not applied for designers); 2(j) allocated 40000 -> 2(k) = 40000.
+        r = building_deduction(energy_savings_pct="54", box_1d_checked=True, building_sqft="10000",
+                               eep_cost="100000", designer=True, designer_allocated_amount="40000")
+        self.assertEqual(r["2k"], Decimal("40000.00"))
+        self.assertEqual(r["line3"], Decimal("40000.00"))
+
+    def test_designer_requires_allocated_amount(self):
         with self.assertRaises(ValueError):
             building_deduction(energy_savings_pct="54", box_1d_checked=True, building_sqft="10000",
-                               eep_cost="1", designer=True)
+                               eep_cost="100000", designer=True)
 
     def test_blank_input_refused_not_zeroed(self):
         with self.assertRaises(ValueError):
