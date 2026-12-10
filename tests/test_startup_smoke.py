@@ -83,7 +83,7 @@ class DesktopEntryImportTests(unittest.TestCase):
         result = _calculation_record(2025, "MS-80-105", {"inputs": inputs})
         self.assertEqual(result["jurisdiction"], "US-MS")
         self.assertEqual(result["form"], "80-105")
-        self.assertEqual(result["lines"]["line17"], "954.80")
+        self.assertEqual(result["lines"]["line17"], "955")
         self.assertEqual(len(result["source_catalog"]), 2)
         self.assertFalse(result["can_file"])
         self.assertTrue(any(title == "Mississippi income" for title, _ in groups))

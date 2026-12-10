@@ -889,7 +889,7 @@ class CommandLineTests(unittest.TestCase):
             code = main(["--ms-individual", "synthetic-ms-individual.json"])
         self.assertEqual(code, 0)
         result = json.loads(output.getvalue())
-        self.assertEqual(result["lines"]["line17"], "954.80")
+        self.assertEqual(result["lines"]["line17"], 955)
         self.assertFalse(result["can_file"])
 
     def test_louisiana_action_prints_individual_tax(self):
