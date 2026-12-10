@@ -17,3 +17,7 @@ version = {attr = "taxora.__version__.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["taxora*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
