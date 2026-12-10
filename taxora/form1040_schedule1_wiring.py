@@ -1,8 +1,8 @@
 """Strict bridge for reviewed Schedule 1 income to Form 1040 line 8.
 
-Other Schedule 1 components are not inferred. Schedule C/E losses remain refused
-until limitations are reconciled; Form 4797's long-term gain must be separately
-posted to Schedule D before its ordinary line 18b amount can be used here.
+Other Schedule 1 components are not inferred. Schedule C/E losses require a
+reconciled Form 461 result; Form 4797's long-term gain must be separately posted
+to Schedule D before its ordinary line 18b amount can be used here.
 """
 from taxora.diagnostics import DiagnosticError, make
 from taxora.money import money
@@ -21,9 +21,10 @@ def _refused(message, fix):
 
 
 def bind_schedule_c_e(lines, schedule_c_result=None, schedule_e_result=None, income_result=None,
-                      form4797_result=None, schedule_d_result=None):
-    """Reconcile supported Schedule 1 lines 3-5 to Form 1040 line 8."""
-    if schedule_c_result is None and schedule_e_result is None and form4797_result is None:
+                      form4797_result=None, schedule_d_result=None, form461_result=None):
+    """Reconcile supported Schedule 1 income and Form 461 line 8p to line 8."""
+    if (schedule_c_result is None and schedule_e_result is None and form4797_result is None
+            and form461_result is None):
         return None
     total=money("0")
     sources={}
@@ -51,10 +52,30 @@ def bind_schedule_c_e(lines, schedule_c_result=None, schedule_e_result=None, inc
                     _refused("Schedule D line 11 differs from Form 4797 line 9.",
                         "Reconcile the Form 4797 section 1231 gain to Schedule D line 11.")
             sources["form4797_line18b"]=ordinary_gain
+        schedule_c_total=sources.get("schedule_c_line31",money("0"))
+        schedule_e_total=sources.get("schedule_e_line41",money("0"))
+        if form461_result is not None:
+            if type(form461_result) is not dict or form461_result.get("component_reconciled") is not True:
+                _refused("Form 461 loss limitations are missing or unreconciled.",
+                    "Reconcile the reviewed Form 461 source controls before posting Schedule 1 line 8p.")
+            line_candidates=form461_result["line_candidates"]
+            outputs=form461_result["outputs"]
+            if type(line_candidates) is not dict or type(outputs) is not dict:
+                raise ValueError("Form 461 result is missing reconciled line candidates.")
+            if (money(line_candidates["2"])!=schedule_c_total
+                    or money(line_candidates["5"])!=schedule_e_total):
+                _refused("Form 461 lines 2 and 5 differ from the reviewed Schedule C/E results.",
+                    "Reconcile Form 461 business-loss sources to Schedule C line 31 and Schedule E line 41.")
+            excess_business_loss=money(outputs["schedule1_line8p_candidate"])
+            if excess_business_loss<0:
+                _refused("Form 461 line 8p adjustment cannot be negative.",
+                    "Recompute Form 461 line 16 and use its positive excess-loss adjustment.")
+            sources["form461_line8p"]=excess_business_loss
         total=sum(sources.values(),money("0"))
         if any(sources.get(key,money("0"))<0 for key in ("schedule_c_line31","schedule_e_line41")):
-            _refused("Schedule C/E losses need Form 461 and applicable passive or at-risk limitation reconciliation before Form 1040 posting.",
-                "Complete the required loss-limitation workpapers, then reconcile the allowed Schedule 1 income total.")
+            if form461_result is None:
+                _refused("Schedule C/E losses need Form 461 and applicable passive or at-risk limitation reconciliation before Form 1040 posting.",
+                    "Complete the required loss-limitation workpapers and Form 461, then reconcile the allowed Schedule 1 income total.")
         stated=money(lines.get("8","0.00"))
     except DiagnosticError:
         raise

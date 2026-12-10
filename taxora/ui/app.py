@@ -451,7 +451,7 @@ def _calculation_record(year, form, data):
                 from ..excess_business_loss import review_record
                 output["reviewed_form461"] = review_record(reviewed_ebl)
                 output["diagnostics"].append({"code": "FORM461_REVIEW_PARTIAL", "severity": "error",
-                                               "message": "Reviewed Form 461 results are recorded; Form 1040 Schedule 1 wiring, official printing, package assembly, and filing are not available.",
+                                               "message": "Reviewed Form 461 line 8p is applied to Form 1040 line 8 only when its Schedule C/E lines reconcile; official printing, package assembly, and filing are not available.",
                                                "fields": []})
             reviewed_schedule_a = data.get("reviews", {}).get("schedule_a")
             if reviewed_schedule_a is not None:
@@ -638,12 +638,13 @@ def _calculation_record(year, form, data):
                   output["reviewed_form8949"].get("carry_in_lines",{}).get("11")==
                   output["reviewed_form4797"]["part1_2"]["lines"]["9"])))
             if ("reviewed_schedule_c" in output or "reviewed_schedule_e" in output
+                    or "reviewed_form461" in output
                     or form4797_schedule1_safe):
                 from ..form1040_schedule1_wiring import bind_schedule_c_e
                 schedule1_income_bridge=bind_schedule_c_e(line_inputs,
                     output.get("reviewed_schedule_c"),output.get("reviewed_schedule_e"),income_for_wiring,
                     output.get("reviewed_form4797") if form4797_schedule1_safe else None,
-                    output.get("reviewed_form8949"))
+                    output.get("reviewed_form8949"),output.get("reviewed_form461"))
             if ("reviewed_form8960" in output or "reviewed_form5329" in output
                     or "reviewed_form6251" in output or "reviewed_form2441" in output
                     or "reviewed_social_security" in output or "reviewed_form8949" in output
@@ -689,7 +690,7 @@ def _calculation_record(year, form, data):
                         "fields":["2b","3b"]})
                 if schedule1_income_bridge is not None:
                     output["diagnostics"].append({"code":"SCHEDULE1_INCOME_WIRED","severity":"info",
-                        "message":"Reviewed positive Schedule C/E totals were reconciled to Schedule 1 line 10 and applied to Form 1040 line 8.",
+                        "message":"Reviewed Schedule C/E totals and any reconciled Form 461 line 8p adjustment were applied to Form 1040 line 8.",
                         "fields":["8","9","11a"]})
             return output
         if form == "1120-H" and year in (2024, 2025):

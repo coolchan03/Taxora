@@ -1,5 +1,10 @@
 # Taxora progress
 
+## Coding update (2026-12-09, Form 461 to Form 1040 line 8)
+
+- The desktop Form 1040 bridge now includes the reviewed Form 461 Schedule 1 line 8p excess-business-loss adjustment in Form 1040 line 8. It requires Form 461 Part I line 2 and line 5 to match the separately reviewed Schedule C line 31 and Schedule E line 41; unreconciled results, mismatched schedules, and losses without Form 461 remain blocked.
+- Updated the desktop partial diagnostic and completion checklist. Focused Schedule 1 wiring, Form 461 and desktop checks: 57 passed, 36 subtests. Full regression: `python -m pytest tests -q` — 2,848 passed, 7 skipped, 1,595 subtests; `compileall` and diff-check are being rerun before commit.
+
 ## Coding update (2026-12-09, 2026 federal tax table and bounded Louisiana slices)
 
 - Added the complete 2026 federal Tax Table through $100,000, verified its 2,062-row continuity and SHA-256 against IRS Publication 1040, and integrated exact band lookup with the existing $100,000+ computation worksheet through both `--tax-rates-2026` and the standard engine/`--calculate` route. The standard result includes line trace, source catalog, input/package digests, and non-filing blockers; invalid values produce standard field diagnostics without a traceback.

@@ -25,6 +25,30 @@ class Schedule1IncomeBridgeTests(unittest.TestCase):
         with self.assertRaises(DiagnosticError):
             bind_schedule_c_e({"8":"0.00"},{"line31":"-100.00"})
 
+    def test_form461_addback_is_composed_and_reconciled_to_schedule_sources(self):
+        form461={"component_reconciled":True,"line_candidates":{"2":"-100.00","5":"-200.00"},
+            "outputs":{"schedule1_line8p_candidate":"150.00"}}
+        result=bind_schedule_c_e({"8":"-150.00"},{"line31":"-100.00"},
+            {"total":{"line41":"-200.00"}},form461_result=form461)
+        self.assertEqual(result["line8"],"-150.00")
+        self.assertEqual(result["source_line_candidates"]["form461_line8p"],"150.00")
+
+    def test_form461_must_reconcile_to_schedule_c_and_e(self):
+        form461={"component_reconciled":True,"line_candidates":{"2":"-99.00","5":"-200.00"},
+            "outputs":{"schedule1_line8p_candidate":"150.00"}}
+        with self.assertRaises(DiagnosticError):
+            bind_schedule_c_e({"8":"-150.00"},{"line31":"-100.00"},
+                {"total":{"line41":"-200.00"}},form461_result=form461)
+        form461["line_candidates"]["2"]="-100.00"
+        form461["line_candidates"]["5"]="-199.00"
+        with self.assertRaises(DiagnosticError):
+            bind_schedule_c_e({"8":"-150.00"},{"line31":"-100.00"},
+                {"total":{"line41":"-200.00"}},form461_result=form461)
+
+    def test_form461_is_required_to_post_a_schedule_c_or_e_loss(self):
+        with self.assertRaises(DiagnosticError):
+            bind_schedule_c_e({"8":"-100.00"},{"line31":"-100.00"},form461_result={})
+
     def test_other_direct_line8_amount_must_be_explicitly_composed(self):
         with self.assertRaises(DiagnosticError):
             bind_schedule_c_e({"8":"2000.00"},{"line31":"1000.00"})
