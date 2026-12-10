@@ -55,6 +55,39 @@ class CoverageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 registry(year)
 
+    def test_registry_explicitly_marks_historical_paths_unsupported(self):
+        result = registry(2024)
+        row = next(entry for entry in result["entries"]
+                   if (entry["tax_year"], entry["jurisdiction"], entry["form"], entry["item_type"])
+                   == (2023, "US", "1040", "form"))
+        self.assertEqual(row["calculation"], "unsupported")
+        self.assertIsNone(row["package"])
+
+    def test_registry_rejects_missing_year_package_path(self):
+        result = registry(2025)
+        result["entries"].pop()
+        with self.assertRaises(ValueError):
+            validate_registry(result)
+
+    def test_registry_rejects_contradictory_coverage_claims(self):
+        for change in ("validated_without_package", "complete_unsupported"):
+            result = registry(2025)
+            row = result["entries"][0]
+            if change == "validated_without_package":
+                row["calculation"] = "validated"
+                row["package"] = None
+            else:
+                row["return_complete"] = True
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                validate_registry(result)
+
+        result = registry(2025)
+        supported = next(entry for entry in result["entries"]
+                         if entry["calculation"] == "partial")
+        supported["package"] = "2025.US.1040.unrelated"
+        with self.assertRaises(ValueError):
+            validate_registry(result)
+
     def test_registry_integrity_contract(self):
         result = registry(2025)
         self.assertTrue(validate_registry(result))

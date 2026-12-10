@@ -22,4 +22,6 @@
 - **Dependencies:** P0/P1 evidence contracts.
 - **Blockers:** Historical rule packages are not yet installed; do not imply tax-law coverage.
 - **Acceptance criteria:** A reusable registry/schema validates uniqueness, required identity, source-year alignment, graph completeness, and explicit supported/unsupported year-form paths. Tests reject duplicate, missing, or inconsistent entries. 2025/2026 entries are explicitly enumerated only where installed; years 2024 backward remain unsupported until validated packages are added sequentially.
-- **Status:** Next, unblocked task.
+- **Status:** Implemented in `taxora/coverage.py`.
+- **Evidence:** The validator now requires the full year/form/jurisdiction grid for the declared bounds, exact match to installed package ids and calculation status, package identifiers for validated calculations, and validated calculation coverage before any row claims `return_complete`. Historical year/form paths continue to be explicit unsupported rows. Red tests showed the validator previously accepted a deleted row and contradictory completeness claims.
+- **Tests:** `python -m pytest tests/test_coverage.py tests/test_engine.py tests/test_source_pins.py tests/test_source_registry.py tests/test_tax_rates_2026.py -q` — 61 passed, 128 subtests passed. `python -m compileall -q taxora tests` and `git diff --check` passed.

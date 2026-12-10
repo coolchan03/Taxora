@@ -151,6 +151,24 @@ def registry(through_year=2026):
     return payload
 
 
+def _expected_registry_keys(minimum, through):
+    keys = set()
+    for year in range(minimum, through + 1):
+        keys.update((year, "US", form, "form") for form in FEDERAL_FORMS)
+        keys.update((year, "US", form, "schedule") for form in SUPPORTING_FORMS)
+        keys.update((year, "US", name, "worksheet") for name in WORKSHEETS)
+        for state in STATES:
+            keys.update((year, "US-" + state, kind, "jurisdiction-family")
+                        for kind in ("income", "business", "franchise", "pass-through-entity", "local"))
+        if year == 2025:
+            keys.update(((year, "US-LA", "IT-540", "form"),
+                         (year, "US-MS", "80-105", "form")))
+        if year == 2026:
+            keys.update((year, "US-LA", form, "jurisdiction-family")
+                        for form in ("individual-income-tax", "corporate-income-tax", "franchise-tax"))
+    return keys
+
+
 def validate_registry(payload):
     """Validate the machine-readable coverage registry contract.
 
@@ -163,10 +181,11 @@ def validate_registry(payload):
         raise ValueError("Coverage registry default status must be unsupported.")
     minimum = payload.get("minimum_tax_year")
     through = payload.get("through_tax_year")
-    if not isinstance(minimum, int) or isinstance(minimum, bool):
-        raise ValueError("Coverage registry minimum year must be an integer.")
-    if not isinstance(through, int) or isinstance(through, bool) or through < minimum:
+    if type(minimum) is not int or type(through) is not int or through < minimum:
         raise ValueError("Coverage registry year bounds are invalid.")
+    validate_year(minimum)
+    if through > 2100:
+        raise ValueError("Coverage registry horizon cannot exceed 2100.")
     entries = payload.get("entries")
     if not isinstance(entries, list):
         raise ValueError("Coverage registry entries must be a list.")
@@ -192,8 +211,12 @@ def validate_registry(payload):
             raise ValueError("Coverage registry return-complete status must be boolean.")
         if entry["calculation"] == "partial" and not entry["package"]:
             raise ValueError("Partial coverage rows require a package identifier.")
+        if entry["calculation"] == "validated" and not entry["package"]:
+            raise ValueError("Validated coverage rows require a package identifier.")
         if entry["calculation"] == "unsupported" and entry["package"] is not None:
             raise ValueError("Unsupported coverage rows cannot carry a package identifier.")
+        if entry["return_complete"] and entry["calculation"] != "validated":
+            raise ValueError("A complete return requires validated calculation coverage.")
         if entry["package"] is not None and (not isinstance(entry["package"], str)
                                                or not entry["package"].strip()):
             raise ValueError("Coverage registry package identifiers must be non-empty strings.")
@@ -203,4 +226,15 @@ def validate_registry(payload):
             raise ValueError("Coverage registry row has an invalid print status.")
         if entry["electronic_filing"] not in filing_statuses:
             raise ValueError("Coverage registry row has an invalid electronic-filing status.")
+        installed = coverage(*key[:3], item_type=key[3])
+        if (entry["calculation"] != installed["calculation"]
+                or entry["package"] != installed["package"]):
+            raise ValueError("Coverage row does not match the installed year-package registry.")
+    expected_keys = _expected_registry_keys(minimum, through)
+    missing = expected_keys - keys
+    extra = keys - expected_keys
+    if missing or extra:
+        raise ValueError(
+            f"Coverage registry year/form grid is incomplete or out of scope "
+            f"(missing {len(missing)} rows, extra {len(extra)} rows).")
     return True
