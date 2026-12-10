@@ -108,3 +108,40 @@ class ScheduleJTests(unittest.TestCase):
         from taxora.form1120_chain import schedule_j
         with self.assertRaises(ValueError):
             schedule_j(taxable_income="100000.00", credits="100.00")
+
+
+class ScheduleJCreditsAndOtherTaxesTests(unittest.TestCase):
+    def test_credits_reduce_line7_and_flow_to_line12(self):
+        from taxora.form1120_chain import schedule_j
+        r = schedule_j(taxable_income="100000.00", credit_lines={"5c": "1000.00", "5a": "500.00"})
+        self.assertEqual(r["4"], Decimal("21000.00"))
+        self.assertEqual(r["6"], Decimal("1500.00"))
+        self.assertEqual(r["7"], Decimal("19500.00"))
+        self.assertEqual(r["12"], Decimal("19500.00"))
+
+    def test_credit_over_tax_refused(self):
+        from taxora.form1120_chain import schedule_j
+        with self.assertRaises(ValueError):
+            schedule_j(taxable_income="100000.00", credit_lines={"5c": "22000.00"})
+
+    def test_unknown_credit_line_refused(self):
+        from taxora.form1120_chain import schedule_j
+        with self.assertRaises(ValueError):
+            schedule_j(taxable_income="100000.00", credit_lines={"5g": "1.00"})
+
+    def test_phc_and_other_taxes_add_to_line11a(self):
+        from taxora.form1120_chain import schedule_j
+        r = schedule_j(taxable_income="100000.00", phc_tax="200.00",
+                       other_tax_lines={"9b": "300.00", "9z": "50.00"})
+        self.assertEqual(r["10"], Decimal("350.00"))
+        self.assertEqual(r["11a"], Decimal("21000.00") + Decimal("200.00") + Decimal("350.00"))
+
+    def test_deferred_taxes_refused_when_nonzero(self):
+        from taxora.form1120_chain import schedule_j
+        with self.assertRaises(ValueError):
+            schedule_j(taxable_income="100000.00", deferred_11b="5.00")
+
+    def test_blank_other_tax_line_refused_not_zeroed(self):
+        from taxora.form1120_chain import schedule_j
+        with self.assertRaises(ValueError):
+            schedule_j(taxable_income="100000.00", other_tax_lines={"9b": None})

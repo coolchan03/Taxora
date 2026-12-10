@@ -55,21 +55,48 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36}
 
 
-def schedule_j(*, taxable_income, credits="0.00") -> dict:
-    """Schedule J lines 1a through 12 for income tax only (no credits, no other taxes).
+CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)
+OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J other taxes
+
+
+def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
+               other_tax_lines=None, deferred_11b="0.00", deferred_11c="0.00") -> dict:
+    """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
-    Lines 5a-5f credits are refused until built.
+    credit_lines: dict of Schedule J lines 5a-5f (line 6 = their sum; line 7 = 4 - 6).
+      Refused if line 6 exceeds line 4 (limitations not built: no guessing).
+    phc_tax: Schedule J line 8 (Schedule PH); other_tax_lines: lines 9a-9z (line 10 = sum).
+    deferred_11b / deferred_11c must be zero (not built). The legacy `credits` string
+      argument is still refused when nonzero.
     """
     l30 = _req("page 1 line 30 taxable income", taxable_income)
     if money(credits) != 0:
-        raise ValueError("Schedule J credits (lines 5a-5f) are not built.")
+        raise ValueError("Use credit_lines for Schedule J credits 5a-5f.")
     l1a = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
     l2 = l1a
     l4 = l2
-    l6 = Decimal("0.00")
+    credit_lines = dict(credit_lines or {})
+    for key in credit_lines:
+        if key not in CREDIT_LINES:
+            raise ValueError(f"Schedule J line {key} is not a credit line 5a-5f.")
+    l6 = sum((_req(f"Schedule J line {k}", credit_lines.get(k, "0.00")) for k in CREDIT_LINES),
+             Decimal("0.00"))
+    if l6 < 0:
+        raise ValueError("Schedule J credits cannot be negative.")
+    if l6 > l4:
+        raise ValueError("Schedule J line 6 credits exceed line 4 tax; credit limitation not built.")
     l7 = l4 - l6
-    l10 = Decimal("0.00")
-    l11a = l7 + l10
+    l8 = _req("Schedule J line 8 personal holding company tax", phc_tax)
+    other_tax_lines = dict(other_tax_lines or {})
+    for key in other_tax_lines:
+        if key not in OTHER_TAX_LINES:
+            raise ValueError(f"Schedule J line {key} is not an other-tax line 9a-9z.")
+    l10 = sum((_req(f"Schedule J line {k}", other_tax_lines.get(k, "0.00")) for k in OTHER_TAX_LINES),
+              Decimal("0.00"))
+    if _req("Schedule J line 11b", deferred_11b) != 0 or _req("Schedule J line 11c", deferred_11c) != 0:
+        raise ValueError("Schedule J lines 11b and 11c (deferred taxes) are not built; refusing.")
+    l11a = l7 + l8 + l10
     l12 = l11a
-    return {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "10": l10, "11a": l11a, "12": l12}
+    return {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8, "10": l10,
+            "11a": l11a, "12": l12}
