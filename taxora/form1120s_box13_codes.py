@@ -74,3 +74,24 @@ def box13_caption(code: str) -> str:
     if code not in BOX13_CODE_CAPTIONS:
         raise ValueError(f"Schedule K-1 box 13 code {code!r} is not on the printed 2025 list.")
     return BOX13_CODE_CAPTIONS[code]
+
+
+def box13_rows(amounts: dict) -> list:
+    """Return printed-order rows (code, caption, amount) for the box 13 items a shareholder has.
+
+    Every code is validated with box13_caption (unknown and reserved codes are refused). A blank
+    amount is refused, never zeroed. Rows follow the printed List of Codes order.
+    """
+    from decimal import Decimal
+    from taxora.money import money
+
+    for code in amounts:
+        box13_caption(code)  # raises for unknown or reserved codes
+    rows = []
+    for code, caption in BOX13_CODE_CAPTIONS.items():
+        if code in amounts:
+            value = amounts[code]
+            if value is None:
+                raise ValueError(f"Missing amount for Schedule K-1 box 13 code {code}.")
+            rows.append((code, caption, money(value)))
+    return rows

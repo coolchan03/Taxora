@@ -1,7 +1,8 @@
 """Schedule K-1 (Form 1120-S) box 13 code captions, 2025 draft."""
 import unittest
+from decimal import Decimal
 
-from taxora.form1120s_box13_codes import BOX13_CODE_CAPTIONS, box13_caption
+from taxora.form1120s_box13_codes import BOX13_CODE_CAPTIONS, box13_caption, box13_rows
 
 
 class Box13CodeTests(unittest.TestCase):
@@ -23,3 +24,20 @@ class Box13CodeTests(unittest.TestCase):
     def test_every_caption_is_non_empty(self):
         for code, cap in BOX13_CODE_CAPTIONS.items():
             self.assertTrue(cap.strip(), code)
+
+
+class Box13RowsTests(unittest.TestCase):
+    def test_rows_follow_printed_order(self):
+        rows = box13_rows({"ZZ": "5.00", "C": "100.00", "H": "20.00"})
+        self.assertEqual([r[0] for r in rows], ["C", "H", "ZZ"])
+        self.assertEqual(rows[0][2], Decimal("100.00"))
+
+    def test_unknown_and_reserved_refused(self):
+        with self.assertRaises(ValueError):
+            box13_rows({"AN": "1.00"})
+        with self.assertRaises(ValueError):
+            box13_rows({"QQ": "1.00"})
+
+    def test_blank_amount_refused_not_zeroed(self):
+        with self.assertRaises(ValueError):
+            box13_rows({"C": None})
