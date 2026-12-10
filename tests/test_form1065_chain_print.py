@@ -14,12 +14,15 @@ from taxora.__main__ import main
 class Form1065ChainPrintTests(unittest.TestCase):
     def test_page1_bridge_uses_calculated_lines_and_2025_captions(self):
         model=build_page1_print(BASE)
-        self.assertTrue(model.complete)
+        self.assertFalse(model.complete)
         text=render_text(model)
         self.assertIn("Form 1065 page 1",text)
         self.assertIn("1a  Gross receipts or sales",text)
         self.assertIn("23  Ordinary business income (loss)",text)
         self.assertIn("208000.00",text)
+        self.assertIn("24  Interest due under the look-back method",text)
+        self.assertIn("32a  Overpayment",text)
+        self.assertIn("One or more lines are MISSING",text)
 
     def test_k1_bridge_is_explicitly_incomplete_for_unbuilt_codes(self):
         model=build_k1_print({"1":"100.00","4a":"10.00","4b":"5.00","4c":"15.00"})

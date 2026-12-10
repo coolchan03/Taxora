@@ -4,18 +4,20 @@ Page-1 captions and order are from the SHA-256-pinned IRS f1065--2025.pdf;
 line 16c uses a short explanatory label for the printed line 16a-minus-16b result.
 The K-1 bridge reuses the strict plain-amount model and captions in
 form1065_schedules; coded boxes remain refused. These are text previews, not
-fileable forms. Source hashes: f1065--2025.pdf
+fileable forms. Lines 24-32a remain visibly MISSING until the tax/payment
+chain is built; bank-routing fields are omitted. Source hashes: f1065--2025.pdf
 0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f;
-f1065sk1--2025.pdf 66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547.
-"""
+f1065sk1--2025.pdf 66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547."""
 from taxora.form1065_chain import compute
 from taxora.form1065_print import build_page_print, build_k1_print as build_k1_model
 from taxora.form1065_schedules import K1_BOX_CAPTIONS, build_k1_print as validate_k1
+from taxora.money import money, amount as format_amount, arithmetic_context
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 PAGE1_LINE_ORDER = (
     "1a", "1b", "1c", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11",
     "12", "13", "14", "15", "16a", "16b", "16c", "17", "18", "19", "20", "21",
-    "22", "23",
+    "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32a",
 )
 
 PAGE1_CAPTIONS = {
@@ -46,6 +48,15 @@ PAGE1_CAPTIONS = {
     "21": "Other deductions (attach statement)",
     "22": "Total deductions. Add the amounts shown in the far right column for lines 9 through 21",
     "23": "Ordinary business income (loss). Subtract line 22 from line 8",
+    "24": "Interest due under the look-back method—completed long-term contracts (attach Form 8697)",
+    "25": "Interest due under the look-back method—income forecast method (attach Form 8866)",
+    "26": "BBA AAR imputed underpayment (see instructions)",
+    "27": "Other taxes (see instructions)",
+    "28": "Total balance due. Add lines 24 through 27",
+    "29": "Elective payment election amount from Form 3800",
+    "30": "Payment (see instructions)",
+    "31": "Amount owed",
+    "32a": "Overpayment",
 }
 
 
@@ -65,8 +76,10 @@ def build_page1_print(inputs, attachments=None):
         "19": result["19"], "20": result["20"], "21": result["21"],
         "22": result["22"], "23": result["23"],
     }
+    values.update({line: None for line in PAGE1_LINE_ORDER if line not in values})
     return build_page_print("Form 1065 page 1", PAGE1_LINE_ORDER,
-                            {key: str(value) for key, value in values.items()},
+                            {key: None if value is None else _print_amount(value)
+                             for key, value in values.items()},
                             PAGE1_CAPTIONS, attachments=attachments)
 
 
@@ -76,3 +89,11 @@ def build_k1_print(amounts, attachments=None):
     values = {row.box: str(row.amount) for row in validated.rows}
     return build_k1_model(tuple(K1_BOX_CAPTIONS), values, K1_BOX_CAPTIONS,
                           attachments=attachments)
+
+
+def _print_amount(value):
+    """Round calculated Decimal values to cents using Taxora's money context."""
+    if isinstance(value, Decimal):
+        with localcontext(arithmetic_context()):
+            return format(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), ".2f")
+    return format_amount(money(value))
