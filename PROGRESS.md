@@ -348,3 +348,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Source: `references/federal/irs/2025/f8990--2025.pdf`, Schedule A columns (c)-(i), Rev. 12-2025; pinned SHA-256 `60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5`.
 - `taxora/business_interest_8990_schedules.py`: preserve optional partnership name/EIN on each Schedule A row, require both when either is supplied, reject duplicate identities, and compute remaining excess interest per partnership before column (i) aggregation.
 - Tests cover per-partnership isolation, identity validation, and duplicate rows. Schedule A/B and Form 8990 remain partial; no checklist gate is marked complete.
+
+## 2026-12-11 - Form 1065 Schedule M-1 printed detail (partial)
+
+- Source: `references/federal/irs/2025/f1065--2025.pdf`, Schedule M-1; SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`.
+- `taxora/form1065_schedules.py` now preserves printed line 4a depreciation, 4b travel and entertainment, and 7a depreciation detail while retaining legacy aggregate input compatibility. Partial detail and aggregate-plus-detail double entry are refused.
+- Hand-computed test verifies 5=124, 8=24, 9=100 from the explicit rows; all 86 Form 1065-related tests and source pins pass. Checklist 5.3 remains partial pending its other full gate requirements.

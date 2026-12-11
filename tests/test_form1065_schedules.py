@@ -58,6 +58,25 @@ class ScheduleM1_1065Tests(unittest.TestCase):
         self.assertEqual(len(diags), 1)
         self.assertEqual(diags[0].line, "9 / Analysis line 1")
 
+    def test_printed_detail_lines_4a_4b_and_7a_are_preserved(self):
+        r = m1_1065(
+            net_income_per_books="100.00", income_on_k_not_books="10.00",
+            guaranteed_payments="5.00", tax_exempt_interest="4.00",
+            depreciation_book_not_k="7.00", travel_entertainment_book_not_k="2.00",
+            depreciation_k_not_book="20.00",
+        )
+        self.assertEqual(r["4a"], Decimal("7.00"))
+        self.assertEqual(r["4b"], Decimal("2.00"))
+        self.assertEqual(r["4"], Decimal("9.00"))
+        self.assertEqual(r["7a"], Decimal("20.00"))
+        self.assertEqual(r["5"], Decimal("124.00"))
+        self.assertEqual(r["8"], Decimal("24.00"))
+        self.assertEqual(r["9"], Decimal("100.00"))
+
+    def test_aggregate_and_detail_cannot_be_entered_for_line4(self):
+        with self.assertRaisesRegex(ValueError, "either the aggregate or printed detail"):
+            m1_1065("0", "0", "0", "0", "0", "0", depreciation_book_not_k="1")
+
 
 class ScheduleM2_1065Tests(unittest.TestCase):
     def test_roll_forward_uses_printed_line_numbers(self):

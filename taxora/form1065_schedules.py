@@ -30,6 +30,7 @@ SCHEDULE_L = "Schedule L"
 SCHEDULE_M1 = "Schedule M-1"
 SCHEDULE_M2 = "Schedule M-2"
 SCHEDULE_K1 = "Schedule K-1 (Form 1065)"
+ZERO = Decimal("0.00")
 
 L_TOTAL_ASSETS_LINE = "14"
 L_TOTAL_LIAB_CAPITAL_LINE = "22"
@@ -68,7 +69,10 @@ def tie_schedule_l_1065(assets: dict, liabilities: dict, capital: dict):
 # ---------- Schedule M-1 ----------
 
 def m1_1065(net_income_per_books, income_on_k_not_books, guaranteed_payments,
-            expenses_on_books_not_on_k, tax_exempt_interest, deductions_on_k_not_books) -> dict:
+            expenses_on_books_not_on_k=None, tax_exempt_interest=None,
+            deductions_on_k_not_books=None, *, depreciation_book_not_k=None,
+            travel_entertainment_book_not_k=None,
+            depreciation_k_not_book=None) -> dict:
     """Lines 1-9 of Schedule M-1 (1065). Line 2 is income on Schedule K not on books;
     line 3 guaranteed payments; line 4 expenses on books not on Schedule K; line 6a tax-exempt
     interest (income on books not on K); line 7a deductions on K not charged to books.
@@ -76,13 +80,31 @@ def m1_1065(net_income_per_books, income_on_k_not_books, guaranteed_payments,
     l1 = _req("Schedule M-1 line 1", net_income_per_books)
     l2 = _req("Schedule M-1 line 2", income_on_k_not_books)
     l3 = _req("Schedule M-1 line 3", guaranteed_payments)
-    l4 = _req("Schedule M-1 line 4", expenses_on_books_not_on_k)
-    l6 = _non_negative("Schedule M-1 line 6", tax_exempt_interest)
-    l7 = _non_negative("Schedule M-1 line 7", deductions_on_k_not_books)
+    if expenses_on_books_not_on_k is not None:
+        if depreciation_book_not_k is not None or travel_entertainment_book_not_k is not None:
+            raise ValueError("Provide Schedule M-1 line 4 as either the aggregate or printed detail, not both.")
+        l4a = _req("Schedule M-1 line 4a", expenses_on_books_not_on_k)
+        l4b = ZERO
+    else:
+        if depreciation_book_not_k is None or travel_entertainment_book_not_k is None:
+            raise ValueError("Schedule M-1 lines 4a and 4b are both required when using printed detail.")
+        l4a = _req("Schedule M-1 line 4a depreciation", depreciation_book_not_k)
+        l4b = _req("Schedule M-1 line 4b travel and entertainment", travel_entertainment_book_not_k)
+    l4 = l4a + l4b
+    l6 = _non_negative("Schedule M-1 line 6a", tax_exempt_interest)
+    if deductions_on_k_not_books is not None:
+        if depreciation_k_not_book is not None:
+            raise ValueError("Provide Schedule M-1 line 7 as either the aggregate or printed detail, not both.")
+        l7a = _non_negative("Schedule M-1 line 7a", deductions_on_k_not_books)
+    else:
+        if depreciation_k_not_book is None:
+            raise ValueError("Schedule M-1 line 7a depreciation is required when using printed detail.")
+        l7a = _non_negative("Schedule M-1 line 7a depreciation", depreciation_k_not_book)
+    l7 = l7a
     l5 = l1 + l2 + l3 + l4
     l8 = l6 + l7
-    return {"1": l1, "2": l2, "3": l3, "4": l4, "5": l5,
-            "6": l6, "7": l7, "8": l8, "9": l5 - l8}
+    return {"1": l1, "2": l2, "3": l3, "4a": l4a, "4b": l4b, "4": l4, "5": l5,
+            "6a": l6, "6": l6, "7a": l7a, "7": l7, "8": l8, "9": l5 - l8}
 
 
 def tie_m1_to_analysis(line9: Decimal, analysis_line1) -> list:
