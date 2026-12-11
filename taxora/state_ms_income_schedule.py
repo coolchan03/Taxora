@@ -13,6 +13,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.state_ms_apportionment import compute_83_125
+from taxora.state_ms_nonbusiness import compute_83_150
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -35,8 +36,6 @@ _INPUTS = {
     "construction_mineral_income_loss": "line 12 construction/mineral income/loss net of expenses",
     "additional_state_depreciation": "line 13 additional state depreciation due to basis difference",
     "other_deductions": "line 14 other deductions authorized by law",
-    "nonbusiness_income_loss": "line 17 nonbusiness income/loss net of expenses",
-    "ms_nonbusiness_income_loss": "line 21 nonbusiness income/loss allocated to Mississippi",
     "ms_flow_through_income_loss": "line 22 Mississippi-source flow-through income/loss",
     "ms_construction_mineral_income_loss": "line 23 Mississippi construction/mineral income/loss",
     "credit_related_adjustment": "line 24 adjustment related to Mississippi credits claimed",
@@ -62,7 +61,8 @@ def _whole_dollar(value, label):
 
 
 def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
-                   apportionment_schedule_inputs=None, **inputs):
+                   apportionment_schedule_inputs=None, nonbusiness_schedule_inputs=None,
+                   **inputs):
     """Compute Mississippi Form 83-122 lines 1-30 for a 2025 corporate return.
 
     A multistate taxpayer must provide Form 83-125 inputs; its rounded line 19 ratio
@@ -76,18 +76,24 @@ def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
         raise MississippiIncomeScheduleError(f"Unknown Form 83-122 input(s): {', '.join(sorted(unknown))}.")
     missing = set(_INPUTS) - set(inputs)
     if is_100_percent_mississippi:
-        if "nonbusiness_income_loss" in inputs:
-            raise MississippiIncomeScheduleError("Do not provide line 17 for a 100%-Mississippi return.")
         if apportionment_ratio is not None or apportionment_schedule_inputs is not None:
             raise MississippiIncomeScheduleError("Do not provide apportionment inputs for a 100%-Mississippi return.")
-        missing.discard("nonbusiness_income_loss")
+        if nonbusiness_schedule_inputs is not None:
+            raise MississippiIncomeScheduleError("Do not provide Form 83-150 for a 100%-Mississippi return.")
     if missing:
         if "nonbusiness_income_loss" in missing:
             raise MississippiIncomeScheduleError("Missing Form 83-122 line 17 nonbusiness income/loss.")
         raise MississippiIncomeScheduleError(f"Missing Form 83-122 input(s): {', '.join(sorted(missing))}.")
     if is_100_percent_mississippi:
         allocation_result = None
+        nonbusiness_result = None
     else:
+        if type(nonbusiness_schedule_inputs) is not dict:
+            raise MississippiIncomeScheduleError("A multistate return requires reviewed Form 83-150 inputs for lines 17 and 21.")
+        try:
+            nonbusiness_result = compute_83_150(**nonbusiness_schedule_inputs)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise MississippiIncomeScheduleError(f"Invalid Form 83-150 inputs: {exc}") from None
         if apportionment_ratio is not None:
             raise MississippiIncomeScheduleError("Pass reviewed Form 83-125 inputs instead of an opaque ratio.")
         if type(apportionment_schedule_inputs) is not dict:
@@ -122,14 +128,15 @@ def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
 
     if is_100_percent_mississippi:
         lines["20"] = lines["16"]
+        lines["21"] = ZERO
     else:
-        lines["17"] = amounts["nonbusiness_income_loss"]
+        lines["17"] = nonbusiness_result["line17_everywhere_net"]
+        lines["21"] = nonbusiness_result["line21_mississippi_net"]
         lines["18"] = lines["16"] - lines["17"]
         lines["19"] = ratio
         lines["20"] = (lines["18"] * ratio).quantize(DOLLAR, rounding=ROUND_HALF_UP)
 
-    for line, field in ((21, "ms_nonbusiness_income_loss"),
-                        (22, "ms_flow_through_income_loss"),
+    for line, field in ((22, "ms_flow_through_income_loss"),
                         (23, "ms_construction_mineral_income_loss"),
                         (24, "credit_related_adjustment"),
                         (25, "ms_capital_loss_deduction"),
@@ -150,9 +157,12 @@ def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
         "tax_year": 2025,
         "lines": lines,
         "ms_net_taxable_income": lines["30"],
-        "supporting_schedules": ({"83-125": allocation_result} if allocation_result else {}),
+        "supporting_schedules": ({"83-125": allocation_result} if allocation_result else {})
+                               | ({"83-150": nonbusiness_result} if nonbusiness_result else {}),
         "source_hashes": {"form_83_122_2025": FORM_SHA256,
                           **({"form_83_125_2025": allocation_result["source_hashes"]["form_83_125_2025"]}
                              if allocation_result else {}),
+                          **({"form_83_150_2025": nonbusiness_result["source_hashes"]["form_83_150_2025"]}
+                             if nonbusiness_result else {}),
                           "instructions_83_100_2025": INSTRUCTIONS_SHA256},
     }
