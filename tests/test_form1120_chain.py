@@ -2,8 +2,7 @@
 
 Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10 (4 dividends, 5 interest, 10 other);
 27 = 12 through 26 (13 salaries, 17 taxes, 20 depreciation, 22 advertising, 26 other);
-28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30 (flat 21%, IRC 11(b),
-to verify against Schedule J instructions before DONE); 35 owed; 36 overpayment.
+28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = Schedule J line 12; 35 owed; 36 overpayment.
 """
 import unittest
 from decimal import Decimal
@@ -33,6 +32,24 @@ class Form1120ChainTests(unittest.TestCase):
         self.assertEqual(r["28"], Decimal("398000.00"))
         self.assertEqual(r["30"], Decimal("398000.00"))
         self.assertEqual(r["31"], Decimal("83580.00"))  # 21% of 398000.00
+        self.assertEqual(r["31"], r["schedule_j"]["12"])
+
+    def test_schedule_j_reviewed_credits_flow_into_form1120_tax_and_balance(self):
+        r = compute(**{**BASE, "payments": "80000.00",
+                       "schedule_j_inputs": {"credit_lines": {"5a": "1000.00"}}})
+        self.assertEqual(r["schedule_j"]["1a"], Decimal("83580.00"))
+        self.assertEqual(r["schedule_j"]["6"], Decimal("1000.00"))
+        self.assertEqual(r["31"], Decimal("82580.00"))
+        self.assertEqual(r["35"], Decimal("2580.00"))
+
+    def test_schedule_j_other_taxes_flow_into_form1120_tax_and_balance(self):
+        r = compute(**{**BASE, "schedule_j_inputs": {"other_tax_lines": {"9b": "300.00"}}})
+        self.assertEqual(r["schedule_j"]["10"], Decimal("300.00"))
+        self.assertEqual(r["31"], Decimal("83880.00"))
+
+    def test_schedule_j_limit_refusal_propagates_to_form1120(self):
+        with self.assertRaisesRegex(ValueError, "credits exceed"):
+            compute(**{**BASE, "schedule_j_inputs": {"credit_lines": {"5a": "90000.00"}}})
 
     def test_tax_is_quantized_to_cents_half_up(self):
         r = compute(**{**BASE, "salaries": "200000.01"})

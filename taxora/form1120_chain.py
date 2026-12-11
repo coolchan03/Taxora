@@ -1,10 +1,11 @@
-"""Form 1120 page 1 income, deductions and tax chain (flat corporate rate).
+"""Form 1120 page 1 income, deductions, Schedule J tax and payment chain.
 
 Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10; 27 = 12 through 26;
 28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30; 35 owed; 36 overpayment.
-Scope: page 1 with one flat 21% rate; Schedule J income tax lines (schedule_j). No AMT, credits, or state items yet.
+Scope: page 1 with one flat 21% rate and Schedule J lines 1a-12. Schedule J credit limits,
+alternative minimum tax, deferred tax lines and Schedule J payments remain refused/explicit inputs.
 NOL 80% limit applied to post-2017 NOLs only (pre-2018 NOL layer not built).
-RATE: 21% flat under IRC 11(b). Verify the Schedule J instruction text before marking DONE.
+RATE: 21% flat under IRC 11(b), verified in the 2025 Instructions for Form 1120.
 Exact Decimal money. Blank input is refused. Negative taxable income yields zero tax.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -26,7 +27,7 @@ def _req(name, value):
 
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
-            nol_deduction, special_deductions, **amounts) -> dict:
+            nol_deduction, special_deductions, schedule_j_inputs=None, **amounts) -> dict:
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
     cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
@@ -48,11 +49,17 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
                          "(Instructions for Form 1120, 2025).")
     l29c = nol + special
     l30 = l28 - l29c
-    l31 = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
+    if schedule_j_inputs is None:
+        schedule_j_inputs = {}
+    if type(schedule_j_inputs) is not dict:
+        raise ValueError("Reviewed Schedule J inputs must be an object.")
+    j = schedule_j(taxable_income=f"{l30:.2f}", **schedule_j_inputs)
+    l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
     l35 = max(l31 - paid, Decimal("0.00"))
     l36 = max(paid - l31, Decimal("0.00"))
     return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,
-            "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36}
+            "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36,
+            "schedule_j": j}
 
 
 CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)
