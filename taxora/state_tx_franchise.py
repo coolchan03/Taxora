@@ -40,10 +40,44 @@ REPORT_YEAR = 2025
 CENT = Decimal("0.01")
 FACTOR_PLACES = Decimal("0.0001")
 RATE_CLASSES = ("standard", "retail_wholesale")
+FORM_05_160_SOURCE = ("references/state-local/US-TX/2025/05-160-f-25.pdf", "78ac715ae53504344fe6f76760df442f6b0bf5b0bdc172acf987a5a393d3b99b")
 
 
 class TxFranchiseError(ValueError):
     pass
+
+
+def compute_tx_credit_claims(*, tax_due_before_credits: Decimal,
+                             available: dict[str, Decimal],
+                             claimed: dict[str, Decimal]) -> dict:
+    """Validate Form 05-160 Part A-C credit claims against available balances and cap.
+
+    Category-specific eligibility and carryforward creation remain in their source workpapers.
+    The caller supplies those reviewed balances; this function never allocates an unspecified
+    credit priority. The sum claimed cannot exceed the form's 50% limit.
+    """
+    tax = _money(tax_due_before_credits)
+    if not isinstance(available, dict) or not isinstance(claimed, dict):
+        raise TxFranchiseError("Available and claimed credits must be category dictionaries.")
+    if set(claimed) - set(available):
+        raise TxFranchiseError("A claimed credit has no corresponding available balance.")
+    if any(not isinstance(k, str) or not k for k in (*available.keys(), *claimed.keys())):
+        raise TxFranchiseError("Credit categories must have nonempty string names.")
+    balances = {k: _money(v) for k, v in available.items()}
+    requests = {k: _money(v) for k, v in claimed.items()}
+    limit = (tax * Decimal("0.50")).quantize(CENT, rounding=ROUND_HALF_UP)
+    for category, amount in requests.items():
+        if amount > balances[category]:
+            raise TxFranchiseError(f"Claim for {category} exceeds its available credit.")
+        if amount > limit:
+            raise TxFranchiseError(f"Claim for {category} exceeds the Form 05-160 credit limit.")
+    total = sum(requests.values(), Decimal("0"))
+    if total > limit:
+        raise TxFranchiseError("Total claimed credits exceed 50% of tax due before credits.")
+    return {"credit_limit": limit, "claimed_by_category": requests,
+            "total_credits_claimed": total.quantize(CENT, rounding=ROUND_HALF_UP),
+            "tax_after_credits": max(Decimal("0"), tax - total).quantize(CENT, rounding=ROUND_HALF_UP),
+            "source_form": "05-160", "report_year": REPORT_YEAR}
 
 
 def _money(value) -> Decimal:

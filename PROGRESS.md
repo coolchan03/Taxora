@@ -1,5 +1,15 @@
 # Taxora progress
 
+## 2026-12-11 business backend continuation
+
+- Form 1065 page 1: added strict unknown-field rejection and source-registry enforcement to the existing lines 1a-23 computation; registered verified 2025 Form 1065 (`f1065--2025.pdf`, SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`) and instructions (`i1065--2025.pdf`, SHA-256 `f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786`). The registry entries cite the local canonical D: reference library. The full return remains partial; checklist 5.2 now documents exact supported lines and remaining leaf-workpaper scope.
+- Verification: `python -m pytest tests/test_form1065_chain.py tests/test_form1065_chain_print.py tests/test_source_registry.py tests/test_return_entry_screen.py -q` — 59 passed, 73 subtests passed.
+- Texas franchise tax: added Form 05-160 Part A-C credit-claim validation in `taxora/state_tx_franchise.py`. It computes the 50% limit from tax due before credits, checks entered category claims against the caller-supplied available amounts and the limit, rejects a combined claim above the limit, and returns Form 05-158-B line 32 total and remaining tax. It does not calculate credit-specific eligibility or carryforwards and does not choose allocation priority.
+- Source pin: Texas Comptroller 2025 Form 05-160, `references/state-local/US-TX/2025/05-160-f-25.pdf`, SHA-256 `78ac715ae53504344fe6f76760df442f6b0bf5b0bdc172acf987a5a393d3b99b`; Part A items 1-2 and Part C items 14-23.
+- Verification: `python -m pytest tests/test_state_tx_franchise.py -q` — 36 passed.
+- Full suite: `python -m pytest -q` — 2,342 passed, 1,538 subtests passed, 2 failed. Failures are the pre-existing Tk screen test (local Python Tcl/Tk installation missing `ttk/clamTheme.tcl`) and return-evidence test whose Windows path policy requires P: while the authorized development checkout is on D:. Neither failure is in the Texas module.
+- Checklist 11.1 remains PARTIAL. The active checklist in this worktree is `COMPLETION_CHECKLIST.md`; no competing copies are being edited here.
+
 ## Current milestone: initial platform foundation (2026-11-30)
 
 Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.

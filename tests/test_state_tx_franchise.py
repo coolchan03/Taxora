@@ -10,6 +10,8 @@ from taxora.state_tx_franchise import (
     NO_TAX_DUE_THRESHOLD_2025,
     EZ_REVENUE_LIMIT_2025,
     COMP_CAP_PER_PERSON_2025,
+    compute_tx_credit_claims,
+    FORM_05_160_SOURCE,
 )
 
 
@@ -181,6 +183,49 @@ class TxRateClassTests(unittest.TestCase):
     def test_unknown_rate_class_refused(self):
         with self.assertRaises(TxFranchiseError):
             _calc(rate_class="gaming")
+
+
+class TxCreditClaimTests(unittest.TestCase):
+    def test_credit_limit_and_remaining_tax(self):
+        result = compute_tx_credit_claims(
+            tax_due_before_credits=Decimal("10000"),
+            available={"research": Decimal("7000"), "historic": Decimal("4000")},
+            claimed={"research": Decimal("3000"), "historic": Decimal("2000")},
+        )
+        self.assertEqual(result["credit_limit"], Decimal("5000.00"))
+        self.assertEqual(result["total_credits_claimed"], Decimal("5000.00"))
+        self.assertEqual(result["tax_after_credits"], Decimal("5000.00"))
+        self.assertEqual(result["source_form"], "05-160")
+
+    def test_total_claims_cannot_exceed_credit_limit(self):
+        with self.assertRaises(TxFranchiseError):
+            compute_tx_credit_claims(tax_due_before_credits=Decimal("1000"),
+                                     available={"a": Decimal("1000"), "b": Decimal("1000")},
+                                     claimed={"a": Decimal("300"), "b": Decimal("300")})
+
+    def test_claim_cannot_exceed_category_balance(self):
+        with self.assertRaises(TxFranchiseError):
+            compute_tx_credit_claims(tax_due_before_credits=Decimal("1000"),
+                                     available={"research": Decimal("400")},
+                                     claimed={"research": Decimal("401")})
+
+    def test_claim_cannot_exceed_form_limit_individually(self):
+        with self.assertRaises(TxFranchiseError):
+            compute_tx_credit_claims(tax_due_before_credits=Decimal("1000"),
+                                     available={"research": Decimal("1000")},
+                                     claimed={"research": Decimal("501")})
+
+    def test_unknown_claim_category_and_float_refused(self):
+        with self.assertRaises(TxFranchiseError):
+            compute_tx_credit_claims(tax_due_before_credits=Decimal("1000"),
+                                     available={}, claimed={"other": Decimal("1")})
+        with self.assertRaises(TxFranchiseError):
+            compute_tx_credit_claims(tax_due_before_credits=Decimal("1000"),
+                                     available={"research": 5.0}, claimed={"research": Decimal("1")})
+
+    def test_source_pin_is_2025_official_credit_schedule(self):
+        self.assertEqual(FORM_05_160_SOURCE[0], "references/state-local/US-TX/2025/05-160-f-25.pdf")
+        self.assertEqual(len(FORM_05_160_SOURCE[1]), 64)
 
 
 if __name__ == "__main__":

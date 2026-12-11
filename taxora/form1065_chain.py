@@ -25,6 +25,7 @@ Exact Decimal money via taxora.money.money. No rounding beyond cents inputs.
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.source_registry import require_verified
 
 ZERO = Decimal("0.00")
 
@@ -70,6 +71,11 @@ def _req(key, value):
 def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=None,
             form4797_inputs=None, **amounts) -> dict:
     """Return lines 1c through 23 as exact Decimal values keyed by printed line number."""
+    require_verified("f1065", 2025)
+    require_verified("i1065", 2025)
+    unknown = set(amounts) - set(REQUIRED_INPUTS)
+    if unknown:
+        raise ValueError(f"Unknown Form 1065 input(s): {', '.join(sorted(unknown))}.")
     if k2_k3_required:
         raise ValueError("Schedules K-2 and K-3 are not built; refusing Form 1065 chain.")
     missing = [k for k in REQUIRED_INPUTS if k not in amounts]

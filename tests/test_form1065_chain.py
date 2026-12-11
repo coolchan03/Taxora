@@ -160,6 +160,10 @@ class Form1065ChainTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compute(**dict(BASE, rent="12.345"))
 
+    def test_unknown_or_misspelled_input_refused(self):
+        with self.assertRaisesRegex(ValueError, "Unknown Form 1065 input"):
+            compute(**dict(BASE, rents="1.00"))
+
 
 if __name__ == "__main__":
     unittest.main()
