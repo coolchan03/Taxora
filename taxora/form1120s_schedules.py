@@ -78,7 +78,7 @@ def m1_reconcile(*, net_income_per_books, income_k_not_books, expenses_books_not
 
 def m1_tie_to_k18(result: Decimal, k18) -> list:
     """Schedule M-1 result must equal Schedule K line 18. Returns [] or one blocker."""
-    target = money(k18)
+    target = k18 if isinstance(k18, Decimal) else money(k18)
     if result == target:
         return []
     return [make(
@@ -198,3 +198,14 @@ def tie_k1_ordinary_to_line22(total_k1_box1, line22) -> list:
         f"shareholders' K-1 box 1 amounts {total}.",
         "Correct the box 1 allocations on the K-1s or the page 1 computation so both match.",
     )]
+
+
+def reconcile_s_corp_income(*, schedule_k_items, m1_inputs, page1_line22, shareholder_k1_box1):
+    """Review the 2025 Schedule K/M-1/page-1/K-1 ordinary-income reconciliation as one gate."""
+    schedule_k = schedule_k_1120s(schedule_k_items)
+    m1 = m1_reconcile(**m1_inputs)
+    diagnostics = []
+    diagnostics.extend(m1_tie_to_k18(m1["result"], schedule_k["18"]))
+    diagnostics.extend(tie_k1_ordinary_to_line22(shareholder_k1_box1, page1_line22))
+    return {"schedule_k": schedule_k, "schedule_m1": m1, "diagnostics": diagnostics,
+            "balanced": not diagnostics}

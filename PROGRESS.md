@@ -398,3 +398,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Source: pinned 2025 Form 1120-S, Schedule K lines 3a-3c (`f1120s--2025.pdf`, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`).
 - Schedule K no longer accepts an opaque line 3c amount: it requires gross other rents (3a) and expenses (3b), computes 3c = 3a - 3b, and uses that result in line 18. Tests hand-calculate 3c = 400 and line 18 = 98,350; direct 3c input is refused.
 - 1120-S/source test batch: 95 passed, 1 skipped (reference PDF unavailable at the lane-local pin path), 59 registry subtests passed.
+
+## 2026-12-11 - Form 1120-S Schedule K/M-1/K-1 reconciliation gate (partial)
+
+- Source: 2025 Form 1120-S (`f1120s--2025.pdf`, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`).
+- Added a combined review gate that calculates Schedule K line 3c/18, Schedule M-1 lines 1-8/result, and requires M-1 result = Schedule K line 18 and total shareholder K-1 box 1 = page 1 line 22. Mismatch diagnostics identify each broken tie independently.
+- Fixed Decimal acceptance in the existing M-1-to-K18 tie helper. S-corp/source batch: 97 passed, 1 skipped due to lane-local PDF reference path, 59 registry subtests passed.

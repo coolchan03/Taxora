@@ -13,6 +13,7 @@ from taxora.form1120s_schedules import (
     m1_tie_to_k18,
     m2_roll_forward,
     m2_four_columns,
+    reconcile_s_corp_income,
     tie_schedule_l_1120s,
 )
 
@@ -179,3 +180,30 @@ class K1ToLine22TieTests(unittest.TestCase):
     def test_blank_input_refused_not_zeroed(self):
         with self.assertRaises(ValueError):
             tie_k1_ordinary_to_line22(None, "0.00")
+
+    def test_combined_reconciliation_requires_all_income_ties(self):
+        k_items = {k: "0" for k in ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
+                                     "11", "12a", "12b", "12c", "12d", "12e", "16f")}
+        k_items["1"] = "100"
+        m1_inputs = {"net_income_per_books": "100", "income_k_not_books": "0",
+                     "expenses_books_not_k": "0", "income_books_not_k": "0",
+                     "deductions_k_not_books": "0"}
+        result = reconcile_s_corp_income(schedule_k_items=k_items, m1_inputs=m1_inputs,
+                                         page1_line22="100", shareholder_k1_box1="100")
+        self.assertTrue(result["balanced"])
+        self.assertEqual(result["schedule_k"]["18"], Decimal("100.00"))
+        self.assertEqual(result["diagnostics"], [])
+
+    def test_combined_reconciliation_reports_both_independent_mismatches(self):
+        k_items = {k: "0" for k in ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
+                                     "11", "12a", "12b", "12c", "12d", "12e", "16f")}
+        k_items["1"] = "100"
+        m1_inputs = {"net_income_per_books": "90", "income_k_not_books": "0",
+                     "expenses_books_not_k": "0", "income_books_not_k": "0",
+                     "deductions_k_not_books": "0"}
+        result = reconcile_s_corp_income(schedule_k_items=k_items, m1_inputs=m1_inputs,
+                                         page1_line22="100", shareholder_k1_box1="99")
+        self.assertFalse(result["balanced"])
+        self.assertEqual(len(result["diagnostics"]), 2)
+        self.assertEqual({d.line for d in result["diagnostics"]}, {
+            "line 4 less line 7 / Schedule K line 18", "22 / K-1 box 1"})
