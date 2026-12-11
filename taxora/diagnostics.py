@@ -68,3 +68,24 @@ class DiagnosticError(ValueError):
 
 def refuse(form: str, line: str, message: str, fix: str, target: Target | None = None) -> DiagnosticError:
     return DiagnosticError(make("blocker", form, line, message, fix, target))
+
+
+def blockers(diagnostics) -> tuple:
+    """Return the blocker diagnostics in input order. Refuses anything that is not a Diagnostic."""
+    out = []
+    for d in diagnostics:
+        if not isinstance(d, Diagnostic):
+            raise ValueError("Only Diagnostic objects can be gated.")
+        if d.severity == "blocker":
+            out.append(d)
+    return tuple(out)
+
+
+def require_clear(diagnostics) -> None:
+    """Refuse (DiagnosticError) when any blocker is present; warnings and info do not block.
+
+    Used before a print or export step: a return with an open blocker must not be printed.
+    """
+    open_blockers = blockers(diagnostics)
+    if open_blockers:
+        raise DiagnosticError(open_blockers[0])
