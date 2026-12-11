@@ -5,10 +5,93 @@ Sources: references/federal/irs/2025/f3800--2025.pdf Part III column definitions
 import unittest
 from decimal import Decimal
 
-from taxora.form3800_part3_carryforward import carryforward_roll, column_g, column_j
+from taxora.form3800_part3_carryforward import (
+    carryforward_roll, column_g, column_j, part_iii_detail, part_iv_detail,
+)
 
 
 class Form3800Part3Tests(unittest.TestCase):
+    def test_part_iii_detail_sums_rows_by_credit_line_and_applies_epe_formula(self):
+        result = part_iii_detail([
+            {"line": "1c", "passive": "100", "passive_allowed": "100", "nonpassive": "200",
+             "passive_transfer": "0", "nonpassive_transfer": "-20",
+             "epe": "50", "applied": "100", "item_count": 1,
+             "registration_number": "REG-A", "credit_entity_ein": "12-3456789"},
+            {"line": "1c", "passive": "25", "passive_allowed": "25", "nonpassive": "0",
+             "passive_transfer": "0", "nonpassive_transfer": "0",
+             "epe": "25", "applied": "75", "item_count": 2,
+             "registration_number": "REG-B", "credit_entity_ein": "98-7654321"},
+            {"line": "4b", "passive": "0", "passive_allowed": "0", "nonpassive": "40",
+             "passive_transfer": "0", "nonpassive_transfer": "10",
+             "epe": "0", "applied": "30"},
+        ])
+        self.assertEqual(result["lines"]["1c"], {
+            "d": Decimal("125.00"), "e": Decimal("200.00"), "f": Decimal("-20.00"),
+            "g": Decimal("305.00"), "h": Decimal("75.00"), "i": Decimal("175.00"),
+            "j": Decimal("75.00"), "a": 3, "b": ["REG-A", "REG-B"],
+            "c": ["12-3456789", "98-7654321"],
+        })
+        self.assertEqual(result["lines"]["4b"]["g"], Decimal("50.00"))
+        self.assertEqual(result["totals"]["2"], {"d": Decimal("125.00"), "e": Decimal("200.00"),
+            "f": Decimal("-20.00"), "g": Decimal("305.00"), "h": Decimal("75.00"),
+            "i": Decimal("175.00"), "j": Decimal("75.00")})
+        self.assertEqual(result["part_i"]["line1_nonpassive"], Decimal("180.00"))
+        self.assertEqual(result["part_i"]["line2_passive"], Decimal("125.00"))
+        self.assertTrue(result["part_v_detail_required"])
+
+    def test_part_iii_detail_rejects_reserved_codes_and_transfer_overdraw(self):
+        base = {"line": "1c", "passive": "10", "passive_allowed": "10", "nonpassive": "0",
+                "passive_transfer": "0", "nonpassive_transfer": "0", "epe": "0", "applied": "0"}
+        with self.assertRaises(ValueError):
+            part_iii_detail([dict(base, line="1r")])
+        with self.assertRaises(ValueError):
+            part_iii_detail([dict(base, nonpassive_transfer="-11")])
+
+    def test_part_iv_detail_reconciles_carryover_vintages_by_credit_line(self):
+        result = part_iv_detail([
+            {"line": "1c", "origin_year": 2023, "passive_before": "100",
+             "passive_after": "80", "nonpassive": "20", "applied": "50", "adjusted": "10"},
+            {"line": "1c", "origin_year": 2024, "passive_before": "0",
+             "passive_after": "0", "nonpassive": "40", "applied": "10", "adjusted": "0"},
+        ], tax_year=2025)
+        self.assertEqual(result["lines"]["1c"], {
+            "a": None, "b": 2024, "c": [], "d": Decimal("100.00"), "e": Decimal("80.00"),
+            "f": Decimal("60.00"), "g": Decimal("60.00"), "h": Decimal("10.00"),
+            "i": Decimal("70.00"),
+        })
+        self.assertEqual(result["totals"]["6"]["i"], Decimal("70.00"))
+
+    def test_part_iv_2026_carryback_is_explicit_and_routes_to_part_i_line_5(self):
+        row = {"line": "1c", "origin_year": 2026, "carryback": True,
+               "passive_before": "0", "passive_after": "0", "nonpassive": "75",
+               "applied": "25", "adjusted": "0"}
+        result = part_iv_detail([row], tax_year=2025)
+        self.assertEqual(result["lines"]["1c"]["b"], 2026)
+        self.assertEqual(result["part_i"]["line5_carryback_nonpassive"], Decimal("75.00"))
+        self.assertTrue(result["part_vi_item_detail_present"] is False)
+        with self.assertRaises(ValueError):
+            part_iv_detail([dict(row, carryback=False)], tax_year=2025)
+
+    def test_part_iv_same_credit_line_keeps_carryforward_and_carryback_routing_separate(self):
+        result = part_iv_detail([
+            {"line": "1c", "origin_year": 2024, "passive_before": "0",
+             "passive_after": "0", "nonpassive": "40", "applied": "0", "adjusted": "0"},
+            {"line": "1c", "origin_year": 2026, "carryback": True,
+             "passive_before": "0", "passive_after": "0", "nonpassive": "75",
+             "applied": "0", "adjusted": "0"},
+        ], tax_year=2025)
+        self.assertEqual(result["part_i"]["line4_carryforward_nonpassive"], Decimal("40.00"))
+        self.assertEqual(result["part_i"]["line5_carryback_nonpassive"], Decimal("75.00"))
+
+    def test_part_iv_detail_rejects_future_and_inconsistent_vintage(self):
+        row = {"line": "1c", "origin_year": 2025, "passive_before": "100",
+               "passive_after": "80", "nonpassive": "20", "applied": "50", "adjusted": "10"}
+        with self.assertRaises(ValueError):
+            part_iv_detail([row], tax_year=2025)
+        with self.assertRaises(ValueError):
+            part_iv_detail([dict(row, origin_year=2024, applied="101")], tax_year=2025)
+        with self.assertRaisesRegex(ValueError, "20-year"):
+            part_iv_detail([dict(row, origin_year=2004)], tax_year=2025)
     def test_column_g_combines_d_e_f(self):
         self.assertEqual(column_g("100", "50", "-20"), Decimal("130.00"))
 

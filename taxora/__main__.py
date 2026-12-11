@@ -56,6 +56,8 @@ def main(argv=None):
         help="Build a strict text preview for a 2025 Form 1065 page 1 or Schedule K-1.")
     actions.add_argument("--form8990", type=Path, metavar="REVIEWED_JSON",
         help="Calculate a digest-bound reviewed Form 8990 with pass-through schedules or carryforward years.")
+    actions.add_argument("--form3800-detail", type=Path, metavar="REVIEWED_JSON",
+        help="Reconcile digest-bound reviewed 2025 Form 3800 Parts III and IV detail.")
     actions.add_argument("--la-credits", type=Path, metavar="REVIEWED_JSON",
         help="Calculate reviewed 2025 Louisiana EIC or Schedule J child-care and school-readiness credits.")
     actions.add_argument("--loss-limitations", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 ordinary loss limitations.")
@@ -101,8 +103,33 @@ def main(argv=None):
             return 0
         if any(v is not None for v in (args.return_db,args.return_id,args.expected_revision,args.snapshot_digest)):
             raise ValueError("Return binding options require an explicit preview, attach or replay action.")
-        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None and args.form8990 is None:
+        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None and args.form8990 is None and args.form3800_detail is None:
             raise ValueError("--review-digest requires a supported reviewed workpaper.")
+        if args.form3800_detail is not None:
+            from taxora.individual_payroll import digest as canonical_digest
+            from taxora.form3800_part3_carryforward import (
+                FORM_SOURCE, INSTRUCTIONS_SOURCE, part_iii_detail, part_iv_detail,
+            )
+            request = _json_file(args.form3800_detail)
+            expected = {"schema", "tax_year", "source_revision_id", "part_iii_items", "part_iv_items"}
+            if type(request) is not dict or set(request) != expected:
+                raise ValueError("Form 3800 detail workpaper fields are incomplete or unknown.")
+            if request["schema"] != "taxora/reviewed-form3800-detail/1" or type(request["tax_year"]) is not int or request["tax_year"] != 2025:
+                raise ValueError("Form 3800 detail workpaper supports only the reviewed 2025 schema.")
+            if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
+                raise ValueError("A nonempty source_revision_id is required for Form 3800 detail.")
+            if args.review_digest is None or canonical_digest(request) != args.review_digest:
+                raise ValueError("A matching --review-digest is required for Form 3800 detail.")
+            part_iii = part_iii_detail(request["part_iii_items"])
+            part_iv = part_iv_detail(request["part_iv_items"], tax_year=request["tax_year"])
+            from taxora.business_interest_8990_reviewed import _json_amounts
+            print(json.dumps({"schema": "taxora/form3800-detail-workpaper/1",
+                "tax_year": request["tax_year"], "source_revision_id": request["source_revision_id"],
+                "input_digest": args.review_digest, "part_iii": _json_amounts(part_iii),
+                "part_iv": _json_amounts(part_iv), "sources": [FORM_SOURCE, INSTRUCTIONS_SOURCE],
+                "can_finalize": False, "can_file": False, "can_efile": False},
+                indent=2, allow_nan=False))
+            return 0
         if args.form8990 is not None:
             from taxora.individual_payroll import digest as canonical_digest
             from taxora.business_interest_8990_reviewed import compute_reviewed
