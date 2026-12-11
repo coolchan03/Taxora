@@ -149,7 +149,9 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
         if v["net_farm_profit"] != farm_result["lines"]["34"]:
             raise ValueError("Form 1065 line 5 does not reconcile to Schedule F line 34.")
 
-    # Line 10 flows into line 22. Tie to partners' K-1 box 4c: form1065_schedules.tie_k1_guaranteed_to_line10.
+    # Line 10 is the deductible business portion; Schedule K/K-1 guaranteed payments may
+    # also include capitalized or separately reported amounts. The schedule workpaper ties
+    # K lines 4a/4b to K-1 boxes 4a/4b and separately accounts for non-line-10 payments.
     if form7205_buildings is None:
         if v["energy_efficient_20"] != ZERO:
             raise ValueError("Line 20 requires Form 7205 building workpaper inputs; refusing.")

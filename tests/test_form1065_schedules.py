@@ -4,7 +4,9 @@ Synthetic amounts only. Line numbers pinned to the printed 2025 Form 1065 (irs-p
 and printed 2025 Schedule K-1 (irs-prior f1065sk1--2025.pdf); see notes/item-5-3.md.
 """
 import unittest
+import hashlib
 from decimal import Decimal
+from pathlib import Path
 
 from taxora.form1065_schedules import (
     K1_BOX_CAPTIONS,
@@ -17,7 +19,7 @@ from taxora.form1065_schedules import (
     m2_1065,
     schedule_k_1065,
     tie_k1_capital_to_m2,
-    tie_k1_guaranteed_to_line10,
+    tie_k1_guaranteed_to_schedule_k,
     tie_k1_ordinary_to_line23,
     tie_m1_to_analysis,
     tie_m2_line3_to_m1,
@@ -267,6 +269,11 @@ class ScheduleM2_1065Tests(unittest.TestCase):
 
 
 class K1ToPage1TieTests(unittest.TestCase):
+    def test_2025_form1065_instructions_source_hash(self):
+        source = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025\i1065--2025.pdf")
+        self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(),
+                         "f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786")
+
     def test_box_4c_is_4a_plus_4b(self):
         self.assertEqual(k1_total_guaranteed_payments("1200.00", "300.00"), Decimal("1500.00"))
 
@@ -274,16 +281,16 @@ class K1ToPage1TieTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             k1_total_guaranteed_payments("1200.00", None)
 
-    def test_guaranteed_payments_tie_to_line10(self):
-        self.assertEqual(tie_k1_guaranteed_to_line10("1500.00", "1500.00"), [])
-        diags = tie_k1_guaranteed_to_line10("1500.00", "1400.00")
+    def test_k1_guaranteed_payments_tie_to_schedule_k_not_form_line10(self):
+        self.assertEqual(tie_k1_guaranteed_to_schedule_k("1200.00", "300.00", "1200.00", "300.00"), [])
+        diags = tie_k1_guaranteed_to_schedule_k("1400.00", "0.00", "1400.00", "100.00")
         self.assertEqual(len(diags), 1)
-        self.assertEqual(diags[0].form, "Form 1065")
-        self.assertEqual(diags[0].line, "10 / K-1 box 4c")
+        self.assertEqual(diags[0].form, "Schedule K")
+        self.assertEqual(diags[0].line, "4a/4b / K-1 boxes 4a/4b")
 
     def test_guaranteed_payments_negative_refused(self):
         with self.assertRaises(ValueError):
-            tie_k1_guaranteed_to_line10("-1.00", "0.00")
+            tie_k1_guaranteed_to_schedule_k("-1.00", "0.00", "0.00", "0.00")
 
     def test_ordinary_income_ties_to_line23(self):
         self.assertEqual(tie_k1_ordinary_to_line23("-250.00", "-250.00"), [])
@@ -297,8 +304,10 @@ class K1ToPage1TieTests(unittest.TestCase):
 
     def test_schedule_k_supported_totals_tie_to_page1(self):
         result = schedule_k_1065(
-            line23="1000", box1_total="1000", line10="200",
+            line23="1000", box1_total="1000", line10="150", not_line10_guaranteed_payments="50",
             guaranteed_services="150", guaranteed_capital="50",
+            partner_k1_guaranteed_payments=[{"partner_id": "P1", "box4a": "100", "box4b": "0"},
+                                            {"partner_id": "P2", "box4a": "50", "box4b": "50"}],
             supported_items={"2": "300", "5": "25", "9a": "40", "12": "10"},
         )
         self.assertEqual(result["1"], Decimal("1000.00"))
@@ -307,19 +316,33 @@ class K1ToPage1TieTests(unittest.TestCase):
         self.assertEqual(result["12"], Decimal("10.00"))
 
     def test_schedule_k_page1_mismatches_and_unbuilt_lines_refused(self):
-        args = dict(line23="100", box1_total="99", line10="0", guaranteed_services="0",
-                    guaranteed_capital="0", supported_items={})
+        args = dict(line23="100", box1_total="99", line10="0", not_line10_guaranteed_payments="0",
+                    guaranteed_services="0", guaranteed_capital="0",
+                    partner_k1_guaranteed_payments=[], supported_items={})
         with self.assertRaisesRegex(ValueError, "line 1"):
             schedule_k_1065(**args)
         args.update(box1_total="100", supported_items={"13e": "10"})
         with self.assertRaisesRegex(ValueError, "not supported"):
             schedule_k_1065(**args)
 
-    def test_schedule_k_guaranteed_payment_tie_is_required(self):
-        with self.assertRaisesRegex(ValueError, "line 4c"):
-            schedule_k_1065(line23="100", box1_total="100", line10="200",
-                             guaranteed_services="150", guaranteed_capital="40",
+    def test_schedule_k_and_k1_guaranteed_payment_tie_is_required(self):
+        with self.assertRaisesRegex(ValueError, "line 4a/4b totals do not tie"):
+            schedule_k_1065(line23="100", box1_total="100", line10="100",
+                             not_line10_guaranteed_payments="100",
+                             guaranteed_services="150", guaranteed_capital="50",
+                             partner_k1_guaranteed_payments=[{"partner_id": "P1", "box4a": "150", "box4b": "40"}],
                              supported_items={})
+
+    def test_capitalized_guaranteed_payments_are_not_forced_into_line10(self):
+        result = schedule_k_1065(
+            line23="100", box1_total="100", line10="100", not_line10_guaranteed_payments="50",
+            guaranteed_services="100", guaranteed_capital="50",
+            partner_k1_guaranteed_payments=[{"partner_id": "P1", "box4a": "100", "box4b": "50"}],
+            supported_items={},
+        )
+        self.assertEqual(result["4c"], Decimal("150.00"))
+        self.assertEqual(result["line10_guaranteed_payments"], Decimal("100.00"))
+        self.assertEqual(result["not_line10_guaranteed_payments"], Decimal("50.00"))
 
     def test_item_l_rollforward_and_reported_ending(self):
         result = k1_item_l_capital(

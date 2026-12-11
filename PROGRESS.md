@@ -420,9 +420,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 ## 2026-12-11 - Form 1065 Schedule K supported totals and page-one ties (partial)
 
-- Source: `references/federal/irs/2025/f1065--2025.pdf` Schedule K lines 1 and 4a-4c; SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`.
-- `schedule_k_1065` validates the direct Form 1065 line 23 / Schedule K line 1 tie, computes line 4c from 4a+4b, reconciles it to page 1 line 10, and accepts only the currently supported printed plain-amount line keys.
-- Tests include hand-calculated totals and mismatches/unbuilt line refusals. 96 Form 1065-focused tests pass; complete allocation, coded and statement lines remain open.
+- Sources: `references/federal/irs/2025/f1065--2025.pdf` Schedule K lines 1 and 4a-4c, SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`; `i1065--2025.pdf` guaranteed-payment capitalization/reporting instructions, SHA-256 `f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786`.
+- `schedule_k_1065` validates Form 1065 line 23 / Schedule K line 1, computes K line 4c from 4a+4b, requires reviewed line 10 and outside-line-10 guaranteed-payment amounts to reconcile to Schedule K, and ties each K-1 payment type to Schedule K. It accepts only supported printed plain-amount line keys.
+- Tests include hand-calculated totals, capitalized/outside-line-10 payments, Schedule K/K-1 typed ties and mismatches/unbuilt-line refusals. Focused schedule/source tests: 59 passed, 114 subtests passed. Complete allocations, coded and statement lines remain open.
 
 ## 2026-12-11 - Form 1125-A to Form 1065 line 2 reconciliation (partial)
 

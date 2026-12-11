@@ -302,44 +302,70 @@ def k1_total_guaranteed_payments(box_4a, box_4b) -> Decimal:
     return _non_negative("Schedule K-1 box 4a", box_4a) + _non_negative("Schedule K-1 box 4b", box_4b)
 
 
-def tie_k1_guaranteed_to_line10(total_k1_4c, line10) -> list:
-    """Sum of partners' K-1 box 4c must equal Form 1065 page 1 line 10 (guaranteed payments)."""
-    total = _non_negative("sum of Schedule K-1 box 4c", total_k1_4c)
-    line = _non_negative("Form 1065 line 10", line10)
-    if total == line:
+def tie_k1_guaranteed_to_schedule_k(total_k1_4a, total_k1_4b,
+                                    schedule_k_4a, schedule_k_4b) -> list:
+    """Tie partner K-1 boxes 4a/4b to Schedule K 4a/4b, not page 1 line 10."""
+    k1_4a = _non_negative("sum of Schedule K-1 box 4a", total_k1_4a)
+    k1_4b = _non_negative("sum of Schedule K-1 box 4b", total_k1_4b)
+    k_4a = _non_negative("Schedule K line 4a", schedule_k_4a)
+    k_4b = _non_negative("Schedule K line 4b", schedule_k_4b)
+    if k1_4a == k_4a and k1_4b == k_4b:
         return []
     return [make(
-        "blocker", "Form 1065", "10 / K-1 box 4c",
-        f"Form 1065 line 10 guaranteed payments {line} does not equal the total of partners' "
-        f"K-1 box 4c guaranteed payments {total}.",
-        "Correct the guaranteed payment amounts on the K-1s or on page 1 line 10 so both match.",
+        "blocker", "Schedule K", "4a/4b / K-1 boxes 4a/4b",
+        f"Schedule K guaranteed payment totals 4a/4b ({k_4a}/{k_4b}) do not equal partner K-1 "
+        f"totals 4a/4b ({k1_4a}/{k1_4b}).",
+        "Correct the Schedule K totals or the partner K-1 amounts so the two totals match by payment type.",
     )]
 
 
-def schedule_k_1065(*, line23, box1_total, line10, guaranteed_services,
-                    guaranteed_capital, supported_items):
+def schedule_k_1065(*, line23, box1_total, line10, not_line10_guaranteed_payments,
+                    guaranteed_services, guaranteed_capital,
+                    partner_k1_guaranteed_payments, supported_items):
     """Build the supported 2025 Schedule K total-amount workpaper and enforce page 1 ties.
 
     This deliberately accepts only the simple amount lines that map to supported K-1
-    boxes; coded/statement lines remain refused and are not interpreted here.
+    boxes; coded/statement lines remain refused and are not interpreted here. Guaranteed
+    payments on Schedule K/K-1 may exceed Form 1065 line 10 when amounts are capitalized
+    or reported elsewhere; the reviewed non-line-10 total reconciles that difference.
     """
     line23_amount = _req("Form 1065 page 1 line 23", line23)
     box1 = _req("Schedule K line 1 total", box1_total)
     if box1 != line23_amount:
         raise ValueError(f"Schedule K line 1 {box1} does not match Form 1065 line 23 {line23_amount}.")
     line10_amount = _non_negative("Form 1065 page 1 line 10", line10)
+    not_line10 = _non_negative("guaranteed payments reported outside Form 1065 page 1 line 10",
+                               not_line10_guaranteed_payments)
     services = _non_negative("Schedule K line 4a", guaranteed_services)
     capital = _non_negative("Schedule K line 4b", guaranteed_capital)
     total_gp = services + capital
-    if total_gp != line10_amount:
-        raise ValueError(f"Schedule K line 4c {total_gp} does not match Form 1065 line 10 {line10_amount}.")
+    if total_gp != line10_amount + not_line10:
+        raise ValueError("Schedule K line 4c does not match Form 1065 line 10 plus guaranteed payments reported elsewhere.")
+    if type(partner_k1_guaranteed_payments) is not list:
+        raise ValueError("Schedule K guaranteed payments require a list of partner K-1 boxes 4a and 4b.")
+    partner_ids = set()
+    k1_4a_total = ZERO
+    k1_4b_total = ZERO
+    for index, partner in enumerate(partner_k1_guaranteed_payments):
+        if type(partner) is not dict or set(partner) != {"partner_id", "box4a", "box4b"}:
+            raise ValueError(f"Partner K-1 guaranteed payment row {index + 1} requires partner_id, box4a and box4b.")
+        partner_id = partner["partner_id"]
+        if type(partner_id) is not str or not partner_id.strip() or partner_id in partner_ids:
+            raise ValueError("Partner K-1 guaranteed payment IDs must be nonblank and unique.")
+        partner_ids.add(partner_id)
+        k1_4a_total += _non_negative(f"Partner {partner_id} Schedule K-1 box 4a", partner["box4a"])
+        k1_4b_total += _non_negative(f"Partner {partner_id} Schedule K-1 box 4b", partner["box4b"])
+    if tie_k1_guaranteed_to_schedule_k(str(k1_4a_total), str(k1_4b_total), str(services), str(capital)):
+        raise ValueError("Schedule K line 4a/4b totals do not tie to partner Schedule K-1 boxes 4a/4b.")
     if type(supported_items) is not dict:
         raise ValueError("Schedule K supported items must be an object keyed by printed line.")
     allowed = {"2", "3c", "5", "6a", "6b", "6c", "7", "8", "9a", "9b", "9c", "10", "12"}
     unknown = set(supported_items) - allowed
     if unknown:
         raise ValueError(f"Schedule K line {sorted(unknown)[0]} is not supported by the plain-amount workpaper.")
-    result = {"1": line23_amount, "4a": services, "4b": capital, "4c": total_gp}
+    result = {"1": line23_amount, "4a": services, "4b": capital, "4c": total_gp,
+              "line10_guaranteed_payments": line10_amount,
+              "not_line10_guaranteed_payments": not_line10}
     for line, raw in supported_items.items():
         result[line] = _req(f"Schedule K line {line}", raw)
     return result
