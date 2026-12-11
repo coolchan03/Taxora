@@ -12,6 +12,7 @@ Review-only.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
+from taxora.source_registry import require_verified
 
 SMALL_BUSINESS_LIMIT = Decimal("31000000")
 APPLICABLE_PERCENTAGE = Decimal("0.30")
@@ -30,6 +31,8 @@ REDUCTION_LINES = ("17", "18", "19", "20")
 
 
 def form8990(*, current_bie, carryforward, taxable_income, avg_gross_receipts, bii, floor_plan, adjustments) -> dict:
+    require_verified("f8990", 2025)
+    require_verified("i8990", 2025)
     for k, v in adjustments.items():
         if k not in ADDITION_LINES and k not in REDUCTION_LINES:
             raise Form8990Error(f"Form 8990 line {k} is not an adjustment line.")

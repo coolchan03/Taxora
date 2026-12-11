@@ -17,15 +17,20 @@ Caller supplies per-partnership and per-S-corporation rows; no entity data is in
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.source_registry import require_verified
 
 ZERO = Decimal("0.00")
 
 
 def schedule_a(rows) -> dict:
+    require_verified("f8990", 2025)
+    require_verified("i8990", 2025)
     out_rows = []
     totals = {k: ZERO for k in ("c", "d", "e", "f", "g", "h", "i")}
     seen = set()
     for r in rows:
+        if not isinstance(r, dict) or set(r) - {"c", "d", "f", "g", "h", "name", "ein"}:
+            raise ValueError("Schedule A row has unknown fields or is not an object.")
         c = money(str(r["c"]))
         d = money(str(r["d"]))
         f = money(str(r["f"]))
@@ -52,9 +57,13 @@ def schedule_a(rows) -> dict:
 
 
 def schedule_b(rows) -> dict:
+    require_verified("f8990", 2025)
+    require_verified("i8990", 2025)
     out_rows = []
     total_c = total_d = ZERO
     for r in rows:
+        if not isinstance(r, dict) or set(r) != {"c", "d"}:
+            raise ValueError("Schedule B rows must contain exactly columns c and d.")
         c = money(str(r["c"]))
         d = money(str(r["d"]))
         if min(c, d) < ZERO:
@@ -66,7 +75,11 @@ def schedule_b(rows) -> dict:
 
 
 def part3_s_corp(*, line1, line2, line3, line4, line5, line22, line25, line26) -> dict:
+    require_verified("f8990", 2025)
+    require_verified("i8990", 2025)
     l1, l2, l3, l4, l5, l22, l25, l26 = (money(str(v)) for v in (line1, line2, line3, line4, line5, line22, line25, line26))
+    if min(l1, l2, l3, l4, l5, l22, l25, l26) < ZERO:
+        raise ValueError("Form 8990 Part III input amounts must be nonnegative.")
     l38 = max(l5 - (l4 + l25), ZERO)
     l39 = max(l26 - l38, ZERO)
     l40 = Decimal("0") if l26 == ZERO else (l39 / l26).quantize(Decimal("0.0001"))

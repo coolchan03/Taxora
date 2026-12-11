@@ -32,9 +32,9 @@ class Form8990Part2Tests(unittest.TestCase):
         out2 = part2_partnership(**dict(BASE, line25="100", line1="200"))
         self.assertEqual(out2["37"], Decimal("0.00"))
 
-    def test_negative_line31_floored_at_zero(self):
-        out = part2_partnership(**dict(BASE, line31="-5"))
-        self.assertEqual(out["32"], Decimal("0.00"))
+    def test_negative_line31_rejected(self):
+        with self.assertRaisesRegex(ValueError, "nonnegative"):
+            part2_partnership(**dict(BASE, line31="-5"))
 
 
 if __name__ == "__main__":

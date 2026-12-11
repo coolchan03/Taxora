@@ -11,15 +11,20 @@ Exact Decimal money.
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.source_registry import require_verified
 
 FORM = "Form 8990 Part II"
 ZERO = Decimal("0.00")
 
 
 def part2_partnership(*, line1, line2, line3, line4, line5, line22, line25, line26, line31) -> dict:
-    l1, l2, l3 = (money(str(v)) for v in (line1, line2, line3))
-    l4, l5, l22, l25, l26, l31 = (money(str(v)) for v in (line4, line5, line22, line25, line26, line31))
-    l32 = max(l31, ZERO)
+    require_verified("f8990", 2025)
+    require_verified("i8990", 2025)
+    amounts = [money(str(v)) for v in (line1, line2, line3, line4, line5, line22, line25, line26, line31)]
+    if min(amounts) < ZERO:
+        raise ValueError("Form 8990 Part II input amounts must be nonnegative.")
+    l1, l2, l3, l4, l5, l22, l25, l26, l31 = amounts
+    l32 = l31
     l33 = max(l5 - (l4 + l25), ZERO)
     l34 = max(l26 - l33, ZERO)
     if l26 == ZERO:

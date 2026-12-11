@@ -50,7 +50,7 @@
 
 - Added `taxora/form1065_m3.py` for Part I lines 4a-11: removes nonincludible entity income, adds back nonincludible entity losses, includes signed disregarded-entity and consolidation/period/other adjustments, and ties calculated line 11 to the reported amount. Nonzero adjustments require an explicit confirmation that their supporting statements were reviewed. Added a blocker tie from Part I line 11 to Part II line 26(a) / Analysis line 1.
 - Sources: December 2021 Schedule M-3 (Form 1065), lines 4a-11, SHA-256 `e4089c97675ba01eb02d53e8a549e6b41f83f4d72fe33e25ac45172470f858c9`; November 2023 instructions pages covering Part I lines 4-11, SHA-256 `086c4b79384e4c350ee561b3fe55d7afc7f25535b376d28297b2c87d47345f10`.
-- Verification: `python -m pytest tests/test_form1065_m3.py tests/test_source_registry.py -q` — 19 passed, 90 subtests passed. Full suite: `python -m pytest -q` — 2,368 passed, 3 skipped, 1,570 subtests passed, 2 failures. One local Tk test fails because the Python Tcl/Tk installation lacks `tk.tcl`; the other is the existing P: drive return-database restriction in the D: checkout. Schedule M-3 remains partial; its Part I source-selection questions and line 12, Parts II/III, and print output are not implemented.
+- Verification: `python -m pytest tests/test_form1065_m3.py tests/test_source_registry.py -q` — initially 19 passed, 90 subtests; after line 12 coverage, 21 passed, 90 subtests. Full suite at the Part I change: 2,368 passed, 3 skipped, 1,570 subtests, 2 failures (local Tcl/Tk missing `tk.tcl`; existing P: drive return-database restriction in D: checkout). Schedule M-3 remains partial; its Part I source-selection questions, Parts II/III, and print output are not implemented.
 
 ## Current milestone: initial platform foundation (2026-11-30)
 
@@ -489,4 +489,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Added the exact pinned `i1120s--2025.pdf` SHA-256 to the excess-net-passive worksheet result and asserted the citation in tests. Regression remains 128 passed, 1 skipped, 70 subtests.
 - Hardened the Form 1120-S tax-chain input boundary: unexpected or misspelled amount keys now fail instead of being silently ignored. Full 1120-S/source regression: 129 passed, 1 lane-path skip, 70 subtests.
 - Made the 2025 excess-net-passive worksheet payload mandatory for every Form 1120-S chain calculation; absent worksheet evidence can no longer silently set line 23a to zero. Regression: 130 passed, 1 lane-path skip, 70 subtests.
+
+## 2026-12-11 - Form 8990 source enforcement and input integrity
+
+- Form 8990 Part II/III and Schedules A/B now require the verified 2025 Form and instructions pins. Schedule A rejects unknown row fields; Schedule B requires exactly its printed columns. Negative amounts on Form 8990 Part II/III are rejected instead of silently floored or propagated.
+- Sources: 2025 Form 8990 SHA-256 `60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5`; 2025 Instructions for Form 8990 SHA-256 `001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3`.
+- Verification: `python -m pytest tests/test_business_interest_8990_part2.py tests/test_business_interest_8990_schedules.py tests/test_business_interest_8990.py tests/test_source_registry.py -q` — 34 passed, 96 subtests. Form 8990 remains partial; partnership negative-expense/basis adjustment and entity-specific carryforward rules remain outside this work.
+- Full-suite verification after this work: `python -m pytest -q` — 2,371 passed, 1 failed, 3 skipped, 1,576 subtests passed. The sole failure is the pre-existing P: drive return-database restriction when the authorized D: checkout runs `tests/test_return_evidence.py`; no Form 8990 failures.
 - Corrected the business source-pin test to resolve local reference libraries first and the specified canonical D: Taxora reference folder otherwise. Restored the missing IRS Form 1125-A official PDF to that reference library; its SHA-256 matched the existing pin `447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2`. Business source-pin and source-registry tests now run without skips: 14 passed, 66 subtests.
