@@ -1,0 +1,35 @@
+"""Form 990-EZ Part I revenue, expenses and net assets arithmetic (2025). Draft.
+
+Source (read-only): references/federal/irs/2025/f990ez--2025.pdf, Part I (Rev. 2025):
+  5c = 5a - 5b; 6d = 6a + 6b - 6c; 7c = 7a - 7b;
+  9 = lines 1 + 2 + 3 + 4 + 5c + 6d + 7c + 8; 17 = lines 10 through 16;
+  18 = 9 - 17; 21 = 18 + 19 + 20 (net assets at end of year).
+Part II balance sheet, Part III and schedules are not built. Eligibility for Form 990-EZ
+(gross receipts and total assets thresholds) is in taxora/form990_eligibility.py (i990 rules).
+Blank required inputs are refused. Exact Decimal money.
+"""
+from decimal import Decimal
+
+from taxora.money import money
+
+FORM = "Form 990-EZ"
+REVENUE_KEYS = ("1", "2", "3", "4", "8")
+EXPENSE_KEYS = ("10", "11", "12", "13", "14", "15", "16")
+
+
+def _req(key, inputs):
+    if key not in inputs or inputs[key] is None:
+        raise ValueError(f"Missing {FORM} line {key}; enter 0 if none.")
+    return money(str(inputs[key]))
+
+
+def part1(inputs: dict) -> dict:
+    l5c = _req("5a", inputs) - _req("5b", inputs)
+    l6d = _req("6a", inputs) + _req("6b", inputs) - _req("6c", inputs)
+    l7c = _req("7a", inputs) - _req("7b", inputs)
+    revenue_sum = sum((_req(k, inputs) for k in REVENUE_KEYS), Decimal("0.00"))
+    l9 = revenue_sum + l5c + l6d + l7c
+    l17 = sum((_req(k, inputs) for k in EXPENSE_KEYS), Decimal("0.00"))
+    l18 = l9 - l17
+    l21 = l18 + _req("19", inputs) + _req("20", inputs)
+    return {"5c": l5c, "6d": l6d, "7c": l7c, "9": l9, "17": l17, "18": l18, "21": l21}
