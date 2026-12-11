@@ -274,3 +274,34 @@ def route_form2441(form2441_result, *, schedule3_line2):
     if schedule3_line2 is None or money(schedule3_line2) != money(form2441_result["11"]):
         raise WiringError("Schedule 3 line 2 must equal Form 2441 line 11.")
     return {"schedule3_line2": amount(money(form2441_result["11"]))}
+
+
+def route_form4835(form4835_result, *, schedule_e_line40, line34c=None):
+    """Route Form 4835 line 32 to Schedule E line 40 (checklist 4.1h).
+
+    Sources: f4835--2025.pdf line 32 "Net farm rental income or (loss) ... If the result is income,
+    enter it here and on Schedule E (Form 1040), line 40. If the result is a loss, you must go to
+    line 34"; line 34c "enter the deductible loss here and on Schedule E (Form 1040), line 40";
+    f1040se--2025.pdf line 40 "Net farm rental income or (loss) from Form 4835".
+
+    Income: Schedule E line 40 equals Form 4835 line 32. Loss: the deductible loss (line 34c) must be
+    supplied explicitly because it depends on the at-risk review, and it must equal Schedule E line 40.
+    """
+    if not isinstance(form4835_result, dict) or "line32" not in form4835_result:
+        raise WiringError("Form 4835 result with line 32 is required.")
+    l32 = money(form4835_result["line32"])
+    e40 = money(schedule_e_line40)
+    if l32 >= 0:
+        if line34c is not None:
+            raise WiringError("Line 34c applies only when Form 4835 line 32 is a loss.")
+        if e40 != l32:
+            raise WiringError("Schedule E line 40 must equal Form 4835 line 32 when it is income.")
+        return {"schedule_e_line40": amount(l32)}
+    if line34c is None:
+        raise WiringError("A Form 4835 loss requires the deductible loss on line 34c.")
+    l34c = money(line34c)
+    if l34c != l32:
+        raise WiringError("Form 4835 line 34c must equal the loss on line 32 when fully deductible; review the at-risk limit before routing a partial loss.")
+    if e40 != l34c:
+        raise WiringError("Schedule E line 40 must equal Form 4835 line 34c.")
+    return {"schedule_e_line40": amount(l34c)}
