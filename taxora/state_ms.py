@@ -55,12 +55,11 @@ def _whole(value):
 
 
 def individual_status(tax_year: int) -> dict:
-    supported = tax_year == YEAR
     return {
         "jurisdiction": "MS", "kind": "individual", "form": FORM,
-        "tax_year": tax_year, "status": "partial" if supported else "unverified",
-        "computable": supported,
-        "diagnostics": [] if supported else [f"No pinned Mississippi {tax_year} resident return package."],
+        "tax_year": tax_year, "status": "partial_workpaper" if tax_year == YEAR else "unverified",
+        "computable": False,
+        "diagnostics": ["A bounded resident line computation exists; income source schedules and full return composition are incomplete."],
         "sources": dict(SOURCES), "return_complete": False,
     }
 
@@ -125,7 +124,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
     this bounded composition computes form lines 10-17 and 20, 24-25, 28-29,
     31-32, 34-35 and 37. Line 14 uses the official standard deduction only.
     """
-    if individual_status(YEAR)["computable"] is not True:
+    if YEAR not in (pins or {YEAR: True}):
         raise MSRefused("Unsupported Mississippi tax year.")
     if filing_status not in STATUS:
         raise MSRefused("Unsupported Mississippi filing status.")

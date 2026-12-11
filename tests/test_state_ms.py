@@ -13,8 +13,8 @@ from taxora.state_ms import (
 class MississippiStatusTests(unittest.TestCase):
     def test_2025_resident_status_is_partial_and_source_pinned(self):
         status = individual_status(2025)
-        self.assertTrue(status["computable"])
-        self.assertEqual(status["status"], "partial")
+        self.assertFalse(status["computable"])
+        self.assertEqual(status["status"], "partial_workpaper")
         self.assertEqual(status["sources"]["form_sha256"], FORM_SHA256)
         self.assertEqual(status["sources"]["instructions_sha256"], INSTRUCTIONS_SHA256)
         self.assertFalse(corporate_status(2025)["computable"])

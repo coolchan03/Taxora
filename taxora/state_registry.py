@@ -33,19 +33,6 @@ def jurisdiction_status(code: str, year: int | None = None) -> dict:
             "reason": ("Partial 2025 Louisiana workpapers only; source schedules, full return "
                        "composition, desktop review, official print, and filing are incomplete."),
         }
-    if code == "MS" and year == 2025:
-        return {
-            "code": code, "year": year, "status": "partial",
-            "priority": True,
-            "package": "taxora/state_ms.py",
-            "scope": ("2025 resident 80-105 lines 10-17 and 20-37 with standard deduction, "
-                      "reviewed resident AGI input, limited supported tax/payment composition"),
-            "sources": ("references/state-local/US-MS/2025/80105258.pdf",
-                        "references/state-local/US-MS/2025/80100251.pdf"),
-            "return_complete": False,
-            "reason": ("Mississippi nonresident and part-year returns, source income schedules, "
-                       "itemized deductions, credits, other taxes, penalties, print and filing remain incomplete."),
-        }
     return {
         "code": code, "year": year,
         "status": "unsupported",
