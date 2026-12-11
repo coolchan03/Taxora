@@ -57,8 +57,9 @@ class NinthSampleEducation(unittest.TestCase):
         child = cr["return_line_candidates"]["1040.19"]
         actc = cr["return_line_candidates"]["1040.28"]
         aotc = american_opportunity(filing_status="hoh", magi="30000", expenses="4000.00",
-                                    tax_left_after_other_nonrefundable="0.00",
-                                    line23_prior_claims=False, line24_half_time=True,
+                                    lifetime_line18="0.00", form1040_line18="0.00",
+                                    schedule3_1="0.00", schedule3_2="0.00", schedule3_6d="0.00",
+                                    schedule3_6l="0.00", line23_prior_claims=False, line24_half_time=True,
                                     line25_first_four_years=False, line26_felony=False)
         s3 = schedule3({"3": aotc["19"]})
         eic = eic_credit(status="hoh", children=1, agi="30000", wages="30000")["credit"]

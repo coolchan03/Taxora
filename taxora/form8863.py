@@ -6,12 +6,17 @@ Part II line 10), more than one student, the under-24 refundable rule (caller mu
 applicable' by stating the student is not under 24), any answer that stops the credit (lines
 23, 24 'no', 25 'yes', 26 'yes'). Adjusted qualified expenses (line 27) are caller inputs; the
 phase-out thresholds (line 2 and line 13) are 90,000 single/HOH and 180,000 joint, and line 5 and
-line 16 are 10,000 and 20,000. Nonrefundable part (line 19) is limited by the tax left after
-other nonrefundable credits (caller supplies it). Review-only.
+line 16 are 10,000 and 20,000. Nonrefundable part (line 19) is the Credit Limit Worksheet line 7 (taxora/form8863_credit_limit.py);
+the caller supplies Form 8863 line 18, Form 1040 line 18 and Schedule 3 lines 1, 2, 6d and 6l. Review-only.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.form8863_credit_limit import credit_limit
+
+
+def fmt_money(d):
+    return f"{d:.2f}"
 
 ZERO = Decimal("0")
 
@@ -34,7 +39,8 @@ def _q2(x):
     return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def american_opportunity(*, filing_status, magi, expenses, tax_left_after_other_nonrefundable,
+def american_opportunity(*, filing_status, magi, expenses, lifetime_line18, form1040_line18,
+                         schedule3_1, schedule3_2, schedule3_6d, schedule3_6l,
                          line23_prior_claims, line24_half_time, line25_first_four_years,
                          line26_felony, student_under_24_not_applicable=True):
     """Return printed Form 8863 lines as cent strings: 1, 2, 4, 5, 6, 7, 8, 9, 27-30, 19."""
@@ -55,7 +61,6 @@ def american_opportunity(*, filing_status, magi, expenses, tax_left_after_other_
 
     exp = _amount(expenses, "line 27 adjusted qualified education expenses")
     m = _amount(magi, "line 3 modified AGI")
-    tax_left = _amount(tax_left_after_other_nonrefundable, "credit limit tax")
     line27 = min(exp, Decimal("4000"))
     line28 = max(ZERO, line27 - Decimal("2000"))
     line29 = _q2(line28 * Decimal("0.25"))
@@ -74,9 +79,12 @@ def american_opportunity(*, filing_status, magi, expenses, tax_left_after_other_
     line8 = _q2(line7 * Decimal("0.40"))
     line9 = line7 - line8
 
-    # Credit Limit Worksheet (instructions, simplified to the education credit only): nonrefundable
-    # education credit is the smaller of line 9 or the tax left, and it cannot exceed the tax.
-    line19 = min(line9, tax_left)
+    # Form 8863 line 19 = Credit Limit Worksheet line 7 (i8863--2025.pdf p.8), with Form 8863 line 18
+    # (lifetime learning, supplied explicitly by the caller) and Form 8863 line 9 (this credit).
+    wk = credit_limit(line18_lifetime=lifetime_line18, line9_american=fmt_money(line9),
+                      form1040_line18=form1040_line18, schedule3_1=schedule3_1,
+                      schedule3_2=schedule3_2, schedule3_6d=schedule3_6d, schedule3_6l=schedule3_6l)
+    line19 = money(wk["7"])
 
     fmt = lambda d: f"{d:.2f}"
     return {"1": fmt(line1), "4": fmt(line4), "5": fmt(line5), "6": f"{line6:.3f}",

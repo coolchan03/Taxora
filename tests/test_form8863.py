@@ -5,7 +5,8 @@ from taxora.form8863 import Form8863Error, american_opportunity as aotc
 
 def run(**kw):
     base = dict(filing_status="single", magi="30000", expenses="4000.00",
-                tax_left_after_other_nonrefundable="5000.00", line23_prior_claims=False,
+                lifetime_line18="0.00", form1040_line18="5000.00", schedule3_1="0.00", schedule3_2="0.00",
+                schedule3_6d="0.00", schedule3_6l="0.00", line23_prior_claims=False,
                 line24_half_time=True, line25_first_four_years=False, line26_felony=False)
     base.update(kw)
     return aotc(**base)
@@ -18,7 +19,7 @@ class Form8863Tests(unittest.TestCase):
                          ("4000.00", "2500.00", "2500.00", "1000.00", "1500.00"))
 
     def test_nonrefundable_limited_by_tax_left(self):
-        self.assertEqual(run(tax_left_after_other_nonrefundable="800.00")["19"], "800.00")
+        self.assertEqual(run(form1040_line18="800.00")["19"], "800.00")
 
     def test_phase_out_ratio(self):
         r = run(magi="85000.00")
