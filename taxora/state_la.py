@@ -6,7 +6,8 @@ Pinned to printed Louisiana Department of Revenue 2025 instructions and forms:
 - IT-540 form (IT540WEB-BC-2025-F.pdf): Line 10 = Line 7 - Line 8 - Line 9D, floor 0; Line 11 = Line 10 x .03.
 - CIT-620 instructions (Cit620i-2025-revised 4-10-2026 FINAL.pdf) and CIT-620 WEB-BC form
   (Cit620WEB-BC-2025-revised 4-10-26-F FINAL.pdf): Schedule H Line 2 = Line 1 x 5.5%, rounded to nearest dollar.
-  Schedule H-1 (3% pass-through election) is out of scope here and is refused.
+  Schedule H-1 (3% pass-through election) is out of scope here and is refused. Schedule H Lines 3-12
+  apply priority credits/payments in printed order, floored at zero, and compute separate tax due/overpayment.
 
 Anything outside these pinned rules is refused with a diagnostic. No other year, filing
 status, election or rate is inferred. Money is integer dollars; rounding is half-up.
@@ -21,6 +22,12 @@ IT540_SOURCES = (
 CIT620_SOURCES = (
     "CIT-620 instructions 2025 (Cit620i-2025-revised 4-10-2026 FINAL.pdf)",
     "CIT-620 WEB-BC form 2025 (Cit620WEB-BC-2025-revised 4-10-26-F FINAL.pdf)",
+)
+CIT620_SOURCE_HASHES = (
+    {"name": "Cit620i-2025-revised 4-10-2026 FINAL.pdf",
+     "sha256": "92b1336aea4720c8530263b0f5d738569c75b4046c4fba125d64d3fc2d84322e"},
+    {"name": "Cit620WEB-BC-2025-revised 4-10-26-F FINAL.pdf",
+     "sha256": "33ee7eaf0263191eb70b1c75c3470f806d356808525ed4d90baf0b29f8747965"},
 )
 INDIVIDUAL_RATE = Decimal("0.03")
 CORPORATE_RATE = Decimal("0.055")
@@ -79,7 +86,7 @@ def individual_income_tax(year, filing_status, line7, line9d=0):
     }
 
 
-def corporate_income_tax(period_start_year, taxable_income):
+def corporate_income_tax(period_start_year, taxable_income, *, schedule_h_inputs=None):
     if period_start_year != YEAR:
         raise LaUnsupported(
             f"No pinned Louisiana corporate rule for periods beginning {period_start_year}; only 2025 is verified.")
@@ -87,11 +94,54 @@ def corporate_income_tax(period_start_year, taxable_income):
     negative = taxable_income < 0
     base = max(0, taxable_income)
     tax = _round_dollar(Decimal(base) * CORPORATE_RATE)
+    if schedule_h_inputs is None:
+        schedule_h_inputs = {}
+    if type(schedule_h_inputs) is not dict:
+        raise LaInvalidInput("Schedule H reviewed inputs must be an object.")
+    schedule_h = corporate_schedule_h_settlement(tax, **schedule_h_inputs)
     return {
         "period_start_year": period_start_year,
         "taxable_income": taxable_income,
         "negative_taxable_income": negative,
         "rate": str(CORPORATE_RATE),
         "tax": tax,
+        "schedule_h": schedule_h,
         "sources": CIT620_SOURCES,
+        "source_hashes": CIT620_SOURCE_HASHES,
+    }
+
+
+def corporate_schedule_h_settlement(line2_tax, *, line3_priority1=0, line5_priority2=0,
+                                    line8_priority3=0, line10b_priority4=0,
+                                    line10c_carryforward=0, line10d_estimated=0,
+                                    line10e_extension=0):
+    """Compute 2025 CIT-620 Schedule H lines 2-12 from reviewed amounts.
+
+    Credit schedules and eligibility are not computed here; callers must supply their
+    reviewed totals. Schedule H-1 composite treatment and penalties/interest remain out of scope.
+    """
+    names = {
+        "line2": line2_tax, "line3": line3_priority1, "line5": line5_priority2,
+        "line8": line8_priority3, "line10b": line10b_priority4,
+        "line10c": line10c_carryforward, "line10d": line10d_estimated,
+        "line10e": line10e_extension,
+    }
+    values = {name: _int(f"Schedule H {name}", value) for name, value in names.items()}
+    if any(value < 0 for value in values.values()):
+        raise LaInvalidInput("Schedule H tax, credits, and payments cannot be negative.")
+    line2 = values["line2"]
+    line4 = max(line2 - values["line3"], 0)
+    line6 = max(line4 - values["line5"], 0)
+    line7 = max(values["line5"] - line4, 0)
+    line9 = max(line6 - values["line8"], 0)
+    line10f = (line7 + values["line10b"] + values["line10c"]
+               + values["line10d"] + values["line10e"])
+    line11 = max(line10f - line9, 0)
+    line12 = max(line9 - line10f, 0)
+    return {
+        "2": line2, "3": values["line3"], "4": line4, "5": values["line5"],
+        "6": line6, "7": line7, "8": values["line8"], "9": line9,
+        "10A": line7, "10B": values["line10b"], "10C": values["line10c"],
+        "10D": values["line10d"], "10E": values["line10e"], "10F": line10f,
+        "11": line11, "12": line12, "sources": CIT620_SOURCE_HASHES,
     }
