@@ -412,3 +412,20 @@ def louisiana_schedule_c_additional_credits(*, credits):
         "sources": [IT540_INSTRUCTIONS_SOURCE, IT540_REFUNDABLE_SOURCE],
         "can_file": False,
     }
+
+
+def louisiana_stillborn_child_credit(*, stillbirth_in_2025,
+                                     claimant_is_named_mother,
+                                     fetal_death_certificate_reviewed):
+    """Compute the 2025 Louisiana Schedule F code 76F refundable credit."""
+    for label, value in (("2025 stillbirth", stillbirth_in_2025),
+                         ("claimant named as mother", claimant_is_named_mother),
+                         ("fetal-death certificate review", fetal_death_certificate_reviewed)):
+        if type(value) is not bool or not value:
+            raise LouisianaCreditInputError(f"Reviewed {label} evidence is required for Louisiana credit 76F.")
+    return {
+        "year": YEAR,
+        "schedule_f_credit": {"code": "76F", "amount": "2000.00"},
+        "sources": [IT540_INSTRUCTIONS_SOURCE, IT540_REFUNDABLE_SOURCE],
+        "can_file": False,
+    }

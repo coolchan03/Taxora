@@ -4,6 +4,7 @@ from taxora.state_la_credits import (
     LouisianaCreditInputError,
     louisiana_earned_income_credit,
     louisiana_schedule_c_additional_credits,
+    louisiana_stillborn_child_credit,
     louisiana_school_expense_deductions,
     louisiana_schedule_e,
     nonrefundable_childcare_school_readiness,
@@ -302,6 +303,23 @@ class LouisianaScheduleCAdditionalCreditTests(unittest.TestCase):
         ):
             with self.subTest(credits=credits), self.assertRaises(LouisianaCreditInputError):
                 louisiana_schedule_c_additional_credits(credits=credits)
+
+
+class LouisianaStillbornCreditTests(unittest.TestCase):
+    def test_claimant_mother_with_reviewed_2025_certificate_receives_fixed_credit(self):
+        result = louisiana_stillborn_child_credit(stillbirth_in_2025=True,
+            claimant_is_named_mother=True, fetal_death_certificate_reviewed=True)
+        self.assertEqual(result["schedule_f_credit"], {"code": "76F", "amount": "2000.00"})
+        self.assertFalse(result["can_file"])
+
+    def test_each_claim_condition_fails_closed(self):
+        for key in ("stillbirth_in_2025", "claimant_is_named_mother",
+                    "fetal_death_certificate_reviewed"):
+            values = {"stillbirth_in_2025": True, "claimant_is_named_mother": True,
+                      "fetal_death_certificate_reviewed": True}
+            values[key] = False
+            with self.subTest(key=key), self.assertRaises(LouisianaCreditInputError):
+                louisiana_stillborn_child_credit(**values)
 
 
 if __name__ == "__main__":

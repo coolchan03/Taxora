@@ -164,6 +164,7 @@ def main(argv=None):
                 louisiana_schedule_c_additional_credits,
                 louisiana_school_expense_deductions,
                 louisiana_schedule_e,
+                louisiana_stillborn_child_credit,
                 nonrefundable_childcare_school_readiness,
                 refundable_childcare_school_readiness,
             )
@@ -189,6 +190,8 @@ def main(argv=None):
                 result = louisiana_school_expense_deductions(**request["inputs"])
             elif mode == "schedule_c_additional_credits":
                 result = louisiana_schedule_c_additional_credits(**request["inputs"])
+            elif mode == "stillborn_child_credit":
+                result = louisiana_stillborn_child_credit(**request["inputs"])
             else:
                 raise ValueError("Louisiana credit workpaper mode or fields are unsupported.")
             print(json.dumps({"schema": "taxora/la-credit-workpaper/1",

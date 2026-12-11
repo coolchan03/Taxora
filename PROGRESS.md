@@ -424,6 +424,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Hand cases exercise rates/caps and unsupported/unreviewed input refusal. Focused Louisiana suite with source-pin checks: `python -m pytest tests/test_state_la_credits.py tests/test_state_la_credits_cli.py tests/test_state_la.py tests/test_source_pins_business.py -q`: 55 passed, 38 subtests. Checklist 11.3 remains PARTIAL.
 - Full suite after the Louisiana Schedule C/E changes: 2,408 passed, 1,595 subtests passed, 1 environment failure. `tests/test_return_evidence.py::EvidenceFileTests::test_actual_file_inventory_preview_attach_and_replay` requires a P: drive database, while this isolated checkout is on C:.
 
+### Louisiana Schedule F stillborn-child refundable credit
+- Added 2025 Schedule F code 76F fixed $2,000 refundable credit with fail-closed evidence for event year, claimant named as mother, and reviewed fetal-death certificate.
+- Focused Louisiana suite with source-pin checks: 58 passed, 41 subtests. The official IT-540 source pins are verified by `tests/test_state_la_credits_cli.py`; checklist 11.3 remains PARTIAL.
+- Full suite after this change: 2,410 passed, 1,598 subtests passed, 2 environment failures: Tcl/Tk UI initialization and the return-evidence P: drive requirement while this worktree is on C:.
+
 ## Batch: Correct Form 1120 reconciliation checklist status
 - Verified the official 2025 Form 1120 hash and inspected printed Schedule M-1/M-2 lines. Existing code computes M-1 lines 1-10 and ties line 10 to page 1 line 28; M-2 computes lines 1-8 and ties to Schedule L line 25. Existing tests cover arithmetic, missing/negative inputs, and tie diagnostics.
 - Changed checklist item 7.3 from TODO to PARTIAL, recording existing source-pinned work and explicitly retaining full M-3 and complete Schedule L account preparation as open.

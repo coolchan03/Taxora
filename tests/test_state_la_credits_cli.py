@@ -88,6 +88,14 @@ class LouisianaCreditCliTests(unittest.TestCase):
         self.assertEqual(result["additional_priority1_credit_total"], "720.00")
         self.assertFalse(result["can_file"])
 
+    def test_stillborn_child_credit_cli_requires_digest_and_returns_pinned_fixed_amount(self):
+        code, result = self.invoke({"tax_year": 2025, "mode": "stillborn_child_credit",
+            "inputs": {"stillbirth_in_2025": True, "claimant_is_named_mother": True,
+                       "fetal_death_certificate_reviewed": True}})
+        self.assertEqual(code, 0)
+        self.assertEqual(result["schedule_f_credit"]["amount"], "2000.00")
+        self.assertFalse(result["can_file"])
+
     def test_digest_required_tamper_refused_and_revision_id_required(self):
         payload = {"tax_year": 2025, "mode": "earned_income_credit",
                    "inputs": {"federal_eic": "100", "federal_eic_received": True}}
