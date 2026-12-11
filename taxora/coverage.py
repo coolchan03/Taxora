@@ -123,3 +123,76 @@ def registry(through_year=2026):
             "default_status": "unsupported",
             "scope_note": "State/local family rows are unimplemented coverage targets, not a claim that a tax applies or an inventory of every jurisdictional form.",
             "entries": entries}
+
+
+_STATUS = {"partial", "unsupported"}
+_INSTALLED_PACKAGE_IDS = {v for v in set(
+    [EMPLOYMENT_TAX_VERSION, SCHEDULE_A_VERSION, DEDUCTION_VERSION, SETTLEMENT_VERSION, SALES_TAX_VERSION,
+     RETIREMENT_VERSION, INCOME_VERSION, REGULAR_TAX_VERSION, QBI_VERSION, CHILD_CREDIT_VERSION,
+     CORPORATE_RECON_VERSION, CORPORATE_CHAIN_VERSION, SCORP_ALLOCATION_VERSION, SHAREHOLDER_BASIS_VERSION,
+     LOSS_LIMITATIONS_VERSION, EXCESS_BUSINESS_LOSS_VERSION, INDIVIDUAL_NOL_VERSION, LINKED_K1_VERSION,
+     LINKED_BASIS_VERSION, LINKED_ACTIVITY_VERSION, LINKED_NOL_VERSION, LINKED_INCOME_VERSION,
+     LINKED_TAX_VERSION, PARTNERSHIP_ALLOCATION_VERSION, PARTNERSHIP_BASIS_VERSION,
+     CORPORATE_SETTLEMENT_VERSION, "2024.US.1120-H.0.1.0", "2025.US.1120-H.0.1.0"])}
+
+
+def expected_grid(through_year):
+    """Every (year, jurisdiction, form, item_type) the registry must declare, 2010 through through_year."""
+    keys = set()
+    for year in range(2010, through_year + 1):
+        keys.update((year, "US", f, "form") for f in FEDERAL_FORMS)
+        keys.update((year, "US", s, "schedule") for s in SUPPORTING_FORMS)
+        keys.update((year, "US", w, "worksheet") for w in WORKSHEETS)
+        for state in STATES:
+            for kind in ("income", "business", "franchise", "pass-through-entity", "local"):
+                keys.add((year, "US-" + state, kind, "jurisdiction-family"))
+    return keys
+
+
+def validate_registry(reg):
+    """Return a list of invariant violations; an empty list means the registry is valid.
+
+    Checks: schema and horizon; the entry list equals the declared year/form grid exactly
+    (no omissions, no extras, no duplicates); each row's status is partial or unsupported;
+    partial rows name an installed package id and unsupported rows name none; no row claims
+    government print, electronic filing or a complete return.
+    """
+    errors = []
+    if reg.get("schema") != "taxora.coverage.v1":
+        errors.append("schema is not taxora.coverage.v1")
+    if reg.get("minimum_tax_year") != 2010:
+        errors.append("minimum_tax_year must be 2010")
+    through = reg.get("through_tax_year")
+    if not isinstance(through, int) or not 2010 <= through <= 2100:
+        errors.append("through_tax_year outside the bounded horizon")
+        return errors
+    if reg.get("default_status") != "unsupported":
+        errors.append("default_status must be unsupported")
+    seen = {}
+    for row in reg.get("entries", []):
+        key = (row.get("tax_year"), row.get("jurisdiction"), row.get("form"), row.get("item_type"))
+        seen[key] = seen.get(key, 0) + 1
+        status = row.get("calculation")
+        if status not in _STATUS:
+            errors.append(f"{key}: unknown status {status!r}")
+            continue
+        package = row.get("package")
+        if status == "partial" and package not in _INSTALLED_PACKAGE_IDS:
+            errors.append(f"{key}: partial row names no installed package ({package!r})")
+        if status == "unsupported" and package is not None:
+            errors.append(f"{key}: unsupported row must not name a package")
+        if row.get("government_print") != "unsupported":
+            errors.append(f"{key}: government_print must be unsupported")
+        if row.get("electronic_filing") != "unavailable":
+            errors.append(f"{key}: electronic_filing must be unavailable")
+        if row.get("return_complete") is not False:
+            errors.append(f"{key}: return_complete must be False")
+    for key, count in seen.items():
+        if count > 1:
+            errors.append(f"{key}: declared {count} times")
+    expected = expected_grid(through)
+    for key in sorted(expected - set(seen), key=str):
+        errors.append(f"{key}: missing from registry")
+    for key in sorted(set(seen) - expected, key=str):
+        errors.append(f"{key}: not in the declared grid")
+    return errors
