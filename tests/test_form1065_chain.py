@@ -18,6 +18,9 @@ BASE = dict(
             "ordinary_income_loss": "1000.00", "portfolio_income_loss": "0.00",
             "rental_activity_income_loss": "0.00", "is_ptp": False, "basis_limit_reviewed": True}]},
     net_gain_4797="2000.00", other_income="3000.00",
+    other_income_inputs={"items": [{"description": "Synthetic business income", "income_type": "other",
+        "source_reference": "synthetic-ledger:OTHER-01", "amount": "3000.00",
+        "trade_or_business": True, "included_lines_1_to_6": False}]},
     form4797_inputs={"part1": [], "line10": "2000.00"},
     salaries="60000.00", guaranteed_payments="0.00", repairs="1500.00", bad_debts="0.00",
     rent="12000.00", taxes_licenses="4000.00", interest="2500.00",
@@ -62,6 +65,19 @@ class Form1065ChainTests(unittest.TestCase):
         cfg = dict(BASE)
         del cfg["other_pass_through_inputs"]
         with self.assertRaisesRegex(ValueError, "requires reviewed source statement"):
+            compute(**cfg)
+
+    def test_nonzero_line7_requires_itemized_statement(self):
+        cfg = dict(BASE)
+        del cfg["other_income_inputs"]
+        with self.assertRaisesRegex(ValueError, "line 7 requires reviewed type-and-amount statement"):
+            compute(**cfg)
+
+    def test_line7_statement_amount_must_reconcile(self):
+        cfg = dict(BASE, other_income_inputs={"items": [{"description": "Synthetic business income",
+            "income_type": "other", "source_reference": "synthetic-ledger:OTHER-01",
+            "amount": "2999.99", "trade_or_business": True, "included_lines_1_to_6": False}]})
+        with self.assertRaisesRegex(ValueError, "line 7 does not reconcile"):
             compute(**cfg)
 
     def test_form4797_line17_mismatch_refused(self):

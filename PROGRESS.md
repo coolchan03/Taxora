@@ -562,3 +562,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Loss basis is a reviewed condition only; the outside-basis amount is not computed here. PTP/rental/portfolio routes remain open in the relevant Schedule K and Form 8825 workpapers; checklist 5.2 remains PARTIAL.
 - Verification: `python -m pytest tests/test_form1065_other_pass_through.py tests/test_form1065_chain.py tests/test_form1065_chain_print.py tests/test_source_registry.py -q` — 56 passed, 111 subtests. Tests cover hand-summed ordinary income/loss, source year ends, line 4 exclusions and pinned source PDFs.
 - Full-suite verification: `python -m pytest -q` — 2,430 passed, 2 failures, 1,591 subtests. Environment failures: local Tcl/Tk files are broken; the return-evidence test requires P: while this checkout is on D:. No Form 1065 line 4 or supporting calculation tests failed.
+## 2026-12-11 - Form 1065 line 7 other-income statement (partial)
+
+- Source: 2025 Instructions for Form 1065, line 7 (`references/federal/irs/2025/i1065--2025.pdf`, SHA-256 `f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786`); Form 1065 page 1 (`f1065--2025.pdf`, SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`).
+- Added source-linked line 7 statement rows with type/amount, explicit trade/business and non-duplication reviews, strict inputs, exact sum, and mandatory reconciliation for nonzero line 7.
+- Focused source/chain tests: 50 passed, 111 subtests. Full suite: 2,439 passed, 3 skipped, 1,594 subtests, 1 known P: drive policy failure in `test_return_evidence` under this D: checkout. Checklist 5.2 remains partial.

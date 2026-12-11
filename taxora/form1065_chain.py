@@ -71,6 +71,7 @@ def _req(key, value):
 
 def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=None,
             form4797_inputs=None, schedule_f_inputs=None, other_pass_through_inputs=None,
+            other_income_inputs=None,
             **amounts) -> dict:
     """Return lines 1c through 23 as exact Decimal values keyed by printed line number."""
     require_verified("f1065", 2025)
@@ -98,6 +99,20 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
             raise ValueError(f"Invalid source statement for Form 1065 line 4: {exc}") from None
         if v["ordinary_income_other_partnerships"] != line4_result["line4"]:
             raise ValueError("Form 1065 line 4 does not reconcile to its reviewed source statement.")
+
+    if other_income_inputs is None:
+        if v["other_income"] != ZERO:
+            raise ValueError("Nonzero Form 1065 line 7 requires reviewed type-and-amount statement inputs.")
+    else:
+        if type(other_income_inputs) is not dict:
+            raise ValueError("Form 1065 line 7 statement inputs must be an object.")
+        from taxora.form1065_other_income import compute_line7
+        try:
+            line7_result = compute_line7(**other_income_inputs)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid source statement for Form 1065 line 7: {exc}") from None
+        if v["other_income"] != line7_result["line7"]:
+            raise ValueError("Form 1065 line 7 does not reconcile to its reviewed type-and-amount statement.")
 
     if form1125a_inputs is None:
         if v["cost_of_goods_sold"] != ZERO:
