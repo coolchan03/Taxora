@@ -5,11 +5,12 @@ debt, multiple notes, or final deduction/filing authorization.
 from fractions import Fraction
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, rate
 from .scorp_allocation import _allocate
+from .source_registry import require_verified
 
 VERSION="2025.US.7203.single-block-formal-note.1"
 SCHEMA="taxora/reviewed-shareholder-basis/1"
 RESULT_SCHEMA="taxora/shareholder-basis-workpaper/1"
-SOURCES={"form":"https://www.irs.gov/pub/irs-pdf/f7203.pdf","instructions":"https://www.irs.gov/instructions/i7203",
+SOURCES={"form":"https://www.irs.gov/pub/irs-prior/f7203--2025.pdf","instructions":"https://www.irs.gov/instructions/i7203",
          "basis":"https://www.irs.gov/businesses/small-businesses-self-employed/s-corporation-stock-and-debt-basis"}
 SCOPE=("calendar_s_corp_all_year","individual_uniform_stock_block_no_dispositions",
        "ordinary_order_no_1367_election","cash_contributions_distributions_reviewed",
@@ -42,6 +43,7 @@ def _loss_share(capacity, amounts):
         k:0 for k,n in amounts.items() if not n}
 
 def _result(q,h,checks,diagnostics,p1,p2,p3,outputs):
+    form_source=require_verified("f7203",2025)
     diagnostics.extend([
         {"code":"7203.FURTHER_LIMITATIONS_REQUIRED","severity":"critical",
          "message":"Basis eligibility is not final deductibility; at-risk, passive, excess business loss and item-specific limits remain."},
@@ -53,10 +55,12 @@ def _result(q,h,checks,diagnostics,p1,p2,p3,outputs):
             "part_i":None if p1 is None else {k:usd(n) for k,n in p1.items()},
             "part_ii":None if p2 is None else {k:usd(n) for k,n in p2.items()},
             "part_iii":None if p3 is None else {k:{c:usd(n) for c,n in v.items()} for k,v in p3.items()},
-            "outputs":outputs,"diagnostics":diagnostics,"sources":dict(SOURCES),
+            "outputs":outputs,"diagnostics":diagnostics,"sources":{**SOURCES,"form_sha256":form_source.sha256,
+                "instructions_revision_note":"The IRS instructions page currently serves the December 2022 revision; this workpaper does not claim 2025 instruction-specific coverage."},
             "can_finalize":False,"can_file":False,"can_efile":False}
 
 def calculate(q,expected_digest):
+    form_source=require_verified("f7203",2025)
     shape(q,ROOT)
     if q["schema"]!=SCHEMA or type(q["tax_year"]) is not int or q["tax_year"]!=2025:
         raise WorkpaperError("Only reviewed 2025 calendar-year shareholder basis is supported.")

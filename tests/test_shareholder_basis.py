@@ -45,6 +45,12 @@ def run(q=None):
     return calculate(q,digest(q))
 
 class BasisTests(unittest.TestCase):
+    def test_result_carries_2025_form_pin_and_discloses_instruction_revision(self):
+        result = run()
+        self.assertEqual(result["sources"]["form_sha256"],
+                         "e138560a8c5d591f1619544cbf189658e6d4540e13e9b3726b6fcd653cb2ad1d")
+        self.assertIn("December 2022", result["sources"]["instructions_revision_note"])
+
     def test_basis_loss_allocation_and_note_gain(self):
         r=run();p=r["part_i"];d=r["part_ii"];l=r["part_iii"]
         self.assertTrue(r["component_reconciled"])
