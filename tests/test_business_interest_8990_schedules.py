@@ -34,9 +34,27 @@ class Schedule8990Tests(unittest.TestCase):
                            line22="5000", line25="100", line26="2000")
         self.assertEqual(out["38"], Decimal("900.00"))
         self.assertEqual(out["39"], Decimal("1100.00"))
-        self.assertEqual(out["40"], Decimal("0.5500"))
+        self.assertEqual(out["40"], Decimal("0.55"))
         self.assertEqual(out["41"], Decimal("2750.00"))
         self.assertEqual(out["42"], Decimal("90.00"))
+
+    def test_part3_ratio_keeps_full_precision_before_line41_rounding(self):
+        out = part3_s_corp(line1="0", line2="0", line3="0", line4="1", line5="3",
+                           line22="10000", line25="0", line26="3")
+        self.assertEqual(out["39"], Decimal("1.00"))
+        self.assertEqual(out["40"], Decimal("0.33333333333333333333333333333333333333"))
+        self.assertEqual(out["41"], Decimal("3333.33"))
+
+    def test_part3_ratio_is_independent_of_global_decimal_precision(self):
+        from decimal import getcontext
+        original = getcontext().prec
+        try:
+            getcontext().prec = 6
+            out = part3_s_corp(line1="0", line2="0", line3="0", line4="1", line5="3",
+                               line22="10000", line25="0", line26="3")
+        finally:
+            getcontext().prec = original
+        self.assertEqual(out["41"], Decimal("3333.33"))
 
     def test_negative_input_refused(self):
         with self.assertRaises(ValueError):

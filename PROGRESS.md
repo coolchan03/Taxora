@@ -356,3 +356,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Hardened `carryforward_roll` to reject duplicate opening vintages for an origin year, opening vintages that originate in the first roll year or later, and sub-cent current/limit/opening balances; source-defined 20-year life and oldest-first roll remain unchanged.
 - Focused verification: `python -m pytest tests/test_form3800_part3_carryforward.py tests/test_form3800.py -q`: 20 passed, 3 subtests passed; `git diff --check` clean.
 - 10.5 remains PARTIAL for missing source-form credit calculations, cross-class ordering/composition, carryback computation, Part V/VI detail, and review/print workflow.
+
+## Batch: Form 8990 Part II/III ratio precision
+- IRS Form 8990 (`references/federal/irs/2025/f8990--2025.pdf`, SHA-256 `60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5`) labels lines 35 and 40 as decimal ratios and gives no 4-place ratio rounding instruction. Both computations now preserve the fixed arithmetic-context quotient through line 36/41 cents rounding.
+- Hand trace: line 34/39 = $1; line 26 = $3; line 22 = $10,000. The ratio 1/3 times $10,000 rounds to $3,333.33; rounding the ratio to four places first would incorrectly yield $3,333.00.
+- Focused suite: 49 tests passed. (Part II, Part III and reviewed multi-year Form 8990 tests.)
+- Checklist 10.4 stays PARTIAL: entity/source integration, historical carryforward limitations, exceptional Schedule A cases, CFC/K-1 integration, and print/export remain open.

@@ -99,8 +99,8 @@ class Form8990ReviewedTests(unittest.TestCase):
         result=compute_reviewed(data)
         self.assertEqual(result["part_iii"]["38"],"10000.00")
         self.assertEqual(result["part_iii"]["39"],"20000.00")
-        self.assertEqual(result["part_iii"]["40"],"0.6667")
-        self.assertEqual(result["part_iii"]["41"],"66670.00")
+        self.assertEqual(result["part_iii"]["40"],"0.66666666666666666666666666666666666667")
+        self.assertEqual(result["part_iii"]["41"],"66666.67")
         self.assertEqual(result["part_iii"]["42"],"0.00")
 
     def test_cli_requires_digest_and_returns_nonfiling_workpaper(self):
@@ -157,7 +157,7 @@ class Form8990ReviewedTests(unittest.TestCase):
             result=compute_reviewed(data)
         finally:
             getcontext().prec=original
-        self.assertEqual(result["part_iii"]["40"],"0.6799")
+        self.assertEqual(result["part_iii"]["40"],"0.67986798679867986798679867986798679868")
 
 
 if __name__ == "__main__":

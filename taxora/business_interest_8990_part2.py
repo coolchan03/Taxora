@@ -29,7 +29,9 @@ def part2_partnership(*, line1, line2, line3, line4, line5, line22, line25, line
         if l26 == ZERO:
             l35 = Decimal("0")
         else:
-            l35 = (l34 / l26).quantize(Decimal("0.0001"))
+            # Form 8990 says enter the ratio as a decimal; it specifies no 4-place
+            # rounding. Preserve the full fixed-context quotient until line 36.
+            l35 = l34 / l26
         l36 = (l35 * l22).quantize(Decimal("0.01"))
         l37 = max(l25 - (l1 + l2 + l3), ZERO)
         return {"32": l32, "33": l33, "34": l34, "35": l35, "36": l36, "37": l37}

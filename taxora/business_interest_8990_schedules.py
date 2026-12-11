@@ -90,7 +90,9 @@ def part3_s_corp(*, line1, line2, line3, line4, line5, line22, line25, line26) -
             raise ValueError("Form 8990 pass-through and limitation lines cannot be negative.")
         l38 = max(l5 - (l4 + l25), ZERO)
         l39 = max(l26 - l38, ZERO)
-        l40 = Decimal("0") if l26 == ZERO else (l39 / l26).quantize(Decimal("0.0001"))
+        # Printed Form 8990 calls for a decimal ratio and gives no 4-place
+        # rounding instruction. Keep full precision through line 41.
+        l40 = Decimal("0") if l26 == ZERO else l39 / l26
         l41 = (l40 * l22).quantize(Decimal("0.01"))
         l42 = max(l25 - (l1 + l2 + l3), ZERO)
         return {"38": l38, "39": l39, "40": l40, "41": l41, "42": l42}

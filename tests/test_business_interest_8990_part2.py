@@ -5,6 +5,7 @@ Excess Business Interest Income).
 """
 import unittest
 from decimal import Decimal
+from decimal import getcontext
 
 from taxora.business_interest_8990_part2 import part2_partnership
 
@@ -18,7 +19,7 @@ class Form8990Part2Tests(unittest.TestCase):
         self.assertEqual(out["32"], Decimal("300.00"))
         self.assertEqual(out["33"], Decimal("1000.00"))
         self.assertEqual(out["34"], Decimal("1000.00"))
-        self.assertEqual(out["35"], Decimal("0.5000"))
+        self.assertEqual(out["35"], Decimal("0.5"))
         self.assertEqual(out["36"], Decimal("2500.00"))
 
     def test_zero_line26_gives_zero_ratio(self):
@@ -35,6 +36,21 @@ class Form8990Part2Tests(unittest.TestCase):
     def test_negative_line31_floored_at_zero(self):
         out = part2_partnership(**dict(BASE, line31="-5"))
         self.assertEqual(out["32"], Decimal("0.00"))
+
+    def test_ratio_keeps_full_precision_before_line36_rounding(self):
+        out = part2_partnership(**dict(BASE, line22="10000", line5="3", line4="1", line26="3", line25="0"))
+        self.assertEqual(out["34"], Decimal("1.00"))
+        self.assertEqual(out["35"], Decimal("0.33333333333333333333333333333333333333"))
+        self.assertEqual(out["36"], Decimal("3333.33"))
+
+    def test_ratio_is_independent_of_global_decimal_precision(self):
+        original = getcontext().prec
+        try:
+            getcontext().prec = 6
+            out = part2_partnership(**dict(BASE, line22="10000", line5="3", line4="1", line26="3", line25="0"))
+        finally:
+            getcontext().prec = original
+        self.assertEqual(out["36"], Decimal("3333.33"))
 
 
 if __name__ == "__main__":
