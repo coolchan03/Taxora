@@ -11,6 +11,11 @@ class Form8960Draft(unittest.TestCase):
         r = n(filing_status="single", line1="5000.00", line2="10000.00", line5d="5000.00", line13_magi="230000.00")
         self.assertEqual((r["8"], r["12"], r["15"], r["16"], r["17"]), ("20000.00", "20000.00", "30000.00", "20000.00", "760.00"))
 
+    def test_qualifying_surviving_spouse_uses_250000(self):
+        # Form 8960 instructions (i8960--2025.pdf): qualifying surviving spouse threshold is $250,000.
+        r = n(filing_status="qss", line2="10000.00", line13_magi="240000.00")
+        self.assertEqual((r["15"], r["17"]), ("0.00", "0.00"))
+
     def test_below_threshold_no_tax(self):
         r = n(filing_status="mfj", line2="10000.00", line13_magi="200000.00")
         self.assertEqual((r["15"], r["17"]), ("0.00", "0.00"))

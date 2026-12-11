@@ -2,8 +2,9 @@
 lines 13-17). Estates and trusts (Part III lines 18-21) are refused.
 
 Defaults: caller supplies investment income lines 1, 2, 3, 4c, 5d, 6, 7 and deductions 9d and 10.
-Threshold (line 14): $250,000 MFJ, $125,000 MFS, $200,000 single/HOH/QSS (the thresholds the form prints
-on its own lines; see f8960--2025.pdf). Line 17 = line 16 x 3.8%.
+Threshold (line 14): $250,000 MFJ or qualifying surviving spouse, $125,000 MFS, $200,000 single/HOH
+(i8960--2025.pdf, "Filing status / Threshold amount" table; f8960--2025.pdf prints no amounts on line 14).
+Line 17 = line 16 x 3.8%.
 Rough draft; no OpenTaxSolver routine for Form 8960 in the 2025 package (the package has a Form 8960 source
 file for reference only; its values are not copied here).
 """
@@ -11,7 +12,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 
-THRESH = {"single": Decimal("200000"), "hoh": Decimal("200000"), "qss": Decimal("200000"),
+THRESH = {"single": Decimal("200000"), "hoh": Decimal("200000"), "qss": Decimal("250000"),
           "mfj": Decimal("250000"), "mfs": Decimal("125000")}
 
 
