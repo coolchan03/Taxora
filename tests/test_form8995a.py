@@ -73,9 +73,19 @@ class Form8995ATests(unittest.TestCase):
         with self.assertRaises(Form8995AError):
             run(trades=[trade("100000.00", patron="500.00")])
 
-    def test_dpad_refused(self):
+    def test_line38_dpad_adds_to_line39(self):
+        # line 37 = 20,000 (default fixture); line 33 minus line 37 = 130,000.
+        r = run(dpad="5000.00")
+        self.assertEqual((r["lines"]["37"], r["lines"]["38"], r["lines"]["39"]),
+                         ("20000.00", "5000.00", "25000.00"))
+
+    def test_line38_capped_at_line33_minus_line37(self):
+        r = run(dpad="200000.00")
+        self.assertEqual((r["lines"]["38"], r["lines"]["39"]), ("130000.00", "150000.00"))
+
+    def test_negative_dpad_refused(self):
         with self.assertRaises(Form8995AError):
-            run(dpad="100.00")
+            run(dpad="-1.00")
 
     def test_negative_carryforward_shown_on_line_40(self):
         # Line 28 + 29 = -4,000 combined; line 40 = -4,000.

@@ -39,8 +39,9 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
         raise Form8995AError("At least one trade or business is required.")
     threshold, phase_range = _thresholds(filing_status)
     ti = money(taxable_income)                                   # line 33
-    if money(dpad) != 0:
-        raise Form8995AError("Form 8995-A line 38 (DPAD) is not built.")
+    line38_input = money(dpad)                                   # line 38 input (cooperative DPAD)
+    if line38_input < 0:
+        raise Form8995AError("Form 8995-A line 38 cannot be negative.")
     ncg = money(net_capital_gain_and_qualified_dividends)       # line 34
     if ncg < 0:
         raise Form8995AError("Line 34 cannot be negative.")
@@ -97,7 +98,11 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     line35 = max(ZERO, ti - ncg)                                 # line 35
     line36 = _q(line35 * TWENTY)                                 # line 36
     line37 = min(line32, line36)                                 # line 37
-    line39 = line37                                              # line 39 (line 38 is zero)
+    # Line 38: DPAD allocated from an agricultural or horticultural cooperative, not more than line 33
+    # minus line 37 (f8995a--2025.pdf line 38). The amount itself is a caller input; its Schedule D
+    # source is not in references (see WORKER_QUEUE.md).
+    line38 = min(line38_input, max(ZERO, ti - line37))
+    line39 = line37 + line38                                     # line 39 = lines 37 and 38
     line40 = min(ZERO, reit + reit_cf)                           # line 40 carryforward (negative)
 
     f = lambda d: f"{d:.2f}"
@@ -105,5 +110,5 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
         "components": [{k: f(v) for k, v in c.items()} for c in components],
         "lines": {"16": f(line16), "27": f(line27), "30": f(line30), "31": f(line31),
                   "32": f(line32), "33": f(ti), "35": f(line35), "36": f(line36),
-                  "37": f(line37), "39": f(line39), "40": f(line40)},
+                  "37": f(line37), "38": f(line38), "39": f(line39), "40": f(line40)},
     }
