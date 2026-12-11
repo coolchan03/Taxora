@@ -75,6 +75,10 @@ class Form1065ChainTests(unittest.TestCase):
         self.assertEqual(r["22"], base["22"] + Decimal("1000.00"))
         self.assertEqual(r["23"], base["23"] - Decimal("1000.00"))
 
+    def test_negative_guaranteed_payments_refused(self):
+        with self.assertRaisesRegex(ValueError, "guaranteed payments cannot be negative"):
+            compute(**dict(BASE, guaranteed_payments="-1.00"))
+
     def test_zero_guaranteed_payments_allowed(self):
         r = compute(**dict(BASE, guaranteed_payments="0.00"))
         self.assertEqual(r["22"], Decimal("93000.00"))

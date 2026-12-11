@@ -1,6 +1,7 @@
 """Form 1065 page 1 ordinary income and deductions chain (lines 1a through 23).
 
-Printed 2025 captions (references/federal/irs/2025/f1065--2025.pdf, page 1):
+Printed 2025 captions (`references/federal/irs/2025/f1065--2025.pdf`, SHA-256
+0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f; page 1):
 1a gross receipts or sales; 1b less returns and allowances; 1c balance;
 2 cost of goods sold (attach Form 1125-A); 3 gross profit = 1c - 2;
 4 ordinary income (loss) from other partnerships, estates, and trusts; 5 net farm profit (loss);
@@ -74,6 +75,8 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, **amounts) -> dict
     if missing:
         raise ValueError(f"Missing Form 1065 input: {REQUIRED_INPUTS[missing[0]]}.")
     v = {k: _req(k, amounts[k]) for k in REQUIRED_INPUTS}
+    if v["guaranteed_payments"] < ZERO:
+        raise ValueError("Line 10 guaranteed payments cannot be negative.")
 
     # Line 10 flows into line 22. Tie to partners' K-1 box 4c: form1065_schedules.tie_k1_guaranteed_to_line10.
     if form7205_buildings is None:

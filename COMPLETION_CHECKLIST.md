@@ -44,7 +44,7 @@ Updated by the loop after each verified change.
 
 ## 5. Partnership (Form 1065) and K-1s
 - 5.1 PARTIAL  1065 allocation and outside basis workpapers; Schedule K-1 box 4c is now derived from boxes 4a and 4b, and the fixed-allocation workpaper derives the partnership total from reviewed partner payment records and ties it to Schedule K components and page 1 line 10 (2025 Form 1065 Schedule K-1; focused tests in test_form1065_schedules.py and test_partnership_workpapers.py). Other partner allocations, basis rules, entity integration and full filing scope remain partial.
-- 5.2 TODO  Form 1065 ordinary income and deductions chain
+- 5.2 PARTIAL  2025 Form 1065 page 1 lines 1c-23 arithmetic (`taxora/form1065_chain.py`): total income, deductions, depreciation netting and ordinary business income; line 10 ties to guaranteed payments; one or more Form 7205 building deductions are recomputed and reconciled to line 20; negative guaranteed payments are refused. Hand cases and source pin checks: `tests/test_form1065_chain.py`, `tests/test_source_pins_business.py`. Sources: `f1065--2025.pdf` SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`; `i1065--2025.pdf` SHA-256 `f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786`. Still open: source calculations for Form 1125-A, Form 4797, Schedules F/E and upstream deductions, guaranteed-payment partner allocation beyond existing K-1 bridge, and complete 1065 schedules/K-1 entity return/review gates. Keep PARTIAL.
 - 5.3 TODO  Schedules K, L, M-1, M-2, M-3 and Schedule K-1 printing
 - 5.4 TODO  K-2 and K-3 (foreign and international items)
 - 5.5 TODO  Printable Form 1065 and K-1 set
