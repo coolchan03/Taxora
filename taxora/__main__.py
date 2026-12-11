@@ -55,7 +55,7 @@ def main(argv=None):
     actions.add_argument("--form1065-print", type=Path, metavar="INPUT_JSON",
         help="Build a strict text preview for a 2025 Form 1065 page 1 or Schedule K-1.")
     actions.add_argument("--form8990", type=Path, metavar="REVIEWED_JSON",
-        help="Calculate a digest-bound reviewed 2025 Form 8990 with pass-through schedules.")
+        help="Calculate a digest-bound reviewed Form 8990 with pass-through schedules or carryforward years.")
     actions.add_argument("--loss-limitations", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 ordinary loss limitations.")
     actions.add_argument("--excess-business-loss", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 Form 461 after earlier loss limitations.")
     actions.add_argument("--individual-nol", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 individual Form 172 and NOL continuity.")
@@ -107,16 +107,24 @@ def main(argv=None):
             request = _json_file(args.form8990)
             if type(request) is not dict or set(request) != {"schema", "tax_year", "source_revision_id", "scope_reviewed", "inputs"}:
                 raise ValueError("Form 8990 workpaper fields are incomplete or unknown.")
-            if request["schema"] != "taxora/reviewed-form8990/1" or type(request["tax_year"]) is not int or request["tax_year"] != 2025:
-                raise ValueError("Only the reviewed 2025 Form 8990 workpaper is supported.")
+            if request["schema"] != "taxora/reviewed-form8990/1" or type(request["tax_year"]) is not int:
+                raise ValueError("Form 8990 workpaper requires the reviewed schema and an integer tax year.")
+            inputs = request.get("inputs")
+            carryforward_mode = type(inputs) is dict and "years" in inputs
+            if not carryforward_mode and request["tax_year"] != 2025:
+                raise ValueError("Form 8990 single-year schedule calculation is supported only for 2025.")
             if args.review_digest is None or canonical_digest(request) != args.review_digest:
                 raise ValueError("A matching --review-digest is required for Form 8990.")
             if request["scope_reviewed"] is not True:
                 raise ValueError("Explicit reviewed Form 8990 scope is required.")
             if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
                 raise ValueError("A nonempty source_revision_id is required for Form 8990.")
-            result = compute_reviewed(request["inputs"])
-            print(json.dumps({"schema":"taxora/form8990-workpaper/1", "tax_year":2025,
+            if carryforward_mode:
+                from taxora.business_interest_8990_reviewed import compute_carryforward_reviewed
+                result = compute_carryforward_reviewed(inputs)
+            else:
+                result = compute_reviewed(inputs)
+            print(json.dumps({"schema":"taxora/form8990-workpaper/1", "tax_year":request["tax_year"],
                 "source_revision_id":request["source_revision_id"], "input_digest":args.review_digest,
                 **result, "can_finalize":False, "can_file":False, "can_efile":False},
                 indent=2, default=str, allow_nan=False))

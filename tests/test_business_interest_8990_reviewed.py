@@ -8,7 +8,7 @@ from io import StringIO
 from pathlib import Path
 
 from taxora.__main__ import main
-from taxora.business_interest_8990_reviewed import compute_reviewed
+from taxora.business_interest_8990_reviewed import compute_reviewed, compute_carryforward_reviewed
 from taxora.individual_payroll import digest
 
 
@@ -29,6 +29,46 @@ def request():
 
 
 class Form8990ReviewedTests(unittest.TestCase):
+    def test_reviewed_multi_year_nonpartnership_carryforward_with_source_trace(self):
+        result = compute_carryforward_reviewed({
+            "entity_type": "nonpartnership", "opening_carryforward": "0.00",
+            "years": [
+                {"tax_year": 2025, "line1": "1000.00", "line3": "0.00", "line4": "0.00", "line29": "600.00"},
+                {"tax_year": 2026, "line1": "500.00", "line3": "0.00", "line4": "0.00", "line29": "900.00"},
+            ],
+        })
+        first, second = result["years"]
+        self.assertEqual((first["line5"], first["line30"], first["line31"]),
+                         ("1000.00", "600.00", "400.00"))
+        self.assertEqual((second["line2"], second["line5"], second["line30"], second["line31"]),
+                         ("400.00", "900.00", "900.00", "0.00"))
+        self.assertEqual(result["carryforward_out"], "0.00")
+        self.assertEqual(len(result["source_evidence"]), 2)
+        self.assertFalse(result["can_file"])
+
+    def test_reviewed_multi_year_partnership_routes_to_part_ii_without_carry(self):
+        result = compute_carryforward_reviewed({
+            "entity_type": "partnership", "opening_carryforward": "0.00",
+            "years": [
+                {"tax_year": 2025, "line1": "1000.00", "line3": "0.00", "line4": "0.00", "line29": "600.00"},
+                {"tax_year": 2026, "line1": "1000.00", "line3": "0.00", "line4": "0.00", "line29": "900.00"},
+            ],
+        })
+        first, second = result["years"]
+        self.assertEqual((first["line31"], first["line32"], first["carry_out"]),
+                         ("400.00", "400.00", "0.00"))
+        self.assertEqual((second["line2"], second["line32"]), ("0.00", "100.00"))
+
+    def test_reviewed_multi_year_refuses_gaps_and_s_corporation_entity(self):
+        base = {"entity_type": "nonpartnership", "opening_carryforward": "0.00",
+                "years": [{"tax_year": 2025, "line1": "1", "line3": "0", "line4": "0", "line29": "0"},
+                          {"tax_year": 2027, "line1": "1", "line3": "0", "line4": "0", "line29": "0"}]}
+        with self.assertRaises(ValueError):
+            compute_carryforward_reviewed(base)
+        base["years"].pop()
+        base["entity_type"] = "s_corporation"
+        with self.assertRaises(ValueError):
+            compute_carryforward_reviewed(base)
     def test_schedule_totals_flow_into_form_lines_and_reconcile(self):
         # 2025 Form 8990 lines 3, 14, 15, 24: Schedule A h/f/g and Schedule B c/d.
         # Hand trace: line5=40,000+1,500=41,500; ATI=100,000+4,000+1,000=105,000;
@@ -77,6 +117,24 @@ class Form8990ReviewedTests(unittest.TestCase):
                 self.assertEqual(main(["--form8990",str(path),"--review-digest",digest(data)]),0)
         result=json.loads(out.getvalue())
         self.assertEqual(result["lines"]["31"],"8500.00")
+        self.assertFalse(result["can_file"])
+
+    def test_cli_digest_binds_multi_year_carryforward_output(self):
+        data = {"schema": "taxora/reviewed-form8990/1", "tax_year": 2025,
+                "source_revision_id": "revision-synthetic", "scope_reviewed": True,
+                "inputs": {"entity_type": "nonpartnership", "opening_carryforward": "0.00",
+                           "years": [
+                               {"tax_year": 2025, "line1": "1000", "line3": "0", "line4": "0", "line29": "600"},
+                               {"tax_year": 2026, "line1": "500", "line3": "0", "line4": "0", "line29": "900"},
+                           ]}}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "carryforward.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            out = StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(main(["--form8990", str(path), "--review-digest", digest(data)]), 0)
+        result = json.loads(out.getvalue())
+        self.assertEqual(result["years"][1]["line2"], "400.00")
         self.assertFalse(result["can_file"])
 
     def test_prior_year_partner_carryforward_does_not_trigger_current_year_small_business_exclusion(self):

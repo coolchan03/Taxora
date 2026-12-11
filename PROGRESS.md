@@ -342,3 +342,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## Batch: Corporate NOL roll-forward (7.1 partial)
 - Source: i1120--2025.pdf sha256 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358 (line 29a 80% text).
 - taxora/corporate_nol_roll.py, 5 tests pass. Carryover period not in pinned text; expiry not modeled.
+
+## Batch: Form 8990 digest-bound carryforward review
+- Added a reviewed multi-year workpaper path to `taxora/business_interest_8990_reviewed.py`, reusing the existing 2025 carryforward rules. Consecutive-year nonpartnership disallowance rolls to next-year line 2; partnership line 31 routes to same-year Part II line 32 and never carries to line 2.
+- The review request is bound by the existing canonical digest and requires explicit reviewed Form 8990 lines 1, 3, 4 and 29 per consecutive year. It emits pinned IRS source hashes and remains non-fileable. The calculator does not infer future-year limits or historical applicability.
+- Sources: `references/federal/irs/2025/f8990--2025.pdf` SHA-256 `60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5`; `i8990--122025.pdf` SHA-256 `001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3`.
+- Focused suite: 45 Form 8990 tests passed. `git diff --check` clean.
+- Checklist 10.4 remains PARTIAL: source-linked entity and line 29 data, historical applicability, exceptional schedule cases, ratio precision validation, and print/export remain open.
+- Full branch suite `python -m pytest tests -q`: 2,317 passed, 1 skipped, 1,519 subtests passed; 2 environment failures remain (Tk test cannot load `icons.tcl`; evidence-storage test requires P: drive). Form 8990 focused suite: 45 passed.

@@ -11,12 +11,14 @@ from decimal import Decimal
 from taxora.business_interest_8990 import form8990, Form8990Error
 from taxora.business_interest_8990_part2 import part2_partnership
 from taxora.business_interest_8990_schedules import schedule_a, schedule_b, part3_s_corp
+from taxora.business_interest_8990_carryforward import roll_years
 
 
 CORE_KEYS = {
     "current_bie", "carryforward", "taxable_income", "avg_gross_receipts", "bii",
     "floor_plan", "adjustments", "tax_shelter", "entity_type",
 }
+YEAR_KEYS = {"tax_year", "line1", "line3", "line4", "line29"}
 
 
 def _json_amounts(value):
@@ -46,6 +48,42 @@ def compute_reviewed(inputs):
     from decimal import localcontext
     with localcontext(arithmetic_context()):
         return _compute_reviewed(inputs)
+
+
+def compute_carryforward_reviewed(inputs):
+    """Roll explicit, source-reviewed Form 8990 line 29 limits by tax year."""
+    if type(inputs) is not dict or set(inputs) != {"years", "entity_type", "opening_carryforward"}:
+        raise Form8990Error("Carryforward review requires years, entity_type and opening_carryforward.")
+    years = inputs["years"]
+    if type(years) is not list or not years:
+        raise Form8990Error("Form 8990 carryforward requires at least one reviewed tax year.")
+    if inputs["entity_type"] not in ("nonpartnership", "partnership"):
+        raise Form8990Error("Carryforward entity_type must be nonpartnership or partnership.")
+    if type(inputs["opening_carryforward"]) is not str:
+        raise Form8990Error("Opening carryforward must be a reviewed decimal string.")
+    normalized, years_seen = [], []
+    previous = None
+    for row in years:
+        if type(row) is not dict or set(row) != YEAR_KEYS:
+            raise Form8990Error("Each year requires tax_year and reviewed Form 8990 lines 1, 3, 4 and 29.")
+        year = row["tax_year"]
+        if type(year) is not int or not 2010 <= year <= 2100 or (previous is not None and year != previous + 1):
+            raise Form8990Error("Reviewed tax years must be consecutive integers from 2010 through 2100.")
+        previous = year
+        years_seen.append(year)
+        normalized.append({key: row[key] for key in ("line1", "line3", "line4", "line29")})
+    from taxora.money import localcontext, arithmetic_context
+    with localcontext(arithmetic_context()):
+        rolled = roll_years(normalized, entity_type=inputs["entity_type"],
+                            opening_carryforward=inputs["opening_carryforward"])
+    return {"tax_years": years_seen, "entity_type": inputs["entity_type"],
+            "years": _json_amounts(rolled), "carryforward_out": _json_amounts(rolled[-1]["carry_out"]),
+            "source_evidence": [
+                {"title": "IRS 2025 Form 8990, Rev. 12-2025", "path": "references/federal/irs/2025/f8990--2025.pdf",
+                 "sha256": "60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5"},
+                {"title": "IRS Instructions for Form 8990, December 2025", "path": "references/federal/irs/2025/i8990--122025.pdf",
+                 "sha256": "001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3"},
+            ], "can_file": False}
 
 
 def _compute_reviewed(inputs):
