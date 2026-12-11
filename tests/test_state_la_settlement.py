@@ -50,3 +50,21 @@ class LaRefundableTotal(unittest.TestCase):
     def test_line18_adds_refundable_lines(self):
         r = individual_settlement(line11="3000", line19="3000", line14="100", line15="0", line16="200", line17="50")
         self.assertEqual(r["line18"], "350")
+
+
+class LaCreditScheduleIntegration(unittest.TestCase):
+    def test_other_state_credit_flows_through_schedule_c_to_it540_tax_liability(self):
+        from taxora.state_la_schedules import credit_for_taxes_paid_to_other_states, rollup
+        workpaper = credit_for_taxes_paid_to_other_states(
+            income_base=100000, line8=12500, line9d=5000, taxable_income=82500, louisiana_tax=2475,
+            states=[
+                {"state": "TX", "income": 30000, "net_tax_paid": 900, "eligible": True},
+                {"state": "MS", "income": 10000, "net_tax_paid": 100, "eligible": True},
+            ],
+        )
+        credits = rollup(schedule_c={"2": 50}, schedule_c_other_state=workpaper)
+        settlement = individual_settlement(line11="2475", line12=credits["it540_line12"],
+                                           line19="1582", line21="0")
+        self.assertEqual(workpaper["line1b"], 843)
+        self.assertEqual(credits["it540_line12"], "893.00")
+        self.assertEqual(settlement["line13"], "1582.00")

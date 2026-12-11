@@ -20,7 +20,8 @@ PRIORITY = ("TX", "MS", "LA")  # MASTER_PLAN.md: prioritize TX/MS/LA, then natio
 PINNED_2025 = {
     "TX": ("taxora/state_tx_franchise.py", "franchise report, single entity (05-914 2025)"),
     "MS": ("taxora/state_ms_80105_2025.py, taxora/state_ms_corporate.py", "individual 80-105 and corporate 83-100 (2025)"),
-    "LA": ("taxora/state_la.py", "IT-540 lines 7-11 and settlement (explicit inputs), CIT-620 Schedule H"),
+    "LA": ("taxora/state_la.py, taxora/state_la_schedules.py",
+           "IT-540 lines 7-11 and settlement; Schedule C other-state credit from reviewed R-10606 rows; CIT-620 Schedule H"),
 }
 PARTIAL_2026 = {"LA": ("taxora/state_la.py", "2026 IT-540 bounded; Louisiana 2026 individual rules not pinned")}
 

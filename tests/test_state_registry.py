@@ -41,3 +41,8 @@ class YearAwareStatus(unittest.TestCase):
         self.assertEqual(jurisdiction_status("CA", 2025)["status"], "unsupported")
         self.assertEqual(jurisdiction_status("TX", 2026)["status"], "unsupported")
         self.assertEqual(jurisdiction_status("TX")["status"], "unsupported")
+
+    def test_louisiana_2025_scope_includes_other_state_credit_workpaper(self):
+        result = jurisdiction_status("LA", 2025)
+        self.assertIn("state_la_schedules.py", result["package"])
+        self.assertIn("R-10606", result["scope"])
