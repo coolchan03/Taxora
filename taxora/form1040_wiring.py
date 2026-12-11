@@ -236,3 +236,27 @@ def route_form4797(form4797_result, *, schedule_d_line11, schedule1_line4):
     if money(schedule1_line4) != l18b:
         raise WiringError("Schedule 1 line 4 must equal Form 4797 line 18b.")
     return {"schedule1_line4": amount(l18b), "schedule_d_line11": amount(l9)}
+
+
+def route_form8863(form8863_result, *, schedule3_line3, form1040_line29):
+    """Route Form 8863 line 19 (nonrefundable education credit) to Schedule 3 line 3 and line 8
+    (refundable American opportunity credit) to Form 1040 line 29 (checklist 4.4).
+
+    Sources: f8863--2025.pdf line 8 "Refundable American opportunity credit ... Enter the amount
+    here and ..." and line 19 "Nonrefundable education credits ... line 7 of the Credit Limit
+    Worksheet"; f1040s3--2025.pdf line 3 "Education credits from Form 8863, line 19"; f1040--2025.pdf
+    page 2 line 29 "American opportunity credit from Form 8863, line 8".
+
+    Caveat: the Form 8863 module computes line 19 with a simplified credit-limit step (smaller of
+    line 9 and tax left), not the full Credit Limit Worksheet; this routing only passes the amount on.
+    """
+    if not isinstance(form8863_result, dict) or "19" not in form8863_result or "8" not in form8863_result:
+        raise WiringError("Form 8863 result with lines 8 and 19 is required.")
+    if schedule3_line3 is None or form1040_line29 is None:
+        raise WiringError("Schedule 3 line 3 and Form 1040 line 29 are required and must match Form 8863.")
+    if money(schedule3_line3) != money(form8863_result["19"]):
+        raise WiringError("Schedule 3 line 3 differs from Form 8863 line 19.")
+    if money(form1040_line29) != money(form8863_result["8"]):
+        raise WiringError("Form 1040 line 29 differs from Form 8863 line 8.")
+    return {"schedule3_line3": amount(money(form8863_result["19"])),
+            "form1040_line29": amount(money(form8863_result["8"]))}
