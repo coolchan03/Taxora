@@ -185,6 +185,35 @@ def tie_k1_guaranteed_to_line10(total_k1_4c, line10) -> list:
     )]
 
 
+def schedule_k_1065(*, line23, box1_total, line10, guaranteed_services,
+                    guaranteed_capital, supported_items):
+    """Build the supported 2025 Schedule K total-amount workpaper and enforce page 1 ties.
+
+    This deliberately accepts only the simple amount lines that map to supported K-1
+    boxes; coded/statement lines remain refused and are not interpreted here.
+    """
+    line23_amount = _req("Form 1065 page 1 line 23", line23)
+    box1 = _req("Schedule K line 1 total", box1_total)
+    if box1 != line23_amount:
+        raise ValueError(f"Schedule K line 1 {box1} does not match Form 1065 line 23 {line23_amount}.")
+    line10_amount = _non_negative("Form 1065 page 1 line 10", line10)
+    services = _non_negative("Schedule K line 4a", guaranteed_services)
+    capital = _non_negative("Schedule K line 4b", guaranteed_capital)
+    total_gp = services + capital
+    if total_gp != line10_amount:
+        raise ValueError(f"Schedule K line 4c {total_gp} does not match Form 1065 line 10 {line10_amount}.")
+    if type(supported_items) is not dict:
+        raise ValueError("Schedule K supported items must be an object keyed by printed line.")
+    allowed = {"2", "3c", "5", "6a", "6b", "6c", "7", "8", "9a", "9b", "9c", "10", "12"}
+    unknown = set(supported_items) - allowed
+    if unknown:
+        raise ValueError(f"Schedule K line {sorted(unknown)[0]} is not supported by the plain-amount workpaper.")
+    result = {"1": line23_amount, "4a": services, "4b": capital, "4c": total_gp}
+    for line, raw in supported_items.items():
+        result[line] = _req(f"Schedule K line {line}", raw)
+    return result
+
+
 def tie_k1_ordinary_to_line23(total_k1_box1, line23) -> list:
     """Sum of partners' K-1 box 1 ordinary business income must equal Form 1065 line 23."""
     total = _req("sum of Schedule K-1 box 1", total_k1_box1)

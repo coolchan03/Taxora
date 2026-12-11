@@ -365,3 +365,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/form1065_chain_print.py` now carries reviewed Item L capital analysis into the K-1 text preview; `taxora/__main__.py` accepts `item_l` only for K-1 print mode.
 - CLI test supplies a hand-computed capital roll-forward ending at 1,350.00; mismatch is refused. 93 focused Form 1065 tests pass.
+
+## 2026-12-11 - Form 1065 Schedule K supported totals and page-one ties (partial)
+
+- Source: `references/federal/irs/2025/f1065--2025.pdf` Schedule K lines 1 and 4a-4c; SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`.
+- `schedule_k_1065` validates the direct Form 1065 line 23 / Schedule K line 1 tie, computes line 4c from 4a+4b, reconciles it to page 1 line 10, and accepts only the currently supported printed plain-amount line keys.
+- Tests include hand-calculated totals and mismatches/unbuilt line refusals. 96 Form 1065-focused tests pass; complete allocation, coded and statement lines remain open.

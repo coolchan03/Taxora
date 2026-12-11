@@ -15,6 +15,7 @@ from taxora.form1065_schedules import (
     k1_total_guaranteed_payments,
     m1_1065,
     m2_1065,
+    schedule_k_1065,
     tie_k1_capital_to_m2,
     tie_k1_guaranteed_to_line10,
     tie_k1_ordinary_to_line23,
@@ -143,6 +144,32 @@ class K1ToPage1TieTests(unittest.TestCase):
     def test_ordinary_income_blank_refused_not_zeroed(self):
         with self.assertRaises(ValueError):
             tie_k1_ordinary_to_line23(None, "0.00")
+
+    def test_schedule_k_supported_totals_tie_to_page1(self):
+        result = schedule_k_1065(
+            line23="1000", box1_total="1000", line10="200",
+            guaranteed_services="150", guaranteed_capital="50",
+            supported_items={"2": "300", "5": "25", "9a": "40", "12": "10"},
+        )
+        self.assertEqual(result["1"], Decimal("1000.00"))
+        self.assertEqual(result["4c"], Decimal("200.00"))
+        self.assertEqual(result["2"], Decimal("300.00"))
+        self.assertEqual(result["12"], Decimal("10.00"))
+
+    def test_schedule_k_page1_mismatches_and_unbuilt_lines_refused(self):
+        args = dict(line23="100", box1_total="99", line10="0", guaranteed_services="0",
+                    guaranteed_capital="0", supported_items={})
+        with self.assertRaisesRegex(ValueError, "line 1"):
+            schedule_k_1065(**args)
+        args.update(box1_total="100", supported_items={"13e": "10"})
+        with self.assertRaisesRegex(ValueError, "not supported"):
+            schedule_k_1065(**args)
+
+    def test_schedule_k_guaranteed_payment_tie_is_required(self):
+        with self.assertRaisesRegex(ValueError, "line 4c"):
+            schedule_k_1065(line23="100", box1_total="100", line10="200",
+                             guaranteed_services="150", guaranteed_capital="40",
+                             supported_items={})
 
     def test_item_l_rollforward_and_reported_ending(self):
         result = k1_item_l_capital(
