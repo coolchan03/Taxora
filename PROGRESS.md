@@ -34,6 +34,12 @@
 - Registered official 2025 Form 7205 and its December 2025 instructions (the 2025 form rules specify continued use of the December 2023 form revision), then made Form 7205 computation require both verified pins. Form 1065 now requires verified Form 1125-A, Form 4797, and Form 7205/instructions pins when those source workpapers are used. The `f1125a`, `f4797`, `f7205`, and `i7205` pins match the PDFs in the canonical IRS 2025 reference library.
 - Verification: `python -m pytest tests/test_form7205.py tests/test_form1065_chain.py tests/test_form1065_chain_print.py tests/test_source_registry.py -q` — 57 passed, 82 subtests passed.
 
+### Form 1065 Schedule B / M-3 routing
+
+- Acquired the applicable IRS Schedule M-3 (Form 1065) form and instructions to the external canonical reference directory on D:. The IRS instructions state to use the December 2021 form until a new revision is available, and the 2023 instructions remain current for 2025. Added pinned registry entries for both.
+- Implemented the four 2025 Schedule M-3 filing tests ($10M Schedule L assets, $10M adjusted total assets, $35M total receipts, reportable entity partner at 50%+) and Schedule B question 4 small-partnership exemption (total receipts under $250K, assets under $1M, timely K-1s, no required M-3). Total receipts are computed from the complete Form 1065 / Schedule K / Form 8825 line list; adjusted total assets remains a caller-prepared worksheet input.
+- Verification: `python -m pytest tests/test_form1065_schedules.py tests/test_source_registry.py -q` — 54 passed, 94 subtests passed. Full suite: `python -m pytest -q` — 2,357 passed, 3 skipped, 1,568 subtests passed, 1 failure. The only failure remains the P: drive return-database policy test running from the authorized D: checkout. No Form 1065 schedule or source-registry tests failed.
+
 ## Current milestone: initial platform foundation (2026-11-30)
 
 Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.

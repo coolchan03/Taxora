@@ -23,6 +23,9 @@ from taxora.form1065_schedules import (
     tie_m2_line3_to_m1,
     tie_schedule_l_1065,
     schedule_l_1065,
+    total_receipts_1065,
+    m3_required_1065,
+    small_partnership_exception_1065,
 )
 
 
@@ -62,6 +65,76 @@ class ScheduleL1065Tests(unittest.TestCase):
         self.assertFalse(result["balanced"])
         self.assertEqual(result["diagnostics"][0].line, "14 / 22")
         self.assertIn("difference 100.00", result["diagnostics"][0].message)
+
+
+class Form1065ScheduleBAndM3Tests(unittest.TestCase):
+    def setUp(self):
+        self.receipts = {line: "0" for line in (
+            "1a", "4", "5", "6", "7", "K.3a", "K.5", "K.6a", "K.7", "K.8",
+            "K.9a", "K.10", "K.11", "8825.2", "8825.21", "8825.22a",
+        )}
+
+    def test_schedule_b_question4_exception_all_conditions_met(self):
+        self.receipts["1a"] = "249999.99"
+        result = small_partnership_exception_1065(
+            total_assets_end="999999.99", total_receipt_components=self.receipts,
+            schedules_k1_timely=True, adjusted_total_assets="999999.99",
+            reportable_entity_partner_50_percent=False,
+        )
+        self.assertTrue(result["schedule_b_question4_yes"])
+        self.assertEqual(result["total_receipts"], Decimal("249999.99"))
+
+    def test_schedule_b_question4_limits_are_strict(self):
+        for amount, expected in (("250000", False), ("1000000", False)):
+            with self.subTest(amount=amount):
+                receipts = dict(self.receipts)
+                assets = "999999"
+                if amount == "250000":
+                    receipts["1a"] = amount
+                else:
+                    assets = amount
+                result = small_partnership_exception_1065(
+                    total_assets_end=assets, total_receipt_components=receipts,
+                    schedules_k1_timely=True, adjusted_total_assets="999999",
+                    reportable_entity_partner_50_percent=False,
+                )
+                self.assertEqual(result["schedule_b_question4_yes"], expected)
+
+    def test_schedule_b_question4_requires_timely_k1s_and_no_required_m3(self):
+        result = small_partnership_exception_1065(
+            total_assets_end="100", total_receipt_components=self.receipts,
+            schedules_k1_timely=False, adjusted_total_assets="100",
+            reportable_entity_partner_50_percent=False,
+        )
+        self.assertFalse(result["schedule_b_question4_yes"])
+        result = small_partnership_exception_1065(
+            total_assets_end="100", total_receipt_components=self.receipts,
+            schedules_k1_timely=True, adjusted_total_assets="10000000",
+            reportable_entity_partner_50_percent=False,
+        )
+        self.assertTrue(result["schedule_m3_requirement"]["required"])
+        self.assertFalse(result["schedule_b_question4_yes"])
+
+    def test_m3_requirement_uses_inclusive_thresholds_and_partner_test(self):
+        checks = (
+            ({"schedule_l_end_assets": "10000000", "adjusted_total_assets": "0",
+              "total_receipts": "0", "reportable_entity_partner_50_percent": False}, "schedule_l_assets"),
+            ({"schedule_l_end_assets": "0", "adjusted_total_assets": "10000000",
+              "total_receipts": "0", "reportable_entity_partner_50_percent": False}, "adjusted_total_assets"),
+            ({"schedule_l_end_assets": "0", "adjusted_total_assets": "0",
+              "total_receipts": "35000000", "reportable_entity_partner_50_percent": False}, "total_receipts"),
+            ({"schedule_l_end_assets": "0", "adjusted_total_assets": "0",
+              "total_receipts": "0", "reportable_entity_partner_50_percent": True}, "reportable_entity_partner_50_percent"),
+        )
+        for args, reason in checks:
+            with self.subTest(reason=reason):
+                result = m3_required_1065(**args)
+                self.assertTrue(result["required"])
+                self.assertTrue(result["tests"][reason])
+
+    def test_total_receipts_requires_all_printed_components(self):
+        with self.assertRaisesRegex(ValueError, "require every listed"):
+            total_receipts_1065({"1a": "100"})
 
     def test_balanced_schedule_has_no_diagnostics(self):
         ok, diags = tie_schedule_l_1065({"cash": "1000.00"}, {"ap": "400.00"}, {"capital": "600.00"})

@@ -35,6 +35,15 @@ ZERO = Decimal("0.00")
 
 L_TOTAL_ASSETS_LINE = "14"
 L_TOTAL_LIAB_CAPITAL_LINE = "22"
+M3_TOTAL_ASSETS_THRESHOLD_2025 = Decimal("10000000")
+M3_ADJUSTED_ASSETS_THRESHOLD_2025 = Decimal("10000000")
+M3_TOTAL_RECEIPTS_THRESHOLD_2025 = Decimal("35000000")
+SMALL_PARTNERSHIP_RECEIPTS_LIMIT_2025 = Decimal("250000")
+SMALL_PARTNERSHIP_ASSETS_LIMIT_2025 = Decimal("1000000")
+TOTAL_RECEIPT_COMPONENTS_1065 = (
+    "1a", "4", "5", "6", "7", "K.3a", "K.5", "K.6a", "K.7", "K.8",
+    "K.9a", "K.10", "K.11", "8825.2", "8825.21", "8825.22a",
+)
 SCHEDULE_L_ASSET_LINES = ("1", "2a", "2b", "3", "4", "5", "6", "7a", "7b",
                           "8", "9a", "9b", "10a", "10b", "11", "12a", "12b", "13")
 SCHEDULE_L_LIABILITY_LINES = ("15", "16", "17", "18", "19a", "19b", "20", "21")
@@ -98,6 +107,60 @@ def schedule_l_1065(*, assets: dict, liabilities_capital: dict) -> dict:
         {"capital": str(lines["21"])},
     )
     return {"lines": lines, "balanced": balanced, "diagnostics": diagnostics}
+
+
+def total_receipts_1065(components: dict) -> Decimal:
+    """Compute Form 1065 Schedule B question 4 total receipts from its 2025 line list."""
+    require_verified("f1065", 2025)
+    require_verified("i1065", 2025)
+    if type(components) is not dict or set(components) != set(TOTAL_RECEIPT_COMPONENTS_1065):
+        raise ValueError("Form 1065 total receipts require every listed line component.")
+    return sum((_req(f"Form 1065 total receipts line {line}", components[line])
+                for line in TOTAL_RECEIPT_COMPONENTS_1065), ZERO)
+
+
+def m3_required_1065(*, schedule_l_end_assets, adjusted_total_assets,
+                     total_receipts, reportable_entity_partner_50_percent) -> dict:
+    """Apply the four 2025 Schedule M-3 filing tests; adjusted assets are a reviewed workpaper input."""
+    require_verified("f1065sm3", 2025)
+    require_verified("i1065sm3", 2025)
+    assets = _non_negative("Schedule L line 14 ending total assets", str(schedule_l_end_assets))
+    adjusted = _non_negative("Schedule M-3 adjusted total assets", str(adjusted_total_assets))
+    receipts = _req("Form 1065 total receipts", str(total_receipts))
+    if type(reportable_entity_partner_50_percent) is not bool:
+        raise ValueError("Reportable-entity-partner 50% test must be explicitly true or false.")
+    tests = {
+        "schedule_l_assets": assets >= M3_TOTAL_ASSETS_THRESHOLD_2025,
+        "adjusted_total_assets": adjusted >= M3_ADJUSTED_ASSETS_THRESHOLD_2025,
+        "total_receipts": receipts >= M3_TOTAL_RECEIPTS_THRESHOLD_2025,
+        "reportable_entity_partner_50_percent": reportable_entity_partner_50_percent,
+    }
+    return {"required": any(tests.values()), "tests": tests,
+            "report_year": 2025, "source_form": "Schedule M-3 (Form 1065)"}
+
+
+def small_partnership_exception_1065(*, total_assets_end, total_receipt_components,
+                                    schedules_k1_timely, adjusted_total_assets,
+                                    reportable_entity_partner_50_percent) -> dict:
+    """Determine Schedule B question 4 eligibility; does not waive timely K-1 filing."""
+    if type(schedules_k1_timely) is not bool:
+        raise ValueError("Schedule K-1 timely-filing condition must be explicitly true or false.")
+    assets = _non_negative("Form 1065 total assets", total_assets_end)
+    receipts = total_receipts_1065(total_receipt_components)
+    m3 = m3_required_1065(
+        schedule_l_end_assets=str(assets),
+        adjusted_total_assets=str(adjusted_total_assets),
+        total_receipts=str(receipts),
+        reportable_entity_partner_50_percent=reportable_entity_partner_50_percent,
+    )
+    tests = {
+        "total_receipts_below_250000": receipts < SMALL_PARTNERSHIP_RECEIPTS_LIMIT_2025,
+        "total_assets_below_1000000": assets < SMALL_PARTNERSHIP_ASSETS_LIMIT_2025,
+        "schedules_k1_timely": schedules_k1_timely,
+        "schedule_m3_not_required": not m3["required"],
+    }
+    return {"schedule_b_question4_yes": all(tests.values()), "tests": tests,
+            "total_receipts": receipts, "schedule_m3_requirement": m3}
 
 
 # ---------- Schedule M-1 ----------
