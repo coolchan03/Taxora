@@ -143,6 +143,10 @@ class Form1120STaxAndPaymentTests(unittest.TestCase):
 
 
 class Form1120SInputTests(unittest.TestCase):
+    def test_unknown_or_misspelled_amount_field_refused(self):
+        with self.assertRaisesRegex(ValueError, "Unknown Form 1120-S input"):
+            compute(**{**BASE, "depreciaton": "5000.00"})
+
     def test_blank_input_is_refused(self):
         with self.assertRaisesRegex(ValueError, "Missing"):
             compute(**{**BASE, "salaries": None})

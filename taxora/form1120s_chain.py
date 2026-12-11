@@ -66,6 +66,8 @@ REFUSED_TAX_FIELDS = (
     ("lifo_recapture_tax", "line 23a LIFO recapture tax"),
     ("other_line23c_taxes", "line 23c other taxes and look-back interest"),
 )
+ALLOWED_AMOUNT_FIELDS = (frozenset(name for name, _ in INCOME_FIELDS + DEDUCTION_FIELDS + PAYMENT_FIELDS + REFUSED_TAX_FIELDS)
+                         | {"excess_net_passive_income_tax", "schedule_d_tax"})
 
 
 def _req(label, value):
@@ -80,6 +82,9 @@ def compute(*, estimated_penalty, schedule_d_builtin_gains_inputs=None,
 
     Keyword amounts are the field names above; `estimated_penalty` is line 25.
     """
+    unknown = set(amounts) - ALLOWED_AMOUNT_FIELDS
+    if unknown:
+        raise ValueError(f"Unknown Form 1120-S input field(s): {', '.join(sorted(unknown))}.")
     values = {}
     for name, label in INCOME_FIELDS + DEDUCTION_FIELDS + PAYMENT_FIELDS:
         values[name] = _req(label, amounts.get(name))
