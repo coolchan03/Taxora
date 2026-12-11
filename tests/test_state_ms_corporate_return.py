@@ -12,7 +12,15 @@ from taxora.state_ms_corporate_return import (
 ROOT = Path(r"D:\AI Projects\Taxora\references\state-local\US-MS\2025")
 FORM = "83105258.pdf"
 INSTRUCTIONS = "2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf"
-BASE = dict(taxable_capital="600000", franchise_credit="100", ms_net_taxable_income="30000",
+CAPITAL = dict(capital_stock="300000", paid_in_capital="100000", surplus_retained_earnings="100000",
+               shareholder_affiliate_loans="0", other_capital_elements="0", treasury_stock="0",
+               holding_company_exclusion="0", is_100_percent_mississippi=True,
+               assessed_property_by_county=[{"county_code": "25", "real_property": "600000",
+                                             "personal_property": "0"}],
+               capital_exemption="0", is_initial_return=False, tax_period_months=12)
+NO_CAPITAL = dict(CAPITAL, capital_stock="0", paid_in_capital="0", surplus_retained_earnings="0",
+                  assessed_property_by_county=[])
+BASE = dict(franchise_capital_inputs=CAPITAL, franchise_credit="100", ms_net_taxable_income="30000",
             income_tax_credit="100", prior_year_overpayment="200", estimated_and_extension_payments="500",
             electing_pte_tax_credit="50", underpayment_interest_penalty="20", late_payment_interest="3",
             late_payment_penalty="4", late_filing_penalty="0", overpayment_to_next_year="0")
@@ -34,7 +42,7 @@ class MississippiCorporateReturnTests(unittest.TestCase):
         self.assertEqual(lines["19"], Decimal("652"))
 
     def test_franchise_minimum_tax_flows_through_to_return(self):
-        lines = compute_83_105(**dict(BASE, taxable_capital="0"))["lines"]
+        lines = compute_83_105(**dict(BASE, franchise_capital_inputs=NO_CAPITAL))["lines"]
         self.assertEqual(lines["2"], Decimal("25"))
         self.assertEqual(lines["4"], Decimal("0"))
 

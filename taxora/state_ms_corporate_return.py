@@ -8,6 +8,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.state_ms_corporate import corporate_income_tax_2025, franchise_tax_2025
+from taxora.state_ms_franchise_capital import compute_83_110
 
 DOLLAR = Decimal("1")
 ZERO = Decimal("0")
@@ -31,7 +32,7 @@ def _dollar(value, label):
     return amount.quantize(DOLLAR, rounding=ROUND_HALF_UP)
 
 
-def compute_83_105(*, taxable_capital=None, franchise_credit=None,
+def compute_83_105(*, franchise_capital_inputs=None, franchise_credit=None,
                    ms_net_taxable_income=None, income_tax_credit=None,
                    prior_year_overpayment=None, estimated_and_extension_payments=None,
                    electing_pte_tax_credit=None, underpayment_interest_penalty=None,
@@ -39,11 +40,17 @@ def compute_83_105(*, taxable_capital=None, franchise_credit=None,
                    overpayment_to_next_year=None):
     """Compute 2025 printed Form 83-105 lines 1-22.
 
-    Franchise capital and credits must already be determined on their Mississippi
-    source schedules. Line 15 is the reviewed Form 83-305 result. Late charges are
+    Franchise capital is recomputed from reviewed Form 83-110 inputs; credits are
+    inputs from their Mississippi source schedules. Line 15 is the reviewed Form 83-305 result. Late charges are
     explicit, reviewed amounts; this routine only carries them through settlement.
     """
-    line1 = _dollar(taxable_capital, "line 1 taxable capital")
+    if type(franchise_capital_inputs) is not dict:
+        raise MississippiCorporateReturnError("Reviewed Form 83-110 inputs are required to compute Form 83-105 line 1.")
+    try:
+        capital_result = compute_83_110(**franchise_capital_inputs)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise MississippiCorporateReturnError(f"Invalid Form 83-110 inputs: {exc}") from None
+    line1 = capital_result["taxable_capital"]
     line2 = franchise_tax_2025(line1).quantize(DOLLAR, rounding=ROUND_HALF_UP)
     line3 = _dollar(franchise_credit, "line 3 franchise tax credit")
     line4 = max(line2 - line3, ZERO)
@@ -78,6 +85,8 @@ def compute_83_105(*, taxable_capital=None, franchise_credit=None,
         "form": "Mississippi Form 83-105",
         "tax_year": 2025,
         "lines": lines,
+        "supporting_schedules": {"83-110": capital_result},
         "source_hashes": {"form_83_105_2025": FORM_SHA256,
+                          "form_83_110_2025": capital_result["source_hashes"]["form_83_110_2025"],
                           "instructions_83_100_2025": INSTRUCTIONS_SHA256},
     }
