@@ -125,9 +125,22 @@ class Form1120NolLimitAndScheduleJTests(unittest.TestCase):
             compute(**dict(BASE, nol_deduction="318400.01"))
 
     def test_special_deductions_reduce_nol_base(self):
-        # Base = 398,000 - 10,000 special = 388,000; 80% = 310,400.
-        with self.assertRaises(ValueError):
-            compute(**dict(BASE, special_deductions="10000.00", nol_deduction="310400.01"))
+        # Section 250 is a special deduction on line 29b and is excluded from the 80% limit base.
+        r = compute(**dict(BASE, special_deductions="10000.00", nol_deduction="320400.00",
+                           pre2018_nol_carryover="10000.00", post2017_nol_carryover="310400.00"))
+        self.assertEqual(r["29a"], Decimal("320400.00"))
+        self.assertEqual(r["30"], Decimal("67600.00"))
+
+    def test_pre2018_nol_is_used_before_post2017_eighty_percent_limit(self):
+        r = compute(**dict(BASE, pre2018_nol_carryover="10000.00",
+                           post2017_nol_carryover="500000.00", nol_deduction="320400.00"))
+        self.assertEqual(r["29a"], Decimal("320400.00"))
+        self.assertEqual(r["30"], Decimal("77600.00"))
+
+    def test_split_nol_must_match_reported_line29a_amount(self):
+        with self.assertRaisesRegex(ValueError, "does not match the reviewed vintage computation"):
+            compute(**dict(BASE, pre2018_nol_carryover="10000.00",
+                           post2017_nol_carryover="500000.00", nol_deduction="320399.99"))
 
 
 class ScheduleJTests(unittest.TestCase):

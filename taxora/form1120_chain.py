@@ -4,13 +4,15 @@ Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10; 27 = 12 through 26;
 28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30; 35 owed; 36 overpayment.
 Scope: page 1 with one flat 21% rate and Schedule J lines 1a-12. Schedule J credit limits,
 alternative minimum tax, deferred tax lines and Schedule J payments remain refused/explicit inputs.
-NOL 80% limit applied to post-2017 NOLs only (pre-2018 NOL layer not built).
+Form 1120 line 29a uses the 2025 pre-2018/post-2017 NOL split; its 80% base is line 28 before
+line 29b special deductions. Vintage eligibility and historical usage remain caller-reviewed.
 RATE: 21% flat under IRC 11(b), verified in the 2025 Instructions for Form 1120.
 Exact Decimal money. Blank input is refused. Negative taxable income yields zero tax.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.corporate_nol_roll import nol_deduction_2025
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
@@ -43,10 +45,21 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l11 = l3 + sum(income_items.values(), Decimal("0.00"))
     l27 = sum(deduction_items.values(), Decimal("0.00"))
     l28 = l11 - l27
-    base = l28 - special                                   # 80% limit base: taxable income before NOL
-    if nol > Decimal("0.80") * max(base, Decimal("0.00")):
-        raise ValueError("Line 29a NOL deduction exceeds 80% of taxable income before the NOL "
-                         "(Instructions for Form 1120, 2025).")
+    has_pre = "pre2018_nol_carryover" in amounts
+    has_post = "post2017_nol_carryover" in amounts
+    if has_pre != has_post:
+        raise ValueError("Both pre2018_nol_carryover and post2017_nol_carryover are required together.")
+    pre_nol = _req("pre-2018 NOL carryover", amounts["pre2018_nol_carryover"] if has_pre else "0.00")
+    post_nol = _req("post-2017 NOL carryover", amounts["post2017_nol_carryover"] if has_post else nol_deduction)
+    # Form 1120 line 28 precedes line 29a NOL and line 29b special deductions;
+    # section 250 and NOL deductions are excluded from the 80% limit base.
+    nol_limit = nol_deduction_2025(
+        taxable_income_without_nol_199a_250=f"{l28:.2f}",
+        pre2018_carryover=f"{pre_nol:.2f}",
+        post2017_carryover=f"{post_nol:.2f}",
+    )
+    if nol != nol_limit["deduction"]:
+        raise ValueError("Reported line 29a NOL deduction does not match the reviewed vintage computation.")
     l29c = nol + special
     l30 = l28 - l29c
     if schedule_j_inputs is None:
@@ -60,6 +73,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l35 = max(l31 - paid, Decimal("0.00"))
     l36 = max(paid - l31, Decimal("0.00"))
     return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,
+            "29a": nol, "29b": special,
             "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36,
             "schedule_j": j, "payments": paid}
 

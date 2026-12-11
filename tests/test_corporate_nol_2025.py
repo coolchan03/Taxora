@@ -3,7 +3,8 @@
 Source: references/federal/irs/2025/i1120--2025.pdf, SHA-256
 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358, line 29a
 (80% of taxable income determined without any NOL, section 199A or section
-250 deduction, over the pre-2018 carryover).
+250 deduction, over the pre-2018 carryover; the pre-2018 portion cannot exceed
+current taxable income (IRC section 172(a)(2)).
 """
 import unittest
 from decimal import Decimal
@@ -24,6 +25,14 @@ class Nol2025Tests(unittest.TestCase):
                                  post2017_carryover="20000")
         self.assertEqual(out["limit_80pct"], Decimal("4800.00"))   # 80% of (10000 - 4000)
         self.assertEqual(out["deduction"], Decimal("8800.00"))      # 4000 + 4800
+
+    def test_pre2018_carryover_cannot_exceed_taxable_income(self):
+        out = nol_deduction_2025(taxable_income_without_nol_199a_250="50000",
+                                 pre2018_carryover="100000", post2017_carryover="20000")
+        self.assertEqual(out["pre2018_used"], Decimal("50000.00"))
+        self.assertEqual(out["post2017_used"], Decimal("0.00"))
+        self.assertEqual(out["deduction"], Decimal("50000.00"))
+        self.assertEqual(out["pre2018_carryover_out"], Decimal("50000.00"))
 
     def test_negative_base_gives_zero_post_deduction(self):
         out = nol_deduction_2025(taxable_income_without_nol_199a_250="-500", pre2018_carryover="0",

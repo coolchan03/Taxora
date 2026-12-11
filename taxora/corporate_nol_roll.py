@@ -71,12 +71,14 @@ def nol_deduction_2025(*, taxable_income_without_nol_199a_250, pre2018_carryover
     post = money(post2017_carryover)
     if pre < 0 or post < 0:
         raise ValueError("NOL carryovers cannot be negative.")
-    excess = max(base - pre, Decimal("0.00"))
+    pre_used = min(pre, max(base, Decimal("0.00")))
+    excess = max(base - pre_used, Decimal("0.00"))
     eighty = (excess * Decimal("0.80")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     post_used = min(post, eighty)
-    total = pre + post_used
-    return {"limit_80pct": eighty, "pre2018_used": pre, "post2017_used": post_used,
-            "deduction": total, "post2017_carryover_out": post - post_used}
+    total = pre_used + post_used
+    return {"limit_80pct": eighty, "pre2018_used": pre_used, "post2017_used": post_used,
+            "deduction": total, "pre2018_carryover_out": pre - pre_used,
+            "post2017_carryover_out": post - post_used}
 
 
 def corporate_nol_base_2025(*, line28_taxable_income_before_nol_and_special, schedule_c_line22_250=None,
