@@ -21,6 +21,7 @@ DEDUCTIONS = dict(
 )
 TAX_AND_PAYMENTS = dict(
     excess_net_passive_income_tax="0.00", schedule_d_tax="0.00",
+    lifo_recapture_tax="0.00", other_line23c_taxes="0.00",
     estimated_payments="10000.00", tax_deposited_7004="0.00", fuel_credit="0.00",
     elective_payment_3800="0.00", estimated_penalty="0.00",
 )
@@ -90,6 +91,31 @@ class Form1120STaxAndPaymentTests(unittest.TestCase):
     def test_refuses_excess_net_passive_income_tax(self):
         with self.assertRaisesRegex(ValueError, "excess net passive"):
             compute(**{**BASE, "excess_net_passive_income_tax": "50.00"})
+
+    def test_passive_income_workpaper_routes_to_line23a_and_combines_with_23b(self):
+        result = compute(**{**BASE,
+            "excess_net_passive_inputs": {
+                "accumulated_e_and_p_at_year_end": True, "gross_receipts": "1000000",
+                "passive_investment_income": "400000", "directly_connected_deductions": "40000",
+                "taxable_income": "120000"},
+            "schedule_d_builtin_gains_inputs": {
+                "line16": "100000", "line17": "80000", "schedule_b_line8": "90000",
+                "line19": "0", "line22": "0"},
+            "estimated_payments": "50000"})
+        self.assertEqual(result["23a"], Decimal("25200.00"))
+        self.assertEqual(result["23b"], Decimal("16800.00"))
+        self.assertEqual(result["23c"], Decimal("42000.00"))
+        self.assertEqual(result["26"], Decimal("0.00"))
+        self.assertEqual(result["27"], Decimal("8000.00"))
+
+    def test_naked_nonzero_line23a_rejected(self):
+        with self.assertRaisesRegex(ValueError, "standalone line 23a"):
+            compute(**{**BASE, "excess_net_passive_income_tax": "1.00"})
+
+    def test_nonzero_lifo_or_other_line23c_tax_refused(self):
+        for field in ("lifo_recapture_tax", "other_line23c_taxes"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "not built"):
+                compute(**{**BASE, field: "1.00"})
 
     def test_line_23c_is_zero_when_no_refused_taxes(self):
         self.assertEqual(compute(**BASE)["23c"], Decimal("0.00"))

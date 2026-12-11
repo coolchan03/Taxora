@@ -20,8 +20,10 @@ Printed 2025 captions (f1120s--2025.pdf, page 1):
   26 amount owed = (23c + 25) - 24z when positive, else 0
   27 overpayment = 24z - (23c + 25) when positive, else 0
 
-Refused, not computed: line 23a excess net passive income tax. Line 23b built-in gains
-tax is computed from an explicit reviewed Schedule D (Form 1120-S) workpaper payload.
+Line 23a excess net passive income tax is computed from the explicit worksheet
+inputs; its separate Reg. 1.1374 taxable-income computation remains a caller input.
+Line 23b built-in gains tax is computed from an explicit Schedule D (Form 1120-S)
+workpaper payload.
 Schedule K, L, M-1, M-2 and K-1 are separate workpapers.
 Every input is required. Blank or non-exact money is refused. No value is inferred.
 """
@@ -60,7 +62,10 @@ PAYMENT_FIELDS = (
     ("fuel_credit", "line 24c credit for federal tax paid on fuels"),
     ("elective_payment_3800", "line 24d elective payment election amount from Form 3800"),
 )
-REFUSED_TAX_FIELDS = (("excess_net_passive_income_tax", "line 23a excess net passive income or LIFO recapture tax"),)
+REFUSED_TAX_FIELDS = (
+    ("lifo_recapture_tax", "line 23a LIFO recapture tax"),
+    ("other_line23c_taxes", "line 23c other taxes and look-back interest"),
+)
 
 
 def _req(label, value):
@@ -69,7 +74,8 @@ def _req(label, value):
     return money(value)
 
 
-def compute(*, estimated_penalty, schedule_d_builtin_gains_inputs=None, **amounts) -> dict:
+def compute(*, estimated_penalty, schedule_d_builtin_gains_inputs=None,
+            excess_net_passive_inputs=None, **amounts) -> dict:
     """Return page 1 lines computed from the printed Form 1120-S (2025) chain.
 
     Keyword amounts are the field names above; `estimated_penalty` is line 25.
@@ -81,6 +87,20 @@ def compute(*, estimated_penalty, schedule_d_builtin_gains_inputs=None, **amount
         raw = _req(label, amounts.get(name))
         if raw != ZERO:
             raise ValueError(f"Form 1120-S {label} is not built; refused.")
+    legacy_passive_tax = _req("line 23a excess net passive income or LIFO recapture tax",
+                              amounts.get("excess_net_passive_income_tax"))
+    if legacy_passive_tax != ZERO:
+        raise ValueError("Supply excess net passive income worksheet inputs; a standalone line 23a amount is not accepted.")
+    if excess_net_passive_inputs is None:
+        line23a = ZERO
+    else:
+        if type(excess_net_passive_inputs) is not dict:
+            raise ValueError("Excess net passive income worksheet inputs must be an object.")
+        from taxora.form1120s_excess_net_passive import calculate as calculate_passive_tax
+        try:
+            line23a = calculate_passive_tax(**excess_net_passive_inputs)["line23a"]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid excess net passive income worksheet inputs: {exc}") from None
     legacy_schedule_d_tax = _req("line 23b Schedule D (Form 1120-S) tax", amounts.get("schedule_d_tax"))
     if legacy_schedule_d_tax != ZERO:
         raise ValueError("Supply Schedule D built-in gains inputs; a standalone line 23b amount is not accepted.")
@@ -103,12 +123,12 @@ def compute(*, estimated_penalty, schedule_d_builtin_gains_inputs=None, **amount
     l21 = sum((values[n] for n in deduction_names), ZERO)
     l22 = l6 - l21
 
-    l23c = line23b  # line 23a is refused unless zero; line 23b comes from Schedule D.
+    l23c = line23a + line23b  # line 23c combines lines 23a and 23b.
     l24z = sum((values[n] for n, _ in PAYMENT_FIELDS), ZERO)
     due = l23c + penalty
     l26 = max(due - l24z, ZERO)
     l27 = max(l24z - due, ZERO)
 
     return {"1c": l1c, "3": l3, "6": l6, "21": l21, "22": l22,
-            "23a": ZERO, "23b": line23b,
+            "23a": line23a, "23b": line23b,
             "23c": l23c, "24z": l24z, "25": penalty, "26": l26, "27": l27}
