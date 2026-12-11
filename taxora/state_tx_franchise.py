@@ -141,3 +141,15 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
     tax = (apportioned * rate).quantize(CENT, rounding=ROUND_HALF_UP)
     return {"tax": tax, "reason": "margin", "margin": margin.quantize(CENT, rounding=ROUND_HALF_UP),
             "apportionment_factor": factor, "rate": rate}
+
+
+# Item numbers printed in the 2025 Texas franchise tax instructions (05-914, pages with "Item N.").
+# Built items map to the computation; items 28, 32 and 33-35 are not built.
+TX_ITEM_CAPTIONS = {
+    10: "Total revenue", 19: "70% of revenue", 20: "Revenue less COGS",
+    21: "Revenue less compensation", 22: "Revenue less $1 million", 23: "Margin",
+    24: "Gross receipts in Texas", 25: "Gross receipts everywhere", 26: "Apportionment factor",
+    27: "Apportioned margin", 28: "Allowable deductions", 29: "Taxable margin", 30: "Tax rate",
+    31: "Tax due", 32: "Tax credits", 33: "Tax due before discount", 34: "Discount", 35: "Total tax due",
+}
+TX_BUILT_ITEMS = (10, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31)
