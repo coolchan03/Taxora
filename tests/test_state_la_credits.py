@@ -4,6 +4,7 @@ from taxora.state_la_credits import (
     LouisianaCreditInputError,
     louisiana_earned_income_credit,
     nonrefundable_childcare_school_readiness,
+    refundable_childcare_school_readiness,
 )
 
 
@@ -115,6 +116,80 @@ class LouisianaPriority3CreditTests(unittest.TestCase):
     def test_louisiana_eic_requires_federal_claim(self):
         with self.assertRaises(LouisianaCreditInputError):
             louisiana_earned_income_credit(federal_eic="100", federal_eic_received=False)
+
+
+class LouisianaRefundableChildcareTests(unittest.TestCase):
+    def run_credit(self, **overrides):
+        values = {
+            "federal_agi": 15000,
+            "joint_return": False,
+            "taxpayer_earned_income": "20000.00",
+            "spouse_earned_income": "0.00",
+            "expenses_by_dependent": ["4000.00"],
+            "qualified_star_counts": {"2": 0, "3": 0, "4": 0, "5": 1},
+            "eligibility_reviewed": True,
+            "star_evidence_reviewed": True,
+        }
+        values.update(overrides)
+        return refundable_childcare_school_readiness(**values)
+
+    def test_single_dependent_cap_rate_and_school_readiness_hand_case(self):
+        result = self.run_credit()
+        # $4,000 expenses cap to $3,000; earned-income limit $3,000;
+        # 35% = $1,050; 50% = $525; one 5-star dependent doubles to $1,050.
+        self.assertEqual(result["worksheet"], {
+            "line3_allowed_expenses": "3000.00",
+            "line6_allowable_expenses": "3000.00",
+            "line8_rate": "0.35",
+            "line9_income_adjusted_expenses": "1050.00",
+            "line11_refundable_childcare_credit": "525.00",
+            "line14a_qualified_expenses": "3000.00",
+            "line14b_allowable_expenses": "3000.00",
+            "line15_refundable_school_readiness_credit": "1050",
+        })
+
+    def test_two_dependents_shared_cap_and_joint_lower_earned_income(self):
+        result = self.run_credit(
+            federal_agi=23000, joint_return=True,
+            taxpayer_earned_income="9000", spouse_earned_income="5000",
+            expenses_by_dependent=["4000", "4000"],
+            qualified_star_counts={"2": 1, "3": 0, "4": 0, "5": 1})
+        # $8,000 caps to $6,000; joint earned-income limit is $5,000;
+        # 31% = $1,550; 50% = $775; star factor 2.5 gives $1,937.50 -> $1,938.
+        self.assertEqual(result["worksheet"]["line3_allowed_expenses"], "6000.00")
+        self.assertEqual(result["worksheet"]["line6_allowable_expenses"], "5000.00")
+        self.assertEqual(result["worksheet"]["line8_rate"], "0.31")
+        self.assertEqual(result["worksheet"]["line11_refundable_childcare_credit"], "775.00")
+        self.assertEqual(result["worksheet"]["line15_refundable_school_readiness_credit"], "1938")
+
+    def test_readiness_counts_may_cover_only_under_six_subset_of_expense_dependents(self):
+        result = self.run_credit(expenses_by_dependent=["2000", "2000"],
+            qualified_star_counts={"2": 0, "3": 0, "4": 1, "5": 0})
+        self.assertEqual(result["worksheet"]["line3_allowed_expenses"], "4000.00")
+        self.assertEqual(result["worksheet"]["line15_refundable_school_readiness_credit"], "1050")
+
+    def test_zero_to_25000_rate_boundaries_and_eligibility_refusals(self):
+        expected = {0: "0.35", 15000: "0.35", 15001: "0.34", 17001: "0.33",
+                    19001: "0.32", 21001: "0.31", 23001: "0.30", 25000: "0.30"}
+        for agi, rate in expected.items():
+            with self.subTest(agi=agi):
+                result = self.run_credit(federal_agi=agi, expenses_by_dependent=["3000"],
+                    qualified_star_counts={"2": 1, "3": 0, "4": 0, "5": 0})
+                self.assertEqual(result["worksheet"]["line8_rate"], rate)
+        for overrides in (
+            {"federal_agi": 25001},
+            {"joint_return": True, "taxpayer_earned_income": "0", "spouse_earned_income": "1000"},
+            {"joint_return": False, "spouse_earned_income": "100"},
+            {"eligibility_reviewed": False},
+            {"star_evidence_reviewed": False},
+        ):
+            with self.subTest(refusal=overrides), self.assertRaises(LouisianaCreditInputError):
+                self.run_credit(**overrides)
+
+    def test_childcare_credit_does_not_require_a_school_readiness_rating(self):
+        result = self.run_credit(qualified_star_counts={"2": 0, "3": 0, "4": 0, "5": 0})
+        self.assertEqual(result["worksheet"]["line11_refundable_childcare_credit"], "525.00")
+        self.assertEqual(result["worksheet"]["line15_refundable_school_readiness_credit"], "0")
 
 
 if __name__ == "__main__":

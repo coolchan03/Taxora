@@ -103,7 +103,7 @@ def main(argv=None):
             return 0
         if any(v is not None for v in (args.return_db,args.return_id,args.expected_revision,args.snapshot_digest)):
             raise ValueError("Return binding options require an explicit preview, attach or replay action.")
-        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None and args.form8990 is None and args.form3800_detail is None:
+        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None and args.form8990 is None and args.form3800_detail is None and args.la_credits is None:
             raise ValueError("--review-digest requires a supported reviewed workpaper.")
         if args.form3800_detail is not None:
             from taxora.individual_payroll import digest as canonical_digest
@@ -162,18 +162,29 @@ def main(argv=None):
             from taxora.state_la_credits import (
                 louisiana_earned_income_credit,
                 nonrefundable_childcare_school_readiness,
+                refundable_childcare_school_readiness,
             )
+            from taxora.individual_payroll import digest as canonical_digest
             request = _json_file(args.la_credits)
-            if type(request) is not dict or request.get("tax_year") != 2025:
-                raise ValueError("Louisiana credit workpaper must be a JSON object for tax_year 2025.")
+            expected = {"tax_year", "mode", "source_revision_id", "inputs"}
+            if type(request) is not dict or set(request) != expected or request.get("tax_year") != 2025:
+                raise ValueError("Louisiana credit workpaper must contain only the reviewed 2025 fields.")
+            if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
+                raise ValueError("A nonempty source_revision_id is required for Louisiana credits.")
+            if args.review_digest is None or canonical_digest(request) != args.review_digest:
+                raise ValueError("A matching --review-digest is required for Louisiana credits.")
             mode = request.get("mode")
-            if mode == "earned_income_credit" and set(request) == {"tax_year", "mode", "inputs"}:
+            if mode == "earned_income_credit":
                 result = louisiana_earned_income_credit(**request["inputs"])
-            elif mode == "childcare_school_readiness" and set(request) == {"tax_year", "mode", "inputs"}:
+            elif mode == "childcare_school_readiness":
                 result = nonrefundable_childcare_school_readiness(**request["inputs"])
+            elif mode == "refundable_childcare_school_readiness":
+                result = refundable_childcare_school_readiness(**request["inputs"])
             else:
                 raise ValueError("Louisiana credit workpaper mode or fields are unsupported.")
-            print(json.dumps({"schema": "taxora/la-credit-workpaper/1", **result,
+            print(json.dumps({"schema": "taxora/la-credit-workpaper/1",
+                "source_revision_id": request["source_revision_id"],
+                "input_digest": args.review_digest, **result,
                 "can_finalize": False, "can_file": False, "can_efile": False},
                 indent=2, allow_nan=False))
             return 0

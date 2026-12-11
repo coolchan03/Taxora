@@ -24,6 +24,16 @@ IT540_CREDIT_SOURCE_HASHES = (
     {"name": "IT540WEB-BC-2025-F.pdf",
      "sha256": "4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627"},
 )
+IT540_REFUNDABLE_SOURCE = {
+    "title": "Louisiana 2025 Form IT-540 and worksheets",
+    "path": "references/state-local/US-LA/2025/IT540WEB-BC-2025-F.pdf",
+    "sha256": "4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627",
+}
+IT540_INSTRUCTIONS_SOURCE = {
+    "title": "Louisiana 2025 IT-540 instructions",
+    "path": "references/state-local/US-LA/2025/IT540i-WEB-2025.pdf",
+    "sha256": "79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643",
+}
 
 
 class LouisianaCreditInputError(ValueError):
@@ -144,3 +154,89 @@ def louisiana_earned_income_credit(*, federal_eic, federal_eic_received):
     credit = _dollar(amount * Decimal("0.05"))
     return {"year": YEAR, "schedule_f_line_8": f"{credit:.0f}",
             "sources": IT540_CREDIT_SOURCES, "source_hashes": IT540_CREDIT_SOURCE_HASHES}
+
+
+def refundable_childcare_school_readiness(*, federal_agi, joint_return,
+        taxpayer_earned_income, spouse_earned_income, expenses_by_dependent,
+        qualified_star_counts, eligibility_reviewed, star_evidence_reviewed):
+    """Compute 2025 Louisiana refundable child-care and readiness worksheets.
+
+    Each dependent expense is an upstream-reviewed 2025 qualified amount,
+    already limited under the federal dependent-care rules. The Louisiana
+    worksheet then applies its $3,000/$6,000 cap, earned-income limits,
+    AGI percentage, and 50% factor. This function does not compute Form 2441.
+    """
+    if type(federal_agi) is not int or type(federal_agi) is bool:
+        raise LouisianaCreditInputError("Federal AGI must be an integer dollar amount.")
+    if not 0 <= federal_agi <= 25000:
+        raise LouisianaCreditInputError("The 2025 refundable Louisiana child-care and readiness credits require federal AGI from $0 through $25,000.")
+    if type(joint_return) is not bool:
+        raise LouisianaCreditInputError("Reviewed joint-return status is required.")
+    if type(eligibility_reviewed) is not bool or not eligibility_reviewed:
+        raise LouisianaCreditInputError("Reviewed qualified-dependent and paid-expense eligibility is required.")
+    if type(star_evidence_reviewed) is not bool or not star_evidence_reviewed:
+        raise LouisianaCreditInputError("Reviewed 2025 Form R-10614 star-rating evidence is required.")
+
+    taxpayer_income = _amount("taxpayer earned income", taxpayer_earned_income)
+    spouse_income = _amount("spouse earned income", spouse_earned_income)
+    if min(taxpayer_income, spouse_income) < ZERO:
+        raise LouisianaCreditInputError("Earned income cannot be negative.")
+    if not joint_return and spouse_income != ZERO:
+        raise LouisianaCreditInputError("Spouse earned income must be zero for a non-joint return.")
+    if joint_return and min(taxpayer_income, spouse_income) <= ZERO:
+        raise LouisianaCreditInputError("Both spouses must have earned income; student/disability exceptions require a separately reviewed upstream amount.")
+    if type(expenses_by_dependent) is not list or not 1 <= len(expenses_by_dependent) <= 5:
+        raise LouisianaCreditInputError("One through five reviewed dependent expense amounts are required.")
+    expenses = [_amount(f"dependent {i + 1} federally limited qualified expense", x)
+                for i, x in enumerate(expenses_by_dependent)]
+    if any(x < ZERO for x in expenses):
+        raise LouisianaCreditInputError("Qualified expenses cannot be negative.")
+    if type(qualified_star_counts) is not dict or set(qualified_star_counts) != {"2", "3", "4", "5"}:
+        raise LouisianaCreditInputError("Reviewed counts for 2-, 3-, 4-, and 5-star facilities are required.")
+    counts = {}
+    for star, count in qualified_star_counts.items():
+        if type(count) is not int or count < 0:
+            raise LouisianaCreditInputError(f"The {star}-star dependent count must be a nonnegative integer.")
+        counts[star] = count
+    if sum(counts.values()) > len(expenses):
+        raise LouisianaCreditInputError("Star-rated under-six dependent count cannot exceed the qualified child-care expense records.")
+
+    # Worksheet line 3: cap total expense at $3,000 for one person or
+    # $6,000 for two or more. The upstream amounts have already met federal
+    # dependent-care expense limits.
+    expense_cap = Decimal("3000.00") if len(expenses) == 1 else Decimal("6000.00")
+    line3 = min(sum(expenses, ZERO), expense_cap)
+    # Line 6 is the smallest of line 3, taxpayer earned income, and spouse
+    # earned income (or taxpayer earned income again for non-joint returns).
+    earned_limit = min(taxpayer_income, spouse_income) if joint_return else taxpayer_income
+    line6 = min(line3, earned_limit)
+    rate = (Decimal("0.35") if federal_agi <= 15000 else
+            Decimal("0.34") if federal_agi <= 17000 else
+            Decimal("0.33") if federal_agi <= 19000 else
+            Decimal("0.32") if federal_agi <= 21000 else
+            Decimal("0.31") if federal_agi <= 23000 else Decimal("0.30"))
+    line9 = (line6 * rate).quantize(CENT, rounding=ROUND_HALF_UP)
+    refundable_child = (line9 * Decimal("0.50")).quantize(CENT, rounding=ROUND_HALF_UP)
+    weighted_stars = (Decimal(counts["5"]) * Decimal("2.0")
+                      + Decimal(counts["4"]) * Decimal("1.5")
+                      + Decimal(counts["3"]) * Decimal("1.0")
+                      + Decimal(counts["2"]) * Decimal("0.5"))
+    readiness = _dollar(refundable_child * weighted_stars)
+    if readiness and refundable_child <= ZERO:
+        raise LouisianaCreditInputError("Refundable school-readiness credit requires an actual refundable child-care credit claim.")
+    return {
+        "year": YEAR,
+        "federal_agi": federal_agi,
+        "worksheet": {
+            "line3_allowed_expenses": f"{line3:.2f}",
+            "line6_allowable_expenses": f"{line6:.2f}",
+            "line8_rate": str(rate),
+            "line9_income_adjusted_expenses": f"{line9:.2f}",
+            "line11_refundable_childcare_credit": f"{refundable_child:.2f}",
+            "line14a_qualified_expenses": f"{line3:.2f}",
+            "line14b_allowable_expenses": f"{line6:.2f}",
+            "line15_refundable_school_readiness_credit": f"{readiness:.0f}",
+        },
+        "sources": [IT540_REFUNDABLE_SOURCE, IT540_INSTRUCTIONS_SOURCE],
+        "can_file": False,
+    }
