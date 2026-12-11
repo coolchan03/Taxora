@@ -7,11 +7,11 @@ Sources, locally inspected 2025 MDoR documents:
   `80100251.pdf`, SHA-256
   `f0d2eb70d26f0934db9a7d7dbceb21ee519d038061210f703c084cfcc85f85824`.
 
-This module calculates resident income, adjustments, exemptions, standard
-deduction, tax, other-state credit (reviewed, already limited), withholding,
-estimated payments, and refund/balance. Nonresident/part-year returns,
-itemized deductions, other credits, use tax, catastrophe tax, and interest or
-penalties fail closed. It does not authorize filing.
+This module calculates the resident exemption/deduction/tax/payment lines from
+reviewed upstream line 13 AGI. It does not calculate income or adjustment
+schedules or credits. Nonresident/part-year returns, itemized deductions,
+credits, use tax, catastrophe tax, and interest or penalties fail closed. It
+does not authorize filing.
 """
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
@@ -114,14 +114,13 @@ def individual_income_tax(tax_year: int, taxable_income, pins=None) -> dict:
 
 def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
                           taxpayer_age65_or_blind=0, spouse_age65_or_blind=0,
-                          other_adjustments=ZERO, other_state_credit=ZERO,
                           withholding=ZERO, estimated_payments=ZERO,
                           extension_payment=ZERO, pins=None):
     """Compute supported 80-105 resident lines; require unsupported items absent/zero.
 
-    `adjusted_gross_income` is line 13. Inputs already covered by the line 49/65
-    source return schedules must be supplied as an independently reviewed AGI;
-    this bounded composition computes form lines 10-17 and 20, 24-25, 28-29,
+    `adjusted_gross_income` is reviewed line 13. The line 49 income and line 65
+    adjustment calculations must be prepared independently; this bounded
+    composition computes form lines 10-17, 19-20, 24-29,
     31-32, 34-35 and 37. Line 14 uses the official standard deduction only.
     """
     if YEAR not in (pins or {YEAR: True}):
@@ -141,8 +140,6 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
             raise MSRefused(f"{label} must count explicitly reviewed age/blindness boxes (0-2).")
     if filing_status in {"single", "head_of_family"} and spouse_age65_or_blind:
         raise MSRefused("Spouse age/blindness exemption is not valid for this filing status.")
-    adjustments = _money(other_adjustments, "Other adjustments")
-    other_credit = _money(other_state_credit, "Other-state credit")
     withheld = _money(withholding, "Mississippi withholding")
     estimates = _money(estimated_payments, "Estimated payments")
     extension = _money(extension_payment, "Extension payment")
@@ -153,11 +150,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
     taxable = max(agi - standard - line12, ZERO)
     tax_result = individual_income_tax(YEAR, {"filing_status": filing_status, "taxpayer": taxable})
     line17 = Decimal(tax_result["tax"])
-    # Form 80-160 and the other-state return are not integrated, so this
-    # composition refuses a claimed credit instead of trusting an unlabeled cap.
-    if other_credit != ZERO:
-        raise MSRefused("Other-state credit requires its completed Form 80-160 limitation calculation and supporting return.")
-    line20 = line17 - other_credit
+    line20 = line17
     payments = withheld + estimates + extension
     total_due = line20
     overpayment = max(payments - total_due, ZERO)
@@ -165,7 +158,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
     lines = {
         "10": additional, "11": exemption, "12": line12, "13": agi,
         "14": standard, "15": line12, "16": taxable, "17": line17,
-        "18": other_credit, "19": ZERO, "20": line20,
+        "18": ZERO, "19": ZERO, "20": line20,
         "21": ZERO, "22": ZERO, "23": total_due,
         "24": withheld, "25": estimates + extension, "26": ZERO,
         "27": ZERO, "28": payments, "29": overpayment,
@@ -176,12 +169,10 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
     return {
         "form": FORM, "tax_year": YEAR, "filing_status": filing_status,
         "lines": {k: f"{v:.2f}" for k, v in lines.items()},
-        "line49_adjusted_gross_income_input": f"{agi:.2f}",
-        "line65_adjustments_input": f"{adjustments:.2f}",
-        "adjusted_gross_income_source_adjustments_are_external": True,
+        "reviewed_line13_adjusted_gross_income": f"{agi:.2f}",
         "sources": dict(SOURCES), "diagnostics": [
             "Income lines 38-49 and adjustments 50-65 remain independently prepared source inputs.",
-            "Itemized deduction, nonresident, credits beyond reviewed other-state credit, consumer use tax, catastrophe tax, penalties, and filing are unsupported.",
+            "Income lines 38-49, adjustments 50-65, itemized deduction, all credits, nonresident, consumer use tax, catastrophe tax, penalties, and filing are unsupported.",
         ], "can_finalize": False, "can_file": False, "can_efile": False,
     }
 

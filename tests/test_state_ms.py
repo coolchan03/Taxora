@@ -129,11 +129,11 @@ class MississippiResidentFormTests(unittest.TestCase):
         self.assertEqual(result["lines"]["34"], "25.00")
         self.assertEqual(result["lines"]["35"], "0.00")
 
-    def test_unsupported_status_allocations_and_credit_limit_fail_closed(self):
+    def test_unsupported_status_allocations_and_credit_input_is_not_exposed(self):
         with self.assertRaisesRegex(MSRefused, "allocations"):
             prepare_resident_2025(filing_status="married_combined",
                 adjusted_gross_income=Decimal("20000"), dependents=0)
-        with self.assertRaisesRegex(MSRefused, "Form 80-160"):
+        with self.assertRaises(TypeError):
             prepare_resident_2025(filing_status="single",
                 adjusted_gross_income=Decimal("50000"), dependents=0,
                 other_state_credit=Decimal("1"))
@@ -142,7 +142,6 @@ class MississippiResidentFormTests(unittest.TestCase):
         for args in (
             {"dependents": -1}, {"dependents": True},
             {"dependents": 0, "taxpayer_age65_or_blind": 3},
-            {"dependents": 0, "other_adjustments": Decimal("-1")},
         ):
             base = {"filing_status": "single", "adjusted_gross_income": Decimal("20000"),
                     "dependents": 0}
