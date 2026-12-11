@@ -199,6 +199,40 @@ def tie_k1_ordinary_to_line23(total_k1_box1, line23) -> list:
     )]
 
 
+def k1_item_l_capital(*, beginning, contributions, current_year_income_loss,
+                      other_increase_decrease, withdrawals_distributions,
+                      ending=None) -> dict:
+    """Compute the 2025 Schedule K-1 Item L capital account analysis.
+
+    Increases and decreases are entered as positive amounts in the printed aggregate
+    boxes; the other-increase/decrease line is signed because the form prints it in
+    parentheses. Withdrawals and distributions are a positive deduction from capital.
+    """
+    start = _req("Schedule K-1 item L beginning capital", beginning)
+    contributions_amount = _non_negative("Schedule K-1 item L contributions", contributions)
+    income = _req("Schedule K-1 item L current year net income (loss)", current_year_income_loss)
+    other = _req("Schedule K-1 item L other increase (decrease)", other_increase_decrease)
+    distributions = _non_negative("Schedule K-1 item L withdrawals and distributions", withdrawals_distributions)
+    calculated = start + contributions_amount + income + other - distributions
+    result = {
+        "beginning": start,
+        "contributions": contributions_amount,
+        "current_year_income_loss": income,
+        "other_increase_decrease": other,
+        "withdrawals_distributions": distributions,
+        "ending": calculated,
+    }
+    if ending is not None:
+        reported = _req("Schedule K-1 item L ending capital", ending)
+        result["reported_ending"] = reported
+        result["ending_difference"] = reported - calculated
+        if reported != calculated:
+            result["balanced"] = False
+            return result
+    result["balanced"] = True
+    return result
+
+
 # ---------- Schedule K-1 print model ----------
 
 # Printed 2025 Schedule K-1 (Form 1065), Part III captions, in form order.
@@ -234,6 +268,15 @@ K1_BOX_CAPTIONS = {
     "23": "More than one activity for passive activity purposes*",
 }
 
+K1_ITEM_L_CAPTIONS = {
+    "beginning": "Beginning capital account",
+    "contributions": "Capital contributed during the year",
+    "current_year_income_loss": "Current year net income (loss)",
+    "other_increase_decrease": "Other increase (decrease) (attach explanation)",
+    "withdrawals_distributions": "Withdrawals and distributions",
+    "ending": "Ending capital account",
+}
+
 # Boxes built as plain amounts. All others are refused below.
 K1_BUILT_BOXES = ("1", "2", "3", "4a", "4b", "4c", "5", "6a", "6b", "6c", "7", "8",
                   "9a", "9b", "9c", "10", "12")
@@ -253,8 +296,12 @@ class K1Print:
     rows: list
 
 
-def build_k1_print(amounts: dict) -> K1Print:
-    """Build printable Part III rows. Refuses unknown boxes, boxes not built, and blanks."""
+def build_k1_print(amounts: dict, *, item_l=None) -> K1Print:
+    """Build printable Part III rows and optional fully reviewed Item L capital analysis.
+
+    Refuses unknown/unbuilt boxes, blanks, and an Item L amount whose reported ending
+    balance does not reconcile to the supplied capital activity.
+    """
     for box in amounts:
         if box not in K1_BOX_CAPTIONS:
             raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
@@ -265,4 +312,24 @@ def build_k1_print(amounts: dict) -> K1Print:
         if box in amounts:
             amt = _req(f"Schedule K-1 box {box}", amounts[box])
             rows.append(K1Row(box, K1_BOX_CAPTIONS[box], amt))
+    if item_l is not None:
+        if type(item_l) is not dict:
+            raise ValueError("Schedule K-1 Item L must be an object.")
+        expected = {"beginning", "contributions", "current_year_income_loss",
+                    "other_increase_decrease", "withdrawals_distributions", "ending"}
+        if set(item_l) != expected:
+            raise ValueError("Schedule K-1 Item L requires exactly the six printed capital analysis amounts.")
+        reported_ending = _req("Schedule K-1 item L ending capital", item_l["ending"])
+        calculation = k1_item_l_capital(
+            **{key: item_l[key] for key in expected if key != "ending"}
+        )
+        if reported_ending != calculation["ending"]:
+            raise ValueError(
+                f"Schedule K-1 Item L reported ending capital {reported_ending} does not match "
+                f"the calculated amount {calculation['ending']}."
+            )
+        for key in ("beginning", "contributions", "current_year_income_loss",
+                    "other_increase_decrease", "withdrawals_distributions"):
+            rows.append(K1Row(f"L.{key}", K1_ITEM_L_CAPTIONS[key], calculation[key]))
+        rows.append(K1Row("L.ending", K1_ITEM_L_CAPTIONS["ending"], calculation["ending"]))
     return K1Print(rows)

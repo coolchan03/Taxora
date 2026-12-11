@@ -9,7 +9,9 @@ from decimal import Decimal
 from taxora.form1065_schedules import (
     K1_BOX_CAPTIONS,
     K1_BUILT_BOXES,
+    K1_ITEM_L_CAPTIONS,
     build_k1_print,
+    k1_item_l_capital,
     k1_total_guaranteed_payments,
     m1_1065,
     m2_1065,
@@ -141,6 +143,42 @@ class K1ToPage1TieTests(unittest.TestCase):
     def test_ordinary_income_blank_refused_not_zeroed(self):
         with self.assertRaises(ValueError):
             tie_k1_ordinary_to_line23(None, "0.00")
+
+    def test_item_l_rollforward_and_reported_ending(self):
+        result = k1_item_l_capital(
+            beginning="1000", contributions="200", current_year_income_loss="300",
+            other_increase_decrease="-50", withdrawals_distributions="100", ending="1350",
+        )
+        self.assertEqual(result["ending"], Decimal("1350.00"))
+        self.assertEqual(result["ending_difference"], Decimal("0.00"))
+        self.assertTrue(result["balanced"])
+
+    def test_item_l_allows_negative_tax_basis_capital(self):
+        result = k1_item_l_capital(
+            beginning="0", contributions="0", current_year_income_loss="-500",
+            other_increase_decrease="0", withdrawals_distributions="0",
+        )
+        self.assertEqual(result["ending"], Decimal("-500.00"))
+
+    def test_item_l_requires_reported_ending_to_match_when_printing(self):
+        item_l = {
+            "beginning": "1000", "contributions": "200", "current_year_income_loss": "300",
+            "other_increase_decrease": "-50", "withdrawals_distributions": "100", "ending": "1400",
+        }
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            build_k1_print({"1": "10"}, item_l=item_l)
+
+    def test_item_l_print_builder_emits_all_six_captions(self):
+        item_l = {
+            "beginning": "1000", "contributions": "200", "current_year_income_loss": "300",
+            "other_increase_decrease": "-50", "withdrawals_distributions": "100", "ending": "1350",
+        }
+        model = build_k1_print({}, item_l=item_l)
+        self.assertEqual([row.box for row in model.rows], [
+            "L.beginning", "L.contributions", "L.current_year_income_loss",
+            "L.other_increase_decrease", "L.withdrawals_distributions", "L.ending",
+        ])
+        self.assertEqual(model.rows[-1].caption, K1_ITEM_L_CAPTIONS["ending"])
 
 
 class ScheduleK1PrintTests(unittest.TestCase):
