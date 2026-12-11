@@ -77,11 +77,16 @@ def carryforward_roll(years, *, credit_type="general", opening_vintages=()) -> l
         amount = money(str(item["amount"]))
         if type(year) is not int or year < 1900 or amount <= ZERO:
             raise ValueError("Opening vintage year and amount are invalid.")
+        if amount.as_tuple().exponent < -2:
+            raise ValueError("Opening vintage amount cannot have fractions of a cent.")
         vintages.append({"origin_year": year, "amount": amount})
     first_tax_year = years[0].get("tax_year") if type(years[0]) is dict else None
     if type(first_tax_year) is int and any(item["origin_year"] >= first_tax_year for item in vintages):
         raise ValueError("Opening carryforward vintages must originate before the first tax year.")
     vintages.sort(key=lambda item: item["origin_year"])
+
+    if len({item["origin_year"] for item in vintages}) != len(vintages):
+        raise ValueError("Opening vintages must have at most one balance per origin year.")
 
     output = []
     previous_year = None
@@ -97,6 +102,9 @@ def carryforward_roll(years, *, credit_type="general", opening_vintages=()) -> l
             raise ValueError("Tax years must be consecutive to preserve credit-vintage history.")
         if current < ZERO or limit < ZERO:
             raise ValueError("Current credit and limitation cannot be negative.")
+        if (money(str(row["current"])).as_tuple().exponent < -2
+                or money(str(row["limit"])).as_tuple().exponent < -2):
+            raise ValueError("Current credit and limitation cannot have fractions of a cent.")
         if any(item["origin_year"] > tax_year for item in vintages):
             raise ValueError("A carryforward cannot originate after the tax year being calculated.")
 

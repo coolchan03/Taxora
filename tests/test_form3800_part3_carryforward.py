@@ -75,6 +75,27 @@ class Form3800Part3Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             carryforward_roll([{"tax_year": 2025, "current": "1", "limit": "-1"}])
 
+    def test_opening_vintages_must_have_unique_origin_years(self):
+        with self.assertRaisesRegex(ValueError, "one balance per origin year"):
+            carryforward_roll([{"tax_year": 2026, "current": "0", "limit": "0"}],
+                opening_vintages=[{"origin_year": 2025, "amount": "1"},
+                                  {"origin_year": 2025, "amount": "2"}])
+
+    def test_credit_and_limit_inputs_must_be_cents_exact(self):
+        for values, opening in (
+            ([{"tax_year": 2025, "current": "1.001", "limit": "1"}], ()),
+            ([{"tax_year": 2025, "current": "1", "limit": "1.001"}], ()),
+            ([{"tax_year": 2026, "current": "0", "limit": "1"}],
+             ({"origin_year": 2025, "amount": "1.001"},)),
+        ):
+            with self.subTest(values=values, opening=opening), self.assertRaises(ValueError):
+                carryforward_roll(values, opening_vintages=opening)
+
+    def test_opening_vintage_must_originate_before_roll_period(self):
+        with self.assertRaisesRegex(ValueError, "originate before"):
+            carryforward_roll([{"tax_year": 2025, "current": "0", "limit": "0"}],
+                opening_vintages=[{"origin_year": 2025, "amount": "1"}])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -350,3 +350,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Focused suite: 45 Form 8990 tests passed. `git diff --check` clean.
 - Checklist 10.4 remains PARTIAL: source-linked entity and line 29 data, historical applicability, exceptional schedule cases, ratio precision validation, and print/export remain open.
 - Full branch suite `python -m pytest tests -q`: 2,317 passed, 1 skipped, 1,519 subtests passed; 2 environment failures remain (Tk test cannot load `icons.tcl`; evidence-storage test requires P: drive). Form 8990 focused suite: 45 passed.
+
+## Batch: Form 3800 vintage-input validation
+- Confirmed 2025 IRS Form 3800 and instructions hashes match the local primary-source PDFs: `f3800--2025.pdf` SHA-256 `cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555`; `i3800--2025.pdf` SHA-256 `97e4570dab8ffdfad85f43c1582f4167d05fce5a86033f60570d0a39a49a146e`.
+- Hardened `carryforward_roll` to reject duplicate opening vintages for an origin year, opening vintages that originate in the first roll year or later, and sub-cent current/limit/opening balances; source-defined 20-year life and oldest-first roll remain unchanged.
+- Focused verification: `python -m pytest tests/test_form3800_part3_carryforward.py tests/test_form3800.py -q`: 20 passed, 3 subtests passed; `git diff --check` clean.
+- 10.5 remains PARTIAL for missing source-form credit calculations, cross-class ordering/composition, carryback computation, Part V/VI detail, and review/print workflow.
