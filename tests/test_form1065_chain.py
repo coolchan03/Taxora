@@ -36,6 +36,23 @@ class Form1065ChainTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires Form 4797"):
             compute(**cfg)
 
+    def test_nonzero_line5_requires_and_reconciles_schedule_f(self):
+        cfg = dict(BASE, net_farm_profit="500.00")
+        with self.assertRaisesRegex(ValueError, "requires 2025 Schedule F"):
+            compute(**cfg)
+        farm = {"income": {"1a": "1000", "1b": "0", "2": "0", "3a": "0", "3b": "0",
+                           "4a": "0", "4b": "0", "5a": "0", "5b": "0", "5c": "0",
+                           "6a": "0", "6b": "0", "6d": "0", "7": "0", "8": "0"},
+                "expenses": {line: "0" for line in (
+                    list(map(str, range(10, 21))) + ["21a", "21b"] + list(map(str, range(22, 32)))
+                    + [f"32{letter}" for letter in "abcdef"]
+                )}}
+        cfg["schedule_f_inputs"] = {"method": "cash", **farm}
+        with self.assertRaisesRegex(ValueError, "does not reconcile to Schedule F line 34"):
+            compute(**cfg)
+        cfg["net_farm_profit"] = "1000.00"
+        self.assertEqual(compute(**cfg)["5"], Decimal("1000.00"))
+
     def test_form4797_line17_mismatch_refused(self):
         cfg = dict(BASE, net_gain_4797="1250.00",
                    form4797_inputs={"part1": [], "line10": "1250.01"})

@@ -69,7 +69,7 @@ def _req(key, value):
 
 
 def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=None,
-            form4797_inputs=None, **amounts) -> dict:
+            form4797_inputs=None, schedule_f_inputs=None, **amounts) -> dict:
     """Return lines 1c through 23 as exact Decimal values keyed by printed line number."""
     require_verified("f1065", 2025)
     require_verified("i1065", 2025)
@@ -112,6 +112,27 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
             raise ValueError(f"Invalid Form 4797 inputs for Form 1065 line 6: {exc}") from None
         if v["net_gain_4797"] != calculated_line6:
             raise ValueError("Form 1065 line 6 does not reconcile to Form 4797 line 17.")
+
+    if schedule_f_inputs is None:
+        if v["net_farm_profit"] != ZERO:
+            raise ValueError("Nonzero Form 1065 line 5 requires 2025 Schedule F cash-method inputs.")
+    else:
+        if type(schedule_f_inputs) is not dict:
+            raise ValueError("Form 1065 Schedule F inputs must be an object.")
+        from taxora.schedule_f import compute_accrual_method, compute_cash_method
+        try:
+            schedule_f_method = schedule_f_inputs.get("method")
+            schedule_f_data = {key: value for key, value in schedule_f_inputs.items() if key != "method"}
+            if schedule_f_method == "cash":
+                farm_result = compute_cash_method(**schedule_f_data)
+            elif schedule_f_method == "accrual":
+                farm_result = compute_accrual_method(**schedule_f_data)
+            else:
+                raise ValueError("Schedule F accounting method must be explicitly cash or accrual.")
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid Schedule F inputs for Form 1065 line 5: {exc}") from None
+        if v["net_farm_profit"] != farm_result["lines"]["34"]:
+            raise ValueError("Form 1065 line 5 does not reconcile to Schedule F line 34.")
 
     # Line 10 flows into line 22. Tie to partners' K-1 box 4c: form1065_schedules.tie_k1_guaranteed_to_line10.
     if form7205_buildings is None:

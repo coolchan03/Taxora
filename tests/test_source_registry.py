@@ -99,6 +99,8 @@ class SourceRegistryTests(unittest.TestCase):
             ("f8582", 2025): "d929884fe07b58aca9561aefbfe9fe2196d9e8526b4726e49460589501080537",
             ("i8582", 2025): "76787e11a385d1205faf70a07924cdec4efd5e66628e6f47e5316d29e6035f71",
             ("f4835", 2025): "8ecc6172e79daf0224b596a4a3f7cc03f481203a71a764544ecd178a939b7b5c",
+            ("f1040sf", 2025): "c6f7f19e1a4f5729515b2ac4604a06e0c2215043fdf94ad0f914f76396d7ec09",
+            ("i1040sf", 2025): "857bfefc9895a944b2f0094f229a59ab49e8a7395b9fad18ce85387a2e65ece2",
             ("i1040sd", 2025): "650643a686378b7573e4f4476ee4e7c9f9bab1384314dca32dc336f7b2276002",
         }
         for key, sha in expected.items():
