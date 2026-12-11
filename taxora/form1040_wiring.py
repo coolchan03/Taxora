@@ -305,3 +305,29 @@ def route_form4835(form4835_result, *, schedule_e_line40, line34c=None):
     if e40 != l34c:
         raise WiringError("Schedule E line 40 must equal Form 4835 line 34c.")
     return {"schedule_e_line40": amount(l34c)}
+
+
+def route_form461(form461_result, *, schedule1_income, form1040_line8=None):
+    """Route a reviewed Form 461 excess business loss to Schedule 1 line 8p and Form 1040 line 8
+    (checklist item 14, draft).
+
+    Source: f461--2025.pdf line 16 "Add lines 14 and 15. If less than zero, enter the amount from line
+    16 as a positive number on Schedule 1 (Form 1040), line 8p"; f1040s1--2025.pdf line 8 (8a-8z) and
+    line 10 (lines 1-7 and 9 include the 8 lines). The excess comes from taxora.excess_business_loss
+    (key schedule1_line8p_candidate). A typed Schedule 1 line 8p that differs is refused.
+    """
+    if not isinstance(form461_result, dict) or "schedule1_line8p_candidate" not in form461_result:
+        raise WiringError("Reviewed Form 461 result with schedule1_line8p_candidate is required.")
+    if not isinstance(schedule1_income, dict):
+        raise WiringError("Schedule 1 income lines are required.")
+    candidate = money(form461_result["schedule1_line8p_candidate"])
+    if "8p" not in schedule1_income or money(schedule1_income["8p"]) != candidate:
+        raise WiringError("Schedule 1 line 8p must equal the Form 461 line 16 excess.")
+    total = money("0.00")
+    for key in ("1", "2a", "3", "4", "5", "6", "7"):
+        total += money(schedule1_income.get(key, "0.00"))
+    total += sum((money(v) for k, v in schedule1_income.items() if k.startswith("8")), money("0.00"))
+    if form1040_line8 is not None and money(form1040_line8) != total:
+        raise WiringError("Form 1040 line 8 differs from Schedule 1 line 10 after Form 461.")
+    return {"schedule1_line8p": amount(candidate), "schedule1_line10": amount(total),
+            "form1040_line8": amount(total)}
