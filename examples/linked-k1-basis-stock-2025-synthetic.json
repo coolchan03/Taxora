@@ -207,6 +207,21 @@
         "amount": "0.00",
         "reviewed": true,
         "source_id": "k1-3k"
+      },
+      "3j": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "k1-3j"
+      },
+      "3l": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "k1-3l"
+      },
+      "3m": {
+        "amount": "0.00",
+        "reviewed": true,
+        "source_id": "k1-3m"
       }
     },
     "issuer_id": "issuer-scorp",
@@ -316,7 +331,7 @@
     },
     "tax_year": 2025
   },
-  "basis_digest": "17d6e9b6eb3aa7833062580a15233b528ccc62fbaa75f3e7de0fa2e456b871dc",
+  "basis_digest": "3ade3400701748fedfa9a684ef75a92097306e8e8f999122d4e66af701f8cc2d",
   "client_id": "owner-b",
   "issuer_id": "issuer-scorp",
   "linked_k1": {

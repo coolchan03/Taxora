@@ -33,6 +33,10 @@ PINS = {
 
 
 class SourcePinTests(unittest.TestCase):
+    def test_7203_2025_form_source_pin(self):
+        self.assertEqual(PINS["f7203--2025.pdf"],
+                         "e138560a8c5d591f1619544cbf189658e6d4540e13e9b3726b6fcd653cb2ad1d")
+
     def test_cited_hashes_match_reference_files(self):
         if not REF.exists():
             self.skipTest("reference folder not present in this checkout")

@@ -94,6 +94,14 @@ class BasisTests(unittest.TestCase):
         q=fixture();q["loan"]=None;q["loss_items"]=[];q["capital_contributions"]["amount"]="100"
         q["income"]["3e"]["amount"]="300";q["income"]["3k"]["amount"]="50"
         r=run(refresh(q));self.assertEqual(r["part_i"]["15"],"1150.00")
+    def test_all_printed_basis_increase_lines_flow_to_stock_and_debt_basis(self):
+        q=fixture();q["loss_items"]=[];q["income"]["3j"]["amount"]="100"
+        q["income"]["3l"]["amount"]="200";q["income"]["3m"]["amount"]="300"
+        r=run(refresh(q));p=r["part_i"]
+        self.assertEqual([p[k] for k in ("3j","3l","3m","4","5","12","15")],
+                         ["100.00","200.00","300.00","600.00","1600.00","200.00","1100.00"])
+        self.assertEqual(r["part_ii"]["23"],"200.00")
+        self.assertEqual(r["controls"]["income_total"]["calculated"],"600.00")
     def test_mismatched_control_suppresses_outputs(self):
         q=fixture();q["controls"]["current_by_line"]["35"]["amount"]="999.99"
         r=run(q);self.assertFalse(r["component_reconciled"])

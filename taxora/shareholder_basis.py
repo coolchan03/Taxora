@@ -16,7 +16,7 @@ SCOPE=("calendar_s_corp_all_year","individual_uniform_stock_block_no_disposition
        "no_aep_ptep_special_basis_adjustments","complete_normalized_k1_reviewed",
        "taxable_income_reporting_reviewed","prior_basis_and_suspensions_reviewed",
        "loss_character_and_cash_charity_reviewed","at_most_one_direct_formal_note_no_refinance")
-INCOME=("3a","3b","3c","3d","3e","3f","3g","3h","3i","3k")
+INCOME=("3a","3b","3c","3d","3e","3f","3g","3h","3i","3j","3k","3l","3m")
 LOSS=tuple(str(i) for i in range(35,47))
 SUPPORTED_LOSS=frozenset(("35","36","37","38","39","40","41","42","43","45"))
 ROOT=("schema","tax_year","client_id","issuer_id","return_id","revision_id","scope","opening_year",
@@ -127,7 +127,7 @@ def calculate(q,expected_digest):
     su,du=sum(sl.values()),sum(dl.values())
     se=stock_capacity-su-restoration;de=debt_capacity-du
     if se<0 or not 0<=de<=face-rep:raise WorkpaperError("Basis conservation failed.")
-    p1={"1":start,"2":capital,**income,"3j":0,"3l":0,"3m":0,"4":total_income,"5":before,
+    p1={"1":start,"2":capital,**income,"4":total_income,"5":before,
         "6":dist,"7":after,"8a":nd,"8b":0,"8c":0,"9":nd,"10":stock_capacity,"11":su,
         "12":restoration,"13":0,"14":su+restoration,"15":se}
     p2={"16":op,"17":new,"18":face,"19":rep,"20":face-rep,"21":ob,"22":new,"23":restoration,

@@ -923,7 +923,7 @@
         ],
         "basis_reviews": [
           {
-            "digest": "6d9bfabf186e9cb7454f76c8b5faab92e7c049eeca1eea1231107a2110d12f0c",
+            "digest": "d31fcba469b4da1b44eed6fcd3e1fc25beb34e0e663096c57a62b0c9bce8c9ba",
             "request": {
               "basis": {
                 "capital_contributions": {
@@ -1133,6 +1133,21 @@
                     "amount": "0.00",
                     "reviewed": true,
                     "source_id": "k1-3k"
+                  },
+                  "3j": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "k1-3j"
+                  },
+                  "3l": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "k1-3l"
+                  },
+                  "3m": {
+                    "amount": "0.00",
+                    "reviewed": true,
+                    "source_id": "k1-3m"
                   }
                 },
                 "issuer_id": "issuer-scorp",
@@ -1183,7 +1198,7 @@
                 },
                 "tax_year": 2025
               },
-              "basis_digest": "f67ac2c8feaf14adf522d40f2a1c148a191aac9ae7050603e002c1f0fe33834c",
+              "basis_digest": "ad005914cb55e818081ca750a6918ee9dc11dfa65f92cb0bd3d3e962c3fc86f6",
               "client_id": "owner-b",
               "issuer_id": "issuer-scorp",
               "linked_k1": {
@@ -1707,7 +1722,7 @@
         },
         "tax_year": 2025
       },
-      "linked_loss_digest": "fcb3ab7389f35eda7c3502d82d374b17d029b9721e619ca8291e154792598ac2",
+      "linked_loss_digest": "3631c6b8e9d4039838b35736601b17892639c06f74314d551e0d21e41d389f9c",
       "nol_review": {
         "capital": {
           "client_id": "owner-b",
@@ -2045,7 +2060,7 @@
       },
       "tax_year": 2025
     },
-    "loss_nol_chain_digest": "9fb94db389e2072608829c2deaed6ea1c261dfb0fed318929396d9b81f70b6ba",
+    "loss_nol_chain_digest": "4f10b8c63b63c7ca58c073e8f6d25d487fe4334f3f1cca2751ad4c711af3d178",
     "non_k1_portfolio": {
       "2a": {
         "amount": "0",
@@ -2089,7 +2104,7 @@
     },
     "tax_year": 2025
   },
-  "linked_income_digest": "43265574f12ae40eb704c8b499e37cb6ab176ab317ca79199c942f4f186cf6bb",
+  "linked_income_digest": "0be1911c1751798a5a96643e16a0bc51ffeb6f29370a43d258715b1017ea0af5",
   "return_id": "recipient-return",
   "revision_id": "recipient-rev1",
   "schema": "taxora/reviewed-linked-k1-tax/1",
