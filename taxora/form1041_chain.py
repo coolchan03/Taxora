@@ -110,7 +110,7 @@ def rate_tax(amount) -> Decimal:
 
 
 def qualified_dividends_worksheet(*, taxable_income, qualified_dividends,
-                                  investment_interest_4952="0.00") -> Decimal:
+                                  investment_interest_4952="0.00") -> Decimal:  # = Form 4952 line 4g (elected amount)
     """Qualified Dividends Tax Worksheet--Schedule G, Part I, Line 1a (2025 i1041, 23 lines).
 
     Only for estates/trusts that do not have to complete Schedule D (no line 4 capital gain).
@@ -119,7 +119,7 @@ def qualified_dividends_worksheet(*, taxable_income, qualified_dividends,
     """
     l1 = _amt("taxable income (form line 23)", taxable_income)
     l2 = _amt("qualified dividends (line 2b(2))", qualified_dividends)
-    l3 = _amt("investment interest (Form 4952 line 4g)", investment_interest_4952)
+    l3 = _amt("Form 4952 line 4g (amount elected to include in investment income)", investment_interest_4952)
     l4 = max(l2 - l3, ZERO)
     l5 = max(l1 - l4, ZERO)
     l6 = min(l1, Decimal("3250.00"))

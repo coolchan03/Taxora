@@ -198,7 +198,8 @@ class ScheduleGTaxTests(unittest.TestCase):
         self.assertEqual(qualified_dividends_worksheet(taxable_income="2000.00",
                                                        qualified_dividends="1000.00"),
                          min(rate_tax(Decimal("1000.00")), rate_tax(Decimal("2000.00"))))
-        # Investment interest (Form 4952 line 4g) reduces qualified dividends on line 4.
+        # Form 4952 line 4g (amount elected to include in investment income, from lines 4b and 4e)
+        # reduces qualified dividends on worksheet line 4 (i1041--2025.pdf QDTW line 3).
         # TI 20000, QD 5000, interest 5000: line 4 = 0, line 5 = 20000 (all ordinary), line 9 = 0.
         self.assertEqual(qualified_dividends_worksheet(taxable_income="20000.00",
                                                        qualified_dividends="5000.00",
