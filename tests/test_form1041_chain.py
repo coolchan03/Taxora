@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from taxora.form1041_chain import (
     compute_page1, schedule_b, schedule_d_tax_worksheet, schedule_g_tax, exemption_for,
+    qualified_dividends_worksheet, rate_tax,
 )
 
 
@@ -189,6 +190,20 @@ class ScheduleGTaxTests(unittest.TestCase):
         r = schedule_g_tax(taxable_income="20000.00", capital_gain="5000.00", schedule_d=dict(
             sd_18a_col2="5000.00", sd_18b_col2="0.00", sd_18c_col2="0.00", sd_19_col2="5000.00"))
         self.assertEqual(r["1a"], Decimal("4504.50"))
+
+    def test_qualified_dividends_worksheet_zero_band_and_investment_interest(self):
+        # Worksheet lines 1-23 (i1041--2025.pdf). TI 2000, QD 1000, no investment interest:
+        # line 6 = 2000, line 7 = 1000, line 8 = 1000 (0% band), line 9 = 1000, line 10 = 0,
+        # line 15 = 0, line 19 = 0, line 20 = tax(line 5 = 1000), line 22 = tax(2000); line 23 = min(21, 22).
+        self.assertEqual(qualified_dividends_worksheet(taxable_income="2000.00",
+                                                       qualified_dividends="1000.00"),
+                         min(rate_tax(Decimal("1000.00")), rate_tax(Decimal("2000.00"))))
+        # Investment interest (Form 4952 line 4g) reduces qualified dividends on line 4.
+        # TI 20000, QD 5000, interest 5000: line 4 = 0, line 5 = 20000 (all ordinary), line 9 = 0.
+        self.assertEqual(qualified_dividends_worksheet(taxable_income="20000.00",
+                                                       qualified_dividends="5000.00",
+                                                       investment_interest_4952="5000.00"),
+                         rate_tax(Decimal("20000.00")))
 
     def test_qualified_dividends_worksheet_hand_checked(self):
         # Hand-worked worksheet: TI 20000, QD 5000. Line 15 = 135, line 19 = 820,
