@@ -20,11 +20,16 @@ DEDUCTIONS = dict(
     energy_efficient_buildings="0.00", other_deductions="2000.00",
 )
 TAX_AND_PAYMENTS = dict(
-    excess_net_passive_income_tax="0.00", schedule_d_tax="0.00",
+    lifo_recapture_tax="0.00", form_4255_tax="0.00",
     estimated_payments="10000.00", tax_deposited_7004="0.00", fuel_credit="0.00",
     elective_payment_3800="0.00", estimated_penalty="0.00",
 )
-BASE = {**INCOME, **DEDUCTIONS, **TAX_AND_PAYMENTS}
+ENPI = dict(gross_receipts="1000000.00", passive_investment_income="400000.00",
+            directly_connected_deductions="40000.00", taxable_income="1000000.00")
+BUILT_IN_GAINS = dict(line16="100000.00", line17="80000.00", schedule_b_line8="90000.00",
+                      line19="20000.00", line22="5000.00")
+BASE = {**INCOME, **DEDUCTIONS, **TAX_AND_PAYMENTS,
+        "enpi_workpaper": ENPI, "built_in_gains_workpaper": BUILT_IN_GAINS}
 
 
 class Form1120SIncomeTests(unittest.TestCase):
@@ -65,16 +70,23 @@ class Form1120SDeductionTests(unittest.TestCase):
 
 
 class Form1120STaxAndPaymentTests(unittest.TestCase):
-    def test_refuses_built_in_gains_tax_from_schedule_d(self):
-        with self.assertRaisesRegex(ValueError, "Schedule D"):
-            compute(**{**BASE, "schedule_d_tax": "100.00"})
+    def test_calculates_enpi_and_built_in_gains_into_line_23c(self):
+        r = compute(**BASE)
+        # ENPI = 28,350.00; built-in gains = (80,000 - 20,000) x 21% - 5,000 = 7,600;
+        # line 23c = 35,950.00.
+        self.assertEqual(r["23a"], Decimal("28350.00"))
+        self.assertEqual(r["23b"], Decimal("7600.00"))
+        self.assertEqual(r["23c"], Decimal("35950.00"))
 
-    def test_refuses_excess_net_passive_income_tax(self):
-        with self.assertRaisesRegex(ValueError, "excess net passive"):
-            compute(**{**BASE, "excess_net_passive_income_tax": "50.00"})
+    def test_refuses_nonzero_lifo_recapture_and_form_4255_until_supported(self):
+        with self.assertRaisesRegex(ValueError, "LIFO recapture"):
+            compute(**{**BASE, "lifo_recapture_tax": "100.00"})
+        with self.assertRaisesRegex(ValueError, "Form 4255"):
+            compute(**{**BASE, "form_4255_tax": "100.00"})
 
-    def test_line_23c_is_zero_when_no_refused_taxes(self):
-        self.assertEqual(compute(**BASE)["23c"], Decimal("0.00"))
+    def test_workpapers_are_required_and_prevent_unreviewed_page_totals(self):
+        with self.assertRaisesRegex(ValueError, "worksheet inputs are required"):
+            compute(**{k: v for k, v in BASE.items() if k != "enpi_workpaper"})
 
     def test_line_24z_adds_24a_through_24d(self):
         r = compute(**{**BASE, "tax_deposited_7004": "200.00", "fuel_credit": "30.00",
@@ -82,15 +94,15 @@ class Form1120STaxAndPaymentTests(unittest.TestCase):
         self.assertEqual(r["24z"], Decimal("10300.00"))
 
     def test_overpayment_when_payments_exceed_tax_and_penalty(self):
-        r = compute(**BASE)  # 23c 0 + 25 0 vs 24z 10000.00
+        r = compute(**{**BASE, "estimated_payments": "50000.00"})
         self.assertEqual(r["26"], Decimal("0.00"))
-        self.assertEqual(r["27"], Decimal("10000.00"))
+        self.assertEqual(r["27"], Decimal("14050.00"))
 
     def test_amount_owed_when_tax_and_penalty_exceed_payments(self):
         r = compute(**{**BASE, "estimated_payments": "100.00", "estimated_penalty": "250.75"})
         self.assertEqual(r["25"], Decimal("250.75"))
-        # 23c 0.00 + 25 250.75 - 24z 100.00 = 150.75 owed
-        self.assertEqual(r["26"], Decimal("150.75"))
+        # 35,950.00 + 250.75 - 100.00 = 36,100.75 owed
+        self.assertEqual(r["26"], Decimal("36100.75"))
         self.assertEqual(r["27"], Decimal("0.00"))
 
     def test_estimated_penalty_line_25_is_reported(self):

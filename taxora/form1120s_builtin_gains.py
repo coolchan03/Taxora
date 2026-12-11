@@ -1,8 +1,9 @@
-"""Form 1120-S line 23b: built-in gains tax from Schedule D (Form 1120-S), Part III lines 16-23. ROUGH DRAFT.
+"""Form 1120-S line 23b: built-in gains tax from Schedule D (Form 1120-S), Part III lines 16-23.
 
 Sources (read-only, references/federal/irs/2025):
   - f1120ssd--2025.pdf, Schedule D (Form 1120-S) Part III, lines 16-23 (printed captions and the
     rule for line 18: the smallest of line 16, line 17, or Schedule B line 8).
+    SHA-256: e17c883580a6a5fb501744c3b2433a1b068bd882c2e1587dd633bf0947758fc1.
   - i1120s--2025.pdf, Line 23b: "Enter the built-in gains tax from line 23 of Part III of Schedule D."
 Inputs that need other schedules are caller-supplied and not derived here: line 16 (recognized built-in
 gains less losses, with computation statement), line 17 (taxable income), Schedule B line 8,
@@ -10,9 +11,9 @@ line 19 (section 1374(b)(2) deduction) and line 22 (credit carryforwards from C 
 Blank input is refused. Money rounded to cents at line 23 only.
 """
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 
-from taxora.money import money
+from taxora.money import arithmetic_context, money
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -28,6 +29,12 @@ def _amt(label, value) -> Decimal:
 
 def built_in_gains_tax(*, line16, line17, schedule_b_line8, line19="0.00", line22="0.00") -> dict:
     """Schedule D (1120-S) Part III lines 16-23."""
+    with localcontext(arithmetic_context()):
+        return _built_in_gains_tax(line16=line16, line17=line17,
+                                  schedule_b_line8=schedule_b_line8, line19=line19, line22=line22)
+
+
+def _built_in_gains_tax(*, line16, line17, schedule_b_line8, line19, line22) -> dict:
     l16 = _amt("line 16 net recognized built-in gain", line16)
     l17 = _amt("line 17 taxable income", line17)
     sb8 = _amt("Schedule B line 8", schedule_b_line8)

@@ -24,3 +24,13 @@ class BuiltInGainsTests(unittest.TestCase):
     def test_blank_refused(self):
         with self.assertRaises(ValueError):
             built_in_gains_tax(line16=None, line17="1.00", schedule_b_line8="1.00")
+
+    def test_rounds_tax_half_up_to_cents(self):
+        r = built_in_gains_tax(line16="1.00", line17="1.00", schedule_b_line8="1.00")
+        self.assertEqual(r["21"], Decimal("0.21"))
+
+    def test_rejects_negative_taxable_income_and_credits(self):
+        with self.assertRaises(ValueError):
+            built_in_gains_tax(line16="1.00", line17="-1.00", schedule_b_line8="1.00")
+        with self.assertRaises(ValueError):
+            built_in_gains_tax(line16="1.00", line17="1.00", schedule_b_line8="1.00", line22="-1.00")
