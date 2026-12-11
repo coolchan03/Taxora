@@ -21,3 +21,23 @@ class StateRegistryTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class YearAwareStatus(unittest.TestCase):
+    # Item 85 draft. Packages: taxora/state_tx_franchise.py, state_ms_80105_2025.py, state_la.py.
+    def test_pinned_2025_partial(self):
+        from taxora.state_registry import jurisdiction_status
+        for code in ("TX", "MS", "LA"):
+            r = jurisdiction_status(code, 2025)
+            self.assertEqual(r["status"], "partial")
+            self.assertTrue(r["package"])
+
+    def test_la_2026_bounded_partial(self):
+        from taxora.state_registry import jurisdiction_status
+        self.assertEqual(jurisdiction_status("LA", 2026)["status"], "partial_2026")
+
+    def test_other_states_and_years_unsupported(self):
+        from taxora.state_registry import jurisdiction_status
+        self.assertEqual(jurisdiction_status("CA", 2025)["status"], "unsupported")
+        self.assertEqual(jurisdiction_status("TX", 2026)["status"], "unsupported")
+        self.assertEqual(jurisdiction_status("TX")["status"], "unsupported")
