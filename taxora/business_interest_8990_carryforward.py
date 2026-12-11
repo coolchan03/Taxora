@@ -27,17 +27,19 @@ def section3_lines_23_25(line23_current_bii, line24_passthrough_excess_bii) -> d
 
 
 def roll_years(years) -> list:
-    """years: list of dicts in order: {'line1','line4','line3','line30_deduction','line5_limit_inputs'...}.
+    """Roll Form 8990 line 2 from one tax year to the next.
 
-    Simplified roll: each dict gives line 1 (current interest), line 3 (partner excess), line 4 (floor plan),
-    and line 30 (current deduction, from the Section IV limitation). Carryforward in = prior year line 31.
-    Returns per-year {'line2', 'line5', 'line30', 'line31'} and checks line 30 <= line 5.
+    Each year gives current line 1, pass-through line 3, floor-plan line 4,
+    and reviewed line 30. Prior-year line 31 becomes the next year's line 2.
+    The line-30 limit must be independently computed for that year's form.
     """
     if type(years) is not list or not years:
         raise ValueError("At least one tax year is required.")
     out = []
     carry = ZERO
     for y in years:
+        if type(y) is not dict or set(y) != {"line1", "line3", "line4", "line30"}:
+            raise ValueError("Each Form 8990 year requires exactly lines 1, 3, 4 and 30.")
         l1 = money(str(y["line1"]))
         l3 = money(str(y["line3"]))
         l4 = money(str(y["line4"]))
