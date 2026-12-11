@@ -17,13 +17,13 @@ class ScheduleEPart1Tests(unittest.TestCase):
     def test_loss_after_limitation_flows_to_line_25(self):
         r=schedule_e_part1([prop("B",rents="1000.00",exp={"18":"5000.00"},line22="3000.00")])
         self.assertEqual(r["properties"][0]["line21"],"-4000.00")
-        self.assertEqual(r["line25"],"3000.00"); self.assertEqual(r["line26"],"-3000.00")
+        self.assertEqual(r["line25"],"-3000.00"); self.assertEqual(r["line26"],"-3000.00")
 
     def test_mixed_properties_totals(self):
         r=schedule_e_part1([prop("A",rents="12000.00",exp={"14":"2000.00"}),
                             prop("B",rents="1000.00",exp={"18":"3000.00"},line22="2000.00")])
         self.assertEqual(r["line23a"],"13000.00")
-        self.assertEqual(r["line24"],"10000.00"); self.assertEqual(r["line25"],"2000.00")
+        self.assertEqual(r["line24"],"10000.00"); self.assertEqual(r["line25"],"-2000.00")
         self.assertEqual(r["line26"],"8000.00")
 
     def test_line22_on_income_property_refused(self):

@@ -59,9 +59,11 @@ def schedule_e_part1(properties) -> dict:
             positive += line21
         out.append({"name": p["name"], "line20": f"{total:.2f}", "line21": f"{line21:.2f}",
                     "line22": None if line22 is None else f"{line22:.2f}"})
-    line26 = positive - losses
+    # Printed line 25 is the total of losses (shown negative); line 26 = lines 24 and 25 combined.
+    line25 = -losses
+    line26 = positive + line25
     return {"properties": out, "line23a": f"{rents_total:.2f}", "line23b": f"{royalties_total:.2f}",
-            "line24": f"{positive:.2f}", "line25": f"{losses:.2f}", "line26": f"{line26:.2f}"}
+            "line24": f"{positive:.2f}", "line25": f"{line25:.2f}", "line26": f"{line26:.2f}"}
 
 
 def schedule_e_total(*, part1, partnerships, estates_trusts, farm_4835_line32="0.00", remic_line39="0.00") -> dict:
