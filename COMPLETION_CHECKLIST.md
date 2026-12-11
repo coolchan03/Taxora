@@ -43,7 +43,7 @@ Updated by the loop after each verified change.
 - 4.10 PARTIAL  Personal return user screen with error guidance: headless model taxora/personal_return_screen.py and Tk view taxora/ui_personal_return_screen.py; guidance rows coloured by severity from the reviewed ui_theme palette; 44 tests pass (tests/test_personal_return_screen.py, tests/test_ui_personal_return_screen.py). Not yet done: visual check in the running app; design review against design-system/taxora/MASTER.md (generated for an invoice category); printed or exported output
 
 ## 5. Partnership (Form 1065) and K-1s
-- 5.1 PARTIAL  1065 allocation and outside basis workpapers
+- 5.1 PARTIAL  1065 allocation and outside basis workpapers; Schedule K-1 box 4c is now derived from boxes 4a and 4b, and the fixed-allocation workpaper derives the partnership total from reviewed partner payment records and ties it to Schedule K components and page 1 line 10 (2025 Form 1065 Schedule K-1; focused tests in test_form1065_schedules.py and test_partnership_workpapers.py). Other partner allocations, basis rules, entity integration and full filing scope remain partial.
 - 5.2 TODO  Form 1065 ordinary income and deductions chain
 - 5.3 TODO  Schedules K, L, M-1, M-2, M-3 and Schedule K-1 printing
 - 5.4 TODO  K-2 and K-3 (foreign and international items)

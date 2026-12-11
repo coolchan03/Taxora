@@ -93,6 +93,22 @@ class AllocationTests(unittest.TestCase):
         q=fixture();q["payments"][0]["amount"]="17999"
         r=allocation(q);self.assertFalse(r["component_reconciled"])
         self.assertEqual(r["controls"]["allocation.4c"]["difference"],"-1.00")
+
+    def test_guaranteed_payment_total_is_derived_from_schedule_k_components(self):
+        q=fixture()
+        r=allocation(q)
+        self.assertTrue(r["component_reconciled"])
+        self.assertEqual(r["controls"]["K.4c/4a+4b"]["calculated"],"20000.00")
+        self.assertEqual(r["controls"]["K.4c/4a+4b"]["difference"],"0.00")
+        self.assertEqual(r["controls"]["K.4c/page1.guaranteed_payments"]["difference"],"0.00")
+        self.assertEqual(sum(cents(o["box_candidates"]["4c"]) for o in r["owners"].values()),2000000)
+
+    def test_schedule_k_cannot_supply_independent_box_4c(self):
+        q=fixture()
+        q["schedule_k"]["4c"]=money(19000,"unsupported-independent-4c")
+        r=allocation(q)
+        self.assertFalse(r["component_reconciled"])
+        self.assertEqual(r["controls"]["K.4c/4a+4b"]["difference"],"1000.00")
     def test_liability_control(self):
         q=fixture();q["liability_controls"]["closing"]["recourse"]["amount"]="12001"
         r=allocation(q);self.assertFalse(r["component_reconciled"])

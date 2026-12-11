@@ -32,6 +32,7 @@ SIGNED=frozenset(("1","2","3","8","9a","10"))
 PAYMENTS=("4a","4b","19A","contribution")
 DEBT=("nonrecourse","qualified_nonrecourse","recourse")
 PERIODS=("opening","closing")
+# Schedule K 4c remains a reviewed source control for provenance, but is checked against 4a+4b.
 K_LINES=PRO_RATA+("4a","4b","4c","19A","19D")
 ROOT=("schema","tax_year","client_id","return_id","revision_id","scope","ordinary",
       "page1_line23","schedule_k","owners","payments","liability_controls","contribution_control","unhandled_items")
@@ -131,7 +132,10 @@ def allocate(q,h):
     controls={};diags=[]
     _control(controls,diags,"1065.23",line23,q["page1_line23"],True)
     _control(controls,diags,"K.1",line23,q["schedule_k"]["1"],True)
-    _control(controls,diags,"K.4c/page1.guaranteed_payments",values["guaranteed_payments"],q["schedule_k"]["4c"])
+    schedule_k_4c=k["4a"]+k["4b"]
+    _control(controls,diags,"K.4c/4a+4b",schedule_k_4c,q["schedule_k"]["4c"],False)
+    _control(controls,diags,"K.4c/page1.guaranteed_payments",
+             values["guaranteed_payments"],q["schedule_k"]["4c"],False)
     shape(q["liability_controls"],PERIODS)
     for p in PERIODS:
         shape(q["liability_controls"][p],DEBT)
@@ -167,7 +171,7 @@ def allocate(q,h):
         "message":"Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain."})
     return _base(q,h,ALLOCATION_VERSION,ALLOCATION_RESULT,controls,diags,matched) | {
         "ordinary_income":ordinary["outputs"],"schedule_k_candidates":{n:usd(v) for n,v in k.items()},
-        "schedule_k_key_convention":"Normalized K-1 box totals, including coded items, not literal form line identifiers.",
+        "schedule_k_key_convention":"Normalized K-1 box totals including a reviewed box 4c control reconciled to 4a+4b; coded items are not literal form line identifiers.",
         "owners":output,"unhandled_items":unhandled,
         "rounding_policy":"Internal exact-cent allocation; filing rounding not authorized."}
 

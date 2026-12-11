@@ -37,11 +37,12 @@ class Form1065ChainPrintTests(unittest.TestCase):
         self.assertEqual(lines["23"], lines["8"] - lines["22"])
 
     def test_k1_bridge_is_explicitly_incomplete_for_unbuilt_codes(self):
-        model=build_k1_print({"1":"100.00","4a":"10.00","4b":"5.00","4c":"15.00"})
+        model=build_k1_print({"1":"100.00","4a":"10.00","4b":"5.00"})
         self.assertFalse(model.complete)
         text=render_text(model)
         self.assertIn("Schedule K-1 (Form 1065)",text)
         self.assertIn("MISSING",text)
+        self.assertIn("15.00",text)
 
     def test_k1_bridge_refuses_coded_items_without_code_implementation(self):
         with self.assertRaisesRegex(ValueError,"not built"):

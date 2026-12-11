@@ -132,10 +132,25 @@ class ScheduleK1PrintTests(unittest.TestCase):
         self.assertEqual(K1_BOX_CAPTIONS["10"], "Net section 1231 gain (loss)")
 
     def test_rows_follow_form_order_with_caption_and_amount(self):
-        model = build_k1_print({"2": "0", "1": "-1250.5", "4c": "300.00"})
-        self.assertEqual([r.box for r in model.rows], ["1", "2", "4c"])
+        model = build_k1_print({"2": "0", "1": "-1250.5", "4a": "200.00", "4b": "100.00"})
+        self.assertEqual([r.box for r in model.rows], ["1", "2", "4a", "4b", "4c"])
         self.assertEqual(model.rows[0].caption, "Ordinary business income (loss)")
         self.assertEqual(str(model.rows[0].amount), "-1250.50")
+        self.assertEqual(str(model.rows[-1].amount), "300.00")
+
+    def test_box4c_supplied_total_must_match_4a_and_4b(self):
+        with self.assertRaisesRegex(ValueError, "4c must equal"):
+            build_k1_print({"4a": "200.00", "4b": "100.00", "4c": "299.99"})
+
+    def test_box4c_without_both_components_refused(self):
+        for amounts in ({"4c": "300.00"}, {"4a": "200.00", "4c": "200.00"}):
+            with self.subTest(amounts=amounts), self.assertRaisesRegex(ValueError, "requires boxes"):
+                build_k1_print(amounts)
+
+    def test_box4c_components_required_amounts_and_nonnegative(self):
+        for amounts in ({"4a": None, "4b": "0"}, {"4a": "1", "4b": "-1"}):
+            with self.subTest(amounts=amounts), self.assertRaises(ValueError):
+                build_k1_print(amounts)
 
     def test_unbuilt_box_refused(self):
         for box in ("11", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"):

@@ -377,3 +377,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Verification: Form 1065 bridge/chain/print suite 38 passed; CLI suite 4 passed with 9 subtests. Full suite pending this batch.
 - Form 1065 remains partial: tax/payment chain, K-1 code boxes, full schedules, PDF output and full review path remain open.
 - Corrected malformed Form 8990 instructions hash in checklist 10.4 after independently matching it against the pinned-source digest already recorded above.
+
+## Batch: Form 1065 guaranteed-payment total reconciliation
+- Schedule K-1 box 4c is now derived as boxes 4a plus 4b; a caller-provided 4c is checked against that derived total and requires both components. The reviewed partnership allocation retains reviewed Schedule K box 4c as a provenance and reconciliation control, checks it against 4a+4b, derives each partner's 4c from actual reviewed payment records, and reconciles those allocations and page 1 line 10.
+- Sources: `references/federal/irs/2025/f1065sk1--2025.pdf`, SHA-256 `66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547`, printed Part III lines 4a-4c; 2025 Form 1065 page 1 line 10 verified in `f1065--2025.pdf` SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`.
+- Hand case: partner A service payments $18,000 + capital payments $0 = box 4c $18,000; partner B service payments $0 + capital payments $2,000 = box 4c $2,000; total $20,000 ties to Schedule K boxes 4a+4b and page 1 line 10. Mismatches remain blockers.
+- Focused verification: 141 partnership/K-1/linking tests passed, 60 subtests passed. Full suite: 2,334 passed, 1 skipped, 1 environment failure (evidence database path must be P: while this worktree is C:). Tk test behavior varied between runs because the local Tcl/Tk installation is incomplete.
+- Checklist 5.1 remains PARTIAL: fixed-rights allocation and limited basis scope do not satisfy complete 1065 allocation/basis gate.
