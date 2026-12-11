@@ -15,7 +15,9 @@ except ImportError:  # pragma: no cover
 
 from taxora import form1040_layout as L
 
-PDF = "P:/AI Projects/Taxora/references/federal/irs/2025/f1040--2025.pdf"
+# TAXORA_REFERENCES overrides the references root (for checkouts that are not on P:).
+_REFS = os.environ.get("TAXORA_REFERENCES", "P:/AI Projects/Taxora/references")
+PDF = os.path.join(_REFS, "federal", "irs", "2025", "f1040--2025.pdf")
 VALUES = {"1z": "48736.23", "9": "58260.89", "11a": "57985.65", "1a": "0", "2b": "67.21"}
 
 
