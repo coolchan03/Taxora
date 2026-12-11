@@ -61,6 +61,13 @@ def run(q): return calculate(q, digest(q))
 
 
 class CorporateChainTests(unittest.TestCase):
+    def test_bundled_example_settlement_binds_current_ordinary_digest(self):
+        path=Path(__file__).resolve().parents[1]/'examples'/'1120-ordinary-return-chain-2025-synthetic.json'
+        q=json.loads(path.read_text(encoding='utf-8'))
+        records=q['records']
+        ordinary=ordinary_calculate({k:records[k] for k in ('current','receipts','prior_interest','prior_charity','prior_nol')})
+        self.assertEqual(records['settlement']['ordinary_digest'],canonical_digest(ordinary))
+
     def test_full_review_chain(self):
         r = run(fixture()); p = r['page1_line_candidates']
         self.assertEqual(p['28'],'38400.00');self.assertEqual(p['29a'],'36720.00');self.assertEqual(p['30'],'1680.00')

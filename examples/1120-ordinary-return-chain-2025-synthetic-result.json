@@ -7,20 +7,20 @@
   "diagnostics": [
     {
       "code": "CORP.RETURN.REVIEW",
+      "severity": "critical",
       "input_path": "corporate",
-      "message": "Partial ordinary return only; reconciliation, complete tax, payments, supporting forms, and admission remain required",
-      "severity": "critical"
+      "message": "Partial ordinary return only; reconciliation, complete tax, payments, supporting forms, and admission remain required"
     },
     {
       "code": "1120.SETTLEMENT.REVIEW",
-      "message": "Review complete credit, tax, payment, penalty, attachment and return eligibility; filing disabled.",
-      "severity": "critical"
+      "severity": "critical",
+      "message": "Review complete credit, tax, payment, penalty, attachment and return eligibility; filing disabled."
     },
     {
       "code": "1120.RETURN_INCOMPLETE",
       "field": "1120",
-      "message": "Partial reconciliation only; full return, attachment and review gates unavailable.",
-      "severity": "critical"
+      "severity": "critical",
+      "message": "Partial reconciliation only; full return, attachment and review gates unavailable."
     }
   ],
   "difference_totals": {
@@ -28,7 +28,7 @@
     "temporary": "-6952.80",
     "unclassified": "0.00"
   },
-  "input_digest": "350d4cf64b2d6a098ac368d0aacb8c8359827812a099c45baa751aba062b92c0",
+  "input_digest": "59ae7cb6b87764fe19ccf79bd3705201fe7eceb1115791564d6f0a57cde6dd3d",
   "input_digests": {
     "current": "d2d05f72733ce32b5e7763b868243a875c9584193b042488e7f25ecee41ef6a5",
     "prior_charity": "9db4edd3469445053c19cd8c74f11b09a4b2e577d06f68f7281c13ddb54cdad3",
@@ -36,7 +36,7 @@
     "prior_nol": "f7d479db85e0f002f8b1d04220eca6f9d70c5707ef1505b6ec5f9670d510b3a9",
     "receipts": "4a5a31ef78f58f428985640ca1adab80c45bdd534bf38ca4b0e21dd6b345c665",
     "reconciliation": "b6210f926210322c39d2f818f51e4bcb8853708091f4bcc148665a45d209555c",
-    "settlement": "097ba3cbf5e7424ed49e76d32795fdb63bbb35f060153a9c739ace9bc4203687"
+    "settlement": "6d9c8de918cb3eb0b9e199bf65f0766d8791c276a11826b36e39adddc7775735"
   },
   "m2_itemization_required": [],
   "ordinary": {
@@ -45,9 +45,9 @@
     "diagnostics": [
       {
         "code": "CORP.RETURN.REVIEW",
+        "severity": "critical",
         "input_path": "corporate",
-        "message": "Partial ordinary return only; reconciliation, complete tax, payments, supporting forms, and admission remain required",
-        "severity": "critical"
+        "message": "Partial ordinary return only; reconciliation, complete tax, payments, supporting forms, and admission remain required"
       }
     ],
     "node": "1120.ordinary_reviewed_chain",
@@ -75,10 +75,10 @@
               "source_document_id": "year-2024-workpaper"
             },
             {
-              "amount": "3400.00",
               "origin_year": 2025,
-              "reviewed": false,
-              "source_document_id": "reviewed-2025"
+              "amount": "3400.00",
+              "source_document_id": "reviewed-2025",
+              "reviewed": false
             }
           ]
         },
@@ -177,10 +177,10 @@
               "source_document_id": "year-2024-workpaper"
             },
             {
-              "amount": "3400.00",
               "origin_year": 2025,
-              "reviewed": false,
-              "source_document_id": "reviewed-2025"
+              "amount": "3400.00",
+              "source_document_id": "reviewed-2025",
+              "reviewed": false
             }
           ]
         },
@@ -196,10 +196,10 @@
             "source_document_id": "year-2024-workpaper"
           },
           {
-            "amount": "3400.00",
             "origin_year": 2025,
-            "reviewed": false,
-            "source_document_id": "reviewed-2025"
+            "amount": "3400.00",
+            "source_document_id": "reviewed-2025",
+            "reviewed": false
           }
         ],
         "small_business_exempt_candidate": false
@@ -345,8 +345,8 @@
           "prior_digest": "0ba03f372368092ae189230c244cd85b99cd45e023b39237a8624b7ae250c254",
           "prior_revision_id": "rev-2024"
         },
-        "nol_carryout_digest": "0b69c457a9fece25245e47cde52ede611e961349ace157e7f23c1e070e0fd5bf",
-        "nol_digest": "2cae6f7f51f1bcdabd58bdb52a277a31618d4c37565d11bb319b80071529f257",
+        "nol_carryout_digest": "f5afc65a8b232d3c49d787783d7d3d19bddd892a8b995c53bf8a6a5a5627de48",
+        "nol_digest": "5b11a0a1dcc0d4b198f0d609830b1f8140bb3c4063ce9d653a656c5fa2186de0",
         "original_sources": {
           "current": "d2d05f72733ce32b5e7763b868243a875c9584193b042488e7f25ecee41ef6a5",
           "prior_charity": "9db4edd3469445053c19cd8c74f11b09a4b2e577d06f68f7281c13ddb54cdad3",
@@ -411,8 +411,8 @@
       {
         "code": "1120.RETURN_INCOMPLETE",
         "field": "1120",
-        "message": "Partial reconciliation only; full return, attachment and review gates unavailable.",
-        "severity": "critical"
+        "severity": "critical",
+        "message": "Partial reconciliation only; full return, attachment and review gates unavailable."
       }
     ],
     "difference_totals": {
@@ -435,8 +435,8 @@
       "5a": [
         {
           "allocation_id": "cash-distribution",
-          "amount": "5000.00",
-          "source_ref": "cash-distribution-doc"
+          "source_ref": "cash-distribution-doc",
+          "amount": "5000.00"
         }
       ],
       "5b": [],
@@ -756,13 +756,13 @@
     "diagnostics": [
       {
         "code": "1120.SETTLEMENT.REVIEW",
-        "message": "Review complete credit, tax, payment, penalty, attachment and return eligibility; filing disabled.",
-        "severity": "critical"
+        "severity": "critical",
+        "message": "Review complete credit, tax, payment, penalty, attachment and return eligibility; filing disabled."
       }
     ],
     "form2220_attached_candidate": false,
-    "input_digest": "097ba3cbf5e7424ed49e76d32795fdb63bbb35f060153a9c739ace9bc4203687",
-    "ordinary_digest": "e5e8750e779a1509c750e76ecb6a5939ae8aa02b2fd5e0dfaeeffbb0498cc87f",
+    "input_digest": "6d9c8de918cb3eb0b9e199bf65f0766d8791c276a11826b36e39adddc7775735",
+    "ordinary_digest": "11574f462dda3e8293709516a64d7320bb472245bc5860ecac62acf29d7a523a",
     "page1_line_candidates": {
       "31": "352.80",
       "32": "0.00",
@@ -829,49 +829,49 @@
     "source_evidence": {
       "13": [
         {
-          "amount": "0.00",
-          "control_source_document_id": "control-prior_overpayment"
+          "control_source_document_id": "control-prior_overpayment",
+          "amount": "0.00"
         }
       ],
       "14": [
         {
           "allocation_id": "estimated_payments-allocation",
-          "amount": "500.00",
-          "source_document_id": "estimated_payments-doc"
+          "source_document_id": "estimated_payments-doc",
+          "amount": "500.00"
         },
         {
-          "amount": "500.00",
-          "control_source_document_id": "control-estimated_payments"
+          "control_source_document_id": "control-estimated_payments",
+          "amount": "500.00"
         }
       ],
       "15": [
         {
-          "amount": "0.00",
-          "control_source_document_id": "control-quick_refund"
+          "control_source_document_id": "control-quick_refund",
+          "amount": "0.00"
         }
       ],
       "17": [
         {
-          "amount": "0.00",
-          "control_source_document_id": "control-extension_payment"
+          "control_source_document_id": "control-extension_payment",
+          "amount": "0.00"
         }
       ],
       "18": [
         {
-          "amount": "0.00",
-          "control_source_document_id": "control-backup_withholding"
+          "control_source_document_id": "control-backup_withholding",
+          "amount": "0.00"
         }
       ],
       "20b": [
         {
-          "amount": "0.00",
-          "control_source_document_id": "control-allowed_fuel_credit"
+          "control_source_document_id": "control-allowed_fuel_credit",
+          "amount": "0.00"
         }
       ],
       "5c": [
         {
-          "amount": "0.00",
-          "control_source_document_id": "control-allowed_general_business_credit"
+          "control_source_document_id": "control-allowed_general_business_credit",
+          "amount": "0.00"
         }
       ]
     },
