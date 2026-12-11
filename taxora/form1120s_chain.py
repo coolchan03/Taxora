@@ -76,8 +76,8 @@ def _req(label, value):
     return money(value)
 
 
-def compute(*, estimated_penalty, schedule_d_builtin_gains_inputs=None,
-            excess_net_passive_inputs=None, **amounts) -> dict:
+def compute(*, estimated_penalty, excess_net_passive_inputs,
+            schedule_d_builtin_gains_inputs=None, **amounts) -> dict:
     """Return page 1 lines computed from the printed Form 1120-S (2025) chain.
 
     Keyword amounts are the field names above; `estimated_penalty` is line 25.
@@ -96,16 +96,13 @@ def compute(*, estimated_penalty, schedule_d_builtin_gains_inputs=None,
                               amounts.get("excess_net_passive_income_tax"))
     if legacy_passive_tax != ZERO:
         raise ValueError("Supply excess net passive income worksheet inputs; a standalone line 23a amount is not accepted.")
-    if excess_net_passive_inputs is None:
-        line23a = ZERO
-    else:
-        if type(excess_net_passive_inputs) is not dict:
-            raise ValueError("Excess net passive income worksheet inputs must be an object.")
-        from taxora.form1120s_excess_net_passive import calculate as calculate_passive_tax
-        try:
-            line23a = calculate_passive_tax(**excess_net_passive_inputs)["line23a"]
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"Invalid excess net passive income worksheet inputs: {exc}") from None
+    if type(excess_net_passive_inputs) is not dict:
+        raise ValueError("Explicit excess net passive income worksheet inputs are required.")
+    from taxora.form1120s_excess_net_passive import calculate as calculate_passive_tax
+    try:
+        line23a = calculate_passive_tax(**excess_net_passive_inputs)["line23a"]
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid excess net passive income worksheet inputs: {exc}") from None
     legacy_schedule_d_tax = _req("line 23b Schedule D (Form 1120-S) tax", amounts.get("schedule_d_tax"))
     if legacy_schedule_d_tax != ZERO:
         raise ValueError("Supply Schedule D built-in gains inputs; a standalone line 23b amount is not accepted.")

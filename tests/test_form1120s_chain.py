@@ -26,6 +26,11 @@ TAX_AND_PAYMENTS = dict(
     elective_payment_3800="0.00", estimated_penalty="0.00",
 )
 BASE = {**INCOME, **DEDUCTIONS, **TAX_AND_PAYMENTS}
+BASE["excess_net_passive_inputs"] = {
+    "accumulated_e_and_p_at_year_end": False,
+    "gross_receipts": "1000000.00", "passive_investment_income": "0.00",
+    "directly_connected_deductions": "0.00", "taxable_income": "0.00",
+}
 
 
 class Form1120SIncomeTests(unittest.TestCase):
@@ -66,6 +71,12 @@ class Form1120SDeductionTests(unittest.TestCase):
 
 
 class Form1120STaxAndPaymentTests(unittest.TestCase):
+    def test_missing_passive_income_worksheet_is_not_assumed_zero(self):
+        inputs = dict(BASE)
+        del inputs["excess_net_passive_inputs"]
+        with self.assertRaises(TypeError):
+            compute(**inputs)
+
     def test_refuses_built_in_gains_tax_from_schedule_d(self):
         with self.assertRaisesRegex(ValueError, "Schedule D"):
             compute(**{**BASE, "schedule_d_tax": "100.00"})
