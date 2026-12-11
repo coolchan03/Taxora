@@ -209,15 +209,34 @@ def main(argv=None):
             print(render_text(model), end="")
             return 0  # text preview only; not a fileable government copy
         if args.form1120s_print is not None:
-            from .form1120s_print import render_schedule_k_1120s
+            from .form1120s_print import (render_schedule_k_1120s,
+                                          render_schedule_m1_1120s,
+                                          render_schedule_m2_1120s)
             data = _json_file(args.form1120s_print)
-            expected = {"items", "tax_year", "entity_name", "ein", "attachments"}
-            if type(data) is not dict or set(data) - expected or not {"items", "tax_year", "entity_name", "ein"} <= set(data):
-                raise ValueError("Form 1120-S Schedule K print input requires items, tax_year, entity_name and ein.")
+            if type(data) is not dict or data.get("mode") not in ("schedule-k", "schedule-m1", "schedule-m2"):
+                raise ValueError("Form 1120-S print mode must be schedule-k, schedule-m1 or schedule-m2.")
+            mode = data["mode"]
+            payload = "accounts" if mode == "schedule-m2" else ("inputs" if mode == "schedule-m1" else "items")
+            allowed = {"mode", payload, "tax_year", "entity_name", "ein"}
+            if mode == "schedule-k":
+                allowed.add("attachments")
+            if mode == "schedule-m2":
+                allowed.update({"aaa_pre_distribution_balance", "aaa_net_negative_adjustment"})
+            if set(data) - allowed or not {payload, "tax_year", "entity_name", "ein"} <= set(data):
+                raise ValueError(f"Form 1120-S {mode} print input has missing or unknown fields.")
             if data["tax_year"] != 2025:
-                raise ValueError("Only the reviewed 2025 Form 1120-S Schedule K caption set is supported.")
-            text = render_schedule_k_1120s(data["items"], tax_year=data["tax_year"],
-                entity_name=data["entity_name"], ein=data["ein"], attachments=data.get("attachments"))
+                raise ValueError("Only tax year 2025 is supported for this Form 1120-S print action.")
+            render = {"schedule-k": lambda: render_schedule_k_1120s(
+                          data["items"], tax_year=data["tax_year"], entity_name=data["entity_name"],
+                          ein=data["ein"], attachments=data.get("attachments")),
+                      "schedule-m1": lambda: render_schedule_m1_1120s(
+                          data["inputs"], tax_year=data["tax_year"], entity_name=data["entity_name"],
+                          ein=data["ein"]),
+                      "schedule-m2": lambda: render_schedule_m2_1120s(
+                          data["accounts"], tax_year=data["tax_year"], entity_name=data["entity_name"],
+                          ein=data["ein"], aaa_pre_distribution_balance=data.get("aaa_pre_distribution_balance"),
+                          aaa_net_negative_adjustment=data.get("aaa_net_negative_adjustment", "0.00"))}[mode]
+            text = render()
             print(text, end="")
             return 0  # text preview only; not a fileable government copy
         if args.shareholder_basis is not None:

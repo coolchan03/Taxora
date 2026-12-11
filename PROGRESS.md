@@ -416,3 +416,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Source: 2025 printed Form 1120-S Schedule K lines 1-18, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`.
 - Added a strict Schedule K text preview that prints supported amount rows, computes lines 3c and 18, and marks unsupported/unprovided printed lines MISSING. Exposed via `--form1120s-print` JSON mode for a 2025 draft preview.
 - CLI hand case computes line 3c = 15 and line 18 = 115. S-corp/source batch: 102 passed, 1 skipped (lane-local PDF source path), 59 source-registry subtests passed.
+
+## 2026-12-11 - Form 1120-S Schedule M-1 and M-2 text previews (partial)
+
+- Source: 2025 Form 1120-S page 5, Schedule M-1 lines 1-8 and Schedule M-2 lines 1-8/four account columns; SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`.
+- M-1 now accepts separate printed line 3a/3b details, computes lines 4, 7 and 8, and renders the printed rows; print mode refuses aggregate-only line 3 inputs.
+- M-2 prints computed lines 1-8 for all four account columns from explicit reviewed inputs. CLI `--form1120s-print` supports `schedule-k`, `schedule-m1`, and `schedule-m2` modes.
+- S-corp/source batch: 107 passed, 1 skipped due to lane-local PDF path, 59 source-registry subtests passed.

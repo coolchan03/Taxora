@@ -129,7 +129,8 @@ class ScheduleKPrintTests(unittest.TestCase):
         items = {k: "0" for k in ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
                                   "11", "12a", "12b", "12c", "12d", "12e", "16f")}
         items.update({"1": "100", "3a": "20", "3b": "5"})
-        data = {"items": items, "tax_year": 2025, "entity_name": "Synthetic S Corp", "ein": "00-0000000"}
+        data = {"mode": "schedule-k", "items": items, "tax_year": 2025,
+                "entity_name": "Synthetic S Corp", "ein": "00-0000000"}
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "schedule-k.json"
             path.write_text(json.dumps(data), encoding="utf-8")
@@ -141,6 +142,65 @@ class ScheduleKPrintTests(unittest.TestCase):
         self.assertIn("15.00", stdout.getvalue())
         self.assertIn("115.00", stdout.getvalue())
         self.assertIn("schedule is incomplete", stdout.getvalue())
+
+
+class ScheduleM1PrintTests(unittest.TestCase):
+    def test_schedule_m1_prints_detail_and_computed_totals(self):
+        inputs = {
+            "net_income_per_books": "100", "income_k_not_books": "10",
+            "income_books_not_k": "4",
+            "deductions_k_not_books": "20", "depreciation_books_not_k": "7",
+            "travel_entertainment_books_not_k": "2",
+        }
+        text = p.render_schedule_m1_1120s(inputs, tax_year=2025, entity_name="X", ein="00-0000000")
+        self.assertIn("3a  Expenses recorded on books not included on Schedule K: Depreciation", text)
+        self.assertIn("3b  Expenses recorded on books not included on Schedule K: Travel", text)
+        self.assertIn("119.00", text)
+        self.assertIn("24.00", text)
+        self.assertIn("95.00", text)
+
+    def test_schedule_m1_print_refuses_aggregate_only_line3(self):
+        inputs = {"net_income_per_books": "10", "income_k_not_books": "0",
+                  "guaranteed_payments": "0", "expenses_books_not_k": "3",
+                  "income_books_not_k": "0", "deductions_k_not_books": "0"}
+        with self.assertRaisesRegex(p.PrintError, "separate reviewed line 3a and 3b"):
+            p.render_schedule_m1_1120s(inputs, tax_year=2025, entity_name="X", ein="00-0000000")
+
+
+class ScheduleM2PrintTests(unittest.TestCase):
+    def test_schedule_m2_prints_all_four_columns_and_worked_totals(self):
+        zero = {"1": "0", "2": "0", "3": "0", "4": "0", "5": "0", "7": "0"}
+        accounts = {
+            "a": {"1": "0", "2": "10000", "3": "20000", "4": "0", "5": "36000", "7": "0"},
+            "b": zero,
+            "c": zero,
+            "d": {"1": "0", "2": "0", "3": "5000", "4": "0", "5": "0", "7": "5000"},
+        }
+        text = p.render_schedule_m2_1120s(accounts, tax_year=2025, entity_name="X", ein="00-0000000")
+        self.assertIn("Schedule M-2 (Form 1120-S)", text)
+        self.assertIn("-6000.00", text)
+        self.assertIn("Accumulated adjustments account", text)
+        self.assertIn("Other adjustments account", text)
+
+    def test_schedule_m2_requires_all_four_columns(self):
+        zero = {"1": "0", "2": "0", "3": "0", "4": "0", "5": "0", "7": "0"}
+        accounts = {"a": zero, "b": zero, "c": zero}
+        with self.assertRaisesRegex(ValueError, r"column \(d\)"):
+            p.render_schedule_m2_1120s(accounts, tax_year=2025, entity_name="X", ein="00-0000000")
+
+    def test_schedule_m2_cli_prints_four_column_preview(self):
+        zero = {"1": "0", "2": "0", "3": "0", "4": "0", "5": "0", "7": "0"}
+        data = {"mode": "schedule-m2", "accounts": {"a": zero, "b": zero, "c": zero, "d": zero},
+                "tax_year": 2025, "entity_name": "X", "ein": "00-0000000"}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "schedule-m2.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = main(["--form1120s-print", str(path)])
+        self.assertEqual(code, 0, stderr.getvalue())
+        self.assertIn("(a) Accumulated adjustments account", stdout.getvalue())
+        self.assertIn("(d) Other adjustments account", stdout.getvalue())
 
 
 class K1CheckboxTests(unittest.TestCase):

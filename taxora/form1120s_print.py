@@ -154,6 +154,35 @@ SCHEDULE_K_LINES = (
     ("18", "Income (loss) reconciliation"),
 )
 
+SCHEDULE_M1_LINES = (
+    ("1", "Net income (loss) per books"),
+    ("2", "Income included on Schedule K, lines 1, 2, 3c, 4, 5a, 6, 7, 8a, 9, and 10, not recorded on books this year"),
+    ("3a", "Expenses recorded on books not included on Schedule K: Depreciation"),
+    ("3b", "Expenses recorded on books not included on Schedule K: Travel and entertainment"),
+    ("4", "Add lines 1 through 3"),
+    ("5a", "Income recorded on books not included on Schedule K: Tax-exempt interest"),
+    ("6a", "Deductions included on Schedule K not charged against book income: Depreciation"),
+    ("7", "Add lines 5 and 6"),
+    ("8", "Income (loss) (Schedule K, line 18). Subtract line 7 from line 4"),
+)
+
+SCHEDULE_M2_LINES = (
+    ("1", "Balance at beginning of tax year"),
+    ("2", "Ordinary income from page 1, line 22"),
+    ("3", "Other additions"),
+    ("4", "Loss from page 1, line 22"),
+    ("5", "Other reductions"),
+    ("6", "Combine lines 1 through 5"),
+    ("7", "Distributions"),
+    ("8", "Balance at end of tax year. Subtract line 7 from line 6"),
+)
+SCHEDULE_M2_COLUMNS = (
+    ("a", "Accumulated adjustments account"),
+    ("b", "Shareholders' undistributed taxable income previously taxed"),
+    ("c", "Accumulated earnings and profits"),
+    ("d", "Other adjustments account"),
+)
+
 
 class PrintError(ValueError):
     """Raised when a value cannot be printed under its printed caption."""
@@ -254,4 +283,46 @@ def render_schedule_k_1120s(items, *, tax_year, entity_name, ein, attachments=No
     if any(_value(values, key) == "MISSING" for key, _ in SCHEDULE_K_LINES):
         out.append("One or more Schedule K lines are MISSING; the schedule is incomplete.")
     out.extend(_attachments_block(attachments))
+    return "\n".join(out) + "\n"
+
+
+def render_schedule_m1_1120s(inputs, *, tax_year, entity_name, ein):
+    """Render computed 2025 Schedule M-1 lines 1-8 from the reviewed inputs."""
+    from taxora.form1120s_schedules import m1_reconcile
+
+    if type(inputs) is not dict:
+        raise PrintError("Schedule M-1 inputs must be an object.")
+    if "depreciation_books_not_k" not in inputs or "travel_entertainment_books_not_k" not in inputs:
+        raise PrintError("Schedule M-1 print requires separate reviewed line 3a and 3b amounts.")
+    result = m1_reconcile(**inputs)
+    values = {"1": inputs["net_income_per_books"], "2": inputs["income_k_not_books"],
+              "3a": f"{result['3a']:.2f}", "3b": f"{result['3b']:.2f}", "4": f"{result['4']:.2f}",
+              "5a": inputs["income_books_not_k"], "6a": inputs["deductions_k_not_books"],
+              "7": f"{result['7']:.2f}", "8": f"{result['result']:.2f}"}
+    caps = dict(SCHEDULE_M1_LINES)
+    out = [f"Schedule M-1 (Form 1120-S) - tax year {tax_year}",
+           f"Corporation: {entity_name}    EIN: {ein}", "-" * 78]
+    for key, caption in SCHEDULE_M1_LINES:
+        out.append(f"{key:>4}  {caption:<70} {_value(values, key):>12}")
+    out.append("Line 8 must equal Schedule K line 18; run the reconciliation gate before review.")
+    return "\n".join(out) + "\n"
+
+
+def render_schedule_m2_1120s(accounts, *, tax_year, entity_name, ein,
+                             aaa_pre_distribution_balance=None, aaa_net_negative_adjustment="0.00"):
+    """Render all four Schedule M-2 columns from reviewed line 1-5 and 7 inputs."""
+    from taxora.form1120s_schedules import m2_four_columns
+
+    results = m2_four_columns(
+        aaa=accounts.get("a"), pttep=accounts.get("b"),
+        accumulated_earnings_profits=accounts.get("c"), oaa=accounts.get("d"),
+        aaa_pre_distribution_balance=aaa_pre_distribution_balance,
+        aaa_net_negative_adjustment=aaa_net_negative_adjustment,
+    )
+    out = [f"Schedule M-2 (Form 1120-S) - tax year {tax_year}",
+           f"Corporation: {entity_name}    EIN: {ein}", "-" * 78]
+    for line, caption in SCHEDULE_M2_LINES:
+        cells = [f"{results[col][line]:.2f}" for col, _ in SCHEDULE_M2_COLUMNS]
+        out.append(f"{line:>2}  {caption:<52} " + "  ".join(f"{value:>12}" for value in cells))
+    out.extend(["", "Columns: " + "; ".join(f"({col}) {caption}" for col, caption in SCHEDULE_M2_COLUMNS)])
     return "\n".join(out) + "\n"

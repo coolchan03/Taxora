@@ -67,17 +67,26 @@ def k_line18(items: dict) -> Decimal:
     return schedule_k_1120s(items)["18"]
 
 
-def m1_reconcile(*, net_income_per_books, income_k_not_books, expenses_books_not_k,
-                 income_books_not_k, deductions_k_not_books) -> dict:
+def m1_reconcile(*, net_income_per_books, income_k_not_books, expenses_books_not_k=None,
+                 income_books_not_k, deductions_k_not_books, depreciation_books_not_k=None,
+                 travel_entertainment_books_not_k=None) -> dict:
     """Schedule M-1 lines 1 through 8 and the result (line 4 less line 7)."""
     l1 = _req(FORM_M1, "line 1 net income per books", net_income_per_books)
     l2 = _req(FORM_M1, "line 2 income on Schedule K not on books", income_k_not_books)
-    l3 = _req(FORM_M1, "line 3 expenses on books not on Schedule K", expenses_books_not_k)
+    if depreciation_books_not_k is not None or travel_entertainment_books_not_k is not None:
+        if depreciation_books_not_k is None or travel_entertainment_books_not_k is None or expenses_books_not_k is not None:
+            raise ValueError("Provide M-1 line 3 as either the aggregate or both printed detail rows.")
+        l3a = _req(FORM_M1, "line 3a depreciation", depreciation_books_not_k)
+        l3b = _req(FORM_M1, "line 3b travel and entertainment", travel_entertainment_books_not_k)
+        l3 = l3a + l3b
+    else:
+        l3 = _req(FORM_M1, "line 3 expenses on books not on Schedule K", expenses_books_not_k)
+        l3a, l3b = l3, ZERO
     l5 = _req(FORM_M1, "line 5 income on books not on Schedule K", income_books_not_k)
     l6 = _req(FORM_M1, "line 6 deductions on Schedule K not on books", deductions_k_not_books)
     l4 = l1 + l2 + l3
     l7 = l5 + l6
-    return {"1": l1, "2": l2, "3": l3, "4": l4, "5": l5, "6": l6, "7": l7,
+    return {"1": l1, "2": l2, "3a": l3a, "3b": l3b, "3": l3, "4": l4, "5": l5, "6": l6, "7": l7,
             "result": l4 - l7}
 
 
