@@ -3,7 +3,7 @@
 Sources (read-only, references/federal/irs/2025):
   - f1120ssd--2025.pdf, Schedule D (Form 1120-S) Part III, lines 16-23 (printed captions and the
     rule for line 18: the smallest of line 16, line 17, or Schedule B line 8).
-    SHA-256: e17c883580a6a5fb501744c3b2433a1b068bd882c2e1587dd633bf0947758fc1.
+    SHA-256: 8fdd83e437cd27eb1a7fe9095973304171d48c3d82dba130a15864333c76a078.
   - i1120s--2025.pdf, Line 23b: "Enter the built-in gains tax from line 23 of Part III of Schedule D."
 Inputs that need other schedules are caller-supplied and not derived here: line 16 (recognized built-in
 gains less losses, with computation statement), line 17 (taxable income), Schedule B line 8,

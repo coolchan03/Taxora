@@ -129,6 +129,16 @@ class Form1120SInputTests(unittest.TestCase):
             self.assertIsInstance(r[key], Decimal, key)
             self.assertEqual(r[key], r[key].quantize(Decimal("0.01")), key)
 
+    def test_gross_receipts_returns_cogs_and_deductions_cannot_be_negative(self):
+        for field in ("gross_receipts", "returns_allowances", "cost_of_goods_sold", "rents"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "cannot be negative"):
+                compute(**{**BASE, field: "-1.00"})
+
+    def test_payments_credits_and_penalty_cannot_be_negative(self):
+        for field in ("estimated_payments", "fuel_credit", "estimated_penalty"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "cannot be negative"):
+                compute(**{**BASE, field: "-1.00"})
+
 
 if __name__ == "__main__":
     unittest.main()

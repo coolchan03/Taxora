@@ -1,6 +1,7 @@
 """Form 1120-S (2025) page 1: income, deductions, ordinary business income, tax and payments.
 
-Printed 2025 captions (f1120s--2025.pdf, page 1):
+Printed 2025 captions (`references/federal/irs/2025/f1120s--2025.pdf`, SHA-256
+c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d; page 1):
   1a gross receipts or sales; 1b returns and allowances; 1c balance
   2 cost of goods sold (attach Form 1125-A); 3 gross profit = 1c - 2
   4 net gain (loss) from Form 4797, Part II, line 17; 5 other income (loss)
@@ -20,7 +21,9 @@ Printed 2025 captions (f1120s--2025.pdf, page 1):
   26 amount owed = (23c + 25) - 24z when positive, else 0
   27 overpayment = 24z - (23c + 25) when positive, else 0
 
-Line 23a excess net passive income tax (excluding LIFO recapture) and line 23b built-in gains tax
+Line 23a excess net passive income tax (instructions `i1120s--2025.pdf`, SHA-256
+eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2) and line 23b built-in gains
+tax (Schedule D `f1120ssd--2025.pdf`, SHA-256 8fdd83e437cd27eb1a7fe9095973304171d48c3d82dba130a15864333c76a078)
 are calculated from caller-reviewed 2025 workpaper inputs. LIFO recapture and other line 23c taxes
 remain outside this module. Schedule K, L, M-1, M-2 and K-1 are not here.
 Every input is required. Blank or non-exact money is refused. No value is inferred.
@@ -86,6 +89,14 @@ def compute(*, estimated_penalty, enpi_workpaper=None, built_in_gains_workpaper=
         raw = _req(label, amounts.get(name))
         if raw != ZERO:
             raise ValueError(f"Form 1120-S {label} is not built; refused.")
+    nonnegative_fields = (
+        "gross_receipts", "returns_allowances", "cost_of_goods_sold",
+        *(name for name, _ in DEDUCTION_FIELDS),
+        *(name for name, _ in PAYMENT_FIELDS),
+    )
+    for name in nonnegative_fields:
+        if values[name] < ZERO:
+            raise ValueError(f"Form 1120-S {name} cannot be negative.")
     if enpi_workpaper is None or set(enpi_workpaper) != {
             "gross_receipts", "passive_investment_income", "directly_connected_deductions", "taxable_income"}:
         raise ValueError("Reviewed excess net passive income worksheet inputs are required.")
@@ -95,6 +106,8 @@ def compute(*, estimated_penalty, enpi_workpaper=None, built_in_gains_workpaper=
         raise ValueError("Reviewed Schedule D built-in gains worksheet inputs are required.")
     built_in_gains = built_in_gains_tax(**built_in_gains_workpaper)["23"]
     penalty = _req("line 25 estimated tax penalty", estimated_penalty)
+    if penalty < ZERO:
+        raise ValueError("Form 1120-S line 25 estimated tax penalty cannot be negative.")
 
     l1c = values["gross_receipts"] - values["returns_allowances"]
     l3 = l1c - values["cost_of_goods_sold"]
