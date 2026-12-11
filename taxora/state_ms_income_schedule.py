@@ -11,7 +11,8 @@ Sources in the canonical reference library:
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora.money import money, rate
+from taxora.money import money
+from taxora.state_ms_apportionment import compute_83_125
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -60,12 +61,13 @@ def _whole_dollar(value, label):
     return amount.quantize(DOLLAR, rounding=ROUND_HALF_UP)
 
 
-def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None, **inputs):
+def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
+                   apportionment_schedule_inputs=None, **inputs):
     """Compute Mississippi Form 83-122 lines 1-30 for a 2025 corporate return.
 
-    `apportionment_ratio` is a fraction in [0,1], for example "0.625" for 62.5%.
-    Line 17 is required only for a multistate taxpayer. All named schedule amounts
-    must be supplied, with explicit zero for nonapplicable rows.
+    A multistate taxpayer must provide Form 83-125 inputs; its rounded line 19 ratio
+    feeds this schedule. Line 17 is required only for a multistate taxpayer. All
+    named schedule amounts must be supplied, with explicit zero for nonapplicable rows.
     """
     if type(is_100_percent_mississippi) is not bool:
         raise MississippiIncomeScheduleError("The 100%-Mississippi indicator must be explicitly true or false.")
@@ -76,21 +78,25 @@ def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None, **in
     if is_100_percent_mississippi:
         if "nonbusiness_income_loss" in inputs:
             raise MississippiIncomeScheduleError("Do not provide line 17 for a 100%-Mississippi return.")
+        if apportionment_ratio is not None or apportionment_schedule_inputs is not None:
+            raise MississippiIncomeScheduleError("Do not provide apportionment inputs for a 100%-Mississippi return.")
         missing.discard("nonbusiness_income_loss")
     if missing:
         if "nonbusiness_income_loss" in missing:
             raise MississippiIncomeScheduleError("Missing Form 83-122 line 17 nonbusiness income/loss.")
         raise MississippiIncomeScheduleError(f"Missing Form 83-122 input(s): {', '.join(sorted(missing))}.")
     if is_100_percent_mississippi:
-        if apportionment_ratio is not None:
-            raise MississippiIncomeScheduleError("Do not provide an apportionment ratio for a 100%-Mississippi return.")
+        allocation_result = None
     else:
-        if apportionment_ratio is None:
-            raise MississippiIncomeScheduleError("A multistate return requires the reviewed Form 83-125 line 19 apportionment ratio.")
+        if apportionment_ratio is not None:
+            raise MississippiIncomeScheduleError("Pass reviewed Form 83-125 inputs instead of an opaque ratio.")
+        if type(apportionment_schedule_inputs) is not dict:
+            raise MississippiIncomeScheduleError("A multistate return requires reviewed Form 83-125 inputs for line 19.")
         try:
-            ratio = rate(apportionment_ratio)
-        except ValueError as exc:
-            raise MississippiIncomeScheduleError(f"Invalid Mississippi apportionment ratio: {exc}") from None
+            allocation_result = compute_83_125(**apportionment_schedule_inputs)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise MississippiIncomeScheduleError(f"Invalid Form 83-125 inputs: {exc}") from None
+        ratio = allocation_result["line19_ratio_fraction"]
 
     amounts = {key: _whole_dollar(inputs.get(key), label) for key, label in _INPUTS.items()
                if key in inputs}
@@ -144,6 +150,9 @@ def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None, **in
         "tax_year": 2025,
         "lines": lines,
         "ms_net_taxable_income": lines["30"],
+        "supporting_schedules": ({"83-125": allocation_result} if allocation_result else {}),
         "source_hashes": {"form_83_122_2025": FORM_SHA256,
+                          **({"form_83_125_2025": allocation_result["source_hashes"]["form_83_125_2025"]}
+                             if allocation_result else {}),
                           "instructions_83_100_2025": INSTRUCTIONS_SHA256},
     }

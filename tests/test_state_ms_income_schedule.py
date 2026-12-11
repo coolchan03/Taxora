@@ -12,6 +12,10 @@ from taxora.state_ms_income_schedule import (
 ROOT = Path(r"D:\AI Projects\Taxora\references\state-local\US-MS\2025")
 FORM = "83122258.pdf"
 INSTRUCTIONS = "2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf"
+APPORTIONMENT = dict(property_begin_ms="0", property_end_ms="500", annual_rent_ms="0",
+                     property_begin_everywhere="0", property_end_everywhere="1000",
+                     annual_rent_everywhere="0", payroll_ms="500", payroll_everywhere="1000",
+                     sales_ms="625", sales_everywhere="1000", method="retail_wholesale")
 
 BASE = {
     "federal_taxable_income": "100000.00",
@@ -52,7 +56,7 @@ class Mississippi8322Tests(unittest.TestCase):
 
     def test_multistate_nonbusiness_and_apportionment(self):
         result = compute_83_122(is_100_percent_mississippi=False,
-                                apportionment_ratio="0.625",
+                                apportionment_schedule_inputs=APPORTIONMENT,
                                 nonbusiness_income_loss="8000", **BASE)
         lines = result["lines"]
         self.assertEqual(lines["18"], Decimal("97250"))
@@ -62,7 +66,8 @@ class Mississippi8322Tests(unittest.TestCase):
 
     def test_negative_nonbusiness_loss_is_added_back_to_business_income(self):
         result = compute_83_122(is_100_percent_mississippi=False,
-                                apportionment_ratio="0.5", nonbusiness_income_loss="-2000",
+                                apportionment_schedule_inputs=dict(APPORTIONMENT, sales_ms="500"),
+                                nonbusiness_income_loss="-2000",
                                 **BASE)
         self.assertEqual(result["lines"]["18"], Decimal("107250"))
         self.assertEqual(result["lines"]["20"], Decimal("53625"))
@@ -76,8 +81,12 @@ class Mississippi8322Tests(unittest.TestCase):
     def test_multistate_requires_line17_and_ratio(self):
         with self.assertRaisesRegex(MississippiIncomeScheduleError, "line 17"):
             compute_83_122(is_100_percent_mississippi=False, **BASE)
-        with self.assertRaisesRegex(MississippiIncomeScheduleError, "requires the reviewed"):
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "requires reviewed Form 83-125"):
             compute_83_122(is_100_percent_mississippi=False,
+                           nonbusiness_income_loss="0", **BASE)
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "opaque ratio"):
+            compute_83_122(is_100_percent_mississippi=False, apportionment_ratio="0.5",
+                           apportionment_schedule_inputs=APPORTIONMENT,
                            nonbusiness_income_loss="0", **BASE)
 
     def test_unknown_and_100_percent_incompatible_inputs_refused(self):
