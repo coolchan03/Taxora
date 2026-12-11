@@ -1,0 +1,38 @@
+"""2025 corporate NOL deduction with pre-2018 / post-2017 split (queue item 74). Synthetic amounts only.
+
+Source: references/federal/irs/2025/i1120--2025.pdf, line 29a (80% of taxable income determined without
+any NOL, section 199A or section 250 deduction, over the pre-2018 carryover).
+"""
+import unittest
+from decimal import Decimal
+
+from taxora.corporate_nol_roll import nol_deduction_2025
+
+
+class Nol2025Tests(unittest.TestCase):
+    def test_eighty_percent_limit_on_post2017_only(self):
+        out = nol_deduction_2025(taxable_income_without_nol_199a_250="10000", pre2018_carryover="0",
+                                 post2017_carryover="20000")
+        self.assertEqual(out["limit_80pct"], Decimal("8000.00"))
+        self.assertEqual(out["deduction"], Decimal("8000.00"))
+        self.assertEqual(out["post2017_carryover_out"], Decimal("12000.00"))
+
+    def test_pre2018_carryover_is_taken_before_the_limit(self):
+        out = nol_deduction_2025(taxable_income_without_nol_199a_250="10000", pre2018_carryover="4000",
+                                 post2017_carryover="20000")
+        self.assertEqual(out["limit_80pct"], Decimal("4800.00"))   # 80% of (10000 - 4000)
+        self.assertEqual(out["deduction"], Decimal("8800.00"))      # 4000 + 4800
+
+    def test_negative_base_gives_zero_post_deduction(self):
+        out = nol_deduction_2025(taxable_income_without_nol_199a_250="-500", pre2018_carryover="0",
+                                 post2017_carryover="100")
+        self.assertEqual(out["deduction"], Decimal("0.00"))
+
+    def test_negative_input_refused(self):
+        with self.assertRaises(ValueError):
+            nol_deduction_2025(taxable_income_without_nol_199a_250="1", pre2018_carryover="-1",
+                               post2017_carryover="0")
+
+
+if __name__ == "__main__":
+    unittest.main()

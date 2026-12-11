@@ -21,3 +21,25 @@ def roll_forward(*, prior_balance, base, generated) -> dict:
     used = min(prior, limit)
     carry = prior - used + gen
     return {"limit": limit, "used": used, "carryover_out": carry}
+
+
+def nol_deduction_2025(*, taxable_income_without_nol_199a_250, pre2018_carryover, post2017_carryover) -> dict:
+    """2025 NOL deduction with the pre-2018 / post-2017 split (queue item 74).
+
+    Source: references/federal/irs/2025/i1120--2025.pdf, line 29a: the deduction cannot exceed the
+    aggregate pre-2018 NOL carryover plus the lesser of (a) the post-2017 NOL carryover or (b) 80% of
+    taxable income determined without any NOL deduction, section 199A deduction, or section 250
+    deduction, over any pre-2018 NOL carryover to the year.
+    Inputs are explicit; the 199A and section 250 amounts are caller-supplied by the 2025 forms.
+    """
+    base = money(taxable_income_without_nol_199a_250)
+    pre = money(pre2018_carryover)
+    post = money(post2017_carryover)
+    if pre < 0 or post < 0:
+        raise ValueError("NOL carryovers cannot be negative.")
+    excess = max(base - pre, Decimal("0.00"))
+    eighty = (excess * Decimal("0.80")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    post_used = min(post, eighty)
+    total = pre + post_used
+    return {"limit_80pct": eighty, "pre2018_used": pre, "post2017_used": post_used,
+            "deduction": total, "post2017_carryover_out": post - post_used}
