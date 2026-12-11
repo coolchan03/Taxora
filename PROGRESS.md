@@ -392,3 +392,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Added a four-column Schedule M-2 workpaper (AAA, PTEP, accumulated E&P, OAA) that computes printed line 6/8 arithmetic from explicitly reviewed account-specific line 1-5 and 7 inputs. AAA can separately apply distributions before a supplied net negative adjustment, as the 2025 instructions direct.
 - IRS worked worksheet is tested (AAA -6,000; OAA ending 0). Schedules/chain/print/source suite: 94 passed, 1 skipped due to lane-local PDF path, 59 source-registry subtests passed.
 - Still partial: source-account classification, elections, PTEP/E&P allocation and shareholder tax effects are caller-reviewed/not inferred; checklist 6.3 remains open.
+
+## 2026-12-11 - Form 1120-S Schedule K line 3c detail (partial)
+
+- Source: pinned 2025 Form 1120-S, Schedule K lines 3a-3c (`f1120s--2025.pdf`, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`).
+- Schedule K no longer accepts an opaque line 3c amount: it requires gross other rents (3a) and expenses (3b), computes 3c = 3a - 3b, and uses that result in line 18. Tests hand-calculate 3c = 400 and line 18 = 98,350; direct 3c input is refused.
+- 1120-S/source test batch: 95 passed, 1 skipped (reference PDF unavailable at the lane-local pin path), 59 registry subtests passed.

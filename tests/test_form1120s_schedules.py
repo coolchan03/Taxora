@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from taxora.form1120s_schedules import (
     k_line18,
+    schedule_k_1120s,
     tie_k1_ordinary_to_line22,
     m1_reconcile,
     m1_tie_to_k18,
@@ -18,11 +19,15 @@ from taxora.form1120s_schedules import (
 
 class ScheduleKLine18Tests(unittest.TestCase):
     def test_line18_is_lines_1_to_10_less_11_to_12e_and_16f(self):
-        items = {k: "0.00" for k in ("1", "2", "3c", "4", "5a", "6", "7", "8a", "9", "10",
+        items = {k: "0.00" for k in ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
                                      "11", "12a", "12b", "12c", "12d", "12e", "16f")}
-        items.update({"1": "100000.00", "4": "500.00", "5a": "200.00", "8a": "1000.00",
+        items.update({"1": "100000.00", "3a": "500.00", "3b": "100.00",
+                      "4": "500.00", "5a": "200.00", "8a": "1000.00",
                       "11": "3000.00", "12a": "700.00", "16f": "50.00"})
-        self.assertEqual(k_line18(items), Decimal("97950.00"))
+        result = schedule_k_1120s(items)
+        self.assertEqual(result["3c"], Decimal("400.00"))
+        self.assertEqual(result["18"], Decimal("98350.00"))
+        self.assertEqual(k_line18(items), Decimal("98350.00"))
 
     def test_missing_printed_line_is_refused_not_zeroed(self):
         with self.assertRaises(ValueError):
@@ -35,6 +40,13 @@ class ScheduleKLine18Tests(unittest.TestCase):
     def test_unknown_key_is_refused(self):
         with self.assertRaises(ValueError):
             k_line18({"99": "1.00"})
+
+    def test_line3c_cannot_be_supplied_instead_of_components(self):
+        items = {k: "0" for k in ("1", "2", "4", "5a", "6", "7", "8a", "9", "10",
+                                  "11", "12a", "12b", "12c", "12d", "12e", "16f")}
+        items["3c"] = "100"
+        with self.assertRaisesRegex(ValueError, "not a printed line"):
+            k_line18(items)
 
 
 class ScheduleM1Tests(unittest.TestCase):

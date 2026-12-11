@@ -27,7 +27,8 @@ FORM_L = "Schedule L (Form 1120-S)"
 
 K_ADD_LINES = ("1", "2", "3c", "4", "5a", "6", "7", "8a", "9", "10")
 K_SUBTRACT_LINES = ("11", "12a", "12b", "12c", "12d", "12e", "16f")
-K_ALL_LINES = K_ADD_LINES + K_SUBTRACT_LINES
+K_ALL_LINES = ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
+               "11", "12a", "12b", "12c", "12d", "12e", "16f")
 
 
 def _req(form, label, value) -> Decimal:
@@ -39,17 +40,26 @@ def _req(form, label, value) -> Decimal:
         raise ValueError(f"Invalid amount for {form} {label}: {exc}") from None
 
 
-def k_line18(items: dict) -> Decimal:
-    """Schedule K line 18 from the printed lines. Every printed line must be supplied."""
+def schedule_k_1120s(items: dict) -> dict:
+    """Compute Schedule K lines 3c and 18; all printed component lines are required."""
     unknown = [k for k in items if k not in K_ALL_LINES]
     if unknown:
         raise ValueError(f"Schedule K line {unknown[0]!r} is not a printed line; refusing.")
     total = ZERO
-    for key in K_ADD_LINES:
+    for key in ("1", "2", "4", "5a", "6", "7", "8a", "9", "10"):
         total += _req(FORM_K, f"line {key}", items.get(key))
+    line3a = _req(FORM_K, "line 3a other gross rental income (loss)", items.get("3a"))
+    line3b = _req(FORM_K, "line 3b expenses from other rental activities", items.get("3b"))
+    line3c = line3a - line3b
+    total += line3c
     for key in K_SUBTRACT_LINES:
         total -= _req(FORM_K, f"line {key}", items.get(key))
-    return total
+    return {"3c": line3c, "18": total}
+
+
+def k_line18(items: dict) -> Decimal:
+    """Compatibility wrapper returning Schedule K line 18 only."""
+    return schedule_k_1120s(items)["18"]
 
 
 def m1_reconcile(*, net_income_per_books, income_k_not_books, expenses_books_not_k,
