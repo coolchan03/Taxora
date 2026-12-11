@@ -8,8 +8,8 @@ Pinned source: references/state-local/US-MS/2025/2025 CIT INSTRUCTIONS 83-100 - 
 
 Caller supplies the already-apportioned amounts. Mississippi taxable income adjustments, apportionment
 factors, capital definition, Schedule and credit rules are NOT built here and must come from
-the caller's computed records. Not verified from the printed text: whether the $25 minimum applies
-when capital is above $100,000 only (applied here when any excess exists, zero otherwise).
+the caller's computed records. The 2025 Form 83-100 instructions page 16 and Form 83-105 line 2
+specify a $25 minimum; it applies even when taxable capital does not exceed $100,000.
 Money is exact Decimal; results are rounded to cents with ROUND_HALF_UP.
 """
 from decimal import Decimal, ROUND_HALF_UP, ROUND_CEILING
@@ -50,7 +50,7 @@ def franchise_tax_2025(capital: Decimal) -> Decimal:
     value = _non_negative_decimal(capital, "Mississippi apportioned capital")
     excess = value - CAPITAL_EXEMPT
     if excess <= 0:
-        return Decimal("0.00")
+        return FRANCHISE_MINIMUM.quantize(CENT, rounding=ROUND_HALF_UP)
     thousands = (excess / Decimal("1000")).to_integral_value(rounding=ROUND_CEILING)
     tax = max(thousands * FRANCHISE_PER_1000, FRANCHISE_MINIMUM)
     return tax.quantize(CENT, rounding=ROUND_HALF_UP)
