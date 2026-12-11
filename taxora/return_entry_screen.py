@@ -232,19 +232,19 @@ def form1120s_sections():
     page = line_entry_sections("Form 1120-S", tuple(rows),
                                section_key="form1120s", section_title="Form 1120-S page 1")[0]
     enpi_rows = (
-        ("gross_receipts", "line 1 gross receipts for excess net passive income tax"),
-        ("passive_investment_income", "line 2 passive investment income"),
-        ("directly_connected_deductions", "line 5 deductions directly connected with passive income"),
-        ("taxable_income", "line 9 taxable income for excess net passive income tax"),
+        ("enpi_gross_receipts", "line 1 gross receipts for excess net passive income tax"),
+        ("enpi_passive_investment_income", "line 2 passive investment income"),
+        ("enpi_directly_connected_deductions", "line 5 deductions directly connected with passive income"),
+        ("enpi_taxable_income", "line 9 taxable income for excess net passive income tax"),
     )
     enpi = line_entry_sections("Form 1120-S", enpi_rows, section_key="form1120s_enpi",
                                section_title="Excess net passive income tax worksheet")[0]
     gains_rows = (
-        ("line16", "line 16 net recognized built-in gain"),
-        ("line17", "line 17 taxable income for built-in gains tax"),
-        ("schedule_b_line8", "line 8 Schedule B accumulated earnings and profits"),
-        ("line19", "line 19 section 1374(b)(2) deduction"),
-        ("line22", "line 22 credit carryforwards from C corporation years"),
+        ("built_in_gain_line16", "line 16 net recognized built-in gain"),
+        ("built_in_gain_line17", "line 17 taxable income for built-in gains tax"),
+        ("built_in_gain_schedule_b_line8", "line 8 Schedule B accumulated earnings and profits"),
+        ("built_in_gain_line19", "line 19 section 1374(b)(2) deduction"),
+        ("built_in_gain_line22", "line 22 credit carryforwards from C corporation years"),
     )
     gains = line_entry_sections("Schedule D (Form 1120-S)", gains_rows,
                                 section_key="form1120s_builtin_gains",

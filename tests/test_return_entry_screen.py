@@ -88,9 +88,9 @@ class ReturnEntryScreenTests(unittest.TestCase):
                          ["form1120s", "form1120s_enpi", "form1120s_builtin_gains"])
         enpi = {field.name: field for field in sections[1].fields}
         gains = {field.name: field for field in sections[2].fields}
-        self.assertEqual(enpi["taxable_income"].line, "9")
-        self.assertEqual(gains["line16"].line, "16")
-        self.assertEqual(gains["schedule_b_line8"].line, "8")
+        self.assertEqual(enpi["enpi_taxable_income"].line, "9")
+        self.assertEqual(gains["built_in_gain_line16"].line, "16")
+        self.assertEqual(gains["built_in_gain_schedule_b_line8"].line, "8")
 
     def test_form1065_adapter_preserves_reviewed_loss_rules(self):
         section = form1065_sections()[0]
