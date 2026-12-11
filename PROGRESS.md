@@ -46,6 +46,12 @@
 - Sources: IRS 2023 Instructions for Schedule M-3 (Form 1065), adjusted-assets worksheet lines 1-8, SHA-256 `086c4b79384e4c350ee561b3fe55d7afc7f25535b376d28297b2c87d47345f10`; 2025 Instructions for Form 1065 Schedule M-2 lines 3, 4, and 7, SHA-256 `f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786`.
 - Verification: `python -m pytest tests/test_form1065_schedules.py tests/test_source_registry.py -q` — 57 passed, 94 subtests passed. Full suite: `python -m pytest -q` — 2,359 passed, 3 skipped, 1,568 subtests passed, 2 failures. One local Tk startup test fails because Python's Tcl installation lacks `init.tcl`; the other remains the P: drive return-database policy test while using the authorized D: checkout. No Schedule M-3 or Schedule M-2 tests failed.
 
+### Form 1065 Schedule M-3 Part I income reconciliation
+
+- Added `taxora/form1065_m3.py` for Part I lines 4a-11: removes nonincludible entity income, adds back nonincludible entity losses, includes signed disregarded-entity and consolidation/period/other adjustments, and ties calculated line 11 to the reported amount. Nonzero adjustments require an explicit confirmation that their supporting statements were reviewed. Added a blocker tie from Part I line 11 to Part II line 26(a) / Analysis line 1.
+- Sources: December 2021 Schedule M-3 (Form 1065), lines 4a-11, SHA-256 `e4089c97675ba01eb02d53e8a549e6b41f83f4d72fe33e25ac45172470f858c9`; November 2023 instructions pages covering Part I lines 4-11, SHA-256 `086c4b79384e4c350ee561b3fe55d7afc7f25535b376d28297b2c87d47345f10`.
+- Verification: `python -m pytest tests/test_form1065_m3.py tests/test_source_registry.py -q` — 19 passed, 90 subtests passed. Full suite: `python -m pytest -q` — 2,368 passed, 3 skipped, 1,570 subtests passed, 2 failures. One local Tk test fails because the Python Tcl/Tk installation lacks `tk.tcl`; the other is the existing P: drive return-database restriction in the D: checkout. Schedule M-3 remains partial; its Part I source-selection questions and line 12, Parts II/III, and print output are not implemented.
+
 ## Current milestone: initial platform foundation (2026-11-30)
 
 Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.
