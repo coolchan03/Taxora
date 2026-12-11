@@ -115,3 +115,26 @@ def route_settlement(settlement, chain_result):
         "amount_due_with_penalty": s(owed_with_penalty),
         "penalty_unresolved": penalty is None,
     }
+
+
+def route_schedule_b(schedule_b_result, income_lines):
+    """Route reviewed Schedule B lines to Form 1040 lines 2b and 3b (checklist 4.1d).
+
+    Source: f1040sb--2025.pdf, Schedule B line 4 "Enter the result here and on Form 1040 ... line 2b"
+    and line 6 "Enter the total here and on Form 1040 ... line 3b"; Form 1040 captions 2b "Taxable
+    interest" and 3b "Ordinary dividends" (f1040--2025.pdf page 1).
+
+    The reviewed income workpaper must carry the same 2b and 3b amounts; any difference is refused,
+    never overwritten. Returns the amounts to use for lines 2b and 3b.
+    """
+    if not isinstance(schedule_b_result, dict) or "line4" not in schedule_b_result or "line6" not in schedule_b_result:
+        raise WiringError("Schedule B result with lines 4 and 6 is required.")
+    if not isinstance(income_lines, dict):
+        raise WiringError("Reviewed income lines are required.")
+    routed = {"2b": money(schedule_b_result["line4"]), "3b": money(schedule_b_result["line6"])}
+    for key in ("2b", "3b"):
+        if key not in income_lines:
+            raise WiringError(f"Form 1040 line {key} is required and must match Schedule B.")
+        if money(income_lines[key]) != routed[key]:
+            raise WiringError(f"Form 1040 line {key} conflicts with Schedule B.")
+    return {k: amount(v) for k, v in routed.items()}
