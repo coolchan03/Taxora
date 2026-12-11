@@ -27,5 +27,13 @@ class StateRegistryTests(unittest.TestCase):
         self.assertIn("Cit620", " ".join(info["sources"]))
         self.assertEqual(jurisdiction_status("LA", 2024)["status"], "unsupported")
 
+    def test_mississippi_2025_reports_bounded_resident_partial(self):
+        info = jurisdiction_status("MS", 2025)
+        self.assertEqual(info["status"], "partial")
+        self.assertFalse(info["return_complete"])
+        self.assertIn("resident 80-105", info["scope"])
+        self.assertIn("80105258.pdf", " ".join(info["sources"]))
+        self.assertEqual(jurisdiction_status("MS", 2024)["status"], "unsupported")
+
 if __name__=="__main__":
     unittest.main()
