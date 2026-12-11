@@ -139,17 +139,51 @@ def m3_required_1065(*, schedule_l_end_assets, adjusted_total_assets,
             "report_year": 2025, "source_form": "Schedule M-3 (Form 1065)"}
 
 
+def adjusted_total_assets_1065(*, schedule_l_end_assets, m2_distributions_cash,
+                               m2_distributions_property, m2_net_income_loss,
+                               m2_other_decreases, m2_other_increases,
+                               total_k1_liabilities) -> dict:
+    """Compute the eight-line adjusted-total-assets worksheet in the M-3 instructions."""
+    require_verified("f1065sm3", 2025)
+    require_verified("i1065sm3", 2025)
+    line1 = _non_negative("Schedule L line 14 ending assets", schedule_l_end_assets)
+    line2 = (_non_negative("Schedule M-2 line 6a", m2_distributions_cash)
+             + _non_negative("Schedule M-2 line 6b", m2_distributions_property))
+    net_income = _req("Schedule M-2 line 3", m2_net_income_loss)
+    line3 = max(Decimal("0.00"), -net_income)
+    line4 = _non_negative("Schedule M-2 line 7 other decreases", m2_other_decreases)
+    other_increases = _req("Schedule M-2 line 4 other increases", m2_other_increases)
+    line5 = max(Decimal("0.00"), -other_increases)
+    line6 = line1 + line2 + line3 + line4 + line5
+    line7 = _non_negative("Total liabilities on Schedule K-1 item K", total_k1_liabilities)
+    line8 = max(line6, line7)
+    return {"1": line1, "2": line2, "3": line3, "4": line4,
+            "5": line5, "6": line6, "7": line7, "8": line8}
+
+
 def small_partnership_exception_1065(*, total_assets_end, total_receipt_components,
-                                    schedules_k1_timely, adjusted_total_assets,
+                                    schedules_k1_timely, m2_distributions_cash,
+                                    m2_distributions_property, m2_net_income_loss,
+                                    m2_other_decreases, m2_other_increases,
+                                    total_k1_liabilities,
                                     reportable_entity_partner_50_percent) -> dict:
     """Determine Schedule B question 4 eligibility; does not waive timely K-1 filing."""
     if type(schedules_k1_timely) is not bool:
         raise ValueError("Schedule K-1 timely-filing condition must be explicitly true or false.")
     assets = _non_negative("Form 1065 total assets", total_assets_end)
     receipts = total_receipts_1065(total_receipt_components)
+    adjusted = adjusted_total_assets_1065(
+        schedule_l_end_assets=str(assets),
+        m2_distributions_cash=m2_distributions_cash,
+        m2_distributions_property=m2_distributions_property,
+        m2_net_income_loss=m2_net_income_loss,
+        m2_other_decreases=m2_other_decreases,
+        m2_other_increases=m2_other_increases,
+        total_k1_liabilities=total_k1_liabilities,
+    )
     m3 = m3_required_1065(
         schedule_l_end_assets=str(assets),
-        adjusted_total_assets=str(adjusted_total_assets),
+        adjusted_total_assets=str(adjusted["8"]),
         total_receipts=str(receipts),
         reportable_entity_partner_50_percent=reportable_entity_partner_50_percent,
     )
@@ -226,7 +260,7 @@ def m2_1065(beginning, contrib_cash, contrib_property, net_income, other_increas
     l2a = _non_negative("Schedule M-2 line 2a", contrib_cash)
     l2b = _non_negative("Schedule M-2 line 2b", contrib_property)
     l3 = _req("Schedule M-2 line 3", net_income)
-    l4 = _non_negative("Schedule M-2 line 4", other_increases)
+    l4 = _req("Schedule M-2 line 4", other_increases)
     l6a = _non_negative("Schedule M-2 line 6a", distributions_cash)
     l6b = _non_negative("Schedule M-2 line 6b", distributions_property)
     l7 = _non_negative("Schedule M-2 line 7", other_decreases)

@@ -26,6 +26,7 @@ from taxora.form1065_schedules import (
     total_receipts_1065,
     m3_required_1065,
     small_partnership_exception_1065,
+    adjusted_total_assets_1065,
 )
 
 
@@ -78,7 +79,9 @@ class Form1065ScheduleBAndM3Tests(unittest.TestCase):
         self.receipts["1a"] = "249999.99"
         result = small_partnership_exception_1065(
             total_assets_end="999999.99", total_receipt_components=self.receipts,
-            schedules_k1_timely=True, adjusted_total_assets="999999.99",
+            schedules_k1_timely=True, m2_distributions_cash="0", m2_distributions_property="0",
+            m2_net_income_loss="0", m2_other_decreases="0", m2_other_increases="0",
+            total_k1_liabilities="0",
             reportable_entity_partner_50_percent=False,
         )
         self.assertTrue(result["schedule_b_question4_yes"])
@@ -95,7 +98,9 @@ class Form1065ScheduleBAndM3Tests(unittest.TestCase):
                     assets = amount
                 result = small_partnership_exception_1065(
                     total_assets_end=assets, total_receipt_components=receipts,
-                    schedules_k1_timely=True, adjusted_total_assets="999999",
+                    schedules_k1_timely=True, m2_distributions_cash="0", m2_distributions_property="0",
+                    m2_net_income_loss="0", m2_other_decreases="0", m2_other_increases="0",
+                    total_k1_liabilities="0",
                     reportable_entity_partner_50_percent=False,
                 )
                 self.assertEqual(result["schedule_b_question4_yes"], expected)
@@ -103,17 +108,47 @@ class Form1065ScheduleBAndM3Tests(unittest.TestCase):
     def test_schedule_b_question4_requires_timely_k1s_and_no_required_m3(self):
         result = small_partnership_exception_1065(
             total_assets_end="100", total_receipt_components=self.receipts,
-            schedules_k1_timely=False, adjusted_total_assets="100",
+            schedules_k1_timely=False, m2_distributions_cash="0", m2_distributions_property="0",
+            m2_net_income_loss="0", m2_other_decreases="0", m2_other_increases="0",
+            total_k1_liabilities="0",
             reportable_entity_partner_50_percent=False,
         )
         self.assertFalse(result["schedule_b_question4_yes"])
         result = small_partnership_exception_1065(
             total_assets_end="100", total_receipt_components=self.receipts,
-            schedules_k1_timely=True, adjusted_total_assets="10000000",
+            schedules_k1_timely=True, m2_distributions_cash="10000000", m2_distributions_property="0",
+            m2_net_income_loss="0", m2_other_decreases="0", m2_other_increases="0",
+            total_k1_liabilities="0",
             reportable_entity_partner_50_percent=False,
         )
         self.assertTrue(result["schedule_m3_requirement"]["required"])
         self.assertFalse(result["schedule_b_question4_yes"])
+
+    def test_adjusted_total_assets_worksheet_handles_losses_and_liabilities_floor(self):
+        result = adjusted_total_assets_1065(
+            schedule_l_end_assets="7500000", m2_distributions_cash="3000000",
+            m2_distributions_property="0", m2_net_income_loss="-3000000",
+            m2_other_decreases="0", m2_other_increases="0", total_k1_liabilities="5000000",
+        )
+        self.assertEqual(result["6"], Decimal("13500000.00"))
+        self.assertEqual(result["8"], Decimal("13500000.00"))
+        liability_floor = adjusted_total_assets_1065(
+            schedule_l_end_assets="7500000", m2_distributions_cash="1500000",
+            m2_distributions_property="0", m2_net_income_loss="0",
+            m2_other_decreases="0", m2_other_increases="0", total_k1_liabilities="11000000",
+        )
+        self.assertEqual(liability_floor["6"], Decimal("9000000.00"))
+        self.assertEqual(liability_floor["8"], Decimal("11000000.00"))
+
+    def test_adjusted_total_assets_adds_back_negative_m2_line4_adjustment(self):
+        result = adjusted_total_assets_1065(
+            schedule_l_end_assets="7500000", m2_distributions_cash="0",
+            m2_distributions_property="0", m2_net_income_loss="0",
+            m2_other_decreases="0", m2_other_increases="-3000000",
+            total_k1_liabilities="5000000",
+        )
+        self.assertEqual(result["5"], Decimal("3000000.00"))
+        self.assertEqual(result["8"], Decimal("10500000.00"))
 
     def test_m3_requirement_uses_inclusive_thresholds_and_partner_test(self):
         checks = (
@@ -205,6 +240,11 @@ class ScheduleM2_1065Tests(unittest.TestCase):
     def test_deficit_ending_balance_reported_not_refused(self):
         r = m2_1065("0", "0", "0", "-500.00", "0", "0", "0", "0")
         self.assertEqual(r["9"], Decimal("-500.00"))
+
+    def test_negative_line4_adjustment_is_preserved_for_m3_adjusted_assets(self):
+        r = m2_1065("1000", "0", "0", "0", "-100", "0", "0", "0")
+        self.assertEqual(r["4"], Decimal("-100.00"))
+        self.assertEqual(r["5"], Decimal("900.00"))
 
     def test_negative_distribution_refused(self):
         with self.assertRaises(ValueError):

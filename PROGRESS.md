@@ -40,6 +40,12 @@
 - Implemented the four 2025 Schedule M-3 filing tests ($10M Schedule L assets, $10M adjusted total assets, $35M total receipts, reportable entity partner at 50%+) and Schedule B question 4 small-partnership exemption (total receipts under $250K, assets under $1M, timely K-1s, no required M-3). Total receipts are computed from the complete Form 1065 / Schedule K / Form 8825 line list; adjusted total assets remains a caller-prepared worksheet input.
 - Verification: `python -m pytest tests/test_form1065_schedules.py tests/test_source_registry.py -q` — 54 passed, 94 subtests passed. Full suite: `python -m pytest -q` — 2,357 passed, 3 skipped, 1,568 subtests passed, 1 failure. The only failure remains the P: drive return-database policy test running from the authorized D: checkout. No Form 1065 schedule or source-registry tests failed.
 
+### Form 1065 adjusted-total-assets worksheet
+
+- Implemented the 8-line 2025 Schedule M-3 adjusted-total-assets worksheet, including distributions, losses, M-2 line 7 positive adjustments, M-2 line 4 negative adjustments, and the K-1 total-liabilities floor. Schedule B question 4 now derives the M-3 requirement from this calculated worksheet instead of accepting an opaque adjusted-assets total. M-2 line 4 now preserves valid negative adjustments.
+- Sources: IRS 2023 Instructions for Schedule M-3 (Form 1065), adjusted-assets worksheet lines 1-8, SHA-256 `086c4b79384e4c350ee561b3fe55d7afc7f25535b376d28297b2c87d47345f10`; 2025 Instructions for Form 1065 Schedule M-2 lines 3, 4, and 7, SHA-256 `f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786`.
+- Verification: `python -m pytest tests/test_form1065_schedules.py tests/test_source_registry.py -q` — 57 passed, 94 subtests passed. Full suite: `python -m pytest -q` — 2,359 passed, 3 skipped, 1,568 subtests passed, 2 failures. One local Tk startup test fails because Python's Tcl installation lacks `init.tcl`; the other remains the P: drive return-database policy test while using the authorized D: checkout. No Schedule M-3 or Schedule M-2 tests failed.
+
 ## Current milestone: initial platform foundation (2026-11-30)
 
 Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.
