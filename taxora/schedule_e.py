@@ -64,8 +64,10 @@ def schedule_e_part1(properties) -> dict:
             "line24": f"{positive:.2f}", "line25": f"{losses:.2f}", "line26": f"{line26:.2f}"}
 
 
-def schedule_e_total(*, part1, partnerships, estates_trusts, farm_4835_line32="0.00") -> dict:
-    """Parts II and III (partnerships, S corporations, estates and trusts), Part IV farm line 40, line 41."""
+def schedule_e_total(*, part1, partnerships, estates_trusts, farm_4835_line32="0.00", remic_line39="0.00") -> dict:
+    """Parts II and III (partnerships, S corporations, estates and trusts), Part IV line 39 (REMIC
+    residual holder, columns d and e, supplied by the caller), Part IV farm line 40, line 41.
+    Source: f1040se--2025.pdf line 41 = lines 26, 32, 37, 39 and 40."""
     h_total = Decimal("0")
     g_i_j_total = Decimal("0")
     for e in partnerships:
@@ -101,8 +103,9 @@ def schedule_e_total(*, part1, partnerships, estates_trusts, farm_4835_line32="0
 
     line40 = money(farm_4835_line32)
     line26 = money(part1["line26"])
-    line41 = line26 + line32 + line37 + line40
+    line39 = money(remic_line39)
+    line41 = line26 + line32 + line37 + line39 + line40
     f = lambda d: f"{d:.2f}"
     return {"line30": f(h_total), "line31": f(g_i_j_total), "line32": f(line32),
             "line35": f(d_f_total), "line36": f(c_e_total), "line37": f(line37),
-            "line40": f(line40), "line41": f(line41)}
+            "line39": f(line39), "line40": f(line40), "line41": f(line41)}

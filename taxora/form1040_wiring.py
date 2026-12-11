@@ -138,3 +138,40 @@ def route_schedule_b(schedule_b_result, income_lines):
         if money(income_lines[key]) != routed[key]:
             raise WiringError(f"Form 1040 line {key} conflicts with Schedule B.")
     return {k: amount(v) for k, v in routed.items()}
+
+
+def route_schedule1_business_rental(*, schedule_c, schedule_e, schedule1_income, form1040_line8=None):
+    """Route Schedule C line 31 to Schedule 1 line 3 and Schedule E line 41 to Schedule 1 line 5,
+    then Schedule 1 line 10 to Form 1040 line 8 (checklist 4.1e).
+
+    Sources: f1040s1--2025.pdf line 3 "Business income or (loss). Attach Schedule C", line 5 "Rental
+    real estate, royalties, partnerships, S corporations, trusts, etc. Attach Schedule E", line 10
+    "Combine lines 1 through 7 and 9 ... Form 1040"; f1040sc--2025.pdf line 31 "Net profit or
+    (loss)"; f1040se--2025.pdf line 41 "Total income or (loss)".
+
+    Schedule 1 lines 3 and 5 must equal the Schedule C and Schedule E amounts; a typed value that
+    differs is refused. When `form1040_line8` is given it must equal Schedule 1 line 10.
+    """
+    for label, obj, key in (("Schedule C", schedule_c, "line31"), ("Schedule E", schedule_e, "line41")):
+        if not isinstance(obj, dict) or key not in obj:
+            raise WiringError(f"{label} {key} result is required.")
+    if not isinstance(schedule1_income, dict):
+        raise WiringError("Schedule 1 income lines are required.")
+    expected = {"3": money(schedule_c["line31"]), "5": money(schedule_e["line41"])}
+    for key, value in expected.items():
+        if key not in schedule1_income:
+            raise WiringError(f"Schedule 1 line {key} is required and must match its source.")
+        if money(schedule1_income[key]) != value:
+            raise WiringError(f"Schedule 1 line {key} differs from its source schedule.")
+    line10 = money(schedule1_income.get("line10", "0.00")) if "line10" in schedule1_income else None
+    # Line 10 = lines 1 through 7 and line 9 (the 8a-8z lines); lines 3 and 5 are checked above.
+    total = sum(expected.values())
+    for key in ("1", "2a", "4", "6", "7"):
+        total += money(schedule1_income.get(key, "0.00"))
+    total += sum((money(v) for k, v in schedule1_income.items() if k.startswith("8")), money("0.00"))
+    if form1040_line8 is not None and money(form1040_line8) != total:
+        raise WiringError("Form 1040 line 8 differs from Schedule 1 line 10.")
+    if line10 is not None and line10 != total:
+        raise WiringError("Schedule 1 line 10 does not reconcile.")
+    return {"schedule1_line3": amount(expected["3"]), "schedule1_line5": amount(expected["5"]),
+            "schedule1_line10": amount(total), "form1040_line8": amount(total)}
