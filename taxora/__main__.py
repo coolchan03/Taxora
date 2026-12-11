@@ -50,6 +50,8 @@ def main(argv=None):
         help="Calculate reviewed partner outside basis from linked K-1 allocations.")
     actions.add_argument("--loss-limitations", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 ordinary loss limitations.")
     actions.add_argument("--excess-business-loss", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 Form 461 after earlier loss limitations.")
+    actions.add_argument("--social-security", type=Path, metavar="INPUT_JSON", help="Calculate Form 1040 line 6b from Publication 915 Worksheet 1 (mode worksheet1 or mfs_lived_with).")
+    actions.add_argument("--form2441", type=Path, metavar="INPUT_JSON", help="Calculate reviewed Form 2441 Part II lines 3-11 (credit).")
     actions.add_argument("--individual-nol", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 individual Form 172 and NOL continuity.")
     actions.add_argument("--linked-k1", type=Path, metavar="REVIEWED_JSON", help="Recompute reviewed 2025 K-1 issuer sources for an individual return.")
     actions.add_argument("--linked-k1-basis", type=Path, metavar="REVIEWED_JSON", help="Reconcile reviewed K-1 issuer sources with recipient basis.")
@@ -138,6 +140,22 @@ def main(argv=None):
             if not args.review_digest:
                 raise ValueError("--review-digest is required for reviewed individual NOL.")
             print(json.dumps(calculate(_json_file(args.individual_nol), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.social_security is not None:
+            from .social_security_taxable import taxable_benefits, taxable_benefits_mfs_lived_with
+            data = dict(_json_file(args.social_security))
+            mode = data.pop("mode", "worksheet1")
+            if mode == "mfs_lived_with":
+                line6b = taxable_benefits_mfs_lived_with(**data)
+            elif mode == "worksheet1":
+                line6b = taxable_benefits(**data)
+            else:
+                raise ValueError("mode must be worksheet1 or mfs_lived_with.")
+            print(json.dumps({"form1040_line6b": line6b}, indent=2, allow_nan=False))
+            return 0
+        if args.form2441 is not None:
+            from .form2441 import credit
+            print(json.dumps(credit(**_json_file(args.form2441)), indent=2, allow_nan=False))
             return 0
         if args.excess_business_loss is not None:
             from .excess_business_loss import calculate
