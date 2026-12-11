@@ -49,11 +49,10 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     reit_cf = money(reit_ptp_carryforward)                       # line 29 (negative if loss)
 
     components = []
+    patrons = []
     for t in trades:
         if t.get("sstb"):
             raise Form8995AError("SSTB trades are not built on Form 8995-A here.")
-        if money(t.get("patron", "0.00")) != 0:
-            raise Form8995AError("Patron reduction (line 14) is not built.")
         qbi = money(t["qbi"])
         if qbi < 0:
             raise Form8995AError("Negative trade QBI (loss carryforward) is not built on this path.")
@@ -88,6 +87,10 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
             lines = {"2": line2, "3": line3, "4": line4, "5": line5, "6": line6, "7": line7,
                      "8": line8, "9": line9, "10": line10, "11": line11, "12": line12,
                      "13": line13, "15": line13}
+        patron = _patron_reduction(t, qbi, w2)                   # Schedule D line 6 -> line 14
+        lines["14"] = patron["line6"]
+        lines["15"] = max(ZERO, lines["13"] - patron["line6"])   # line 15 = line 13 minus line 14
+        patrons.append(patron)
         components.append(lines)
 
     line16 = sum((c["15"] for c in components), ZERO)            # line 16 total component
@@ -108,7 +111,41 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     f = lambda d: f"{d:.2f}"
     return {
         "components": [{k: f(v) for k, v in c.items()} for c in components],
+        "schedule_d": [{k: (f(v) if isinstance(v, Decimal) else v) for k, v in p.items()} for p in patrons],
         "lines": {"16": f(line16), "27": f(line27), "30": f(line30), "31": f(line31),
                   "32": f(line32), "33": f(ti), "35": f(line35), "36": f(line36),
                   "37": f(line37), "38": f(line38), "39": f(line39), "40": f(line40)},
     }
+
+
+def _patron_reduction(t, qbi, w2):
+    """Form 8995-A Schedule D (Rev. 12-2022), patron reduction for one trade.
+
+    Line 2: QBI allocable to qualified payments received from the cooperative (patron_qbi).
+    Line 3: 9% of line 2. Line 4: W-2 wages allocable to those payments (patron_w2).
+    Line 5: 50% of line 4. Line 6: smaller of line 3 or line 5; carried to Form 8995-A line 14.
+    Source: references/federal/irs/2025/f8995ad--2025.pdf (sha256 993afb44...).
+    Both inputs are required when the trade has any patron payments; none are inferred.
+    """
+    if "patron" in t and money(t["patron"]) != 0:
+        raise Form8995AError("Enter patron QBI and W-2 wages on Schedule D, not a patron reduction amount.")
+    if "patron_qbi" not in t:
+        p2 = ZERO
+        if "patron_w2" in t and money(t["patron_w2"]) != 0:
+            raise Form8995AError("Schedule D line 4 requires line 2 (patron QBI).")
+        return {"line2": "0.00", "line3": "0.00", "line4": "0.00", "line5": "0.00", "line6": ZERO}
+    p2 = money(t["patron_qbi"])
+    if p2 < 0:
+        raise Form8995AError("Schedule D line 2 cannot be negative.")
+    if p2 > qbi:
+        raise Form8995AError("Schedule D line 2 cannot exceed the trade's QBI.")
+    if "patron_w2" not in t:
+        raise Form8995AError("Schedule D line 4 (allocable W-2 wages) is required with patron QBI.")
+    p4 = money(t["patron_w2"])
+    if p4 < 0 or p4 > w2:
+        raise Form8995AError("Schedule D line 4 must be between zero and the trade's W-2 wages.")
+    p3 = _q(p2 * Decimal("0.09"))
+    p5 = _q(p4 * Decimal("0.50"))
+    p6 = min(p3, p5)
+    f = lambda d: f"{d:.2f}"
+    return {"line2": f(p2), "line3": f(p3), "line4": f(p4), "line5": f(p5), "line6": p6}
