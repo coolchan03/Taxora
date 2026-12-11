@@ -83,10 +83,46 @@ def m2_roll_forward(*, beginning, ordinary_income, other_additions, loss,
     l1 = _req(FORM_M2, "line 1 balance at beginning of year", beginning)
     l2 = _req(FORM_M2, "line 2 ordinary income", ordinary_income)
     l3 = _req(FORM_M2, "line 3 other additions", other_additions)
-    l4 = _req(FORM_M2, "line 4 loss", loss)
-    l5 = _req(FORM_M2, "line 5 other reductions", other_reductions)
-    l7 = _req(FORM_M2, "line 7 distributions", distributions)
+    l4 = _nonnegative_amount(FORM_M2, "line 4 loss", loss)
+    l5 = _nonnegative_amount(FORM_M2, "line 5 other reductions", other_reductions)
+    l7 = _nonnegative_amount(FORM_M2, "line 7 distributions", distributions)
     return (l1 + l2 + l3 - l4 - l5) - l7
+
+
+def _nonnegative_amount(form, label, value) -> Decimal:
+    amount = _req(form, label, value)
+    if amount < ZERO:
+        raise ValueError(f"{form} {label} must be entered as a nonnegative amount.")
+    return amount
+
+
+M2_COLUMNS = ("a", "b", "c", "d")
+M2_INPUT_LINES = ("1", "2", "3", "4", "5", "7")
+
+
+def m2_roll_forward_all_columns(columns: dict) -> dict:
+    """Compute Schedule M-2 lines 6 and 8 for all four printed 1120-S columns.
+
+    Lines 1, 2, and 3 are signed amounts. Losses (line 4), other reductions
+    (line 5), and distributions (line 7) are nonnegative magnitudes and are
+    subtracted. The caller supplies reviewed source workpapers for each column;
+    this function performs only the printed arithmetic.
+    """
+    if type(columns) is not dict or set(columns) != set(M2_COLUMNS):
+        raise ValueError("Schedule M-2 requires exactly columns a, b, c, and d.")
+    result = {}
+    for column in M2_COLUMNS:
+        values = columns[column]
+        if type(values) is not dict or set(values) != set(M2_INPUT_LINES):
+            raise ValueError(f"Schedule M-2 column ({column}) requires lines 1, 2, 3, 4, 5, and 7.")
+        line = {key: _req(FORM_M2, f"column ({column}) line {key}", values[key])
+                for key in ("1", "2", "3")}
+        for key in ("4", "5", "7"):
+            line[key] = _nonnegative_amount(FORM_M2, f"column ({column}) line {key}", values[key])
+        line["6"] = line["1"] + line["2"] + line["3"] - line["4"] - line["5"]
+        line["8"] = line["6"] - line["7"]
+        result[column] = line
+    return result
 
 
 def tie_schedule_l_1120s(assets: dict, liabilities: dict, equity: dict):

@@ -11,6 +11,7 @@ from taxora.form1120s_schedules import (
     m1_reconcile,
     m1_tie_to_k18,
     m2_roll_forward,
+    m2_roll_forward_all_columns,
     tie_schedule_l_1120s,
 )
 
@@ -75,6 +76,37 @@ class ScheduleM2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m2_roll_forward(beginning=None, ordinary_income="0.00", other_additions="0.00",
                             loss="0.00", other_reductions="0.00", distributions="0.00")
+
+    def test_negative_loss_reduction_or_distribution_magnitude_refused(self):
+        base = dict(beginning="100", ordinary_income="0", other_additions="0",
+                    loss="0", other_reductions="0", distributions="0")
+        for field in ("loss", "other_reductions", "distributions"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "nonnegative"):
+                m2_roll_forward(**dict(base, **{field: "-1"}))
+
+    def test_all_four_columns_calculate_lines6_and8_independently(self):
+        columns = {
+            "a": {"1": "0", "2": "10000", "3": "20000", "4": "0", "5": "36000", "7": "0"},
+            "b": {"1": "0", "2": "0", "3": "0", "4": "0", "5": "0", "7": "0"},
+            "c": {"1": "0", "2": "0", "3": "0", "4": "0", "5": "0", "7": "0"},
+            "d": {"1": "0", "2": "0", "3": "5000", "4": "0", "5": "0", "7": "5000"},
+        }
+        result = m2_roll_forward_all_columns(columns)
+        self.assertEqual(result["a"]["6"], Decimal("-6000.00"))
+        self.assertEqual(result["a"]["8"], Decimal("-6000.00"))
+        self.assertEqual(result["c"]["6"], Decimal("0.00"))
+        self.assertEqual(result["c"]["8"], Decimal("0.00"))
+        self.assertEqual(result["d"]["8"], Decimal("0.00"))
+
+    def test_all_column_inputs_are_complete_and_exact(self):
+        columns = {c: {k: "0.00" for k in ("1", "2", "3", "4", "5", "7")} for c in "abcd"}
+        for bad in (
+            {**columns, "e": columns["a"]},
+            {**columns, "a": {"1": "0"}},
+            {**columns, "d": {**columns["d"], "7": "0.001"}},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                m2_roll_forward_all_columns(bad)
 
 
 class ScheduleL1120STests(unittest.TestCase):
