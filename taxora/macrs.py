@@ -8,15 +8,17 @@ Scope (deliberately limited):
 - No Section 179, bonus depreciation, ADS, listed-property limits,
   mid-month convention, or dispositions/recapture. Those belong in other modules.
 
-Rates are percentages from IRS Publication 946, Tables A-1 to A-5, stored as
-exact decimal strings. All rows were read from the official IRS Publication 946
-PDF (https://www.irs.gov/pub/irs-pdf/p946.pdf, printed pages 71-72) and every
+Rates are percentages from 2025 IRS Publication 946, Tables A-1 to A-5, stored
+as exact decimal strings. All rows were read from the official IRS PDF in the
+canonical reference library, SHA-256
+07fadfb2a6ee34767d77b9a2d3a28413c4afa2d0bd2f0488fd6a4b1b9b5904c4. Every
 class sums to exactly 100 percent. tests/test_macrs.py pins the published values.
 
 Amounts are Decimal, rounded half-up to whole cents; the final recovery year
 absorbs rounding so cumulative depreciation equals basis exactly.
 """
 from decimal import Decimal, ROUND_HALF_UP
+from taxora.source_registry import require_verified
 
 VERSION = "2025.US.4562.macrs-gds.2"
 SOURCE = "IRS Publication 946, Tables A-1 to A-5 (General Depreciation System)"
@@ -97,6 +99,7 @@ for _quarter, _table in _MID_QUARTER_PCT.items():
 
 def rates(recovery_years, convention="half_year"):
     """Table rates as exact Decimal fractions for a recovery period and convention."""
+    require_verified("p946", 2025)
     if convention not in _RATES:
         raise MacrsError("Unsupported MACRS convention.")
     if type(recovery_years) is not int or recovery_years not in _RATES[convention]:

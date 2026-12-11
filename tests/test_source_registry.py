@@ -1,6 +1,8 @@
 import dataclasses
+import hashlib
 import os
 import unittest
+from pathlib import Path
 
 from taxora import source_registry as sr
 from taxora.source_registry import (
@@ -9,6 +11,7 @@ from taxora.source_registry import (
 )
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IRS_REFERENCE_ROOT = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025")
 
 
 class SourceRegistryTests(unittest.TestCase):
@@ -101,11 +104,15 @@ class SourceRegistryTests(unittest.TestCase):
             ("f4835", 2025): "8ecc6172e79daf0224b596a4a3f7cc03f481203a71a764544ecd178a939b7b5c",
             ("f1040sf", 2025): "c6f7f19e1a4f5729515b2ac4604a06e0c2215043fdf94ad0f914f76396d7ec09",
             ("i1040sf", 2025): "857bfefc9895a944b2f0094f229a59ab49e8a7395b9fad18ce85387a2e65ece2",
+            ("p946", 2025): "07fadfb2a6ee34767d77b9a2d3a28413c4afa2d0bd2f0488fd6a4b1b9b5904c4",
             ("i1040sd", 2025): "650643a686378b7573e4f4476ee4e7c9f9bab1384314dca32dc336f7b2276002",
         }
         for key, sha in expected.items():
             with self.subTest(key=key):
                 self.assertEqual(get_source(*key).sha256, sha)
+        p946 = IRS_REFERENCE_ROOT / "p946--2025.pdf"
+        self.assertTrue(p946.is_file(), f"Required cited source missing: {p946}")
+        self.assertEqual(hashlib.sha256(p946.read_bytes()).hexdigest(), expected[("p946", 2025)])
 
     def test_source_is_immutable(self):
         s = get_source("f4797", 2025)

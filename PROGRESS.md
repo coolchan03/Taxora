@@ -548,3 +548,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Registered and pinned official 2025 Schedule F (Form 1040), SHA-256 `c6f7f19e1a4f5729515b2ac4604a06e0c2215043fdf94ad0f914f76396d7ec09`, and instructions, SHA-256 `857bfefc9895a944b2f0094f229a59ab49e8a7395b9fad18ce85387a2e65ece2`, in the source registry. Source-pin tests hash the PDFs in the canonical external federal reference library.
 - Verification: `python -m pytest tests/test_schedule_f.py tests/test_form1065_chain.py tests/test_source_registry.py -q` — 50 passed, 102 subtests. Hand calculations cover cash income/expenses and accrual inventory income/expense totals.
 - Full-suite verification after Schedule F integration: `python -m pytest -q` — 2,422 passed, 1,582 subtests, 1 environment failure. The return-evidence test enforces P: while this checkout is on D:. No Schedule F, Form 1065, or source-registry tests failed.
+# 2026-12-11 - Pin IRS Publication 946 for Form 4562 MACRS
+
+- Added the official IRS Publication 946 (2025) PDF to the canonical reference library at `D:\AI Projects\Taxora\references\federal\irs\2025\p946--2025.pdf`, SHA-256 `07fadfb2a6ee34767d77b9a2d3a28413c4afa2d0bd2f0488fd6a4b1b9b5904c4`. Confirmed the document is for preparing 2025 returns and extracted Table A-1 (PDF page 71).
+- Registered the publication as a verified 2025 source. MACRS rate lookup now requires the pinned entry. Tests assert the published table values and exact source-file hash; 2025 Form 4562 Part III workpaper uses the verified GDS half-year tables.
+- Corrected the stale source-status note in `taxora/form4562_depreciation.py`; checklist 9.2 now states the validated supported scope and explicit exclusions.
+- Verification: `python -m pytest tests/test_macrs.py tests/test_form4562_depreciation.py tests/test_source_registry.py -q` — 39 passed, 190 subtests.
+- Full-suite verification after source enforcement: `python -m pytest -q` — 2,421 passed, 1 skipped, 1,586 subtests, 1 environment failure. The return-evidence test still requires P: while running from D:; no depreciation or source-registry tests failed.

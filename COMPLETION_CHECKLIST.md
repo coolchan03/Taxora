@@ -69,7 +69,7 @@ Updated by the loop after each verified change.
 
 ## 9. Depreciation and basis
 - 9.1 DONE  MACRS half-year and mid-quarter tables (verified against Pub 946)
-- 9.2 DONE  Form 4562 Part III workpaper
+- 9.2 DONE  Form 4562 Part III reviewed-asset MACRS GDS half-year workpaper (`taxora/form4562_depreciation.py`); 3/5/7/10/15/20-year Tables A-1 and mid-quarter Tables A-2-A-5 are verified in `taxora/macrs.py` and tests. 2025 Publication 946 is pinned and hash-tested from `references/federal/irs/2025/p946--2025.pdf` (SHA-256 `07fadfb2a6ee34767d77b9a2d3a28413c4afa2d0bd2f0488fd6a4b1b9b5904c4`). Workpaper explicitly refuses Section 179, bonus, ADS, listed property, mid-quarter and dispositions.
 - 9.3 DONE  Section 179 2025: $2,500,000 maximum, $4,000,000 phase-out threshold, $31,300 SUV cap (taxora/section179.py, 11 tests; source: 2025 Form 4562 instructions, What's New). Other years refused.
 - 9.4 PARTIAL  Bonus depreciation by year: 2025 rates (100% after Jan 19 2025; 40%/60% transitional and pre-Jan 20 2025) in taxora/bonus_depreciation.py, 14 tests. Election-out statement text now from i4562--2025.pdf (sha256 5c1c95b7...), election_out_statement. TODO: acquisition-date edge cases; other years
 - 9.5 PARTIAL  Form 4797 Parts I and II (taxora/form4797.py, 9 tests; f4797--2025.pdf sha256 e8ab787f...; line 9 to Schedule D, line 18b split). Not built: Part III lines 19-32 (sections 1245/1250 etc.), Part IV recapture lines 33-35, line 6 and 13 sourcing

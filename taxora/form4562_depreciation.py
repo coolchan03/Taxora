@@ -4,8 +4,9 @@ Scope: reviewed asset inventory, one GDS half-year recovery class per asset,
 business-use percentage applied to basis before depreciation. No Section 179,
 bonus, ADS, listed-property limits, mid-quarter convention, or dispositions.
 Amounts are exact cents from macrs.schedule (Decimal, half-up per year).
-Source: IRS Form 4562 and Publication 946, Table A-1 (values pending verification,
-see macrs.py and CLAUDE_PROGRESS.md).
+Sources: IRS Form 4562 (2025) and Publication 946 (2025), Table A-1, Tables A-2
+to A-5; Publication 946 SHA-256
+07fadfb2a6ee34767d77b9a2d3a28413c4afa2d0bd2f0488fd6a4b1b9b5904c4.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
