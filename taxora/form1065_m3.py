@@ -88,3 +88,28 @@ def tie_part1_line11_to_return(line11, analysis_line1):
         f"Schedule M-3 Part I line 11 {first} does not equal Part II line 26 column (a) {second}.",
         "Reconcile the financial statement entity scope and correct Part I or Part II so the amounts agree.",
     )]
+
+
+def part1_line12_entity_totals(*, included_line4, removed_line5, removed_line6,
+                               included_line7):
+    """Validate Schedule M-3 Part I line 12 total assets/liabilities by entity group.
+
+    Each group must provide the full consolidated totals (not the partnership's share).
+    The form and instructions require positive values; zero is valid where applicable.
+    """
+    require_verified("f1065sm3", 2025)
+    require_verified("i1065sm3", 2025)
+    groups = {
+        "12a": ("included on Part I line 4", included_line4),
+        "12b": ("removed on Part I line 5", removed_line5),
+        "12c": ("removed on Part I line 6", removed_line6),
+        "12d": ("included on Part I line 7", included_line7),
+    }
+    result = {}
+    for line, (label, group) in groups.items():
+        if not isinstance(group, dict) or set(group) != {"assets", "liabilities"}:
+            raise ValueError(f"Schedule M-3 {line} must provide exactly total assets and total liabilities for entities {label}.")
+        assets = _amount(f"{line} total assets", group["assets"], nonnegative=True)
+        liabilities = _amount(f"{line} total liabilities", group["liabilities"], nonnegative=True)
+        result[line] = {"assets": assets, "liabilities": liabilities}
+    return {"lines": result, "source_form": "Schedule M-3 (Form 1065)", "tax_year": 2025}

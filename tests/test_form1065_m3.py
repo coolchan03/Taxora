@@ -1,7 +1,8 @@
 import unittest
 from decimal import Decimal
 
-from taxora.form1065_m3 import part1_income_reconciliation, tie_part1_line11_to_return
+from taxora.form1065_m3 import (part1_income_reconciliation, part1_line12_entity_totals,
+                                tie_part1_line11_to_return)
 
 
 BASE = {
@@ -55,6 +56,29 @@ class Form1065M3PartITests(unittest.TestCase):
         del values["line9_period_adjustment"]
         with self.assertRaisesRegex(TypeError, "line9_period_adjustment"):
             part1_income_reconciliation(**values)
+
+    def test_line12_totals_require_full_entity_totals_and_positive_amounts(self):
+        totals = part1_line12_entity_totals(
+            included_line4={"assets": "2000000", "liabilities": "900000"},
+            removed_line5={"assets": "300000", "liabilities": "120000"},
+            removed_line6={"assets": "0", "liabilities": "0"},
+            included_line7={"assets": "40000", "liabilities": "10000"})
+        self.assertEqual(totals["lines"]["12a"]["assets"], Decimal("2000000.00"))
+        self.assertEqual(totals["lines"]["12d"]["liabilities"], Decimal("10000.00"))
+        with self.assertRaisesRegex(ValueError, "positive amount"):
+            part1_line12_entity_totals(
+                included_line4={"assets": "-1", "liabilities": "0"},
+                removed_line5={"assets": "0", "liabilities": "0"},
+                removed_line6={"assets": "0", "liabilities": "0"},
+                included_line7={"assets": "0", "liabilities": "0"})
+
+    def test_line12_requires_each_of_the_four_groups(self):
+        with self.assertRaisesRegex(ValueError, "12c"):
+            part1_line12_entity_totals(
+                included_line4={"assets": "0", "liabilities": "0"},
+                removed_line5={"assets": "0", "liabilities": "0"},
+                removed_line6={"assets": "0"},
+                included_line7={"assets": "0", "liabilities": "0"})
 
 
 if __name__ == "__main__":
