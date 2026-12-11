@@ -18,15 +18,25 @@ from taxora.form1120s_schedules import (
 
 class ScheduleKLine18Tests(unittest.TestCase):
     def test_line18_is_lines_1_to_10_less_11_to_12e_and_16f(self):
-        items = {k: "0.00" for k in ("1", "2", "3c", "4", "5a", "6", "7", "8a", "9", "10",
+        items = {k: "0.00" for k in ("1", "2", "3a", "3b", "3c", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10",
                                      "11", "12a", "12b", "12c", "12d", "12e", "16f")}
-        items.update({"1": "100000.00", "4": "500.00", "5a": "200.00", "8a": "1000.00",
+        items.update({"1": "100000.00", "3a": "100.00", "3b": "50.00", "4": "500.00", "5a": "200.00", "5b": "75.00",
+                      "8a": "1000.00", "8b": "25.00", "8c": "10.00",
                       "11": "3000.00", "12a": "700.00", "16f": "50.00"})
-        self.assertEqual(k_line18(items), Decimal("97950.00"))
+        self.assertEqual(k_line18(items), Decimal("98210.00"))
 
     def test_missing_printed_line_is_refused_not_zeroed(self):
         with self.assertRaises(ValueError):
             k_line18({"1": "10.00"})
+
+    def test_each_multiline_income_subline_is_required(self):
+        items = {k: "0.00" for k in ("1", "2", "3a", "3b", "3c", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10",
+                                     "11", "12a", "12b", "12c", "12d", "12e", "16f")}
+        for line in ("3a", "3b", "5b", "8b", "8c"):
+            incomplete = dict(items)
+            del incomplete[line]
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, f"line {line}"):
+                k_line18(incomplete)
 
     def test_invalid_amount_is_refused(self):
         with self.assertRaises(ValueError):

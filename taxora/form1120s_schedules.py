@@ -21,7 +21,10 @@ FORM_M1 = "Schedule M-1 (Form 1120-S)"
 FORM_M2 = "Schedule M-2 (Form 1120-S)"
 FORM_L = "Schedule L (Form 1120-S)"
 
-K_ADD_LINES = ("1", "2", "3c", "4", "5a", "6", "7", "8a", "9", "10")
+# Schedule K line 18 combines all printed income lines 1-10 and subtracts
+# deductible lines 11-12e and foreign taxes 16f. Multi-part lines are explicit
+# so callers cannot accidentally omit a printed subline.
+K_ADD_LINES = ("1", "2", "3a", "3b", "3c", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10")
 K_SUBTRACT_LINES = ("11", "12a", "12b", "12c", "12d", "12e", "16f")
 K_ALL_LINES = K_ADD_LINES + K_SUBTRACT_LINES
 
