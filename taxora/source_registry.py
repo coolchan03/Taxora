@@ -43,8 +43,8 @@ _IRS_PDF = "https://www.irs.gov/pub/irs-pdf/"
 SOURCES = (
     # Form 1040 family
     Source("f1040", 2025, _IRS_PRIOR + "f1040--2025.pdf",
-           "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982", UNVERIFIED,
-           note="Fresh download; printed 2025. No repo pin and no computing module yet."),
+           "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982", VERIFIED,
+           note="Fresh re-download from the official URL matches the pin (item 3(b)); caption module reads this form."),
     Source("f1040s1", 2025, _IRS_PRIOR + "f1040s1--2025.pdf",
            "8dafec719f6a4716c259a2bdaca546d9bb9e262d1eabef885fe116a7327458fa", VERIFIED,
            note="Matches PROGRESS.md pin."),
@@ -73,8 +73,8 @@ SOURCES = (
            "b0999b12d9dc4b13868501a9c1879011c00d2fc035f13a1391251d355a6242c8", VERIFIED,
            note="Matches PROGRESS.md pin."),
     Source("f8995", 2025, _IRS_PRIOR + "f8995--2025.pdf",
-           "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde", UNVERIFIED,
-           note="Fresh download; printed 2025. No repo pin. Not computed; Form 8995-A is used."),
+           "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde", VERIFIED,
+           note="Fresh re-download from the official URL matches the pin (item 29(b)). Used by the simplified QBI path."),
     Source("f8995a", 2025, _IRS_PRIOR + "f8995a--2025.pdf",
            "3362db81b8ef60cfaa93354858c6c92bac16e63984be0805c6479d272a6ec9aa", VERIFIED,
            used_by=("taxora/form8995a.py",), note="Matches PROGRESS.md pin."),

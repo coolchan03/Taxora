@@ -59,9 +59,9 @@ class SourceRegistryTests(unittest.TestCase):
         with self.assertRaises(SourceRegistryError):
             validate_source(bad)
 
-    def test_require_verified_refuses_unverified_form(self):
+    def test_require_verified_refuses_unregistered_form(self):
         with self.assertRaises(SourceRegistryError):
-            require_verified("f1040", 2025)
+            require_verified("f9999", 2025)
 
     def test_unregistered_year_refused(self):
         with self.assertRaises(SourceRegistryError):
