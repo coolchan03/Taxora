@@ -20,6 +20,24 @@ class Schedule8990Tests(unittest.TestCase):
         self.assertEqual(out["line44"]["c"], Decimal("130.00"))
         self.assertEqual(out["line44"]["i"], Decimal("30.00") + Decimal("30.00"))
 
+    def test_schedule_a_carryforward_is_computed_per_partnership(self):
+        rows = [
+            {"name": "Alpha LP", "ein": "11-1111111", "c": "100", "d": "0", "f": "0", "g": "0", "h": "150"},
+            {"name": "Beta LP", "ein": "22-2222222", "c": "100", "d": "0", "f": "0", "g": "0", "h": "0"},
+        ]
+        out = schedule_a(rows)
+        self.assertEqual(out["rows"][0]["i"], Decimal("0.00"))
+        self.assertEqual(out["rows"][1]["i"], Decimal("100.00"))
+        self.assertEqual(out["line44"]["i"], Decimal("100.00"))
+        self.assertEqual(out["rows"][0]["name"], "Alpha LP")
+
+    def test_schedule_a_identity_fields_must_be_complete_and_unique(self):
+        row = {"name": "Alpha LP", "ein": "11-1111111", "c": "1", "d": "0", "f": "0", "g": "0", "h": "0"}
+        with self.assertRaises(ValueError):
+            schedule_a([dict(row, ein="")])
+        with self.assertRaises(ValueError):
+            schedule_a([row, dict(row)])
+
     def test_schedule_b_line46_totals(self):
         out = schedule_b([{"c": "10", "d": "5"}, {"c": "2", "d": "1"}])
         self.assertEqual(out["line46"], {"c": Decimal("12.00"), "d": Decimal("6.00")})

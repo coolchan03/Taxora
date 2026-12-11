@@ -342,3 +342,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## Batch: Corporate NOL roll-forward (7.1 partial)
 - Source: i1120--2025.pdf sha256 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358 (line 29a 80% text).
 - taxora/corporate_nol_roll.py, 5 tests pass. Carryover period not in pinned text; expiry not modeled.
+
+## 2026-12-11 - Form 8990 Schedule A partnership row integrity (partial)
+
+- Source: `references/federal/irs/2025/f8990--2025.pdf`, Schedule A columns (c)-(i), Rev. 12-2025; pinned SHA-256 `60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5`.
+- `taxora/business_interest_8990_schedules.py`: preserve optional partnership name/EIN on each Schedule A row, require both when either is supplied, reject duplicate identities, and compute remaining excess interest per partnership before column (i) aggregation.
+- Tests cover per-partnership isolation, identity validation, and duplicate rows. Schedule A/B and Form 8990 remain partial; no checklist gate is marked complete.

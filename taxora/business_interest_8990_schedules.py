@@ -5,8 +5,9 @@ Sources (read-only, references/federal/irs/2025/f8990--2025.pdf, Rev. 12-2025 te
   Schedule A columns: (c) current-year excess business interest expense; (d) prior-year carryforward;
     (e) = (c) + (d); (f) current-year excess taxable income; (g) current-year excess business interest income;
     (h) excess business interest expense treated as paid or accrued (Section I line 3); (i) carryforward.
-    Line 44 = total of each column. (i) = (e) - (h) is the form's carryforward column; a negative result is
-    set to zero here (the printed text does not state the floor; flagged for review).
+    Line 44 = total of each column. Column (i) is computed separately for each partnership as
+    max(0, (e) - (h)); excess treated as paid for one partnership cannot reduce another partnership's
+    carryforward. When identity fields are provided, names and EINs must be present and unique.
   Schedule B columns: (c) current-year excess taxable income; (d) current-year excess business interest income.
     Line 46 = total of each column.
   Part III lines 38-42: 38 = max(0, line 5 - (line 4 + line 25)); 39 = max(0, line 26 - line 38);
@@ -23,6 +24,7 @@ ZERO = Decimal("0.00")
 def schedule_a(rows) -> dict:
     out_rows = []
     totals = {k: ZERO for k in ("c", "d", "e", "f", "g", "h", "i")}
+    seen = set()
     for r in rows:
         c = money(str(r["c"]))
         d = money(str(r["d"]))
@@ -31,9 +33,18 @@ def schedule_a(rows) -> dict:
         h = money(str(r["h"]))
         if min(c, d, f, g, h) < ZERO:
             raise ValueError("Schedule A amounts cannot be negative.")
+        identity_fields = ("name", "ein")
+        if any(k in r for k in identity_fields):
+            if any(not isinstance(r.get(k), str) or not r[k].strip() for k in identity_fields):
+                raise ValueError("Schedule A partnership name and EIN must both be provided when identifying a row.")
+            identity = (r["name"].strip().casefold(), r["ein"].strip())
+            if identity in seen:
+                raise ValueError("Schedule A partnership rows must have unique name and EIN pairs.")
+            seen.add(identity)
         e = c + d
         i = max(e - h, ZERO)
-        row = {"c": c, "d": d, "e": e, "f": f, "g": g, "h": h, "i": i}
+        row = {k: r[k] for k in identity_fields if k in r}
+        row.update({"c": c, "d": d, "e": e, "f": f, "g": g, "h": h, "i": i})
         out_rows.append(row)
         for k in totals:
             totals[k] += row[k]
