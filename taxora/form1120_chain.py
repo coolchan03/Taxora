@@ -59,7 +59,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l36 = max(paid - l31, Decimal("0.00"))
     return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,
             "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36,
-            "schedule_j": j}
+            "schedule_j": j, "payments": paid}
 
 
 CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)

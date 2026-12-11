@@ -160,6 +160,26 @@ class RenderTests(unittest.TestCase):
                                attachments=[("Form 8990", "K24")], tax_year=2025)
         self.assertIn("Form 8990", p.render_text(doc))
 
+    def test_calculated_result_prints_schedule_j_line12_and_form1120_line31(self):
+        from taxora.form1120_chain import compute
+        from tests.test_form1120_chain import BASE as INPUTS
+        result = compute(**{**INPUTS, "payments": "80000.00",
+                           "schedule_j_inputs": {"credit_lines": {"5a": "1000.00"}}})
+        doc = p.build_calculated_form1120(result, schedule_l={}, m1={}, m2={}, attachments=[])
+        page1 = next(s for s in doc["sections"] if s["title"] == "Page 1")
+        schedule_j = next(s for s in doc["sections"] if s["title"] == "Schedule J")
+        self.assertEqual(next(line for line in page1["lines"] if line["key"] == "31")["value"],
+                         "82580.00")
+        self.assertEqual(next(line for line in schedule_j["lines"] if line["key"] == "12")["value"],
+                         "82580.00")
+        self.assertFalse(doc["complete"])
+        self.assertTrue(doc["draft"])
+
+    def test_calculated_result_rejects_schedule_j_reconciliation_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "does not reconcile"):
+            p.build_calculated_form1120({"31": "10.00", "schedule_j": {"12": "11.00"}},
+                                        schedule_l={}, m1={}, m2={}, attachments=[])
+
 
 if __name__ == "__main__":
     unittest.main()
