@@ -192,18 +192,29 @@ def _checkbox_block(checkboxes):
 
 
 def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, attachments=None,
-              checkboxes=None):
-    """Return printable text for one Schedule K-1 (Form 1120-S). Refused until a verified caption table exists."""
+              checkboxes=None, box13_credits=None):
+    """Return printable text for one Schedule K-1 (Form 1120-S), including optional box 13 details."""
     caps = dict(K1_LINES) if captions is None else captions
     if not caps:
         raise PrintError("Schedule K-1 captions are not verified; K-1 values cannot be printed.")
     _check_keys(lines, caps, "Schedule K-1")
+    if box13_credits is not None and "13" not in lines:
+        raise PrintError("Schedule K-1 box 13 credit details require the printed box 13 amount row.")
     out = [f"Schedule K-1 (Form 1120-S) - tax year {tax_year}",
            f"Corporation: {entity_name}    EIN: {ein}",
            f"Shareholder: {shareholder}",
            "-" * 78]
     for key in caps:
         out.append(f"{key:>4}  {caps[key]:<70} {_value(lines, key):>12}")
+    if box13_credits is not None:
+        from taxora.form1120s_box13_codes import box13_rows
+        try:
+            rows = box13_rows(box13_credits)
+        except ValueError as exc:
+            raise PrintError(str(exc)) from None
+        out.append("Box 13 credit detail (attached statement)")
+        for code, caption, amount in rows:
+            out.append(f"13{code:>2}  {caption:<70} {str(amount):>12}")
     out.extend(_checkbox_block(checkboxes))
     out.append("-" * 78)
     out.extend(_attachments_block(attachments))

@@ -362,3 +362,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Hand trace: line 34/39 = $1; line 26 = $3; line 22 = $10,000. The ratio 1/3 times $10,000 rounds to $3,333.33; rounding the ratio to four places first would incorrectly yield $3,333.00.
 - Focused suite: 49 tests passed. (Part II, Part III and reviewed multi-year Form 8990 tests.)
 - Checklist 10.4 stays PARTIAL: entity/source integration, historical carryforward limitations, exceptional Schedule A cases, CFC/K-1 integration, and print/export remain open.
+
+## Batch: Form 1120-S Schedule K-1 box 13 details
+- Added optional box 13 credit detail rows to the Schedule K-1 draft renderer. The printed box 13 total is required when detail is supplied; details appear as a separate attached statement so amounts are not added twice to the printed total. Reserved and unknown codes and blank values are refused.
+- Source: `references/federal/irs/2025/i1120ssk--2025.pdf`, SHA-256 `fb6194da1d1f9e898385f4a5b3df1355f04c478f9422d969b182d4dc04f2a355`; code captions and reserved ranges checked against the Box 13 List of Codes.
+- Hand case: box 13 total $120.00; details C=$100, H=$20 appear in printed order; ZZ=$5 separate synthetic case. No aggregation or double counting performed by renderer.
+- Focused verification: `python -m pytest tests/test_form1120s_box13_codes.py tests/test_form1120s_print.py -q`: 34 passed, 3 subtests passed.
+- Checklist 6.4 remains PARTIAL for other K-1 boxes/statements, full K-1 packet, and schedule printing.
