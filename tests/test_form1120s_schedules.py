@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from taxora.form1120s_schedules import (
     k_income_deduction_subtotal,
+    k_income_loss_reconciliation,
     tie_k1_ordinary_to_line22,
     m1_reconcile,
     m1_tie_to_k18,
@@ -16,13 +17,17 @@ from taxora.form1120s_schedules import (
 )
 
 
-class ScheduleKSubtotalTests(unittest.TestCase):
-    def test_income_and_deduction_subtotal_is_not_mislabeled_as_line18(self):
+class ScheduleKLine18Tests(unittest.TestCase):
+    def test_form_line18_formula_excludes_credits_and_other_separately_reported_items(self):
         items = {k: "0.00" for k in ("1", "2", "3a", "3b", "3c", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10",
                                      "11", "12a", "12b", "12c", "12d", "12e", "16f")}
         items.update({"1": "100000.00", "3a": "100.00", "3b": "50.00", "4": "500.00", "5a": "200.00", "5b": "75.00",
                       "8a": "1000.00", "8b": "25.00", "8c": "10.00",
                       "11": "3000.00", "12a": "700.00", "16f": "50.00"})
+        # IRS 2025 Form 1120-S states line 18 combines lines 1-10 and
+        # subtracts lines 11-12e and 16f. The printed credits and lines 16a/c
+        # are not added to this line.
+        self.assertEqual(k_income_loss_reconciliation(items), Decimal("98210.00"))
         self.assertEqual(k_income_deduction_subtotal(items), Decimal("98210.00"))
 
     def test_missing_printed_line_is_refused_not_zeroed(self):
