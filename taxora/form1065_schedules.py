@@ -25,6 +25,7 @@ from decimal import Decimal
 from taxora.balance_check import check_balance_sheet
 from taxora.diagnostics import make
 from taxora.money import money
+from taxora.source_registry import require_verified
 
 SCHEDULE_L = "Schedule L"
 SCHEDULE_M1 = "Schedule M-1"
@@ -34,6 +35,9 @@ ZERO = Decimal("0.00")
 
 L_TOTAL_ASSETS_LINE = "14"
 L_TOTAL_LIAB_CAPITAL_LINE = "22"
+SCHEDULE_L_ASSET_LINES = ("1", "2a", "2b", "3", "4", "5", "6", "7a", "7b",
+                          "8", "9a", "9b", "10a", "10b", "11", "12a", "12b", "13")
+SCHEDULE_L_LIABILITY_LINES = ("15", "16", "17", "18", "19a", "19b", "20", "21")
 
 
 def _req(form_name, value) -> Decimal:
@@ -64,6 +68,36 @@ def tie_schedule_l_1065(assets: dict, liabilities: dict, capital: dict):
         "so that Schedule L line 14 equals line 22.",
     )
     return False, [diag]
+
+
+def schedule_l_1065(*, assets: dict, liabilities_capital: dict) -> dict:
+    """Compute printed 2025 Schedule L lines 1-22 and return the balance tie."""
+    require_verified("f1065", 2025)
+    if type(assets) is not dict or set(assets) != set(SCHEDULE_L_ASSET_LINES):
+        raise ValueError("Schedule L assets require every printed input line 1-13, including contra lines.")
+    if type(liabilities_capital) is not dict or set(liabilities_capital) != set(SCHEDULE_L_LIABILITY_LINES):
+        raise ValueError("Schedule L liabilities and capital require every printed input line 15-21.")
+    a = {line: _non_negative(f"Schedule L line {line}", assets[line])
+         for line in SCHEDULE_L_ASSET_LINES}
+    lc = {line: _non_negative(f"Schedule L line {line}", liabilities_capital[line])
+          for line in SCHEDULE_L_LIABILITY_LINES}
+    for gross, contra in (("2a", "2b"), ("9a", "9b"), ("10a", "10b"), ("12a", "12b")):
+        if a[contra] > a[gross]:
+            raise ValueError(f"Schedule L contra-asset line {contra} cannot exceed line {gross}.")
+    lines = dict(a)
+    lines["2"] = a["2a"] - a["2b"]
+    lines["9"] = a["9a"] - a["9b"]
+    lines["10"] = a["10a"] - a["10b"]
+    lines["12"] = a["12a"] - a["12b"]
+    lines["14"] = sum((lines[k] for k in ("1", "2", "3", "4", "5", "6", "7a", "7b", "8", "9", "10", "11", "12", "13")), ZERO)
+    lines.update(lc)
+    lines["22"] = sum((lc[k] for k in SCHEDULE_L_LIABILITY_LINES), ZERO)
+    balanced, diagnostics = tie_schedule_l_1065(
+        {"total_assets": str(lines["14"])},
+        {"liabilities": str(sum((lc[k] for k in SCHEDULE_L_LIABILITY_LINES[:-1]), ZERO))},
+        {"capital": str(lines["21"])},
+    )
+    return {"lines": lines, "balanced": balanced, "diagnostics": diagnostics}
 
 
 # ---------- Schedule M-1 ----------

@@ -22,10 +22,47 @@ from taxora.form1065_schedules import (
     tie_m1_to_analysis,
     tie_m2_line3_to_m1,
     tie_schedule_l_1065,
+    schedule_l_1065,
 )
 
 
 class ScheduleL1065Tests(unittest.TestCase):
+    def test_printed_line_totals_and_balance_are_computed(self):
+        assets = {line: "0" for line in ("1", "2a", "2b", "3", "4", "5", "6", "7a", "7b",
+                                           "8", "9a", "9b", "10a", "10b", "11", "12a", "12b", "13")}
+        assets.update({"1": "1000", "2a": "500", "2b": "50", "3": "200",
+                       "9a": "1000", "9b": "200", "11": "100"})
+        liabilities = {line: "0" for line in ("15", "16", "17", "18", "19a", "19b", "20", "21")}
+        liabilities.update({"15": "400", "21": "2150"})
+        result = schedule_l_1065(assets=assets, liabilities_capital=liabilities)
+        self.assertEqual(result["lines"]["2"], Decimal("450.00"))
+        self.assertEqual(result["lines"]["9"], Decimal("800.00"))
+        self.assertEqual(result["lines"]["14"], Decimal("2550.00"))
+        self.assertEqual(result["lines"]["22"], Decimal("2550.00"))
+        self.assertTrue(result["balanced"])
+        self.assertEqual(result["diagnostics"], [])
+
+    def test_schedule_l_rejects_missing_and_excess_contra_amounts(self):
+        assets = {line: "0" for line in ("1", "2a", "2b", "3", "4", "5", "6", "7a", "7b",
+                                           "8", "9a", "9b", "10a", "10b", "11", "12a", "12b", "13")}
+        liabilities = {line: "0" for line in ("15", "16", "17", "18", "19a", "19b", "20", "21")}
+        with self.assertRaisesRegex(ValueError, "require every printed"):
+            schedule_l_1065(assets={"1": "0"}, liabilities_capital=liabilities)
+        assets.update({"2a": "1", "2b": "2"})
+        with self.assertRaisesRegex(ValueError, "contra-asset"):
+            schedule_l_1065(assets=assets, liabilities_capital=liabilities)
+
+    def test_schedule_l_reports_line14_to_line22_difference(self):
+        assets = {line: "0" for line in ("1", "2a", "2b", "3", "4", "5", "6", "7a", "7b",
+                                           "8", "9a", "9b", "10a", "10b", "11", "12a", "12b", "13")}
+        liabilities = {line: "0" for line in ("15", "16", "17", "18", "19a", "19b", "20", "21")}
+        assets["1"] = "1000"
+        liabilities["21"] = "900"
+        result = schedule_l_1065(assets=assets, liabilities_capital=liabilities)
+        self.assertFalse(result["balanced"])
+        self.assertEqual(result["diagnostics"][0].line, "14 / 22")
+        self.assertIn("difference 100.00", result["diagnostics"][0].message)
+
     def test_balanced_schedule_has_no_diagnostics(self):
         ok, diags = tie_schedule_l_1065({"cash": "1000.00"}, {"ap": "400.00"}, {"capital": "600.00"})
         self.assertTrue(ok)

@@ -17,6 +17,13 @@
 - Verification: `python -m pytest tests/test_state_tx_franchise.py -q` — 42 passed, 2 subtests passed. Checklist 11.1 remains PARTIAL.
 - Full suite after this change: `python -m pytest -q` — 2,347 passed, 3 skipped, 1 failed, 1,547 subtests passed. The only failure is the existing Windows P: drive restriction in `test_return_evidence`; the authorized checkout and synthetic temp DB are on D:. No Texas tests failed.
 
+### Form 1065 Schedule L continuation
+
+- Expanded `schedule_l_1065` to compute printed 2025 asset lines 1-14, contra-asset net rows 2/9/10/12, and liabilities/capital lines 15-22 from explicit line inputs, refusing missing/extra rows, negative amounts, and contra-assets greater than the associated asset. The output includes the existing line 14/22 balance diagnostic.
+- Source: pinned 2025 printed Form 1065 Schedule L (PDF SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`). Checklist 5.3 remains PARTIAL; this adds numeric Schedule L computations, not printed Schedule L output.
+- Verification: `python -m pytest tests/test_form1065_schedules.py tests/test_source_registry.py -q` — 49 passed, 74 subtests passed.
+- Full suite after Schedule L changes: `python -m pytest -q` — 2,352 passed, 1,548 subtests passed, 2 failed. The failures are environment-level Tk startup (missing Tcl `init.tcl`) and the existing P: drive return-database restriction while running from the authorized D: checkout; no Schedule L test failed.
+
 ## Current milestone: initial platform foundation (2026-11-30)
 
 Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.
