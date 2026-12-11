@@ -45,6 +45,15 @@ class WiredChain(unittest.TestCase):
         self.assertEqual(c["37"], reg["1040_line_candidates"]["16"])   # no payments: all owed
         self.assertEqual(out["regular_tax_digests"], reg["input_digests"])
 
+    def test_reviewed_capital_and_schedule1_losses_reconcile_to_regular_tax(self):
+        income = dict(INCOME, **{"1z": "100000.00", "2b": "1000.00", "3b": "500.00",
+                                 "7a": "-2000.00", "8": "-3500.00"})
+        reg = _regular(agi="96000", ded="15750")
+        out = chain_from_regular_tax(regular=reg, income_lines=income, other_lines=OTHER,
+                                     schedule2=SCHED2_ZERO)
+        self.assertEqual(out["chain"]["9"], "96000.00")
+        self.assertEqual(out["chain"]["11a"], reg["1040_line_candidates"]["11a"])
+
     def test_schedule2_total_enters_line_23(self):
         reg = _regular()
         out = chain_from_regular_tax(regular=reg, income_lines=INCOME, other_lines=OTHER,

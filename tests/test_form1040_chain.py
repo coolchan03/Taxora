@@ -63,6 +63,17 @@ class ChainTests(unittest.TestCase):
         with self.assertRaises(ChainError):
             chain(self.base(**{"2b": "-1.00"}))
 
+    def test_capital_and_other_income_losses_flow_through_income_and_agi(self):
+        r = chain(self.base(**{"7a": "-1500.00", "8": "-2500.00"}))
+        # 2025 Form 1040 identifies line 7a as capital gain or (loss), and line 8 takes Schedule 1 line 10.
+        self.assertEqual(r["9"], "97500.00")
+        self.assertEqual(r["11a"], "94500.00")
+        self.assertEqual(r["15"], "78750.00")
+
+    def test_negative_dividend_income_is_still_refused(self):
+        with self.assertRaises(ChainError):
+            chain(self.base(**{"3b": "-1.00"}))
+
     def test_unknown_line_refused(self):
         with self.assertRaises(ChainError):
             chain(self.base(**{"99": "1.00"}))

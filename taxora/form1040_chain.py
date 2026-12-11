@@ -2,10 +2,17 @@
 
 Inputs are the source-line amounts as exact money strings (for example 1z, 2b, 12e, 16,
 19, 20, 23, 25d, 27a-31), each supplied by its own reviewed workpaper. Every input is
-required: a missing input is refused, never zeroed. Negative inputs are refused.
+required: a missing input is refused, never zeroed. Negative inputs are refused except for signed
+capital gain or loss (line 7a) and Schedule 1 income or loss (line 8).
 Only the computed lines 9, 11a, 14, 15, 18, 21, 22, 24, 32, 33, 34 and 37 are derived here.
 Lines 34 (overpayment) and 37 (amount owed) are mutually exclusive; both are reported.
 Review-only; nothing is filed or written.
+
+2025 printed-source pins: Form 1040 (`references/federal/irs/2025/f1040--2025.pdf`, SHA-256
+3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982) labels line 7a "Capital gain or
+(loss)" and line 8 as Schedule 1 line 10. Schedule 1 (`f1040s1--2025.pdf`, SHA-256
+8dafec719f6a4716c259a2bdaca546d9bb9e262d1eabef885fe116a7327458fa) has income or loss entries and
+line 10 totals those entries; therefore only lines 7a and 8 accept signed inputs here.
 """
 from decimal import Decimal
 
@@ -17,6 +24,7 @@ class ChainError(ValueError):
 INPUTS = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a", "13b", "16",
           "17", "19", "20", "23", "25d", "26", "27a", "28", "29", "30", "31")
 ZERO = Decimal("0")
+SIGNED_INCOME_LINES = {"7a", "8"}
 
 
 def _load(lines):
@@ -25,7 +33,7 @@ def _load(lines):
         if key not in lines:
             raise ChainError(f"Form 1040 line input {key} is required; enter zero explicitly.")
         value = money(lines[key])
-        if value < 0:
+        if value < 0 and key not in SIGNED_INCOME_LINES:
             raise ChainError(f"Form 1040 line {key} cannot be negative.")
         out[key] = value
     extra = set(lines) - set(INPUTS)
