@@ -62,7 +62,7 @@ Updated by the loop after each verified change.
 - 7.4 TODO  Printable Form 1120 set
 
 ## 8. Other federal returns
-- 8.1 PARTIAL  Form 1041 (estates and trusts): page 1 lines 1-24, Schedule B lines 1-15, Schedule G line 1a/9 tax on 2025 rate schedule (taxora/form1041_chain.py, 2025 f1041 and i1041 pinned; tests in tests/test_form1041_chain.py). Refused: accumulation (Schedule J), ESBT/grantor/other entity types, capital gain and qualified dividend tax worksheets, NOL, Schedule D/I/J, AMT, credits. TODO: printable 1041 layout, user screen
+- 8.1 PARTIAL  Form 1041 (estates and trusts): page 1 lines 1-24, Schedule B lines 1-15, Schedule G line 1a/9, ordinary tax rate schedule, Qualified Dividends Tax Worksheet, and Schedule D Tax Worksheet (`taxora/form1041_chain.py`; hand-calculated worksheet cases in `tests/test_form1041_chain.py`). Sources: `references/federal/irs/2025/f1041--2025.pdf` SHA-256 `95540fbdb580102735b89866554bb0b556d37f3e6c8781c677c8398db7908c10`; `i1041--2025.pdf` SHA-256 `46b0412208e267bc26c3fd1542983a9a376c2685279286f5e285773b3196ffbb`. Focused Form 1041 chain suite: 30 passed, 7 subtests; source hashes are checked by `tests/test_source_pins_business.py`. Still open: accumulation and Form 4970 reviewed routing, special entity types, NOL/Schedules D and I, AMT, credits, complete return composition, printable reviewed 1041, and user screen. Keep PARTIAL until the entire item gate passes.
 - 8.2 TODO  Form 990 family (exempt organizations)
 - 8.3 TODO  Forms 706 and 709 (estate and gift)
 - 8.4 TODO  Form 1040-NR

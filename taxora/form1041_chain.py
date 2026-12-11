@@ -2,9 +2,11 @@
 distribution deduction, and Schedule G Part I line 1a/9 tax via the printed 2025 Tax Rate Schedule.
 
 Sources (pinned, official IRS 2025 text):
-  f1041--2025.pdf page 1 lines 1-23; line 24 = Schedule G Part I line 9 (page 2).
+  f1041--2025.pdf (SHA-256 95540fbdb580102735b89866554bb0b556d37f3e6c8781c677c8398db7908c10),
+  page 1 lines 1-23; line 24 = Schedule G Part I line 9 (page 2).
   f1041--2025.pdf page 2 Schedule B lines 1-15.
-  i1041--2025.pdf: 2025 Tax Rate Schedule (Schedule G line 1a); Line 21 exemptions;
+  i1041--2025.pdf (SHA-256 46b0412208e267bc26c3fd1542983a9a376c2685279286f5e285773b3196ffbb):
+  2025 Tax Rate Schedule (Schedule G line 1a); Line 21 exemptions;
   Line 23 minimum taxable income; Line 18 Schedule B requirement.
 
 Refused (raise ValueError), never estimated:
