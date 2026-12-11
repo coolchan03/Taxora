@@ -43,3 +43,22 @@ def nol_deduction_2025(*, taxable_income_without_nol_199a_250, pre2018_carryover
     total = pre + post_used
     return {"limit_80pct": eighty, "pre2018_used": pre, "post2017_used": post_used,
             "deduction": total, "post2017_carryover_out": post - post_used}
+
+
+def corporate_nol_base_2025(*, line28_taxable_income_before_nol_and_special, schedule_c_line22_250=None,
+                            line199a=None) -> Decimal:
+    """Base for the 2025 Form 1120 NOL limit: taxable income without any NOL, 199A or section 250 deduction.
+
+    Source: references/federal/irs/2025/f1120--2025.pdf page 1 line 28 = taxable income before NOL and
+    special deductions (special deductions are line 29b, Schedule C line 24; the section 250 deduction is
+    Schedule C line 22, attached to Form 8993). Line 28 is therefore already free of the section 250
+    deduction, so the base is line 28 itself. i1120--2025.pdf line 29a names the 199A deduction in the base
+    rule; the form has no 199A line for a corporation, so a nonzero 199A input is refused here (design
+    choice, not sourced from the references).
+    """
+    base = money(line28_taxable_income_before_nol_and_special)
+    # schedule_c_line22_250 is accepted for the caller's record only: line 28 precedes line 29b,
+    # so the section 250 deduction is never subtracted from the base a second time.
+    if line199a is not None and money(line199a) != Decimal("0.00"):
+        raise ValueError("A corporation has no 199A deduction on Form 1120; enter 0 or leave blank.")
+    return base

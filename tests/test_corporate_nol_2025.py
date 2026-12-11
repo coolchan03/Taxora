@@ -36,3 +36,20 @@ class Nol2025Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+from taxora.corporate_nol_roll import corporate_nol_base_2025  # noqa: E402
+
+
+class CorporateBaseTests(unittest.TestCase):
+    def test_base_is_line28_before_nol_and_special_deductions(self):
+        self.assertEqual(corporate_nol_base_2025(line28_taxable_income_before_nol_and_special="12345.67"),
+                         Decimal("12345.67"))
+
+    def test_section250_is_not_subtracted_again(self):
+        self.assertEqual(corporate_nol_base_2025(line28_taxable_income_before_nol_and_special="1000",
+                                                 schedule_c_line22_250="300"), Decimal("1000.00"))
+
+    def test_nonzero_199a_refused(self):
+        with self.assertRaises(ValueError):
+            corporate_nol_base_2025(line28_taxable_income_before_nol_and_special="1000", line199a="5")
