@@ -7,6 +7,7 @@ from pathlib import Path
 from taxora.__main__ import main
 
 from taxora import form1120s_print as p
+from tests.test_scorp_allocation import fixture as scorp_fixture, run as run_scorp
 
 
 class Page1CaptionTests(unittest.TestCase):
@@ -104,6 +105,42 @@ class K1PrintTests(unittest.TestCase):
         with self.assertRaises(p.PrintError):
             p.render_k1({"2": "5"}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000",
                         captions={"1": "Ordinary business income (loss)"})
+
+    def test_allocated_k1_renders_reviewed_owner_candidates_and_diagnostics(self):
+        result = run_scorp()
+        text = p.render_allocated_k1(result, "A", shareholder="Synthetic Owner A", tax_year=2025,
+                                     entity_name="Synthetic S Corp", ein="00-0000000")
+        self.assertIn("DRAFT - NOT FOR FILING", text)
+        self.assertIn("Ordinary business income (loss)", text)
+        self.assertIn("108600.00", text)
+        self.assertIn("SCORP.UNHANDLED_ITEMS", text)
+        self.assertIn("RETURN_INCOMPLETE", text)
+        self.assertNotIn("16d  Distributions", text)  # amount 16d uses captioned box 16D
+        self.assertIn("16D  Distributions", text)
+
+    def test_allocated_k1_refuses_missing_owner_and_year_mismatch(self):
+        result = run_scorp()
+        with self.assertRaisesRegex(p.PrintError, "shareholder is absent"):
+            p.render_allocated_k1(result, "missing", shareholder="X", tax_year=2025,
+                                  entity_name="X", ein="00-0000000")
+        with self.assertRaisesRegex(p.PrintError, "matching reviewed"):
+            p.render_allocated_k1(result, "A", shareholder="X", tax_year=2024,
+                                  entity_name="X", ein="00-0000000")
+
+    def test_allocated_k1_cli_prints_owner_preview(self):
+        result = run_scorp()
+        data = {"mode": "allocated-k1", "allocation": result, "owner_id": "A",
+                "shareholder": "Synthetic Owner A", "tax_year": 2025,
+                "entity_name": "Synthetic S Corp", "ein": "00-0000000"}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "allocated-k1.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = main(["--form1120s-print", str(path)])
+        self.assertEqual(code, 0, stderr.getvalue())
+        self.assertIn("108600.00", stdout.getvalue())
+        self.assertIn("Schedule K-1 (Form 1120-S)", stdout.getvalue())
 
 
 class ScheduleKPrintTests(unittest.TestCase):

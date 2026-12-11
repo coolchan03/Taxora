@@ -266,6 +266,60 @@ def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, 
     return "\n".join(out) + "\n"
 
 
+def render_allocated_k1(allocation, owner_id, *, shareholder, tax_year, entity_name, ein,
+                        attachments=None, checkboxes=None):
+    """Render the supported Schedule K amount candidates for one reviewed allocation.
+
+    The allocation result intentionally remains non-fileable. In particular, the
+    K-1 code boxes, basis limits, activity statements, and elections need separate
+    workpapers before this can become a complete shareholder package.
+    """
+    if type(allocation) is not dict or allocation.get("tax_year") != tax_year:
+        raise PrintError("A matching reviewed S-corporation allocation result is required.")
+    if tax_year != 2025:
+        raise PrintError("Only tax year 2025 S-corporation K-1 captions are supported.")
+    if allocation.get("can_file") is not False or allocation.get("can_efile") is not False:
+        raise PrintError("Only a review-only S-corporation allocation can be rendered by this draft bridge.")
+    owners = allocation.get("owners")
+    if type(owners) is not dict or owner_id not in owners:
+        raise PrintError("The requested shareholder is absent from the reviewed allocation.")
+    owner = owners[owner_id]
+    if type(owner) is not dict or type(owner.get("box_candidates")) is not dict:
+        raise PrintError("The reviewed shareholder allocation has no supported K-1 candidates.")
+    candidates = owner["box_candidates"]
+    line_to_box = {
+        "1": "1", "2": "2", "3c": "3", "4": "4", "5a": "5a", "5b": "5b",
+        "6": "6", "7": "7", "8a": "8a", "8b": "8b", "8c": "8c", "9": "9",
+        "10": "10", "11": "11", "12": "12", "13": "13", "15a": "15A",
+        "15b": "15B", "15c": "15C", "15d": "15D", "15e": "15E", "15f": "15F",
+        "16a": "16A", "16b": "16B", "16c": "16C", "16d": "16D", "16e": "16E",
+        "16f": "16F",
+    }
+    lines = {}
+    for source_line, box in line_to_box.items():
+        if source_line in candidates:
+            lines[box] = candidates[source_line]
+    # Allocation diagnostics are carried in the preview so a draft cannot be
+    # mistaken for a clean, completed K-1 when upstream items remain unresolved.
+    preview = render_k1(lines, shareholder=shareholder, tax_year=tax_year,
+                        entity_name=entity_name, ein=ein, attachments=attachments,
+                        checkboxes=checkboxes)
+    diagnostics = allocation.get("diagnostics", [])
+    if type(diagnostics) is not list:
+        raise PrintError("Allocation diagnostics must be a reviewed list.")
+    out = ["DRAFT - NOT FOR FILING. Allocation result is incomplete.", preview.rstrip(),
+           "Allocation review diagnostics:"]
+    if not diagnostics:
+        out.append("  None supplied; other K-1 requirements remain unverified.")
+    else:
+        for item in diagnostics:
+            if type(item) is not dict or type(item.get("code")) is not str or type(item.get("message")) is not str:
+                raise PrintError("Malformed allocation diagnostic; refusing to render it.")
+            out.append(f"  {item['code']}: {item['message']}")
+    out.append("Upstream sources: 2025 Form 1120-S and Schedule K-1 are pinned in Taxora's source registry.")
+    return "\n".join(out) + "\n"
+
+
 def render_schedule_k_1120s(items, *, tax_year, entity_name, ein, attachments=None):
     """Render the printed Schedule K amount lines; calculate 3c and 18 from reviewed inputs."""
     from taxora.form1120s_schedules import schedule_k_1120s
