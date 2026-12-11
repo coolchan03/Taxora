@@ -3,6 +3,7 @@ import unittest
 from taxora.state_la_credits import (
     LouisianaCreditInputError,
     louisiana_earned_income_credit,
+    louisiana_credit_for_taxes_paid_to_other_states,
     louisiana_schedule_c_additional_credits,
     louisiana_stillborn_child_credit,
     louisiana_school_expense_deductions,
@@ -320,6 +321,45 @@ class LouisianaStillbornCreditTests(unittest.TestCase):
             values[key] = False
             with self.subTest(key=key), self.assertRaises(LouisianaCreditInputError):
                 louisiana_stillborn_child_credit(**values)
+
+
+class LouisianaOtherStateCreditTests(unittest.TestCase):
+    def claim(self, **overrides):
+        item = {"state": "TX", "net_tax_paid": "1000", "la_income_attributable": "25000",
+            "tax_paid_reviewed": True, "withholding_excluded_reviewed": True,
+            "other_state_return_filed_reviewed": True, "qualifying_state_reviewed": True,
+            "source_records_reviewed": True}
+        item.update(overrides)
+        return item
+
+    def test_credit_is_lesser_of_tax_paid_or_proportionate_louisiana_liability(self):
+        r = louisiana_credit_for_taxes_paid_to_other_states(claims=[self.claim()],
+            louisiana_tax_liability="2000", total_louisiana_taxable_income="100000")
+        self.assertEqual(r["other_state_credits"][0]["la_proportionate_limit"], "500.00")
+        self.assertEqual(r["schedule_c_line1b_candidate"], "500.00")
+        r = louisiana_credit_for_taxes_paid_to_other_states(claims=[self.claim(net_tax_paid="100")],
+            louisiana_tax_liability="2000", total_louisiana_taxable_income="100000")
+        self.assertEqual(r["schedule_c_line1b_candidate"], "100.00")
+
+    def test_zero_income_attributable_duplicate_and_nonqualifying_claims_refused(self):
+        r = louisiana_credit_for_taxes_paid_to_other_states(claims=[
+            self.claim(la_income_attributable="0")], louisiana_tax_liability="2000",
+            total_louisiana_taxable_income="100000")
+        self.assertEqual(r["schedule_c_line1b_candidate"], "0.00")
+        for claims in (
+            [self.claim(), self.claim()],
+            [self.claim(state="LA")],
+            [self.claim(state="ZZ")],
+            [self.claim(qualifying_state_reviewed=False)],
+            [self.claim(tax_paid_reviewed=False)],
+            [self.claim(withholding_excluded_reviewed=False)],
+            [self.claim(other_state_return_filed_reviewed=False)],
+            [self.claim(source_records_reviewed=False)],
+            [self.claim(la_income_attributable="100001")],
+        ):
+            with self.subTest(claims=claims), self.assertRaises(LouisianaCreditInputError):
+                louisiana_credit_for_taxes_paid_to_other_states(claims=claims,
+                    louisiana_tax_liability="2000", total_louisiana_taxable_income="100000")
 
 
 if __name__ == "__main__":

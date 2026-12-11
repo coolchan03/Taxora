@@ -96,6 +96,18 @@ class LouisianaCreditCliTests(unittest.TestCase):
         self.assertEqual(result["schedule_f_credit"]["amount"], "2000.00")
         self.assertFalse(result["can_file"])
 
+    def test_other_state_credit_cli_returns_reviewed_schedule_c_amount(self):
+        code, result = self.invoke({"tax_year": 2025, "mode": "other_state_tax_credit",
+            "inputs": {"louisiana_tax_liability": "2000", "total_louisiana_taxable_income": "100000",
+                "claims": [{"state": "TX", "net_tax_paid": "1000", "la_income_attributable": "25000",
+                    "tax_paid_reviewed": True, "qualifying_state_reviewed": True,
+                    "withholding_excluded_reviewed": True,
+                    "other_state_return_filed_reviewed": True,
+                    "source_records_reviewed": True}]}})
+        self.assertEqual(code, 0)
+        self.assertEqual(result["schedule_c_line1b_candidate"], "500.00")
+        self.assertFalse(result["can_file"])
+
     def test_digest_required_tamper_refused_and_revision_id_required(self):
         payload = {"tax_year": 2025, "mode": "earned_income_credit",
                    "inputs": {"federal_eic": "100", "federal_eic_received": True}}

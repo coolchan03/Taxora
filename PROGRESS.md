@@ -429,6 +429,12 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Focused Louisiana suite with source-pin checks: 58 passed, 41 subtests. The official IT-540 source pins are verified by `tests/test_state_la_credits_cli.py`; checklist 11.3 remains PARTIAL.
 - Full suite after this change: 2,410 passed, 1,598 subtests passed, 2 environment failures: Tcl/Tk UI initialization and the return-evidence P: drive requirement while this worktree is on C:.
 
+### Louisiana Schedule C credit for taxes paid to another state
+- Implemented the 2025 instructions' lesser-of formula per state: actual net income tax paid, or Louisiana income tax liability multiplied by the fraction of Louisiana taxable income attributable to that state. Inputs require explicit review for filed return, withholding excluded, qualifying-state reciprocity, and supporting payment/income records; unknown/duplicate jurisdictions and unsupported cases fail closed. Output is a Schedule C line 1B candidate, not a complete R-10606 attachment.
+- Hand case: $2,000 Louisiana liability × $25,000/$100,000 = $500 limit; with $1,000 paid, credit is $500; with $100 paid, credit is $100. Zero attributable income gives zero credit.
+- Focused Louisiana suite with source-pin tests: 61 passed, 50 subtests. Form R-10606 completion and full return integration remain open; Checklist 11.3 stays PARTIAL.
+- Full suite after this addition: 2,413 passed, 1,607 subtests passed, 2 environment failures (missing Tcl/Tk files and P: drive database policy in a C: worktree).
+
 ## Batch: Correct Form 1120 reconciliation checklist status
 - Verified the official 2025 Form 1120 hash and inspected printed Schedule M-1/M-2 lines. Existing code computes M-1 lines 1-10 and ties line 10 to page 1 line 28; M-2 computes lines 1-8 and ties to Schedule L line 25. Existing tests cover arithmetic, missing/negative inputs, and tie diagnostics.
 - Changed checklist item 7.3 from TODO to PARTIAL, recording existing source-pinned work and explicitly retaining full M-3 and complete Schedule L account preparation as open.

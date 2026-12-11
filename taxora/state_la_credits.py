@@ -8,6 +8,7 @@ This module computes the printed worksheets and Schedule J lines 2-5 only.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.state_registry import STATE_CODES
 
 YEAR = 2025
 CENT = Decimal("0.01")
@@ -426,6 +427,70 @@ def louisiana_stillborn_child_credit(*, stillbirth_in_2025,
     return {
         "year": YEAR,
         "schedule_f_credit": {"code": "76F", "amount": "2000.00"},
+        "sources": [IT540_INSTRUCTIONS_SOURCE, IT540_REFUNDABLE_SOURCE],
+        "can_file": False,
+    }
+
+
+def louisiana_credit_for_taxes_paid_to_other_states(*, claims, louisiana_tax_liability,
+                                                     total_louisiana_taxable_income):
+    """Compute reviewed Louisiana Schedule C line 1 other-state tax credits.
+
+    The 2025 LDR instructions limit each state's credit to the lesser of net
+    income tax actually paid to that state or Louisiana tax liability times
+    the Louisiana taxable-income fraction attributable to that state.
+    Withholding alone, cities/foreign jurisdictions, and states allowing a
+    resident-state nonresident credit are excluded by explicit review fields.
+    """
+    if type(claims) is not list or len(claims) > 7:
+        raise LouisianaCreditInputError("Schedule C other-state credit supports up to seven reviewed state claims.")
+    la_tax = _amount("Louisiana income tax liability", louisiana_tax_liability)
+    total_income = _amount("total Louisiana taxable income", total_louisiana_taxable_income)
+    if min(la_tax, total_income) < ZERO:
+        raise LouisianaCreditInputError("Louisiana tax liability and taxable income cannot be negative.")
+    seen = set()
+    results = []
+    total_credit = ZERO
+    for index, item in enumerate(claims, 1):
+        required = {"state", "net_tax_paid", "la_income_attributable",
+                    "tax_paid_reviewed", "withholding_excluded_reviewed",
+                    "other_state_return_filed_reviewed", "qualifying_state_reviewed",
+                    "source_records_reviewed"}
+        if type(item) is not dict or set(item) != required:
+            raise LouisianaCreditInputError(f"Other-state claim {index} has missing or unknown fields.")
+        state = item["state"]
+        if type(state) is not str or len(state) != 2 or not state.isascii() or not state.isalpha():
+            raise LouisianaCreditInputError(f"Other-state claim {index} requires a two-letter state code.")
+        state = state.upper()
+        if state not in STATE_CODES or state in seen or state == "LA":
+            raise LouisianaCreditInputError("Duplicate or Louisiana jurisdiction in other-state credit claims.")
+        seen.add(state)
+        for field, label in (("tax_paid_reviewed", "actual net tax paid"),
+                             ("withholding_excluded_reviewed", "exclusion of withholding-only amounts"),
+                             ("other_state_return_filed_reviewed", "filed other-state income tax return"),
+                             ("qualifying_state_reviewed", "state reciprocal-credit eligibility"),
+                             ("source_records_reviewed", "tax payment and income allocation records")):
+            if type(item[field]) is not bool or not item[field]:
+                raise LouisianaCreditInputError(f"Reviewed {label} is required for state {state}.")
+        paid = _amount(f"state {state} net income tax actually paid", item["net_tax_paid"])
+        attributable = _amount(f"Louisiana taxable income attributable to {state}",
+                               item["la_income_attributable"])
+        if min(paid, attributable) < ZERO:
+            raise LouisianaCreditInputError("Other-state taxes paid and attributable income cannot be negative.")
+        if attributable > total_income:
+            raise LouisianaCreditInputError(f"Income attributed to {state} exceeds total Louisiana taxable income.")
+        proportionate_limit = (la_tax * attributable / total_income
+                               if total_income > ZERO else ZERO)
+        credit = min(paid, proportionate_limit)
+        results.append({"state": state, "tax_paid": f"{paid:.2f}",
+                        "la_income_attributable": f"{attributable:.2f}",
+                        "la_proportionate_limit": f"{proportionate_limit:.2f}",
+                        "credit": f"{credit:.2f}"})
+        total_credit += credit
+    return {
+        "year": YEAR,
+        "schedule_c_line1b_candidate": f"{total_credit:.2f}",
+        "other_state_credits": results,
         "sources": [IT540_INSTRUCTIONS_SOURCE, IT540_REFUNDABLE_SOURCE],
         "can_file": False,
     }
