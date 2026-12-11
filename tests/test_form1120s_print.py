@@ -5,6 +5,7 @@ import json
 import tempfile
 from pathlib import Path
 from taxora.__main__ import main
+from tests.test_form1120s_chain import BASE as CHAIN_BASE
 
 from taxora import form1120s_print as p
 from tests.test_scorp_allocation import fixture as scorp_fixture, run as run_scorp
@@ -38,6 +39,43 @@ class RenderPage1Tests(unittest.TestCase):
     def test_unknown_line_refused(self):
         with self.assertRaises(p.PrintError):
             p.render_page1({"99": "1"}, tax_year=2025, entity_name="X", ein="00-0000000", fileable=True)
+
+    def test_chain_bridge_recomputes_and_renders_page1_draft(self):
+        text = p.render_chain_page1(CHAIN_BASE, entity_name="Synthetic S Corp", ein="00-0000000",
+                                    attachments=["Schedule D (Form 1120-S)"])
+        self.assertIn("DRAFT - NOT FOR FILING", text)
+        self.assertIn("23a  Excess net passive income", text)
+        self.assertIn("23b  Tax from Schedule D (Form 1120-S)", text)
+        self.assertIn("132500.00", text)
+        self.assertIn("Schedule D (Form 1120-S)", text)
+
+    def test_chain_bridge_includes_passive_and_builtin_gains_tax(self):
+        inputs = {**CHAIN_BASE,
+                  "excess_net_passive_inputs": {
+                      "accumulated_e_and_p_at_year_end": True, "gross_receipts": "1000000",
+                      "passive_investment_income": "400000", "directly_connected_deductions": "40000",
+                      "taxable_income": "120000"},
+                  "schedule_d_builtin_gains_inputs": {
+                      "line16": "100000", "line17": "80000", "schedule_b_line8": "90000",
+                      "line19": "0", "line22": "0"}}
+        text = p.render_chain_page1(inputs, entity_name="Synthetic S Corp", ein="00-0000000")
+        self.assertIn("25200.00", text)
+        self.assertIn("16800.00", text)
+        self.assertIn("42000.00", text)
+
+    def test_chain_page1_cli_preview(self):
+        data = {"mode": "page1", "inputs": CHAIN_BASE, "tax_year": 2025,
+                "entity_name": "Synthetic S Corp", "ein": "00-0000000"}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "1120s-page1.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = main(["--form1120s-print", str(path)])
+        self.assertEqual(code, 0, stderr.getvalue())
+        self.assertIn("Form 1120-S (2025 instructions applied)", stdout.getvalue())
+        self.assertIn("Ordinary business income (loss)", stdout.getvalue())
+        self.assertNotIn("MISSING", stdout.getvalue())
 
     def test_missing_caption_refused(self):
         with self.assertRaises(p.PrintError):

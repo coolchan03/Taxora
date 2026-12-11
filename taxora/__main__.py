@@ -212,16 +212,18 @@ def main(argv=None):
             from .form1120s_print import (render_schedule_k_1120s,
                                           render_schedule_m1_1120s,
                                           render_schedule_m2_1120s,
-                                          render_allocated_k1)
+                                          render_allocated_k1,
+                                          render_chain_page1)
             data = _json_file(args.form1120s_print)
-            if type(data) is not dict or data.get("mode") not in ("schedule-k", "schedule-m1", "schedule-m2", "allocated-k1"):
-                raise ValueError("Form 1120-S print mode must be schedule-k, schedule-m1, schedule-m2 or allocated-k1.")
+            if type(data) is not dict or data.get("mode") not in ("page1", "schedule-k", "schedule-m1", "schedule-m2", "allocated-k1"):
+                raise ValueError("Form 1120-S print mode must be page1, schedule-k, schedule-m1, schedule-m2 or allocated-k1.")
             mode = data["mode"]
             payload = ("allocation" if mode == "allocated-k1" else
+                       "inputs" if mode == "page1" else
                        "accounts" if mode == "schedule-m2" else
                        "inputs" if mode == "schedule-m1" else "items")
             allowed = {"mode", payload, "tax_year", "entity_name", "ein"}
-            if mode == "schedule-k":
+            if mode in ("page1", "schedule-k"):
                 allowed.add("attachments")
             if mode == "schedule-m2":
                 allowed.update({"aaa_pre_distribution_balance", "aaa_net_negative_adjustment"})
@@ -244,7 +246,10 @@ def main(argv=None):
                       "allocated-k1": lambda: render_allocated_k1(
                           data["allocation"], data["owner_id"], shareholder=data["shareholder"],
                           tax_year=data["tax_year"], entity_name=data["entity_name"], ein=data["ein"],
-                          attachments=data.get("attachments"), checkboxes=data.get("checkboxes"))}[mode]
+                          attachments=data.get("attachments"), checkboxes=data.get("checkboxes")),
+                      "page1": lambda: render_chain_page1(
+                          data["inputs"], entity_name=data["entity_name"], ein=data["ein"],
+                          attachments=data.get("attachments"))}[mode]
             text = render()
             print(text, end="")
             return 0  # text preview only; not a fileable government copy

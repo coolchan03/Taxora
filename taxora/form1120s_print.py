@@ -229,6 +229,32 @@ def render_page1(lines, *, tax_year, entity_name, ein, fileable, attachments=Non
     return "\n".join(out) + "\n"
 
 
+def render_chain_page1(inputs, *, entity_name, ein, attachments=None):
+    """Recompute and print the supported 2025 Form 1120-S page-1 chain as a draft."""
+    from taxora.form1120s_chain import compute
+    from taxora.source_registry import require_verified
+
+    if type(inputs) is not dict:
+        raise PrintError("Form 1120-S chain print inputs must be an object.")
+    require_verified("f1120s", 2025)
+    result = compute(**inputs)
+    source_values = {
+        "1a": "gross_receipts", "1b": "returns_allowances", "2": "cost_of_goods_sold",
+        "4": "gain_form_4797", "5": "other_income", "7": "compensation_officers",
+        "8": "salaries", "9": "repairs", "10": "bad_debts", "11": "rents",
+        "12": "taxes_licenses", "13": "interest", "14": "depreciation", "15": "depletion",
+        "16": "advertising", "17": "pension", "18": "employee_benefits",
+        "19": "energy_efficient_buildings", "20": "other_deductions",
+        "24a": "estimated_payments", "24b": "tax_deposited_7004", "24c": "fuel_credit",
+        "24d": "elective_payment_3800", "25": "estimated_penalty",
+    }
+    lines = {line: inputs[field] for line, field in source_values.items()}
+    lines.update({line: str(result[line]) for line in
+                  ("1c", "3", "6", "21", "22", "23a", "23b", "23c", "24z", "26", "27")})
+    return render_page1(lines, tax_year=2025, entity_name=entity_name, ein=ein,
+                        fileable=False, attachments=attachments)
+
+
 def _checkbox_block(checkboxes):
     if checkboxes is None:
         return []
