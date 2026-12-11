@@ -70,6 +70,15 @@ class LouisianaCreditCliTests(unittest.TestCase):
         self.assertEqual(result["schedule_e"]["form_it540_line7"], "100000.00")
         self.assertFalse(result["can_file"])
 
+    def test_school_expense_deductions_cli_returns_schedule_e_codes(self):
+        code, result = self.invoke({"tax_year": 2025, "mode": "school_expense_deductions",
+            "inputs": {"dependents": [{"category": "home_school",
+                "qualified_expenses": "1000", "eligibility_reviewed": True,
+                "start_funds_excluded_reviewed": True}]}})
+        self.assertEqual(code, 0)
+        self.assertEqual(result["school_expense_worksheet"]["schedule_e_18e_home_school"], "500.00")
+        self.assertFalse(result["can_file"])
+
     def test_digest_required_tamper_refused_and_revision_id_required(self):
         payload = {"tax_year": 2025, "mode": "earned_income_credit",
                    "inputs": {"federal_eic": "100", "federal_eic_received": True}}

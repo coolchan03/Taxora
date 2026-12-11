@@ -306,3 +306,52 @@ def louisiana_schedule_e(*, federal_agi, addbacks, exempt_income,
         "sources": [IT540_REFUNDABLE_SOURCE, IT540_INSTRUCTIONS_SOURCE],
         "can_file": False,
     }
+
+
+def louisiana_school_expense_deductions(*, dependents):
+    """Compute the 2025 Louisiana school-expense worksheet by dependent.
+
+    Qualified expense amounts must already exclude costs paid with START K12
+    funds. Per-dependent eligibility, school status and expense records remain
+    explicitly reviewed; this function applies only the printed worksheet
+    percentage and $6,000 per-dependent cap.
+    """
+    if type(dependents) is not list or not 1 <= len(dependents) <= 6:
+        raise LouisianaCreditInputError("The 2025 school-expense worksheet supports one through six dependent records; more require a reviewed attachment.")
+    totals = {"17E": ZERO, "18E": ZERO, "19E": ZERO}
+    rows = []
+    for index, item in enumerate(dependents, 1):
+        if type(item) is not dict or set(item) != {
+                "category", "qualified_expenses", "eligibility_reviewed",
+                "start_funds_excluded_reviewed"}:
+            raise LouisianaCreditInputError(f"Dependent {index} requires category, qualified expenses, and both review attestations.")
+        if type(item["eligibility_reviewed"]) is not bool or not item["eligibility_reviewed"]:
+            raise LouisianaCreditInputError(f"Dependent {index} requires reviewed school/deduction eligibility.")
+        if type(item["start_funds_excluded_reviewed"]) is not bool or not item["start_funds_excluded_reviewed"]:
+            raise LouisianaCreditInputError(f"Dependent {index} requires review that START K12-funded expenses were excluded.")
+        category = item["category"]
+        formulas = {"tuition": ("17E", Decimal("1.00")),
+                    "home_school": ("18E", Decimal("0.50")),
+                    "quality_public": ("19E", Decimal("0.50"))}
+        if type(category) is not str or category not in formulas:
+            raise LouisianaCreditInputError(f"Dependent {index} has an unknown 2025 school-expense category.")
+        expenses = _amount(f"dependent {index} qualified school expenses", item["qualified_expenses"])
+        if expenses < ZERO:
+            raise LouisianaCreditInputError("Qualified school expenses cannot be negative.")
+        code, rate = formulas[category]
+        deduction = min(expenses * rate, Decimal("6000.00"))
+        totals[code] += deduction
+        rows.append({"dependent": index, "category": category,
+                     "qualified_expenses": f"{expenses:.2f}",
+                     "schedule_e_code": code, "deduction": f"{deduction:.2f}"})
+    return {
+        "year": YEAR,
+        "school_expense_worksheet": {
+            "dependents": rows,
+            "schedule_e_17e_tuition": f"{totals['17E']:.2f}",
+            "schedule_e_18e_home_school": f"{totals['18E']:.2f}",
+            "schedule_e_19e_quality_public": f"{totals['19E']:.2f}",
+        },
+        "sources": [IT540_REFUNDABLE_SOURCE, IT540_INSTRUCTIONS_SOURCE],
+        "can_file": False,
+    }

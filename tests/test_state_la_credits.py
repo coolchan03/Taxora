@@ -3,6 +3,7 @@ import unittest
 from taxora.state_la_credits import (
     LouisianaCreditInputError,
     louisiana_earned_income_credit,
+    louisiana_school_expense_deductions,
     louisiana_schedule_e,
     nonrefundable_childcare_school_readiness,
     refundable_childcare_school_readiness,
@@ -235,6 +236,38 @@ class LouisianaScheduleETests(unittest.TestCase):
         ):
             with self.subTest(changes=changes), self.assertRaises(LouisianaCreditInputError):
                 self.run_schedule(**changes)
+
+
+class LouisianaSchoolExpenseTests(unittest.TestCase):
+    def row(self, category, expense, **extra):
+        return {"category": category, "qualified_expenses": expense,
+                "eligibility_reviewed": True,
+                "start_funds_excluded_reviewed": True, **extra}
+
+    def test_three_categories_and_per_dependent_caps(self):
+        result = louisiana_school_expense_deductions(dependents=[
+            self.row("tuition", "7000"),
+            self.row("home_school", "14000"),
+            self.row("quality_public", "10000"),
+        ])["school_expense_worksheet"]
+        # Tuition is 100% to $6,000; the other two are 50%, each capped at $6,000.
+        self.assertEqual(result["schedule_e_17e_tuition"], "6000.00")
+        self.assertEqual(result["schedule_e_18e_home_school"], "6000.00")
+        self.assertEqual(result["schedule_e_19e_quality_public"], "5000.00")
+
+    def test_per_dependent_limits_are_applied_individually(self):
+        result = louisiana_school_expense_deductions(dependents=[
+            self.row("tuition", "4000"), self.row("tuition", "4000")])
+        self.assertEqual(result["school_expense_worksheet"]["schedule_e_17e_tuition"], "8000.00")
+
+    def test_unreviewed_qualification_or_start_funds_refused(self):
+        for row in (self.row("tuition", "100", eligibility_reviewed=False),
+                    self.row("home_school", "100", start_funds_excluded_reviewed=False),
+                    self.row("other", "100"), self.row("tuition", "-1")):
+            with self.subTest(row=row), self.assertRaises(LouisianaCreditInputError):
+                louisiana_school_expense_deductions(dependents=[row])
+        with self.assertRaises(LouisianaCreditInputError):
+            louisiana_school_expense_deductions(dependents=[self.row("tuition", "1")] * 7)
 
 
 if __name__ == "__main__":
