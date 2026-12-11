@@ -78,7 +78,8 @@ def _req(label, value):
 
 
 def compute(*, estimated_penalty, excess_net_passive_inputs,
-            schedule_d_builtin_gains_inputs=None, form4797_inputs=None, **amounts) -> dict:
+            schedule_d_builtin_gains_inputs=None, form4797_inputs=None,
+            other_income_inputs=None, **amounts) -> dict:
     """Return page 1 lines computed from the printed Form 1120-S (2025) chain.
 
     Keyword amounts are the field names above; `estimated_penalty` is line 25.
@@ -89,6 +90,19 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
     values = {}
     for name, label in INCOME_FIELDS + DEDUCTION_FIELDS + PAYMENT_FIELDS:
         values[name] = _req(label, amounts.get(name))
+    if other_income_inputs is None:
+        if values["other_income"] != ZERO:
+            raise ValueError("Nonzero Form 1120-S line 5 requires a reviewed type-and-amount statement.")
+    else:
+        if type(other_income_inputs) is not dict:
+            raise ValueError("Form 1120-S line 5 statement inputs must be an object.")
+        from taxora.form1120s_other_income import compute_line5
+        try:
+            line5_result = compute_line5(**other_income_inputs)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid source statement for Form 1120-S line 5: {exc}") from None
+        if values["other_income"] != line5_result["line5"]:
+            raise ValueError("Form 1120-S line 5 does not reconcile to its reviewed type-and-amount statement.")
     if form4797_inputs is None:
         if values["gain_form_4797"] != ZERO:
             raise ValueError("Nonzero Form 1120-S line 4 requires Form 4797 Part II worksheet inputs.")

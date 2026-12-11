@@ -27,6 +27,9 @@ TAX_AND_PAYMENTS = dict(
 )
 BASE = {**INCOME, **DEDUCTIONS, **TAX_AND_PAYMENTS}
 BASE["form4797_inputs"] = {"part1": [], "line10": "3000.00"}
+BASE["other_income_inputs"] = {"items": [{"description": "Synthetic other business income",
+    "income_type": "other", "source_reference": "synthetic-ledger:OTHER-01", "amount": "1500.00",
+    "trade_or_business": True, "included_lines_1_to_4": False}]}
 BASE["excess_net_passive_inputs"] = {
     "accumulated_e_and_p_at_year_end": False,
     "gross_receipts": "1000000.00", "passive_investment_income": "0.00",
@@ -35,6 +38,19 @@ BASE["excess_net_passive_inputs"] = {
 
 
 class Form1120SIncomeTests(unittest.TestCase):
+    def test_nonzero_line5_requires_itemized_statement(self):
+        inputs = dict(BASE)
+        del inputs["other_income_inputs"]
+        with self.assertRaisesRegex(ValueError, "line 5 requires a reviewed type-and-amount statement"):
+            compute(**inputs)
+
+    def test_line5_statement_amount_must_reconcile(self):
+        inputs = dict(BASE, other_income_inputs={"items": [{"description": "Synthetic other business income",
+            "income_type": "other", "source_reference": "synthetic-ledger:OTHER-01", "amount": "1499.99",
+            "trade_or_business": True, "included_lines_1_to_4": False}]})
+        with self.assertRaisesRegex(ValueError, "line 5 does not reconcile"):
+            compute(**inputs)
+
     def test_nonzero_line4_requires_form4797_workpaper(self):
         inputs = dict(BASE)
         del inputs["form4797_inputs"]
@@ -60,7 +76,7 @@ class Form1120SIncomeTests(unittest.TestCase):
         r = compute(**{**BASE, "gross_receipts": "1000.00", "returns_allowances": "0.00",
                        "cost_of_goods_sold": "5000.00", "gain_form_4797": "0.00",
                        "form4797_inputs": {"part1": [], "line10": "0.00"},
-                       "other_income": "0.00"})
+                       "other_income": "0.00", "other_income_inputs": {"items": []}})
         self.assertEqual(r["6"], Decimal("-4000.00"))
 
 
