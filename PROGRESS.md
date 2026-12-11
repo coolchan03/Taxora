@@ -342,3 +342,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## Batch: Corporate NOL roll-forward (7.1 partial)
 - Source: i1120--2025.pdf sha256 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358 (line 29a 80% text).
 - taxora/corporate_nol_roll.py, 5 tests pass. Carryover period not in pinned text; expiry not modeled.
+
+## Batch: Mississippi corporate forms 83-110/83-122/83-105 (11.2 partial, 2026-12-10)
+- Pinned Mississippi 2025 source PDFs: 83-100 instructions 319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b; Form 83-105 67930e5e06c9f4d82fbbf0be76b29d237cc0dcef9557120b9105f83067ba94bc; 83-110 89e53e2a57d5c459d1069c413d2550dd8e7c70732aa158413516e4219b528664; 83-122 aed8d98264c0acea35b6753e28af541350690f16b388cbc398da50346319e374; 83-125 e6fb754041dddd056cda1f35fe0704d4df6ce55fefff91b73390a693bc465626.
+- Added reviewed Form 83-122 lines 1-30 arithmetic, Form 83-110 lines 13-18 capital calculation, fixed Decimal-context handling, and Form 83-105 lines 1-22 settlement output with explicit required credits/payments/penalties and source evidence. 59 focused Mississippi tests pass.
+- Full `python -m pytest tests -q`: 2,501 passed, 7 skipped, 3 environment failures (two Tk tests cannot load Tcl/Tk scripts; one return-evidence test requires P:). Default repository-wide collection also hits isolated `integration_candidates` import paths; production test suite collection used `tests/` explicitly.
+- Overall 11.2 remains PARTIAL: full 83-110 capital-base/apportionment, special 83-122 paths, credits, print/UI integration, and individual 80-105 completeness remain open.

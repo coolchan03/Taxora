@@ -13,45 +13,39 @@ adjustments from 83-122 line 30) and credits are explicit inputs. Line 15 intere
 """
 from decimal import Decimal
 from taxora.money import money
-from taxora.state_ms_corporate import franchise_tax_2025, corporate_income_tax_2025
+from taxora.state_ms_corporate import (
+    FORM_SOURCE_EVIDENCE,
+    SOURCE_EVIDENCE,
+    MSCorporateError,
+    corporate_return_2025,
+)
 
 
-class MsSettlementError(ValueError):
-    pass
+MsSettlementError = MSCorporateError
 
 
-def settle(*, capital, line3_credit="0", line5_taxable_income, line7_credit="0", line10_prior_overpayment="0",
-           line11_estimates="0", line12_pte_credit="0", line15_interest="0", line16_late_interest="0",
-           line17_late_penalty="0", line18_late_filing="0", line21_credited_next_year="0") -> dict:
+def settle(*, capital, assessed_property_value=None, line3_credit, line5_taxable_income,
+           line7_credit, line10_prior_overpayment, line11_estimates, line12_pte_credit,
+           line15_interest, line16_late_interest, line17_late_penalty, line18_late_filing,
+           line21_credited_next_year,
+           months=12, initial_return=False, capital_exemption="0") -> dict:
     cap = money(capital)
     if cap < 0:
         raise MsSettlementError("Line 1 taxable capital cannot be negative.")
-    l2 = franchise_tax_2025(cap)
-    l3 = money(line3_credit)
-    l4 = max(Decimal("0"), l2 - l3)
-    ti = money(line5_taxable_income)
-    l6 = corporate_income_tax_2025(max(Decimal("0"), ti))
-    l7 = money(line7_credit)
-    l8 = l6 - l7
-    l9 = l4 + l8
-    l10 = money(line10_prior_overpayment)
-    l11 = money(line11_estimates)
-    l12 = money(line12_pte_credit)
-    l13 = l10 + l11 + l12
-    l14 = l9 - l13
-    l15 = money(line15_interest)
-    l16 = money(line16_late_interest)
-    l17 = money(line17_late_penalty)
-    l18 = money(line18_late_filing)
-    for name, v in (("line 15", l15), ("line 16", l16), ("line 17", l17), ("line 18", l18)):
-        if v < 0:
-            raise MsSettlementError(f"{name} cannot be negative.")
-    l19 = (l14 + l15 + l16 + l17 + l18) if l9 > l13 else Decimal("0")
-    l20 = (l13 - (l9 + l15)) if l13 > (l9 + l15) else Decimal("0")
-    l21 = money(line21_credited_next_year)
-    if l21 > l20:
-        raise MsSettlementError("Line 21 cannot exceed line 20.")
-    l22 = l20 - l21
-    f = lambda v: f"{v:.2f}"
-    return {"line2": f(l2), "line4": f(l4), "line6": f(l6), "line8": f(l8), "line9": f(l9), "line13": f(l13),
-            "line14": f(l14), "line19": f(l19), "line20": f(l20), "line22": f(l22)}
+    if assessed_property_value is None:
+        raise MsSettlementError("Reviewed Form 83-110 line 14 assessed property value is required.")
+    result = corporate_return_2025(
+        taxable_income=max(Decimal("0.00"), money(line5_taxable_income)),
+        capital=cap, assessed_property_value=money(assessed_property_value),
+        franchise_credit=money(line3_credit), income_credit=money(line7_credit),
+        prior_overpayment=money(line10_prior_overpayment), estimated_payments=money(line11_estimates),
+        pte_credit=money(line12_pte_credit), estimated_tax_penalty=money(line15_interest),
+        interest=money(line16_late_interest), late_payment_penalty=money(line17_late_penalty),
+        late_filing_penalty=money(line18_late_filing),
+        overpayment_to_next_year=money(line21_credited_next_year), months=months,
+        initial_return=initial_return, capital_exemption=money(capital_exemption))
+    f = lambda value: f"{value:.2f}"
+    return {f"line{number}": f(value) for number, value in result["lines"].items()} | {
+        "source_evidence": {"instructions": SOURCE_EVIDENCE, "forms": FORM_SOURCE_EVIDENCE},
+        "return_complete": False,
+    }
