@@ -56,3 +56,31 @@ def taxable_benefits(benefits: str, status: str, other_income: str,
     line18 = _pct(box5, Decimal("0.85"))
     line19 = min(line17, line18)
     return f"{line19:.2f}"
+
+
+def taxable_benefits_mfs_lived_with(benefits: str, other_income: str, adjustments: str = "0.00",
+                                    schedule1_adjustments: str = "0.00") -> str:
+    """Worksheet 1 for married filing separately who lived with the spouse at any time in the year
+    (item 24 draft). Lines 9-16 are skipped: line 17 = 85% of line 8, and line 19 = the smaller of
+    line 17 or 85% of box 5 (line 18).
+
+    Source: references/federal/irs/2025/p915--2025.pdf (Worksheet 1, the note under line 9 and lines
+    17-19; sha256 44c4053d...). Form 1040 line 6b receives line 19.
+    """
+    box5 = money(benefits)
+    other = money(other_income)
+    adj = money(adjustments)
+    sch1 = money(schedule1_adjustments)
+    for name, v in (("benefits", box5), ("other income", other), ("adjustments", adj),
+                    ("Schedule 1 adjustments", sch1)):
+        if v < 0:
+            raise SocialSecurityError(f"{name} cannot be negative.")
+    line2 = _pct(box5, Decimal("0.50"))
+    line6 = line2 + other + adj
+    line7 = sch1
+    if not line7 < line6:
+        return "0.00"
+    line8 = line6 - line7
+    line17 = _pct(line8, Decimal("0.85"))
+    line18 = _pct(box5, Decimal("0.85"))
+    return f"{min(line17, line18):.2f}"

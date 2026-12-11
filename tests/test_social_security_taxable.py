@@ -29,3 +29,20 @@ class SocialSecurityTaxableTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class MfsLivedWithSpouse(unittest.TestCase):
+    # Item 24 draft. Source: p915--2025.pdf Worksheet 1 note under line 9 and lines 17-19.
+    def test_hand_trace_capped_at_85_percent_of_benefits(self):
+        # line 6 = 5,000 + 30,000 = 35,000; line 8 = 35,000; line 17 = 29,750; line 18 = 8,500; line 19 = 8,500
+        from taxora.social_security_taxable import taxable_benefits_mfs_lived_with
+        self.assertEqual(taxable_benefits_mfs_lived_with("10000.00", "30000.00"), "8500.00")
+
+    def test_hand_trace_below_cap(self):
+        # line 6 = 5,000 + 1,000 = 6,000; line 17 = 5,100; line 18 = 8,500; line 19 = 5,100
+        from taxora.social_security_taxable import taxable_benefits_mfs_lived_with
+        self.assertEqual(taxable_benefits_mfs_lived_with("10000.00", "1000.00"), "5100.00")
+
+    def test_no_taxable_when_schedule1_offsets(self):
+        from taxora.social_security_taxable import taxable_benefits_mfs_lived_with
+        self.assertEqual(taxable_benefits_mfs_lived_with("10000.00", "1000.00", schedule1_adjustments="9000.00"), "0.00")
