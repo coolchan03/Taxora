@@ -10,7 +10,8 @@ chain is built; bank-routing fields are omitted. Source hashes: f1065--2025.pdf
 f1065sk1--2025.pdf 66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547."""
 from taxora.form1065_chain import compute
 from taxora.form1065_print import build_page_print, build_k1_print as build_k1_model
-from taxora.form1065_schedules import K1_BOX_CAPTIONS, build_k1_print as validate_k1
+from taxora.form1065_schedules import (K1_BOX_CAPTIONS, K1_ITEM_L_CAPTIONS,
+                                      build_k1_print as validate_k1)
 from taxora.money import money, amount as format_amount, arithmetic_context
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
@@ -83,12 +84,15 @@ def build_page1_print(inputs, attachments=None):
                             PAGE1_CAPTIONS, attachments=attachments)
 
 
-def build_k1_print(amounts, attachments=None):
+def build_k1_print(amounts, attachments=None, *, item_l=None):
     """Build a K-1 preview, refusing coded boxes and showing unsupported rows missing."""
-    validated = validate_k1(amounts)
+    validated = validate_k1(amounts, item_l=item_l)
     values = {row.box: str(row.amount) for row in validated.rows}
-    return build_k1_model(tuple(K1_BOX_CAPTIONS), values, K1_BOX_CAPTIONS,
-                          attachments=attachments)
+    captions = {**K1_BOX_CAPTIONS, **{
+        f"L.{key}": caption for key, caption in K1_ITEM_L_CAPTIONS.items()
+    }}
+    order = tuple(K1_BOX_CAPTIONS) + tuple(f"L.{key}" for key in K1_ITEM_L_CAPTIONS)
+    return build_k1_model(order, values, captions, attachments=attachments)
 
 
 def _print_amount(value):

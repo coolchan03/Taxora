@@ -35,6 +35,25 @@ class Form1065ChainPrintTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"not built"):
             build_k1_print({"13":"100.00"})
 
+    def test_k1_bridge_prints_reconciled_item_l_capital_rows(self):
+        item_l = {
+            "beginning": "1000", "contributions": "200", "current_year_income_loss": "300",
+            "other_increase_decrease": "-50", "withdrawals_distributions": "100", "ending": "1350",
+        }
+        model = build_k1_print({"1": "100.00"}, item_l=item_l)
+        text = render_text(model)
+        self.assertIn("L.beginning  Beginning capital account", text)
+        self.assertIn("L.ending  Ending capital account", text)
+        self.assertIn("1350.00", text)
+
+    def test_k1_bridge_refuses_item_l_mismatch(self):
+        item_l = {
+            "beginning": "1000", "contributions": "200", "current_year_income_loss": "300",
+            "other_increase_decrease": "-50", "withdrawals_distributions": "100", "ending": "1400",
+        }
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            build_k1_print({}, item_l=item_l)
+
     def test_page1_print_bridge_is_available_through_cli(self):
         data={"mode":"page1","inputs":BASE}
         with tempfile.TemporaryDirectory() as temp:
@@ -46,6 +65,24 @@ class Form1065ChainPrintTests(unittest.TestCase):
         self.assertEqual(code,0,stderr.getvalue())
         self.assertFalse(stderr.getvalue())
         self.assertIn("208000.00",stdout.getvalue())
+
+    def test_k1_item_l_is_available_through_cli(self):
+        data = {
+            "mode": "k1", "amounts": {"1": "100.00"},
+            "item_l": {
+                "beginning": "1000", "contributions": "200", "current_year_income_loss": "300",
+                "other_increase_decrease": "-50", "withdrawals_distributions": "100", "ending": "1350",
+            },
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "form1065-k1.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = main(["--form1065-print", str(path)])
+        self.assertEqual(code, 0, stderr.getvalue())
+        self.assertIn("L.ending", stdout.getvalue())
+        self.assertIn("1350.00", stdout.getvalue())
 
 
 if __name__=="__main__":

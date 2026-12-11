@@ -196,10 +196,14 @@ def main(argv=None):
                 raise ValueError("Form 1065 print mode must be page1 or k1.")
             mode = data["mode"]
             payload_key = "inputs" if mode == "page1" else "amounts"
-            if set(data) - {"mode", payload_key, "attachments"} or payload_key not in data:
+            allowed = {"mode", payload_key, "attachments"}
+            if mode == "k1":
+                allowed.add("item_l")
+            if set(data) - allowed or payload_key not in data:
                 raise ValueError("Form 1065 print input has missing or unknown fields.")
             model = (build_page1_print(data[payload_key], data.get("attachments"))
-                     if mode == "page1" else build_k1_print(data[payload_key], data.get("attachments")))
+                     if mode == "page1" else build_k1_print(
+                         data[payload_key], data.get("attachments"), item_l=data.get("item_l")))
             print(render_text(model), end="")
             return 0  # text preview only; not a fileable government copy
         if args.shareholder_basis is not None:

@@ -360,3 +360,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Sources: `references/federal/irs/2025/f1065sk1--2025.pdf` Item L captions, SHA-256 `66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547`; and `i1065--2025.pdf` tax-basis capital account instructions.
 - Added `k1_item_l_capital` and a strict Item L print-builder path that preserves the six printed capital fields, computes ending capital, allows the negative ending balance described by the instructions, and refuses a conflicting reported ending balance.
 - Hand-computed cases cover increases/decreases, negative ending capital, and print refusal on mismatch. 90 Form 1065-focused tests including source pins pass. Checklist 5.3 remains partial.
+
+## 2026-12-11 - Form 1065 K-1 Item L preview and CLI integration (partial)
+
+- `taxora/form1065_chain_print.py` now carries reviewed Item L capital analysis into the K-1 text preview; `taxora/__main__.py` accepts `item_l` only for K-1 print mode.
+- CLI test supplies a hand-computed capital roll-forward ending at 1,350.00; mismatch is refused. 93 focused Form 1065 tests pass.
