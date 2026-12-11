@@ -12,13 +12,18 @@ from taxora.business_interest_8990_schedules import part3_s_corp, schedule_a, sc
 class Schedule8990Tests(unittest.TestCase):
     def test_schedule_a_columns_and_line44_totals(self):
         out = schedule_a([
-            {"c": "100", "d": "50", "f": "400", "g": "20", "h": "120"},
-            {"c": "30", "d": "0", "f": "0", "g": "0", "h": "0"},
+            {"c": "100", "d": "50", "f": "400", "g": "20"},
+            {"c": "30", "d": "0", "f": "0", "g": "0"},
         ])
         self.assertEqual(out["rows"][0]["e"], Decimal("150.00"))
-        self.assertEqual(out["rows"][0]["i"], Decimal("30.00"))
+        # Form 8990 instructions, p. 12: col (h) is lesser of col (e) or cols (f)+(g).
+        # Hand trace: min(150, 400+20)=150; second row min(30,0)=0.
+        self.assertEqual(out["rows"][0]["h"], Decimal("150.00"))
+        self.assertEqual(out["rows"][0]["i"], Decimal("0.00"))
         self.assertEqual(out["line44"]["c"], Decimal("130.00"))
-        self.assertEqual(out["line44"]["i"], Decimal("30.00") + Decimal("30.00"))
+        self.assertEqual(out["line44"]["e"], Decimal("180.00"))
+        self.assertEqual(out["line44"]["h"], Decimal("150.00"))
+        self.assertEqual(out["line44"]["i"], Decimal("30.00"))
 
     def test_schedule_b_line46_totals(self):
         out = schedule_b([{"c": "10", "d": "5"}, {"c": "2", "d": "1"}])
@@ -36,6 +41,22 @@ class Schedule8990Tests(unittest.TestCase):
     def test_negative_input_refused(self):
         with self.assertRaises(ValueError):
             schedule_b([{"c": "-1", "d": "0"}])
+
+    def test_schedule_a_exception_and_basis_reduction_apply_to_carryforward(self):
+        # Instructions p. 12: permitted treated-as-paid additions increase h; prior basis reduction lowers i.
+        out=schedule_a([{"c":"100.00","d":"50.00","f":"20.00","g":"10.00",
+                         "h_additional":"5.00","basis_reduction":"10.00"}])
+        row=out["rows"][0]
+        self.assertEqual(row["h"],Decimal("35.00"))
+        self.assertEqual(row["i"],Decimal("105.00"))
+
+    def test_schedule_a_refuses_unrecognized_column(self):
+        with self.assertRaises(ValueError):
+            schedule_a([{"c":"0","d":"0","f":"0","g":"0","h":"0"}])
+
+    def test_schedule_b_refuses_unknown_columns(self):
+        with self.assertRaises(ValueError):
+            schedule_b([{"c":"1","d":"2","extra":"3"}])
 
 
 if __name__ == "__main__":

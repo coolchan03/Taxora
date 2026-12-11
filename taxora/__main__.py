@@ -54,6 +54,8 @@ def main(argv=None):
         help="Validate reviewed 2025 Form 1065 Schedule K-2/K-3 foreign items (mode k2k3).")
     actions.add_argument("--form1065-print", type=Path, metavar="INPUT_JSON",
         help="Build a strict text preview for a 2025 Form 1065 page 1 or Schedule K-1.")
+    actions.add_argument("--form8990", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate a digest-bound reviewed 2025 Form 8990 with pass-through schedules.")
     actions.add_argument("--loss-limitations", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 ordinary loss limitations.")
     actions.add_argument("--excess-business-loss", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 Form 461 after earlier loss limitations.")
     actions.add_argument("--individual-nol", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 individual Form 172 and NOL continuity.")
@@ -97,8 +99,28 @@ def main(argv=None):
             return 0
         if any(v is not None for v in (args.return_db,args.return_id,args.expected_revision,args.snapshot_digest)):
             raise ValueError("Return binding options require an explicit preview, attach or replay action.")
-        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None:
+        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None and args.form8990 is None:
             raise ValueError("--review-digest requires a supported reviewed workpaper.")
+        if args.form8990 is not None:
+            from taxora.individual_payroll import digest as canonical_digest
+            from taxora.business_interest_8990_reviewed import compute_reviewed
+            request = _json_file(args.form8990)
+            if type(request) is not dict or set(request) != {"schema", "tax_year", "source_revision_id", "scope_reviewed", "inputs"}:
+                raise ValueError("Form 8990 workpaper fields are incomplete or unknown.")
+            if request["schema"] != "taxora/reviewed-form8990/1" or type(request["tax_year"]) is not int or request["tax_year"] != 2025:
+                raise ValueError("Only the reviewed 2025 Form 8990 workpaper is supported.")
+            if args.review_digest is None or canonical_digest(request) != args.review_digest:
+                raise ValueError("A matching --review-digest is required for Form 8990.")
+            if request["scope_reviewed"] is not True:
+                raise ValueError("Explicit reviewed Form 8990 scope is required.")
+            if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
+                raise ValueError("A nonempty source_revision_id is required for Form 8990.")
+            result = compute_reviewed(request["inputs"])
+            print(json.dumps({"schema":"taxora/form8990-workpaper/1", "tax_year":2025,
+                "source_revision_id":request["source_revision_id"], "input_digest":args.review_digest,
+                **result, "can_finalize":False, "can_file":False, "can_efile":False},
+                indent=2, default=str, allow_nan=False))
+            return 0
         if args.linked_k1_tax is not None:
             from .linked_k1_tax import calculate
             if not args.review_digest:
