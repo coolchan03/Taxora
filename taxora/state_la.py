@@ -95,3 +95,47 @@ def corporate_income_tax(period_start_year, taxable_income):
         "tax": tax,
         "sources": CIT620_SOURCES,
     }
+
+
+def individual_settlement(*, line11, line12="0", line19, line20="0", line21="0", line23a="0", line23b="0",
+                          line25=None, line26="0", line27="0", line28="0", line29="0", line30="0", line33="0"):
+    """IT-540 settlement lines 13, 22, 24, 31, 32, 34 and 39 (item 84 draft; explicit-input).
+
+    Printed rules (IT540WEB-BC-2025-F.pdf): line 13 = line 11 minus line 12 (zero if negative);
+    line 22 = line 19 minus line 21; line 24 = lines 22, 23A and 23B; line 25 = line 20 (printed
+    "enter the amount from Line 20", so the caller's line 20 is used when line25 is None);
+    line 31 = lines 25 through 30; line 32 = line 31 minus line 24 if positive; line 34 = adjusted overpayment;
+    line 39 = line 24 minus line 31 if positive.
+    Line 19 (after refundable priority 2 credits) and line 20 come from IT-540 instructions that are not
+    transcribed here; they are explicit inputs. Refusal: any negative input.
+    """
+    def d(name, v):
+        val = Decimal(str(v))
+        if val < 0:
+            raise LaInvalidInput(f"{name} cannot be negative.")
+        return val
+    l11 = d("Line 11", line11)
+    l12 = d("Line 12", line12)
+    l13 = max(Decimal("0"), l11 - l12)
+    l19 = d("Line 19", line19)
+    l20 = d("Line 20", line20)
+    l21 = d("Line 21", line21)
+    l22 = l19 - l21
+    if l22 < 0:
+        raise LaInvalidInput("Line 22 cannot be negative; check Line 21 against Line 19.")
+    l23a = d("Line 23A", line23a)
+    l23b = d("Line 23B", line23b)
+    l24 = l22 + l23a + l23b
+    l25v = l20 if line25 is None else d("Line 25", line25)
+    l26 = d("Line 26", line26)
+    l27 = d("Line 27", line27)
+    l28 = d("Line 28", line28)
+    l29 = d("Line 29", line29)
+    l30 = d("Line 30", line30)
+    l31 = l25v + l26 + l27 + l28 + l29 + l30
+    l33 = d("Line 33", line33)
+    l32 = max(Decimal("0"), l31 - l24)
+    l34 = max(Decimal("0"), l32 - l33)
+    l39 = max(Decimal("0"), l24 - l31)
+    return {"line13": str(l13), "line22": str(l22), "line24": str(l24), "line31": str(l31),
+            "line32": str(l32), "line34": str(l34), "line39": str(l39), "sources": IT540_SOURCES}
