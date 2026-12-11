@@ -14,6 +14,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 from taxora.state_ms_apportionment import compute_83_125
 from taxora.state_ms_nonbusiness import compute_83_150
+from taxora.state_ms_loss_schedule import compute_83_155
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -39,9 +40,7 @@ _INPUTS = {
     "ms_flow_through_income_loss": "line 22 Mississippi-source flow-through income/loss",
     "ms_construction_mineral_income_loss": "line 23 Mississippi construction/mineral income/loss",
     "credit_related_adjustment": "line 24 adjustment related to Mississippi credits claimed",
-    "ms_capital_loss_deduction": "line 25 Mississippi capital loss deduction",
     "other_ms_adjustments": "line 26 other Mississippi adjustments required by law",
-    "ms_nol_deduction": "line 28 Mississippi net operating loss deduction",
     "income_exemption": "line 29 Mississippi income exemption",
 }
 
@@ -62,6 +61,7 @@ def _whole_dollar(value, label):
 
 def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
                    apportionment_schedule_inputs=None, nonbusiness_schedule_inputs=None,
+                   loss_schedule_inputs=None,
                    **inputs):
     """Compute Mississippi Form 83-122 lines 1-30 for a 2025 corporate return.
 
@@ -80,6 +80,8 @@ def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
             raise MississippiIncomeScheduleError("Do not provide apportionment inputs for a 100%-Mississippi return.")
         if nonbusiness_schedule_inputs is not None:
             raise MississippiIncomeScheduleError("Do not provide Form 83-150 for a 100%-Mississippi return.")
+    if type(loss_schedule_inputs) is not dict:
+        raise MississippiIncomeScheduleError("Form 83-122 requires reviewed Form 83-155 loss schedule inputs.")
     if missing:
         if "nonbusiness_income_loss" in missing:
             raise MississippiIncomeScheduleError("Missing Form 83-122 line 17 nonbusiness income/loss.")
@@ -139,11 +141,26 @@ def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
     for line, field in ((22, "ms_flow_through_income_loss"),
                         (23, "ms_construction_mineral_income_loss"),
                         (24, "credit_related_adjustment"),
-                        (25, "ms_capital_loss_deduction"),
                         (26, "other_ms_adjustments")):
         lines[str(line)] = amounts[field]
+    lines["25"] = ZERO
     lines["27"] = sum((lines[str(n)] for n in range(20, 27)), ZERO)
-    nol = amounts["ms_nol_deduction"]
+    try:
+        loss_result = compute_83_155(
+            tax_year=2025,
+            mississippi_taxable_income_before_nol=str(max(lines["27"], ZERO)),
+            **loss_schedule_inputs,
+        )
+        lines["25"] = loss_result["part_ii"]["line2_capital_loss_used_current_year"]
+        lines["27"] = sum((lines[str(n)] for n in range(20, 27)), ZERO)
+        loss_result = compute_83_155(
+            tax_year=2025,
+            mississippi_taxable_income_before_nol=str(max(lines["27"], ZERO)),
+            **loss_schedule_inputs,
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise MississippiIncomeScheduleError(f"Invalid Form 83-155 inputs: {exc}") from None
+    nol = loss_result["part_i"]["line2_nol_used_current_year"]
     exemption = amounts["income_exemption"]
     if nol < ZERO or exemption < ZERO:
         raise MississippiIncomeScheduleError("Form 83-122 lines 28 and 29 deductions cannot be negative.")
@@ -157,7 +174,8 @@ def compute_83_122(*, is_100_percent_mississippi, apportionment_ratio=None,
         "tax_year": 2025,
         "lines": lines,
         "ms_net_taxable_income": lines["30"],
-        "supporting_schedules": ({"83-125": allocation_result} if allocation_result else {})
+        "supporting_schedules": {"83-155": loss_result}
+                               | ({"83-125": allocation_result} if allocation_result else {})
                                | ({"83-150": nonbusiness_result} if nonbusiness_result else {}),
         "source_hashes": {"form_83_122_2025": FORM_SHA256,
                           **({"form_83_125_2025": allocation_result["source_hashes"]["form_83_125_2025"]}

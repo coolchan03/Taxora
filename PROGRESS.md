@@ -534,3 +534,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Sources: Form 83-150 (2025), `references/state-local/US-MS/2025/83150258.pdf`, SHA-256 `36a3c2ff344dc19e2a8c7e2376f5b2f94f2a50c1ad56da6025173af003503657`; 2025 Instructions for Form 83-100, page 19, SHA-256 `319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b`.
 - Verification: `python -m pytest tests/test_state_ms_nonbusiness.py tests/test_state_ms_income_schedule.py tests/test_state_ms_apportionment.py -q` — 19 passed. The nonbusiness item remains PARTIAL until classification, sourcing evidence and attachments are built.
 - Full-suite verification after Form 83-150 integration: `python -m pytest -q` — 2,404 passed, 3 skipped, 1,576 subtests, 1 failure. The failure is the return-evidence P: drive restriction under the D: checkout; no Mississippi tests failed.
+# 2026-12-11 - Mississippi Form 83-155 loss carryforward worksheet
+
+- Added `taxora/state_ms_loss_schedule.py` for 2025 Form 83-155 prior-vintage arithmetic. It validates explicit reviewed remaining balances, applies oldest eligible vintage first, limits NOL use to Form 83-122 income before NOL, limits capital loss to available Mississippi capital gains, reports remaining and expired balances, and rejects current-year losses in vintage rows.
+- Connected calculated Form 83-155 deductions and source-backed supporting schedule output to Form 83-122 lines 25 and 28. Direct handwritten loss deduction fields were removed.
+- Carryback-year computations, amended-return processing and combined-group loss allocation remain open; the 83-155 interface requires those determinations be reflected in the reviewed balances provided to the worksheet.
+- Sources: Mississippi Form 83-155 (2025), `references/state-local/US-MS/2025/83155258.pdf`, SHA-256 `fc0ff6b05e101e0560ef8fe524bef8efbb1314d580fe5033374a656b801ee515`; 2025 Instructions for Form 83-100, pages 9 and 19, SHA-256 `319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b`.
+- Focused tests: `python -m pytest tests/test_state_ms_loss_schedule.py tests/test_state_ms_income_schedule.py -q` → 12 passed.

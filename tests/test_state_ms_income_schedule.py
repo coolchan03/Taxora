@@ -8,6 +8,7 @@ from taxora.state_ms_income_schedule import (
     compute_83_122,
 )
 from taxora.state_ms_nonbusiness import LINES as NONBUSINESS_LINES
+from taxora.state_ms_loss_schedule import FORM_SHA256 as LOSS_FORM_SHA256
 
 
 ROOT = Path(r"D:\AI Projects\Taxora\references\state-local\US-MS\2025")
@@ -44,16 +45,17 @@ BASE = {
     "ms_flow_through_income_loss": "1200",
     "ms_construction_mineral_income_loss": "0",
     "credit_related_adjustment": "0",
-    "ms_capital_loss_deduction": "500",
     "other_ms_adjustments": "0",
-    "ms_nol_deduction": "2000",
     "income_exemption": "1000",
 }
+LOSS = {"nol_vintages": [{"loss_year": 2024, "remaining_balance": "2000"}],
+        "capital_loss_vintages": [{"loss_year": 2024, "remaining_balance": "500"}],
+        "mississippi_capital_gains_available": "500"}
 
 
 class Mississippi8322Tests(unittest.TestCase):
     def test_federal_additions_deductions_and_100_percent_mississippi_path(self):
-        result = compute_83_122(is_100_percent_mississippi=True, **BASE)
+        result = compute_83_122(is_100_percent_mississippi=True, loss_schedule_inputs=LOSS, **BASE)
         lines = result["lines"]
         self.assertEqual(lines["8"], Decimal("16250"))
         self.assertEqual(lines["15"], Decimal("11000"))
@@ -62,11 +64,13 @@ class Mississippi8322Tests(unittest.TestCase):
         self.assertNotIn("17", lines)
         self.assertEqual(lines["27"], Decimal("106950"))
         self.assertEqual(lines["30"], Decimal("103950"))
+        self.assertEqual(result["supporting_schedules"]["83-155"]["source_hashes"]["form_83_155_2025"], LOSS_FORM_SHA256)
 
     def test_multistate_nonbusiness_and_apportionment(self):
         result = compute_83_122(is_100_percent_mississippi=False,
                                 apportionment_schedule_inputs=APPORTIONMENT,
-                                nonbusiness_schedule_inputs=nonbusiness_inputs("8000", "1000"), **BASE)
+                                nonbusiness_schedule_inputs=nonbusiness_inputs("8000", "1000"),
+                                loss_schedule_inputs=LOSS, **BASE)
         lines = result["lines"]
         self.assertEqual(lines["18"], Decimal("97250"))
         self.assertEqual(lines["20"], Decimal("60781"))
@@ -77,25 +81,27 @@ class Mississippi8322Tests(unittest.TestCase):
         result = compute_83_122(is_100_percent_mississippi=False,
                                 apportionment_schedule_inputs=dict(APPORTIONMENT, sales_ms="500"),
                                 nonbusiness_schedule_inputs=nonbusiness_inputs("-2000", "0"),
-                                **BASE)
+                                loss_schedule_inputs=LOSS, **BASE)
         self.assertEqual(result["lines"]["18"], Decimal("107250"))
         self.assertEqual(result["lines"]["20"], Decimal("53625"))
 
     def test_all_printed_adjustment_fields_are_required(self):
         values = dict(BASE)
-        del values["ms_capital_loss_deduction"]
-        with self.assertRaisesRegex(MississippiIncomeScheduleError, "Missing Form 83-122"):
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "requires reviewed Form 83-155"):
             compute_83_122(is_100_percent_mississippi=True, **values)
+        del values["other_ms_adjustments"]
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "Missing Form 83-122"):
+            compute_83_122(is_100_percent_mississippi=True, loss_schedule_inputs=LOSS, **values)
 
     def test_multistate_requires_reviewed_83_125_and_83_150_schedules(self):
         with self.assertRaisesRegex(MississippiIncomeScheduleError, "requires reviewed Form 83-150"):
-            compute_83_122(is_100_percent_mississippi=False, **BASE)
+            compute_83_122(is_100_percent_mississippi=False, loss_schedule_inputs=LOSS, **BASE)
         with self.assertRaisesRegex(MississippiIncomeScheduleError, "requires reviewed Form 83-125"):
             compute_83_122(is_100_percent_mississippi=False,
-                           nonbusiness_schedule_inputs=nonbusiness_inputs(), **BASE)
+                           nonbusiness_schedule_inputs=nonbusiness_inputs(), loss_schedule_inputs=LOSS, **BASE)
         with self.assertRaisesRegex(MississippiIncomeScheduleError, "opaque ratio"):
             compute_83_122(is_100_percent_mississippi=False, apportionment_ratio="0.5",
-                           nonbusiness_schedule_inputs=nonbusiness_inputs(), **BASE)
+                           nonbusiness_schedule_inputs=nonbusiness_inputs(), loss_schedule_inputs=LOSS, **BASE)
 
     def test_unknown_and_100_percent_incompatible_inputs_refused(self):
         with self.assertRaisesRegex(MississippiIncomeScheduleError, "Unknown"):
@@ -106,10 +112,13 @@ class Mississippi8322Tests(unittest.TestCase):
             compute_83_122(is_100_percent_mississippi=True,
                            nonbusiness_schedule_inputs=nonbusiness_inputs(), **BASE)
 
-    def test_nol_cannot_exceed_positive_mississippi_income(self):
-        with self.assertRaisesRegex(MississippiIncomeScheduleError, "line 28 NOL"):
-            compute_83_122(is_100_percent_mississippi=True,
-                           **dict(BASE, ms_nol_deduction="999999"))
+    def test_nol_schedule_limits_deduction_to_income_and_preserves_balance(self):
+        result = compute_83_122(is_100_percent_mississippi=True, loss_schedule_inputs=dict(
+            LOSS, nol_vintages=[{"loss_year": 2024, "remaining_balance": "999999"}]), **BASE)
+        schedule = result["supporting_schedules"]["83-155"]["part_i"]
+        self.assertEqual(result["lines"]["28"], result["lines"]["27"])
+        self.assertEqual(schedule["line2_nol_used_current_year"], result["lines"]["28"])
+        self.assertEqual(schedule["line3_nol_remaining_carryforward"], Decimal("999999") - result["lines"]["28"])
 
     def test_form_and_instructions_match_pinned_reference_pdfs(self):
         if not ROOT.exists():
