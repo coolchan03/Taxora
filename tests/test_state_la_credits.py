@@ -3,6 +3,7 @@ import unittest
 from taxora.state_la_credits import (
     LouisianaCreditInputError,
     louisiana_earned_income_credit,
+    louisiana_schedule_c_additional_credits,
     louisiana_school_expense_deductions,
     louisiana_schedule_e,
     nonrefundable_childcare_school_readiness,
@@ -268,6 +269,39 @@ class LouisianaSchoolExpenseTests(unittest.TestCase):
                 louisiana_school_expense_deductions(dependents=[row])
         with self.assertRaises(LouisianaCreditInputError):
             louisiana_school_expense_deductions(dependents=[self.row("tuition", "1")] * 7)
+
+
+class LouisianaScheduleCAdditionalCreditTests(unittest.TestCase):
+    def test_playground_credit_36_percent_and_720_cap(self):
+        r = louisiana_schedule_c_additional_credits(credits=[
+            {"code": "150", "base_amount": "1000", "eligibility_reviewed": True},
+            {"code": "155", "base_amount": "1000", "eligibility_reviewed": True},
+        ])
+        self.assertEqual(r["schedule_c_additional_credits"][0]["credit"], "360.00")
+        self.assertEqual(r["schedule_c_additional_credits"][1]["credit"], "720.00")
+        r = louisiana_schedule_c_additional_credits(credits=[
+            {"code": "150", "base_amount": "5000", "eligibility_reviewed": True}])
+        self.assertEqual(r["additional_priority1_credit_total"], "720.00")
+
+    def test_maternal_wellness_credit_is_half_donation_and_tax_limit(self):
+        r = louisiana_schedule_c_additional_credits(credits=[
+            {"code": "190", "base_amount": "1000", "tax_liability": "600",
+             "eligibility_reviewed": True}])
+        self.assertEqual(r["additional_priority1_credit_total"], "300.00")
+        r = louisiana_schedule_c_additional_credits(credits=[
+            {"code": "190", "base_amount": "500", "tax_liability": "1000",
+             "eligibility_reviewed": True}])
+        self.assertEqual(r["additional_priority1_credit_total"], "250.00")
+
+    def test_schedule_c_rejects_unknown_duplicate_and_unreviewed_credit(self):
+        for credits in (
+            [{"code": "199", "base_amount": "10", "eligibility_reviewed": True}],
+            [{"code": "150", "base_amount": "10", "eligibility_reviewed": True}] * 2,
+            [{"code": "155", "base_amount": "10", "eligibility_reviewed": False}],
+            [{"code": "190", "base_amount": "10", "tax_liability": "-1", "eligibility_reviewed": True}],
+        ):
+            with self.subTest(credits=credits), self.assertRaises(LouisianaCreditInputError):
+                louisiana_schedule_c_additional_credits(credits=credits)
 
 
 if __name__ == "__main__":

@@ -355,3 +355,60 @@ def louisiana_school_expense_deductions(*, dependents):
         "sources": [IT540_REFUNDABLE_SOURCE, IT540_INSTRUCTIONS_SOURCE],
         "can_file": False,
     }
+
+
+def louisiana_schedule_c_additional_credits(*, credits):
+    """Compute selected formula-based 2025 Schedule C priority-1 credits.
+
+    Supported codes: 150 qualified playgrounds, 155 debt issuance, and 190
+    eligible maternal wellness center donations. Other codes require their
+    own source worksheets and are refused here. R-90156 receipts/eligibility
+    and State Bond Commission fee qualification remain reviewed evidence.
+    """
+    if type(credits) is not list or len(credits) > 4:
+        raise LouisianaCreditInputError("Schedule C supports up to four additional-credit entries on this workpaper.")
+    rows = []
+    seen = set()
+    total = ZERO
+    for index, item in enumerate(credits, 1):
+        if type(item) is not dict:
+            raise LouisianaCreditInputError(f"Schedule C additional credit {index} must be an object.")
+        if type(item.get("code")) is not str or item["code"] not in {"150", "155", "190"}:
+            raise LouisianaCreditInputError(f"Schedule C additional credit {index} has an unsupported 2025 code.")
+        code = item["code"]
+        required = ({"code", "base_amount", "eligibility_reviewed"}
+                    | ({"tax_liability"} if code == "190" else set()))
+        if set(item) != required:
+            raise LouisianaCreditInputError(f"Schedule C code {code} has missing or unknown fields.")
+        if code in seen:
+            raise LouisianaCreditInputError(f"Duplicate Schedule C code {code} requires one reviewed aggregate amount.")
+        seen.add(code)
+        if type(item["eligibility_reviewed"]) is not bool or not item["eligibility_reviewed"]:
+            raise LouisianaCreditInputError(f"Reviewed eligibility evidence is required for Schedule C code {code}.")
+        base = _amount(f"Schedule C code {code} qualifying base", item["base_amount"])
+        if base < ZERO:
+            raise LouisianaCreditInputError("Schedule C credit bases cannot be negative.")
+        if code == "150":
+            amount = min((base * Decimal("0.36")).quantize(CENT, rounding=ROUND_HALF_UP),
+                         Decimal("720.00"))
+            description = "qualified playground donations"
+        elif code == "155":
+            amount = (base * Decimal("0.72")).quantize(CENT, rounding=ROUND_HALF_UP)
+            description = "eligible State Bond Commission filing fee"
+        else:
+            liability = _amount("Louisiana income tax liability for Schedule C code 190", item["tax_liability"])
+            if liability < ZERO:
+                raise LouisianaCreditInputError("Louisiana tax liability cannot be negative.")
+            amount = min((base * Decimal("0.50")).quantize(CENT, rounding=ROUND_HALF_UP),
+                         (liability * Decimal("0.50")).quantize(CENT, rounding=ROUND_HALF_UP))
+            description = "eligible maternal wellness center donations"
+        rows.append({"code": code, "description": description,
+                     "qualifying_base": f"{base:.2f}", "credit": f"{amount:.2f}"})
+        total += amount
+    return {
+        "year": YEAR,
+        "schedule_c_additional_credits": rows,
+        "additional_priority1_credit_total": f"{total:.2f}",
+        "sources": [IT540_INSTRUCTIONS_SOURCE, IT540_REFUNDABLE_SOURCE],
+        "can_file": False,
+    }

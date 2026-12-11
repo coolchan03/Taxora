@@ -79,6 +79,15 @@ class LouisianaCreditCliTests(unittest.TestCase):
         self.assertEqual(result["school_expense_worksheet"]["schedule_e_18e_home_school"], "500.00")
         self.assertFalse(result["can_file"])
 
+    def test_schedule_c_credit_cli_calculates_playground_credit(self):
+        code, result = self.invoke({"tax_year": 2025,
+            "mode": "schedule_c_additional_credits",
+            "inputs": {"credits": [{"code": "150", "base_amount": "2000",
+                                      "eligibility_reviewed": True}]}})
+        self.assertEqual(code, 0)
+        self.assertEqual(result["additional_priority1_credit_total"], "720.00")
+        self.assertFalse(result["can_file"])
+
     def test_digest_required_tamper_refused_and_revision_id_required(self):
         payload = {"tax_year": 2025, "mode": "earned_income_credit",
                    "inputs": {"federal_eic": "100", "federal_eic_received": True}}

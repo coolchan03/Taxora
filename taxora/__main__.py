@@ -161,6 +161,7 @@ def main(argv=None):
         if args.la_credits is not None:
             from taxora.state_la_credits import (
                 louisiana_earned_income_credit,
+                louisiana_schedule_c_additional_credits,
                 louisiana_school_expense_deductions,
                 louisiana_schedule_e,
                 nonrefundable_childcare_school_readiness,
@@ -186,6 +187,8 @@ def main(argv=None):
                 result = louisiana_schedule_e(**request["inputs"])
             elif mode == "school_expense_deductions":
                 result = louisiana_school_expense_deductions(**request["inputs"])
+            elif mode == "schedule_c_additional_credits":
+                result = louisiana_schedule_c_additional_credits(**request["inputs"])
             else:
                 raise ValueError("Louisiana credit workpaper mode or fields are unsupported.")
             print(json.dumps({"schema": "taxora/la-credit-workpaper/1",

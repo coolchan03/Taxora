@@ -419,6 +419,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Added reviewed per-dependent calculation of 2025 tuition (100%, capped $6,000), home-school expenses (50%, capped $6,000), and quality-public expenses (50%, capped $6,000), outputting Schedule E codes 17E, 18E and 19E. Each row requires qualification review and confirmation START K12-funded amounts were excluded. More than six dependents is refused pending the required attachment path.
 - Hand cases verify each percentage, caps applied per dependent, and aggregated same-code deduction. Focused Louisiana suite: `python -m pytest tests/test_state_la_credits.py tests/test_state_la_credits_cli.py tests/test_state_la.py -q`: 50 passed, 34 subtests. Checklist 11.3 remains PARTIAL.
 
+### Louisiana Schedule C additional priority-1 credits
+- Added source-computed Form/Schedule C codes 150, 155 and 190: playground donations ×36% up to $720; qualified State Bond Commission filing fee ×72%; eligible maternal-wellness donations ×50% limited to 50% of reviewed Louisiana income tax liability. Eligibility and receipts remain reviewed facts; unsupported codes are refused.
+- Hand cases exercise rates/caps and unsupported/unreviewed input refusal. Focused Louisiana suite with source-pin checks: `python -m pytest tests/test_state_la_credits.py tests/test_state_la_credits_cli.py tests/test_state_la.py tests/test_source_pins_business.py -q`: 55 passed, 38 subtests. Checklist 11.3 remains PARTIAL.
+- Full suite after the Louisiana Schedule C/E changes: 2,408 passed, 1,595 subtests passed, 1 environment failure. `tests/test_return_evidence.py::EvidenceFileTests::test_actual_file_inventory_preview_attach_and_replay` requires a P: drive database, while this isolated checkout is on C:.
+
 ## Batch: Correct Form 1120 reconciliation checklist status
 - Verified the official 2025 Form 1120 hash and inspected printed Schedule M-1/M-2 lines. Existing code computes M-1 lines 1-10 and ties line 10 to page 1 line 28; M-2 computes lines 1-8 and ties to Schedule L line 25. Existing tests cover arithmetic, missing/negative inputs, and tie diagnostics.
 - Changed checklist item 7.3 from TODO to PARTIAL, recording existing source-pinned work and explicitly retaining full M-3 and complete Schedule L account preparation as open.
