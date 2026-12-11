@@ -1,4 +1,10 @@
 import unittest
+import contextlib
+import io
+import json
+import tempfile
+from pathlib import Path
+from taxora.__main__ import main
 
 from taxora import form1120s_print as p
 
@@ -98,6 +104,43 @@ class K1PrintTests(unittest.TestCase):
         with self.assertRaises(p.PrintError):
             p.render_k1({"2": "5"}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000",
                         captions={"1": "Ordinary business income (loss)"})
+
+
+class ScheduleKPrintTests(unittest.TestCase):
+    def test_schedule_k_computes_line3c_and_line18_with_printed_captions(self):
+        items = {k: "0" for k in ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
+                                  "11", "12a", "12b", "12c", "12d", "12e", "16f")}
+        items.update({"1": "100000", "3a": "500", "3b": "100", "4": "500",
+                      "5a": "200", "8a": "1000", "11": "3000", "12a": "700", "16f": "50"})
+        text = p.render_schedule_k_1120s(items, tax_year=2025, entity_name="Synthetic S Corp", ein="00-0000000")
+        self.assertIn("3c  Other net rental income (loss)", text)
+        self.assertIn("400.00", text)
+        self.assertIn("98350.00", text.replace(",", ""))
+
+    def test_schedule_k_keeps_uncomputed_lines_missing(self):
+        items = {k: "0" for k in ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
+                                  "11", "12a", "12b", "12c", "12d", "12e", "16f")}
+        text = p.render_schedule_k_1120s(items, tax_year=2025, entity_name="X", ein="00-0000000")
+        self.assertIn("5b  Qualified dividends", text)
+        self.assertIn("MISSING", text)
+        self.assertIn("schedule is incomplete", text)
+
+    def test_schedule_k_cli_prints_review_preview(self):
+        items = {k: "0" for k in ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
+                                  "11", "12a", "12b", "12c", "12d", "12e", "16f")}
+        items.update({"1": "100", "3a": "20", "3b": "5"})
+        data = {"items": items, "tax_year": 2025, "entity_name": "Synthetic S Corp", "ein": "00-0000000"}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "schedule-k.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = main(["--form1120s-print", str(path)])
+        self.assertEqual(code, 0, stderr.getvalue())
+        self.assertIn("Schedule K (Form 1120-S)", stdout.getvalue())
+        self.assertIn("15.00", stdout.getvalue())
+        self.assertIn("115.00", stdout.getvalue())
+        self.assertIn("schedule is incomplete", stdout.getvalue())
 
 
 class K1CheckboxTests(unittest.TestCase):

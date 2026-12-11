@@ -410,3 +410,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Source: printed 2025 Form 1120-S Schedule L lines 1-27, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`.
 - Added a beginning/end Schedule L workpaper requiring every printed asset and liability/equity row, computing lines 15 and 27, and preserving contra accounts as negative values (allowance, accumulated depreciation/depletion/amortization, treasury stock).
 - Hand-checked both periods with contra balances; unbalanced beginning-period totals are surfaced, and balanced ending-period totals reconcile to 2,350. S-corp/source batch: 99 passed, 1 skipped (lane-local PDF pin path), 59 registry subtests passed.
+
+## 2026-12-11 - Schedule K (Form 1120-S) line-by-line preview and CLI (partial)
+
+- Source: 2025 printed Form 1120-S Schedule K lines 1-18, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`.
+- Added a strict Schedule K text preview that prints supported amount rows, computes lines 3c and 18, and marks unsupported/unprovided printed lines MISSING. Exposed via `--form1120s-print` JSON mode for a 2025 draft preview.
+- CLI hand case computes line 3c = 15 and line 18 = 115. S-corp/source batch: 102 passed, 1 skipped (lane-local PDF source path), 59 source-registry subtests passed.

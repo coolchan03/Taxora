@@ -54,6 +54,8 @@ def main(argv=None):
         help="Validate reviewed 2025 Form 1065 Schedule K-2/K-3 foreign items (mode k2k3).")
     actions.add_argument("--form1065-print", type=Path, metavar="INPUT_JSON",
         help="Build a strict text preview for a 2025 Form 1065 page 1 or Schedule K-1.")
+    actions.add_argument("--form1120s-print", type=Path, metavar="INPUT_JSON",
+        help="Build a 2025 Form 1120-S Schedule K text preview from reviewed amount inputs.")
     actions.add_argument("--loss-limitations", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 ordinary loss limitations.")
     actions.add_argument("--excess-business-loss", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 Form 461 after earlier loss limitations.")
     actions.add_argument("--individual-nol", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 individual Form 172 and NOL continuity.")
@@ -205,6 +207,18 @@ def main(argv=None):
                      if mode == "page1" else build_k1_print(
                          data[payload_key], data.get("attachments"), item_l=data.get("item_l")))
             print(render_text(model), end="")
+            return 0  # text preview only; not a fileable government copy
+        if args.form1120s_print is not None:
+            from .form1120s_print import render_schedule_k_1120s
+            data = _json_file(args.form1120s_print)
+            expected = {"items", "tax_year", "entity_name", "ein", "attachments"}
+            if type(data) is not dict or set(data) - expected or not {"items", "tax_year", "entity_name", "ein"} <= set(data):
+                raise ValueError("Form 1120-S Schedule K print input requires items, tax_year, entity_name and ein.")
+            if data["tax_year"] != 2025:
+                raise ValueError("Only the reviewed 2025 Form 1120-S Schedule K caption set is supported.")
+            text = render_schedule_k_1120s(data["items"], tax_year=data["tax_year"],
+                entity_name=data["entity_name"], ein=data["ein"], attachments=data.get("attachments"))
+            print(text, end="")
             return 0  # text preview only; not a fileable government copy
         if args.shareholder_basis is not None:
             from .shareholder_basis import calculate as shareholder_basis

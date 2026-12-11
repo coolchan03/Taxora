@@ -127,6 +127,33 @@ K1_CHECKBOXES = (
 )
 K1_CHECKBOX_FOOTNOTE = "* See attached statement for additional information."
 
+# Printed 2025 Schedule K (Form 1120-S) amount lines and captions.
+SCHEDULE_K_LINES = (
+    ("1", "Ordinary business income (loss) (page 1, line 22)"),
+    ("2", "Net rental real estate income (loss) (attach Form 8825)"),
+    ("3a", "Other gross rental income (loss)"),
+    ("3b", "Expenses from other rental activities (attach statement)"),
+    ("3c", "Other net rental income (loss). Subtract line 3b from line 3a"),
+    ("4", "Interest income"),
+    ("5a", "Ordinary dividends"),
+    ("5b", "Qualified dividends"),
+    ("6", "Royalties"),
+    ("7", "Net short-term capital gain (loss) (attach Schedule D (Form 1120-S))"),
+    ("8a", "Net long-term capital gain (loss) (attach Schedule D (Form 1120-S))"),
+    ("8b", "Collectibles (28%) gain (loss)"),
+    ("8c", "Unrecaptured section 1250 gain (attach statement)"),
+    ("9", "Net section 1231 gain (loss) (attach Form 4797)"),
+    ("10", "Other income (loss) (see instructions)"),
+    ("11", "Section 179 deduction (attach Form 4562)"),
+    ("12a", "Cash charitable contributions"),
+    ("12b", "Noncash charitable contributions"),
+    ("12c", "Investment interest expense"),
+    ("12d", "Section 59(e)(2) expenditures"),
+    ("12e", "Other deductions (see instructions)"),
+    ("16f", "Foreign taxes paid or accrued"),
+    ("18", "Income (loss) reconciliation"),
+)
+
 
 class PrintError(ValueError):
     """Raised when a value cannot be printed under its printed caption."""
@@ -206,5 +233,25 @@ def render_k1(lines, *, shareholder, tax_year, entity_name, ein, captions=None, 
         out.append(f"{key:>4}  {caps[key]:<70} {_value(lines, key):>12}")
     out.extend(_checkbox_block(checkboxes))
     out.append("-" * 78)
+    out.extend(_attachments_block(attachments))
+    return "\n".join(out) + "\n"
+
+
+def render_schedule_k_1120s(items, *, tax_year, entity_name, ein, attachments=None):
+    """Render the printed Schedule K amount lines; calculate 3c and 18 from reviewed inputs."""
+    from taxora.form1120s_schedules import schedule_k_1120s
+
+    calculated = schedule_k_1120s(items)
+    values = dict(items)
+    values["3c"] = f"{calculated['3c']:.2f}"
+    values["18"] = f"{calculated['18']:.2f}"
+    caps = dict(SCHEDULE_K_LINES)
+    _check_keys(values, caps, "Schedule K (Form 1120-S)")
+    out = [f"Schedule K (Form 1120-S) - tax year {tax_year}",
+           f"Corporation: {entity_name}    EIN: {ein}", "-" * 78]
+    for key, caption in SCHEDULE_K_LINES:
+        out.append(f"{key:>4}  {caption:<70} {_value(values, key):>12}")
+    if any(_value(values, key) == "MISSING" for key, _ in SCHEDULE_K_LINES):
+        out.append("One or more Schedule K lines are MISSING; the schedule is incomplete.")
     out.extend(_attachments_block(attachments))
     return "\n".join(out) + "\n"
