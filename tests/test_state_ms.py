@@ -73,6 +73,10 @@ class MississippiRateScheduleTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(MSRefused):
                 individual_income_tax(2025, value)
 
+    def test_invalid_pin_container_refused(self):
+        with self.assertRaisesRegex(MSRefused, "source package"):
+            individual_income_tax(2025, Decimal("20000"), pins=[])
+
 
 class MississippiResidentFormTests(unittest.TestCase):
     def test_single_status_hand_case_lines_10_through_37(self):
@@ -153,6 +157,12 @@ class MississippiResidentFormTests(unittest.TestCase):
             base.update(args)
             with self.subTest(args=args), self.assertRaises(MSRefused):
                 prepare_resident_2025(**base)
+
+    def test_resident_path_rejects_unpinned_or_malformed_pin_override(self):
+        for pins in ({2024: True}, [], {2025: True}):
+            with self.subTest(pins=pins), self.assertRaises(MSRefused):
+                prepare_resident_2025(filing_status="single",
+                    adjusted_gross_income=Decimal("20000"), dependents=0, pins=pins)
 
 
 if __name__ == "__main__":

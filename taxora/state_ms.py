@@ -47,7 +47,10 @@ def _money(value, label, *, signed=False):
         raise MSRefused(f"{label} must be an exact Decimal amount.")
     if not value.is_finite() or (not signed and value < ZERO):
         raise MSRefused(f"{label} has an invalid sign or value.")
-    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+    try:
+        return value.quantize(CENT, rounding=ROUND_HALF_UP)
+    except Exception as exc:
+        raise MSRefused(f"{label} is outside supported exact-money bounds.") from exc
 
 
 def _whole(value):
@@ -86,7 +89,9 @@ def individual_income_tax(tax_year: int, taxable_income, pins=None) -> dict:
         raise MSRefused("Only the pinned 2025 Mississippi individual rate schedule is supported.")
     package = pins
     if package is not None:
-        if package.get("tax_year") != YEAR or package.get("form_sha256") != FORM_SHA256 or package.get("instructions_sha256") != INSTRUCTIONS_SHA256:
+        if (type(package) is not dict or package.get("tax_year") != YEAR
+                or package.get("form_sha256") != FORM_SHA256
+                or package.get("instructions_sha256") != INSTRUCTIONS_SHA256):
             raise MSRefused("Mississippi source package does not match pinned 2025 documents.")
     if isinstance(taxable_income, dict):
         if set(taxable_income) - {"filing_status", "taxpayer", "spouse"} or "filing_status" not in taxable_income or "taxpayer" not in taxable_income:
@@ -127,6 +132,10 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
         raise MSRefused("Unsupported Mississippi tax year.")
     if filing_status not in STATUS:
         raise MSRefused("Unsupported Mississippi filing status.")
+    if pins is not None and (type(pins) is not dict or pins.get("tax_year") != YEAR
+                             or pins.get("form_sha256") != FORM_SHA256
+                             or pins.get("instructions_sha256") != INSTRUCTIONS_SHA256):
+        raise MSRefused("Mississippi source package does not match pinned 2025 documents.")
     if filing_status in {"married_combined", "married_separate"}:
         raise MSRefused("Combined or separate spouse exemptions and deduction allocations need reviewed person-level inputs.")
     agi = _money(adjusted_gross_income, "Form 80-105 line 13", signed=True)
@@ -145,7 +154,8 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
     extension = _money(extension_payment, "Extension payment")
     exemption = STATUS[filing_status]["exemption"]
     standard = STATUS[filing_status]["standard_deduction"]
-    additional = Decimal(dependents + taxpayer_age65_or_blind + spouse_age65_or_blind) * ADDITIONAL_EXEMPTION
+    exemption_count = dependents + taxpayer_age65_or_blind + spouse_age65_or_blind
+    additional = Decimal(exemption_count) * ADDITIONAL_EXEMPTION
     line12 = exemption + additional
     taxable = max(agi - standard - line12, ZERO)
     tax_result = individual_income_tax(YEAR, {"filing_status": filing_status, "taxpayer": taxable})
@@ -156,7 +166,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
     overpayment = max(payments - total_due, ZERO)
     balance = max(total_due - payments, ZERO)
     lines = {
-        "9": dependents + taxpayer_age65_or_blind + spouse_age65_or_blind,
+        "9": exemption_count,
         "10": additional, "11": exemption, "12": line12, "13": agi,
         "14": standard, "15": line12, "16": taxable, "17": line17,
         "18": ZERO, "19": ZERO, "20": line20,
