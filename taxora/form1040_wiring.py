@@ -207,3 +207,32 @@ def route_schedule_se(payroll, *, schedule1_15, schedule2_4):
     if money(schedule2_4) != tot12:
         raise WiringError("Schedule 2 line 4 differs from Schedule SE line 12.")
     return {"schedule2_line4": amount(tot12), "schedule1_line15": amount(tot13)}
+
+
+def route_form4797(form4797_result, *, schedule_d_line11, schedule1_line4):
+    """Route Form 4797 line 18b to Schedule 1 line 4 and a nonzero Form 4797 line 9 to Schedule D
+    line 11 (checklist 4.1g).
+
+    Sources: f4797--2025.pdf line 9 (gain from line 9 carried to Schedule D, line 11 "Gain from Form
+    4797, Part I"; f1040sd--2025.pdf line 11), line 18b "Redetermine the gain or (loss) on line 17 ...
+    Enter here and on Schedule 1 (Form 1040), Part I, line 4" (f4797--2025.pdf page 1).
+
+    Schedule 1 line 4 then feeds Form 1040 line 8 through Schedule 1 line 10 (see
+    route_schedule1_business_rental). A nonzero line 9 must equal Schedule D line 11 exactly.
+    """
+    if not isinstance(form4797_result, dict) or "lines" not in form4797_result:
+        raise WiringError("Form 4797 result with lines is required.")
+    lines = form4797_result["lines"]
+    for key in ("9", "18b"):
+        if key not in lines:
+            raise WiringError(f"Form 4797 line {key} is required.")
+    l9 = money(lines["9"])
+    if l9 != money("0.00"):
+        if money(schedule_d_line11) != l9:
+            raise WiringError("Schedule D line 11 must equal Form 4797 line 9 when line 9 is nonzero.")
+    elif money(schedule_d_line11) != money("0.00"):
+        raise WiringError("Schedule D line 11 has a Form 4797 amount but Form 4797 line 9 is zero.")
+    l18b = money(lines["18b"])
+    if money(schedule1_line4) != l18b:
+        raise WiringError("Schedule 1 line 4 must equal Form 4797 line 18b.")
+    return {"schedule1_line4": amount(l18b), "schedule_d_line11": amount(l9)}
