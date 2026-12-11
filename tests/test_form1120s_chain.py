@@ -30,6 +30,9 @@ BASE["form4797_inputs"] = {"part1": [], "line10": "3000.00"}
 BASE["other_income_inputs"] = {"items": [{"description": "Synthetic other business income",
     "income_type": "other", "source_reference": "synthetic-ledger:OTHER-01", "amount": "1500.00",
     "trade_or_business": True, "included_lines_1_to_4": False}]}
+BASE["other_deductions_inputs"] = {"items": [{"description": "Synthetic professional fees",
+    "deduction_type": "professional_fees", "source_reference": "synthetic-ledger:LEGAL-01",
+    "amount": "2000.00", "allowable_trade_or_business": True, "reported_elsewhere": False}]}
 BASE["excess_net_passive_inputs"] = {
     "accumulated_e_and_p_at_year_end": False,
     "gross_receipts": "1000000.00", "passive_investment_income": "0.00",
@@ -81,6 +84,19 @@ class Form1120SIncomeTests(unittest.TestCase):
 
 
 class Form1120SDeductionTests(unittest.TestCase):
+    def test_nonzero_line20_requires_itemized_statement(self):
+        inputs = dict(BASE)
+        del inputs["other_deductions_inputs"]
+        with self.assertRaisesRegex(ValueError, "line 20 requires an itemized deduction statement"):
+            compute(**inputs)
+
+    def test_line20_statement_amount_must_reconcile(self):
+        inputs = dict(BASE, other_deductions_inputs={"items": [{"description": "Synthetic professional fees",
+            "deduction_type": "professional_fees", "source_reference": "synthetic-ledger:LEGAL-01",
+            "amount": "1999.99", "allowable_trade_or_business": True, "reported_elsewhere": False}]})
+        with self.assertRaisesRegex(ValueError, "line 20 does not reconcile"):
+            compute(**inputs)
+
     def test_line_21_total_deductions_include_line_7_through_20(self):
         # 60000 + 80000 + 1000 + 0 + 6000 + 4000 + 2000 + 5000 + 0 + 1500 + 2500 + 3000 + 0 + 2000
         self.assertEqual(compute(**BASE)["21"], Decimal("167000.00"))

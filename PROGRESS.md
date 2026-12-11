@@ -577,3 +577,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Sources: pinned 2025 Form 1120-S SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d` and Instructions SHA-256 `eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2`.
 - Added source-linked line 5 statement rows and strict checks for reviewed business-income scope, type/amount detail, no duplication from lines 1-4, and exact reconciliation to the page 1 amount.
 - Focused statement/chain/source suite: 48 passed, 110 subtests. Full suite: 2,451 passed, 1,594 subtests, 1 known P: drive policy failure in `test_return_evidence` on D:. Checklist 6.2 remains partial.
+## 2026-12-11 - Form 1120-S line 20 other-deduction statement (partial)
+
+- Sources: pinned 2025 Form 1120-S and Instructions (`f1120s--2025.pdf`, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`; `i1120s--2025.pdf`, SHA-256 `eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2`).
+- Added line 20 itemized statement rows, reviewed allowable trade/business and not-reported-elsewhere checks, source references, signed arithmetic for negative section 481(a) adjustments, exact total and chain reconciliation.
+- Focused statement/chain/source tests: 50 passed, 110 subtests. Full suite: 2,456 passed, 1,594 subtests, 3 environment failures: two Tk tests cannot load the installed Tcl/Tk files and the return-evidence test requires P: but this checkout is on D:. Checklist 6.2 remains partial.

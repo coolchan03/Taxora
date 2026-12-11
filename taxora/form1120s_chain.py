@@ -79,7 +79,8 @@ def _req(label, value):
 
 def compute(*, estimated_penalty, excess_net_passive_inputs,
             schedule_d_builtin_gains_inputs=None, form4797_inputs=None,
-            other_income_inputs=None, **amounts) -> dict:
+            other_income_inputs=None, other_deductions_inputs=None,
+            **amounts) -> dict:
     """Return page 1 lines computed from the printed Form 1120-S (2025) chain.
 
     Keyword amounts are the field names above; `estimated_penalty` is line 25.
@@ -90,6 +91,19 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
     values = {}
     for name, label in INCOME_FIELDS + DEDUCTION_FIELDS + PAYMENT_FIELDS:
         values[name] = _req(label, amounts.get(name))
+    if other_deductions_inputs is None:
+        if values["other_deductions"] != ZERO:
+            raise ValueError("Nonzero Form 1120-S line 20 requires an itemized deduction statement.")
+    else:
+        if type(other_deductions_inputs) is not dict:
+            raise ValueError("Form 1120-S line 20 statement inputs must be an object.")
+        from taxora.form1120s_other_deductions import compute_line20
+        try:
+            line20_result = compute_line20(**other_deductions_inputs)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid source statement for Form 1120-S line 20: {exc}") from None
+        if values["other_deductions"] != line20_result["line20"]:
+            raise ValueError("Form 1120-S line 20 does not reconcile to its itemized deduction statement.")
     if other_income_inputs is None:
         if values["other_income"] != ZERO:
             raise ValueError("Nonzero Form 1120-S line 5 requires a reviewed type-and-amount statement.")
