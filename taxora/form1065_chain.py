@@ -14,6 +14,7 @@ Printed 2025 captions (references/federal/irs/2025/f1065--2025.pdf, page 1):
 
 Scope and refusals (no guessing):
 - Line 10 guaranteed payments: allowed; tie to K-1 box 4c via form1065_schedules.
+- Line 6 Form 4797 ordinary gain/loss: nonzero values require Form 4797 inputs; Part II line 17 is recomputed and reconciled.
 - Line 20 Form 7205 deduction: recomputed from one or more reviewed building workpapers; independent line 20 amount must reconcile.
 - K-2/K-3 required (flag): refused (Schedules K-2/K-3 not built).
 - Negative 1a, 1b, 2, 9, 11-21, 16a, 16b are refused; lines 4-7 may be losses.
@@ -66,7 +67,8 @@ def _req(key, value):
         raise ValueError(f"Invalid amount for {REQUIRED_INPUTS[key]}: {exc}") from None
 
 
-def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=None, **amounts) -> dict:
+def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=None,
+            form4797_inputs=None, **amounts) -> dict:
     """Return lines 1c through 23 as exact Decimal values keyed by printed line number."""
     if k2_k3_required:
         raise ValueError("Schedules K-2 and K-3 are not built; refusing Form 1065 chain.")
@@ -88,6 +90,20 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
             raise ValueError(f"Invalid Form 1125-A inputs for Form 1065 line 2: {exc}") from None
         if v["cost_of_goods_sold"] != calculated_cogs:
             raise ValueError("Form 1065 line 2 does not reconcile to Form 1125-A line 8.")
+
+    if form4797_inputs is None:
+        if v["net_gain_4797"] != ZERO:
+            raise ValueError("Nonzero Form 1065 line 6 requires Form 4797 Part II worksheet inputs.")
+    else:
+        if type(form4797_inputs) is not dict:
+            raise ValueError("Form 1065 Form 4797 inputs must be an object.")
+        from taxora.form4797 import form4797
+        try:
+            calculated_line6 = money(form4797(**form4797_inputs)["lines"]["17"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid Form 4797 inputs for Form 1065 line 6: {exc}") from None
+        if v["net_gain_4797"] != calculated_line6:
+            raise ValueError("Form 1065 line 6 does not reconcile to Form 4797 line 17.")
 
     # Line 10 flows into line 22. Tie to partners' K-1 box 4c: form1065_schedules.tie_k1_guaranteed_to_line10.
     if form7205_buildings is None:

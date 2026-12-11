@@ -377,3 +377,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Source: official Form 1125-A, November 2024 revision applicable to 2025, URL `https://www.irs.gov/pub/irs-pdf/f1125a.pdf`, SHA-256 `447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2`.
 - Restored the Form 1125-A lines 1-8 arithmetic module and strict input validation; Form 1065 nonzero line 2 now requires a workpaper and reconciles exactly to Form 1125-A line 8.
 - Source registry and byte-pin test updated. Inventory valuation and section 263A classifications remain reviewed inputs. Focused tests: 79 passed, 1 skipped (reference PDF absent from this lane checkout), 46 subtests passed.
+
+## 2026-12-11 - Form 1065 line 6 Form 4797 reconciliation (partial)
+
+- Source: `references/federal/irs/2025/f4797--2025.pdf`, SHA-256 `e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54` (registered verified source).
+- Nonzero Form 1065 line 6 now requires reviewed Form 4797 inputs; Part II line 17 is recomputed and must match exactly. Tests cover positive, negative and mismatched results.
+- Focused Form 4797/1065 and source-registry suite: 101 passed, 1 skipped because the pinned PDF is absent from this checkout, 46 subtests passed. Checklist 5.2 remains partial.

@@ -13,6 +13,7 @@ BASE = dict(
     gross_receipts="500000.00", returns_allowances="5000.00", cost_of_goods_sold="200000.00",
     ordinary_income_other_partnerships="1000.00", net_farm_profit="0.00",
     net_gain_4797="2000.00", other_income="3000.00",
+    form4797_inputs={"part1": [], "line10": "2000.00"},
     salaries="60000.00", guaranteed_payments="0.00", repairs="1500.00", bad_debts="0.00",
     rent="12000.00", taxes_licenses="4000.00", interest="2500.00",
     depreciation_16a="8000.00", depreciation_1125a_16b="0.00", depletion="0.00",
@@ -24,6 +25,23 @@ BASE = dict(
 
 
 class Form1065ChainTests(unittest.TestCase):
+    def test_form4797_line17_reconciles_to_form1065_line6(self):
+        cfg = dict(BASE, net_gain_4797="1250.00",
+                   form4797_inputs={"part1": [], "line10": "1250.00"})
+        self.assertEqual(compute(**cfg)["6"], Decimal("1250.00"))
+
+    def test_nonzero_line6_requires_form4797(self):
+        cfg = dict(BASE)
+        del cfg["form4797_inputs"]
+        with self.assertRaisesRegex(ValueError, "requires Form 4797"):
+            compute(**cfg)
+
+    def test_form4797_line17_mismatch_refused(self):
+        cfg = dict(BASE, net_gain_4797="1250.00",
+                   form4797_inputs={"part1": [], "line10": "1250.01"})
+        with self.assertRaisesRegex(ValueError, "does not reconcile"):
+            compute(**cfg)
+
     def test_form1125a_line8_reconciles_to_form1065_line2(self):
         result = compute(**BASE)
         self.assertEqual(result["2"], Decimal("200000.00"))
@@ -64,7 +82,8 @@ class Form1065ChainTests(unittest.TestCase):
         self.assertEqual(r["23"], Decimal("208000.00"))  # 301000 - 93000
 
     def test_negative_line_4_to_7_losses_allowed(self):
-        cfg = dict(BASE, net_gain_4797="-2000.00", ordinary_income_other_partnerships="-500.00")
+        cfg = dict(BASE, net_gain_4797="-2000.00", ordinary_income_other_partnerships="-500.00",
+                   form4797_inputs={"part1": [{"proceeds": "0", "cost": "2000"}]})
         r = compute(**cfg)
         # 3 = 295000; 4 = -500; 5 = 0; 6 = -2000; 7 = 3000
         self.assertEqual(r["8"], Decimal("295500.00"))
