@@ -175,3 +175,35 @@ def route_schedule1_business_rental(*, schedule_c, schedule_e, schedule1_income,
         raise WiringError("Schedule 1 line 10 does not reconcile.")
     return {"schedule1_line3": amount(expected["3"]), "schedule1_line5": amount(expected["5"]),
             "schedule1_line10": amount(total), "form1040_line8": amount(total)}
+
+
+def route_schedule_se(payroll, *, schedule1_15, schedule2_4):
+    """Reconcile reviewed Schedule SE lines 12 and 13 to the digest-bound employment-tax workpaper,
+    then to Schedule 2 line 4 (SE tax) and Schedule 1 line 15 (deductible half) (checklist 4.1f).
+
+    Sources: f1040sse--2025.pdf line 12 "Self-employment tax ... Schedule 2 (Form 1040), line 4" and
+    line 13 "Deduction for one-half of self-employment tax"; f1040s1--2025.pdf line 15 "Deductible
+    part of self-employment tax"; f1040s2--2025.pdf line 4 "Self-employment tax".
+
+    The sum of each person's Schedule SE line 12 must equal the workpaper's schedule2.4, and the sum
+    of line 13 must equal schedule1.15. Typed Schedule 1 line 15 and Schedule 2 line 4 values must
+    equal the routed amounts; a difference is refused.
+    """
+    if not isinstance(payroll, dict) or payroll.get("schema") != "taxora/employment-tax-workpaper/1" \
+            or payroll.get("tax_year") != 2025 or not payroll.get("input_digest"):
+        raise WiringError("Schedule SE routing needs a digest-bound 2025 employment-tax workpaper.")
+    persons = payroll.get("persons")
+    if not isinstance(persons, dict) or not persons:
+        raise WiringError("Employment-tax workpaper has no persons.")
+    tot12 = sum((money(p["schedule_se"]["line_candidates"]["12"]) for p in persons.values()), money("0.00"))
+    tot13 = sum((money(p["schedule_se"]["line_candidates"]["13"]) for p in persons.values()), money("0.00"))
+    rc = payroll["return_line_candidates"]
+    if tot12 != money(rc["schedule2.4"]):
+        raise WiringError("Schedule SE line 12 total does not reconcile to the employment-tax workpaper.")
+    if tot13 != money(rc["schedule1.15"]):
+        raise WiringError("Schedule SE line 13 total does not reconcile to the employment-tax workpaper.")
+    if money(schedule1_15) != tot13:
+        raise WiringError("Schedule 1 line 15 differs from Schedule SE line 13.")
+    if money(schedule2_4) != tot12:
+        raise WiringError("Schedule 2 line 4 differs from Schedule SE line 12.")
+    return {"schedule2_line4": amount(tot12), "schedule1_line15": amount(tot13)}
