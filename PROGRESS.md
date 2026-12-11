@@ -369,3 +369,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Hand case: box 13 total $120.00; details C=$100, H=$20 appear in printed order; ZZ=$5 separate synthetic case. No aggregation or double counting performed by renderer.
 - Focused verification: `python -m pytest tests/test_form1120s_box13_codes.py tests/test_form1120s_print.py -q`: 34 passed, 3 subtests passed.
 - Checklist 6.4 remains PARTIAL for other K-1 boxes/statements, full K-1 packet, and schedule printing.
+
+## Batch: Form 1065 calculated print reconciliation
+- Reviewed pending commit `42224e1` against the current branch. Its manual-line renderer duplicates the exposed chain-to-print path and validates caller-supplied total lines. The active bridge recomputes totals from required source amounts and emits unsupported lines 24-32a as `MISSING`; this path is retained and tested via the CLI.
+- Added an independent tie-out test on the bridge's actual PrintSet output for 2025 page 1 lines 1c = 1a - 1b; 3 = 1c - 2; 8 = lines 3-7; 16c = 16a - 16b; 22 = deductions 9-21; and 23 = 8 - 22.
+- Source: `references/federal/irs/2025/f1065--2025.pdf`, SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`; rendered source hash agrees with the pinned 2025 form.
+- Verification: Form 1065 bridge/chain/print suite 38 passed; CLI suite 4 passed with 9 subtests. Full suite pending this batch.
+- Form 1065 remains partial: tax/payment chain, K-1 code boxes, full schedules, PDF output and full review path remain open.
+- Corrected malformed Form 8990 instructions hash in checklist 10.4 after independently matching it against the pinned-source digest already recorded above.
