@@ -409,6 +409,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Renamed the primary calculation API to `k_income_loss_reconciliation`, retained the old name as a compatibility alias, and corrected the checklist/module description. The hand trace remains $98,210 with synthetic inputs.
 - Focused verification: `python -m pytest tests/test_form1120s_schedules.py tests/test_form1120s_chain.py tests/test_form1120s_print.py tests/test_source_pins_business.py -q`: 65 passed, 18 subtests passed.
 
+## Batch: Correct Form 1120 reconciliation checklist status
+- Verified the official 2025 Form 1120 hash and inspected printed Schedule M-1/M-2 lines. Existing code computes M-1 lines 1-10 and ties line 10 to page 1 line 28; M-2 computes lines 1-8 and ties to Schedule L line 25. Existing tests cover arithmetic, missing/negative inputs, and tie diagnostics.
+- Changed checklist item 7.3 from TODO to PARTIAL, recording existing source-pinned work and explicitly retaining full M-3 and complete Schedule L account preparation as open.
+- Schedule M-3 Parts I-III are not represented as fully implemented; only the recorded line 11 / line 30 tie-outs and draft Part II/III arithmetic are present.
+
 ## Batch: Form 3800 Part III/IV detail reconciliation
 - Added Part III detail aggregation across current-year source-credit rows, including the distinction between passive credit before and after its limitation, nonpassive credit, passive/nonpassive transfer amounts, EPE, amount applied, and computed columns (g)/(j). Registration numbers, credit-entity EINs, and item counts are retained; multiple identifiers flag the need for Part V detail.
 - Added Part IV vintage aggregation across printed rows, with columns (a)-(i), latest origin year, optional Part VI item counts and pass-through EINs, and reconciliation of Part I lines 2, 4 and 5 inputs. A 2026 carryback to 2025 requires an explicit carryback flag. Inputs for passive limitations, applied credit, and adjustments/recapture remain reviewed facts. Added digest-bound, non-fileable CLI mode `--form3800-detail`.
