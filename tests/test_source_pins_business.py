@@ -5,12 +5,15 @@ import hashlib
 import unittest
 from pathlib import Path
 
-REF = Path(__file__).resolve().parents[3] / "Taxora" / "references" / "federal" / "irs" / "2025"
+REF = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025")
 PINS = {
     "i8990--2025.pdf": "001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3",
     "f8990--2025.pdf": "60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5",
     "f3800--2025.pdf": "cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555",
     "f7203--2025.pdf": "e138560a8c5d591f1619544cbf189658e6d4540e13e9b3726b6fcd653cb2ad1d",
+    "f172--2025.pdf": "5e11c7acd788ce5681cd921a4bc75b5368b4e2385f79eaf62f7be278db13e749",
+    "i172--2025.pdf": "15977bb641b55d9ca8acb81b1da10e04371f10acf15ec9fb09bce829bd1a5c77",
+    "i1120--2025.pdf": "49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358",
 }
 
 
@@ -20,8 +23,7 @@ class SourcePinTests(unittest.TestCase):
             self.skipTest("reference folder not present in this checkout")
         for name, expected in PINS.items():
             path = REF / name
-            if not path.exists():
-                self.skipTest(f"{name} not present")
+            self.assertTrue(path.is_file(), name)
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected, name)
 
 

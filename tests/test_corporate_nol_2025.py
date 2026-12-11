@@ -1,7 +1,9 @@
 """2025 corporate NOL deduction with pre-2018 / post-2017 split (queue item 74). Synthetic amounts only.
 
-Source: references/federal/irs/2025/i1120--2025.pdf, line 29a (80% of taxable income determined without
-any NOL, section 199A or section 250 deduction, over the pre-2018 carryover).
+Source: references/federal/irs/2025/i1120--2025.pdf, SHA-256
+49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358, line 29a
+(80% of taxable income determined without any NOL, section 199A or section
+250 deduction, over the pre-2018 carryover).
 """
 import unittest
 from decimal import Decimal
