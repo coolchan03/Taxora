@@ -33,6 +33,12 @@ class Form3800Part3Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             carryforward_roll([{"current": "1", "limit": "-1"}])
 
+    def test_unknown_or_missing_roll_fields_refused(self):
+        with self.assertRaisesRegex(ValueError, "exactly current credit"):
+            carryforward_roll([{"current": "1", "limit": "1", "source_year": 2025}])
+        with self.assertRaisesRegex(ValueError, "exactly current credit"):
+            carryforward_roll([{"current": "1"}])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -36,15 +36,19 @@ def column_j(h_epe, g, i_applied) -> Decimal:
 
 
 def carryforward_roll(years) -> list:
-    """years: list of dicts with 'current' (credit this year, >= 0), 'limit' (>= 0), and carry_in is chained.
+    """Draft aggregate roll: current credit plus prior balance against an entered limit.
 
-    Returns per year: available, allowed, carry_out.
+    Credit-specific form identity, source-year expiration, ordering, and the
+    actual Part IV worksheets remain unmodeled. This utility is not sufficient
+    to determine a tax-year filing amount.
     """
     if type(years) is not list or not years:
         raise ValueError("At least one year is required.")
     out = []
     carry = ZERO
     for y in years:
+        if type(y) is not dict or set(y) != {"current", "limit"}:
+            raise ValueError("Each draft year requires exactly current credit and reviewed limit.")
         current = money(str(y["current"]))
         limit = money(str(y["limit"]))
         if current < ZERO or limit < ZERO:
