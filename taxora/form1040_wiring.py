@@ -260,3 +260,17 @@ def route_form8863(form8863_result, *, schedule3_line3, form1040_line29):
         raise WiringError("Form 1040 line 29 differs from Form 8863 line 8.")
     return {"schedule3_line3": amount(money(form8863_result["19"])),
             "form1040_line29": amount(money(form8863_result["8"]))}
+
+
+def route_form2441(form2441_result, *, schedule3_line2):
+    """Route Form 2441 line 11 (child and dependent care credit) to Schedule 3 line 2 (checklist 4.6a).
+
+    Sources: f2441--2025.pdf line 11 "Credit for child and dependent care expenses ... on Schedule 3
+    (Form 1040), line 2"; f1040s3--2025.pdf line 2 "Credit for child and dependent care expenses from
+    Form 2441, line 11".
+    """
+    if not isinstance(form2441_result, dict) or "11" not in form2441_result:
+        raise WiringError("Form 2441 result with line 11 is required.")
+    if schedule3_line2 is None or money(schedule3_line2) != money(form2441_result["11"]):
+        raise WiringError("Schedule 3 line 2 must equal Form 2441 line 11.")
+    return {"schedule3_line2": amount(money(form2441_result["11"]))}
