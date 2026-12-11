@@ -28,7 +28,7 @@ def _q(x):
 
 def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
              regular_tax, other_adjustments, net_capital_gain, qualified_dividends,
-             capital_inputs=None) -> dict:
+             capital_inputs=None, amt_foreign_tax_credit="0.00") -> dict:
     if filing_status not in EXEMPTION:
         raise AmtError("Unsupported filing status for Form 6251 in this package.")
     for k in other_adjustments:
@@ -59,11 +59,14 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
             line7 = _q(line6 * Decimal("0.26"))
         else:
             line7 = _q(line6 * Decimal("0.28") - SUBTRACT[filing_status])
-    tmt = line7                                                   # line 8 (AMT FTC) not built: zero
+    line8 = money(amt_foreign_tax_credit)                          # Form 6251 line 8 (AMT FTC), explicit input
+    if line8 < 0:
+        raise AmtError("Form 6251 line 8 (AMT foreign tax credit) cannot be negative.")
+    tmt = line7 - line8                                           # line 9 = line 7 minus line 8 (no floor printed)
     line11 = max(Decimal("0"), tmt - money(regular_tax))
     f = lambda d: f"{d:.2f}"
     out = {"line4": f(line4), "line5": f(line5), "line6": f(line6), "line7": f(line7),
-           "line9": f(tmt), "line11": f(line11)}
+           "line8": f(line8), "line9": f(tmt), "line11": f(line11)}
     if part3 is not None:
         out["part3"] = {k: f(v) for k, v in part3.items()}
     return out
