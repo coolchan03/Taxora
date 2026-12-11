@@ -6,10 +6,45 @@ Section IV lines 30-31.
 import unittest
 from decimal import Decimal
 
-from taxora.business_interest_8990_carryforward import roll_years, section3_lines_23_25
+from taxora.business_interest_8990_carryforward import (
+    roll_years, roll_partner_schedule_a, section3_lines_23_25,
+)
 
 
 class CarryforwardTests(unittest.TestCase):
+    def test_partner_schedule_a_carryforward_tracks_same_partnership_between_years(self):
+        result = roll_partner_schedule_a([
+            {"tax_year": 2024, "partnerships": [
+                {"partnership_id": "P1", "current_ebie": "1000", "eti": "200", "ebii": "50"}]},
+            {"tax_year": 2025, "partnerships": [
+                {"partnership_id": "P1", "current_ebie": "300", "eti": "100", "ebii": "200",
+                 "basis_reduction": "25"}]},
+        ])
+        self.assertEqual(result[0]["rows"]["P1"], {
+            "c": Decimal("1000.00"), "d": Decimal("0.00"), "e": Decimal("1000.00"),
+            "f": Decimal("200.00"), "g": Decimal("50.00"), "h": Decimal("250.00"),
+            "i": Decimal("750.00"),
+        })
+        # 2025 carries the same partnership's prior $750; min($1,050, $300) releases $300,
+        # and a reviewed $25 basis adjustment leaves $725 for the next year.
+        self.assertEqual(result[1]["rows"]["P1"]["d"], Decimal("750.00"))
+        self.assertEqual(result[1]["rows"]["P1"]["h"], Decimal("300.00"))
+        self.assertEqual(result[1]["rows"]["P1"]["i"], Decimal("725.00"))
+
+    def test_partner_schedule_a_carryforward_preserves_absent_partnership_and_refuses_invalid_roll(self):
+        result = roll_partner_schedule_a([
+            {"tax_year": 2025, "partnerships": []},
+        ], opening_carryforwards={"P1": "40.00"})
+        self.assertEqual(result[0]["rows"]["P1"]["i"], Decimal("40.00"))
+        bad = [{"tax_year": 2025, "partnerships": [
+            {"partnership_id": "P1", "current_ebie": "1", "eti": "0", "ebii": "0",
+             "basis_reduction": "2"}]}]
+        with self.assertRaises(ValueError):
+            roll_partner_schedule_a(bad)
+        with self.assertRaisesRegex(ValueError, "trimmed"):
+            roll_partner_schedule_a([{"tax_year": 2025, "partnerships": [
+                {"partnership_id": " P1", "current_ebie": "0", "eti": "0", "ebii": "0"}]}])
+
     def test_lines_23_to_25(self):
         out = section3_lines_23_25("100", "25")
         self.assertEqual(out["25"], Decimal("125.00"))

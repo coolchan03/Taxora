@@ -137,6 +137,28 @@ class Form8990ReviewedTests(unittest.TestCase):
         self.assertEqual(result["years"][1]["line2"], "400.00")
         self.assertFalse(result["can_file"])
 
+    def test_cli_digest_binds_partner_specific_schedule_a_carryforward(self):
+        data = {"schema": "taxora/reviewed-form8990/1", "tax_year": 2025,
+                "source_revision_id": "revision-synthetic", "scope_reviewed": True,
+                "inputs": {"entity_type": "nonpartnership", "opening_carryforward": "0.00",
+                           "years": [{"tax_year": 2025, "line1": "0", "line3": "0", "line4": "0", "line29": "0"}],
+                           "partner_schedule_a": {"opening_carryforwards": {}, "years": [
+                               {"tax_year": 2024, "partnerships": [
+                                   {"partnership_id": "P1", "current_ebie": "1000", "eti": "200", "ebii": "50"}]},
+                               {"tax_year": 2025, "partnerships": [
+                                   {"partnership_id": "P1", "current_ebie": "300", "eti": "100", "ebii": "200",
+                                    "basis_reduction": "25"}]},
+                           ]}}}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "carryforward.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            out = StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(main(["--form8990", str(path), "--review-digest", digest(data)]), 0)
+        result = json.loads(out.getvalue())
+        self.assertEqual(result["partner_schedule_a"][1]["rows"]["P1"]["d"], "750.00")
+        self.assertEqual(result["partner_schedule_a"][1]["rows"]["P1"]["i"], "725.00")
+
     def test_prior_year_partner_carryforward_does_not_trigger_current_year_small_business_exclusion(self):
         data=request()["inputs"]
         data["core"]["avg_gross_receipts"]="1000000.00"

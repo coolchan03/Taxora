@@ -11,7 +11,7 @@ from decimal import Decimal
 from taxora.business_interest_8990 import form8990, Form8990Error
 from taxora.business_interest_8990_part2 import part2_partnership
 from taxora.business_interest_8990_schedules import schedule_a, schedule_b, part3_s_corp
-from taxora.business_interest_8990_carryforward import roll_years
+from taxora.business_interest_8990_carryforward import roll_years, roll_partner_schedule_a
 
 
 CORE_KEYS = {
@@ -52,8 +52,9 @@ def compute_reviewed(inputs):
 
 def compute_carryforward_reviewed(inputs):
     """Roll explicit, source-reviewed Form 8990 line 29 limits by tax year."""
-    if type(inputs) is not dict or set(inputs) != {"years", "entity_type", "opening_carryforward"}:
-        raise Form8990Error("Carryforward review requires years, entity_type and opening_carryforward.")
+    required = {"years", "entity_type", "opening_carryforward"}
+    if type(inputs) is not dict or not required <= set(inputs) or set(inputs) - (required | {"partner_schedule_a"}):
+        raise Form8990Error("Carryforward review requires years, entity_type, opening_carryforward and optional partner_schedule_a.")
     years = inputs["years"]
     if type(years) is not list or not years:
         raise Form8990Error("Form 8990 carryforward requires at least one reviewed tax year.")
@@ -76,7 +77,7 @@ def compute_carryforward_reviewed(inputs):
     with localcontext(arithmetic_context()):
         rolled = roll_years(normalized, entity_type=inputs["entity_type"],
                             opening_carryforward=inputs["opening_carryforward"])
-    return {"tax_years": years_seen, "entity_type": inputs["entity_type"],
+    result = {"tax_years": years_seen, "entity_type": inputs["entity_type"],
             "years": _json_amounts(rolled), "carryforward_out": _json_amounts(rolled[-1]["carry_out"]),
             "source_evidence": [
                 {"title": "IRS 2025 Form 8990, Rev. 12-2025", "path": "references/federal/irs/2025/f8990--2025.pdf",
@@ -84,6 +85,17 @@ def compute_carryforward_reviewed(inputs):
                 {"title": "IRS Instructions for Form 8990, December 2025", "path": "references/federal/irs/2025/i8990--122025.pdf",
                  "sha256": "001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3"},
             ], "can_file": False}
+    if "partner_schedule_a" in inputs:
+        partner = inputs["partner_schedule_a"]
+        if type(partner) is not dict or set(partner) != {"years", "opening_carryforwards"}:
+            raise Form8990Error("partner_schedule_a requires years and opening_carryforwards.")
+        try:
+            partner_roll = roll_partner_schedule_a(
+                partner["years"], opening_carryforwards=partner["opening_carryforwards"])
+        except ValueError as exc:
+            raise Form8990Error(f"Partner Schedule A carryforward: {exc}") from None
+        result["partner_schedule_a"] = _json_amounts(partner_roll)
+    return result
 
 
 def _compute_reviewed(inputs):
