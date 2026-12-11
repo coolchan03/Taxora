@@ -19,5 +19,13 @@ class StateRegistryTests(unittest.TestCase):
         with self.assertRaises(StateRegistryError):
             jurisdiction_status("ZZ")
 
+    def test_louisiana_2025_reports_bounded_partial_not_complete(self):
+        info = jurisdiction_status("LA", 2025)
+        self.assertEqual(info["status"], "partial")
+        self.assertFalse(info["return_complete"])
+        self.assertIn("Schedule H", info["scope"])
+        self.assertIn("Cit620", " ".join(info["sources"]))
+        self.assertEqual(jurisdiction_status("LA", 2024)["status"], "unsupported")
+
 if __name__=="__main__":
     unittest.main()
