@@ -40,6 +40,10 @@ REPORT_YEAR = 2025
 CENT = Decimal("0.01")
 FACTOR_PLACES = Decimal("0.0001")
 RATE_CLASSES = ("standard", "retail_wholesale")
+FORM_05_914_SOURCE = (
+    "references/state-local/US-TX/2025/05-914.pdf",
+    "d0066e19c5b180f22687737796209e80b51bd06c73c375f6f59c2c828a7a7f09",
+)
 FORM_05_160_SOURCE = ("references/state-local/US-TX/2025/05-160-f-25.pdf", "78ac715ae53504344fe6f76760df442f6b0bf5b0bdc172acf987a5a393d3b99b")
 
 
@@ -78,6 +82,50 @@ def compute_tx_credit_claims(*, tax_due_before_credits: Decimal,
             "total_credits_claimed": total.quantize(CENT, rounding=ROUND_HALF_UP),
             "tax_after_credits": max(Decimal("0"), tax - total).quantize(CENT, rounding=ROUND_HALF_UP),
             "source_form": "05-160", "report_year": REPORT_YEAR}
+
+
+def compute_tx_item28(*, apportioned_margin: Decimal,
+                      solar_amortized_cost: Decimal = Decimal("0"),
+                      solar_criteria_met: bool = False,
+                      clean_coal_amortized_cost: Decimal = Decimal("0"),
+                      clean_coal_criteria_met: bool = False,
+                      relocation_costs: Decimal = Decimal("0"),
+                      relocation_criteria_met: bool = False,
+                      first_annual_report: bool = False) -> dict:
+    """Compute Texas Form 05-158-A Item 28 deductions and Item 29 taxable margin.
+
+    Amortized cost and relocation cost are prepared amounts. The caller must attest that
+    statutory eligibility criteria are met; the function verifies the report-year timing
+    requirement for relocation and applies the 10% rates and zero-margin floor.
+    """
+    margin = _money(apportioned_margin)
+    solar_cost = _money(solar_amortized_cost)
+    coal_cost = _money(clean_coal_amortized_cost)
+    relocation = _money(relocation_costs)
+    for name, value in (("solar_criteria_met", solar_criteria_met),
+                        ("clean_coal_criteria_met", clean_coal_criteria_met),
+                        ("relocation_criteria_met", relocation_criteria_met),
+                        ("first_annual_report", first_annual_report)):
+        if type(value) is not bool:
+            raise TxFranchiseError(f"{name} must be explicitly true or false.")
+    if solar_cost and not solar_criteria_met:
+        raise TxFranchiseError("Solar device deduction requires verified Section 171.107 criteria.")
+    if coal_cost and not clean_coal_criteria_met:
+        raise TxFranchiseError("Clean coal deduction requires verified Section 171.108 criteria.")
+    if relocation and not relocation_criteria_met:
+        raise TxFranchiseError("Relocation deduction requires verified Section 171.109 criteria.")
+    if relocation and not first_annual_report:
+        raise TxFranchiseError("Relocation deduction is allowed only on the first annual report.")
+    solar = (solar_cost * Decimal("0.10")).quantize(CENT, rounding=ROUND_HALF_UP)
+    clean_coal = (coal_cost * Decimal("0.10")).quantize(CENT, rounding=ROUND_HALF_UP)
+    requested = solar + clean_coal + relocation
+    allowed = min(margin, requested)
+    return {"solar_deduction": solar, "clean_coal_deduction": clean_coal,
+            "relocation_deduction": relocation, "deductions_requested": requested,
+            "item28_deduction": allowed,
+            "disallowed_no_carryover": requested - allowed,
+            "taxable_margin_item29": margin - allowed,
+            "source_form": "05-914", "report_year": REPORT_YEAR}
 
 
 def _money(value) -> Decimal:
@@ -135,7 +183,7 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
                              everywhere_gross_receipts: Decimal, cogs: Decimal | None = None,
                              compensation_by_person: dict | None = None,
                              benefits: Decimal = Decimal("0"), rate_class: str = "standard",
-                             ez: bool = False) -> dict:
+                             ez: bool = False, item28_inputs: dict | None = None) -> dict:
     """Texas franchise tax for report year 2025, single entity (no combined group).
 
     Returns tax, the margin (None for EZ), apportionment factor and rate. Missing or non-Decimal
@@ -157,6 +205,8 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
             raise TxFranchiseError("EZ computation allows no margin deductions.")
         if rate_class != "standard":
             raise TxFranchiseError("EZ computation uses the 0.331% rate only.")
+        if item28_inputs is not None:
+            raise TxFranchiseError("EZ computation does not allow Item 28 margin deductions.")
         base = (revenue * factor).quantize(CENT, rounding=ROUND_HALF_UP)
         tax = (base * RATE_EZ).quantize(CENT, rounding=ROUND_HALF_UP)
         return {"tax": tax, "reason": "ez", "margin": None,
@@ -171,7 +221,21 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
     if margin < 0:
         margin = Decimal("0")
     apportioned = (margin * factor).quantize(CENT, rounding=ROUND_HALF_UP)
+    if item28_inputs is None:
+        item28 = {"item28_deduction": Decimal("0.00"),
+                  "taxable_margin_item29": apportioned}
+    else:
+        if type(item28_inputs) is not dict:
+            raise TxFranchiseError("Item 28 inputs must be an object.")
+        try:
+            item28 = compute_tx_item28(apportioned_margin=apportioned, **item28_inputs)
+        except TypeError as exc:
+            raise TxFranchiseError(f"Invalid Item 28 inputs: {exc}") from None
     rate = RATE_RETAIL_WHOLESALE if rate_class == "retail_wholesale" else RATE_STANDARD
-    tax = (apportioned * rate).quantize(CENT, rounding=ROUND_HALF_UP)
+    taxable_margin = item28["taxable_margin_item29"]
+    tax = (taxable_margin * rate).quantize(CENT, rounding=ROUND_HALF_UP)
     return {"tax": tax, "reason": "margin", "margin": margin.quantize(CENT, rounding=ROUND_HALF_UP),
+            "apportioned_margin_item27": apportioned,
+            "item28_deduction": item28["item28_deduction"],
+            "taxable_margin_item29": taxable_margin,
             "apportionment_factor": factor, "rate": rate}

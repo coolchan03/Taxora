@@ -12,6 +12,8 @@ from taxora.state_tx_franchise import (
     COMP_CAP_PER_PERSON_2025,
     compute_tx_credit_claims,
     FORM_05_160_SOURCE,
+    compute_tx_item28,
+    FORM_05_914_SOURCE,
 )
 
 
@@ -226,6 +228,53 @@ class TxCreditClaimTests(unittest.TestCase):
     def test_source_pin_is_2025_official_credit_schedule(self):
         self.assertEqual(FORM_05_160_SOURCE[0], "references/state-local/US-TX/2025/05-160-f-25.pdf")
         self.assertEqual(len(FORM_05_160_SOURCE[1]), 64)
+
+
+class TxItem28Tests(unittest.TestCase):
+    def test_qualifying_deductions_reduce_item29_before_tax(self):
+        result = _calc(item28_inputs={
+            "solar_amortized_cost": Decimal("200000"), "solar_criteria_met": True,
+            "clean_coal_amortized_cost": Decimal("100000"), "clean_coal_criteria_met": True,
+            "relocation_costs": Decimal("100000"), "relocation_criteria_met": True,
+            "first_annual_report": True,
+        })
+        self.assertEqual(result["apportioned_margin_item27"], Decimal("2000000.00"))
+        self.assertEqual(result["item28_deduction"], Decimal("130000.00"))
+        self.assertEqual(result["taxable_margin_item29"], Decimal("1870000.00"))
+        self.assertEqual(result["tax"], Decimal("14025.00"))
+
+    def test_item28_cannot_reduce_margin_below_zero_and_no_carryover(self):
+        result = compute_tx_item28(
+            apportioned_margin=Decimal("1000"),
+            solar_amortized_cost=Decimal("50000"), solar_criteria_met=True,
+        )
+        self.assertEqual(result["item28_deduction"], Decimal("1000.00"))
+        self.assertEqual(result["taxable_margin_item29"], Decimal("0.00"))
+        self.assertEqual(result["disallowed_no_carryover"], Decimal("4000.00"))
+
+    def test_solar_and_clean_coal_require_eligibility_attestation(self):
+        for kwargs in ({"solar_amortized_cost": Decimal("1")},
+                       {"clean_coal_amortized_cost": Decimal("1")}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(TxFranchiseError):
+                compute_tx_item28(apportioned_margin=Decimal("100"), **kwargs)
+
+    def test_relocation_requires_eligibility_and_first_annual_report(self):
+        with self.assertRaisesRegex(TxFranchiseError, "Section 171.109"):
+            compute_tx_item28(apportioned_margin=Decimal("100"),
+                              relocation_costs=Decimal("25"))
+        with self.assertRaisesRegex(TxFranchiseError, "first annual report"):
+            compute_tx_item28(apportioned_margin=Decimal("100"),
+                              relocation_costs=Decimal("25"),
+                              relocation_criteria_met=True, first_annual_report=False)
+
+    def test_ez_computation_rejects_item28(self):
+        with self.assertRaisesRegex(TxFranchiseError, "does not allow Item 28"):
+            _calc(ez=True, item28_inputs={"solar_amortized_cost": Decimal("100"),
+                                          "solar_criteria_met": True})
+
+    def test_2025_franchise_instruction_source_hash_pin(self):
+        self.assertEqual(FORM_05_914_SOURCE[0], "references/state-local/US-TX/2025/05-914.pdf")
+        self.assertEqual(FORM_05_914_SOURCE[1], "d0066e19c5b180f22687737796209e80b51bd06c73c375f6f59c2c828a7a7f09")
 
 
 if __name__ == "__main__":

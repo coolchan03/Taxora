@@ -10,6 +10,13 @@
 - Full suite: `python -m pytest -q` — 2,342 passed, 1,538 subtests passed, 2 failed. Failures are the pre-existing Tk screen test (local Python Tcl/Tk installation missing `ttk/clamTheme.tcl`) and return-evidence test whose Windows path policy requires P: while the authorized development checkout is on D:. Neither failure is in the Texas module.
 - Checklist 11.1 remains PARTIAL. The active checklist in this worktree is `COMPLETION_CHECKLIST.md`; no competing copies are being edited here.
 
+### Texas Item 28 continuation
+
+- Added `compute_tx_item28` for Form 05-158-A Items 28-29: 10% of eligible solar and clean-coal amortized cost, eligible relocation costs only on the first annual report, deductions limited to apportioned margin, and no carryover for the disallowed excess. Connected the result to the standard-rate tax calculation; EZ rejects Item 28 inputs.
+- Statutory criteria remain explicit caller attestations and cost amounts are prepared workpaper inputs. Source: Texas Comptroller 2025 Form 05-914 SHA-256 `d0066e19c5b180f22687737796209e80b51bd06c73c375f6f59c2c828a7a7f09`, Item 28; Texas Tax Code §§171.107, 171.108, 171.109. Solar eligibility includes in-state use and qualifying amortization; clean-coal and relocation requirements also need workpaper validation before this gate can be called complete.
+- Verification: `python -m pytest tests/test_state_tx_franchise.py -q` — 42 passed, 2 subtests passed. Checklist 11.1 remains PARTIAL.
+- Full suite after this change: `python -m pytest -q` — 2,347 passed, 3 skipped, 1 failed, 1,547 subtests passed. The only failure is the existing Windows P: drive restriction in `test_return_evidence`; the authorized checkout and synthetic temp DB are on D:. No Texas tests failed.
+
 ## Current milestone: initial platform foundation (2026-11-30)
 
 Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.
