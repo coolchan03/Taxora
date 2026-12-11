@@ -26,6 +26,7 @@ TAX_AND_PAYMENTS = dict(
     elective_payment_3800="0.00", estimated_penalty="0.00",
 )
 BASE = {**INCOME, **DEDUCTIONS, **TAX_AND_PAYMENTS}
+BASE["form4797_inputs"] = {"part1": [], "line10": "3000.00"}
 BASE["excess_net_passive_inputs"] = {
     "accumulated_e_and_p_at_year_end": False,
     "gross_receipts": "1000000.00", "passive_investment_income": "0.00",
@@ -34,6 +35,17 @@ BASE["excess_net_passive_inputs"] = {
 
 
 class Form1120SIncomeTests(unittest.TestCase):
+    def test_nonzero_line4_requires_form4797_workpaper(self):
+        inputs = dict(BASE)
+        del inputs["form4797_inputs"]
+        with self.assertRaisesRegex(ValueError, "line 4 requires Form 4797"):
+            compute(**inputs)
+
+    def test_line4_reconciles_to_form4797_line17(self):
+        inputs = dict(BASE, form4797_inputs={"part1": [], "line10": "2999.99"})
+        with self.assertRaisesRegex(ValueError, "line 4 does not reconcile"):
+            compute(**inputs)
+
     def test_line_1c_is_gross_receipts_less_returns(self):
         self.assertEqual(compute(**BASE)["1c"], Decimal("495000.00"))
 
@@ -47,6 +59,7 @@ class Form1120SIncomeTests(unittest.TestCase):
     def test_total_income_may_be_a_loss(self):
         r = compute(**{**BASE, "gross_receipts": "1000.00", "returns_allowances": "0.00",
                        "cost_of_goods_sold": "5000.00", "gain_form_4797": "0.00",
+                       "form4797_inputs": {"part1": [], "line10": "0.00"},
                        "other_income": "0.00"})
         self.assertEqual(r["6"], Decimal("-4000.00"))
 

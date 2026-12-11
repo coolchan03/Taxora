@@ -567,3 +567,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Source: 2025 Instructions for Form 1065, line 7 (`references/federal/irs/2025/i1065--2025.pdf`, SHA-256 `f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786`); Form 1065 page 1 (`f1065--2025.pdf`, SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`).
 - Added source-linked line 7 statement rows with type/amount, explicit trade/business and non-duplication reviews, strict inputs, exact sum, and mandatory reconciliation for nonzero line 7.
 - Focused source/chain tests: 50 passed, 111 subtests. Full suite: 2,439 passed, 3 skipped, 1,594 subtests, 1 known P: drive policy failure in `test_return_evidence` under this D: checkout. Checklist 5.2 remains partial.
+## 2026-12-11 - Form 1120-S line 4 Form 4797 reconciliation (partial)
+
+- Source: 2025 Form 4797, SHA-256 `e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54`.
+- Nonzero Form 1120-S line 4 now requires reviewed Form 4797 inputs and recomputes/reconciles line 17; naked line 4 values and mismatches are refused. Source registry requires the pinned 2025 Form 4797.
+- Focused chain/Form 4797/source suite: 50 passed, 110 subtests. Full suite: 2,441 passed, 3 skipped, 1,594 subtests, 1 known P: drive policy failure in `test_return_evidence` from this D: checkout. Checklist 6.2 remains partial.

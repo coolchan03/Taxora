@@ -30,6 +30,7 @@ Every input is required. Blank or non-exact money is refused. No value is inferr
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.source_registry import require_verified
 
 ZERO = Decimal("0.00")
 
@@ -77,7 +78,7 @@ def _req(label, value):
 
 
 def compute(*, estimated_penalty, excess_net_passive_inputs,
-            schedule_d_builtin_gains_inputs=None, **amounts) -> dict:
+            schedule_d_builtin_gains_inputs=None, form4797_inputs=None, **amounts) -> dict:
     """Return page 1 lines computed from the printed Form 1120-S (2025) chain.
 
     Keyword amounts are the field names above; `estimated_penalty` is line 25.
@@ -88,6 +89,22 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
     values = {}
     for name, label in INCOME_FIELDS + DEDUCTION_FIELDS + PAYMENT_FIELDS:
         values[name] = _req(label, amounts.get(name))
+    if form4797_inputs is None:
+        if values["gain_form_4797"] != ZERO:
+            raise ValueError("Nonzero Form 1120-S line 4 requires Form 4797 Part II worksheet inputs.")
+    else:
+        if type(form4797_inputs) is not dict:
+            raise ValueError("Form 1120-S Form 4797 inputs must be an object.")
+        require_verified("f4797", 2025)
+        try:
+            from taxora.form4797 import form4797
+            calculated_4797 = form4797(**form4797_inputs)["lines"]["17"]
+            if values["gain_form_4797"] != money(calculated_4797):
+                raise ValueError("Form 1120-S line 4 does not reconcile to Form 4797 line 17.")
+        except (KeyError, TypeError, ValueError) as exc:
+            if "does not reconcile" in str(exc):
+                raise
+            raise ValueError(f"Invalid Form 4797 inputs for Form 1120-S line 4: {exc}") from None
     for name, label in REFUSED_TAX_FIELDS:
         raw = _req(label, amounts.get(name))
         if raw != ZERO:
