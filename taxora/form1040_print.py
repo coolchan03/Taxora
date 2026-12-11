@@ -20,6 +20,7 @@ This module does not decide whether they are required.
 from decimal import Decimal
 
 from taxora.money import money, amount
+from taxora.diagnostics import DiagnosticError, make
 
 TAX_YEAR = 2025
 
@@ -135,19 +136,19 @@ ATTACHMENT_TRIGGERS = {
 }
 
 
-class UnknownLineError(ValueError):
+class UnknownLineError(DiagnosticError):
     pass
 
 
-class MissingAmountError(ValueError):
+class MissingAmountError(DiagnosticError):
     pass
 
 
-class MissingCaptionError(ValueError):
+class MissingCaptionError(DiagnosticError):
     pass
 
 
-class UnknownAttachmentError(ValueError):
+class UnknownAttachmentError(DiagnosticError):
     pass
 
 
@@ -162,6 +163,99 @@ class PrintLine(tuple):
     amount = property(lambda self: self[2])
 
 
+def validate_attachment_catalog(titles=ATTACHMENT_TITLES, sources=ATTACHMENT_SOURCES):
+    """Validate the reviewed 2025 attachment title/source catalog."""
+    if not isinstance(titles, dict) or not isinstance(sources, dict) or set(titles) != set(sources):
+        raise ValueError("Form 1040 attachment titles and sources must cover the same catalog.")
+    sequences = set()
+    for name, entry in titles.items():
+        if (not isinstance(name, str) or not name.strip() or not isinstance(entry, tuple)
+                or len(entry) != 2 or not isinstance(entry[0], str) or not entry[0].strip()
+                or not isinstance(entry[1], str) or not entry[1].strip()):
+            raise ValueError("Form 1040 attachment catalog contains an invalid title entry.")
+        if entry[0] in sequences:
+            raise ValueError("Form 1040 attachment catalog contains duplicate sequence numbers.")
+        sequences.add(entry[0])
+        if not isinstance(sources[name], str) or not sources[name].strip():
+            raise ValueError("Form 1040 attachment catalog contains an invalid source entry.")
+    return True
+
+
+def _refused(error, line, message, fix):
+    raise error(make("blocker", "Form 1040", line, message, fix))
+
+
+def _validate_reconciliations(values):
+    checks = (
+        ("1z", ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 1z does not reconcile to lines 1a through 1h."),
+        ("9", ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 9 does not reconcile to the reported income lines."),
+        ("11a", ("9", "10"),
+         lambda amounts: amounts[0] - amounts[1],
+         "Form 1040 line 11a does not reconcile to line 9 less line 10."),
+        ("11b", ("11a",),
+         lambda amounts: amounts[0],
+         "Form 1040 line 11b does not reconcile to line 11a."),
+        ("14", ("12e", "13a", "13b"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 14 does not reconcile to lines 12e, 13a, and 13b."),
+        ("15", ("11b", "14"),
+         lambda amounts: max(amounts[0] - amounts[1], money("0")),
+         "Form 1040 line 15 does not reconcile to adjusted gross income less deductions."),
+        ("18", ("16", "17"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 18 does not reconcile to lines 16 and 17."),
+        ("21", ("19", "20"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 21 does not reconcile to lines 19 and 20."),
+        ("22", ("18", "21"),
+         lambda amounts: max(amounts[0] - amounts[1], money("0")),
+         "Form 1040 line 22 does not reconcile to lines 18 and 21."),
+        ("24", ("22", "23"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 24 does not reconcile to lines 22 and 23."),
+        ("25d", ("25a", "25b", "25c"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 25d does not reconcile to lines 25a through 25c."),
+        ("32", ("27a", "28", "29", "30", "31"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 32 does not reconcile to the other payments and credits."),
+        ("33", ("25d", "26", "32"),
+         lambda amounts: sum(amounts),
+         "Form 1040 line 33 does not reconcile to total payments components."),
+        ("34", ("33", "24"),
+         lambda amounts: max(amounts[0] - amounts[1], money("0")),
+         "Form 1040 line 34 does not reconcile to payments over total tax."),
+        ("37", ("24", "33"),
+         lambda amounts: max(amounts[0] - amounts[1], money("0")),
+         "Form 1040 line 37 does not reconcile to total tax over payments."),
+    )
+    for target, components, calculate, message in checks:
+        if target not in values or any(line not in values for line in components):
+            continue
+        try:
+            amounts = [money(values[line]) for line in components]
+            expected = calculate(amounts)
+            actual = money(values[target])
+        except (TypeError, ValueError):
+            continue
+        if actual != expected:
+            _refused(MissingAmountError, target, message,
+                     "Reconcile the supplied Form 1040 component lines before printing.")
+    if all(line in values for line in ("34", "35a", "36")):
+        try:
+            overpaid, refund, applied = (money(values[line]) for line in ("34", "35a", "36"))
+        except (TypeError, ValueError):
+            return
+        if refund < 0 or applied < 0 or refund + applied > overpaid:
+            _refused(MissingAmountError, "35a/36",
+                     "Form 1040 refund and estimated-tax application exceed line 34 overpayment.",
+                     "Reconcile lines 34, 35a, and 36 before printing.")
+
+
 def _sequence_key(name):
     seq = ATTACHMENT_TITLES[name][0]
     return (int(seq.rstrip("A")), seq.endswith("A"))
@@ -174,24 +268,33 @@ def render_lines(values, captions=LINE_CAPTIONS):
     Only supplied lines are printed; no line is filled in.
     """
     table = dict(captions)
+    if not isinstance(values, dict):
+        _refused(MissingAmountError, "values", "Form 1040 print values must be a mapping.",
+                 "Provide reviewed Form 1040 line amounts before printing.")
     for line in values:
         if line not in dict(LINE_CAPTIONS):
-            raise UnknownLineError(f"Line {line!r} has no printed Form 1040 caption.")
+            _refused(UnknownLineError, line, f"Line {line!r} has no printed Form 1040 caption.",
+                     "Use a line from the verified 2025 Form 1040 caption table.")
     rows = []
+    _validate_reconciliations(values)
     for line, _ in LINE_CAPTIONS:
         if line not in values:
             continue
         raw = values[line]
         if raw is None:
-            raise MissingAmountError(f"Line {line} has no amount; refusing to print zero.")
+            _refused(MissingAmountError, line, f"Line {line} has no amount; refusing to print zero.",
+                     "Enter a reviewed amount explicitly, including zero when applicable.")
         if line not in table:
-            raise MissingCaptionError(f"Line {line} has no caption in the supplied table.")
+            _refused(MissingCaptionError, line, f"Line {line} has no caption in the supplied table.",
+                     "Supply a verified caption table before printing.")
         rows.append(PrintLine(line, table[line], amount(money(raw))))
     return rows
 
 
 def required_attachments(values, extra=(), titles=ATTACHMENT_TITLES):
     """Return attachment names: line-triggered ones plus caller-named extras, in printed sequence order."""
+    if titles is ATTACHMENT_TITLES:
+        validate_attachment_catalog(titles, ATTACHMENT_SOURCES)
     names = set()
     for name, lines in ATTACHMENT_TRIGGERS.items():
         for line in lines:
@@ -200,11 +303,13 @@ def required_attachments(values, extra=(), titles=ATTACHMENT_TITLES):
                 names.add(name)
     for name in extra:
         if name not in ATTACHMENT_SOURCES:
-            raise UnknownAttachmentError(f"{name!r} is not in the attachment catalog.")
+            _refused(UnknownAttachmentError, "attachments", f"{name!r} is not in the attachment catalog.",
+                     "Choose an attachment from the verified 2025 catalog.")
         names.add(name)
     for name in names:
         if name not in titles:
-            raise MissingCaptionError(f"Attachment {name!r} has no printed title.")
+            _refused(MissingCaptionError, "attachments", f"Attachment {name!r} has no printed title.",
+                     "Supply a verified printed title before assembling the package.")
     return sorted(names, key=_sequence_key)
 
 
