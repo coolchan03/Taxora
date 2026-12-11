@@ -13,8 +13,10 @@ The adapter refuses a workpaper that is not a 2025 regular-tax workpaper, a miss
 and any disagreement between the chain and the regular-tax workpaper on 11a, 14 or 15. It does not
 recompute tax; line 16 is taken from the regular-tax workpaper.
 """
+from decimal import Decimal
+
 from taxora.form1040_chain import chain, ChainError
-from taxora.money import money
+from taxora.money import money, amount
 
 REGULAR_SCHEMA = "taxora/regular-tax-workpaper/1"
 INCOME_LINES = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10")
@@ -52,3 +54,64 @@ def chain_from_regular_tax(*, regular, income_lines, other_lines, schedule2):
         if money(result[key]) != money(expected):
             raise WiringError(f"Form 1040 line {key} differs from the regular-tax workpaper.")
     return {"chain": result, "inputs": lines, "regular_tax_digests": dict(regular["input_digests"])}
+
+
+SETTLEMENT_SCHEMA = "taxora/1040-settlement-workpaper/1"
+SETTLEMENT_CHECK_LINES = ("24", "32", "33", "34")
+
+
+def route_settlement(settlement, chain_result):
+    """Route a reviewed 2025 settlement workpaper into the Form 1040 result.
+
+    Source: 2025 Form 1040 page 2 captions (f1040--2025.pdf): line 24 total tax, line 32 total
+    other payments and refundable credits, line 33 total payments, line 34 overpayment, line 35a
+    refund, line 36 applied to 2026 estimated tax, line 37 amount owed (line 24 minus line 33),
+    line 38 estimated tax penalty. Lines 35a and 36 are settlement outputs only; the chain has no
+    lines for them.
+
+    The settlement candidates must agree with the chain on every line the chain computes. Line 37
+    is the Form 1040 amount owed; the amount to pay with the return is line 37 plus line 38 less any
+    part of line 38 absorbed by the overpayment, and that total is routed separately. An IRS-calculates
+    penalty (line 38 None) leaves the total unresolved, not zero.
+    """
+    if not isinstance(settlement, dict) or settlement.get("schema") != SETTLEMENT_SCHEMA:
+        raise WiringError("Form 1040 routing needs a 2025 reviewed settlement workpaper.")
+    if settlement.get("tax_year") != 2025:
+        raise WiringError("Settlement workpaper must be for tax year 2025.")
+    lc = settlement.get("line_candidates")
+    if not isinstance(lc, dict):
+        raise WiringError("Settlement workpaper has no line candidates.")
+    for key in SETTLEMENT_CHECK_LINES + ("35a", "36", "37", "38"):
+        if key not in lc:
+            raise WiringError(f"Settlement line {key} is required.")
+    for key in SETTLEMENT_CHECK_LINES:
+        if money(lc[key]) != money(chain_result[key]):
+            raise WiringError(f"Settlement line {key} differs from the Form 1040 chain.")
+    chain_37 = money(chain_result["37"])
+    chain_34 = money(chain_result["34"])
+    penalty = None if lc["38"] is None else money(lc["38"])
+    if penalty is None:
+        if money(lc["35a"]) != 0 or money(lc["36"]) != 0:
+            raise WiringError("Refund or application requires a determined line 38 penalty.")
+        if money(lc["37"]) != chain_37:
+            raise WiringError("Settlement amount owed differs from the Form 1040 chain.")
+        owed_with_penalty = None
+    else:
+        if penalty < 0:
+            raise WiringError("Line 38 cannot be negative.")
+        owed_with_penalty = chain_37 + max(0, penalty - chain_34)
+        if money(lc["37"]) != owed_with_penalty:
+            raise WiringError("Settlement amount owed does not include line 38 as routed.")
+    def s(x):
+        return None if x is None else amount(x if isinstance(x, Decimal) else money(x))
+    return {
+        "total_payments_33": s(chain_result["33"]),
+        "total_other_payments_32": s(chain_result["32"]),
+        "overpayment_34": s(chain_34),
+        "refund_35a": s(lc["35a"]),
+        "applied_to_2026_36": s(lc["36"]),
+        "amount_owed_37": s(chain_37),
+        "estimated_penalty_38": s(penalty),
+        "amount_due_with_penalty": s(owed_with_penalty),
+        "penalty_unresolved": penalty is None,
+    }
