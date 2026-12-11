@@ -33,3 +33,23 @@ def part1(inputs: dict) -> dict:
     l18 = l9 - l17
     l21 = l18 + _req("19", inputs) + _req("20", inputs)
     return {"5c": l5c, "6d": l6d, "7c": l7c, "9": l9, "17": l17, "18": l18, "21": l21}
+
+
+def part2_balance(inputs: dict) -> dict:
+    """Form 990-EZ Part II (balance sheet, end-of-year column B). Source: f990ez--2025.pdf.
+
+    25 = 22 + 23 + 24 (total assets); 27 = 25 - 26 (net assets). Line 27 must agree with Part I
+    line 21 (checked by tie_part2_to_part1). Beginning-of-year column is not built here.
+    """
+    l25 = _req("22", inputs) + _req("23", inputs) + _req("24", inputs)
+    l27 = l25 - _req("26", inputs)
+    return {"25": l25, "27": l27}
+
+
+def tie_part2_to_part1(line27_part2, line21_part1) -> list:
+    """Return [] when Part II line 27 equals Part I line 21, else one blocker-style message."""
+    a = money(str(line27_part2))
+    b = money(str(line21_part1))
+    if a == b:
+        return []
+    return [f"Form 990-EZ Part II line 27 {a} does not equal Part I line 21 {b}."]
