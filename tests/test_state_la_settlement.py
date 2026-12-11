@@ -28,3 +28,18 @@ class LaSettlement(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LaSettlementTail(unittest.TestCase):
+    # Lines 35-37 and 47 printed in IT540WEB-BC-2025-F.pdf: line 36 = line 34 minus line 35;
+    # line 47 = add lines 39 through 46.
+    def test_balance_due_line47(self):
+        r = individual_settlement(line11="3000", line19="3000", line27="1000", line43="50", line44="100")
+        self.assertEqual(r["line39"], "2000")
+        self.assertEqual(r["line47"], "2150")
+
+    def test_overpayment_refund_after_line37(self):
+        # line 34 = 300 (overpayment 1,500 - 1,000 earlier example); line 35 = 100 -> line 36 = 200;
+        # line 37 = 50 credited to 2026 -> refund 150.
+        r = individual_settlement(line11="1000", line19="1000", line27="1500", line33="200", line35="100", line37="50")
+        self.assertEqual((r["line36"], r["line37"], r["refund"]), ("200", "50", "150"))

@@ -98,7 +98,9 @@ def corporate_income_tax(period_start_year, taxable_income):
 
 
 def individual_settlement(*, line11, line12="0", line19, line20="0", line21="0", line23a="0", line23b="0",
-                          line25=None, line26="0", line27="0", line28="0", line29="0", line30="0", line33="0"):
+                          line25=None, line26="0", line27="0", line28="0", line29="0", line30="0", line33="0",
+                          line35="0", line37="0", line40="0", line41="0", line42="0", line43="0", line44="0",
+                          line45="0", line46="0"):
     """IT-540 settlement lines 13, 22, 24, 31, 32, 34 and 39 (item 84 draft; explicit-input).
 
     Printed rules (IT540WEB-BC-2025-F.pdf): line 13 = line 11 minus line 12 (zero if negative);
@@ -137,5 +139,13 @@ def individual_settlement(*, line11, line12="0", line19, line20="0", line21="0",
     l32 = max(Decimal("0"), l31 - l24)
     l34 = max(Decimal("0"), l32 - l33)
     l39 = max(Decimal("0"), l24 - l31)
+    l35 = d("Line 35", line35)
+    l36 = max(Decimal("0"), l34 - l35)                              # printed: subtract Line 35 from Line 34
+    l37 = d("Line 37", line37)
+    refund = max(Decimal("0"), l36 - l37)
+    extra = [d(f"Line {n}", v) for n, v in
+             ((40, line40), (41, line41), (42, line42), (43, line43), (44, line44), (45, line45), (46, line46))]
+    l47 = l39 + sum(extra, Decimal("0"))                            # printed: add Lines 39 through 46
     return {"line13": str(l13), "line22": str(l22), "line24": str(l24), "line31": str(l31),
-            "line32": str(l32), "line34": str(l34), "line39": str(l39), "sources": IT540_SOURCES}
+            "line32": str(l32), "line34": str(l34), "line36": str(l36), "line37": str(l37),
+            "refund": str(refund), "line39": str(l39), "line47": str(l47), "sources": IT540_SOURCES}
