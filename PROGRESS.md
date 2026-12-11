@@ -2,7 +2,7 @@
 
 ## Current milestone: initial platform foundation (2026-11-30)
 
-Canonical project: `P:\AI Projects\Taxora`. Development uses isolated `P:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on P:. No real taxpayer data is used.
+Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.
 
 ### Repository and architecture
 

@@ -1,8 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if /I not "%~d0"=="P:" (
-  echo Taxora source and workspaces must remain on P:.
+if /I not "%~d0"=="D:" (
+  echo Taxora source and workspaces must remain on D:.
   pause
   exit /b 1
 )

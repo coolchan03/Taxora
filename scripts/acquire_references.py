@@ -1,5 +1,5 @@
 """Acquire public tax references, preserving exact provenance and content hashes.
-No workbook formulas or macros are executed. Artifacts stay on the P: drive.
+No workbook formulas or macros are executed. Artifacts stay on the D: drive.
 """
 from __future__ import annotations
 import argparse, concurrent.futures as futures, datetime as dt, hashlib, json
@@ -10,7 +10,7 @@ from pathlib import Path
 
 MIN_YEAR = 2010
 MAX_YEAR = dt.datetime.now(dt.timezone.utc).year
-ROOT = Path(r"P:\AI Projects\Taxora\references")
+ROOT = Path(r"D:\AI Projects\Taxora\references")
 LOCK = threading.Lock()
 EXCEL_PAGE = "https://sites.google.com/view/incometaxspreadsheet/home/download"
 IRS_PAGE = "https://www.irs.gov/prior-year-forms-and-instructions"
@@ -241,6 +241,6 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(); parser.add_argument("phase",choices=["excel","irs","summary"])
     parser.add_argument("--root"); args=parser.parse_args()
     if args.root: ROOT=Path(args.root)
-    if ROOT.drive.upper()!="P:": raise SystemExit("All acquisition output must remain on P:")
+    if ROOT.drive.upper()!="D:": raise SystemExit("All acquisition output must remain on P:")
     ROOT.mkdir(parents=True,exist_ok=True)
     {"excel":excel,"irs":irs,"summary":summary}[args.phase]()
