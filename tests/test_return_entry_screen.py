@@ -78,11 +78,19 @@ class ReturnEntryScreenTests(unittest.TestCase):
         self.assertEqual(next(field for field in section.fields if field.name == "interest").line, "2")
 
     def test_form1120s_adapter_reuses_verified_line_captions(self):
-        section = form1120s_sections()[0]
+        sections = form1120s_sections()
+        section = sections[0]
         gross = next(field for field in section.fields if field.name == "gross_receipts")
         penalty = next(field for field in section.fields if field.name == "estimated_penalty")
         self.assertEqual((gross.form, gross.line), ("Form 1120-S", "1a"))
         self.assertEqual((penalty.form, penalty.line), ("Form 1120-S", "25"))
+        self.assertEqual([s.key for s in sections],
+                         ["form1120s", "form1120s_enpi", "form1120s_builtin_gains"])
+        enpi = {field.name: field for field in sections[1].fields}
+        gains = {field.name: field for field in sections[2].fields}
+        self.assertEqual(enpi["taxable_income"].line, "9")
+        self.assertEqual(gains["line16"].line, "16")
+        self.assertEqual(gains["schedule_b_line8"].line, "8")
 
     def test_form1065_adapter_preserves_reviewed_loss_rules(self):
         section = form1065_sections()[0]
