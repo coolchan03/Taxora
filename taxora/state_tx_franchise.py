@@ -153,3 +153,38 @@ TX_ITEM_CAPTIONS = {
     31: "Tax due", 32: "Tax credits", 33: "Tax due before discount", 34: "Discount", 35: "Total tax due",
 }
 TX_BUILT_ITEMS = (10, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31)
+
+
+def settle_items(*, item27, rate, item28_deductions="0.00", item32_credits="0.00", item34_discount="0.00") -> dict:
+    """Texas Form 05-158-A/05-914 items 27 through 35 (state item 1 draft).
+
+    Source: references/state-local/US-TX/2025/05-914.pdf item instructions:
+    Item 28 (allowable deductions) may be subtracted from apportioned margin but "may not reduce apportioned margin
+    below zero, and no carryover of unused deductions is allowed" (applied per listed deduction; here the caller's
+    total is capped at item 27). Item 29 = item 27 minus item 28. Item 31 (tax due) = item 29 x rate, rounded to
+    cents. Item 32 = allowable credits from Form 05-160 (explicit input). Item 33 = item 31 minus item 32, zero if
+    negative. Item 34 (discount) does not apply to reports due after Dec. 31, 2009, so a nonzero value is refused.
+    Item 35 = item 33. Item 28 deduction types themselves are not enumerated here: a caller total is accepted.
+    """
+    from decimal import Decimal, ROUND_HALF_UP
+    d = lambda v: Decimal(str(v))
+    i27 = _money(d(item27))
+    if i27 < 0:
+        raise TxFranchiseError("Item 27 (apportioned margin) cannot be negative.")
+    ded = _money(d(item28_deductions))
+    if ded < 0:
+        raise TxFranchiseError("Item 28 deductions cannot be negative.")
+    i28 = min(ded, i27)
+    i29 = i27 - i28
+    r = Decimal(str(rate))
+    i31 = (i29 * r).quantize(CENT, rounding=ROUND_HALF_UP)
+    i32 = _money(d(item32_credits))
+    if i32 < 0:
+        raise TxFranchiseError("Item 32 credits cannot be negative.")
+    i33 = max(Decimal("0.00"), i31 - i32)
+    if _money(d(item34_discount)) != 0:
+        raise TxFranchiseError("Discounts do not apply to reports due after Dec. 31, 2009 (item 34 must be zero).")
+    i35 = i33
+    return {"item28": str(i28), "item29": str(i29), "item31": str(i31), "item32": str(i32),
+            "item33": str(i33), "item34": "0.00", "item35": str(i35),
+            "below_1000_no_tax_owed": i35 < Decimal("1000") and i35 == 0}
