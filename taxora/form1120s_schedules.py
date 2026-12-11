@@ -1,7 +1,8 @@
-"""Form 1120-S (2025) Schedule K line 18, Schedule M-1, M-2 and Schedule L tie-outs.
+"""Form 1120-S (2025) Schedule K subtotal, Schedule M-1, M-2 and Schedule L tie-outs.
 
 Captions pinned to the printed 2025 Form 1120-S (references/federal/irs/2025/f1120s--2025.pdf):
-- Schedule K line 18 = combine lines 1 through 10, less lines 11 through 12e and 16f.
+- Schedule K income/deduction subtotal = lines 1-10, less lines 11-12e and 16f;
+  this is not line 18, which also requires credit and other Schedule K lines.
 - Schedule M-1: 4 = lines 1 + 2 + 3; 7 = lines 5 + 6; line 8 = Schedule K line 18;
   result = line 4 - line 7 must equal line 8.
 - Schedule M-2: 6 = lines 1 through 5 (line 4 loss is subtracted); 8 = line 6 - line 7.
@@ -21,9 +22,10 @@ FORM_M1 = "Schedule M-1 (Form 1120-S)"
 FORM_M2 = "Schedule M-2 (Form 1120-S)"
 FORM_L = "Schedule L (Form 1120-S)"
 
-# Schedule K line 18 combines all printed income lines 1-10 and subtracts
-# deductible lines 11-12e and foreign taxes 16f. Multi-part lines are explicit
-# so callers cannot accidentally omit a printed subline.
+# This is only the income-and-deduction subtotal. The printed line 18 also
+# includes credit lines 13a-13g and 13z, tax-exempt income line 16a, and
+# nondeductible expenses line 16c. Their classifications and Schedule K
+# adjustments are not implemented here, so do not expose this as line 18.
 K_ADD_LINES = ("1", "2", "3a", "3b", "3c", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10")
 K_SUBTRACT_LINES = ("11", "12a", "12b", "12c", "12d", "12e", "16f")
 K_ALL_LINES = K_ADD_LINES + K_SUBTRACT_LINES
@@ -38,8 +40,8 @@ def _req(form, label, value) -> Decimal:
         raise ValueError(f"Invalid amount for {form} {label}: {exc}") from None
 
 
-def k_line18(items: dict) -> Decimal:
-    """Schedule K line 18 from the printed lines. Every printed line must be supplied."""
+def k_income_deduction_subtotal(items: dict) -> Decimal:
+    """Return only the line 1-12e/16f subtotal; this is not Schedule K line 18."""
     unknown = [k for k in items if k not in K_ALL_LINES]
     if unknown:
         raise ValueError(f"Schedule K line {unknown[0]!r} is not a printed line; refusing.")
