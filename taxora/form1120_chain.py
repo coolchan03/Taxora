@@ -54,6 +54,8 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     if type(schedule_j_inputs) is not dict:
         raise ValueError("Reviewed Schedule J inputs must be an object.")
     j = schedule_j(taxable_income=f"{l30:.2f}", **schedule_j_inputs)
+    if "23" in j and j["23"] != paid:
+        raise ValueError("Form 1120 line 33 payments do not reconcile to Schedule J line 23.")
     l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
     l35 = max(l31 - paid, Decimal("0.00"))
     l36 = max(paid - l31, Decimal("0.00"))
@@ -67,7 +69,8 @@ OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J
 
 
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
-               other_tax_lines=None, deferred_11b="0.00", deferred_11c="0.00") -> dict:
+               other_tax_lines=None, deferred_11b="0.00", deferred_11c="0.00",
+               payment_lines=None) -> dict:
     """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
@@ -105,5 +108,20 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
         raise ValueError("Schedule J lines 11b and 11c (deferred taxes) are not built; refusing.")
     l11a = l7 + l8 + l10
     l12 = l11a
-    return {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8, "10": l10,
-            "11a": l11a, "12": l12}
+    result = {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8, "10": l10,
+              "11a": l11a, "12": l12}
+    if payment_lines is not None:
+        required = {"13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b"}
+        if type(payment_lines) is not dict or set(payment_lines) != required:
+            raise ValueError("Schedule J payment lines require explicit reviewed amounts for lines 13-18, 20a-20z, and 22a-22b.")
+        payments = {line: _req(f"Schedule J line {line}", value)
+                    for line, value in payment_lines.items()}
+        if any(value < 0 for value in payments.values()):
+            raise ValueError("Schedule J payments and refundable credits cannot be negative.")
+        if payments["16"] != 0:
+            raise ValueError("Schedule J line 16 is reserved and must be zero.")
+        l19 = sum((payments[str(line)] for line in range(13, 19)), Decimal("0.00"))
+        l21 = sum((payments[key] for key in ("20a", "20b", "20c", "20z")), Decimal("0.00"))
+        l23 = l19 + l21 + payments["22a"] + payments["22b"]
+        result.update({**payments, "19": l19, "21": l21, "23": l23})
+    return result

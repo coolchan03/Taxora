@@ -51,6 +51,34 @@ class Form1120ChainTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "credits exceed"):
             compute(**{**BASE, "schedule_j_inputs": {"credit_lines": {"5a": "90000.00"}}})
 
+    def test_schedule_j_payment_lines_sum_to_form1120_line33_and_reconcile(self):
+        payment_lines = {key: "0.00" for key in
+                         ("13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b")}
+        payment_lines.update({"13": "100.00", "14": "500.00", "17": "200.00",
+                              "20a": "25.00", "22a": "75.00"})
+        result = compute(**{**BASE, "payments": "900.00",
+                            "schedule_j_inputs": {"payment_lines": payment_lines}})
+        self.assertEqual(result["schedule_j"]["19"], Decimal("800.00"))
+        self.assertEqual(result["schedule_j"]["21"], Decimal("25.00"))
+        self.assertEqual(result["schedule_j"]["23"], Decimal("900.00"))
+        self.assertEqual(result["36"], Decimal("0.00"))
+
+    def test_schedule_j_payment_total_must_match_form1120_line33(self):
+        payment_lines = {key: "0.00" for key in
+                         ("13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b")}
+        payment_lines["14"] = "1.00"
+        with self.assertRaisesRegex(ValueError, "line 33 payments do not reconcile"):
+            compute(**{**BASE, "payments": "0.00",
+                       "schedule_j_inputs": {"payment_lines": payment_lines}})
+
+    def test_schedule_j_reserved_line16_must_be_zero(self):
+        payment_lines = {key: "0.00" for key in
+                         ("13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b")}
+        payment_lines["16"] = "1.00"
+        with self.assertRaisesRegex(ValueError, "line 16 is reserved"):
+            compute(**{**BASE, "payments": "1.00",
+                       "schedule_j_inputs": {"payment_lines": payment_lines}})
+
     def test_tax_is_quantized_to_cents_half_up(self):
         r = compute(**{**BASE, "salaries": "200000.01"})
         # taxable 397999.99 * 0.21 = 83579.9979 -> 83580.00

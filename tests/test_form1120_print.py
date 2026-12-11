@@ -180,6 +180,22 @@ class RenderTests(unittest.TestCase):
             p.build_calculated_form1120({"31": "10.00", "schedule_j": {"12": "11.00"}},
                                         schedule_l={}, m1={}, m2={}, attachments=[])
 
+    def test_calculated_result_prints_reconciled_schedule_j_payment_total(self):
+        from taxora.form1120_chain import compute
+        from tests.test_form1120_chain import BASE as INPUTS
+        payment_lines = {key: "0.00" for key in
+                         ("13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b")}
+        payment_lines["14"] = "80000.00"
+        result = compute(**{**INPUTS, "payments": "80000.00",
+                            "schedule_j_inputs": {"payment_lines": payment_lines}})
+        doc = p.build_calculated_form1120(result, schedule_l={}, m1={}, m2={}, attachments=[])
+        page1 = next(s for s in doc["sections"] if s["title"] == "Page 1")
+        schedule_j = next(s for s in doc["sections"] if s["title"] == "Schedule J")
+        self.assertEqual(next(line for line in page1["lines"] if line["key"] == "33")["value"],
+                         "80000.00")
+        self.assertEqual(next(line for line in schedule_j["lines"] if line["key"] == "23")["value"],
+                         "80000.00")
+
 
 if __name__ == "__main__":
     unittest.main()
