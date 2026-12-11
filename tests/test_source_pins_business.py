@@ -7,6 +7,7 @@ from pathlib import Path
 
 REF = Path(__file__).resolve().parents[3] / "Taxora" / "references" / "federal" / "irs" / "2025"
 PINS = {
+    "f1125a.pdf": "447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2",
     "f1065--2025.pdf": "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f",
     "i8990--2025.pdf": "001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3",
     "f8990--2025.pdf": "60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5",

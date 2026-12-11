@@ -18,10 +18,28 @@ BASE = dict(
     depreciation_16a="8000.00", depreciation_1125a_16b="0.00", depletion="0.00",
     retirement="0.00", employee_benefits="0.00", energy_efficient_20="0.00",
     other_deductions="5000.00",
+    form1125a_inputs={"line1": "10000.00", "line2": "200000.00", "line3": "0.00",
+                      "line4": "0.00", "line5": "0.00", "line7": "10000.00"},
 )
 
 
 class Form1065ChainTests(unittest.TestCase):
+    def test_form1125a_line8_reconciles_to_form1065_line2(self):
+        result = compute(**BASE)
+        self.assertEqual(result["2"], Decimal("200000.00"))
+
+    def test_nonzero_line2_requires_form1125a_inputs(self):
+        cfg = dict(BASE)
+        del cfg["form1125a_inputs"]
+        with self.assertRaisesRegex(ValueError, "requires Form 1125-A"):
+            compute(**cfg)
+
+    def test_form1125a_line8_mismatch_refuses(self):
+        cfg = dict(BASE, form1125a_inputs={"line1": "10000.00", "line2": "200000.00",
+            "line3": "0.00", "line4": "0.00", "line5": "0.00", "line7": "9000.00"})
+        with self.assertRaisesRegex(ValueError, "does not reconcile"):
+            compute(**cfg)
+
     def test_lines_1c_2_3(self):
         r = compute(**BASE)
         self.assertEqual(r["1c"], Decimal("495000.00"))

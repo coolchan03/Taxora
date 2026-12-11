@@ -66,7 +66,7 @@ def _req(key, value):
         raise ValueError(f"Invalid amount for {REQUIRED_INPUTS[key]}: {exc}") from None
 
 
-def compute(*, k2_k3_required=False, form7205_buildings=None, **amounts) -> dict:
+def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=None, **amounts) -> dict:
     """Return lines 1c through 23 as exact Decimal values keyed by printed line number."""
     if k2_k3_required:
         raise ValueError("Schedules K-2 and K-3 are not built; refusing Form 1065 chain.")
@@ -74,6 +74,20 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, **amounts) -> dict
     if missing:
         raise ValueError(f"Missing Form 1065 input: {REQUIRED_INPUTS[missing[0]]}.")
     v = {k: _req(k, amounts[k]) for k in REQUIRED_INPUTS}
+
+    if form1125a_inputs is None:
+        if v["cost_of_goods_sold"] != ZERO:
+            raise ValueError("Nonzero Form 1065 line 2 requires Form 1125-A worksheet inputs.")
+    else:
+        if type(form1125a_inputs) is not dict:
+            raise ValueError("Form 1065 Form 1125-A inputs must be an object.")
+        from taxora.form1125a import cost_of_goods_sold
+        try:
+            calculated_cogs = cost_of_goods_sold(**form1125a_inputs)["8"]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid Form 1125-A inputs for Form 1065 line 2: {exc}") from None
+        if v["cost_of_goods_sold"] != calculated_cogs:
+            raise ValueError("Form 1065 line 2 does not reconcile to Form 1125-A line 8.")
 
     # Line 10 flows into line 22. Tie to partners' K-1 box 4c: form1065_schedules.tie_k1_guaranteed_to_line10.
     if form7205_buildings is None:

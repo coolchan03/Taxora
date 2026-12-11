@@ -371,3 +371,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Source: `references/federal/irs/2025/f1065--2025.pdf` Schedule K lines 1 and 4a-4c; SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`.
 - `schedule_k_1065` validates the direct Form 1065 line 23 / Schedule K line 1 tie, computes line 4c from 4a+4b, reconciles it to page 1 line 10, and accepts only the currently supported printed plain-amount line keys.
 - Tests include hand-calculated totals and mismatches/unbuilt line refusals. 96 Form 1065-focused tests pass; complete allocation, coded and statement lines remain open.
+
+## 2026-12-11 - Form 1125-A to Form 1065 line 2 reconciliation (partial)
+
+- Source: official Form 1125-A, November 2024 revision applicable to 2025, URL `https://www.irs.gov/pub/irs-pdf/f1125a.pdf`, SHA-256 `447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2`.
+- Restored the Form 1125-A lines 1-8 arithmetic module and strict input validation; Form 1065 nonzero line 2 now requires a workpaper and reconciles exactly to Form 1125-A line 8.
+- Source registry and byte-pin test updated. Inventory valuation and section 263A classifications remain reviewed inputs. Focused tests: 79 passed, 1 skipped (reference PDF absent from this lane checkout), 46 subtests passed.
