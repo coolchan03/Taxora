@@ -8,7 +8,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "taxora"
 MIGRATED = ("balance_check", "hoa_payments", "hoa_screen", "import_validation",
             "personal_return_screen", "schedule_se")
-OPEN = ("form461", "form1040_print", "form1040_wiring")
+OPEN = ("excess_business_loss", "form1040_print", "form1040_wiring")
 
 
 class MigrationStatus(unittest.TestCase):
