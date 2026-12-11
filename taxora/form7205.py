@@ -14,6 +14,7 @@ inflation-indexed beyond the 2025 figures printed in the instructions.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.source_registry import require_verified
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0")
@@ -35,6 +36,8 @@ def potential_per_sqft(*, energy_savings_pct, box_1d_checked) -> dict:
     energy_savings_pct: a percentage such as 54 (54%); the worksheet rounds it to two decimals as a fraction.
     Returns the worksheet lines 2b through 5 as Decimals.
     """
+    require_verified("f7205", 2025)
+    require_verified("i7205", 2025)
     pct = _amt("Part I line 1(c) energy savings percentage", energy_savings_pct) / 100
     if pct < Decimal("0.25"):
         raise ValueError("Energy savings below 25 percent: the deduction cannot be claimed for this building.")

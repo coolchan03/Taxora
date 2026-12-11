@@ -29,6 +29,11 @@
 - Connected the existing Form 05-160 claim validator to the 2025 long-form Texas franchise computation: line 31 tax feeds credit limit; line 32 total claims and line 33 after-credit tax are returned; line 34 discount is zero and line 35 total tax due equals line 33. EZ mode rejects credits, consistent with the 2025 Comptroller instructions.
 - Verification: `python -m pytest tests/test_state_tx_franchise.py -q` — 44 passed, 2 subtests passed. Full suite after the credit wiring: `python -m pytest -q` — 2,351 passed, 3 skipped, 1,548 subtests passed, 2 failures. One Tk UI test fails because the local Tcl/Tk install is missing `ttk/notebook.tcl`; the other remains the Windows P: drive policy test while the authorized checkout is on D:. No Texas tests failed.
 
+### Form 1065 source dependency audit
+
+- Registered official 2025 Form 7205 and its December 2025 instructions (the 2025 form rules specify continued use of the December 2023 form revision), then made Form 7205 computation require both verified pins. Form 1065 now requires verified Form 1125-A, Form 4797, and Form 7205/instructions pins when those source workpapers are used. The `f1125a`, `f4797`, `f7205`, and `i7205` pins match the PDFs in the canonical IRS 2025 reference library.
+- Verification: `python -m pytest tests/test_form7205.py tests/test_form1065_chain.py tests/test_form1065_chain_print.py tests/test_source_registry.py -q` — 57 passed, 82 subtests passed.
+
 ## Current milestone: initial platform foundation (2026-11-30)
 
 Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.

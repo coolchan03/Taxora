@@ -90,6 +90,7 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
         if type(form1125a_inputs) is not dict:
             raise ValueError("Form 1065 Form 1125-A inputs must be an object.")
         from taxora.form1125a import cost_of_goods_sold
+        require_verified("f1125a", 2025)
         try:
             calculated_cogs = cost_of_goods_sold(**form1125a_inputs)["8"]
         except (KeyError, TypeError, ValueError) as exc:
@@ -104,6 +105,7 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
         if type(form4797_inputs) is not dict:
             raise ValueError("Form 1065 Form 4797 inputs must be an object.")
         from taxora.form4797 import form4797
+        require_verified("f4797", 2025)
         try:
             calculated_line6 = money(form4797(**form4797_inputs)["lines"]["17"])
         except (KeyError, TypeError, ValueError) as exc:
@@ -120,6 +122,8 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
         if type(form7205_buildings) is not list or not form7205_buildings:
             raise ValueError("Form 1065 line 20 requires a nonempty list of Form 7205 building inputs.")
         from taxora.form7205 import building_deduction
+        require_verified("f7205", 2025)
+        require_verified("i7205", 2025)
         computed_buildings = []
         for building in form7205_buildings:
             if type(building) is not dict:
