@@ -61,6 +61,15 @@ class LouisianaCreditCliTests(unittest.TestCase):
         self.assertFalse(result["can_file"])
         self.assertEqual(result["sources"][0]["sha256"], "4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627")
 
+    def test_schedule_e_cli_is_review_digest_bound(self):
+        code, result = self.invoke({"tax_year": 2025, "mode": "schedule_e",
+            "inputs": {"federal_agi": "100000",
+                "addbacks": {"2A": "0", "2B": "0", "2C": "0", "2D": "0", "2E": "0"},
+                "exempt_income": [], "source_eligibility_reviewed": True}})
+        self.assertEqual(code, 0)
+        self.assertEqual(result["schedule_e"]["form_it540_line7"], "100000.00")
+        self.assertFalse(result["can_file"])
+
     def test_digest_required_tamper_refused_and_revision_id_required(self):
         payload = {"tax_year": 2025, "mode": "earned_income_credit",
                    "inputs": {"federal_eic": "100", "federal_eic_received": True}}

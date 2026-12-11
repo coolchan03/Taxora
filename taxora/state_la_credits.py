@@ -34,6 +34,13 @@ IT540_INSTRUCTIONS_SOURCE = {
     "path": "references/state-local/US-LA/2025/IT540i-WEB-2025.pdf",
     "sha256": "79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643",
 }
+_SCHEDULE_E_ADD_BACKS = ("2A", "2B", "2C", "2D", "2E")
+_SCHEDULE_E_EXEMPT_CODES = {
+    "01E", "02E", "03E", "04E", "05E", "06E", "07E", "08E", "09E",
+    "10E", "11E", "13E", "14E", "16E", "17E", "18E", "19E", "20E",
+    "21E", "22E", "23E", "24E", "27E", "28E", "29E", "30E", "31E",
+    "32E", "49E",
+}
 
 
 class LouisianaCreditInputError(ValueError):
@@ -236,6 +243,65 @@ def refundable_childcare_school_readiness(*, federal_agi, joint_return,
             "line14a_qualified_expenses": f"{line3:.2f}",
             "line14b_allowable_expenses": f"{line6:.2f}",
             "line15_refundable_school_readiness_credit": f"{readiness:.0f}",
+        },
+        "sources": [IT540_REFUNDABLE_SOURCE, IT540_INSTRUCTIONS_SOURCE],
+        "can_file": False,
+    }
+
+
+def louisiana_schedule_e(*, federal_agi, addbacks, exempt_income,
+                         source_eligibility_reviewed):
+    """Reconcile reviewed inputs through 2025 Louisiana Schedule E line 5.
+
+    Tax qualification/source schedules for each add-back or exemption remain
+    reviewed inputs. Federal AGI must be reported in its signed sense; output
+    separately provides the form's absolute amount and negative checkbox.
+    """
+    agi = _amount("federal adjusted gross income", federal_agi)
+    if type(source_eligibility_reviewed) is not bool or not source_eligibility_reviewed:
+        raise LouisianaCreditInputError("Reviewed qualification for Schedule E add-backs and exemptions is required.")
+    if type(addbacks) is not dict or set(addbacks) != set(_SCHEDULE_E_ADD_BACKS):
+        raise LouisianaCreditInputError("Schedule E requires exactly lines 2A through 2E.")
+    additions = {line: _amount(f"Schedule E line {line}", addbacks[line])
+                 for line in _SCHEDULE_E_ADD_BACKS}
+    if any(value < ZERO for value in additions.values()):
+        raise LouisianaCreditInputError("Schedule E add-backs must be nonnegative amounts.")
+    if type(exempt_income) is not list or len(exempt_income) > 7:
+        raise LouisianaCreditInputError("Schedule E allows up to seven reviewed exempt-income entries.")
+    exempt_total = ZERO
+    rows = []
+    seen = set()
+    for item in exempt_income:
+        if type(item) is not dict or set(item) != {"code", "amount"}:
+            raise LouisianaCreditInputError("Each Schedule E exemption requires only a printed code and amount.")
+        code = item["code"]
+        if type(code) is not str or code not in _SCHEDULE_E_EXEMPT_CODES:
+            raise LouisianaCreditInputError("Schedule E exemption code is not listed on the 2025 printed form.")
+        if code in seen:
+            raise LouisianaCreditInputError("Duplicate Schedule E exemption code requires a reviewed aggregate entry.")
+        seen.add(code)
+        amount = _amount(f"Schedule E exemption {code}", item["amount"])
+        if amount < ZERO:
+            raise LouisianaCreditInputError("Schedule E exempt-income amounts cannot be negative.")
+        rows.append({"code": code, "amount": f"{amount:.2f}"})
+        exempt_total += amount
+    if exempt_total > max(agi, ZERO):
+        raise LouisianaCreditInputError("Schedule E exemptions cannot exceed federal AGI because they must be included on line 1.")
+
+    line3 = agi + sum(additions.values(), ZERO)
+    line4h = exempt_total
+    line5 = max(line3 - line4h, ZERO)
+    return {
+        "year": YEAR,
+        "schedule_e": {
+            "line1_federal_agi_amount": f"{abs(agi):.2f}",
+            "line1_negative_checkbox": agi < ZERO,
+            **{f"line{line}": f"{amount:.2f}" for line, amount in additions.items()},
+            "line3_total": f"{line3:.2f}",
+            "line4_exempt_income": rows,
+            "line4h_total": f"{line4h:.2f}",
+            "line5_louisiana_agi": f"{line5:.2f}",
+            "form_it540_line7": f"{line5:.2f}",
         },
         "sources": [IT540_REFUNDABLE_SOURCE, IT540_INSTRUCTIONS_SOURCE],
         "can_file": False,

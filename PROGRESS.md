@@ -409,6 +409,12 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Renamed the primary calculation API to `k_income_loss_reconciliation`, retained the old name as a compatibility alias, and corrected the checklist/module description. The hand trace remains $98,210 with synthetic inputs.
 - Focused verification: `python -m pytest tests/test_form1120s_schedules.py tests/test_form1120s_chain.py tests/test_form1120s_print.py tests/test_source_pins_business.py -q`: 65 passed, 18 subtests passed.
 
+## Batch: Louisiana Schedule E adjustment reconciliation
+- Implemented 2025 Schedule E lines 1-5: signed federal AGI/negative checkbox, mandatory lines 2A-2E, up to seven source-code-validated exemptions from the printed 2025 code table, line 3 addition, line 4H total, and line 5 zero floor to IT-540 line 7.
+- Add-back/exemption statutory qualification and source amounts remain review inputs; CLI is digest-bound and non-fileable. Source pins: official LDR IT-540 form `4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627`; instructions `79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643`.
+- Hand case: $100,000 federal AGI + $1,620 reviewed add-backs − $2,300 exemptions = $99,320 Louisiana AGI; negative $1,000 federal AGI with no add-backs/exemptions floors to zero and sets the negative checkbox.
+- Focused verification: `python -m pytest tests/test_state_la_credits.py tests/test_state_la_credits_cli.py tests/test_state_la.py -q`: 46 passed, 30 subtests passed. Checklist 11.3 remains PARTIAL.
+
 ## Batch: Correct Form 1120 reconciliation checklist status
 - Verified the official 2025 Form 1120 hash and inspected printed Schedule M-1/M-2 lines. Existing code computes M-1 lines 1-10 and ties line 10 to page 1 line 28; M-2 computes lines 1-8 and ties to Schedule L line 25. Existing tests cover arithmetic, missing/negative inputs, and tie diagnostics.
 - Changed checklist item 7.3 from TODO to PARTIAL, recording existing source-pinned work and explicitly retaining full M-3 and complete Schedule L account preparation as open.

@@ -3,6 +3,7 @@ import unittest
 from taxora.state_la_credits import (
     LouisianaCreditInputError,
     louisiana_earned_income_credit,
+    louisiana_schedule_e,
     nonrefundable_childcare_school_readiness,
     refundable_childcare_school_readiness,
 )
@@ -190,6 +191,50 @@ class LouisianaRefundableChildcareTests(unittest.TestCase):
         result = self.run_credit(qualified_star_counts={"2": 0, "3": 0, "4": 0, "5": 0})
         self.assertEqual(result["worksheet"]["line11_refundable_childcare_credit"], "525.00")
         self.assertEqual(result["worksheet"]["line15_refundable_school_readiness_credit"], "0")
+
+
+class LouisianaScheduleETests(unittest.TestCase):
+    def run_schedule(self, **overrides):
+        values = {
+            "federal_agi": "100000.00",
+            "addbacks": {"2A": "100.00", "2B": "20.00", "2C": "0.00",
+                         "2D": "500.00", "2E": "1000.00"},
+            "exempt_income": [{"code": "01E", "amount": "300.00"},
+                              {"code": "17E", "amount": "2000.00"}],
+            "source_eligibility_reviewed": True,
+        }
+        values.update(overrides)
+        return louisiana_schedule_e(**values)
+
+    def test_schedule_e_hand_reconciliation(self):
+        # $100,000 AGI + $1,620 add-backs - $2,300 exemptions = $99,320.
+        r = self.run_schedule()["schedule_e"]
+        self.assertFalse(r["line1_negative_checkbox"])
+        self.assertEqual(r["line1_federal_agi_amount"], "100000.00")
+        self.assertEqual(r["line3_total"], "101620.00")
+        self.assertEqual(r["line4h_total"], "2300.00")
+        self.assertEqual(r["line5_louisiana_agi"], "99320.00")
+        self.assertEqual(r["form_it540_line7"], "99320.00")
+
+    def test_negative_federal_agi_checkbox_and_zero_floor(self):
+        r = self.run_schedule(federal_agi="-1000", addbacks={
+            "2A": "0", "2B": "0", "2C": "0", "2D": "0", "2E": "0"},
+            exempt_income=[])["schedule_e"]
+        self.assertTrue(r["line1_negative_checkbox"])
+        self.assertEqual(r["line1_federal_agi_amount"], "1000.00")
+        self.assertEqual(r["line5_louisiana_agi"], "0.00")
+
+    def test_schedule_e_rejects_unknown_code_duplicate_and_exemption_over_agi(self):
+        for changes in (
+            {"source_eligibility_reviewed": False},
+            {"addbacks": {"2A": "0", "2B": "0", "2C": "0", "2D": "0"}},
+            {"exempt_income": [{"code": "100", "amount": "10"}]},
+            {"exempt_income": [{"code": "01E", "amount": "50000"},
+                                {"code": "01E", "amount": "1"}]},
+            {"exempt_income": [{"code": "01E", "amount": "100001"}]},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(LouisianaCreditInputError):
+                self.run_schedule(**changes)
 
 
 if __name__ == "__main__":
