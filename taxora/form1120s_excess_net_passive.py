@@ -24,7 +24,7 @@ def calculate(*, accumulated_e_and_p_at_year_end, gross_receipts,
               passive_investment_income, directly_connected_deductions,
               taxable_income):
     """Compute worksheet lines 1-11; return line 11 for Form 1120-S line 23a."""
-    require_verified("i1120s", 2025)
+    instruction_source = require_verified("i1120s", 2025)
     if type(accumulated_e_and_p_at_year_end) is not bool:
         raise ValueError("Year-end accumulated E&P status must be explicitly reviewed as True or False.")
     line1 = _amount("line 1 gross receipts", gross_receipts)
@@ -46,4 +46,5 @@ def calculate(*, accumulated_e_and_p_at_year_end, gross_receipts,
             "6": line6, "7": line7, "8": line8, "9": line9, "10": line10,
             "11": line11, "line23a": line11, "tax_year": 2025,
             "triggered": accumulated_e_and_p_at_year_end and line2 > line3,
-            "sources": {"instructions": require_verified("i1120s", 2025).url}}
+            "sources": {"instructions": instruction_source.url,
+                        "instructions_sha256": instruction_source.sha256}}

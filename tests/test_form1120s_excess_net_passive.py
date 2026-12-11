@@ -26,6 +26,8 @@ class ExcessNetPassiveTests(unittest.TestCase):
         self.assertEqual(result["11"], Decimal("25200.00"))
         self.assertEqual(result["line23a"], Decimal("25200.00"))
         self.assertTrue(result["triggered"])
+        self.assertEqual(result["sources"]["instructions_sha256"],
+                         "eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2")
 
     def test_no_accumulated_e_and_p_means_zero_tax(self):
         result = calculate(**{**BASE, "accumulated_e_and_p_at_year_end": False})
