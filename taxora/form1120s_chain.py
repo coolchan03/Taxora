@@ -20,8 +20,9 @@ Printed 2025 captions (f1120s--2025.pdf, page 1):
   26 amount owed = (23c + 25) - 24z when positive, else 0
   27 overpayment = 24z - (23c + 25) when positive, else 0
 
-Refused, not computed: line 23a excess net passive income tax and line 23b built-in gains tax
-(Schedule D) -- any nonzero input raises. Schedule K, L, M-1, M-2 and K-1 are not here.
+Refused, not computed: line 23a excess net passive income tax. Line 23b built-in gains
+tax is computed from an explicit reviewed Schedule D (Form 1120-S) workpaper payload.
+Schedule K, L, M-1, M-2 and K-1 are separate workpapers.
 Every input is required. Blank or non-exact money is refused. No value is inferred.
 """
 from decimal import Decimal
@@ -59,10 +60,7 @@ PAYMENT_FIELDS = (
     ("fuel_credit", "line 24c credit for federal tax paid on fuels"),
     ("elective_payment_3800", "line 24d elective payment election amount from Form 3800"),
 )
-REFUSED_TAX_FIELDS = (
-    ("excess_net_passive_income_tax", "line 23a excess net passive income or LIFO recapture tax"),
-    ("schedule_d_tax", "line 23b tax from Schedule D (Form 1120-S, built-in gains tax)"),
-)
+REFUSED_TAX_FIELDS = (("excess_net_passive_income_tax", "line 23a excess net passive income or LIFO recapture tax"),)
 
 
 def _req(label, value):
@@ -71,7 +69,7 @@ def _req(label, value):
     return money(value)
 
 
-def compute(*, estimated_penalty, **amounts) -> dict:
+def compute(*, estimated_penalty, schedule_d_builtin_gains_inputs=None, **amounts) -> dict:
     """Return page 1 lines computed from the printed Form 1120-S (2025) chain.
 
     Keyword amounts are the field names above; `estimated_penalty` is line 25.
@@ -83,6 +81,19 @@ def compute(*, estimated_penalty, **amounts) -> dict:
         raw = _req(label, amounts.get(name))
         if raw != ZERO:
             raise ValueError(f"Form 1120-S {label} is not built; refused.")
+    legacy_schedule_d_tax = _req("line 23b Schedule D (Form 1120-S) tax", amounts.get("schedule_d_tax"))
+    if legacy_schedule_d_tax != ZERO:
+        raise ValueError("Supply Schedule D built-in gains inputs; a standalone line 23b amount is not accepted.")
+    if schedule_d_builtin_gains_inputs is None:
+        line23b = ZERO
+    else:
+        if type(schedule_d_builtin_gains_inputs) is not dict:
+            raise ValueError("Schedule D built-in gains inputs must be an object.")
+        from taxora.form1120s_builtin_gains import built_in_gains_tax
+        try:
+            line23b = built_in_gains_tax(**schedule_d_builtin_gains_inputs)["line23b"]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid Schedule D built-in gains inputs: {exc}") from None
     penalty = _req("line 25 estimated tax penalty", estimated_penalty)
 
     l1c = values["gross_receipts"] - values["returns_allowances"]
@@ -92,11 +103,12 @@ def compute(*, estimated_penalty, **amounts) -> dict:
     l21 = sum((values[n] for n in deduction_names), ZERO)
     l22 = l6 - l21
 
-    l23c = ZERO  # 23a and 23b are refused unless zero, so their sum is zero
+    l23c = line23b  # line 23a is refused unless zero; line 23b comes from Schedule D.
     l24z = sum((values[n] for n, _ in PAYMENT_FIELDS), ZERO)
     due = l23c + penalty
     l26 = max(due - l24z, ZERO)
     l27 = max(l24z - due, ZERO)
 
     return {"1c": l1c, "3": l3, "6": l6, "21": l21, "22": l22,
+            "23a": ZERO, "23b": line23b,
             "23c": l23c, "24z": l24z, "25": penalty, "26": l26, "27": l27}

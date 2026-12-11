@@ -69,6 +69,24 @@ class Form1120STaxAndPaymentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Schedule D"):
             compute(**{**BASE, "schedule_d_tax": "100.00"})
 
+    def test_schedule_d_workpaper_computes_line23b_and_page1_settlement(self):
+        result = compute(**{**BASE,
+            "schedule_d_builtin_gains_inputs": {
+                "line16": "100000.00", "line17": "80000.00", "schedule_b_line8": "90000.00",
+                "line19": "0.00", "line22": "0.00"},
+            "estimated_payments": "10000.00"})
+        self.assertEqual(result["23b"], Decimal("16800.00"))
+        self.assertEqual(result["23c"], Decimal("16800.00"))
+        self.assertEqual(result["26"], Decimal("6800.00"))
+        self.assertEqual(result["27"], Decimal("0.00"))
+
+    def test_naked_nonzero_schedule_d_tax_refused_even_with_workpaper(self):
+        with self.assertRaisesRegex(ValueError, "standalone line 23b"):
+            compute(**{**BASE, "schedule_d_tax": "1.00",
+                       "schedule_d_builtin_gains_inputs": {
+                           "line16": "1", "line17": "1", "schedule_b_line8": "1",
+                           "line19": "0", "line22": "0"}})
+
     def test_refuses_excess_net_passive_income_tax(self):
         with self.assertRaisesRegex(ValueError, "excess net passive"):
             compute(**{**BASE, "excess_net_passive_income_tax": "50.00"})
