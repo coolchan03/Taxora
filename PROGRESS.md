@@ -555,3 +555,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Corrected the stale source-status note in `taxora/form4562_depreciation.py`; checklist 9.2 now states the validated supported scope and explicit exclusions.
 - Verification: `python -m pytest tests/test_macrs.py tests/test_form4562_depreciation.py tests/test_source_registry.py -q` — 39 passed, 190 subtests.
 - Full-suite verification after source enforcement: `python -m pytest -q` — 2,421 passed, 1 skipped, 1,586 subtests, 1 environment failure. The return-evidence test still requires P: while running from D:; no depreciation or source-registry tests failed.
+# 2026-12-11 - Form 1065 line 4 other pass-through statement
+
+- Added `taxora/form1065_other_pass_through.py` to validate and sum line 4 ordinary income/loss from partnership, estate, trust, and foreign-source entries; produce the entity name/address/identifier statement; ensure each source period ends inside the return period; require loss-basis review; and refuse PTP, rental, or portfolio amounts on line 4.
+- Form 1065 line 4 now requires and reconciles to this reviewed statement whenever nonzero. The source file and source registry cite and hash-check the official 2025 Form 1065 and instructions in the canonical federal IRS reference directory.
+- Loss basis is a reviewed condition only; the outside-basis amount is not computed here. PTP/rental/portfolio routes remain open in the relevant Schedule K and Form 8825 workpapers; checklist 5.2 remains PARTIAL.
+- Verification: `python -m pytest tests/test_form1065_other_pass_through.py tests/test_form1065_chain.py tests/test_form1065_chain_print.py tests/test_source_registry.py -q` — 56 passed, 111 subtests. Tests cover hand-summed ordinary income/loss, source year ends, line 4 exclusions and pinned source PDFs.
+- Full-suite verification: `python -m pytest -q` — 2,430 passed, 2 failures, 1,591 subtests. Environment failures: local Tcl/Tk files are broken; the return-evidence test requires P: while this checkout is on D:. No Form 1065 line 4 or supporting calculation tests failed.

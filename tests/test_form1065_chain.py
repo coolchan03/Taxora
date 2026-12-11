@@ -12,6 +12,11 @@ from taxora.form1065_chain import compute
 BASE = dict(
     gross_receipts="500000.00", returns_allowances="5000.00", cost_of_goods_sold="200000.00",
     ordinary_income_other_partnerships="1000.00", net_farm_profit="0.00",
+    other_pass_through_inputs={"return_period_start": "2025-01-01", "return_period_end": "2025-12-31",
+        "sources": [{"name": "Synthetic Partnership", "address": "1 Main St, Austin, TX 78701",
+            "ein": "12-3456789", "entity_kind": "partnership", "period_end": "2025-12-31",
+            "ordinary_income_loss": "1000.00", "portfolio_income_loss": "0.00",
+            "rental_activity_income_loss": "0.00", "is_ptp": False, "basis_limit_reviewed": True}]},
     net_gain_4797="2000.00", other_income="3000.00",
     form4797_inputs={"part1": [], "line10": "2000.00"},
     salaries="60000.00", guaranteed_payments="0.00", repairs="1500.00", bad_debts="0.00",
@@ -52,6 +57,12 @@ class Form1065ChainTests(unittest.TestCase):
             compute(**cfg)
         cfg["net_farm_profit"] = "1000.00"
         self.assertEqual(compute(**cfg)["5"], Decimal("1000.00"))
+
+    def test_nonzero_line4_requires_reviewed_source_statement(self):
+        cfg = dict(BASE)
+        del cfg["other_pass_through_inputs"]
+        with self.assertRaisesRegex(ValueError, "requires reviewed source statement"):
+            compute(**cfg)
 
     def test_form4797_line17_mismatch_refused(self):
         cfg = dict(BASE, net_gain_4797="1250.00",
@@ -100,7 +111,10 @@ class Form1065ChainTests(unittest.TestCase):
 
     def test_negative_line_4_to_7_losses_allowed(self):
         cfg = dict(BASE, net_gain_4797="-2000.00", ordinary_income_other_partnerships="-500.00",
-                   form4797_inputs={"part1": [{"proceeds": "0", "cost": "2000"}]})
+                   form4797_inputs={"part1": [{"proceeds": "0", "cost": "2000"}]},
+                   other_pass_through_inputs={"return_period_start": "2025-01-01", "return_period_end": "2025-12-31",
+                       "sources": [{**BASE["other_pass_through_inputs"]["sources"][0],
+                                    "ordinary_income_loss": "-500.00"}]})
         r = compute(**cfg)
         # 3 = 295000; 4 = -500; 5 = 0; 6 = -2000; 7 = 3000
         self.assertEqual(r["8"], Decimal("295500.00"))

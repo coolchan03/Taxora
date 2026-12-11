@@ -69,7 +69,8 @@ def _req(key, value):
 
 
 def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=None,
-            form4797_inputs=None, schedule_f_inputs=None, **amounts) -> dict:
+            form4797_inputs=None, schedule_f_inputs=None, other_pass_through_inputs=None,
+            **amounts) -> dict:
     """Return lines 1c through 23 as exact Decimal values keyed by printed line number."""
     require_verified("f1065", 2025)
     require_verified("i1065", 2025)
@@ -82,6 +83,20 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
     if missing:
         raise ValueError(f"Missing Form 1065 input: {REQUIRED_INPUTS[missing[0]]}.")
     v = {k: _req(k, amounts[k]) for k in REQUIRED_INPUTS}
+
+    if other_pass_through_inputs is None:
+        if v["ordinary_income_other_partnerships"] != ZERO:
+            raise ValueError("Nonzero Form 1065 line 4 requires reviewed source statement inputs.")
+    else:
+        if type(other_pass_through_inputs) is not dict:
+            raise ValueError("Form 1065 line 4 source statement inputs must be an object.")
+        from taxora.form1065_other_pass_through import compute_line4
+        try:
+            line4_result = compute_line4(**other_pass_through_inputs)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid source statement for Form 1065 line 4: {exc}") from None
+        if v["ordinary_income_other_partnerships"] != line4_result["line4"]:
+            raise ValueError("Form 1065 line 4 does not reconcile to its reviewed source statement.")
 
     if form1125a_inputs is None:
         if v["cost_of_goods_sold"] != ZERO:
