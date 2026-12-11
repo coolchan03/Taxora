@@ -2,7 +2,7 @@ import contextlib
 import io
 import json
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from taxora.__main__ import main, _json_file
 
 class CommandLineTests(unittest.TestCase):
@@ -14,6 +14,19 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(data["calculation"], "unsupported")
         self.assertFalse(data["return_complete"])
+
+    def test_mississippi_individual_action_prints_reviewed_return(self):
+        from test_state_ms_individual import reviewed_inputs
+        payload = reviewed_inputs(line38=40000, line24=1000)
+        output = io.StringIO()
+        with patch("pathlib.Path.open",
+                   return_value=contextlib.nullcontext(io.StringIO(json.dumps(payload)))), \
+                contextlib.redirect_stdout(output):
+            code = main(["--ms-individual", "synthetic-ms-individual.json"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["lines"]["line17"], 955)
+        self.assertFalse(result["can_file"])
 
     def test_json_duplicate_and_float_values_are_rejected(self):
         for value in ('{"tax_year":2024,"tax_year":2023}',
