@@ -1,6 +1,6 @@
 """Form 7205 rough draft tests (synthetic amounts; sources in references/federal/irs/2025)."""
 import unittest
-from decimal import Decimal
+from decimal import Decimal, getcontext
 
 from taxora.form7205 import building_deduction, potential_per_sqft
 
@@ -22,6 +22,22 @@ class WorksheetTests(unittest.TestCase):
     def test_below_25_percent_refused(self):
         with self.assertRaises(ValueError):
             potential_per_sqft(energy_savings_pct="20", box_1d_checked=True)
+
+    def test_percentage_above_100_and_non_boolean_selection_refused(self):
+        with self.assertRaisesRegex(ValueError, "25 through 100"):
+            potential_per_sqft(energy_savings_pct="100.01", box_1d_checked=True)
+        with self.assertRaisesRegex(ValueError, "explicit boolean"):
+            potential_per_sqft(energy_savings_pct="54", box_1d_checked="yes")
+
+    def test_percentage_rounding_is_independent_of_process_decimal_context(self):
+        original = getcontext().prec
+        try:
+            getcontext().prec = 6
+            result = potential_per_sqft(energy_savings_pct="54.55", box_1d_checked=False)
+        finally:
+            getcontext().prec = original
+        self.assertEqual(result["2b"], Decimal("0.30"))
+        self.assertEqual(result["5"], Decimal("1.16"))
 
 
 class BuildingDeductionTests(unittest.TestCase):
@@ -66,6 +82,31 @@ class BuildingDeductionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             building_deduction(energy_savings_pct="54", box_1d_checked=True, building_sqft="10000",
                                eep_cost="100000", designer=True)
+
+    def test_building_inputs_enforce_whole_square_feet_nonnegative_prior_and_cost(self):
+        common = dict(energy_savings_pct="54", box_1d_checked=True,
+                      building_sqft="10000", eep_cost="100000")
+        for change in (dict(building_sqft="10000.50"), dict(prior_claimed_total="-1"),
+                       dict(eep_cost="-1")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                building_deduction(**(common | change))
+
+    def test_owner_share_is_bounded_and_designer_flag_is_boolean(self):
+        common = dict(energy_savings_pct="54", box_1d_checked=True,
+                      building_sqft="10000", eep_cost="100000")
+        for share in ("-0.01", "100.01"):
+            with self.subTest(share=share), self.assertRaisesRegex(ValueError, "share percentage"):
+                building_deduction(**common, owner_share_pct=share)
+        with self.assertRaisesRegex(ValueError, "explicit boolean"):
+            building_deduction(**common, designer=1)
+
+    def test_designer_allocation_is_nonnegative_and_not_allowed_for_owner_path(self):
+        common = dict(energy_savings_pct="54", box_1d_checked=True,
+                      building_sqft="10000", eep_cost="100000")
+        with self.assertRaisesRegex(ValueError, "cannot be negative"):
+            building_deduction(**common, designer=True, designer_allocated_amount="-1")
+        with self.assertRaisesRegex(ValueError, "must be omitted"):
+            building_deduction(**common, designer_allocated_amount="100")
 
     def test_blank_input_refused_not_zeroed(self):
         with self.assertRaises(ValueError):
