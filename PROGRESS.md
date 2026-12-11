@@ -383,3 +383,12 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Source: `references/federal/irs/2025/f4797--2025.pdf`, SHA-256 `e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54` (registered verified source).
 - Nonzero Form 1065 line 6 now requires reviewed Form 4797 inputs; Part II line 17 is recomputed and must match exactly. Tests cover positive, negative and mismatched results.
 - Focused Form 4797/1065 and source-registry suite: 101 passed, 1 skipped because the pinned PDF is absent from this checkout, 46 subtests passed. Checklist 5.2 remains partial.
+
+
+
+## 2026-12-11 - Verified Form 1120-S sources and four-column Schedule M-2 (partial)
+
+- Registered and byte-pinned the 2025 Form 1120-S (`f1120s--2025.pdf`, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`), its instructions (`i1120s--2025.pdf`, `eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2`), printed Schedule K-1 (`f1120ssk--2025.pdf`, `104ac7b1137cb78c9051d4e3424630dca233887f17928b311fef6fd578baacd0`), and K-1 instructions (`i1120ssk--2025.pdf`, `fb6194da1d1f9e898385f4a5b3df1355f04c478f9422d969b182d4dc04f2a355`).
+- Added a four-column Schedule M-2 workpaper (AAA, PTEP, accumulated E&P, OAA) that computes printed line 6/8 arithmetic from explicitly reviewed account-specific line 1-5 and 7 inputs. AAA can separately apply distributions before a supplied net negative adjustment, as the 2025 instructions direct.
+- IRS worked worksheet is tested (AAA -6,000; OAA ending 0). Schedules/chain/print/source suite: 94 passed, 1 skipped due to lane-local PDF path, 59 source-registry subtests passed.
+- Still partial: source-account classification, elections, PTEP/E&P allocation and shareholder tax effects are caller-reviewed/not inferred; checklist 6.3 remains open.

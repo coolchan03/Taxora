@@ -11,6 +11,7 @@ from taxora.form1120s_schedules import (
     m1_reconcile,
     m1_tie_to_k18,
     m2_roll_forward,
+    m2_four_columns,
     tie_schedule_l_1120s,
 )
 
@@ -75,6 +76,57 @@ class ScheduleM2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m2_roll_forward(beginning=None, ordinary_income="0.00", other_additions="0.00",
                             loss="0.00", other_reductions="0.00", distributions="0.00")
+
+    def test_four_accounts_are_computed_independently(self):
+        aaa = m2_roll_forward(beginning="0", ordinary_income="10000", other_additions="20000",
+                              loss="0", other_reductions="36000", distributions="0", account="aaa")
+        oaa = m2_roll_forward(beginning="0", ordinary_income="0", other_additions="5000",
+                              loss="0", other_reductions="0", distributions="5000", account="oaa")
+        self.assertEqual(aaa, Decimal("-6000.00"))
+        self.assertEqual(oaa, Decimal("0.00"))
+
+    def test_aaa_distributions_limited_to_pre_distribution_balance_before_net_negative_adjustment(self):
+        ending = m2_roll_forward(
+            beginning="0", ordinary_income="0", other_additions="20000", loss="3000",
+            other_reductions="24000", distributions="65000", account="aaa",
+            pre_distribution_aaa="0", net_negative_adjustment="6000",
+        )
+        self.assertEqual(ending, Decimal("-6000.00"))
+
+    def test_unknown_m2_account_refused(self):
+        with self.assertRaisesRegex(ValueError, "account"):
+            m2_roll_forward(beginning="0", ordinary_income="0", other_additions="0",
+                            loss="0", other_reductions="0", distributions="0", account="capital")
+
+    def test_four_column_schedule_matches_2025_irs_worked_example(self):
+        zero = {"1": "0", "2": "0", "3": "0", "4": "0", "5": "0", "7": "0"}
+        result = m2_four_columns(
+            aaa={"1": "0", "2": "10000", "3": "20000", "4": "0", "5": "36000", "7": "0"},
+            pttep=zero,
+            accumulated_earnings_profits=zero,
+            oaa={"1": "0", "2": "0", "3": "5000", "4": "0", "5": "0", "7": "5000"},
+        )
+        self.assertEqual(result["a"]["6"], Decimal("-6000.00"))
+        self.assertEqual(result["a"]["8"], Decimal("-6000.00"))
+        self.assertEqual(result["b"]["8"], Decimal("0.00"))
+        self.assertEqual(result["c"]["8"], Decimal("0.00"))
+        self.assertEqual(result["d"]["6"], Decimal("5000.00"))
+        self.assertEqual(result["d"]["8"], Decimal("0.00"))
+
+    def test_four_column_schedule_requires_all_four_accounts(self):
+        zero = {"1": "0", "2": "0", "3": "0", "4": "0", "5": "0", "7": "0"}
+        with self.assertRaisesRegex(ValueError, r"column \(c\)"):
+            m2_four_columns(aaa=zero, pttep=zero, accumulated_earnings_profits=None, oaa=zero)
+
+    def test_aaa_distribution_order_applies_before_net_negative_adjustment(self):
+        zero = {"1": "0", "2": "0", "3": "0", "4": "0", "5": "0", "7": "0"}
+        result = m2_four_columns(
+            aaa={"1": "0", "2": "10000", "3": "0", "4": "0", "5": "0", "7": "15000"},
+            pttep=zero, accumulated_earnings_profits=zero, oaa=zero,
+            aaa_pre_distribution_balance="10000", aaa_net_negative_adjustment="5000",
+        )
+        self.assertEqual(result["a"]["6"], Decimal("10000.00"))
+        self.assertEqual(result["a"]["8"], Decimal("-5000.00"))
 
 
 class ScheduleL1120STests(unittest.TestCase):

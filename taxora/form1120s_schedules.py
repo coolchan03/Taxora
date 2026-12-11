@@ -8,6 +8,10 @@ Captions pinned to the printed 2025 Form 1120-S (references/federal/irs/2025/f11
 - Schedule L: total assets line 15 must equal total liabilities and shareholders' equity line 27.
 
 Exact Decimal money. Every printed input is required; a missing amount is refused, never zeroed.
+Source pins: Form 1120-S SHA-256 c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d;
+Instructions SHA-256 eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2.
+M-2 account allocations remain reviewed inputs; the helper does not infer distribution elections
+or shareholder-specific tax effects.
 """
 from decimal import Decimal
 
@@ -75,18 +79,86 @@ def m1_tie_to_k18(result: Decimal, k18) -> list:
 
 
 def m2_roll_forward(*, beginning, ordinary_income, other_additions, loss,
-                    other_reductions, distributions) -> Decimal:
-    """Schedule M-2 one column: line 8 = (lines 1 + 2 + 3 - 4 - 5) - 7.
+                    other_reductions, distributions, account="aaa",
+                    net_negative_adjustment="0.00", pre_distribution_aaa=None) -> Decimal:
+    """Compute one 2025 Schedule M-2 column, line 8.
 
-    Printed line 4 (loss) and line 5 (other reductions) are entered as positive amounts and subtracted.
+    The schedule has four columns; call once per account (`aaa`, `pttep`, `ae_and_p`,
+    or `oaa`). Entries for lines 2-7 are the reviewed amounts applicable to that
+    account after the instructions' allocation and ordering rules. AAA's optional
+    `pre_distribution_aaa` mode applies distributions before the net negative
+    adjustment, with distributions limited to the positive pre-distribution balance.
     """
-    l1 = _req(FORM_M2, "line 1 balance at beginning of year", beginning)
-    l2 = _req(FORM_M2, "line 2 ordinary income", ordinary_income)
-    l3 = _req(FORM_M2, "line 3 other additions", other_additions)
-    l4 = _req(FORM_M2, "line 4 loss", loss)
-    l5 = _req(FORM_M2, "line 5 other reductions", other_reductions)
-    l7 = _req(FORM_M2, "line 7 distributions", distributions)
-    return (l1 + l2 + l3 - l4 - l5) - l7
+    if account not in {"aaa", "pttep", "ae_and_p", "oaa"}:
+        raise ValueError("Schedule M-2 account must be aaa, pttep, ae_and_p, or oaa.")
+    l1 = _req(FORM_M2, f"{account} line 1 balance at beginning of year", beginning)
+    l2 = _req(FORM_M2, f"{account} line 2 ordinary income", ordinary_income)
+    l3 = _req(FORM_M2, f"{account} line 3 other additions", other_additions)
+    l4 = _req(FORM_M2, f"{account} line 4 loss", loss)
+    l5 = _req(FORM_M2, f"{account} line 5 other reductions", other_reductions)
+    l7 = _req(FORM_M2, f"{account} line 7 distributions", distributions)
+    if any(value < ZERO for value in (l2, l3, l4, l5, l7)):
+        raise ValueError(f"Schedule M-2 {account} lines 2-7 are entered as nonnegative amounts.")
+    line6_before_distribution = l1 + l2 + l3 - l4 - l5
+    if account == "aaa" and pre_distribution_aaa is not None:
+        pre_distribution = _req(FORM_M2, "AAA before distributions and net negative adjustment", pre_distribution_aaa)
+        if pre_distribution < ZERO:
+            raise ValueError("AAA before distributions cannot be negative.")
+        net_negative = _req(FORM_M2, "AAA net negative adjustment", net_negative_adjustment)
+        if net_negative < ZERO:
+            raise ValueError("AAA net negative adjustment must be entered as a positive amount.")
+        applied_distribution = min(l7, pre_distribution)
+        return pre_distribution - applied_distribution - net_negative
+    if pre_distribution_aaa is not None or money(net_negative_adjustment) != ZERO:
+        raise ValueError("AAA distribution-order inputs are valid only for the AAA account with pre_distribution_aaa.")
+    return line6_before_distribution - l7
+
+
+def m2_four_columns(*, aaa, pttep, accumulated_earnings_profits, oaa,
+                    aaa_net_negative_adjustment="0.00", aaa_pre_distribution_balance=None) -> dict:
+    """Return line totals 1-8 for all four printed Schedule M-2 accounts.
+
+    Each column object contains reviewed printed line amounts under keys `1` through
+    `7`; no allocation is inferred across the accounts. Each column's line 8 is
+    computed as line 6 less line 7. For AAA, callers may supply the amount at the
+    close of year before the net negative adjustment and that adjustment separately;
+    this computes distribution reduction (limited to that pre-distribution balance)
+    before applying the net negative adjustment, as instructed.
+    """
+    accounts = {
+        "a": ("aaa", aaa),
+        "b": ("pttep", pttep),
+        "c": ("ae_and_p", accumulated_earnings_profits),
+        "d": ("oaa", oaa),
+    }
+    output = {}
+    for column, (account, values) in accounts.items():
+        if type(values) is not dict:
+            raise ValueError(f"Schedule M-2 column ({column}) {account} inputs must be an object.")
+        expected = {"1", "2", "3", "4", "5", "7"}
+        if set(values) != expected:
+            raise ValueError(f"Schedule M-2 column ({column}) requires exactly printed lines 1-5 and 7.")
+        l1, l2, l3, l4, l5, l7 = (
+            _req(FORM_M2, f"column ({column}) line {line}", values[line])
+            for line in ("1", "2", "3", "4", "5", "7")
+        )
+        l6 = l1 + l2 + l3 - l4 - l5
+        if any(value < ZERO for value in (l2, l3, l4, l5, l7)):
+            raise ValueError(f"Schedule M-2 column ({column}) lines 2-5 and 7 are positive amounts.")
+        if account == "aaa" and aaa_pre_distribution_balance is not None:
+            pre_distribution = _req(FORM_M2, "AAA before distributions and net negative adjustment",
+                                    aaa_pre_distribution_balance)
+            negative_adjustment = _req(FORM_M2, "AAA net negative adjustment", aaa_net_negative_adjustment)
+            if pre_distribution < ZERO or negative_adjustment < ZERO:
+                raise ValueError("AAA pre-distribution balance and net negative adjustment must be nonnegative.")
+            l8 = pre_distribution - min(l7, pre_distribution) - negative_adjustment
+        elif account == "aaa" and money(aaa_net_negative_adjustment) != ZERO:
+            raise ValueError("AAA net negative adjustment requires a pre-distribution AAA balance.")
+        else:
+            l8 = l6 - l7
+        output[column] = {"1": l1, "2": l2, "3": l3, "4": l4, "5": l5,
+                          "6": l6, "7": l7, "8": l8}
+    return output
 
 
 def tie_schedule_l_1120s(assets: dict, liabilities: dict, equity: dict):
