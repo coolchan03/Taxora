@@ -218,8 +218,8 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
     Capital gain (line 4) uses schedule_d_tax_worksheet when schedule_d amounts are given; refused otherwise.
     """
     ti = _amt("taxable income (line 23)", taxable_income)
-    if _amt("other Schedule G taxes", other_schedule_g_taxes) != 0:
-        raise ValueError("Other Schedule G Part I taxes not implemented; refused.")
+    line8 = _amt("Schedule G line 8 other taxes (including Form 4970 when applicable)",
+                 other_schedule_g_taxes)
     qd = _amt("qualified dividends (line 2b(2))", qualified_dividends_estate)
     if _amt("capital gain (line 4)", capital_gain) != 0:
         if schedule_d is None:
@@ -232,7 +232,7 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
     else:
         tax = rate_tax(ti)
     tax = tax.quantize(CENT, rounding=ROUND_HALF_UP)
-    return {"1a": tax, "9": tax}
+    return {"1a": tax, "8": line8, "9": tax + line8}
 
 
 def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw):

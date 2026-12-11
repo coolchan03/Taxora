@@ -1,11 +1,13 @@
-"""Form 1041 Schedule J (2025): accumulation distribution for certain complex trusts. ROUGH DRAFT.
+"""Form 1041 Schedule J (2025): accumulation distribution workpapers for complex trusts.
 
 Line structure follows the printed 2025 Schedule J (references/federal/irs/2025/f1041sj--2025.pdf,
 read-only) and the Schedule J instructions in i1041--2025.pdf (Part II lines 6-17, Part III lines 18-25,
 Part IV). Part III lines 26-31 (alternative tax on capital gains, repealed after 1978) are refused.
 
-Not built: Form 4970 tax, throwback-year interest, Part II line 9 source selection beyond the
-regular-tax path, beneficiary Part IV amounts beyond the sum check. All inputs are required;
+Form 4970 arithmetic is in taxora.form4970 and requires reviewed historical tax,
+credit and AMT results. This module does not determine those historical amounts.
+Not built: throwback-year interest, Part II line 9 source selection beyond the
+regular-tax path, beneficiary Part IV source amounts beyond the sum check. All inputs are required;
 blank is refused, never zeroed. Money is Decimal, rounded to cents only at line 14 and line 25.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -127,11 +129,17 @@ def allocate_to_beneficiaries(*, totals_line13, totals_line14, totals_line16, be
 
 
 def schedule_g_line8_amount(schedule_j_result: dict) -> Decimal:
-    """Draft link: total Schedule J Part III line 25 tax (undistributed net income) per throwback year.
+    """Return the reviewed beneficiary Form 4970 amount for Schedule G line 8.
 
-    Target: Form 1041 Schedule G, Part I, line 8 ("Other taxes and amounts due"). The 2025 Schedule J
-    form says line 25 goes to "page 1, line 9" without naming the page; the instructions for
-    Schedule G line 8 do not list Schedule J by name. Mapping to line 8 is therefore UNVERIFIED
-    and is returned as a value for the caller to place, not written into Schedule G here.
+    Schedule J Part III line 25 is the trust's tax on undistributed net income;
+    it is not the beneficiary's Form 4970 tax. The 2025 Form 1041 instructions
+    direct a trust or estate beneficiary to put Form 4970 line 28 on Schedule G
+    line 8. Schedule J Part IV allocates the underlying amounts to the
+    beneficiary but does not itself compute that partial tax.
     """
-    return sum((y["9"] for y in schedule_j_result["years"]), Decimal("0.00"))
+    from taxora.form4970 import SCHEMA
+    if not isinstance(schedule_j_result, dict) or schedule_j_result.get("schema") != SCHEMA:
+        raise ValueError("Schedule G line 8 requires a reviewed-input Form 4970 result.")
+    if schedule_j_result.get("reviewed_for_filing") is not False:
+        raise ValueError("Form 4970 result must remain review-only until approved.")
+    return schedule_j_result["schedule_g_line8_candidate"]
