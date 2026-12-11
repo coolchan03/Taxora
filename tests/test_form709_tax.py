@@ -1,7 +1,7 @@
-"""Form 709 gift tax computation. Synthetic amounts only.
+"""Form 709 Part 2 tax computation, lines 1-19. Synthetic amounts only.
 
-Source: references/federal/irs/2025/i709--2025.pdf: Table for Computing Gift Tax; basic exclusion
-$13,990,000 and basic credit $5,541,800 for 2025.
+Sources: references/federal/irs/2025/f709--2025.pdf (Tax Computation captions, lines 1-19);
+i709--2025.pdf (Table for Computing Gift Tax; basic exclusion 13,990,000; basic credit 5,541,800).
 """
 import unittest
 from decimal import Decimal
@@ -14,28 +14,35 @@ class GiftTaxTests(unittest.TestCase):
         self.assertEqual(tentative_tax(Decimal("10000")), Decimal("1800.00"))
         self.assertEqual(tentative_tax(Decimal("20000")), Decimal("3800.00"))
         self.assertEqual(tentative_tax(Decimal("1000000")), Decimal("345800.00"))
-        self.assertEqual(tentative_tax(Decimal("1500000")), Decimal("345800") + Decimal("0.40") * Decimal("500000"))
+        self.assertEqual(tentative_tax(Decimal("1500000")), Decimal("545800"))
 
-    def test_zero_gifts_zero_tax(self):
-        self.assertEqual(tentative_tax(Decimal("0")), Decimal("0.00"))
+    def test_small_current_gifts_sheltered_by_credit(self):
+        out = gift_tax(sched_a_line11_current_taxable="5000000")
+        self.assertEqual(out["3"], Decimal("5000000"))
+        self.assertEqual(out["12"], out["6"])
+        self.assertEqual(out["19"], Decimal("0.00"))
 
-    def test_small_gifts_fully_sheltered_by_unified_credit(self):
-        out = gift_tax(cumulative_taxable_gifts="5000000")
-        self.assertEqual(out["unified_credit"], out["tentative_tax"])
-        self.assertEqual(out["net_tax"], Decimal("0.00"))
+    def test_line5_removes_prior_period_tax_on_prior_taxable_gifts(self):
+        out = gift_tax(sched_a_line11_current_taxable="1000000", sched_b_line3_prior_taxable="1000000")
+        self.assertEqual(out["4"], tentative_tax(Decimal("2000000")))
+        self.assertEqual(out["5"], tentative_tax(Decimal("1000000")))
+        self.assertEqual(out["6"], out["4"] - out["5"])
 
-    def test_credit_reduced_by_prior_use(self):
-        out = gift_tax(cumulative_taxable_gifts="13000000", credit_used_prior_periods="1000000")
-        self.assertEqual(out["unified_credit"], Decimal("5541800") - Decimal("1000000"))
-        self.assertEqual(out["net_tax"], out["tentative_tax"] - out["unified_credit"])
+    def test_credit_reduced_by_prior_credits_and_capped_at_line6(self):
+        out = gift_tax(sched_a_line11_current_taxable="13000000", line8_prior_credits="1000000")
+        self.assertEqual(out["9"], Decimal("5541800") - Decimal("1000000"))
+        self.assertEqual(out["12"], out["9"])
+        self.assertEqual(out["19"], out["15"])
 
-    def test_prior_gift_tax_paid_reduces_net_tax_not_below_zero(self):
-        out = gift_tax(cumulative_taxable_gifts="20000000", gift_tax_paid_prior_periods="10000000")
-        self.assertEqual(out["net_tax"], Decimal("0.00"))
+    def test_gst_and_prepaid_flow_to_line19(self):
+        out = gift_tax(sched_a_line11_current_taxable="20000000", line16_gst_tax="100",
+                       line18_prepaid="50000")
+        self.assertEqual(out["17"], out["15"] + Decimal("100"))
+        self.assertEqual(out["19"], out["17"] - Decimal("50000"))
 
-    def test_invalid_prior_credit_refused(self):
+    def test_negative_input_refused(self):
         with self.assertRaises(ValueError):
-            gift_tax(cumulative_taxable_gifts="1", credit_used_prior_periods="9999999999")
+            gift_tax(sched_a_line11_current_taxable="-1")
 
 
 if __name__ == "__main__":

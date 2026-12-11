@@ -4,10 +4,9 @@ Sources (read-only, references/federal/irs/2025/i709--2025.pdf):
   - "Table for Computing Gift Tax" (Column A-D bands 0-1,000,000+; top rate 40%).
   - Basic exclusion amount 2025: $13,990,000; basic credit amount 2025: $5,541,800
     ("Table of Basic Exclusion and Credit Amounts").
-Method (draft): tentative tax = table tax on cumulative taxable gifts; unified credit against
-gift tax = basic credit $5,541,800 less credit used in prior periods, limited to the tentative tax.
+Method: see gift_tax(); lines 1-19 follow the printed Part 2 Tax Computation.
 Gift tax payable for prior periods (and any foreign gift tax credit, state, or GST tax) is an
-explicit caller input; not inferred. Form 709 line numbers are not verified in this pass.
+explicit caller input; not inferred. Line numbers checked against f709--2025.pdf Tax Computation.
 """
 from decimal import Decimal
 
@@ -44,17 +43,37 @@ def tentative_tax(taxable_gifts) -> Decimal:
     raise AssertionError("unreachable")
 
 
-def gift_tax(*, cumulative_taxable_gifts, credit_used_prior_periods="0.00",
-             gift_tax_paid_prior_periods="0.00") -> dict:
-    """Return tentative tax, unified credit allowed, and net gift tax for the period."""
-    taxable = money(str(cumulative_taxable_gifts))
-    used = money(str(credit_used_prior_periods))
-    if taxable < ZERO:
-        raise ValueError("Cumulative taxable gifts must not be negative.")
-    if used < ZERO or used > BASIC_CREDIT_2025:
-        raise ValueError("Credit used in prior periods must be between 0 and the 2025 basic credit.")
-    tentative = tentative_tax(taxable)
-    available = BASIC_CREDIT_2025 - used
-    credit = min(available, tentative)
-    net = tentative - credit - money(str(gift_tax_paid_prior_periods))
-    return {"tentative_tax": tentative, "unified_credit": credit, "net_tax": max(net, ZERO)}
+def gift_tax(*, sched_a_line11_current_taxable, sched_b_line3_prior_taxable="0.00",
+             line7_applicable_credit=None, line8_prior_credits="0.00", line10_specific_exemption="0.00",
+             line13_foreign_credit="0.00", line16_gst_tax="0.00", line18_prepaid="0.00") -> dict:
+    """Form 709 Part 2 Tax Computation lines 1-19 (f709--2025.pdf).
+
+    Line 3 = line 1 + line 2; line 4 = tax(3); line 5 = tax(2); line 6 = 4 - 5.
+    Line 7 applicable credit: default is the 2025 basic credit (5,541,800) per the instructions
+    when no DSUE/restored exclusion is supplied; the caller may pass another amount.
+    Line 9 = max(7 - 8, 0); line 11 = max(9 - 10, 0); line 12 = min(6, 11); line 14 = 12 + 13;
+    line 15 = max(6 - 14, 0); line 17 = 15 + 16; line 19 = 17 - 18 (when positive).
+    """
+    l1 = money(str(sched_a_line11_current_taxable))
+    l2 = money(str(sched_b_line3_prior_taxable))
+    if l1 < ZERO or l2 < ZERO:
+        raise ValueError("Taxable gift amounts must not be negative.")
+    l3 = l1 + l2
+    l4 = tentative_tax(l3)
+    l5 = tentative_tax(l2)
+    l6 = max(l4 - l5, ZERO)
+    l7 = BASIC_CREDIT_2025 if line7_applicable_credit is None else money(str(line7_applicable_credit))
+    l8 = money(str(line8_prior_credits))
+    l9 = max(l7 - l8, ZERO)
+    l10 = money(str(line10_specific_exemption))
+    l11 = max(l9 - l10, ZERO)
+    l12 = min(l6, l11)
+    l13 = money(str(line13_foreign_credit))
+    l14 = l12 + l13
+    l15 = max(l6 - l14, ZERO)
+    l16 = money(str(line16_gst_tax))
+    l17 = l15 + l16
+    l18 = money(str(line18_prepaid))
+    l19 = max(l17 - l18, ZERO)
+    return {"3": l3, "4": l4, "5": l5, "6": l6, "7": l7, "9": l9, "11": l11, "12": l12,
+            "14": l14, "15": l15, "17": l17, "19": l19}
