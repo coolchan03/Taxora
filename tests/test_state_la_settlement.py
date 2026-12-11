@@ -43,3 +43,10 @@ class LaSettlementTail(unittest.TestCase):
         # line 37 = 50 credited to 2026 -> refund 150.
         r = individual_settlement(line11="1000", line19="1000", line27="1500", line33="200", line35="100", line37="50")
         self.assertEqual((r["line36"], r["line37"], r["refund"]), ("200", "50", "150"))
+
+
+class LaRefundableTotal(unittest.TestCase):
+    # Line 18 printed: "Add lines 14 and 15 through 17" (IT540WEB-BC-2025-F.pdf).
+    def test_line18_adds_refundable_lines(self):
+        r = individual_settlement(line11="3000", line19="3000", line14="100", line15="0", line16="200", line17="50")
+        self.assertEqual(r["line18"], "350")
