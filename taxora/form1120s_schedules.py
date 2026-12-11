@@ -30,6 +30,11 @@ K_SUBTRACT_LINES = ("11", "12a", "12b", "12c", "12d", "12e", "16f")
 K_ALL_LINES = ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
                "11", "12a", "12b", "12c", "12d", "12e", "16f")
 
+L_ASSET_LINES = ("1", "2a", "2b", "3", "4", "5", "6", "7", "8", "9", "10a", "10b",
+                 "11a", "11b", "12", "13a", "13b", "14")
+L_LIABILITY_EQUITY_LINES = ("16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26")
+L_CONTRA_LINES = {"2b", "10b", "11b", "13b", "26"}
+
 
 def _req(form, label, value) -> Decimal:
     if value is None:
@@ -183,6 +188,38 @@ def tie_schedule_l_1120s(assets: dict, liabilities: dict, equity: dict):
         "Correct the end-of-year balances so Schedule L line 15 equals line 27.",
     )
     return False, [diag]
+
+
+def schedule_l_1120s(beginning: dict, ending: dict) -> dict:
+    """Compute printed Schedule L lines 15 and 27 for both book balance columns.
+
+    Each period object must contain all printed asset lines and liability/equity
+    lines except computed totals 15 and 27. Contra lines are entered as negative
+    amounts so the totals can be summed exactly as displayed.
+    """
+    output = {}
+    for period_name, data in (("beginning", beginning), ("ending", ending)):
+        if type(data) is not dict:
+            raise ValueError(f"Schedule L {period_name} balances must be an object.")
+        expected = set(L_ASSET_LINES) | set(L_LIABILITY_EQUITY_LINES)
+        if set(data) != expected:
+            missing = sorted(expected - set(data))
+            extra = sorted(set(data) - expected)
+            detail = f"missing line {missing[0]}" if missing else f"unknown line {extra[0]}"
+            raise ValueError(f"Schedule L {period_name} balances require all printed rows; {detail}.")
+        values = {line: _req(FORM_L, f"{period_name} line {line}", data[line]) for line in expected}
+        for line in L_CONTRA_LINES:
+            if values[line] > ZERO:
+                raise ValueError(f"Schedule L line {line} contra account must be entered as a negative amount.")
+        for line, amount in values.items():
+            if line not in L_CONTRA_LINES and amount < ZERO:
+                raise ValueError(f"Schedule L line {line} cannot be negative in this input model.")
+        line15 = sum((values[line] for line in L_ASSET_LINES), ZERO)
+        line27 = sum((values[line] for line in L_LIABILITY_EQUITY_LINES), ZERO)
+        output[period_name] = {**values, "15": line15, "27": line27,
+                               "balanced": line15 == line27,
+                               "difference": line15 - line27}
+    return output
 
 
 def tie_k1_ordinary_to_line22(total_k1_box1, line22) -> list:

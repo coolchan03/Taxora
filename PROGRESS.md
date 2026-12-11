@@ -404,3 +404,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Source: 2025 Form 1120-S (`f1120s--2025.pdf`, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`).
 - Added a combined review gate that calculates Schedule K line 3c/18, Schedule M-1 lines 1-8/result, and requires M-1 result = Schedule K line 18 and total shareholder K-1 box 1 = page 1 line 22. Mismatch diagnostics identify each broken tie independently.
 - Fixed Decimal acceptance in the existing M-1-to-K18 tie helper. S-corp/source batch: 97 passed, 1 skipped due to lane-local PDF reference path, 59 registry subtests passed.
+
+## 2026-12-11 - Form 1120-S Schedule L printed row totals (partial)
+
+- Source: printed 2025 Form 1120-S Schedule L lines 1-27, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`.
+- Added a beginning/end Schedule L workpaper requiring every printed asset and liability/equity row, computing lines 15 and 27, and preserving contra accounts as negative values (allowance, accumulated depreciation/depletion/amortization, treasury stock).
+- Hand-checked both periods with contra balances; unbalanced beginning-period totals are surfaced, and balanced ending-period totals reconcile to 2,350. S-corp/source batch: 99 passed, 1 skipped (lane-local PDF pin path), 59 registry subtests passed.

@@ -14,6 +14,7 @@ from taxora.form1120s_schedules import (
     m2_roll_forward,
     m2_four_columns,
     reconcile_s_corp_income,
+    schedule_l_1120s,
     tie_schedule_l_1120s,
 )
 
@@ -161,6 +162,35 @@ class ScheduleL1120STests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertEqual(len(diags), 1)
         self.assertEqual(diags[0].severity, "blocker")
+
+    def test_printed_schedule_l_totals_both_periods_with_contra_accounts(self):
+        assets = {line: "0" for line in ("1", "2a", "2b", "3", "4", "5", "6", "7", "8", "9",
+                                           "10a", "10b", "11a", "11b", "12", "13a", "13b", "14")}
+        liabilities = {line: "0" for line in ("16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26")}
+        assets.update({"1": "1000", "2a": "500", "2b": "-50", "10a": "1000", "10b": "-300"})
+        liabilities.update({"16": "200", "17": "300", "22": "100", "24": "1550", "26": "-50"})
+        result = schedule_l_1120s(beginning=assets | liabilities,
+                                  ending=(assets | {"1": "1200"}) | liabilities)
+        self.assertEqual(result["beginning"]["15"], Decimal("2150.00"))
+        self.assertEqual(result["beginning"]["27"], Decimal("2100.00"))
+        self.assertFalse(result["beginning"]["balanced"])
+        # A balanced ending period: total assets 2,350; liabilities/equity 2,350.
+        ending_assets = assets | {"1": "1200"}
+        ending_liabilities = liabilities | {"24": "1800"}
+        result = schedule_l_1120s(beginning=assets | liabilities,
+                                  ending=ending_assets | ending_liabilities)
+        self.assertEqual(result["ending"]["15"], Decimal("2350.00"))
+        self.assertEqual(result["ending"]["27"], Decimal("2350.00"))
+        self.assertTrue(result["ending"]["balanced"])
+
+    def test_schedule_l_requires_printed_rows_and_negative_contra_values(self):
+        empty = {line: "0" for line in ("1", "2a", "2b", "3", "4", "5", "6", "7", "8", "9",
+                                         "10a", "10b", "11a", "11b", "12", "13a", "13b", "14",
+                                         "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26")}
+        with self.assertRaisesRegex(ValueError, "missing line"):
+            schedule_l_1120s(beginning={"1": "0"}, ending=empty)
+        with self.assertRaisesRegex(ValueError, "contra account"):
+            schedule_l_1120s(beginning=empty | {"2b": "5"}, ending=empty)
 
 
 if __name__ == "__main__":
