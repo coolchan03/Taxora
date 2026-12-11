@@ -24,6 +24,7 @@ from .linked_k1_income import VERSION as LINKED_INCOME_VERSION
 from .linked_k1_tax import VERSION as LINKED_TAX_VERSION
 from .partnership_workpapers import ALLOCATION_VERSION as PARTNERSHIP_ALLOCATION_VERSION, BASIS_VERSION as PARTNERSHIP_BASIS_VERSION
 from ._corporate_nodes.corporate_settlement import VERSION as CORPORATE_SETTLEMENT_VERSION
+from .state_ms_individual import VERSION as MS_INDIVIDUAL_VERSION
 
 FEDERAL_FORMS = ("1040", "1040-NR", "1065", "1120-S", "1120", "1120-H",
                  "1041", "990", "990-EZ", "990-PF", "990-T", "706", "709")
@@ -74,6 +75,7 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2025, "US", "1120-cash-charity", "worksheet"): CORPORATE_CHAIN_VERSION,
         (2025, "US", "1120-Schedule-J", "schedule"): CORPORATE_SETTLEMENT_VERSION,
         (2025, "US", "1120-tax-settlement", "worksheet"): CORPORATE_SETTLEMENT_VERSION,
+        (2025, "US-MS", "80-105", "form"): MS_INDIVIDUAL_VERSION,
         (2025, "US", "1120-ordinary-return-chain", "worksheet"): CORPORATE_CHAIN_VERSION,
         (2025, "US", "1120-S-Schedule-K-1", "schedule"): SCORP_ALLOCATION_VERSION,
         (2025, "US", "1120-S-shareholder-allocation", "worksheet"): SCORP_ALLOCATION_VERSION,
@@ -118,6 +120,8 @@ def registry(through_year=2026):
         for state in STATES:
             for kind in ("income", "business", "franchise", "pass-through-entity", "local"):
                 entries.append(coverage(year, "US-" + state, kind, item_type="jurisdiction-family"))
+        if year == 2025:
+            entries.append(coverage(year, "US-MS", "80-105"))
     return {"schema": "taxora.coverage.v1", "minimum_tax_year": 2010,
             "through_tax_year": through_year,
             "default_status": "unsupported",
@@ -133,7 +137,7 @@ _INSTALLED_PACKAGE_IDS = {v for v in set(
      LOSS_LIMITATIONS_VERSION, EXCESS_BUSINESS_LOSS_VERSION, INDIVIDUAL_NOL_VERSION, LINKED_K1_VERSION,
      LINKED_BASIS_VERSION, LINKED_ACTIVITY_VERSION, LINKED_NOL_VERSION, LINKED_INCOME_VERSION,
      LINKED_TAX_VERSION, PARTNERSHIP_ALLOCATION_VERSION, PARTNERSHIP_BASIS_VERSION,
-     CORPORATE_SETTLEMENT_VERSION, "2024.US.1120-H.0.1.0", "2025.US.1120-H.0.1.0"])}
+     CORPORATE_SETTLEMENT_VERSION, MS_INDIVIDUAL_VERSION, "2024.US.1120-H.0.1.0", "2025.US.1120-H.0.1.0"])}
 
 
 def expected_grid(through_year):
@@ -146,6 +150,7 @@ def expected_grid(through_year):
         for state in STATES:
             for kind in ("income", "business", "franchise", "pass-through-entity", "local"):
                 keys.add((year, "US-" + state, kind, "jurisdiction-family"))
+    keys.add((2025, "US-MS", "80-105", "form"))
     return keys
 
 

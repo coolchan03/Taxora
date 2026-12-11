@@ -34,6 +34,7 @@ class CoverageTests(unittest.TestCase):
              (2025,"1120-S-shareholder-allocation","worksheet"),
              (2025,"7203","schedule"), (2025,"7203-shareholder-basis","worksheet"),
              (2025,"1065-ordinary-income","worksheet"), (2025,"1065-Schedule-K-1","schedule"),
+             (2025,"80-105","form"),
              (2025,"1065-fixed-allocation","worksheet"), (2025,"1065-outside-basis","worksheet"),
              (2025,"6198","schedule"), (2025,"8582","schedule"),
              (2025,"at-risk","worksheet"), (2025,"passive-loss","worksheet"),

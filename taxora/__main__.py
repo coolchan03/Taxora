@@ -36,6 +36,8 @@ def main(argv=None):
         help="Calculate the reviewed 2025 employment-tax workpaper without posting.")
     actions.add_argument("--individual-workpaper", type=Path, metavar="REVIEWED_JSON",
         help="Calculate a reviewed 2025 individual workpaper without posting.")
+    actions.add_argument("--ms-individual", type=Path, metavar="INPUT_JSON",
+        help="Calculate reviewed 2025 Mississippi resident Form 80-105 line arithmetic.")
     actions.add_argument("--corporate-workpaper", type=Path, metavar="REVIEWED_JSON",
         help="Calculate reviewed 2025 Form 1120 book reconciliation without posting.")
     actions.add_argument("--corporate-return-chain", type=Path, metavar="REVIEWED_JSON",
@@ -216,6 +218,11 @@ def main(argv=None):
             result = run(_json_file(args.individual_workpaper))
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0  # review calculation only
+        if args.ms_individual is not None:
+            from .state_ms_individual import individual_return_2025
+            result = individual_return_2025(_json_file(args.ms_individual))
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # reviewed arithmetic only; never filing authorization
         if args.calculate is not None:
             from .rules import calculate
             data = _json_file(args.calculate)

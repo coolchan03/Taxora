@@ -29,6 +29,14 @@ def _diagnostics(tax_year, form, kind):
 
 
 def individual_status(tax_year: int) -> dict:
+    if tax_year == 2025:
+        from .state_ms_individual import SOURCES
+        return {
+            "jurisdiction": "MS", "kind": "individual", "form": INDIVIDUAL_FORM,
+            "tax_year": tax_year, "status": "partially_supported", "computable": True,
+            "sources": SOURCES,
+            "diagnostics": ["Only resident Form 80-105 printed-line arithmetic is calculated; eligibility, nonresident and amended-return support, full credit and penalty workpapers, print, and filing remain incomplete."],
+        }
     diags = _diagnostics(tax_year, INDIVIDUAL_FORM, "individual")
     computable = tax_year in PINNED_PACKAGES
     return {

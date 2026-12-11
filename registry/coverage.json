@@ -55835,11 +55835,11 @@
       "jurisdiction": "US",
       "item_type": "form",
       "form": "1120-H",
-      "calculation": "unsupported",
+      "calculation": "partial",
       "government_print": "unsupported",
       "electronic_filing": "unavailable",
       "return_complete": false,
-      "package": null
+      "package": "2025.US.1120-H.0.1.0"
     },
     {
       "tax_year": 2025,
@@ -59492,6 +59492,17 @@
       "electronic_filing": "unavailable",
       "return_complete": false,
       "package": null
+    },
+    {
+      "tax_year": 2025,
+      "jurisdiction": "US-MS",
+      "item_type": "form",
+      "form": "80-105",
+      "calculation": "partial",
+      "government_print": "unsupported",
+      "electronic_filing": "unavailable",
+      "return_complete": false,
+      "package": "2025.US-MS.80-105.0.1.0"
     },
     {
       "tax_year": 2026,
