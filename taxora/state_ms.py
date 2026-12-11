@@ -156,6 +156,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
     overpayment = max(payments - total_due, ZERO)
     balance = max(total_due - payments, ZERO)
     lines = {
+        "9": dependents + taxpayer_age65_or_blind + spouse_age65_or_blind,
         "10": additional, "11": exemption, "12": line12, "13": agi,
         "14": standard, "15": line12, "16": taxable, "17": line17,
         "18": ZERO, "19": ZERO, "20": line20,
@@ -168,7 +169,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
     }
     return {
         "form": FORM, "tax_year": YEAR, "filing_status": filing_status,
-        "lines": {k: f"{v:.2f}" for k, v in lines.items()},
+        "lines": {k: (v if k == "9" else f"{v:.2f}") for k, v in lines.items()},
         "reviewed_line13_adjusted_gross_income": f"{agi:.2f}",
         "sources": dict(SOURCES), "diagnostics": [
             "Income lines 38-49 and adjustments 50-65 remain independently prepared source inputs.",

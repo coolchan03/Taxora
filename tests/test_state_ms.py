@@ -84,6 +84,8 @@ class MississippiResidentFormTests(unittest.TestCase):
             estimated_payments=Decimal("200"), extension_payment=Decimal("100"),
         )
         lines = result["lines"]
+        self.assertEqual(lines["9"], 0)
+        self.assertEqual(lines["10"], "0.00")
         self.assertEqual(lines["12"], "6000.00")
         self.assertEqual(lines["14"], "2300.00")
         self.assertEqual(lines["16"], "41700.00")
@@ -100,6 +102,8 @@ class MississippiResidentFormTests(unittest.TestCase):
                 adjusted_gross_income=Decimal("20000"), dependents=0)
         result = prepare_resident_2025(filing_status="head_of_family",
             adjusted_gross_income=Decimal("20000"), dependents=1)
+        self.assertEqual(result["lines"]["9"], 1)
+        self.assertEqual(result["lines"]["10"], "1500.00")
         self.assertEqual(result["lines"]["12"], "9500.00")
         self.assertEqual(result["lines"]["14"], "3400.00")
         self.assertEqual(result["lines"]["16"], "7100.00")
@@ -110,6 +114,7 @@ class MississippiResidentFormTests(unittest.TestCase):
             adjusted_gross_income=Decimal("20000"), dependents=2,
             taxpayer_age65_or_blind=2)
         self.assertEqual(result["lines"]["10"], "6000.00")
+        self.assertEqual(result["lines"]["9"], 4)
         self.assertEqual(result["lines"]["12"], "12000.00")
 
     def test_joint_status_applies_joint_exemption_and_standard_deduction(self):
