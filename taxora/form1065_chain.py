@@ -13,7 +13,8 @@ Printed 2025 captions (references/federal/irs/2025/f1065--2025.pdf, page 1):
 22 total deductions = 9 through 21 (with 16c); 23 ordinary business income (loss) = 8 - 22.
 
 Scope and refusals (no guessing):
-- Line 10 guaranteed payments: allowed; tie to K-1 box 4c via form1065_schedules.
+- Line 10 guaranteed payments: deductible business amount; capitalized payments can still
+  flow to Schedule K/K-1 and are reconciled separately in form1065_schedules.
 - Line 6 Form 4797 ordinary gain/loss: nonzero values require Form 4797 inputs; Part II line 17 is recomputed and reconciled.
 - Line 20 Form 7205 deduction: recomputed from one or more reviewed building workpapers; independent line 20 amount must reconcile.
 - K-2/K-3 required (flag): refused (Schedules K-2/K-3 not built).
