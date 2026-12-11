@@ -128,6 +128,15 @@ def compute_tx_item28(*, apportioned_margin: Decimal,
             "source_form": "05-914", "report_year": REPORT_YEAR}
 
 
+def _apply_tx_credits(tax_due: Decimal, available, claimed) -> dict:
+    if available is None and claimed is None:
+        return {"total_credits_claimed": Decimal("0.00"), "tax_after_credits": tax_due}
+    if available is None or claimed is None:
+        raise TxFranchiseError("Provide both available and claimed credit amounts.")
+    return compute_tx_credit_claims(tax_due_before_credits=tax_due,
+                                    available=available, claimed=claimed)
+
+
 def _money(value) -> Decimal:
     if not isinstance(value, Decimal):
         raise TxFranchiseError("Amounts must be Decimal; floats are refused.")
@@ -183,7 +192,9 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
                              everywhere_gross_receipts: Decimal, cogs: Decimal | None = None,
                              compensation_by_person: dict | None = None,
                              benefits: Decimal = Decimal("0"), rate_class: str = "standard",
-                             ez: bool = False, item28_inputs: dict | None = None) -> dict:
+                             ez: bool = False, item28_inputs: dict | None = None,
+                             credit_available: dict | None = None,
+                             credit_claimed: dict | None = None) -> dict:
     """Texas franchise tax for report year 2025, single entity (no combined group).
 
     Returns tax, the margin (None for EZ), apportionment factor and rate. Missing or non-Decimal
@@ -195,7 +206,12 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
     factor = apportionment_factor(tx_gross_receipts, everywhere_gross_receipts)
 
     if no_tax_due_check(revenue):
+        credits = _apply_tx_credits(Decimal("0.00"), credit_available, credit_claimed)
         return {"tax": Decimal("0.00"), "reason": "no_tax_due", "margin": None,
+                "total_credits_claimed_item32": credits["total_credits_claimed"],
+                "tax_after_credits_item33": credits["tax_after_credits"],
+                "discount_item34": Decimal("0.00"),
+                "total_tax_due_item35": credits["tax_after_credits"],
                 "apportionment_factor": factor, "rate": None}
 
     if ez:
@@ -207,9 +223,14 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
             raise TxFranchiseError("EZ computation uses the 0.331% rate only.")
         if item28_inputs is not None:
             raise TxFranchiseError("EZ computation does not allow Item 28 margin deductions.")
+        if credit_available is not None or credit_claimed is not None:
+            raise TxFranchiseError("EZ computation does not allow franchise tax credits.")
         base = (revenue * factor).quantize(CENT, rounding=ROUND_HALF_UP)
         tax = (base * RATE_EZ).quantize(CENT, rounding=ROUND_HALF_UP)
         return {"tax": tax, "reason": "ez", "margin": None,
+                "total_credits_claimed_item32": Decimal("0.00"),
+                "tax_after_credits_item33": tax,
+                "discount_item34": Decimal("0.00"), "total_tax_due_item35": tax,
                 "apportionment_factor": factor, "rate": RATE_EZ}
 
     options = [revenue * MARGIN_PERCENT_70, revenue - DEDUCTION_1M]
@@ -234,8 +255,13 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
     rate = RATE_RETAIL_WHOLESALE if rate_class == "retail_wholesale" else RATE_STANDARD
     taxable_margin = item28["taxable_margin_item29"]
     tax = (taxable_margin * rate).quantize(CENT, rounding=ROUND_HALF_UP)
+    credits = _apply_tx_credits(tax, credit_available, credit_claimed)
     return {"tax": tax, "reason": "margin", "margin": margin.quantize(CENT, rounding=ROUND_HALF_UP),
             "apportioned_margin_item27": apportioned,
             "item28_deduction": item28["item28_deduction"],
             "taxable_margin_item29": taxable_margin,
+            "total_credits_claimed_item32": credits["total_credits_claimed"],
+            "tax_after_credits_item33": credits["tax_after_credits"],
+            "discount_item34": Decimal("0.00"),
+            "total_tax_due_item35": credits["tax_after_credits"],
             "apportionment_factor": factor, "rate": rate}

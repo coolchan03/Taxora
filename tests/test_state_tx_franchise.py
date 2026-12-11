@@ -199,6 +199,15 @@ class TxCreditClaimTests(unittest.TestCase):
         self.assertEqual(result["tax_after_credits"], Decimal("5000.00"))
         self.assertEqual(result["source_form"], "05-160")
 
+    def test_credit_claims_flow_through_franchise_tax_items31_to33(self):
+        result = _calc(credit_available={"research": Decimal("10000")},
+                       credit_claimed={"research": Decimal("5000")})
+        self.assertEqual(result["tax"], Decimal("15000.00"))
+        self.assertEqual(result["total_credits_claimed_item32"], Decimal("5000.00"))
+        self.assertEqual(result["tax_after_credits_item33"], Decimal("10000.00"))
+        self.assertEqual(result["discount_item34"], Decimal("0.00"))
+        self.assertEqual(result["total_tax_due_item35"], Decimal("10000.00"))
+
     def test_total_claims_cannot_exceed_credit_limit(self):
         with self.assertRaises(TxFranchiseError):
             compute_tx_credit_claims(tax_due_before_credits=Decimal("1000"),
@@ -271,6 +280,10 @@ class TxItem28Tests(unittest.TestCase):
         with self.assertRaisesRegex(TxFranchiseError, "does not allow Item 28"):
             _calc(ez=True, item28_inputs={"solar_amortized_cost": Decimal("100"),
                                           "solar_criteria_met": True})
+
+    def test_ez_computation_rejects_credits(self):
+        with self.assertRaisesRegex(TxFranchiseError, "does not allow franchise tax credits"):
+            _calc(ez=True, credit_available={}, credit_claimed={})
 
     def test_2025_franchise_instruction_source_hash_pin(self):
         self.assertEqual(FORM_05_914_SOURCE[0], "references/state-local/US-TX/2025/05-914.pdf")

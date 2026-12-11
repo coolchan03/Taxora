@@ -24,6 +24,11 @@
 - Verification: `python -m pytest tests/test_form1065_schedules.py tests/test_source_registry.py -q` — 49 passed, 74 subtests passed.
 - Full suite after Schedule L changes: `python -m pytest -q` — 2,352 passed, 1,548 subtests passed, 2 failed. The failures are environment-level Tk startup (missing Tcl `init.tcl`) and the existing P: drive return-database restriction while running from the authorized D: checkout; no Schedule L test failed.
 
+### Texas tax and credit connection
+
+- Connected the existing Form 05-160 claim validator to the 2025 long-form Texas franchise computation: line 31 tax feeds credit limit; line 32 total claims and line 33 after-credit tax are returned; line 34 discount is zero and line 35 total tax due equals line 33. EZ mode rejects credits, consistent with the 2025 Comptroller instructions.
+- Verification: `python -m pytest tests/test_state_tx_franchise.py -q` — 44 passed, 2 subtests passed. Full suite after the credit wiring: `python -m pytest -q` — 2,351 passed, 3 skipped, 1,548 subtests passed, 2 failures. One Tk UI test fails because the local Tcl/Tk install is missing `ttk/notebook.tcl`; the other remains the Windows P: drive policy test while the authorized checkout is on D:. No Texas tests failed.
+
 ## Current milestone: initial platform foundation (2026-11-30)
 
 Canonical project: `D:\AI Projects\Taxora`. Development uses isolated `D:\AI Projects\Taxora-Workspaces\*` Git worktrees. All acquired references, dependencies, environments, logs, and build artifacts remain on D:. No real taxpayer data is used.
