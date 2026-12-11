@@ -10,7 +10,7 @@ from taxora.form4797_part3 import part3
 
 def _col(**kw):
     base = {"20": "10000", "21": "8000", "22": "3000", "25a": "3000", "26a": "0", "26d": "0",
-            "26f": "0", "27b": "0", "28a": "0", "29a": "0", "26b_applicable_percentage": "0"}
+            "26f": "0", "27b": "0", "28a": "0", "29a": "0"}
     base.update(kw)
     return base
 
@@ -31,6 +31,10 @@ class Form4797Part3Tests(unittest.TestCase):
                              "26d": "500", "25a": "0"})])
         c = out["columns"][0]
         self.assertEqual(c["26g"], Decimal("1500.00"))  # 26b 1000 + 26e 500 (26c 4000 capped by 26d 500)
+
+    def test_line26b_defaults_to_100_percent(self):
+        out = part3([_col(**{"26a": "1000", "26d": "0"})])
+        self.assertEqual(out["columns"][0]["26g"], Decimal("1000.00"))
 
     def test_line32_must_not_be_negative_by_construction(self):
         out = part3([_col(**{"25a": "9000"})])

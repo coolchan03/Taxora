@@ -2,10 +2,11 @@
 
 Source (read-only): references/federal/irs/2025/f4797--2025.pdf, Part III lines 20-32 (captions below).
 Per property column (A-D): 23 = 21 - 22; 24 = 20 - 23; 25b = min(24, 25a); 26b = applicable percentage
-(caller input from the instructions) x min(24, 26a); 26c = 24 - 26a; 26e = min(26c, 26d); 26g = 26b + 26e + 26f;
+(100% by default) x min(24, 26a); 26c = 24 - 26a; 26e = min(26c, 26d); 26g = 26b + 26e + 26f;
 27c = min(24, 27b); 28b = min(24, 28a); 29b = min(24, 29a).
 Summary: 30 = sum of line 24 across columns; 31 = sum of 25b, 26g, 27c, 28b, 29b; 32 = 30 - 31.
-Caller supplies the amounts; the applicable percentage for 26b is an explicit input (not inferred).
+Line 26b percentage defaults to 100% per references/federal/irs/2025/i4797--2025.pdf (line 26b instructions);
+low-income housing percentages under section 1250(a)(1)(B) must be supplied explicitly.
 Exact Decimal money; blank inputs refused.
 """
 from decimal import Decimal
@@ -27,7 +28,8 @@ def property_column(p: dict) -> dict:
     l24 = _a("20", p) - l23
     l25a = _a("25a", p)
     l25b = min(l24, l25a)
-    pct = Decimal(str(p.get("26b_applicable_percentage", "0")))
+    # i4797--2025: "Generally, use 100% as the percentage for this line" (low-income housing excepted).
+    pct = Decimal(str(p.get("26b_applicable_percentage", "1")))
     if pct < 0 or pct > 1:
         raise ValueError("Applicable percentage for line 26b must be between 0 and 1.")
     l26a = _a("26a", p)
