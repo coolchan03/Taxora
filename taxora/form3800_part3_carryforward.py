@@ -216,9 +216,14 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
                  for key in ("d", "e", "f", "g", "h", "i")}
         line6 = {key: sum((row[key] for line, row in rows.items()), ZERO)
                  for key in ("d", "e", "f", "g", "h", "i")}
+    # Form 3800 Part I line 2 includes passive carryovers allowed for this
+    # year, not the pre-limitation amount in Part IV column (d). Column (d)
+    # remains in the printed Part IV detail; column (e) is the allowed amount.
+    allowed_passive_carryovers = sum(
+        (row["e"] for row in rows.values()), ZERO)
     return {"tax_year": tax_year, "lines": rows, "totals": {"5": line5, "6": line6},
             "part_vi_item_detail_present": any(row["a"] is not None for row in rows.values()),
-            "part_i": {"line2_passive_carryovers": line6["d"],
+            "part_i": {"line2_passive_carryovers": allowed_passive_carryovers,
                        "line4_carryforward_nonpassive": carryforward_nonpassive,
                        "line5_carryback_nonpassive": carryback_nonpassive},
             "sources": [FORM_SOURCE, INSTRUCTIONS_SOURCE]}
