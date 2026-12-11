@@ -56,6 +56,8 @@ def main(argv=None):
         help="Build a strict text preview for a 2025 Form 1065 page 1 or Schedule K-1.")
     actions.add_argument("--form8990", type=Path, metavar="REVIEWED_JSON",
         help="Calculate a digest-bound reviewed Form 8990 with pass-through schedules or carryforward years.")
+    actions.add_argument("--la-credits", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed 2025 Louisiana EIC or Schedule J child-care and school-readiness credits.")
     actions.add_argument("--loss-limitations", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 ordinary loss limitations.")
     actions.add_argument("--excess-business-loss", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 Form 461 after earlier loss limitations.")
     actions.add_argument("--individual-nol", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 individual Form 172 and NOL continuity.")
@@ -128,6 +130,25 @@ def main(argv=None):
                 "source_revision_id":request["source_revision_id"], "input_digest":args.review_digest,
                 **result, "can_finalize":False, "can_file":False, "can_efile":False},
                 indent=2, default=str, allow_nan=False))
+            return 0
+        if args.la_credits is not None:
+            from taxora.state_la_credits import (
+                louisiana_earned_income_credit,
+                nonrefundable_childcare_school_readiness,
+            )
+            request = _json_file(args.la_credits)
+            if type(request) is not dict or request.get("tax_year") != 2025:
+                raise ValueError("Louisiana credit workpaper must be a JSON object for tax_year 2025.")
+            mode = request.get("mode")
+            if mode == "earned_income_credit" and set(request) == {"tax_year", "mode", "inputs"}:
+                result = louisiana_earned_income_credit(**request["inputs"])
+            elif mode == "childcare_school_readiness" and set(request) == {"tax_year", "mode", "inputs"}:
+                result = nonrefundable_childcare_school_readiness(**request["inputs"])
+            else:
+                raise ValueError("Louisiana credit workpaper mode or fields are unsupported.")
+            print(json.dumps({"schema": "taxora/la-credit-workpaper/1", **result,
+                "can_finalize": False, "can_file": False, "can_efile": False},
+                indent=2, allow_nan=False))
             return 0
         if args.linked_k1_tax is not None:
             from .linked_k1_tax import calculate
