@@ -1,0 +1,105 @@
+import hashlib
+import unittest
+from decimal import Decimal
+from pathlib import Path
+
+from taxora.state_ms_income_schedule import (
+    FORM_SHA256, INSTRUCTIONS_SHA256, MississippiIncomeScheduleError,
+    compute_83_122,
+)
+
+
+ROOT = Path(r"D:\AI Projects\Taxora\references\state-local\US-MS\2025")
+FORM = "83122258.pdf"
+INSTRUCTIONS = "2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf"
+
+BASE = {
+    "federal_taxable_income": "100000.00",
+    "state_local_foreign_income_taxes": "5000",
+    "other_state_municipal_interest_net": "1000",
+    "excess_depletion": "0",
+    "federal_capital_loss_carryover": "0",
+    "federal_special_depreciation": "10000",
+    "other_additions": "250",
+    "us_obligation_interest_net": "1500",
+    "wages_reduced_for_federal_credits": "2000",
+    "flow_through_income_loss": "3000",
+    "construction_mineral_income_loss": "0",
+    "additional_state_depreciation": "4000",
+    "other_deductions": "500",
+    "ms_nonbusiness_income_loss": "1000",
+    "ms_flow_through_income_loss": "1200",
+    "ms_construction_mineral_income_loss": "0",
+    "credit_related_adjustment": "0",
+    "ms_capital_loss_deduction": "500",
+    "other_ms_adjustments": "0",
+    "ms_nol_deduction": "2000",
+    "income_exemption": "1000",
+}
+
+
+class Mississippi8322Tests(unittest.TestCase):
+    def test_federal_additions_deductions_and_100_percent_mississippi_path(self):
+        result = compute_83_122(is_100_percent_mississippi=True, **BASE)
+        lines = result["lines"]
+        self.assertEqual(lines["8"], Decimal("16250"))
+        self.assertEqual(lines["15"], Decimal("11000"))
+        self.assertEqual(lines["16"], Decimal("105250"))
+        self.assertEqual(lines["20"], Decimal("105250"))
+        self.assertNotIn("17", lines)
+        self.assertEqual(lines["27"], Decimal("107950"))
+        self.assertEqual(lines["30"], Decimal("104950"))
+
+    def test_multistate_nonbusiness_and_apportionment(self):
+        result = compute_83_122(is_100_percent_mississippi=False,
+                                apportionment_ratio="0.625",
+                                nonbusiness_income_loss="8000", **BASE)
+        lines = result["lines"]
+        self.assertEqual(lines["18"], Decimal("97250"))
+        self.assertEqual(lines["20"], Decimal("60781"))
+        self.assertEqual(lines["27"], Decimal("63481"))
+        self.assertEqual(lines["30"], Decimal("60481"))
+
+    def test_negative_nonbusiness_loss_is_added_back_to_business_income(self):
+        result = compute_83_122(is_100_percent_mississippi=False,
+                                apportionment_ratio="0.5", nonbusiness_income_loss="-2000",
+                                **BASE)
+        self.assertEqual(result["lines"]["18"], Decimal("107250"))
+        self.assertEqual(result["lines"]["20"], Decimal("53625"))
+
+    def test_all_printed_adjustment_fields_are_required(self):
+        values = dict(BASE)
+        del values["ms_capital_loss_deduction"]
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "Missing Form 83-122"):
+            compute_83_122(is_100_percent_mississippi=True, **values)
+
+    def test_multistate_requires_line17_and_ratio(self):
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "line 17"):
+            compute_83_122(is_100_percent_mississippi=False, **BASE)
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "requires the reviewed"):
+            compute_83_122(is_100_percent_mississippi=False,
+                           nonbusiness_income_loss="0", **BASE)
+
+    def test_unknown_and_100_percent_incompatible_inputs_refused(self):
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "Unknown"):
+            compute_83_122(is_100_percent_mississippi=True, **dict(BASE, misspelled="1"))
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "Do not provide"):
+            compute_83_122(is_100_percent_mississippi=True, apportionment_ratio="1", **BASE)
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "Do not provide line 17"):
+            compute_83_122(is_100_percent_mississippi=True,
+                           nonbusiness_income_loss="0", **BASE)
+
+    def test_nol_cannot_exceed_positive_mississippi_income(self):
+        with self.assertRaisesRegex(MississippiIncomeScheduleError, "line 28 NOL"):
+            compute_83_122(is_100_percent_mississippi=True,
+                           **dict(BASE, ms_nol_deduction="999999"))
+
+    def test_form_and_instructions_match_pinned_reference_pdfs(self):
+        if not ROOT.exists():
+            self.skipTest("Mississippi 2025 reference directory unavailable")
+        self.assertEqual(hashlib.sha256((ROOT / FORM).read_bytes()).hexdigest(), FORM_SHA256)
+        self.assertEqual(hashlib.sha256((ROOT / INSTRUCTIONS).read_bytes()).hexdigest(), INSTRUCTIONS_SHA256)
+
+
+if __name__ == "__main__":
+    unittest.main()
