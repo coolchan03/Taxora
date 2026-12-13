@@ -25,10 +25,10 @@ Updated by the loop after each verified change.
 - 3.3 DONE  Exempt-function income classification with citations (taxora/hoa_income_classification.py)
 - 3.4 DONE  Required attachments check, lines 5, 6, 7, 14, 15, 21 (taxora/hoa_attachments.py)
 - 3.5 DONE  Lines 21-25 support, 23g, 24, 25 (taxora/hoa_payments.py)
-- 3.6 PARTIAL  Printable line summary with form captions (taxora/hoa_print.py); official layout TODO
+- 3.6 PARTIAL  Text summary and calendar-year review draft on the pinned IRS form via --hoa-pdf INPUT_JSON OUTPUT_PDF. Items A-E and lines 1-25 tested in tests/test_hoa_pdf.py. Attachment cases, refund directions, visual verification and desktop export remain open.
 - 3.7 DONE  Association types: condominium and residential 30%, timeshare 32% (tests/test_hoa_association_types.py)
 - 3.8 DONE  Multi-year: 2024 and 2025 pinned; other years report unsupported (tests: test_engine unsupported-year cases, test_coverage)
-- 3.9 TODO  HOA user screen: enter income, classify, see tests, see errors with fixes
+- 3.9 PARTIAL  HOA qualification screen via toolbar or --hoa supports income classification, tests and fixes. Connect to saved return and draft export.
 
 ## 4. Form 1040 (personal) and schedules
 - 4.1 PARTIAL  Form 1040 tax chain (income to AGI to deductions to tax to credits to payments): line arithmetic 9 through 37 with explicit required inputs (taxora/form1040_chain.py, 10 tests in tests/test_form1040_chain.py). Source inputs (1z, 2b, 12e, 16, 19, 20, 23, 25d, 27a-31) still come from the existing workpapers and are not yet wired into this chain; that wiring and the Form 1040 printable check are TODO

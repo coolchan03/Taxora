@@ -27,6 +27,8 @@ def main(argv=None):
         default=Path(__file__).resolve().parent.parent / ".artifacts" / "clients")
     parser.add_argument("--demo", action="store_true", help="Open a clearly synthetic development client.")
     actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--hoa-pdf", nargs=2, type=Path, metavar=("INPUT_JSON", "OUTPUT_PDF"),
+                         help="Export a 2025 HOA review draft on the official form.")
     actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
     actions.add_argument("--calculate", type=Path, metavar="INPUT_JSON",
         help="Calculate {tax_year,form,jurisdiction,inputs,input_sources}; print evidence as JSON.")
@@ -83,6 +85,17 @@ def main(argv=None):
     parser.add_argument("--company-id", help="Expected stable Aera company ID for a review proposal.")
     args = parser.parse_args(argv)
     try:
+        if args.hoa_pdf:
+            from .hoa_pdf import FORM, review_pdf
+            source, destination = args.hoa_pdf
+            data = _json_file(source)
+            try:
+                pdf = review_pdf(**data, template=FORM)
+            except (KeyError, TypeError) as exc:
+                raise ValueError(f"Invalid HOA review input: {exc}") from None
+            with destination.open("xb") as output:
+                output.write(pdf)
+            return 0
         if args.hoa:
             from .ui.hoa_screen import open_hoa
             open_hoa().mainloop()
