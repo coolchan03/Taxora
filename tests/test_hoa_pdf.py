@@ -9,6 +9,7 @@ from tests.test_form1120h_2025 import inputs
 
 def sample():
     return dict(inputs=inputs(interest="1000", repairs="100", estimated_payments="200"),
+                eligibility=dict(type_confirmed="residential", no_private_profit=True, elect_528=True),
                 items=[dict(label="Dues", category="assessment_residential", amount="9000"),
                        dict(label="Other", category="nonmember_payment", amount="1000")],
                 expenditures="1000", qualifying_expenditures="900", tax_exempt_interest="0",
@@ -17,6 +18,15 @@ def sample():
 
 
 class ReviewTests(unittest.TestCase):
+    def test_ratios_alone_do_not_establish_eligibility(self):
+        # i1120h--2025.pdf p. 2. Even with 9000/10000 = 90% and 900/1000 = 90%.
+        data = sample()
+        confirmed = data.pop("eligibility")
+        for case in (None, dict(confirmed, type_confirmed="timeshare"),
+                     dict(confirmed, no_private_profit=False), dict(confirmed, elect_528="yes")):
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, "eligibility"):
+                review_pdf(**data, eligibility=case)
+
     def test_schedule_d_attachment(self):
         # f1120sd--2025.pdf: -50 short + 120 long + 30 distributed = 100.
         data = sample()

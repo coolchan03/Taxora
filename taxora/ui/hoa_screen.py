@@ -37,6 +37,34 @@ class HoaReviewEditor(ttk.Notebook):
         self.screen.expend_var.set(review.get("expenditures", ""))
         self.screen.qualifying_var.set(review.get("qualifying_expenditures", ""))
         self.screen._refresh()
+        eligibility = review.get("eligibility") or {}
+        checks = ttk.Frame(self, padding=12)
+        self.add(checks, text="Eligibility")
+        definition = {
+            "condominium": "Substantially all condominium units are homes for individuals.",
+            "residential": "Substantially all lots or buildings are homes for individuals.",
+            "timeshare": "Members hold timeshare use or ownership rights in association real property. "
+                         "This is not a condominium management association.",
+        }.get(self.kind, "Select a valid association type on the return.")
+        self.confirm_type = tk.BooleanVar(checks, value=eligibility.get("type_confirmed") == self.kind)
+        self.no_profit = tk.BooleanVar(checks, value=eligibility.get("no_private_profit") is True)
+        self.elect = tk.BooleanVar(checks, value=eligibility.get("elect_528") is True)
+        for var, label in (
+            (self.confirm_type, f"The association is organized and operated to acquire, build, manage, "
+                                f"maintain and care for its project or development. {definition}"),
+            (self.no_profit, "No private shareholder or individual benefits from net earnings except "
+                             "through association property care or acquisition, construction, management, "
+                             "maintenance or rebates of excess membership dues, fees or assessments."),
+            (self.elect, "The association intends to elect section 528 for 2025 by filing Form 1120-H."),
+        ):
+            row_frame = ttk.Frame(checks)
+            row_frame.pack(anchor="w", pady=(0, 10))
+            button = ttk.Checkbutton(row_frame, variable=var)
+            button.pack(side="left", anchor="n")
+            caption = ttk.Label(row_frame, text=label, wraplength=540)
+            caption.pack(side="left")
+            caption.bind("<Button-1>", lambda event, check=button: check.invoke())
+        ttk.Label(checks, text="Creating a review PDF does not file the election.").pack(anchor="w")
         details = ttk.Frame(self, padding=12)
         self.add(details, text="Association and refund")
         identity = review.get("identity", {})
@@ -89,6 +117,8 @@ class HoaReviewEditor(ttk.Notebook):
         if screen.assoc_var.get() != self.kind:
             raise ValueError("Association type must match the open return.")
         data = dict(identity={k: v.get().strip() for k, v in self.identity.items()},
+                    eligibility=dict(type_confirmed=self.kind if self.confirm_type.get() else None,
+                                     no_private_profit=self.no_profit.get(), elect_528=self.elect.get()),
                     items=[asdict(item) for item in screen.items],
                     expenditures=screen.expend_var.get().strip(),
                     qualifying_expenditures=screen.qualifying_var.get().strip(),

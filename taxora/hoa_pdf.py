@@ -92,12 +92,18 @@ def refund_fields(line25, direction):
 
 
 def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
-               identity, template=FORM, overpayment=None, statements=None, schedule_d=None):
+               identity, template=FORM, overpayment=None, statements=None, schedule_d=None,
+               eligibility=None):
     """Fill items A-E and lines 1-26. Leave signatures blank."""
     source = Path(template).read_bytes()
     if sha256(source).hexdigest() != PIN:
         raise ValueError("Unexpected 2025 Form 1120-H template.")
     kind = inputs["association_type"]
+    # i1120h--2025.pdf p. 2, Definitions. Filing itself makes the election.
+    if (not isinstance(eligibility, dict) or eligibility.get("type_confirmed") != kind
+            or kind not in TYPES or eligibility.get("no_private_profit") is not True
+            or eligibility.get("elect_528") is not True):
+        raise ValueError("Confirm association eligibility, earnings restrictions and election intent.")
     view = build_view(kind, [IncomeItem(**row) for row in items], expenditures, qualifying_expenditures)
     if view.status != "qualifies":
         raise ValueError("HOA qualification failed. Review income and expenditure tests.")
