@@ -17,6 +17,43 @@ def sample():
 
 
 class ReviewTests(unittest.TestCase):
+    def test_statements_reconcile_and_print(self):
+        data = sample()
+        data["inputs"].update(interest="900", other_income="100", other_deductions="50")
+        data["statements"] = {
+            "7": [{"type": "Pool passes", "amount": "70.01"}, {"type": "Keys (lost)", "amount": "29.99"}],
+            "15": [{"type": "Pool supplies", "amount": "50"}],
+        }
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertEqual(len(reader.pages), 3)
+        # (1000 - 100 - 50 - 100) * .30 - 200 = 25
+        self.assertEqual(reader.get_form_text_fields()["f1_46[0]"], "25.00")
+        for page, strings in zip(reader.pages[1:], [("Pool passes", "Keys (lost)", "100.00"),
+                                                   ("Pool supplies", "50.00")]):
+            for label in (*strings, "Synthetic HOA", "00-0000000", "DRAFT"):
+                self.assertIn(label, page.extract_text())
+        data["statements"]["7"][0]["amount"] = "70"
+        with self.assertRaisesRegex(ValueError, "line 7"):
+            review_pdf(**data)
+
+    def test_missing_and_unsupported_attachments_block(self):
+        data = sample()
+        data["inputs"]["other_deductions"] = "1"
+        with self.assertRaisesRegex(ValueError, "line 15"):
+            review_pdf(**data)
+        data["statements"] = {"15": [{"type": "Supplies", "amount": "1"}]}
+        data["inputs"]["depreciation"] = "10"
+        with self.assertRaisesRegex(ValueError, "diagnostics"):
+            review_pdf(**data)
+
+    def test_statement_continuation(self):
+        data = sample()
+        data["inputs"]["other_deductions"] = "55"
+        data["statements"] = {"15": [{"type": f"Charge {i}", "amount": "1"} for i in range(55)]}
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertIn("Charge 54", reader.pages[2].extract_text())
+        self.assertIn("55.00", reader.pages[2].extract_text())
+
     def test_refund_instructions(self):
         from hashlib import sha256
         from taxora.hoa_pdf import FORM

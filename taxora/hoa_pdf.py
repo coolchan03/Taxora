@@ -8,6 +8,7 @@ from pypdf import PdfReader, PdfWriter
 
 from .hoa_income_classification import IncomeItem
 from .hoa_screen import build_view
+from .hoa_statements import append_statements, reconcile
 from .money import money
 from .rules import calculate
 
@@ -55,7 +56,7 @@ def refund_fields(line25, direction):
 
 
 def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
-               identity, template=FORM, overpayment=None):
+               identity, template=FORM, overpayment=None, statements=None):
     """Fill items A-E and lines 1-26. Leave signatures blank."""
     source = Path(template).read_bytes()
     if sha256(source).hexdigest() != PIN:
@@ -66,8 +67,10 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
         raise ValueError("HOA qualification failed. Review income and expenditure tests.")
     result = calculate(2025, "1120-H", inputs)
     lines = result.lines
+    checked = reconcile(inputs, statements)
     if any(d.code not in {"QUALIFICATION_NOT_VALIDATED", "COVERAGE_PARTIAL", "FILING_UNAVAILABLE"}
-           for d in result.diagnostics):
+           for d in result.diagnostics
+           if not (d.code == "UNSUPPORTED_ATTACHMENT" and len(d.fields) == 1 and d.fields[0] in checked)):
         raise ValueError("Resolve HOA calculation diagnostics before export.")
     if money(view.nonexempt_income) != money(lines["line8"]):
         raise ValueError("Classified nonexempt income must match line 8.")
@@ -94,6 +97,7 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     fields[f"c1_5[{index}]"] = f"/{index + 1}"
     writer = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     writer.update_page_form_field_values(writer.pages[0], fields, auto_regenerate=False)
+    append_statements(writer, identity, checked)
     output = BytesIO()
     writer.write(output)
     return output.getvalue()
