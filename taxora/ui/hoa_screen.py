@@ -5,6 +5,7 @@ adds the item, Delete removes the selected item, F5 re-checks. No network access
 Light and dark themes come from taxora.ui_theme.apply_theme.
 """
 import tkinter as tk
+from dataclasses import asdict
 from tkinter import ttk
 
 from taxora.diagnostics import DiagnosticError
@@ -21,6 +22,76 @@ def open_hoa(parent=None):
     screen = HoaScreen(window, mode="Light" if parent is None else None)
     screen.pack(fill="both", expand=True)
     return window
+
+
+class HoaReviewEditor(ttk.Notebook):
+    """Edit a single return's qualification, identity and statement details."""
+
+    def __init__(self, parent, inputs, review):
+        super().__init__(parent)
+        self.kind = inputs.get("association_type")
+        self.screen = HoaScreen(self, mode=None)
+        self.add(self.screen, text="Qualification")
+        self.screen.assoc_var.set(self.kind or "")
+        self.screen.items = [IncomeItem(**row) for row in review.get("items", [])]
+        self.screen.expend_var.set(review.get("expenditures", ""))
+        self.screen.qualifying_var.set(review.get("qualifying_expenditures", ""))
+        self.screen._refresh()
+        details = ttk.Frame(self, padding=12)
+        self.add(details, text="Association and refund")
+        identity = review.get("identity", {})
+        self.identity = {}
+
+        def entry(row, label, value):
+            ttk.Label(details, text=label).grid(row=row, column=0, sticky="w", pady=3)
+            var = tk.StringVar(details, value=value)
+            ttk.Entry(details, textvariable=var, width=44).grid(row=row, column=1, padx=10)
+            return var
+
+        for row, (key, label) in enumerate(zip(
+                ("name", "street", "suite", "city", "state", "country", "zip", "ein", "formed"),
+                ("Association name", "Street", "Suite (optional)", "City", "State or province",
+                 "Country", "Postal code", "EIN", "Date formed"))):
+            self.identity[key] = entry(row, label, identity.get(key, ""))
+        self.interest = entry(9, "E  Tax-exempt interest", review.get("tax_exempt_interest", ""))
+        split = review.get("overpayment") or {}
+        self.credit = entry(10, "26a  Apply to 2026 (if overpaid)", split.get("credit", ""))
+        self.refund = entry(11, "26b  Refund (if overpaid)", split.get("refund", ""))
+        self.statements = {}
+        for line, title in (("7", "Other income"), ("15", "Other deductions")):
+            tab = ttk.Frame(self, padding=12)
+            self.add(tab, text=f"{line}  {title}")
+            ttk.Label(tab, text="One item per row. Enter the description followed by a space and the amount.").pack(anchor="w")
+            box = tk.Text(tab, height=12, width=68, wrap="none")
+            box.pack(fill="both", expand=True)
+            for item in review.get("statements", {}).get(line, []):
+                box.insert("end", f"{item['type']} {item['amount']}\n")
+            self.statements[line] = box
+
+    def payload(self):
+        screen = self.screen
+        if screen.amount_var.get().strip() or screen.label_var.get().strip():
+            raise ValueError("Add or clear the unfinished income item before saving.")
+        if screen.assoc_var.get() != self.kind:
+            raise ValueError("Association type must match the open return.")
+        data = dict(identity={k: v.get().strip() for k, v in self.identity.items()},
+                    items=[asdict(item) for item in screen.items],
+                    expenditures=screen.expend_var.get().strip(),
+                    qualifying_expenditures=screen.qualifying_var.get().strip(),
+                    tax_exempt_interest=self.interest.get().strip())
+        credit, refund = self.credit.get().strip(), self.refund.get().strip()
+        if credit or refund:
+            data["overpayment"] = dict(credit=credit, refund=refund)
+        for line, box in self.statements.items():
+            for i, text in enumerate(box.get("1.0", "end-1c").splitlines(), 1):
+                if not text.strip():
+                    continue
+                parts = text.rsplit(None, 1)
+                if len(parts) != 2:
+                    raise ValueError(f"Line {line}, row {i} needs a description and amount.")
+                data.setdefault("statements", {}).setdefault(line, []).append(
+                    {"type": parts[0].strip(), "amount": parts[1]})
+        return data
 
 
 class HoaScreen(ttk.Frame):

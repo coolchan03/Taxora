@@ -319,6 +319,34 @@ class TaxoraApp:
         self.root.after(65, self._poll)
         self._job("scan", {"demo": demo}, self._scanned)
 
+    def _edit_hoa_review(self):
+        from .hoa_screen import HoaReviewEditor
+        token = self.session.calculation_token
+        inputs = self.session.inputs
+        if not inputs.get("association_type"):
+            messagebox.showerror("HOA review", "Choose the association type first.", parent=self.root)
+            return
+        dialog, body = self._modal(f"2025 HOA review | {self.client_title.get()}")
+        dialog.resizable(True, True)
+        body.rowconfigure(0, weight=1)
+        editor = HoaReviewEditor(body, inputs, self.session.data.get("hoa_review", {}))
+        editor.grid(row=0, column=0, columnspan=2, sticky="nsew")
+
+        def save_review():
+            try:
+                if token != self.session.calculation_token:
+                    raise ValueError("The open return changed. Reopen the review.")
+                self.session.set_hoa_review(editor.payload())
+            except (TypeError, ValueError, KeyError, OSError) as exc:
+                messagebox.showerror("Cannot save HOA review", str(exc), parent=dialog)
+                return
+            dialog.destroy()
+            self._queue_calculation()
+            self.save()
+
+        ttk.Button(body, text="Cancel", command=dialog.destroy).grid(row=1, column=0, pady=8)
+        ttk.Button(body, text="Save review", command=save_review).grid(row=1, column=1, sticky="e")
+
     def _load_hoa_review(self):
         from ..__main__ import _json_file
         path = filedialog.askopenfilename(parent=self.root, title="Load 2025 HOA review details",
@@ -355,6 +383,10 @@ class TaxoraApp:
 
     def _open_hoa(self):
         from .hoa_screen import open_hoa
+        context = self.session.context
+        if context and context.form == "1120-H" and context.tax_year == 2025:
+            self._flush_then(self._edit_hoa_review)
+            return
         window = getattr(self, "_hoa_window", None)
         if window is None or not window.winfo_exists():
             self._hoa_window = open_hoa(self.root)
@@ -465,7 +497,8 @@ class TaxoraApp:
                                          pady=(6, 0))
         self.identity_review_button.grid_remove()
         self.hoa_actions = ttk.Frame(self.context_actions)
-        for title, action in (("Load HOA review", self._load_hoa_review),
+        for title, action in (("Edit HOA review", self._edit_hoa_review),
+                              ("Import review", self._load_hoa_review),
                               ("Export HOA PDF", self._export_hoa_review)):
             ttk.Button(self.hoa_actions, text=title,
                        command=lambda callback=action: self._flush_then(callback)).pack(side="left", padx=3)
@@ -912,7 +945,7 @@ class TaxoraApp:
         self.hoa_actions.grid_remove()
         if has_return and self.session.context.tax_year == 2025 and self.session.context.form == "1120-H":
             self.hoa_actions.grid(row=2, column=0, columnspan=5, sticky="w")
-            self.coverage_text.set("2025 Form 1120-H | Load review details to export a draft PDF.")
+            self.coverage_text.set("2025 Form 1120-H | Edit HOA review to prepare a draft PDF.")
         elif has_return and self.session.context.tax_year == 2024 and self.session.context.form == "1120-H":
             self.coverage_text.set("2024 Form 1120-H | Partial worksheet. Government PDF and e-file are not available.")
         elif has_return:

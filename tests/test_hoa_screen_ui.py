@@ -5,19 +5,18 @@ import unittest
 from taxora.hoa_income_classification import IncomeItem
 
 
-def _display_available() -> bool:
-    try:
-        root = tk.Tk()
-    except tk.TclError:
-        return False
-    root.destroy()
-    return True
-
-
-HAS_DISPLAY = _display_available()
-
-
 class HoaLaunchTests(unittest.TestCase):
+    def test_open_2025_return_routes_toolbar_to_saved_review(self):
+        from unittest.mock import Mock
+        from taxora.ui.app import TaxoraApp
+        from taxora.ui_session import ReturnSession
+        app = TaxoraApp.__new__(TaxoraApp)
+        app.session = ReturnSession()
+        app.session.load("synthetic.taxora", 2025, "1120-H")
+        app._flush_then = Mock()
+        app._open_hoa()
+        app._flush_then.assert_called_once_with(app._edit_hoa_review)
+
     def test_standalone_does_not_require_client_database(self):
         from unittest.mock import patch
         from taxora.__main__ import main
@@ -26,11 +25,21 @@ class HoaLaunchTests(unittest.TestCase):
             launch.return_value.mainloop.assert_called_once_with()
 
 
-@unittest.skipUnless(HAS_DISPLAY, "no display available for Tk")
 class HoaScreenWidgetTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        try:
+            cls.host = tk.Tk()
+        except tk.TclError as exc:
+            if "display" in str(exc).lower():
+                raise unittest.SkipTest("No display available for Tk") from exc
+            raise
+        cls.host.withdraw()
+        cls.addClassCleanup(cls.host.destroy)
+
     def setUp(self):
         from taxora.ui.hoa_screen import HoaScreen
-        self.root = tk.Tk()
+        self.root = tk.Toplevel(self.host)
         self.screen = HoaScreen(self.root, mode=None)
         self.screen.pack()
         self.root.update_idletasks()
@@ -38,10 +47,29 @@ class HoaScreenWidgetTests(unittest.TestCase):
     def tearDown(self):
         self.root.destroy()
 
+    def test_return_editor_roundtrip(self):
+        from tests.test_hoa_pdf import sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        from taxora.hoa_pdf import review_pdf
+        data = sample()
+        inputs = data.pop("inputs")
+        data["statements"] = {"15": [{"type": "Other fees", "amount": "20"}]}
+        inputs.update(other_deductions="20", estimated_payments="300")
+        data["overpayment"] = {"credit": "6", "refund": "60"}
+        editor = HoaReviewEditor(self.root, inputs, data)
+        self.assertEqual(editor.payload(), data)
+        self.assertTrue(review_pdf(inputs=inputs, **editor.payload()).startswith(b"%PDF"))
+        editor.screen.amount_var.set("100")
+        with self.assertRaisesRegex(ValueError, "unfinished"):
+            editor.payload()
+
+
     def test_toolbar_reopens_same_worksheet_without_global_shortcuts(self):
         from taxora.ui.app import TaxoraApp
         app = TaxoraApp.__new__(TaxoraApp)
         app.root = self.root
+        from taxora.ui_session import ReturnSession
+        app.session = ReturnSession()
         original = self.root.bind_all("<F5>")
         app._open_hoa()
         window = app._hoa_window
