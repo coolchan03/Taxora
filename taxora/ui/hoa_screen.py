@@ -85,6 +85,33 @@ class HoaReviewEditor(ttk.Notebook):
         split = review.get("overpayment") or {}
         self.credit = entry(10, "26a  Apply to 2026 (if overpaid)", split.get("credit", ""))
         self.refund = entry(11, "26b  Refund (if overpaid)", split.get("refund", ""))
+        from taxora import corporate_4797
+        sales_tab = ttk.Frame(self, padding=10)
+        self.add(sales_tab, text="6  Form 4797")
+        form = review.get("form_4797") or {}
+        self.ordinary_only = tk.BooleanVar(sales_tab, value=form.get("ordinary_only") is True)
+        ttk.Checkbutton(sales_tab, variable=self.ordinary_only,
+                        text="Only full, direct sales of business equipment held one year or less.\n"
+                             "No partial dispositions, related parties, special rules or other Form 4797 items."
+                        ).grid(row=0, column=0, columnspan=5, sticky="w")
+        ttk.Label(sales_tab, text="Include gains before losses in Qualification. Enter net gain or loss on line 6."
+                  ).grid(row=1, column=0, columnspan=5, sticky="w", pady=6)
+        self.sales = []
+        labels = ("Equipment", "Acquired YYYY-MM-DD", "Sold YYYY-MM-DD", "Price",
+                  "Depreciation allowed or allowable", "Cost or other basis", "Selling expenses")
+        for row, label in enumerate(labels, 2):
+            ttk.Label(sales_tab, text=label).grid(row=row, column=0, sticky="w")
+        ttk.Label(sales_tab, text="Reported on 1099-B or S").grid(row=9, column=0, sticky="w")
+        existing = form.get("sales", [])
+        for i in range(4):
+            saved = existing[i] if i < len(existing) else {}
+            values = {}
+            for row, key in enumerate(corporate_4797.FIELDS, 2):
+                values[key] = tk.StringVar(sales_tab, value=saved.get(key, ""))
+                ttk.Entry(sales_tab, textvariable=values[key], width=14).grid(row=row, column=i+1)
+            reported = tk.BooleanVar(sales_tab, value=saved.get("reported") is True)
+            ttk.Checkbutton(sales_tab, variable=reported).grid(row=9, column=i+1)
+            self.sales.append((values, reported))
         from taxora.corporate_schedule_d import FIELDS
         schedule = review.get("schedule_d") or {}
         tab = ttk.Frame(self, padding=12)
@@ -125,6 +152,13 @@ class HoaReviewEditor(ttk.Notebook):
                     tax_exempt_interest=self.interest.get().strip())
         credit, refund = self.credit.get().strip(), self.refund.get().strip()
         capital = {key: value.get().strip() for key, value in self.capital.items()}
+        sales = []
+        for values, reported in self.sales:
+            row = {key: var.get().strip() for key, var in values.items()}
+            if any(row.values()) or reported.get():
+                sales.append(dict(row, reported=reported.get()))
+        if sales or self.ordinary_only.get():
+            data["form_4797"] = dict(sales=sales, ordinary_only=self.ordinary_only.get())
         if any(capital.values()) or self.direct_only.get():
             data["schedule_d"] = dict(capital, direct_only=self.direct_only.get())
         if credit or refund:

@@ -62,6 +62,9 @@ class HoaScreenWidgetTests(unittest.TestCase):
         editor = HoaReviewEditor(self.root, inputs, data)
         self.assertEqual(editor.payload(), data)
         self.assertTrue(review_pdf(inputs=inputs, **editor.payload()).startswith(b"%PDF"))
+        from tests.test_hoa_pdf import equipment
+        data["form_4797"] = equipment()
+        self.assertEqual(HoaReviewEditor(self.root, inputs, data).payload(), data)
         editor.screen.amount_var.set("100")
         with self.assertRaisesRegex(ValueError, "unfinished"):
             editor.payload()

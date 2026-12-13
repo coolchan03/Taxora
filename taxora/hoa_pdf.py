@@ -11,7 +11,7 @@ from .hoa_income_classification import IncomeItem
 from .hoa_screen import build_view
 from .hoa_payments import settle
 from .hoa_statements import append_statements, reconcile
-from . import corporate_schedule_d
+from . import corporate_4797, corporate_schedule_d
 from .money import money
 from .rules import calculate
 
@@ -93,7 +93,7 @@ def refund_fields(line25, direction):
 
 def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
                identity, template=FORM, overpayment=None, statements=None, schedule_d=None,
-               eligibility=None):
+               eligibility=None, form_4797=None):
     """Fill items A-E and lines 1-26. Leave signatures blank."""
     source = Path(template).read_bytes()
     if sha256(source).hexdigest() != PIN:
@@ -104,7 +104,8 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
             or kind not in TYPES or eligibility.get("no_private_profit") is not True
             or eligibility.get("elect_528") is not True):
         raise ValueError("Confirm association eligibility, earnings restrictions and election intent.")
-    view = build_view(kind, [IncomeItem(**row) for row in items], expenditures, qualifying_expenditures)
+    classified = [IncomeItem(**row) for row in items]
+    view = build_view(kind, classified, expenditures, qualifying_expenditures)
     if view.status != "qualifies":
         raise ValueError("HOA qualification failed. Review income and expenditure tests.")
     result = calculate(2025, "1120-H", inputs)
@@ -117,12 +118,23 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
         if capital["18"] != money(inputs["capital_gain"]):
             raise ValueError("Schedule D line 18 must match Form 1120-H line 5.")
         supported.add("capital_gain")
+    sales = None
+    ordinary = money(0)
+    losses = money(0)
+    if form_4797 is not None or money(inputs["gain_4797"]):
+        sales, ordinary, losses = corporate_4797.compute(form_4797)
+        if ordinary != money(inputs["gain_4797"]):
+            raise ValueError("Form 4797 line 17 must match Form 1120-H line 6.")
+        supported.add("gain_4797")
+    gains = sum(money(item.amount) for item in classified if item.category == "equipment_gain")
+    if gains != ordinary + losses:
+        raise ValueError("Classify Form 4797 equipment gains before losses in Qualification.")
     if any(d.code not in {"QUALIFICATION_NOT_VALIDATED", "COVERAGE_PARTIAL", "FILING_UNAVAILABLE"}
            for d in result.diagnostics
            if not (d.code == "UNSUPPORTED_ATTACHMENT" and len(d.fields) == 1 and d.fields[0] in supported)):
         raise ValueError("Resolve HOA calculation diagnostics before export.")
-    if money(view.nonexempt_income) != money(lines["line8"]):
-        raise ValueError("Classified nonexempt income must match line 8.")
+    if money(view.nonexempt_income) != money(lines["line8"]) + losses:
+        raise ValueError("Classified nonexempt income must match line 8 before Form 4797 losses.")
     settlement, findings = settle(
         line22=lines["line22"], line23a=inputs["prior_overpayment"], estimated=inputs["estimated_payments"],
         line23c=inputs["extension_payment"], form2439=inputs["capital_gain_credit"],
@@ -156,6 +168,8 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     if capital is not None:
         corporate_schedule_d.append_pdf(writer, FORM.parent, identity, capital)
         _draw_selected_boxes(writer.pages[-1], ("c1_1[",))
+    if sales is not None:
+        corporate_4797.append_pdf(writer, FORM.parent, identity, sales)
     append_statements(writer, identity, checked)
     output = BytesIO()
     writer.write(output)

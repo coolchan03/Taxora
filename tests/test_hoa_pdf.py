@@ -17,7 +17,41 @@ def sample():
                               state="TX", country="US", zip="78701", ein="00-0000000", formed="01/01/2000"))
 
 
+def equipment():
+    first = dict(description="Mower", acquired="2024-05-10", sold="2025-05-10",
+                 price="600", depreciation="100", cost="500", selling_expense="50", reported=True)
+    return dict(ordinary_only=True, sales=[first, dict(first, description="Pump", price="250", reported=False)])
+
+
 class ReviewTests(unittest.TestCase):
+    def test_equipment_attachment(self):
+        # references/federal/irs/2025/f4797--2025.pdf lines 1a, 10 and 17,
+        # i1120h--2025.pdf p. 6 line 6. 600+100-550=150, 250+100-550=-200.
+        data = sample()
+        data["inputs"].update(interest="850", gain_4797="-50", estimated_payments="0")
+        data["form_4797"] = equipment()
+        with self.assertRaisesRegex(ValueError, "equipment gains"):
+            review_pdf(**data)
+        data["items"][1]["amount"] = "850"
+        data["items"].append(dict(label="Mower", category="equipment_gain", amount="150"))
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {k.split(".")[-1]: v.get("/V") for k, v in reader.get_fields().items()
+                  if k.startswith("Form4797.")}
+        for number, expected in {3:"600.00", 41:"Mower", 42:"05/10/2024", 46:"550.00",
+                                 47:"150.00", 54:"-200.00", 75:"-50.00"}.items():
+            self.assertEqual(fields[f"f1_{number}[0]"], expected)
+        data["inputs"]["gain_4797"] = "150"
+        with self.assertRaisesRegex(ValueError, "line 17"):
+            review_pdf(**data)
+
+    def test_equipment_rejects_unsupported_sales(self):
+        from taxora.corporate_4797 import compute
+        for changes in (dict(acquired="2024-05-09"), dict(sold="2026-01-01"), dict(price="-1"),
+                        dict(depreciation="501"), dict(reported="no"), dict(sold="2025-02-30")):
+            form = equipment()
+            form["sales"][0].update(changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                compute(form)
     def test_ratios_alone_do_not_establish_eligibility(self):
         # i1120h--2025.pdf p. 2. Even with 9000/10000 = 90% and 900/1000 = 90%.
         data = sample()

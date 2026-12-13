@@ -18,6 +18,7 @@ SOURCE = "irs-1120h-2025-instructions"
 
 # category -> (exempt?, instruction citation)
 CATEGORIES = {
+    "equipment_gain": (False, "Nonexempt income: Form 1120-H line 6, business property gains before losses"),
     "assessment_condominium": (True, "Exempt function income: (a) owners of condominium housing units"),
     "assessment_residential": (True, "Exempt function income: (b) owners of real property in a residential real estate management association"),
     "assessment_timeshare": (True, "Exempt function income: (c) owners of timeshare rights or interests in a timeshare association"),
