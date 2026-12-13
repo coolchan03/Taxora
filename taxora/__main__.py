@@ -27,6 +27,7 @@ def main(argv=None):
         default=Path(__file__).resolve().parent.parent / ".artifacts" / "clients")
     parser.add_argument("--demo", action="store_true", help="Open a clearly synthetic development client.")
     actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
     actions.add_argument("--calculate", type=Path, metavar="INPUT_JSON",
         help="Calculate {tax_year,form,jurisdiction,inputs,input_sources}; print evidence as JSON.")
     actions.add_argument("--coverage", action="store_true", help="Inspect exact registered calculation coverage.")
@@ -82,6 +83,10 @@ def main(argv=None):
     parser.add_argument("--company-id", help="Expected stable Aera company ID for a review proposal.")
     args = parser.parse_args(argv)
     try:
+        if args.hoa:
+            from .ui.hoa_screen import open_hoa
+            open_hoa().mainloop()
+            return 0
         if args.list_reviewed_returns:
             from .reviewed_return_binding import inspect_file
             if args.return_db is None or any(v is not None for v in (args.return_id,args.expected_revision,args.snapshot_digest,args.review_digest)):

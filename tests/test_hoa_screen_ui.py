@@ -17,6 +17,15 @@ def _display_available() -> bool:
 HAS_DISPLAY = _display_available()
 
 
+class HoaLaunchTests(unittest.TestCase):
+    def test_standalone_does_not_require_client_database(self):
+        from unittest.mock import patch
+        from taxora.__main__ import main
+        with patch("taxora.ui.hoa_screen.open_hoa") as launch:
+            self.assertEqual(main(["--hoa"]), 0)
+            launch.return_value.mainloop.assert_called_once_with()
+
+
 @unittest.skipUnless(HAS_DISPLAY, "no display available for Tk")
 class HoaScreenWidgetTests(unittest.TestCase):
     def setUp(self):
@@ -28,6 +37,19 @@ class HoaScreenWidgetTests(unittest.TestCase):
 
     def tearDown(self):
         self.root.destroy()
+
+    def test_toolbar_reopens_same_worksheet_without_global_shortcuts(self):
+        from taxora.ui.app import TaxoraApp
+        app = TaxoraApp.__new__(TaxoraApp)
+        app.root = self.root
+        original = self.root.bind_all("<F5>")
+        app._open_hoa()
+        window = app._hoa_window
+        app._open_hoa()
+        self.assertIs(window, app._hoa_window)
+        self.assertTrue(window.bind("<F5>"))
+        window.destroy()
+        self.assertEqual(self.root.bind_all("<F5>"), original)
 
     def test_empty_screen_is_blocked_and_shows_the_missing_items_error(self):
         self.assertEqual(self.screen.status_var.get(), "Blocked: fix errors")

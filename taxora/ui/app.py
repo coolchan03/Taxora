@@ -319,6 +319,15 @@ class TaxoraApp:
         self.root.after(65, self._poll)
         self._job("scan", {"demo": demo}, self._scanned)
 
+    def _open_hoa(self):
+        from .hoa_screen import open_hoa
+        window = getattr(self, "_hoa_window", None)
+        if window is None or not window.winfo_exists():
+            self._hoa_window = open_hoa(self.root)
+        else:
+            window.deiconify()
+            window.lift()
+
     def _open_workpaper_viewer(self):
         from ..workpaper_viewer import WorkpaperViewer
         existing = getattr(self, "_workpaper_viewer", None)
@@ -354,6 +363,8 @@ class TaxoraApp:
         accent = ttk.Combobox(self.toolbar, textvariable=self.accent_name, width=7,
                               values=("Green", "Blue"), state="readonly")
         accent.grid(row=0, column=8)
+        ttk.Button(self.toolbar, text="HOA qualification", command=self._open_hoa).grid(
+            row=0, column=9, padx=(8, 0))
         accent.bind("<<ComboboxSelected>>", lambda event: self.set_theme())
         ttk.Separator(self.root).grid(row=1, column=0, sticky="ew")
         self.workspace_panes = ttk.Panedwindow(self.root, orient="horizontal")

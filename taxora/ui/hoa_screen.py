@@ -13,6 +13,16 @@ from taxora.hoa_screen import ASSOCIATION_TYPES, CATEGORY_CHOICES, CATEGORY_LABE
 from taxora.ui_theme import apply_theme
 
 
+def open_hoa(parent=None):
+    window = tk.Tk() if parent is None else tk.Toplevel(parent)
+    window.title("Taxora | 2025 Form 1120-H qualification")
+    ttk.Label(window, text="Standalone worksheet. Entries are cleared when you close this window.",
+              padding=8).pack(anchor="w")
+    screen = HoaScreen(window, mode="Light" if parent is None else None)
+    screen.pack(fill="both", expand=True)
+    return window
+
+
 class HoaScreen(ttk.Frame):
     def __init__(self, master, mode="Light", accent="Green"):
         super().__init__(master, padding=8)
@@ -103,8 +113,9 @@ class HoaScreen(ttk.Frame):
         self.diag_tree.pack(fill="both", expand=True)
         body.add(bottom, weight=1)
 
-        self.bind_all("<F5>", lambda _e: self._refresh())
-        self.bind_all("<Alt-i>", lambda _e: self.label_entry.focus_set())
+        window = self.winfo_toplevel()
+        window.bind("<F5>", lambda _e: self._refresh(), add="+")
+        window.bind("<Alt-i>", lambda _e: self.label_entry.focus_set(), add="+")
         self.label_entry.focus_set()
 
     # ----- actions -----
