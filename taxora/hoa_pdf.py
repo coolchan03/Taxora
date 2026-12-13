@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
 from .hoa_screen import build_view
@@ -19,6 +20,23 @@ INCOME = ("dividends", "interest", "rents", "royalties", "capital_gain", "gain_4
 EXPENSES = ("wages", "repairs", "rent_expense", "taxes", "interest_expense", "depreciation", "other_deductions")
 PAYMENTS = ("prior_overpayment", "estimated_payments", "extension_payment", "capital_gain_credit",
             "fuel_credit", "elective_payment")
+
+
+def _draw_selected_boxes(page):
+    """Avoid depending on a viewer's ZapfDingbats substitution for printed checks."""
+    for ref in page["/Annots"]:
+        widget = ref.get_object()
+        if not widget.get("/T", "").startswith(("c1_5[", "c1_11[")):
+            continue
+        state = widget.get("/AS", "/Off")
+        if state == "/Off":
+            continue
+        mark = DecodedStreamObject()
+        mark[NameObject("/Type")] = NameObject("/XObject")
+        mark[NameObject("/Subtype")] = NameObject("/Form")
+        mark[NameObject("/BBox")] = ArrayObject(map(NumberObject, (0, 0, 8, 8)))
+        mark.set_data(b"q 0 G 1.2 w 1 J 1 j 1.2 4 m 3.2 1.7 l 6.8 6.5 l S Q")
+        widget["/AP"]["/N"][NameObject(state)] = mark
 
 
 def refund_fields(line25, direction):
@@ -97,6 +115,7 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     fields[f"c1_5[{index}]"] = f"/{index + 1}"
     writer = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     writer.update_page_form_field_values(writer.pages[0], fields, auto_regenerate=False)
+    _draw_selected_boxes(writer.pages[0])
     append_statements(writer, identity, checked)
     output = BytesIO()
     writer.write(output)

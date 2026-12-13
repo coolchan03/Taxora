@@ -74,6 +74,13 @@ class ReviewTests(unittest.TestCase):
             pdf = PdfReader(BytesIO(review_pdf(**data, overpayment=direction)))
             return {k.split(".")[-1]: v.get("/V") for k, v in pdf.get_fields().items()}
         result = fields(split)
+        reader = PdfReader(BytesIO(review_pdf(**data, overpayment=split)))
+        selected = {a["/T"]: a for ref in reader.pages[0]["/Annots"]
+                    if (a := ref.get_object()).get("/AS") == "/2"}
+        for key in ("c1_5[1]", "c1_11[1]"):
+            appearance = selected[key]["/AP"]["/N"]["/2"].get_data()
+            self.assertIn(b" l S", appearance)
+            self.assertNotIn(b"Tf", appearance)
         for field, expected in {"f1_47":"260.00", "f1_48":"60.00", "f1_49":"200.00",
                                 "f1_51":"011000015", "c1_11":"/2", "f1_52":"00A-123"}.items():
             self.assertEqual(result[field + ("[1]" if field == "c1_11" else "[0]")], expected)
