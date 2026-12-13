@@ -91,10 +91,10 @@ class HoaReviewEditor(ttk.Notebook):
         form = review.get("form_4797") or {}
         self.ordinary_only = tk.BooleanVar(sales_tab, value=form.get("ordinary_only") is True)
         ttk.Checkbutton(sales_tab, variable=self.ordinary_only,
-                        text="Only full, direct sales of business equipment held one year or less.\n"
+                        text="Only full, direct sales of section 1245 business equipment.\n"
                              "No partial dispositions, related parties, special rules or other Form 4797 items."
                         ).grid(row=0, column=0, columnspan=5, sticky="w")
-        ttk.Label(sales_tab, text="Include gains before losses in Qualification. Enter net gain or loss on line 6."
+        ttk.Label(sales_tab, text="Classify equipment gains before losses. Enter ordinary income on line 6 and Schedule D net gain on line 5."
                   ).grid(row=1, column=0, columnspan=5, sticky="w", pady=6)
         self.sales = []
         labels = ("Equipment", "Acquired YYYY-MM-DD", "Sold YYYY-MM-DD", "Price",
@@ -103,6 +103,11 @@ class HoaReviewEditor(ttk.Notebook):
             ttk.Label(sales_tab, text=label).grid(row=row, column=0, sticky="w")
         ttk.Label(sales_tab, text="Reported on 1099-B or S").grid(row=9, column=0, sticky="w")
         existing = form.get("sales", [])
+        self.prior_losses = tk.StringVar(sales_tab, value=form.get("prior_1231_losses", ""))
+        ttk.Label(sales_tab, text="Unrecaptured net section 1231 losses from 2020–2024\n"
+                  "Required for sales held over one year. Enter 0 if none.").grid(
+                      row=10, column=0, columnspan=3, sticky="w", pady=6)
+        ttk.Entry(sales_tab, textvariable=self.prior_losses, width=14).grid(row=10, column=3)
         for i in range(4):
             saved = existing[i] if i < len(existing) else {}
             values = {}
@@ -117,7 +122,7 @@ class HoaReviewEditor(ttk.Notebook):
         tab = ttk.Frame(self, padding=12)
         self.add(tab, text="5  Schedule D")
         self.direct_only = tk.BooleanVar(tab, value=schedule.get("direct_only", False))
-        ttk.Checkbutton(tab, text="Only basis-reported sales without adjustments and capital gain distributions. "
+        ttk.Checkbutton(tab, text="Besides automatic Form 4797 gains, only basis-reported sales without adjustments and distributions.\n"
                         "No QOF sales, carryovers or other transactions.",
                         variable=self.direct_only).grid(row=0, column=0, columnspan=2, sticky="w")
         self.capital = {}
@@ -157,8 +162,11 @@ class HoaReviewEditor(ttk.Notebook):
             row = {key: var.get().strip() for key, var in values.items()}
             if any(row.values()) or reported.get():
                 sales.append(dict(row, reported=reported.get()))
-        if sales or self.ordinary_only.get():
+        prior = self.prior_losses.get().strip()
+        if sales or self.ordinary_only.get() or prior:
             data["form_4797"] = dict(sales=sales, ordinary_only=self.ordinary_only.get())
+            if prior:
+                data["form_4797"]["prior_1231_losses"] = prior
         if any(capital.values()) or self.direct_only.get():
             data["schedule_d"] = dict(capital, direct_only=self.direct_only.get())
         if credit or refund:

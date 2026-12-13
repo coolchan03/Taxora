@@ -112,23 +112,25 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     lines = result.lines
     checked = reconcile(inputs, statements)
     supported = set(checked)
-    capital = None
-    if schedule_d is not None or money(inputs["capital_gain"]):
-        capital = corporate_schedule_d.compute(schedule_d)
-        if capital["18"] != money(inputs["capital_gain"]):
-            raise ValueError("Schedule D line 18 must match Form 1120-H line 5.")
-        supported.add("capital_gain")
     sales = None
-    ordinary = money(0)
-    losses = money(0)
+    ordinary = transfer = losses = money(0)
     if form_4797 is not None or money(inputs["gain_4797"]):
-        sales, ordinary, losses = corporate_4797.compute(form_4797)
+        sales = corporate_4797.compute(form_4797)
+        ordinary, transfer, losses = sales.ordinary, sales.capital, sales.losses
         if ordinary != money(inputs["gain_4797"]):
             raise ValueError("Form 4797 line 17 must match Form 1120-H line 6.")
         supported.add("gain_4797")
     gains = sum(money(item.amount) for item in classified if item.category == "equipment_gain")
-    if gains != ordinary + losses:
+    if gains != ordinary + transfer + losses:
         raise ValueError("Classify Form 4797 equipment gains before losses in Qualification.")
+    capital = None
+    if schedule_d is not None or money(inputs["capital_gain"]) or transfer:
+        capital = corporate_schedule_d.compute(schedule_d, equipment_gain=transfer)
+        if capital["18"] != money(inputs["capital_gain"]):
+            raise ValueError("Schedule D line 18 must match Form 1120-H line 5.")
+        supported.add("capital_gain")
+        # Schedule D losses can absorb some or all of the line 11 transfer.
+        losses += max(money(0), transfer - capital["18"])
     if any(d.code not in {"QUALIFICATION_NOT_VALIDATED", "COVERAGE_PARTIAL", "FILING_UNAVAILABLE"}
            for d in result.diagnostics
            if not (d.code == "UNSUPPORTED_ATTACHMENT" and len(d.fields) == 1 and d.fields[0] in supported)):

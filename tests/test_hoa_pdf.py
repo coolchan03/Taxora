@@ -24,6 +24,56 @@ def equipment():
 
 
 class ReviewTests(unittest.TestCase):
+    def test_long_held_equipment_cross_form_transfer(self):
+        # references/federal/irs/2025/f4797--2025.pdf lines 19–25b, 30–32, 6–9, 12–13, 17
+        # and f1120sd--2025.pdf lines 11, 15–18. 900 - (500 + 50 - 100) = 450.
+        # 100 recovered, 350 less 200 loss and 40 prior losses = 110 capital.
+        data = sample()
+        form = equipment()
+        for sale in form["sales"]:
+            sale["acquired"] = "2024-05-09"
+        form["sales"][0]["price"] = "900"
+        form["prior_1231_losses"] = "40"
+        data["form_4797"] = form
+        data["items"][1]["amount"] = "550"
+        data["items"].append(dict(label="Mower", category="equipment_gain", amount="450"))
+        data["inputs"].update(interest="550", gain_4797="140", capital_gain="110", estimated_payments="0")
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(k.split(".")[0], k.split(".")[-1]): v.get("/V")
+                  for k, v in reader.get_fields().items()}
+        for page, values in ((1, {12:-200, 37:350, 38:150, 39:40, 40:110, 70:40, 71:100, 75:140}),
+                             (2, {13:900, 17:550, 21:100, 25:450, 29:450, 33:100, 37:100,
+                                  97:450, 98:100, 99:350})):
+            for field, expected in values.items():
+                self.assertEqual(fields["Form4797", f"f{page}_{field}[0]"], f"{expected}.00")
+        self.assertEqual(fields["ScheduleD", "f1_37[0]"], "110.00")
+        self.assertEqual(fields["ScheduleD", "f1_44[0]"], "110.00")
+        data["schedule_d"] = dict(short_proceeds="10", short_basis="60", long_proceeds="0",
+                                  long_basis="0", distributions="0", direct_only=True)
+        data["inputs"]["capital_gain"] = "60"
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertEqual(next(v["/V"] for k, v in reader.get_fields().items()
+                              if k.startswith("ScheduleD.") and k.endswith("f1_44[0]")), "60.00")
+
+    def test_long_held_loss_and_recapture_limits(self):
+        from taxora.corporate_4797 import compute
+        form = equipment()
+        form["prior_1231_losses"] = "0"
+        for sale in form["sales"]:
+            sale["acquired"] = "2023-01-01"
+        # 150 gain, 100 recapture, 50 residual less 200 loss = (150) line 11.
+        result = compute(form)
+        self.assertEqual((result.first[69], result.ordinary, result.capital), (150, -50, 0))
+        form["sales"][1]["price"] = "470"
+        # Second gain 20, fully recaptured. Prior loss limited to remaining 50.
+        form["prior_1231_losses"] = "90"
+        result = compute(form)
+        self.assertEqual((result.second[38], result.first[70], result.ordinary, result.capital),
+                         (20, 50, 170, 0))
+        form["prior_1231_losses"] = "-1"
+        with self.assertRaisesRegex(ValueError, "1231"):
+            compute(form)
+
     def test_equipment_attachment(self):
         # references/federal/irs/2025/f4797--2025.pdf lines 1a, 10 and 17,
         # i1120h--2025.pdf p. 6 line 6. 600+100-550=150, 250+100-550=-200.

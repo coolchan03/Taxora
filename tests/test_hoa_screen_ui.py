@@ -64,6 +64,8 @@ class HoaScreenWidgetTests(unittest.TestCase):
         self.assertTrue(review_pdf(inputs=inputs, **editor.payload()).startswith(b"%PDF"))
         from tests.test_hoa_pdf import equipment
         data["form_4797"] = equipment()
+        data["form_4797"]["prior_1231_losses"] = "25"
+        data["form_4797"]["sales"][0]["acquired"] = "2023-02-01"
         self.assertEqual(HoaReviewEditor(self.root, inputs, data).payload(), data)
         editor.screen.amount_var.set("100")
         with self.assertRaisesRegex(ValueError, "unfinished"):
