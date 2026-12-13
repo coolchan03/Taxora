@@ -37,10 +37,11 @@ class SettleTests(unittest.TestCase):
         _, findings = settle(line22="0.00", fuel4136="5.00")
         self.assertEqual(findings[0].line, "line23e")
 
-    def test_unsupported_lines_23a_and_23c_are_blocked(self):
-        _, findings = settle(line22="0.00", line23a="10.00", line23c="1.00")
-        self.assertEqual({f.line for f in findings}, {"line23a", "line23c"})
-        self.assertTrue(all(f.code == "UNSUPPORTED_PAYMENT" for f in findings))
+    def test_prior_credit_and_extension_payment(self):
+        # references/federal/irs/2025/f1120h--2025.pdf lines 23a, 23c and 23g.
+        lines, findings = settle(line22="10.00", line23a="10.00", line23c="1.00")
+        self.assertFalse(findings)
+        self.assertEqual(lines, {"line23g": "11.00", "line24": "0.00", "line25": "1.00"})
 
     def test_missing_amount_is_not_zero(self):
         with self.assertRaises(ValueError):

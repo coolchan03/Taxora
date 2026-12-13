@@ -17,6 +17,18 @@ def sample():
 
 
 class ReviewTests(unittest.TestCase):
+    def test_backup_withholding_prints_and_reconciles(self):
+        # i1120h--2025.pdf p. 8. Tax 240 less 200 + 10 + 5 + 12.34 leaves 12.66.
+        data = sample()
+        data["inputs"].update(prior_overpayment="10", extension_payment="5", backup_withholding="12.34")
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = reader.get_form_text_fields()
+        self.assertEqual(fields["f1_45[0]"], "227.34")
+        self.assertEqual(fields["f1_46[0]"], "12.66")
+        text = reader.pages[0].extract_text()
+        self.assertIn("Backup Withholding", text)
+        self.assertIn("12.34", text)
+
     def test_statements_reconcile_and_print(self):
         data = sample()
         data["inputs"].update(interest="900", other_income="100", other_deductions="50")

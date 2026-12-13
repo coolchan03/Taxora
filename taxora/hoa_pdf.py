@@ -5,10 +5,11 @@ from pathlib import Path
 import re
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject, NumberObject
+from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
 from .hoa_screen import build_view
+from .hoa_payments import settle
 from .hoa_statements import append_statements, reconcile
 from .money import money
 from .rules import calculate
@@ -37,6 +38,22 @@ def _draw_selected_boxes(page):
         mark[NameObject("/BBox")] = ArrayObject(map(NumberObject, (0, 0, 8, 8)))
         mark.set_data(b"q 0 G 1.2 w 1 J 1 j 1.2 4 m 3.2 1.7 l 6.8 6.5 l S Q")
         widget["/AP"]["/N"][NameObject(state)] = mark
+
+
+def _print_withholding(page, amount):
+    """i1120h--2025.pdf p. 8, blank right-hand column above 23g."""
+    if not amount:
+        return
+    if len(str(amount)) > 14:
+        raise ValueError("Backup withholding exceeds printable space.")
+    fonts = page["/Resources"]["/Font"]
+    fonts[NameObject("/HoaNote")] = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica")})
+    content = page.get_contents()
+    note = f"q 0 g BT /HoaNote 7 Tf 506 280 Td (Backup Withholding) Tj 0 -11 Td ({amount}) Tj ET Q"
+    content.set_data(content.get_data() + b"\n" + note.encode("ascii"))
+    page.replace_contents(content)
 
 
 def refund_fields(line25, direction):
@@ -92,8 +109,13 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
         raise ValueError("Resolve HOA calculation diagnostics before export.")
     if money(view.nonexempt_income) != money(lines["line8"]):
         raise ValueError("Classified nonexempt income must match line 8.")
-    if money(inputs["backup_withholding"]) or money(inputs["credit_recapture"]):
-        raise ValueError("Backup withholding and recapture require additional annotations.")
+    settlement, findings = settle(
+        line22=lines["line22"], line23a=inputs["prior_overpayment"], estimated=inputs["estimated_payments"],
+        line23c=inputs["extension_payment"], form2439=inputs["capital_gain_credit"],
+        fuel4136=inputs["fuel_credit"], elective3800=inputs["elective_payment"],
+        backup=inputs["backup_withholding"])
+    if findings or any(money(lines[k]) != money(v) for k, v in settlement.items()):
+        raise ValueError("Review HOA payment support and reconcile lines 23g through 25.")
     if money(tax_exempt_interest) < 0:
         raise ValueError("Item E cannot be negative.")
     def amounts(keys):
@@ -116,6 +138,7 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     writer = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     writer.update_page_form_field_values(writer.pages[0], fields, auto_regenerate=False)
     _draw_selected_boxes(writer.pages[0])
+    _print_withholding(writer.pages[0], money(inputs["backup_withholding"]))
     append_statements(writer, identity, checked)
     output = BytesIO()
     writer.write(output)

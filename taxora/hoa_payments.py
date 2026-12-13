@@ -14,8 +14,8 @@ Source: 2025 Instructions for Form 1120-H (pinned in taxora/rules.py _SOURCE_MET
   line 23g Total payments and credits = lines 23a through 23f.
   line 24  Amount owed; line 25 overpayment.
 
-Lines 23a and 23c are not covered by the instruction text this module was built from,
-so a nonzero value there is blocked rather than assumed. Line 22 is an input here:
+Printed f1120h--2025.pdf identifies prior credit (23a) and Form 7004 deposits (23c).
+Line 22 is an input here:
 the arithmetic that produces it is handled by the total-tax calculation, not this module.
 """
 from dataclasses import dataclass
@@ -63,10 +63,8 @@ def settle(*, line22: str, estimated: str = "0.00", form2439: str = "0.00",
     f = _amount(elective3800, "line23f", "elective3800")
     w = _amount(backup, "backup withholding", "backup")
 
-    for name, value in (("line23a", line23a), ("line23c", line23c)):
-        if _amount(value, name, name) != 0:
-            findings.append(Finding("UNSUPPORTED_PAYMENT", name,
-                                    f"{name} is not supported by the 2025 instruction text; remove or review manually."))
+    a = _amount(line23a, "line23a", "line23a")
+    c = _amount(line23c, "line23c", "line23c")
 
     if d != 0 and "Form 2439" not in attachments:
         findings.append(Finding("ATTACHMENT_MISSING", "line23d", "Form 2439 is required for a line 23d credit."))
@@ -75,7 +73,7 @@ def settle(*, line22: str, estimated: str = "0.00", form2439: str = "0.00",
     if f != 0 and "Form 3800" not in attachments:
         findings.append(Finding("ATTACHMENT_MISSING", "line23f", "Form 3800 Part III must be referenced for a line 23f election."))
 
-    total_23g = b + d + e + f + w
+    total_23g = a + b + c + d + e + f + w
     owed = max(ZERO, tax - total_23g)
     overpaid = max(ZERO, total_23g - tax)
     lines = {"line23g": str(total_23g), "line24": str(owed), "line25": str(overpaid)}

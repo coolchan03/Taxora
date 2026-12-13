@@ -24,7 +24,7 @@ Updated by the loop after each verified change.
 - 3.2 DONE  Section 528 60% gross-income and 90% expenditure tests (taxora/hoa_qualification.py)
 - 3.3 DONE  Exempt-function income classification with citations (taxora/hoa_income_classification.py)
 - 3.4 DONE  Required attachments check, lines 5, 6, 7, 14, 15, 21 (taxora/hoa_attachments.py)
-- 3.5 DONE  Lines 21-25 support, 23g, 24, 25 (taxora/hoa_payments.py)
+- 3.5 PARTIAL  Lines 23a-f and backup withholding reconcile to 23g, 24 and 25 in taxora/hoa_payments.py and the PDF. Backup withholding annotation visually checked per references/federal/irs/2025/i1120h--2025.pdf p. 8. Supporting credit forms and line 22 recapture details remain open.
 - 3.6 PARTIAL  Text summary and calendar-year review draft on the pinned IRS form via desktop or --hoa-pdf INPUT_JSON OUTPUT_PDF. Items A-E and lines 1-26 tested in tests/test_hoa_pdf.py. For positive line 25 supply overpayment.credit and overpayment.refund totaling line 25. Optional standalone overpayment.deposit requires routing, account, kind (checking or savings), domestic_institution and ein_received per references/federal/irs/2025/i1120h--2025.pdf. Lines 7 and 15 require statements keyed by printed line with lists of type and amount entries. The PDF appends reconciled statement pages per instructions pp. 6-7. Visually checked a rendered residential return with savings refund and line 15 statement. Other supporting forms and special annotations remain open.
 - 3.7 DONE  Association types: condominium and residential 30%, timeshare 32% (tests/test_hoa_association_types.py)
 - 3.8 DONE  Multi-year: 2024 and 2025 pinned; other years report unsupported (tests: test_engine unsupported-year cases, test_coverage)
