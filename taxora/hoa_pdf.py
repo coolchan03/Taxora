@@ -11,7 +11,7 @@ from .hoa_income_classification import IncomeItem
 from .hoa_screen import build_view
 from .hoa_payments import settle
 from .hoa_statements import append_statements, reconcile
-from . import corporate_4797, corporate_schedule_d
+from . import corporate_4562, corporate_4797, corporate_schedule_d
 from .money import money
 from .rules import calculate
 
@@ -93,7 +93,7 @@ def refund_fields(line25, direction):
 
 def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
                identity, template=FORM, overpayment=None, statements=None, schedule_d=None,
-               eligibility=None, form_4797=None):
+               eligibility=None, form_4797=None, form_4562=None):
     """Fill items A-E and lines 1-26. Leave signatures blank."""
     source = Path(template).read_bytes()
     if sha256(source).hexdigest() != PIN:
@@ -112,6 +112,12 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     lines = result.lines
     checked = reconcile(inputs, statements)
     supported = set(checked)
+    depreciation = None
+    if form_4562 is not None:
+        depreciation = corporate_4562.compute(form_4562)
+        if depreciation[1] != money(inputs["depreciation"]):
+            raise ValueError(f"Form 4562 line 22 ({depreciation[1]}) must match Form 1120-H line 14.")
+        supported.add("depreciation")
     sales = None
     ordinary = transfer = losses = money(0)
     if form_4797 is not None or money(inputs["gain_4797"]):
@@ -172,6 +178,8 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
         _draw_selected_boxes(writer.pages[-1], ("c1_1[",))
     if sales is not None:
         corporate_4797.append_pdf(writer, FORM.parent, identity, sales)
+    if depreciation is not None:
+        corporate_4562.append_pdf(writer, FORM.parent, identity, depreciation)
     append_statements(writer, identity, checked)
     output = BytesIO()
     writer.write(output)

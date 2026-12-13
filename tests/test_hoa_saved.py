@@ -45,6 +45,22 @@ class SavedHoaTests(unittest.TestCase):
         self.base = {"inputs": self.data["inputs"], "form": "1120-H"}
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(self.base, year=2025))
 
+    def test_depreciation_inventory_survives_save_and_reopen(self):
+        from tests.test_hoa_4562 import inventory
+        self.data["inputs"].update(depreciation="552", estimated_payments="0")
+        self.data["form_4562"] = inventory()
+        self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(self.base, year=2025))
+        self.session.set_hoa_review(self.data)
+        ticket = self.session.begin_save()
+        reopened = ReturnSession()
+        reopened.load("synthetic.taxora", 2025, "1120-H", snapshot(ticket.data, 2, 2025))
+        pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
+        # i1120h--2025.pdf p. 7. (1000 - 100 - 552 - 100) * 30% = 74.40.
+        fields = pdf.get_fields()
+        for prefix, key, value in (("Form4562", "f2_2[0]", "552.00"), ("topmostSubform", "f1_46[0]", "74.40")):
+            self.assertEqual(next(v["/V"] for k, v in fields.items()
+                                  if k.startswith(prefix) and k.endswith(key)), value)
+
     def test_save_reload_and_recalculate(self):
         self.session.set_hoa_review(self.data)
         with self.assertRaises(ValueError):

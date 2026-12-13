@@ -131,6 +131,24 @@ class HoaReviewEditor(ttk.Notebook):
             ttk.Label(tab, text=label).grid(row=row, column=0, sticky="w", pady=4)
             self.capital[key] = tk.StringVar(tab, value=schedule.get(key, ""))
             ttk.Entry(tab, textvariable=self.capital[key]).grid(row=row, column=1, sticky="w")
+        from taxora.corporate_4562 import KEYS
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="14  Form 4562")
+        inventory = review.get("form_4562") or {}
+        self.inventory_reviewed = tk.BooleanVar(tab, value=inventory.get("reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.inventory_reviewed,
+                        text="Complete inventory for one nonexempt activity, full calendar years, standard GDS equipment only.\n"
+                             "Only directly connected basis. No dispositions, listed assets, section 179, special elections,\n"
+                             "section 263A costs, aircraft or long-production property.").pack(anchor="w")
+        ttk.Label(tab, text="One row per asset. Separate fields with spaces. Dates use YYYY-MM-DD.\n"
+                  "ID   Service date   Recovery years   Basis   Treatment\n"
+                  "2025 additions use pre-bonus basis and qualified acquisition date or ineligible.\n"
+                  "Earlier assets use original MACRS basis after bonus and expensing, then HY or MQ.\n"
+                  "Example   Pump 2025-03-01 5 1000 2025-01-19").pack(anchor="w", pady=6)
+        self.assets = tk.Text(tab, height=9, width=68, wrap="none")
+        self.assets.pack(fill="both", expand=True)
+        for asset in inventory.get("assets", []):
+            self.assets.insert("end", " ".join(str(asset[k]) for k in KEYS) + "\n")
         self.statements = {}
         for line, title in (("7", "Other income"), ("15", "Other deductions")):
             tab = ttk.Frame(self, padding=12)
@@ -157,6 +175,18 @@ class HoaReviewEditor(ttk.Notebook):
                     tax_exempt_interest=self.interest.get().strip())
         credit, refund = self.credit.get().strip(), self.refund.get().strip()
         capital = {key: value.get().strip() for key, value in self.capital.items()}
+        from taxora.corporate_4562 import KEYS
+        assets = []
+        for line in self.assets.get("1.0", "end").splitlines():
+            if not line.strip():
+                continue
+            parts = line.split()
+            if len(parts) != len(KEYS) or not parts[2].isdecimal():
+                raise ValueError("Enter five fields per asset with whole recovery years.")
+            parts[2] = int(parts[2])
+            assets.append(dict(zip(KEYS, parts)))
+        if assets or self.inventory_reviewed.get():
+            data["form_4562"] = dict(assets=assets, reviewed=self.inventory_reviewed.get())
         sales = []
         for values, reported in self.sales:
             row = {key: var.get().strip() for key, var in values.items()}

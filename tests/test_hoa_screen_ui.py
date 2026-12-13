@@ -63,6 +63,8 @@ class HoaScreenWidgetTests(unittest.TestCase):
         self.assertEqual(editor.payload(), data)
         self.assertTrue(review_pdf(inputs=inputs, **editor.payload()).startswith(b"%PDF"))
         from tests.test_hoa_pdf import equipment
+        from tests.test_hoa_4562 import inventory
+        data["form_4562"] = inventory()
         data["form_4797"] = equipment()
         data["form_4797"]["prior_1231_losses"] = "25"
         data["form_4797"]["sales"][0]["acquired"] = "2023-02-01"
