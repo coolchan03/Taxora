@@ -53,6 +53,9 @@ class HoaScreenWidgetTests(unittest.TestCase):
         from taxora.hoa_pdf import review_pdf
         data = sample()
         inputs = data.pop("inputs")
+        inputs.update(interest="900", capital_gain="100")
+        data["schedule_d"] = dict(short_proceeds="0", short_basis="0", long_proceeds="0",
+                                  long_basis="0", distributions="100", direct_only=True)
         data["statements"] = {"15": [{"type": "Other fees", "amount": "20"}]}
         inputs.update(other_deductions="20", estimated_payments="300")
         data["overpayment"] = {"credit": "6", "refund": "60"}

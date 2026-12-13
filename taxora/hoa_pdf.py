@@ -11,6 +11,7 @@ from .hoa_income_classification import IncomeItem
 from .hoa_screen import build_view
 from .hoa_payments import settle
 from .hoa_statements import append_statements, reconcile
+from . import corporate_schedule_d
 from .money import money
 from .rules import calculate
 
@@ -23,11 +24,11 @@ PAYMENTS = ("prior_overpayment", "estimated_payments", "extension_payment", "cap
             "fuel_credit", "elective_payment")
 
 
-def _draw_selected_boxes(page):
+def _draw_selected_boxes(page, prefixes=("c1_5[", "c1_11[")):
     """Avoid depending on a viewer's ZapfDingbats substitution for printed checks."""
     for ref in page["/Annots"]:
         widget = ref.get_object()
-        if not widget.get("/T", "").startswith(("c1_5[", "c1_11[")):
+        if not widget.get("/T", "").startswith(prefixes):
             continue
         state = widget.get("/AS", "/Off")
         if state == "/Off":
@@ -91,7 +92,7 @@ def refund_fields(line25, direction):
 
 
 def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
-               identity, template=FORM, overpayment=None, statements=None):
+               identity, template=FORM, overpayment=None, statements=None, schedule_d=None):
     """Fill items A-E and lines 1-26. Leave signatures blank."""
     source = Path(template).read_bytes()
     if sha256(source).hexdigest() != PIN:
@@ -103,9 +104,16 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     result = calculate(2025, "1120-H", inputs)
     lines = result.lines
     checked = reconcile(inputs, statements)
+    supported = set(checked)
+    capital = None
+    if schedule_d is not None or money(inputs["capital_gain"]):
+        capital = corporate_schedule_d.compute(schedule_d)
+        if capital["18"] != money(inputs["capital_gain"]):
+            raise ValueError("Schedule D line 18 must match Form 1120-H line 5.")
+        supported.add("capital_gain")
     if any(d.code not in {"QUALIFICATION_NOT_VALIDATED", "COVERAGE_PARTIAL", "FILING_UNAVAILABLE"}
            for d in result.diagnostics
-           if not (d.code == "UNSUPPORTED_ATTACHMENT" and len(d.fields) == 1 and d.fields[0] in checked)):
+           if not (d.code == "UNSUPPORTED_ATTACHMENT" and len(d.fields) == 1 and d.fields[0] in supported)):
         raise ValueError("Resolve HOA calculation diagnostics before export.")
     if money(view.nonexempt_income) != money(lines["line8"]):
         raise ValueError("Classified nonexempt income must match line 8.")
@@ -139,6 +147,9 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     writer.update_page_form_field_values(writer.pages[0], fields, auto_regenerate=False)
     _draw_selected_boxes(writer.pages[0])
     _print_withholding(writer.pages[0], money(inputs["backup_withholding"]))
+    if capital is not None:
+        corporate_schedule_d.append_pdf(writer, FORM.parent, identity, capital)
+        _draw_selected_boxes(writer.pages[-1], ("c1_1[",))
     append_statements(writer, identity, checked)
     output = BytesIO()
     writer.write(output)

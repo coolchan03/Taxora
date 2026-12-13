@@ -17,6 +17,28 @@ def sample():
 
 
 class ReviewTests(unittest.TestCase):
+    def test_schedule_d_attachment(self):
+        # f1120sd--2025.pdf: -50 short + 120 long + 30 distributed = 100.
+        data = sample()
+        data["inputs"].update(interest="900", capital_gain="100")
+        data["schedule_d"] = dict(short_proceeds="200", short_basis="250", long_proceeds="420",
+                                  long_basis="300", distributions="30", direct_only=True)
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertEqual(len(reader.pages), 2)
+        self.assertIn("Capital Gains and Losses", reader.pages[1].extract_text())
+        pages = [{a.get_object()["/T"]: a.get_object().get("/V") for a in p["/Annots"]}
+                 for p in reader.pages]
+        self.assertEqual(pages[0]["f1_21[0]"], "100.00")
+        self.assertEqual(pages[1]["f1_21[0]"], "-50.00")
+        self.assertEqual(pages[1]["f1_44[0]"], "100.00")
+        self.assertEqual(pages[1]["c1_1[1]"], "/No")
+        data["schedule_d"]["long_basis"] = "300.01"
+        with self.assertRaisesRegex(ValueError, "line 5"):
+            review_pdf(**data)
+        data["schedule_d"]["direct_only"] = False
+        with self.assertRaisesRegex(ValueError, "8949"):
+            review_pdf(**data)
+
     def test_backup_withholding_prints_and_reconciles(self):
         # i1120h--2025.pdf p. 8. Tax 240 less 200 + 10 + 5 + 12.34 leaves 12.66.
         data = sample()

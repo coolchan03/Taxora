@@ -57,6 +57,20 @@ class HoaReviewEditor(ttk.Notebook):
         split = review.get("overpayment") or {}
         self.credit = entry(10, "26a  Apply to 2026 (if overpaid)", split.get("credit", ""))
         self.refund = entry(11, "26b  Refund (if overpaid)", split.get("refund", ""))
+        from taxora.corporate_schedule_d import FIELDS
+        schedule = review.get("schedule_d") or {}
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="5  Schedule D")
+        self.direct_only = tk.BooleanVar(tab, value=schedule.get("direct_only", False))
+        ttk.Checkbutton(tab, text="Only basis-reported sales without adjustments and capital gain distributions. "
+                        "No QOF sales, carryovers or other transactions.",
+                        variable=self.direct_only).grid(row=0, column=0, columnspan=2, sticky="w")
+        self.capital = {}
+        for row, (key, label) in enumerate(zip(FIELDS, ("Short-term proceeds", "Short-term basis",
+                "Long-term proceeds", "Long-term basis", "Capital gain distributions")), 1):
+            ttk.Label(tab, text=label).grid(row=row, column=0, sticky="w", pady=4)
+            self.capital[key] = tk.StringVar(tab, value=schedule.get(key, ""))
+            ttk.Entry(tab, textvariable=self.capital[key]).grid(row=row, column=1, sticky="w")
         self.statements = {}
         for line, title in (("7", "Other income"), ("15", "Other deductions")):
             tab = ttk.Frame(self, padding=12)
@@ -80,6 +94,9 @@ class HoaReviewEditor(ttk.Notebook):
                     qualifying_expenditures=screen.qualifying_var.get().strip(),
                     tax_exempt_interest=self.interest.get().strip())
         credit, refund = self.credit.get().strip(), self.refund.get().strip()
+        capital = {key: value.get().strip() for key, value in self.capital.items()}
+        if any(capital.values()) or self.direct_only.get():
+            data["schedule_d"] = dict(capital, direct_only=self.direct_only.get())
         if credit or refund:
             data["overpayment"] = dict(credit=credit, refund=refund)
         for line, box in self.statements.items():

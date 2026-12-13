@@ -242,7 +242,7 @@ class ReturnSession:
         self._check_hoa()
         if type(payload) is not dict or set(payload) - {
                 "inputs", "items", "expenditures", "qualifying_expenditures",
-                "tax_exempt_interest", "identity", "statements", "overpayment"}:
+                "tax_exempt_interest", "identity", "statements", "overpayment", "schedule_d"}:
             raise ValueError("Invalid HOA review fields.")
         review = deepcopy(payload)
         if not _same_json(review.pop("inputs", self.inputs), self.inputs):
