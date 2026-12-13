@@ -17,6 +17,40 @@ def sample():
 
 
 class ReviewTests(unittest.TestCase):
+    def test_refund_instructions(self):
+        from hashlib import sha256
+        from taxora.hoa_pdf import FORM
+        source = FORM.with_name("i1120h--2025.pdf")
+        self.assertEqual(sha256(source.read_bytes()).hexdigest(),
+                         "7d858eda25a2ffba81ebb9f2c1d03b101090bf3c215c8bf1359e6d9230d4428c")
+
+    def test_refund_split(self):
+        data = sample()
+        data["inputs"]["estimated_payments"] = "500"
+        # 500 paid less 240 tax leaves 260. Credit 60 and refund 200.
+        with self.assertRaisesRegex(ValueError, "26"):
+            review_pdf(**data)
+        bank = dict(routing="011000015", account="00A-123", kind="savings",
+                    domestic_institution=True, ein_received=True)
+        split = dict(credit="60", refund="200", deposit=bank)
+        def fields(direction):
+            pdf = PdfReader(BytesIO(review_pdf(**data, overpayment=direction)))
+            return {k.split(".")[-1]: v.get("/V") for k, v in pdf.get_fields().items()}
+        result = fields(split)
+        for field, expected in {"f1_47":"260.00", "f1_48":"60.00", "f1_49":"200.00",
+                                "f1_51":"011000015", "c1_11":"/2", "f1_52":"00A-123"}.items():
+            self.assertEqual(result[field + ("[1]" if field == "c1_11" else "[0]")], expected)
+        self.assertEqual(fields(dict(credit="260", refund="0"))["f1_48[0]"], "260.00")
+        self.assertEqual(fields(dict(credit="0", refund="260"))["f1_49[0]"], "260.00")
+        for bad in (dict(split, credit="59.99"), dict(split, credit="-1", refund="261"),
+                    dict(split, credit="260", refund="0")):
+            with self.assertRaises(ValueError):
+                fields(bad)
+        for change in (dict(routing="130000000"), dict(account="1"*18), dict(kind="both"),
+                       dict(ein_received=False), dict(domestic_institution=False), dict(account="----")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                fields(dict(split, deposit=dict(bank, **change)))
+
     def test_official_fields(self):
         reader = PdfReader(BytesIO(review_pdf(**sample())))
         fields = {k.split(".")[-1]: v.get("/V") for k, v in reader.get_fields().items()}

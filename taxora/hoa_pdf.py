@@ -2,6 +2,7 @@
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+import re
 
 from pypdf import PdfReader, PdfWriter
 
@@ -19,9 +20,43 @@ PAYMENTS = ("prior_overpayment", "estimated_payments", "extension_payment", "cap
             "fuel_credit", "elective_payment")
 
 
+def refund_fields(line25, direction):
+    """2025 i1120h, lines 26a-e. A deposit is optional even with a refund."""
+    balance = money(line25)
+    if not balance:
+        if direction is not None:
+            raise ValueError("Line 26 requires an overpayment on line 25.")
+        return {}
+    if not isinstance(direction, dict) or set(direction) not in (
+            {"credit", "refund"}, {"credit", "refund", "deposit"}):
+        raise ValueError("Specify line 26 credit and refund amounts.")
+    credit, refund = money(direction["credit"]), money(direction["refund"])
+    if min(credit, refund) < 0 or credit + refund != balance:
+        raise ValueError("Lines 26a and 26b must be nonnegative and total line 25.")
+    fields = {"f1_48[0]": str(credit), "f1_49[0]": str(refund)}
+    if "deposit" not in direction:
+        return fields
+    bank = direction["deposit"]
+    required = {"routing", "account", "kind", "domestic_institution", "ein_received"}
+    if not refund or not isinstance(bank, dict) or set(bank) != required:
+        raise ValueError("Direct deposit requires a refund and complete bank details.")
+    if bank["domestic_institution"] is not True or bank["ein_received"] is not True:
+        raise ValueError("Direct deposit requires a domestic financial institution and an issued EIN.")
+    routing, account = bank["routing"], bank["account"]
+    if not isinstance(routing, str) or not re.fullmatch(r"(?:0[1-9]|1[0-2]|2[1-9]|3[0-2])[0-9]{7}", routing):
+        raise ValueError("Invalid routing number on line 26c.")
+    if bank["kind"] not in ("checking", "savings"):
+        raise ValueError("Choose checking or savings on line 26d.")
+    if not isinstance(account, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,17}", account) or not account.strip("-"):
+        raise ValueError("Invalid account number on line 26e.")
+    index = int(bank["kind"] == "savings")
+    fields.update({"f1_51[0]": routing, f"c1_11[{index}]": f"/{index+1}", "f1_52[0]": account})
+    return fields
+
+
 def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
-               identity, template=FORM):
-    """Fill items A-E and lines 1-25. Leave refund directions and signatures blank."""
+               identity, template=FORM, overpayment=None):
+    """Fill items A-E and lines 1-26. Leave signatures blank."""
     source = Path(template).read_bytes()
     if sha256(source).hexdigest() != PIN:
         raise ValueError("Unexpected 2025 Form 1120-H template.")
@@ -55,6 +90,7 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     fields["f1_04[0]"] = "DRAFT - NOT FOR FILING - " + fields["f1_04[0]"]
     fields.update({f"f1_{i:02}[0]": str(money(v)) for i, v in enumerate(values, 13)})
     index = TYPES.index(kind)
+    fields.update(refund_fields(lines["line25"], overpayment))
     fields[f"c1_5[{index}]"] = f"/{index + 1}"
     writer = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     writer.update_page_form_field_values(writer.pages[0], fields, auto_regenerate=False)
