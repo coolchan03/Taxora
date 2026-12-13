@@ -1,0 +1,78 @@
+"""2025 Form 1120-H, references/federal/irs/2025/f1120h--2025.pdf."""
+from io import BytesIO
+import unittest
+
+from pypdf import PdfReader
+from taxora.storage import VersionConflict
+from taxora.ui_session import ReturnSession, ConflictingFieldsError
+from tests.test_hoa_pdf import sample
+from tests.test_ui_session import snapshot
+
+
+class SavedHoaTests(unittest.TestCase):
+    def test_desktop_export_from_reopened_client(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from taxora.storage import ClientStore
+        from taxora.ui.app import TaxoraApp, _calculation_record
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "sample.taxora"
+            with ClientStore.create(path, client_number="SYN-001", client_code="HOA",
+                                    display_name="Synthetic HOA", entity_type="Homeowners association") as store:
+                first = store.save_draft(2025, self.base, expected_revision=0)
+                self.session.load(path, 2025, "1120-H", first)
+                self.session.set_hoa_review(self.data)
+                ticket = self.session.begin_save()
+                ticket.data["_calculation"] = _calculation_record(2025, "1120-H", ticket.data)
+                store.save_draft(2025, ticket.data, expected_revision=ticket.expected_revision)
+            app = TaxoraApp.__new__(TaxoraApp)
+            app.root = None
+            app.session = ReturnSession()
+            with ClientStore(path) as store:
+                app.session.load(path, 2025, "1120-H", store.get_draft(2025))
+            out = Path(folder) / "draft.pdf"
+            with patch("taxora.ui.app.filedialog.asksaveasfilename", return_value=str(out)), \
+                    patch.object(app, "_set_status"), patch("taxora.ui.app.messagebox.showerror") as errors:
+                app._export_hoa_review()
+                errors.assert_not_called()
+            self.assertEqual(PdfReader(out).get_form_text_fields()["f1_46[0]"], "40.00")
+
+    def setUp(self):
+        self.data = sample()
+        self.session = ReturnSession()
+        self.base = {"inputs": self.data["inputs"], "form": "1120-H"}
+        self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(self.base, year=2025))
+
+    def test_save_reload_and_recalculate(self):
+        self.session.set_hoa_review(self.data)
+        with self.assertRaises(ValueError):
+            self.session.hoa_pdf()
+        ticket = self.session.begin_save()
+        saved = snapshot(ticket.data, 2, 2025)
+        self.session.acknowledge(ticket, saved)
+        self.session.load("synthetic.taxora", 2025, "1120-H", saved)
+        pdf = PdfReader(BytesIO(self.session.hoa_pdf()))
+        # (1000 - 100 - 100) x 30% - 200
+        self.assertEqual(pdf.get_form_text_fields()["f1_46[0]"], "40.00")
+        self.session.edit_input("interest", "999")
+        ticket = self.session.begin_save()
+        self.session.acknowledge(ticket, snapshot(ticket.data, 3, 2025))
+        with self.assertRaisesRegex(ValueError, "line 8"):
+            self.session.hoa_pdf()
+
+    def test_mismatch_cannot_replace_return(self):
+        self.data["inputs"]["interest"] = "1"
+        with self.assertRaises(ValueError):
+            self.session.set_hoa_review(self.data)
+        self.assertFalse(self.session.dirty)
+
+    def test_concurrent_review_conflict(self):
+        self.session.set_hoa_review(self.data)
+        ticket = self.session.begin_save()
+        self.session.reject(ticket, VersionConflict(2025, 1, 2))
+        remote = snapshot(ticket.data, 2, 2025)
+        remote["data"]["hoa_review"]["expenditures"] = "1010"
+        with self.assertRaises(ConflictingFieldsError):
+            self.session.rebase(remote)

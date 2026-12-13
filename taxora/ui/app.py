@@ -298,7 +298,7 @@ class TaxoraApp:
         self.revision_text = tk.StringVar(root, value="")
         self.client_title = tk.StringVar(root, value="Select a client")
         self.client_subtitle = tk.StringVar(root, value="Open a client file or create a synthetic client.")
-        self.coverage_text = tk.StringVar(root, value="1120-H: partial 2024 worksheet coverage")
+        self.coverage_text = tk.StringVar(root, value="1120-H worksheets for 2024 and 2025")
         self.review_summary = tk.StringVar(root, value="")
         self.search_text = tk.StringVar(root, value="")
         self.root.title("Taxora | Tax preparation")
@@ -318,6 +318,40 @@ class TaxoraApp:
         self.root.bind("<F6>", self._next_panel)
         self.root.after(65, self._poll)
         self._job("scan", {"demo": demo}, self._scanned)
+
+    def _load_hoa_review(self):
+        from ..__main__ import _json_file
+        path = filedialog.askopenfilename(parent=self.root, title="Load 2025 HOA review details",
+                                          filetypes=[("HOA review", "*.json")])
+        if not path:
+            return
+        try:
+            payload = _json_file(Path(path))
+            identity = payload.get("identity", {}) if isinstance(payload, dict) else {}
+            if not isinstance(identity, dict):
+                raise ValueError("Review file requires an association identity.")
+            if not messagebox.askyesno("Confirm HOA identity",
+                    f"Save review details for {identity.get('name', '')} in {self.client_title.get()}?",
+                    parent=self.root):
+                return
+            self.session.set_hoa_review(payload)
+            self._queue_calculation()
+            self.save()
+        except (ValueError, TypeError, KeyError, OSError) as exc:
+            messagebox.showerror("Cannot load HOA review", str(exc), parent=self.root)
+
+    def _export_hoa_review(self):
+        try:
+            pdf = self.session.hoa_pdf()
+            path = filedialog.asksaveasfilename(parent=self.root, title="Export HOA review to a new file",
+                                                defaultextension=".pdf", filetypes=[("PDF", "*.pdf")],
+                                                initialfile=f"1120-H-2025-review-r{self.session.revision}.pdf")
+            if path:
+                with Path(path).open("xb") as output:
+                    output.write(pdf)
+                self._set_status("HOA review PDF exported.")
+        except (ValueError, TypeError, KeyError, OSError) as exc:
+            messagebox.showerror("Cannot export HOA review", str(exc), parent=self.root)
 
     def _open_hoa(self):
         from .hoa_screen import open_hoa
@@ -430,6 +464,11 @@ class TaxoraApp:
         self.identity_review_button.grid(row=1, column=0, columnspan=3, sticky="w",
                                          pady=(6, 0))
         self.identity_review_button.grid_remove()
+        self.hoa_actions = ttk.Frame(self.context_actions)
+        for title, action in (("Load HOA review", self._load_hoa_review),
+                              ("Export HOA PDF", self._export_hoa_review)):
+            ttk.Button(self.hoa_actions, text=title,
+                       command=lambda callback=action: self._flush_then(callback)).pack(side="left", padx=3)
         self.coverage_label = ttk.Label(self.main, textvariable=self.coverage_text,
                                         style="Muted.TLabel", wraplength=850)
         self.coverage_label.grid(row=3, column=0, sticky="ew", pady=(0, 8))
@@ -870,13 +909,17 @@ class TaxoraApp:
             allowed = has_return if label in ("Transfer identity", "History") else True
             button.state(["!disabled"] if allowed else ["disabled"])
         self.save_button.state(["!disabled"] if has_return else ["disabled"])
-        if has_return and self.session.context.tax_year == 2024 and self.session.context.form == "1120-H":
+        self.hoa_actions.grid_remove()
+        if has_return and self.session.context.tax_year == 2025 and self.session.context.form == "1120-H":
+            self.hoa_actions.grid(row=2, column=0, columnspan=5, sticky="w")
+            self.coverage_text.set("2025 Form 1120-H | Load review details to export a draft PDF.")
+        elif has_return and self.session.context.tax_year == 2024 and self.session.context.form == "1120-H":
             self.coverage_text.set("2024 Form 1120-H | Partial worksheet. Government PDF and e-file are not available.")
         elif has_return:
             self.coverage_text.set(f"{self.session.context.tax_year} {self.session.context.form} | "
                                    "Calculation package unavailable. Saved draft inputs are retained.")
         else:
-            self.coverage_text.set("Choose a tax year from 2010 onward. 2024 Form 1120-H has a partial worksheet.")
+            self.coverage_text.set("Choose a tax year from 2010 onward. HOA worksheets cover 2024 and 2025.")
         if self._pending_transfers():
             self.identity_review_button.grid()
         else:
@@ -926,9 +969,9 @@ class TaxoraApp:
                 row=0, column=0, sticky="w")
             self._loading_fields = False
             return
-        supported = context.tax_year == 2024 and context.form == "1120-H"
+        supported = context.tax_year in (2024, 2025) and context.form == "1120-H"
         if supported:
-            specs = list(package_1120h(2024).inputs)
+            specs = list(package_1120h(context.tax_year).inputs)
         else:
             specs = [SimpleNamespace(name=name, label=name.replace("_", " ").capitalize(),
                                      kind="text", choices=(), allow_negative=False)
@@ -1465,7 +1508,7 @@ class TaxoraApp:
 
         def show():
             default_form = self.session.context.form if self.session.context else "1120-H"
-            fields = (("year", "Tax year", "2024", ()),
+            fields = (("year", "Tax year", "2025", ()),
                       ("form", "Return type", default_form, _FORMS))
 
             def submit(values, done, failed):
@@ -1480,7 +1523,7 @@ class TaxoraApp:
                           lambda result: done(self._context_loaded, result), failed)
 
             self._form_dialog("Add tax year", fields, "Create blank draft", submit,
-                              readonly=(("Coverage", "Only 2024 Form 1120-H has a partial calculation package."),))
+                              readonly=(("Coverage", "HOA worksheets cover 2024 and 2025."),))
         self._flush_then(show)
 
     def _pending_transfers(self):

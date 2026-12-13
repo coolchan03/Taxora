@@ -230,6 +230,41 @@ class ReturnSession:
         self._generation += 1
         return True
 
+    def _check_hoa(self):
+        if not self.context or self.context.tax_year != 2025 or self.context.form != "1120-H":
+            raise ValueError("Open a 2025 Form 1120-H return.")
+        if any(entry.get("requires_confirmation") is True for entry in
+               self._data.get("_transfer_history", []) if isinstance(entry, dict)):
+            raise ValueError("Review transferred identity before preparing a PDF.")
+
+    def set_hoa_review(self, payload):
+        from .hoa_pdf import review_pdf
+        self._check_hoa()
+        if type(payload) is not dict or set(payload) - {
+                "inputs", "items", "expenditures", "qualifying_expenditures",
+                "tax_exempt_interest", "identity", "statements", "overpayment"}:
+            raise ValueError("Invalid HOA review fields.")
+        review = deepcopy(payload)
+        if not _same_json(review.pop("inputs", self.inputs), self.inputs):
+            raise ValueError("Review inputs differ from the open return.")
+        if isinstance(review.get("overpayment"), dict) and "deposit" in review["overpayment"]:
+            raise ValueError("Use the standalone export for bank details. They are excluded from saved reviews.")
+        review_pdf(inputs=self.inputs, **review)
+        if _same_json(self._data.get("hoa_review"), review):
+            return
+        self._data["hoa_review"] = review
+        self._generation += 1
+
+    def hoa_pdf(self):
+        from .hoa_pdf import review_pdf
+        self._check_hoa()
+        if self.dirty or self.pending or self.save_error or not self.revision:
+            raise ValueError("Save the current revision before exporting.")
+        review = self._data.get("hoa_review")
+        if not isinstance(review, dict) or "template" in review:
+            raise ValueError("Load HOA review details before exporting.")
+        return review_pdf(inputs=self.inputs, **review)
+
     def begin_save(self):
         if (self.context is None or not self.dirty or self._pending is not None
                 or self._save_error is not None):
@@ -327,9 +362,17 @@ class ReturnSession:
             not in (signature(base_inputs, base_sources, name),
                     signature(local_inputs, local_sources, name))
         ]
+        local_review = self._data.get("hoa_review")
+        base_review = self._base_data.get("hoa_review")
+        remote_review = latest.get("hoa_review")
+        review_changed = not _same_json(local_review, base_review)
+        if review_changed and not _same_json(remote_review, base_review) and not _same_json(remote_review, local_review):
+            conflicts.append("hoa_review")
         if conflicts and not overwrite_conflicts:
             raise ConflictingFieldsError(conflicts)
         merged = deepcopy(latest)
+        if review_changed:
+            merged["hoa_review"] = deepcopy(local_review)
         merged.setdefault("form", self.context.form)
         for name in changed:
             for container in ("inputs", "input_sources"):
