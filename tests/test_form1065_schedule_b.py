@@ -10,7 +10,7 @@ def base():
     a = {k: False for k in YES_NO}
     a.update({"1": "c", "1_other": None, "16b": None, "11": False, "32": False,
               "13a": 0, "15": 0, "17": 0, "18": 0, "26": 0, "3a_rows": [], "3b_rows": [], "8_country": None,
-              "13b_counts": {"form_8964": 0, "to_forms_5471": 0, "to_forms_8865": 0}, "14_forms_8805": None,
+              "14_forms_8805": None,
               "22_amount": None, "25_amount": None, "28_percent": None, "33_schedule_b2_total": None})
     assert set(a) == set(KEYS)
     return a

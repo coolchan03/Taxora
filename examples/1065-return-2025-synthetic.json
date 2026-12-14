@@ -89,11 +89,6 @@
       "3a_rows": [],
       "3b_rows": [],
       "8_country": null,
-      "13b_counts": {
-        "form_8964": 0,
-        "to_forms_5471": 0,
-        "to_forms_8865": 0
-      },
       "14_forms_8805": null,
       "22_amount": null,
       "25_amount": null,
@@ -103,6 +98,19 @@
     "question_10": {
       "section_754_election": false,
       "effective_date": null
+    },
+    "partnership_representative": {
+      "entity": false,
+      "designated_individual": null,
+      "representative": {
+        "first_name": "Pat",
+        "last_name": "Example",
+        "street": "100 Sample Road",
+        "city": "Springfield",
+        "state": "IL",
+        "zip": "62701",
+        "phone": "555-555-0100"
+      }
     }
   },
   "allocation": {

@@ -1,8 +1,11 @@
 """Form 1065 (2025) Schedule B, Other Information: answers, required entries, text preview.
 
-The printed wording was read 2026-12-14 from the IRS Assurance Testing System copy of
-Form 1065 (2025), https://www.irs.gov/pub/irs-wi/ty25-f1065-ats-scenario-a.pdf, through
-a text extraction; check it against the printed form before relying on the preview.
+The printed wording was first read from the IRS Assurance Testing System copy of Form 1065
+(2025), https://www.irs.gov/pub/irs-wi/ty25-f1065-ats-scenario-a.pdf, and checked 2026-12-14
+against the final form, https://www.irs.gov/pub/irs-prior/f1065--2025.pdf (pages 2-4). The only
+difference is question 13b: the ATS copy asks for Form 8964 counts, while the final form and the
+2025 instructions (page 28, "Question 13b. Reserved for future use.") reserve it, so 13b is not
+asked here.
 Question 4 keeps its existing small-partnership test in taxora.form1065_schedules, and
 question 10 comes from taxora.form1065_schedule_b10. This module checks only what the
 printed form itself asks: an entry that a "Yes" calls for is required, and an entry that
@@ -12,7 +15,7 @@ import re
 
 from .individual_payroll import WorkpaperError, cents, usd
 
-SOURCE = "Form 1065 (2025) Schedule B, IRS ATS copy ty25-f1065-ats-scenario-a.pdf"
+SOURCE = "Form 1065 (2025) Schedule B, irs.gov/pub/irs-prior/f1065--2025.pdf pages 2-4"
 
 ENTITY_TYPES = {"a": "Domestic general partnership", "b": "Domestic limited partnership",
                 "c": "Domestic limited liability company", "d": "Domestic limited liability partnership",
@@ -48,9 +51,7 @@ TEXT = {
           "other undivided interest in partnership property?",
     "13a": "If the partnership is required to file Form 8858, Information Return of U.S. Persons With Respect to "
            "Foreign Disregarded Entities (FDEs) and Foreign Branches (FBs), enter the number of Forms 8858 attached.",
-    "13b": "Enter the number of Forms 8964 attached to this Form 1065; to Forms 5471 for controlled foreign "
-           "corporations owned by the partnership; and to Forms 8865 for controlled foreign partnerships owned by "
-           "the partnership.",
+    "13b": "Reserved for future use",
     "14": "Does the partnership have any foreign partners?",
     "15": "Enter the number of Forms 8865, Return of U.S. Persons With Respect to Certain Foreign Partnerships, "
           "attached to this return",
@@ -96,7 +97,7 @@ YES_NO = ("2a", "2b", "3a", "3b", "4", "5", "6", "7", "8", "9", "12", "14", "16a
           "24a", "24b", "24c", "25", "27", "28", "29a", "29b", "30", "33")
 BOXES = ("11", "32")
 COUNTS = ("13a", "15", "17", "18", "26")
-KEYS = ("1", "1_other", *YES_NO, "16b", *BOXES, *COUNTS, "3a_rows", "3b_rows", "8_country", "13b_counts",
+KEYS = ("1", "1_other", *YES_NO, "16b", *BOXES, *COUNTS, "3a_rows", "3b_rows", "8_country",
         "14_forms_8805", "22_amount", "25_amount", "28_percent", "33_schedule_b2_total")
 PCT = re.compile(r"(?:100|[0-9]{1,2})(?:\.[0-9]{1,4})?")
 
@@ -175,10 +176,6 @@ def schedule_b(answers, question_10):
             out[f"{k}_rows"].append(row)
     _only_if(out["8"], answers["8_country"], "question 8 foreign country")
     out["8_country"] = _text(answers["8_country"], "question 8 foreign country", required=False)
-    b = answers["13b_counts"]
-    if type(b) is not dict or set(b) != {"form_8964", "to_forms_5471", "to_forms_8865"}:
-        raise WorkpaperError("Schedule B question 13b needs the three Form 8964 counts.")
-    out["13b_counts"] = {k: _count(v, f"question 13b {k}") for k, v in b.items()}
     _only_if(out["14"], answers["14_forms_8805"], "question 14 number of Forms 8805")
     out["14_forms_8805"] = None if answers["14_forms_8805"] is None else _count(answers["14_forms_8805"], "question 14")
     if out["16a"]:
@@ -242,9 +239,7 @@ def render_text(model):
             lines.append("31  Reserved for future use")
             continue
         if k == "13b":
-            c = a["13b_counts"]
-            lines.append(f"13b  Forms 8964: {c['form_8964']}; to Forms 5471: {c['to_forms_5471']}; "
-                         f"to Forms 8865: {c['to_forms_8865']}")
+            lines.append("13b  Reserved for future use")
             continue
         v = a[k]
         shown = ("[X]" if v else "[ ]") if k in BOXES else (str(v) if k in COUNTS else
@@ -261,3 +256,58 @@ def render_text(model):
     if model["partnership_representative_required"]:
         lines.append("Complete the Designation of Partnership Representative.")
     return "\n".join(lines)
+
+
+# Designation of Partnership Representative (Form 1065 (2025) page 4; 2025 i1065 p. 29,
+# "Designated Partnership Representative (PR)"): unless the partnership elects out of the
+# centralized audit regime (question 33 Yes), give the PR's name, U.S. address and U.S. phone.
+# "If an entity is designated as the PR, the partnership must also appoint an individual to act
+# on the entity's behalf (a DI)." Substantial presence in the United States is the preparer's
+# call; this only checks that each printed entry is present.
+PERSON = ("first_name", "last_name", "street", "city", "state", "zip", "phone")
+STATE = re.compile(r"[A-Z]{2}")
+ZIP = re.compile(r"[0-9]{5}(?:-[0-9]{4})?")
+PHONE = re.compile(r"[0-9]{3}-[0-9]{3}-[0-9]{4}")
+
+
+def _person(row, label, entity=False):
+    if type(row) is not dict or set(row) != set(PERSON):
+        raise WorkpaperError(f"The {label} needs {', '.join(PERSON)}.")
+    out = {}
+    for k in PERSON:
+        if k == "last_name" and entity:
+            if row[k] is not None:
+                raise WorkpaperError(f"The {label} is an entity; its name goes in first_name and last_name is left empty.")
+            out[k] = None
+            continue
+        out[k] = _text(row[k], f"{label} {k.replace('_', ' ')}")
+    for k, pattern, what in (("state", STATE, "a two-letter state code"), ("zip", ZIP, "a ZIP code"),
+                             ("phone", PHONE, "a U.S. phone number as NNN-NNN-NNNN")):
+        if not pattern.fullmatch(out[k]):
+            raise WorkpaperError(f"The {label} {k} needs {what}.")
+    return out
+
+
+def partnership_representative(given, model):
+    """Validate the PR designation against Schedule B question 33.
+
+    given: None or {"entity": bool, "representative": person, "designated_individual": person or None}.
+    Returns None when nothing is given; the caller leaves an open item if one is required.
+    """
+    required = model["partnership_representative_required"]
+    if given is None:
+        return None
+    if not required:
+        raise WorkpaperError("The partnership representative is designated only when question 33 is No.")
+    if type(given) is not dict or set(given) != {"entity", "representative", "designated_individual"}:
+        raise WorkpaperError("partnership_representative needs entity, representative and designated_individual.")
+    if type(given["entity"]) is not bool:
+        raise WorkpaperError("Say whether the partnership representative is an entity (true or false).")
+    pr = _person(given["representative"], "partnership representative", entity=given["entity"])
+    di = given["designated_individual"]
+    if given["entity"] and di is None:
+        raise WorkpaperError("An entity partnership representative needs a designated individual (DI).")
+    if not given["entity"] and di is not None:
+        raise WorkpaperError("A designated individual is named only when the partnership representative is an entity.")
+    return {"entity": given["entity"], "representative": pr,
+            "designated_individual": None if di is None else _person(di, "designated individual")}

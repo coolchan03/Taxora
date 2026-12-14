@@ -35,7 +35,7 @@ from .form1065_chain import compute as compute_page1
 from .form1065_chain_print import build_k1_print, build_page1_print
 from .form1065_header import header as build_header
 from .form1065_package import assemble
-from .form1065_schedule_b import schedule_b as build_schedule_b
+from .form1065_schedule_b import partnership_representative, schedule_b as build_schedule_b
 from .form1065_schedule_b10 import question_10
 from .form1065_schedule_k_print import CAPTIONS as K_CAPTIONS, analysis, schedule_k
 from .form1065_schedule_print import schedule_l_print, schedule_m1_print, schedule_m2_print
@@ -346,9 +346,11 @@ def build(q):
         raise WorkpaperError("Header item I partners must be the allocation's partners.")
 
     b = _need(q, "schedule_b", dict)
-    if set(b) != {"answers", "question_10"} or type(b["question_10"]) is not dict:
-        raise WorkpaperError("schedule_b needs answers and question_10.")
+    if not {"answers", "question_10"} <= set(b) or set(b) - {"answers", "question_10", "partnership_representative"} \
+            or type(b["question_10"]) is not dict:
+        raise WorkpaperError("schedule_b needs answers and question_10 (and may give partnership_representative).")
     sched_b = build_schedule_b(b["answers"], question_10(**b["question_10"]))
+    sched_b["partnership_representative"] = partnership_representative(b.get("partnership_representative"), sched_b)
 
     k2k3 = None
     k2k3_notes = []
@@ -390,6 +392,9 @@ def build(q):
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
 
     open_items = list(notes) + page1_open
+    if sched_b["partnership_representative_required"] and sched_b["partnership_representative"] is None:
+        open_items.append("Schedule B question 33 is No, so the Designation of Partnership Representative "
+                          "(page 4) is needed: give schedule_b.partnership_representative.")
     if "section179" in page1_support:
         if page1_support["section179"] != k_values["12"]:
             raise WorkpaperError("Schedule K line 12 does not equal the Form 4562 line 12 section 179 deduction.")

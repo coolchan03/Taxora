@@ -15,6 +15,11 @@ ZERO_PAGE1 = ("returns_allowances", "cost_of_goods_sold", "ordinary_income_other
               "energy_efficient_20")
 
 
+PR = {"entity": False, "designated_individual": None,
+      "representative": {"first_name": "Pat", "last_name": "Example", "street": "100 Sample Road",
+                         "city": "Springfield", "state": "IL", "zip": "62701", "phone": "555-555-0100"}}
+
+
 def m(n, source):
     return {"amount": str(n), "source_id": source, "reviewed": True}
 
@@ -65,7 +70,8 @@ def return_input(general=False):
         "page1": dict(dict.fromkeys(ZERO_PAGE1, "0.00"), gross_receipts="150000.00", salaries="40000.00",
                       other_deductions="30000.00"),
         "tax_payment": dict.fromkeys(("24", "25", "26", "27", "29", "30"), "0"),
-        "schedule_b": {"answers": answers, "question_10": {"section_754_election": False, "effective_date": None}},
+        "schedule_b": {"answers": answers, "question_10": {"section_754_election": False, "effective_date": None},
+                       "partnership_representative": copy.deepcopy(PR)},
         "allocation": {"workpaper": w, "digest": digest(w)},
         "schedule_k_other_lines": dict.fromkeys(OTHER_LINES, "0"),
         "net_income_analysis": analysis,
@@ -234,6 +240,7 @@ class SimplePartnershipReturn(unittest.TestCase):
     def test_schedules_b1_and_b2(self):
         q = return_input()
         q["schedule_b"]["answers"].update({"2b": True, "33": True, "33_schedule_b2_total": 2})
+        del q["schedule_b"]["partnership_representative"]
         out = build(q)
         self.assertTrue(any("B-1" in p for p in out["open_parts"]))
         self.assertTrue(any("B-2" in p for p in out["open_parts"]))
@@ -357,6 +364,45 @@ def k1_parts():
                             "irs_center": "e-file", "ptp": False},
             "partners": [partner("A", "000-00-0001"), partner("B", "000-00-0002")],
             "items_m_n": {p: {"M": False, "N": {"beginning": "0", "ending": "0"}} for p in ("A", "B")}}
+
+
+class PartnershipRepresentative(unittest.TestCase):
+    def test_missing_designation_is_open(self):
+        q = return_input()
+        del q["schedule_b"]["partnership_representative"]
+        out = build(q)
+        self.assertTrue(any("Designation of Partnership Representative" in i for i in out["open_items"]))
+        self.assertFalse(out["can_file"])
+
+    def test_designation_is_checked(self):
+        q = return_input()
+        out = build(q)
+        self.assertFalse(any("Partnership Representative" in i for i in out["open_items"]))
+        self.assertEqual(out["forms"]["schedule_b"]["partnership_representative"]["representative"]["state"], "IL")
+        for change in ({"state": "Illinois"}, {"zip": "627"}, {"phone": "5555550100"}, {"city": " "}):
+            bad = copy.deepcopy(q)
+            bad["schedule_b"]["partnership_representative"]["representative"].update(change)
+            with self.assertRaises(WorkpaperError, msg=str(change)):
+                build(bad)
+
+    def test_entity_needs_designated_individual(self):
+        q = return_input()
+        pr = q["schedule_b"]["partnership_representative"]
+        pr.update(entity=True)
+        pr["representative"].update(first_name="Example Holdings LLC", last_name=None)
+        with self.assertRaises(WorkpaperError):
+            build(q)
+        pr["designated_individual"] = dict(pr["representative"], first_name="Lee", last_name="Sample")
+        build(q)
+        pr["entity"] = False
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+    def test_no_designation_after_electing_out(self):
+        q = return_input()
+        q["schedule_b"]["answers"].update({"33": True, "33_schedule_b2_total": 2})
+        with self.assertRaises(WorkpaperError):
+            build(q)
 
 
 class Section199AInTheReturn(unittest.TestCase):

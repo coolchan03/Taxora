@@ -1214,3 +1214,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   K 20a/20b, reference paths, Form 1065/K-1 PDFs) against i1065 pp. 44-45, 50-51 and a filled
   scenario 2 PDF: no code changes needed. One open question noted (known issue 29, partnership
   partners on the self-employment worksheet).
+- 2026-12-14: Schedule B question 13b now follows the final 2025 form (reserved; the ATS draft
+  asked for Form 8964 counts). Added the Designation of Partnership Representative: when question
+  33 is No, schedule_b.partnership_representative (name, U.S. address, phone, and a designated
+  individual for an entity PR) is checked, and its absence is an open item (i1065 p. 29).
