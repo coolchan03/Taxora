@@ -559,11 +559,21 @@ class InvestmentIncome(unittest.TestCase):
         for bad in ({"entered_by": "computed", "partners": {}},
                     {"entered_by": "preparer", "partners": {"A": {"20A": "1", "20B": "0"}}},
                     {"entered_by": "preparer", "partners": {o: {"20A": "500", "20B": "40"} for o in "AB"}},
-                    {"entered_by": "preparer", "partners": {o: {"20A": "-1", "20B": "0"} for o in "AB"}}):
+                    {"entered_by": "preparer", "partners": {o: {"20A": "-1", "20B": "0"} for o in "AB"}},
+                    {"entered_by": "preparer", "partners": {o: {"20A": "501", "20B": "0"} for o in "AB"}}):
             q = return_input()
             q["investment_income"] = bad
             with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
                 build(q)
+
+
+    def test_entered_amount_can_be_less_than_the_share(self):
+        # Not every dollar of line 5 interest is investment income (i1065 p. 51, line 20a).
+        q = return_input()
+        q["investment_income"]["partners"] = {o: {"20A": "200", "20B": "0"} for o in "AB"}
+        r = build(q)
+        self.assertRegex(r["text"], r"20a  Investment income\s+400\.00")
+        self.assertRegex(r["text"], r"20A  Box 20, code A: Investment income\s+200\.00")
 
 
 class AmtDepreciation(unittest.TestCase):

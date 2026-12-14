@@ -1,7 +1,8 @@
-"""IRS 2025 Form 1065 MeF assurance testing (ATS) scenario 2, Jennings Boats LLC.
+"""IRS 2025 Form 1065 MeF assurance testing (ATS) scenarios 2 and 3.
 
-Figures come from the IRS test return TY25-F1065-ats-scenario02.pdf (irs.gov/pub/irs-wi). It is IRS
-test data, not a real taxpayer. The scenario's own Schedule M-2 does not agree with its Schedule L
+Figures come from the IRS test returns TY25-F1065-ats-scenario02.pdf (Jennings Boats LLC) and
+TY25-F1065-ats-scenario03.pdf (Eastland Quarries), irs.gov/pub/irs-wi. They are IRS test data, not
+real taxpayers. The scenario's own Schedule M-2 does not agree with its Schedule L
 and K-1 item L (see KNOWN_ISSUES.md), so this test uses the item L amounts, which do tie to
 Schedule L line 21 at year end, and checks that the gates flag the scenario's other mismatches.
 """
@@ -125,6 +126,102 @@ class AtsScenario2(unittest.TestCase):
         self.assertIn("Schedule M-2 line 1 does not equal Schedule L line 21, column (b).", items)
         self.assertIn("Schedule M-2 line 3 does not equal Schedule M-1 line 9.", items)
         self.assertFalse(self.out["can_file"])
+
+
+# Scenario 3: a mid-year sale of a 45% interest from partner 2 to partner 3 leaves each with half
+# of that 45% for the year, so whole-year units of 110/45/45 give the same shares.
+UNITS3 = {"P1": 110, "P2": 45, "P3": 45}
+PAGE1_3 = dict(gross_receipts="15200800", returns_allowances="115470", cost_of_goods_sold="7000032",
+               net_gain_4797="37400", other_income="36522", salaries="550000", repairs="3120512",
+               bad_debts="11411", rent="386634", taxes_licenses="262140", interest="38106",
+               depreciation_16a="1552633", depreciation_1125a_16b="1552633", depletion="653121",
+               retirement="53721", employee_benefits="287416", other_deductions="1459679")
+OTHER3 = [("Amortization", "441634"), ("Insurance", "75606"), ("Professional Fees", "583204"),
+          ("Miscellaneous", "359235")]
+K3 = {"1": 1336480, "5": 14225, "8": 2300, "9a": -2500, "10": -56500, "13A": 3000, "18C": 12000,
+      "19A": 1900000}
+# K-1 amounts as printed on the scenario.
+K1_3 = {"P1": {"1": 735064, "5": 7824, "8": 1265, "9a": -1375, "10": -31075, "13A": 1650, "18C": 6600,
+               "14A": 739523, "14C": 739523, "20A": 3521},
+        "P2": {"1": 300708, "5": 3201, "10": -12713, "18C": 2700, "20A": 1440},
+        "P3": {"1": 300708, "5": 3200, "10": -12712, "18C": 2700, "20A": 1440}}
+
+
+def scenario3():
+    q = return_input(general=True)
+    w = q["allocation"]["workpaper"]
+    for name in w["ordinary"]:
+        w["ordinary"][name] = m(0, "ats3-" + name)
+    w["ordinary"].update(gross_receipts=m(15200800, "ats3-1a"), returns_allowances=m(115470, "ats3-1b"),
+                         cogs=m(7000032, "ats3-2"), other_ordinary_income=m(73922, "ats3-6-7"),
+                         wages=m(550000, "ats3-9"), other_deductible_expenses=m(6272740, "ats3-11-21"))
+    w["page1_line23"] = m(1336480, "ats3-23")
+    for line in w["schedule_k"]:
+        w["schedule_k"][line] = m(K3.get(line, 0), "ats3-k" + line)
+    template = w["owners"][0]
+    w["owners"] = []
+    for owner, units in UNITS3.items():
+        o = copy.deepcopy(template)
+        o.update(owner_id=owner, allocation_units=units, agreement_source_id="ats3-agreement-" + owner)
+        w["owners"].append(o)
+    w["payments"] = []
+    q["allocation"]["digest"] = digest(w)
+    q["header"].update(A="QUARRY", B="STONE", C="212310", D="00-2000003", F="0", H="2", J=True,
+                       partners_during_year=list(UNITS3))
+    q["page1"].update({k: v + ".00" for k, v in PAGE1_3.items()})
+    q["page1"]["form1125a_inputs"] = dict(line1="1372320", line2="1512263", line3="2130412", line4="74212",
+                                          line5="3118745", line7="1207920")
+    q["page1"]["form4797_inputs"] = dict(part1=[dict(proceeds="162372", cost="260000", depreciation="37128")],
+                                         line6="4000", line13="37400")
+    q["page1"]["other_income_inputs"] = dict(items=[dict(
+        description="Miscellaneous", income_type="Miscellaneous", source_reference="ats3-7", amount="36522",
+        trade_or_business=True, included_lines_1_to_6=False)])
+    q["other_deductions"] = [{"description": d, "source_reference": f"ats3-21-{i}", "amount": a,
+                              "allowable_trade_or_business": True, "reported_elsewhere": False}
+                             for i, (d, a) in enumerate(OTHER3)]
+    for group in q["net_income_analysis"].values():
+        for col in group:
+            group[col] = "0"
+    q["net_income_analysis"]["general"]["individual_active"] = "710053"
+    q["net_income_analysis"]["limited"]["individual_active"] = "580952"
+    zero = {"A": "0", "B": "0", "C": "0"}
+    q["self_employment"] = {"entered_by": "preparer", "partners": {
+        "P1": {"A": "739523", "B": "0", "C": "739523"}, "P2": dict(zero), "P3": dict(zero)}}
+    q["investment_income"] = {"entered_by": "preparer", "partners": {
+        o: {"20A": str(K1_3[o]["20A"]), "20B": "0"} for o in UNITS3}}
+    for key in ("schedule_l", "schedule_m1", "schedule_m2", "item_l"):
+        q.pop(key)  # the scenario files Schedule M-3, which this path does not cover
+    return q
+
+
+class AtsScenario3(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.out = build(scenario3())
+        cls.forms = cls.out["forms"]
+
+    def test_page1(self):
+        rows = _rows(self.forms["page1"])
+        for line, value in {"1c": 15085330, "2": 7000032, "3": 8085298, "6": 37400, "7": 36522,
+                            "8": 8159220, "16c": 0, "21": 1459679, "22": 6822740, "23": 1336480}.items():
+            self.assertEqual(rows[line], value, line)
+
+    def test_schedule_k_and_analysis(self):
+        values = self.forms["schedule_k"]["values"]
+        for line, value in {"1": 1336480, "5": 14225, "8": 2300, "9a": -2500, "10": -56500, "13a": 3000,
+                            "14a": 739523, "14c": 739523, "18c": 12000, "19a": 1900000, "20a": 6401}.items():
+            self.assertEqual(Decimal(values[line]), value, line)
+        self.assertEqual(Decimal(self.forms["analysis"]["line1"]), 1291005)
+
+    def test_whole_dollar_k1s(self):
+        rounded = {o: _rows(k1) for o, k1 in whole_dollar_k1s(self.forms["k1s"]).items()}
+        for owner, boxes in K1_3.items():
+            for box, value in boxes.items():
+                # Partners 2 and 3 tie on box 10 (-12,712.50 each); the scenario gives partner 3
+                # the extra dollar, this path gives it to partner 2. Each is within a dollar.
+                self.assertLessEqual(abs(rounded[owner][box] - value), 1 if box == "10" else 0, (owner, box))
+        for box in ("1", "5", "10"):
+            self.assertEqual(sum(rounded[o][box] for o in UNITS3), K3[box], box)
 
 
 if __name__ == "__main__":

@@ -157,18 +157,27 @@ from that text with tests.
     and `tests/test_form3800_part3_carryforward.py`). *Why open:* Alex has not reviewed which
     version of those functions should stand. *Closes when:* Alex confirms, or the old cases are
     restored as extra tests against the kept code.
-27. **IRS test returns: scenario 2 checked, the others not yet.** IRS publishes 2025 Form 1065
-    e-file test scenarios (ATS scenarios 1-4, A and B, irs.gov/pub/irs-wi). Scenario 2 (Jennings
-    Boats LLC, three individual general partners, ordinary income and distributions only) now runs
-    through the core path in `tests/test_form1065_ats.py`: page 1 lines 1c, 21, 22, 23, Schedule K
-    lines 1 and 19a, the Analysis line 1, Schedule M-1 lines 1, 5, 9, each K-1's box 1, box 19A and
-    item L ending all match the IRS copy. The scenario is not internally consistent: its Schedule
-    M-2 (line 1 2,673,193, line 3 123,603, line 9 2,710,546) does not tie to Schedule L line 21
-    (473,192 beginning, 2,749,483 end), to the K-1 item L totals (current-year income 162,540) or
-    to Schedule M-1 line 9 (383,177,836). The test uses the item L totals for M-2 and checks that
-    the gates flag the remaining mismatches. *Still open:* scenarios 1, 3, 4, A and B use Schedule
-    M-3, Forms 4797, 8825, 4562 and many K-1s, which the core path doesn't cover yet. *Closes
-    when:* each scenario has a test like scenario 2's.
+27. **IRS test returns: scenarios 2 and 3 checked, the others not yet.** IRS publishes 2025 Form
+    1065 e-file test scenarios (ATS 1-4, A and B, irs.gov/pub/irs-wi); `tests/test_form1065_ats.py`
+    runs scenarios 2 and 3 through the core path.
+    - Scenario 2 (Jennings Boats LLC, three general partners, ordinary income and distributions):
+      page 1, Schedule K lines 1 and 19a, the Analysis, Schedule M-1 and each K-1's box 1, 19A and
+      item L ending match. Its own Schedule M-2 does not tie to Schedule L, item L or M-1; the test
+      uses the item L totals and checks that the gates flag the rest.
+    - Scenario 3 (Eastland Quarries): page 1 with Form 1125-A, Form 4797 and the line 7 and line
+      21 statements, Schedule K lines 1, 5, 8, 9a, 10, 13a, 14a, 14c, 18c, 19a, 20a, the Analysis,
+      and the K-1 amounts match (whole dollars; on box 10 partners 2 and 3 tie at -12,712.50 and
+      the scenario gives the extra dollar to the other partner). It found a bug, now fixed: line
+      20a was forced to equal the partners' whole share of lines 5, 6a and 7, but the instructions
+      allow less (6,401 of 14,225 here). Not covered: the mid-year sale of partner 2's interest to
+      partner 3 is modeled as whole-year units 110/45/45, which gives the same shares here but not
+      in general; Schedule K lines 17b, 17c and 17f (AMT adjusted gain, depletion, other AMT items)
+      cannot be entered in this path (open as a core gap); partner 1's box 14A (739,523) is entered
+      as given because the scenario doesn't show how it differs from box 1 (735,064); the K-1 box
+      19A amounts in the scenario do not add up to Schedule K line 19a, so box 19A isn't checked;
+      Schedules L and M-3 are not checked.
+    *Still open:* scenarios 1, 4, A and B (Schedule M-3, Forms 8825, 4562, 8882, K-2/K-3, 5471,
+    8865 and many K-1s). *Closes when:* each scenario has a test like scenario 2's.
 28. **Whole dollars: printed return done, e-file and one statement open.** Setting
     `"whole_dollars": true` on the return input prints every amount on the Form 1065 PDF and K-1s
     in whole dollars, rounded half up from the cents total as i1065 "Rounding Off to Whole

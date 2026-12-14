@@ -1244,3 +1244,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   form's own captions for lines 23a-23f (KNOWN_ISSUES 13 closed). Rates (30%, 32% timeshare),
   the $100 specific deduction, the line 20 floor at zero and the 60%/90% tests were re-read in
   i1120h--2025 and agree with the code.
+
+- 2026-12-14: IRS ATS scenario 3 (Eastland Quarries) runs through the core Form 1065 path:
+  page 1 with Form 1125-A, Form 4797 and the line 7 and 21 statements, Schedule K, the Analysis
+  and the whole-dollar K-1s match. Fixed a bug it found: K line 20a / box 20 code A was forced to
+  equal the partners' share of lines 5, 6a and 7; the instructions allow less, so an entered
+  amount from zero up to that share is now accepted. Gaps it shows are in KNOWN_ISSUES 27.

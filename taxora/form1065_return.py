@@ -278,8 +278,11 @@ def _investment_income(q, result, partners):
 
     Line 20a is "the investment income included on Schedule K, lines 5, 6a, 7, and 11"; line 20b
     is investment expenses other than interest. In this path line 11 and line 13e (portfolio
-    deductions) must be zero, so code A is each partner's share of lines 5, 6a and 7 and code B
-    is zero. An entered investment_income must agree.
+    deductions) must be zero, so code B is zero. Code A defaults to each partner's share of lines
+    5, 6a and 7. Not all of that need be investment income ("Generally, investment income and
+    investment expenses don't include any income or expenses from a passive activity"), so an
+    entered investment_income may give less, from zero up to that share (IRS ATS scenario 3 reports
+    6,401 of 14,225 interest).
     """
     out = {}
     for pid in partners:
@@ -289,9 +292,12 @@ def _investment_income(q, result, partners):
             raise WorkpaperError(f"Partner {pid}'s share of Schedule K lines 5, 6a and 7 is negative.")
         out[pid] = {"20A": share, "20B": ZERO}
     given = _entered(q, "investment_income", partners, tuple(INVESTMENT))
-    if given is not None and given != out:
-        raise WorkpaperError("investment_income does not equal each partner's share of Schedule K lines 5, 6a "
-                             "and 7 (code A) and zero (code B).")
+    if given is not None:
+        for pid, row in given.items():
+            if row["20B"] != ZERO or not ZERO <= row["20A"] <= out[pid]["20A"]:
+                raise WorkpaperError("investment_income code A must be from zero up to each partner's share of "
+                                     "Schedule K lines 5, 6a and 7, and code B must be zero.")
+        out = given
     return out
 
 
