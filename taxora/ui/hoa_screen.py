@@ -138,7 +138,7 @@ class HoaReviewEditor(ttk.Notebook):
         self.inventory_reviewed = tk.BooleanVar(tab, value=inventory.get("reviewed") is True)
         ttk.Checkbutton(tab, variable=self.inventory_reviewed,
                         text="Complete inventory for one nonexempt activity, full calendar years, standard GDS equipment only.\n"
-                             "Only directly connected basis. No dispositions, listed assets, section 179, special elections,\n"
+                             "Only directly connected basis. No dispositions, listed assets, elections other than section 179,\n"
                              "section 263A costs, aircraft or long-production property.").pack(anchor="w")
         ttk.Label(tab, text="One row per asset. Separate fields with spaces. Dates use YYYY-MM-DD.\n"
                   "ID   Service date   Recovery years   Basis   Treatment\n"
@@ -149,6 +149,25 @@ class HoaReviewEditor(ttk.Notebook):
         self.assets.pack(fill="both", expand=True)
         for asset in inventory.get("assets", []):
             self.assets.insert("end", " ".join(str(asset[k]) for k in KEYS) + "\n")
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="§179")
+        election = inventory.get("section179", {})
+        self.confirm_179 = tk.BooleanVar(tab, value=election.get("confirmed") is True)
+        ttk.Checkbutton(tab, variable=self.confirm_179,
+                        text="All eligible 2025 equipment costs included. One active business, no controlled group,\n"
+                             "no real property or other special limits. Income and carryover reviewed.").pack(anchor="w")
+        self.section_values = {}
+        for key, caption in (("active_income", "Active taxable income before §179, NOL and special deductions, after other depreciation"),
+                             ("carryover", "2024 Form 4562 line 13 carryover")):
+            ttk.Label(tab, text=caption).pack(anchor="w")
+            self.section_values[key] = tk.StringVar(tab, value=election.get(key, ""))
+            ttk.Entry(tab, textvariable=self.section_values[key]).pack(anchor="w")
+        ttk.Label(tab, text="One eligible asset per row. Enter its descriptive Form 4562 ID and elected amount.\n"
+                  "Include eligible equipment with zero elected. Example   Pump 200").pack(anchor="w")
+        self.elections = tk.Text(tab, height=7, width=55)
+        self.elections.pack(fill="both", expand=True)
+        for key, value in election.get("eligible", {}).items():
+            self.elections.insert("end", f"{key} {value}\n")
         self.statements = {}
         for line, title in (("7", "Other income"), ("15", "Other deductions")):
             tab = ttk.Frame(self, padding=12)
@@ -187,6 +206,19 @@ class HoaReviewEditor(ttk.Notebook):
             assets.append(dict(zip(KEYS, parts)))
         if assets or self.inventory_reviewed.get():
             data["form_4562"] = dict(assets=assets, reviewed=self.inventory_reviewed.get())
+        values = {key: v.get().strip() for key, v in self.section_values.items()}
+        eligible = {}
+        for line in self.elections.get("1.0", "end").splitlines():
+            if not line.strip():
+                continue
+            parts = line.split()
+            if len(parts) != 2 or parts[0] in eligible:
+                raise ValueError("Enter each eligible asset ID once with its elected amount.")
+            eligible[parts[0]] = parts[1]
+        if eligible or self.confirm_179.get() or any(values.values()):
+            if "form_4562" not in data:
+                raise ValueError("Complete Form 4562 before claiming section 179.")
+            data["form_4562"]["section179"] = dict(values, eligible=eligible, confirmed=self.confirm_179.get())
         sales = []
         for values, reported in self.sales:
             row = {key: var.get().strip() for key, var in values.items()}

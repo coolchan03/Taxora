@@ -1,11 +1,11 @@
-"""2025 Form 4562 lines 14, 17, 19a-f and 22 for reviewed GDS equipment."""
+"""2025 Form 4562 Parts I–IV for reviewed GDS equipment."""
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
 
-from . import bonus_depreciation, macrs
+from . import bonus_depreciation, macrs, section179
 from .money import money
 
 
@@ -14,9 +14,51 @@ PERIODS = (3, 5, 7, 10, 15, 20)
 KEYS = ("id", "placed", "years", "basis", "treatment")
 
 
+def _part_one(review, costs):
+    """i4562--2025.pdf pp. 4–5. Include eligible costs even when not elected."""
+    if (not isinstance(review, dict) or set(review) != {"eligible", "active_income", "carryover", "confirmed"}
+            or review["confirmed"] is not True or not isinstance(review["eligible"], dict)):
+        raise ValueError("Confirm the complete section 179 inventory and business income.")
+    zero = money(0)
+    cost = elected = zero
+    fields = {}
+    reductions = {}
+    for key, raw in review["eligible"].items():
+        if key not in costs:
+            raise ValueError("Section 179 requires a matching 2025 asset ID.")
+        value = money(raw)
+        if not zero <= value <= costs[key]:
+            raise ValueError("Section 179 election must be between zero and eligible equipment cost.")
+        cost += costs[key]
+        if value:
+            if len(reductions) >= 2:
+                raise ValueError("More than two section 179 elections require a line 6 continuation statement.")
+            if not key.isascii() or len(key) > 36:
+                raise ValueError("Use an equipment description of up to 36 ASCII characters for line 6.")
+            start = 9 + 3 * len(reductions)
+            fields.update({start: key, start + 1: costs[key], start + 2: value})
+            reductions[key] = value
+            elected += value
+    carry = money(review["carryover"])
+    if carry < zero or not (carry or elected):
+        raise ValueError("Enter a nonnegative carryover and either an election or a prior carryover.")
+    limit = section179.limit(2025, str(cost))
+    if elected > limit:
+        raise ValueError(f"Section 179 elections exceed the line 5 limit of {limit}.")
+    income = min(limit, max(zero, money(review["active_income"])))
+    allowed = min(income, elected + carry)
+    fields.update({4: section179.MAXIMUM, 5: cost, 6: section179.PHASE_OUT_THRESHOLD,
+                   7: max(zero, cost - section179.PHASE_OUT_THRESHOLD), 8: limit,
+                   20: allowed, 21: elected + carry - allowed})
+    if limit:
+        fields.update({16: elected, 17: elected, 18: carry, 19: income})
+    return fields, reductions
+
+
 def compute(data):
     """Prior basis is original MACRS basis after prior bonus and expensing."""
-    if (not isinstance(data, dict) or set(data) != {"reviewed", "assets"}
+    if (not isinstance(data, dict) or set(data) - {"reviewed", "assets"} not in (set(), {"section179"})
+            or not {"reviewed", "assets"} <= set(data)
             or data["reviewed"] is not True or not isinstance(data["assets"], list)
             or not data["assets"]):
         raise ValueError("Form 4562 needs a complete reviewed equipment inventory.")
@@ -53,6 +95,15 @@ def compute(data):
                     raise ValueError("Review prior depreciation rounding against the asset's remaining basis.")
                 prior += amount
             continue
+        current.append((key, placed, years, basis, treatment, quarter, mq))
+
+    fields, reductions = {}, {}
+    if "section179" in data:
+        fields, reductions = _part_one(data["section179"], {row[0]: row[3] for row in current})
+    regular = []
+    for key, placed, years, basis, treatment, quarter, mq in current:
+        # Reduce by the full election, including any income-limited carryforward.
+        basis -= reductions.get(key, zero)
         total += basis
         if quarter == 4:
             fourth += basis
@@ -69,17 +120,17 @@ def compute(data):
             bonus += allowance
             basis -= allowance
         if basis:
-            current.append((years, basis, mq))
+            regular.append((years, basis, mq))
 
     # i4562--2025.pdf p. 11. Apply the strict test before special allowances.
     mid_quarter = fourth * 100 > total * 40
     groups = {}
-    for years, basis, mq in current:
+    for years, basis, mq in regular:
         amount = macrs.schedule(basis, years, mq if mid_quarter else "half_year")[0]["amount"]
         base, deduction = groups.get(years, (zero, zero))
         groups[years] = base + basis, deduction + amount
-    fields = {22: bonus, 25: prior}
-    line22 = bonus + prior
+    fields.update({22: bonus, 25: prior})
+    line22 = fields.get(20, zero) + bonus + prior
     for years, (basis, deduction) in groups.items():
         start = 27 + 6 * PERIODS.index(years)
         row = (basis, years, "MQ" if mid_quarter else "HY",
