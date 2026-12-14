@@ -1086,3 +1086,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Added `taxora/form8804c.py` with 5 tests from 26 CFR 1.1446-6: the 90% state and local reduction, certified deductions and losses with the net operating loss limit, the received-date rule, partial consideration, the $1,000 rule, reviewed splits by rate category, and output used directly by `form8804`.
 - Verified: `python3 -m pytest -q tests/test_form8804c.py` (5 passed).
 - Section 1446 installments now take the `form8804c` reductions per installment, subtracted at their full amount from annualized ECTI (1.1446-6(e) Example 4), and the $1,000 rule; `tests/test_form1446_installments.py` 4 passed.
+
+## 2026-12-14 - Special allocations under interim closing
+
+- `taxora/partnership_workpapers.py`: optional `special_allocations` on the interim closing schema with `INTERIM_SPECIAL_SCOPE`; each segment's closed-books items in a named box follow that segment's agreed units, only among partners holding an interest then (section 706(d)); combined with extraordinary items it is refused.
+- Verified: `tests/test_partnership_interim_special.py` (2 passed); partnership, 704(c) and K-1 tests 311 passed, 1 failing only for the D: drive instructions PDF.

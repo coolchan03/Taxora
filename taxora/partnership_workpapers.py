@@ -37,7 +37,9 @@ independently reviewed section 752 shares. The allocation schemas are:
   ends must fall where the convention puts them (1.706-4(c)(1)). An optional
   ``extraordinary_items`` list (with INTERIM_EI_SCOPE) takes each listed item out of
   its segment's pool and shares it by the reviewed holdings at the time of day it
-  occurred (1.706-4(e)(1)), whatever the convention. The schedule_k
+  occurred (1.706-4(e)(1)), whatever the convention. An optional ``special_allocations``
+  list (with INTERIM_SPECIAL_SCOPE) gives named boxes each segment's own agreed ratio,
+  only among partners holding an interest in that segment (section 706(d)). The schedule_k
 record contains normalized K-1 box totals (not literal Schedule K line names). No inference of
 special allocations, liability allocation rules, ownership, or tax capital.
 """
@@ -98,6 +100,10 @@ VARYING_SPECIAL_SCOPE=tuple(x for x in VARYING_SCOPE if x!="no_special_allocatio
        "special_allocations_per_partnership_agreement_704b_reviewed","no_704c_743b_or_ptp_items",
        "special_allocation_units_only_for_partners_holding_an_interest_706d")
 VARYING_SPECIAL_ALLOCATION=("allocation_id","boxes","period_units","agreement_source_id","reviewed")
+INTERIM_SPECIAL_SCOPE=tuple(x for x in INTERIM_SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
+       "special_allocations_per_partnership_agreement_704b_reviewed","no_704c_743b_or_ptp_items",
+       "special_allocation_units_only_for_partners_holding_an_interest_706d")
+INTERIM_SPECIAL_ALLOCATION=("allocation_id","boxes","segment_units","agreement_source_id","reviewed")
 SECTION_704C_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
        "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
        "no_special_allocations_743b_or_ptp_items")
@@ -266,17 +272,55 @@ def _interim_segments(q,roster,k):
     ei_evidence=[]
     if "extraordinary_items" in q:
         per_segment,ei_evidence=_interim_extraordinary(q,owners,segs,per_segment,allocations)
-    for weights,items in per_segment:
+    box_weights,special_evidence=_special_interim(q,segs) if "special_allocations" in q else ([{}]*len(segs),[])
+    for (weights,items),bw in zip(per_segment,box_weights):
         for n in PRO_RATA:
             if n in ("6a","6b"):continue
-            for o,v in _allocate(items[n],weights).items():allocations[n][o]+=v
-        div_o,div_q=_allocate_dividends(items["6a"],items["6b"],weights)
+            for o,v in _allocate(items[n],bw.get(n,weights)).items():allocations[n][o]=allocations[n].get(o,0)+v
+        div_o,div_q=_allocate_dividends(items["6a"],items["6b"],bw.get("6a",weights))
         for o in weights:
             allocations["6a"][o]+=div_o[o];allocations["6b"][o]+=div_q[o]
     for e,(_,items),p in zip(evidence,per_segment,segs):
         e["total_units"]=e.pop("outstanding_shares")
         e["items"]={n:usd(cents(p["items"][n]["amount"],signed=n in SIGNED)) for n in PRO_RATA}
-    return allocations,day_weights,evidence,convention,agreement,ei_evidence
+    return allocations,day_weights,evidence,convention,agreement,ei_evidence,special_evidence
+
+def _special_interim(q,segs):
+    """Special allocations under interim closing: each segment's closed-books items in a named
+    box follow that segment's own agreed ratio, only among partners holding an interest in the
+    segment (section 706(d)); other boxes follow the segment's units."""
+    out=[{} for _ in segs];evidence=[];seen=set();taken=set()
+    for a in rows(q["special_allocations"],100):
+        shape(a,INTERIM_SPECIAL_ALLOCATION);reviewed(a["reviewed"]);aid=ident(a["allocation_id"]);ident(a["agreement_source_id"])
+        if aid in seen:raise WorkpaperError("Duplicate special allocation.")
+        seen.add(aid)
+        boxes=a["boxes"]
+        if type(boxes) is not list or not boxes or any(type(b) is not str or b not in PRO_RATA for b in boxes):
+            raise WorkpaperError("Special allocation boxes must be supported pro-rata K-1 boxes.")
+        if ("6a" in boxes)!=("6b" in boxes):
+            raise WorkpaperError("Ordinary and qualified dividends (6a and 6b) must share one special allocation.")
+        su=a["segment_units"]
+        if type(su) is not list or len(su)!=len(segs):
+            raise WorkpaperError("Give special allocation units for each segment, in order.")
+        shown=[]
+        for i,(row,seg) in enumerate(zip(su,segs)):
+            shape(row,("start","units"))
+            if row["start"]!=seg["start"]:raise WorkpaperError("Give special allocation units for each segment, in order.")
+            u=row["units"]
+            if type(u) is not dict or not u or not all(type(v) is int and v>=0 for v in u.values()) or not sum(u.values()):
+                raise WorkpaperError("Special allocation units must be whole nonnegative numbers.")
+            if set(u)-set(seg["holdings"]):
+                raise WorkpaperError("A special allocation can't give a segment's items to a partner holding no interest in that segment.")
+            total=sum(u.values());w={o:Fraction(n,total) for o,n in u.items()}
+            for b in boxes:out[i][b]=w
+            shown.append({"start":seg["start"],"end":seg["end"],"units":dict(u)})
+        for b in boxes:
+            if b in taken:raise WorkpaperError("A K-1 box can have only one special allocation.")
+            taken.add(b)
+        evidence.append({"allocation_id":aid,"boxes":list(boxes),"segment_units":shown,
+                         "agreement_source_id":a["agreement_source_id"]})
+    if not evidence:raise WorkpaperError("List at least one special allocation or use the standard schema.")
+    return out,evidence
 
 def _interim_extraordinary(q,owners,segs,per_segment,allocations):
     """1.706-4(e)(1) under interim closing: an extraordinary item is allocated by the
@@ -497,8 +541,12 @@ def allocate(q,h):
         _scope(q["scope"],VARYING_EI_SCOPE if extraordinary else VARYING_SPECIAL_SCOPE if special else VARYING_SCOPE)
     elif interim:
         extraordinary="extraordinary_items" in q
-        _validate(q,INTERIM_SCHEMA,INTERIM_ROOT+(("extraordinary_items",) if extraordinary else ()),h)
-        _scope(q["scope"],INTERIM_EI_SCOPE if extraordinary else INTERIM_SCOPE)
+        special="special_allocations" in q
+        if special and extraordinary:
+            raise WorkpaperError("Special allocations together with extraordinary items are not built.")
+        _validate(q,INTERIM_SCHEMA,INTERIM_ROOT+(("extraordinary_items",) if extraordinary else ())
+                  +(("special_allocations",) if special else ()),h)
+        _scope(q["scope"],INTERIM_EI_SCOPE if extraordinary else INTERIM_SPECIAL_SCOPE if special else INTERIM_SCOPE)
     else:
         special="special_allocations" in q if type(q) is dict else False
         sec704c="section_704c_properties" in q if type(q) is dict else False
@@ -527,7 +575,7 @@ def allocate(q,h):
         debts[key]={p:_money_map(o["liabilities"][p],DEBT) for p in PERIODS}
     if len(owners)<2:raise WorkpaperError("At least two reviewed partners required.")
     if interim:
-        allocations,weights,period_evidence,convention,agreement,ei_evidence=_interim_segments(q,owners,k)
+        allocations,weights,period_evidence,convention,agreement,ei_evidence,special_evidence=_interim_segments(q,owners,k)
     else:
         if varying:
             weights,period_evidence,agreement=_varying_weights(q,owners)
