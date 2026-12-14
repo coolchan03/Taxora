@@ -1038,3 +1038,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Added `taxora/section736.py` (digest-bound): yearly 736(a)/736(b) split for fixed, non-fixed and agreed payments, with section 731 gain or loss or the 1.736-1(b)(6) election. Source: 26 CFR 1.736-1 (law.cornell.edu, read 2026-12-14); reproduces Examples 1-3.
 - Verification: `python3 -m pytest -q tests/test_section736.py` (3 passed). Not covered: a fixed-payment shortfall carried forward, section 751(b), and property distributions.
+
+## 2026-12-14 - Section 754 election statement
+
+- Added `taxora/section754_statement.py`: the 1.754-1(b)(1) statement and its timing check. Source: 26 CFR 1.754-1 (law.cornell.edu, read 2026-12-14). Verification: `python3 -m pytest -q tests/test_section754_statement.py` (2 passed).
