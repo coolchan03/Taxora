@@ -931,3 +931,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - New `taxora/section737.py`: for one contributing partner and a 2025 distribution, the 704(c)(1)(B) gain or loss on its contributed property going to another partner (reviewed 704(c) amount on a sale at FMV) and the basis increase applied first (1.704-4(e)(1)), then section 737: the excess distribution (FMV of property received, other than its own contributed property, over basis less money, not below zero), net precontribution gain from its property contributed within 7 years (5 years if contributed on or before June 8, 1997; property contributed on or before October 3, 1989 left out), the lesser of the two, character in proportion to the positive net categories, and the basis for section 732.
 - Sources: 26 U.S.C. 737 and its 1997 amendment note; 26 CFR 1.737-1 and 1.704-4 (law.cornell.edu, read 2026-12-14). The regulation text still says five years; the statute governs. Tests: 5 in `tests/test_section737.py` (1.737-1(e) Examples 1, 3, 4 reproduced).
+
+## 2026-12-14 - Form 1065 Schedule B question 10
+
+- New `taxora/form1065_schedule_b10.py`: question 10a (section 754 election and its effective date), 10b and 10c (optional 743(b) and 734(b) adjustments: net positive and net negative totals, netted per partner and per property following the printed words), 10d (mandatory adjustments for a substantial built-in loss or substantial basis reduction, total), 10e reserved. Takes the results of `section743b` and `section734b`.
+- Printed wording read 2026-12-14 from the IRS ATS copy of Form 1065 (2025). The instructions' netting text was not readable here, so netting is flagged for review. Tests: 3 in `tests/test_form1065_schedule_b10.py`.
