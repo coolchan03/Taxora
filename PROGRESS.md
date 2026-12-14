@@ -981,3 +981,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-14 - Section 752 liability shares
 
 - New `taxora/section752.py` (digest-bound): each partner's share of recourse liabilities by reviewed economic risk of loss, and of nonrecourse liabilities and qualified nonrecourse financing by the three tiers of Treas. Reg. 1.752-3(a) (reviewed minimum gain and section 704(c) gain, then the excess by profits, a significant item or expected deductions, optionally first up to remaining built-in gain). Reproduces 1.752-3(c) Example 1. `k1_liabilities` builds K-1 item K1 rows from the beginning and ending results. Tests: 4 in `tests/test_section752.py`.
+
+## 2026-12-14 - Form 8804 and 8805 section 1446 tax
+
+- New `taxora/form8804.py` (digest-bound): Form 8804 Part III lines 4a-13 and each foreign partner's Form 8805 line 10. Corporate partners at 21%; non-corporate ECTI at 37%, 28%, 25% or 20% by type, with no preferential rates for a publicly traded partnership; reviewed state and local and Form 8804-C reductions that cannot exceed the ECTI; payments, the Schedule A penalty, balance due, overpayment and the amount allocated to partners. Reports any rounding difference between the Forms 8805 and line 5f. Captions come from the IRS Rev. 12-2026 draft and instructions; checked for 2025 use. Tests: 3 in `tests/test_form8804.py`.
