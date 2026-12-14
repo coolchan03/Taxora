@@ -41,3 +41,28 @@ class Box13RowsTests(unittest.TestCase):
     def test_blank_amount_refused_not_zeroed(self):
         with self.assertRaises(ValueError):
             box13_rows({"C": None})
+
+    def test_rows_attach_to_printable_k1_in_printed_order(self):
+        from taxora.form1120s_print import render_k1
+        text = render_k1({"13": "0.00"}, shareholder="Synthetic Holder", tax_year=2025,
+                         entity_name="Synthetic S Corp", ein="00-0000000",
+                         box13_credits={"ZZ": "5.00", "C": "100.00", "H": "20.00"})
+        self.assertIn("13  Credits", text)
+        self.assertIn("13 C  Low-income housing credit (section 42(j)(5))", text)
+        self.assertIn("13 H  Undistributed capital gains credit", text)
+        self.assertIn("13ZZ  Other credits", text)
+        self.assertLess(text.index("13 C  "), text.index("13 H  "))
+        self.assertLess(text.index("13 H  "), text.index("13ZZ  "))
+
+    def test_rendered_box13_rejects_reserved_unknown_and_missing_values(self):
+        from taxora.form1120s_print import render_k1
+        for values in ({"AN": "1.00"}, {"QQ": "1.00"}, {"C": None}):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                render_k1({}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000",
+                          box13_credits=values)
+
+    def test_box13_credit_rows_do_not_duplicate_box_amount(self):
+        from taxora.form1120s_print import render_k1
+        text = render_k1({"13": "100.00"}, shareholder="S", tax_year=2025, entity_name="X", ein="00-0000000",
+                         box13_credits={"C": "100.00"})
+        self.assertEqual(text.count("13 C  Low-income housing credit"), 1)

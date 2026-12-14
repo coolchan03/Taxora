@@ -236,6 +236,28 @@ def build_page1(values):
     return build_section("Page 1", PAGE1_LINES, values)
 
 
+def build_calculated_form1120(result, *, schedule_l, m1, m2, attachments,
+                              tax_year=2025, entity_name="", ein=""):
+    """Build the existing draft print set from a computed Form 1120/Schedule J result.
+
+    The printed form's line 31 must agree with Schedule J line 12. Unsupported or
+    incomplete corporate schedules continue to print as MISSING in the normal model.
+    """
+    if type(result) is not dict or type(result.get("schedule_j")) is not dict:
+        raise ValueError("A calculated Form 1120 result with Schedule J is required.")
+    schedule_j = result["schedule_j"]
+    if result.get("31") != schedule_j.get("12"):
+        raise ValueError("Form 1120 line 31 does not reconcile to Schedule J line 12.")
+    page1 = {key: result.get(key) for key in
+             ("1c", "3", "11", "27", "28", "29c", "30", "31", "35", "36")}
+    page1["33"] = result.get("payments")
+    page1 = {key: None if value is None else f"{value:.2f}" for key, value in page1.items()}
+    schedule_j = {key: f"{value:.2f}" for key, value in schedule_j.items()}
+    return build_form1120(page1=page1, schedule_j=schedule_j, schedule_l=schedule_l,
+                          m1=m1, m2=m2, attachments=attachments, tax_year=tax_year,
+                          entity_name=entity_name, ein=ein, fileable=False)
+
+
 def build_schedule_j(values):
     return build_section("Schedule J", SCHEDULE_J_LINES, values)
 

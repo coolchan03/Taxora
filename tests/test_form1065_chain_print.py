@@ -24,12 +24,25 @@ class Form1065ChainPrintTests(unittest.TestCase):
         self.assertIn("32a  Overpayment",text)
         self.assertIn("One or more lines are MISSING",text)
 
+    def test_printed_calculated_totals_reconcile_to_page_one_components(self):
+        from decimal import Decimal
+        model = build_page1_print(BASE)
+        lines = {row.line: row.amount for row in model.rows}
+        self.assertEqual(lines["1c"], lines["1a"] - lines["1b"])
+        self.assertEqual(lines["3"], lines["1c"] - lines["2"])
+        self.assertEqual(lines["8"], sum((lines[str(n)] for n in range(3, 8)), Decimal("0.00")))
+        self.assertEqual(lines["16c"], lines["16a"] - lines["16b"])
+        self.assertEqual(lines["22"], sum((lines[str(n)] for n in range(9, 16)), Decimal("0.00"))
+                         + lines["16c"] + sum((lines[str(n)] for n in range(17, 22)), Decimal("0.00")))
+        self.assertEqual(lines["23"], lines["8"] - lines["22"])
+
     def test_k1_bridge_is_explicitly_incomplete_for_unbuilt_codes(self):
-        model=build_k1_print({"1":"100.00","4a":"10.00","4b":"5.00","4c":"15.00"})
+        model=build_k1_print({"1":"100.00","4a":"10.00","4b":"5.00"})
         self.assertFalse(model.complete)
         text=render_text(model)
         self.assertIn("Schedule K-1 (Form 1065)",text)
         self.assertIn("MISSING",text)
+        self.assertIn("15.00",text)
 
     def test_k1_bridge_refuses_coded_items_without_code_implementation(self):
         with self.assertRaisesRegex(ValueError,"not built"):

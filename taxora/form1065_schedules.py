@@ -488,15 +488,25 @@ def build_k1_print(amounts: dict, *, item_l=None) -> K1Print:
     Refuses unknown/unbuilt boxes, blanks, and an Item L amount whose reported ending
     balance does not reconcile to the supplied capital activity.
     """
+    if type(amounts) is not dict:
+        raise ValueError("Schedule K-1 amounts must be an object.")
     for box in amounts:
         if box not in K1_BOX_CAPTIONS:
             raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
         if box not in K1_BUILT_BOXES:
             raise ValueError(f"Schedule K-1 box {box} is not built; refuse rather than print it.")
+    supplied = dict(amounts)
+    if "4c" in supplied and ("4a" not in supplied or "4b" not in supplied):
+        raise ValueError("Schedule K-1 box 4c requires boxes 4a and 4b to verify its total.")
+    if "4a" in supplied and "4b" in supplied:
+        derived = k1_total_guaranteed_payments(supplied["4a"], supplied["4b"])
+        if "4c" in supplied and _req("Schedule K-1 box 4c", supplied["4c"]) != derived:
+            raise ValueError("Schedule K-1 box 4c must equal boxes 4a plus 4b.")
+        supplied["4c"] = str(derived)
     rows = []
     for box in _ORDER:
-        if box in amounts:
-            amt = _req(f"Schedule K-1 box {box}", amounts[box])
+        if box in supplied:
+            amt = _req(f"Schedule K-1 box {box}", supplied[box])
             rows.append(K1Row(box, K1_BOX_CAPTIONS[box], amt))
     if item_l is not None:
         if type(item_l) is not dict:

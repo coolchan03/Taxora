@@ -5,7 +5,7 @@ import json
 from .common import InputError, require_year, cents
 from fractions import Fraction
 
-PIN = 'b794e435ddc0a0e728d0fe461d9c453f80500e0be10ba25581a0adddb13b4189'
+PIN = 'a8be422b755c383d63be08960cebc6659c041abbdb98f42822b9b84dcdfbff67'
 
 
 def rules(year, directory=None):

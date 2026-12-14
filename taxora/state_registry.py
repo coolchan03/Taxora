@@ -15,11 +15,26 @@ STATE_CODES = (
 PRIORITY = ("TX", "MS", "LA")  # MASTER_PLAN.md: prioritize TX/MS/LA, then nationwide.
 
 
-def jurisdiction_status(code: str) -> dict:
+def jurisdiction_status(code: str, year: int | None = None) -> dict:
     if code not in STATE_CODES:
         raise StateRegistryError(f"Unknown jurisdiction code {code!r}.")
+    if code == "LA" and year == 2025:
+        return {
+            "code": code, "year": year, "status": "partial",
+            "priority": True,
+            "package": "taxora/state_la.py",
+            "scope": ("2025 IT-540 bounded line arithmetic and reviewed R-10606 credit; "
+                      "CIT-620 Schedule H corporate tax and lines 2-12 reviewed settlement"),
+            "sources": ("references/state-local/US-LA/2025/IT540i-WEB-2025.pdf",
+                        "references/state-local/US-LA/2025/R-10606i-1-26.pdf",
+                        "references/state-local/US-LA/2025/Cit620i-2025-revised 4-10-2026 FINAL.pdf",
+                        "references/state-local/US-LA/2025/Cit620WEB-BC-2025-revised 4-10-26-F FINAL.pdf"),
+            "return_complete": False,
+            "reason": ("Partial 2025 Louisiana workpapers only; source schedules, full return "
+                       "composition, desktop review, official print, and filing are incomplete."),
+        }
     return {
-        "code": code,
+        "code": code, "year": year,
         "status": "unsupported",
         "priority": code in PRIORITY,
         "reason": "No reviewed, year-specific rule package exists for this jurisdiction; no return is produced.",
