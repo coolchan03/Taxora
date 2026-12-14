@@ -767,3 +767,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Verification: `python -m pytest tests/test_form1065_k1_codes.py tests/test_form1065_chain_print.py tests/test_form1065_schedules.py -q` - 73 passed (one environment-only failure: the pinned D: drive instructions PDF is not present in this container).
 - Full suite (Tk modules ignored, no tkinter for Python 3.13 here): 40 failed, 2438 passed, 15 skipped. The 40 failures are the same environment-only set as the baseline (D: drive PDFs, `.artifacts` scratch, Tk).
 - Checklist 5.3 stays PARTIAL.
+
+## 2026-12-14 - Form 1065 Schedules L, M-1, M-2 text previews
+
+- New `taxora/form1065_schedule_print.py`: text previews of Schedule L (beginning and end of year laid out in printed columns (a)-(d), contra lines carrying the net), Schedule M-1 and Schedule M-2. Captions are quoted from Form 1065 (2025) as printed in the IRS Assurance Testing System copy (https://www.irs.gov/pub/irs-wi/ty25-f1065-ats-scenario-a.pdf, read 2026-12-14). Amounts come only from the existing `schedule_l_1065`, `m1_1065` and `m2_1065`; unknown or missing inputs are refused. `--form1065-print` gains modes `schedule_l`, `schedule_m1` and `schedule_m2`.
+- Verification: `python -m pytest tests/test_form1065_schedule_print.py -q` - 8 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2446 passed, 15 skipped.
+- Checklist 5.3 stays PARTIAL (M-3 Part I questions, Parts II/III and complete K/K-1 output remain).

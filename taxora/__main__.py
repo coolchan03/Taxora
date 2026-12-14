@@ -316,8 +316,21 @@ def main(argv=None):
             from .form1065_chain_print import build_k1_print, build_page1_print
             from .form1065_print import render_text
             data = _json_file(args.form1065_print)
+            if type(data) is dict and data.get("mode") in ("schedule_l", "schedule_m1", "schedule_m2"):
+                from . import form1065_schedule_print as sp
+                mode = data["mode"]
+                if set(data) != {"mode", "inputs"} or type(data["inputs"]) is not dict:
+                    raise ValueError("Form 1065 schedule print input needs exactly mode and inputs.")
+                if mode == "schedule_l":
+                    text = sp.render_schedule_l(sp.schedule_l_print(**data["inputs"]))
+                elif mode == "schedule_m1":
+                    text = sp.render_schedule_m1(sp.schedule_m1_print(**data["inputs"]))
+                else:
+                    text = sp.render_schedule_m2(sp.schedule_m2_print(**data["inputs"]))
+                print(text, end="")
+                return 0  # text preview only; not a fileable government copy
             if type(data) is not dict or data.get("mode") not in ("page1", "k1"):
-                raise ValueError("Form 1065 print mode must be page1 or k1.")
+                raise ValueError("Form 1065 print mode must be page1, k1, schedule_l, schedule_m1 or schedule_m2.")
             mode = data["mode"]
             payload_key = "inputs" if mode == "page1" else "amounts"
             allowed = {"mode", payload_key, "attachments"}
