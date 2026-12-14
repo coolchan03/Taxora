@@ -3,7 +3,8 @@
 Page-1 captions and order are from the SHA-256-pinned IRS f1065--2025.pdf;
 line 16c uses a short explanatory label for the printed line 16a-minus-16b result.
 The K-1 bridge reuses the strict plain-amount model and captions in
-form1065_schedules; coded boxes remain refused. These are text previews, not
+form1065_schedules; coded boxes 11, 13, 14, 18 and 19 print by code with the
+captions in form1065_k1_codes, and other coded boxes remain refused. These are text previews, not
 fileable forms. Lines 24-32a remain visibly MISSING until the tax/payment
 chain is built; bank-routing fields are omitted. Source hashes: f1065--2025.pdf
 0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f;
@@ -88,11 +89,32 @@ def build_k1_print(amounts, attachments=None, *, item_l=None):
     """Build a K-1 preview, refusing coded boxes and showing unsupported rows missing."""
     validated = validate_k1(amounts, item_l=item_l)
     values = {row.box: str(row.amount) for row in validated.rows}
+    coded_rows = [row for row in validated.rows if row.box not in K1_BOX_CAPTIONS
+                  and not row.box.startswith("L.")]
     captions = {**K1_BOX_CAPTIONS, **{
         f"L.{key}": caption for key, caption in K1_ITEM_L_CAPTIONS.items()
-    }}
-    order = tuple(K1_BOX_CAPTIONS) + tuple(f"L.{key}" for key in K1_ITEM_L_CAPTIONS)
+    }, **{row.box: row.caption for row in coded_rows}}
+    order = []
+    for box in K1_BOX_CAPTIONS:
+        codes_here = [row.box for row in coded_rows if row.box[:len(box)] == box and row.box[len(box):].isalpha()]
+        # A coded box prints its code rows in place of the bare box line.
+        order.extend(codes_here if codes_here else [box])
+    order = tuple(order) + tuple(f"L.{key}" for key in K1_ITEM_L_CAPTIONS)
     return build_k1_model(order, values, captions, attachments=attachments)
+
+
+def build_k1_print_from_allocation(result, partner, attachments=None, *, item_l=None):
+    """Preview one partner's K-1 from a reviewed partnership allocation workpaper.
+
+    The allocation's normalized box candidates (including coded keys such as
+    13A, 18C, 19A and 19D) are printed as-is; nothing is inferred or added.
+    """
+    if not isinstance(result, dict) or not str(result.get("schema", "")).startswith("taxora/partnership-allocation"):
+        raise ValueError("K-1 preview needs a partnership allocation workpaper result.")
+    owners = result.get("owners")
+    if not isinstance(owners, dict) or partner not in owners:
+        raise ValueError("Partner is not in this allocation workpaper.")
+    return build_k1_print(dict(owners[partner]["box_candidates"]), attachments, item_l=item_l)
 
 
 def _print_amount(value):

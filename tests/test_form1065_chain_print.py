@@ -44,9 +44,14 @@ class Form1065ChainPrintTests(unittest.TestCase):
         self.assertIn("MISSING",text)
         self.assertIn("15.00",text)
 
-    def test_k1_bridge_refuses_coded_items_without_code_implementation(self):
-        with self.assertRaisesRegex(ValueError,"not built"):
+    def test_k1_bridge_refuses_bare_coded_box_without_code(self):
+        with self.assertRaisesRegex(ValueError,"reported by code"):
             build_k1_print({"13":"100.00"})
+
+    def test_k1_bridge_refuses_codes_whose_captions_are_not_built(self):
+        for key in ("13Q", "11G", "19E", "20A", "15A"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "not built|not a supported"):
+                build_k1_print({key: "1.00"})
 
     def test_k1_bridge_prints_reconciled_item_l_capital_rows(self):
         item_l = {

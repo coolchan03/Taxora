@@ -759,3 +759,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - `taxora/partnership_workpapers.py` accepts `VARYING_SCHEMA` (`taxora/reviewed-partnership-varying-allocation/1`): reviewed interest periods covering 2025 without gaps, units per partner per period, and the proration agreement. Each item is allocated by exact day-weighted fractions with the existing largest-remainder cent rule, and the result carries the periods and agreement as evidence. The linked outside-basis workpaper accepts it as a source. The fixed schema is unchanged.
 - Hand case: A 60%/B 40% for 181 days, then A 40%/B 40%/C 20% for 184 days; line 1 of 40,000.00 gives A 19,967.12, B 16,000.00, C 4,032.88 (C gets the leftover cent). 9 new tests; 29 existing partnership tests unchanged.
 - Out of scope and refused through required scope attestations: interim closing method, extraordinary items, special allocations, section 704(c).
+
+## 2026-12-14 - Schedule K-1 (Form 1065) coded boxes (partial)
+
+- New `taxora/form1065_k1_codes.py`: code captions for K-1 boxes 11, 13, 14, 18 and 19, taken from the code headings of the 2025 Partner's Instructions for Schedule K-1 (Form 1065) web page (read 2026-12-14). Codes whose headings were not read (box 11 G, H, T-X; box 13 Q, T, U, AF-AJ; box 19 E-G; every box 15, 17 and 20 code) are refused, not guessed.
+- `form1065_schedules.build_k1_print` accepts coded keys such as `13A` and `19D`, refuses a bare coded box (`13`), refuses negative amounts for box 13, 18, 19 and codes 14B/14C, and orders rows by box and then by the instructions' code order. The chain print bridge prints coded rows in place of the bare box line, and `build_k1_print_from_allocation` previews one partner's K-1 straight from the reviewed allocation workpaper's box candidates.
+- Verification: `python -m pytest tests/test_form1065_k1_codes.py tests/test_form1065_chain_print.py tests/test_form1065_schedules.py -q` - 73 passed (one environment-only failure: the pinned D: drive instructions PDF is not present in this container).
+- Full suite (Tk modules ignored, no tkinter for Python 3.13 here): 40 failed, 2438 passed, 15 skipped. The 40 failures are the same environment-only set as the baseline (D: drive PDFs, `.artifacts` scratch, Tk).
+- Checklist 5.3 stays PARTIAL.
