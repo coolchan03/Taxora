@@ -11,7 +11,7 @@ from pypdf import PdfReader
 
 from taxora.form1065_pdf import FORM, K1_FORM, k1_fields, return_pdf, review_pdf
 from taxora.individual_payroll import WorkpaperError, digest
-from tests.test_form1065_return import k1_parts, return_input
+from tests.test_form1065_return import k1_parts, qbi_workpaper, return_input
 
 HAVE_FORMS = FORM.is_file() and K1_FORM.is_file()
 
@@ -95,6 +95,24 @@ class FilledReturn(unittest.TestCase):
                                           "--review-digest", "0" * 64]), 0)
 
 
+@unittest.skipUnless(HAVE_FORMS, "The official 2025 Form 1065 and Schedule K-1 PDFs are not in the reference folder.")
+class PartnerStatements(unittest.TestCase):
+    def test_199a_statement_follows_each_k1(self):
+        q = return_input()
+        q["k1_parts"] = k1_parts()
+        q["section_199a"] = qbi_workpaper()
+        _, pdf = return_pdf(q)
+        pages = text(pdf)
+        # Form 1065 pages 1-6, then K-1 A, its statement, K-1 B, its statement, then line 21.
+        self.assertEqual(len(pages), 11)
+        for index, partner in ((7, "A"), (9, "B")):
+            self.assertIn(f"Section 199A information for partner {partner}", pages[index])
+            self.assertIn("Consulting: SSTB Yes", pages[index])
+            self.assertIn("DRAFT - NOT FOR FILING", pages[index])
+        self.assertIn("000-00-0002", pages[8])
+        self.assertIn("line 21 - Other deductions", pages[10])
+
+
 class Fields(unittest.TestCase):
     def test_coded_boxes_overflow_to_statement(self):
         from taxora.form1065_print import PrintRow, PrintSet
@@ -125,7 +143,7 @@ class Fields(unittest.TestCase):
 
     def test_overflow_statements(self):
         from decimal import Decimal
-        from taxora.form1065_pdf import statements
+        from taxora.form1065_pdf import partner_statements, statements
         from taxora.form1065_print import PrintRow, PrintSet
         rows = tuple(PrintRow(line=f"19{c}", caption="", amount=Decimal(n), field_id=None, attachments=())
                      for c, n in (("A", "1"), ("D", "2"), ("F", "3")))
@@ -134,7 +152,7 @@ class Fields(unittest.TestCase):
                      {"name": f"Fund {i}", "ein": None, "entity_type": "Partnership", "country": "US",
                       "max_percent_profit_loss_capital": "25"} for i in range(6)]}}}
         got = dict(statements(forms))
-        k1 = got["Schedule K-1 for partner P1, box 19 - codes not printed in the box"]
+        k1 = dict(partner_statements(forms, "P1"))["Schedule K-1 for partner P1, box 19 - codes not printed in the box"]
         self.assertEqual([l.split()[:3] for l in k1], [["Code", "D", "2.00"], ["Code", "F", "3.00"]])
         b = next(v for t, v in got.items() if t.startswith("Schedule B (Form 1065), question 3b"))
         self.assertEqual(b, ["Fund 4 |  | Partnership | US | 25", "Fund 5 |  | Partnership | US | 25"])

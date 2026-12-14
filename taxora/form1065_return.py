@@ -522,7 +522,9 @@ def build(q):
             "forms": {"header": head, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
-                      "line21_statement": page1_support.get("line21_statement")},
+                      "line21_statement": page1_support.get("line21_statement"),
+                      "qbi_statements": None if qbi is None else {
+                          pid: qbi_statement.render_text(qbi, pid) for pid in sorted(partners)}},
             "allocation_diagnostics": result["diagnostics"],
             "review_notes": (k2k3["review"] if k2k3 else []) + (
                 ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "

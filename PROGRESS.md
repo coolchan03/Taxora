@@ -1223,3 +1223,5 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   (tests/test_form1065_pdf.py, 9 tests).
 - 2026-12-14: The Form 1065 PDF now ends with statement pages: page 1 line 21 other deductions,
   Schedule B 3a/3b rows past five, and K-1 coded-box overflow (tests/test_form1065_pdf.py, 11).
+- 2026-12-14: Each partner's Schedule K-1 in the PDF is now followed by that partner's statements
+  (box 20 code Z Section 199A information and coded-box overflow).

@@ -7,9 +7,10 @@ and one Schedule K-1 per partner
 flattened, so the K-1 copies cannot share field values. The name line is marked
 "DRAFT - NOT FOR FILING": the return path does not authorize filing.
 
-Statement pages follow the forms: the page 1 line 21 other deductions statement, Schedule B
-question 3a/3b rows past the fifth, and each K-1 coded box that has more codes than printed slots
-(the box shows "* STMT"). Not filled yet (listed in KNOWN_ISSUES.md): the paid preparer and
+Statement pages follow: after each partner's K-1, that partner's box 20 code Z (Section 199A)
+statement and each coded box that has more codes than printed slots (the box shows "* STMT");
+after the K-1s, the page 1 line 21 other deductions statement and Schedule B question 3a/3b rows
+past the fifth. Not filled yet (listed in KNOWN_ISSUES.md): the paid preparer and
 signature block. Zero amounts and zero counts are left blank.
 
 Field names were matched to printed line numbers by their position on the 2025 forms;
@@ -227,10 +228,22 @@ def statements(forms):
             for row in rows[TABLE_ROWS - 1:]:
                 body.extend(wrap(" | ".join("" if row[c] is None else str(row[c]) for c in cols), STATEMENT_WIDTH))
             out.append((f"Schedule B (Form 1065), question {k}, continued ({' | '.join(cols)})", body))
-    for partner in sorted(forms["k1s"]):
-        for box, coded in k1_statements(forms["k1s"][partner]):
-            out.append((f"Schedule K-1 for partner {partner}, box {box} - codes not printed in the box",
-                        _statement_lines([(f"Code {code}", amount) for code, amount in coded])))
+    return out
+
+
+def partner_statements(forms, partner):
+    """[(title, body lines)] that go with one partner's Schedule K-1."""
+    out = []
+    for box, coded in k1_statements(forms["k1s"][partner]):
+        out.append((f"Schedule K-1 for partner {partner}, box {box} - codes not printed in the box",
+                    _statement_lines([(f"Code {code}", amount) for code, amount in coded])))
+    qbi = (forms.get("qbi_statements") or {}).get(partner)
+    if qbi:
+        first, *rest = qbi.splitlines()
+        body = []
+        for line in rest:
+            body.extend(wrap(line.strip(), STATEMENT_WIDTH, subsequent_indent="    ") or [""])
+        out.append((first, body))
     return out
 
 
@@ -389,6 +402,8 @@ def _review_pdf(forms, name, address, template, k1_template):
         writer.append(PdfReader(BytesIO(k1_form)))
         page = writer.pages[-1]
         _fill(writer, page, k1_fields(forms["k1s"][partner], forms.get("k1_parts"), partner))
+        _append_statements(writer, f"{name or 'Partnership'}   EIN {forms['header']['items'].get('D', '')}",
+                           partner_statements(forms, partner))
     ein = forms["header"]["items"].get("D", "")
     _append_statements(writer, f"{name or 'Partnership'}   EIN {ein}", statements(forms))
     if "/AcroForm" in writer._root_object:

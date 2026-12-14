@@ -13,7 +13,7 @@ Last updated 2026-12-14.
    (`taxora/form1065_return.py`, `--form1065-return`) and the HOA text return
    (`taxora/hoa_pdf.review_text`, `--hoa-return`) are review copies; `can_file` is always False.
    *Why:* the Form 1065 official-form output (`taxora/form1065_pdf.py`) is a review draft that
-   leaves Schedule B (pages 2-4), the signature and preparer block and the statements unfilled;
+   leaves the signature and preparer block and some statements unfilled (see 2a);
    there is no electronic filing
    (MeF schemas, transmitter setup, IRS acceptance testing), no signature step, and the open
    items below. The HOA PDF (`review_pdf`) fills the official form but is a review draft with
@@ -23,11 +23,12 @@ Last updated 2026-12-14.
 2a. **Form 1065 PDF pages not filled yet.** `taxora/form1065_pdf.py` fills every page of Form
    1065 (page 1, Schedule B with the partnership representative, Schedule K and the Analysis,
    Schedules L, M-1 and M-2) and the K-1s, then adds statement pages for page 1 line 21, Schedule
-   B question 3a/3b rows past the fifth, and K-1 coded boxes past their printed slots. Still not
+   B question 3a/3b rows past the fifth, and per-partner K-1 statements. Still not
    done: item G boxes other than those the header gives, the signature and paid preparer block,
-   fiscal-year dates, other statements the instructions call for (for example the 199A box 20
-   code Z statement and Form 4562 itself), and printing each partner's K-1 statements with that
-   partner's K-1 instead of at the end. Zero amounts and counts are left blank. *Closes when:*
+   fiscal-year dates, and other attachments the instructions call for (for example Form 4562
+   itself, Schedule B-1/B-2 pages, and the 199A statement's aggregation and other details beyond
+   QBI, W-2 wages and UBIA). Each partner's box 20 code Z statement and coded-box overflow now
+   print right after that partner's K-1. Zero amounts and counts are left blank. *Closes when:*
    those are added with read-back tests.
 
 ## Rules left open because the IRS text was not readable here
