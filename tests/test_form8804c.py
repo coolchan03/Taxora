@@ -65,6 +65,21 @@ class Form8804CTests(unittest.TestCase):
         self.assertEqual(row["certified_reduction"]["adjusted_net_capital_gain"], "3695.00")
 
 
+    def test_section_1h_order(self):
+        three = dict(ZERO, ordinary="1000.00", unrecaptured_1250="2000.00", gain_28_rate="3000.00",
+                     adjusted_net_capital_gain="4000.00")
+        order = {"method": "section_1h_order", "no_capital_losses_certified": True}
+        p = partner(ecti=three, reduction_split=order, certificate=cert(net_operating_loss="0.00",
+                                                                         deductions_and_losses="4000.00"))
+        row = run([p])["partners"][0]
+        # State 450 off ordinary; certified 4,000: 550 ordinary, 2,000 unrecaptured 1250, 1,450 of 28% gain.
+        self.assertEqual(row["state_local_reduction"]["ordinary"], "450.00")
+        self.assertEqual([row["certified_reduction"][k] for k in ("ordinary", "unrecaptured_1250", "gain_28_rate",
+                                                                  "adjusted_net_capital_gain")],
+                         ["550.00", "2000.00", "1450.00", "0.00"])
+        with self.assertRaises(WorkpaperError):
+            run([partner(ecti=three, reduction_split=dict(order, no_capital_losses_certified=False))])
+
     def test_feeds_form8804(self):
         from taxora.form8804 import calculate
         row = run([partner()])["partners"][0]

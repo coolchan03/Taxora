@@ -19,9 +19,15 @@ Source: 26 CFR 1.1446-6 (eCFR, read 2026-12-14), paraphrased:
 - (d)(3)(i): a copy of the certificate and the computation go with Form 8813 and Form 8805.
 
 The Instructions for Forms 8804, 8805 and 8813 (lines 4c, 4g, 4k, 4o and 4s) say a certified
-reduction offsets the income categories under the section 1(h) netting rules and Notice 97-59; that
-netting is not built, so when a partner has ECTI in more than one category the split is a reviewed
-entry made under those rules. For a partner with no tax under the $1,000 rule, pass
+reduction offsets the income categories under the section 1(h) netting rules and Notice 97-59; when a
+partner has ECTI in more than one category the split is a reviewed entry, or the reviewed choice
+``{"method": "section_1h_order", "no_capital_losses_certified": true}``. That order reads 26 U.S.C.
+1(h)(1) at the top rates the section 1446 tax uses: (A) taxes taxable income less net capital gain,
+(E) taxes unrecaptured section 1250 gain less the amount by which the (A) base plus net capital gain
+exceeds taxable income, (B)-(D) tax adjusted net capital gain up to taxable income, and (F) taxes
+what is left at 28%. So deductions come off ordinary ECTI first, then unrecaptured section 1250 gain,
+then 28% rate gain, then adjusted net capital gain. Certified capital losses net under Notice 97-59
+instead, so the order is refused for them. For a partner with no tax under the $1,000 rule, pass
 ``de_minimis_certificate`` true to taxora/form8804.py, which leaves the partner out of line 4. Updated and defective certificates are
 reviewed by the preparer, and a publicly traded
 partnership (which withholds on distributions under 1.1446-4) is not covered: this module attests only that the certificate used is the first for the
@@ -40,6 +46,16 @@ CERTIFICATE = ("received_date", "first_certificate_for_year_and_not_revoked", "d
                "net_operating_loss", "amount_considered", "de_minimis")
 DE_MINIMIS = ("nonresident_alien_individual", "only_effectively_connected_activity_is_this_partnership")
 SPLIT = ("state_local", "certified")
+ORDER_SPLIT = ("method", "no_capital_losses_certified")
+SECTION_1H_ORDER = ("ordinary", "unrecaptured_1250", "gain_28_rate", "adjusted_net_capital_gain")
+
+
+def _in_order(total, room):
+    out = dict.fromkeys(KINDS, 0)
+    for k in SECTION_1H_ORDER:
+        take = min(total, room[k])
+        out[k], total = take, total - take
+    return out
 DE_MINIMIS_LIMIT = 100000  # $1,000 in cents
 
 
@@ -137,10 +153,18 @@ def consider(q, expected_digest):
                         review.append(f"{pid}: no section 1446 tax is due for this partner (1.1446-6(c)(1)(ii)); "
                                       "Form 8805 line 10 is -0-.")
         split = p["reduction_split"]
-        if split is not None:
-            shape(split, SPLIT)
-        s = _split(state, ecti, None if split is None else split["state_local"], "state and local reduction", pid)
-        r = _split(cert, ecti, None if split is None else split["certified"], "certified reduction", pid)
+        if type(split) is dict and set(split) == set(ORDER_SPLIT):
+            if split["method"] != "section_1h_order" or split["no_capital_losses_certified"] is not True:
+                raise WorkpaperError(f"{pid}: the section 1(h) order needs confirmation that no capital losses "
+                                     "are certified (they net under Notice 97-59).")
+            s = _in_order(state, ecti)
+            r = _in_order(cert, {k: ecti[k] - s[k] for k in KINDS})
+            row["reduction_order"] = "26 U.S.C. 1(h)(1): ordinary, unrecaptured section 1250, 28% rate, adjusted net capital gain"
+        else:
+            if split is not None:
+                shape(split, SPLIT)
+            s = _split(state, ecti, None if split is None else split["state_local"], "state and local reduction", pid)
+            r = _split(cert, ecti, None if split is None else split["certified"], "certified reduction", pid)
         for k in KINDS:
             if s[k] + r[k] > ecti[k]:
                 raise WorkpaperError(f"{pid}: reductions to {k} exceed its ECTI.")
