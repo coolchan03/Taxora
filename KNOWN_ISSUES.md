@@ -74,10 +74,11 @@ The cloud copy can read only the first 120,000 characters of the 2025 Instructio
 16. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, and 14a-14c from `self_employment`), and lines
     20a-20c are refused when a section 199A statement is given.
-17. **Schedule K lines 9b and 9c (collectibles and unrecaptured section 1250 gain).** The
-    partner allocation does not carry them, so the return path refuses them when not zero, even
-    with a Schedule D (Form 1065) attached. *Closes when:* the allocation carries boxes 9b/9c and
-    the package ties them to Schedule D.
+17. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
+    Not computed: neither the partner allocation nor Schedule D (Form 1065) carries them. The
+    preparer can enter reviewed per-partner amounts (`capital_gain_detail`), and the return notes
+    that they were entered by hand; nothing checks them against line 9a or Schedule D. *Closes
+    when:* the rules for both are read and built into Schedule D and the allocation, with tests.
 18. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
     built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
     not wired in.

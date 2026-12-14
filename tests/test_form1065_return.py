@@ -214,6 +214,21 @@ class SimplePartnershipReturn(unittest.TestCase):
         del q["other_deductions"]
         self.assertIn("Page 1 line 21 (other deductions) needs its itemized statement.", build(q)["open_items"])
 
+    def test_entered_collectibles_and_section_1250_gain(self):
+        q = return_input()
+        q["schedule_k_other_lines"]["9b"] = "10"
+        with self.assertRaises(WorkpaperError):
+            build(q)
+        q = return_input()
+        q["capital_gain_detail"] = {"entered_by": "preparer", "partners": {
+            "A": {"9b": "10.00", "9c": "0"}, "B": {"9b": "10.00", "9c": "0"}}}
+        out = build(q)
+        self.assertRegex(out["text"], r" 9b .*20\.00")
+        self.assertTrue(any("lines 9b and 9c" in n for n in out["review_notes"]))
+        q["capital_gain_detail"]["partners"]["B"]["9c"] = "-1"
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
     def test_schedules_b1_and_b2(self):
         q = return_input()
         q["schedule_b"]["answers"].update({"2b": True, "33": True, "33_schedule_b2_total": 2})
