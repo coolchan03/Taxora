@@ -944,3 +944,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-14 - Form 1065 page 1 header
 
 - New `taxora/form1065_header.py`: items A-J (business activity, product, six-digit code, EIN, start date, total assets, item G's five boxes, item H accounting method with "Other", item I counted from the list of everyone who was a partner during the year, item J) and the caution above line 1a, with a text preview. Printed wording from the IRS ATS copy of Form 1065 (2025), read 2026-12-14. Tests: 3 in `tests/test_form1065_header.py`. Checklist 5.5 moves from TODO to PARTIAL.
+
+## 2026-12-14 - Assembled Form 1065 text set
+
+- New `taxora/form1065_package.py`: assembles the header, page 1, Schedule B, Schedules L/M-1/M-2 and one K-1 per partner into one text preview. Item I and the K-1s must match the partner list; without a Yes to Schedule B question 4, Schedules L, M-1 and M-2 are required. Schedule K and the Analysis of Net Income (Loss) are listed as open, so the set is reported incomplete until they are printed. Tests: 3 in `tests/test_form1065_package.py`.

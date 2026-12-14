@@ -77,7 +77,7 @@ def header(entries):
     if type(entries["J"]) is not bool:
         raise WorkpaperError("Form 1065 item J is a checkbox.")
     out["J"] = entries["J"]
-    return {"items": out, "caution": CAUTION, "source": SOURCE}
+    return {"items": out, "partners": list(partners), "caution": CAUTION, "source": SOURCE}
 
 
 def render_text(model):
