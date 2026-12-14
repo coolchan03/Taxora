@@ -167,6 +167,10 @@ def calculate(q, expected_digest):
                              "rate_percent": None if low is None else str(low)})
         if not mod_rows:
             raise WorkpaperError("List the modifications, or leave the modifications key out.")
+        if any(m["kind"].startswith("rate_individual") for m in mod_rows):
+            review.append("The 20 percent rate is for adjusted net capital gain and qualified dividends; collectibles "
+                          "gain (28 percent) and unrecaptured section 1250 gain (25 percent) are not built, so keep "
+                          "them out of an individual rate modification.")
     base = _half_up((Fraction(netted - excluded) * pct + reduced * 100) / 100)
     redone = base + credit_pos - credit_neg
     full = redone - chap1_neg
