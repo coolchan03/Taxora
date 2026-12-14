@@ -464,28 +464,22 @@ class ReturnCommand(unittest.TestCase):
 
 
 class InvestmentIncome(unittest.TestCase):
-    def test_interest_needs_investment_income(self):
+    # 2025 i1065 p. 51: line 20a is the investment income included on Schedule K lines 5, 6a, 7, 11.
+    def test_computed_from_portfolio_lines(self):
         q = return_input()
         del q["investment_income"]
-        self.assertIn("Schedule K lines 20a and 20b (investment income and expenses, K-1 box 20 codes A "
-                      "and B) are not computed yet; enter the reviewed amounts as investment_income.",
-                      build(q)["open_items"])
-
-    def test_entered_investment_income_prints(self):
-        q = return_input()
-        q["investment_income"]["partners"]["B"]["20B"] = "40"
         r = build(q)
-        self.assertNotIn("investment_income", " ".join(r["open_items"]))
-        text = r["text"]
-        self.assertRegex(text, r"20a  Investment income\s+1000\.00")
-        self.assertRegex(text, r"20b  Investment expenses\s+40\.00")
-        self.assertRegex(text, r"20A  Box 20, code A: Investment income\s+500\.00")
-        self.assertRegex(text, r"20B  Box 20, code B: Investment expenses\s+40\.00")
-        self.assertTrue(any("Investment income and expenses" in n for n in r["review_notes"]))
+        self.assertFalse(any("20a" in i for i in r["open_items"]))
+        self.assertRegex(r["text"], r"20a  Investment income\s+1000\.00")
+        self.assertRegex(r["text"], r"20A  Box 20, code A: Investment income\s+500\.00")
+        self.assertNotRegex(r["text"], r"20B  Box 20, code B")
+        self.assertTrue(any("lines 5, 6a and 7" in n for n in r["review_notes"]))
 
-    def test_investment_income_is_checked(self):
+    def test_entered_amounts_must_agree(self):
+        build(return_input())  # the entered 500/0 per partner agrees
         for bad in ({"entered_by": "computed", "partners": {}},
                     {"entered_by": "preparer", "partners": {"A": {"20A": "1", "20B": "0"}}},
+                    {"entered_by": "preparer", "partners": {o: {"20A": "500", "20B": "40"} for o in "AB"}},
                     {"entered_by": "preparer", "partners": {o: {"20A": "-1", "20B": "0"} for o in "AB"}}):
             q = return_input()
             q["investment_income"] = bad

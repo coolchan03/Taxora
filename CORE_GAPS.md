@@ -31,10 +31,8 @@ Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
    amount with no statement or Form 4562 behind it. The return path now takes a reviewed
    line 21 statement and a Form 4562 workpaper (or the reviewed answer that it isn't required),
    ties each to page 1 and leaves the line open without it.
-9. DONE 2026-12-14 (entered, not computed). A partnership with interest, dividends or royalties
-   (Schedule K lines 5, 6a, 7) printed Schedule K line 20a and K-1 box 20 code A as zero with no
-   flag, and lines 20a/20b could not be entered. The return now stays open until the preparer
-   enters the reviewed box 20 codes A and B (`investment_income`); see KNOWN_ISSUES.md, "Schedule K line 20a and 20b".
+9. DONE 2026-12-14. Schedule K lines 20a/20b and K-1 box 20 codes A and B are now computed
+   from lines 5, 6a and 7 (2025 i1065 p. 51); before, they printed as zero with no flag.
 10. DONE 2026-12-14 (entered, not computed). A partnership with depreciation printed Schedule K
     line 17a (post-1986 depreciation adjustment) and K-1 box 17 as zero/none with no flag. The
     return now stays open when page 1 line 16a is not zero until the preparer enters the reviewed

@@ -1192,3 +1192,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   combines codes A, D and F). Page 1 line 4 rule read from the full instructions; the existing
   line 4 workpaper matches it, and routing PTP/portfolio/rental amounts stays listed in
   KNOWN_ISSUES. 1 new test.
+- 2026-12-14: Schedule K line 20a/20b computed (2025 i1065 p. 51): code A is each partner's share
+  of lines 5, 6a and 7, code B zero while lines 11 and 13e must be zero; an entered
+  investment_income must agree. M-2 line 9 tie and the line 6c text checked against the full
+  instructions; KNOWN_ISSUES updated.

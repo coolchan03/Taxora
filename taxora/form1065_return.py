@@ -270,6 +270,28 @@ def _entered(q, key, partners, lines, signed=False):
     return out
 
 
+def _investment_income(q, result, partners):
+    """K-1 box 20 codes A and B per partner (2025 i1065 p. 51, lines 20a and 20b).
+
+    Line 20a is "the investment income included on Schedule K, lines 5, 6a, 7, and 11"; line 20b
+    is investment expenses other than interest. In this path line 11 and line 13e (portfolio
+    deductions) must be zero, so code A is each partner's share of lines 5, 6a and 7 and code B
+    is zero. An entered investment_income must agree.
+    """
+    out = {}
+    for pid in partners:
+        boxes = result["owners"][pid]["box_candidates"]
+        share = sum((money(str(boxes.get(k, "0"))) for k in PORTFOLIO_LINES), ZERO)
+        if share < ZERO:
+            raise WorkpaperError(f"Partner {pid}'s share of Schedule K lines 5, 6a and 7 is negative.")
+        out[pid] = {"20A": share, "20B": ZERO}
+    given = _entered(q, "investment_income", partners, tuple(INVESTMENT))
+    if given is not None and given != out:
+        raise WorkpaperError("investment_income does not equal each partner's share of Schedule K lines 5, 6a "
+                             "and 7 (code A) and zero (code B).")
+    return out
+
+
 def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=None):
     """Return (Schedule K model, review notes) from an allocation result.
 
@@ -354,11 +376,11 @@ def build(q):
     gain_given = _entered(q, "capital_gain_detail", partners, GAIN_DETAIL)
     if gain_given:
         se_totals.update({line: sum((gain_given[p][line] for p in gain_given), ZERO) for line in GAIN_DETAIL})
-    invest_given = _entered(q, "investment_income", partners, tuple(INVESTMENT))
+    invest_given = _investment_income(q, result, partners)
     amt_given = _entered(q, "amt_depreciation", partners, ("17A",), signed=True)
     if amt_given:
         se_totals["17a"] = sum((amt_given[p]["17A"] for p in amt_given), ZERO)
-    if invest_given:
+    if any(v != ZERO for row in invest_given.values() for v in row.values()):
         se_totals.update({line: sum((invest_given[p][code] for p in invest_given), ZERO)
                           for code, line in INVESTMENT.items()})
     k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
@@ -404,9 +426,6 @@ def build(q):
     if amt_given is None and money(page1_inputs["depreciation_16a"]) != ZERO:
         open_items.append("Schedule K line 17a (post-1986 depreciation adjustment, K-1 box 17 code A) is not "
                           "computed yet; enter the reviewed amounts, zero if none, as amt_depreciation.")
-    if invest_given is None and any(k_values[k] != ZERO for k in PORTFOLIO_LINES):
-        open_items.append("Schedule K lines 20a and 20b (investment income and expenses, K-1 box 20 codes A "
-                          "and B) are not computed yet; enter the reviewed amounts as investment_income.")
     if qbi_open:
         open_items.append("Section 199A information for the K-1s (box 20, code Z statement) is not wired "
                           "into the return path yet.")
@@ -503,7 +522,9 @@ def build(q):
                 if se_sheet is not None else []) + (
                 ["Collectibles (28%) gain and unrecaptured section 1250 gain (Schedule K lines 9b and 9c) "
                  "were entered by the preparer; Taxora does not compute them yet."] if gain_given else []) + (
-                ["Investment income and expenses (Schedule K lines 20a and 20b) were entered by the preparer; "
-                 "Taxora does not compute them yet."] if invest_given else []) + (
+                ["Investment income (Schedule K line 20a) is the partners' shares of lines 5, 6a and 7; "
+                 "line 20b is zero because line 13e (portfolio deductions) is zero in this path. A partner's "
+                 "own section 163(d)(4)(B) elections are made on the partner's Form 4952."]
+                if any(row["20A"] != ZERO for row in invest_given.values()) else []) + (
                 ["The post-1986 depreciation adjustment (Schedule K line 17a) was entered by the preparer; "
                  "Taxora does not compute AMT depreciation yet."] if amt_given else [])}

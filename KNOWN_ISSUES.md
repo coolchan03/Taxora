@@ -42,29 +42,32 @@ from that text with tests.
 4. **K-1 box 19 code D on Schedule K.** CLOSED 2026-12-14: 2025 i1065 p. 50 says Schedule K line
    19a combines codes A, D and F, so line 19a now includes code D. The 2026 draft K-1 instructions
    rework box 19 into codes A-F, so the 2026 year still needs its own pass.
-5. **Schedule K line 6c (dividend equivalents) in the Analysis of Net Income (Loss).** Whether
-   line 6c belongs in the analysis line 1 sum could not be read, so a nonzero line 6c is refused.
+5. **Schedule K line 6c (dividend equivalents) in the Analysis of Net Income (Loss).** Text read
+   2026-12-14: Form 1065 page 5 says analysis line 1 combines "Schedule K, lines 1 through 11",
+   while Schedule M-1 line 2 lists lines 1, 2, 3c, 5, 6a, 7, 8, 9a, 10 and 11 (no 6c), and the
+   line 6c instruction (i1065 p. 37) treats it as information for section 871(m). Leaving 6c out
+   is the likely reading but no sentence says so, so a nonzero line 6c is still refused. Closes
+   with a reviewed source (for example a later IRS e-file test return with line 6c).
 6. **Schedule B question 10 netting.** The 743(b)/734(b) netting follows the printed words only;
    the instructions' netting text was not readable, so netting is flagged for review.
 7. **K-1 codes without a read heading are refused, not guessed:** box 11 G, H, T-X; box 13 Q, T,
    U, AF-AJ; box 19 E-G; and codes that share a heading without their own caption (box 15 C, D, P,
    AN, BD-BG; box 17 D, E; box 20 F, G, BA-BD).
 
-8. **Schedule K line 20a and 20b (investment income and expenses).** The line 20a and 20b
-    instructions are past what this copy of the 2025 Instructions for Form 1065 can read, so
-    nothing is computed. When Schedule K line 5, 6a or 7 is not zero the return stays open until
-    the preparer enters the reviewed K-1 box 20 codes A and B per partner (`investment_income`).
-    Closes when the line 20a/20b rules are read and computed from the K lines.
+8. **Schedule K line 20a and 20b (investment income and expenses).** CLOSED 2026-12-14 for the
+    return path: 2025 i1065 p. 51 says line 20a is the investment income included on Schedule K
+    lines 5, 6a, 7 and 11, and line 20b is investment expenses other than interest. In the path line
+    11 and line 13e must be zero, so code A is each partner's share of lines 5, 6a and 7 and code B
+    is zero. Reopens when line 11 or 13e is built (their investment part must then be split out).
 9. **Schedule K line 17a (post-1986 depreciation adjustment).** AMT depreciation is not
     computed. When page 1 line 16a is not zero the return stays open until the preparer enters
     the reviewed K-1 box 17 code A per partner, zero if none (`amt_depreciation`). Depreciation
     on Form 8825 or Form 1125-A does not raise this flag yet. Closes when AMT depreciation is
     computed from the Form 4562 assets.
-10. **Schedule M-2 line 9 equals the partners' item L ending capital.** This tie comes from
-    the 2025 Schedule M-2 instructions as kept in `taxora/form1065_schedules.py`; that part of
-    the instructions isn't readable here to recheck. IRS's 2025 Form 1065 e-file test return
-    (ATS scenario 3) agrees. A partnership whose M-2 and item L are kept on different bases
-    would show this as an open item. Closes when the M-2 instructions are reread.
+10. **Schedule M-2 line 9 equals the partners' item L ending capital.** CLOSED 2026-12-14: the
+    2025 i1065 p. 63 says line 9 "should equal the total of the amounts reported as the partners'
+    ending capital accounts in item L" (tax-basis capital). It says "should", so a difference stays
+    an open item rather than an error.
 
 ## Entered by hand or inferred, for review
 
@@ -96,7 +99,7 @@ from that text with tests.
     taxes, elective payment) must be zero in the return path until their forms are joined.
 19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
-    `self_employment`, 17a from `amt_depreciation` and 20a/20b from `investment_income`); line 20c is also refused when a
+    `self_employment`, 17a from `amt_depreciation`, and 20a/20b computed from lines 5, 6a and 7); line 20c is also refused when a
     section 199A statement is given.
 20. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
     Not computed: neither the partner allocation nor Schedule D (Form 1065) carries them. The
