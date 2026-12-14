@@ -25,10 +25,19 @@ Sources (read 2026-12-14 at law.cornell.edu):
   been allocated to it under 704(c) on a sale at fair market value; its basis in its
   interest moves by that amount before section 731, 732 or 737 amounts are figured for
   the same distribution.
+- 26 U.S.C. 704(c)(2) and 26 CFR 1.704-4(c)-(e): (c) lists exceptions (liquidations, 708(b)(1)(B)
+  terminations, transfers to another partnership, incorporations, undivided interests),
+  attested away here; (d)(3) when property of a like kind goes to the contributing partner
+  no later than the earlier of the 180th day after the distribution or the due date, with
+  extensions, of its return for that year, its 704(c)(1)(B) gain or loss is reduced by the
+  built-in gain or loss in the like-kind property ((d)(4) Example: $10,000 reduced by $2,000
+  to $8,000); (e)(1)-(3) the partner's basis and the partnership's basis in the distributed
+  property move by the amount recognized, immediately before the distribution, whether or
+  not a section 754 election is in effect ((e)(4) Example reproduced in the tests).
 
 Each contributed property's 704(c) gain or loss on a sale at fair market value, and its
 character, are reviewed inputs (taxora.section704c_traditional can produce the amount).
-Marketable securities, a distributed interest in an entity, and the allocation of the
+The built-in gain or loss in like-kind property is a reviewed entry. Marketable securities, a distributed interest in an entity, and the allocation of the
 737(c)(2) increase among the contributed properties (1.737-3(c)) are not built: the first
 two are attested away and the last is reported as a total for review.
 """
@@ -40,12 +49,17 @@ from fractions import Fraction
 
 SOURCE = "26 U.S.C. 737; 26 CFR 1.737-1, 1.704-4"
 ROOT = ("tax_year", "partner", "distribution_date", "basis_in_interest_before", "money_received",
-        "property_received", "contributed_property", "scope", "source_id", "reviewed")
+        "property_received", "contributed_property", "like_kind_property", "scope", "source_id",
+        "reviewed")
 RECEIVED = ("asset_id", "fair_market_value", "contributed_by_partner")
 CONTRIBUTED = ("asset_id", "contribution_date", "section_704c_gain_or_loss", "character",
                "distributed_to_another_partner_now")
+LIKE_KIND = ("asset_id", "for_contributed_asset_id", "date_received",
+             "contributor_return_due_date_with_extensions", "built_in_gain_or_loss",
+             "section_1031_like_kind_reviewed")
 SCOPE = ("section_751b_does_not_apply", "no_marketable_securities_or_entity_interests",
-         "basis_includes_distribution_adjustments_per_1_737_1_b_3")
+         "basis_includes_distribution_adjustments_per_1_737_1_b_3",
+         "no_1_704_4_c_exception_and_partner_is_the_contributor")
 
 
 def _day(v, label):
@@ -121,13 +135,53 @@ def calculate(q, expected_digest):
         if not _within(cdate, when):
             continue
         if c["distributed_to_another_partner_now"]:
-            recognized_1b += amount
-            lines_1b.append({"asset_id": aid, "character": char, "gain_or_loss": usd(amount)})
+            lines_1b.append({"asset_id": aid, "character": char, "amount": amount})
             continue  # 1.737-1(c)(2)(iv): already recognized in this distribution.
         held.append(aid)
         by_char[char] = by_char.get(char, 0) + amount
     if own_received - ids:
         raise WorkpaperError("List each property the partner contributed and now receives.")
+
+    by_asset = {x["asset_id"]: x for x in lines_1b}
+    like_ids = set()
+    for k in rows(q["like_kind_property"], 100):
+        shape(k, LIKE_KIND)
+        kid = ident(k["asset_id"])
+        if kid in like_ids or kid in ids:
+            raise WorkpaperError("Duplicate like-kind property.")
+        like_ids.add(kid)
+        target = by_asset.get(ident(k["for_contributed_asset_id"]))
+        if target is None:
+            raise WorkpaperError("Like-kind property must match contributed property going to another partner now.")
+        if "reduction" in target:
+            raise WorkpaperError("One like-kind property per contributed property; combine them for review.")
+        if k["section_1031_like_kind_reviewed"] is not True:
+            raise WorkpaperError("Confirm the property is of a like kind under section 1031.")
+        got_on = _day(k["date_received"], "Like-kind receipt date")
+        due = _day(k["contributor_return_due_date_with_extensions"], "Contributor return due date")
+        limit = min(date.fromordinal(when.toordinal() + 180), due)
+        if got_on < when or got_on > limit:
+            raise WorkpaperError("Like-kind property must reach the contributor by the earlier of 180 days "
+                                 "after the distribution or its return due date with extensions.")
+        built_in = cents(k["built_in_gain_or_loss"], signed=True)
+        base = target["amount"]
+        if built_in and base and (built_in > 0) != (base > 0):
+            raise WorkpaperError("A like-kind built-in amount of the opposite sign needs review.")
+        cut = min(abs(built_in), abs(base))
+        target["reduction"] = cut if base > 0 else -cut
+        target["like_kind_asset_id"] = kid
+    out_1b = []
+    for x in lines_1b:
+        net = x["amount"] - x.get("reduction", 0)
+        recognized_1b += net
+        line = {"asset_id": x["asset_id"], "character": x["character"],
+                "gain_or_loss_before_like_kind": usd(x["amount"]),
+                "like_kind_reduction": usd(abs(x.get("reduction", 0))),
+                "gain_or_loss": usd(net),
+                "partnership_basis_adjustment_before_distribution": usd(net)}
+        if "like_kind_asset_id" in x:
+            line["like_kind_asset_id"] = x["like_kind_asset_id"]
+        out_1b.append(line)
 
     basis_after_1b = basis + recognized_1b
     if basis_after_1b < 0:
@@ -145,7 +199,7 @@ def calculate(q, expected_digest):
     total = sum(positive.values())
     split = _allocate(gain, {k: Fraction(v, total) for k, v in positive.items()}) if gain else {}
     return {"tax_year": 2025, "partner": partner,
-            "section_704c_1b": {"properties": lines_1b, "net_gain_or_loss": usd(recognized_1b)},
+            "section_704c_1b": {"properties": out_1b, "net_gain_or_loss": usd(recognized_1b)},
             "basis_after_section_704c_1b": usd(basis_after_1b),
             "excess_distribution": usd(excess),
             "net_precontribution_gain": usd(npg),
@@ -156,6 +210,8 @@ def calculate(q, expected_digest):
             "partnership_basis_increase_737c2_total": usd(gain),
             "review": ["Allocate the section 737(c)(2) increase among the contributed property under 1.737-3(c); "
                        "this workpaper gives only the total.",
-                       "Raise the partnership's basis in each property distributed under 704(c)(1)(B) by its "
-                       "gain (or lower it by its loss) immediately before the distribution (1.704-4(e)(2))."],
+                       "Apply each 704(c)(1)(B) partnership basis adjustment before any section 734(b) "
+                       "adjustment (1.704-4(e)(3))."] + (
+                       ["Like-kind property the partner receives now is also counted in its section 737 excess "
+                        "distribution here; confirm that treatment."] if like_ids & received_ids else []),
             "source": SOURCE}

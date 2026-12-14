@@ -1042,3 +1042,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-14 - Section 754 election statement
 
 - Added `taxora/section754_statement.py`: the 1.754-1(b)(1) statement and its timing check. Source: 26 CFR 1.754-1 (law.cornell.edu, read 2026-12-14). Verification: `python3 -m pytest -q tests/test_section754_statement.py` (2 passed).
+
+## 2026-12-14 - Like-kind reduction and basis adjustments under 704(c)(1)(B)
+
+- `taxora/section737.py` now takes `like_kind_property` (26 U.S.C. 704(c)(2); 26 CFR 1.704-4(d)(3)) and reports each property's partnership basis adjustment before the distribution (1.704-4(e)). A new scope item attests that no 1.704-4(c) exception applies. Sources read 2026-12-14 at law.cornell.edu.
+- Verification: `python3 -m pytest -q tests/test_section737.py` (7 passed; reproduces 1.704-4(d)(4) and (e)(4) Examples).
