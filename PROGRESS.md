@@ -1205,3 +1205,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   from the built return, flattened and marked draft; `build()` now returns the form models under
   "forms". 7 new tests read the printed text back from the filled pages. Schedule B and the
   preparer block are listed in KNOWN_ISSUES.
+- 2026-12-14: Checked the Form 1065 return path against IRS ATS scenario 2 (Jennings Boats LLC).
+  `tests/test_form1065_ats.py` (4 tests) builds it from entered data; page 1, Schedule K lines 1
+  and 19a, the Analysis, M-1 and each K-1's box 1, 19A and item L match the IRS copy. The
+  scenario's own M-2 doesn't tie to its L or item L, and the gates flag that. New known issues:
+  27 (other scenarios), 28 (whole-dollar rounding for e-file).

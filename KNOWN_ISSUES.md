@@ -151,7 +151,22 @@ from that text with tests.
     and `tests/test_form3800_part3_carryforward.py`). *Why open:* Alex has not reviewed which
     version of those functions should stand. *Closes when:* Alex confirms, or the old cases are
     restored as extra tests against the kept code.
-27. **Not yet checked against IRS's own test returns.** IRS publishes 2025 Form 1065 e-file
-    test scenarios (ATS scenarios 1-4 and A, irs.gov/pub/irs-wi). They are large returns with
-    Schedule M-3, Forms 4797, 8825, 4562 and many K-1s, so the core path can't run them yet.
-    Closes when the path covers one scenario and a test compares its printed amounts.
+27. **IRS test returns: scenario 2 checked, the others not yet.** IRS publishes 2025 Form 1065
+    e-file test scenarios (ATS scenarios 1-4, A and B, irs.gov/pub/irs-wi). Scenario 2 (Jennings
+    Boats LLC, three individual general partners, ordinary income and distributions only) now runs
+    through the core path in `tests/test_form1065_ats.py`: page 1 lines 1c, 21, 22, 23, Schedule K
+    lines 1 and 19a, the Analysis line 1, Schedule M-1 lines 1, 5, 9, each K-1's box 1, box 19A and
+    item L ending all match the IRS copy. The scenario is not internally consistent: its Schedule
+    M-2 (line 1 2,673,193, line 3 123,603, line 9 2,710,546) does not tie to Schedule L line 21
+    (473,192 beginning, 2,749,483 end), to the K-1 item L totals (current-year income 162,540) or
+    to Schedule M-1 line 9 (383,177,836). The test uses the item L totals for M-2 and checks that
+    the gates flag the remaining mismatches. *Still open:* scenarios 1, 3, 4, A and B use Schedule
+    M-3, Forms 4797, 8825, 4562 and many K-1s, which the core path doesn't cover yet. *Closes
+    when:* each scenario has a test like scenario 2's.
+28. **Amounts keep cents; e-file needs whole dollars.** Allocations keep cents (scenario 2's
+    K-1 box 1 is 114,953,350.80 where the IRS copy prints 114,953,351). The Form 1065
+    instructions allow cents on a paper return, but rounding to whole dollars must then apply to
+    all amounts, and MeF amount fields are believed to be whole dollars only (to confirm against
+    the MeF schema). Rounding each K-1 separately can leave the K-1s a dollar off Schedule K.
+    *Closes when:* the return has a whole-dollar mode that rounds every amount and spreads the
+    rounding difference so the K-1s still add up to Schedule K, checked against the MeF schema.
