@@ -65,7 +65,8 @@ class Section737(unittest.TestCase):
         bad = [dict(request("1.00", "0.00", [], []), scope=dict(SCOPE, section_751b_does_not_apply=False)),
                request("1.00", "0.00", [got("X", "1.00", own=True)], []),
                request("1.00", "0.00", [], [contributed("A", "1.00", when="2026-01-01")]),
-               request("1.00", "0.00", [], [contributed("A", "1.00"), contributed("A", "1.00")])]
+               request("1.00", "0.00", [], [contributed("A", "1.00"), contributed("A", "1.00")]),
+               request("1.00", "0.00", [got("B", "1.00"), got("B", "1.00")], [])]
         for q in bad:
             with self.assertRaises(WorkpaperError):
                 run(q)

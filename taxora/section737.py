@@ -90,9 +90,12 @@ def calculate(q, expected_digest):
     money = cents(q["money_received"])
 
     held, recognized_1b, by_char, ids = [], 0, {}, set()
-    own_received = set()
+    own_received, received_ids = set(), set()
     for r in rows(q["property_received"], 500):
         shape(r, RECEIVED)
+        if ident(r["asset_id"]) in received_ids:
+            raise WorkpaperError("Duplicate distributed property.")
+        received_ids.add(r["asset_id"])
         if type(r["contributed_by_partner"]) is not bool:
             raise WorkpaperError("Say whether the partner contributed each property it receives.")
         if r["contributed_by_partner"]:
