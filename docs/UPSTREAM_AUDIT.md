@@ -16,16 +16,24 @@ build each one unchanged and run its own tests. No upstream code is in this repo
 4. Only then compare engines on accuracy against synthetic scenarios and official examples
    (see "Choosing the engine" below).
 
-## License decision rules (to confirm with counsel)
-- Taxora's own license and distribution model (desktop Windows app plus web) decide which
-  licenses are compatible. That choice is still open and should be made first.
-- Permissive licenses (MIT, BSD, Apache-2.0, ISC) can generally be incorporated with attribution
-  and NOTICE preserved.
-- Weak copyleft (MPL-2.0, LGPL) can be used with file- or library-level isolation.
-- Strong copyleft (GPL, AGPL) code cannot be merged into a closed-source product; it can still
-  serve as an independent test oracle run separately, if its license allows that use.
-- No license found means all rights reserved: reference only, no code copied.
-- Preserve all attribution; keep each upstream isolated under `upstream/` at a pinned revision.
+## License decision rules
+Taxora is free and open-source software and will not be sold (decided by the owner, 2026-12-14).
+The repository still has no LICENSE file; until one is added, the code is legally "all rights
+reserved". Which FOSS license Taxora adopts decides what can be combined:
+
+| Upstream license | If Taxora is GPL-3.0 / AGPL-3.0 | If Taxora is Apache-2.0 / MIT |
+|---|---|---|
+| MIT, BSD, ISC, Apache-2.0, CC0, Unlicense | can be incorporated with attribution | can be incorporated with attribution |
+| MPL-2.0 | file-level copyleft; compatible | usable with MPL files kept under MPL |
+| LGPL | compatible | usable as a separately replaceable library |
+| GPL-3.0 | compatible (AGPL-3.0 §13 allows combination) | not combinable; the combined work would have to be GPL |
+| GPL-2.0-only | **not** compatible with GPL-3.0 / Apache-2.0 | not combinable |
+| AGPL-3.0 | compatible with AGPL-3.0; with GPL-3.0 the combination carries AGPL network terms | not combinable |
+| no license | reference only, no code copied | reference only |
+
+Always: preserve copyright, NOTICE and attribution; keep each upstream isolated under
+`upstream/` at a pinned revision; check per-file notices and the licenses of dependencies.
+This table is a screening guide, not legal advice.
 
 ## Choosing the engine
 Taxora already has an engine-agnostic kernel (`taxora.graph`): exact money, cited and
