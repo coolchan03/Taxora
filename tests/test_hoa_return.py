@@ -62,6 +62,21 @@ class HoaTextReturn(unittest.TestCase):
         result = review_text(**base)
         self.assertEqual(result["lines"]["24"], "0.00")
         self.assertEqual(result["lines"]["25"], "60.00")
+        self.assertIn("Line 26", result["open_items"][0])
+        self.assertFalse(result["ready_for_review"])
+        result = review_text(**dict(base, overpayment=dict(credit="10", refund="50")))
+        self.assertEqual(result["open_items"], [])
+        self.assertTrue(result["ready_for_review"])
+        self.assertRegex(result["text"], r"26a .*10\.00")
+        self.assertRegex(result["text"], r"26b .*50\.00")
+        self.assertIn("Direct deposit requested: no", result["text"])
+        with self.assertRaisesRegex(ValueError, "26a and 26b"):
+            review_text(**dict(base, overpayment=dict(credit="10", refund="10")))
+
+    def test_payments_print(self):
+        text = review_text(**sample())["text"]
+        self.assertRegex(text, r"23b  Estimated tax payments .*200\.00")
+        self.assertIn("Backup Withholding", text)
 
 
 class HoaReturnCommand(unittest.TestCase):

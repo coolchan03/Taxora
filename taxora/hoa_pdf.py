@@ -224,6 +224,32 @@ def review_text(**kwargs):
     text = hoa_print.render(lines, tax_year=2025, entity_name=identity["name"],
                             ein=identity["ein"], fileable=False)
     complete = all(key in lines for key, _ in hoa_print.LINES)
+    # Lines 23a-23f and backup withholding: descriptions from the 2025 instructions as kept in
+    # taxora/hoa_payments.py (not the printed captions, which only the PDF copy carries).
+    payments = [("23a", "Prior year overpayment credited", "prior_overpayment"),
+                ("23b", "Estimated tax payments", "estimated_payments"),
+                ("23c", "Tax deposited with Form 7004", "extension_payment"),
+                ("23d", "Credit from Form 2439", "capital_gain_credit"),
+                ("23e", "Credit for federal tax on fuels (Form 4136)", "fuel_credit"),
+                ("23f", "Elective payment amount from Form 3800", "elective_payment"),
+                ("", "Backup Withholding (included in line 23g)", "backup_withholding")]
+    out = ["Payments and credits (lines 23a-23f):"]
+    for key, label, field in payments:
+        out.append(f"{key:>4}  {label:<70} {money(inputs[field]):>12}")
+    open_items = []
+    split = refund_fields(p["lines"]["line25"], p["overpayment"]) if p["overpayment"] is not None \
+        or not money(p["lines"]["line25"]) else None
+    if split is None:
+        open_items.append("Line 26: say how much of the line 25 overpayment is credited to 2026 and how much "
+                          "is refunded.")
+    elif split:
+        out.append(f" 26a  {'Credited to 2026 estimated tax':<70} {money(split['f1_48[0]']):>12}")
+        out.append(f" 26b  {'Refunded':<70} {money(split['f1_49[0]']):>12}")
+        out.append(f"      Direct deposit requested: {'yes' if 'f1_52[0]' in split else 'no'}")
+    text += "\n".join(out) + "\n"
+    if open_items:
+        text += "Not finished:\n" + "\n".join("- " + item for item in open_items) + "\n"
     return {"schema": "taxora/form1120h-return-preview/1", "text": text, "lines": lines,
-            "complete": complete, "ready_for_review": complete, "can_file": False,
+            "complete": complete, "open_items": open_items,
+            "ready_for_review": complete and not open_items, "can_file": False,
             "association_type": p["kind"]}

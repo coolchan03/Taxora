@@ -33,5 +33,6 @@ data to a finished printed return with the filing gates applied? Ordered by what
    without it. The checks are now `prepare`; `review_text` runs them and prints lines 1-25
    with the gates, and `python -m taxora --hoa-return FILE` prints it. Synthetic example
    `examples/1120h-return-2025-synthetic.json`; tests in `tests/test_hoa_return.py`.
-2. Lines 23a-23f and the line 26 refund split print only on the official PDF, not in the
-   text copy.
+2. DONE 2026-12-14. The text copy now prints lines 23a-23f, backup withholding and the line 26
+   credit and refund split (bank details are checked but not printed); an overpayment with
+   no line 26 split is an open item.

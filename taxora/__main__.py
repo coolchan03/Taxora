@@ -118,6 +118,8 @@ def main(argv=None):
             print(f"  complete: {'yes' if result['complete'] else 'no'}")
             print(f"  ready for review: {'yes' if result['ready_for_review'] else 'no'}")
             print("  can file: no (text preview; no fileable copy or e-file yet)")
+            for item in result["open_items"]:
+                print(f"  open: {item}")
             return 0
         if args.hoa:
             from .ui.hoa_screen import open_hoa
