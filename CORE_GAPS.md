@@ -38,7 +38,11 @@ Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
 9. DONE 2026-12-14 (entered, not computed). A partnership with interest, dividends or royalties
    (Schedule K lines 5, 6a, 7) printed Schedule K line 20a and K-1 box 20 code A as zero with no
    flag, and lines 20a/20b could not be entered. The return now stays open until the preparer
-   enters the reviewed box 20 codes A and B (`investment_income`); see KNOWN_ISSUES.md entry 8.
+   enters the reviewed box 20 codes A and B (`investment_income`); see KNOWN_ISSUES.md, "Schedule K line 20a and 20b".
+10. DONE 2026-12-14 (entered, not computed). A partnership with depreciation printed Schedule K
+    line 17a (post-1986 depreciation adjustment) and K-1 box 17 as zero/none with no flag. The
+    return now stays open when page 1 line 16a is not zero until the preparer enters the reviewed
+    box 17 code A per partner, zero if none (`amt_depreciation`).
 
 ## HOA (Form 1120-H)
 1. DONE 2026-12-14. Data to the official PDF already worked (`taxora/hoa_pdf.py`), but only
@@ -51,4 +55,4 @@ Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
    no line 26 split is an open item.
 3. DONE 2026-12-14. The text copy prints the line 7 and line 15 statements and one summary line
    each for an attached Form 4562 (line 22), Form 4797 (Part II line 17) and Schedule D
-   (line 18). Full line-by-line attachments are still PDF only (KNOWN_ISSUES.md entry 22).
+   (line 18). Full line-by-line attachments are still PDF only (KNOWN_ISSUES.md, "HOA attachments in the text copy").

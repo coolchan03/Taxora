@@ -57,7 +57,7 @@ ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_
 OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
-            "investment_income"}
+            "investment_income", "amt_depreciation"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -223,7 +223,7 @@ def _attachments(q, sched_b):
     return out
 
 
-def _entered(q, key, partners, lines):
+def _entered(q, key, partners, lines, signed=False):
     """Optional reviewed, preparer-entered nonnegative K-1 amounts per partner (not computed here)."""
     if key not in q:
         return None
@@ -237,7 +237,7 @@ def _entered(q, key, partners, lines):
         if type(row) is not dict or set(row) != set(lines):
             raise WorkpaperError(f"{key} for {pid} needs boxes {', '.join(lines)}.")
         out[pid] = {line: money(row[line]) for line in lines}
-        if any(v < ZERO for v in out[pid].values()):
+        if not signed and any(v < ZERO for v in out[pid].values()):
             raise WorkpaperError(f"{key} amounts cannot be negative.")
     return out
 
@@ -326,6 +326,9 @@ def build(q):
     if gain_given:
         se_totals.update({line: sum((gain_given[p][line] for p in gain_given), ZERO) for line in GAIN_DETAIL})
     invest_given = _entered(q, "investment_income", partners, tuple(INVESTMENT))
+    amt_given = _entered(q, "amt_depreciation", partners, ("17A",), signed=True)
+    if amt_given:
+        se_totals["17a"] = sum((amt_given[p]["17A"] for p in amt_given), ZERO)
     if invest_given:
         se_totals.update({line: sum((invest_given[p][code] for p in invest_given), ZERO)
                           for code, line in INVESTMENT.items()})
@@ -359,6 +362,9 @@ def build(q):
         if k_values["20c"] != ZERO:
             raise WorkpaperError("Schedule K line 20c is not built in the return path yet.")
     qbi_open = qbi is None and k_values["1"] != ZERO
+    if amt_given is None and money(page1_inputs["depreciation_16a"]) != ZERO:
+        open_items.append("Schedule K line 17a (post-1986 depreciation adjustment, K-1 box 17 code A) is not "
+                          "computed yet; enter the reviewed amounts, zero if none, as amt_depreciation.")
     if invest_given is None and any(k_values[k] != ZERO for k in PORTFOLIO_LINES):
         open_items.append("Schedule K lines 20a and 20b (investment income and expenses, K-1 box 20 codes A "
                           "and B) are not computed yet; enter the reviewed amounts as investment_income.")
@@ -377,7 +383,8 @@ def build(q):
                 amounts["14" + code] = f"{value:.2f}"
         for line, value in (gain_given or {}).get(partner, {}).items():
             amounts[line] = f"{value:.2f}"
-        for code, value in (invest_given or {}).get(partner, {}).items():
+        for code, value in {**(invest_given or {}).get(partner, {}),
+                            **(amt_given or {}).get(partner, {})}.items():
             if value != ZERO:
                 amounts[code] = f"{value:.2f}"
         for box, lines in K1_ZERO_AMOUNT.items():
@@ -453,4 +460,6 @@ def build(q):
                 ["Collectibles (28%) gain and unrecaptured section 1250 gain (Schedule K lines 9b and 9c) "
                  "were entered by the preparer; Taxora does not compute them yet."] if gain_given else []) + (
                 ["Investment income and expenses (Schedule K lines 20a and 20b) were entered by the preparer; "
-                 "Taxora does not compute them yet."] if invest_given else [])}
+                 "Taxora does not compute them yet."] if invest_given else []) + (
+                ["The post-1986 depreciation adjustment (Schedule K line 17a) was entered by the preparer; "
+                 "Taxora does not compute AMT depreciation yet."] if amt_given else [])}

@@ -49,7 +49,12 @@ The cloud copy can read only the first 120,000 characters of the 2025 Instructio
     nothing is computed. When Schedule K line 5, 6a or 7 is not zero the return stays open until
     the preparer enters the reviewed K-1 box 20 codes A and B per partner (`investment_income`).
     Closes when the line 20a/20b rules are read and computed from the K lines.
-9. **Schedule M-2 line 9 equals the partners' item L ending capital.** This tie comes from
+9. **Schedule K line 17a (post-1986 depreciation adjustment).** AMT depreciation is not
+    computed. When page 1 line 16a is not zero the return stays open until the preparer enters
+    the reviewed K-1 box 17 code A per partner, zero if none (`amt_depreciation`). Depreciation
+    on Form 8825 or Form 1125-A does not raise this flag yet. Closes when AMT depreciation is
+    computed from the Form 4562 assets.
+10. **Schedule M-2 line 9 equals the partners' item L ending capital.** This tie comes from
     the 2025 Schedule M-2 instructions as kept in `taxora/form1065_schedules.py`; that part of
     the instructions isn't readable here to recheck. IRS's 2025 Form 1065 e-file test return
     (ATS scenario 3) agrees. A partnership whose M-2 and item L are kept on different bases
@@ -57,58 +62,58 @@ The cloud copy can read only the first 120,000 characters of the 2025 Instructio
 
 ## Entered by hand or inferred, for review
 
-10. **Self-employment amounts** (item 2) are preparer-entered.
-11. **Item F (total assets) tie.** The return flags item F when it differs from Schedule L line 14
+11. **Self-employment amounts** (entry 2) are preparer-entered.
+12. **Item F (total assets) tie.** The return flags item F when it differs from Schedule L line 14
    column (d). The item F instruction ("total assets at the end of the tax year, as determined by
    the accounting method regularly used in keeping the partnership's books") was read; treating
    that as Schedule L line 14 column (d) is an inference, so it is an open item, not an error.
-12. **HOA text copy, lines 23a-23f and 26a-26b.** Labels are descriptions from the 2025
+13. **HOA text copy, lines 23a-23f and 26a-26b.** Labels are descriptions from the 2025
     instructions as kept in `taxora/hoa_payments.py`, not the printed captions (only the PDF
     copy carries those). *Closes when:* the printed captions are read from the 2025 Form 1120-H.
-13. **Form 1065 line 21 (other deductions) statement.** Items are the preparer's reviewed
+14. **Form 1065 line 21 (other deductions) statement.** Items are the preparer's reviewed
     list (`taxora/form1065_other_deductions.py`); the 2025 instruction list for line 21 was not
     read here, so nothing checks that each item belongs on line 21 beyond the reviewed answers.
-14. **"Form 4562 not required" for line 16a** is the preparer's reviewed answer; the 2025
+15. **"Form 4562 not required" for line 16a** is the preparer's reviewed answer; the 2025
     Form 4562 "who must file" test is not checked by the return path.
 
 ## Refused instead of computed
 
-15. **Partnership Form 4562 covers GDS equipment only.** Section 179 now stays off line 22 and
+16. **Partnership Form 4562 covers GDS equipment only.** Section 179 now stays off line 22 and
     must equal Schedule K line 12 (2025 i4562, line 22). Listed property (Part V), ADS,
     amortization (Part VI) and more than two section 179 elections are not built. *Closes when:*
     those parts of Form 4562 are built with tests.
-16. **Two or more curative section 704(c) properties in one workpaper.** Refused: each would
+17. **Two or more curative section 704(c) properties in one workpaper.** Refused: each would
     draw on the full box 1 income, so a partner could give up more income than it has. *Closes
     when:* curative income is shared across properties under Treas. Reg. 1.704-3(c), with tests.
-17. **Form 1065 page 1 lines 24-27 and 29** (look-back interest, BBA imputed underpayment, other
+18. **Form 1065 page 1 lines 24-27 and 29** (look-back interest, BBA imputed underpayment, other
     taxes, elective payment) must be zero in the return path until their forms are joined.
-18. **Schedule K lines not built in the return path** must be zero there (everything except
+19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
-    `self_employment` and 20a/20b from `investment_income`); line 20c is also refused when a
+    `self_employment`, 17a from `amt_depreciation` and 20a/20b from `investment_income`); line 20c is also refused when a
     section 199A statement is given.
-19. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
+20. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
     Not computed: neither the partner allocation nor Schedule D (Form 1065) carries them. The
     preparer can enter reviewed per-partner amounts (`capital_gain_detail`), and the return notes
     that they were entered by hand; nothing checks them against line 9a or Schedule D. *Closes
     when:* the rules for both are read and built into Schedule D and the allocation, with tests.
-20. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
+21. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
     built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
     not wired in.
-21. **Schedules K-2 and K-3** are not built; when the domestic filing exception is not met, or
+22. **Schedules K-2 and K-3** are not built; when the domestic filing exception is not met, or
     not given, the return stays open.
-22. **HOA attachments in the text copy are summaries.** The line 7 and line 15 statements print
+23. **HOA attachments in the text copy are summaries.** The line 7 and line 15 statements print
     in full, but Schedule D, Form 4562 and Form 4797 print one line each (the amount that carries
     to Form 1120-H). Only the PDF fills those forms line by line, and it needs the IRS PDFs on
     Alex's D: drive. Closes when a fileable copy is built (entry 1).
 
 ## Tests
 
-23. **40 tests fail in this Linux checkout for environment reasons only.** They need the pinned
+24. **40 tests fail in this Linux checkout for environment reasons only.** They need the pinned
     IRS PDFs and reference files on Alex's D: drive (including `f1120h--2025.pdf` for the HOA
     PDF, saved-return and Form 4562 tests), scratch `.artifacts` folders, or tkinter. The count
     is the same before and after this branch's changes. *Closes when:* run on Alex's computer,
     or the pinned forms are made available to CI without committing copyrighted reference files.
-24. **19 test modules are not collected here** (tkinter UI screens and integration tests that
+25. **19 test modules are not collected here** (tkinter UI screens and integration tests that
     open the UI or the local library): `test_business_workpapers`, `test_client_list_ui`,
     `test_corporate_chain_viewer`, `test_corporate_viewer`, `test_form461_integration`,
     `test_hoa_screen_ui`, `test_linked_basis_integration`, `test_linked_income_integration`,
@@ -117,14 +122,14 @@ The cloud copy can read only the first 120,000 characters of the 2025 Instructio
     `test_loss_integration`, `test_nol_integration`, `test_partnership_integration`,
     `test_regular_tax_cli`, `test_reviewed_package`, `test_ui_personal_return_screen`,
     `test_workpaper_viewer`. *Closes when:* run on Alex's computer.
-25. **Three hoa-2025 tests were changed in the merge with the codex branch** (merge commit
+26. **Three hoa-2025 tests were changed in the merge with the codex branch** (merge commit
     dc54e80): where codex rewrote Form 8990 Schedule A and the carryforward rolls and the Form
     3800 vintage roll, the codex version was kept and three hoa-2025 tests now use its inputs (in
     `tests/test_business_interest_8990_part2.py`, `tests/test_business_interest_8990_schedules.py`
     and `tests/test_form3800_part3_carryforward.py`). *Why open:* Alex has not reviewed which
     version of those functions should stand. *Closes when:* Alex confirms, or the old cases are
     restored as extra tests against the kept code.
-26. **Not yet checked against IRS's own test returns.** IRS publishes 2025 Form 1065 e-file
+27. **Not yet checked against IRS's own test returns.** IRS publishes 2025 Form 1065 e-file
     test scenarios (ATS scenarios 1-4 and A, irs.gov/pub/irs-wi). They are large returns with
     Schedule M-3, Forms 4797, 8825, 4562 and many K-1s, so the core path can't run them yet.
     Closes when the path covers one scenario and a test compares its printed amounts.

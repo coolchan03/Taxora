@@ -491,3 +491,30 @@ class InvestmentIncome(unittest.TestCase):
             q["investment_income"] = bad
             with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
                 build(q)
+
+
+class AmtDepreciation(unittest.TestCase):
+    def depreciating(self):
+        from tests.test_hoa_4562 import inventory
+        q = return_input()
+        q["page1"].update(depreciation_16a="552.00", other_deductions="29448.00")
+        q["other_deductions"][1]["amount"] = "17448.00"
+        q["depreciation"] = {"form4562_required": True, "form4562": inventory()}
+        return q
+
+    def test_depreciation_needs_line_17a(self):
+        out = build(self.depreciating())
+        self.assertTrue(any(i.startswith("Schedule K line 17a") for i in out["open_items"]))
+        self.assertFalse(any(i.startswith("Schedule K line 17a") for i in build(return_input())["open_items"]))
+
+    def test_entered_adjustment_prints(self):
+        q = self.depreciating()
+        q["amt_depreciation"] = {"entered_by": "preparer", "partners": {"A": {"17A": "-40"}, "B": {"17A": "-40"}}}
+        out = build(q)
+        self.assertFalse(any(i.startswith("Schedule K line 17a") for i in out["open_items"]))
+        self.assertRegex(out["text"], r"17a  Post-1986 depreciation adjustment\s+-80\.00")
+        self.assertRegex(out["text"], r"17A  Box 17, code A: Post-1986 depreciation adjustment\s+-40\.00")
+        q["amt_depreciation"]["partners"] = {o: {"17A": "0"} for o in "AB"}
+        out = build(q)
+        self.assertRegex(out["text"], r"17  Alternative minimum tax \(AMT\) items\s+none")
+        self.assertFalse(any(i.startswith("Schedule K line 17a") for i in out["open_items"]))
