@@ -940,3 +940,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-14 - Form 1065 Schedule B, questions 1-33
 
 - New `taxora/form1065_schedule_b.py`: every Schedule B question with its printed wording (IRS ATS copy of Form 1065 (2025), read 2026-12-14 through a text extraction and flagged to check against the printed form), answer validation (Yes/No, checkboxes, counts, percentages, EINs), the entries a "Yes" calls for (3a/3b tables, foreign country, Forms 8805 count, 16b, 267A amount, 8996 amount, 7874 percentages, Schedule B-2 total), the attachments the answers call for, the partnership representative flag when question 33 is No, and a plain-text preview. Question 10 comes from `form1065_schedule_b10`. Tests: 3 in `tests/test_form1065_schedule_b.py`.
+
+## 2026-12-14 - Form 1065 page 1 header
+
+- New `taxora/form1065_header.py`: items A-J (business activity, product, six-digit code, EIN, start date, total assets, item G's five boxes, item H accounting method with "Other", item I counted from the list of everyone who was a partner during the year, item J) and the caution above line 1a, with a text preview. Printed wording from the IRS ATS copy of Form 1065 (2025), read 2026-12-14. Tests: 3 in `tests/test_form1065_header.py`. Checklist 5.5 moves from TODO to PARTIAL.
