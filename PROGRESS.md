@@ -1023,3 +1023,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Added `taxora/hoa_penalties.py`: late filing (5% a month, 25% at most, $525 minimum after 60 days) and late payment (1/2% a month, 25% at most) estimates for 2025 Forms 1120-H, with the 6651(c)(1) overlap reduction. The instructions also confirm that estimated tax does not apply to an association electing Form 1120-H.
 - Verification: `python3 -m pytest -q tests/test_hoa_penalties.py` (4 passed).
+
+## 2026-12-14 - Section 751(a) sale of a partnership interest
+
+- Added `taxora/section751_sale.py` (digest-bound): the selling partner's ordinary income from section 751 property, the residual capital gain or loss, look-through amounts and the 1.751-1(a)(3) statement. Source: 26 CFR 1.751-1 (law.cornell.edu, read 2026-12-14); reproduces Example 1 ($7,000 ordinary, $1,000 capital loss).
+- Verification: `python3 -m pytest -q tests/test_section751_sale.py` (3 passed).
