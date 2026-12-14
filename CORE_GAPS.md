@@ -45,3 +45,6 @@ Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
 2. DONE 2026-12-14. The text copy now prints lines 23a-23f, backup withholding and the line 26
    credit and refund split (bank details are checked but not printed); an overpayment with
    no line 26 split is an open item.
+3. DONE 2026-12-14. The text copy prints the line 7 and line 15 statements and one summary line
+   each for an attached Form 4562 (line 22), Form 4797 (Part II line 17) and Schedule D
+   (line 18). Full line-by-line attachments are still PDF only (KNOWN_ISSUES.md entry 20).

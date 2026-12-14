@@ -246,6 +246,19 @@ def review_text(**kwargs):
         out.append(f" 26a  {'Credited to 2026 estimated tax':<70} {money(split['f1_48[0]']):>12}")
         out.append(f" 26b  {'Refunded':<70} {money(split['f1_49[0]']):>12}")
         out.append(f"      Direct deposit requested: {'yes' if 'f1_52[0]' in split else 'no'}")
+    from .hoa_statements import LINES as STATEMENT_LINES
+    for line, (key, title) in STATEMENT_LINES.items():
+        if key in p["checked"]:
+            out.append(f"Statement for line {line} - {title}")
+            for label, value in p["checked"][key]:
+                out.append(f"      {label:<70} {value:>12.2f}")
+            out.append(f"      {'Total':<70} {sum(v for _, v in p['checked'][key]):>12.2f}")
+    if p["depreciation"] is not None:
+        out.append(f"Form 4562 attached: line 22 {p['depreciation'][1]:.2f} (line 14)")
+    if p["sales"] is not None:
+        out.append(f"Form 4797 attached: Part II line 17 {p['sales'].ordinary:.2f} (line 6)")
+    if p["capital"] is not None:
+        out.append(f"Schedule D (Form 1120) attached: line 18 {p['capital']['18']:.2f} (line 5)")
     text += "\n".join(out) + "\n"
     if open_items:
         text += "Not finished:\n" + "\n".join("- " + item for item in open_items) + "\n"

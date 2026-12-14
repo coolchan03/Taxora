@@ -84,8 +84,10 @@ The cloud copy can read only the first 120,000 characters of the 2025 Instructio
     not wired in.
 19. **Schedules K-2 and K-3** are not built; when the domestic filing exception is not met, or
     not given, the return stays open.
-20. **HOA lines with nothing printed in the text copy beyond lines 1-26**: attachments (Schedule
-    D, Forms 4562, 4797, statements) are checked but print only on the PDF.
+20. **HOA attachments in the text copy are summaries.** The line 7 and line 15 statements print
+    in full, but Schedule D, Form 4562 and Form 4797 print one line each (the amount that carries
+    to Form 1120-H). Only the PDF fills those forms line by line, and it needs the IRS PDFs on
+    Alex's D: drive. Closes when a fileable copy is built (entry 1).
 
 ## Tests
 
