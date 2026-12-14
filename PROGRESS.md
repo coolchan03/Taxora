@@ -1000,3 +1000,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Sources: 26 CFR 1.1446-3(b) and (d)(1)(ii) (ecfr.gov), 26 U.S.C. 6655(e)(2)(B)(ii), and the Instructions for Form 8804-W (2027) for the annualization periods. Checked against 1.1446-3(e)(4)(i) Example 1 ($37 of tax, $9.25 a quarter).
 - Verification: `python3 -m pytest -q tests/test_form1446_installments.py` (3 passed).
 - Not covered: the adjusted seasonal method, extraordinary items, 1.1446-6 certificates and state and local tax reductions, PTPs (1.1446-4), short years, and the Schedule A addition to tax.
+
+## 2026-12-14 - Form 4797 Part III and Part IV
+
+- Added `taxora/form4797_part3.py` (digest-bound) with the printed 2025 captions (f4797--2025.pdf, created 4/16/25, read on irs.gov) and the 2025 instructions' rules for lines 26b, 26f and 27b.
+- Verification: `python3 -m pytest -q tests/test_form4797_part3.py tests/test_form4797.py` (13 passed).
+- Not covered: the S corporation section 291 case (flagged for review) and automatic routing of lines 6 and 13 into `form4797()`.
