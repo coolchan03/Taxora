@@ -1153,3 +1153,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/partnership_distribution.py`: `distributed_property_is_the_adjusted_property` now also takes `like_property_with_relinquished_interest` (26 CFR 1.732-1(d)(1)(v), read 2026-12-14): the special adjustment applies to the like property received, with a review note on the likeness and the relinquished interest.
 - Verified: `tests/test_partnership_distribution_732d.py` and `tests/test_partnership_distribution.py` 16 passed.
+
+## 2026-12-14 - Batch audit after the BBA, 8978, distribution and interest work
+
+- Full suite: 2,734 passed, 15 skipped, 40 failed. Every failure is environmental: the D: drive reference PDFs and source hashes, the missing `.artifacts` folder used by the return store and migration tests, and `tkinter` for the desktop viewer. None touches the modules added in this batch.
+- Spot checks against the sources: Form 8978 Schedule A uses Form 8986 column (g) (Example 4 only works that way); the 732(a)(2) limit and money-first order on the basis worksheet; the daily compound factor matches the Rev. Rul. 2025-07 table; the 1.732-1(d)(1)(v) like-property rule needs the relinquishment.
