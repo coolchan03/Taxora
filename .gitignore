@@ -12,3 +12,8 @@ build/
 *.xlsx
 *.xls
 *.pdf
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
