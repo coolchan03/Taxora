@@ -827,3 +827,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - New `taxora/k2k3_filing_exception.py`: `domestic_filing_exception` checks the four criteria in the 2025 Partnership Instructions for Schedules K-2 and K-3 (no or limited passive foreign activity with at most $300 of creditable foreign taxes on a payee statement; direct partner kinds (a)-(h); notice to each partner by the time its K-1 is furnished; no Schedule K-3 request on or before the 1-month date), refuses a QDD or foreign partnership, and gives the 1-month deadline for a Schedule K-3 asked for after the 1-month date. The weekend roll of the 1-month date is inferred from the instructions' August 17, 2026 example and flagged for review; legal holidays are not modeled.
 - Verification: `python -m pytest tests/test_k2k3_filing_exception.py -q` - 7 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2491 passed, 15 skipped.
+
+## 2026-12-14 - Schedules K-2 and K-3 Form 1116 exemption exception
+
+- `taxora/k2k3_filing_exception.py` gains `form1116_exemption_exception`: partners whose notice of Form 1116 exemption eligibility arrives by the 1-month date get no Schedule K-3; when every partner sent one, Schedules K-2 and K-3 need not be completed; a partner without a timely notice is presumed to need Form 1116. A notice after the 1-month date is treated as no notice and flagged for review (the instructions' wording on late notices was read only in summary).
+- Verification: `python -m pytest tests/test_k2k3_filing_exception.py -q` - 9 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2493 passed, 15 skipped.

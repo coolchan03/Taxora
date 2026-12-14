@@ -174,3 +174,47 @@ def domestic_filing_exception(q):
     return {"exception_met": met, "failures": failures, "requirement": required,
             "one_month_date": cutoff.isoformat(), "schedule_k3_due": k3_due,
             "review": review, "source": SOURCE, "source_id": q["source_id"]}
+
+
+NOTICE = ("partner_id", "notice_date", "source_id", "reviewed")
+
+
+def form1116_exemption_exception(partner_ids, notices, form1065_filing_date):
+    """Form 1116 exemption exception (section 904(j)), same 2025 instructions.
+
+    A partner's notice that it is eligible for the Form 1116 exemption, received by
+    the 1-month date, means no Schedule K-3 is completed for that partner; when every
+    partner gave one, Schedules K-2 and K-3 need not be completed. A partner with no
+    such notice is presumed eligible to claim the credit and to need Form 1116, so
+    Schedules K-2 and K-3 are completed for it (unless the domestic filing exception
+    applies, which `domestic_filing_exception` checks separately). A notice received
+    after the 1-month date is treated as no notice and flagged for review.
+    """
+    if type(partner_ids) is not list or not partner_ids or any(type(p) is not str for p in partner_ids) \
+            or len(set(partner_ids)) != len(partner_ids):
+        raise WorkpaperError("List every direct partner once.")
+    for p in partner_ids:
+        ident(p)
+    raw, cutoff = one_month_date(_date(form1065_filing_date, "Form 1065 filing date"))
+    exempt, late, seen = set(), [], set()
+    for n in rows(notices, 10000):
+        shape(n, NOTICE); reviewed(n["reviewed"]); pid = ident(n["partner_id"]); ident(n["source_id"])
+        if pid not in partner_ids:
+            raise WorkpaperError("A Form 1116 exemption notice must come from a listed partner.")
+        if pid in seen:
+            raise WorkpaperError("Duplicate Form 1116 exemption notice.")
+        seen.add(pid)
+        if _date(n["notice_date"], "Form 1116 exemption notice date") <= cutoff:
+            exempt.add(pid)
+        else:
+            late.append(pid)
+    k3_partners = sorted(set(partner_ids) - exempt)
+    review = [f"Partner {p}'s Form 1116 exemption notice came after the 1-month date; it is treated as no notice."
+              for p in sorted(late)]
+    if raw != cutoff:
+        review.append(f"The 1-month date {raw.isoformat()} is a weekend day and was moved to {cutoff.isoformat()}; confirm it.")
+    review.append("Confirm the 1-month date does not fall on a legal holiday; holidays are not modeled.")
+    return {"exception_met_for_all": not k3_partners, "exempt_partners": sorted(exempt),
+            "k2_k3_required": bool(k3_partners), "schedule_k3_partners": k3_partners,
+            "one_month_date": cutoff.isoformat(), "review": review,
+            "source": SOURCE + ", \"Form 1116 exemption exception\""}

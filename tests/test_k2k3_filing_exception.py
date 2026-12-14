@@ -85,5 +85,29 @@ class DomesticFilingExceptionTests(unittest.TestCase):
             domestic_filing_exception(base(tax_year=2024))
 
 
+
+class Form1116ExemptionTests(unittest.TestCase):
+    def notice(self, pid, d):
+        return {"partner_id": pid, "notice_date": d, "source_id": "n-" + pid, "reviewed": True}
+
+    def test_all_partners_exempt(self):
+        from taxora.k2k3_filing_exception import form1116_exemption_exception as f
+        r = f(["A", "B"], [self.notice("A", "2026-01-10"), self.notice("B", "2026-02-16")], "2026-03-16")
+        self.assertTrue(r["exception_met_for_all"])
+        self.assertFalse(r["k2_k3_required"])
+
+    def test_partial_and_late_notices(self):
+        from taxora.k2k3_filing_exception import form1116_exemption_exception as f
+        r = f(["A", "B", "C"], [self.notice("A", "2026-01-10"), self.notice("B", "2026-02-17")], "2026-03-16")
+        self.assertEqual(r["exempt_partners"], ["A"])
+        self.assertEqual(r["schedule_k3_partners"], ["B", "C"])
+        self.assertTrue(r["k2_k3_required"])
+        self.assertIn("after the 1-month date", r["review"][0])
+        with self.assertRaisesRegex(WorkpaperError, "listed partner"):
+            f(["A"], [self.notice("Z", "2026-01-10")], "2026-03-16")
+        with self.assertRaisesRegex(WorkpaperError, "once"):
+            f(["A", "A"], [], "2026-03-16")
+
+
 if __name__ == "__main__":
     unittest.main()
