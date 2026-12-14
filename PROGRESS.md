@@ -1127,3 +1127,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Added `taxora/form8986.py` (Instructions for Form 8986, read 2026-12-14): Part II items D-G and each partner's Part V columns (d), (f), (g), (h), with the partners' shares tied to the partnership's adjustment by line and code, the 60-day section 6226 deadline, and the AAR note. Verified: `tests/test_form8986.py` (3 passed).
 - Added `taxora/form8082_aar.py` (Instructions for Form 8082 (10/2025)): BBA AAR items B, C1, C2, E, Part II pages, the payment schedule to Form 1065 line 26 and the AAR filing window. Verified: `tests/test_form8082_aar.py` (4 passed).
 - Added `form8986.form8985`: Form 8985 Part I items C and E, Part II items D-G and Part IV totals by K-1 line and code (Instructions for Form 8985 and 8985-V). Verified: `tests/test_form8986.py` (4 passed).
+
+## 2026-12-14 - Form 4562 Part V Section A
+
+- `taxora/form4562_listed_property.py`: `section_a` figures columns (c)-(i) and lines 25-29 for 2025 listed property (Instructions for Form 4562 (2025) Part V, read 2026-12-14; Rev. Proc. 2025-16 Tables 1 and 2). `part_v_totals` now adds line 25 into line 28 as the printed line says.
+- Verified: `tests/test_form4562_part_v.py` (11 passed; the instructions' 60% truck limit of $7,320 reproduced).

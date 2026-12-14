@@ -45,5 +45,52 @@ class FormPartVTests(unittest.TestCase):
             part_v_totals([dict(pct="101", h="1.00", i="0.00")])
 
 
+
+
+class SectionATests(unittest.TestCase):
+    def asset(self, **kw):
+        a = dict(description="Sedan", placed_in_service="2025-03-01", business_investment_pct="80",
+                 qualified_business_pct="80", cost="40000", passenger_automobile=True, recovery_years=5,
+                 convention="half_year", section_179="0", special_allowance=None)
+        a.update(kw)
+        return a
+
+    def test_instructions_truck_example_limit(self):
+        from taxora.form4562_listed_property import section_a
+        r = section_a([self.asset(description="Van", cost="100000", business_investment_pct="60",
+                                  qualified_business_pct="60")])
+        self.assertEqual(r["line26"][0]["h"], "7320.00")
+        self.assertEqual(r["line28"], "7320.00")
+
+    def test_more_than_half_and_line_27(self):
+        from taxora.form4562_listed_property import section_a
+        r = section_a([self.asset(), self.asset(description="Car 2", business_investment_pct="40",
+                                                qualified_business_pct="40", recovery_years=5,
+                                                convention="mid_quarter_q4")])
+        self.assertEqual((r["line26"][0]["e"], r["line26"][0]["h"], r["line26"][0]["g"]),
+                         ("32000.00", "6400.00", "200 DB-HY"))
+        self.assertEqual((r["line27"][0]["e"], r["line27"][0]["h"], r["line27"][0]["g"]),
+                         ("16000.00", "400.00", "S/L-MQ"))
+        self.assertEqual(r["line28"], "6800.00")
+
+    def test_special_allowance_and_section_179(self):
+        from taxora.form4562_listed_property import section_a
+        allow = dict(acquired_after_jan19_2025=False, long_production_or_aircraft=False, elect_transitional=False)
+        r = section_a([self.asset(passenger_automobile=False, special_allowance=allow, section_179="2000")])
+        self.assertEqual((r["line25"], r["line26"][0]["e"], r["line26"][0]["h"], r["line29"]),
+                         ("12000.00", "18000.00", "3600.00", "2000.00"))
+        self.assertEqual(r["line28"], "15600.00")
+
+    def test_refusals(self):
+        from taxora.form4562_listed_property import section_a
+        allow = dict(acquired_after_jan19_2025=True, long_production_or_aircraft=False, elect_transitional=False)
+        for kw in (dict(special_allowance=allow), dict(placed_in_service="2024-05-01"),
+                   dict(qualified_business_pct="40", business_investment_pct="40", section_179="10"),
+                   dict(qualified_business_pct="90"), dict(convention="mid_month"),
+                   dict(section_179="40000"), dict(recovery_years=4)):
+            with self.subTest(kw=kw), self.assertRaises(DiagnosticError):
+                section_a([self.asset(**kw)])
+
+
 if __name__ == "__main__":
     unittest.main()
