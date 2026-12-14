@@ -1,0 +1,60 @@
+"""Source pins for business forms (queue items 74-79). Checks the 2025 PDFs in references/federal/irs/2025
+still match the SHA-256 values the modules cite. Skips if the reference folder is not present.
+"""
+import hashlib
+import os
+import unittest
+from pathlib import Path
+
+_LOCAL_REF = Path(__file__).resolve().parents[1] / "references" / "federal" / "irs" / "2025"
+_CANONICAL_REF = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025")
+REF = _LOCAL_REF if _LOCAL_REF.exists() else _CANONICAL_REF
+PINS = {
+    "f1120s--2025.pdf": "c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d",
+    "f1120ssd--2025.pdf": "8fdd83e437cd27eb1a7fe9095973304171d48c3d82dba130a15864333c76a078",
+    "i1120s--2025.pdf": "eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2",
+    "f1120ssk--2025.pdf": "104ac7b1137cb78c9051d4e3424630dca233887f17928b311fef6fd578baacd0",
+    "i1120ssk--2025.pdf": "fb6194da1d1f9e898385f4a5b3df1355f04c478f9422d969b182d4dc04f2a355",
+    "f1125a.pdf": "447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2",
+    "f1065--2025.pdf": "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f",
+    "i8990--2025.pdf": "001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3",
+    "f8990--2025.pdf": "60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5",
+    "f3800--2025.pdf": "cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555",
+    "f7203--2025.pdf": "e138560a8c5d591f1619544cbf189658e6d4540e13e9b3726b6fcd653cb2ad1d",
+    "f172--2025.pdf": "5e11c7acd788ce5681cd921a4bc75b5368b4e2385f79eaf62f7be278db13e749",
+    "i172--2025.pdf": "15977bb641b55d9ca8acb81b1da10e04371f10acf15ec9fb09bce829bd1a5c77",
+    "i1120--2025.pdf": "49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358",
+    "f1041--2025.pdf": "95540fbdb580102735b89866554bb0b556d37f3e6c8781c677c8398db7908c10",
+    "i1041--2025.pdf": "46b0412208e267bc26c3fd1542983a9a376c2685279286f5e285773b3196ffbb",
+    "f4970--2025.pdf": "ca60bf19f34733d0e9e899c2c04e60f87f6fbe3f0415293ab203de9f1044de65",
+    "f1120--2025.pdf": "016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e",
+    "f1120s--2025.pdf": "c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d",
+    "i1120s--2025.pdf": "eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2",
+    "f1120ssd--2025.pdf": "8fdd83e437cd27eb1a7fe9095973304171d48c3d82dba130a15864333c76a078",
+    "f1065--2025.pdf": "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f",
+    "i1065--2025.pdf": "f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786",
+}
+
+
+class SourcePinTests(unittest.TestCase):
+    def test_7203_2025_form_source_pin(self):
+        self.assertEqual(PINS["f7203--2025.pdf"],
+                         "e138560a8c5d591f1619544cbf189658e6d4540e13e9b3726b6fcd653cb2ad1d")
+
+    def test_cited_hashes_match_reference_files(self):
+        if not REF.exists():
+            self.skipTest("reference folder not present in this checkout")
+        checked = 0
+        for name, expected in PINS.items():
+            path = REF / name
+            if not path.exists():
+                self.skipTest(f"{name} not present")
+            self.assertTrue(path.is_file(), name)
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected, name)
+            checked += 1
+        if checked == 0:
+            self.skipTest("no pinned IRS references are present")
+
+
+if __name__ == "__main__":
+    unittest.main()

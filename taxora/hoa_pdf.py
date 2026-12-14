@@ -1,0 +1,186 @@
+"""Calendar-year review copy on the pinned IRS Form 1120-H (2025)."""
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+import re
+
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
+
+from .hoa_income_classification import IncomeItem
+from .hoa_screen import build_view
+from .hoa_payments import settle
+from .hoa_statements import append_statements, reconcile
+from . import corporate_4562, corporate_4797, corporate_schedule_d
+from .money import money
+from .rules import calculate
+
+FORM = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025\f1120h--2025.pdf")
+PIN = "dffaa4d3079cc0ba14e7f50c823bf19ff9595c54c274d03ffe859c60382eab6f"
+TYPES = ("condominium", "residential", "timeshare")
+INCOME = ("dividends", "interest", "rents", "royalties", "capital_gain", "gain_4797", "other_income")
+EXPENSES = ("wages", "repairs", "rent_expense", "taxes", "interest_expense", "depreciation", "other_deductions")
+PAYMENTS = ("prior_overpayment", "estimated_payments", "extension_payment", "capital_gain_credit",
+            "fuel_credit", "elective_payment")
+
+
+def _draw_selected_boxes(page, prefixes=("c1_5[", "c1_11[")):
+    """Avoid depending on a viewer's ZapfDingbats substitution for printed checks."""
+    for ref in page["/Annots"]:
+        widget = ref.get_object()
+        if not widget.get("/T", "").startswith(prefixes):
+            continue
+        state = widget.get("/AS", "/Off")
+        if state == "/Off":
+            continue
+        mark = DecodedStreamObject()
+        mark[NameObject("/Type")] = NameObject("/XObject")
+        mark[NameObject("/Subtype")] = NameObject("/Form")
+        mark[NameObject("/BBox")] = ArrayObject(map(NumberObject, (0, 0, 8, 8)))
+        mark.set_data(b"q 0 G 1.2 w 1 J 1 j 1.2 4 m 3.2 1.7 l 6.8 6.5 l S Q")
+        widget["/AP"]["/N"][NameObject(state)] = mark
+
+
+def _print_withholding(page, amount):
+    """i1120h--2025.pdf p. 8, blank right-hand column above 23g."""
+    if not amount:
+        return
+    if len(str(amount)) > 14:
+        raise ValueError("Backup withholding exceeds printable space.")
+    fonts = page["/Resources"]["/Font"]
+    fonts[NameObject("/HoaNote")] = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica")})
+    content = page.get_contents()
+    note = f"q 0 g BT /HoaNote 7 Tf 506 280 Td (Backup Withholding) Tj 0 -11 Td ({amount}) Tj ET Q"
+    content.set_data(content.get_data() + b"\n" + note.encode("ascii"))
+    page.replace_contents(content)
+
+
+def refund_fields(line25, direction):
+    """2025 i1120h, lines 26a-e. A deposit is optional even with a refund."""
+    balance = money(line25)
+    if not balance:
+        if direction is not None:
+            raise ValueError("Line 26 requires an overpayment on line 25.")
+        return {}
+    if not isinstance(direction, dict) or set(direction) not in (
+            {"credit", "refund"}, {"credit", "refund", "deposit"}):
+        raise ValueError("Specify line 26 credit and refund amounts.")
+    credit, refund = money(direction["credit"]), money(direction["refund"])
+    if min(credit, refund) < 0 or credit + refund != balance:
+        raise ValueError("Lines 26a and 26b must be nonnegative and total line 25.")
+    fields = {"f1_48[0]": str(credit), "f1_49[0]": str(refund)}
+    if "deposit" not in direction:
+        return fields
+    bank = direction["deposit"]
+    required = {"routing", "account", "kind", "domestic_institution", "ein_received"}
+    if not refund or not isinstance(bank, dict) or set(bank) != required:
+        raise ValueError("Direct deposit requires a refund and complete bank details.")
+    if bank["domestic_institution"] is not True or bank["ein_received"] is not True:
+        raise ValueError("Direct deposit requires a domestic financial institution and an issued EIN.")
+    routing, account = bank["routing"], bank["account"]
+    if not isinstance(routing, str) or not re.fullmatch(r"(?:0[1-9]|1[0-2]|2[1-9]|3[0-2])[0-9]{7}", routing):
+        raise ValueError("Invalid routing number on line 26c.")
+    if bank["kind"] not in ("checking", "savings"):
+        raise ValueError("Choose checking or savings on line 26d.")
+    if not isinstance(account, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,17}", account) or not account.strip("-"):
+        raise ValueError("Invalid account number on line 26e.")
+    index = int(bank["kind"] == "savings")
+    fields.update({"f1_51[0]": routing, f"c1_11[{index}]": f"/{index+1}", "f1_52[0]": account})
+    return fields
+
+
+def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
+               identity, template=FORM, overpayment=None, statements=None, schedule_d=None,
+               eligibility=None, form_4797=None, form_4562=None):
+    """Fill items A-E and lines 1-26. Leave signatures blank."""
+    source = Path(template).read_bytes()
+    if sha256(source).hexdigest() != PIN:
+        raise ValueError("Unexpected 2025 Form 1120-H template.")
+    kind = inputs["association_type"]
+    # i1120h--2025.pdf p. 2, Definitions. Filing itself makes the election.
+    if (not isinstance(eligibility, dict) or eligibility.get("type_confirmed") != kind
+            or kind not in TYPES or eligibility.get("no_private_profit") is not True
+            or eligibility.get("elect_528") is not True):
+        raise ValueError("Confirm association eligibility, earnings restrictions and election intent.")
+    classified = [IncomeItem(**row) for row in items]
+    view = build_view(kind, classified, expenditures, qualifying_expenditures)
+    if view.status != "qualifies":
+        raise ValueError("HOA qualification failed. Review income and expenditure tests.")
+    result = calculate(2025, "1120-H", inputs)
+    lines = result.lines
+    checked = reconcile(inputs, statements)
+    supported = set(checked)
+    depreciation = None
+    if form_4562 is not None:
+        depreciation = corporate_4562.compute(form_4562)
+        if depreciation[1] != money(inputs["depreciation"]):
+            raise ValueError(f"Form 4562 line 22 ({depreciation[1]}) must match Form 1120-H line 14.")
+        supported.add("depreciation")
+    sales = None
+    ordinary = transfer = losses = money(0)
+    if form_4797 is not None or money(inputs["gain_4797"]):
+        sales = corporate_4797.compute(form_4797)
+        ordinary, transfer, losses = sales.ordinary, sales.capital, sales.losses
+        if ordinary != money(inputs["gain_4797"]):
+            raise ValueError("Form 4797 line 17 must match Form 1120-H line 6.")
+        supported.add("gain_4797")
+    gains = sum(money(item.amount) for item in classified if item.category == "equipment_gain")
+    if gains != ordinary + transfer + losses:
+        raise ValueError("Classify Form 4797 equipment gains before losses in Qualification.")
+    capital = None
+    if schedule_d is not None or money(inputs["capital_gain"]) or transfer:
+        capital = corporate_schedule_d.compute(schedule_d, equipment_gain=transfer)
+        if capital["18"] != money(inputs["capital_gain"]):
+            raise ValueError("Schedule D line 18 must match Form 1120-H line 5.")
+        supported.add("capital_gain")
+        # Schedule D losses can absorb some or all of the line 11 transfer.
+        losses += max(money(0), transfer - capital["18"])
+    if any(d.code not in {"QUALIFICATION_NOT_VALIDATED", "COVERAGE_PARTIAL", "FILING_UNAVAILABLE"}
+           for d in result.diagnostics
+           if not (d.code == "UNSUPPORTED_ATTACHMENT" and len(d.fields) == 1 and d.fields[0] in supported)):
+        raise ValueError("Resolve HOA calculation diagnostics before export.")
+    if money(view.nonexempt_income) != money(lines["line8"]) + losses:
+        raise ValueError("Classified nonexempt income must match line 8 before Form 4797 losses.")
+    settlement, findings = settle(
+        line22=lines["line22"], line23a=inputs["prior_overpayment"], estimated=inputs["estimated_payments"],
+        line23c=inputs["extension_payment"], form2439=inputs["capital_gain_credit"],
+        fuel4136=inputs["fuel_credit"], elective3800=inputs["elective_payment"],
+        backup=inputs["backup_withholding"])
+    if findings or any(money(lines[k]) != money(v) for k, v in settlement.items()):
+        raise ValueError("Review HOA payment support and reconcile lines 23g through 25.")
+    if money(tax_exempt_interest) < 0:
+        raise ValueError("Item E cannot be negative.")
+    def amounts(keys):
+        return [inputs[key] for key in keys]
+
+    values = [view.exempt_function_income, qualifying_expenditures, expenditures, tax_exempt_interest,
+              *amounts(INCOME), lines["line8"], *amounts(EXPENSES),
+              *(lines[f"line{i}"] for i in range(16, 21)), inputs["tax_credits"], lines["line22"],
+              *amounts(PAYMENTS), lines["line23g"], lines["line24"], lines["line25"]]
+    keys = ("name", "street", "suite", "city", "state", "country", "zip", "ein", "formed")
+    if set(identity) != set(keys) or any(type(identity[k]) is not str or
+            (k != "suite" and not identity[k].strip()) for k in keys):
+        raise ValueError("Provide the association identity and address, including an optional blank suite.")
+    fields = {f"f1_{i:02}[0]": identity[k].strip() for i, k in enumerate(keys, 4)}
+    fields["f1_04[0]"] = "DRAFT - NOT FOR FILING - " + fields["f1_04[0]"]
+    fields.update({f"f1_{i:02}[0]": str(money(v)) for i, v in enumerate(values, 13)})
+    index = TYPES.index(kind)
+    fields.update(refund_fields(lines["line25"], overpayment))
+    fields[f"c1_5[{index}]"] = f"/{index + 1}"
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(source)))
+    writer.update_page_form_field_values(writer.pages[0], fields, auto_regenerate=False)
+    _draw_selected_boxes(writer.pages[0])
+    _print_withholding(writer.pages[0], money(inputs["backup_withholding"]))
+    if capital is not None:
+        corporate_schedule_d.append_pdf(writer, FORM.parent, identity, capital)
+        _draw_selected_boxes(writer.pages[-1], ("c1_1[",))
+    if sales is not None:
+        corporate_4797.append_pdf(writer, FORM.parent, identity, sales)
+    if depreciation is not None:
+        corporate_4562.append_pdf(writer, FORM.parent, identity, depreciation)
+    append_statements(writer, identity, checked)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()

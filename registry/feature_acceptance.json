@@ -1,0 +1,42 @@
+{
+  "cycle": 22,
+  "verified_at_utc": "2026-12-02T16:05:37.784118+00:00",
+  "base_commit": "b069e0708cec2cd7b42e81b95f2bc067bca27ed1",
+  "status": "verified_layered_staging_runtime",
+  "regression_log": "cycle22-regression.log",
+  "tests": {
+    "cycle21_standalone": 953,
+    "linked_tax_calculation": 13,
+    "return_review_binding": 13,
+    "uuid_compatibility": 1,
+    "tax_storage_integration": 13,
+    "additional_existing_store_tests": 33,
+    "cycle22_combined": 1026,
+    "failures": 0,
+    "errors": 0,
+    "native_smoke": "passed",
+    "native_smoke_checks": 6
+  },
+  "partial_targets": 55,
+  "complete_returns": 0,
+  "synthetic_workpapers": 27,
+  "features": [
+    "linked K-1 individual regular tax, child credits and settlement",
+    "NOL/standard deduction and Schedule D cross-controls",
+    "exact nested income and reviewed source digest matching",
+    "explicit immutable synthetic return preview, attach and replay",
+    "canonical UUID4 linking compatibility",
+    "stale revision and concurrent save protection",
+    "real-file historical recomputation",
+    "native Workpapers viewer and CLI routes"
+  ],
+  "limitations": [
+    "2025 reviewed individual federal calculation scope only; no complete returns",
+    "QBI/SE, other taxes, credits and other K-1 treatments require independent review",
+    "storage evidence is synthetic-only, separate from the v1 native client UI, no automatic posting or authorization",
+    "cycle22 remains in staged overlay; cycle21 verified standalone; main repository unchanged"
+  ],
+  "can_finalize": false,
+  "can_file": false,
+  "can_efile": false
+}

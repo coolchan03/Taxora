@@ -1,0 +1,399 @@
+{
+  "capital": {
+    "client_id": "taxpayer",
+    "filing_status": "single",
+    "long_carryin": "0",
+    "long_current": "60000",
+    "scope_reviewed": true,
+    "short_carryin": "0",
+    "short_current": "-20000",
+    "source_document_id": "capital-2025",
+    "source_revision_id": "revision-1"
+  },
+  "capital_digest": "6be83513aeedbcbd8f08554b6d0d03458457f61a2157f32d8a5e7ea6e4655424",
+  "client_id": "taxpayer",
+  "controls": {
+    "agi_after_nol_and_461": {
+      "amount": "-180000",
+      "reviewed": true,
+      "source_id": "independent-agi_after_nol_and_461"
+    },
+    "form1040_line7a": {
+      "amount": "40000",
+      "reviewed": true,
+      "source_id": "independent-form1040_line7a"
+    },
+    "schedule1_line8a": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "independent-schedule1_line8a"
+    },
+    "schedule1_line8p": {
+      "amount": "162000",
+      "reviewed": true,
+      "source_id": "independent-schedule1_line8p"
+    },
+    "schedule_d_net": {
+      "amount": "40000",
+      "reviewed": true,
+      "source_id": "independent-schedule_d_net"
+    },
+    "taxable_before_nol": {
+      "amount": "-195750",
+      "reviewed": true,
+      "source_id": "independent-taxable_before_nol"
+    }
+  },
+  "current_vintages": {
+    "client_id": "taxpayer",
+    "modified_income_before_nol": "0",
+    "reported_carryin": "0",
+    "scope_reviewed": true,
+    "source_revision_id": "revision-1",
+    "taxable_before_nol": "-195750",
+    "taxpayer_kind": "individual",
+    "vintages": []
+  },
+  "current_vintages_digest": "21f3d82b1250a110c2c049b3efb5a0aa1c60fd1851c475c25ac75f70bb57686a",
+  "filing_status": "single",
+  "form461": {
+    "activity_classifications": [
+      {
+        "activity_id": "A",
+        "reviewed": true,
+        "source_id": "business-review-A",
+        "trade_or_business": true
+      },
+      {
+        "activity_id": "B",
+        "reviewed": true,
+        "source_id": "business-review-B",
+        "trade_or_business": true
+      }
+    ],
+    "additional_items": [
+      {
+        "amount": "-20000",
+        "item_id": "4797",
+        "kind": "ordinary_form4797",
+        "reviewed": true,
+        "source_id": "source-4797",
+        "trade_or_business": true
+      },
+      {
+        "amount": "50000",
+        "item_id": "royalty",
+        "kind": "supplemental_other",
+        "reviewed": true,
+        "source_id": "source-royalty",
+        "trade_or_business": false
+      },
+      {
+        "amount": "-15000",
+        "item_id": "nonbusiness",
+        "kind": "supplemental_other",
+        "reviewed": true,
+        "source_id": "source-nonbusiness",
+        "trade_or_business": false
+      },
+      {
+        "amount": "10000",
+        "item_id": "other-income",
+        "kind": "other_business_income",
+        "reviewed": true,
+        "source_id": "source-other-income",
+        "trade_or_business": true
+      },
+      {
+        "amount": "-5000",
+        "item_id": "se-adjustment",
+        "kind": "other_business_deduction",
+        "reviewed": true,
+        "source_id": "source-se-adjustment",
+        "trade_or_business": true
+      }
+    ],
+    "capital": {
+      "business_net_capital_gain_loss": {
+        "amount": "60000",
+        "reviewed": true,
+        "source_id": "business-capital"
+      },
+      "overall_net_capital_gain_loss": {
+        "amount": "40000",
+        "reviewed": true,
+        "source_id": "overall-capital"
+      }
+    },
+    "client_id": "taxpayer",
+    "filing_status": "single",
+    "line_controls": {
+      "2": {
+        "amount": "-600000",
+        "reviewed": true,
+        "source_id": "return-line-2"
+      },
+      "3": {
+        "amount": "40000",
+        "reviewed": true,
+        "source_id": "return-line-3"
+      },
+      "4": {
+        "amount": "-20000",
+        "reviewed": true,
+        "source_id": "return-line-4"
+      },
+      "5": {
+        "amount": "135000",
+        "reviewed": true,
+        "source_id": "return-line-5"
+      },
+      "6": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "return-line-6"
+      },
+      "8": {
+        "amount": "5000",
+        "reviewed": true,
+        "source_id": "return-line-8"
+      }
+    },
+    "loss_digest": "f3e978e4e7277f358e2847a221cfa3967385583abf406dcb9633fc7cf0e81d0f",
+    "loss_workpaper": {
+      "activities": [
+        {
+          "activity_id": "A",
+          "at_risk": {
+            "capacity_control": null,
+            "decreases": null,
+            "increases": null,
+            "method": "not_required",
+            "opening_adjusted_basis": null,
+            "reviewed": true,
+            "source_id": "A-risk-review"
+          },
+          "at_risk_carryin": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "A-ar-carryin"
+          },
+          "basis_suspended": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "A-basis-carryout"
+          },
+          "classification_source_id": "A-classification",
+          "issuer_id": "entity-A",
+          "net_after_basis_control": {
+            "amount": "-600000.00",
+            "reviewed": true,
+            "source_id": "A-after-control"
+          },
+          "net_before_basis": {
+            "amount": "-600000",
+            "reviewed": true,
+            "source_id": "A-before"
+          },
+          "passive_carryin": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "A-pal-carryin"
+          },
+          "passive_class": "nonpassive",
+          "prior_active_participation": false,
+          "reporting": "schedule_c",
+          "reviewed": true
+        },
+        {
+          "activity_id": "B",
+          "at_risk": {
+            "capacity_control": null,
+            "decreases": null,
+            "increases": null,
+            "method": "not_required",
+            "opening_adjusted_basis": null,
+            "reviewed": true,
+            "source_id": "B-risk-review"
+          },
+          "at_risk_carryin": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "B-ar-carryin"
+          },
+          "basis_suspended": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "B-basis-carryout"
+          },
+          "classification_source_id": "B-classification",
+          "issuer_id": "entity-B",
+          "net_after_basis_control": {
+            "amount": "100000.00",
+            "reviewed": true,
+            "source_id": "B-after-control"
+          },
+          "net_before_basis": {
+            "amount": "100000",
+            "reviewed": true,
+            "source_id": "B-before"
+          },
+          "passive_carryin": {
+            "amount": "0",
+            "reviewed": true,
+            "source_id": "B-pal-carryin"
+          },
+          "passive_class": "nonpassive",
+          "prior_active_participation": false,
+          "reporting": "schedule_e_k1_ordinary",
+          "reviewed": true
+        }
+      ],
+      "client_id": "taxpayer",
+      "controls": {
+        "at_risk_carryin": {
+          "amount": "0.00",
+          "reviewed": true,
+          "source_id": "control-at_risk_carryin"
+        },
+        "basis_suspended": {
+          "amount": "0.00",
+          "reviewed": true,
+          "source_id": "control-basis_suspended"
+        },
+        "net_after_basis": {
+          "amount": "-500000.00",
+          "reviewed": true,
+          "source_id": "control-net_after_basis"
+        },
+        "net_before_basis": {
+          "amount": "-500000.00",
+          "reviewed": true,
+          "source_id": "control-net_before_basis"
+        },
+        "passive_carryin": {
+          "amount": "0.00",
+          "reviewed": true,
+          "source_id": "control-passive_carryin"
+        }
+      },
+      "filing_status": "single",
+      "mfs_lived_apart_all_year": false,
+      "passive_magi": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "reviewed-magi"
+      },
+      "return_id": "1040-2025",
+      "revision_id": "revision-1",
+      "schema": "taxora/reviewed-ordinary-loss-limitations/1",
+      "scope": {
+        "basis_first_reviewed": true,
+        "complete_activity_inventory_reviewed": true,
+        "distinct_basis_at_risk_passive_carryins_reviewed": true,
+        "individual_calendar_year_reviewed": true,
+        "no_crd_credits_special_allowance_interactions_or_other_exceptions": true,
+        "no_dispositions_former_passive_ptp_recharacterization_or_portfolio": true,
+        "no_recapture_special_financing_or_detailed_at_risk_computation_needed": true,
+        "one_ordinary_reporting_category_per_activity": true,
+        "participation_and_magi_independently_reviewed": true,
+        "same_activity_grouping_for_at_risk_and_passive_reviewed": true
+      },
+      "tax_year": 2025
+    },
+    "nonbusiness_gain_control": {
+      "amount": "50000",
+      "reviewed": true,
+      "source_id": "nonbusiness-gain-control"
+    },
+    "nonbusiness_loss_control": {
+      "amount": "15000",
+      "reviewed": true,
+      "source_id": "nonbusiness-loss-control"
+    },
+    "return_id": "1040-2025",
+    "revision_id": "revision-1",
+    "schema": "taxora/reviewed-excess-business-loss/1",
+    "scope": {
+      "all_spouses_business_items_reviewed": true,
+      "capital_net_income_and_reported_line7a_reviewed": true,
+      "complete_source_inventory_reviewed": true,
+      "no_employee_income_or_employee_expenses_included": true,
+      "no_section172_or199a_deductions_included": true,
+      "no_special_capital_or_other_adjustments": true,
+      "nonfarm_only_reviewed": true,
+      "prior_limitations_applied_first": true,
+      "resident_calendar_individual_reviewed": true,
+      "trade_business_classification_reviewed_at_entity_level": true
+    },
+    "tax_year": 2025
+  },
+  "form461_digest": "5579adddd3c6771e4961512987eeb33b133f7a93b564d3973ab29ed7b887d38e",
+  "formation": {
+    "agi": {
+      "amount": "-180000",
+      "reviewed": true,
+      "source_id": "formation-agi"
+    },
+    "business_capital_gains": {
+      "amount": "60000",
+      "reviewed": true,
+      "source_id": "formation-business_capital_gains"
+    },
+    "business_capital_losses": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "formation-business_capital_losses"
+    },
+    "nonbusiness_capital_gains": {
+      "amount": "0",
+      "reviewed": true,
+      "source_id": "formation-nonbusiness_capital_gains"
+    },
+    "nonbusiness_capital_losses": {
+      "amount": "20000",
+      "reviewed": true,
+      "source_id": "formation-nonbusiness_capital_losses"
+    },
+    "nonbusiness_deductions": {
+      "amount": "30750",
+      "reviewed": true,
+      "source_id": "formation-nonbusiness_deductions"
+    },
+    "nonbusiness_income": {
+      "amount": "50000",
+      "reviewed": true,
+      "source_id": "formation-nonbusiness_income"
+    },
+    "standard_or_itemized": {
+      "amount": "15750",
+      "reviewed": true,
+      "source_id": "formation-standard_or_itemized"
+    }
+  },
+  "formation_digest": "63c005b7cced0971032ac4c4bae92c2470af3eb296755beeaf4659adf69da95a",
+  "prior_vintages": {
+    "client_id": "taxpayer",
+    "reviewed": true,
+    "schema": "taxora/reviewed-nol-carryout/1",
+    "source_revision_id": "prior-2024",
+    "tax_year": 2024,
+    "taxpayer_kind": "individual",
+    "vintages": []
+  },
+  "prior_vintages_digest": "dc8c535b3fd8381066db54fa3623e24701e0426f8cdac098b009ff9a8ca878be",
+  "return_id": "1040-2025",
+  "revision_id": "revision-1",
+  "schema": "taxora/reviewed-individual-nol/1",
+  "scope": {
+    "agi_includes_461_and_prior_nol_once": true,
+    "complete_business_nonbusiness_classification": true,
+    "complete_prior_carryback_and_vintage_history": true,
+    "no_1202_schedule1a_or_special_capital": true,
+    "no_special_deductions_or_agi_refiguring": true,
+    "resident_individual_nonfarm": true,
+    "same_base_absorption_reviewed": true,
+    "unchanged_filing_status_and_ownership": true
+  },
+  "tax_year": 2025
+}

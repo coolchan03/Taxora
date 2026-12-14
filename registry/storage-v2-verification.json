@@ -1,0 +1,308 @@
+{
+  "schema": "taxora-storage-verification/2",
+  "recorded_at": "2026-12-01T16:12:43.262954+00:00",
+  "implementation": "opt-in synthetic return-instance storage and lossless migration",
+  "parent_commit": "56c1fb7d9042cba167939ff68214fcfb22ca6501",
+  "workspace": "P:\\AI Projects\\Taxora-Workspaces\\foundation",
+  "final_run": {
+    "started_at": "2026-12-01T15:36:07.498764+00:00",
+    "finished_at": "2026-12-01T16:12:03.423788+00:00",
+    "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
+    "groups": {
+      "core": {
+        "tests": 42,
+        "expected_tests": 42,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "expected_failures": 0,
+        "unexpected_successes": 0,
+        "success": true,
+        "duration_seconds": 0.04168809999828227,
+        "failure_details": [],
+        "error_details": []
+      },
+      "session": {
+        "tests": 36,
+        "expected_tests": 36,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "expected_failures": 0,
+        "unexpected_successes": 0,
+        "success": true,
+        "duration_seconds": 0.01198540000768844,
+        "failure_details": [],
+        "error_details": []
+      },
+      "return_v2": {
+        "tests": 42,
+        "expected_tests": 42,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "expected_failures": 0,
+        "unexpected_successes": 0,
+        "success": true,
+        "duration_seconds": 2154.334587899997,
+        "failure_details": [],
+        "error_details": []
+      }
+    },
+    "success": true,
+    "source_unchanged": true,
+    "runtime_paths_local": true
+  },
+  "tested_source": {
+    "registry/coverage.json": {
+      "bytes": 1569611,
+      "sha256": "3a49ea09633803375ddc47942eb71ae8a6f35f7314110071eb9812723aa1b2da"
+    },
+    "registry/source_pins.json": {
+      "bytes": 1300,
+      "sha256": "fce12119ac74310b0aab7016aa03272b073e67f7973ea57a3103da1c8b5992dc"
+    },
+    "scripts/migrate_client.py": {
+      "bytes": 2337,
+      "sha256": "0282bffe168e59855f7d3aecee764ee74aa6935cea70d8202f0d2258308ace9c"
+    },
+    "taxora/__init__.py": {
+      "bytes": 76,
+      "sha256": "c3029b255528279a45ba7602ba269426244906e4bd509ab0f7338d7fc675c053"
+    },
+    "taxora/__main__.py": {
+      "bytes": 3995,
+      "sha256": "cfde897f36f2f58e5488ce8ac7e6ee15c5090de32372f75334b0c9112297726c"
+    },
+    "taxora/coverage.py": {
+      "bytes": 2505,
+      "sha256": "b2b55dc1c97dab241cf91cf325fa0cac8288a5f6ad2a221a5b6b1da187a0bb9b"
+    },
+    "taxora/engine.py": {
+      "bytes": 7846,
+      "sha256": "972bbb22a027331a9bd0713ecec55002b657894869696f16cf1da92907d6eea4"
+    },
+    "taxora/integration.py": {
+      "bytes": 10866,
+      "sha256": "e64998233cc6ab40b63e6824487469e75d88777e600b705096c2406de3f7cb08"
+    },
+    "taxora/model.py": {
+      "bytes": 2631,
+      "sha256": "e1a7fa5b9f7b69be609393fe2025c406cfa5785f8cd07c490f85c08a5504ab55"
+    },
+    "taxora/money.py": {
+      "bytes": 1805,
+      "sha256": "4d8a4d50f0fc7a5b28108cc4f42c9a38c88bf2f2a73a588893f6a72efc2af306"
+    },
+    "taxora/return_identity.py": {
+      "bytes": 5666,
+      "sha256": "db78ea0e2ac0cfd28bdff7b8d51d6b84b8b1ff20df3665531682ff69620a9777"
+    },
+    "taxora/return_migration.py": {
+      "bytes": 3636,
+      "sha256": "8e5674496908fc9801e05e8e866288f6f3d7230798255a0b02186e6867d2bad5"
+    },
+    "taxora/return_store.py": {
+      "bytes": 37018,
+      "sha256": "fbd49c4584e6d39c7da8372d1012bf3aeee890c134e7acbeb87800c127042d33"
+    },
+    "taxora/rules.py": {
+      "bytes": 6656,
+      "sha256": "3c6ed3d4b0474dd7571554396cf668b71361d7bd373a26b42724345601f3103f"
+    },
+    "taxora/storage.py": {
+      "bytes": 21536,
+      "sha256": "9581de8e2ee20d0c412ad1223751b1ae79dba47fba3ad23402b65e8e658352be"
+    },
+    "taxora/ui.py": {
+      "bytes": 87210,
+      "sha256": "8b6257815ee9ab1a1e5b3cc70236a6663fecce5cce0dcfbcba1f9b80e32ea4c7"
+    },
+    "taxora/ui_session.py": {
+      "bytes": 15187,
+      "sha256": "569b5c51b873a73424325324dfff5066933aec1ca051b580d432d7413a99e7f9"
+    },
+    "taxora/ui_theme.py": {
+      "bytes": 5188,
+      "sha256": "ce5c8ad1f9e9e6515e3e7f60f07208cc2d8a87f7f10de24ed3868162c9789d2f"
+    },
+    "tests/test_cli.py": {
+      "bytes": 2153,
+      "sha256": "15afdae5a64c36e43522dc3b8636eb4d4ec993344d9be5b0768778e3d3100b58"
+    },
+    "tests/test_coverage.py": {
+      "bytes": 998,
+      "sha256": "7db1fc082b1985af04308a98c0bf1fa436dcd990e8129f70672f4b2608b285b9"
+    },
+    "tests/test_engine.py": {
+      "bytes": 7244,
+      "sha256": "f0d755d75d572d148e1fecae7ad6d11f5ecb83f573eb7daf4ba648b700d4acb0"
+    },
+    "tests/test_evidence.py": {
+      "bytes": 3372,
+      "sha256": "f021e9a52b225168099e09b386a40e8e7a18eb2445647ffe2ecebf44b5d097bb"
+    },
+    "tests/test_integration.py": {
+      "bytes": 5278,
+      "sha256": "9f5a7e15402058f42e706e1b58568295f3047e528bcb3cc1a05c1c0e41322a6c"
+    },
+    "tests/test_return_identity.py": {
+      "bytes": 7938,
+      "sha256": "d9a02e89558169daa31a4bcd19c169d8b4f9f3935712b336d92c366c9ea128b9"
+    },
+    "tests/test_return_migration.py": {
+      "bytes": 8087,
+      "sha256": "b0b87d78797f813397a9328b92cbaf57e9e65f25a67665148cadc33684fec284"
+    },
+    "tests/test_return_migration_cli.py": {
+      "bytes": 3342,
+      "sha256": "1d2a96d94a4f28a5fbf33ea9d12ec9a242fcac1fe0572c11ea2d266b2bbc3ceb"
+    },
+    "tests/test_return_store.py": {
+      "bytes": 15971,
+      "sha256": "6aad3accb5ae6ef8000faa11c687ddacbb41418690bfe7ed63a3d758df56231a"
+    },
+    "tests/test_return_store_guards.py": {
+      "bytes": 4652,
+      "sha256": "40fbdfd68eaec586197c333b481bad18c828e47d8e4f5bc460307380745a3e62"
+    },
+    "tests/test_ui_session.py": {
+      "bytes": 24784,
+      "sha256": "d57290e1856b92102f2208f6efbe4ec694b0cc05ad8b91030c2950e4f7a6156c"
+    }
+  },
+  "runtime_paths": {
+    "taxora": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\__init__.py",
+    "taxora.__main__": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\__main__.py",
+    "taxora.coverage": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\coverage.py",
+    "taxora.engine": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\engine.py",
+    "taxora.integration": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\integration.py",
+    "taxora.model": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\model.py",
+    "taxora.money": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\money.py",
+    "taxora.return_identity": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\return_identity.py",
+    "taxora.return_migration": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\return_migration.py",
+    "taxora.return_store": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\return_store.py",
+    "taxora.rules": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\rules.py",
+    "taxora.storage": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\storage.py",
+    "taxora.ui_session": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\taxora\\ui_session.py"
+  },
+  "evidence_files": {
+    "verify_final.py": {
+      "bytes": 3591,
+      "sha256": "3e92a4d285634530c95ccd577aaad92177d4e4d14c2449284899c5bf8031a98b"
+    },
+    "final-verification.json": {
+      "bytes": 11022,
+      "sha256": "8a6c419c70cafa79b802c06de3dec3977075295d6826dff9a98d8de64c33e578"
+    },
+    "final-verification.log": {
+      "bytes": 22850,
+      "sha256": "33fa17c033ae3d23ffe93ba8ce44bdcde56a33efa573d913c5f8c841f006ac35"
+    },
+    "verification-01.json": {
+      "bytes": 4556,
+      "sha256": "d9f3ca38761000f14d5f6e77780c00f914532b0c6f5835952c34c886fe1f7174"
+    },
+    "verification-01.log": {
+      "bytes": 7807,
+      "sha256": "843acb9c15594f3c115770dfb3bea4a252a38e4a62597518e7aa4aa763f22579"
+    },
+    "guard-candidate/candidate-verification.json": {
+      "bytes": 3557,
+      "sha256": "678686bd0b8f6fe189f12e132557897f54ed8d7a609c231512cab9be402ffa12"
+    },
+    "guard-candidate/candidate-verification.log": {
+      "bytes": 3982,
+      "sha256": "3d8e17b537227a7217801b2d665fc9025263a9f3889ba17d04e2ca5c7bcf2922"
+    },
+    "guard-promotion.json": {
+      "bytes": 401,
+      "sha256": "8c2f4db47599feae8701f31b8652226d9105a7940293430601518e2e4d4eb434"
+    },
+    "fixture-close-fix.json": {
+      "bytes": 285,
+      "sha256": "b9ea6ec1cbde7bae1ef936598d2e4dc0df947016a980bafc4a37d8308112e736"
+    },
+    "return_store_before_guards.py": {
+      "bytes": 36445,
+      "sha256": "967a9f165790e46f112fe42ae9ec78f13deaaec155c4a4340682fa386082ed12"
+    },
+    "test_return_migration_before_close.py": {
+      "bytes": 8042,
+      "sha256": "350d7da90c20aed45ad00d9a7a212b43414a5e9ecbb2d2e0297737108c39b9bc"
+    }
+  },
+  "evidence_directory": "P:\\AI Projects\\Taxora-Workspaces\\foundation\\.artifacts\\return-instances-20261201",
+  "earlier_runs": {
+    "original_35": {
+      "tests": 35,
+      "failures": 0,
+      "errors": 1,
+      "success": false,
+      "source_unchanged": true,
+      "duration_seconds": 1153.912568700005,
+      "finished_at": "2026-12-01T15:26:54.417234+00:00",
+      "error_test": "test_return_migration.ReturnMigrationTests.test_invalid_source_is_rejected_without_creating_target",
+      "interpretation": "Windows fixture cleanup retained a raw test connection; no assertion failure. Test corrected with explicit closing, then included in the final 42-case run."
+    },
+    "guard_candidate_22": {
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "expected_failures": 0,
+      "unexpected_successes": 0,
+      "success": true,
+      "source_unchanged": true,
+      "duration_seconds": 274.55624809999426,
+      "started_at": "2026-12-01T15:29:48.066522+00:00",
+      "finished_at": "2026-12-01T15:34:22.622810+00:00"
+    },
+    "feature_missing_red": [
+      {
+        "area": "identity",
+        "tests": 14,
+        "failures": 14
+      },
+      {
+        "area": "storage",
+        "tests": 16,
+        "failures": 16
+      },
+      {
+        "area": "migration",
+        "tests": 5,
+        "failures": 5
+      },
+      {
+        "area": "cli",
+        "tests": 3,
+        "failures": 3
+      }
+    ],
+    "guard_red": {
+      "tests": 4,
+      "failures": 2,
+      "errors": 0,
+      "scope": "Both immutable-key replacement regressions failed; two history checks already passed."
+    }
+  },
+  "review": {
+    "critical_findings": 0,
+    "important_findings": 1,
+    "resolved": "Persisted BEFORE INSERT duplicate-key guards for instances and versions.",
+    "review_mode": "Independent source review; host execution belongs to the recorded root runs.",
+    "fixture_fix": "Test-only explicit contextlib.closing; production migration unchanged.",
+    "original_source_and_failure_evidence_preserved": true
+  },
+  "scope_limits": [
+    "Synthetic development data only; native interface still uses v1.",
+    "No additional tax calculation coverage, complete return, filing authorization or official government PDF.",
+    "No encryption, client-password/access-control release or malicious-file authentication.",
+    "No dated ownership/classification fact ledger, cross-client combined links or automatic cutover/reconciliation.",
+    "Real-file stale-save case uses separate connections, not a claimed simultaneous multi-process v2 race.",
+    "No new v2 crash-recovery certification or native visual rerun.",
+    "Old full v1 storage suites were not rerun; prior failures and focused correction retain separate scope.",
+    "Source-change comparison is point-in-time and cannot prevent later source edits."
+  ]
+}

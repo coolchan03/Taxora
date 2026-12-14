@@ -1,0 +1,240 @@
+"""2025 references/federal/irs/2025/f1120h--2025.pdf, items A-E and lines 1-25."""
+from io import BytesIO
+import unittest
+
+from pypdf import PdfReader
+from taxora.hoa_pdf import review_pdf
+from tests.test_form1120h_2025 import inputs
+
+
+def sample():
+    return dict(inputs=inputs(interest="1000", repairs="100", estimated_payments="200"),
+                eligibility=dict(type_confirmed="residential", no_private_profit=True, elect_528=True),
+                items=[dict(label="Dues", category="assessment_residential", amount="9000"),
+                       dict(label="Other", category="nonmember_payment", amount="1000")],
+                expenditures="1000", qualifying_expenditures="900", tax_exempt_interest="0",
+                identity=dict(name="Synthetic HOA", street="1 Test St", suite="", city="Austin",
+                              state="TX", country="US", zip="78701", ein="00-0000000", formed="01/01/2000"))
+
+
+def equipment():
+    first = dict(description="Mower", acquired="2024-05-10", sold="2025-05-10",
+                 price="600", depreciation="100", cost="500", selling_expense="50", reported=True)
+    return dict(ordinary_only=True, sales=[first, dict(first, description="Pump", price="250", reported=False)])
+
+
+class ReviewTests(unittest.TestCase):
+    def test_long_held_equipment_cross_form_transfer(self):
+        # references/federal/irs/2025/f4797--2025.pdf lines 19–25b, 30–32, 6–9, 12–13, 17
+        # and f1120sd--2025.pdf lines 11, 15–18. 900 - (500 + 50 - 100) = 450.
+        # 100 recovered, 350 less 200 loss and 40 prior losses = 110 capital.
+        data = sample()
+        form = equipment()
+        for sale in form["sales"]:
+            sale["acquired"] = "2024-05-09"
+        form["sales"][0]["price"] = "900"
+        form["prior_1231_losses"] = "40"
+        data["form_4797"] = form
+        data["items"][1]["amount"] = "550"
+        data["items"].append(dict(label="Mower", category="equipment_gain", amount="450"))
+        data["inputs"].update(interest="550", gain_4797="140", capital_gain="110", estimated_payments="0")
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(k.split(".")[0], k.split(".")[-1]): v.get("/V")
+                  for k, v in reader.get_fields().items()}
+        for page, values in ((1, {12:-200, 37:350, 38:150, 39:40, 40:110, 70:40, 71:100, 75:140}),
+                             (2, {13:900, 17:550, 21:100, 25:450, 29:450, 33:100, 37:100,
+                                  97:450, 98:100, 99:350})):
+            for field, expected in values.items():
+                self.assertEqual(fields["Form4797", f"f{page}_{field}[0]"], f"{expected}.00")
+        self.assertEqual(fields["ScheduleD", "f1_37[0]"], "110.00")
+        self.assertEqual(fields["ScheduleD", "f1_44[0]"], "110.00")
+        data["schedule_d"] = dict(short_proceeds="10", short_basis="60", long_proceeds="0",
+                                  long_basis="0", distributions="0", direct_only=True)
+        data["inputs"]["capital_gain"] = "60"
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertEqual(next(v["/V"] for k, v in reader.get_fields().items()
+                              if k.startswith("ScheduleD.") and k.endswith("f1_44[0]")), "60.00")
+
+    def test_long_held_loss_and_recapture_limits(self):
+        from taxora.corporate_4797 import compute
+        form = equipment()
+        form["prior_1231_losses"] = "0"
+        for sale in form["sales"]:
+            sale["acquired"] = "2023-01-01"
+        # 150 gain, 100 recapture, 50 residual less 200 loss = (150) line 11.
+        result = compute(form)
+        self.assertEqual((result.first[69], result.ordinary, result.capital), (150, -50, 0))
+        form["sales"][1]["price"] = "470"
+        # Second gain 20, fully recaptured. Prior loss limited to remaining 50.
+        form["prior_1231_losses"] = "90"
+        result = compute(form)
+        self.assertEqual((result.second[38], result.first[70], result.ordinary, result.capital),
+                         (20, 50, 170, 0))
+        form["prior_1231_losses"] = "-1"
+        with self.assertRaisesRegex(ValueError, "1231"):
+            compute(form)
+
+    def test_equipment_attachment(self):
+        # references/federal/irs/2025/f4797--2025.pdf lines 1a, 10 and 17,
+        # i1120h--2025.pdf p. 6 line 6. 600+100-550=150, 250+100-550=-200.
+        data = sample()
+        data["inputs"].update(interest="850", gain_4797="-50", estimated_payments="0")
+        data["form_4797"] = equipment()
+        with self.assertRaisesRegex(ValueError, "equipment gains"):
+            review_pdf(**data)
+        data["items"][1]["amount"] = "850"
+        data["items"].append(dict(label="Mower", category="equipment_gain", amount="150"))
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {k.split(".")[-1]: v.get("/V") for k, v in reader.get_fields().items()
+                  if k.startswith("Form4797.")}
+        for number, expected in {3:"600.00", 41:"Mower", 42:"05/10/2024", 46:"550.00",
+                                 47:"150.00", 54:"-200.00", 75:"-50.00"}.items():
+            self.assertEqual(fields[f"f1_{number}[0]"], expected)
+        data["inputs"]["gain_4797"] = "150"
+        with self.assertRaisesRegex(ValueError, "line 17"):
+            review_pdf(**data)
+
+    def test_equipment_rejects_unsupported_sales(self):
+        from taxora.corporate_4797 import compute
+        for changes in (dict(acquired="2024-05-09"), dict(sold="2026-01-01"), dict(price="-1"),
+                        dict(depreciation="501"), dict(reported="no"), dict(sold="2025-02-30")):
+            form = equipment()
+            form["sales"][0].update(changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                compute(form)
+    def test_ratios_alone_do_not_establish_eligibility(self):
+        # i1120h--2025.pdf p. 2. Even with 9000/10000 = 90% and 900/1000 = 90%.
+        data = sample()
+        confirmed = data.pop("eligibility")
+        for case in (None, dict(confirmed, type_confirmed="timeshare"),
+                     dict(confirmed, no_private_profit=False), dict(confirmed, elect_528="yes")):
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, "eligibility"):
+                review_pdf(**data, eligibility=case)
+
+    def test_schedule_d_attachment(self):
+        # f1120sd--2025.pdf: -50 short + 120 long + 30 distributed = 100.
+        data = sample()
+        data["inputs"].update(interest="900", capital_gain="100")
+        data["schedule_d"] = dict(short_proceeds="200", short_basis="250", long_proceeds="420",
+                                  long_basis="300", distributions="30", direct_only=True)
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertEqual(len(reader.pages), 2)
+        self.assertIn("Capital Gains and Losses", reader.pages[1].extract_text())
+        pages = [{a.get_object()["/T"]: a.get_object().get("/V") for a in p["/Annots"]}
+                 for p in reader.pages]
+        self.assertEqual(pages[0]["f1_21[0]"], "100.00")
+        self.assertEqual(pages[1]["f1_21[0]"], "-50.00")
+        self.assertEqual(pages[1]["f1_44[0]"], "100.00")
+        self.assertEqual(pages[1]["c1_1[1]"], "/No")
+        data["schedule_d"]["long_basis"] = "300.01"
+        with self.assertRaisesRegex(ValueError, "line 5"):
+            review_pdf(**data)
+        data["schedule_d"]["direct_only"] = False
+        with self.assertRaisesRegex(ValueError, "8949"):
+            review_pdf(**data)
+
+    def test_backup_withholding_prints_and_reconciles(self):
+        # i1120h--2025.pdf p. 8. Tax 240 less 200 + 10 + 5 + 12.34 leaves 12.66.
+        data = sample()
+        data["inputs"].update(prior_overpayment="10", extension_payment="5", backup_withholding="12.34")
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = reader.get_form_text_fields()
+        self.assertEqual(fields["f1_45[0]"], "227.34")
+        self.assertEqual(fields["f1_46[0]"], "12.66")
+        text = reader.pages[0].extract_text()
+        self.assertIn("Backup Withholding", text)
+        self.assertIn("12.34", text)
+
+    def test_statements_reconcile_and_print(self):
+        data = sample()
+        data["inputs"].update(interest="900", other_income="100", other_deductions="50")
+        data["statements"] = {
+            "7": [{"type": "Pool passes", "amount": "70.01"}, {"type": "Keys (lost)", "amount": "29.99"}],
+            "15": [{"type": "Pool supplies", "amount": "50"}],
+        }
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertEqual(len(reader.pages), 3)
+        # (1000 - 100 - 50 - 100) * .30 - 200 = 25
+        self.assertEqual(reader.get_form_text_fields()["f1_46[0]"], "25.00")
+        for page, strings in zip(reader.pages[1:], [("Pool passes", "Keys (lost)", "100.00"),
+                                                   ("Pool supplies", "50.00")]):
+            for label in (*strings, "Synthetic HOA", "00-0000000", "DRAFT"):
+                self.assertIn(label, page.extract_text())
+        data["statements"]["7"][0]["amount"] = "70"
+        with self.assertRaisesRegex(ValueError, "line 7"):
+            review_pdf(**data)
+
+    def test_missing_and_unsupported_attachments_block(self):
+        data = sample()
+        data["inputs"]["other_deductions"] = "1"
+        with self.assertRaisesRegex(ValueError, "line 15"):
+            review_pdf(**data)
+        data["statements"] = {"15": [{"type": "Supplies", "amount": "1"}]}
+        data["inputs"]["depreciation"] = "10"
+        with self.assertRaisesRegex(ValueError, "diagnostics"):
+            review_pdf(**data)
+
+    def test_statement_continuation(self):
+        data = sample()
+        data["inputs"]["other_deductions"] = "55"
+        data["statements"] = {"15": [{"type": f"Charge {i}", "amount": "1"} for i in range(55)]}
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertIn("Charge 54", reader.pages[2].extract_text())
+        self.assertIn("55.00", reader.pages[2].extract_text())
+
+    def test_refund_instructions(self):
+        from hashlib import sha256
+        from taxora.hoa_pdf import FORM
+        source = FORM.with_name("i1120h--2025.pdf")
+        self.assertEqual(sha256(source.read_bytes()).hexdigest(),
+                         "7d858eda25a2ffba81ebb9f2c1d03b101090bf3c215c8bf1359e6d9230d4428c")
+
+    def test_refund_split(self):
+        data = sample()
+        data["inputs"]["estimated_payments"] = "500"
+        # 500 paid less 240 tax leaves 260. Credit 60 and refund 200.
+        with self.assertRaisesRegex(ValueError, "26"):
+            review_pdf(**data)
+        bank = dict(routing="011000015", account="00A-123", kind="savings",
+                    domestic_institution=True, ein_received=True)
+        split = dict(credit="60", refund="200", deposit=bank)
+        def fields(direction):
+            pdf = PdfReader(BytesIO(review_pdf(**data, overpayment=direction)))
+            return {k.split(".")[-1]: v.get("/V") for k, v in pdf.get_fields().items()}
+        result = fields(split)
+        reader = PdfReader(BytesIO(review_pdf(**data, overpayment=split)))
+        selected = {a["/T"]: a for ref in reader.pages[0]["/Annots"]
+                    if (a := ref.get_object()).get("/AS") == "/2"}
+        for key in ("c1_5[1]", "c1_11[1]"):
+            appearance = selected[key]["/AP"]["/N"]["/2"].get_data()
+            self.assertIn(b" l S", appearance)
+            self.assertNotIn(b"Tf", appearance)
+        for field, expected in {"f1_47":"260.00", "f1_48":"60.00", "f1_49":"200.00",
+                                "f1_51":"011000015", "c1_11":"/2", "f1_52":"00A-123"}.items():
+            self.assertEqual(result[field + ("[1]" if field == "c1_11" else "[0]")], expected)
+        self.assertEqual(fields(dict(credit="260", refund="0"))["f1_48[0]"], "260.00")
+        self.assertEqual(fields(dict(credit="0", refund="260"))["f1_49[0]"], "260.00")
+        for bad in (dict(split, credit="59.99"), dict(split, credit="-1", refund="261"),
+                    dict(split, credit="260", refund="0")):
+            with self.assertRaises(ValueError):
+                fields(bad)
+        for change in (dict(routing="130000000"), dict(account="1"*18), dict(kind="both"),
+                       dict(ein_received=False), dict(domestic_institution=False), dict(account="----")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                fields(dict(split, deposit=dict(bank, **change)))
+
+    def test_official_fields(self):
+        reader = PdfReader(BytesIO(review_pdf(**sample())))
+        fields = {k.split(".")[-1]: v.get("/V") for k, v in reader.get_fields().items()}
+        self.assertEqual(fields["c1_5[1]"], "/2")
+        self.assertIn("DRAFT", fields["f1_04[0]"])
+        # (1000 - 100 - 100) x 30% = 240, less 200 paid = 40 due.
+        for i, value in {13:9000, 14:900, 15:1000, 18:1000, 24:1000, 26:100,
+                         35:800, 36:240, 38:240, 40:200, 45:200, 46:40, 47:0}.items():
+            self.assertEqual(fields[f"f1_{i:02}[0]"], f"{value}.00")
+
+    def test_mismatched_income(self):
+        data = sample()
+        data["inputs"]["interest"] = "999"
+        with self.assertRaisesRegex(ValueError, "line 8"):
+            review_pdf(**data)

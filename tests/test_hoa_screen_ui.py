@@ -1,0 +1,118 @@
+"""Tk construction tests for the HOA screen (item 3.9). Skipped when no display is available."""
+import tkinter as tk
+import unittest
+
+from taxora.hoa_income_classification import IncomeItem
+
+
+class HoaLaunchTests(unittest.TestCase):
+    def test_open_2025_return_routes_toolbar_to_saved_review(self):
+        from unittest.mock import Mock
+        from taxora.ui.app import TaxoraApp
+        from taxora.ui_session import ReturnSession
+        app = TaxoraApp.__new__(TaxoraApp)
+        app.session = ReturnSession()
+        app.session.load("synthetic.taxora", 2025, "1120-H")
+        app._flush_then = Mock()
+        app._open_hoa()
+        app._flush_then.assert_called_once_with(app._edit_hoa_review)
+
+    def test_standalone_does_not_require_client_database(self):
+        from unittest.mock import patch
+        from taxora.__main__ import main
+        with patch("taxora.ui.hoa_screen.open_hoa") as launch:
+            self.assertEqual(main(["--hoa"]), 0)
+            launch.return_value.mainloop.assert_called_once_with()
+
+
+class HoaScreenWidgetTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        try:
+            cls.host = tk.Tk()
+        except tk.TclError as exc:
+            if "display" in str(exc).lower():
+                raise unittest.SkipTest("No display available for Tk") from exc
+            raise
+        cls.host.withdraw()
+        cls.addClassCleanup(cls.host.destroy)
+
+    def setUp(self):
+        from taxora.ui.hoa_screen import HoaScreen
+        self.root = tk.Toplevel(self.host)
+        self.screen = HoaScreen(self.root, mode=None)
+        self.screen.pack()
+        self.root.update_idletasks()
+
+    def tearDown(self):
+        self.root.destroy()
+
+    def test_return_editor_roundtrip(self):
+        from tests.test_hoa_pdf import sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        from taxora.hoa_pdf import review_pdf
+        data = sample()
+        inputs = data.pop("inputs")
+        inputs.update(interest="900", capital_gain="100")
+        data["schedule_d"] = dict(short_proceeds="0", short_basis="0", long_proceeds="0",
+                                  long_basis="0", distributions="100", direct_only=True)
+        data["statements"] = {"15": [{"type": "Other fees", "amount": "20"}]}
+        inputs.update(other_deductions="20", estimated_payments="300")
+        data["overpayment"] = {"credit": "6", "refund": "60"}
+        editor = HoaReviewEditor(self.root, inputs, data)
+        self.assertEqual(editor.payload(), data)
+        self.assertTrue(review_pdf(inputs=inputs, **editor.payload()).startswith(b"%PDF"))
+        from tests.test_hoa_pdf import equipment
+        from tests.test_hoa_4562 import inventory
+        data["form_4562"] = inventory()
+        data["form_4797"] = equipment()
+        data["form_4797"]["prior_1231_losses"] = "25"
+        data["form_4797"]["sales"][0]["acquired"] = "2023-02-01"
+        self.assertEqual(HoaReviewEditor(self.root, inputs, data).payload(), data)
+        editor.screen.amount_var.set("100")
+        with self.assertRaisesRegex(ValueError, "unfinished"):
+            editor.payload()
+
+
+    def test_toolbar_reopens_same_worksheet_without_global_shortcuts(self):
+        from taxora.ui.app import TaxoraApp
+        app = TaxoraApp.__new__(TaxoraApp)
+        app.root = self.root
+        from taxora.ui_session import ReturnSession
+        app.session = ReturnSession()
+        original = self.root.bind_all("<F5>")
+        app._open_hoa()
+        window = app._hoa_window
+        app._open_hoa()
+        self.assertIs(window, app._hoa_window)
+        self.assertTrue(window.bind("<F5>"))
+        window.destroy()
+        self.assertEqual(self.root.bind_all("<F5>"), original)
+
+    def test_empty_screen_is_blocked_and_shows_the_missing_items_error(self):
+        self.assertEqual(self.screen.status_var.get(), "Blocked: fix errors")
+        self.assertEqual(len(self.screen.diag_tree.get_children()), 1)
+
+    def test_adding_a_valid_item_renders_income_and_tests(self):
+        self.screen.label_var.set("monthly dues")
+        self.screen.category_var.set("Residential assessment")
+        self.screen.amount_var.set("900.00")
+        self.screen.add_item()
+        self.screen.expend_var.set("1000.00")
+        self.screen.qualifying_var.set("950.00")
+        self.screen._refresh()
+        self.assertEqual(len(self.screen.items_tree.get_children()), 1)
+        self.assertEqual(self.screen.items_tree.item("0", "values")[2], "Yes")
+        self.assertEqual(len(self.screen.tests_tree.get_children()), 2)
+
+    def test_delete_key_path_removes_selected_item(self):
+        self.screen.items = [IncomeItem("a", "assessment_residential", "10.00"),
+                             IncomeItem("b", "assessment_residential", "20.00")]
+        self.screen._refresh()
+        self.screen.items_tree.selection_set("1")
+        self.screen.remove_selected()
+        self.assertEqual([i.label for i in self.screen.items], ["a"])
+
+
+if __name__ == "__main__":
+    unittest.main()

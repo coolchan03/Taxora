@@ -1,0 +1,68 @@
+"""2025 Form 4797 Parts I and II, individual line 18 split (review-only).
+
+Transcribed from the printed 2025 Form 4797, https://www.irs.gov/pub/irs-prior/f4797--2025.pdf
+(sha256 e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54), extracted with pdftotext.
+Exact cents; no rounding.
+
+Scope: Part I line 2 property rows (gain = (d) + (e) - (f)), lines 3-8 inputs, lines 9-12,
+Part II lines 10-17 and individual lines 18a/18b. Not built: Part III (lines 19-32, sections
+1245/1250/1252/1254/1255 detail), Part IV recapture (lines 33-35). Lines 6, 10, 13-16 are
+carried in as signed amounts from other forms; they are not computed here.
+"""
+from taxora.individual_payroll import WorkpaperError, cents, usd
+
+
+def _nonneg(v):
+    n = cents(v, True)
+    if n < 0:
+        raise WorkpaperError("Enter this amount as a positive value.")
+    return n
+
+
+def _signed(v):
+    return cents(v, True)
+
+
+def form4797(*, part1, line8="0.00", line10="0.00", line13="0.00", line14="0.00",
+             line15="0.00", line16="0.00", line18a="0.00") -> dict:
+    """Return Form 4797 line values and routing amounts.
+
+    part1: list of dicts with proceeds, cost, depreciation (line 2 columns d, f, e).
+    Returns {"lines": {...}, "schedule_d_long_term_gain": str, "schedule_a_line16_loss": str}.
+    """
+    g_total = 0
+    for r in part1:
+        proceeds = _nonneg(r["proceeds"])
+        cost = _nonneg(r["cost"])
+        dep = _nonneg(r.get("depreciation", "0.00"))
+        g_total += proceeds + dep - cost            # line 2 column (g) per row
+
+    l7 = g_total                                    # line 7: combine lines 2-6 (3-6 are 0 here)
+    l8 = _nonneg(line8)                             # nonrecaptured net 1231 losses, prior years
+    l9 = max(0, l7 - l8)                            # line 9
+    if l9 > 0:
+        l12 = l8                                    # line 12 = line 8 amount when line 9 > 0
+    else:
+        l12 = max(0, l7)                            # line 12 = gain from line 7 when line 9 is zero
+    l11 = min(0, l7)                                # loss from line 7 (shown negative)
+
+    l10 = _signed(line10)
+    l13 = _signed(line13)
+    l14 = _signed(line14)
+    l15 = _signed(line15)
+    l16 = _signed(line16)
+    l17 = l10 + l11 + l12 + l13 + l14 + l15 + l16   # line 17: lines 10-16 combined
+
+    l18a = _nonneg(line18a)
+    l18b = l17 + l18a                               # redetermine excluding the 4684 loss
+
+    return {
+        "lines": {
+            "2g": usd(g_total) if part1 else usd(0),
+            "7": usd(l7), "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
+            "10": usd(l10), "13": usd(l13), "14": usd(l14), "15": usd(l15), "16": usd(l16),
+            "17": usd(l17), "18a": usd(l18a), "18b": usd(l18b),
+        },
+        "schedule_d_long_term_gain": usd(l9),
+        "schedule_a_line16_loss": usd(l18a),
+    }

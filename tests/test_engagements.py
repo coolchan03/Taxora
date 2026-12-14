@@ -2,11 +2,15 @@ from datetime import date
 
 import pytest
 
-from taxora.clients import new_client_id
-from taxora.documents import DocumentInfo
+from types import SimpleNamespace as NS
+
 from taxora.engagements import EngagementError, EngagementLetter, ItemStatus, LetterStatus, build_organizer, render_template
-from taxora.money import Money
-from taxora.rollover import CarryItem, ClientYear, Dependent, Owner
+
+CLIENT = "client-synthetic-0001"
+
+
+def doc(doc_id, filename, doc_type, tax_year):
+    return NS(doc_id=doc_id, filename=filename, doc_type=doc_type, tax_year=tax_year)
 
 TEMPLATE = "Dear {{client_name}},\nWe will prepare your {{year}} {{services}} return.\n"
 
@@ -21,7 +25,7 @@ def test_render_requires_every_value():
 
 
 def test_letter_lifecycle():
-    letter = EngagementLetter(new_client_id(), 2023, ("US 1065",), "synthetic body")
+    letter = EngagementLetter(CLIENT, 2023, ("US 1065",), "synthetic body")
     assert not letter.active
     with pytest.raises(EngagementError):
         letter.record_signature("prep", evidence_doc_id="d", signed_by="x", signed_on=date(2024, 1, 2))
@@ -33,17 +37,17 @@ def test_letter_lifecycle():
     letter.withdraw("prep")
     assert letter.status is LetterStatus.WITHDRAWN
     with pytest.raises(EngagementError):
-        EngagementLetter(new_client_id(), 2023, (), "x")
+        EngagementLetter(CLIENT, 2023, (), "x")
 
 
 def test_organizer_from_prior_year():
-    cid = new_client_id()
-    docs = [DocumentInfo("D1", "h1", "w2.pdf", "application/pdf", 1, "W-2", 2022, "t"),
-            DocumentInfo("D2", "h2", "ret.pdf", "application/pdf", 1, "prior_return", 2022, "t"),
-            DocumentInfo("D3", "h3", "old.pdf", "application/pdf", 1, "1099-INT", 2020, "t")]
-    prior = ClientYear(cid, 2022, "Synthetic", dependents=[Dependent("Kid", "child")],
-                       owners=[Owner("O1", "A", "100", date(2020, 1, 1))],
-                       carryforwards=[CarryItem("capital_loss", "US", 2021, ending=Money(500))])
+    cid = CLIENT
+    docs = [doc("D1", "w2.pdf", "W-2", 2022),
+            doc("D2", "ret.pdf", "prior_return", 2022),
+            doc("D3", "old.pdf", "1099-INT", 2020)]
+    prior = NS(dependents=[NS(name="Kid")],
+               owners=[NS(owner_id="O1")],
+               carryforwards=[NS(kind="capital_loss", jurisdiction="US", origin_year=2021, key="")])
     org = build_organizer(cid, 2023, prior_documents=docs, prior_year=prior)
     ids = [i.item_id for i in org.items]
     assert ids == ["doc-D1", "carry-capital_loss/US/2021", "dep-Kid", "ownership", "new-items"]

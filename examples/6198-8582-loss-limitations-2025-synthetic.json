@@ -1,0 +1,318 @@
+{
+  "activities": [
+    {
+      "activity_id": "A",
+      "at_risk": {
+        "capacity_control": {
+          "amount": "18000",
+          "reviewed": true,
+          "source_id": "A-risk-control"
+        },
+        "decreases": {
+          "amount": "100",
+          "reviewed": true,
+          "source_id": "A-risk-dec"
+        },
+        "increases": {
+          "amount": "100",
+          "reviewed": true,
+          "source_id": "A-risk-inc"
+        },
+        "method": "simplified",
+        "opening_adjusted_basis": {
+          "amount": "18000",
+          "reviewed": true,
+          "source_id": "A-opening-basis"
+        },
+        "reviewed": true,
+        "source_id": "A-risk-review"
+      },
+      "at_risk_carryin": {
+        "amount": "3000",
+        "reviewed": true,
+        "source_id": "A-ar-carryin"
+      },
+      "basis_suspended": {
+        "amount": "5000",
+        "reviewed": true,
+        "source_id": "A-basis-carryout"
+      },
+      "classification_source_id": "A-classification",
+      "issuer_id": "entity-A",
+      "net_after_basis_control": {
+        "amount": "-25000.00",
+        "reviewed": true,
+        "source_id": "A-after-control"
+      },
+      "net_before_basis": {
+        "amount": "-30000",
+        "reviewed": true,
+        "source_id": "A-before"
+      },
+      "passive_carryin": {
+        "amount": "2000",
+        "reviewed": true,
+        "source_id": "A-pal-carryin"
+      },
+      "passive_class": "active_rental",
+      "prior_active_participation": true,
+      "reporting": "schedule_e_k1_rental",
+      "reviewed": true
+    },
+    {
+      "activity_id": "B",
+      "at_risk": {
+        "capacity_control": {
+          "amount": "8000",
+          "reviewed": true,
+          "source_id": "B-risk-control"
+        },
+        "decreases": {
+          "amount": "100",
+          "reviewed": true,
+          "source_id": "B-risk-dec"
+        },
+        "increases": {
+          "amount": "100",
+          "reviewed": true,
+          "source_id": "B-risk-inc"
+        },
+        "method": "simplified",
+        "opening_adjusted_basis": {
+          "amount": "8000",
+          "reviewed": true,
+          "source_id": "B-opening-basis"
+        },
+        "reviewed": true,
+        "source_id": "B-risk-review"
+      },
+      "at_risk_carryin": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "B-ar-carryin"
+      },
+      "basis_suspended": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "B-basis-carryout"
+      },
+      "classification_source_id": "B-classification",
+      "issuer_id": "entity-B",
+      "net_after_basis_control": {
+        "amount": "-10000.00",
+        "reviewed": true,
+        "source_id": "B-after-control"
+      },
+      "net_before_basis": {
+        "amount": "-10000",
+        "reviewed": true,
+        "source_id": "B-before"
+      },
+      "passive_carryin": {
+        "amount": "2000",
+        "reviewed": true,
+        "source_id": "B-pal-carryin"
+      },
+      "passive_class": "other_passive",
+      "prior_active_participation": false,
+      "reporting": "schedule_e_k1_ordinary",
+      "reviewed": true
+    },
+    {
+      "activity_id": "C",
+      "at_risk": {
+        "capacity_control": null,
+        "decreases": null,
+        "increases": null,
+        "method": "not_required",
+        "opening_adjusted_basis": null,
+        "reviewed": true,
+        "source_id": "C-risk-review"
+      },
+      "at_risk_carryin": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "C-ar-carryin"
+      },
+      "basis_suspended": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "C-basis-carryout"
+      },
+      "classification_source_id": "C-classification",
+      "issuer_id": "entity-C",
+      "net_after_basis_control": {
+        "amount": "12000.00",
+        "reviewed": true,
+        "source_id": "C-after-control"
+      },
+      "net_before_basis": {
+        "amount": "12000",
+        "reviewed": true,
+        "source_id": "C-before"
+      },
+      "passive_carryin": {
+        "amount": "3000",
+        "reviewed": true,
+        "source_id": "C-pal-carryin"
+      },
+      "passive_class": "other_passive",
+      "prior_active_participation": false,
+      "reporting": "schedule_e_k1_ordinary",
+      "reviewed": true
+    },
+    {
+      "activity_id": "D",
+      "at_risk": {
+        "capacity_control": {
+          "amount": "2000",
+          "reviewed": true,
+          "source_id": "D-risk-control"
+        },
+        "decreases": {
+          "amount": "100",
+          "reviewed": true,
+          "source_id": "D-risk-dec"
+        },
+        "increases": {
+          "amount": "100",
+          "reviewed": true,
+          "source_id": "D-risk-inc"
+        },
+        "method": "simplified",
+        "opening_adjusted_basis": {
+          "amount": "2000",
+          "reviewed": true,
+          "source_id": "D-opening-basis"
+        },
+        "reviewed": true,
+        "source_id": "D-risk-review"
+      },
+      "at_risk_carryin": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "D-ar-carryin"
+      },
+      "basis_suspended": {
+        "amount": "1000",
+        "reviewed": true,
+        "source_id": "D-basis-carryout"
+      },
+      "classification_source_id": "D-classification",
+      "issuer_id": "entity-D",
+      "net_after_basis_control": {
+        "amount": "-3000.00",
+        "reviewed": true,
+        "source_id": "D-after-control"
+      },
+      "net_before_basis": {
+        "amount": "-4000",
+        "reviewed": true,
+        "source_id": "D-before"
+      },
+      "passive_carryin": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "D-pal-carryin"
+      },
+      "passive_class": "nonpassive",
+      "prior_active_participation": false,
+      "reporting": "schedule_c",
+      "reviewed": true
+    },
+    {
+      "activity_id": "E",
+      "at_risk": {
+        "capacity_control": null,
+        "decreases": null,
+        "increases": null,
+        "method": "not_required",
+        "opening_adjusted_basis": null,
+        "reviewed": true,
+        "source_id": "E-risk-review"
+      },
+      "at_risk_carryin": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "E-ar-carryin"
+      },
+      "basis_suspended": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "E-basis-carryout"
+      },
+      "classification_source_id": "E-classification",
+      "issuer_id": "entity-E",
+      "net_after_basis_control": {
+        "amount": "3000.00",
+        "reviewed": true,
+        "source_id": "E-after-control"
+      },
+      "net_before_basis": {
+        "amount": "3000",
+        "reviewed": true,
+        "source_id": "E-before"
+      },
+      "passive_carryin": {
+        "amount": "0",
+        "reviewed": true,
+        "source_id": "E-pal-carryin"
+      },
+      "passive_class": "active_rental",
+      "prior_active_participation": true,
+      "reporting": "schedule_e_rental",
+      "reviewed": true
+    }
+  ],
+  "client_id": "taxpayer",
+  "controls": {
+    "at_risk_carryin": {
+      "amount": "3000.00",
+      "reviewed": true,
+      "source_id": "control-at_risk_carryin"
+    },
+    "basis_suspended": {
+      "amount": "6000.00",
+      "reviewed": true,
+      "source_id": "control-basis_suspended"
+    },
+    "net_after_basis": {
+      "amount": "-23000.00",
+      "reviewed": true,
+      "source_id": "control-net_after_basis"
+    },
+    "net_before_basis": {
+      "amount": "-29000.00",
+      "reviewed": true,
+      "source_id": "control-net_before_basis"
+    },
+    "passive_carryin": {
+      "amount": "7000.00",
+      "reviewed": true,
+      "source_id": "control-passive_carryin"
+    }
+  },
+  "filing_status": "single",
+  "mfs_lived_apart_all_year": false,
+  "passive_magi": {
+    "amount": "120000",
+    "reviewed": true,
+    "source_id": "reviewed-magi"
+  },
+  "return_id": "1040-2025",
+  "revision_id": "revision-1",
+  "schema": "taxora/reviewed-ordinary-loss-limitations/1",
+  "scope": {
+    "basis_first_reviewed": true,
+    "complete_activity_inventory_reviewed": true,
+    "distinct_basis_at_risk_passive_carryins_reviewed": true,
+    "individual_calendar_year_reviewed": true,
+    "no_crd_credits_special_allowance_interactions_or_other_exceptions": true,
+    "no_dispositions_former_passive_ptp_recharacterization_or_portfolio": true,
+    "no_recapture_special_financing_or_detailed_at_risk_computation_needed": true,
+    "one_ordinary_reporting_category_per_activity": true,
+    "participation_and_magi_independently_reviewed": true,
+    "same_activity_grouping_for_at_risk_and_passive_reviewed": true
+  },
+  "tax_year": 2025
+}

@@ -1,5 +1,5 @@
 upstream/
-references/
+/references/
 *.aera
 *.taxora
 .env
@@ -12,9 +12,16 @@ build/
 *.xlsx
 *.xls
 *.pdf
+
+.artifacts/
 __pycache__/
-*.pyc
-.pytest_cache/
-*.egg-info/
 .venv/
-*.taxora.*
+.pytest_cache/
+dist/
+*.egg-info/
+*.taxora-*
+
+# Local-only items, never commit
+.claude/ralph-loop.local.md
+taxora-evidence-adapter-vpjyp1ln/
+tmpgsha3exl/

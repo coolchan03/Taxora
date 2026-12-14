@@ -1,0 +1,455 @@
+"""Taxora native preparation client and inspectable foundation commands."""
+import argparse
+import json
+from pathlib import Path
+import sys
+
+from taxora.__version__ import __version__
+
+def _json_file(path):
+    def no_float(value):
+        raise ValueError("JSON monetary values must be decimal strings, not floating-point numbers.")
+    def no_duplicate(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate JSON key: " + key)
+            result[key] = value
+        return result
+    with path.open("r", encoding="utf-8") as stream:
+        return json.load(stream, parse_float=no_float, parse_constant=no_float,
+                         object_pairs_hook=no_duplicate)
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Taxora professional preparation foundation")
+    parser.add_argument("--version", action="version", version=f"Taxora {__version__} foundation")
+    parser.add_argument("--workspace", type=Path,
+        default=Path(__file__).resolve().parent.parent / ".artifacts" / "clients")
+    parser.add_argument("--demo", action="store_true", help="Open a clearly synthetic development client.")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--hoa-pdf", nargs=2, type=Path, metavar=("INPUT_JSON", "OUTPUT_PDF"),
+                         help="Export a 2025 HOA review draft on the official form.")
+    actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
+    actions.add_argument("--calculate", type=Path, metavar="INPUT_JSON",
+        help="Calculate {tax_year,form,jurisdiction,inputs,input_sources}; print evidence as JSON.")
+    actions.add_argument("--coverage", action="store_true", help="Inspect exact registered calculation coverage.")
+    actions.add_argument("--prepare-import", type=Path, metavar="EXPORT_JSON",
+        help="Validate a draft Aera export and print a review proposal without posting.")
+    actions.add_argument("--employment-tax", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate the reviewed 2025 employment-tax workpaper without posting.")
+    actions.add_argument("--individual-workpaper", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate a reviewed 2025 individual workpaper without posting.")
+    actions.add_argument("--corporate-workpaper", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed 2025 Form 1120 book reconciliation without posting.")
+    actions.add_argument("--corporate-return-chain", type=Path, metavar="REVIEWED_JSON",
+        help="Recompute reviewed ordinary 2025 Form 1120 income, reconciliation and settlement.")
+    actions.add_argument("--scorp-allocation", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed 2025 S-corporation Schedule K-1 allocations without posting.")
+    actions.add_argument("--shareholder-basis", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed 2025 single-block shareholder stock and debt basis.")
+    actions.add_argument("--partnership-allocation", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed fixed-rights 2025 partnership K-1 allocations.")
+    actions.add_argument("--partnership-basis", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed partner outside basis from linked K-1 allocations.")
+    actions.add_argument("--form1065", type=Path, metavar="INPUT_JSON",
+        help="Calculate the 2025 Form 1065 page-1 ordinary income and deduction chain.")
+    actions.add_argument("--form1065-schedules", type=Path, metavar="INPUT_JSON",
+        help="Validate reviewed 2025 Form 1065 Schedule K-2/K-3 foreign items (mode k2k3).")
+    actions.add_argument("--form1065-print", type=Path, metavar="INPUT_JSON",
+        help="Build a strict text preview for a 2025 Form 1065 page 1 or Schedule K-1.")
+    actions.add_argument("--form1120s-print", type=Path, metavar="INPUT_JSON",
+        help="Build a 2025 Form 1120-S Schedule K text preview from reviewed amount inputs.")
+    actions.add_argument("--form8990", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate a digest-bound reviewed Form 8990 with pass-through schedules or carryforward years.")
+    actions.add_argument("--form3800-detail", type=Path, metavar="REVIEWED_JSON",
+        help="Reconcile digest-bound reviewed 2025 Form 3800 Parts III and IV detail.")
+    actions.add_argument("--la-credits", type=Path, metavar="REVIEWED_JSON",
+        help="Calculate reviewed 2025 Louisiana EIC or Schedule J child-care and school-readiness credits.")
+    actions.add_argument("--loss-limitations", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 ordinary loss limitations.")
+    actions.add_argument("--excess-business-loss", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 Form 461 after earlier loss limitations.")
+    actions.add_argument("--individual-nol", type=Path, metavar="REVIEWED_JSON", help="Calculate reviewed 2025 individual Form 172 and NOL continuity.")
+    actions.add_argument("--linked-k1", type=Path, metavar="REVIEWED_JSON", help="Recompute reviewed 2025 K-1 issuer sources for an individual return.")
+    actions.add_argument("--linked-k1-basis", type=Path, metavar="REVIEWED_JSON", help="Reconcile reviewed K-1 issuer sources with recipient basis.")
+    actions.add_argument("--linked-k1-loss", type=Path, metavar="REVIEWED_JSON", help="Reconcile linked K-1 basis and ordinary activity loss limitations.")
+    actions.add_argument("--linked-k1-nol", type=Path, metavar="REVIEWED_JSON", help="Reconcile reviewed linked K-1 loss limitations through Form 461 and Form 172.")
+    actions.add_argument("--linked-k1-income", type=Path, metavar="REVIEWED_JSON", help="Reconcile reviewed linked K-1 sources with individual income and AGI.")
+    actions.add_argument("--reviewed-package", type=Path, metavar="REVIEWED_JSON", help="Recompute a supported reviewed request with a separately supplied canonical SHA-256.")
+    actions.add_argument("--linked-k1-tax", type=Path, metavar="REVIEWED_JSON", help="Reconcile linked K-1 income through reviewed individual tax, credits and settlement.")
+    actions.add_argument("--list-reviewed-returns", action="store_true", help="List eligible synthetic return revision anchors and retained review receipts.")
+    actions.add_argument("--bind-reviewed-workpaper", type=Path, metavar="REVIEWED_JSON", help="Preview a request bound to a synthetic immutable return revision; do not save.")
+    actions.add_argument("--attach-reviewed-workpaper", type=Path, metavar="REVIEWED_JSON", help="Explicitly append review evidence to a synthetic return without posting values.")
+    actions.add_argument("--replay-reviewed-workpaper", metavar="RECORD_ID", help="Recompute retained review evidence from its historical source revision.")
+    parser.add_argument("--return-db", type=Path, help="Existing synthetic schema-v2 return database for workpaper binding.")
+    parser.add_argument("--return-id", help="Permanent return ID for workpaper binding.")
+    parser.add_argument("--expected-revision", type=int, help="Exact current immutable return revision.")
+    parser.add_argument("--snapshot-digest", help="Expected SHA-256 of the source return snapshot.")
+    parser.add_argument("--review-digest", help="Expected digest from reviewed workpaper storage.")
+    parser.add_argument("--item-type", choices=("form","schedule","worksheet","jurisdiction-family"), default="form")
+    parser.add_argument("--year", type=int, default=2024)
+    parser.add_argument("--form", default="1120-H")
+    parser.add_argument("--jurisdiction", default="US")
+    parser.add_argument("--company-id", help="Expected stable Aera company ID for a review proposal.")
+    args = parser.parse_args(argv)
+    try:
+        if args.hoa_pdf:
+            from .hoa_pdf import FORM, review_pdf
+            source, destination = args.hoa_pdf
+            data = _json_file(source)
+            try:
+                pdf = review_pdf(**data, template=FORM)
+            except (KeyError, TypeError) as exc:
+                raise ValueError(f"Invalid HOA review input: {exc}") from None
+            with destination.open("xb") as output:
+                output.write(pdf)
+            return 0
+        if args.hoa:
+            from .ui.hoa_screen import open_hoa
+            open_hoa().mainloop()
+            return 0
+        if args.list_reviewed_returns:
+            from .reviewed_return_binding import inspect_file
+            if args.return_db is None or any(v is not None for v in (args.return_id,args.expected_revision,args.snapshot_digest,args.review_digest)):
+                raise ValueError("--list-reviewed-returns requires only --return-db.")
+            print(json.dumps(inspect_file(args.return_db),indent=2,allow_nan=False))
+            return 0
+        if any(v is not None for v in (args.bind_reviewed_workpaper,args.attach_reviewed_workpaper,args.replay_reviewed_workpaper)):
+            from .reviewed_return_binding import operate_file
+            operation="preview" if args.bind_reviewed_workpaper is not None else "attach" if args.attach_reviewed_workpaper is not None else "replay"
+            request_path=args.bind_reviewed_workpaper if operation=="preview" else args.attach_reviewed_workpaper if operation=="attach" else None
+            result=operate_file(operation,args.return_db,args.return_id,request_path=request_path,
+                expected_revision=args.expected_revision,snapshot_digest=args.snapshot_digest,
+                review_digest=args.review_digest,record_id=args.replay_reviewed_workpaper)
+            print(json.dumps(result,indent=2,allow_nan=False))
+            return 0
+        if any(v is not None for v in (args.return_db,args.return_id,args.expected_revision,args.snapshot_digest)):
+            raise ValueError("Return binding options require an explicit preview, attach or replay action.")
+        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None and args.form8990 is None and args.form3800_detail is None and args.la_credits is None:
+            raise ValueError("--review-digest requires a supported reviewed workpaper.")
+        if args.form3800_detail is not None:
+            from taxora.individual_payroll import digest as canonical_digest
+            from taxora.form3800_part3_carryforward import (
+                FORM_SOURCE, INSTRUCTIONS_SOURCE, part_iii_detail, part_iv_detail,
+            )
+            request = _json_file(args.form3800_detail)
+            expected = {"schema", "tax_year", "source_revision_id", "part_iii_items", "part_iv_items"}
+            if type(request) is not dict or set(request) != expected:
+                raise ValueError("Form 3800 detail workpaper fields are incomplete or unknown.")
+            if request["schema"] != "taxora/reviewed-form3800-detail/1" or type(request["tax_year"]) is not int or request["tax_year"] != 2025:
+                raise ValueError("Form 3800 detail workpaper supports only the reviewed 2025 schema.")
+            if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
+                raise ValueError("A nonempty source_revision_id is required for Form 3800 detail.")
+            if args.review_digest is None or canonical_digest(request) != args.review_digest:
+                raise ValueError("A matching --review-digest is required for Form 3800 detail.")
+            part_iii = part_iii_detail(request["part_iii_items"])
+            part_iv = part_iv_detail(request["part_iv_items"], tax_year=request["tax_year"])
+            from taxora.business_interest_8990_reviewed import _json_amounts
+            print(json.dumps({"schema": "taxora/form3800-detail-workpaper/1",
+                "tax_year": request["tax_year"], "source_revision_id": request["source_revision_id"],
+                "input_digest": args.review_digest, "part_iii": _json_amounts(part_iii),
+                "part_iv": _json_amounts(part_iv), "sources": [FORM_SOURCE, INSTRUCTIONS_SOURCE],
+                "can_finalize": False, "can_file": False, "can_efile": False},
+                indent=2, allow_nan=False))
+            return 0
+        if args.form8990 is not None:
+            from taxora.individual_payroll import digest as canonical_digest
+            from taxora.business_interest_8990_reviewed import compute_reviewed
+            request = _json_file(args.form8990)
+            if type(request) is not dict or set(request) != {"schema", "tax_year", "source_revision_id", "scope_reviewed", "inputs"}:
+                raise ValueError("Form 8990 workpaper fields are incomplete or unknown.")
+            if request["schema"] != "taxora/reviewed-form8990/1" or type(request["tax_year"]) is not int:
+                raise ValueError("Form 8990 workpaper requires the reviewed schema and an integer tax year.")
+            inputs = request.get("inputs")
+            carryforward_mode = type(inputs) is dict and "years" in inputs
+            if not carryforward_mode and request["tax_year"] != 2025:
+                raise ValueError("Form 8990 single-year schedule calculation is supported only for 2025.")
+            if args.review_digest is None or canonical_digest(request) != args.review_digest:
+                raise ValueError("A matching --review-digest is required for Form 8990.")
+            if request["scope_reviewed"] is not True:
+                raise ValueError("Explicit reviewed Form 8990 scope is required.")
+            if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
+                raise ValueError("A nonempty source_revision_id is required for Form 8990.")
+            if carryforward_mode:
+                from taxora.business_interest_8990_reviewed import compute_carryforward_reviewed
+                result = compute_carryforward_reviewed(inputs)
+            else:
+                result = compute_reviewed(inputs)
+            print(json.dumps({"schema":"taxora/form8990-workpaper/1", "tax_year":request["tax_year"],
+                "source_revision_id":request["source_revision_id"], "input_digest":args.review_digest,
+                **result, "can_finalize":False, "can_file":False, "can_efile":False},
+                indent=2, default=str, allow_nan=False))
+            return 0
+        if args.la_credits is not None:
+            from taxora.state_la_credits import (
+                louisiana_earned_income_credit,
+                louisiana_credit_for_taxes_paid_to_other_states,
+                louisiana_schedule_c_additional_credits,
+                louisiana_school_expense_deductions,
+                louisiana_schedule_e,
+                louisiana_stillborn_child_credit,
+                nonrefundable_childcare_school_readiness,
+                refundable_childcare_school_readiness,
+            )
+            from taxora.individual_payroll import digest as canonical_digest
+            request = _json_file(args.la_credits)
+            expected = {"tax_year", "mode", "source_revision_id", "inputs"}
+            if type(request) is not dict or set(request) != expected or request.get("tax_year") != 2025:
+                raise ValueError("Louisiana credit workpaper must contain only the reviewed 2025 fields.")
+            if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
+                raise ValueError("A nonempty source_revision_id is required for Louisiana credits.")
+            if args.review_digest is None or canonical_digest(request) != args.review_digest:
+                raise ValueError("A matching --review-digest is required for Louisiana credits.")
+            mode = request.get("mode")
+            if mode == "earned_income_credit":
+                result = louisiana_earned_income_credit(**request["inputs"])
+            elif mode == "childcare_school_readiness":
+                result = nonrefundable_childcare_school_readiness(**request["inputs"])
+            elif mode == "refundable_childcare_school_readiness":
+                result = refundable_childcare_school_readiness(**request["inputs"])
+            elif mode == "schedule_e":
+                result = louisiana_schedule_e(**request["inputs"])
+            elif mode == "school_expense_deductions":
+                result = louisiana_school_expense_deductions(**request["inputs"])
+            elif mode == "schedule_c_additional_credits":
+                result = louisiana_schedule_c_additional_credits(**request["inputs"])
+            elif mode == "stillborn_child_credit":
+                result = louisiana_stillborn_child_credit(**request["inputs"])
+            elif mode == "other_state_tax_credit":
+                result = louisiana_credit_for_taxes_paid_to_other_states(**request["inputs"])
+            else:
+                raise ValueError("Louisiana credit workpaper mode or fields are unsupported.")
+            print(json.dumps({"schema": "taxora/la-credit-workpaper/1",
+                "source_revision_id": request["source_revision_id"],
+                "input_digest": args.review_digest, **result,
+                "can_finalize": False, "can_file": False, "can_efile": False},
+                indent=2, allow_nan=False))
+            return 0
+        if args.linked_k1_tax is not None:
+            from .linked_k1_tax import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 tax.")
+            print(json.dumps(calculate(_json_file(args.linked_k1_tax),args.review_digest),indent=2,allow_nan=False))
+            return 0
+        if args.linked_k1_income is not None or args.reviewed_package is not None:
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed request.")
+            from .reviewed_package import calculate_file
+            if args.linked_k1_income is not None:
+                from .linked_k1_income import calculate
+                print(json.dumps(calculate(_json_file(args.linked_k1_income), args.review_digest), indent=2, allow_nan=False))
+            else:
+                print(json.dumps(calculate_file(args.reviewed_package, args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.linked_k1_nol is not None:
+            from .linked_k1_nol import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 NOL continuity.")
+            print(json.dumps(calculate(_json_file(args.linked_k1_nol), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.linked_k1_loss is not None:
+            from .linked_k1_loss import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 activity limits.")
+            print(json.dumps(calculate(_json_file(args.linked_k1_loss), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.linked_k1_basis is not None:
+            from .linked_basis import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 basis.")
+            print(json.dumps(calculate(_json_file(args.linked_k1_basis), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.linked_k1 is not None:
+            from .linked_k1 import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed linked K-1 sources.")
+            print(json.dumps(calculate(_json_file(args.linked_k1), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.individual_nol is not None:
+            from .individual_nol import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed individual NOL.")
+            print(json.dumps(calculate(_json_file(args.individual_nol), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.excess_business_loss is not None:
+            from .excess_business_loss import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed excess business losses.")
+            print(json.dumps(calculate(_json_file(args.excess_business_loss), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.loss_limitations is not None:
+            from .loss_limitations import calculate
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed loss limitations.")
+            print(json.dumps(calculate(_json_file(args.loss_limitations), args.review_digest), indent=2, allow_nan=False))
+            return 0
+        if args.partnership_allocation is not None or args.partnership_basis is not None:
+            from .partnership_workpapers import allocate, basis
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for reviewed partnership workpapers.")
+            fn, path = (allocate, args.partnership_allocation) if args.partnership_allocation is not None else (basis, args.partnership_basis)
+            print(json.dumps(fn(_json_file(path), args.review_digest), indent=2, allow_nan=False))
+            return 0  # review calculation only
+        if args.form1065 is not None:
+            from .form1065_chain import compute as form1065
+            data = _json_file(args.form1065)
+            if type(data) is not dict:
+                raise ValueError("Form 1065 input must be a JSON object.")
+            result = form1065(**data)
+            print(json.dumps({key: str(value) for key, value in result.items()}, indent=2,
+                             allow_nan=False))
+            return 0  # calculation only; not a filing authorization
+        if args.form1065_schedules is not None:
+            from .k2k3 import caption, validate_items
+            data = _json_file(args.form1065_schedules)
+            if type(data) is not dict or set(data) != {"mode", "items"}:
+                raise ValueError("Use a Form 1065 schedules object with mode and items only.")
+            if data["mode"] != "k2k3":
+                raise ValueError("Unsupported Form 1065 schedules mode; supported mode is k2k3.")
+            if type(data["items"]) is not list:
+                raise ValueError("Form 1065 K-2/K-3 items must be a list.")
+            items = validate_items(data["items"])
+            for item in items:
+                item["caption"] = caption(item["form"], item["part"], item["line"])
+            print(json.dumps({"schema":"taxora/form1065-k2k3-validation/1","items":items},
+                             indent=2,allow_nan=False))
+            return 0  # validation only; no foreign tax credit is computed
+        if args.form1065_print is not None:
+            from .form1065_chain_print import build_k1_print, build_page1_print
+            from .form1065_print import render_text
+            data = _json_file(args.form1065_print)
+            if type(data) is not dict or data.get("mode") not in ("page1", "k1"):
+                raise ValueError("Form 1065 print mode must be page1 or k1.")
+            mode = data["mode"]
+            payload_key = "inputs" if mode == "page1" else "amounts"
+            allowed = {"mode", payload_key, "attachments"}
+            if mode == "k1":
+                allowed.add("item_l")
+            if set(data) - allowed or payload_key not in data:
+                raise ValueError("Form 1065 print input has missing or unknown fields.")
+            model = (build_page1_print(data[payload_key], data.get("attachments"))
+                     if mode == "page1" else build_k1_print(
+                         data[payload_key], data.get("attachments"), item_l=data.get("item_l")))
+            print(render_text(model), end="")
+            return 0  # text preview only; not a fileable government copy
+        if args.form1120s_print is not None:
+            from .form1120s_print import (render_schedule_k_1120s,
+                                          render_schedule_m1_1120s,
+                                          render_schedule_m2_1120s,
+                                          render_allocated_k1,
+                                          render_chain_page1)
+            data = _json_file(args.form1120s_print)
+            if type(data) is not dict or data.get("mode") not in ("page1", "schedule-k", "schedule-m1", "schedule-m2", "allocated-k1"):
+                raise ValueError("Form 1120-S print mode must be page1, schedule-k, schedule-m1, schedule-m2 or allocated-k1.")
+            mode = data["mode"]
+            payload = ("allocation" if mode == "allocated-k1" else
+                       "inputs" if mode == "page1" else
+                       "accounts" if mode == "schedule-m2" else
+                       "inputs" if mode == "schedule-m1" else "items")
+            allowed = {"mode", payload, "tax_year", "entity_name", "ein"}
+            if mode in ("page1", "schedule-k"):
+                allowed.add("attachments")
+            if mode == "schedule-m2":
+                allowed.update({"aaa_pre_distribution_balance", "aaa_net_negative_adjustment"})
+            if mode == "allocated-k1":
+                allowed.update({"owner_id", "shareholder", "attachments", "checkboxes"})
+            if set(data) - allowed or not {payload, "tax_year", "entity_name", "ein"} <= set(data):
+                raise ValueError(f"Form 1120-S {mode} print input has missing or unknown fields.")
+            if data["tax_year"] != 2025:
+                raise ValueError("Only tax year 2025 is supported for this Form 1120-S print action.")
+            render = {"schedule-k": lambda: render_schedule_k_1120s(
+                          data["items"], tax_year=data["tax_year"], entity_name=data["entity_name"],
+                          ein=data["ein"], attachments=data.get("attachments")),
+                      "schedule-m1": lambda: render_schedule_m1_1120s(
+                          data["inputs"], tax_year=data["tax_year"], entity_name=data["entity_name"],
+                          ein=data["ein"]),
+                      "schedule-m2": lambda: render_schedule_m2_1120s(
+                          data["accounts"], tax_year=data["tax_year"], entity_name=data["entity_name"],
+                          ein=data["ein"], aaa_pre_distribution_balance=data.get("aaa_pre_distribution_balance"),
+                          aaa_net_negative_adjustment=data.get("aaa_net_negative_adjustment", "0.00")),
+                      "allocated-k1": lambda: render_allocated_k1(
+                          data["allocation"], data["owner_id"], shareholder=data["shareholder"],
+                          tax_year=data["tax_year"], entity_name=data["entity_name"], ein=data["ein"],
+                          attachments=data.get("attachments"), checkboxes=data.get("checkboxes")),
+                      "page1": lambda: render_chain_page1(
+                          data["inputs"], entity_name=data["entity_name"], ein=data["ein"],
+                          attachments=data.get("attachments"))}[mode]
+            text = render()
+            print(text, end="")
+            return 0  # text preview only; not a fileable government copy
+        if args.shareholder_basis is not None:
+            from .shareholder_basis import calculate as shareholder_basis
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed shareholder basis workpaper.")
+            result = shareholder_basis(_json_file(args.shareholder_basis), args.review_digest)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only
+        if args.scorp_allocation is not None:
+            from .scorp_allocation import calculate as scorp_allocation
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed S-corporation allocation.")
+            result = scorp_allocation(_json_file(args.scorp_allocation), args.review_digest)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only
+        if args.corporate_return_chain is not None:
+            from .corporate_chain import calculate as corporate_chain
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed corporate return chain.")
+            result = corporate_chain(_json_file(args.corporate_return_chain), args.review_digest)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only
+        if args.corporate_workpaper is not None:
+            from .corporate_workpapers import calculate as corporate_workpaper
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed corporate workpaper.")
+            result = corporate_workpaper(_json_file(args.corporate_workpaper), args.review_digest)
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only, including reconciliation diagnostics
+        if args.employment_tax is not None:
+            from .individual_payroll import calculate as calculate_employment_tax
+            if not args.review_digest:
+                raise ValueError("--review-digest is required for a reviewed employment-tax workpaper.")
+            result = calculate_employment_tax(_json_file(args.employment_tax), args.review_digest)
+            print(json.dumps(result, indent=2))
+            return 0  # workpaper succeeded, never filing authorization
+        if args.individual_workpaper is not None:
+            from .individual_workpapers import run
+            result = run(_json_file(args.individual_workpaper))
+            print(json.dumps(result, indent=2, allow_nan=False))
+            return 0  # review calculation only
+        if args.calculate is not None:
+            from .rules import calculate
+            data = _json_file(args.calculate)
+            if not isinstance(data, dict):
+                raise ValueError("Calculation input must be a JSON object.")
+            allowed = {"tax_year", "form", "jurisdiction", "inputs", "input_sources"}
+            if set(data) - allowed or not {"tax_year", "form", "inputs"} <= set(data):
+                raise ValueError("Use tax_year, form, inputs and optional jurisdiction/input_sources.")
+            result = calculate(data["tax_year"], data["form"], data["inputs"],
+                jurisdiction=data.get("jurisdiction", "US"),
+                input_sources=data.get("input_sources"))
+            print(json.dumps(result.to_dict(), indent=2))
+            return 0 if result.can_file else 2
+        if args.coverage:
+            from .coverage import coverage
+            result = coverage(args.year, args.jurisdiction, args.form, item_type=args.item_type)
+            print(json.dumps(result, indent=2))
+            return 0
+        if args.prepare_import is not None:
+            from .integration import prepare_import
+            if not args.company_id:
+                raise ValueError("--company-id must identify the selected entity.")
+            result = prepare_import(_json_file(args.prepare_import),
+                expected_company_id=args.company_id, expected_tax_year=args.year)
+            print(json.dumps(result, indent=2))
+            return 0
+        workspace = args.workspace.resolve()
+        if sys.platform == "win32" and workspace.drive.upper() != "P:":
+            raise ValueError("Taxora client workspaces must remain on P: for this project.")
+        from .ui import launch
+        launch(workspace, demo=args.demo)
+        return 0
+    except (ValueError, OSError) as exc:
+        print("Taxora: " + str(exc), file=sys.stderr)
+        return 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())

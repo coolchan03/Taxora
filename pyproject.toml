@@ -1,28 +1,25 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=80"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "taxora"
-version = "0.0.1"
-description = "Taxora core: engine-agnostic foundations for professional tax preparation"
-requires-python = ">=3.11"
-license = {file = "LICENSE"}
-classifiers = ["License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"]
-dependencies = [
-    "cryptography>=42",
-]
+dynamic = ["version"]
+description = "Deterministic professional tax preparation foundation"
+requires-python = ">=3.13"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+dependencies = ["cryptography>=43", "pypdf>=7.2,<8"]
 
-[project.optional-dependencies]
-test = ["pytest>=8"]
+[project.scripts]
+taxora = "taxora.__main__:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "taxora.__version__.__version__"}
 
 [tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.setuptools.package-data]
-taxora = ["packages/**/*.json"]
+include = ["taxora*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
-addopts = "-q"
+pythonpath = ["."]

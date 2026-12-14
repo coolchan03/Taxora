@@ -1,41 +1,46 @@
-import pytest
+import unittest
+from taxora.coverage import coverage, registry
 
-from taxora.coverage import CoverageEntry, CoverageError, CoverageLevel, CoverageRegistry, FilingMode
-from taxora.diagnostics import DiagnosticReport
-
-
-def test_default_is_unsupported_and_blocks():
-    reg = CoverageRegistry()
-    assert reg.level(2023, "US", "1065") is CoverageLevel.UNSUPPORTED
-    diags = reg.check(2023, [("US", "1065")], FilingMode.PREVIEW)
-    assert len(diags) == 1 and not DiagnosticReport(diags).is_fileable()
-
-
-def test_levels_gate_modes():
-    reg = CoverageRegistry([
-        CoverageEntry(2023, "US", "1065", CoverageLevel.VALIDATED, ("tests/fixture-a",)),
-        CoverageEntry(2023, "US-TX", "05-158", CoverageLevel.CALCULATES, ("tests/fixture-b",)),
-    ])
-    forms = [("US", "1065"), ("US-TX", "05-158")]
-    assert reg.check(2023, forms, FilingMode.PREVIEW) == []
-    paper = reg.check(2023, forms, FilingMode.PAPER)
-    assert [d.target for d in paper] == ["US-TX/05-158"]
-    assert len(reg.check(2023, forms, FilingMode.EFILE)) == 2
-    assert reg.level(2022, "US", "1065") is CoverageLevel.UNSUPPORTED  # per-year
-
-
-def test_evidence_required_and_validation():
-    with pytest.raises(CoverageError):
-        CoverageEntry(2023, "US", "1120", CoverageLevel.CALCULATES)
-    CoverageEntry(2023, "US", "1120", CoverageLevel.IN_DEVELOPMENT)
-    with pytest.raises(Exception):
-        CoverageEntry(2009, "US", "1120", CoverageLevel.IN_DEVELOPMENT)
-    with pytest.raises(CoverageError):
-        CoverageEntry(2023, "US", "bad form!", CoverageLevel.IN_DEVELOPMENT)
-
-
-def test_json_roundtrip():
-    reg = CoverageRegistry([CoverageEntry(2023, "US", "1120-S", CoverageLevel.VALIDATED, ("x",), "n")])
-    again = CoverageRegistry.from_json(reg.to_json())
-    assert again.to_json() == reg.to_json()
-    assert again.summary()["VALIDATED"] == 1
+class CoverageTests(unittest.TestCase):
+    def test_unlisted_combination_is_unsupported(self):
+        result = coverage(2024, "US-TX-HOUSTON", "unknown-local-form")
+        self.assertEqual(result["calculation"], "unsupported")
+        self.assertFalse(result["return_complete"])
+    def test_only_selected_package_is_partial(self):
+        result = registry(2026)
+        self.assertEqual(result["minimum_tax_year"], 2010)
+        partial = [x for x in result["entries"] if x["calculation"] == "partial"]
+        self.assertEqual({(x["tax_year"], x["form"], x["item_type"]) for x in partial},
+            {(2024,"1120-H","form"), (2025,"1120-H","form"), (2025,"Schedule-SE","schedule"), (2025,"8959","schedule"),
+             (2025,"employment-tax","worksheet"), (2025,"excess-social-security","worksheet"),
+             (2025,"Schedule-A","schedule"), (2025,"Schedule-1-A","schedule"),
+             (2025,"individual-deductions","worksheet"), (2025,"1040-settlement","worksheet"),
+             (2025,"optional-sales-tax","worksheet"), (2025,"8606","schedule"),
+             (2025,"retirement-income","worksheet"), (2025,"simplified-pension","worksheet"),
+             (2025,"social-security-benefits","worksheet"), (2025,"individual-income","worksheet"), (2025,"8995","schedule"),
+             (2025,"regular-income-tax","worksheet"), (2025,"qualified-dividends-capital-gain-tax","worksheet"),
+             (2025,"individual-tax-chain","worksheet"), (2025,"8812","schedule"),
+             (2025,"child-dependent-credits","worksheet"),
+             (2025,"1120-Schedule-L","schedule"), (2025,"1120-Schedule-M-1","schedule"),
+             (2025,"1120-Schedule-M-2","schedule"), (2025,"1120-book-reconciliation","worksheet"),
+             (2025,"1120-ordinary-income","worksheet"),
+             (2025,"1120-Form-8990","schedule"),
+             (2025,"1120-NOL","worksheet"),
+             (2025,"1120-cash-charity","worksheet"),
+             (2025,"1120-Schedule-J","schedule"),
+             (2025,"1120-tax-settlement","worksheet"),
+             (2025,"1120-ordinary-return-chain","worksheet"),
+             (2025,"1120-S-Schedule-K-1","schedule"),
+             (2025,"1120-S-shareholder-allocation","worksheet"),
+             (2025,"7203","schedule"), (2025,"7203-shareholder-basis","worksheet"),
+             (2025,"1065-ordinary-income","worksheet"), (2025,"1065-Schedule-K-1","schedule"),
+             (2025,"1065-fixed-allocation","worksheet"), (2025,"1065-outside-basis","worksheet"),
+             (2025,"6198","schedule"), (2025,"8582","schedule"),
+             (2025,"at-risk","worksheet"), (2025,"passive-loss","worksheet"),
+             (2025,"ordinary-loss-limitations","worksheet"), (2025,"461","schedule"), (2025,"excess-business-loss","worksheet"), (2025,"172","schedule"), (2025,"individual-nol-continuity","worksheet"), (2025,"linked-k1-source-review","worksheet"), (2025,"linked-k1-basis-review","worksheet"), (2025,"linked-k1-activity-review","worksheet"),(2025,"linked-k1-nol-chain-review","worksheet"), (2025,"linked-k1-income-review","worksheet"),(2025,"linked-k1-tax-review","worksheet")})
+        self.assertFalse(any(x["return_complete"] for x in result["entries"]))
+        self.assertTrue(all(x["tax_year"] >= 2010 for x in result["entries"]))
+    def test_year_bounds(self):
+        for year in (2009, True, 2101):
+            with self.assertRaises(ValueError):
+                registry(year)

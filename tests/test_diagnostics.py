@@ -1,40 +1,37 @@
-import pytest
+"""Return diagnostics must name a form line and a fix. Synthetic data only."""
+import unittest
 
-from taxora.diagnostics import Diagnostic, DiagnosticError, DiagnosticReport, Override, Severity
-
-
-def diag(code, sev, target="US/TEST/1"):
-    return Diagnostic(code, sev, f"{code} message", target)
+from taxora.diagnostics import make
 
 
-def test_critical_blocks_and_cannot_be_overridden():
-    r = DiagnosticReport([diag("C1", Severity.CRITICAL)])
-    assert not r.is_fileable()
-    with pytest.raises(DiagnosticError):
-        r.add_override(Override("C1", "US/TEST/1", "this is a long enough reason", "prep"))
+class DiagnosticTests(unittest.TestCase):
+    def test_complete_diagnostic_renders_location_and_fix(self):
+        d = make("blocker", "Form 1120-H", "24", "Balance due is unresolved.", "Enter line 23g on line 23a.")
+        self.assertEqual(
+            d.text(),
+            "[blocker] Form 1120-H line 24: Balance due is unresolved. Fix: Enter line 23g on line 23a.",
+        )
+
+    def test_missing_line_is_refused(self):
+        with self.assertRaises(ValueError):
+            make("warning", "Form 1120-H", "  ", "x", "y")
+
+    def test_missing_fix_is_refused(self):
+        with self.assertRaises(ValueError):
+            make("warning", "Form 1120-H", "5", "x", "")
+
+    def test_missing_form_is_refused(self):
+        with self.assertRaises(ValueError):
+            make("info", "", "5", "x", "y")
+
+    def test_unknown_severity_is_refused(self):
+        with self.assertRaises(ValueError):
+            make("critical", "Form 1120-H", "5", "x", "y")
+
+    def test_non_string_field_is_refused(self):
+        with self.assertRaises(ValueError):
+            make("info", "Form 1120-H", 5, "x", "y")
 
 
-def test_error_needs_approved_override():
-    r = DiagnosticReport([diag("E1", Severity.ERROR), diag("W1", Severity.WARNING)])
-    assert [d.code for d in r.blockers()] == ["E1"]
-    o = Override("E1", "US/TEST/1", "client provided signed statement", "prep")
-    r.add_override(o)
-    assert not r.is_fileable()  # not approved yet
-    r.add_override(o.approve("reviewer"))
-    assert r.is_fileable()
-
-
-def test_override_documentation_required():
-    with pytest.raises(DiagnosticError):
-        Override("E1", "t", "short", "prep")
-    with pytest.raises(DiagnosticError):
-        Override("E1", "t", "long enough reason here", "")
-    o = Override("E1", "t", "long enough reason here", "prep")
-    with pytest.raises(DiagnosticError):
-        o.approve("prep")
-
-
-def test_duplicates_collapsed_and_json():
-    r = DiagnosticReport([diag("E1", Severity.ERROR), diag("E1", Severity.ERROR)])
-    assert len(r.diagnostics) == 1
-    assert r.to_json()["blockers"] == ["E1"]
+if __name__ == "__main__":
+    unittest.main()

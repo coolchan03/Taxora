@@ -1,0 +1,132 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "taxpayer",
+  "component_reconciled": true,
+  "controls": {
+    "agi_after_nol_and_461": {
+      "calculated": "-180000.00",
+      "difference": "0.00",
+      "reviewed": "-180000.00",
+      "source_id": "independent-agi_after_nol_and_461"
+    },
+    "form1040_line7a": {
+      "calculated": "40000.00",
+      "difference": "0.00",
+      "reviewed": "40000.00",
+      "source_id": "independent-form1040_line7a"
+    },
+    "schedule1_line8a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "independent-schedule1_line8a"
+    },
+    "schedule1_line8p": {
+      "calculated": "162000.00",
+      "difference": "0.00",
+      "reviewed": "162000.00",
+      "source_id": "independent-schedule1_line8p"
+    },
+    "schedule_d_net": {
+      "calculated": "40000.00",
+      "difference": "0.00",
+      "reviewed": "40000.00",
+      "source_id": "independent-schedule_d_net"
+    },
+    "taxable_before_nol": {
+      "calculated": "-195750.00",
+      "difference": "0.00",
+      "reviewed": "-195750.00",
+      "source_id": "independent-taxable_before_nol"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "172.REVIEW_ONLY",
+      "message": "Carryout is a proposal; no filing, carryback, automatic posting or approval.",
+      "severity": "critical"
+    }
+  ],
+  "filing_status": "single",
+  "input_digest": "c64254d82d62fc9c98779ca03c248f669677a30b15ff98b12030df5056b46bb1",
+  "line_candidates": {
+    "1": "-195750.00",
+    "10": "0.00",
+    "11": "0.00",
+    "12": "60000.00",
+    "13": "60000.00",
+    "14": "0.00",
+    "15": "20000.00",
+    "16": "0.00",
+    "17": "0.00",
+    "18": "0.00",
+    "19": "0.00",
+    "2": "20000.00",
+    "20": "0.00",
+    "21": "0.00",
+    "22": "20000.00",
+    "23": "0.00",
+    "24": "-175750.00",
+    "3": "0.00",
+    "4": "20000.00",
+    "5": "0.00",
+    "6": "30750.00",
+    "7": "50000.00",
+    "8": "50000.00",
+    "9": "0.00"
+  },
+  "outputs": {
+    "carryover_worksheet": {
+      "1": "-175750.00",
+      "2": "0.00",
+      "3": "-162000.00",
+      "4": "-337750.00"
+    },
+    "current_origin_nol_candidate": "337750.00",
+    "excess_business_loss_carryover": "162000.00",
+    "first_carryover_year": 2026,
+    "next_year_candidate": {
+      "client_id": "taxpayer",
+      "reviewed": false,
+      "schema": "taxora/reviewed-nol-carryout/1",
+      "source_revision_id": "revision-1",
+      "tax_year": 2025,
+      "taxpayer_kind": "individual",
+      "vintages": [
+        {
+          "amount": "337750.00",
+          "origin_year": 2025,
+          "reviewed": false,
+          "source_document_id": "nol-5d65d388eb852429a6dc626dac54e18a1738182f283ab8bf291be195ccf54d39"
+        }
+      ]
+    },
+    "ordinary_new_nol": "175750.00",
+    "prior_nol_deduction": "0.00",
+    "prior_remaining_vintages": [],
+    "schedule1_line8a_candidate": "0.00",
+    "schedule1_line8p_candidate": "162000.00",
+    "taxable_after_prior_nol_unfloored": "-195750.00",
+    "total_carryout_candidate": "337750.00",
+    "used_by_vintage": {}
+  },
+  "return_id": "1040-2025",
+  "revision_id": "revision-1",
+  "schema": "taxora/individual-nol-workpaper/1",
+  "source_digests": {
+    "capital_digest": "6be83513aeedbcbd8f08554b6d0d03458457f61a2157f32d8a5e7ea6e4655424",
+    "current_vintages_digest": "21f3d82b1250a110c2c049b3efb5a0aa1c60fd1851c475c25ac75f70bb57686a",
+    "form461_digest": "5579adddd3c6771e4961512987eeb33b133f7a93b564d3973ab29ed7b887d38e",
+    "formation_digest": "63c005b7cced0971032ac4c4bae92c2470af3eb296755beeaf4659adf69da95a",
+    "prior_vintages_digest": "dc8c535b3fd8381066db54fa3623e24701e0426f8cdac098b009ff9a8ca878be"
+  },
+  "sources": {
+    "ebl": "https://www.irs.gov/instructions/i461",
+    "form": "https://www.irs.gov/pub/irs-pdf/f172.pdf",
+    "instructions": "https://www.irs.gov/instructions/i172"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.172.linked-individual.1"
+}

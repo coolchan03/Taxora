@@ -1,0 +1,393 @@
+{
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "synthetic-shareholder",
+  "component_reconciled": true,
+  "controls": {
+    "7203.20": {
+      "calculated": "750.00",
+      "difference": "0.00",
+      "reviewed": "750.00",
+      "source_id": "note-face-closing"
+    },
+    "7203.35.a": {
+      "calculated": "1000.00",
+      "difference": "0.00",
+      "reviewed": "1000.00",
+      "source_id": "control-current-35"
+    },
+    "7203.35.b": {
+      "calculated": "500.00",
+      "difference": "0.00",
+      "reviewed": "500.00",
+      "source_id": "control-prior-35"
+    },
+    "7203.36.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-36"
+    },
+    "7203.36.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-36"
+    },
+    "7203.37.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-37"
+    },
+    "7203.37.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-37"
+    },
+    "7203.38.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-38"
+    },
+    "7203.38.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-38"
+    },
+    "7203.39.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-39"
+    },
+    "7203.39.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-39"
+    },
+    "7203.40.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-40"
+    },
+    "7203.40.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-40"
+    },
+    "7203.41.a": {
+      "calculated": "500.00",
+      "difference": "0.00",
+      "reviewed": "500.00",
+      "source_id": "control-current-41"
+    },
+    "7203.41.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-41"
+    },
+    "7203.42.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-42"
+    },
+    "7203.42.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-42"
+    },
+    "7203.43.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-43"
+    },
+    "7203.43.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-43"
+    },
+    "7203.44.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-44"
+    },
+    "7203.44.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-44"
+    },
+    "7203.45.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-45"
+    },
+    "7203.45.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-45"
+    },
+    "7203.46.a": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-current-46"
+    },
+    "7203.46.b": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-prior-46"
+    },
+    "distributions": {
+      "calculated": "200.00",
+      "difference": "0.00",
+      "reviewed": "200.00",
+      "source_id": "control-distribution"
+    },
+    "income_total": {
+      "calculated": "0.00",
+      "difference": "0.00",
+      "reviewed": "0.00",
+      "source_id": "control-income"
+    },
+    "nondeductible_expenses": {
+      "calculated": "100.00",
+      "difference": "0.00",
+      "reviewed": "100.00",
+      "source_id": "control-nd"
+    },
+    "principal_repayments": {
+      "calculated": "250.00",
+      "difference": "0.00",
+      "reviewed": "250.00",
+      "source_id": "control-repayments"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "7203.FURTHER_LIMITATIONS_REQUIRED",
+      "message": "Basis eligibility is not final deductibility; at-risk, passive, excess business loss and item-specific limits remain.",
+      "severity": "critical"
+    },
+    {
+      "code": "7203.REVIEW_ONLY",
+      "message": "Partial Form 7203 calculation; government rounding, capital gain character and filing require review.",
+      "severity": "critical"
+    }
+  ],
+  "input_digest": "5c99f2a0de7af7e753f30465099fcf913e36a5c5d222be563806167e595634d9",
+  "issuer_id": "synthetic-scorp",
+  "outputs": {
+    "basis_allowed_losses": "1300.00",
+    "basis_suspended_losses": "700.00",
+    "debt_basis_end": "0.00",
+    "debt_repayment_ratio_exact": {
+      "denominator": 5,
+      "numerator": 4
+    },
+    "form7203_required_candidate": true,
+    "formal_note_repayment_capital_gain_candidate": "50.00",
+    "loss_items": [
+      {
+        "a": "500.00",
+        "activity_id": "business1",
+        "b": "0.00",
+        "c": "175.00",
+        "character_id": "section179",
+        "current_source_id": "k1-179",
+        "d": "150.00",
+        "e": "175.00",
+        "line": "41",
+        "loss_id": "179",
+        "prior_source_id": "prior-179"
+      },
+      {
+        "a": "1000.00",
+        "activity_id": "business1",
+        "b": "500.00",
+        "c": "525.00",
+        "character_id": "ordinary",
+        "current_source_id": "k1-loss",
+        "d": "450.00",
+        "e": "525.00",
+        "line": "35",
+        "loss_id": "ordinary",
+        "prior_source_id": "prior-suspended"
+      }
+    ],
+    "nondividend_distribution_capital_gain_candidate": "0.00",
+    "stock_basis_end": "0.00",
+    "unabsorbed_nondeductible_expenses_not_carried": "0.00"
+  },
+  "part_i": {
+    "1": "1000.00",
+    "10": "700.00",
+    "11": "700.00",
+    "12": "0.00",
+    "13": "0.00",
+    "14": "700.00",
+    "15": "0.00",
+    "2": "0.00",
+    "3a": "0.00",
+    "3b": "0.00",
+    "3c": "0.00",
+    "3d": "0.00",
+    "3e": "0.00",
+    "3f": "0.00",
+    "3g": "0.00",
+    "3h": "0.00",
+    "3i": "0.00",
+    "3j": "0.00",
+    "3k": "0.00",
+    "3l": "0.00",
+    "3m": "0.00",
+    "4": "0.00",
+    "5": "1000.00",
+    "6": "200.00",
+    "7": "800.00",
+    "8a": "100.00",
+    "8b": "0.00",
+    "8c": "0.00",
+    "9": "100.00"
+  },
+  "part_ii": {
+    "16": "1000.00",
+    "17": "0.00",
+    "18": "1000.00",
+    "19": "250.00",
+    "20": "750.00",
+    "21": "800.00",
+    "22": "0.00",
+    "23": "0.00",
+    "24": "800.00",
+    "26": "200.00",
+    "27": "600.00",
+    "28": "0.00",
+    "29": "600.00",
+    "30": "600.00",
+    "31": "0.00",
+    "32": "250.00",
+    "33": "200.00",
+    "34": "50.00"
+  },
+  "part_iii": {
+    "35": {
+      "a": "1000.00",
+      "b": "500.00",
+      "c": "525.00",
+      "d": "450.00",
+      "e": "525.00"
+    },
+    "36": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "37": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "38": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "39": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "40": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "41": {
+      "a": "500.00",
+      "b": "0.00",
+      "c": "175.00",
+      "d": "150.00",
+      "e": "175.00"
+    },
+    "42": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "43": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "44": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "45": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "46": {
+      "a": "0.00",
+      "b": "0.00",
+      "c": "0.00",
+      "d": "0.00",
+      "e": "0.00"
+    },
+    "47": {
+      "a": "1500.00",
+      "b": "500.00",
+      "c": "700.00",
+      "d": "600.00",
+      "e": "700.00"
+    }
+  },
+  "return_id": "synthetic-1040",
+  "revision_id": "rev1",
+  "schema": "taxora/shareholder-basis-workpaper/1",
+  "sources": {
+    "basis": "https://www.irs.gov/businesses/small-businesses-self-employed/s-corporation-stock-and-debt-basis",
+    "form": "https://www.irs.gov/pub/irs-pdf/f7203.pdf",
+    "instructions": "https://www.irs.gov/instructions/i7203"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.7203.single-block-formal-note.1"
+}
