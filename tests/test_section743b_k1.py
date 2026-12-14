@@ -61,6 +61,16 @@ class K1Tests(unittest.TestCase):
         self.assertEqual(out["statement"]["income_adjustment_by_partnership_item"],
                          {"depreciation_or_amortization": "8000.00", "gain_or_loss_on_sale": "-7000.00"})
 
+    def test_prints_on_k1(self):
+        from taxora.form1065_schedules import build_k1_print
+        out = run(request([{"partner_id": "A", "items": [
+            item("asset_x", "intangible_assets", "-1000.00", "13000.00"),
+            item("asset_y", "buildings_and_other_depreciable", "600.00", "-1800.00")]}]))
+        amounts = section743b_k1.k1_amounts(out["partners"][0])
+        self.assertEqual(amounts, {"13V": "400.00", "20U": "11200.00"})
+        rows = build_k1_print(amounts).rows
+        self.assertEqual([r.box for r in rows], ["13V", "20U"])
+
     def test_refusals(self):
         bad = [request([{"partner_id": "A", "items": []}]),
                request([{"partner_id": "A", "items": [item("a", "g", "1.00", "0.00", what="other")]}]),

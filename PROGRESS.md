@@ -920,4 +920,4 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-14 - Section 743(b) on Schedule K-1
 
 - New `taxora/section743b_k1.py`: nets each partner's 2025 section 743(b) income adjustments into box 11 code F (net positive) or box 13 code V (net negative), totals the adjustment left at year end in box 20 code U, and gives the statement by reviewed asset grouping and by the partnership item adjusted. Sources: 2025 Partner's Instructions for Schedule K-1 (Form 1065) codes 11F, 13V and the section 743(b) adjustments paragraph; IRS "Clarifications for disregarded entity reporting and Section 743(b) reporting" Examples Q4-2, Q4-3 and FAQ 6 (read 2026-12-14).
-- `items_from_recovery` turns a `section743b_recovery` result into K-1 items (recovery, recovered decrease, sale effect). Tests: 4 in `tests/test_section743b_k1.py`.
+- `items_from_recovery` turns a `section743b_recovery` result into K-1 items (recovery, recovered decrease, sale effect). Tests: 5 in `tests/test_section743b_k1.py`; `k1_amounts` feeds 11F, 13V and 20U to the existing K-1 print model.

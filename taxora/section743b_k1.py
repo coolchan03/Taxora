@@ -115,3 +115,13 @@ def items_from_recovery(recovery, groupings):
                           "partnership_item": "depreciation_or_amortization",
                           "income_adjustment": usd(0), "unrecovered_at_year_end": usd(left)})
     return {"partner_id": recovery["transferee"], "items": items}
+
+
+def k1_amounts(partner_row):
+    """Return the coded Schedule K-1 amounts for one partner row of calculate()."""
+    out = {"20U": partner_row["box_20_code_U"]}
+    if partner_row["box_11_code_F"] is not None:
+        out["11F"] = partner_row["box_11_code_F"]
+    if partner_row["box_13_code_V"] is not None:
+        out["13V"] = partner_row["box_13_code_V"]
+    return out
