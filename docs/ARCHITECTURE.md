@@ -17,6 +17,20 @@ src/taxora/
   returns.py         return workflow, filing history, amended/superseded/short-year
   rollover.py        year-to-year copy, carryforward continuity
   integrations/aera.py  Aera v1 export validation, idempotent import, tax-only adjustments
+  mapping.py         trial balance → tax lines, book-to-tax reconciliation
+  documents.py       document store, extraction evidence checks, review, posting
+  extraction.py      optional OCR + local Ollama extraction behind interfaces
+  ownership.py       ownership by date, allocations, K-1 packages and checks
+  engagements.py     engagement letters, organizers
+  deliverables.py    filing/client/preparer/recipient package assembly
+  tracking.py        due dates, notices, extensions, estimated payments
+  agent_tools.py     permission-scoped agent tools with human approval and audit
+  depreciation.py    separate book and tax depreciation mechanics
+  apportionment.py   state apportionment from cited formulas
+  statements.py      supporting statements tied to return lines
+  vehicles.py        mileage evidence, business use, standard vs actual
+  projections.py     next-year projections (planning only)
+  schedules.py       balance sheet and capital roll-forward checks
 tools/pin_upstreams.py  acquire and pin upstream candidates, screen licenses
 ```
 
@@ -38,4 +52,7 @@ tools/pin_upstreams.py  acquire and pin upstream candidates, screen licenses
 ## Not started (needs decisions or blocked)
 - Engine selection and any tax rules (blocked on the upstream gate).
 - UI (AGENTS.md requires the UI UX Pro Max skill and a generated design system first).
-- OCR/LLM extraction, OpenClaw MCP tools, e-file schemas and transmission.
+- Bundled OCR/LLM engines and the MCP server adapter (their libraries need license review first).
+- E-file schemas and transmission (needs IRS/state schemas and assurance testing).
+- Form content: lines, rates, recovery periods and other rules come with the chosen engine and
+  official sources as year packages.
