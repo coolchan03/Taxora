@@ -107,6 +107,10 @@ INTERIM_SPECIAL_ALLOCATION=("allocation_id","boxes","segment_units","agreement_s
 SECTION_704C_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
        "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
        "no_special_allocations_743b_or_ptp_items")
+SPECIAL_704C_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
+       "special_allocations_per_partnership_agreement_704b_reviewed",
+       "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
+       "no_743b_or_ptp_items","section_704c_book_shares_follow_the_box_1_special_allocation")
 SECTION_704C_PROPERTY=("property_id","contributor","method","book_value_start","tax_basis_start","book_depreciation",
        "tax_depreciation","sale","gain_box","source_id","reviewed")
 SECTION_704C_GAIN_BOXES=("1","9a","10")
@@ -460,7 +464,7 @@ def _special_varying(q,owners,period_evidence):
     if not out:raise WorkpaperError("List at least one special allocation or use the standard schema.")
     return out,evidence,by_period
 
-def _section_704c(q,owners,units,page1_tax_depreciation,box1=0):
+def _section_704c(q,owners,units,page1_tax_depreciation,box1=0,special_units=None):
     """Traditional-method 704(c) adjustments, as per-box deltas from a pure units allocation.
 
     Each property's tax depreciation is part of Schedule K box 1 and any sale gain is
@@ -469,6 +473,10 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0):
     taxora.section704c_traditional (Treas. Reg. 1.704-3(b)).
     """
     from .section704c_traditional import traditional_year
+    special_units=special_units or {}
+    # Book depreciation is a box 1 item, so when box 1 is specially allocated the partners'
+    # book shares (the ceiling rule's yardstick) follow that agreed ratio (1.704-3(b)(1)).
+    book_units={o:special_units["1"].get(o,0) for o in owners} if "1" in special_units else dict(units)
     pool={};shares={};evidence=[];seen=set();dep_total=0
     def add(box,total,per):
         pool[box]=pool.get(box,0)+total
@@ -502,8 +510,13 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0):
             if type(box) is not str or box not in SECTION_704C_GAIN_BOXES:
                 raise WorkpaperError("Section 704(c) sale gain goes to box 1, 9a or 10.")
             sale={"amount_realized":usd(cents(sale["amount_realized"]))}
+            gain_units={o:special_units[box].get(o,0) for o in owners} if box in special_units else dict(units)
+            if {o:Fraction(n,sum(gain_units.values())) for o,n in gain_units.items()}!=\
+                    {o:Fraction(n,sum(book_units.values())) for o,n in book_units.items()}:
+                raise WorkpaperError("A sold section 704(c) property needs the same book sharing for its depreciation (box 1) "
+                                     "and its gain box; different special ratios are not built.")
         try:
-            r=traditional_year(contributor=it["contributor"],book_sharing_units=dict(units),
+            r=traditional_year(contributor=it["contributor"],book_sharing_units=dict(book_units),
                                **{f:usd(v) for f,v in vals.items()},sale=sale,method=it["method"],
                                curative_income=usd(max(0,box1)) if it["method"]=="curative" else None,
                                **(terms or {}))
@@ -559,11 +572,10 @@ def allocate(q,h):
     else:
         special="special_allocations" in q if type(q) is dict else False
         sec704c="section_704c_properties" in q if type(q) is dict else False
-        if special and sec704c:
-            raise WorkpaperError("Special allocations together with section 704(c) properties are not built.")
         _validate(q,ALLOCATION_SCHEMA,ROOT+(("special_allocations",) if special else ())
                   +(("section_704c_properties",) if sec704c else ()),h)
-        _scope(q["scope"],SPECIAL_SCOPE if special else SECTION_704C_SCOPE if sec704c else SCOPE)
+        _scope(q["scope"],SPECIAL_704C_SCOPE if special and sec704c else SPECIAL_SCOPE if special
+               else SECTION_704C_SCOPE if sec704c else SCOPE)
     k=_money_map(q["schedule_k"],K_LINES,SIGNED)
     values=_money_map(q["ordinary"],ORDINARY_FIELDS)
     try:
@@ -602,7 +614,9 @@ def allocate(q,h):
                     raise WorkpaperError(f"Extraordinary items in box {n} are more than the Schedule K amount.")
         else:
             ei_totals,ei_shares,ei_evidence={},{},[]
-        c_pool,c_shares,c_evidence=_section_704c(q,owners,units,values["tax_depreciation"],k["1"]) if sec704c else ({},{},[])
+        special_units={b:e["units"] for e in special_evidence for b in e["boxes"]} if special and not varying else {}
+        c_pool,c_shares,c_evidence=_section_704c(q,owners,units,values["tax_depreciation"],k["1"],special_units) \
+            if sec704c else ({},{},[])
         allocations={n:_allocate(k[n]-ei_totals.get(n,0)-c_pool.get(n,0),box_weights.get(n,weights)) for n in PRO_RATA}
         for shared in (ei_shares,c_shares):
             for n,per in shared.items():

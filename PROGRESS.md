@@ -1096,3 +1096,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/partnership_workpapers.py`: under the proration method, extraordinary items and special allocations may be used together (`VARYING_EI_SPECIAL_SCOPE`). An item in a specially allocated box follows that interest period's agreed ratio (1.706-4(e)(1), interests "in the partnership item"); other boxes keep the holdings on the item's date. Under interim closing the pairing is still refused.
 - Verified: `tests/test_partnership_extraordinary_special.py` (1 passed, figures checked by hand); partnership, 704(c) and K-1 tests pass apart from the D: drive PDF check.
+
+## 2026-12-14 - Section 704(c) with special allocations
+
+- `taxora/partnership_workpapers.py`: the fixed schema accepts `section_704c_properties` and `special_allocations` together (`SPECIAL_704C_SCOPE`). Book shares for the 704(c) computation follow the box 1 special ratio; a sale is refused unless its gain box shares that ratio.
+- Verified: `tests/test_partnership_special_704c.py` (2 passed, figures checked by hand); partnership, 704(c) and K-1 tests 314 passed, 1 failing only for the D: drive PDF.
