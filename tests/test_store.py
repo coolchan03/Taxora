@@ -165,3 +165,13 @@ def test_invalid_keys(tmp_path):
                 f.save(kind, key, {}, author="p")
         with pytest.raises(CodecError):
             f.save("return", "k", {"$money": 1}, author="p")
+
+
+def test_blobs_encrypted_dedup_and_verified(tmp_path):
+    with make(tmp_path) as f:
+        digest, created = f.put_blob(b"SYNTHETIC-DOC-BYTES")
+        assert created and f.put_blob(b"SYNTHETIC-DOC-BYTES") == (digest, False)
+        assert f.get_blob(digest) == b"SYNTHETIC-DOC-BYTES"
+        with pytest.raises(KeyError):
+            f.get_blob("0" * 64)
+    assert b"SYNTHETIC-DOC-BYTES" not in (tmp_path / "SAMPLE.taxora").read_bytes()

@@ -63,6 +63,11 @@ CREATE TRIGGER records_no_update BEFORE UPDATE ON records BEGIN SELECT RAISE(ABO
 CREATE TRIGGER records_no_delete BEFORE DELETE ON records BEGIN SELECT RAISE(ABORT, 'records are append-only'); END;
 """
 
+# Additive tables, created on create and on open of files made before they existed.
+_ADDITIVE = """
+CREATE TABLE IF NOT EXISTS blobs (sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL, data BLOB NOT NULL);
+"""
+
 
 class StoreError(RuntimeError):
     pass
@@ -177,7 +182,7 @@ class TaxoraFile:
             tmp.unlink()
         conn = _connect(tmp)
         try:
-            conn.executescript("BEGIN;" + _SCHEMA + "COMMIT;")
+            conn.executescript("BEGIN;" + _SCHEMA + _ADDITIVE + "COMMIT;")
             with _txn(conn):
                 conn.executemany("INSERT INTO meta(key, value) VALUES (?, ?)", list(meta.items()))
             conn.close()
@@ -224,6 +229,7 @@ class TaxoraFile:
             except CryptoError as exc:
                 conn.close()
                 raise StoreError(str(exc)) from exc
+        conn.executescript("BEGIN;" + _ADDITIVE + "COMMIT;")
         return cls(path, conn, Sealer(data_key), client_id)
 
     def close(self) -> None:
@@ -308,6 +314,33 @@ class TaxoraFile:
             return self._sealer.open(blob, self._aad(table, kind, key, version))
         except CryptoError as exc:
             raise StoreError(f"{kind}/{key} v{version}: {exc}") from exc
+
+    # ----------------------------------------------------------------- blobs
+    def put_blob(self, data: bytes) -> tuple[str, bool]:
+        """Store bytes content-addressed by SHA-256. Returns (sha256, created).
+        Blobs are encrypted like records and are never modified."""
+        digest = hashlib.sha256(data).hexdigest()
+        with _txn(self._conn):
+            if self._conn.execute("SELECT 1 FROM blobs WHERE sha256=?", (digest,)).fetchone():
+                return digest, False
+            sealed = self._sealer.seal(data, f"{self.client_id}|blobs|{digest}".encode())
+            self._conn.execute("INSERT INTO blobs(sha256,size,data) VALUES (?,?,?)", (digest, len(data), sealed))
+        return digest, True
+
+    def get_blob(self, digest: str) -> bytes:
+        row = self._conn.execute("SELECT data FROM blobs WHERE sha256=?", (digest,)).fetchone()
+        if row is None:
+            raise KeyError(f"blob {digest}")
+        try:
+            data = self._sealer.open(row[0], f"{self.client_id}|blobs|{digest}".encode())
+        except CryptoError as exc:
+            raise StoreError(f"blob {digest[:12]}: {exc}") from exc
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise StoreError(f"blob {digest[:12]} does not match its hash")
+        return data
+
+    def has_blob(self, digest: str) -> bool:
+        return self._conn.execute("SELECT 1 FROM blobs WHERE sha256=?", (digest,)).fetchone() is not None
 
     # ---------------------------------------------------------------- drafts
     def autosave(self, kind: str, key: str, payload: Any) -> None:
