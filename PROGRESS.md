@@ -48,6 +48,6 @@ Done, with tests:
 1. **Upstream gate (not started)**: run `tools/pin_upstreams.py`, confirm licenses, build each
    candidate unchanged and run its tests (docs/UPSTREAM_AUDIT.md). Not possible from the cloud
    session that built the foundations, which could reach only this repository.
-2. Taxora is FOSS and not sold (owner, 2026-12-14). Still to choose: which FOSS license (LICENSE file);
-   that decides which upstream licenses can be combined (docs/UPSTREAM_AUDIT.md).
+2. Taxora is FOSS and not sold (owner, 2026-12-14). License: GPL-3.0-or-later (`LICENSE`), chosen
+   because it can combine the widest range of upstream licenses (docs/UPSTREAM_AUDIT.md).
 3. UI work waits on the UI UX Pro Max skill and a generated design system (AGENTS.md).

@@ -12,3 +12,7 @@ python -m pip install -e ".[test]"
 python -m pytest
 ```
 All test data is synthetic. Never commit client data, credentials or reference workbooks.
+
+## License
+Taxora is free software under the GNU General Public License, version 3 or any later version.
+See `LICENSE`.

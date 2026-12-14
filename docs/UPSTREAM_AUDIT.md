@@ -18,8 +18,9 @@ build each one unchanged and run its own tests. No upstream code is in this repo
 
 ## License decision rules
 Taxora is free and open-source software and will not be sold (decided by the owner, 2026-12-14).
-The repository still has no LICENSE file; until one is added, the code is legally "all rights
-reserved". Which FOSS license Taxora adopts decides what can be combined:
+Taxora is licensed under the GNU General Public License, version 3 or (at your option) any later
+version (GPL-3.0-or-later, see `LICENSE`). The owner left the choice open on 2026-12-14; GPL was
+chosen because it can take in the widest range of candidate engines (the Taxora column below):
 
 | Upstream license | If Taxora is GPL-3.0 / AGPL-3.0 | If Taxora is Apache-2.0 / MIT |
 |---|---|---|
