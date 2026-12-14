@@ -8,6 +8,7 @@ line order, or field ID:
 - A value for a line not in line_order is refused.
 - A line in line_order with no amount is kept as None and prints MISSING; it is
   never printed as zero, and the set is marked incomplete.
+- A value of NONE marks a reviewed line with nothing to report; it prints "none".
 - FIELD_NAME_MAP is the field-name mapping hook. It is empty until official field
   names are verified against the printed 2025 Form 1065 and K-1. Until then every
   row's field_id is None.
@@ -26,6 +27,10 @@ FIELD_NAME_MAP: Mapping[Tuple[str, str], str] = {}
 PAGE1_FORM = "Form 1065 page 1"
 K1_FORM = "Schedule K-1 (Form 1065)"
 MISSING = "MISSING"
+# A reviewed "nothing to report" entry for a line that has no amount on the form
+# (an empty coded K-1 box or an unchecked K-1 checkbox). Prints "none", not 0.00,
+# and counts as present for completeness.
+NONE = "NONE"
 
 
 @dataclass(frozen=True)
@@ -82,7 +87,7 @@ def _build(form: str, line_order: Sequence[str], values: Mapping[str, Optional[s
     for line in order:
         caption = _clean_caption(form, line, captions)
         raw = values.get(line)
-        amount = None if raw is None else money(raw)
+        amount = None if raw is None else NONE if raw == NONE else money(raw)
         line_att = _clean_attachments(form, line, attachments.get(line, ()))
         set_attachments.extend(line_att)
         rows.append(PrintRow(
@@ -115,7 +120,8 @@ def render_text(model: PrintSet) -> str:
     """Plain-text rendering of a print model. Missing amounts print MISSING, never 0.00."""
     out = [model.form, "-" * 78]
     for row in model.rows:
-        value = MISSING if row.amount is None else f"{row.amount:.2f}"
+        value = (MISSING if row.amount is None else "none" if row.amount == NONE
+                 else f"{row.amount:.2f}")
         out.append(f"{row.line:>4}  {row.caption:<60} {value:>12}")
         for name in row.attachments:
             out.append(f"      attach: {name}")

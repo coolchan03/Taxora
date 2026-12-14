@@ -1,0 +1,23 @@
+# Core gaps for a simple return, start to finish
+
+Checked 2026-12-14: can a simple two-partner partnership and a simple HOA go from entered
+data to a finished printed return with the filing gates applied? Ordered by what blocks most.
+
+## Partnership (Form 1065)
+1. DONE 2026-12-14. No single path joined page 1, the partner allocation, Schedule K, the
+   K-1s, Schedules B, L, M-1, M-2 and the package; Schedule K could not take the
+   allocation's box keys; page 1 lines 24-32a always printed MISSING; empty coded K-1 boxes
+   could only print MISSING. Now `taxora/form1065_return.py` (`build`) and page 1
+   `tax_and_payment`.
+2. Section 199A information for the K-1s (box 20 code Z statement) is not in the path, so
+   any partnership with ordinary income leaves box 20 open.
+3. Self-employment earnings (Schedule K 14a/14c, K-1 box 14) for individual general
+   partners are not computed.
+4. K-1 Parts I and II (partnership and partner identity, items E-N) are not built.
+5. No command takes one return input file and prints the set with its gates.
+6. Schedule K placement of K-1 box 19 code D is not confirmed from the instructions.
+
+## HOA (Form 1120-H)
+- Data to the official PDF already works (`taxora/hoa_pdf.py`), but only where the pinned
+  IRS form PDF is on disk (Alex's computer). It cannot be checked in this cloud copy; the
+  text preview (`taxora/hoa_print.py`) is the only output here.

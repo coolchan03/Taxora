@@ -1,0 +1,162 @@
+"""End to end: a simple synthetic two-partner partnership from entered data to the return set."""
+import copy
+import unittest
+
+from taxora.form1065_return import OTHER_LINES, build
+from taxora.form1065_schedules import SCHEDULE_L_ASSET_LINES, SCHEDULE_L_LIABILITY_LINES
+from taxora.individual_payroll import WorkpaperError, digest
+from taxora.partnership_workpapers import ALLOCATION_SCHEMA, DEBT, K_LINES, ORDINARY_FIELDS, PERIODS, SCOPE
+from tests.test_form1065_schedule_b import base
+
+ZERO_PAGE1 = ("returns_allowances", "cost_of_goods_sold", "ordinary_income_other_partnerships",
+              "net_farm_profit", "net_gain_4797", "other_income", "guaranteed_payments", "repairs",
+              "bad_debts", "rent", "taxes_licenses", "interest", "depreciation_16a",
+              "depreciation_1125a_16b", "depletion", "retirement", "employee_benefits",
+              "energy_efficient_20")
+
+
+def m(n, source):
+    return {"amount": str(n), "source_id": source, "reviewed": True}
+
+
+def workpaper():
+    ordinary = dict.fromkeys(ORDINARY_FIELDS, 0)
+    ordinary.update(gross_receipts=150000, wages=40000, other_deductible_expenses=30000)
+    k = dict.fromkeys(K_LINES, 0)
+    k.update({"1": 80000, "5": 1000, "19A": 50000})
+    zero_debt = {p: {d: m(0, f"debt-{p}-{d}") for d in DEBT} for p in PERIODS}
+    return {"schema": ALLOCATION_SCHEMA, "tax_year": 2025, "client_id": "simple-partnership",
+            "return_id": "1065-2025", "revision_id": "rev1", "scope": dict.fromkeys(SCOPE, True),
+            "ordinary": {n: m(v, "ledger-" + n) for n, v in ordinary.items()},
+            "page1_line23": m(80000, "page1"),
+            "schedule_k": {n: m(v, "k-" + n) for n, v in k.items()},
+            "owners": [{"owner_id": o, "allocation_units": 50, "agreement_source_id": "agreement-" + o,
+                        "reviewed": True, "liabilities": copy.deepcopy(zero_debt)} for o in ("A", "B")],
+            "payments": [{"allocation_id": f"txn-{o}", "source_id": f"bank-{o}", "date": "2025-12-31",
+                          "owner_id": o, "line": "19A", "amount": "25000", "reviewed": True} for o in ("A", "B")],
+            "liability_controls": copy.deepcopy(zero_debt),
+            "contribution_control": m(0, "contributions"), "unhandled_items": []}
+
+
+def period(cash, capital):
+    assets = dict.fromkeys(SCHEDULE_L_ASSET_LINES, "0")
+    assets["1"] = cash
+    lc = dict.fromkeys(SCHEDULE_L_LIABILITY_LINES, "0")
+    lc["21"] = capital
+    return {"assets": assets, "liabilities_capital": lc}
+
+
+def item_l(o):
+    return {"beginning": "10000", "contributions": "0", "current_year_income_loss": "40500",
+            "other_increase_decrease": "0", "withdrawals_distributions": "25000", "ending": "25500"}
+
+
+def return_input(general=False):
+    w = workpaper()
+    cols = dict.fromkeys(("corporate", "individual_active", "individual_passive", "partnership",
+                          "exempt_organization", "nominee_other"), "0")
+    analysis = {"general": dict(cols), "limited": dict(cols)}
+    analysis["general" if general else "limited"]["individual_passive"] = "81000"
+    answers = base()
+    return {
+        "header": {"A": "Consulting", "B": "Services", "C": "541600", "D": "00-0000001", "E": "2020-01-15",
+                   "F": "51000.00", "G": [], "H": "1", "H_other": None, "partners_during_year": ["A", "B"],
+                   "J": False},
+        "page1": dict(dict.fromkeys(ZERO_PAGE1, "0.00"), gross_receipts="150000.00", salaries="40000.00",
+                      other_deductions="30000.00"),
+        "tax_payment": dict.fromkeys(("24", "25", "26", "27", "29", "30"), "0"),
+        "schedule_b": {"answers": answers, "question_10": {"section_754_election": False, "effective_date": None}},
+        "allocation": {"workpaper": w, "digest": digest(w)},
+        "schedule_k_other_lines": dict.fromkeys(OTHER_LINES, "0"),
+        "net_income_analysis": analysis,
+        "schedule_l": {"beginning": period("20000", "20000"), "end": period("51000", "51000")},
+        "schedule_m1": {"net_income_per_books": "81000", "income_on_k_not_books": "0", "guaranteed_payments": "0",
+                        "expenses_on_books_not_on_k": "0", "tax_exempt_interest": "0",
+                        "deductions_on_k_not_books": "0"},
+        "schedule_m2": {"beginning": "20000", "contrib_cash": "0", "contrib_property": "0", "net_income": "81000",
+                        "other_increases": "0", "distributions_cash": "50000", "distributions_property": "0",
+                        "other_decreases": "0"},
+        "item_l": {o: item_l(o) for o in ("A", "B")},
+    }
+
+
+class SimplePartnershipReturn(unittest.TestCase):
+    def test_limited_partners_leave_only_qbi_open(self):
+        out = build(return_input())
+        self.assertEqual(out["open_parts"], [])
+        self.assertEqual(out["page1_line23"], "80000.00")
+        missing = [l for l in out["text"].splitlines() if l.rstrip().endswith("MISSING")]
+        self.assertEqual(len(missing), 2)
+        self.assertTrue(all("Other information" in l for l in missing))  # K-1 box 20 waits on 199A
+        self.assertFalse(out["complete"])
+        self.assertIn("Schedule K-1 for partner B", out["text"])
+        self.assertTrue(any("199A" in i for i in out["open_items"]))
+        self.assertFalse(any("Self-employment" in i for i in out["open_items"]))
+        self.assertFalse(out["ready_for_review"])
+        self.assertFalse(out["can_file"])
+
+    def test_page1_tax_and_payment(self):
+        q = return_input()
+        q["tax_payment"]["30"] = "100"
+        out = build(q)
+        self.assertIn("32a  Overpayment", out["text"])
+        self.assertRegex(out["text"], r"32a  Overpayment\s+100.00")
+        q["tax_payment"]["27"] = "5"
+        with self.assertRaises(ValueError):
+            build(q)
+
+    def test_k1s_tie_to_schedule_k(self):
+        out = build(return_input())
+        text = out["text"]
+        self.assertIn("40000.00", text)   # each partner's box 1
+        self.assertIn("80000.00", text)   # Schedule K line 1
+        self.assertEqual(text.count("Box 19, code A"), 2)
+
+    def test_general_individual_partners_leave_self_employment_open(self):
+        out = build(return_input(general=True))
+        self.assertTrue(any("Self-employment" in i for i in out["open_items"]))
+        self.assertFalse(out["complete"])  # K-1 box 14 stays MISSING
+
+    def test_page1_and_allocation_must_agree(self):
+        q = return_input()
+        q["page1"]["other_deductions"] = "30001.00"
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+    def test_header_partners_must_match(self):
+        q = return_input()
+        q["header"]["partners_during_year"] = ["A", "C"]
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+    def test_unbuilt_schedule_k_line_is_refused(self):
+        q = return_input()
+        q["schedule_k_other_lines"]["11"] = "5"
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+    def test_capital_tie_between_l_and_m2(self):
+        q = return_input()
+        q["schedule_m2"]["beginning"] = "19000"
+        q["schedule_m2"]["net_income"] = "82000"
+        out = build(q)
+        self.assertIn("Schedule M-2 line 1 does not equal Schedule L line 21, column (b).", out["open_items"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class NoneReported(unittest.TestCase):
+    def test_none_prints_and_counts_as_present(self):
+        from taxora.form1065_chain_print import build_k1_print
+        from taxora.form1065_print import render_text
+        model = build_k1_print({"1": "10"}, none_reported=["14"])
+        self.assertRegex(render_text(model), r"14  Self-employment earnings \(loss\)\s+none")
+
+    def test_box_with_entries_cannot_be_none(self):
+        from taxora.form1065_chain_print import build_k1_print
+        with self.assertRaises(ValueError):
+            build_k1_print({"13A": "10"}, none_reported=["13"])
+        with self.assertRaises(ValueError):
+            build_k1_print({"1": "10"}, none_reported=["1"])

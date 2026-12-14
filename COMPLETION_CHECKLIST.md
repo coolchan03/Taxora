@@ -94,7 +94,7 @@ Updated by the loop after each verified change.
 - 12.1 PARTIAL  Import proposal validation
 - 12.2 DONE  Trial balance mapping with stable account IDs (taxora/tb_mapping.py; unmapped or blank accounts refused; 3 tests in tests/test_tb_mapping.py; the stable ID registry itself is caller-supplied)
 - 12.3 DONE  Tax-only adjustments never change books (taxora/tax_adjustments.py returns a new tax view; book mapping never mutated; 4 tests in tests/test_tax_only_adjustments.py)
-- 12.4 TODO  End-to-end synthetic workflow test
+- 12.4 PARTIAL  End-to-end synthetic workflow test: simple two-partner Form 1065 from entered data to the assembled set (`taxora/form1065_return.py`, `tests/test_form1065_return.py`); open items in `CORE_GAPS.md`
 
 ## 13. Storage, backup and security
 - 13.1 PARTIAL  Single .taxora file per client, revisions, autosave

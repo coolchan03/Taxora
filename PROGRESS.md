@@ -1158,3 +1158,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Full suite: 2,734 passed, 15 skipped, 40 failed. Every failure is environmental: the D: drive reference PDFs and source hashes, the missing `.artifacts` folder used by the return store and migration tests, and `tkinter` for the desktop viewer. None touches the modules added in this batch.
 - Spot checks against the sources: Form 8978 Schedule A uses Form 8986 column (g) (Example 4 only works that way); the 732(a)(2) limit and money-first order on the basis worksheet; the daily compound factor matches the Rev. Rul. 2025-07 table; the 1.732-1(d)(1)(v) like-property rule needs the relinquishment.
+
+## 2026-12-14 - Core first: one partnership return path
+
+- Change of approach (Alex): core items first. Checked whether a simple partnership and a simple HOA reach a finished printed return; the gap list is in `CORE_GAPS.md`.
+- `taxora/form1065_return.py` (`build`): page 1, page 1 lines 24-32a, the reviewed allocation (same line 23 and partners as header item I), Schedule K from the allocation's figures on printed line numbers, one K-1 per partner, Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2 (with the L line 21 to M-2 ties) and the package. What it can't finish yet is listed as open items; `can_file` stays False.
+- `tax_and_payment` in `taxora/form1065_chain_print.py`: line 28 and lines 31/32a from the printed line text; nonzero lines 24-27 and 29 refused until their forms are joined.
+- K-1 boxes with nothing to report can be marked reviewed "none" (`none_reported`).
+- 10 tests in `tests/test_form1065_return.py`; existing 1065 print, chain and package tests still pass.

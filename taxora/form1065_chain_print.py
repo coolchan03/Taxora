@@ -5,12 +5,13 @@ line 16c uses a short explanatory label for the printed line 16a-minus-16b resul
 The K-1 bridge reuses the strict plain-amount model and captions in
 form1065_schedules; coded boxes 11, 13, 14, 18 and 19 print by code with the
 captions in form1065_k1_codes, and other coded boxes remain refused. These are text previews, not
-fileable forms. Lines 24-32a remain visibly MISSING until the tax/payment
-chain is built; bank-routing fields are omitted. Source hashes: f1065--2025.pdf
+fileable forms. Lines 24-32a print MISSING unless the tax and payment entries
+are given; nonzero lines 24-27 and 29 are refused until their forms are joined.
+Bank-routing fields (32b-32d) are omitted. Source hashes: f1065--2025.pdf
 0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f;
 f1065sk1--2025.pdf 66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547."""
 from taxora.form1065_chain import compute
-from taxora.form1065_print import build_page_print, build_k1_print as build_k1_model
+from taxora.form1065_print import NONE, build_page_print, build_k1_print as build_k1_model
 from taxora.form1065_schedules import (K1_BOX_CAPTIONS, K1_ITEM_L_CAPTIONS,
                                       build_k1_print as validate_k1)
 from taxora.money import money, amount as format_amount, arithmetic_context
@@ -62,8 +63,41 @@ PAGE1_CAPTIONS = {
 }
 
 
-def build_page1_print(inputs, attachments=None):
-    """Recompute the page-1 chain and build its complete income/deduction preview."""
+TAX_PAYMENT_INPUTS = ("24", "25", "26", "27", "29", "30")
+# Lines whose nonzero amounts need a form Taxora does not join to page 1 yet.
+TAX_PAYMENT_NOT_BUILT = {"24": "Form 8697", "25": "Form 8866", "26": "the BBA administrative adjustment request",
+                         "27": "the other-taxes statement", "29": "Form 3800"}
+
+
+def tax_and_payment(entries):
+    """Page 1 lines 24-32a.
+
+    Line 28 adds lines 24 through 27. Line 31 is the amount owed when lines 29 plus 30 are
+    smaller than line 28; line 32a is the overpayment when they are larger (printed line
+    text, f1065 Tax and Payment section). Lines 24-27 and 29 must be zero here because the
+    forms behind them are not joined to page 1 yet; line 30 is the payment made.
+    """
+    if type(entries) is not dict or set(entries) != set(TAX_PAYMENT_INPUTS):
+        raise ValueError("Form 1065 lines 24-32a need lines " + ", ".join(TAX_PAYMENT_INPUTS) + ".")
+    v = {k: money(entries[k]) for k in TAX_PAYMENT_INPUTS}
+    zero = Decimal("0.00")
+    for line, form in TAX_PAYMENT_NOT_BUILT.items():
+        if v[line] != zero:
+            raise ValueError(f"Form 1065 line {line} needs {form}, which is not joined to page 1 yet.")
+    if v["30"] < zero:
+        raise ValueError("Form 1065 line 30 payment cannot be negative.")
+    v["28"] = v["24"] + v["25"] + v["26"] + v["27"]
+    paid = v["29"] + v["30"]
+    v["31"] = v["28"] - paid if paid < v["28"] else zero
+    v["32a"] = paid - v["28"] if paid > v["28"] else zero
+    return v
+
+
+def build_page1_print(inputs, attachments=None, tax_payment=None):
+    """Recompute the page-1 chain and build its income/deduction preview.
+
+    Lines 24-32a print MISSING unless `tax_payment` (see tax_and_payment) is given.
+    """
     if type(inputs) is not dict:
         raise ValueError("Form 1065 page-1 inputs must be an object.")
     result = compute(**inputs)
@@ -78,6 +112,8 @@ def build_page1_print(inputs, attachments=None):
         "19": result["19"], "20": result["20"], "21": result["21"],
         "22": result["22"], "23": result["23"],
     }
+    if tax_payment is not None:
+        values.update(tax_and_payment(tax_payment))
     values.update({line: None for line in PAGE1_LINE_ORDER if line not in values})
     return build_page_print("Form 1065 page 1", PAGE1_LINE_ORDER,
                             {key: None if value is None else _print_amount(value)
@@ -85,10 +121,22 @@ def build_page1_print(inputs, attachments=None):
                             PAGE1_CAPTIONS, attachments=attachments)
 
 
-def build_k1_print(amounts, attachments=None, *, item_l=None):
-    """Build a K-1 preview, refusing coded boxes and showing unsupported rows missing."""
+def build_k1_print(amounts, attachments=None, *, item_l=None, none_reported=()):
+    """Build a K-1 preview, refusing coded boxes and showing unsupported rows missing.
+
+    none_reported lists bare K-1 boxes reviewed as having nothing to report; they print
+    "none". A box with an amount or a code row cannot also be none_reported.
+    """
     validated = validate_k1(amounts, item_l=item_l)
     values = {row.box: str(row.amount) for row in validated.rows}
+    none_reported = tuple(none_reported)
+    for box in none_reported:
+        if box not in K1_BOX_CAPTIONS:
+            raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
+        if any(row.box == box or (row.box.startswith(box) and row.box[len(box):].isalpha())
+               for row in validated.rows):
+            raise ValueError(f"Schedule K-1 box {box} has entries and cannot be marked none.")
+        values[box] = NONE
     coded_rows = [row for row in validated.rows if row.box not in K1_BOX_CAPTIONS
                   and not row.box.startswith("L.")]
     captions = {**K1_BOX_CAPTIONS, **{
