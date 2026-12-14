@@ -22,7 +22,8 @@ Joins the pieces Taxora already builds, in order:
    (taxora.k2k3_filing_exception); when met, Schedule K line 16b is checked and K-1 box 16
    is "none"; otherwise K-2/K-3 stay open.
 8. Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2, and the
-   package checks in taxora.form1065_package.
+   package checks in taxora.form1065_package, with optional Form 8825, Schedule D (Form
+   1065) and Schedules B-1 and B-2 (the package ties them to Schedule K and Schedule B).
 
 Nothing is inferred beyond those steps. What this path cannot finish yet is returned in
 `open_items` and keeps `ready_for_review` False. The result is never a filing
@@ -44,11 +45,16 @@ from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
 from .k2k3_filing_exception import domestic_filing_exception
+from . import form8825 as form8825_module
+from . import form1065_schedule_d as schedule_d_module
+from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
+from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
 OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
-            "k1_parts", "k2k3_exception", "self_employment"}
+            "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
+            "schedule_b1", "schedule_b2"}
 SE_CODES = {"A": "14a", "B": "14b", "C": "14c"}
 LIABILITY_KEYS = {"nonrecourse": "nonrecourse", "qualified_nonrecourse": "qualified_nonrecourse_financing",
                   "recourse": "recourse"}
@@ -143,6 +149,33 @@ def _self_employment(q, partners):
         out[pid] = {code: money(row[code]) for code in SE_CODES}
         if out[pid]["B"] < ZERO or out[pid]["C"] < ZERO:
             raise WorkpaperError("Gross farming or fishing income and gross nonfarm income cannot be negative.")
+    return out
+
+
+def _reviewed(q, key, module):
+    given = q[key]
+    if type(given) is not dict or set(given) != {"workpaper", "digest"}:
+        raise WorkpaperError(f"{key} needs the reviewed workpaper and its digest.")
+    return module.calculate(given["workpaper"], given["digest"])
+
+
+def _attachments(q, sched_b):
+    """Optional Form 8825, Schedule D (Form 1065) and Schedules B-1 and B-2; the package ties them."""
+    out = {}
+    if "form8825" in q:
+        out["form8825"] = _reviewed(q, "form8825", form8825_module)
+    if "schedule_d" in q:
+        out["schedule_d"] = _reviewed(q, "schedule_d", schedule_d_module)
+    if "schedule_b1" in q:
+        given = q["schedule_b1"]
+        if type(given) is not dict or set(given) != {"entities", "individuals_or_estates"}:
+            raise WorkpaperError("schedule_b1 needs entities and individuals_or_estates.")
+        out["schedule_b1"] = build_schedule_b1(schedule_b=sched_b, **given)
+    if "schedule_b2" in q:
+        given = q["schedule_b2"]
+        if type(given) is not dict or set(given) != {"partners", "s_corporation_shareholders", "return_filed_on"}:
+            raise WorkpaperError("schedule_b2 needs partners, s_corporation_shareholders and return_filed_on.")
+        out["schedule_b2"] = build_schedule_b2(schedule_b=sched_b, **given)
     return out
 
 
@@ -307,9 +340,10 @@ def build(q):
             open_items.append(f"Item L (capital account) for {p} is not given, so item J and the ending "
                               "capital in K-1 Parts I and II are not checked against it.")
 
+    attachments = _attachments(q, sched_b)
     package = assemble(header=head, page1=page1, schedule_b=sched_b, k1s=k1s, schedule_k=k_model,
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
-                       schedule_m2=sched_m2)
+                       schedule_m2=sched_m2, **attachments)
     text = package["text"]
     if parts is not None:
         for p in sorted(partners):

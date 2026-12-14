@@ -26,6 +26,10 @@ Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
 5. DONE 2026-12-14. `python -m taxora --form1065-return FILE --review-digest DIGEST`
    prints the set and its gates; synthetic example `examples/1065-return-2025-synthetic.json`.
    The Schedules K-2/K-3 domestic filing exception is also in the path (line 16b, K-1 box 16).
+7. DONE 2026-12-14. A partnership with rental real estate (Schedule K line 2), capital gains
+   (lines 8, 9a) or a Schedule B answer that calls for Schedule B-1 or B-2 could not finish:
+   the return path had no way to attach Form 8825, Schedule D (Form 1065) or Schedules B-1/B-2.
+   They are now optional inputs, tied by the package.
 6. Schedule K placement of K-1 box 19 code D is not confirmed from the instructions.
 
 ## HOA (Form 1120-H)

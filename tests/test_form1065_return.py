@@ -134,6 +134,54 @@ class SimplePartnershipReturn(unittest.TestCase):
         with self.assertRaises(WorkpaperError):
             build(q)
 
+    def test_rental_partnership_needs_form_8825(self):
+        from tests.test_form8825 import prop, q as q8825
+        q = return_input()
+        w = q["allocation"]["workpaper"]
+        w["schedule_k"]["2"] = m(12000, "k-2")
+        q["allocation"]["digest"] = digest(w)
+        q["net_income_analysis"]["limited"]["individual_passive"] = "93000"
+        q["schedule_m1"]["net_income_per_books"] = "93000"
+        out = build(q)
+        self.assertIn("Form 8825 (Rental Real Estate Income and Expenses)", out["open_parts"])
+        x = q8825([prop("P1")])
+        q["form8825"] = {"workpaper": x, "digest": digest(x)}
+        out = build(q)
+        self.assertNotIn("Form 8825 (Rental Real Estate Income and Expenses)", out["open_parts"])
+        q["form8825"]["digest"] = "0" * 64
+        with self.assertRaises(Exception):
+            build(q)
+
+    def test_schedules_b1_and_b2(self):
+        q = return_input()
+        q["schedule_b"]["answers"].update({"2b": True, "33": True, "33_schedule_b2_total": 2})
+        out = build(q)
+        self.assertTrue(any("B-1" in p for p in out["open_parts"]))
+        self.assertTrue(any("B-2" in p for p in out["open_parts"]))
+        q["schedule_b1"] = {"entities": [], "individuals_or_estates": [
+            {"name": "A", "owner_type": "individual", "identifying_number": None,
+             "country_of_citizenship": "United States", "max_percent": "50"}]}
+        q["schedule_b2"] = {"partners": [{"name": "A", "tin": "000-00-0001", "type": "I"},
+                                         {"name": "B", "tin": "000-00-0002", "type": "I"}],
+                            "s_corporation_shareholders": {}, "return_filed_on": "2026-03-16"}
+        out = build(q)
+        self.assertFalse(any("B-1" in p or "B-2" in p for p in out["open_parts"]))
+        self.assertIn("SCHEDULE B-1 (Form 1065)", out["text"])
+
+    def test_capital_gains_need_schedule_d(self):
+        from tests.test_form1065_schedule_d import ZERO as DZERO, q as dq
+        q = return_input()
+        w = q["allocation"]["workpaper"]
+        w["schedule_k"]["8"] = m(100, "k-8")
+        w["schedule_k"]["9a"] = m(25, "k-9a")
+        q["allocation"]["digest"] = digest(w)
+        q["net_income_analysis"]["limited"]["individual_passive"] = "81125"
+        q["schedule_m1"]["net_income_per_books"] = "81125"
+        self.assertIn("Schedule D (Form 1065) (Capital Gains and Losses)", build(q)["open_parts"])
+        x = dq(amounts=dict(DZERO, **{"5": "100.00", "14": "25.00"}))
+        q["schedule_d"] = {"workpaper": x, "digest": digest(x)}
+        self.assertNotIn("Schedule D (Form 1065) (Capital Gains and Losses)", build(q)["open_parts"])
+
     def test_self_employment_input_is_checked(self):
         q = return_input(general=True)
         q["self_employment"] = {"entered_by": "software", "partners": {}}
