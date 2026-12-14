@@ -832,3 +832,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/k2k3_filing_exception.py` gains `form1116_exemption_exception`: partners whose notice of Form 1116 exemption eligibility arrives by the 1-month date get no Schedule K-3; when every partner sent one, Schedules K-2 and K-3 need not be completed; a partner without a timely notice is presumed to need Form 1116. A notice after the 1-month date is treated as no notice and flagged for review (the instructions' wording on late notices was read only in summary).
 - Verification: `python -m pytest tests/test_k2k3_filing_exception.py -q` - 9 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2493 passed, 15 skipped.
+
+## 2026-12-14 - Special allocations with varying interests
+
+- The varying-interest (proration) schema in `taxora/partnership_workpapers.py` takes an optional `special_allocations` list with `VARYING_SPECIAL_SCOPE`. Each allocation gives agreed units for every interest period, in order; a box is shared by day-weighting each period's ratio, and units for a partner holding no interest in that period are refused (section 706(d)). Combining it with extraordinary items is refused as not built.
+- Verification: `python -m pytest tests/test_partnership_varying_special.py -q` - 3 passed (box 12 of $6,000: B $4,487.67, C $1,512.33). Full suite (Tk modules ignored): 40 failed (same environment-only set), 2496 passed, 15 skipped.
