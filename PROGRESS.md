@@ -916,3 +916,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - `taxora/section743b_recovery.py` now recovers a decrease under Treas. Reg. 1.743-1(j)(4)(ii): the amount recovered in the year is the decrease times the partnership's basis recovered that year over its basis at the transfer (rounded half up to the cent); it reduces the transferee's share of depreciation from the property, then its reviewed share from other partnership property, and any rest is ordinary income. The regulation names no order among other properties, so only the total is reported.
 - Checked against (j)(4)(ii) Examples 1-3 (read 2026-12-14 at law.cornell.edu). A sale after a decrease increases the transferee's gain by the unrecovered decrease ((j)(3)(i)).
 - New root input `other_property_depreciation_share` (None unless a decrease is recovered). Tests: 6 in `tests/test_section743b_recovery.py`.
+
+## 2026-12-14 - Section 743(b) on Schedule K-1
+
+- New `taxora/section743b_k1.py`: nets each partner's 2025 section 743(b) income adjustments into box 11 code F (net positive) or box 13 code V (net negative), totals the adjustment left at year end in box 20 code U, and gives the statement by reviewed asset grouping and by the partnership item adjusted. Sources: 2025 Partner's Instructions for Schedule K-1 (Form 1065) codes 11F, 13V and the section 743(b) adjustments paragraph; IRS "Clarifications for disregarded entity reporting and Section 743(b) reporting" Examples Q4-2, Q4-3 and FAQ 6 (read 2026-12-14).
+- `items_from_recovery` turns a `section743b_recovery` result into K-1 items (recovery, recovered decrease, sale effect). Tests: 4 in `tests/test_section743b_k1.py`.
