@@ -1,0 +1,14 @@
+{
+  "form": "1120-H",
+  "tax_year": 2024,
+  "sources": {
+    "f1120h-2024": "2024 Form 1120-H (https://www.irs.gov/pub/irs-prior/f1120h--2024.pdf)",
+    "i1120h-2024": "2024 Instructions for Form 1120-H (https://www.irs.gov/pub/irs-prior/i1120h--2024.pdf)"
+  },
+  "rate": {"default": "0.30", "timeshare": "0.32", "citation": "IRC §528(b); 2024 Form 1120-H line 20"},
+  "specific_deduction": {"amount": "100", "citation": "IRC §528(d)(2)(A); 2024 Form 1120-H line 18"},
+  "gross_income_test": {"minimum": "0.60", "citation": "IRC §528(c)(1)(B); 2024 Form 1120-H item B"},
+  "expenditure_test": {"minimum": "0.90", "citation": "IRC §528(c)(1)(C); 2024 Form 1120-H items C and D"},
+  "due": {"month_after_year_end": 4, "day": 15, "june_fiscal_month_after": 3,
+          "citation": "2024 Instructions for Form 1120-H, When To File"}
+}

@@ -1,9 +1,10 @@
 {
   "files": {
+    "hoa_1120h.json": "72ddeec86deab2a648b061e27f33404b9d5e0ad5fa521684045c5472d98f981a",
     "individual.json": "1cfed8d733ceb35725c6f1f1f254362a394f45cc4a3815c163c0e8e24448ee29"
   },
   "jurisdiction": "US",
-  "package_hash": "a61111ba9d5c0f48d6815777861c58cf3cf82a08125a953f00bc268fa0ea45c5",
-  "version": "1.0.0",
+  "package_hash": "344a1b9d8a23f18f67476812b6c86dcc91b5976e005c7ccd1391b3a039a28bea",
+  "version": "1.1.0",
   "year": 2024
 }
