@@ -14,11 +14,16 @@ past the fifth. The Paid Preparer Use Only names and numbers and the "May the IR
 are filled from the preparer input; signatures and dates are left for the signers. Zero amounts
 and zero counts are left blank.
 
+With whole_dollars (the return input's "whole_dollars": true) every amount prints in whole
+dollars and each K-1 line is spread so the partners still add up (whole_dollar_k1s).
+
 Field names were matched to printed line numbers by their position on the 2025 forms;
 tests/test_form1065_pdf.py reads the printed text back from the filled pages.
 """
-from decimal import Decimal
+from contextvars import ContextVar
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 import logging
+from types import SimpleNamespace
 from hashlib import sha256
 from io import BytesIO
 
@@ -77,11 +82,53 @@ K1_L = {"beginning": 26, "contributions": 27, "current_year_income_loss": 28,
         "other_increase_decrease": 29, "withdrawals_distributions": 30, "ending": 31}
 
 
+_WHOLE = ContextVar("whole_dollars", default=False)
+
+
+def _whole(value):
+    """Round to whole dollars: under 50 cents down, 50 to 99 cents up (i1065, Rounding Off)."""
+    return Decimal(value).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+
+
+def _text(value):
+    value = Decimal(value)
+    return f"{_whole(value):.0f}" if _WHOLE.get() else f"{value:.2f}"
+
+
 def _amount(value):
     if value is None or isinstance(value, str):
         return ""
     value = Decimal(value)
-    return "" if value == 0 else f"{value:.2f}"
+    if _WHOLE.get():
+        value = _whole(value)
+    return "" if value == 0 else _text(value)
+
+
+def whole_dollar_k1s(k1s):
+    """Each partner's K-1 with whole-dollar amounts that still add up across partners.
+
+    For every line, the partners' rounded amounts add up to the rounded total of their exact
+    amounts (which is the Schedule K amount for an allocated line): each amount is first taken
+    down to the dollar, and the dollars still missing go to the largest dropped fractions, ties
+    to the partner listed first. Text entries (for example "STMT") are kept as they are.
+    """
+    out = {p: SimpleNamespace(rows=[SimpleNamespace(line=r.line, amount=r.amount) for r in k1.rows])
+           for p, k1 in k1s.items()}
+    lines = {}
+    for p in sorted(out):
+        for row in out[p].rows:
+            if row.amount is not None and not isinstance(row.amount, str):
+                lines.setdefault(row.line, []).append(row)
+    for rows in lines.values():
+        exact = [Decimal(r.amount) for r in rows]
+        floors = [v.quantize(Decimal(1), rounding=ROUND_FLOOR) for v in exact]
+        missing = int(_whole(sum(exact)) - sum(floors))
+        order = sorted(range(len(rows)), key=lambda i: (-(exact[i] - floors[i]), i))
+        for i, row in enumerate(rows):
+            row.amount = floors[i]
+        for i in order[:missing]:
+            rows[i].amount = floors[i] + 1
+    return out
 
 
 def _template(path, pin):
@@ -121,6 +168,8 @@ def page1_fields(forms, name, address=""):
     fields = {"f1_04[0]": f"{DRAFT} - {name}" if name else DRAFT, "f1_05[0]": address}
     fields.update({field: str(head[item]) for item, field in HEADER.items()
                    if head.get(item) not in (None, "")})
+    if head.get("F") not in (None, ""):
+        fields[HEADER["F"]] = _text(head["F"])  # item F total assets is an amount
     for box in head.get("G") or []:
         if box not in G_BOXES:
             raise WorkpaperError(f"Item G box {box!r} is not on the 2025 form.")
@@ -182,7 +231,7 @@ def k1_fields(k1, parts=None, partner=None):
         for (code_field, amount_field), (code, amount) in zip(slots, coded):
             fields[code_field] = code
             fields[amount_field] = amount if amount == "STMT" else _amount(amount)
-    fields.update({f"f1_{n}[0]": _amount(rows.get("L." + key)) or ("0.00" if "L." + key in rows else "")
+    fields.update({f"f1_{n}[0]": _amount(rows.get("L." + key)) or (_text(0) if "L." + key in rows else "")
                    for key, n in K1_L.items()})
     if parts is not None and partner is not None:
         fields.update(_parts_fields(parts, partner))
@@ -213,7 +262,7 @@ def _statement_lines(rows):
     """[(label, amount)] as fixed-width lines with a right-aligned amount column."""
     body = []
     for label, amount in rows:
-        value = amount if isinstance(amount, str) else f"{Decimal(amount):.2f}"
+        value = amount if isinstance(amount, str) else _text(amount)
         parts = wrap(str(label), STATEMENT_WIDTH - 22) or [""]
         body.extend(parts[:-1])
         body.append(f"{parts[-1]:{STATEMENT_WIDTH - 22}} {value:>21}")
@@ -227,7 +276,7 @@ def statements(forms):
     if line21:
         body = _statement_lines([(r["description"], r["amount"]) for r in line21])
         total = sum((r["amount"] for r in line21), Decimal(0))
-        body.append(f"{'Total (Form 1065, page 1, line 21)':{STATEMENT_WIDTH - 22}} {total:>21.2f}")
+        body.append(f"{'Total (Form 1065, page 1, line 21)':{STATEMENT_WIDTH - 22}} {_text(total):>21}")
         out.append(("Form 1065, page 1, line 21 - Other deductions", body))
     answers = forms["schedule_b"]["answers"]
     for k, (_, _, cols) in B_ROWS.items():
@@ -386,14 +435,23 @@ def schedule_b_fields(forms):
     return pages
 
 
-def review_pdf(forms, *, name="", address="", template=FORM, k1_template=K1_FORM):
-    """Return PDF bytes: Form 1065 pages 1-6, then one Schedule K-1 per partner."""
+def review_pdf(forms, *, name="", address="", template=FORM, k1_template=K1_FORM, whole_dollars=False):
+    """Return PDF bytes: Form 1065 pages 1-6, then one Schedule K-1 per partner.
+
+    whole_dollars prints every amount rounded to whole dollars, as the instructions allow when
+    it is done for all amounts; totals were added with cents and only the result is rounded, and
+    the K-1s are rounded by whole_dollar_k1s so each line still adds up across partners.
+    """
+    if whole_dollars:
+        forms = {**forms, "k1s": whole_dollar_k1s(forms["k1s"])}
     log = logging.getLogger("pypdf")
     level = log.level
     log.setLevel(logging.ERROR)  # the IRS forms name a font pypdf substitutes with Helvetica
+    token = _WHOLE.set(bool(whole_dollars))
     try:
         return _review_pdf(forms, name, address, template, k1_template)
     finally:
+        _WHOLE.reset(token)
         log.setLevel(level)
 
 
@@ -428,4 +486,5 @@ def return_pdf(q):
     result = build(q)
     parts = q.get("k1_parts")
     name, _, address = (parts["partnership"]["name_address"] if parts else "").partition(",")
-    return result, review_pdf(result["forms"], name=name.strip(), address=address.strip())
+    return result, review_pdf(result["forms"], name=name.strip(), address=address.strip(),
+                              whole_dollars=result["forms"].get("whole_dollars", False))

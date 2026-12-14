@@ -60,7 +60,8 @@ ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_
 OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
-            "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer"}
+            "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
+            "whole_dollars"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -395,6 +396,9 @@ def build(q):
 
     open_items = list(notes) + page1_open
     prep = check_preparer(q["preparer"]) if "preparer" in q else None
+    whole = q.get("whole_dollars", False)
+    if type(whole) is not bool:
+        raise WorkpaperError("whole_dollars must be true or false.")
     if prep is None:
         open_items.append("Say who prepared the return: the paid preparer's details and whether the IRS may "
                           "discuss the return with them, or none (preparer.paid_preparer null).")
@@ -527,7 +531,7 @@ def build(q):
             "forms": {"header": head, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
-                      "line21_statement": page1_support.get("line21_statement"), "preparer": prep,
+                      "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole,
                       "qbi_statements": None if qbi is None else {
                           pid: qbi_statement.render_text(qbi, pid) for pid in sorted(partners)}},
             "allocation_diagnostics": result["diagnostics"],

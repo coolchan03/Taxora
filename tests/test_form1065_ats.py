@@ -9,6 +9,7 @@ import copy
 import unittest
 from decimal import ROUND_HALF_UP, Decimal
 
+from taxora.form1065_pdf import whole_dollar_k1s
 from taxora.form1065_return import build
 from taxora.form1065_schedules import SCHEDULE_L_ASSET_LINES, SCHEDULE_L_LIABILITY_LINES
 from taxora.individual_payroll import digest
@@ -110,6 +111,14 @@ class AtsScenario2(unittest.TestCase):
             self.assertEqual(rows["L.ending"], Decimal(ITEM_L[owner][3]), owner)
         total = sum(_rows(s)["1"] for s in self.forms["k1s"].values())
         self.assertEqual(total, Decimal("383177836"))
+
+    def test_whole_dollar_k1s_match_the_scenario(self):
+        rounded = whole_dollar_k1s(self.forms["k1s"])
+        for owner, k1 in rounded.items():
+            self.assertEqual(_rows(k1)["1"], BOX_1[owner], owner)
+        self.assertEqual(sum(_rows(k1)["1"] for k1 in rounded.values()), 383177836)
+        # The exact K-1s are left as they were.
+        self.assertEqual(_rows(self.forms["k1s"]["JS"])["1"], Decimal("114953350.80"))
 
     def test_gates_flag_the_scenarios_own_mismatches(self):
         items = self.out["open_items"]

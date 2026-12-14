@@ -9,7 +9,10 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-from taxora.form1065_pdf import FORM, K1_FORM, k1_fields, return_pdf, review_pdf
+from decimal import Decimal
+from types import SimpleNamespace as NS
+
+from taxora.form1065_pdf import FORM, K1_FORM, k1_fields, return_pdf, review_pdf, whole_dollar_k1s
 from taxora.individual_payroll import WorkpaperError, digest
 from tests.test_form1065_return import k1_parts, qbi_workpaper, return_input
 
@@ -165,6 +168,38 @@ class Fields(unittest.TestCase):
             bad.write_bytes(b"%PDF-1.7 not the form")
             with self.assertRaisesRegex(WorkpaperError, "pinned"):
                 review_pdf({}, template=bad)
+
+class WholeDollars(unittest.TestCase):
+    def test_k1_lines_still_add_up(self):
+        k1s = {p: NS(rows=[NS(line="1", amount=Decimal(a)), NS(line="13", amount=Decimal(b)),
+                           NS(line="20", amount="STMT")])
+               for p, a, b in (("A", "100.50", "-10.50"), ("B", "100.50", "-10.50"), ("C", "100.00", "-0.40"))}
+        out = whole_dollar_k1s(k1s)
+        box1 = {p: next(r.amount for r in k.rows if r.line == "1") for p, k in out.items()}
+        box13 = {p: next(r.amount for r in k.rows if r.line == "13") for p, k in out.items()}
+        # 301.00 total: floors 100+100+100, one dollar missing; A and B tie at 50 cents, A is first.
+        self.assertEqual(box1, {"A": 101, "B": 100, "C": 100})
+        # -21.40 rounds to -21: floors -11, -11, -1 = -23, two dollars to the largest dropped
+        # fractions (C 0.60, then A 0.50, first of the tie).
+        self.assertEqual(sum(box13.values()), -21)
+        self.assertEqual(box13, {"A": -10, "B": -11, "C": 0})
+        self.assertEqual(out["A"].rows[2].amount, "STMT")
+        self.assertEqual(k1s["A"].rows[0].amount, Decimal("100.50"))
+
+    def test_return_prints_whole_dollars(self):
+        q = return_input()
+        q["k1_parts"] = k1_parts()
+        q["whole_dollars"] = True
+        _, pdf = return_pdf(q)
+        pages = [p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages]
+        self.assertFalse(any(re.search(r"\d\.\d\d\b", t) for t in pages[:6] if t),
+                         "an amount with cents was printed")
+
+    def test_flag_must_be_boolean(self):
+        q = return_input()
+        q["whole_dollars"] = "yes"
+        with self.assertRaises(WorkpaperError):
+            return_pdf(q)
 
 
 if __name__ == "__main__":

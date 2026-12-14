@@ -1231,3 +1231,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   address, phone, or none when self-prepared, plus the may-the-IRS-discuss answer); the return
   lists it as an open item when missing, and `form1065_pdf.py` fills the block. Signatures and
   dates stay for the signers. Suite: 2836 passed, 6 failed (tkinter only), 15 skipped.
+
+- 2026-12-14: Whole-dollar printing for Form 1065. `"whole_dollars": true` rounds every printed
+  amount half up (i1065 "Rounding Off to Whole Dollars"), and `form1065_pdf.whole_dollar_k1s`
+  spreads each K-1 line's rounding so the partners still add up. IRS ATS scenario 2's K-1 box 1
+  now matches the IRS copy to the dollar. KNOWN_ISSUES 28 narrowed to the 199A statement text and
+  the MeF schema check.

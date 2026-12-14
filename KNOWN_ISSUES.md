@@ -168,13 +168,16 @@ from that text with tests.
     the gates flag the remaining mismatches. *Still open:* scenarios 1, 3, 4, A and B use Schedule
     M-3, Forms 4797, 8825, 4562 and many K-1s, which the core path doesn't cover yet. *Closes
     when:* each scenario has a test like scenario 2's.
-28. **Amounts keep cents; e-file needs whole dollars.** Allocations keep cents (scenario 2's
-    K-1 box 1 is 114,953,350.80 where the IRS copy prints 114,953,351). The Form 1065
-    instructions allow cents on a paper return, but rounding to whole dollars must then apply to
-    all amounts, and MeF amount fields are believed to be whole dollars only (to confirm against
-    the MeF schema). Rounding each K-1 separately can leave the K-1s a dollar off Schedule K.
-    *Closes when:* the return has a whole-dollar mode that rounds every amount and spreads the
-    rounding difference so the K-1s still add up to Schedule K, checked against the MeF schema.
+28. **Whole dollars: printed return done, e-file and one statement open.** Setting
+    `"whole_dollars": true` on the return input prints every amount on the Form 1065 PDF and K-1s
+    in whole dollars, rounded half up from the cents total as i1065 "Rounding Off to Whole
+    Dollars" says, and spreads each K-1 line's rounding so the partners still add up (scenario 2
+    box 1 now prints 114,953,351 / 153,271,134 / 114,953,351 as the IRS copy does). Still open:
+    the Section 199A statement text keeps cents in that mode, Schedules L, M-1 and M-2 can be a
+    dollar off their own footing after rounding (the instructions accept this), and MeF amount
+    fields are believed to be whole dollars only (to confirm against the MeF schema).
+    *Closes when:* the 199A statement follows the flag and the e-file output is checked against
+    the MeF schema.
 29. **Self-employment worksheet: a partner that is itself a partnership.** The worksheet (i1065
     pp. 44-45) leaves only "limited partners, estates, trusts, corporations, exempt organizations,
     and IRAs" out of line 3c, and the K-1 note says not to complete box 14 for "an estate, a trust,
