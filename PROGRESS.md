@@ -991,4 +991,5 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Added `taxora/minimum_gain.py` (digest-bound): minimum gain per nonrecourse liability, nonrecourse deductions from the net increase less proceeds distributions, the minimum gain chargeback on a net decrease by prior-year shares with reviewed (f)(2)-(5) exceptions, and each partner's rolled-forward share; `tier1_by_liability` gives a reviewable spread for section 752 tier 1.
 - Source: 26 CFR 1.704-2 read on law.cornell.edu on 2026-12-14. Tested against 1.704-2(m) Example 1 and its (iv) variation.
 - Verification: `python3 -m pytest -q tests/test_minimum_gain.py` (3 passed).
-- Not covered: the (d)(2) priority rules for several liabilities on one property, partner nonrecourse debt and its deductions (1.704-2(i)), and the (e) test itself (a reviewed confirmation).
+- Added `calculate_partner_nonrecourse` for partner nonrecourse debt (1.704-2(b)(4), (i)): deductions follow the economic risk of loss, chargebacks follow start-of-year shares, checked against 1.704-2(f)(7) Example 2 (6 tests in the file now pass).
+- Not covered: the (d)(2) priority rules for several liabilities on one property, and the (e) test itself (a reviewed confirmation).

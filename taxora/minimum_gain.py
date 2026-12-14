@@ -147,3 +147,94 @@ def tier1_by_liability(result):
             left[p] -= v
         out[lid] = {p: usd(v) for p, v in part.items()}
     return out
+
+
+# Partner nonrecourse debt (26 CFR 1.704-2(b)(4), (i)).
+# (b)(4): a partnership liability that is nonrecourse under 1.1001-2 but for which a partner or related
+# person bears the economic risk of loss under 1.752-2 (as lender or guarantor, for example).
+# (i)(1): deductions attributable to it go to the partner who bears the economic risk of loss, in the
+# ratio the partners bear it; (i)(2): partner nonrecourse deductions are the net increase in partner
+# nonrecourse debt minimum gain, less (not below zero) distributions of the liability's proceeds;
+# (i)(3): that minimum gain is figured consistently with (d) and (g)(3), so it is kept per liability here;
+# (i)(4): a net decrease is charged back to the partners with a share at the start of the year, except to
+# the extent the liability became (in whole or part) a plain nonrecourse liability, a reviewed entry here.
+# Checked against 1.704-2(f)(7) Example 2: A's $50 share of partner nonrecourse debt minimum gain is
+# charged back to A when the guaranteed loan is repaid.
+PN_ROOT = ("tax_year", "partners", "liabilities", "source_id", "reviewed")
+PN_LIABILITY = ("liability_id", "property_id", "amount_end", "basis_end", "basis_kind", "economic_risk_of_loss",
+                "prior_shares", "proceeds_distributions", "chargeback_exceptions")
+PN_SOURCE = "26 CFR 1.704-2(b)(4), (i)"
+
+
+def calculate_partner_nonrecourse(q, expected_digest):
+    """Return partner nonrecourse deductions, chargebacks and shares for each partner nonrecourse debt."""
+    if type(expected_digest) is not str or digest(q) != expected_digest:
+        raise WorkpaperError("Partner nonrecourse debt input changed after review.")
+    shape(q, PN_ROOT)
+    reviewed(q["reviewed"])
+    ident(q["source_id"])
+    if type(q["tax_year"]) is not int or not 2000 <= q["tax_year"] <= 2025:
+        raise WorkpaperError("Partner nonrecourse debt needs the tax year.")
+    partners = [ident(p) for p in rows(q["partners"], 5000)]
+    pset = set(partners)
+    if len(pset) != len(partners) or len(partners) < 2:
+        raise WorkpaperError("Partner nonrecourse debt needs at least two distinct partners.")
+    out, ids, props = [], set(), set()
+    totals = {p: dict.fromkeys(("deductions", "chargeback", "share"), 0) for p in partners}
+    for li in rows(q["liabilities"], 1000):
+        shape(li, PN_LIABILITY)
+        lid, prop = ident(li["liability_id"]), ident(li["property_id"])
+        if lid in ids or prop in props:
+            raise WorkpaperError("Enter each partner nonrecourse liability once, each on its own property.")
+        ids.add(lid)
+        props.add(prop)
+        if li["basis_kind"] not in ("adjusted_tax_basis", "book_value"):
+            raise WorkpaperError("Say whether the basis is adjusted tax basis or book value after a revaluation.")
+        amount, basis = cents(li["amount_end"]), cents(li["basis_end"])
+        gain = max(0, amount - basis)
+        erl = _by_partner(li["economic_risk_of_loss"], pset, f"Economic risk of loss for {lid}")
+        prior = _by_partner(li["prior_shares"], pset, f"Prior shares for {lid}")
+        proceeds = _by_partner(li["proceeds_distributions"], pset, f"Proceeds distributions for {lid}")
+        exceptions = _by_partner(li["chargeback_exceptions"], pset, f"Chargeback exceptions for {lid}")
+        if amount and not any(erl.values()):
+            raise WorkpaperError(f"{lid} is partner nonrecourse debt only if a partner bears its economic risk of loss.")
+        if sum(erl.values()) > amount:
+            raise WorkpaperError(f"Economic risk of loss for {lid} cannot exceed the liability.")
+        change = gain - sum(prior.values())
+        ded = dict.fromkeys(partners, 0)
+        dec = dict.fromkeys(partners, 0)
+        if change > 0:
+            if any(exceptions.values()):
+                raise WorkpaperError("Chargeback exceptions apply only in a year of net decrease.")
+            if sum(proceeds.values()) > change:
+                raise WorkpaperError("Proceeds distributions cannot exceed the net increase.")
+            ded.update(_allocate(change - sum(proceeds.values()),
+                                 {p: Fraction(v, sum(erl.values())) for p, v in erl.items() if v}))
+        else:
+            if any(proceeds.values()):
+                raise WorkpaperError("Proceeds distributions allocable to an increase need a net increase.")
+            if change < 0:
+                dec.update(_allocate(-change, {p: Fraction(v, sum(prior.values())) for p, v in prior.items() if v}))
+            for p in partners:
+                if exceptions[p] > dec[p]:
+                    raise WorkpaperError(f"Chargeback exception for {p} exceeds the share of the net decrease.")
+        shares = {p: prior[p] + ded[p] + proceeds[p] - dec[p] for p in partners}
+        if sum(shares.values()) != gain or any(v < 0 for v in shares.values()):
+            raise WorkpaperError(f"Partner shares for {lid} do not add up to its minimum gain.")
+        for p in partners:
+            totals[p]["deductions"] += ded[p]
+            totals[p]["chargeback"] += dec[p] - exceptions[p]
+            totals[p]["share"] += shares[p]
+        out.append({"liability_id": lid, "property_id": prop, "minimum_gain": usd(gain), "net_change": usd(change),
+                    "partner_nonrecourse_deductions": usd(sum(ded.values())),
+                    "partners": {p: {"deductions": usd(ded[p]), "share_of_net_decrease": usd(dec[p]),
+                                     "chargeback": usd(dec[p] - exceptions[p]), "share": usd(shares[p])}
+                                 for p in partners if ded[p] or dec[p] or shares[p] or prior[p]}})
+    return {"liabilities": out,
+            "partners": {p: {"partner_nonrecourse_deductions": usd(t["deductions"]),
+                             "partner_minimum_gain_chargeback": usd(t["chargeback"]),
+                             "partner_nonrecourse_debt_minimum_gain": usd(t["share"])} for p, t in totals.items()},
+            "review": ["Each partner's share of partner nonrecourse debt minimum gain adds to the limited amount "
+                       "of deficit that partner must restore (1.704-2(i)(5))."] if any(
+                           t["share"] for t in totals.values()) else [],
+            "source": PN_SOURCE}
