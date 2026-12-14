@@ -170,12 +170,35 @@ class SimplePartnershipReturn(unittest.TestCase):
         self.assertIn("Form 4562 (2025) line 22, total depreciation: 552.00", out["text"])
         q["depreciation"] = {"form4562_required": False}
         self.assertFalse(any(i.startswith("Page 1 line 16a") for i in build(q)["open_items"]))
-        q["depreciation"] = {"form4562_required": True, "form4562": dict(inventory(), section179={})}
-        with self.assertRaisesRegex(WorkpaperError, "Section 179"):
-            build(q)
         q["depreciation"] = {"form4562_required": True, "form4562": dict(inventory(), assets=inventory()["assets"][:1])}
         with self.assertRaisesRegex(WorkpaperError, "16a"):
             build(q)
+
+    def test_section_179_goes_to_schedule_k_line_12(self):
+        # i4562 (2025) line 22: a partnership leaves the line 12 section 179 deduction off line 22.
+        from tests.test_hoa_4562 import inventory
+        form = dict(inventory(), section179={"eligible": {"Pump": "400"}, "active_income": "100000",
+                                             "carryover": "0", "confirmed": True})
+        q = return_input()
+        q["page1"].update(depreciation_16a="344.00", other_deductions="29656.00")
+        q["other_deductions"][1]["amount"] = "17656.00"
+        w = q["allocation"]["workpaper"]
+        q["net_income_analysis"]["limited"]["individual_passive"] = "80600"
+        q["schedule_m1"]["net_income_per_books"] = "80600"
+        q["depreciation"] = {"form4562_required": True, "form4562": form}
+        with self.assertRaisesRegex(WorkpaperError, "line 12"):
+            build(dict(q, net_income_analysis=return_input()["net_income_analysis"],
+                       schedule_m1=return_input()["schedule_m1"]))
+        w["schedule_k"]["12"] = m(400, "k-12")
+        q["allocation"]["digest"] = digest(w)
+        out = build(q)
+        self.assertIn("line 12, section 179 expense deduction: 400.00", out["text"])
+        self.assertIn("line 22, total depreciation: 344.00", out["text"])
+        del q["depreciation"]
+        q["page1"].update(depreciation_16a="0.00", other_deductions="30000.00")
+        q["other_deductions"][1]["amount"] = "18000.00"
+        self.assertIn("Schedule K line 12 (section 179 deduction) needs the Form 4562 that elects it.",
+                      build(q)["open_items"])
 
     def test_other_deductions_statement(self):
         q = return_input()

@@ -156,7 +156,7 @@ def _self_employment(q, partners):
 
 def _page1_support(q, values):
     """Line 21 statement and line 16a Form 4562. Returns (statement texts, open items)."""
-    texts, open_items = [], []
+    texts, open_items, support = [], [], {}
     if "other_deductions" in q:
         result = form1065_other_deductions.compute_line21(q["other_deductions"])
         if result["line21"] != values["21"]:
@@ -170,19 +170,25 @@ def _page1_support(q, values):
             pass  # reviewed: Form 4562 is not required this year (line 16a reads "if required")
         elif type(given) is dict and set(given) == {"form4562_required", "form4562"} \
                 and given["form4562_required"] is True:
-            if "section179" in given["form4562"]:
-                # A partnership's section 179 deduction is separately stated (Schedule K line 12),
-                # and this Form 4562 builder adds it into line 22, so it is refused here.
-                raise WorkpaperError("Section 179 on the partnership Form 4562 is not built in the return path.")
-            _, line22 = corporate_4562.compute(given["form4562"])
-            if _dec(line22) != values["16a"]:
+            fields, total = corporate_4562.compute(given["form4562"])
+            # i4562 (2025), line 22: "A partnership or S corporation does not include any section 179
+            # expense deduction (line 12) on this line"; it passes through on the K-1s instead.
+            # Line 11 for partnerships is the smaller of line 5 or the partnership's active trade or
+            # business section 702(a) items, entered as section179.active_income.
+            sec179 = _dec(fields.get(20, ZERO)) if "section179" in given["form4562"] else ZERO
+            line22 = _dec(total) - sec179
+            if line22 != values["16a"]:
                 raise WorkpaperError("Form 1065 line 16a does not equal Form 4562 line 22.")
-            texts.append(f"Form 4562 (2025) line 22, total depreciation: {_dec(line22):.2f} (equals page 1 line 16a)")
+            texts.append(f"Form 4562 (2025) line 22, total depreciation: {line22:.2f} (equals page 1 line 16a)")
+            if "section179" in given["form4562"]:
+                texts.append(f"Form 4562 (2025) line 12, section 179 expense deduction: {sec179:.2f} "
+                             "(Schedule K line 12; not on line 22)")
+                support["section179"] = sec179
         else:
             raise WorkpaperError("depreciation needs form4562_required, and form4562 when it is required.")
     elif values["16a"] != ZERO:
         open_items.append("Page 1 line 16a (depreciation): give the Form 4562 workpaper, or say it is not required.")
-    return texts, open_items
+    return texts, open_items, support
 
 
 def _reviewed(q, key, module):
@@ -254,7 +260,7 @@ def build(q):
     page1_values = compute_page1(**page1_inputs)
     page1 = build_page1_print(page1_inputs, q.get("page1_attachments"), _need(q, "tax_payment", dict))
 
-    page1_text, page1_open = _page1_support(q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}))
+    page1_text, page1_open, page1_support = _page1_support(q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}))
 
     alloc = _need(q, "allocation", dict)
     if set(alloc) != {"workpaper", "digest"}:
@@ -299,6 +305,11 @@ def build(q):
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
 
     open_items = list(notes) + page1_open
+    if "section179" in page1_support:
+        if page1_support["section179"] != k_values["12"]:
+            raise WorkpaperError("Schedule K line 12 does not equal the Form 4562 line 12 section 179 deduction.")
+    elif k_values["12"] != ZERO:
+        open_items.append("Schedule K line 12 (section 179 deduction) needs the Form 4562 that elects it.")
     general_individuals = sum((_dec(net_income["line2"]["general"][c])
                                for c in ("individual_active", "individual_passive")), ZERO)
     # Guaranteed payments can be self-employment earnings for any partner, so they also leave it open.

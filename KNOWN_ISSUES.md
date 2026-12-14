@@ -62,11 +62,10 @@ The cloud copy can read only the first 120,000 characters of the 2025 Instructio
 
 ## Refused instead of computed
 
-13. **Partnership section 179 on Form 4562.** Refused in the return path: the Form 4562 builder
-    (`taxora/corporate_4562.py`, written for the HOA) adds section 179 into line 22, but a
-    partnership states section 179 separately (Schedule K line 12). Form 4562 there is also GDS
-    equipment only (no listed property, ADS, amortization). *Closes when:* a partnership Form 4562
-    keeps section 179 off line 22 and carries it to Schedule K line 12, with tests.
+13. **Partnership Form 4562 covers GDS equipment only.** Section 179 now stays off line 22 and
+    must equal Schedule K line 12 (2025 i4562, line 22). Listed property (Part V), ADS,
+    amortization (Part VI) and more than two section 179 elections are not built. *Closes when:*
+    those parts of Form 4562 are built with tests.
 14. **Two or more curative section 704(c) properties in one workpaper.** Refused: each would
     draw on the full box 1 income, so a partner could give up more income than it has. *Closes
     when:* curative income is shared across properties under Treas. Reg. 1.704-3(c), with tests.
