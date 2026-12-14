@@ -8,7 +8,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
-from . import form8826, hoa_3800
+from . import form4136, form8826, hoa_3800
 from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
 from .hoa_screen import build_view
 from .hoa_payments import settle
@@ -116,7 +116,7 @@ def refund_fields(line25, direction):
 def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
             identity, overpayment=None, statements=None, schedule_d=None,
             eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None,
-            form_3800=None, carryovers_3800=None, form_8826=None):
+            form_3800=None, carryovers_3800=None, form_8826=None, form_4136=None):
     """Run every check behind the review copy and return what it prints.
 
     Eligibility, qualification, the line calculation, attachments and payments are
@@ -136,6 +136,14 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     lines = result.lines
     checked = reconcile(inputs, statements)
     supported = set(checked)
+    fuel = None
+    attachments = {}
+    if form_4136 is not None or money(inputs["fuel_credit"]):
+        fuel = form4136.compute(form_4136)
+        if fuel[0]["total"] != money(inputs["fuel_credit"]):
+            raise ValueError(f"Form 4136 line 17 ({fuel[0]['total']}) must match line 23e.")
+        supported.add("fuel_credit")
+        attachments["Form 4136"] = True
     access = form8826.compute(form_8826) if form_8826 is not None else None
     if access and form_3800 is None and carryovers_3800 is None:
         # For a single direct credit, Part II determines the entire applied amount.
@@ -174,6 +182,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             support.append(f"Form 3800 Part IV previous credits applied {business[6][160]:.2f}, "
                            f"remaining for 2026 {business[6][162]:.2f}")
         supported.add("elective_payment")
+        attachments["Form 3800"] = True
         if 168 in business[3]:
             support.append(f"Form 3800 gross election {business[3][168]:.2f}, net line 23f {business[3][170]:.2f}")
         missing = sorted((set(missing) - {"Form 3800"}) | set(sources))
@@ -220,7 +229,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         line22=lines["line22"], line23a=inputs["prior_overpayment"], estimated=inputs["estimated_payments"],
         line23c=inputs["extension_payment"], form2439=inputs["capital_gain_credit"],
         fuel4136=inputs["fuel_credit"], elective3800=inputs["elective_payment"],
-        backup=inputs["backup_withholding"], attachments={"Form 3800": True} if business else {})
+        backup=inputs["backup_withholding"], attachments=attachments)
     if findings or any(money(lines[k]) != money(v) for k, v in settlement.items()):
         raise ValueError("Review HOA payment support and reconcile lines 23g through 25.")
     if money(tax_exempt_interest) < 0:
@@ -238,7 +247,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         raise ValueError("Provide the association identity and address, including an optional blank suite.")
     return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
             "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
-            "business": business, "histories": histories, "access": access,
+            "business": business, "histories": histories, "access": access, "fuel": fuel,
             "sales": sales, "depreciation": depreciation, "values": values,
             "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
             "backup_withholding": inputs["backup_withholding"]}
@@ -276,6 +285,10 @@ def review_pdf(*, template=FORM, **kwargs):
         corporate_4797.append_pdf(writer, FORM.parent, identity, sales)
     if depreciation is not None:
         corporate_4562.append_pdf(writer, FORM.parent, identity, depreciation)
+    if p["fuel"] is not None:
+        start = len(writer.pages)
+        form4136.append_pdf(writer, FORM.parent, identity, p["fuel"])
+        _draw_selected_boxes(writer.pages[start], ("c1_1[",))
     if p["access"] is not None:
         form8826.append_pdf(writer, FORM.parent, identity, p["access"])
     append_statements(writer, identity, checked)
@@ -331,6 +344,9 @@ def review_text(**kwargs):
     for key, label, field in payments:
         out.append(f"{key:>4}  {label:<70} {money(inputs[field]):>12}")
     out.extend(p["credit_detail"])
+    if p["fuel"] is not None:
+        main, activities = p["fuel"]
+        out.append(f"Form 4136 attached. Line 17 {main['total']:.2f}. Qualifying activities: {len(activities)}.")
     for title, body in p["histories"]:
         out.extend([title, *body])
     open_items = [f"Attach {name} for credit or recapture support." for name in p["missing_forms"]]

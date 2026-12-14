@@ -10,6 +10,19 @@ from tests.test_ui_session import snapshot
 
 
 class SavedHoaTests(unittest.TestCase):
+    def test_fuel_activities_survive_reopening(self):
+        from tests.test_hoa_4136 import fuel_sample
+        data = fuel_sample()
+        base = dict(inputs=data["inputs"], form="1120-H")
+        self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
+        self.session.set_hoa_review(data)
+        saved = snapshot(self.session.begin_save().data, 2, 2025)
+        reopened = ReturnSession()
+        reopened.load("synthetic.taxora", 2025, "1120-H", saved)
+        pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
+        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "26.90")
+        self.assertEqual(len(pdf.pages), 13)
+
     def test_access_credit_reopens_without_duplicate_credit_entry(self):
         from tests.test_hoa_8826 import access_sample
         data = access_sample()

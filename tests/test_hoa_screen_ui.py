@@ -47,6 +47,17 @@ class HoaScreenWidgetTests(unittest.TestCase):
     def tearDown(self):
         self.root.destroy()
 
+    def test_fuel_roundtrip(self):
+        from tests.test_hoa_4136 import fuel_sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        data = fuel_sample()
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        self.assertEqual(editor.payload(), data)
+        editor.fuel_rows.insert("1.0", " ")
+        self.root.update()
+        self.assertFalse(editor.payload()["form_4136"]["reviewed"])
+
     def test_access_editor_roundtrip(self):
         from tests.test_hoa_8826 import access_sample
         from taxora.ui.hoa_screen import HoaReviewEditor

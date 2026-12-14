@@ -229,6 +229,23 @@ class HoaReviewEditor(ttk.Notebook):
             var.trace_add("write", lambda *_: self.access_reviewed.set(False))
         self.access_costs.edit_modified(False)
         self.access_costs.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.access_reviewed))
+        from taxora import form4136
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="4136")
+        fuel = review.get("form_4136", {})
+        ttk.Label(tab, text="Off-highway business use only. Enter one row per qualifying activity.\n"
+                  "Code | Make | Model | Equipment | Gas gallons | Gas cost | Undyed diesel gallons | Diesel cost\n"
+                  "Use the equipment consuming the most fuel. Enter 0 for unused fuel and cost.").pack(anchor="w")
+        self.fuel_rows = tk.Text(tab, height=8, width=68, wrap="none")
+        self.fuel_rows.pack(fill="both", expand=True)
+        for activity in fuel.get("activities", []):
+            self.fuel_rows.insert("end", " | ".join(str(activity[k]) for k in form4136.FIELDS) + "\n")
+        self.fuel_reviewed = tk.BooleanVar(tab, value=fuel.get("reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_reviewed,
+                        text="I reviewed qualifying business use, activity codes, taxed fuel, costs, sellers and dates.\n"
+                             "No highway vehicles, personal use, visible dye, prior claims or duplicate refunds.").pack(anchor="w")
+        self.fuel_rows.edit_modified(False)
+        self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_reviewed))
         self.statements = {}
         for line, title in (("7", "Other income"), ("15", "Other deductions")):
             tab = ttk.Frame(self, padding=12)
@@ -309,6 +326,17 @@ class HoaReviewEditor(ttk.Notebook):
                     raise ValueError(f"Line {line}, row {i} needs a description and amount.")
                 data.setdefault("statements", {}).setdefault(line, []).append(
                     {"type": parts[0].strip(), "amount": parts[1]})
+        from taxora import form4136
+        activities = []
+        for line in self.fuel_rows.get("1.0", "end").splitlines():
+            if line.strip():
+                parts = [part.strip() for part in line.split("|")]
+                if len(parts) != len(form4136.FIELDS):
+                    raise ValueError("Enter all eight Form 4136 fields separated by |.")
+                activities.append(dict(zip(form4136.FIELDS, parts)))
+        if activities or self.fuel_reviewed.get():
+            data["form_4136"] = dict(activities=activities,
+                                     reviewed=self.fuel_reviewed.get() and not self.fuel_rows.edit_modified())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()
         if any(access.values()) or costs or self.access_reviewed.get():
