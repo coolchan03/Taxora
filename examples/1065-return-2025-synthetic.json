@@ -801,5 +801,17 @@
       "allowable_trade_or_business": true,
       "reported_elsewhere": false
     }
-  ]
+  ],
+  "preparer": {
+    "irs_may_discuss": true,
+    "paid_preparer": {
+      "name": "Sam Preparer",
+      "ptin": "P00000001",
+      "self_employed": false,
+      "firm_name": "Example Tax Firm",
+      "firm_ein": "00-0000003",
+      "firm_address": "5 Ledger Lane, Springfield, IL 62701",
+      "phone": "555-555-0101"
+    }
+  }
 }

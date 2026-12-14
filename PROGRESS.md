@@ -1225,3 +1225,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   Schedule B 3a/3b rows past five, and K-1 coded-box overflow (tests/test_form1065_pdf.py, 11).
 - 2026-12-14: Each partner's Schedule K-1 in the PDF is now followed by that partner's statements
   (box 20 code Z Section 199A information and coded-box overflow).
+
+- 2026-12-14: Paid preparer block on Form 1065 page 1. New `taxora/form1065_preparer.py`
+  validates the `preparer` input (paid preparer name, PTIN, self-employed box, firm name and EIN,
+  address, phone, or none when self-prepared, plus the may-the-IRS-discuss answer); the return
+  lists it as an open item when missing, and `form1065_pdf.py` fills the block. Signatures and
+  dates stay for the signers. Suite: 2836 passed, 6 failed (tkinter only), 15 skipped.

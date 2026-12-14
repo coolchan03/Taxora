@@ -43,6 +43,8 @@ class FilledReturn(unittest.TestCase):
         self.assertIn("1 Main St", page)
         for amount in ("150000.00", "40000.00", "30000.00", "70000.00", "80000.00", "541600", "00-0000001"):
             self.assertIn(amount, page)
+        for entry in ("Sam Preparer", "P00000001", "Example Tax Firm", "00-0000003", "555-555-0101"):
+            self.assertIn(entry, page)
 
     def test_schedule_k_and_balance_sheet(self):
         self.assertRegex(self.pages[4], r"Ordinary business income \(loss\) \(page 1, line 23\).*80000\.00")

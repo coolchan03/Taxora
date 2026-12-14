@@ -35,6 +35,7 @@ from .form1065_chain import compute as compute_page1
 from .form1065_chain_print import build_k1_print, build_page1_print
 from .form1065_header import header as build_header
 from .form1065_package import assemble
+from .form1065_preparer import preparer as check_preparer
 from .form1065_schedule_b import partnership_representative, schedule_b as build_schedule_b
 from .form1065_schedule_b10 import question_10
 from .form1065_schedule_k_print import CAPTIONS as K_CAPTIONS, analysis, schedule_k
@@ -59,7 +60,7 @@ ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_
 OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
-            "investment_income", "amt_depreciation", "self_employment_worksheet"}
+            "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -393,6 +394,10 @@ def build(q):
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
 
     open_items = list(notes) + page1_open
+    prep = check_preparer(q["preparer"]) if "preparer" in q else None
+    if prep is None:
+        open_items.append("Say who prepared the return: the paid preparer's details and whether the IRS may "
+                          "discuss the return with them, or none (preparer.paid_preparer null).")
     if sched_b["partnership_representative_required"] and sched_b["partnership_representative"] is None:
         open_items.append("Schedule B question 33 is No, so the Designation of Partnership Representative "
                           "(page 4) is needed: give schedule_b.partnership_representative.")
@@ -522,7 +527,7 @@ def build(q):
             "forms": {"header": head, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
-                      "line21_statement": page1_support.get("line21_statement"),
+                      "line21_statement": page1_support.get("line21_statement"), "preparer": prep,
                       "qbi_statements": None if qbi is None else {
                           pid: qbi_statement.render_text(qbi, pid) for pid in sorted(partners)}},
             "allocation_diagnostics": result["diagnostics"],

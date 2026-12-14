@@ -10,8 +10,9 @@ flattened, so the K-1 copies cannot share field values. The name line is marked
 Statement pages follow: after each partner's K-1, that partner's box 20 code Z (Section 199A)
 statement and each coded box that has more codes than printed slots (the box shows "* STMT");
 after the K-1s, the page 1 line 21 other deductions statement and Schedule B question 3a/3b rows
-past the fifth. Not filled yet (listed in KNOWN_ISSUES.md): the paid preparer and
-signature block. Zero amounts and zero counts are left blank.
+past the fifth. The Paid Preparer Use Only names and numbers and the "May the IRS discuss" box
+are filled from the preparer input; signatures and dates are left for the signers. Zero amounts
+and zero counts are left blank.
 
 Field names were matched to printed line numbers by their position on the 2025 forms;
 tests/test_form1065_pdf.py reads the printed text back from the filled pages.
@@ -129,6 +130,14 @@ def page1_fields(forms, name, address=""):
         fields[field] = state
     if head.get("J"):
         fields["c1_7[0]"] = "/1"
+    prep = forms.get("preparer")
+    if prep and prep["paid_preparer"]:
+        p = prep["paid_preparer"]
+        fields.update({"f1_57[0]": p["name"], "f1_58[0]": p["ptin"], "f1_59[0]": p["firm_name"],
+                       "f1_60[0]": p["firm_ein"] or "", "f1_61[0]": p["firm_address"], "f1_62[0]": p["phone"]})
+        if p["self_employed"]:
+            fields["c1_12[0]"] = "/1"
+        fields["c1_11[0]" if prep["irs_may_discuss"] else "c1_11[1]"] = "/1" if prep["irs_may_discuss"] else "/2"
     for row in forms["page1"].rows:
         if row.line in PAGE1:
             fields[f"f1_{PAGE1[row.line]:02}[0]"] = _amount(row.amount)

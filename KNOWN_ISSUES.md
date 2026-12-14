@@ -24,7 +24,9 @@ Last updated 2026-12-14.
    1065 (page 1, Schedule B with the partnership representative, Schedule K and the Analysis,
    Schedules L, M-1 and M-2) and the K-1s, then adds statement pages for page 1 line 21, Schedule
    B question 3a/3b rows past the fifth, and per-partner K-1 statements. Still not
-   done: item G boxes other than those the header gives, the signature and paid preparer block,
+   done: item G boxes other than those the header gives, the general partner's signature and date
+   (left for the signer; the paid preparer's name, PTIN, firm, EIN, address, phone and the
+   may-the-IRS-discuss box are filled from `preparer`, but the preparer's signature and date are not),
    fiscal-year dates, and other attachments the instructions call for (for example Form 4562
    itself, Schedule B-1/B-2 pages, and the 199A statement's aggregation and other details beyond
    QBI, W-2 wages and UBIA). Each partner's box 20 code Z statement and coded-box overflow now

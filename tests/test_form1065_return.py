@@ -20,6 +20,11 @@ PR = {"entity": False, "designated_individual": None,
                          "city": "Springfield", "state": "IL", "zip": "62701", "phone": "555-555-0100"}}
 
 
+PREPARER = {"irs_may_discuss": True, "paid_preparer": {
+    "name": "Sam Preparer", "ptin": "P00000001", "self_employed": False, "firm_name": "Example Tax Firm",
+    "firm_ein": "00-0000003", "firm_address": "5 Ledger Lane, Springfield, IL 62701", "phone": "555-555-0101"}}
+
+
 def m(n, source):
     return {"amount": str(n), "source_id": source, "reviewed": True}
 
@@ -83,6 +88,7 @@ def return_input(general=False):
                         "other_increases": "0", "distributions_cash": "50000", "distributions_property": "0",
                         "other_decreases": "0"},
         "item_l": {o: item_l(o) for o in ("A", "B")},
+        "preparer": copy.deepcopy(PREPARER),
         "investment_income": {"entered_by": "preparer",
                               "partners": {o: {"20A": "500", "20B": "0"} for o in ("A", "B")}},
         "other_deductions": [
@@ -403,6 +409,33 @@ class PartnershipRepresentative(unittest.TestCase):
         q["schedule_b"]["answers"].update({"33": True, "33_schedule_b2_total": 2})
         with self.assertRaises(WorkpaperError):
             build(q)
+
+
+class Preparer(unittest.TestCase):
+    def test_missing_preparer_is_open(self):
+        q = return_input()
+        del q["preparer"]
+        self.assertTrue(any("who prepared the return" in i for i in build(q)["open_items"]))
+
+    def test_self_prepared(self):
+        q = return_input()
+        q["preparer"] = {"paid_preparer": None, "irs_may_discuss": None}
+        out = build(q)
+        self.assertFalse(any("who prepared" in i for i in out["open_items"]))
+        q["preparer"]["irs_may_discuss"] = True
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+    def test_preparer_checks(self):
+        for change in ({"ptin": "000-00-0001"}, {"firm_ein": "000000003"}, {"phone": "5555550101"},
+                       {"name": ""}, {"self_employed": "no"}, {"firm_ein": None}):
+            q = return_input()
+            q["preparer"]["paid_preparer"].update(change)
+            with self.assertRaises(WorkpaperError, msg=str(change)):
+                build(q)
+        q = return_input()
+        q["preparer"]["paid_preparer"].update(self_employed=True, firm_ein=None)
+        self.assertIsNone(build(q)["forms"]["preparer"]["paid_preparer"]["firm_ein"])
 
 
 class Section199AInTheReturn(unittest.TestCase):
