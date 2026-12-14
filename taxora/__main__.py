@@ -29,6 +29,8 @@ def main(argv=None):
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--hoa-pdf", nargs=2, type=Path, metavar=("INPUT_JSON", "OUTPUT_PDF"),
                          help="Export a 2025 HOA review draft on the official form.")
+    actions.add_argument("--form1065-pdf", nargs=2, type=Path, metavar=("INPUT_JSON", "OUTPUT_PDF"),
+                         help="Fill a reviewed 2025 Form 1065 return on the official forms (draft, not for filing).")
     actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
     actions.add_argument("--hoa-return", type=Path, metavar="INPUT_JSON",
                          help="Check a 2025 HOA return and print a text review copy with filing gates.")
@@ -105,6 +107,20 @@ def main(argv=None):
                 raise ValueError(f"Invalid HOA review input: {exc}") from None
             with destination.open("xb") as output:
                 output.write(pdf)
+            return 0
+        if args.form1065_pdf:
+            from .form1065_pdf import return_pdf
+            from .individual_payroll import digest
+            source, destination = args.form1065_pdf
+            data = _json_file(source)
+            if not args.review_digest or digest(data) != args.review_digest:
+                raise ValueError("--review-digest must be the digest of the reviewed return input.")
+            result, pdf = return_pdf(data)
+            with destination.open("xb") as output:
+                output.write(pdf)
+            print(f"Wrote a draft review copy, not for filing: {destination}")
+            for item in result["open_parts"] + result["open_items"]:
+                print(f"  open: {item}")
             return 0
         if args.hoa_return:
             from .hoa_pdf import review_text

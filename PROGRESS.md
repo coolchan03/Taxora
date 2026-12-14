@@ -1200,3 +1200,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   D: drive, or the gitignored `references/` folder). With the IRS PDFs downloaded from irs.gov
   (all matching their pins), the full suite here is 2813 passed, 6 failed (tkinter only), down
   from 40 failed; the HOA PDF tests now run against the official Form 1120-H here too.
+- 2026-12-14: `taxora/form1065_pdf.py` and `--form1065-pdf` fill the pinned official 2025 Form 1065
+  (page 1, Schedule K, Analysis, L, M-1, M-2) and one Schedule K-1 per partner (Parts I-III)
+  from the built return, flattened and marked draft; `build()` now returns the form models under
+  "forms". 7 new tests read the printed text back from the filled pages. Schedule B and the
+  preparer block are listed in KNOWN_ISSUES.

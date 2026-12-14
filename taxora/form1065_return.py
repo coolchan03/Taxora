@@ -513,6 +513,9 @@ def build(q):
             "open_items": open_items, "attachments": package["attachments"],
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
+            "forms": {"header": head, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
+                      "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts},
             "allocation_diagnostics": result["diagnostics"],
             "review_notes": (k2k3["review"] if k2k3 else []) + (
                 ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "

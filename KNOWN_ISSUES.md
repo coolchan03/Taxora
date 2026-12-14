@@ -12,11 +12,21 @@ Last updated 2026-12-14.
 1. **No fileable Form 1065 or Form 1120-H.** The partnership return path
    (`taxora/form1065_return.py`, `--form1065-return`) and the HOA text return
    (`taxora/hoa_pdf.review_text`, `--hoa-return`) are review copies; `can_file` is always False.
-   *Why:* there is no official-form output for Form 1065 or its schedules, no electronic filing
+   *Why:* the Form 1065 official-form output (`taxora/form1065_pdf.py`) is a review draft that
+   leaves Schedule B (pages 2-4), the signature and preparer block and the statements unfilled;
+   there is no electronic filing
    (MeF schemas, transmitter setup, IRS acceptance testing), no signature step, and the open
    items below. The HOA PDF (`review_pdf`) fills the official form but is a review draft with
    signatures left blank. *Closes when:* an official-form or e-file output exists, the open items
    that touch a return are closed, and a filing gate is designed and reviewed by Alex.
+
+2a. **Form 1065 PDF pages not filled yet.** `taxora/form1065_pdf.py` fills page 1, Schedule K
+   and the Analysis, Schedules L, M-1 and M-2 and the K-1s. Still blank: Schedule B (pages 2-4;
+   about 100 yes/no boxes to map), item G boxes other than those the header gives, the signature
+   and paid preparer block, fiscal-year dates, and the attached statements (other deductions,
+   K-1 box statements) as pages. K-1 coded boxes past their printed slots print "* STMT" with no
+   statement page yet. Zero amounts are left blank on the form. *Closes when:* those pages and
+   statements are added with read-back tests.
 
 ## Rules left open because the IRS text was not readable here
 
