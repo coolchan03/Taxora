@@ -63,6 +63,32 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaises(WorkpaperError):
                 one("105.00", dict(ok, **{k: False}))
 
+    def test_remedial_method_property(self):
+        # 1.743-1(j)(4)(i)(C) Example 2: T's $320,000 adjustment is all built-in gain, which the
+        # partnership's excess book basis still carries; it is recovered with that basis.
+        # Synthetic year: 40,000 of the 320,000 excess book basis is recovered.
+        def one(adj, part, rest):
+            return run(request([{"asset_id": "prop", "adjustment": adj, "sale": None,
+                                 "recovery": {"method": "remedial_704c", "portion_from_704c_built_in_gain": part,
+                                              "excess_book_basis_at_transfer": "320000.00",
+                                              "excess_book_basis_recovered_in_year": "40000.00",
+                                              "rest": rest}}]))
+
+        out = one("320000.00", "320000.00", None)
+        self.assertEqual(out["properties"][0]["first_year_recovery"], "40000.00")
+        self.assertEqual(out["properties"][0]["adjustment_remaining"], "280000.00")
+        # 10,000 more than the built-in gain is new 5-year property: 20% of it this year.
+        macrs = {"method": "macrs_gds", "recovery_years": 5, "convention": "half_year"}
+        out = one("330000.00", "320000.00", macrs)
+        self.assertEqual(out["properties"][0]["first_year_recovery"], "42000.00")
+        self.assertEqual(out["properties"][0]["rest_recovery"]["amount"], "10000.00")
+        for bad in (("330000.00", "320000.00", None),  # the rest needs a recovery
+                    ("320000.00", "330000.00", None),  # part larger than the adjustment
+                    ("320000.00", "320000.00", macrs),  # nothing left for the rest
+                    ("330000.00", "320000.00", dict(macrs, method="macrs_gds_with_bonus"))):
+            with self.assertRaises(WorkpaperError):
+                one(*bad)
+
     def test_sale_reduces_transferee_gain_by_remaining_adjustment(self):
         out = run(request([{"asset_id": "land", "adjustment": "7000.00", "recovery": None,
                             "sale": {"transferee_share_of_partnership_gain_loss": "7000.00"}}]))

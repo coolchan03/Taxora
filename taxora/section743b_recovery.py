@@ -45,7 +45,17 @@ Examples 14-17: a $105 adjustment qualifies; a related buyer, a section 1014 bas
 prior depreciable interest do not). The rate comes from taxora.bonus_depreciation with the
 transfer as the acquisition (100% after January 19, 2025 unless the 40%/60% transitional
 election is made); each condition is a reviewed attestation and MACRS applies to the rest.
-Section 179 and other methods are not built and are refused.
+
+Remedial-method property, 1.743-1(j)(4)(i)(B)(2) (read 2026-12-14): when the partnership uses
+the 1.704-3(d) remedial method for the property, the part of an increase attributable to
+section 704(c) built-in gain is recovered over the remaining recovery period for the
+partnership's excess book basis, and the rest as newly purchased property; this does not
+apply when a partnership that is not publicly traded recovers the increase with bonus
+depreciation ((j)(4)(i)(C) Example 2: a $320,000 adjustment, all from built-in gain, is
+recovered over the remaining period for that gain). Here that part is recovered in the
+same proportion as the partnership's excess book basis (its excess book basis recovered in
+the year over the amount left at the transfer, both reviewed); the attributable part is a
+reviewed entry. Section 179 and other methods are not built and are refused.
 """
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
@@ -59,6 +69,8 @@ ROOT = ("tax_year", "transferee", "transfer_date", "properties", "other_property
         "source_id", "reviewed")
 PROPERTY = ("asset_id", "adjustment", "recovery", "sale")
 RECOVERY = ("method", "recovery_years", "convention")
+REMEDIAL = ("method", "portion_from_704c_built_in_gain", "excess_book_basis_at_transfer",
+            "excess_book_basis_recovered_in_year", "rest")
 BONUS = ("no_prior_depreciable_interest_in_lookback", "transferor_not_related_under_179d2",
          "basis_not_carryover_or_1014_and_cost_under_179d3", "no_binding_contract_before_transfer",
          "long_production_or_aircraft", "elect_transitional_40_60", "elect_out_for_class")
@@ -97,22 +109,11 @@ def calculate(q, expected_digest):
             deduction = _decrease(p["recovery"], adj, row, decreases)
         elif p["recovery"] is not None:
             r = p["recovery"]
-            bonus = 0
-            if type(r) is dict and r.get("method") == "macrs_gds_with_bonus":
-                shape(r, RECOVERY + ("bonus",))
-                bonus = _bonus(r["bonus"], adj, when, row)
+            if type(r) is dict and r.get("method") == "remedial_704c":
+                deduction = _remedial(r, adj, when, row)
             else:
-                shape(r, RECOVERY)
-                if r["method"] != "macrs_gds":
-                    raise WorkpaperError("Only MACRS GDS recovery of a section 743(b) increase is built.")
-            try:
-                sched = schedule(Decimal(adj - bonus) / 100, r["recovery_years"], r["convention"])
-            except MacrsError as e:
-                raise WorkpaperError(str(e)) from None
-            deduction = bonus + int(sched[0]["amount"] * 100)
-            row.update({"recovery_years": r["recovery_years"], "convention": r["convention"],
-                        "first_year_recovery": usd(deduction),
-                        "schedule": [usd(int(s["amount"] * 100)) for s in sched]})
+                deduction = _increase(r, adj, when, row)
+            row["first_year_recovery"] = usd(deduction)
             total += deduction
         remaining = adj - deduction
         row["adjustment_remaining"] = usd(remaining)
@@ -145,6 +146,53 @@ def calculate(q, expected_digest):
                             "amortization from other partnership property, then is ordinary income "
                             "(1.743-1(j)(4)(ii)(A)); the regulation names no order among other properties.")
     return result
+
+
+def _increase(r, adj, when, row):
+    """Recover an increase as newly purchased property (1.743-1(j)(4)(i)(B)(1)); cents."""
+    bonus = 0
+    if type(r) is dict and r.get("method") == "macrs_gds_with_bonus":
+        shape(r, RECOVERY + ("bonus",))
+        bonus = _bonus(r["bonus"], adj, when, row)
+    else:
+        shape(r, RECOVERY)
+        if r["method"] != "macrs_gds":
+            raise WorkpaperError("Only MACRS GDS recovery of a section 743(b) increase is built.")
+    try:
+        sched = schedule(Decimal(adj - bonus) / 100, r["recovery_years"], r["convention"])
+    except MacrsError as e:
+        raise WorkpaperError(str(e)) from None
+    row.update({"recovery_years": r["recovery_years"], "convention": r["convention"],
+                "schedule": [usd(int(s["amount"] * 100)) for s in sched]})
+    return bonus + int(sched[0]["amount"] * 100)
+
+
+def _remedial(r, adj, when, row):
+    """Recover the built-in gain part with the excess book basis (1.743-1(j)(4)(i)(B)(2))."""
+    shape(r, REMEDIAL)
+    part = cents(r["portion_from_704c_built_in_gain"])
+    left = cents(r["excess_book_basis_at_transfer"])
+    used = cents(r["excess_book_basis_recovered_in_year"])
+    if part > adj:
+        raise WorkpaperError("The built-in gain part cannot exceed the adjustment.")
+    if left <= 0 or used > left:
+        raise WorkpaperError("The excess book basis recovered in the year must be within the amount at the transfer.")
+    first = (part * used * 2 + left) // (2 * left)
+    rest = adj - part
+    row.update({"built_in_gain_part": usd(part), "built_in_gain_part_recovered": usd(first)})
+    if rest == 0:
+        if r["rest"] is not None:
+            raise WorkpaperError("No rest of the adjustment is left to recover.")
+        return first
+    if type(r["rest"]) is not dict or r["rest"].get("method") == "remedial_704c":
+        raise WorkpaperError("Give the newly purchased property recovery for the rest of the adjustment.")
+    if r["rest"].get("method") == "macrs_gds_with_bonus":
+        raise WorkpaperError("With bonus depreciation the remedial split does not apply to a partnership that is "
+                             "not publicly traded; recover the whole increase with macrs_gds_with_bonus.")
+    sub = {}
+    first += _increase(r["rest"], rest, when, sub)
+    row["rest_recovery"] = dict(sub, amount=usd(rest))
+    return first
 
 
 def _bonus(b, adj, when, row):

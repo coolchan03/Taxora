@@ -1057,3 +1057,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/section743b_recovery.py`: recovery method `macrs_gds_with_bonus` with the 1.168(k)-2(b)(3)(iv)(D) conditions as reviewed attestations, the 2025 rate by transfer date, the transitional 40%/60% election and the class election out; MACRS covers the rest. Source: 26 CFR 1.168(k)-2 (law.cornell.edu, read 2026-12-14).
 - Verification: `python3 -m pytest -q tests/test_section743b_recovery.py` (7 passed).
+
+## 2026-12-14 - 743(b) increase on remedial-method property
+
+- `taxora/section743b_recovery.py`: recovery method `remedial_704c` (26 CFR 1.743-1(j)(4)(i)(B)(2), read 2026-12-14), using (j)(4)(i)(C) Example 2's $320,000 adjustment; the yearly recovery ratio is a reviewed input.
+- Verification: `python3 -m pytest -q tests/test_section743b_recovery.py` (8 passed).
