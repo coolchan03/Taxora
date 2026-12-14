@@ -14,6 +14,8 @@ src/taxora/
   graph.py           deterministic calculation kernel: citations, source trace, MISSING
   store/             the .taxora client file (SQLite, append-only history, drafts,
                      backups, AES-256-GCM encryption by default)
+  returns.py         return workflow, filing history, amended/superseded/short-year
+  rollover.py        year-to-year copy, carryforward continuity
   integrations/aera.py  Aera v1 export validation, idempotent import, tax-only adjustments
 tools/pin_upstreams.py  acquire and pin upstream candidates, screen licenses
 ```

@@ -1,7 +1,7 @@
 # Progress
 
 ## 2026-12-14 — core foundations (branch `claude/taxora-progress-h51t5h`, draft PR #1)
-Verified: `python -m pytest` → 72 passed (Python 3.13, Linux). CI runs the same on 3.11 and 3.13.
+Verified: `python -m pytest` → 86 passed (Python 3.13, Linux). CI runs the same on 3.11 and 3.13.
 All tests use synthetic data. No tax rules exist yet, so no return can be computed or filed.
 
 Done, with tests:
@@ -17,6 +17,11 @@ Done, with tests:
   AES-256-GCM encryption by default (key provider or optional scrypt password, password change).
 - Aera v1 export validation and idempotent import; only approved AJEs post; tax-only adjustments
   never change books. Schema in `docs/AERA_TAXORA_V1.md`.
+- Return workflow: draft → prepared → review (different person) → approved for filing (re-checks
+  diagnostics and coverage) → filed (needs recorded taxpayer authorization evidence) → accepted/rejected;
+  full event history; amended/superseding returns link to what they replace; short-year periods.
+- Year-to-year copy: roll forward (ending → beginning balances, sourced; unknown stays missing with an
+  error), copy backward for reconstruction (no amounts copied), carryforward continuity checks.
 - `tools/pin_upstreams.py` to acquire/pin upstream candidates and screen licenses.
 
 ## Open gates
