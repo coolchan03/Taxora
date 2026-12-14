@@ -10,7 +10,7 @@ from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, Na
 from .hoa_income_classification import IncomeItem
 from .hoa_screen import build_view
 from .hoa_payments import settle
-from .hoa_statements import append_statements, reconcile
+from .hoa_statements import append_statements, append_table, reconcile
 from . import corporate_4562, corporate_4797, corporate_schedule_d
 from .money import money
 from .rules import calculate
@@ -116,7 +116,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     supported = set(checked)
     depreciation = None
     if form_4562 is not None:
-        depreciation = corporate_4562.compute(form_4562)
+        depreciation = corporate_4562.prepare(form_4562)
         if depreciation[1] != money(inputs["depreciation"]):
             raise ValueError(f"Form 4562 line 22 ({depreciation[1]}) must match Form 1120-H line 14.")
         supported.add("depreciation")
@@ -199,6 +199,12 @@ def review_pdf(*, template=FORM, **kwargs):
     if depreciation is not None:
         corporate_4562.append_pdf(writer, FORM.parent, identity, depreciation)
     append_statements(writer, identity, checked)
+    if depreciation is not None and len(depreciation[2]) > 2:
+        fields, _, elections = depreciation
+        body = [f"{name:40} {cost:>21.2f} {amount:>21.2f}" for name, cost, amount in elections]
+        body.append(f"{'Total':40} {fields[10]:>21.2f} {fields[11]:>21.2f}")
+        append_table(writer, identity, "Form 4562 line 6 - Section 179",
+                     f"{'Description':40} {'Business cost':>21} {'Elected cost':>21}", body)
     output = BytesIO()
     writer.write(output)
     return output.getvalue()

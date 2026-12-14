@@ -65,6 +65,8 @@ class HoaScreenWidgetTests(unittest.TestCase):
         from tests.test_hoa_pdf import equipment
         from tests.test_hoa_4562 import inventory
         data["form_4562"] = inventory()
+        data["form_4562"]["section179"] = dict(confirmed=True, eligible={"Pump": "200"},
+                                               active_income="150", carryover="25")
         data["form_4797"] = equipment()
         data["form_4797"]["prior_1231_losses"] = "25"
         data["form_4797"]["sales"][0]["acquired"] = "2023-02-01"

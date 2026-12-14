@@ -31,12 +31,8 @@ def _part_one(review, costs):
             raise ValueError("Section 179 election must be between zero and eligible equipment cost.")
         cost += costs[key]
         if value:
-            if len(reductions) >= 2:
-                raise ValueError("More than two section 179 elections require a line 6 continuation statement.")
             if not key.isascii() or len(key) > 36:
                 raise ValueError("Use an equipment description of up to 36 ASCII characters for line 6.")
-            start = 9 + 3 * len(reductions)
-            fields.update({start: key, start + 1: costs[key], start + 2: value})
             reductions[key] = value
             elected += value
     carry = money(review["carryover"])
@@ -52,15 +48,26 @@ def _part_one(review, costs):
                    20: allowed, 21: elected + carry - allowed})
     if limit:
         fields.update({16: elected, 17: elected, 18: carry, 19: income})
-    return fields, reductions
+    rows = [(key, costs[key], value) for key, value in reductions.items()]
+    if len(rows) > 2:
+        fields.update({9: "See attached statement", 10: sum(row[1] for row in rows), 11: elected})
+    else:
+        for i, row in enumerate(rows):
+            fields.update({9 + 3 * i + col: value for col, value in enumerate(row)})
+    return fields, reductions, rows
 
 
 def compute(data):
+    fields, total, _ = prepare(data)
+    return fields, total
+
+
+def prepare(data):
     """Prior basis is original MACRS basis after prior bonus and expensing."""
-    if (not isinstance(data, dict) or set(data) - {"reviewed", "assets"} not in (set(), {"section179"})
-            or not {"reviewed", "assets"} <= set(data)
+    if (not isinstance(data, dict) or set(data) not in ({"reviewed", "assets"},
+                                                        {"reviewed", "assets", "section179"})
             or data["reviewed"] is not True or not isinstance(data["assets"], list)
-            or not data["assets"]):
+            or (not data["assets"] and "section179" not in data)):
         raise ValueError("Form 4562 needs a complete reviewed equipment inventory.")
     zero = money(0)
     total = fourth = prior = bonus = zero
@@ -97,9 +104,9 @@ def compute(data):
             continue
         current.append((key, placed, years, basis, treatment, quarter, mq))
 
-    fields, reductions = {}, {}
+    fields, reductions, rows = {}, {}, []
     if "section179" in data:
-        fields, reductions = _part_one(data["section179"], {row[0]: row[3] for row in current})
+        fields, reductions, rows = _part_one(data["section179"], {row[0]: row[3] for row in current})
     regular = []
     for key, placed, years, basis, treatment, quarter, mq in current:
         # Reduce by the full election, including any income-limited carryforward.
@@ -137,14 +144,14 @@ def compute(data):
                "200 DB" if years <= 10 else "150 DB", deduction)
         fields.update({start + i: value for i, value in enumerate(row)})
         line22 += deduction
-    return fields, line22
+    return fields, line22, rows
 
 
 def append_pdf(writer, root, identity, result):
     source = (root / "f4562--2025.pdf").read_bytes()
     if sha256(source).hexdigest() != PIN:
         raise ValueError("Unexpected 2025 Form 4562 template.")
-    fields, total = result
+    fields, total, _ = result
     first = {1: identity["name"], 2: "Form 1120-H nonexempt activity", 3: identity["ein"], **fields}
     document = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     for page, values in enumerate((first, {2: total}), 1):
