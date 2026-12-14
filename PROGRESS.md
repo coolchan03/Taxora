@@ -1013,3 +1013,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Sources: IRS Form 7004 Due Dates chart PY2025 (dated 11/03/2025), Instructions for Form 7004 (12/2025), Instructions for Form 1120-H (2025).
 - Verification: `python3 -m pytest -q tests/test_return_due_dates.py` (4 passed; 14 chart rows reproduced).
 - Not covered: the 1.6081-5 additional extension, foreign corporations, Form 1120-POL and disaster postponements.
+
+## 2026-12-14 - Form 1065 penalty estimates
+
+- Added `taxora/form1065_penalties.py`: section 6698 late filing ($255 per partner per month, 12 months at most) and the Schedule K-1/K-3 furnishing penalty ($340 each, yearly maximums, intentional rule per statement), from the 2025 Instructions for Form 1065, Penalties.
+- Verification: `python3 -m pytest -q tests/test_form1065_penalties.py` (3 passed).
