@@ -1166,3 +1166,4 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - `tax_and_payment` in `taxora/form1065_chain_print.py`: line 28 and lines 31/32a from the printed line text; nonzero lines 24-27 and 29 refused until their forms are joined.
 - K-1 boxes with nothing to report can be marked reviewed "none" (`none_reported`).
 - 10 tests in `tests/test_form1065_return.py`; existing 1065 print, chain and package tests still pass.
+- Section 199A in the return path: optional `section_199a` (the reviewed box 20 code Z statement workpaper); the K-1s print box 20 code Z as STMT and each partner's statement is printed after the set. With it, the simple limited-partner case reaches a complete set with no open items (`ready_for_review` True, `can_file` still False). 12 tests in `tests/test_form1065_return.py`.

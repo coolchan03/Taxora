@@ -179,3 +179,20 @@ def calculate(q, expected_digest):
                        "Trade or business status, SSTB status, aggregation tests and the amounts are reviewed "
                        "inputs; this statement only allocates and reports them."],
             "source": SOURCE}
+
+
+def render_text(result, partner):
+    """Text of one partner's box 20 code Z statement."""
+    s = result["statements"][partner]
+    out = [f"Schedule K-1 box 20, code Z - Section 199A information for partner {partner} (tax year 2025)"]
+    for row in s["direct"]:
+        out.append(f"  {row['name']}: SSTB {'Yes' if row['sstb'] else 'No'}"
+                   f"{'; aggregated' if row['aggregated'] else ''}; QBI {row['qbi']}; "
+                   f"W-2 wages {row['w2_wages']}; UBIA {row['ubia']}")
+    for row in s["lower_tier"]:
+        out.append(f"  {row['business_name']} (reported by {row['reported_by']}, {row['reported_by_ein']}): "
+                   f"SSTB {'Yes' if row['sstb'] else 'No'}; QBI {row['qbi']}; W-2 wages {row['w2_wages']}; "
+                   f"UBIA {row['ubia']}")
+    out.append(f"  Qualified REIT dividends {s['qualified_reit_dividends']}; "
+               f"qualified PTP income (loss) {s['qualified_ptp_income']}")
+    return "\n".join(out)

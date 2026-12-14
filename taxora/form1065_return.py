@@ -13,7 +13,9 @@ Joins the pieces Taxora already builds, in order:
    In this path each of them must be zero, except lines 3a and 3b, which must add to 3c.
 4. One Schedule K-1 per partner from the allocation. A K-1 box whose Schedule K lines are
    all zero is entered as 0.00 or, for a coded or checkbox box, as reviewed "none".
-5. Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2, and the
+5. With `section_199a`, each K-1's box 20 code Z statement from
+   taxora.partnership_199a_statement (box 20 prints STMT and the statements follow).
+6. Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2, and the
    package checks in taxora.form1065_package.
 
 Nothing is inferred beyond those steps. What this path cannot finish yet is returned in
@@ -33,10 +35,11 @@ from .form1065_schedule_print import schedule_l_print, schedule_m1_print, schedu
 from .individual_payroll import WorkpaperError
 from .money import money
 from .partnership_workpapers import allocate
+from . import partnership_199a_statement as qbi_statement
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
-OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments"}
+OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a"}
 
 # Allocation key -> Schedule K printed line. 13A and 13B both feed 13a.
 DIRECT = {"1": "1", "2": "2", "3": "3c", "4a": "4a", "4b": "4b", "4c": "4c", "5": "5", "6a": "6a",
@@ -129,7 +132,17 @@ def build(q):
     if se_open:
         open_items.append("Self-employment earnings (Schedule K line 14a, K-1 box 14) for individual "
                           "general partners are not computed yet.")
-    qbi_open = k_values["1"] != ZERO
+    qbi = None
+    if "section_199a" in q:
+        s199a = q["section_199a"]
+        if type(s199a) is not dict or set(s199a) != {"workpaper", "digest"}:
+            raise WorkpaperError("section_199a needs the reviewed workpaper and its digest.")
+        qbi = qbi_statement.calculate(s199a["workpaper"], s199a["digest"])
+        if set(qbi["statements"]) != partners:
+            raise WorkpaperError("The Section 199A statement must cover the allocation's partners.")
+        if any(k_values[k] != ZERO for k in INFO_LINES):
+            raise WorkpaperError("Schedule K lines 20a-20c are not built in the return path yet.")
+    qbi_open = qbi is None and k_values["1"] != ZERO
     if qbi_open:
         open_items.append("Section 199A information for the K-1s (box 20, code Z statement) is not wired "
                           "into the return path yet.")
@@ -146,9 +159,10 @@ def build(q):
         none = [box for box, lines in K1_NONE.items() if all(k_values[k] == ZERO for k in lines)]
         if not se_open and all(k_values[k] == ZERO for k in SE_LINES):
             none.append("14")
-        if not qbi_open and all(k_values[k] == ZERO for k in INFO_LINES):
+        if qbi is None and not qbi_open and all(k_values[k] == ZERO for k in INFO_LINES):
             none.append("20")
-        k1s[partner] = build_k1_print(amounts, item_l=item_l.get(partner), none_reported=none)
+        k1s[partner] = build_k1_print(amounts, item_l=item_l.get(partner), none_reported=none,
+                                      statements=("20Z",) if qbi is not None else ())
 
     sched_l = schedule_l_print(**q["schedule_l"]) if "schedule_l" in q else None
     sched_m1 = schedule_m1_print(**q["schedule_m1"]) if "schedule_m1" in q else None
@@ -164,6 +178,8 @@ def build(q):
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
                        schedule_m2=sched_m2)
     text = package["text"]
+    if qbi is not None:
+        text += "\n" + "\n".join(qbi_statement.render_text(qbi, p) for p in sorted(partners))
     if open_items:
         text += "\nNot finished in this return path:\n" + "\n".join("- " + item for item in open_items)
     return {"schema": "taxora/form1065-return-preview/1", "text": text,

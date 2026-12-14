@@ -9,8 +9,9 @@ data to a finished printed return with the filing gates applied? Ordered by what
    allocation's box keys; page 1 lines 24-32a always printed MISSING; empty coded K-1 boxes
    could only print MISSING. Now `taxora/form1065_return.py` (`build`) and page 1
    `tax_and_payment`.
-2. Section 199A information for the K-1s (box 20 code Z statement) is not in the path, so
-   any partnership with ordinary income leaves box 20 open.
+2. DONE 2026-12-14. Section 199A information for the K-1s: the box 20 code Z statement
+   (`taxora/partnership_199a_statement.py`) is now optional `section_199a` in the return
+   path; box 20 prints STMT and each partner's statement follows.
 3. Self-employment earnings (Schedule K 14a/14c, K-1 box 14) for individual general
    partners are not computed.
 4. K-1 Parts I and II (partnership and partner identity, items E-N) are not built.

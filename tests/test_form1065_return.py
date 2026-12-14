@@ -147,6 +147,42 @@ if __name__ == "__main__":
     unittest.main()
 
 
+def qbi_workpaper():
+    w = {"tax_year": 2025, "partners": ["A", "B"], "lower_tier_items": [],
+         "qualified_reit_dividends": None, "qualified_ptp_income": None, "source_id": "ws-199a", "reviewed": True,
+         "businesses": [{"business_id": "consulting", "name": "Consulting", "sstb": True, "aggregation": None,
+                         "qbi": "80000.00", "qbi_allocation": {"A": "1", "B": "1"}, "w2_wages": "40000.00",
+                         "wage_expense_allocation": {"A": "1", "B": "1"}, "ubia": "0.00",
+                         "year_end_depreciation_allocation": {"A": "1", "B": "1"},
+                         "source_id": "tb-2025", "reviewed": True}]}
+    return {"workpaper": w, "digest": digest(w)}
+
+
+class Section199AInTheReturn(unittest.TestCase):
+    def test_statement_closes_box_20(self):
+        q = return_input()
+        q["section_199a"] = qbi_workpaper()
+        out = build(q)
+        self.assertTrue(out["complete"], out["open_parts"])
+        self.assertEqual(out["open_items"], [])
+        self.assertTrue(out["ready_for_review"])
+        self.assertFalse(out["can_file"])
+        self.assertRegex(out["text"], r"20Z  Box 20, code Z: Section 199A information\s+STMT")
+        self.assertIn("Section 199A information for partner B", out["text"])
+        self.assertIn("QBI 40000.00", out["text"])
+
+    def test_statement_partners_must_match(self):
+        q = return_input()
+        w = qbi_workpaper()["workpaper"]
+        w["partners"] = ["A", "C"]
+        for b in w["businesses"]:
+            for k in ("qbi_allocation", "wage_expense_allocation", "year_end_depreciation_allocation"):
+                b[k] = {"A": "1", "C": "1"}
+        q["section_199a"] = {"workpaper": w, "digest": digest(w)}
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+
 class NoneReported(unittest.TestCase):
     def test_none_prints_and_counts_as_present(self):
         from taxora.form1065_chain_print import build_k1_print

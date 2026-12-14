@@ -31,6 +31,8 @@ MISSING = "MISSING"
 # (an empty coded K-1 box or an unchecked K-1 checkbox). Prints "none", not 0.00,
 # and counts as present for completeness.
 NONE = "NONE"
+# A coded K-1 entry whose information is on an attached statement, printed "STMT".
+STMT = "STMT"
 
 
 @dataclass(frozen=True)
@@ -87,7 +89,7 @@ def _build(form: str, line_order: Sequence[str], values: Mapping[str, Optional[s
     for line in order:
         caption = _clean_caption(form, line, captions)
         raw = values.get(line)
-        amount = None if raw is None else NONE if raw == NONE else money(raw)
+        amount = None if raw is None else raw if raw in (NONE, STMT) else money(raw)
         line_att = _clean_attachments(form, line, attachments.get(line, ()))
         set_attachments.extend(line_att)
         rows.append(PrintRow(
@@ -121,7 +123,7 @@ def render_text(model: PrintSet) -> str:
     out = [model.form, "-" * 78]
     for row in model.rows:
         value = (MISSING if row.amount is None else "none" if row.amount == NONE
-                 else f"{row.amount:.2f}")
+                 else "STMT" if row.amount == STMT else f"{row.amount:.2f}")
         out.append(f"{row.line:>4}  {row.caption:<60} {value:>12}")
         for name in row.attachments:
             out.append(f"      attach: {name}")

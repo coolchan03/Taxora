@@ -11,7 +11,7 @@ Bank-routing fields (32b-32d) are omitted. Source hashes: f1065--2025.pdf
 0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f;
 f1065sk1--2025.pdf 66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547."""
 from taxora.form1065_chain import compute
-from taxora.form1065_print import NONE, build_page_print, build_k1_print as build_k1_model
+from taxora.form1065_print import NONE, STMT, build_page_print, build_k1_print as build_k1_model
 from taxora.form1065_schedules import (K1_BOX_CAPTIONS, K1_ITEM_L_CAPTIONS,
                                       build_k1_print as validate_k1)
 from taxora.money import money, amount as format_amount, arithmetic_context
@@ -121,30 +121,44 @@ def build_page1_print(inputs, attachments=None, tax_payment=None):
                             PAGE1_CAPTIONS, attachments=attachments)
 
 
-def build_k1_print(amounts, attachments=None, *, item_l=None, none_reported=()):
+STATEMENT_CODES = ("20Z",)
+
+
+def build_k1_print(amounts, attachments=None, *, item_l=None, none_reported=(), statements=()):
     """Build a K-1 preview, refusing coded boxes and showing unsupported rows missing.
 
     none_reported lists bare K-1 boxes reviewed as having nothing to report; they print
     "none". A box with an amount or a code row cannot also be none_reported.
+    statements lists coded entries reported only on an attached statement (box 20 code Z,
+    Section 199A information); they print "STMT".
     """
+    from taxora import form1065_k1_codes as codes
+    statements = tuple(statements)
+    for key in statements:
+        if key not in STATEMENT_CODES or key in amounts:
+            raise ValueError(f"Schedule K-1 {key} is not a statement-only entry here.")
     validated = validate_k1(amounts, item_l=item_l)
     values = {row.box: str(row.amount) for row in validated.rows}
     none_reported = tuple(none_reported)
     for box in none_reported:
         if box not in K1_BOX_CAPTIONS:
             raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
-        if any(row.box == box or (row.box.startswith(box) and row.box[len(box):].isalpha())
-               for row in validated.rows):
+        if any(key == box or (key.startswith(box) and key[len(box):].isalpha())
+               for key in [row.box for row in validated.rows] + list(statements)):
             raise ValueError(f"Schedule K-1 box {box} has entries and cannot be marked none.")
         values[box] = NONE
-    coded_rows = [row for row in validated.rows if row.box not in K1_BOX_CAPTIONS
-                  and not row.box.startswith("L.")]
+    coded = {row.box: row.caption for row in validated.rows if row.box not in K1_BOX_CAPTIONS
+             and not row.box.startswith("L.")}
+    for key in statements:
+        coded[key] = codes.caption(key)
+        values[key] = STMT
     captions = {**K1_BOX_CAPTIONS, **{
         f"L.{key}": caption for key, caption in K1_ITEM_L_CAPTIONS.items()
-    }, **{row.box: row.caption for row in coded_rows}}
+    }, **coded}
     order = []
     for box in K1_BOX_CAPTIONS:
-        codes_here = [row.box for row in coded_rows if row.box[:len(box)] == box and row.box[len(box):].isalpha()]
+        codes_here = sorted((key for key in coded if key[:len(box)] == box and key[len(box):].isalpha()),
+                            key=codes.order_key)
         # A coded box prints its code rows in place of the bare box line.
         order.extend(codes_here if codes_here else [box])
     order = tuple(order) + tuple(f"L.{key}" for key in K1_ITEM_L_CAPTIONS)
