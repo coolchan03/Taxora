@@ -1210,3 +1210,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   and 19a, the Analysis, M-1 and each K-1's box 1, 19A and item L match the IRS copy. The
   scenario's own M-2 doesn't tie to its L or item L, and the gates flag that. New known issues:
   27 (other scenarios), 28 (whole-dollar rounding for e-file).
+- 2026-12-14 audit of this session's additions (self-employment worksheet, K 19a code D,
+  K 20a/20b, reference paths, Form 1065/K-1 PDFs) against i1065 pp. 44-45, 50-51 and a filled
+  scenario 2 PDF: no code changes needed. One open question noted (known issue 29, partnership
+  partners on the self-employment worksheet).

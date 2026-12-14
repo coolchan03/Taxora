@@ -170,3 +170,12 @@ from that text with tests.
     the MeF schema). Rounding each K-1 separately can leave the K-1s a dollar off Schedule K.
     *Closes when:* the return has a whole-dollar mode that rounds every amount and spreads the
     rounding difference so the K-1s still add up to Schedule K, checked against the MeF schema.
+29. **Self-employment worksheet: a partner that is itself a partnership.** The worksheet (i1065
+    pp. 44-45) leaves only "limited partners, estates, trusts, corporations, exempt organizations,
+    and IRAs" out of line 3c, and the K-1 note says not to complete box 14 for "an estate, a trust,
+    a corporation, an exempt organization, or an IRA", but the box 14 sentence speaks of "each
+    individual general partner". `taxora/partnership_self_employment.py` treats any non-individual
+    partner, a partnership included, as outside lines 3c and 4c. *Why open:* the IRS text doesn't
+    settle a general partner that is a partnership (found in the 2026-12-14 audit). *Closes when:*
+    a reviewer decides from the instructions, Schedule SE guidance or the regulations whether a
+    partnership partner gets box 14 code A, and the code follows.
