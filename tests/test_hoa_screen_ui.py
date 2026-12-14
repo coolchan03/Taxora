@@ -51,6 +51,7 @@ class HoaScreenWidgetTests(unittest.TestCase):
         from tests.test_hoa_pdf import credit_sample
         from taxora.ui.hoa_screen import HoaReviewEditor
         data = credit_sample()
+        data["form_3800"] = [dict(line="1e", amount="20", applied="20", reviewed=True)]
         editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
         self.root.update()
         self.assertEqual(editor.payload(), data)

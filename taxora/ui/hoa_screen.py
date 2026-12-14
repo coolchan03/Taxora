@@ -176,7 +176,15 @@ class HoaReviewEditor(ttk.Notebook):
         for key, names, caption in (
                 ("credit_rows", ("form", "amount", "source_id"), "21  Form 1118 or 3800 | Amount | Source ID"),
                 ("recapture_rows", ("kind", "support_form", "amount", "source_id"),
-                 "22  LIHTC, QEV or NMTC | Support form | Amount | Source ID")):
+                 "22  LIHTC, QEV or NMTC | Support form | Amount | Source ID"),
+                ("form_3800", ("line", "amount", "applied"),
+                 "3800 Part III line | Nonpassive credit (e) | Applied (i)")):
+            if key == "form_3800":
+                tab = ttk.Frame(self, padding=12)
+                self.add(tab, text="3800")
+                ttk.Label(tab, text="Direct current-year credits only. No transfers, elective payments, CAMT, BEAT,\n"
+                          "pass-throughs, carryovers, controlled groups or special limits. Check application order.\n"
+                          "Use one row per line, for example 1e | 100 | 100. Enter line 38 on the 21–22 tab.").pack(anchor="w")
             ttk.Label(tab, text=caption).pack(anchor="w")
             box = tk.Text(tab, height=5, width=65, wrap="none")
             box.pack(fill="both", expand=True)

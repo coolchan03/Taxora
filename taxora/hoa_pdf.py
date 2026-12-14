@@ -8,7 +8,8 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
-from .hoa_credit_support import line21_credit_support, line22_recapture_support
+from . import hoa_3800
+from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
 from .hoa_screen import build_view
 from .hoa_payments import settle
 from .hoa_statements import append_statements, append_table, reconcile
@@ -114,7 +115,8 @@ def refund_fields(line25, direction):
 
 def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
             identity, overpayment=None, statements=None, schedule_d=None,
-            eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None):
+            eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None,
+            form_3800=None):
     """Run every check behind the review copy and return what it prints.
 
     Eligibility, qualification, the line calculation, attachments and payments are
@@ -144,6 +146,15 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     support = [f"{label} {amount:.2f}" for label, amount in credits["by_form"].items()]
     support.extend(recapture["notations"])
     missing = sorted(set(credits["attachments"] + recapture["attachments"]))
+    business = None
+    if form_3800 is not None:
+        business, sources, unused = hoa_3800.compute(
+            form_3800, lines["line20"], credits["by_form"].get(CREDIT_FORMS["1118"], 0),
+            credits["by_form"].get(CREDIT_FORMS["3800"], 0))
+        missing = sorted((set(missing) - {"Form 3800"}) | set(sources))
+        support.append(f"Form 3800 attached. Line 38 allowed credit {business[1][21]}")
+        if unused:
+            support.append(f"Review unused business credit for carryback or carryforward: {unused:.2f}")
     depreciation = None
     if form_4562 is not None:
         depreciation = corporate_4562.prepare(form_4562)
@@ -197,6 +208,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         raise ValueError("Provide the association identity and address, including an optional blank suite.")
     return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
             "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
+            "business": business,
             "sales": sales, "depreciation": depreciation, "values": values,
             "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
             "backup_withholding": inputs["backup_withholding"]}
@@ -226,6 +238,10 @@ def review_pdf(*, template=FORM, **kwargs):
     if capital is not None:
         corporate_schedule_d.append_pdf(writer, FORM.parent, identity, capital)
         _draw_selected_boxes(writer.pages[-1], ("c1_1[",))
+    if p["business"] is not None:
+        start = len(writer.pages)
+        hoa_3800.append_pdf(writer, FORM.parent, identity, p["business"])
+        _draw_selected_boxes(writer.pages[start], ("c1_1[", "c1_2["))
     if sales is not None:
         corporate_4797.append_pdf(writer, FORM.parent, identity, sales)
     if depreciation is not None:

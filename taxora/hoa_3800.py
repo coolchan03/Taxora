@@ -1,0 +1,91 @@
+"""2025 Form 3800 for direct current-year nonpassive credits on Form 1120-H."""
+from hashlib import sha256
+from io import BytesIO
+from pypdf import PdfReader, PdfWriter
+
+from .form3800 import form3800_limit, form3800_bcd
+from .form3800_part3_carryforward import FORM_SOURCE, part_iii_detail
+from .money import money
+
+
+# f3800--2025.pdf pp. 3–4. Preserve reserved and excluded row positions.
+ROWS = {
+    "1b": (1, "7207"), "1c": (2, "6765"), "1e": (4, "8826"), "1f": (5, "8835"),
+    "1g": (6, "7210"), "1h": (7, "8820"), "1i": (8, "8874"), "1j": (9, "8881"),
+    "1k": (10, "8882"), "1l": (11, "8864"), "1m": (12, "8896"), "1n": (13, "8906"),
+    "1p": (15, "8908"), "1q": (16, "7218"), "1s": (18, "8911"), "1t": (19, "8830"),
+    "1u": (20, "7213"), "1w": (22, "8932"), "1x": (23, "8933"), "1y": (24, "8936"),
+    "1aa": (26, "8936"), "1bb": (27, "8904"), "1cc": (28, "7213"), "1dd": (29, "8881"),
+    "1ee": (30, "8881"), "1ff": (31, "8864"), "1gg": (32, "7211"), "3": (0, "8844"),
+    "4b": (2, "5884"), "4c": (3, "6478"), "4d": (4, "8586"), "4e": (5, "8835"),
+    "4f": (6, "8846"), "4g": (7, "8900"), "4h": (8, "8941"), "4i": (9, "6765"),
+    "4j": (10, "8994"),
+}
+
+
+def compute(rows, regular_tax, foreign_credit, claimed):
+    """i3800--2025.pdf pp. 6–10. Reconcile reviewed column (i) by credit class."""
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Enter reviewed Form 3800 Part III credits.")
+    items = []
+    seen = set()
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {"line", "amount", "applied", "reviewed"}
+                or row["reviewed"] is not True or type(row["line"]) is not str
+                or row["line"] not in ROWS or row["line"] in seen):
+            raise ValueError("Use one reviewed entry per supported Form 3800 Part III line.")
+        seen.add(row["line"])
+        amount, applied = money(row["amount"]), money(row["applied"])
+        if amount <= 0:
+            raise ValueError("Enter a positive Form 3800 credit.")
+        items.append(dict(line=row["line"], nonpassive=amount, applied=applied, passive=0,
+                          passive_allowed=0, passive_transfer=0, nonpassive_transfer=0, epe=0))
+    detail = part_iii_detail(items)
+    totals = detail["totals"]
+    ordinary, zone, specified = (totals[k]["e"] for k in ("2", "3", "5"))
+    # Without CAMT, corporate line 11 equals line 12 and line 14 is zero.
+    a = form3800_limit(regular_tax=regular_tax, amt=0, tmt=0, ftc=str(foreign_credit),
+                       other_10b=0, credits=str(ordinary))
+    b = form3800_bcd(line11=a["line11"], line13=a["line13"], line14=0, line17=a["line17"],
+                     line25=str(zone), line30=str(specified), line33=0, line34=0, line35=0)
+    for group, allowed in (("2", a["line17"]), ("3", b["line26"]), ("5", b["line37"])):
+        if totals[group]["i"] != money(allowed):
+            raise ValueError(f"Form 3800 Part III line {group} applied credit must total {allowed}.")
+    if claimed != money(b["line38"]):
+        raise ValueError(f"Form 3800 line 38 ({b['line38']}) must match the business credit on line 21.")
+    first = {4: ordinary, 9: ordinary, 10: regular_tax, 11: 0, 12: regular_tax, 13: foreign_credit,
+             15: foreign_credit, 16: a["line11"], 21: a["line16"], 22: a["line17"]}
+    if money(a["line11"]):
+        first.update({17: a["line12"], 18: a["line13"], 19: 0, 20: a["line15"]})
+    second = {int(key[4:]) - 17: value for key, value in b.items() if zone or int(key[4:]) >= 26}
+    if zone:
+        second.update({5: zone, 8: zone})
+    second[13] = specified
+    pages = [first, second, {}, {}]
+    summary = {"2": 36, "3": 0, "5": 15, "6": 16}
+    for line, values in {**detail["lines"], **totals}.items():
+        index = summary[line] if line in summary else ROWS[line][0]
+        page = 2 if line.startswith("1") or line == "2" else 3
+        if values["e"]:
+            for offset, column in ((5, "e"), (7, "g"), (9, "i")):
+                pages[page][10 * index + offset] = values[column]
+    unused = totals["6"]["g"] - totals["6"]["i"]
+    return pages, sorted({f"Form {ROWS[line][1]}" for line in seen}), unused
+
+
+def append_pdf(writer, root, identity, pages):
+    source = (root / "f3800--2025.pdf").read_bytes()
+    if sha256(source).hexdigest() != FORM_SOURCE["sha256"]:
+        raise ValueError("Unexpected 2025 Form 3800 template.")
+    document = PdfWriter(clone_from=PdfReader(BytesIO(source)))
+    for number, fields in enumerate(pages, 1):
+        values = {f"f{number}_{i}[0]": str(value) for i, value in fields.items()}
+        if number == 1:
+            values.update({"f1_1[0]": identity["name"], "f1_2[0]": identity["ein"],
+                           "c1_1[1]": "/2", "c1_2[1]": "/2"})
+        document.update_page_form_field_values(document.pages[number - 1], values, auto_regenerate=False)
+    buffer = BytesIO()
+    document.write(buffer)
+    reader = PdfReader(buffer)
+    reader.add_form_topname("Form3800")
+    writer.append(reader)

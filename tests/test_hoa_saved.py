@@ -13,13 +13,16 @@ class SavedHoaTests(unittest.TestCase):
     def test_credit_support_reopens_and_checks_changed_totals(self):
         from tests.test_hoa_pdf import credit_sample
         data = credit_sample()
+        data["form_3800"] = [dict(line="1e", amount="20", applied="20", reviewed=True)]
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
         saved = snapshot(self.session.begin_save().data, 2, 2025)
         reopened = ReturnSession()
         reopened.load("synthetic.taxora", 2025, "1120-H", saved)
-        self.assertIn("Form 3800", PdfReader(BytesIO(reopened.hoa_pdf())).pages[-1].extract_text())
+        pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
+        self.assertIn("Form 3800 attached", pdf.pages[-1].extract_text())
+        self.assertEqual(len(pdf.pages), 11)
         reopened.edit_input("credit_recapture", "12")
         ticket = reopened.begin_save()
         reopened.acknowledge(ticket, snapshot(ticket.data, 3, 2025))
