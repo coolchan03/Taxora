@@ -9,8 +9,10 @@ independently reviewed section 752 shares. Two allocation schemas exist:
   convention, Treas. Reg. 1.706-4(a)(3)(iii), (c)(1)(i) and (f). With no
   interim closing the year is one segment (1.706-4(a)(3)(vi)), so each item is
   prorated by day across the reviewed interest periods (1.706-4(a)(3)(ix)).
-  Extraordinary items may not be prorated (1.706-4(e)(1)); a return with any
-  is outside this scope and must be marked unhandled;
+  Extraordinary items may not be prorated (1.706-4(e)(1)). An optional
+  ``extraordinary_items`` list (with the VARYING_EI_SCOPE attestations) allocates
+  each listed item by the interests held on its date and prorates the rest of
+  the box; an item on a day an interest varies is refused for time-of-day review;
 * interim closing (``INTERIM_SCHEMA``): the default method under 1.706-4(a)(3)(iii).
   Each reviewed segment carries its own closed-books item amounts and the
   partners' units for that segment, and is allocated on its own (1.706-4(a)(3)(vii)).
@@ -71,6 +73,12 @@ INTERIM_ROOT=ROOT+("segments","closing_agreement")
 SEGMENT=("start","end","source_id","reviewed","total_units","holdings","items")
 CLOSING_AGREEMENT=("source_id","agreement_date","return_due_date","reviewed","convention","regular_closings")
 CONVENTIONS=("calendar_day","semi_monthly","monthly")
+EXTRAORDINARY_ITEM=("item_id","box","amount","date","category","source_id","reviewed")
+# Treas. Reg. 1.706-4(e)(2)(i)-(xiii); (xiii) is a qualified conservation contribution.
+EXTRAORDINARY_CATEGORIES=("i","ii","iii","iv","v","vi","vii","viii","ix","x","xi","xii","xiii")
+EXTRAORDINARY_BOXES=tuple(n for n in PRO_RATA if n not in ("6a","6b"))
+VARYING_EI_SCOPE=tuple(x for x in VARYING_SCOPE if x!="no_extraordinary_items_1_706_4e")+(
+       "extraordinary_items_complete_1_706_4e","no_extraordinary_item_on_a_variation_day")
 AGREEMENT=("source_id","agreement_date","return_due_date","reviewed")
 INTEREST_PERIOD=("start","end","source_id","reviewed","total_units","holdings")
 AMOUNT=("amount","source_id","reviewed")
@@ -229,11 +237,43 @@ def _interim_segments(q,roster,k):
         e["total_units"]=e.pop("outstanding_shares");e["items"]={n:usd(v) for n,v in items.items()}
     return allocations,day_weights,evidence,convention,agreement
 
+def _extraordinary(q,owners):
+    """Allocate 1.706-4(e) extraordinary items by the interests held when each occurred."""
+    from datetime import date
+    periods=[(date.fromisoformat(p["start"]),date.fromisoformat(p["end"]),p) for p in q["interest_periods"]]
+    totals={n:0 for n in EXTRAORDINARY_BOXES};shares={n:{o:0 for o in owners} for n in EXTRAORDINARY_BOXES}
+    evidence=[];seen=set()
+    for it in rows(q["extraordinary_items"],1000):
+        shape(it,EXTRAORDINARY_ITEM);reviewed(it["reviewed"]);item=ident(it["item_id"]);ident(it["source_id"])
+        if item in seen:raise WorkpaperError("Duplicate extraordinary item.")
+        seen.add(item)
+        box=it["box"]
+        if type(box) is not str or box not in EXTRAORDINARY_BOXES:
+            raise WorkpaperError("Extraordinary item box must be a supported pro-rata K-1 box other than dividends.")
+        if it["category"] not in EXTRAORDINARY_CATEGORIES:
+            raise WorkpaperError("Extraordinary item category must be a Treas. Reg. 1.706-4(e)(2) paragraph, i through xiii.")
+        n=cents(it["amount"],signed=box in SIGNED)
+        if not n:raise WorkpaperError("Omit a zero extraordinary item.")
+        d=_iso(it["date"],"Extraordinary item date")
+        match=[p for a,b,p in periods if a<=d<=b]
+        if len(match)!=1:raise WorkpaperError("Extraordinary item date must fall in 2025.")
+        p=match[0]
+        if d.isoformat()==p["end"] and p["end"]!="2025-12-31":
+            raise WorkpaperError("An extraordinary item on the day an interest varies depends on the time of day; review it outside this workpaper.")
+        weights={o:Fraction(u,p["total_units"]) for o,u in p["holdings"].items()}
+        for o,v in _allocate(n,weights).items():shares[box][o]+=v
+        totals[box]+=n
+        evidence.append({"item_id":item,"box":box,"amount":usd(n),"date":d.isoformat(),
+                         "category":"Treas. Reg. 1.706-4(e)(2)("+it["category"]+")","source_id":it["source_id"]})
+    return totals,shares,evidence
+
 def allocate(q,h):
     varying=type(q) is dict and q.get("schema")==VARYING_SCHEMA
     interim=type(q) is dict and q.get("schema")==INTERIM_SCHEMA
+    extraordinary=varying and "extraordinary_items" in q
     if varying:
-        _validate(q,VARYING_SCHEMA,VARYING_ROOT,h);_scope(q["scope"],VARYING_SCOPE)
+        _validate(q,VARYING_SCHEMA,VARYING_ROOT+(("extraordinary_items",) if extraordinary else ()),h)
+        _scope(q["scope"],VARYING_EI_SCOPE if extraordinary else VARYING_SCOPE)
     elif interim:
         _validate(q,INTERIM_SCHEMA,INTERIM_ROOT,h);_scope(q["scope"],INTERIM_SCOPE)
     else:
@@ -264,7 +304,13 @@ def allocate(q,h):
             weights,period_evidence,agreement=_varying_weights(q,owners)
         else:
             weights={o:Fraction(n,sum(units.values())) for o,n in units.items()}
-        allocations={n:_allocate(k[n],weights) for n in PRO_RATA}
+        if extraordinary:
+            ei_totals,ei_shares,ei_evidence=_extraordinary(q,owners)
+        else:
+            ei_totals,ei_shares,ei_evidence={},{},[]
+        allocations={n:_allocate(k[n]-ei_totals.get(n,0),weights) for n in PRO_RATA}
+        for n,per in ei_shares.items():
+            for o,v in per.items():allocations[n][o]=allocations[n].get(o,0)+v
         allocations["6a"],allocations["6b"]=_allocate_dividends(k["6a"],k["6b"],weights)
     actual={o:dict.fromkeys(PAYMENTS,0) for o in owners};payment_refs={o:[] for o in owners}
     seen_ids=set();seen_sources=set()
@@ -328,6 +374,7 @@ def allocate(q,h):
                        "segments":period_evidence,"closing_agreement":agreement})
     if varying:
         result["sources"].update(VARYING_SOURCES)
+        if extraordinary:result["extraordinary_items"]=ei_evidence
         result.update({"allocation_method":"proration, calendar day convention, one segment",
                        "interest_periods":period_evidence,"proration_agreement":agreement})
     return result | {
