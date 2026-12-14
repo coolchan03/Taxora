@@ -993,3 +993,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Verification: `python3 -m pytest -q tests/test_minimum_gain.py` (3 passed).
 - Added `calculate_partner_nonrecourse` for partner nonrecourse debt (1.704-2(b)(4), (i)): deductions follow the economic risk of loss, chargebacks follow start-of-year shares, checked against 1.704-2(f)(7) Example 2 (6 tests in the file now pass).
 - Not covered: the (d)(2) priority rules for several liabilities on one property, and the (e) test itself (a reviewed confirmation).
+
+## 2026-12-14 - Section 1446 installments (Form 8813)
+
+- Added `taxora/form1446_installments.py` (digest-bound): required installments under the annualized method (standard periods, or options 1 and 2 with Form 8842) or the prior-year safe harbor, per-partner payments, due dates and shortfalls.
+- Sources: 26 CFR 1.1446-3(b) and (d)(1)(ii) (ecfr.gov), 26 U.S.C. 6655(e)(2)(B)(ii), and the Instructions for Form 8804-W (2027) for the annualization periods. Checked against 1.1446-3(e)(4)(i) Example 1 ($37 of tax, $9.25 a quarter).
+- Verification: `python3 -m pytest -q tests/test_form1446_installments.py` (3 passed).
+- Not covered: the adjusted seasonal method, extraordinary items, 1.1446-6 certificates and state and local tax reductions, PTPs (1.1446-4), short years, and the Schedule A addition to tax.
