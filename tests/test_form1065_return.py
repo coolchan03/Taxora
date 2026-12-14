@@ -180,8 +180,12 @@ class SimplePartnershipReturn(unittest.TestCase):
         q = return_input()
         q["schedule_m2"]["net_income"] = "80000"
         out = build(q)
-        self.assertIn("Schedule M-1 line 1 and Schedule M-2 line 3 (net income per books) differ.", out["open_items"])
+        self.assertIn("Schedule M-2 line 3 does not equal Schedule M-1 line 9.", out["open_items"])
         self.assertFalse(out["ready_for_review"])
+        q = return_input()
+        q["item_l"]["B"] = dict(q["item_l"]["B"], withdrawals_distributions="25100", ending="25400")
+        self.assertIn("Schedule M-2 line 9 does not equal the total of the partners' item L ending capital.",
+                      build(q)["open_items"])
 
 
 if __name__ == "__main__":

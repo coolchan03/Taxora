@@ -287,14 +287,21 @@ def build(q):
         if _dec(capital["d"] or ZERO) != sched_m2["lines"]["9"]:
             open_items.append("Schedule M-2 line 9 does not equal Schedule L line 21, column (d).")
 
-    # Printed ties: item F is total assets from Schedule L line 14 col (d); net income per books
-    # is M-1 line 1 and M-2 line 3. (M-1 line 9 to the Analysis line 1 is checked by the package.)
+    # Ties. Item F is "total assets at the end of the tax year, as determined by the accounting
+    # method regularly used in keeping the partnership's books" (2025 i1065, item F), which is
+    # Schedule L line 14 column (d). Schedule M-2 line 3 equals Schedule M-1 line 9, and line 9
+    # equals the total of the partners' item L ending capital (2025 i1065, Schedule M-2, as kept in
+    # taxora/form1065_schedules.py). M-1 line 9 to the Analysis line 1 is checked by the package.
     if sched_l is not None:
         assets = next(r for r in sched_l["rows"] if r["line"] == "14")
         if assets["d"] is not None and _dec(head["items"]["F"]) != _dec(assets["d"]):
             open_items.append("Item F (total assets) does not equal Schedule L line 14, column (d).")
-    if sched_m1 is not None and sched_m2 is not None and sched_m1["lines"]["1"] != sched_m2["lines"]["3"]:
-        open_items.append("Schedule M-1 line 1 and Schedule M-2 line 3 (net income per books) differ.")
+    if sched_m1 is not None and sched_m2 is not None and sched_m1["lines"]["9"] != sched_m2["lines"]["3"]:
+        open_items.append("Schedule M-2 line 3 does not equal Schedule M-1 line 9.")
+    if sched_m2 is not None and set(item_l) == partners:
+        ending = sum((money(item_l[p]["ending"]) for p in partners), ZERO)
+        if ending != sched_m2["lines"]["9"]:
+            open_items.append("Schedule M-2 line 9 does not equal the total of the partners' item L ending capital.")
     for p in sorted(partners - set(item_l)):
         if parts is not None:
             open_items.append(f"Item L (capital account) for {p} is not given, so item J and the ending "
