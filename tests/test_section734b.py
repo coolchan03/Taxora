@@ -86,3 +86,23 @@ class Section734bTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DistributionToSection734bTests(unittest.TestCase):
+    def test_1_755_1_c_6_from_the_distribution_workpaper(self):
+        from taxora.partnership_distribution import SCOPE, calculate as distribute
+        d = {"tax_year": 2025, "partner": "A", "liquidating": True, "basis_in_interest_before": "75000.00",
+             "money_distributed": "0.00", "scope": dict.fromkeys(SCOPE, True), "source_id": "ws", "reviewed": True,
+             "property": [{"asset_id": "3", "kind": "other", "property_class": "capital_gain",
+                           "partnership_basis": "50000.00", "fair_market_value": "50000.00"},
+                          {"asset_id": "5", "kind": "inventory", "property_class": "ordinary_income",
+                           "partnership_basis": "50000.00", "fair_market_value": "50000.00"}]}
+        out = distribute(d, digest(d))
+        self.assertEqual({a["asset_id"]: a["distributee_basis"] for a in out["distributed_property"]},
+                         {"3": "25000.00", "5": "50000.00"})
+        inputs = out["section_734b_inputs"]
+        q = request(inputs["distributed_property"],
+                    [rem("1", "capital_gain", "25000.00", "75000.00"),
+                     rem("2", "capital_gain", "100000.00", "117500.00")],
+                    gain=inputs["gain_recognized_731a1"], loss=inputs["loss_recognized_731a2"])
+        self.assertEqual(by_asset(run(q)), {"1": "18518.52", "2": "6481.48"})
