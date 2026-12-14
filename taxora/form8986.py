@@ -134,3 +134,44 @@ def statements(q, expected_digest):
             "part_ii": {"D_reviewed_year_end": reviewed_end.isoformat(), "E_adjustment_year_end": adj_end.isoformat(),
                         "F_extended_due_date": due["extended_due_date"], "G_date_furnished": furnished.isoformat()},
             "partners": out, "review": review, "source": SOURCE}
+
+
+def form8985(result, *, corrected=False):
+    """Return Form 8985 Part I items C and E, Part II items D-G and Part IV totals from a statements() result.
+
+    Instructions for Form 8985 and 8985-V (https://irs.gov/instructions/i8985, read 2026-12-14):
+    Part I item C is the number of Forms 8986; item E is "1 of 1" (batches over 500 partners
+    are not built); Part II items D-G match the Forms 8986; Part IV totals each adjusted K-1
+    line and code across the Forms 8986, columns (d), (f), (g) and (h) = (d) + (g), with
+    "NA" in column (c) when no code applies and totals of (f), (g) and (h) at the bottom.
+    An AAR partnership files it with the AAR; an audited partnership submits it electronically
+    within 60 days after the adjustments are finally determined. A corrected Form 8985 must
+    include all the Forms 8986 originally submitted.
+    """
+    if type(result) is not dict or not {"push_out", "part_ii", "partners"} <= set(result):
+        raise WorkpaperError("Give the result of form8986.statements().")
+    if type(corrected) is not bool:
+        raise WorkpaperError("Say whether this is a corrected Form 8985.")
+    n = len(result["partners"])
+    if not 1 <= n <= 500:
+        raise WorkpaperError("Submissions of more than 500 Forms 8986 are batched; batching is not built.")
+    order, sums = [], {}
+    for p in result["partners"]:
+        for r in p["part_v"]:
+            k = (r["a_line"], r["c_code"] or "NA")
+            if k not in sums:
+                order.append(k)
+                sums[k] = {"b": r["b_title"], "d": 0, "f": 0, "g": 0}
+            for col, key in (("d", "d_as_reported"), ("f", "f_approved_modifications"),
+                             ("g", "g_adjustment_net_of_modifications")):
+                sums[k][col] += cents(r[key], signed=True)
+    part_iv = [{"a": k[0], "b": sums[k]["b"], "c": k[1], "d": usd(sums[k]["d"]), "f": usd(sums[k]["f"]),
+                "g": usd(sums[k]["g"]), "h": usd(sums[k]["d"] + sums[k]["g"])} for k in order]
+    total = {c: usd(sum(sums[k][c] for k in order)) for c in ("f", "g")}
+    total["h"] = usd(sum(sums[k]["d"] + sums[k]["g"] for k in order))
+    review = ["A corrected Form 8985 must include all the Forms 8986 originally submitted."] if corrected else []
+    review.append("File with the AAR in the same manner as the AAR." if result["push_out"] == "aar" else
+                  "Submit electronically within 60 days after the adjustments are finally determined.")
+    return {"corrected": corrected, "part_i": {"C_number_of_forms_8986": n, "E_batch": "1 of 1"},
+            "part_ii": dict(result["part_ii"]), "part_iv": part_iv, "part_iv_totals": total,
+            "review": review, "source": "Instructions for Form 8985 and Form 8985-V (read 2026-12-14)"}

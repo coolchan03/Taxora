@@ -72,5 +72,21 @@ class Form8986Tests(unittest.TestCase):
             run(q)
 
 
+
+class Form8985Tests(unittest.TestCase):
+    def test_totals(self):
+        from taxora.form8986 import form8985
+        out = form8985(run(request()))
+        self.assertEqual(out["part_i"], {"C_number_of_forms_8986": 2, "E_batch": "1 of 1"})
+        self.assertEqual(out["part_iv"][0], {"a": "1", "b": "Ordinary business income (loss)", "c": "NA",
+                                             "d": "10000.00", "f": "100.00", "g": "900.00", "h": "10900.00"})
+        self.assertEqual(out["part_iv"][1]["c"], "W")
+        self.assertEqual(out["part_iv"][1]["h"], "-800.00")
+        self.assertEqual(out["part_iv_totals"], {"f": "100.00", "g": "700.00", "h": "10100.00"})
+        self.assertEqual(out["part_ii"]["F_extended_due_date"], "2026-09-15")
+        with self.assertRaises(WorkpaperError):
+            form8985({})
+
+
 if __name__ == "__main__":
     unittest.main()
