@@ -22,6 +22,60 @@ def election_sample():
 
 
 class BusinessCreditTests(unittest.TestCase):
+    def test_incomplete_history_blocks_export(self):
+        from taxora.hoa_3800 import history_statements
+        prior = dict(line="1e", year=2023, amount="50", reviewed=True)
+        for history in ("100 2023=50", "100 2023=50 2024=1", "100 2023=50 2023=0 2024=0",
+                        "100 2021=50 2023=0 2024=0"):
+            with self.subTest(history=history), self.assertRaises(ValueError):
+                history_statements([dict(prior, history=history)])
+
+    def test_final_year_and_multiple_part_vi_pages(self):
+        # 2005 has its last carryforward year in 2025. 36 rows need a second Part VI.
+        prior = [dict(line=line, year=year, amount="10", reviewed=True)
+                 for year in range(2005, 2023) for line in ("1e", "1c")]
+        pages, _, _ = compute([], "5", 0, 5, carryovers=prior)
+        self.assertEqual((pages[6][160], pages[6][161], pages[6][162]), (5, 15, 340))
+        self.assertEqual((pages[8][1], pages[8][7]), ("1c", 5))
+        self.assertEqual((pages[9][0], pages[9][1][1], pages[9][1][2]), (9, "1e", 2022))
+
+    def test_part_iv_and_vi_earliest_year_first(self):
+        # f3800--2025.pdf pp. 1, 5, 7, 9. i3800--2025.pdf pp. 4, 11–13.
+        # 240 tax uses 100 from 2022 and 140 from 2024. The remaining 60 carries.
+        data = sample()
+        data["inputs"].update(tax_credits="240", estimated_payments="0")
+        data["credit_rows"] = [dict(form="3800", amount="240", source_id="GBC", reviewed=True)]
+        data["carryovers_3800"] = [dict(line="1e", year=y, amount=str(v), reviewed=True)
+                                   for y, v in [(2024, 200), (2022, 100)]]
+        self.assertFalse(review_text(**data)["ready_for_review"])
+        data["carryovers_3800"][0]["history"] = "300 2023=50 2024=50"
+        data["carryovers_3800"][1]["history"] = "150 2022=20 2023=30 2024=0"
+        text = review_text(**data)["text"]
+        self.assertIn("Original credit 300.00", text)
+        self.assertIn("remaining for 2026 60.00", text)
+        pdf = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertIn("Balance entering 2025: 100.00", pdf.pages[-2].extract_text())
+        fields = {key.split(".")[-1]: value.get("/V") for key, value in pdf.get_fields().items()
+                  if key.startswith("Form3800.")}
+        for key, value in {"f1_7":"300.00", "f1_9":"300.00", "f2_21":"240.00",
+                           "f5_37":"2", "f5_38":"2024", "f5_45":"60.00",
+                           "f7_160":"240.00", "f7_162":"60.00", "f9_2":"2022",
+                           "f9_7":"100.00", "f9_16":"140.00", "f9_18":"60.00"}.items():
+            self.assertEqual(fields[key + "[0]"], value)
+
+    def test_prior_credits_by_class(self):
+        # 40 ordinary + 25 zone + 100 specified limits 2025 specified use to 75.
+        prior = [dict(line=k, year=2023, amount=str(v), reviewed=True)
+                 for k, v in [("1e", 40), ("3", 25), ("4b", 100)]]
+        pages, _, unused = compute([row("4b", 90, 75)], "240", 0, 240, carryovers=prior)
+        self.assertEqual((pages[0][7], pages[1][5], pages[1][17]), (40, 25, 100))
+        self.assertEqual((pages[6][142], pages[6][151], pages[6][160], unused), (100, 40, 165, 15))
+        with self.assertRaisesRegex(ValueError, "line 5 applied"):
+            compute([row("4b", 90, 90)], "240", 0, 240, carryovers=prior)
+        for invalid in (prior * 2, [dict(prior[0], year=2004)], [dict(prior[0], reviewed=False)]):
+            with self.assertRaises(ValueError):
+                compute([], "240", 0, 0, carryovers=invalid)
+
     def test_multiple_facilities_and_continuation(self):
         # references/federal/irs/2025/f3800--2025.pdf pp. 4, 8 and i3800--2025.pdf pp. 9, 12.
         # 16 facilities x 25 = 400. Applied 16 x 15 = 240, leaving 160.

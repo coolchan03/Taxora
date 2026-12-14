@@ -1,10 +1,10 @@
-"""2025 Form 3800 for direct current-year nonpassive credits on Form 1120-H."""
+"""2025 Form 3800 for direct nonpassive credits and carryforwards on Form 1120-H."""
 from hashlib import sha256
 from io import BytesIO
 from pypdf import PdfReader, PdfWriter
 
 from .form3800 import form3800_limit, form3800_bcd
-from .form3800_part3_carryforward import FORM_SOURCE, part_iii_detail
+from .form3800_part3_carryforward import FORM_SOURCE, part_iii_detail, part_iv_detail
 from .money import money
 
 
@@ -47,9 +47,112 @@ def _facility_pages(facilities):
     return pages
 
 
-def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0):
+# i3800--2025.pdf p. 4. Oldest year first, then statutory credit order within class.
+ORDER = "4b 4c 1c 4i 4d 1t 1e 1f 4e 3 4f 1h 1i 1j 1k 4g 1l 1m 1bb 1n 1cc 1p 1s 1w 1x 1y 4h 4j 1dd 1u 1ff 1g 1aa 1b 1gg 1q 1ee".split()
+
+
+def _carryovers(rows):
+    items = []
+    seen = set()
+    if not isinstance(rows, list):
+        raise ValueError("Provide a list of Form 3800 carryforwards.")
+    for row in rows:
+        if (type(row) is not dict or set(row) - {"history"} != {"line", "year", "amount", "reviewed"}
+                or row["reviewed"] is not True or row["line"] not in ORDER
+                or type(row["year"]) is not int or money(row["amount"]) <= 0):
+            raise ValueError("Review the Form 3800 carryforward line, originating year and positive amount.")
+        key = (row["line"], row["year"])
+        if key in seen:
+            raise ValueError("Combine carryforwards for the same line and year.")
+        seen.add(key)
+        items.append(dict(line=row["line"], origin_year=row["year"], nonpassive=row["amount"],
+                          passive_before=0, passive_after=0, adjusted=0, applied=0))
+    items.sort(key=lambda item: (item["origin_year"], ORDER.index(item["line"])))
+    return items, part_iv_detail(items, tax_year=2025)["totals"]
+
+
+def history_statements(rows):
+    """i3800--2025.pdf p. 11. Unchanged credit history through the end of 2024."""
+    statements, missing = [], []
+    for row in rows:
+        line, year = row["line"], row["year"]
+        title = f"Form 3800 Part IV {line} - Form {ROWS[line][1]} ({year})"
+        if "history" not in row:
+            missing.append(title + " history statement")
+            continue
+        history = row["history"]
+        if not isinstance(history, str) or not history.strip() or not history.isprintable():
+            raise ValueError("Enter the original credit followed by year=allowed amounts.")
+        original, *entries = history.split()
+        original = money(original)
+        allowed = {}
+        carryback_years = 5 if line == "1bb" else 3 if line in {
+            "1s", "1f", "4e", "1x", "1u", "1g", "1aa", "1b", "1gg", "1q"
+        } else 1
+        for entry in entries:
+            key, _, amount = entry.partition("=")
+            if (len(key) != 4 or not key.isdecimal() or not year - carryback_years <= int(key) < 2025
+                    or int(key) in allowed):
+                raise ValueError("Check duplicate or invalid credit history years.")
+            allowed[int(key)] = money(amount)
+        if any(y not in allowed for y in range(year, 2025)) or any(v < 0 for v in allowed.values()):
+            raise ValueError("Include nonnegative amounts for every year from origin through 2024.")
+        if original - sum(allowed.values()) != money(row["amount"]):
+            raise ValueError("Original credit less prior use must match the carryforward into 2025.")
+        body = [f"Original credit {original:.2f}   Carryforward changed from original report: No"]
+        for y, value in sorted(allowed.items()):
+            kind = "Carryback" if y < year else "Origin" if y == year else "Carryforward"
+            body.append(f"{y}  {kind:<15} {value:>18.2f}")
+        body.append(f"Balance entering 2025: {money(row['amount']):.2f}")
+        statements.append((title, body))
+    return statements, missing
+
+
+def _carry_pages(items, limits):
+    """2025 Form 3800 pp. 5–7 and 9. Match each vintage to its own class limit."""
+    grouped = {}
+    for item in items:
+        line = item["line"]
+        group = {"1": "2", "3": "3", "4": "5"}[line[0]]
+        amount = money(item["nonpassive"])
+        applied = min(amount, limits[group])
+        limits[group] -= applied
+        item["applied"] = str(applied)
+        if item["origin_year"] == 2005:
+            item["adjusted"] = str(amount - applied)
+        grouped.setdefault(line, []).append(item)
+    result = part_iv_detail(items, tax_year=2025)
+    pages = [{}, {}, {}]
+    breakdown = []
+    for line, values in {**result["lines"], **result["totals"]}.items():
+        if line in ("5", "6", "7"):
+            page, index = 2, 15 + int(line) - 5
+        else:
+            page, index = {"1": 0, "3": 1, "4": 2}[line[0]], ROWS[line][0]
+            if line == "3":
+                index = 27
+            pages[page][9 * index + 2] = values["b"]
+            if len(grouped[line]) > 1:
+                pages[page][9 * index + 1] = len(grouped[line])
+                breakdown.extend(grouped[line])
+        for offset, key in enumerate("fghi", 6):
+            pages[page][9 * index + offset] = values[key]
+    extra = []
+    for n, item in enumerate(breakdown):
+        if n % 35 == 0:
+            extra.append({})
+        start = 9 * (n % 35)
+        fields = part_iv_detail([item], tax_year=2025)["lines"][item["line"]]
+        extra[-1].update({start + 1: item["line"], start + 2: item["origin_year"]})
+        for offset, key in enumerate("fghi", 6):
+            extra[-1][start + offset] = fields[key]
+    return pages, extra
+
+
+def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, carryovers=None):
     """i3800--2025.pdf pp. 6–10. Reconcile reviewed column (i) by credit class."""
-    if not isinstance(rows, list) or not rows:
+    prior, iv = _carryovers([] if carryovers is None else carryovers)
+    if not isinstance(rows, list) or not (rows or prior):
         raise ValueError("Enter reviewed Form 3800 Part III credits.")
     items = []
     seen = set()
@@ -88,25 +191,29 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0):
     detail = part_iii_detail(items)
     totals = detail["totals"]
     ordinary, zone, specified = (totals[k]["e"] for k in ("2", "3", "5"))
+    zone += iv["7"]["f"] - iv["6"]["f"] - iv["5"]["f"]
     # Without CAMT, corporate line 11 equals line 12 and line 14 is zero.
     a = form3800_limit(regular_tax=regular_tax, amt=0, tmt=0, ftc=str(foreign_credit),
-                       other_10b=0, credits=str(ordinary))
+                       other_10b=0, credits=str(ordinary + iv["6"]["f"]))
     b = form3800_bcd(line11=a["line11"], line13=a["line13"], line14=0, line17=a["line17"],
-                     line25=str(zone), line30=str(specified), line33=0, line34=0, line35=0)
-    for group, allowed in (("2", a["line17"]), ("3", b["line26"]), ("5", b["line37"])):
-        if totals[group]["i"] != money(allowed):
+                     line25=str(zone), line30=str(specified), line33=0, line34=str(iv["5"]["f"]), line35=0)
+    limits = {"2": money(a["line17"]), "3": money(b["line26"]), "5": money(b["line37"])}
+    carry_pages, breakdown = _carry_pages(prior, limits)
+    for group, allowed in limits.items():
+        if totals[group]["i"] != allowed:
             raise ValueError(f"Form 3800 Part III line {group} applied credit must total {allowed}.")
     if claimed != money(b["line38"]):
         raise ValueError(f"Form 3800 line 38 ({b['line38']}) must match the business credit on line 21.")
     # 26 CFR 1.6417-2(e)(2)(iii). Column (i) allocations must preserve the aggregate net election.
     total = totals["6"]
-    excess = max(0, total["g"] - money(a["line16"]))
+    excess = max(0, total["g"] + iv["7"]["f"] - money(a["line16"]))
     net = min(total["h"], excess)
     if total["j"] != net:
         raise ValueError("Review Form 3800 column (i) allocations against the aggregate net election.")
     if money(elective_payment) != net:
         raise ValueError(f"Form 3800 Part III line 6(j) ({net:.2f}) must match Form 1120-H line 23f.")
-    first = {4: ordinary, 9: ordinary, 10: regular_tax, 11: 0, 12: regular_tax, 13: foreign_credit,
+    first = {4: ordinary, 7: iv["6"]["f"], 9: ordinary + iv["6"]["f"],
+             10: regular_tax, 11: 0, 12: regular_tax, 13: foreign_credit,
              15: foreign_credit, 16: a["line11"], 21: a["line16"], 22: a["line17"]}
     if money(a["line11"]):
         first.update({17: a["line12"], 18: a["line13"], 19: 0, 20: a["line15"]})
@@ -114,6 +221,7 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0):
     if zone:
         second.update({5: zone, 8: zone})
     second[13] = specified
+    second[17] = iv["5"]["f"]
     pages = [first, second, {}, {}]
     summary = {"2": 36, "3": 0, "5": 15, "6": 16}
     for line, values in {**detail["lines"], **totals}.items():
@@ -132,8 +240,10 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0):
                     if len(entries) > 1:
                         pages[page][10 * index + 1] = len(entries)
     extra = _facility_pages(facilities)
-    if extra:
-        pages.extend([{}, {}, {}, *extra])
+    if prior or extra:
+        pages.extend([*carry_pages, extra[0] if extra else {}, breakdown[0] if breakdown else {}])
+        pages.extend((8, fields) for fields in extra[1:])
+        pages.extend((9, fields) for fields in breakdown[1:])
     unused = total["g"] - total["i"] - net
     return pages, sorted({f"Form {ROWS[line][1]}" for line in seen}), unused
 
@@ -143,7 +253,7 @@ def append_pdf(writer, root, identity, pages):
     if sha256(source).hexdigest() != FORM_SOURCE["sha256"]:
         raise ValueError("Unexpected 2025 Form 3800 template.")
     document = PdfWriter(clone_from=PdfReader(BytesIO(source)))
-    for number, fields in enumerate(pages[:8], 1):
+    for number, fields in enumerate(pages[:9], 1):
         if not fields:
             continue
         values = {f"f{number}_{i}[0]": str(value) for i, value in fields.items()}
@@ -156,13 +266,14 @@ def append_pdf(writer, root, identity, pages):
     reader = PdfReader(buffer)
     reader.add_form_topname("Form3800")
     writer.append(reader)
-    for index, fields in enumerate(pages[8:], 2):
+    for index, (number, fields) in enumerate(pages[9:], 2):
         continuation = PdfWriter()
-        continuation.append(PdfReader(BytesIO(source)), pages=[7])
-        values = {f"f8_{i}[0]": str(value) for i, value in fields.items()}
+        continuation.append(PdfReader(BytesIO(source)), pages=[number - 1])
+        values = {f"f{number}_{i}[0]": str(value) for i, value in fields.items()}
         continuation.update_page_form_field_values(continuation.pages[0], values, auto_regenerate=False)
         buffer = BytesIO()
         continuation.write(buffer)
         reader = PdfReader(buffer)
-        reader.add_form_topname(f"Form3800PartV{index}")
+        part = "V" if number == 8 else "VI"
+        reader.add_form_topname(f"Form3800Part{part}{index}")
         writer.append(reader)

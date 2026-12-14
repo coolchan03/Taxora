@@ -178,12 +178,15 @@ class HoaReviewEditor(ttk.Notebook):
                 ("recapture_rows", ("kind", "support_form", "amount", "source_id"),
                  "22  LIHTC, QEV or NMTC | Support form | Amount | Source ID"),
                 ("form_3800", ("line", "amount", "applied"),
-                 "3800 Part III line | Nonpassive credit (e) | Applied (i)")):
+                 "3800 Part III line | Nonpassive credit (e) | Applied (i)"),
+                ("carryovers_3800", ("line", "year", "amount"),
+                 "Part IV line | Origin year | Unchanged balance | Original credit and year=allowed amounts\n"
+                 "Include carrybacks and each year through 2024. Example 1e | 2024 | 150 | 200 2024=50")):
             if key == "form_3800":
                 tab = ttk.Frame(self, padding=12)
                 self.add(tab, text="3800")
-                ttk.Label(tab, text="Direct current-year credits only. No transfers, CAMT, BEAT,\n"
-                          "pass-throughs, carryovers, controlled groups or special limits. Check application order.\n"
+                ttk.Label(tab, text="Direct credits only. No transfers, CAMT, BEAT, pass-throughs, carrybacks,\n"
+                          "controlled groups or special limits. Check application order and prior balances.\n"
                           "Combine ordinary entries by line, for example 1e | 100 | 100. Enter line 38 on the 21–22 tab.\n"
                           "For reviewed full elections only, append | registration number from Form 3468\n"
                           "on 1d (48C), 1v (48E) or 4a (48). Enter one row per facility with the first registration first.\n"
@@ -192,7 +195,7 @@ class HoaReviewEditor(ttk.Notebook):
             box = tk.Text(tab, height=5, width=65, wrap="none")
             box.pack(fill="both", expand=True)
             for item in review.get(key, []):
-                columns = names + (("registration",) if "registration" in item else ())
+                columns = names + tuple(k for k in ("registration", "history") if k in item)
                 box.insert("end", " | ".join(str(item[name]) for name in columns) + "\n")
             verified = tk.BooleanVar(tab, value=bool(review.get(key)) and
                                      all(item.get("reviewed") is True for item in review.get(key, [])))
@@ -287,9 +290,15 @@ class HoaReviewEditor(ttk.Notebook):
                     continue
                 parts = [part.strip() for part in line.split("|")]
                 columns = names + (("registration",) if key == "form_3800" and len(parts) == 4 else ())
+                if key == "carryovers_3800" and len(parts) == 4:
+                    columns = names + ("history",)
                 if len(parts) != len(columns):
                     raise ValueError("Separate all credit and recapture fields with |.")
                 reviewed = verified.get() and not box.edit_modified()
+                if key == "carryovers_3800":
+                    if len(parts[1]) != 4 or not parts[1].isdecimal():
+                        raise ValueError("Enter a four-digit Form 3800 origin year.")
+                    parts[1] = int(parts[1])
                 data.setdefault(key, []).append(dict(zip(columns, parts), reviewed=reviewed))
         return data
 

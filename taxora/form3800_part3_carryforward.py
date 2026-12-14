@@ -35,8 +35,8 @@ _PART_III_OPTIONAL = {"item_count", "registration_number", "credit_entity_ein"}
 _PART_IV_LINES = (
     "1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h", "1i", "1j", "1k", "1l", "1m",
     "1n", "1o", "1p", "1q", "1s", "1t", "1u", "1v", "1w", "1x", "1y", "1aa", "1bb",
-    "1cc", "1dd", "1ee", "1ff", "1gg", "1jj", "1zz", "2", "3", "4a", "4b", "4c",
-    "4d", "4e", "4f", "4g", "4h", "4i", "4j", "4k", "4y", "4z", "5",
+    "1cc", "1dd", "1ee", "1ff", "1gg", "1zz", *("2" + letter for letter in "abcdefghijklmnopqrstuvwx"),
+    "2zz", "3", "4a", "4b", "4c", "4d", "4e", "4f", "4g", "4h", "4i", "4j", "4k", "4y", "4z",
 )
 _PART_IV_REQUIRED = {"line", "origin_year", "passive_before", "passive_after", "nonpassive",
                      "applied", "adjusted"}
@@ -142,7 +142,7 @@ def part_iii_detail(items) -> dict:
 
 
 def part_iv_detail(items, *, tax_year: int) -> dict:
-    """Reconcile Part IV carryover records into printed rows and lines 5/6.
+    """Reconcile Part IV carryover records into printed rows and lines 5–7.
 
     The origin-year, passive limitation, applied amount, and recapture/adjustment are
     reviewed per-vintage inputs. Part VI breakdown counts and pass-through EINs are
@@ -183,9 +183,11 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
             available = after + nonpassive
             if applied + adjusted > available:
                 raise ValueError("Part IV applied and adjusted amounts exceed available carryover.")
-            if carryback:
+            if carryback and line.startswith("2") and line != "2zz":
+                raise ValueError("Expired Part IV credits allow carryforwards only.")
+            if carryback and line.startswith(("1", "2")):
                 carryback_nonpassive += nonpassive
-            else:
+            elif line.startswith(("1", "2")):
                 carryforward_nonpassive += nonpassive
             row = output.setdefault(line, {"a": None, "b": year, "c": set(), "d": ZERO, "e": ZERO,
                 "f": ZERO, "g": ZERO, "h": ZERO, "i": ZERO, "part_vi_item_count": None})
@@ -214,16 +216,12 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
             rows[line] = row
         line5 = {key: sum((row[key] for line, row in rows.items() if line.startswith("4")), ZERO)
                  for key in ("d", "e", "f", "g", "h", "i")}
-        line6 = {key: sum((row[key] for line, row in rows.items()), ZERO)
+        line6 = {key: sum((row[key] for line, row in rows.items() if line.startswith(("1", "2"))), ZERO)
                  for key in ("d", "e", "f", "g", "h", "i")}
-    # Form 3800 Part I line 2 includes passive carryovers allowed for this
-    # year, not the pre-limitation amount in Part IV column (d). Column (d)
-    # remains in the printed Part IV detail; column (e) is the allowed amount.
-    allowed_passive_carryovers = sum(
-        (row["e"] for row in rows.values()), ZERO)
-    return {"tax_year": tax_year, "lines": rows, "totals": {"5": line5, "6": line6},
+        line7 = {key: line6[key] + line5[key] + rows.get("3", {}).get(key, ZERO) for key in line6}
+    return {"tax_year": tax_year, "lines": rows, "totals": {"5": line5, "6": line6, "7": line7},
             "part_vi_item_detail_present": any(row["a"] is not None for row in rows.values()),
-            "part_i": {"line2_passive_carryovers": allowed_passive_carryovers,
+            "part_i": {"line2_passive_carryovers": line6["d"],
                        "line4_carryforward_nonpassive": carryforward_nonpassive,
                        "line5_carryback_nonpassive": carryback_nonpassive},
             "sources": [FORM_SOURCE, INSTRUCTIONS_SOURCE]}

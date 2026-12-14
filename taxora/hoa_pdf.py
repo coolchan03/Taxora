@@ -116,7 +116,7 @@ def refund_fields(line25, direction):
 def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
             identity, overpayment=None, statements=None, schedule_d=None,
             eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None,
-            form_3800=None):
+            form_3800=None, carryovers_3800=None):
     """Run every check behind the review copy and return what it prints.
 
     Eligibility, qualification, the line calculation, attachments and payments are
@@ -147,10 +147,18 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     support.extend(recapture["notations"])
     missing = sorted(set(credits["attachments"] + recapture["attachments"]))
     business = None
-    if form_3800 is not None:
+    histories = []
+    if form_3800 is not None or carryovers_3800 is not None:
         business, sources, unused = hoa_3800.compute(
-            form_3800, lines["line20"], credits["by_form"].get(CREDIT_FORMS["1118"], 0),
-            credits["by_form"].get(CREDIT_FORMS["3800"], 0), elective_payment=inputs["elective_payment"])
+            [] if form_3800 is None else form_3800, lines["line20"],
+            credits["by_form"].get(CREDIT_FORMS["1118"], 0),
+            credits["by_form"].get(CREDIT_FORMS["3800"], 0), elective_payment=inputs["elective_payment"],
+            carryovers=carryovers_3800)
+        if carryovers_3800:
+            histories, absent = hoa_3800.history_statements(carryovers_3800)
+            missing.extend(absent)
+            support.append(f"Form 3800 Part IV previous credits applied {business[6][160]:.2f}, "
+                           f"remaining for 2026 {business[6][162]:.2f}")
         supported.add("elective_payment")
         if 168 in business[3]:
             support.append(f"Form 3800 gross election {business[3][168]:.2f}, net line 23f {business[3][170]:.2f}")
@@ -211,7 +219,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         raise ValueError("Provide the association identity and address, including an optional blank suite.")
     return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
             "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
-            "business": business,
+            "business": business, "histories": histories,
             "sales": sales, "depreciation": depreciation, "values": values,
             "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
             "backup_withholding": inputs["backup_withholding"]}
@@ -250,10 +258,12 @@ def review_pdf(*, template=FORM, **kwargs):
     if depreciation is not None:
         corporate_4562.append_pdf(writer, FORM.parent, identity, depreciation)
     append_statements(writer, identity, checked)
+    for title, body in p["histories"]:
+        append_table(writer, identity, title, "Year and credit allowed", body)
     if p["credit_detail"]:
         append_table(writer, identity, "Lines 21 and 22 - Credits and recapture",
-                     "Reviewed amounts", p["credit_detail"] + ["", "Required support not included:"]
-                     + p["missing_forms"])
+                     "Reviewed amounts", p["credit_detail"] + (["", "Required support not included:"]
+                     + p["missing_forms"] if p["missing_forms"] else []))
     if depreciation is not None and len(depreciation[2]) > 2:
         fields, _, elections = depreciation
         body = [f"{name:40} {cost:>21.2f} {amount:>21.2f}" for name, cost, amount in elections]
@@ -300,6 +310,8 @@ def review_text(**kwargs):
     for key, label, field in payments:
         out.append(f"{key:>4}  {label:<70} {money(inputs[field]):>12}")
     out.extend(p["credit_detail"])
+    for title, body in p["histories"]:
+        out.extend([title, *body])
     open_items = [f"Attach {name} for credit or recapture support." for name in p["missing_forms"]]
     split = refund_fields(p["lines"]["line25"], p["overpayment"]) if p["overpayment"] is not None \
         or not money(p["lines"]["line25"]) else None

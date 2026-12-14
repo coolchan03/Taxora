@@ -51,6 +51,8 @@ class HoaScreenWidgetTests(unittest.TestCase):
         from tests.test_hoa_3800 import election_sample
         from taxora.ui.hoa_screen import HoaReviewEditor
         data = election_sample()
+        data["carryovers_3800"] = [dict(line="1e", year=2023, amount="50", reviewed=True,
+                                       history="60 2023=10 2024=0")]
         data["form_3800"] = [dict(data["form_3800"][0], amount="200", applied="120",
                                   registration=f"TEST{i:08d}") for i in (2, 1)]
         editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
