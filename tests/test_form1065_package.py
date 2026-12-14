@@ -71,5 +71,22 @@ class Package(unittest.TestCase):
                      k1s={"P1": k1("1.00"), "P9": k1("1.00")})
 
 
+class PackageScheduleB1(unittest.TestCase):
+    def test_b1_required_after_question_2b(self):
+        from taxora.form1065_schedule_b1 import schedule_b1
+        a = base()
+        a.update({"4": True, "2b": True})
+        sb = schedule_b(a, question_10(section_754_election=False, effective_date=None))
+        kw = dict(header=hdr(["P1", "P2"]), page1=PAGE1, schedule_b=sb,
+                  k1s={"P1": k1("500.00"), "P2": k1("500.00")})
+        self.assertIn("Schedule B-1 (Information on Partners Owning 50% or More of the Partnership)",
+                      assemble(**kw)["open_parts"])
+        b1 = schedule_b1(schedule_b=sb, entities=[], individuals_or_estates=[
+            {"name": "P1", "owner_type": "individual", "identifying_number": None,
+             "country_of_citizenship": "United States", "max_percent": "50"}])
+        out = assemble(schedule_b1=b1, **kw)
+        self.assertFalse(any("B-1" in p for p in out["open_parts"]))
+        self.assertIn("SCHEDULE B-1 (Form 1065)", out["text"])
+
 if __name__ == "__main__":
     unittest.main()

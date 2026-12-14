@@ -8,18 +8,21 @@ the header's partner list; and a "Yes" to Schedule B question 4 means the partne
 not required to complete Schedules L, M-1, and M-2", so without it all three are
 required. Schedule K and the Analysis of Net Income (Loss) come from
 taxora.form1065_schedule_k_print; when M-1 and the analysis are both given, M-1 line 9
-must equal analysis line 1. Parts not given are listed as open, and the set is never called complete while
+must equal analysis line 1. When Schedule B question 2a or 2b is Yes, Schedule B-1 (from
+taxora.form1065_schedule_b1) is attached, and it must be the B-1 built from this Schedule B.
+Parts not given are listed as open, and the set is never called complete while
 any is open or any line is MISSING. A text preview, not a fileable copy.
 """
 from .form1065_header import render_text as render_header
 from .form1065_print import PrintSet, render_text as render_printset
 from .form1065_schedule_b import render_text as render_schedule_b
+from .form1065_schedule_b1 import render_text as render_schedule_b1
 from .form1065_schedule_k_print import render_analysis
 from .form1065_schedule_print import render_schedule_l, render_schedule_m1, render_schedule_m2
 
 
 def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_analysis=None,
-             schedule_l=None, schedule_m1=None, schedule_m2=None):
+             schedule_l=None, schedule_m1=None, schedule_m2=None, schedule_b1=None):
     """Return {"text", "complete", "open_parts"} for the return set."""
     if type(header) is not dict or "items" not in header:
         raise ValueError("The return set needs the page 1 header model.")
@@ -41,10 +44,21 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
     if schedule_m1 is not None and net_income_analysis is not None:
         if schedule_m1["lines"]["9"] != net_income_analysis["line1"]:
             raise ValueError("Schedule M-1 line 9 must equal Analysis of Net Income (Loss) per Return line 1.")
+    b1_needed = schedule_b["answers"]["2a"] or schedule_b["answers"]["2b"]
+    if schedule_b1 is not None:
+        if not b1_needed:
+            raise ValueError("Schedule B-1 is attached only after a Yes to Schedule B question 2a or 2b.")
+        if bool(schedule_b1["part_i"]) != schedule_b["answers"]["2a"] or \
+                bool(schedule_b1["part_ii"]) != schedule_b["answers"]["2b"]:
+            raise ValueError("Schedule B-1 does not match Schedule B questions 2a and 2b.")
+    elif b1_needed:
+        open_parts.append("Schedule B-1 (Information on Partners Owning 50% or More of the Partnership)")
     if not small:
         open_parts += [name for name, model in parts.items() if model is None]
     text = ["Form 1065 (2025) return set - text preview, not a fileable government copy", "=" * 78,
             render_header(header), render_printset(page1), render_schedule_b(schedule_b)]
+    if schedule_b1 is not None:
+        text.append(render_schedule_b1(schedule_b1))
     if schedule_k is not None:
         text.append(render_printset(schedule_k["print"]))
     if net_income_analysis is not None:

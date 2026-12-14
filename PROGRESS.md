@@ -953,3 +953,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - New `taxora/form1065_schedule_k_print.py`: Schedule K lines 1-21 with printed captions (IRS ATS copy of Form 1065 (2025)), 3c and 4c checked or filled from their parts, types required on lines 11, 13e and 15d-15f when nonzero, checkboxes 16a/16b (not both); the Analysis of Net Income (Loss) per Return line 1 (lines 1, 2, 3c, 4c, 5, 6a, 7, 8, 9a, 10, 11 less 12, 13a-13e and 21) and line 2 by partner type, which must add up to line 1. A nonzero line 6c is refused for the analysis because the instructions on it were not readable here.
 - `taxora/form1065_package.py` now prints both and checks Schedule M-1 line 9 against analysis line 1. Tests: 3 new in `tests/test_form1065_schedule_k_print.py`, 1 new in `tests/test_form1065_package.py`.
+
+## 2026-12-14 - Schedule B-1 (Form 1065)
+
+- New `taxora/form1065_schedule_b1.py`: Part I (entities owning 50% or more, Schedule B question 2a) and Part II (individuals or estates, question 2b) with column headings from the IRS draft of Schedule B-1 (Rev. August 2019). Rows must match the 2a/2b answers; maximum percentages are 50-100 and may total over 100% because they include indirect ownership (Example 1 in the instructions); a disregarded entity is refused so its owner is listed instead; duplicates are refused. The wording is flagged for a check against the final printed form.
+- `taxora/form1065_package.py` lists Schedule B-1 as open after a Yes to 2a or 2b and prints it when attached. Tests: 3 new in `tests/test_form1065_schedule_b1.py`, 1 new in `tests/test_form1065_package.py`.
