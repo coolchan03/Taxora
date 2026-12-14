@@ -847,3 +847,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Audit of `taxora/form1065_m3_part23.py` against the Instructions for Schedule M-3 (Form 1065) (Rev. November 2023) on irs.gov: line 21a column (a) holds all income statement gains and losses on dispositions and is reversed in column (b) or (c); lines 21b-21g report the tax amounts. Added blockers when line 21a column (d) or lines 21b-21g column (a) carry an amount. The per-row a+b+c=d identity was confirmed to hold on these lines.
 - Verification: `python -m pytest tests/test_form1065_m3_part23.py -q` - 5 passed.
+
+## 2026-12-14 - Audit pass: Form 1120-H line 22 and extraordinary items
+
+- `taxora/hoa_credit_support.py`: re-read the 2025 Form 1120-H instructions for line 22. They name Form 4255 for every kind, Form 8611 for the low-income housing credit, Regulations section 1.30-1 for the qualified electric vehicle credit, and Forms 8874/8874-B for the new markets credit. A QEV row may now rest on a Regulations section 1.30-1 statement (no QEV form is named); the docstring quotes the instructions exactly.
+- `taxora/partnership_workpapers.py`: under the proration method, extraordinary items in a box that can't be negative may no longer exceed the Schedule K amount (that left a negative prorated remainder). A test comment that called a box 9a amount a section 1231 sale now calls it a capital gain.
+- Verification: `python -m pytest tests/test_hoa_credit_support.py tests/test_partnership_extraordinary_items.py -q` - 11 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2501 passed, 15 skipped.

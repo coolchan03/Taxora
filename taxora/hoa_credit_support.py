@@ -10,9 +10,11 @@ Source: Instructions for Form 1120-H (2025), https://www.irs.gov/instructions/i1
   line 22  Recapture of the low-income housing credit, qualified electric vehicle
            credit or new markets credit is included in line 22; "To the right of the
            entry space, enter "LIHTC," "QEV," or "NMTC"; "recapture"; and the amount."
-           Details: Form 4255; Form 8611 (low-income housing credit recapture);
-           Regulations section 1.30-1 (qualified electric vehicle credit); Forms 8874
-           and 8874-B (new markets credit).
+           "For details, see Form 4255, Certain Credit Recapture, Excessive Payments, and
+           Penalties; Form 8611 ...; Regulations section 1.30-1 (regarding the qualified
+           electric vehicle credit); Form 8874 ... or Form 8874-B". Form 4255 is listed
+           for every kind; a QEV row may instead rest on a statement under Regulations
+           section 1.30-1, since no QEV form is named.
 
 Recapture of excessive elective payments from Form 4255 is also included in line 22,
 but the instructions give no printed label for it, so it is refused here rather than
@@ -33,7 +35,7 @@ INVESTMENT_CREDIT_FORMS = ("3468",)
 
 RECAPTURE_KINDS = {
     "LIHTC": ("low-income housing credit", ("4255", "8611")),
-    "QEV": ("qualified electric vehicle credit", ("4255",)),
+    "QEV": ("qualified electric vehicle credit", ("4255", "Regulations section 1.30-1 statement")),
     "NMTC": ("new markets credit", ("4255", "8874", "8874-B")),
 }
 CREDIT_ROW = {"form", "amount", "source_id", "reviewed"}
@@ -105,12 +107,13 @@ def line22_recapture_support(*, entered_recapture, rows):
             raise ValueError(f"Form 1120-H line 22 recapture kind must be one of {', '.join(RECAPTURE_KINDS)}.")
         name, forms = RECAPTURE_KINDS[kind]
         if row["support_form"] not in forms:
-            raise ValueError(f"{kind} recapture support must be Form {' or Form '.join(forms)}.")
+            raise ValueError(f"{kind} recapture support must be one of: {', '.join(forms)}.")
         if row["source_id"] in seen:
             raise ValueError("Each line 22 recapture row needs its own source_id.")
         seen.add(row["source_id"])
         totals[kind] = totals.get(kind, ZERO) + _amount(f"line 22 {name} recapture", row["amount"])
-        attachments.add(f"Form {row['support_form']}")
+        sf = row["support_form"]
+        attachments.add(sf if not sf[0].isdigit() else f"Form {sf}")
     computed = sum(totals.values(), ZERO)
     if computed != total_entered:
         raise ValueError(f"Form 1120-H line 22 recapture rows total {computed}, not the entered {total_entered}.")

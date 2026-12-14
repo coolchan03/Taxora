@@ -498,6 +498,9 @@ def allocate(q,h):
             weights={o:Fraction(n,sum(units.values())) for o,n in units.items()}
         if extraordinary:
             ei_totals,ei_shares,ei_evidence=_extraordinary(q,owners)
+            for n,v in ei_totals.items():
+                if n not in SIGNED and v>k[n]:
+                    raise WorkpaperError(f"Extraordinary items in box {n} are more than the Schedule K amount.")
         else:
             ei_totals,ei_shares,ei_evidence={},{},[]
         if special and varying:

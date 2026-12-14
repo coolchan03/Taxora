@@ -45,6 +45,12 @@ class Line22Tests(unittest.TestCase):
         self.assertEqual(r["notations"], ("LIHTC recapture 1000.00", "NMTC recapture 500.00"))
         self.assertEqual(r["attachments"], ("Form 8611", "Form 8874"))
 
+    def test_qev_may_rest_on_a_regulations_statement(self):
+        r = line22_recapture_support(entered_recapture="40",
+                                     rows=[recap("QEV", "40", "Regulations section 1.30-1 statement", "q1")])
+        self.assertEqual(r["notations"], ("QEV recapture 40.00",))
+        self.assertEqual(r["attachments"], ("Regulations section 1.30-1 statement",))
+
     def test_refusals(self):
         with self.assertRaisesRegex(ValueError, "no printed label"):
             line22_recapture_support(entered_recapture="1", rows=[recap("excessive_payments", "1", "4255", "e")])

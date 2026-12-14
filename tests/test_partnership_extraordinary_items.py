@@ -24,7 +24,7 @@ def run(q):
 
 class ExtraordinaryItemTests(unittest.TestCase):
     def test_item_follows_interests_on_its_date_not_proration(self):
-        # The whole 5,000 of box 9a is a section 1231 sale on March 1, when A held 60 and B 40.
+        # The whole 5,000 of box 9a is a capital gain from a sale on March 1, when A held 60 and B 40.
         r = run(ei_fixture([item("sale-1", "9a", 5000, "2025-03-01")]))
         self.assertTrue(r["component_reconciled"], r["diagnostics"])
         o = r["owners"]
@@ -53,6 +53,11 @@ class ExtraordinaryItemTests(unittest.TestCase):
             run(ei_fixture([item("x", "9a", 1, "2025-03-01"), item("x", "9a", 1, "2025-03-02")]))
         with self.assertRaisesRegex(WorkpaperError, "zero"):
             run(ei_fixture([item("x", "9a", 0, "2025-03-01")]))
+
+    def test_unsigned_box_items_cannot_exceed_schedule_k(self):
+        # Box 13A is 1,000 on Schedule K; an extraordinary item of 1,500 can't fit.
+        with self.assertRaisesRegex(WorkpaperError, "more than the Schedule K amount"):
+            run(ei_fixture([item("gift-1", "13A", 1500, "2025-03-01", "xiii")]))
 
     def test_scope_must_switch_when_items_are_listed(self):
         q = varying_fixture()
