@@ -1052,3 +1052,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/section704c_traditional.py`: `prior_shortfall`, `catch_up_agreement`, `curative_cap` and `sale_gain_cures_depreciation` (Treas. Reg. 1.704-3(c)(3)(i)-(iii), law.cornell.edu, read 2026-12-14). Reproduces (c)(4) Example 3(ii)(C); a synthetic sale case checks curative gain for current and prior shortfalls.
 - Verification: `python3 -m pytest -q tests/test_section704c_traditional.py` (14 passed). Wired into the allocation workpaper as optional `curative_terms` (`python3 -m pytest -q tests/test_partnership_section704c.py`, 8 passed).
+
+## 2026-12-14 - Bonus depreciation on a 743(b) increase
+
+- `taxora/section743b_recovery.py`: recovery method `macrs_gds_with_bonus` with the 1.168(k)-2(b)(3)(iv)(D) conditions as reviewed attestations, the 2025 rate by transfer date, the transitional 40%/60% election and the class election out; MACRS covers the rest. Source: 26 CFR 1.168(k)-2 (law.cornell.edu, read 2026-12-14).
+- Verification: `python3 -m pytest -q tests/test_section743b_recovery.py` (7 passed).

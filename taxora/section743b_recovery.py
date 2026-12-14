@@ -31,13 +31,27 @@ the convention are reviewed inputs. A decrease is recovered by the (j)(4)(ii)(B)
 whose inputs (the partnership's basis at the transfer and the basis it recovered in the
 year) are reviewed; the regulation names no order among other properties, so the
 excess over the property's own share is applied to the transferee's whole share from
-other property and only the total ordinary income is reported. Bonus depreciation,
-section 179 and other methods are not built and are refused.
+other property and only the total ordinary income is reported.
+
+Bonus depreciation on an increase, 26 CFR 1.168(k)-2(b)(3)(iv)(D) (read 2026-12-14 at
+law.cornell.edu): each partner is treated as having a depreciable interest in its share of
+partnership property, and a 743(b) increase in depreciable property meets the used-property
+rules if neither the transferee nor a predecessor had a depreciable interest in the portion
+of the property that gets the adjustment (the lookback is the five calendar years before
+the placed-in-service year and the part of that year before it) and the transfer meets the
+section 179(d)(2) related-party and carryover-basis rules and the 179(d)(3) cost rule,
+relatedness tested between transferor and transferee of the interest ((b)(3)(vii)
+Examples 14-17: a $105 adjustment qualifies; a related buyer, a section 1014 basis and a
+prior depreciable interest do not). The rate comes from taxora.bonus_depreciation with the
+transfer as the acquisition (100% after January 19, 2025 unless the 40%/60% transitional
+election is made); each condition is a reviewed attestation and MACRS applies to the rest.
+Section 179 and other methods are not built and are refused.
 """
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .bonus_depreciation import rate as bonus_rate
 from .macrs import MacrsError, schedule
 
 SOURCE = "26 CFR 1.743-1(j)(1)-(4)"
@@ -45,6 +59,9 @@ ROOT = ("tax_year", "transferee", "transfer_date", "properties", "other_property
         "source_id", "reviewed")
 PROPERTY = ("asset_id", "adjustment", "recovery", "sale")
 RECOVERY = ("method", "recovery_years", "convention")
+BONUS = ("no_prior_depreciable_interest_in_lookback", "transferor_not_related_under_179d2",
+         "basis_not_carryover_or_1014_and_cost_under_179d3", "no_binding_contract_before_transfer",
+         "long_production_or_aircraft", "elect_transitional_40_60", "elect_out_for_class")
 DECREASE = ("method", "partnership_basis_at_transfer", "partnership_basis_recovered_in_year",
             "transferee_share_of_depreciation")
 SALE = ("transferee_share_of_partnership_gain_loss",)
@@ -80,14 +97,19 @@ def calculate(q, expected_digest):
             deduction = _decrease(p["recovery"], adj, row, decreases)
         elif p["recovery"] is not None:
             r = p["recovery"]
-            shape(r, RECOVERY)
-            if r["method"] != "macrs_gds":
-                raise WorkpaperError("Only MACRS GDS recovery of a section 743(b) increase is built.")
+            bonus = 0
+            if type(r) is dict and r.get("method") == "macrs_gds_with_bonus":
+                shape(r, RECOVERY + ("bonus",))
+                bonus = _bonus(r["bonus"], adj, when, row)
+            else:
+                shape(r, RECOVERY)
+                if r["method"] != "macrs_gds":
+                    raise WorkpaperError("Only MACRS GDS recovery of a section 743(b) increase is built.")
             try:
-                sched = schedule(Decimal(adj) / 100, r["recovery_years"], r["convention"])
+                sched = schedule(Decimal(adj - bonus) / 100, r["recovery_years"], r["convention"])
             except MacrsError as e:
                 raise WorkpaperError(str(e)) from None
-            deduction = int(sched[0]["amount"] * 100)
+            deduction = bonus + int(sched[0]["amount"] * 100)
             row.update({"recovery_years": r["recovery_years"], "convention": r["convention"],
                         "first_year_recovery": usd(deduction),
                         "schedule": [usd(int(s["amount"] * 100)) for s in sched]})
@@ -123,6 +145,30 @@ def calculate(q, expected_digest):
                             "amortization from other partnership property, then is ordinary income "
                             "(1.743-1(j)(4)(ii)(A)); the regulation names no order among other properties.")
     return result
+
+
+def _bonus(b, adj, when, row):
+    """Special depreciation allowance on an increase (1.168(k)-2(b)(3)(iv)(D)); cents."""
+    shape(b, BONUS)
+    if any(type(b[k]) is not bool for k in BONUS):
+        raise WorkpaperError("Answer each bonus depreciation item true or false.")
+    if b["elect_out_for_class"]:
+        row["special_depreciation_allowance"] = usd(0)
+        row["bonus_note"] = "Election out for the class; attach the Form 4562 election statement."
+        return 0
+    if not all(b[k] for k in BONUS[:4]):
+        raise WorkpaperError("The adjustment qualifies for bonus depreciation only when every used-property "
+                             "condition of 1.168(k)-2(b)(3)(iv)(D) is met; otherwise use macrs_gds.")
+    try:
+        pct = bonus_rate(2025, acquired_after_jan19_2025=when > date(2025, 1, 19),
+                         long_production_or_aircraft=b["long_production_or_aircraft"],
+                         elect_transitional=b["elect_transitional_40_60"])
+    except ValueError as e:
+        raise WorkpaperError(str(e)) from None
+    amount = int((Decimal(adj) * pct).to_integral_value(rounding=ROUND_HALF_UP))
+    row["special_depreciation_rate"] = str(pct)
+    row["special_depreciation_allowance"] = usd(amount)
+    return amount
 
 
 def _decrease(r, adj, row, decreases):

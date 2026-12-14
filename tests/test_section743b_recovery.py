@@ -33,6 +33,36 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(out["additional_depreciation_to_transferee"], "2000.00")
         self.assertEqual(row["adjustment_remaining"], "8000.00")
 
+    def test_bonus_depreciation_on_an_increase(self):
+        ok = {"no_prior_depreciable_interest_in_lookback": True, "transferor_not_related_under_179d2": True,
+              "basis_not_carryover_or_1014_and_cost_under_179d3": True,
+              "no_binding_contract_before_transfer": True, "long_production_or_aircraft": False,
+              "elect_transitional_40_60": False, "elect_out_for_class": False}
+
+        def one(adj, bonus, when="2025-03-01"):
+            q = request([{"asset_id": "outlet", "adjustment": adj, "sale": None,
+                          "recovery": {"method": "macrs_gds_with_bonus", "recovery_years": 5,
+                                       "convention": "half_year", "bonus": bonus}}])
+            q["transfer_date"] = when
+            return run(q)["properties"][0]
+
+        # 1.168(k)-2(b)(3)(vii) Example 14's $105 adjustment, transferred after January 19, 2025: 100%.
+        row = one("105.00", ok)
+        self.assertEqual((row["special_depreciation_allowance"], row["first_year_recovery"],
+                          row["adjustment_remaining"]), ("105.00", "105.00", "0.00"))
+        # The transitional election: 40% bonus, then 20% of the remaining 6,000.
+        row = one("10000.00", dict(ok, elect_transitional_40_60=True))
+        self.assertEqual((row["special_depreciation_allowance"], row["first_year_recovery"]), ("4000.00", "5200.00"))
+        # Acquired before January 20, 2025: 40%.
+        self.assertEqual(one("10000.00", ok, when="2025-01-10")["special_depreciation_allowance"], "4000.00")
+        # Electing out leaves plain MACRS.
+        self.assertEqual(one("10000.00", dict(ok, elect_out_for_class=True))["first_year_recovery"], "2000.00")
+        # Examples 15-17: a related buyer, a section 1014 basis or a prior depreciable interest.
+        for k in ("transferor_not_related_under_179d2", "basis_not_carryover_or_1014_and_cost_under_179d3",
+                  "no_prior_depreciable_interest_in_lookback"):
+            with self.assertRaises(WorkpaperError):
+                one("105.00", dict(ok, **{k: False}))
+
     def test_sale_reduces_transferee_gain_by_remaining_adjustment(self):
         out = run(request([{"asset_id": "land", "adjustment": "7000.00", "recovery": None,
                             "sale": {"transferee_share_of_partnership_gain_loss": "7000.00"}}]))
