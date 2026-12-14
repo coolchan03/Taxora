@@ -1067,3 +1067,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Added `taxora/form8804_schedule_a.py` (digest-bound): the 2025 underpayment penalty for estimated section 1446 tax, lines 1-13 and 44-65. Sources: f8804sa--2025.pdf and i8804sa--2025.pdf (irs.gov, read 2026-12-14). Part VII is cross-checked against Part III line 12.
 - Verification: `python3 -m pytest -q tests/test_form8804_schedule_a.py` (8 passed). Part V/VI annualized lines 30-43 are in `annualized`; Part IV (adjusted seasonal) is not computed and its line 43 is a reviewed entry.
+
+## 2026-12-14 - Form 7004 application
+
+- Added `taxora/form7004.py` (digest-bound): lines 1-8 and the due and extended dates. Sources: IRS draft f7004 (Rev. December 2025) and the Instructions for Form 7004 (12/2025), read 2026-12-14. Verification: `python3 -m pytest -q tests/test_form7004.py` (4 passed).
