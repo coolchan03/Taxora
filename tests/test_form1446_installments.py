@@ -52,6 +52,23 @@ class Installments(unittest.TestCase):
         self.assertEqual([r["installment"] for r in m["by_partner"]["F1"]], ["20.00", "20.00", "0.00", "0.00"])
         self.assertEqual(m["total_required"], "73.60")
 
+    def test_certificate_reductions_follow_example_4(self):
+        # 1.1446-6(e) Example 4 shape at today's 37%: annualized ECTI 5,000; a 4,500 certified NOL for the
+        # first installment and 3,600 after the updated certificate; full amounts come off annualized ECTI.
+        x = q()
+        p = x["partners"][0]
+        p["cumulative_ecti"] = ecti("1250", "1250", "2500", "3750")
+        p["payments"] = ["46.25", "0", "0", "0"]
+        cut = [dict(Z, ordinary=a) for a in ("4500", "3600", "3600", "3600")]
+        p["reductions"] = [{"by_kind": c, "de_minimis_no_tax": False} for c in cut]
+        m = run(x)
+        self.assertEqual([r["installment"] for r in m["by_partner"]["F1"]][:2], ["46.25", "212.75"])
+        p["reductions"][0]["de_minimis_no_tax"] = True
+        self.assertEqual(run(x)["by_partner"]["F1"][0]["installment"], "0.00")
+        p["reductions"][1]["by_kind"] = dict(Z, ordinary="5000.01")
+        with self.assertRaises(WorkpaperError):
+            run(x)
+
     def test_safe_harbor_dates_and_refusals(self):
         prior = {"total_1446_tax": "1000.01", "twelve_months": True, "return_timely_filed": True,
                  "ecti_at_least_half_of_current": True}

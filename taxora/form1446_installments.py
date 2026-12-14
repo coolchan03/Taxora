@@ -20,8 +20,13 @@ Sources read on 2026-12-14:
 - Rates as in taxora/form8804.py: 21% for corporate partners; for others 37% ordinary, 28% for 28% rate
   gain, 25% for unrecaptured section 1250 gain and 20% for adjusted net capital gain.
 
-Not covered: the adjusted seasonal method, extraordinary items, certificates and state and local tax
-reductions under 1.1446-6, and the addition to tax itself (only the shortfall per installment is shown; under the annualized method a shortfall
+- 26 CFR 1.1446-6(e) Example 4: a certified deduction is subtracted at its full amount from the
+  partner's annualized ECTI before the rate and the applicable percentage. A partner may carry
+  optional per-installment reductions (state and local and certified, as figured by
+  taxora/form8804c.py for that installment) and a flag for the $1,000 rule, under which no installment
+  is due for the partner.
+
+Not covered: the adjusted seasonal method, extraordinary items, and the addition to tax itself (only the shortfall per installment is shown; under the annualized method a shortfall
 also raises the next installment, because later installments subtract only what was paid).
 """
 import datetime
@@ -83,7 +88,8 @@ def calculate(q, expected_digest):
 
     partners, seen = [], set()
     for p in rows(q["partners"], 5000):
-        shape(p, ("partner_id", "corporate", "cumulative_ecti", "payments"))
+        base = ("partner_id", "corporate", "cumulative_ecti", "payments")
+        shape(p, base + ("reductions",) if type(p) is dict and "reductions" in p else base)
         pid = ident(p["partner_id"])
         if pid in seen:
             raise WorkpaperError("Enter each foreign partner once.")
@@ -100,7 +106,21 @@ def calculate(q, expected_digest):
         pays = rows(p["payments"], 4)
         if len(pays) != 4:
             raise WorkpaperError("Enter the four installment payments made for each partner, using 0 for none.")
-        partners.append((pid, p["corporate"], vals, [cents(x) for x in pays]))
+        cuts = [(dict.fromkeys(KINDS, 0), False)] * 4
+        if p.get("reductions") is not None:
+            if q["method"] != "annualized":
+                raise WorkpaperError("Certificate reductions apply to annualized installments only.")
+            red = rows(p["reductions"], 4)
+            if len(red) != 4:
+                raise WorkpaperError("Give the reductions for each of the four installments.")
+            cuts = []
+            for r in red:
+                shape(r, ("by_kind", "de_minimis_no_tax"))
+                shape(r["by_kind"], KINDS)
+                if type(r["de_minimis_no_tax"]) is not bool:
+                    raise WorkpaperError("Say whether the $1,000 rule applies to each installment.")
+                cuts.append(({k: cents(r["by_kind"][k]) for k in KINDS}, r["de_minimis_no_tax"]))
+        partners.append((pid, p["corporate"], vals, [cents(x) for x in pays], cuts))
     if not partners:
         raise WorkpaperError("Section 1446 installments need at least one foreign partner.")
 
@@ -109,11 +129,16 @@ def calculate(q, expected_digest):
     by_partner = {}
     if method == "annualized":
         months = MONTHS[option]
-        for pid, corp, vals, pays in partners:
+        for pid, corp, vals, pays, cuts in partners:
             rows_out = []
             for i, v in enumerate(vals):
                 annual = {k: Fraction(v[k] * 12, months[i]) for k in KINDS}
-                tax = sum(annual[k] * (21 if corp else NONCORPORATE[k]) / 100 for k in KINDS)
+                cut, none_due = cuts[i]
+                for k in KINDS:
+                    if cut[k] > annual[k]:
+                        raise WorkpaperError(f"{pid}: installment {i + 1} reductions to {k} exceed annualized ECTI.")
+                    annual[k] -= cut[k]
+                tax = 0 if none_due else sum(annual[k] * (21 if corp else NONCORPORATE[k]) / 100 for k in KINDS)
                 inst = max(0, _round(tax * PERCENT[i] / 100) - sum(pays[:i]))
                 required[i] += inst
                 rows_out.append({"annualized_tax": usd(_round(tax)), "installment": usd(inst), "paid": usd(pays[i]),
