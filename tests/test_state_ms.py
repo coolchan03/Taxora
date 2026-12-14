@@ -8,6 +8,7 @@ from taxora.state_ms import (
     FORM_SHA256, INSTRUCTIONS_SHA256, MSRefused, corporate_status,
     individual_income_tax, individual_status, prepare_resident_2025,
 )
+from taxora.reference_files import reference_path
 
 
 class MississippiStatusTests(unittest.TestCase):
@@ -31,7 +32,7 @@ class MississippiStatusTests(unittest.TestCase):
             })
 
     def test_2025_source_files_match_pinned_hashes_when_available(self):
-        root = Path(r"D:\AI Projects\Taxora\references\state-local\US-MS\2025")
+        root = reference_path("state-local", "US-MS", "2025")
         if not root.exists():
             self.skipTest("local official Mississippi reference folder is unavailable")
         for name, expected in (("80105258.pdf", FORM_SHA256),

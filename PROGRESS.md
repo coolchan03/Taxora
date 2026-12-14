@@ -1196,3 +1196,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   of lines 5, 6a and 7, code B zero while lines 11 and 13e must be zero; an entered
   investment_income must agree. M-2 line 9 tie and the line 6c text checked against the full
   instructions; KNOWN_ISSUES updated.
+- 2026-12-14: Reference PDFs now resolve through `taxora/reference_files.py` (TAXORA_REFERENCES,
+  D: drive, or the gitignored `references/` folder). With the IRS PDFs downloaded from irs.gov
+  (all matching their pins), the full suite here is 2813 passed, 6 failed (tkinter only), down
+  from 40 failed; the HOA PDF tests now run against the official Form 1120-H here too.

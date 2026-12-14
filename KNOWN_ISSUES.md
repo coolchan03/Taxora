@@ -118,11 +118,13 @@ from that text with tests.
 
 ## Tests
 
-24. **40 tests fail in this Linux checkout for environment reasons only.** They need the pinned
-    IRS PDFs and reference files on Alex's D: drive (including `f1120h--2025.pdf` for the HOA
-    PDF, saved-return and Form 4562 tests), scratch `.artifacts` folders, or tkinter. The count
-    is the same before and after this branch's changes. *Closes when:* run on Alex's computer,
-    or the pinned forms are made available to CI without committing copyrighted reference files.
+24. **6 tests fail in this Linux checkout, all for want of tkinter** (the desktop UI). Down
+    from 40 on 2026-12-14: reference PDFs are now found through `taxora/reference_files.py`
+    (TAXORA_REFERENCES, then Alex's D: drive copy, then the gitignored `references/` in the
+    checkout), and the IRS PDFs the tests pin were downloaded from irs.gov into that folder; every
+    one matches its SHA-256 pin. The `.artifacts` scratch folder must exist. Mississippi and
+    Louisiana state PDFs still come only from the D: drive here. *Closes when:* run where tkinter
+    is installed (Alex's computer, or `apt install python3-tk`).
 25. **19 test modules are not collected here** (tkinter UI screens and integration tests that
     open the UI or the local library): `test_business_workpapers`, `test_client_list_ui`,
     `test_corporate_chain_viewer`, `test_corporate_viewer`, `test_form461_integration`,

@@ -14,8 +14,9 @@ from .hoa_statements import append_statements, reconcile
 from . import corporate_4562, corporate_4797, corporate_schedule_d
 from .money import money
 from .rules import calculate
+from .reference_files import reference_path
 
-FORM = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025\f1120h--2025.pdf")
+FORM = reference_path("federal", "irs", "2025", "f1120h--2025.pdf")
 PIN = "dffaa4d3079cc0ba14e7f50c823bf19ff9595c54c274d03ffe859c60382eab6f"
 TYPES = ("condominium", "residential", "timeshare")
 INCOME = ("dividends", "interest", "rents", "royalties", "capital_gain", "gain_4797", "other_income")

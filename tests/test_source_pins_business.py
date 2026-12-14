@@ -5,9 +5,10 @@ import hashlib
 import os
 import unittest
 from pathlib import Path
+from taxora.reference_files import reference_path
 
 _LOCAL_REF = Path(__file__).resolve().parents[1] / "references" / "federal" / "irs" / "2025"
-_CANONICAL_REF = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025")
+_CANONICAL_REF = reference_path("federal", "irs", "2025")
 REF = _LOCAL_REF if _LOCAL_REF.exists() else _CANONICAL_REF
 PINS = {
     "f1120s--2025.pdf": "c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d",

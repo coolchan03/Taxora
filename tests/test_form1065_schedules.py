@@ -30,6 +30,7 @@ from taxora.form1065_schedules import (
     small_partnership_exception_1065,
     adjusted_total_assets_1065,
 )
+from taxora.reference_files import reference_path
 
 
 class ScheduleL1065Tests(unittest.TestCase):
@@ -270,7 +271,7 @@ class ScheduleM2_1065Tests(unittest.TestCase):
 
 class K1ToPage1TieTests(unittest.TestCase):
     def test_2025_form1065_instructions_source_hash(self):
-        source = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025\i1065--2025.pdf")
+        source = reference_path("federal", "irs", "2025", "i1065--2025.pdf")
         self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(),
                          "f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786")
 

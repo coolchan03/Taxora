@@ -4,9 +4,10 @@ from decimal import Decimal
 from pathlib import Path
 
 from taxora.schedule_f import FORM_SHA256, INSTRUCTIONS_SHA256, compute_accrual_method, compute_cash_method
+from taxora.reference_files import reference_path
 
 
-ROOT = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025")
+ROOT = reference_path("federal", "irs", "2025")
 
 
 def input_rows():

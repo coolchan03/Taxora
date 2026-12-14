@@ -6,9 +6,10 @@ from pathlib import Path
 from taxora.state_ms_loss_schedule import (
     FORM_SHA256, INSTRUCTIONS_SHA256, MississippiLossScheduleError, compute_83_155,
 )
+from taxora.reference_files import reference_path
 
 
-ROOT = Path(r"D:\AI Projects\Taxora\references\state-local\US-MS\2025")
+ROOT = reference_path("state-local", "US-MS", "2025")
 FORM = "83155258.pdf"
 INSTRUCTIONS = "2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf"
 

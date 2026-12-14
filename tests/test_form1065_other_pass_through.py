@@ -4,8 +4,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from taxora.form1065_other_pass_through import compute_line4
+from taxora.reference_files import reference_path
 
-IRS_ROOT = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025")
+IRS_ROOT = reference_path("federal", "irs", "2025")
 
 def source(**overrides):
     row = {"name": "Synthetic Partnership", "address": "1 Main St, Austin, TX 78701",
