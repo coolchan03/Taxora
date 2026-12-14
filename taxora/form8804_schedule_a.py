@@ -17,8 +17,11 @@ Sources (read 2026-12-14):
   excess to later ones; a payment on the next business day after a due date on a weekend
   or legal holiday counts as made on the due date to the extent applied to that
   installment; more than one payment on an installment needs a separate computation for
-  each (shown here as segments). Line 43 amounts from the adjusted seasonal or annualized
-  method (Parts IV-V) are reviewed entries, and Part I's boxes are reported.
+  each (shown here as segments). `annualized` figures Part V (lines 30-37, the printed 21/37/
+  28/25/20% rates and 25/50/75/100% applicable percentages) and Part VI (lines 38-43, line 40
+  being 25% of line 1 as printed); extraordinary items and section 481(a) adjustments are
+  refused. The adjusted seasonal method (Part IV) is not built; its line 43 is a reviewed
+  entry. Part I's boxes are reported.
 
 Scope: a 12-month tax year beginning in 2025. Amounts in cents; each Part VII line is
 rounded half up to the cent before lines 64-65 add them.
@@ -205,3 +208,80 @@ def calculate(q, expected_digest):
             "line_64": {"abcd"[i]: usd(line64[i]) for i in range(4)},
             "line_65_penalty": usd(sum(line64)), "form_8804_line_8": usd(sum(line64)),
             "review": review, "source": SOURCE}
+
+
+# Part V and Part VI, printed on the 2025 form; annualization periods and amounts from the
+# 2025 instructions (standard 3, 3, 6, 9 months and 4, 4, 2, 1.33333; option 1 2, 4, 7, 10
+# and 6, 3, 1.71429, 1.2; option 2 3, 5, 8, 11 and 4, 2.4, 1.5, 1.09091; options 1 and 2
+# need Form 8842 filed by the first installment's due date).
+OPTIONS = {"standard": ((3, 3, 6, 9), ("4", "4", "2", "1.33333")),
+           "option_1": ((2, 4, 7, 10), ("6", "3", "1.71429", "1.2")),
+           "option_2": ((3, 5, 8, 11), ("4", "2.4", "1.5", "1.09091"))}
+KINDS = (("a", "corporate", "21"), ("b", "non_corporate_other", "37"), ("c", "rate_28_gain", "28"),
+         ("d", "unrecaptured_1250_gain", "25"), ("e", "adjusted_net_capital_gain", "20"))
+PART_V = ("tax_year", "annualization_option", "form_8842_filed", "line_1_form_8804_line_5f", "periods",
+          "no_extraordinary_items_or_481a_adjustments", "source_id", "reviewed")
+PERIOD = ("ecti", "state_and_local_reductions", "form_8804c_reductions")
+APPLICABLE = (Fraction(1, 4), Fraction(1, 2), Fraction(3, 4), Fraction(1))
+
+
+def annualized(q, expected_digest):
+    """Return Part V lines 30-37 and Part VI lines 38-43 (annualized income installment method)."""
+    if type(expected_digest) is not str or digest(q) != expected_digest:
+        raise WorkpaperError("Schedule A Part V input changed after review.")
+    shape(q, PART_V)
+    reviewed(q["reviewed"])
+    ident(q["source_id"])
+    if q["tax_year"] != 2025:
+        raise WorkpaperError("Schedule A (Form 8804) supports the 2025 form only.")
+    if q["annualization_option"] not in OPTIONS:
+        raise WorkpaperError("Annualization option must be standard, option_1 or option_2.")
+    if q["annualization_option"] != "standard" and q["form_8842_filed"] is not True:
+        raise WorkpaperError("Options 1 and 2 need Form 8842 filed by the first installment's due date.")
+    if q["no_extraordinary_items_or_481a_adjustments"] is not True:
+        raise WorkpaperError("Extraordinary items and section 481(a) adjustments on line 33 are not built.")
+    months, amounts = OPTIONS[q["annualization_option"]]
+    line1 = cents(q["line_1_form_8804_line_5f"])
+    if type(q["periods"]) is not list or len(q["periods"]) != 4:
+        raise WorkpaperError("Give the four annualization periods.")
+    cols, line43 = [], []
+    prev42 = prev43 = 0
+    for i, p in enumerate(q["periods"]):
+        shape(p, PERIOD)
+        for k in PERIOD:
+            shape(p[k], tuple(kind for _, kind, _ in KINDS))
+        factor = Fraction(amounts[i])
+        col = {"30": months[i], "32": amounts[i]}
+        tax = 0
+        for letter, kind, pct in KINDS:
+            n = ord(letter) - ord("a")
+            first = "abcdefghijklmnopqrst"[4 * n:4 * n + 4]
+            ecti = cents(p["ecti"][kind])
+            sl, fc = cents(p["state_and_local_reductions"][kind]), cents(p["form_8804c_reductions"][kind])
+            gross = _round(ecti * factor)
+            net = gross - sl - fc
+            if net < 0:
+                raise WorkpaperError("Reductions cannot take an annualized ECTI line below zero.")
+            col["31" + letter] = usd(ecti)
+            col.update({"33" + first[0]: usd(gross), "33" + first[1]: usd(-sl), "33" + first[2]: usd(-fc),
+                        "33" + first[3]: usd(net)})
+            part = _round(net * Fraction(pct) / 100)
+            col["34" + letter] = usd(part)
+            tax += part
+        col["34f"] = usd(tax)
+        l36 = _round(tax * APPLICABLE[i])
+        l38 = sum(line43)
+        l39 = max(0, l36 - l38)
+        l40 = _round(Fraction(line1, 4))
+        l41 = prev42 - prev43 if i else 0
+        l42 = l40 + l41
+        l43 = min(l39, l42)
+        col.update({"35": str(APPLICABLE[i] * 100) + "%", "36": usd(l36), "37": usd(l36), "38": usd(l38),
+                    "39": usd(l39), "40": usd(l40), "41": usd(l41), "42": usd(l42), "43": usd(l43)})
+        prev42, prev43 = l42, l43
+        line43.append(l43)
+        cols.append(col)
+    return {"tax_year": 2025, "annualization_option": q["annualization_option"], "columns": cols,
+            "line_43": [usd(v) for v in line43],
+            "review": ["Check the annualized income installment method box in Part I and attach Schedule A."],
+            "source": SOURCE}

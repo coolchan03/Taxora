@@ -1,7 +1,7 @@
 """Schedule A (Form 8804) for 2025 (synthetic)."""
 import unittest
 
-from taxora.form8804_schedule_a import calculate
+from taxora.form8804_schedule_a import annualized, calculate
 from taxora.individual_payroll import WorkpaperError, digest
 
 
@@ -86,6 +86,44 @@ class ScheduleATests(unittest.TestCase):
         self.assertTrue(out["must_attach"])
         self.assertEqual([c["4"] for c in out["columns"]], ["2025-10-15", "2025-12-15", "2026-03-15", "2026-06-15"])
         self.assertEqual(out["line_65_penalty"], "0.00")
+
+    def test_part_v_and_vi_annualized(self):
+        z = dict.fromkeys(("corporate", "non_corporate_other", "rate_28_gain", "unrecaptured_1250_gain",
+                           "adjusted_net_capital_gain"), "0.00")
+
+        def per(corp, other, sl="0.00"):
+            return {"ecti": dict(z, corporate=corp, non_corporate_other=other),
+                    "state_and_local_reductions": dict(z, corporate=sl), "form_8804c_reductions": z}
+
+        q = {"tax_year": 2025, "annualization_option": "standard", "form_8842_filed": False,
+             "line_1_form_8804_line_5f": "58000.00",
+             "periods": [per("10000.00", "10000.00"), per("20000.00", "20000.00"), per("60000.00", "60000.00"),
+                         per("90000.00", "90000.00")],
+             "no_extraordinary_items_or_481a_adjustments": True, "source_id": "ws-8804sa-v", "reviewed": True}
+        out = annualized(q, digest(q))
+        cols = out["columns"]
+        # Column (a): 10,000 x 4 = 40,000 each; 21% + 37% = 23,200; 25% applicable = 5,800.
+        self.assertEqual((cols[0]["33a"], cols[0]["34f"], cols[0]["36"], cols[0]["43"]),
+                         ("40000.00", "23200.00", "5800.00", "5800.00"))
+        # Column (c): line 39 29,000 is capped by line 42 (14,500 + 5,800 carried) = 20,300.
+        self.assertEqual((cols[2]["39"], cols[2]["41"], cols[2]["42"], cols[2]["43"]),
+                         ("29000.00", "5800.00", "20300.00", "20300.00"))
+        # Column (d) uses the printed 1.33333: 90,000 annualizes to 119,999.70.
+        self.assertEqual(cols[3]["33a"], "119999.70")
+        self.assertEqual(out["line_43"], ["5800.00", "17400.00", "20300.00", "14500.00"])
+        sched = run(request("58000.00", [("2025-04-15", "5800.00"), ("2025-06-16", "17400.00"),
+                                         ("2025-09-15", "20300.00"), ("2025-12-15", "14500.00")],
+                            line43=out["line_43"]))
+        self.assertEqual(sched["line_65_penalty"], "0.00")
+        # A state and local reduction comes off the annualized amount.
+        q2 = dict(q, periods=[per("10000.00", "0.00", sl="1000.00")] + q["periods"][1:])
+        self.assertEqual(annualized(q2, digest(q2))["columns"][0]["33d"], "39000.00")
+        for bad in (dict(q, annualization_option="option_1"),
+                    dict(q, no_extraordinary_items_or_481a_adjustments=False),
+                    dict(q, periods=q["periods"][:3]),
+                    dict(q, periods=[per("0.00", "0.00", sl="1.00")] + q["periods"][1:])):
+            with self.assertRaises(WorkpaperError):
+                annualized(bad, digest(bad))
 
     def test_refusals(self):
         for q in (dict(request("1000.00", []), tax_year=2024), request("1000.00", [], begins="2024-12-01"),
