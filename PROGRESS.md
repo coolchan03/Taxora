@@ -822,3 +822,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/form1065_k1_codes.py` adds code captions for box 15 (credits), box 17 (AMT items) and box 20 (other information), read from the code headings of the Partner's Instructions for Schedule K-1 (Form 1065) (2025) on irs.gov. Codes that share a heading without their own caption (box 15 C, D, P, AN and BD-BG; box 17 D and E; box 20 F, G and BA-BD) stay refused. The K-1 print bridge prints these rows in place of the bare box and refuses a bare 15, 17 or 20.
 - Verification: `python -m pytest tests/test_form1065_k1_codes.py tests/test_form1065_chain_print.py -q` passes. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2484 passed, 15 skipped.
+
+## 2026-12-14 - Schedules K-2 and K-3 domestic filing exception
+
+- New `taxora/k2k3_filing_exception.py`: `domestic_filing_exception` checks the four criteria in the 2025 Partnership Instructions for Schedules K-2 and K-3 (no or limited passive foreign activity with at most $300 of creditable foreign taxes on a payee statement; direct partner kinds (a)-(h); notice to each partner by the time its K-1 is furnished; no Schedule K-3 request on or before the 1-month date), refuses a QDD or foreign partnership, and gives the 1-month deadline for a Schedule K-3 asked for after the 1-month date. The weekend roll of the 1-month date is inferred from the instructions' August 17, 2026 example and flagged for review; legal holidays are not modeled.
+- Verification: `python -m pytest tests/test_k2k3_filing_exception.py -q` - 7 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2491 passed, 15 skipped.
