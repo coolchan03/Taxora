@@ -13,7 +13,9 @@ independently reviewed section 752 shares. The allocation schemas are:
   ``taxora.section704c_traditional`` and the rest of each box by units; a property
   on the remedial method also gets its notional remedial items (1.704-3(d)), and one
   on the curative method shifts box 1 income to the contributor, capped by net box 1
-  income (1.704-3(c));
+  income (1.704-3(c)), with optional ``curative_terms`` for prior shortfalls, the
+  contribution-year catch-up agreement, a reasonable-period cap and curative gain on
+  a sale (1.704-3(c)(3));
 * varying (``VARYING_SCHEMA``): partners' interests change during the year and
   the partners agreed in writing to the proration method with the calendar day
   convention, Treas. Reg. 1.706-4(a)(3)(iii), (c)(1)(i) and (f). With no
@@ -102,6 +104,9 @@ SECTION_704C_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743
 SECTION_704C_PROPERTY=("property_id","contributor","method","book_value_start","tax_basis_start","book_depreciation",
        "tax_depreciation","sale","gain_box","source_id","reviewed")
 SECTION_704C_GAIN_BOXES=("1","9a","10")
+# Optional on a curative property (Treas. Reg. 1.704-3(c)(3)): prior shortfalls, the
+# contribution-year catch-up agreement, a reasonable-period cap and curative gain on a sale.
+SECTION_704C_CURATIVE_TERMS=("prior_shortfall","catch_up_agreement","curative_cap","sale_gain_cures_depreciation")
 EXTRAORDINARY_ITEM=("item_id","box","amount","date","category","source_id","reviewed")
 INTERIM_EI_SCOPE=tuple(x for x in INTERIM_SCOPE if x!="no_extraordinary_items_1_706_4e")+(
        "extraordinary_items_complete_1_706_4e","extraordinary_item_holdings_at_time_of_day_reviewed")
@@ -416,7 +421,20 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0):
         row=shares.setdefault(box,{o:0 for o in owners})
         for o,v in per.items():row[o]+=int(v*100)
     for it in rows(q["section_704c_properties"],100):
-        shape(it,SECTION_704C_PROPERTY);reviewed(it["reviewed"]);pid=ident(it["property_id"]);ident(it["source_id"])
+        terms=None
+        if type(it) is dict and "curative_terms" in it:
+            shape(it,SECTION_704C_PROPERTY+("curative_terms",));terms=it["curative_terms"];shape(terms,SECTION_704C_CURATIVE_TERMS)
+            if it["method"]!="curative":raise WorkpaperError("Curative terms go with a curative property only.")
+            ps=terms["prior_shortfall"]
+            if type(ps) is not dict or not all(o in owners and o!=it["contributor"] for o in ps):
+                raise WorkpaperError("Prior shortfalls are for listed noncontributing partners only.")
+            terms={"prior_shortfall":{ident(o):usd(cents(v)) for o,v in ps.items()},
+                   "catch_up_agreement":terms["catch_up_agreement"],
+                   "curative_cap":None if terms["curative_cap"] is None else usd(cents(terms["curative_cap"])),
+                   "sale_gain_cures_depreciation":terms["sale_gain_cures_depreciation"]}
+        else:
+            shape(it,SECTION_704C_PROPERTY)
+        reviewed(it["reviewed"]);pid=ident(it["property_id"]);ident(it["source_id"])
         if pid in seen:raise WorkpaperError("Duplicate section 704(c) property.")
         seen.add(pid)
         if it["contributor"] not in owners:raise WorkpaperError("Section 704(c) contributor must be a listed partner.")
@@ -433,7 +451,8 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0):
         try:
             r=traditional_year(contributor=it["contributor"],book_sharing_units=dict(units),
                                **{f:usd(v) for f,v in vals.items()},sale=sale,method=it["method"],
-                               curative_income=usd(max(0,box1)) if it["method"]=="curative" else None)
+                               curative_income=usd(max(0,box1)) if it["method"]=="curative" else None,
+                               **(terms or {}))
         except ValueError as e:
             raise WorkpaperError(str(e)) from None
         dep_total+=vals["tax_depreciation"]

@@ -69,6 +69,35 @@ class Section704cWorkpaperTests(unittest.TestCase):
         self.assertEqual((a["1"], b["1"]), ("24400.00", "15600.00"))
         self.assertEqual(r["section_704c"][0]["curative_income_shift"], {"A": "-400.00", "B": "400.00"})
 
+    def test_curative_terms(self):
+        # A 100 shortfall left from earlier years is caught up under the contribution-year
+        # agreement: 500 of box 1 income moves from B to A this year.
+        p = dict(prop(tax_dep="0", tax="0", book="5000", method="curative"),
+                 curative_terms={"prior_shortfall": {"B": "100"}, "catch_up_agreement": True,
+                                 "curative_cap": None, "sale_gain_cures_depreciation": False})
+        r = run(c_fixture([p]))
+        self.assertTrue(r["component_reconciled"], r["diagnostics"])
+        a, b = r["owners"]["A"]["box_candidates"], r["owners"]["B"]["box_candidates"]
+        self.assertEqual((a["1"], b["1"]), ("24500.00", "15500.00"))
+        # A reasonable-period cap of 250 limits it.
+        p["curative_terms"] = dict(p["curative_terms"], curative_cap="250")
+        r = run(c_fixture([p]))
+        self.assertEqual(r["section_704c"][0]["curative_shortfall_left"], {"B": "250.00"})
+        # On a sale, curative gain is available; box 1 income here covers the 300 first.
+        s = dict(prop(sale={"amount_realized": "10000"}, gain_box="10", tax_dep="0", book_dep="0", book="9000",
+                      tax="3600", method="curative"),
+                 curative_terms={"prior_shortfall": {"B": "300"}, "catch_up_agreement": False,
+                                 "curative_cap": None, "sale_gain_cures_depreciation": True})
+        ev = run(c_fixture([s]))["section_704c"][0]
+        self.assertEqual(ev["curative_income_shift"], {"A": "-300.00", "B": "300.00"})
+        self.assertEqual(ev["curative_gain_shift"], {"A": "0.00", "B": "0.00"})
+        with self.assertRaisesRegex(WorkpaperError, "curative property only"):
+            run(c_fixture([dict(prop(), curative_terms=s["curative_terms"])]))
+        with self.assertRaisesRegex(WorkpaperError, "noncontributing"):
+            run(c_fixture([dict(s, curative_terms=dict(s["curative_terms"], prior_shortfall={"A": "1"}))]))
+        with self.assertRaisesRegex(WorkpaperError, "contribution-year"):
+            run(c_fixture([dict(p, curative_terms=dict(p["curative_terms"], catch_up_agreement=False))]))
+
     def test_only_one_curative_property(self):
         props = [prop(pid=p, tax_dep="0", tax="0", book="5000", method="curative") for p in ("b1", "b2")]
         with self.assertRaisesRegex(WorkpaperError, "More than one curative"):
