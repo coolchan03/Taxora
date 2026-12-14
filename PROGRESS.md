@@ -842,3 +842,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - The interim closing schema in `taxora/partnership_workpapers.py` takes an optional `extraordinary_items` list with `INTERIM_EI_SCOPE`. Each item names its box, amount, date, Treas. Reg. 1.706-4(e)(2) category and the reviewed holdings at the time of day it occurred; it stays in its segment's closed-books amount but is taken out of that segment's pool and shared by those holdings, whatever the convention (1.706-4(e)(1)). An item larger than its segment's amount for a box that can't be negative is refused.
 - Verification: `python -m pytest tests/test_partnership_interim_extraordinary.py tests/test_partnership_interim_closing.py -q` - 10 passed (a $5,000 gain on June 25 under the monthly convention goes A $2,000, B $2,000, C $1,000 instead of the first segment's 60/40). Full suite (Tk modules ignored): 40 failed (same environment-only set), 2498 passed, 15 skipped.
+
+## 2026-12-14 - Audit pass: Schedule M-3 (Form 1065) lines 21a-21g
+
+- Audit of `taxora/form1065_m3_part23.py` against the Instructions for Schedule M-3 (Form 1065) (Rev. November 2023) on irs.gov: line 21a column (a) holds all income statement gains and losses on dispositions and is reversed in column (b) or (c); lines 21b-21g report the tax amounts. Added blockers when line 21a column (d) or lines 21b-21g column (a) carry an amount. The per-row a+b+c=d identity was confirmed to hold on these lines.
+- Verification: `python -m pytest tests/test_form1065_m3_part23.py -q` - 5 passed.

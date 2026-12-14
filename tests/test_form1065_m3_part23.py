@@ -47,6 +47,21 @@ class M3Part23Tests(unittest.TestCase):
         self.assertEqual(len(r["diagnostics"]), 3)
         self.assertTrue(any("Part III line 25" in str(x) for x in locs))
 
+    def test_disposition_lines_21a_to_21g(self):
+        p2, p3 = rows()
+        # Book gain 3,000 on 21a reversed in (b); tax: 2,500 Schedule D gain and 1,000 Form 4797 gain.
+        p2["21a"] = {"a": "3000", "b": "-3000", "c": "0", "d": "0"}
+        p2["21b"] = {"a": "0", "b": "2500", "c": "0", "d": "2500"}
+        p2["21d"] = {"a": "0", "b": "1000", "c": "0", "d": "1000"}
+        r = reconcile_parts2_3(part2_rows=p2, part3_rows=p3, part1_line11="50800", analysis_line1="50500")
+        self.assertTrue(r["reconciled"], r["diagnostics"])
+        p2["21a"] = {"a": "3000", "b": "0", "c": "0", "d": "3000"}
+        p2["21b"] = {"a": "100", "b": "2400", "c": "0", "d": "2500"}
+        r = reconcile_parts2_3(part2_rows=p2, part3_rows=p3, part1_line11="50900", analysis_line1="53500")
+        self.assertEqual(len(r["diagnostics"]), 2, r["diagnostics"])
+        self.assertTrue(any("21a column (d)" in str(d) for d in r["diagnostics"]))
+        self.assertTrue(any("21b column (a)" in str(d) for d in r["diagnostics"]))
+
     def test_missing_unknown_and_reserved_rows_refused(self):
         p2, p3 = rows()
         del p2["7"]

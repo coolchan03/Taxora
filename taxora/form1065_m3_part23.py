@@ -16,6 +16,11 @@ Form and instruction rules used:
 - On every row, the difference between column (a) and column (d) is the
   temporary difference (b) plus the permanent difference (c); so a+b+c=d.
 - Line 25 "Other items with no differences" carries no column (b) or (c) amount.
+- Line 21a column (a) holds all income statement gains and losses on the disposition
+  of assets (other than inventory and pass-through entities), and that amount is
+  reversed in column (b) or (c) (Instructions for Schedule M-3 (Form 1065), Rev.
+  11/2023, line 21a). So line 21a column (d) is zero, and lines 21b-21g, which
+  report the tax amounts, carry nothing in column (a).
 
 Every printed row is required with all four columns (enter 0.00 for blank);
 missing or unknown rows are refused rather than zeroed. Which cells the printed
@@ -162,6 +167,21 @@ def reconcile_parts2_3(*, part2_rows, part3_rows, part1_line11, analysis_line1):
     if p2["25"]["b"] != ZERO or p2["25"]["c"] != ZERO:
         raise ValueError(f"{FORM} Part II line 25 is for items with no differences; columns (b) and (c) must be zero.")
     diagnostics = []
+    if p2["21a"]["d"] != ZERO:
+        diagnostics.append(make(
+            "blocker", FORM, "Part II line 21a column (d)",
+            f"Part II line 21a column (d) is {p2['21a']['d']}; the income statement amount on line 21a "
+            "is reversed in column (b) or (c), and tax gains and losses go on lines 21b-21g.",
+            "Move the tax amount to lines 21b-21g.",
+        ))
+    for key in ("21b", "21c", "21d", "21e", "21f", "21g"):
+        if p2[key]["a"] != ZERO:
+            diagnostics.append(make(
+                "blocker", FORM, f"Part II line {key} column (a)",
+                f"Part II line {key} column (a) is {p2[key]['a']}; income statement gains and losses on "
+                "dispositions are all reported on line 21a, column (a).",
+                "Move the income statement amount to line 21a, column (a).",
+            ))
     _row_identity("Part III", p3, diagnostics)
     _row_identity("Part II", p2, diagnostics)
     line31 = _sum(p3, PART3_INPUT_ROWS)
