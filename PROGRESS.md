@@ -1062,3 +1062,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/section743b_recovery.py`: recovery method `remedial_704c` (26 CFR 1.743-1(j)(4)(i)(B)(2), read 2026-12-14), using (j)(4)(i)(C) Example 2's $320,000 adjustment; the yearly recovery ratio is a reviewed input.
 - Verification: `python3 -m pytest -q tests/test_section743b_recovery.py` (8 passed).
+
+## 2026-12-14 - Schedule A (Form 8804)
+
+- Added `taxora/form8804_schedule_a.py` (digest-bound): the 2025 underpayment penalty for estimated section 1446 tax, lines 1-13 and 44-65. Sources: f8804sa--2025.pdf and i8804sa--2025.pdf (irs.gov, read 2026-12-14). Part VII is cross-checked against Part III line 12.
+- Verification: `python3 -m pytest -q tests/test_form8804_schedule_a.py` (7 passed). Parts IV-V (adjusted seasonal and annualized lines 14-43) are not computed here; their line 43 amounts are reviewed entries.

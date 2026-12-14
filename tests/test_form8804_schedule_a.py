@@ -1,0 +1,98 @@
+"""Schedule A (Form 8804) for 2025 (synthetic)."""
+import unittest
+
+from taxora.form8804_schedule_a import calculate
+from taxora.individual_payroll import WorkpaperError, digest
+
+
+def request(line1, payments, prior=None, line43=None, begins="2025-01-01", outside=False, rates=None):
+    return {"tax_year": 2025, "tax_year_begins": begins, "books_outside_us_and_puerto_rico": outside,
+            "line_1_form_8804_line_5f": line1, "prior_year": prior, "line_43_installments": line43,
+            "payments": [{"date": d, "amount": a} for d, a in payments], "later_quarter_rates": rates or {},
+            "source_id": "ws-8804sa", "reviewed": True}
+
+
+def run(q):
+    return calculate(q, digest(q))
+
+
+class ScheduleATests(unittest.TestCase):
+    def test_under_500_no_penalty(self):
+        out = run(request("499.99", []))
+        self.assertEqual(out["line_65_penalty"], "0.00")
+        self.assertFalse(out["must_attach"])
+
+    def test_one_late_payment_57_days(self):
+        # As in the instructions' Example 3: an April 15 underpayment paid June 11 runs 57 days.
+        out = run(request("40000.00", [("2025-06-11", "10000.00"), ("2025-06-16", "10000.00"),
+                                       ("2025-09-15", "10000.00"), ("2025-12-15", "10000.00")]))
+        a = out["columns"][0]
+        self.assertEqual((a["4"], a["5"], a["6"], a["12"]), ("2025-04-15", "10000.00", "0.00", "10000.00"))
+        b = out["columns"][1]
+        # Column (b): 20,000 paid, 10,000 of it covers column (a)'s underpayment first.
+        self.assertEqual((b["6"], b["9"], b["10"], b["12"], b["13"]),
+                         ("20000.00", "10000.00", "10000.00", "0.00", "0.00"))
+        seg = out["part_vii_segments"][0]
+        self.assertEqual((seg["line_44"], seg["line_45"], seg["46"]), ("2025-06-11", 57, 57))
+        # 10,000 x 57 / 365 x 7% = 109.315... -> 109.32
+        self.assertEqual(seg["47"], "109.32")
+        self.assertEqual(out["line_65_penalty"], "109.32")
+        self.assertEqual(out["form_8804_line_8"], "109.32")
+
+    def test_never_paid_runs_to_march_15_across_quarters(self):
+        # The fourth installment (12/15/2025) is never paid: 16 days in 2025 Q4, 74 in 2026 Q1.
+        out = run(request("40000.00", [("2025-04-15", "10000.00"), ("2025-06-16", "10000.00"),
+                                       ("2025-09-15", "10000.00")]))
+        seg = out["part_vii_segments"][0]
+        self.assertEqual((seg["column"], seg["line_44"], seg["line_45"], seg["50"], seg["52"]),
+                         ("d", "2026-03-15", 90, 16, 74))
+        # 10,000 x 16/365 x 7% = 30.68; 10,000 x 74/365 x 7% = 141.92
+        self.assertEqual((seg["51"], seg["53"], out["line_65_penalty"]), ("30.68", "141.92", "172.60"))
+        # Books outside the U.S.: the period runs to June 15, 2026 and needs the published rate.
+        q = request("40000.00", [("2025-04-15", "10000.00"), ("2025-06-16", "10000.00"),
+                                 ("2025-09-15", "10000.00")], outside=True)
+        with self.assertRaisesRegex(WorkpaperError, "2026-04-01"):
+            run(q)
+        q["later_quarter_rates"] = {"2026-04-01": "7"}
+        seg = run(q)["part_vii_segments"][0]
+        self.assertEqual((seg["line_44"], seg["54"]), ("2026-06-15", 76))
+
+    def test_safe_harbor_and_overpayment_carry(self):
+        prior = {"section_1446_tax_without_partner_level_reductions": "20000.00", "twelve_months": True,
+                 "return_timely_filed": True, "ecti_at_least_half_of_current": True}
+        out = run(request("40000.00", [("2025-04-15", "20000.00")], prior=prior))
+        self.assertEqual(out["line_3"], "20000.00")
+        cols = out["columns"]
+        self.assertEqual([c["13"] for c in cols], ["15000.00", "10000.00", "5000.00", "0.00"])
+        self.assertEqual(out["line_65_penalty"], "0.00")
+        with self.assertRaises(WorkpaperError):
+            run(request("40000.00", [], prior=dict(prior, twelve_months=False)))
+
+    def test_weekend_due_date_and_two_payments_on_one_installment(self):
+        # June 15, 2025 is a Sunday: paying Monday the 16th is on time.
+        out = run(request("40000.00", [("2025-04-15", "10000.00"), ("2025-06-16", "10000.00"),
+                                       ("2025-09-15", "5000.00"), ("2025-09-25", "2500.00"),
+                                       ("2025-10-05", "2500.00"), ("2025-12-15", "10000.00")]))
+        segs = out["part_vii_segments"]
+        self.assertEqual([(s["column"], s["line_45"]) for s in segs], [("c", 10), ("c", 20)])
+        self.assertTrue(any("separate Part VII" in r for r in out["review"]))
+        # Each segment: 2,500 x days / 365 x 7% (the 10 days fall in Q3; 15 of the 20 in Q3, 5 in Q4).
+        self.assertEqual((segs[0]["49"], segs[1]["48"], segs[1]["50"]), ("4.79", 15, 5))
+
+    def test_annualized_line_43_and_fiscal_year(self):
+        out = run(request("40000.00", [("2025-10-15", "1000.00"), ("2025-12-15", "2000.00"),
+                                       ("2026-03-16", "3000.00"), ("2026-06-15", "34000.00")],
+                          line43=["1000.00", "2000.00", "3000.00", "34000.00"], begins="2025-07-01"))
+        self.assertTrue(out["must_attach"])
+        self.assertEqual([c["4"] for c in out["columns"]], ["2025-10-15", "2025-12-15", "2026-03-15", "2026-06-15"])
+        self.assertEqual(out["line_65_penalty"], "0.00")
+
+    def test_refusals(self):
+        for q in (dict(request("1000.00", []), tax_year=2024), request("1000.00", [], begins="2024-12-01"),
+                  request("1000.00", [], line43=["1.00"]), request("1000.00", [("2025-13-01", "1.00")])):
+            with self.assertRaises(WorkpaperError):
+                run(q)
+
+
+if __name__ == "__main__":
+    unittest.main()
