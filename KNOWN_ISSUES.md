@@ -20,13 +20,14 @@ Last updated 2026-12-14.
    signatures left blank. *Closes when:* an official-form or e-file output exists, the open items
    that touch a return are closed, and a filing gate is designed and reviewed by Alex.
 
-2a. **Form 1065 PDF pages not filled yet.** `taxora/form1065_pdf.py` fills page 1, Schedule K
-   and the Analysis, Schedules L, M-1 and M-2 and the K-1s. Still blank: Schedule B (pages 2-4;
-   about 100 yes/no boxes to map), item G boxes other than those the header gives, the signature
-   and paid preparer block, fiscal-year dates, and the attached statements (other deductions,
-   K-1 box statements) as pages. K-1 coded boxes past their printed slots print "* STMT" with no
-   statement page yet. Zero amounts are left blank on the form. *Closes when:* those pages and
-   statements are added with read-back tests.
+2a. **Form 1065 PDF pages not filled yet.** `taxora/form1065_pdf.py` fills every page of Form
+   1065 (page 1, Schedule B with the partnership representative, Schedule K and the Analysis,
+   Schedules L, M-1 and M-2) and the K-1s. Still blank: item G boxes other than those the header
+   gives, the signature and paid preparer block, fiscal-year dates, and the attached statements as
+   pages (other deductions, Schedule B question 3a/3b tables past five rows, which print "See
+   attached statement" on the fifth row, and K-1 coded boxes past their printed slots, which print
+   "* STMT"). Zero amounts and counts are left blank. *Closes when:* those pages and statements
+   are added with read-back tests.
 
 ## Rules left open because the IRS text was not readable here
 

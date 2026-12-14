@@ -1,13 +1,15 @@
 """Review copy of a built Form 1065 return on the pinned official 2025 IRS PDFs.
 
-Fills Form 1065 page 1, Schedule K and the Analysis of Net Income (Loss), Schedules L,
-M-1 and M-2 (f1065--2025.pdf pages 1, 5 and 6) and one Schedule K-1 per partner
+Fills Form 1065 page 1, Schedule B with the Designation of Partnership Representative, Schedule K
+and the Analysis of Net Income (Loss), Schedules L, M-1 and M-2 (every page of f1065--2025.pdf)
+and one Schedule K-1 per partner
 (f1065sk1--2025.pdf), from `form1065_return.build(...)["forms"]`. Every page is
 flattened, so the K-1 copies cannot share field values. The name line is marked
 "DRAFT - NOT FOR FILING": the return path does not authorize filing.
 
-Not filled yet (listed in KNOWN_ISSUES.md): Schedule B (pages 2-4), the paid preparer and
-signature block, and statements that the K-1 boxes point to. Zero amounts are left blank.
+Not filled yet (listed in KNOWN_ISSUES.md): the paid preparer and signature block, and the
+statements that Schedule B tables past five rows and the K-1 boxes point to. Zero amounts and
+zero counts are left blank.
 
 Field names were matched to printed line numbers by their position on the 2025 forms;
 tests/test_form1065_pdf.py reads the printed text back from the filled pages.
@@ -206,8 +208,88 @@ def _parts_fields(parts, partner):
     return fields
 
 
+# Schedule B (pages 2-4). Yes/No pairs: widget [0] is Yes (/1), [1] is No (/2).
+B_YES_NO = {"2a": "c2_2", "2b": "c2_3", "3a": "c2_4", "3b": "c2_5", "4": "c2_6", "5": "c2_7", "6": "c2_8",
+            "7": "c2_9", "8": "c2_10", "9": "c2_11", "12": "c3_5", "14": "c3_6", "16a": "c3_7", "16b": "c3_8",
+            "19": "c3_9", "20": "c3_10", "21": "c3_11", "22": "c3_12", "23": "c3_13", "25": "c3_15",
+            "27": "c3_16", "28": "c4_1", "29a": "c4_2", "29b": "c4_3", "30": "c4_4", "33": "c4_6"}
+B_Q10 = {"10a": "c2_12", "10b": "c2_13", "10c": "c3_1", "10d": "c3_2"}
+B_COUNTS = {"13a": "f3_4", "15": "f3_6", "17": "f3_7", "18": "f3_8", "26": "f3_11"}
+B_BOXES = {"11": "c3_4", "32": "c4_5"}
+B_ROWS = {"3a": (2, 4, ("name", "ein", "country", "percent_voting_stock")),
+          "3b": (22, 5, ("name", "ein", "entity_type", "country", "max_percent_profit_loss_capital"))}
+B_PAGE = {"2": 1, "3": 2, "4": 3}
+PR_FIELDS = ("first_name", "last_name", "street", "city", "state", "zip", "phone")
+TABLE_ROWS = 5
+
+
+def _yes_no(field, answer):
+    if answer is None:
+        return {}
+    return {f"{field}[0]": "/1"} if answer else {f"{field}[1]": "/2"}
+
+
+def _count(value):
+    return "" if not value else str(value)
+
+
+def schedule_b_fields(forms):
+    """Return {page index in f1065--2025.pdf: fields} for Schedule B and the PR designation."""
+    b = forms["schedule_b"]
+    a = b["answers"]
+    fields = {}
+    fields[f"c2_1[{'abcdef'.index(a['1'])}]"] = f"/{'abcdef'.index(a['1']) + 1}"
+    if a.get("1_other"):
+        fields["f2_01[0]"] = a["1_other"]
+    for k, field in B_YES_NO.items():
+        fields.update(_yes_no(field, a[k]))
+    fields.update(_yes_no("c3_14", a["24a"] or a["24b"] or a["24c"]))
+    for k, field in B_BOXES.items():
+        if a[k]:
+            fields[f"{field}[0]"] = "/1"
+    for k, field in B_COUNTS.items():
+        fields[f"{field}[0]"] = _count(a[k])
+    for k, (start, width, cols) in B_ROWS.items():
+        rows = a[f"{k}_rows"]
+        shown = rows if len(rows) <= TABLE_ROWS else rows[:TABLE_ROWS - 1]
+        for i, row in enumerate(shown):
+            for j, col in enumerate(cols):
+                fields[f"f2_{start + i * width + j:02}[0]"] = row[col] or ""
+        if len(rows) > TABLE_ROWS:
+            fields[f"f2_{start + (TABLE_ROWS - 1) * width:02}[0]"] = "See attached statement"
+    fields["f2_47[0]"] = a["8_country"] or ""
+    fields["f3_5[0]"] = _count(a["14_forms_8805"])
+    fields["f3_9[0]"] = _amount(a["22_amount"] and Decimal(a["22_amount"]))
+    fields["f3_10[0]"] = _amount(a["25_amount"] and Decimal(a["25_amount"]))
+    if a["28_percent"]:
+        fields["f4_01[0]"] = a["28_percent"]["by_vote"]
+        fields["f4_02[0]"] = a["28_percent"]["by_value"]
+    fields["f4_03[0]"] = _count(a["33_schedule_b2_total"])
+    q10 = a["10"]
+    for k, field in B_Q10.items():
+        fields.update(_yes_no(field, q10[k]["answer"]))
+    if q10["10a"]["answer"]:
+        fields["f2_48[0]"] = str(q10["10a"]["effective_date"])
+    for k, (pos, neg) in (("10b", ("f2_49", "f2_50")), ("10c", ("f3_1", "f3_2"))):
+        if q10[k]["answer"]:
+            fields[f"{pos}[0]"] = _amount(Decimal(q10[k]["net_positive"]))
+            fields[f"{neg}[0]"] = _amount(Decimal(q10[k]["net_negative"]))
+    if q10["10d"]["answer"]:
+        fields["f3_3[0]"] = _amount(Decimal(q10["10d"]["total"]))
+    pr = b.get("partnership_representative")
+    if pr:
+        for start, person in ((4, pr["representative"]), (11, pr["designated_individual"])):
+            for i, key in enumerate(PR_FIELDS):
+                if person is not None and person[key] is not None:
+                    fields[f"f4_{start + i:02}[0]"] = person[key]
+    pages = {1: {}, 2: {}, 3: {}}
+    for name, value in fields.items():
+        pages[B_PAGE[name[1]]][name] = value
+    return pages
+
+
 def review_pdf(forms, *, name="", address="", template=FORM, k1_template=K1_FORM):
-    """Return PDF bytes: Form 1065 pages 1, 5, 6, then one Schedule K-1 per partner."""
+    """Return PDF bytes: Form 1065 pages 1-6, then one Schedule K-1 per partner."""
     log = logging.getLogger("pypdf")
     level = log.level
     log.setLevel(logging.ERROR)  # the IRS forms name a font pypdf substitutes with Helvetica
@@ -221,10 +303,12 @@ def _review_pdf(forms, name, address, template, k1_template):
     form = _template(template, PIN)
     k1_form = _template(k1_template, K1_PIN)
     writer = PdfWriter()
-    writer.append(PdfReader(BytesIO(form)), pages=[0, 4, 5])
+    writer.append(PdfReader(BytesIO(form)))
     _fill(writer, writer.pages[0], page1_fields(forms, name, address))
-    _fill(writer, writer.pages[1], schedule_k_fields(forms))
-    _fill(writer, writer.pages[2], page6_fields(forms))
+    for index, fields in schedule_b_fields(forms).items():
+        _fill(writer, writer.pages[index], fields)
+    _fill(writer, writer.pages[4], schedule_k_fields(forms))
+    _fill(writer, writer.pages[5], page6_fields(forms))
     for partner in sorted(forms["k1s"]):
         writer.append(PdfReader(BytesIO(k1_form)))
         page = writer.pages[-1]

@@ -1218,3 +1218,6 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   asked for Form 8964 counts). Added the Designation of Partnership Representative: when question
   33 is No, schedule_b.partnership_representative (name, U.S. address, phone, and a designated
   individual for an entity PR) is checked, and its absence is an open item (i1065 p. 29).
+- 2026-12-14: The Form 1065 PDF now fills Schedule B (pages 2-4) and the Designation of
+  Partnership Representative from the built return; checked by reading the filled pages back
+  (tests/test_form1065_pdf.py, 9 tests).
