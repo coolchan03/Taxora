@@ -29,7 +29,10 @@ independently reviewed section 752 shares. The allocation schemas are:
   Segments end only at variations unless the partners agreed in writing to regular
   monthly or semi-monthly closings (1.706-4(d)(1)); the semi-monthly or monthly
   convention also needs that dated agreement (1.706-4(c)(3)(i), (f)), and segment
-  ends must fall where the convention puts them (1.706-4(c)(1)). The schedule_k
+  ends must fall where the convention puts them (1.706-4(c)(1)). An optional
+  ``extraordinary_items`` list (with INTERIM_EI_SCOPE) takes each listed item out of
+  its segment's pool and shares it by the reviewed holdings at the time of day it
+  occurred (1.706-4(e)(1)), whatever the convention. The schedule_k
 record contains normalized K-1 box totals (not literal Schedule K line names). No inference of
 special allocations, liability allocation rules, ownership, or tax capital.
 """
@@ -97,6 +100,9 @@ SECTION_704C_PROPERTY=("property_id","contributor","book_value_start","tax_basis
        "tax_depreciation","sale","gain_box","source_id","reviewed")
 SECTION_704C_GAIN_BOXES=("1","9a","10")
 EXTRAORDINARY_ITEM=("item_id","box","amount","date","category","source_id","reviewed")
+INTERIM_EI_SCOPE=tuple(x for x in INTERIM_SCOPE if x!="no_extraordinary_items_1_706_4e")+(
+       "extraordinary_items_complete_1_706_4e","extraordinary_item_holdings_at_time_of_day_reviewed")
+INTERIM_EXTRAORDINARY_ITEM=EXTRAORDINARY_ITEM+("total_units","holdings")
 # Treas. Reg. 1.706-4(e)(2)(i)-(xiii); (xiii) is a qualified conservation contribution.
 EXTRAORDINARY_CATEGORIES=("i","ii","iii","iv","v","vi","vii","viii","ix","x","xi","xii","xiii")
 EXTRAORDINARY_BOXES=tuple(n for n in PRO_RATA if n not in ("6a","6b"))
@@ -249,6 +255,9 @@ def _interim_segments(q,roster,k):
         if totals[n]!=k[n]:
             raise WorkpaperError(f"Segment amounts for box {n} do not add up to the Schedule K total.")
     allocations={n:{o:0 for o in owners} for n in PRO_RATA}
+    ei_evidence=[]
+    if "extraordinary_items" in q:
+        per_segment,ei_evidence=_interim_extraordinary(q,owners,segs,per_segment,allocations)
     for weights,items in per_segment:
         for n in PRO_RATA:
             if n in ("6a","6b"):continue
@@ -256,9 +265,46 @@ def _interim_segments(q,roster,k):
         div_o,div_q=_allocate_dividends(items["6a"],items["6b"],weights)
         for o in weights:
             allocations["6a"][o]+=div_o[o];allocations["6b"][o]+=div_q[o]
-    for e,(_,items) in zip(evidence,per_segment):
-        e["total_units"]=e.pop("outstanding_shares");e["items"]={n:usd(v) for n,v in items.items()}
-    return allocations,day_weights,evidence,convention,agreement
+    for e,(_,items),p in zip(evidence,per_segment,segs):
+        e["total_units"]=e.pop("outstanding_shares")
+        e["items"]={n:usd(cents(p["items"][n]["amount"],signed=n in SIGNED)) for n in PRO_RATA}
+    return allocations,day_weights,evidence,convention,agreement,ei_evidence
+
+def _interim_extraordinary(q,owners,segs,per_segment,allocations):
+    """1.706-4(e)(1) under interim closing: an extraordinary item is allocated by the
+    interests held at the time of day it occurred, whatever the convention. It stays
+    in its segment's closed-books amount, is taken out of that segment's pool, and is
+    shared by the reviewed holdings at that moment."""
+    from datetime import date
+    bounds=[(date.fromisoformat(p["start"]),date.fromisoformat(p["end"])) for p in segs]
+    pools=[(w,dict(items)) for w,items in per_segment];evidence=[];seen=set()
+    for it in rows(q["extraordinary_items"],1000):
+        shape(it,INTERIM_EXTRAORDINARY_ITEM);reviewed(it["reviewed"]);item=ident(it["item_id"]);ident(it["source_id"])
+        if item in seen:raise WorkpaperError("Duplicate extraordinary item.")
+        seen.add(item)
+        box=it["box"]
+        if type(box) is not str or box not in EXTRAORDINARY_BOXES:
+            raise WorkpaperError("Extraordinary item box must be a supported pro-rata K-1 box other than dividends.")
+        if it["category"] not in EXTRAORDINARY_CATEGORIES:
+            raise WorkpaperError("Extraordinary item category must be a Treas. Reg. 1.706-4(e)(2) paragraph, i through xiii.")
+        n=cents(it["amount"],signed=box in SIGNED)
+        if not n:raise WorkpaperError("Omit a zero extraordinary item.")
+        d=_iso(it["date"],"Extraordinary item date")
+        idx=[i for i,(a,b) in enumerate(bounds) if a<=d<=b]
+        if len(idx)!=1:raise WorkpaperError("Extraordinary item date must fall in a segment.")
+        h=it["holdings"]
+        if type(h) is not dict or not h or set(h)-set(owners) or not all(type(v) is int and v>0 for v in h.values()) \
+                or type(it["total_units"]) is not int or sum(h.values())!=it["total_units"]:
+            raise WorkpaperError("An extraordinary item needs positive whole units, adding up to its total units, for the known partners holding an interest when it occurred.")
+        pool=pools[idx[0]][1]
+        remaining=pool[box]-n
+        if box not in SIGNED and remaining<0:
+            raise WorkpaperError("An extraordinary item is larger than its segment's amount for that box.")
+        pool[box]=remaining
+        for o,v in _allocate(n,{o:Fraction(u,it["total_units"]) for o,u in h.items()}).items():allocations[box][o]+=v
+        evidence.append({"item_id":item,"box":box,"amount":usd(n),"date":d.isoformat(),"segment_start":segs[idx[0]]["start"],
+                         "holdings":dict(h),"category":"Treas. Reg. 1.706-4(e)(2)("+it["category"]+")","source_id":it["source_id"]})
+    return pools,evidence
 
 def _extraordinary(q,owners):
     """Allocate 1.706-4(e) extraordinary items by the interests held when each occurred."""
@@ -413,7 +459,9 @@ def allocate(q,h):
                   +(("special_allocations",) if special else ()),h)
         _scope(q["scope"],VARYING_EI_SCOPE if extraordinary else VARYING_SPECIAL_SCOPE if special else VARYING_SCOPE)
     elif interim:
-        _validate(q,INTERIM_SCHEMA,INTERIM_ROOT,h);_scope(q["scope"],INTERIM_SCOPE)
+        extraordinary="extraordinary_items" in q
+        _validate(q,INTERIM_SCHEMA,INTERIM_ROOT+(("extraordinary_items",) if extraordinary else ()),h)
+        _scope(q["scope"],INTERIM_EI_SCOPE if extraordinary else INTERIM_SCOPE)
     else:
         special="special_allocations" in q if type(q) is dict else False
         sec704c="section_704c_properties" in q if type(q) is dict else False
@@ -442,7 +490,7 @@ def allocate(q,h):
         debts[key]={p:_money_map(o["liabilities"][p],DEBT) for p in PERIODS}
     if len(owners)<2:raise WorkpaperError("At least two reviewed partners required.")
     if interim:
-        allocations,weights,period_evidence,convention,agreement=_interim_segments(q,owners,k)
+        allocations,weights,period_evidence,convention,agreement,ei_evidence=_interim_segments(q,owners,k)
     else:
         if varying:
             weights,period_evidence,agreement=_varying_weights(q,owners)
@@ -528,6 +576,7 @@ def allocate(q,h):
         result.update({"allocation_method":"interim closing, "+convention.replace("_"," ")+" convention",
                        "allocation_fraction_basis":"day-weighted average interest, for information; items follow each segment's closed books",
                        "segments":period_evidence,"closing_agreement":agreement})
+        if extraordinary:result["extraordinary_items"]=ei_evidence
     if varying:
         result["sources"].update(VARYING_SOURCES)
         if extraordinary:result["extraordinary_items"]=ei_evidence

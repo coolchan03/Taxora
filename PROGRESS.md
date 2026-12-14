@@ -837,3 +837,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - The varying-interest (proration) schema in `taxora/partnership_workpapers.py` takes an optional `special_allocations` list with `VARYING_SPECIAL_SCOPE`. Each allocation gives agreed units for every interest period, in order; a box is shared by day-weighting each period's ratio, and units for a partner holding no interest in that period are refused (section 706(d)). Combining it with extraordinary items is refused as not built.
 - Verification: `python -m pytest tests/test_partnership_varying_special.py -q` - 3 passed (box 12 of $6,000: B $4,487.67, C $1,512.33). Full suite (Tk modules ignored): 40 failed (same environment-only set), 2496 passed, 15 skipped.
+
+## 2026-12-14 - Extraordinary items under the interim closing method
+
+- The interim closing schema in `taxora/partnership_workpapers.py` takes an optional `extraordinary_items` list with `INTERIM_EI_SCOPE`. Each item names its box, amount, date, Treas. Reg. 1.706-4(e)(2) category and the reviewed holdings at the time of day it occurred; it stays in its segment's closed-books amount but is taken out of that segment's pool and shared by those holdings, whatever the convention (1.706-4(e)(1)). An item larger than its segment's amount for a box that can't be negative is refused.
+- Verification: `python -m pytest tests/test_partnership_interim_extraordinary.py tests/test_partnership_interim_closing.py -q` - 10 passed (a $5,000 gain on June 25 under the monthly convention goes A $2,000, B $2,000, C $1,000 instead of the first segment's 60/40). Full suite (Tk modules ignored): 40 failed (same environment-only set), 2498 passed, 15 skipped.
