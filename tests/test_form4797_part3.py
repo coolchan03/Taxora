@@ -1,6 +1,7 @@
 """Form 4797 Part III and Part IV (synthetic)."""
 import unittest
 
+from taxora.form4797 import form4797
 from taxora.form4797_part3 import calculate, render_text
 from taxora.individual_payroll import WorkpaperError, digest
 
@@ -73,6 +74,13 @@ class Part3(unittest.TestCase):
                   q([])):
             with self.assertRaises(WorkpaperError):
                 run(x)
+
+    def test_feeds_main_form(self):
+        m = run(q([prop("BLDG", "1250", B1250)], filer="corporation"))
+        f = form4797(part1=[], line6=m["form_4797_line_6"], line13=m["form_4797_line_13"])
+        self.assertEqual(f["lines"]["6"], "3600.00")
+        self.assertEqual(f["lines"]["7"], "3600.00")
+        self.assertEqual(f["lines"]["17"], "1400.00")
 
 
 if __name__ == "__main__":

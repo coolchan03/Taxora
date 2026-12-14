@@ -1005,4 +1005,4 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Added `taxora/form4797_part3.py` (digest-bound) with the printed 2025 captions (f4797--2025.pdf, created 4/16/25, read on irs.gov) and the 2025 instructions' rules for lines 26b, 26f and 27b.
 - Verification: `python3 -m pytest -q tests/test_form4797_part3.py tests/test_form4797.py` (13 passed).
-- Not covered: the S corporation section 291 case (flagged for review) and automatic routing of lines 6 and 13 into `form4797()`.
+- Not covered: the S corporation section 291 case (flagged for review). `form4797()` now accepts line 6 from Part III line 32, with line 13 from line 31 (test added).
