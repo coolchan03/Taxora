@@ -11,7 +11,9 @@ independently reviewed section 752 shares. The allocation schemas are:
   section 704(c) traditional method to contributed property (Treas. Reg. 1.704-3(b)):
   the property's tax depreciation in box 1 and any sale gain are allocated by
   ``taxora.section704c_traditional`` and the rest of each box by units; a property
-  on the remedial method also gets its notional remedial items (1.704-3(d));
+  on the remedial method also gets its notional remedial items (1.704-3(d)), and one
+  on the curative method shifts box 1 income to the contributor, capped by net box 1
+  income (1.704-3(c));
 * varying (``VARYING_SCHEMA``): partners' interests change during the year and
   the partners agreed in writing to the proration method with the calendar day
   convention, Treas. Reg. 1.706-4(a)(3)(iii), (c)(1)(i) and (f). With no
@@ -399,7 +401,7 @@ def _special_varying(q,owners,period_evidence):
     if not out:raise WorkpaperError("List at least one special allocation or use the standard schema.")
     return out,evidence
 
-def _section_704c(q,owners,units,page1_tax_depreciation):
+def _section_704c(q,owners,units,page1_tax_depreciation,box1=0):
     """Traditional-method 704(c) adjustments, as per-box deltas from a pure units allocation.
 
     Each property's tax depreciation is part of Schedule K box 1 and any sale gain is
@@ -430,7 +432,8 @@ def _section_704c(q,owners,units,page1_tax_depreciation):
             sale={"amount_realized":usd(cents(sale["amount_realized"]))}
         try:
             r=traditional_year(contributor=it["contributor"],book_sharing_units=dict(units),
-                               **{f:usd(v) for f,v in vals.items()},sale=sale,method=it["method"])
+                               **{f:usd(v) for f,v in vals.items()},sale=sale,method=it["method"],
+                               curative_income=usd(max(0,box1)) if it["method"]=="curative" else None)
         except ValueError as e:
             raise WorkpaperError(str(e)) from None
         dep_total+=vals["tax_depreciation"]
@@ -443,6 +446,11 @@ def _section_704c(q,owners,units,page1_tax_depreciation):
             # depreciation deduction lowers box 1, the offsetting income raises it.
             add("1",0,{o:-v for o,v in r["remedial_depreciation"].items()})
             if sale is not None:add(box,0,r["remedial_gain"])
+        if it["method"]=="curative":
+            # Box 1 ordinary income is the curative item, capped by the partnership's
+            # net box 1 income; whether it has the same effect as income from the
+            # property is the reviewed section 704(c) attestation.
+            add("1",0,{o:-v for o,v in r["curative_income_shift"].items()})
         evidence.append({"property_id":pid,"source_id":it["source_id"],"gain_box":box,
                          **{k:({o:usd(int(v*100)) for o,v in x.items()} if type(x) is dict else
                                usd(int(x*100)) if not isinstance(x,(str,bool)) else x)
@@ -513,7 +521,7 @@ def allocate(q,h):
             box_weights,special_evidence=_special_varying(q,owners,period_evidence)
         else:
             box_weights,special_evidence=_special(q,owners) if special else ({},[])
-        c_pool,c_shares,c_evidence=_section_704c(q,owners,units,values["tax_depreciation"]) if sec704c else ({},{},[])
+        c_pool,c_shares,c_evidence=_section_704c(q,owners,units,values["tax_depreciation"],k["1"]) if sec704c else ({},{},[])
         allocations={n:_allocate(k[n]-ei_totals.get(n,0)-c_pool.get(n,0),box_weights.get(n,weights)) for n in PRO_RATA}
         for shared in (ei_shares,c_shares):
             for n,per in shared.items():

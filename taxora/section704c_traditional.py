@@ -25,7 +25,16 @@ same type as the limited item, and the contributing partner gets an equal offset
 item (income for limited depreciation, gain for a limited loss, loss for a limited
 gain). Remedial items are notional: they don't change the partnership's taxable
 income or its basis in the property ((d)(4)). Book depreciation under (d)(2) is a
-reviewed input; this module does not compute it. Curative allocations are not built.
+reviewed input; this module does not compute it.
+
+`method="curative"` adds curative allocations, Treas. Reg. 1.704-3(c) (same source):
+for depreciation limited by the ceiling rule, the noncontributing partner is allocated
+less of another tax item and the contributor more, by no more than the year's
+shortfall ((c)(3)(i)). `curative_income` is the reviewed amount of the other tax
+item for the year; it must have substantially the same effect as income from the
+contributed property ((c)(3)(iii)), which is a reviewed attestation. A noncontributor
+can give up at most its book share of that income. Curative allocations on a sale,
+and catching up prior years ((c)(3)(ii)), are not built.
 """
 from decimal import Decimal
 from fractions import Fraction
@@ -88,15 +97,20 @@ def _remedial(book_shares, tax_shares, contributor):
 
 
 def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_basis_start,
-                     book_depreciation, tax_depreciation, sale=None, method="traditional"):
+                     book_depreciation, tax_depreciation, sale=None, method="traditional",
+                     curative_income=None):
     """Allocate one year's depreciation, and a sale if any, under the traditional method
     (with remedial allocations when method="remedial").
 
     `sale` is None or {"amount_realized": ...}; a sale happens after the year's
     depreciation, and disposes of the whole property.
     """
-    if method not in ("traditional", "remedial"):
-        raise ValueError("Section 704(c) method must be traditional or remedial; curative is not built.")
+    if method not in ("traditional", "remedial", "curative"):
+        raise ValueError("Section 704(c) method must be traditional, remedial or curative.")
+    if (method == "curative") != (curative_income is not None):
+        raise ValueError("Curative allocations need the reviewed curative_income amount, and only they take it.")
+    if method == "curative" and sale is not None:
+        raise ValueError("Curative allocations on a sale of the property are not built.")
     weights = _units(book_sharing_units, contributor)
     book_v = _cents("book value at the start of the year", book_value_start, nonnegative=True)
     tax_b = _cents("adjusted tax basis at the start of the year", tax_basis_start, nonnegative=True)
@@ -121,6 +135,15 @@ def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_b
         rd = _remedial(book_dep_shares, tax_dep_shares, contributor)
         # Positive: remedial depreciation deduction; negative: offsetting income.
         result["remedial_depreciation"] = {o: _usd(v) for o, v in rd.items()}
+    if method == "curative":
+        income = _cents("curative income", curative_income, nonnegative=True)
+        income_shares = _allocate(income, weights)
+        gaps = _remedial(book_dep_shares, tax_dep_shares, contributor)
+        shift = {o: (min(g, max(0, income_shares[o])) if o != contributor else 0) for o, g in gaps.items()}
+        shift[contributor] = -sum(shift.values())
+        # Positive: income the noncontributor gives up; negative: income the contributor takes.
+        result["curative_income_shift"] = {o: _usd(v) for o, v in shift.items()}
+        result["curative_shortfall_left"] = {o: _usd(gaps[o] - shift[o]) for o in gaps if o != contributor}
     if sale is not None:
         if type(sale) is not dict or set(sale) != {"amount_realized"}:
             raise ValueError("A section 704(c) sale needs exactly amount_realized.")

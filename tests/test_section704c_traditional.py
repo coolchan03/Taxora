@@ -82,13 +82,44 @@ class RemedialMethodTests(unittest.TestCase):
         # B's $500 book loss is limited by the ceiling rule: remedial loss to B, offsetting gain to A.
         self.assertEqual(r["remedial_gain"], {"A": D("500.00"), "B": D("-500.00")})
 
-    def test_traditional_has_no_remedial_items_and_curative_is_refused(self):
+    def test_traditional_has_no_remedial_items_and_unknown_method_is_refused(self):
         r = traditional_year(contributor="L", book_sharing_units={"L": 1, "M": 1}, book_value_start="3600",
                              tax_basis_start="0", book_depreciation="600", tax_depreciation="0")
         self.assertNotIn("remedial_depreciation", r)
-        with self.assertRaisesRegex(ValueError, "curative"):
-            traditional_year(**dict(self.BASE, method="curative"), book_value_start="1", tax_basis_start="1",
+        with self.assertRaisesRegex(ValueError, "traditional, remedial or curative"):
+            traditional_year(**dict(self.BASE, method="other"), book_value_start="1", tax_basis_start="1",
                              book_depreciation="0", tax_depreciation="0")
+
+
+class CurativeMethodTests(unittest.TestCase):
+    def test_example_1(self):
+        # Treas. Reg. 1.704-3(c)(4) Example 1: E contributes equipment (tax basis 4,000, book
+        # 10,000; book depreciation 1,000 and tax 400 a year); F contributes cash used for
+        # inventory sold at a 700 gain; 50/50. F's tax depreciation is 100 short of book,
+        # so 100 of the inventory income goes to E instead of F.
+        r = traditional_year(contributor="E", book_sharing_units={"E": 1, "F": 1}, method="curative",
+                             book_value_start="10000", tax_basis_start="4000", book_depreciation="1000",
+                             tax_depreciation="400", curative_income="700")
+        self.assertEqual(r["tax_depreciation"], {"E": D("0.00"), "F": D("400.00")})
+        self.assertEqual(r["curative_income_shift"], {"E": D("-100.00"), "F": D("100.00")})
+        self.assertEqual(r["curative_shortfall_left"], {"F": D("0.00")})
+
+    def test_curative_limited_by_available_income(self):
+        r = traditional_year(contributor="E", book_sharing_units={"E": 1, "F": 1}, method="curative",
+                             book_value_start="10000", tax_basis_start="4000", book_depreciation="1000",
+                             tax_depreciation="400", curative_income="120")
+        self.assertEqual(r["curative_income_shift"], {"E": D("-60.00"), "F": D("60.00")})
+        self.assertEqual(r["curative_shortfall_left"], {"F": D("40.00")})
+
+    def test_refusals(self):
+        base = dict(contributor="E", book_sharing_units={"E": 1, "F": 1}, book_value_start="10000",
+                    tax_basis_start="4000", book_depreciation="1000", tax_depreciation="400")
+        with self.assertRaisesRegex(ValueError, "curative_income"):
+            traditional_year(**base, method="curative")
+        with self.assertRaisesRegex(ValueError, "curative_income"):
+            traditional_year(**base, curative_income="1")
+        with self.assertRaisesRegex(ValueError, "on a sale"):
+            traditional_year(**base, method="curative", curative_income="1", sale={"amount_realized": "1"})
 
 
 if __name__ == "__main__":

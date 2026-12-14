@@ -60,6 +60,15 @@ class Section704cWorkpaperTests(unittest.TestCase):
         self.assertEqual((a["1"], b["1"]), ("24400.00", "15600.00"))
         self.assertEqual(r["section_704c"][0]["remedial_depreciation"], {"A": "-400.00", "B": "400.00"})
 
+    def test_curative_method(self):
+        # Same property as the remedial case; B's 400 shortfall is cured by moving 400 of
+        # box 1 income from B to A (B's share of the 40,000 net box 1 income covers it).
+        r = run(c_fixture([prop(tax_dep="0", tax="0", book="5000", method="curative")]))
+        self.assertTrue(r["component_reconciled"], r["diagnostics"])
+        a, b = r["owners"]["A"]["box_candidates"], r["owners"]["B"]["box_candidates"]
+        self.assertEqual((a["1"], b["1"]), ("24400.00", "15600.00"))
+        self.assertEqual(r["section_704c"][0]["curative_income_shift"], {"A": "-400.00", "B": "400.00"})
+
     def test_refusals(self):
         with self.assertRaisesRegex(WorkpaperError, "listed partner"):
             run(c_fixture([prop(contributor="Z")]))
@@ -71,8 +80,8 @@ class Section704cWorkpaperTests(unittest.TestCase):
             run(c_fixture([prop(tax_dep="12000", book_dep="12000", tax="20000", book="20000")]))
         with self.assertRaisesRegex(WorkpaperError, "Duplicate"):
             run(c_fixture([prop(), prop()]))
-        with self.assertRaisesRegex(WorkpaperError, "curative"):
-            run(c_fixture([prop(method="curative")]))
+        with self.assertRaisesRegex(WorkpaperError, "traditional, remedial or curative"):
+            run(c_fixture([prop(method="other")]))
         with self.assertRaisesRegex(WorkpaperError, "at least one"):
             run(c_fixture([]))
         q = fixture()
