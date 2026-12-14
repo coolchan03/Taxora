@@ -144,6 +144,20 @@ class SimplePartnershipReturn(unittest.TestCase):
         out = build(q)
         self.assertIn("Schedule M-2 line 1 does not equal Schedule L line 21, column (b).", out["open_items"])
 
+    def test_item_f_and_books_income_ties(self):
+        q = return_input()
+        q["header"]["F"] = "50000.00"
+        self.assertIn("Item F (total assets) does not equal Schedule L line 14, column (d).", build(q)["open_items"])
+        q = return_input()
+        q["k1_parts"] = k1_parts()
+        del q["item_l"]["B"]
+        self.assertTrue(any(i.startswith("Item L (capital account) for B") for i in build(q)["open_items"]))
+        q = return_input()
+        q["schedule_m2"]["net_income"] = "80000"
+        out = build(q)
+        self.assertIn("Schedule M-1 line 1 and Schedule M-2 line 3 (net income per books) differ.", out["open_items"])
+        self.assertFalse(out["ready_for_review"])
+
 
 if __name__ == "__main__":
     unittest.main()

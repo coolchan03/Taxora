@@ -252,6 +252,19 @@ def build(q):
         if _dec(capital["d"] or ZERO) != sched_m2["lines"]["9"]:
             open_items.append("Schedule M-2 line 9 does not equal Schedule L line 21, column (d).")
 
+    # Printed ties: item F is total assets from Schedule L line 14 col (d); net income per books
+    # is M-1 line 1 and M-2 line 3. (M-1 line 9 to the Analysis line 1 is checked by the package.)
+    if sched_l is not None:
+        assets = next(r for r in sched_l["rows"] if r["line"] == "14")
+        if assets["d"] is not None and _dec(head["items"]["F"]) != _dec(assets["d"]):
+            open_items.append("Item F (total assets) does not equal Schedule L line 14, column (d).")
+    if sched_m1 is not None and sched_m2 is not None and sched_m1["lines"]["1"] != sched_m2["lines"]["3"]:
+        open_items.append("Schedule M-1 line 1 and Schedule M-2 line 3 (net income per books) differ.")
+    for p in sorted(partners - set(item_l)):
+        if parts is not None:
+            open_items.append(f"Item L (capital account) for {p} is not given, so item J and the ending "
+                              "capital in K-1 Parts I and II are not checked against it.")
+
     package = assemble(header=head, page1=page1, schedule_b=sched_b, k1s=k1s, schedule_k=k_model,
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
                        schedule_m2=sched_m2)
