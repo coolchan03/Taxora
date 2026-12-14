@@ -893,3 +893,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/partnership_distribution.py`: gain when money (including marketable securities) exceeds the partner's basis in the interest (26 USC 731(a)(1)); loss on a liquidation of only money, receivables and inventory (731(a)(2)); distributed property basis under 732(a) (capped at basis less money) or 732(b) (basis less money in a liquidation), placed by 732(c): receivables and inventory first up to the partnership's basis, then other property, with increases to appreciated property first and then by fair market value, and decreases to depreciated property first and then by adjusted basis; basis left in the interest under 733. The result carries the inputs `taxora/section734b.py` needs. Sections 751(b), 737, 704(c)(1)(B) and 732(d) are attested as not involved.
 - Verification: `python -m pytest tests/test_partnership_distribution.py -q` - 7 passed (hand-computed cases).
+
+## 2026-12-14 - Section 743(b) recovery and sale effect
+
+- `taxora/section743b_recovery.py`: recovers a positive 2025 section 743(b) adjustment as newly purchased recovery property placed in service at the transfer (26 CFR 1.743-1(j)(4)(i)), using the MACRS GDS tables in `taxora/macrs.py` with a reviewed recovery period and convention, and reports the first-year amount as additional depreciation to the transferee. On a sale, the transferee's gain or loss is its share of the partnership's gain or loss less the remaining positive adjustment ((j)(3)(i)). Negative adjustments, bonus depreciation, section 179 and other methods are refused as not built.
+- Verification: `python -m pytest tests/test_section743b_recovery.py -q` - 3 passed.
