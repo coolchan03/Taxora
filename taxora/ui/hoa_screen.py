@@ -184,9 +184,10 @@ class HoaReviewEditor(ttk.Notebook):
                 self.add(tab, text="3800")
                 ttk.Label(tab, text="Direct current-year credits only. No transfers, CAMT, BEAT,\n"
                           "pass-throughs, carryovers, controlled groups or special limits. Check application order.\n"
-                          "Use one row per line, for example 1e | 100 | 100. Enter line 38 on the 21–22 tab.\n"
+                          "Combine ordinary entries by line, for example 1e | 100 | 100. Enter line 38 on the 21–22 tab.\n"
                           "For reviewed full elections only, append | registration number from Form 3468\n"
-                          "on 1d (48C), 1v (48E) or 4a (48). Enter the net payment on line 23f.").pack(anchor="w")
+                          "on 1d (48C), 1v (48E) or 4a (48). Enter one row per facility with the first registration first.\n"
+                          "Enter the net payment on line 23f.").pack(anchor="w")
             ttk.Label(tab, text=caption).pack(anchor="w")
             box = tk.Text(tab, height=5, width=65, wrap="none")
             box.pack(fill="both", expand=True)

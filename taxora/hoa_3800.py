@@ -27,6 +27,26 @@ ROWS = {
 INVESTMENT_ELECTIONS = {"1d", "1v", "4a"}  # Sections 48C, 48E and 48.
 
 
+def _facility_pages(facilities):
+    """f3800--2025.pdf p. 8. Match each upper row to its lower half."""
+    pages = []
+    count = 0
+    for line, entries in facilities.items():
+        if len(entries) == 1:
+            continue
+        for registration, amount, applied in entries:
+            index = count % 15
+            if index == 0:
+                pages.append({})
+            upper, lower = index * 10, 150 + index * 8
+            pages[-1].update({upper + 1: line, upper + 2: registration, upper + 9: amount,
+                              lower + 2: amount, lower + 3: amount, lower + 4: 0,
+                              lower + 5: 0, lower + 6: applied, lower + 7: amount - applied,
+                              lower + 8: 0})
+            count += 1
+    return pages
+
+
 def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0):
     """i3800--2025.pdf pp. 6–10. Reconcile reviewed column (i) by credit class."""
     if not isinstance(rows, list) or not rows:
@@ -34,11 +54,14 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0):
     items = []
     seen = set()
     registrations = set()
+    facilities = {}
     for row in rows:
         if (not isinstance(row, dict) or row.get("reviewed") is not True or type(row.get("line")) is not str
-                or row["line"] not in ROWS or row["line"] in seen):
-            raise ValueError("Use one reviewed entry per supported Form 3800 Part III line.")
+                or row["line"] not in ROWS):
+            raise ValueError("Use reviewed entries for supported Form 3800 Part III lines.")
         election = row["line"] in INVESTMENT_ELECTIONS
+        if not election and row["line"] in seen:
+            raise ValueError("Combine non-election credits for each Form 3800 Part III line.")
         required = {"line", "amount", "applied", "reviewed"}
         if election:
             required.add("registration")
@@ -55,6 +78,10 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0):
         amount, applied = money(row["amount"]), money(row["applied"])
         if amount <= 0:
             raise ValueError("Enter a positive Form 3800 credit.")
+        if not 0 <= applied <= amount:
+            raise ValueError("Applied credit cannot exceed the credit for that facility or line.")
+        if election:
+            facilities.setdefault(row["line"], []).append((registration, amount, applied))
         items.append(dict(line=row["line"], nonpassive=amount, applied=applied, passive=0,
                           passive_allowed=0, passive_transfer=0, nonpassive_transfer=0,
                           registration_number=registration, epe=amount if election else 0))
@@ -99,7 +126,14 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0):
                 pages[page][10 * index + 8] = values["h"]
                 pages[page][10 * index + 10] = values["j"]
                 if line in INVESTMENT_ELECTIONS:
-                    pages[page][10 * index + 2] = values["b"][0]
+                    # i3800--2025.pdf p. 9: use the first listed registration, not sorted order.
+                    entries = facilities[line]
+                    pages[page][10 * index + 2] = entries[0][0]
+                    if len(entries) > 1:
+                        pages[page][10 * index + 1] = len(entries)
+    extra = _facility_pages(facilities)
+    if extra:
+        pages.extend([{}, {}, {}, *extra])
     unused = total["g"] - total["i"] - net
     return pages, sorted({f"Form {ROWS[line][1]}" for line in seen}), unused
 
@@ -109,7 +143,9 @@ def append_pdf(writer, root, identity, pages):
     if sha256(source).hexdigest() != FORM_SOURCE["sha256"]:
         raise ValueError("Unexpected 2025 Form 3800 template.")
     document = PdfWriter(clone_from=PdfReader(BytesIO(source)))
-    for number, fields in enumerate(pages, 1):
+    for number, fields in enumerate(pages[:8], 1):
+        if not fields:
+            continue
         values = {f"f{number}_{i}[0]": str(value) for i, value in fields.items()}
         if number == 1:
             values.update({"f1_1[0]": identity["name"], "f1_2[0]": identity["ein"],
@@ -120,3 +156,13 @@ def append_pdf(writer, root, identity, pages):
     reader = PdfReader(buffer)
     reader.add_form_topname("Form3800")
     writer.append(reader)
+    for index, fields in enumerate(pages[8:], 2):
+        continuation = PdfWriter()
+        continuation.append(PdfReader(BytesIO(source)), pages=[7])
+        values = {f"f8_{i}[0]": str(value) for i, value in fields.items()}
+        continuation.update_page_form_field_values(continuation.pages[0], values, auto_regenerate=False)
+        buffer = BytesIO()
+        continuation.write(buffer)
+        reader = PdfReader(buffer)
+        reader.add_form_topname(f"Form3800PartV{index}")
+        writer.append(reader)

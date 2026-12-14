@@ -22,6 +22,31 @@ def election_sample():
 
 
 class BusinessCreditTests(unittest.TestCase):
+    def test_multiple_facilities_and_continuation(self):
+        # references/federal/irs/2025/f3800--2025.pdf pp. 4, 8 and i3800--2025.pdf pp. 9, 12.
+        # 16 facilities x 25 = 400. Applied 16 x 15 = 240, leaving 160.
+        data = election_sample()
+        data["form_3800"] = [dict(row("4a", 25, 15), registration=f"TEST{i:08d}")
+                             for i in range(16, 0, -1)]
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        values = {(k.split(".")[0], k.split(".")[-1]): v.get("/V") for k, v in reader.get_fields().items()}
+        for key, expected in ((11, "16"), (12, "TEST00000016"), (18, "400.00"),
+                              (19, "240.00"), (20, "160.00")):
+            self.assertEqual(values["Form3800", f"f4_{key}[0]"], expected)
+        for n in range(16):
+            prefix = "Form3800" if n < 15 else "Form3800PartV2"
+            upper, lower = 10 * (n % 15), 150 + 8 * (n % 15)
+            for key, expected in ((upper + 1, "4a"), (upper + 2, f"TEST{16-n:08d}"),
+                                  (upper + 9, "25.00"), (lower + 3, "25.00"),
+                                  (lower + 6, "15.00"), (lower + 7, "10.00")):
+                self.assertEqual(values[prefix, f"f8_{key}[0]"], expected)
+
+    def test_facility_overclaim_cannot_hide_in_aggregate(self):
+        rows = [dict(row("1v", 100, 101), registration="TEST00000001"),
+                dict(row("1v", 300, 139), registration="TEST00000002")]
+        with self.assertRaisesRegex(ValueError, "facility"):
+            compute(rows, "240", 0, 240, elective_payment="160")
+
     def test_election_pdf_and_refund(self):
         # references/federal/irs/2025/i3800--2025.pdf pp. 9–11, i1120h--2025.pdf p. 7.
         # $400 gross election - $240 against tax leaves $160 net, all refundable.
