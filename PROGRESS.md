@@ -1119,3 +1119,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - `taxora/partnership_distribution.py`: optional `section_732d` block (election within 2 years of the transfer with no section 754 election, or mandatory when all three 1.732-1(d)(4) conditions held). Each listed asset's reviewed special adjustment is added to the partnership's basis before the 732(a)-(c) rules; Form 7217 column (b) and line 3 include it and column (c)(i) is checked. Like-property carryover (1.732-1(d)(1)(v)) is refused, and the section 734(b) inputs are withheld with a review note.
 - Audited the Form 8804 Schedule A Part VII payment application and Parts V-VI; no errors found.
 - Verified: `tests/test_partnership_distribution_732d.py` (6 passed; 1.732-1(d)(1)(vi) example: inventory 4,000, X 5,111.11, Y 6,388.89) and `tests/test_partnership_distribution.py` (9 passed).
+
+## 2026-12-14 - Imputed underpayment (section 6225)
+
+- Added `taxora/imputed_underpayment.py` from 26 CFR 301.6225-1 (read at law.cornell.edu): groupings, subgroupings, netting within a subgroup, the highest-rate multiplication, credit-grouping additions and subtractions, creditable foreign tax expenditures, adjustments that do not result in an imputed underpayment, and the (f)(3) chapter 1 net negative rule. A rate other than 37% for 2018-2025 gets a review note.
+- Verified: `tests/test_imputed_underpayment.py` (9 passed; 301.6225-1(h) Examples 1-4, 8, 9, 12-15 at the examples' 40% rate).
