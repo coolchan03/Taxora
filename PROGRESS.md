@@ -1138,3 +1138,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/form8978.py`: Form 8978 (Rev. January 2023) Parts I-III and Schedule A from the Instructions for Form 8978 (Rev. December 2024, read 2026-12-14). Reporting year must include the Form 8986 furnishing date; columns run from the first affected year and end before the reporting year; lines 5 and 11 accept a statement figure only when it differs from the arithmetic; no interest on a line 13 decrease; penalties and interest need statement ids. `schedule_a_rows` builds Schedule A from a `form8986.statements` result using column (g); the instructions name column (h), which on the December 2024 Form 8986 is the corrected total, so this is flagged in the review notes.
 - Verified: `tests/test_form8978.py` (6 passed; Examples 3 and 4 reproduced), with `tests/test_form8986.py` 10 passed together.
+
+## 2026-12-14 - Property distributions on the partner basis worksheet
+
+- `taxora/partnership_workpapers.py`: optional `property_distributions` on every allocation schema (the cash-only scope key is swapped for `PROPERTY_SCOPE_KEY`), listed per partner; `basis` then fills worksheet lines 8c, 8d, 10 and 11a (captions read from i1065sk1--2025.pdf on 2026-12-14) with each property at the partnership's adjusted basis limited by section 732(a)(2) after actual and deemed money; property never creates line 11b gain; several properties over the limit are refused toward the 732(c) workpaper. Box 19 code C and Schedule K line 19b stay open.
+- Verified: `tests/test_partnership_property_distributions.py` 6 passed; partnership/basis/1065/linked selection 432 passed, with only the three D: drive source-hash tests failing as before.

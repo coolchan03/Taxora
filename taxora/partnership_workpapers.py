@@ -155,6 +155,14 @@ LOSS_MAP={"1":"15a","2":"15b","3":"15c","8":"15e","9a":"15f","10":"15g",
 CARRY_BOXES=("18C",)+tuple(LOSS_MAP)
 ALL_LOSS_LINES=tuple("15"+c for c in "abcdefghijklmnopqr")
 CARRY_ITEM=("item_id","box","activity_id","character_id","amount","source_id","reviewed")
+# Optional current (nonliquidating) distributions of property other than money. The allocation's
+# cash-only attestation is replaced by one that also covers reviewed property distributions with no
+# section 737, 704(c)(1)(B), 751(b) or 731(c) consequences; the partner basis worksheet then takes
+# each property at the partnership's adjusted basis, limited by section 732(a)(2).
+PROPERTY_SCOPE_KEY="nonliquidating_money_or_reviewed_property_distributions_no_737_704c1b_751b_or_731c"
+PROPERTY_DISTRIBUTION=("distribution_id","owner_id","date","property_id","partnership_basis",
+                       "fair_market_value","source_id","reviewed")
+BASIS_PROPERTY_SCOPE=BASIS_SCOPE+("money_and_deemed_liability_distributions_applied_before_property",)
 
 def amount(v,signed=False):
     shape(v,AMOUNT);reviewed(v["reviewed"]);ident(v["source_id"])
@@ -555,7 +563,27 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0,special_units=Non
         raise WorkpaperError("Section 704(c) tax depreciation exceeds page 1 tax depreciation.")
     return pool,shares,evidence
 
+def _with_property(scope,prop):
+    return tuple(PROPERTY_SCOPE_KEY if prop and x=="cash_only_nonliquidating_transactions" else x for x in scope)
+
+def _property_distributions(q,owners):
+    out={o:[] for o in owners};seen=set()
+    for d in rows(q["property_distributions"],1000):
+        shape(d,PROPERTY_DISTRIBUTION);reviewed(d["reviewed"])
+        item,o,prop,source=(ident(d[n]) for n in ("distribution_id","owner_id","property_id","source_id"))
+        if o not in owners:raise WorkpaperError("Property distribution to an unknown partner.")
+        if item in seen:raise WorkpaperError("Duplicate property distribution.")
+        seen.add(item);day=_iso(d["date"],"Property distribution date")
+        if day.year!=2025:raise WorkpaperError("Property distributions must fall in the 2025 tax year.")
+        basis,fmv=cents(d["partnership_basis"]),cents(d["fair_market_value"])
+        out[o].append({"distribution_id":item,"date":d["date"],"property_id":prop,
+                       "partnership_basis":usd(basis),"fair_market_value":usd(fmv),"source_id":source})
+    if not seen:raise WorkpaperError("List at least one property distribution or leave the key out.")
+    return out
+
 def allocate(q,h):
+    prop=type(q) is dict and "property_distributions" in q
+    pkey=("property_distributions",) if prop else ()
     varying=type(q) is dict and q.get("schema")==VARYING_SCHEMA
     special=sec704c=False
     interim=type(q) is dict and q.get("schema")==INTERIM_SCHEMA
@@ -566,24 +594,25 @@ def allocate(q,h):
         if sec704c and (special or extraordinary):
             raise WorkpaperError("Section 704(c) property with varying interests is built without special allocations or extraordinary items.")
         _validate(q,VARYING_SCHEMA,VARYING_ROOT+(("extraordinary_items",) if extraordinary else ())
-                  +(("special_allocations",) if special else ())+(("section_704c_properties",) if sec704c else ()),h)
-        _scope(q["scope"],VARYING_704C_SCOPE if sec704c else VARYING_EI_SPECIAL_SCOPE if extraordinary and special
-               else VARYING_EI_SCOPE if extraordinary else VARYING_SPECIAL_SCOPE if special else VARYING_SCOPE)
+                  +(("special_allocations",) if special else ())+(("section_704c_properties",) if sec704c else ())+pkey,h)
+        _scope(q["scope"],_with_property(VARYING_704C_SCOPE if sec704c else VARYING_EI_SPECIAL_SCOPE if extraordinary and special
+               else VARYING_EI_SCOPE if extraordinary else VARYING_SPECIAL_SCOPE if special else VARYING_SCOPE,prop))
     elif interim:
         extraordinary="extraordinary_items" in q
         special="special_allocations" in q
         if special and extraordinary:
             raise WorkpaperError("Special allocations together with extraordinary items are not built.")
         _validate(q,INTERIM_SCHEMA,INTERIM_ROOT+(("extraordinary_items",) if extraordinary else ())
-                  +(("special_allocations",) if special else ()),h)
-        _scope(q["scope"],INTERIM_EI_SCOPE if extraordinary else INTERIM_SPECIAL_SCOPE if special else INTERIM_SCOPE)
+                  +(("special_allocations",) if special else ())+pkey,h)
+        _scope(q["scope"],_with_property(INTERIM_EI_SCOPE if extraordinary else INTERIM_SPECIAL_SCOPE if special
+               else INTERIM_SCOPE,prop))
     else:
         special="special_allocations" in q if type(q) is dict else False
         sec704c="section_704c_properties" in q if type(q) is dict else False
         _validate(q,ALLOCATION_SCHEMA,ROOT+(("special_allocations",) if special else ())
-                  +(("section_704c_properties",) if sec704c else ()),h)
-        _scope(q["scope"],SPECIAL_704C_SCOPE if special and sec704c else SPECIAL_SCOPE if special
-               else SECTION_704C_SCOPE if sec704c else SCOPE)
+                  +(("section_704c_properties",) if sec704c else ())+pkey,h)
+        _scope(q["scope"],_with_property(SPECIAL_704C_SCOPE if special and sec704c else SPECIAL_SCOPE if special
+               else SECTION_704C_SCOPE if sec704c else SCOPE,prop))
     k=_money_map(q["schedule_k"],K_LINES,SIGNED)
     values=_money_map(q["ordinary"],ORDINARY_FIELDS)
     try:
@@ -603,6 +632,7 @@ def allocate(q,h):
         shape(o["liabilities"],PERIODS)
         debts[key]={p:_money_map(o["liabilities"][p],DEBT) for p in PERIODS}
     if len(owners)<2:raise WorkpaperError("At least two reviewed partners required.")
+    property_rows=_property_distributions(q,owners) if prop else {o:[] for o in owners}
     if interim:
         allocations,weights,period_evidence,convention,agreement,ei_evidence,special_evidence=_interim_segments(q,owners,k)
     else:
@@ -679,6 +709,7 @@ def allocate(q,h):
                    "liability_shares":{p:{n:usd(v) for n,v in b[p].items()} for p in PERIODS},
                    "liability_source_ids":{p:{n:owners[o]["liabilities"][p][n]["source_id"] for n in DEBT} for p in PERIODS},
                    "cash_contributions":usd(a["contribution"]),"payment_evidence":payment_refs[o]}
+        if prop:output[o]["property_distributions"]=property_rows[o]
     for line in K_LINES:
         _control(controls,diags,"allocation."+line,sum(cents(o["box_candidates"][line],signed=True) for o in output.values()),
                  q["schedule_k"][line],line in SIGNED)
@@ -696,6 +727,11 @@ def allocate(q,h):
         "message":"Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain."})
     result=_base(q,h,INTERIM_VERSION if interim else VARYING_VERSION if varying else ALLOCATION_VERSION,
                  ALLOCATION_RESULT,controls,diags,matched)
+    if prop:
+        diags.append({"code":"1065.PROPERTY_DISTRIBUTIONS_K19B","severity":"critical",
+            "message":"Property distributions are listed per partner with the partnership's basis and value; "
+                      "Schedule K line 19b and K-1 box 19 code C amounts are not built here."})
+        result["sources"]["732(a)"]="https://www.law.cornell.edu/uscode/text/26/732"
     if sec704c:
         result["section_704c"]=c_evidence
         result["sources"]["704(c)"]="https://www.law.cornell.edu/cfr/text/26/1.704-3"
@@ -726,7 +762,7 @@ def _loss_share(capacity,values):
         k:0 for k,v in values.items() if not v}
 
 def basis(q,h):
-    _validate(q,BASIS_SCHEMA,BASIS_ROOT,h);_scope(q["scope"],BASIS_SCOPE)
+    _validate(q,BASIS_SCHEMA,BASIS_ROOT,h)
     for n in ("issuer_id","issuer_return_id","issuer_revision_id"):ident(q[n])
     if type(q["opening_year"]) is not int or q["opening_year"]!=2024:
         raise WorkpaperError("Prior-year reviewed outside basis required.")
@@ -741,6 +777,8 @@ def basis(q,h):
     if partner not in result["owners"]:
         raise WorkpaperError("Recipient is not the reviewed partner.")
     owner=result["owners"][partner];boxes={k:cents(v,signed=True) for k,v in owner["box_candidates"].items()}
+    property_rows=owner.get("property_distributions",[])
+    _scope(q["scope"],BASIS_PROPERTY_SCOPE if property_rows else BASIS_SCOPE)
     opening=amount(q["opening_basis"]);_money_map(q["carryin_controls"],CARRY_BOXES)
     prior={k:0 for k in CARRY_BOXES};items={};seen=set()
     for i in rows(q["carryins"],1000):
@@ -774,8 +812,19 @@ def basis(q,h):
         delta=end-start;contribution=cents(owner["cash_contributions"]);distribution=boxes["19A"]
         if boxes["19D"]!=max(0,-delta):raise WorkpaperError("Linked liability reduction control failed.")
         before=opening+contribution+max(0,delta)+sum(inc.values())
-        decreases=distribution+max(0,-delta)
-        after=max(0,before-decreases);gain=max(0,decreases-before)
+        money=distribution+max(0,-delta)
+        # Section 732(a): distributed property takes the partnership's adjusted basis, but not more
+        # than the partner's basis less money distributed (actual money and the deemed money of a
+        # liability decrease, applied first under the reviewed worksheet timing).
+        room=max(0,before-money);bases=[cents(r["partnership_basis"]) for r in property_rows]
+        if sum(bases)>room and len(bases)>1:
+            raise WorkpaperError("Distributed property bases exceed the partner's remaining basis; the "
+                                 "section 732(c) allocation among several properties is in "
+                                 "taxora.partnership_distribution, not this worksheet.")
+        partner_bases=[min(b,room) for b in bases]
+        prop_total=sum(partner_bases)
+        decreases=money+prop_total
+        after=max(0,before-money)-prop_total;gain=max(0,money-before)
         nd={key:v["current"]+v["prior"] for key,v in items.items() if v["box"]=="18C"}
         losses={key:v["current"]+v["prior"] for key,v in items.items() if v["box"]!="18C"}
         nd_allowed=_loss_share(after,nd);after_nd=after-sum(nd_allowed.values())
@@ -801,8 +850,8 @@ def basis(q,h):
         lines["15s"]={c:sum(lines[k][c] for k in ALL_LOSS_LINES) for c in "abcde"}
         final=after_nd-sum(allowed.values())
         p1={"1":opening,"2":contribution,"3a":end,"3b":start,"3c":delta,"3d":0,"3e":max(0,delta),
-            **inc,"4o":sum(inc.values()),"5":0,"6":0,"7":before,"8a":-distribution,"8b":0,"8c":0,
-            "8d":-distribution,"9a":min(0,delta),"9b":0,"9c":min(0,delta),"10":-decreases,"11a":after,"11b":gain}
+            **inc,"4o":sum(inc.values()),"5":0,"6":0,"7":before,"8a":-distribution,"8b":0,"8c":-prop_total,
+            "8d":-distribution-prop_total,"9a":min(0,delta),"9b":0,"9c":min(0,delta),"10":-decreases,"11a":after,"11b":gain}
         p2={"lines":{k:{c:usd(n) for c,n in v.items()} for k,v in lines.items()},
             "14":usd(after_nd),"15t":usd(lines["15s"]["c"]),"16":usd(-sum(allowed.values())),
             "17":"0.00","18":usd(final)}
@@ -812,7 +861,13 @@ def basis(q,h):
              "nondeductible_suspended_carryout":usd(sum(nd.values())-sum(nd_allowed.values())),
              "guaranteed_payments_excluded_from_basis":usd(boxes["4c"]),
              "qualified_dividends_subset":usd(boxes["6b"]),"loss_items":detail}
+        if property_rows:
+            out["distributed_property"]=[{"property_id":r["property_id"],"distribution_id":r["distribution_id"],
+                "partnership_basis":r["partnership_basis"],"partner_basis_section_732a":usd(n),
+                "basis_limited_by_732a2":n<b} for r,b,n in zip(property_rows,bases,partner_bases)]
         if final<0:raise WorkpaperError("Outside basis conservation failed.")
+    if property_rows:diags.append({"code":"1065.BASIS.FORM_7217","severity":"critical",
+        "message":"The partner reports each property distribution on Form 7217; see taxora.partnership_distribution."})
     diags.extend([{"code":"1065.BASIS.LATER_LIMITS","severity":"critical",
         "message":"At-risk, passive, excess business loss and item-specific rules remain; no tax posting."},
         {"code":"1065.BASIS.REVIEW_ONLY","severity":"critical",
