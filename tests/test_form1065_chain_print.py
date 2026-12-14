@@ -49,9 +49,19 @@ class Form1065ChainPrintTests(unittest.TestCase):
             build_k1_print({"13":"100.00"})
 
     def test_k1_bridge_refuses_codes_whose_captions_are_not_built(self):
-        for key in ("13Q", "11G", "19E", "20A", "15A"):
+        for key in ("13Q", "11G", "19E", "20F", "15C", "17D"):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "not built|not a supported"):
                 build_k1_print({key: "1.00"})
+
+    def test_k1_bridge_prints_box_15_17_and_20_codes_in_place(self):
+        rows = build_k1_print({"1": "100.00", "15J": "50.00", "17A": "-20.00", "20AA": "300.00", "20Z": "100.00"}).rows
+        lines = [r.line for r in rows]
+        self.assertLess(lines.index("15J"), lines.index("16"))
+        self.assertLess(lines.index("17A"), lines.index("18"))
+        self.assertEqual(lines[lines.index("19") + 1:lines.index("21")], ["20Z", "20AA"])
+        self.assertNotIn("20", lines)
+        with self.assertRaisesRegex(ValueError, "reported by code"):
+            build_k1_print({"20": "1.00"})
 
     def test_k1_bridge_prints_reconciled_item_l_capital_rows(self):
         item_l = {

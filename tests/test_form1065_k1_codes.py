@@ -19,12 +19,19 @@ class K1CodeTableTests(unittest.TestCase):
         self.assertIn("i1065sk1", codes.SOURCE)
 
     def test_unverified_codes_are_refused(self):
-        for key in ("11G", "11T", "13Q", "13AF", "19E", "14D", "18D"):
+        for key in ("11G", "11T", "13Q", "13AF", "19E", "14D", "18D", "15C", "15P", "15BD", "17D", "20F", "20BA"):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "not built"):
                 codes.caption(key)
-        for key in ("15A", "17A", "20A", "13", "13a", 13, "13AAA"):
+        for key in ("16A", "21A", "13", "13a", 13, "13AAA"):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 codes.split_key(key)
+
+    def test_boxes_15_17_and_20_captions(self):
+        self.assertEqual(codes.caption("15J"), "Box 15, code J: Work opportunity credit")
+        self.assertEqual(codes.caption("17A"), "Box 17, code A: Post-1986 depreciation adjustment")
+        self.assertEqual(codes.caption("20Z"), "Box 20, code Z: Section 199A information")
+        self.assertEqual(codes.caption("20AA"), "Box 20, code AA: Section 704(c) information")
+        self.assertEqual(sorted(["20ZZ", "15A", "20AA", "17F"], key=codes.order_key), ["15A", "17F", "20AA", "20ZZ"])
 
     def test_codes_keep_instruction_order(self):
         keys = ["13AA", "13Z", "13B", "13A", "13ZZ"]

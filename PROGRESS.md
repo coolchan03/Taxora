@@ -817,3 +817,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - The fixed allocation schema in `taxora/partnership_workpapers.py` takes an optional reviewed `section_704c_properties` list with `SECTION_704C_SCOPE`. For each property, its tax depreciation (part of box 1) and any sale gain (box 1, 9a or 10) are taken out of the box, the rest is shared by units, and the property amounts are added back as `taxora/section704c_traditional.py` allocates them. Property tax depreciation cannot exceed page 1 tax depreciation; special allocations together with 704(c) properties are refused as not built. The result lists each property under `section_704c` and cites Treas. Reg. 1.704-3.
 - Verification: `python -m pytest tests/test_partnership_section704c.py -q` - 4 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2482 passed, 15 skipped.
+
+## 2026-12-14 - Schedule K-1 (Form 1065) boxes 15, 17 and 20 by code
+
+- `taxora/form1065_k1_codes.py` adds code captions for box 15 (credits), box 17 (AMT items) and box 20 (other information), read from the code headings of the Partner's Instructions for Schedule K-1 (Form 1065) (2025) on irs.gov. Codes that share a heading without their own caption (box 15 C, D, P, AN and BD-BG; box 17 D and E; box 20 F, G and BA-BD) stay refused. The K-1 print bridge prints these rows in place of the bare box and refuses a bare 15, 17 or 20.
+- Verification: `python -m pytest tests/test_form1065_k1_codes.py tests/test_form1065_chain_print.py -q` passes. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2484 passed, 15 skipped.

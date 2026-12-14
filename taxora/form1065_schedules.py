@@ -501,7 +501,7 @@ def build_k1_print(amounts: dict, *, item_l=None) -> K1Print:
                 raise ValueError(f"Schedule K-1 {codes.caption(box)} cannot be negative.")
             coded[box] = amt
             continue
-        if box in ("11", "13", "14", "18", "19"):
+        if box in ("11", "13", "14", "15", "17", "18", "19", "20"):
             raise ValueError(f"Schedule K-1 box {box} is reported by code; enter it as, for example, '{box}A'.")
         coded_other = re.match(r"^(\d+)([A-Z]{1,2})$", box) if type(box) is str else None
         if coded_other and coded_other.group(1) in K1_BOX_CAPTIONS:

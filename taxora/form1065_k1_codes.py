@@ -1,11 +1,12 @@
-"""Schedule K-1 (Form 1065) coded boxes 11, 13, 14, 18 and 19, tax year 2025.
+"""Schedule K-1 (Form 1065) coded boxes 11, 13, 14, 15, 17, 18, 19 and 20, tax year 2025.
 
 Code captions are taken from the code headings of the Partner's Instructions
 for Schedule K-1 (Form 1065) (2025), https://www.irs.gov/instructions/i1065sk1
 (read 2026-12-14). Only codes whose heading text was read are listed. Codes
 that the instructions group under a shared heading without their own caption
-(box 11 codes G, H and T-X; box 13 codes Q, T, U and AF-AJ; box 19 codes E-G),
-and every code of boxes 15, 17 and 20, are refused rather than guessed.
+(box 11 codes G, H and T-X; box 13 codes Q, T, U and AF-AJ; box 15 codes C, D,
+P, AN and BD-BG; box 17 codes D and E; box 19 codes E-G; box 20 codes F, G and
+BA-BD), are refused rather than guessed.
 
 Keys use Taxora's normalized form: box number followed by the code letter, for
 example "13A" or "19D" (the same keys the partnership allocation workpaper uses).
@@ -69,6 +70,66 @@ CODE_CAPTIONS = {
         "B": "Gross farming or fishing income",
         "C": "Gross nonfarm income",
     },
+    "15": {
+        "A": "Zero-emission nuclear power production credit",
+        "B": "Credit for production from advanced nuclear power facilities",
+        "E": "Qualified rehabilitation expenditures (rental real estate)",
+        "F": "Other rental real estate credits",
+        "G": "Other rental credits",
+        "H": "Undistributed capital gains credit",
+        "I": "Biofuel producer credit",
+        "J": "Work opportunity credit",
+        "K": "Disabled access credit",
+        "L": "Empowerment zone employment credit",
+        "M": "Credit for increasing research activities",
+        "N": "Credit for employer social security and Medicare taxes",
+        "O": "Backup withholding",
+        "Q": "Unused investment credit from the qualifying advanced energy project credit allocated from cooperatives",
+        "R": "Unused investment credit from the advanced manufacturing investment credit allocated from cooperatives",
+        "S": "Unused investment credit from the clean electricity investment credit allocated from cooperatives",
+        "T": "Unused investment credit from the energy credit allocated from cooperatives",
+        "U": "Unused investment credit from the rehabilitation credit allocated from cooperatives",
+        "V": "Advanced manufacturing production credit",
+        "W": "Clean electricity production credit",
+        "X": "Clean fuel production credit",
+        "Y": "Clean hydrogen production credit",
+        "Z": "Orphan drug credit",
+        "AA": "Enhanced oil recovery credit",
+        "AB": "Renewable electricity production credit",
+        "AC": "Biodiesel, renewable diesel, or sustainable aviation fuels credit",
+        "AD": "New markets credit",
+        "AE": "Small employer pension plan startup costs credit and contributions credit",
+        "AF": "Small employer auto-enrollment credit",
+        "AG": "Small employer military spouse participation credit",
+        "AH": "Credit for employer-provided childcare facilities and services",
+        "AI": "Low sulfur diesel fuel production credit",
+        "AJ": "Qualified railroad track maintenance credit",
+        "AK": "Credit for oil and gas production from marginal wells",
+        "AL": "Distilled spirits credit",
+        "AM": "Energy efficient home credit",
+        "AO": "Alternative fuel vehicle refueling property credit",
+        "AP": "Clean renewable energy bond credit",
+        "AQ": "New clean renewable energy bond credit",
+        "AR": "Qualified energy conservation bond credit",
+        "AS": "Qualified zone academy bond credit",
+        "AT": "Qualified school construction bond credit",
+        "AU": "Build America bond credit",
+        "AV": "Credit for employer differential wage payments",
+        "AW": "Carbon oxide sequestration credit",
+        "AX": "Carbon oxide sequestration credit recapture",
+        "AY": "New clean vehicle credit",
+        "AZ": "Credit for qualified commercial clean vehicles",
+        "BA": "Credit for small employer health insurance premiums",
+        "BB": "Employer credit for paid family and medical leave",
+        "BC": "Eligible credits from transferor(s) under section 6418",
+        "ZZ": "Other",
+    },
+    "17": {
+        "A": "Post-1986 depreciation adjustment",
+        "B": "Adjusted gain or loss",
+        "C": "Depletion (other than oil & gas)",
+        "F": "Other AMT items",
+    },
     "18": {
         "A": "Tax-exempt interest income",
         "B": "Other tax-exempt income",
@@ -80,12 +141,65 @@ CODE_CAPTIONS = {
         "C": "Other property",
         "D": "Deemed distributions of money—decreases in partner's share of liabilities",
     },
+    "20": {
+        "A": "Investment income",
+        "B": "Investment expenses",
+        "C": "Fuel tax credit information",
+        "D": "Qualified rehabilitation expenditures (other than rental real estate)",
+        "E": "Basis of energy property",
+        "H": "Recapture of investment credit",
+        "I": "Recapture of other credits",
+        "J": "Look-back interest—completed long-term contracts",
+        "K": "Look-back interest—income forecast method",
+        "L": "Dispositions of property with section 179 deductions",
+        "M": "Recapture of section 179 deduction",
+        "N": "Business interest expense (BIE)",
+        "O": "Section 453(l)(3) information",
+        "P": "Section 453A(c) information",
+        "Q": "Section 1260(b) information",
+        "R": "Interest allocable to production expenditures",
+        "S": "Capital construction fund (CCF) nonqualified withdrawals",
+        "T": "Depletion information—oil and gas",
+        "U": "Section 743(b) basis adjustment",
+        "V": "Unrelated business taxable income",
+        "W": "Precontribution gain (loss)",
+        "X": "Payment obligations including guarantees and deficit obligations (DROs)",
+        "Y": "Net investment income (NII)",
+        "Z": "Section 199A information",
+        "AA": "Section 704(c) information",
+        "AB": "Section 751 gain (loss)",
+        "AC": "Section 1(h)(5) collectibles gain",
+        "AD": "Section 1(h)(6) unrecaptured section 1250 gain",
+        "AE": "Excess taxable income",
+        "AF": "Excess business interest income",
+        "AG": "Gross receipts for section 448(c)",
+        "AH": "Noncash charitable contributions",
+        "AI": "Interest and tax on deferred compensation to partners",
+        "AJ": "Excess business loss limitation",
+        "AK": "Gain from mark-to-market election",
+        "AL": "Section 721(c) partnership",
+        "AM": "Section 1061 information",
+        "AN": "Farming and fishing business",
+        "AO": "PTP information",
+        "AP": "Inversion gain",
+        "AQ": "Conservation reserve program payments",
+        "AR": "IRA disclosure",
+        "AS": "Qualifying advanced coal project property and qualifying gasification project property",
+        "AT": "Qualifying advanced energy project property",
+        "AU": "Advanced manufacturing investment property",
+        "AV": "Clean electricity investment property",
+        "AW": "Reportable transactions",
+        "AX": "Corporate alternative minimum tax (CAMT)",
+        "AY": "Foreign partners, Form 8990, Schedule A",
+        "AZ": "Reimbursement of preformation expenditures",
+        "ZZ": "Other",
+    },
 }
 
 # Codes whose amounts are never negative on the K-1.
 NONNEGATIVE = {"13", "18", "19"} | {"14B", "14C"}
 
-_KEY = re.compile(r"^(11|13|14|18|19)([A-Z]{1,2})$")
+_KEY = re.compile(r"^(11|13|14|15|17|18|19|20)([A-Z]{1,2})$")
 
 
 def split_key(key: str):
