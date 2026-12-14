@@ -1113,3 +1113,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Added `taxora/section731c.py` with 4 tests from Treas. Reg. 1.731-2 (T.D. 8707): amount treated as money after the net-gain reduction, the section 731(c) share of 731(a) gain, basis of distributed securities (section 732 basis plus that gain by appreciation), outside basis under section 733 without it, and the (d)(1) exceptions. Examples 1-3 reproduced.
 - Verified: `python3 -m pytest -q tests/test_section731c.py` (4 passed).
+
+## 2026-12-14 - Section 732(d) special basis for a transferee
+
+- `taxora/partnership_distribution.py`: optional `section_732d` block (election within 2 years of the transfer with no section 754 election, or mandatory when all three 1.732-1(d)(4) conditions held). Each listed asset's reviewed special adjustment is added to the partnership's basis before the 732(a)-(c) rules; Form 7217 column (b) and line 3 include it and column (c)(i) is checked. Like-property carryover (1.732-1(d)(1)(v)) is refused, and the section 734(b) inputs are withheld with a review note.
+- Audited the Form 8804 Schedule A Part VII payment application and Parts V-VI; no errors found.
+- Verified: `tests/test_partnership_distribution_732d.py` (6 passed; 1.732-1(d)(1)(vi) example: inventory 4,000, X 5,111.11, Y 6,388.89) and `tests/test_partnership_distribution.py` (9 passed).
