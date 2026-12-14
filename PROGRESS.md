@@ -1080,3 +1080,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Added `taxora/form8805_print.py` with 2 tests: Form 8805 (Rev. November 2019) statements built from a `form8804` result and reviewed identity details. Line 9 is ECTI before state and local and Form 8804-C reductions, line 10 is the partner's credit, line 7 stays blank when line 6 is SAME, Schedule T is only for trust or estate partners and cannot exceed lines 9 and 10.
 - Verified: `python3 -m pytest -q tests/test_form8805_print.py` (2 passed).
+
+## 2026-12-14 - Form 8804-C certificates
+
+- Added `taxora/form8804c.py` with 5 tests from 26 CFR 1.1446-6: the 90% state and local reduction, certified deductions and losses with the net operating loss limit, the received-date rule, partial consideration, the $1,000 rule, reviewed splits by rate category, and output used directly by `form8804`.
+- Verified: `python3 -m pytest -q tests/test_form8804c.py` (5 passed).
