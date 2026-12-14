@@ -1,17 +1,28 @@
-"""2025 Form 1065: fixed reviewed allocations and linked partner outside basis.
+"""2025 Form 1065: reviewed allocations and linked partner outside basis.
 
-Only ordinary domestic calendar-year partnerships with unchanged rights, cash
-transactions, and independently reviewed section 752 shares. The schedule_k
+Only ordinary domestic calendar-year partnerships with cash transactions and
+independently reviewed section 752 shares. Two allocation schemas exist:
+
+* fixed (``ALLOCATION_SCHEMA``): one set of allocation units for the whole year;
+* varying (``VARYING_SCHEMA``): partners' interests change during the year and
+  the partners agreed in writing to the proration method with the calendar day
+  convention, Treas. Reg. 1.706-4(a)(3)(iii), (c)(1)(i) and (f). With no
+  interim closing the year is one segment (1.706-4(a)(3)(vi)), so each item is
+  prorated by day across the reviewed interest periods (1.706-4(a)(3)(ix)).
+  Extraordinary items may not be prorated (1.706-4(e)(1)); a return with any
+  is outside this scope and must be marked unhandled. The schedule_k
 record contains normalized K-1 box totals (not literal Schedule K line names). No inference of
 special allocations, liability allocation rules, ownership, or tax capital.
 """
 from fractions import Fraction
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
-from .scorp_allocation import _allocate, _allocate_dividends, _date
+from .scorp_allocation import _allocate, _allocate_dividends, _date, _weights as _period_weights
 from ._corporate_nodes.business import ordinary_income
 from ._corporate_nodes.common import InputError
 
 ALLOCATION_VERSION="2025.US.1065.fixed-allocation.1"
+VARYING_VERSION="2025.US.1065.varying-interest-proration.1"
+VARYING_SCHEMA="taxora/reviewed-partnership-varying-allocation/1"
 BASIS_VERSION="2025.US.1065.linked-outside-basis.1"
 ALLOCATION_SCHEMA="taxora/reviewed-partnership-allocation/1"
 BASIS_SCHEMA="taxora/reviewed-partnership-basis/1"
@@ -20,6 +31,7 @@ BASIS_RESULT="taxora/partnership-basis-workpaper/1"
 SOURCES={"1065":"https://www.irs.gov/instructions/i1065",
          "partner":"https://www.irs.gov/instructions/i1065sk1",
          "basis":"https://www.irs.gov/publications/p541"}
+VARYING_SOURCES={"Treas. Reg. 1.706-4":"https://www.law.cornell.edu/cfr/text/26/1.706-4"}
 SCOPE=("calendar_year_domestic_reviewed","unchanged_roster_and_uniform_allocation_rights",
        "no_special_allocations_704c_743b_or_ptp","complete_k1_inventory_reviewed",
        "ordinary_tax_classifications_reviewed","cash_only_nonliquidating_transactions",
@@ -38,8 +50,16 @@ ROOT=("schema","tax_year","client_id","return_id","revision_id","scope","ordinar
       "page1_line23","schedule_k","owners","payments","liability_controls","contribution_control","unhandled_items")
 ORDINARY_FIELDS=("gross_receipts","returns_allowances","cogs","other_ordinary_income","wages",
                  "officer_compensation","guaranteed_payments","other_deductible_expenses","tax_depreciation")
+VARYING_SCOPE=tuple(x for x in SCOPE if x!="unchanged_roster_and_uniform_allocation_rights")+(
+       "uniform_allocation_rights_within_each_interest_period",
+       "proration_method_agreed_in_writing_1_706_4f","single_segment_no_interim_closing",
+       "calendar_day_convention_applied_to_interest_periods","no_extraordinary_items_1_706_4e")
+VARYING_ROOT=ROOT+("interest_periods","proration_agreement")
+AGREEMENT=("source_id","agreement_date","return_due_date","reviewed")
+INTEREST_PERIOD=("start","end","source_id","reviewed","total_units","holdings")
 AMOUNT=("amount","source_id","reviewed")
 OWNER=("owner_id","allocation_units","agreement_source_id","reviewed","liabilities")
+VARYING_OWNER=("owner_id","agreement_source_id","reviewed","liabilities")
 PAYMENT=("allocation_id","source_id","date","owner_id","line","amount","reviewed")
 BASIS_SCOPE=("opening_outside_basis_independently_reviewed","not_tax_capital",
              "no_partner_interest_acquisition_disposition_or_direct_assumptions",
@@ -92,8 +112,42 @@ def _base(q,h,version,schema,controls,diags,matched):
             "component_reconciled":matched,"sources":dict(SOURCES),
             "can_finalize":False,"can_file":False,"can_efile":False}
 
+def _iso(v,label):
+    from datetime import date
+    if type(v) is not str or len(v)!=10:raise WorkpaperError(label+" must be a YYYY-MM-DD date.")
+    try:d=date.fromisoformat(v)
+    except ValueError:raise WorkpaperError(label+" is not a valid date.") from None
+    if d.isoformat()!=v:raise WorkpaperError(label+" is not a valid date.")
+    return d
+
+def _varying_weights(q,roster):
+    """Day-weighted interests over the reviewed periods (calendar day convention)."""
+    a=q["proration_agreement"];shape(a,AGREEMENT);reviewed(a["reviewed"]);ident(a["source_id"])
+    signed=_iso(a["agreement_date"],"Proration agreement date")
+    due=_iso(a["return_due_date"],"Return due date including extensions")
+    if not (2026<=due.year<=2027) or signed>due:
+        raise WorkpaperError("The proration agreement must be dated by the 2025 return due date, including extensions.")
+    periods=[]
+    for p in rows(q["interest_periods"],365):
+        shape(p,INTEREST_PERIOD)
+        h=p["holdings"]
+        if type(h) is not dict or not h or not all(type(v) is int and v>0 for v in h.values()):
+            raise WorkpaperError("Each interest period needs positive whole units for each partner holding an interest.")
+        periods.append({"start":p["start"],"end":p["end"],"source_id":p["source_id"],"reviewed":p["reviewed"],
+                        "outstanding_shares":p["total_units"],"holdings":dict(h)})
+    if len(periods)<2:
+        raise WorkpaperError("A varying-interest allocation needs at least two interest periods; use the fixed schema otherwise.")
+    owners,weights,_,_,evidence=_period_weights({"owner_ids":sorted(roster),"ownership_periods":periods})
+    for e in evidence:e["total_units"]=e.pop("outstanding_shares")
+    return weights,evidence,{"source_id":a["source_id"],"agreement_date":signed.isoformat(),
+                             "return_due_date":due.isoformat()}
+
 def allocate(q,h):
-    _validate(q,ALLOCATION_SCHEMA,ROOT,h);_scope(q["scope"],SCOPE)
+    varying=type(q) is dict and q.get("schema")==VARYING_SCHEMA
+    if varying:
+        _validate(q,VARYING_SCHEMA,VARYING_ROOT,h);_scope(q["scope"],VARYING_SCOPE)
+    else:
+        _validate(q,ALLOCATION_SCHEMA,ROOT,h);_scope(q["scope"],SCOPE)
     k=_money_map(q["schedule_k"],K_LINES,SIGNED)
     values=_money_map(q["ordinary"],ORDINARY_FIELDS)
     try:
@@ -105,15 +159,18 @@ def allocate(q,h):
     if k["6b"]>k["6a"]:raise WorkpaperError("Qualified dividends exceed ordinary dividends.")
     owners={};units={};debts={}
     for o in rows(q["owners"],100):
-        shape(o,OWNER);reviewed(o["reviewed"]);key=ident(o["owner_id"]);ident(o["agreement_source_id"])
-        weight=o["allocation_units"]
+        shape(o,VARYING_OWNER if varying else OWNER);reviewed(o["reviewed"]);key=ident(o["owner_id"]);ident(o["agreement_source_id"])
+        weight=1 if varying else o["allocation_units"]
         if key in owners or type(weight) is not int or not 0<weight<=1000000000:
             raise WorkpaperError("Unique partner and positive whole allocation units required.")
         owners[key]=o;units[key]=weight
         shape(o["liabilities"],PERIODS)
         debts[key]={p:_money_map(o["liabilities"][p],DEBT) for p in PERIODS}
     if len(owners)<2:raise WorkpaperError("At least two reviewed partners required.")
-    weights={o:Fraction(n,sum(units.values())) for o,n in units.items()}
+    if varying:
+        weights,period_evidence,agreement=_varying_weights(q,owners)
+    else:
+        weights={o:Fraction(n,sum(units.values())) for o,n in units.items()}
     allocations={n:_allocate(k[n],weights) for n in PRO_RATA}
     allocations["6a"],allocations["6b"]=_allocate_dividends(k["6a"],k["6b"],weights)
     actual={o:dict.fromkeys(PAYMENTS,0) for o in owners};payment_refs={o:[] for o in owners}
@@ -169,7 +226,12 @@ def allocate(q,h):
         "message":"Additional source items require review before linked basis computation."})
     diags.append({"code":"1065.RETURN_INCOMPLETE","severity":"critical",
         "message":"Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain."})
-    return _base(q,h,ALLOCATION_VERSION,ALLOCATION_RESULT,controls,diags,matched) | {
+    result=_base(q,h,VARYING_VERSION if varying else ALLOCATION_VERSION,ALLOCATION_RESULT,controls,diags,matched)
+    if varying:
+        result["sources"].update(VARYING_SOURCES)
+        result.update({"allocation_method":"proration, calendar day convention, one segment",
+                       "interest_periods":period_evidence,"proration_agreement":agreement})
+    return result | {
         "ordinary_income":ordinary["outputs"],"schedule_k_candidates":{n:usd(v) for n,v in k.items()},
         "schedule_k_key_convention":"Normalized K-1 box totals including a reviewed box 4c control reconciled to 4a+4b; coded items are not literal form line identifiers.",
         "owners":output,"unhandled_items":unhandled,
