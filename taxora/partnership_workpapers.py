@@ -1,9 +1,12 @@
 """2025 Form 1065: reviewed allocations and linked partner outside basis.
 
 Only ordinary domestic calendar-year partnerships with cash transactions and
-independently reviewed section 752 shares. Two allocation schemas exist:
+independently reviewed section 752 shares. The allocation schemas are:
 
 * fixed (``ALLOCATION_SCHEMA``): one set of allocation units for the whole year;
+  an optional ``special_allocations`` list (with SPECIAL_SCOPE) gives named K-1
+  boxes their own ratios from the reviewed partnership agreement (section 704(b));
+  whether they have substantial economic effect is a reviewed attestation;
 * varying (``VARYING_SCHEMA``): partners' interests change during the year and
   the partners agreed in writing to the proration method with the calendar day
   convention, Treas. Reg. 1.706-4(a)(3)(iii), (c)(1)(i) and (f). With no
@@ -73,6 +76,9 @@ INTERIM_ROOT=ROOT+("segments","closing_agreement")
 SEGMENT=("start","end","source_id","reviewed","total_units","holdings","items")
 CLOSING_AGREEMENT=("source_id","agreement_date","return_due_date","reviewed","convention","regular_closings")
 CONVENTIONS=("calendar_day","semi_monthly","monthly")
+SPECIAL_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
+       "special_allocations_per_partnership_agreement_704b_reviewed","no_704c_743b_or_ptp_items")
+SPECIAL_ALLOCATION=("allocation_id","boxes","units","agreement_source_id","reviewed")
 EXTRAORDINARY_ITEM=("item_id","box","amount","date","category","source_id","reviewed")
 # Treas. Reg. 1.706-4(e)(2)(i)-(xiii); (xiii) is a qualified conservation contribution.
 EXTRAORDINARY_CATEGORIES=("i","ii","iii","iv","v","vi","vii","viii","ix","x","xi","xii","xiii")
@@ -267,8 +273,34 @@ def _extraordinary(q,owners):
                          "category":"Treas. Reg. 1.706-4(e)(2)("+it["category"]+")","source_id":it["source_id"]})
     return totals,shares,evidence
 
+def _special(q,owners):
+    """Box-level special allocations from the reviewed partnership agreement (section 704(b))."""
+    out={};evidence=[];seen=set()
+    for a in rows(q["special_allocations"],100):
+        shape(a,SPECIAL_ALLOCATION);reviewed(a["reviewed"]);aid=ident(a["allocation_id"]);ident(a["agreement_source_id"])
+        if aid in seen:raise WorkpaperError("Duplicate special allocation.")
+        seen.add(aid)
+        boxes=a["boxes"]
+        if type(boxes) is not list or not boxes or any(type(b) is not str or b not in PRO_RATA for b in boxes):
+            raise WorkpaperError("Special allocation boxes must be supported pro-rata K-1 boxes.")
+        if ("6a" in boxes)!=("6b" in boxes):
+            raise WorkpaperError("Ordinary and qualified dividends (6a and 6b) must share one special allocation.")
+        u=a["units"]
+        if type(u) is not dict or not u or set(u)-set(owners) or not all(type(v) is int and v>=0 for v in u.values()) \
+                or not sum(u.values()):
+            raise WorkpaperError("Special allocation units must be whole nonnegative numbers for known partners.")
+        total=sum(u.values());w={o:Fraction(u.get(o,0),total) for o in owners}
+        for b in boxes:
+            if b in out:raise WorkpaperError("A K-1 box can have only one special allocation.")
+            out[b]=w
+        evidence.append({"allocation_id":aid,"boxes":list(boxes),"units":dict(u),
+                         "agreement_source_id":a["agreement_source_id"]})
+    if not out:raise WorkpaperError("List at least one special allocation or use the standard schema.")
+    return out,evidence
+
 def allocate(q,h):
     varying=type(q) is dict and q.get("schema")==VARYING_SCHEMA
+    special=False
     interim=type(q) is dict and q.get("schema")==INTERIM_SCHEMA
     extraordinary=varying and "extraordinary_items" in q
     if varying:
@@ -277,7 +309,9 @@ def allocate(q,h):
     elif interim:
         _validate(q,INTERIM_SCHEMA,INTERIM_ROOT,h);_scope(q["scope"],INTERIM_SCOPE)
     else:
-        _validate(q,ALLOCATION_SCHEMA,ROOT,h);_scope(q["scope"],SCOPE)
+        special="special_allocations" in q if type(q) is dict else False
+        _validate(q,ALLOCATION_SCHEMA,ROOT+(("special_allocations",) if special else ()),h)
+        _scope(q["scope"],SPECIAL_SCOPE if special else SCOPE)
     k=_money_map(q["schedule_k"],K_LINES,SIGNED)
     values=_money_map(q["ordinary"],ORDINARY_FIELDS)
     try:
@@ -308,10 +342,11 @@ def allocate(q,h):
             ei_totals,ei_shares,ei_evidence=_extraordinary(q,owners)
         else:
             ei_totals,ei_shares,ei_evidence={},{},[]
-        allocations={n:_allocate(k[n]-ei_totals.get(n,0),weights) for n in PRO_RATA}
+        box_weights,special_evidence=_special(q,owners) if special else ({},[])
+        allocations={n:_allocate(k[n]-ei_totals.get(n,0),box_weights.get(n,weights)) for n in PRO_RATA}
         for n,per in ei_shares.items():
             for o,v in per.items():allocations[n][o]=allocations[n].get(o,0)+v
-        allocations["6a"],allocations["6b"]=_allocate_dividends(k["6a"],k["6b"],weights)
+        allocations["6a"],allocations["6b"]=_allocate_dividends(k["6a"],k["6b"],box_weights.get("6a",weights))
     actual={o:dict.fromkeys(PAYMENTS,0) for o in owners};payment_refs={o:[] for o in owners}
     seen_ids=set();seen_sources=set()
     for p in rows(q["payments"],10000):
@@ -367,6 +402,9 @@ def allocate(q,h):
         "message":"Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain."})
     result=_base(q,h,INTERIM_VERSION if interim else VARYING_VERSION if varying else ALLOCATION_VERSION,
                  ALLOCATION_RESULT,controls,diags,matched)
+    if special:
+        result["special_allocations"]=special_evidence
+        result["sources"]["704(b)"]="https://www.law.cornell.edu/cfr/text/26/1.704-1"
     if interim:
         result["sources"].update(VARYING_SOURCES)
         result.update({"allocation_method":"interim closing, "+convention.replace("_"," ")+" convention",

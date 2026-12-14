@@ -796,3 +796,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - The varying-interest (proration) allocation accepts an optional `extraordinary_items` list with the `VARYING_EI_SCOPE` attestations. Each reviewed item names its K-1 box, amount, date and Treas. Reg. 1.706-4(e)(2) paragraph (i-xiii); it is allocated by the units held during the interest period containing its date, and only the rest of that box is prorated by day. An item on a day an interest varies is refused, because 1.706-4(e)(1) allocates by the time of day it occurred. Source: https://www.law.cornell.edu/cfr/text/26/1.706-4.
 - Hand case: a 5,000 section 1231 gain on March 1 (A 60 / B 40) gives A 3,000, B 2,000, C 0; prorating it would have given A 2,495.89.
 - Verification: `python -m pytest tests/test_partnership_extraordinary_items.py -q` - 4 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2467 passed, 15 skipped.
+
+## 2026-12-14 - Special allocations in the Form 1065 allocation workpaper
+
+- The fixed allocation accepts an optional `special_allocations` list with the `SPECIAL_SCOPE` attestations: each reviewed row names the K-1 boxes, the partners' units for those boxes and the agreement source. Those boxes use their own ratios; every other box keeps the standard ratio. Ordinary and qualified dividends must share one special allocation, and a box can have only one. Whether the allocation has substantial economic effect under section 704(b) stays a reviewed attestation, not a computation.
+- Verification: `python -m pytest tests/test_partnership_special_allocations.py -q` - 4 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2471 passed, 15 skipped.
