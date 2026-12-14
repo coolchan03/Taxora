@@ -1,7 +1,7 @@
 """Imputed underpayment, 26 CFR 301.6225-1(h) examples (40 percent rate as the examples assume)."""
 import unittest
 
-from taxora.imputed_underpayment import SCOPE, calculate
+from taxora.imputed_underpayment import SCOPE, SCOPE_MOD, calculate
 from taxora.individual_payroll import WorkpaperError, digest
 
 
@@ -94,6 +94,56 @@ class ImputedUnderpaymentTests(unittest.TestCase):
         for f, msg in cases:
             with self.subTest(msg=msg), self.assertRaisesRegex(WorkpaperError, msg):
                 f()
+
+
+def run_mod(adjs, mods, rate="40", year=2019):
+    q = {"reviewed_year": year, "highest_rate_percent": rate, "adjustments": adjs, "modifications": mods,
+         "scope": dict.fromkeys(SCOPE_MOD, True), "source_id": "ws-aar", "reviewed": True}
+    return calculate(q, digest(q))
+
+
+def mod(pid, kind, amount, sub="ordinary", grouping="residual"):
+    return {"partner_id": pid, "kind": kind, "grouping": grouping, "subgroup": sub, "amount": amount}
+
+
+class ModificationTests(unittest.TestCase):
+    """26 CFR 301.6225-2(f) examples ($100 adjustment, 40 percent)."""
+
+    def setUp(self):
+        self.adjs = [adj("a", "residual", "ordinary", "100.00")]
+
+    def test_example_2_amended_return(self):
+        out = run_mod(self.adjs, [mod("D", "amended_return", "20.00")])
+        self.assertEqual((out["netted_adjustment_at_highest_rate"], out["imputed_underpayment"]), ("80.00", "32.00"))
+
+    def test_examples_3_4_and_6_tax_exempt(self):
+        self.assertEqual(run_mod(self.adjs, [mod("C", "tax_exempt", "25.00")])["imputed_underpayment"], "30.00")
+        self.assertEqual(run_mod(self.adjs, [mod("C", "tax_exempt", "15.00")])["imputed_underpayment"], "34.00")
+        out = run_mod(self.adjs, [mod("C", "tax_exempt", "25.00"), mod("D", "amended_return", "25.00")])
+        self.assertEqual(out["imputed_underpayment"], "20.00")
+
+    def test_rate_modification(self):
+        adjs = [adj("a", "residual", "ordinary", "1000.00"), adj("b", "residual", "ltcg", "500.00")]
+        out = run_mod(adjs, [mod("K", "rate_c_corporation", "250.00"),
+                             mod("I", "rate_individual_capital_gain_or_qualified_dividend", "200.00", sub="ltcg")],
+                      rate="37", year=2024)
+        # (1500 - 450) x 37% + 250 x 21% + 200 x 20% = 388.50 + 52.50 + 40.00
+        self.assertEqual(out["imputed_underpayment"], "481.00")
+
+    def test_refusals(self):
+        adjs = self.adjs + [adj("b", "residual", "deduction", "-10.00")]
+        cases = [
+            ([mod("C", "tax_exempt", "100.01")], "exceed"),
+            ([mod("C", "tax_exempt", "10.00", sub="deduction")], "net positive"),
+            ([mod("C", "other", "10.00")], "kind"),
+            ([mod("C", "tax_exempt", "0.00")], "more than zero"),
+            ([], "leave the modifications key out"),
+        ]
+        for mods, msg in cases:
+            with self.subTest(msg=msg), self.assertRaisesRegex(WorkpaperError, msg):
+                run_mod(adjs, mods)
+        with self.assertRaisesRegex(WorkpaperError, "below the highest"):
+            run_mod(self.adjs, [mod("K", "rate_c_corporation", "10.00")], rate="20")
 
 
 if __name__ == "__main__":

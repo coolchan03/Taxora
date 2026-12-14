@@ -5,8 +5,9 @@ Source: Instructions for Form 8082 (10/2025), https://www.irs.gov/instructions/i
 in an imputed underpayment (the computation is attached even when it is zero or less); item
 C1 is the section 6227(b)(2) push-out election; item C2 applies when adjustments do not
 result in an imputed underpayment, and Form 8986 then goes to each reviewed-year partner;
-item E (modifications on Form 8980) is not built here and is disregarded anyway under a
-valid push-out. Part II lines 8-11 hold four items per form, column (e) = (d) - (c). When the
+item E says modifications are reported on Form 8980 attached to the AAR (the modified
+amount goes on Form 1065 line 26); they are disregarded under a valid push-out. Form 8980
+itself is not printed here. Part II lines 8-11 hold four items per form, column (e) = (d) - (c). When the
 partnership pays, a schedule attached to Form 1065 shows line 1 the imputed underpayment,
 line 2 estimated interest, line 3 estimated penalties (with an explanation) and line 4 their
 total, which goes on Form 1065 page 1 line 26. Forms 8985 and 8986 are attached under a
@@ -83,8 +84,6 @@ def prepare(q, expected_digest):
     if notice is not None and aar >= _day(notice, "Notice date"):
         raise WorkpaperError("An AAR cannot be filed once a notice of administrative proceeding for the year has "
                              "been mailed.")
-    if q["no_form_8980_modifications"] is not True:
-        raise WorkpaperError("Imputed underpayment modifications (Form 8980) are not built.")
     if type(q["push_out"]) is not bool:
         raise WorkpaperError("Say whether the partnership elects to push the adjustments out.")
 
@@ -94,6 +93,9 @@ def prepare(q, expected_digest):
     if iu["reviewed_year"] != end.year and iu["reviewed_year"] != begins.year:
         raise WorkpaperError("The imputed underpayment was figured for another reviewed year.")
     amount = cents(iu["imputed_underpayment"])
+    modified = bool(iu.get("modifications"))
+    if q["no_form_8980_modifications"] is not (not modified):
+        raise WorkpaperError("no_form_8980_modifications must match whether the imputed underpayment was modified.")
     non_iu = bool(iu["adjustments_not_resulting_in_imputed_underpayment"]) or amount == 0
 
     pages, page = [], []
@@ -130,12 +132,14 @@ def prepare(q, expected_digest):
         line26 = 0
         attachments = ["Form 8985", "Forms 8986 for each reviewed-year partner", "imputed underpayment computation"]
         review.append("Do not attach Schedules K-1 to the AAR.")
+        if modified:
+            review.append("Modifications are disregarded under a valid push-out election.")
     else:
         line26 = amount + interest + penalties if amount else 0
         if not amount and (interest or penalties):
             raise WorkpaperError("With no imputed underpayment there is nothing to pay on line 26.")
         schedule = {"1": usd(amount), "2": usd(interest), "3": usd(penalties), "4": usd(line26)} if amount else None
-        attachments = ["imputed underpayment computation"]
+        attachments = ["imputed underpayment computation"] + (["Form 8980"] if modified else [])
         if non_iu:
             attachments += ["Form 8985", "Forms 8986 for the adjustments that do not result in an imputed "
                             "underpayment"]
@@ -147,6 +151,6 @@ def prepare(q, expected_digest):
                   "confirm it.")
     return {"line_1_box_b_bba_aar": True, "item_b_results_in_imputed_underpayment": amount > 0,
             "item_c1_push_out_election": q["push_out"], "item_c2_form_8986_furnished": q["push_out"] or non_iu,
-            "item_e_modifications": False, "part_ii_pages": pages, "iu_payment_schedule": schedule,
+            "item_e_modifications": modified and not q["push_out"], "part_ii_pages": pages, "iu_payment_schedule": schedule,
             "form_1065_line_26": usd(line26), "aar_deadline": deadline.isoformat(), "attachments": attachments,
             "review": review, "source": SOURCE}

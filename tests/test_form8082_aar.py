@@ -69,6 +69,17 @@ class Form8082Tests(unittest.TestCase):
         t = item(1, "5.00", "5.00", amount=False, treatment=True)
         self.assertEqual(run(request(items=[t]))["part_ii_pages"][0][0]["e"], "0.00")
 
+    def test_modified_imputed_underpayment(self):
+        q = {"reviewed_year": 2023, "highest_rate_percent": "37", "adjustments": [adj("a", "ordinary", "1000.00")],
+             "modifications": [{"partner_id": "C", "kind": "tax_exempt", "grouping": "residual",
+                                "subgroup": "ordinary", "amount": "400.00"}],
+             "scope": dict.fromkeys(imputed_underpayment.SCOPE_MOD, True), "source_id": "ws-iu", "reviewed": True}
+        modified = imputed_underpayment.calculate(q, digest(q))
+        out = run(request(imputed_underpayment_result=modified, no_form_8980_modifications=False))
+        self.assertTrue(out["item_e_modifications"])
+        self.assertEqual(out["form_1065_line_26"], "267.00")
+        self.assertIn("Form 8980", out["attachments"])
+
     def test_refusals(self):
         cases = [
             (request(aar_date="2027-09-13"), "period ended"),
@@ -78,7 +89,7 @@ class Form8082Tests(unittest.TestCase):
             (request(items=[]), "at least one"),
             (request(push_out=True), "push-out"),
             (request(estimated_penalties="10.00"), "Explain"),
-            (request(no_form_8980_modifications=False), "8980"),
+            (request(no_form_8980_modifications=False), "must match"),
             (request(reviewed_year_begins="2017-01-01", reviewed_year_end="2017-12-31"), "after 2017"),
             (request(imputed_underpayment_result={}), "Attach"),
         ]

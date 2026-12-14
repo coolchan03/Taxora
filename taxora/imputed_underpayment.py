@@ -24,6 +24,16 @@ grouping and subgrouping of each adjustment, related adjustments treated as zero
 ((b)(4)), adjustments covered by chapter 3 or 4 withholding already collected ((b)(3)) and
 any modification under section 6225(c) are reviewed attestations. The tests reproduce
 301.6225-1(h) Examples 1, 3, 4, 8, 9, 12, 13, 14 and 15, which assume a 40 percent rate.
+
+Modifications (optional root key "modifications"; 26 CFR 301.6225-2, read 2026-12-14):
+(d)(2) amended returns and (d)(3) tax-exempt partners take the approved amounts allocable
+to those partners out of the total netted partnership adjustment, and the rest is taxed at
+the highest rate; (d)(4) a C corporation partner's allocable share, or an individual (or S
+corporation) partner's share of capital gain or qualified dividends, is taxed at the
+highest rate for that type of income and taxpayer, which for 2018-2025 is 21 percent
+(section 11) and 20 percent (section 1(h)). Approval by the IRS (or, for an AAR, the
+partnership's own determination) and each partner's allocable share are reviewed inputs.
+301.6225-2(f) Examples 2, 3, 4 and 6 are reproduced in the tests.
 """
 from fractions import Fraction
 
@@ -33,6 +43,11 @@ SOURCE = "26 CFR 301.6225-1"
 ROOT = ("reviewed_year", "highest_rate_percent", "adjustments", "scope", "source_id", "reviewed")
 SCOPE = ("groupings_and_subgroupings_reviewed", "related_adjustments_treated_as_zero_reviewed",
          "withholding_already_collected_removed", "no_section_6225c_modifications")
+SCOPE_MOD = ("groupings_and_subgroupings_reviewed", "related_adjustments_treated_as_zero_reviewed",
+             "withholding_already_collected_removed", "modifications_approved_and_shares_reviewed")
+MODIFICATION = ("partner_id", "kind", "grouping", "subgroup", "amount")
+MOD_KINDS = {"amended_return": None, "tax_exempt": None, "rate_c_corporation": Fraction(21),
+             "rate_individual_capital_gain_or_qualified_dividend": Fraction(20)}
 ADJ = ("adjustment_id", "grouping", "subgroup", "credit_kind", "amount")
 GROUPINGS = ("reallocation", "credit", "creditable_expenditure", "residual")
 CREDIT_KINDS = ("credit", "chapter_1_tax_or_partnership_imputed_underpayment")
@@ -49,10 +64,11 @@ def calculate(q, expected_digest):
     """Return the imputed underpayment and the adjustments that do not result in one."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
         raise WorkpaperError("Imputed underpayment input changed after review.")
-    shape(q, ROOT)
+    mods = "modifications" in q
+    shape(q, ROOT + (("modifications",) if mods else ()))
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    shape(q["scope"], SCOPE)
+    shape(q["scope"], SCOPE_MOD if mods else SCOPE)
     for v in q["scope"].values():
         reviewed(v)
     year = q["reviewed_year"]
@@ -120,7 +136,38 @@ def calculate(q, expected_digest):
             chap1_neg -= net
             chap1_ids.append((grouping, name))
 
-    base = _half_up(Fraction(netted) * pct / 100)
+    excluded, reduced, mod_rows = 0, Fraction(0), []
+    if mods:
+        taken = {}
+        for m in rows(q["modifications"], 1000):
+            shape(m, MODIFICATION)
+            ident(m["partner_id"])
+            if m["kind"] not in MOD_KINDS:
+                raise WorkpaperError("Modification kind must be amended_return, tax_exempt, rate_c_corporation or "
+                                     "rate_individual_capital_gain_or_qualified_dividend.")
+            key = (m["grouping"], m["subgroup"])
+            if key not in subgroups or key not in in_calc or m["grouping"] not in ("reallocation", "residual"):
+                raise WorkpaperError("A modification applies to a net positive reallocation or residual subgroup.")
+            amt = cents(m["amount"])
+            if not amt:
+                raise WorkpaperError("A modification amount must be more than zero.")
+            taken[key] = taken.get(key, 0) + amt
+            if taken[key] > subgroups[key]["net"]:
+                raise WorkpaperError("Modifications cannot exceed the subgroup's net positive adjustment.")
+            low = MOD_KINDS[m["kind"]]
+            if low is None:
+                excluded += amt
+            else:
+                if low >= pct:
+                    raise WorkpaperError("A rate modification needs a rate below the highest rate entered.")
+                reduced += Fraction(amt) * low / 100
+                excluded += amt
+            mod_rows.append({"partner_id": m["partner_id"], "kind": m["kind"], "grouping": m["grouping"],
+                             "subgroup": m["subgroup"], "amount": usd(amt),
+                             "rate_percent": None if low is None else str(low)})
+        if not mod_rows:
+            raise WorkpaperError("List the modifications, or leave the modifications key out.")
+    base = _half_up((Fraction(netted - excluded) * pct + reduced * 100) / 100)
     redone = base + credit_pos - credit_neg
     full = redone - chap1_neg
     chap1_used, chap1_unused = chap1_neg, 0
@@ -146,7 +193,9 @@ def calculate(q, expected_digest):
 
     return {"reviewed_year": year, "highest_rate_percent": q["highest_rate_percent"],
             "subgroups": [label(k) for k in subgroups],
-            "total_netted_partnership_adjustment": usd(netted), "tax_on_netted_adjustment": usd(base),
+            "total_netted_partnership_adjustment": usd(netted),
+            "modifications": mod_rows if mods else None,
+            "netted_adjustment_at_highest_rate": usd(netted - excluded), "tax_on_netted_adjustment": usd(base),
             "credit_net_positive": usd(credit_pos), "credit_net_negative": usd(credit_neg),
             "chapter_1_net_negative_applied": usd(chap1_used),
             "chapter_1_net_negative_not_taken_into_account": usd(chap1_unused),

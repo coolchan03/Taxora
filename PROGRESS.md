@@ -1132,3 +1132,4 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/form4562_listed_property.py`: `section_a` figures columns (c)-(i) and lines 25-29 for 2025 listed property (Instructions for Form 4562 (2025) Part V, read 2026-12-14; Rev. Proc. 2025-16 Tables 1 and 2). `part_v_totals` now adds line 25 into line 28 as the printed line says.
 - Verified: `tests/test_form4562_part_v.py` (11 passed; the instructions' 60% truck limit of $7,320 reproduced).
+- `taxora/imputed_underpayment.py`: optional `modifications` (26 CFR 301.6225-2(d)(2)-(4)): amended-return and tax-exempt amounts leave the total netted partnership adjustment; rate modification at 21% (C corporations) or 20% (individuals' capital gain and qualified dividends). Form 8082 item E and the Form 8980 attachment follow from it. Verified: `tests/test_imputed_underpayment.py` 13 passed (301.6225-2(f) Examples 2-4, 6), `tests/test_form8082_aar.py` 5 passed.
