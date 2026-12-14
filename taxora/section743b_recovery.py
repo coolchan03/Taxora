@@ -13,11 +13,26 @@ Sources (read 2026-12-14 at law.cornell.edu):
   transferee's share of depreciation or amortization; the increased portion of basis is
   treated as newly purchased recovery property placed in service when the transfer
   occurs, and any applicable recovery period and method may be used.
+- 1.743-1(j)(4)(ii)(A): a negative adjustment recovered in a year first reduces the
+  transferee's distributive share of depreciation or amortization from that property; any
+  excess reduces its share of depreciation or amortization from other partnership
+  property; any remaining excess is taken into account as ordinary income.
+- 1.743-1(j)(4)(ii)(B): for section 168, the decrease to recovery property is recovered
+  over the property's remaining useful life; the amount recovered in a year is the
+  decrease times the partnership's adjusted basis recovered that year over the
+  partnership's adjusted basis in the property at the transfer, before any adjustments.
+  Checked against Example 2 there (a $30,000 decrease on property with $60,000 of basis
+  at the transfer, $20,000 recovered a year: $10,000 a year, T's $15,000 share nets to
+  $5,000).
 
 This module recovers a 2025 increase with the MACRS General Depreciation System tables in
 taxora.macrs (half-year or mid-quarter convention, 3 to 20 years); the recovery period and
-the convention are reviewed inputs. Bonus depreciation, section 179, other methods and the
-recovery of a negative adjustment ((j)(4)(ii)) are not built and are refused.
+the convention are reviewed inputs. A decrease is recovered by the (j)(4)(ii)(B) ratio,
+whose inputs (the partnership's basis at the transfer and the basis it recovered in the
+year) are reviewed; the regulation names no order among other properties, so the
+excess over the property's own share is applied to the transferee's whole share from
+other property and only the total ordinary income is reported. Bonus depreciation,
+section 179 and other methods are not built and are refused.
 """
 from datetime import date
 from decimal import Decimal
@@ -25,15 +40,18 @@ from decimal import Decimal
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
 from .macrs import MacrsError, schedule
 
-SOURCE = "26 CFR 1.743-1(j)(1)-(4)(i)"
-ROOT = ("tax_year", "transferee", "transfer_date", "properties", "source_id", "reviewed")
+SOURCE = "26 CFR 1.743-1(j)(1)-(4)"
+ROOT = ("tax_year", "transferee", "transfer_date", "properties", "other_property_depreciation_share",
+        "source_id", "reviewed")
 PROPERTY = ("asset_id", "adjustment", "recovery", "sale")
 RECOVERY = ("method", "recovery_years", "convention")
+DECREASE = ("method", "partnership_basis_at_transfer", "partnership_basis_recovered_in_year",
+            "transferee_share_of_depreciation")
 SALE = ("transferee_share_of_partnership_gain_loss",)
 
 
 def calculate(q, expected_digest):
-    """Return the 2025 recovery of each positive adjustment and the (j)(3)(i) sale effect."""
+    """Return the 2025 recovery of each adjustment and the (j)(3)(i) sale effect."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
         raise WorkpaperError("Section 743(b) recovery input changed after review.")
     shape(q, ROOT)
@@ -48,7 +66,7 @@ def calculate(q, expected_digest):
         when = None
     if when is None or when.isoformat() != q["transfer_date"] or when.year != 2025:
         raise WorkpaperError("The adjustment is placed in service at a 2025 transfer (YYYY-MM-DD).")
-    out, seen, total = [], set(), 0
+    out, seen, total, decreases = [], set(), 0, []
     for p in rows(q["properties"], 500):
         shape(p, PROPERTY)
         aid = ident(p["asset_id"])
@@ -56,11 +74,11 @@ def calculate(q, expected_digest):
             raise WorkpaperError("Duplicate section 743(b) asset id.")
         seen.add(aid)
         adj = cents(p["adjustment"], signed=True)
-        if adj < 0:
-            raise WorkpaperError("Recovery of a negative section 743(b) adjustment is not built.")
         row = {"asset_id": aid, "adjustment": usd(adj)}
         deduction = 0
-        if p["recovery"] is not None:
+        if adj < 0:
+            deduction = _decrease(p["recovery"], adj, row, decreases)
+        elif p["recovery"] is not None:
             r = p["recovery"]
             shape(r, RECOVERY)
             if r["method"] != "macrs_gds":
@@ -82,8 +100,47 @@ def calculate(q, expected_digest):
             row["transferee_gain_loss_on_sale"] = usd(share - remaining)
             row["adjustment_remaining"] = usd(0)
         out.append(row)
-    return {"tax_year": 2025, "transferee": transferee, "properties": out,
-            "additional_depreciation_to_transferee": usd(total),
-            "review": ["Report the recovery as an adjustment to the transferee's distributive share on Schedules K "
-                       "and K-1; it does not change the transferee's capital account (1.743-1(j)(2))."],
-            "source": SOURCE}
+    result = {"tax_year": 2025, "transferee": transferee, "properties": out,
+              "additional_depreciation_to_transferee": usd(total),
+              "review": ["Report the recovery as an adjustment to the transferee's distributive share on Schedules K "
+                         "and K-1; it does not change the transferee's capital account (1.743-1(j)(2))."],
+              "source": SOURCE}
+    other = q["other_property_depreciation_share"]
+    if not decreases:
+        if other is not None:
+            raise WorkpaperError("Other-property depreciation is used only to absorb a recovered decrease.")
+        return result
+    excess = sum(ex for ex, _ in decreases)
+    if excess and other is None:
+        raise WorkpaperError("A recovered decrease exceeds the property's depreciation share; enter the transferee's "
+                             "share of depreciation and amortization from other partnership property.")
+    pool = sum(left for _, left in decreases) + (cents(other) if other is not None else 0)
+    absorbed = min(excess, pool)
+    result.update({"decrease_excess_over_own_share": usd(excess),
+                   "decrease_applied_to_other_property": usd(absorbed),
+                   "ordinary_income_from_decrease": usd(excess - absorbed)})
+    result["review"].append("The excess of a recovered decrease reduces the transferee's depreciation and "
+                            "amortization from other partnership property, then is ordinary income "
+                            "(1.743-1(j)(4)(ii)(A)); the regulation names no order among other properties.")
+    return result
+
+
+def _decrease(r, adj, row, decreases):
+    """Recover a decrease under 1.743-1(j)(4)(ii)(B); return the amount recovered this year."""
+    if r is None:
+        return 0
+    shape(r, DECREASE)
+    if r["method"] != "section168_remaining_life":
+        raise WorkpaperError("A section 743(b) decrease is recovered only by the 1.743-1(j)(4)(ii)(B) ratio here.")
+    basis = cents(r["partnership_basis_at_transfer"])
+    recovered = cents(r["partnership_basis_recovered_in_year"])
+    own = cents(r["transferee_share_of_depreciation"])
+    if basis <= 0 or recovered > basis:
+        raise WorkpaperError("The partnership's recovery in the year must be within its basis at the transfer.")
+    # Decrease times recovered over basis, rounded half up to the cent.
+    amount = (-adj * recovered * 2 + basis) // (2 * basis)
+    reduce = min(amount, own)
+    decreases.append((amount - reduce, own - reduce))
+    row.update({"decrease_recovered": usd(amount), "transferee_share_of_depreciation": usd(own),
+                "net_depreciation_from_property": usd(own - reduce)})
+    return -amount

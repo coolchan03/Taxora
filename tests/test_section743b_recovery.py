@@ -5,9 +5,16 @@ from taxora.individual_payroll import WorkpaperError, digest
 from taxora.section743b_recovery import calculate
 
 
-def request(props):
+def request(props, other=None):
     return {"tax_year": 2025, "transferee": "T", "transfer_date": "2025-03-01", "properties": props,
-            "source_id": "ws-743b-rec", "reviewed": True}
+            "other_property_depreciation_share": other, "source_id": "ws-743b-rec", "reviewed": True}
+
+
+def decrease(adj, basis, recovered, share):
+    return {"asset_id": "asset2", "adjustment": adj, "sale": None,
+            "recovery": {"method": "section168_remaining_life", "partnership_basis_at_transfer": basis,
+                         "partnership_basis_recovered_in_year": recovered,
+                         "transferee_share_of_depreciation": share}}
 
 
 def run(q):
@@ -32,7 +39,12 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(out["properties"][0]["transferee_gain_loss_on_sale"], "0.00")
 
     def test_refusals(self):
-        bad = [request([{"asset_id": "a", "adjustment": "-1.00", "recovery": None, "sale": None}]),
+        bad = [request([{"asset_id": "a", "adjustment": "1.00", "recovery": None, "sale": None}], other="1.00"),
+               request([decrease("-1000.00", "100.00", "200.00", "0.00")]),
+               request([decrease("-1000.00", "0.00", "0.00", "0.00")]),
+               request([decrease("-1000.00", "100.00", "100.00", "0.00")]),  # excess, other share missing
+               request([dict(decrease("-1.00", "1.00", "1.00", "1.00"),
+                             recovery={"method": "macrs_gds", "recovery_years": 5, "convention": "half_year"})]),
                request([{"asset_id": "a", "adjustment": "1.00", "sale": None,
                          "recovery": {"method": "bonus", "recovery_years": 5, "convention": "half_year"}}]),
                request([{"asset_id": "a", "adjustment": "1.00", "sale": None,
@@ -40,6 +52,35 @@ class RecoveryTests(unittest.TestCase):
         for q in bad:
             with self.assertRaises(WorkpaperError):
                 run(q)
+
+    def test_regulation_example_2_decrease(self):
+        # 1.743-1(j)(4)(ii) Example 2: $30,000 decrease, $60,000 basis at transfer, $20,000 recovered a
+        # year; T's $15,000 traditional-method share nets to $5,000.
+        out = run(request([decrease("-30000.00", "60000.00", "20000.00", "15000.00")]))
+        row = out["properties"][0]
+        self.assertEqual(row["decrease_recovered"], "10000.00")
+        self.assertEqual(row["net_depreciation_from_property"], "5000.00")
+        self.assertEqual(row["adjustment_remaining"], "-20000.00")
+        self.assertEqual(out["ordinary_income_from_decrease"], "0.00")
+
+    def test_regulation_examples_1_and_3_excess(self):
+        # Example 1: $500 recovered against a $1,000 share leaves $500.
+        row = run(request([decrease("-500.00", "1.00", "1.00", "1000.00")]))["properties"][0]
+        self.assertEqual(row["net_depreciation_from_property"], "500.00")
+        # Example 3: $1,000 recovered, $500 share, no other depreciation: $500 ordinary income.
+        out = run(request([decrease("-1000.00", "1.00", "1.00", "500.00")], other="0.00"))
+        self.assertEqual(out["ordinary_income_from_decrease"], "500.00")
+        # With $300 of other-property depreciation, $300 is absorbed and $200 is income.
+        out = run(request([decrease("-1000.00", "1.00", "1.00", "500.00")], other="300.00"))
+        self.assertEqual(out["decrease_applied_to_other_property"], "300.00")
+        self.assertEqual(out["ordinary_income_from_decrease"], "200.00")
+
+    def test_sale_after_decrease_increases_gain(self):
+        p = dict(decrease("-30000.00", "60000.00", "20000.00", "15000.00"),
+                 sale={"transferee_share_of_partnership_gain_loss": "-5000.00"})
+        row = run(request([p]))["properties"][0]
+        # (j)(3)(i): the share is increased by the $20,000 decrease still unrecovered.
+        self.assertEqual(row["transferee_gain_loss_on_sale"], "15000.00")
 
 
 if __name__ == "__main__":

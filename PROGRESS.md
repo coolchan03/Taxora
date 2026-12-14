@@ -910,3 +910,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - `taxora/partnership_distribution.py` now produces Form 7217 (Partner's Report of Property Distributed by a Partnership, Rev. December 2024) Part I lines 1 and 3-10 and Part II columns (b), (d) and (e), from the form and its instructions on irs.gov. Fix found while reading them: marketable securities count as money for the section 731(a)(1) gain test (line 5b) but do not reduce the basis available for property (line 9 subtracts cash only), so they are now a separate input and are listed as distributed property. Line 10 is checked against the column (e) total except when a section 731(a)(2) loss applies.
 - The partner basis worksheet in `partnership_workpapers.basis` still handles cash distributions only; its line captions for property distributions were not found in a readable source, so property distributions are not wired into it yet.
 - Verification: `python -m pytest tests/test_partnership_distribution.py tests/test_section734b.py -q` - 16 passed.
+
+## 2026-12-14 - Recovery of a negative section 743(b) adjustment
+
+- `taxora/section743b_recovery.py` now recovers a decrease under Treas. Reg. 1.743-1(j)(4)(ii): the amount recovered in the year is the decrease times the partnership's basis recovered that year over its basis at the transfer (rounded half up to the cent); it reduces the transferee's share of depreciation from the property, then its reviewed share from other partnership property, and any rest is ordinary income. The regulation names no order among other properties, so only the total is reported.
+- Checked against (j)(4)(ii) Examples 1-3 (read 2026-12-14 at law.cornell.edu). A sale after a decrease increases the transferee's gain by the unrecovered decrease ((j)(3)(i)).
+- New root input `other_property_depreciation_share` (None unless a decrease is recovered). Tests: 6 in `tests/test_section743b_recovery.py`.
