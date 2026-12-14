@@ -88,5 +88,22 @@ class PackageScheduleB1(unittest.TestCase):
         self.assertFalse(any("B-1" in p for p in out["open_parts"]))
         self.assertIn("SCHEDULE B-1 (Form 1065)", out["text"])
 
+    def test_b2_line_1_matches_item_i(self):
+        from taxora.form1065_schedule_b2 import schedule_b2
+        a = base()
+        a.update({"4": True, "33": True, "33_schedule_b2_total": 2})
+        sb = schedule_b(a, question_10(section_754_election=False, effective_date=None))
+        kw = dict(header=hdr(["P1", "P2"]), page1=PAGE1, schedule_b=sb,
+                  k1s={"P1": k1("500.00"), "P2": k1("500.00")})
+        self.assertIn("Schedule B-2 (Election Out of the Centralized Partnership Audit Regime)",
+                      assemble(**kw)["open_parts"])
+        b2 = schedule_b2(schedule_b=sb, partners=[{"name": "P1", "tin": "000-00-0001", "type": "I"},
+                                                   {"name": "P2", "tin": "000-00-0002", "type": "I"}],
+                         s_corporation_shareholders={}, return_filed_on="2026-03-16")
+        out = assemble(schedule_b2=b2, **kw)
+        self.assertFalse(any("B-2" in p for p in out["open_parts"]))
+        self.assertIn("Notify each partner of the election by 2026-04-15.", out["text"])
+
+
 if __name__ == "__main__":
     unittest.main()

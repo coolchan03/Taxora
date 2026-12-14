@@ -958,3 +958,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - New `taxora/form1065_schedule_b1.py`: Part I (entities owning 50% or more, Schedule B question 2a) and Part II (individuals or estates, question 2b) with column headings from the IRS draft of Schedule B-1 (Rev. August 2019). Rows must match the 2a/2b answers; maximum percentages are 50-100 and may total over 100% because they include indirect ownership (Example 1 in the instructions); a disregarded entity is refused so its owner is listed instead; duplicates are refused. The wording is flagged for a check against the final printed form.
 - `taxora/form1065_package.py` lists Schedule B-1 as open after a Yes to 2a or 2b and prints it when attached. Tests: 3 new in `tests/test_form1065_schedule_b1.py`, 1 new in `tests/test_form1065_package.py`.
+
+## 2026-12-14 - Schedule B-2 (Form 1065) election out
+
+- New `taxora/form1065_schedule_b2.py`: eligibility for the election out of the centralized partnership audit regime from 26 CFR 301.6221(b)-1 and the December 2018 Schedule B-2 instructions. Counts every Schedule K-1 the partnership furnishes plus each S corporation partner's shareholder statements (Example 4: 51 + 50 = 101 is ineligible), refuses partnerships, trusts, disregarded entities, nominees, QSubs, other estates and non-corporate foreign entities as partners, requires U.S. TINs, splits Parts I/IV at 15 and II/V at 12 rows, ties Part III line 3 to Schedule B question 33, and gives the 30-day partner notice date.
+- `taxora/form1065_package.py` lists Schedule B-2 as open after a Yes to question 33 and checks Part III line 1 against item I. Tests: 3 new in `tests/test_form1065_schedule_b2.py`, 1 new in `tests/test_form1065_package.py`.
