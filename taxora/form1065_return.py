@@ -52,13 +52,14 @@ from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
 from . import corporate_4562
 from .form4797 import form4797
+from . import partnership_self_employment
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
 OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
-            "investment_income", "amt_depreciation"}
+            "investment_income", "amt_depreciation", "self_employment_worksheet"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -158,6 +159,31 @@ def _self_employment(q, partners):
         if out[pid]["B"] < ZERO or out[pid]["C"] < ZERO:
             raise WorkpaperError("Gross farming or fishing income and gross nonfarm income cannot be negative.")
     return out
+
+
+def _se_worksheet(q, result, page1_values):
+    """Schedule K line 14a from the 2025 i1065 self-employment worksheet (see the module)."""
+    given = q["self_employment_worksheet"]
+    if type(given) is not dict or set(given) != {"line1b", "gp_from_trade_or_business", "codes_b_c"}:
+        raise WorkpaperError("self_employment_worksheet needs line1b, gp_from_trade_or_business and codes_b_c.")
+    if "k1_parts" not in q:
+        raise WorkpaperError("self_employment_worksheet needs k1_parts for each partner's type and item G.")
+    rows = {p["partner_id"]: p for p in q["k1_parts"]["partners"]}
+    if set(rows) != set(result["owners"]):
+        raise WorkpaperError("Schedule K-1 Part II must list the allocation's partners.")
+    cand = result["schedule_k_candidates"]
+    k_values = {"1": cand.get("1", "0"), "2": cand.get("2", "0"), "3c": cand.get("3", "0"),
+                "4c": cand.get("4c", "0")}
+    partners = {}
+    for pid, owner in result["owners"].items():
+        boxes, row = owner["box_candidates"], rows[pid]
+        individual = (type(row["entity_type"]) is str and row["entity_type"].strip().lower() == "individual"
+                      and row["retirement_plan"] is False and not row["disregarded_entity"])
+        partners[pid] = {"individual": individual, "general": row["general_partner"] is True,
+                         "box1": boxes.get("1", "0"), "box4a": boxes.get("4a", "0"), "box4b": boxes.get("4b", "0")}
+    return partnership_self_employment.worksheet(
+        k_values=k_values, page1_line6=page1_values["6"], partners=partners, line1b=given["line1b"],
+        gp_from_trade_or_business=given["gp_from_trade_or_business"], codes_b_c=given["codes_b_c"])
 
 
 def _page1_support(q, values):
@@ -321,6 +347,11 @@ def build(q):
         k2k3_notes.append("Whether Schedules K-2 and K-3 are required (domestic filing exception) is not given.")
     met = k2k3 is not None and k2k3["exception_met"]
     se_given = _self_employment(q, partners)
+    se_sheet = _se_worksheet(q, result, page1_values) if "self_employment_worksheet" in q else None
+    if se_sheet is not None:
+        if se_given is not None:
+            raise WorkpaperError("Give self_employment or self_employment_worksheet, not both.")
+        se_given = {p: se_sheet["partners"].get(p, {c: ZERO for c in SE_CODES}) for p in partners}
     se_totals = {line: sum((se_given[p][code] for p in se_given), ZERO)
                  for code, line in SE_CODES.items()} if se_given else {}
     gain_given = _entered(q, "capital_gain_detail", partners, GAIN_DETAIL)
@@ -357,9 +388,11 @@ def build(q):
                                for c in ("individual_active", "individual_passive")), ZERO)
     # Guaranteed payments can be self-employment earnings for any partner, so they also leave it open.
     se_open = se_given is None and (general_individuals != ZERO or k_values["4c"] != ZERO)
+    if se_sheet is not None and se_sheet["lines"]["5"] != k_values["14a"]:
+        raise WorkpaperError("Schedule K line 14a does not equal worksheet line 5.")
     if se_open:
-        open_items.append("Self-employment earnings (Schedule K line 14a, K-1 box 14) are not computed yet; "
-                          "enter the reviewed amounts as self_employment.")
+        open_items.append("Self-employment earnings (Schedule K line 14a, K-1 box 14) need the worksheet "
+                          "inputs (self_employment_worksheet) or the reviewed amounts (self_employment).")
     qbi = None
     if "section_199a" in q:
         s199a = q["section_199a"]
@@ -446,6 +479,8 @@ def build(q):
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
                        schedule_m2=sched_m2, **attachments)
     text = package["text"] + "".join("\n" + t for t in page1_text)
+    if se_sheet is not None:
+        text += "\n" + partnership_self_employment.render_text(se_sheet)
     if parts is not None:
         for p in sorted(partners):
             m_n = parts["items_m_n"][p]
@@ -465,7 +500,10 @@ def build(q):
             "allocation_diagnostics": result["diagnostics"],
             "review_notes": (k2k3["review"] if k2k3 else []) + (
                 ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "
-                 "preparer; Taxora does not compute the line 14a worksheet yet."] if se_given else []) + (
+                 "preparer, not figured from the line 14a worksheet."] if se_given and se_sheet is None else []) + (
+                ["Schedule K line 14a comes from the 2025 Form 1065 self-employment worksheet; codes B and C "
+                 "(gross farming or fishing, gross nonfarm income) were entered by the preparer."]
+                if se_sheet is not None else []) + (
                 ["Collectibles (28%) gain and unrecaptured section 1250 gain (Schedule K lines 9b and 9c) "
                  "were entered by the preparer; Taxora does not compute them yet."] if gain_given else []) + (
                 ["Investment income and expenses (Schedule K lines 20a and 20b) were entered by the preparer; "

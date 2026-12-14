@@ -13,13 +13,9 @@ Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
 2. DONE 2026-12-14. Section 199A information for the K-1s: the box 20 code Z statement
    (`taxora/partnership_199a_statement.py`) is now optional `section_199a` in the return
    path; box 20 prints STMT and each partner's statement follows.
-3. PARTLY DONE 2026-12-14. Self-employment earnings (Schedule K 14a-14c, K-1 box 14) are
-   still not computed: the Schedule K line 14a worksheet in the 2025 Instructions for Form
-   1065 is past what this cloud copy can read (the PDF on Alex's computer has it). The
-   preparer can now enter the reviewed box 14 codes A-C per partner (`self_employment`);
-   Schedule K 14a-14c are their totals, the K-1s print them, and the return carries a review
-   note that they were entered, not computed. Without it the path leaves it open when the
-   analysis shows individual general partners or Schedule K line 4c is not zero.
+3. DONE 2026-12-14. Self-employment earnings (Schedule K 14a-14c, K-1 box 14) are computed
+   from the 2025 worksheet (`self_employment_worksheet`); codes B and C are still entered per
+   partner. See KNOWN_ISSUES entry "Self-employment earnings" for what is left.
 4. DONE 2026-12-14. K-1 Parts I and II were built (`taxora/k1_parts_1_2.py`) but not in
    the path; now optional `k1_parts` with items M and N, tied to the header EIN, the
    allocation's liability shares and item L. Without it the return stays open.

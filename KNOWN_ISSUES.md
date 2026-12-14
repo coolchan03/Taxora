@@ -20,14 +20,18 @@ Last updated 2026-12-14.
 
 ## Rules left open because the IRS text was not readable here
 
-The cloud copy can read only the first 120,000 characters of the 2025 Instructions for Form 1065
-(PDF and web page). Each item below closes when the section is read from the full instructions
-(the copy on Alex's computer has them) and the rule is built with tests.
+Until 2026-12-14 the cloud copy could read only the first 120,000 characters of the 2025
+Instructions for Form 1065. Alex then allowed www.irs.gov, so the full PDFs now download into the
+gitignored `references/federal/irs/2025/` folder. Each item below closes when its rule is built
+from that text with tests.
 
-2. **Self-employment earnings (Schedule K line 14a worksheet, K-1 box 14).** Not computed.
-   The preparer enters the reviewed box 14 codes A-C per partner (`self_employment` input); the
-   return carries a review note that they were entered by hand. Without it the return leaves
-   self-employment open when there are individual general partners or guaranteed payments.
+2. **Self-employment earnings (Schedule K line 14a worksheet, K-1 box 14).** PARTLY CLOSED
+   2026-12-14: `taxora/partnership_self_employment.py` computes the 2025 worksheet (i1065 pages
+   44-45) from `self_employment_worksheet`. Still open: (a) codes B and C (gross farming and
+   nonfarm income) are entered per partner, not figured; (b) line 4a "other items" beyond
+   guaranteed payments, the section 1402(i) dealer adjustment and group investment programs are
+   not built; (c) the general partners' share of line 3a follows box 1 (the instruction says to
+   allocate it like page 1 line 23), which differs only when box 1 carries special allocations.
 3. **Form 1065 page 1 line 4 (ordinary income from other partnerships, estates and trusts).**
    Routing of PTP, rental and portfolio amounts is refused; the 2025 line 4 instruction text
    could not be read.
@@ -62,7 +66,8 @@ The cloud copy can read only the first 120,000 characters of the 2025 Instructio
 
 ## Entered by hand or inferred, for review
 
-11. **Self-employment amounts** (entry 2) are preparer-entered.
+11. **Self-employment amounts** (entry 2): codes B and C are preparer-entered; the older
+   `self_employment` input (all codes entered by hand) is still accepted with a review note.
 12. **Item F (total assets) tie.** The return flags item F when it differs from Schedule L line 14
    column (d). The item F instruction ("total assets at the end of the tax year, as determined by
    the accounting method regularly used in keeping the partnership's books") was read; treating
