@@ -54,37 +54,47 @@ The cloud copy can read only the first 120,000 characters of the 2025 Instructio
 10. **HOA text copy, lines 23a-23f and 26a-26b.** Labels are descriptions from the 2025
     instructions as kept in `taxora/hoa_payments.py`, not the printed captions (only the PDF
     copy carries those). *Closes when:* the printed captions are read from the 2025 Form 1120-H.
+11. **Form 1065 line 21 (other deductions) statement.** Items are the preparer's reviewed
+    list (`taxora/form1065_other_deductions.py`); the 2025 instruction list for line 21 was not
+    read here, so nothing checks that each item belongs on line 21 beyond the reviewed answers.
+12. **"Form 4562 not required" for line 16a** is the preparer's reviewed answer; the 2025
+    Form 4562 "who must file" test is not checked by the return path.
 
 ## Refused instead of computed
 
-11. **Two or more curative section 704(c) properties in one workpaper.** Refused: each would
+13. **Partnership section 179 on Form 4562.** Refused in the return path: the Form 4562 builder
+    (`taxora/corporate_4562.py`, written for the HOA) adds section 179 into line 22, but a
+    partnership states section 179 separately (Schedule K line 12). Form 4562 there is also GDS
+    equipment only (no listed property, ADS, amortization). *Closes when:* a partnership Form 4562
+    keeps section 179 off line 22 and carries it to Schedule K line 12, with tests.
+14. **Two or more curative section 704(c) properties in one workpaper.** Refused: each would
     draw on the full box 1 income, so a partner could give up more income than it has. *Closes
     when:* curative income is shared across properties under Treas. Reg. 1.704-3(c), with tests.
-12. **Form 1065 page 1 lines 24-27 and 29** (look-back interest, BBA imputed underpayment, other
+15. **Form 1065 page 1 lines 24-27 and 29** (look-back interest, BBA imputed underpayment, other
     taxes, elective payment) must be zero in the return path until their forms are joined.
-13. **Schedule K lines not built in the return path** must be zero there (everything except
+16. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, and 14a-14c from `self_employment`), and lines
     20a-20c are refused when a section 199A statement is given.
-13a. **Schedule K lines 9b and 9c (collectibles and unrecaptured section 1250 gain).** The
+17. **Schedule K lines 9b and 9c (collectibles and unrecaptured section 1250 gain).** The
     partner allocation does not carry them, so the return path refuses them when not zero, even
     with a Schedule D (Form 1065) attached. *Closes when:* the allocation carries boxes 9b/9c and
     the package ties them to Schedule D.
-14. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
+18. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
     built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
     not wired in.
-15. **Schedules K-2 and K-3** are not built; when the domestic filing exception is not met, or
+19. **Schedules K-2 and K-3** are not built; when the domestic filing exception is not met, or
     not given, the return stays open.
-16. **HOA lines with nothing printed in the text copy beyond lines 1-26**: attachments (Schedule
+20. **HOA lines with nothing printed in the text copy beyond lines 1-26**: attachments (Schedule
     D, Forms 4562, 4797, statements) are checked but print only on the PDF.
 
 ## Tests
 
-17. **40 tests fail in this Linux checkout for environment reasons only.** They need the pinned
+21. **40 tests fail in this Linux checkout for environment reasons only.** They need the pinned
     IRS PDFs and reference files on Alex's D: drive (including `f1120h--2025.pdf` for the HOA
     PDF, saved-return and Form 4562 tests), scratch `.artifacts` folders, or tkinter. The count
     is the same before and after this branch's changes. *Closes when:* run on Alex's computer,
     or the pinned forms are made available to CI without committing copyrighted reference files.
-18. **19 test modules are not collected here** (tkinter UI screens and integration tests that
+22. **19 test modules are not collected here** (tkinter UI screens and integration tests that
     open the UI or the local library): `test_business_workpapers`, `test_client_list_ui`,
     `test_corporate_chain_viewer`, `test_corporate_viewer`, `test_form461_integration`,
     `test_hoa_screen_ui`, `test_linked_basis_integration`, `test_linked_income_integration`,
@@ -93,7 +103,7 @@ The cloud copy can read only the first 120,000 characters of the 2025 Instructio
     `test_loss_integration`, `test_nol_integration`, `test_partnership_integration`,
     `test_regular_tax_cli`, `test_reviewed_package`, `test_ui_personal_return_screen`,
     `test_workpaper_viewer`. *Closes when:* run on Alex's computer.
-19. **Three hoa-2025 tests were changed in the merge with the codex branch** (merge commit
+23. **Three hoa-2025 tests were changed in the merge with the codex branch** (merge commit
     dc54e80): where codex rewrote Form 8990 Schedule A and the carryforward rolls and the Form
     3800 vintage roll, the codex version was kept and three hoa-2025 tests now use its inputs (in
     `tests/test_business_interest_8990_part2.py`, `tests/test_business_interest_8990_schedules.py`

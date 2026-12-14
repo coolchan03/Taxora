@@ -77,6 +77,11 @@ def return_input(general=False):
                         "other_increases": "0", "distributions_cash": "50000", "distributions_property": "0",
                         "other_decreases": "0"},
         "item_l": {o: item_l(o) for o in ("A", "B")},
+        "other_deductions": [
+            {"description": "Office supplies", "source_reference": "ledger-6100", "amount": "12000.00",
+             "allowable_trade_or_business": True, "reported_elsewhere": False},
+            {"description": "Professional fees", "source_reference": "ledger-6200", "amount": "18000.00",
+             "allowable_trade_or_business": True, "reported_elsewhere": False}],
     }
 
 
@@ -151,6 +156,40 @@ class SimplePartnershipReturn(unittest.TestCase):
         q["form8825"]["digest"] = "0" * 64
         with self.assertRaises(Exception):
             build(q)
+
+    def test_depreciation_and_form_4562(self):
+        from tests.test_hoa_4562 import inventory
+        q = return_input()
+        q["page1"].update(depreciation_16a="552.00", other_deductions="29448.00")
+        q["other_deductions"][1]["amount"] = "17448.00"
+        out = build(q)
+        self.assertTrue(any(i.startswith("Page 1 line 16a") for i in out["open_items"]))
+        q["depreciation"] = {"form4562_required": True, "form4562": inventory()}
+        out = build(q)
+        self.assertFalse(any(i.startswith("Page 1 line 16a") for i in out["open_items"]))
+        self.assertIn("Form 4562 (2025) line 22, total depreciation: 552.00", out["text"])
+        q["depreciation"] = {"form4562_required": False}
+        self.assertFalse(any(i.startswith("Page 1 line 16a") for i in build(q)["open_items"]))
+        q["depreciation"] = {"form4562_required": True, "form4562": dict(inventory(), section179={})}
+        with self.assertRaisesRegex(WorkpaperError, "Section 179"):
+            build(q)
+        q["depreciation"] = {"form4562_required": True, "form4562": dict(inventory(), assets=inventory()["assets"][:1])}
+        with self.assertRaisesRegex(WorkpaperError, "16a"):
+            build(q)
+
+    def test_other_deductions_statement(self):
+        q = return_input()
+        self.assertIn("Statement for Form 1065 (2025), page 1, line 21", build(q)["text"])
+        q["other_deductions"][0]["amount"] = "11000.00"
+        with self.assertRaisesRegex(WorkpaperError, "line 21"):
+            build(q)
+        q = return_input()
+        q["other_deductions"][0]["reported_elsewhere"] = True
+        with self.assertRaises(ValueError):
+            build(q)
+        q = return_input()
+        del q["other_deductions"]
+        self.assertIn("Page 1 line 21 (other deductions) needs its itemized statement.", build(q)["open_items"])
 
     def test_schedules_b1_and_b2(self):
         q = return_input()

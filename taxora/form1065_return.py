@@ -49,12 +49,14 @@ from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
+from . import form1065_other_deductions
+from . import corporate_4562
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
 OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
-            "schedule_b1", "schedule_b2"}
+            "schedule_b1", "schedule_b2", "other_deductions", "depreciation"}
 SE_CODES = {"A": "14a", "B": "14b", "C": "14c"}
 LIABILITY_KEYS = {"nonrecourse": "nonrecourse", "qualified_nonrecourse": "qualified_nonrecourse_financing",
                   "recourse": "recourse"}
@@ -152,6 +154,37 @@ def _self_employment(q, partners):
     return out
 
 
+def _page1_support(q, values):
+    """Line 21 statement and line 16a Form 4562. Returns (statement texts, open items)."""
+    texts, open_items = [], []
+    if "other_deductions" in q:
+        result = form1065_other_deductions.compute_line21(q["other_deductions"])
+        if result["line21"] != values["21"]:
+            raise WorkpaperError("Form 1065 line 21 does not equal its other deductions statement.")
+        texts.append(form1065_other_deductions.render_text(result))
+    elif values["21"] != ZERO:
+        open_items.append("Page 1 line 21 (other deductions) needs its itemized statement.")
+    if "depreciation" in q:
+        given = q["depreciation"]
+        if given == {"form4562_required": False}:
+            pass  # reviewed: Form 4562 is not required this year (line 16a reads "if required")
+        elif type(given) is dict and set(given) == {"form4562_required", "form4562"} \
+                and given["form4562_required"] is True:
+            if "section179" in given["form4562"]:
+                # A partnership's section 179 deduction is separately stated (Schedule K line 12),
+                # and this Form 4562 builder adds it into line 22, so it is refused here.
+                raise WorkpaperError("Section 179 on the partnership Form 4562 is not built in the return path.")
+            _, line22 = corporate_4562.compute(given["form4562"])
+            if _dec(line22) != values["16a"]:
+                raise WorkpaperError("Form 1065 line 16a does not equal Form 4562 line 22.")
+            texts.append(f"Form 4562 (2025) line 22, total depreciation: {_dec(line22):.2f} (equals page 1 line 16a)")
+        else:
+            raise WorkpaperError("depreciation needs form4562_required, and form4562 when it is required.")
+    elif values["16a"] != ZERO:
+        open_items.append("Page 1 line 16a (depreciation): give the Form 4562 workpaper, or say it is not required.")
+    return texts, open_items
+
+
 def _reviewed(q, key, module):
     given = q[key]
     if type(given) is not dict or set(given) != {"workpaper", "digest"}:
@@ -221,6 +254,8 @@ def build(q):
     page1_values = compute_page1(**page1_inputs)
     page1 = build_page1_print(page1_inputs, q.get("page1_attachments"), _need(q, "tax_payment", dict))
 
+    page1_text, page1_open = _page1_support(q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}))
+
     alloc = _need(q, "allocation", dict)
     if set(alloc) != {"workpaper", "digest"}:
         raise WorkpaperError("allocation needs the reviewed workpaper and its digest.")
@@ -263,7 +298,7 @@ def build(q):
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
 
-    open_items = list(notes)
+    open_items = list(notes) + page1_open
     general_individuals = sum((_dec(net_income["line2"]["general"][c])
                                for c in ("individual_active", "individual_passive")), ZERO)
     # Guaranteed payments can be self-employment earnings for any partner, so they also leave it open.
@@ -344,7 +379,7 @@ def build(q):
     package = assemble(header=head, page1=page1, schedule_b=sched_b, k1s=k1s, schedule_k=k_model,
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
                        schedule_m2=sched_m2, **attachments)
-    text = package["text"]
+    text = package["text"] + "".join("\n" + t for t in page1_text)
     if parts is not None:
         for p in sorted(partners):
             m_n = parts["items_m_n"][p]
