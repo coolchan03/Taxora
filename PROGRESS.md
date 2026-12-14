@@ -1188,3 +1188,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   that irs.gov is reachable) in `taxora/partnership_self_employment.py`, wired into the return path
   as optional `self_employment_worksheet`; it fills Schedule K 14a-14c and K-1 box 14 and prints
   the worksheet. 10 new tests; tests/test_form1065_return.py and the new file pass (39).
+- 2026-12-14: Schedule K line 19a now includes K-1 box 19 code D (2025 i1065 p. 50: line 19a
+  combines codes A, D and F). Page 1 line 4 rule read from the full instructions; the existing
+  line 4 workpaper matches it, and routing PTP/portfolio/rental amounts stays listed in
+  KNOWN_ISSUES. 1 new test.

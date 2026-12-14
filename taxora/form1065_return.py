@@ -8,8 +8,8 @@ Joins the pieces Taxora already builds, in order:
    which must use the same page 1 line 23 and list the same partners as header item I.
 3. Schedule K from the allocation's Schedule K figures, moved to the printed line numbers
    (K-1 box 13 codes A and B are both cash contributions, line 13a; code H is investment
-   interest expense, line 13c; box 18 codes A-C are lines 18a-18c; box 19 code A is
-   line 19a). Lines the allocation does not carry come from `schedule_k_other_lines`.
+   interest expense, line 13c; box 18 codes A-C are lines 18a-18c; box 19 codes A and D
+   are line 19a). Lines the allocation does not carry come from `schedule_k_other_lines`.
    In this path each of them must be zero, except lines 3a and 3b, which must add to 3c.
 4. One Schedule K-1 per partner from the allocation. A K-1 box whose Schedule K lines are
    all zero is entered as 0.00 or, for a coded or checkbox box, as reviewed "none".
@@ -74,8 +74,9 @@ ITEM_N = "Partner's Share of Net Unrecognized Section 704(c) Gain or (Loss)"
 DIRECT = {"1": "1", "2": "2", "3": "3c", "4a": "4a", "4b": "4b", "4c": "4c", "5": "5", "6a": "6a",
           "6b": "6b", "6c": "6c", "7": "7", "8": "8", "9a": "9a", "10": "10", "12": "12",
           "13A": "13a", "13B": "13a", "13H": "13c", "18A": "18a", "18B": "18b", "18C": "18c",
-          "19A": "19a"}
-NOT_ON_K = {"19D"}
+          "19A": "19a", "19D": "19a"}
+# 2025 i1065 p. 50: Schedule K line 19a combines K-1 box 19 codes A, D and F.
+NOT_ON_K = set()
 FROM_ALLOCATION = set(DIRECT.values())
 OTHER_LINES = tuple(k for k in K_CAPTIONS if k not in FROM_ALLOCATION)
 
@@ -295,10 +296,6 @@ def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=Non
             raise WorkpaperError(f"Schedule K line {line} is given twice.")
         amounts[line] = amount
     notes = []
-    if money(candidates.get("19D", "0")) != ZERO:
-        notes.append("K-1 box 19 code D (deemed distributions from decreases in liability shares) is "
-                     "printed on the K-1s; where it goes on Schedule K is not confirmed from the "
-                     "instructions yet, so Schedule K line 19a shows code A only.")
     model = schedule_k({k: f"{v:.2f}" for k, v in amounts.items()}, checkboxes=checkboxes)
     return model, notes
 

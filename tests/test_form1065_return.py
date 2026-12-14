@@ -538,3 +538,13 @@ class Section1231(unittest.TestCase):
         q["page1"]["form4797_inputs"]["part1"][0]["proceeds"] = "4000"
         with self.assertRaisesRegex(WorkpaperError, "line 10"):
             build(q)
+
+
+class DeemedDistributions(unittest.TestCase):
+    def test_box_19_code_d_is_on_line_19a(self):
+        # 2025 i1065 p. 50: line 19a combines codes A, D and F.
+        from taxora.form1065_return import OTHER_LINES, schedule_k_from_allocation
+        result = {"schedule_k_candidates": {"1": "80000.00", "19A": "50000.00", "19D": "6000.00"}}
+        model, notes = schedule_k_from_allocation(result, dict.fromkeys(OTHER_LINES, "0"))
+        self.assertEqual(notes, [])
+        self.assertEqual(str(model["values"]["19a"]), "56000.00")

@@ -33,13 +33,15 @@ from that text with tests.
    not built; (c) the general partners' share of line 3a follows box 1 (the instruction says to
    allocate it like page 1 line 23), which differs only when box 1 carries special allocations.
 3. **Form 1065 page 1 line 4 (ordinary income from other partnerships, estates and trusts).**
-   Routing of PTP, rental and portfolio amounts is refused; the 2025 line 4 instruction text
-   could not be read.
-4. **K-1 box 19 code D (deemed distributions from decreases in liability shares) on Schedule K.**
-   The allocation computes it and the K-1s print it, but which Schedule K line it belongs on is not
-   confirmed, so Schedule K line 19a shows code A only and the return lists a note when code D is
-   not zero. The 2026 draft K-1 instructions rework box 19 into codes A-F, so this also needs a
-   2026 pass.
+   Rule read 2026-12-14 (2025 i1065 p. 19): line 4 takes only the ordinary amount from the other
+   entity's K-1, with a statement of each entity's name, address and EIN; PTP ordinary income goes
+   to Schedule K line 11 and K-1 box 11 code ZZ; portfolio amounts go to Schedules K and K-1; rental
+   real estate goes to Form 8825 line 22a. `taxora/form1065_other_pass_through.py` already follows
+   this for line 4 itself. Still open: the PTP, portfolio and rental amounts are refused rather than
+   routed to those lines; routing them closes this.
+4. **K-1 box 19 code D on Schedule K.** CLOSED 2026-12-14: 2025 i1065 p. 50 says Schedule K line
+   19a combines codes A, D and F, so line 19a now includes code D. The 2026 draft K-1 instructions
+   rework box 19 into codes A-F, so the 2026 year still needs its own pass.
 5. **Schedule K line 6c (dividend equivalents) in the Analysis of Net Income (Loss).** Whether
    line 6c belongs in the analysis line 1 sum could not be read, so a nonzero line 6c is refused.
 6. **Schedule B question 10 netting.** The 743(b)/734(b) netting follows the printed words only;
