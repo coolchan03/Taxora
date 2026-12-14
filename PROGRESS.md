@@ -973,3 +973,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - New `taxora/form1065_schedule_d.py` (digest-bound, review-only): Schedule D (Form 1065) 2025 lines 1a-15 with columns (d), (e), (g), (h); Form 8949 box totals A-L placed on lines 1b-3 and 8b-10 (digital asset boxes G-L per the 2025 instructions); lines 1a/8a refuse adjustments; a QOF disposal needs Form 8949 totals; line 7 goes to Schedule K line 8 and line 15 to 9a, or each to line 11 as its own described item with a reviewed reason. Captions for lines 1a-3 and 8a-10 come from the IRS 2026 draft, which matches the 2025 instructions; the rest from the 2024 form. Tests: 3 in `tests/test_form1065_schedule_d.py`.
 - `taxora/form1065_package.py` ties Schedule K lines 8 and 9a to it and lists it as open when those lines are nonzero without it (1 new package test).
+
+## 2026-12-14 - Schedule K-1 Parts I and II
+
+- New `taxora/k1_parts_1_2.py`: Schedule K-1 (Form 1065) 2025 items A-D and E-K3 with the printed wording from the IRS ATS K-1 and rules from the 2025 Partner's Instructions (item E for disregarded entities, item J for partners admitted or leaving during the year and the zero capital percentage, item K1 beginning and ending liabilities). Checks that item J percentages add up to 100%, that the ending capital percentage is zero when item L ending capital is not positive, and that Sale or Exchange is checked only for a decrease. Tests: 4 in `tests/test_k1_parts_1_2.py`.
