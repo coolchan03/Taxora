@@ -81,5 +81,40 @@ class Form1065M3PartITests(unittest.TestCase):
                 included_line7={"assets": "0", "liabilities": "0"})
 
 
+
+
+class Form1065M3Part1QuestionTests(unittest.TestCase):
+    def test_skip_pattern_and_income_statement_source(self):
+        from taxora.form1065_m3 import part1_questions
+        period = {"beginning": "2025-01-01", "ending": "2025-12-31"}
+        r = part1_questions(line1a=True, line2=period, line3a=False, line3b=False, line4a_standard="GAAP")
+        self.assertEqual(r["income_statement_source"], "SEC Form 10-K")
+        r = part1_questions(line1a=False, line1b=False, line1c=True, line2=period, line3a=True, line3b=False,
+                            restatement_statements_attached=True, line4a_standard="Section 704(b)")
+        self.assertEqual(r["income_statement_source"], "non-tax-basis income statement")
+        self.assertEqual(r["attachments"], ("Restatement statement",))
+        r = part1_questions(line1a=False, line1b=False, line1c=False, line4a_standard="Tax-basis")
+        self.assertTrue(r["line4a_is_books_and_records"])
+
+    def test_refusals(self):
+        from taxora.form1065_m3 import part1_questions
+        period = {"beginning": "2025-01-01", "ending": "2025-12-31"}
+        with self.assertRaisesRegex(ValueError, "line 1b must be left blank"):
+            part1_questions(line1a=True, line1b=False, line2=period, line3a=False, line3b=False, line4a_standard="GAAP")
+        with self.assertRaisesRegex(ValueError, "line 1b must be answered"):
+            part1_questions(line1a=False, line4a_standard="GAAP")
+        with self.assertRaisesRegex(ValueError, "lines 2 through 3b are skipped"):
+            part1_questions(line1a=False, line1b=False, line1c=False, line2=period, line4a_standard="GAAP")
+        with self.assertRaisesRegex(ValueError, "attached statement"):
+            part1_questions(line1a=True, line2=period, line3a=False, line3b=True, line4a_standard="GAAP")
+        with self.assertRaisesRegex(ValueError, "end with or within"):
+            part1_questions(line1a=True, line2={"beginning": "2024-01-01", "ending": "2024-12-31"},
+                            line3a=False, line3b=False, line4a_standard="GAAP")
+        with self.assertRaisesRegex(ValueError, "Specify the Other"):
+            part1_questions(line1a=False, line1b=False, line1c=False, line4a_standard="Other")
+        with self.assertRaisesRegex(ValueError, "accounting standard must be"):
+            part1_questions(line1a=False, line1b=False, line1c=False, line4a_standard="Cash")
+
+
 if __name__ == "__main__":
     unittest.main()

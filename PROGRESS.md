@@ -801,3 +801,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - The fixed allocation accepts an optional `special_allocations` list with the `SPECIAL_SCOPE` attestations: each reviewed row names the K-1 boxes, the partners' units for those boxes and the agreement source. Those boxes use their own ratios; every other box keeps the standard ratio. Ordinary and qualified dividends must share one special allocation, and a box can have only one. Whether the allocation has substantial economic effect under section 704(b) stays a reviewed attestation, not a computation.
 - Verification: `python -m pytest tests/test_partnership_special_allocations.py -q` - 4 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2471 passed, 15 skipped.
+
+## 2026-12-14 - Schedule M-3 (Form 1065) Part I questions
+
+- `taxora/form1065_m3.py` gains `part1_questions`: lines 1a-1c follow the printed skip pattern (1a Yes skips 1b and 1c; 1b Yes skips 1c; 1c No skips lines 2-3b and line 4a becomes net income per books and records), line 2 needs a period ending in 2025, a Yes on 3a or 3b needs an attached restatement statement, and line 4a needs one of the five printed accounting standards (Other needs a description). Wording read from Schedule M-3 (Form 1065) (Rev. December 2021) in the IRS ATS 2025 packet.
+- Verification: `python -m pytest tests/test_form1065_m3.py -q` - 10 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2473 passed, 15 skipped.
