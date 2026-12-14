@@ -10,6 +10,20 @@ from tests.test_ui_session import snapshot
 
 
 class SavedHoaTests(unittest.TestCase):
+    def test_access_credit_reopens_without_duplicate_credit_entry(self):
+        from tests.test_hoa_8826 import access_sample
+        data = access_sample()
+        del data["credit_rows"], data["form_3800"]
+        base = dict(inputs=data["inputs"], form="1120-H")
+        self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
+        self.session.set_hoa_review(data)
+        saved = snapshot(self.session.begin_save().data, 2, 2025)
+        reopened = ReturnSession()
+        reopened.load("synthetic.taxora", 2025, "1120-H", saved)
+        pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
+        keys = {k.split(".")[0] for k in pdf.get_fields()}
+        self.assertTrue({"Form3800", "Form8826"} <= keys)
+        self.assertEqual(pdf.get_form_text_fields()["f1_46[0]"], "139.75")
     def test_credit_support_reopens_and_checks_changed_totals(self):
         from tests.test_hoa_pdf import credit_sample
         data = credit_sample()

@@ -204,6 +204,31 @@ class HoaReviewEditor(ttk.Notebook):
             box.edit_modified(False)
             box.bind("<<Modified>>", lambda event, flag=verified: self._reset_review(event.widget, flag))
             self.support[key] = (box, names, verified)
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="8826")
+        access = review.get("form_8826", {})
+        self.access = {}
+        for name, label in (("receipts", "2024 gross receipts including predecessors, less returns and allowances"),
+                            ("employees", "2024 employees working at least 30 hours per week for at least 20 weeks")):
+            ttk.Label(tab, text=label).pack(anchor="w")
+            var = tk.StringVar(tab, value=access.get(name, ""))
+            self.access[name] = var
+            ttk.Entry(tab, textvariable=var).pack(anchor="w")
+        ttk.Label(tab, text="If this is the only credit, leave tabs 3800 and 21–22 blank and enter the allowed amount on line 21.\n"
+                  "2025 eligible costs, one per row. Enter audio, visual, equipment or barrier and amount.\n"
+                  "For barrier removal include the facility's first service date. Example   barrier 650 1989-05-01").pack(anchor="w")
+        self.access_costs = tk.Text(tab, height=6, width=65)
+        self.access_costs.pack(fill="both", expand=True)
+        for expense in access.get("expenses", []):
+            self.access_costs.insert("end", f"{expense['kind']} {expense['amount']} {expense.get('facility_date', '')}\n")
+        self.access_reviewed = tk.BooleanVar(tab, value=access.get("reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.access_reviewed,
+                        text="Elect disabled access credit. Reviewed reasonable, necessary ADA costs. No common control\n"
+                             "or pass-throughs. Excluded line 6 credit from deductions, basis and other credits.").pack(anchor="w")
+        for var in self.access.values():
+            var.trace_add("write", lambda *_: self.access_reviewed.set(False))
+        self.access_costs.edit_modified(False)
+        self.access_costs.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.access_reviewed))
         self.statements = {}
         for line, title in (("7", "Other income"), ("15", "Other deductions")):
             tab = ttk.Frame(self, padding=12)
@@ -284,6 +309,22 @@ class HoaReviewEditor(ttk.Notebook):
                     raise ValueError(f"Line {line}, row {i} needs a description and amount.")
                 data.setdefault("statements", {}).setdefault(line, []).append(
                     {"type": parts[0].strip(), "amount": parts[1]})
+        access = {k: v.get().strip() for k, v in self.access.items()}
+        costs = self.access_costs.get("1.0", "end").strip()
+        if any(access.values()) or costs or self.access_reviewed.get():
+            if not access["employees"].isdecimal():
+                raise ValueError("Enter a whole number of full-time employees for Form 8826.")
+            access["employees"] = int(access["employees"])
+            expenses = []
+            for line in costs.splitlines():
+                parts = line.split()
+                if not parts:
+                    continue
+                if len(parts) not in (2, 3):
+                    raise ValueError("Enter expense type, amount and facility date if applicable.")
+                expenses.append(dict(zip(("kind", "amount", "facility_date"), parts)))
+            data["form_8826"] = dict(access, expenses=expenses,
+                                     reviewed=self.access_reviewed.get() and not self.access_costs.edit_modified())
         for key, (box, names, verified) in self.support.items():
             for line in box.get("1.0", "end").splitlines():
                 if not line.strip():

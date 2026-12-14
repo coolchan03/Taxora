@@ -8,7 +8,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
-from . import hoa_3800
+from . import form8826, hoa_3800
 from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
 from .hoa_screen import build_view
 from .hoa_payments import settle
@@ -116,7 +116,7 @@ def refund_fields(line25, direction):
 def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
             identity, overpayment=None, statements=None, schedule_d=None,
             eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None,
-            form_3800=None, carryovers_3800=None):
+            form_3800=None, carryovers_3800=None, form_8826=None):
     """Run every check behind the review copy and return what it prints.
 
     Eligibility, qualification, the line calculation, attachments and payments are
@@ -136,6 +136,20 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     lines = result.lines
     checked = reconcile(inputs, statements)
     supported = set(checked)
+    access = form8826.compute(form_8826) if form_8826 is not None else None
+    if access and form_3800 is None and carryovers_3800 is None:
+        # For a single direct credit, Part II determines the entire applied amount.
+        from .form3800 import form3800_limit
+        foreign = 0
+        if credit_rows is not None and credit_rows != []:
+            reviewed = line21_credit_support(entered_line21=inputs["tax_credits"], rows=credit_rows)
+            foreign = reviewed["by_form"].get(CREDIT_FORMS["1118"], 0)
+        limit = form3800_limit(regular_tax=lines["line20"], amt=0, tmt=0, other_10b=0,
+                               ftc=str(foreign),
+                               credits=str(access[8]))
+        form_3800 = [dict(line="1e", amount=str(access[8]), applied=limit["allowed"], reviewed=True)]
+        if (credit_rows is None or credit_rows == []) and money(limit["allowed"]):
+            credit_rows = [dict(form="3800", amount=limit["allowed"], source_id="Form 8826", reviewed=True)]
     credits = line21_credit_support(entered_line21=inputs["tax_credits"],
                                     rows=[] if credit_rows is None else credit_rows)
     recapture = line22_recapture_support(entered_recapture=inputs["credit_recapture"],
@@ -166,6 +180,11 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         support.append(f"Form 3800 attached. Line 38 allowed credit {business[1][21]}")
         if unused:
             support.append(f"Review unused business credit for carryback or carryforward: {unused:.2f}")
+    if access:
+        if not access[8] or not business or business[2].get(45) != access[8]:
+            raise ValueError(f"Form 8826 line 8 ({access[8]:.2f}) must match a positive Form 3800 line 1e.")
+        missing.remove("Form 8826")
+        support.append(f"Form 8826 attached. Exclude {access[6]:.2f} from deductions, basis and other credits.")
     depreciation = None
     if form_4562 is not None:
         depreciation = corporate_4562.prepare(form_4562)
@@ -219,7 +238,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         raise ValueError("Provide the association identity and address, including an optional blank suite.")
     return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
             "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
-            "business": business, "histories": histories,
+            "business": business, "histories": histories, "access": access,
             "sales": sales, "depreciation": depreciation, "values": values,
             "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
             "backup_withholding": inputs["backup_withholding"]}
@@ -257,6 +276,8 @@ def review_pdf(*, template=FORM, **kwargs):
         corporate_4797.append_pdf(writer, FORM.parent, identity, sales)
     if depreciation is not None:
         corporate_4562.append_pdf(writer, FORM.parent, identity, depreciation)
+    if p["access"] is not None:
+        form8826.append_pdf(writer, FORM.parent, identity, p["access"])
     append_statements(writer, identity, checked)
     for title, body in p["histories"]:
         append_table(writer, identity, title, "Year and credit allowed", body)

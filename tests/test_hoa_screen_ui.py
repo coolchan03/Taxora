@@ -47,6 +47,16 @@ class HoaScreenWidgetTests(unittest.TestCase):
     def tearDown(self):
         self.root.destroy()
 
+    def test_access_editor_roundtrip(self):
+        from tests.test_hoa_8826 import access_sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        data = access_sample()
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        self.assertEqual(editor.payload(), data)
+        editor.access["employees"].set("12")
+        self.assertFalse(editor.payload()["form_8826"]["reviewed"])
+
     def test_election_editor_roundtrip(self):
         from tests.test_hoa_3800 import election_sample
         from taxora.ui.hoa_screen import HoaReviewEditor
