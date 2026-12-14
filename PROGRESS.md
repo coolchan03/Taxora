@@ -898,3 +898,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/section743b_recovery.py`: recovers a positive 2025 section 743(b) adjustment as newly purchased recovery property placed in service at the transfer (26 CFR 1.743-1(j)(4)(i)), using the MACRS GDS tables in `taxora/macrs.py` with a reviewed recovery period and convention, and reports the first-year amount as additional depreciation to the transferee. On a sale, the transferee's gain or loss is its share of the partnership's gain or loss less the remaining positive adjustment ((j)(3)(i)). Negative adjustments, bonus depreciation, section 179 and other methods are refused as not built.
 - Verification: `python -m pytest tests/test_section743b_recovery.py -q` - 3 passed.
+
+## 2026-12-14 - Schedule K-2/K-3 Part I check boxes
+
+- Retried the paused items. The printed 2025 Schedule K-2 (irs.gov prior-year PDF) shows Part I box 7 and box 12 as "Reserved for future use", which settles the gap in the instructions. `taxora/k2k3.py` `part_i` validates checked boxes: reserved boxes are refused, each box lists the attachment the 2025 instructions name (box 11's attachment isn't named in the text read, so it is a reviewed statement), and on Schedule K-3 boxes 1-5, 10 and 11 are flagged as carrying the partner's distributive share.
+- Form 1065 page 1 line 4 routing stays paused: the HTML and PDF 2025 instructions both stop before the line 4 text in this environment, and only older years' copies were found.
+- Verification: `python -m pytest tests/test_k2k3_part1.py tests/test_k2k3.py -q` - 22 passed.
