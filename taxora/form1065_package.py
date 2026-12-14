@@ -24,7 +24,7 @@ from .form1065_print import PrintSet, render_text as render_printset
 from .form1065_schedule_b import render_text as render_schedule_b
 from .form1065_schedule_b1 import render_text as render_schedule_b1
 from .form1065_schedule_b2 import render_text as render_schedule_b2
-from .form1065_schedule_k_print import render_analysis
+from .form1065_schedule_k_print import CHECKBOXES, render_analysis
 from .form8825 import render_text as render_form8825
 from .form1065_schedule_d import render_text as render_schedule_d
 from .form1065_schedule_print import render_schedule_l, render_schedule_m1, render_schedule_m2
@@ -100,6 +100,8 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
         text.append(render_schedule_d(schedule_d))
     if schedule_k is not None:
         text.append(render_printset(schedule_k["print"]))
+        for box, caption in CHECKBOXES.items():
+            text.append(f"{box} {'[X]' if schedule_k['checkboxes'][box] else '[ ]'} {caption}")
     if net_income_analysis is not None:
         text.append(render_analysis(net_income_analysis))
     if schedule_l is not None:

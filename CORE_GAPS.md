@@ -20,7 +20,9 @@ data to a finished printed return with the filing gates applied? Ordered by what
 4. DONE 2026-12-14. K-1 Parts I and II were built (`taxora/k1_parts_1_2.py`) but not in
    the path; now optional `k1_parts` with items M and N, tied to the header EIN, the
    allocation's liability shares and item L. Without it the return stays open.
-5. No command takes one return input file and prints the set with its gates.
+5. DONE 2026-12-14. `python -m taxora --form1065-return FILE --review-digest DIGEST`
+   prints the set and its gates; synthetic example `examples/1065-return-2025-synthetic.json`.
+   The Schedules K-2/K-3 domestic filing exception is also in the path (line 16b, K-1 box 16).
 6. Schedule K placement of K-1 box 19 code D is not confirmed from the instructions.
 
 ## HOA (Form 1120-H)

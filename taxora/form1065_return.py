@@ -18,7 +18,10 @@ Joins the pieces Taxora already builds, in order:
    and the ending capital used for item J must be item L's.
 6. With `section_199a`, each K-1's box 20 code Z statement from
    taxora.partnership_199a_statement (box 20 prints STMT and the statements follow).
-7. Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2, and the
+7. With `k2k3_exception`, the Schedules K-2/K-3 domestic filing exception
+   (taxora.k2k3_filing_exception); when met, Schedule K line 16b is checked and K-1 box 16
+   is "none"; otherwise K-2/K-3 stay open.
+8. Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2, and the
    package checks in taxora.form1065_package.
 
 Nothing is inferred beyond those steps. What this path cannot finish yet is returned in
@@ -40,11 +43,12 @@ from .money import money
 from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
+from .k2k3_filing_exception import domestic_filing_exception
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
 OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
-            "k1_parts"}
+            "k1_parts", "k2k3_exception"}
 LIABILITY_KEYS = {"nonrecourse": "nonrecourse", "qualified_nonrecourse": "qualified_nonrecourse_financing",
                   "recourse": "recourse"}
 ITEM_M = "Did the partner contribute property with a built-in gain (loss)?"
@@ -62,7 +66,7 @@ OTHER_LINES = tuple(k for k in K_CAPTIONS if k not in FROM_ALLOCATION)
 # K-1 boxes filled in this path when their Schedule K lines are all zero.
 K1_ZERO_AMOUNT = {"9b": ("9b",), "9c": ("9c",)}
 K1_NONE = {"11": ("11",), "15": ("15a", "15b", "15c", "15d", "15e", "15f"),
-           "16": (), "17": ("17a", "17b", "17c", "17d", "17e", "17f"), "21": ("21",),
+           "17": ("17a", "17b", "17c", "17d", "17e", "17f"), "21": ("21",),
            "22": (), "23": ()}
 SE_LINES = ("14a", "14b", "14c")
 INFO_LINES = ("20a", "20b", "20c")
@@ -122,7 +126,7 @@ def _k1_parts(q, head, result, item_l, open_items):
     return {"model": model, "items_m_n": out}
 
 
-def schedule_k_from_allocation(result, other_lines):
+def schedule_k_from_allocation(result, other_lines, checkboxes=None):
     """Return (Schedule K model, review notes) from an allocation result."""
     candidates = result["schedule_k_candidates"]
     unknown = set(candidates) - set(DIRECT) - NOT_ON_K
@@ -144,7 +148,7 @@ def schedule_k_from_allocation(result, other_lines):
         notes.append("K-1 box 19 code D (deemed distributions from decreases in liability shares) is "
                      "printed on the K-1s; where it goes on Schedule K is not confirmed from the "
                      "instructions yet, so Schedule K line 19a shows code A only.")
-    model = schedule_k({k: f"{v:.2f}" for k, v in amounts.items()})
+    model = schedule_k({k: f"{v:.2f}" for k, v in amounts.items()}, checkboxes=checkboxes)
     return model, notes
 
 
@@ -174,7 +178,24 @@ def build(q):
         raise WorkpaperError("schedule_b needs answers and question_10.")
     sched_b = build_schedule_b(b["answers"], question_10(**b["question_10"]))
 
-    k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict))
+    k2k3 = None
+    k2k3_notes = []
+    if "k2k3_exception" in q:
+        k2k3 = domestic_filing_exception(q["k2k3_exception"])
+        if {p["partner_id"] for p in q["k2k3_exception"]["partners"]} != partners:
+            raise WorkpaperError("The K-2/K-3 domestic filing exception must list the allocation's partners.")
+        if not k2k3["exception_met"]:
+            k2k3_notes.append("Schedules K-2 and K-3 must be filed (the domestic filing exception is not met); "
+                              "they are not built in the return path.")
+        elif k2k3["schedule_k3_due"]:
+            k2k3_notes.append("A partner asked for Schedule K-3 after the 1-month date; it is due to them "
+                              "separately and is not built here.")
+    else:
+        k2k3_notes.append("Whether Schedules K-2 and K-3 are required (domestic filing exception) is not given.")
+    met = k2k3 is not None and k2k3["exception_met"]
+    k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
+                                                {"16b": True} if met else None)
+    notes = notes + k2k3_notes
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
 
@@ -210,6 +231,8 @@ def build(q):
             if all(k_values[k] == ZERO for k in lines):
                 amounts[box] = "0.00"
         none = [box for box, lines in K1_NONE.items() if all(k_values[k] == ZERO for k in lines)]
+        if met:
+            none.append("16")  # no Schedule K-3 attached under the domestic filing exception
         if not se_open and all(k_values[k] == ZERO for k in SE_LINES):
             none.append("14")
         if qbi is None and not qbi_open and all(k_values[k] == ZERO for k in INFO_LINES):
@@ -249,4 +272,5 @@ def build(q):
             "open_items": open_items, "attachments": package["attachments"],
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
-            "allocation_diagnostics": result["diagnostics"]}
+            "allocation_diagnostics": result["diagnostics"],
+            "review_notes": (k2k3["review"] if k2k3 else [])}

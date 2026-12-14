@@ -55,6 +55,8 @@ def main(argv=None):
         help="Calculate the 2025 Form 1065 page-1 ordinary income and deduction chain.")
     actions.add_argument("--form1065-schedules", type=Path, metavar="INPUT_JSON",
         help="Validate reviewed 2025 Form 1065 Schedule K-2/K-3 foreign items (mode k2k3).")
+    actions.add_argument("--form1065-return", type=Path, metavar="REVIEWED_JSON",
+        help="Assemble a reviewed 2025 Form 1065 return set from entered data and print it with its gates.")
     actions.add_argument("--form1065-print", type=Path, metavar="INPUT_JSON",
         help="Build a strict text preview for a 2025 Form 1065 page 1 or Schedule K-1.")
     actions.add_argument("--form1120s-print", type=Path, metavar="INPUT_JSON",
@@ -123,7 +125,7 @@ def main(argv=None):
             return 0
         if any(v is not None for v in (args.return_db,args.return_id,args.expected_revision,args.snapshot_digest)):
             raise ValueError("Return binding options require an explicit preview, attach or replay action.")
-        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None and args.form8990 is None and args.form3800_detail is None and args.la_credits is None:
+        if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None and args.form8990 is None and args.form3800_detail is None and args.la_credits is None and args.form1065_return is None:
             raise ValueError("--review-digest requires a supported reviewed workpaper.")
         if args.form3800_detail is not None:
             from taxora.individual_payroll import digest as canonical_digest
@@ -297,6 +299,21 @@ def main(argv=None):
             print(json.dumps({key: str(value) for key, value in result.items()}, indent=2,
                              allow_nan=False))
             return 0  # calculation only; not a filing authorization
+        if args.form1065_return is not None:
+            from .form1065_return import build as build_return
+            from .individual_payroll import digest
+            data = _json_file(args.form1065_return)
+            if not args.review_digest or digest(data) != args.review_digest:
+                raise ValueError("--review-digest must be the digest of the reviewed return input.")
+            out = build_return(data)
+            print(out["text"])
+            print("Gates:")
+            print(f"  complete: {'yes' if out['complete'] else 'no'}")
+            print(f"  ready for review: {'yes' if out['ready_for_review'] else 'no'}")
+            print("  can file: no (text preview; no fileable copy or e-file yet)")
+            for item in out["open_parts"] + out["open_items"]:
+                print(f"  open: {item}")
+            return 0  # preview only; not a filing authorization
         if args.form1065_schedules is not None:
             from .k2k3 import caption, validate_items
             data = _json_file(args.form1065_schedules)

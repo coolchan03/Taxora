@@ -86,8 +86,10 @@ class SimplePartnershipReturn(unittest.TestCase):
         self.assertEqual(out["open_parts"], [])
         self.assertEqual(out["page1_line23"], "80000.00")
         missing = [l for l in out["text"].splitlines() if l.rstrip().endswith("MISSING")]
-        self.assertEqual(len(missing), 2)
-        self.assertTrue(all("Other information" in l for l in missing))  # K-1 box 20 waits on 199A
+        self.assertEqual(len(missing), 4)
+        # K-1 box 20 waits on 199A, box 16 on the K-2/K-3 decision
+        self.assertEqual(sum("Other information" in l for l in missing), 2)
+        self.assertEqual(sum("Schedule K-3" in l for l in missing), 2)
         self.assertFalse(out["complete"])
         self.assertIn("Schedule K-1 for partner B", out["text"])
         self.assertTrue(any("199A" in i for i in out["open_items"]))
@@ -147,6 +149,17 @@ if __name__ == "__main__":
     unittest.main()
 
 
+def k2k3(requests=()):
+    return {"tax_year": 2025, "domestic_partnership": True, "qdd_partnership": False,
+            "foreign_activity": {"none": True, "passive_category_only": None, "creditable_foreign_taxes": None,
+                                 "on_payee_statement": None},
+            "partners": [{"partner_id": p, "kind": "us_citizen", "facts": {}, "k1_furnished_date": "2026-03-10",
+                          "notified_date": "2026-03-10", "source_id": "notice-" + p, "reviewed": True}
+                         for p in ("A", "B")],
+            "form1065_filing_date": "2026-03-14", "k3_requests": list(requests),
+            "source_id": "k2k3-review", "reviewed": True}
+
+
 def qbi_workpaper():
     w = {"tax_year": 2025, "partners": ["A", "B"], "lower_tier_items": [],
          "qualified_reit_dividends": None, "qualified_ptp_income": None, "source_id": "ws-199a", "reviewed": True,
@@ -181,6 +194,7 @@ class Section199AInTheReturn(unittest.TestCase):
         q = return_input()
         q["section_199a"] = qbi_workpaper()
         q["k1_parts"] = k1_parts()
+        q["k2k3_exception"] = k2k3()
         out = build(q)
         self.assertTrue(out["complete"], out["open_parts"])
         self.assertEqual(out["open_items"], [])
@@ -188,6 +202,7 @@ class Section199AInTheReturn(unittest.TestCase):
         self.assertFalse(out["can_file"])
         self.assertRegex(out["text"], r"20Z  Box 20, code Z: Section 199A information\s+STMT")
         self.assertIn("Section 199A information for partner B", out["text"])
+        self.assertIn("16b [X] Check this box if you qualified for an exception to filing Schedule K-2", out["text"])
         self.assertIn("QBI 40000.00", out["text"])
         self.assertIn("Schedule K-1 Parts I and II for partner A", out["text"])
         self.assertIn("M  Did the partner contribute property with a built-in gain (loss)?  No", out["text"])
@@ -195,9 +210,22 @@ class Section199AInTheReturn(unittest.TestCase):
     def test_missing_parts_1_2_is_open(self):
         q = return_input()
         q["section_199a"] = qbi_workpaper()
+        q["k2k3_exception"] = k2k3()
         out = build(q)
         self.assertEqual(len(out["open_items"]), 1)
         self.assertIn("Parts I and II", out["open_items"][0])
+
+    def test_k2k3_requirement(self):
+        q = return_input()
+        q["section_199a"] = qbi_workpaper()
+        q["k1_parts"] = k1_parts()
+        out = build(q)
+        self.assertTrue(any("K-2 and K-3" in i for i in out["open_items"]))
+        self.assertFalse(out["complete"])  # K-1 box 16 not decided
+        q["k2k3_exception"] = k2k3([{"partner_id": "A", "request_date": "2026-02-01",
+                                     "source_id": "req", "reviewed": True}])
+        out = build(q)
+        self.assertTrue(any("must be filed" in i for i in out["open_items"]))
 
     def test_parts_must_tie(self):
         for change in ("ein", "liability", "capital", "partner"):
@@ -239,3 +267,27 @@ class NoneReported(unittest.TestCase):
             build_k1_print({"13A": "10"}, none_reported=["13"])
         with self.assertRaises(ValueError):
             build_k1_print({"1": "10"}, none_reported=["1"])
+
+
+class ReturnCommand(unittest.TestCase):
+    def test_cli_prints_set_and_gates(self):
+        import contextlib, io, json, tempfile
+        from pathlib import Path
+        from taxora.__main__ import main
+        q = return_input()
+        q["section_199a"] = qbi_workpaper()
+        q["k1_parts"] = k1_parts()
+        q["k2k3_exception"] = k2k3()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "return.json"
+            path.write_text(json.dumps(q))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(["--form1065-return", str(path), "--review-digest", digest(q)])
+            self.assertEqual(code, 0)
+            self.assertIn("ready for review: yes", out.getvalue())
+            self.assertIn("can file: no", out.getvalue())
+            err = io.StringIO()
+            with contextlib.redirect_stdout(err), contextlib.redirect_stderr(err):
+                code = main(["--form1065-return", str(path), "--review-digest", "0" * 64])
+            self.assertNotEqual(code, 0)
