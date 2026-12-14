@@ -1101,3 +1101,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/partnership_workpapers.py`: the fixed schema accepts `section_704c_properties` and `special_allocations` together (`SPECIAL_704C_SCOPE`). Book shares for the 704(c) computation follow the box 1 special ratio; a sale is refused unless its gain box shares that ratio.
 - Verified: `tests/test_partnership_special_704c.py` (2 passed, figures checked by hand); partnership, 704(c) and K-1 tests 314 passed, 1 failing only for the D: drive PDF.
+
+## 2026-12-14 - Section 704(c) with varying interests
+
+- `taxora/partnership_workpapers.py`: the proration schema accepts `section_704c_properties` (`VARYING_704C_SCOPE`); book shares for the ceiling rule are the day-weighted interests, and a contributor who does not hold an interest in every period is refused.
+- Verified: `tests/test_partnership_varying_704c.py` (2 passed, ceiling-rule split checked by hand).

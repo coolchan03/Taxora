@@ -27,7 +27,9 @@ independently reviewed section 752 shares. The allocation schemas are:
   the box; an item on a day an interest varies is refused for time-of-day review.
   An optional ``special_allocations`` list (with VARYING_SPECIAL_SCOPE) gives named
   boxes each interest period's own agreed ratio, only among partners holding an
-  interest in that period (section 706(d));
+  interest in that period (section 706(d)). Optional ``section_704c_properties`` (with
+  VARYING_704C_SCOPE) use the day-weighted interests as book shares; the contributor must
+  hold an interest in every period;
 * interim closing (``INTERIM_SCHEMA``): the default method under 1.706-4(a)(3)(iii).
   Each reviewed segment carries its own closed-books item amounts and the
   partners' units for that segment, and is allocated on its own (1.706-4(a)(3)(vii)).
@@ -111,6 +113,9 @@ SPECIAL_704C_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743
        "special_allocations_per_partnership_agreement_704b_reviewed",
        "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
        "no_743b_or_ptp_items","section_704c_book_shares_follow_the_box_1_special_allocation")
+VARYING_704C_SCOPE=tuple(x for x in VARYING_SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
+       "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
+       "no_special_allocations_743b_or_ptp_items","section_704c_book_items_prorated_by_day_like_other_items")
 SECTION_704C_PROPERTY=("property_id","contributor","method","book_value_start","tax_basis_start","book_depreciation",
        "tax_depreciation","sale","gain_box","source_id","reviewed")
 SECTION_704C_GAIN_BOXES=("1","9a","10")
@@ -557,10 +562,13 @@ def allocate(q,h):
     extraordinary=varying and "extraordinary_items" in q
     if varying:
         special="special_allocations" in q
+        sec704c="section_704c_properties" in q
+        if sec704c and (special or extraordinary):
+            raise WorkpaperError("Section 704(c) property with varying interests is built without special allocations or extraordinary items.")
         _validate(q,VARYING_SCHEMA,VARYING_ROOT+(("extraordinary_items",) if extraordinary else ())
-                  +(("special_allocations",) if special else ()),h)
-        _scope(q["scope"],VARYING_EI_SPECIAL_SCOPE if extraordinary and special else VARYING_EI_SCOPE if extraordinary
-               else VARYING_SPECIAL_SCOPE if special else VARYING_SCOPE)
+                  +(("special_allocations",) if special else ())+(("section_704c_properties",) if sec704c else ()),h)
+        _scope(q["scope"],VARYING_704C_SCOPE if sec704c else VARYING_EI_SPECIAL_SCOPE if extraordinary and special
+               else VARYING_EI_SCOPE if extraordinary else VARYING_SPECIAL_SCOPE if special else VARYING_SCOPE)
     elif interim:
         extraordinary="extraordinary_items" in q
         special="special_allocations" in q
@@ -615,7 +623,18 @@ def allocate(q,h):
         else:
             ei_totals,ei_shares,ei_evidence={},{},[]
         special_units={b:e["units"] for e in special_evidence for b in e["boxes"]} if special and not varying else {}
-        c_pool,c_shares,c_evidence=_section_704c(q,owners,units,values["tax_depreciation"],k["1"],special_units) \
+        c_units=units
+        if sec704c and varying:
+            # Book items are prorated by day like every other item, so each partner's book share is its
+            # day-weighted interest; the contributor must hold an interest in every period.
+            for it in rows(q["section_704c_properties"],100):
+                if type(it) is dict and any(it.get("contributor") not in p["holdings"] for p in q["interest_periods"]):
+                    raise WorkpaperError("A section 704(c) contributor must hold an interest all year here; "
+                                         "a transfer of the contributor's interest is not built.")
+            from math import lcm
+            d=lcm(*(w.denominator for w in weights.values()))
+            c_units={o:int(w*d) for o,w in weights.items()}
+        c_pool,c_shares,c_evidence=_section_704c(q,owners,c_units,values["tax_depreciation"],k["1"],special_units) \
             if sec704c else ({},{},[])
         allocations={n:_allocate(k[n]-ei_totals.get(n,0)-c_pool.get(n,0),box_weights.get(n,weights)) for n in PRO_RATA}
         for shared in (ei_shares,c_shares):
