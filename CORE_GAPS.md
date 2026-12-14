@@ -2,6 +2,7 @@
 
 Checked 2026-12-14: can a simple two-partner partnership and a simple HOA go from entered
 data to a finished printed return with the filing gates applied? Ordered by what blocks most.
+Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
 
 ## Partnership (Form 1065)
 1. DONE 2026-12-14. No single path joined page 1, the partner allocation, Schedule K, the
