@@ -158,10 +158,29 @@ def qbi_workpaper():
     return {"workpaper": w, "digest": digest(w)}
 
 
+def k1_parts():
+    def partner(pid, tin):
+        half = {"profit": "50", "loss": "50", "capital": "50"}
+        return {"partner_id": pid, "tin": tin, "tin_kind": "SSN", "name_address": f"Partner {pid}, 2 Main St",
+                "general_partner": False, "foreign": False, "disregarded_entity": None,
+                "entity_type": "Individual", "retirement_plan": False, "joined_during_year": False,
+                "left_during_year": False, "percentages": {"beginning": half, "ending": half},
+                "decrease_due_to": None,
+                "liabilities": {c: {"nonrecourse": "0", "qualified_nonrecourse_financing": "0", "recourse": "0"}
+                                for c in ("beginning", "ending")},
+                "lower_tier_liabilities": False, "guaranteed_liabilities": False,
+                "item_l_ending_capital": "25500"}
+    return {"partnership": {"ein": "00-0000001", "name_address": "Example Partners LLC, 1 Main St",
+                            "irs_center": "e-file", "ptp": False},
+            "partners": [partner("A", "000-00-0001"), partner("B", "000-00-0002")],
+            "items_m_n": {p: {"M": False, "N": {"beginning": "0", "ending": "0"}} for p in ("A", "B")}}
+
+
 class Section199AInTheReturn(unittest.TestCase):
     def test_statement_closes_box_20(self):
         q = return_input()
         q["section_199a"] = qbi_workpaper()
+        q["k1_parts"] = k1_parts()
         out = build(q)
         self.assertTrue(out["complete"], out["open_parts"])
         self.assertEqual(out["open_items"], [])
@@ -170,6 +189,30 @@ class Section199AInTheReturn(unittest.TestCase):
         self.assertRegex(out["text"], r"20Z  Box 20, code Z: Section 199A information\s+STMT")
         self.assertIn("Section 199A information for partner B", out["text"])
         self.assertIn("QBI 40000.00", out["text"])
+        self.assertIn("Schedule K-1 Parts I and II for partner A", out["text"])
+        self.assertIn("M  Did the partner contribute property with a built-in gain (loss)?  No", out["text"])
+
+    def test_missing_parts_1_2_is_open(self):
+        q = return_input()
+        q["section_199a"] = qbi_workpaper()
+        out = build(q)
+        self.assertEqual(len(out["open_items"]), 1)
+        self.assertIn("Parts I and II", out["open_items"][0])
+
+    def test_parts_must_tie(self):
+        for change in ("ein", "liability", "capital", "partner"):
+            q = return_input()
+            q["k1_parts"] = parts = k1_parts()
+            if change == "ein":
+                parts["partnership"]["ein"] = "00-0000002"
+            elif change == "liability":
+                parts["partners"][0]["liabilities"]["ending"]["recourse"] = "10"
+            elif change == "capital":
+                parts["partners"][0]["item_l_ending_capital"] = "25000"
+            else:
+                parts["partners"][1]["partner_id"] = "C"
+            with self.assertRaises(WorkpaperError, msg=change):
+                build(q)
 
     def test_statement_partners_must_match(self):
         q = return_input()

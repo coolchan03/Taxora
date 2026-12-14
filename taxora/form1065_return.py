@@ -13,9 +13,12 @@ Joins the pieces Taxora already builds, in order:
    In this path each of them must be zero, except lines 3a and 3b, which must add to 3c.
 4. One Schedule K-1 per partner from the allocation. A K-1 box whose Schedule K lines are
    all zero is entered as 0.00 or, for a coded or checkbox box, as reviewed "none".
-5. With `section_199a`, each K-1's box 20 code Z statement from
+5. With `k1_parts`, each K-1's Parts I and II (taxora.k1_parts_1_2) and items M and N;
+   item A must be the header's EIN, item K1 must equal the allocation's liability shares
+   and the ending capital used for item J must be item L's.
+6. With `section_199a`, each K-1's box 20 code Z statement from
    taxora.partnership_199a_statement (box 20 prints STMT and the statements follow).
-6. Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2, and the
+7. Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2, and the
    package checks in taxora.form1065_package.
 
 Nothing is inferred beyond those steps. What this path cannot finish yet is returned in
@@ -36,10 +39,16 @@ from .individual_payroll import WorkpaperError
 from .money import money
 from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
+from . import k1_parts_1_2
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
-OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a"}
+OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
+            "k1_parts"}
+LIABILITY_KEYS = {"nonrecourse": "nonrecourse", "qualified_nonrecourse": "qualified_nonrecourse_financing",
+                  "recourse": "recourse"}
+ITEM_M = "Did the partner contribute property with a built-in gain (loss)?"
+ITEM_N = "Partner's Share of Net Unrecognized Section 704(c) Gain or (Loss)"
 
 # Allocation key -> Schedule K printed line. 13A and 13B both feed 13a.
 DIRECT = {"1": "1", "2": "2", "3": "3c", "4a": "4a", "4b": "4b", "4c": "4c", "5": "5", "6a": "6a",
@@ -67,6 +76,50 @@ def _need(q, key, kind):
     if key not in q or type(q[key]) is not kind:
         raise WorkpaperError(f"The Form 1065 return input needs {key}.")
     return q[key]
+
+
+def _k1_parts(q, head, result, item_l, open_items):
+    """K-1 Parts I and II (taxora.k1_parts_1_2) and items M and N, tied to the allocation."""
+    if "k1_parts" not in q:
+        open_items.append("Schedule K-1 Parts I and II (partnership and partner details, items A-N) are not given.")
+        return None
+    given = q["k1_parts"]
+    if type(given) is not dict or set(given) != {"partnership", "partners", "items_m_n"}:
+        raise WorkpaperError("k1_parts needs partnership, partners and items_m_n.")
+    model = k1_parts_1_2.parts_1_2(partnership=given["partnership"], partners=given["partners"])
+    if model["part_i"]["A"] != head["items"]["D"]:
+        raise WorkpaperError("Schedule K-1 item A must be the EIN in Form 1065 item D.")
+    owners = result["owners"]
+    rows = {r["partner_id"]: r for r in model["part_ii"]}
+    if set(rows) != set(owners):
+        raise WorkpaperError("Schedule K-1 Part II must list the allocation's partners.")
+    ending_capital = {r["partner_id"]: r["item_l_ending_capital"] for r in given["partners"]}
+    for pid, row in rows.items():
+        shares = owners[pid]["liability_shares"]
+        for column, period in (("beginning", "opening"), ("ending", "closing")):
+            for src, dst in LIABILITY_KEYS.items():
+                if money(row["K1"][column][dst]) != money(shares[period][src]):
+                    raise WorkpaperError(f"Schedule K-1 item K1 {column} {dst} for {pid} does not match the "
+                                         "allocation's liability share.")
+        if pid in item_l and money(item_l[pid]["ending"]) != money(ending_capital[pid]):
+            raise WorkpaperError(f"item_l_ending_capital for {pid} must equal the K-1 item L ending capital.")
+    m_n = given["items_m_n"]
+    if type(m_n) is not dict or set(m_n) != set(owners):
+        raise WorkpaperError("items_m_n is keyed by partner.")
+    out = {}
+    for pid, v in m_n.items():
+        if type(v) is not dict or set(v) != {"M", "N"} or type(v["M"]) is not bool or \
+                type(v["N"]) is not dict or set(v["N"]) != {"beginning", "ending"}:
+            raise WorkpaperError("Items M and N need M (true or false) and N beginning and ending.")
+        n = {c: money(v["N"][c]) for c in ("beginning", "ending")}
+        if v["M"]:
+            open_items.append(f"Item M is Yes for {pid}; the built-in gain (loss) statement is not built.")
+        if any(n.values()):
+            open_items.append(f"Item N is not zero for {pid}; section 704(c) property is outside this path.")
+        out[pid] = {"M": v["M"], "N": {c: f"{n[c]:.2f}" for c in n}}
+    if any(r["K3"] for r in model["part_ii"]):
+        open_items.append("Item K3 is checked; box 20 code X is not built in the return path.")
+    return {"model": model, "items_m_n": out}
 
 
 def schedule_k_from_allocation(result, other_lines):
@@ -164,6 +217,8 @@ def build(q):
         k1s[partner] = build_k1_print(amounts, item_l=item_l.get(partner), none_reported=none,
                                       statements=("20Z",) if qbi is not None else ())
 
+    parts = _k1_parts(q, head, result, item_l, open_items)
+
     sched_l = schedule_l_print(**q["schedule_l"]) if "schedule_l" in q else None
     sched_m1 = schedule_m1_print(**q["schedule_m1"]) if "schedule_m1" in q else None
     sched_m2 = schedule_m2_print(**q["schedule_m2"]) if "schedule_m2" in q else None
@@ -178,6 +233,13 @@ def build(q):
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
                        schedule_m2=sched_m2)
     text = package["text"]
+    if parts is not None:
+        for p in sorted(partners):
+            m_n = parts["items_m_n"][p]
+            text += (f"\nSchedule K-1 Parts I and II for partner {p}\n"
+                     + k1_parts_1_2.render_text(parts["model"], p)
+                     + f"\nM  {ITEM_M}  {'Yes' if m_n['M'] else 'No'}"
+                     + f"\nN  {ITEM_N}  Beginning ${m_n['N']['beginning']} | Ending ${m_n['N']['ending']}")
     if qbi is not None:
         text += "\n" + "\n".join(qbi_statement.render_text(qbi, p) for p in sorted(partners))
     if open_items:
