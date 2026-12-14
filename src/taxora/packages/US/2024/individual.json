@@ -1,0 +1,62 @@
+{
+  "form": "1040",
+  "tax_year": 2024,
+  "sources": {
+    "rp-2023-34": "Rev. Proc. 2023-34, sections 3.01 and 3.15 (https://www.irs.gov/pub/irs-drop/rp-23-34.pdf)",
+    "i1040tt-2024": "2024 Instructions for Form 1040 Tax Tables (https://www.irs.gov/pub/irs-prior/i1040tt--2024.pdf)"
+  },
+  "rate_schedules": {
+    "mfj": {
+      "citation": "IRC §1(j)(2)(A); Rev. Proc. 2023-34 §3.01 Table 1",
+      "brackets": [["0", "0.10"], ["23200", "0.12"], ["94300", "0.22"], ["201050", "0.24"], ["383900", "0.32"], ["487450", "0.35"], ["731200", "0.37"]],
+      "printed_bases": ["0", "2320", "10852", "34337", "78221", "111357", "196669.50"]
+    },
+    "hoh": {
+      "citation": "IRC §1(j)(2)(B); Rev. Proc. 2023-34 §3.01 Table 2",
+      "brackets": [["0", "0.10"], ["16550", "0.12"], ["63100", "0.22"], ["100500", "0.24"], ["191950", "0.32"], ["243700", "0.35"], ["609350", "0.37"]],
+      "printed_bases": ["0", "1655", "7241", "15469", "37417", "53977", "181954.50"]
+    },
+    "single": {
+      "citation": "IRC §1(j)(2)(C); Rev. Proc. 2023-34 §3.01 Table 3",
+      "brackets": [["0", "0.10"], ["11600", "0.12"], ["47150", "0.22"], ["100525", "0.24"], ["191950", "0.32"], ["243725", "0.35"], ["609350", "0.37"]],
+      "printed_bases": ["0", "1160", "5426", "17168.50", "39110.50", "55678.50", "183647.25"]
+    },
+    "mfs": {
+      "citation": "IRC §1(j)(2)(D); Rev. Proc. 2023-34 §3.01 Table 4",
+      "brackets": [["0", "0.10"], ["11600", "0.12"], ["47150", "0.22"], ["100525", "0.24"], ["191950", "0.32"], ["243725", "0.35"], ["365600", "0.37"]],
+      "printed_bases": ["0", "1160", "5426", "17168.50", "39110.50", "55678.50", "98334.75"]
+    }
+  },
+  "status_schedule": {"single": "single", "mfj": "mfj", "qss": "mfj", "hoh": "hoh", "mfs": "mfs"},
+  "tax_table": {
+    "citation": "2024 Instructions for Form 1040 Tax Tables",
+    "below_use_table": "100000",
+    "zero_below": "5",
+    "bands": [{"from": "5", "to": "25", "width": "10"}, {"from": "25", "to": "3000", "width": "25"}, {"from": "3000", "to": "100000", "width": "50"}]
+  },
+  "standard_deduction": {
+    "citation": "IRC §63(c), (f); Rev. Proc. 2023-34 §3.15",
+    "basic": {"mfj": "29200", "qss": "29200", "hoh": "21900", "single": "14600", "mfs": "14600"},
+    "dependent_minimum": "1300",
+    "dependent_earned_income_addition": "450",
+    "additional_married_or_qss": "1550",
+    "additional_unmarried": "1950"
+  },
+  "checks": [
+    {"status": "single", "taxable_income": "50000", "tax": "6059", "source": "i1040tt-2024 row 50,000-50,050"},
+    {"status": "mfj", "taxable_income": "50000", "tax": "5539", "source": "i1040tt-2024 row 50,000-50,050"},
+    {"status": "mfs", "taxable_income": "50000", "tax": "6059", "source": "i1040tt-2024 row 50,000-50,050"},
+    {"status": "hoh", "taxable_income": "50000", "tax": "5672", "source": "i1040tt-2024 row 50,000-50,050"},
+    {"status": "single", "taxable_income": "99950", "tax": "17048", "source": "i1040tt-2024 row 99,950-100,000"},
+    {"status": "mfj", "taxable_income": "99950", "tax": "12101", "source": "i1040tt-2024 row 99,950-100,000"},
+    {"status": "hoh", "taxable_income": "99950", "tax": "15354", "source": "i1040tt-2024 row 99,950-100,000"},
+    {"status": "mfj", "taxable_income": "25300", "tax": "2575", "source": "i1040tt-2024 worked example"},
+    {"status": "single", "taxable_income": "3000", "tax": "303", "source": "i1040tt-2024 row 3,000-3,050"},
+    {"status": "single", "taxable_income": "2975", "tax": "299", "source": "i1040tt-2024 row 2,975-3,000"},
+    {"status": "single", "taxable_income": "50", "tax": "6", "source": "i1040tt-2024 row 50-75"},
+    {"status": "single", "taxable_income": "25", "tax": "4", "source": "i1040tt-2024 row 25-50"},
+    {"status": "single", "taxable_income": "15", "tax": "2", "source": "i1040tt-2024 row 15-25"},
+    {"status": "single", "taxable_income": "5", "tax": "1", "source": "i1040tt-2024 row 5-15"},
+    {"status": "single", "taxable_income": "4", "tax": "0", "source": "i1040tt-2024 row 0-5"}
+  ]
+}
