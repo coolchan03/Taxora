@@ -1018,3 +1018,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Added `taxora/form1065_penalties.py`: section 6698 late filing ($255 per partner per month, 12 months at most) and the Schedule K-1/K-3 furnishing penalty ($340 each, yearly maximums, intentional rule per statement), from the 2025 Instructions for Form 1065, Penalties.
 - Verification: `python3 -m pytest -q tests/test_form1065_penalties.py` (3 passed).
+
+## 2026-12-14 - Form 1120-H penalty estimates
+
+- Added `taxora/hoa_penalties.py`: late filing (5% a month, 25% at most, $525 minimum after 60 days) and late payment (1/2% a month, 25% at most) estimates for 2025 Forms 1120-H, with the 6651(c)(1) overlap reduction. The instructions also confirm that estimated tax does not apply to an association electing Form 1120-H.
+- Verification: `python3 -m pytest -q tests/test_hoa_penalties.py` (4 passed).
