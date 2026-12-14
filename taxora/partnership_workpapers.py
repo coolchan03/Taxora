@@ -456,6 +456,10 @@ def _section_704c(q,owners,units,page1_tax_depreciation,box1=0):
                                usd(int(x*100)) if not isinstance(x,(str,bool)) else x)
                             for k,x in r.items()}})
     if not evidence:raise WorkpaperError("List at least one section 704(c) property or use the standard schema.")
+    if sum(1 for it in q["section_704c_properties"] if it["method"]=="curative")>1:
+        # Each curative property would draw on the same box 1 income; sharing it among
+        # several properties is not built.
+        raise WorkpaperError("More than one curative section 704(c) property is not built.")
     if dep_total>page1_tax_depreciation:
         raise WorkpaperError("Section 704(c) tax depreciation exceeds page 1 tax depreciation.")
     return pool,shares,evidence

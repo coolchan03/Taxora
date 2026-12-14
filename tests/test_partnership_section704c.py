@@ -69,6 +69,11 @@ class Section704cWorkpaperTests(unittest.TestCase):
         self.assertEqual((a["1"], b["1"]), ("24400.00", "15600.00"))
         self.assertEqual(r["section_704c"][0]["curative_income_shift"], {"A": "-400.00", "B": "400.00"})
 
+    def test_only_one_curative_property(self):
+        props = [prop(pid=p, tax_dep="0", tax="0", book="5000", method="curative") for p in ("b1", "b2")]
+        with self.assertRaisesRegex(WorkpaperError, "More than one curative"):
+            run(c_fixture(props))
+
     def test_refusals(self):
         with self.assertRaisesRegex(WorkpaperError, "listed partner"):
             run(c_fixture([prop(contributor="Z")]))
