@@ -122,6 +122,9 @@ EXTRAORDINARY_CATEGORIES=("i","ii","iii","iv","v","vi","vii","viii","ix","x","xi
 EXTRAORDINARY_BOXES=tuple(n for n in PRO_RATA if n not in ("6a","6b"))
 VARYING_EI_SCOPE=tuple(x for x in VARYING_SCOPE if x!="no_extraordinary_items_1_706_4e")+(
        "extraordinary_items_complete_1_706_4e","no_extraordinary_item_on_a_variation_day")
+VARYING_EI_SPECIAL_SCOPE=tuple(x for x in VARYING_EI_SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
+       "special_allocations_per_partnership_agreement_704b_reviewed","no_704c_743b_or_ptp_items",
+       "special_allocation_units_only_for_partners_holding_an_interest_706d")
 AGREEMENT=("source_id","agreement_date","return_due_date","reviewed")
 INTEREST_PERIOD=("start","end","source_id","reviewed","total_units","holdings")
 AMOUNT=("amount","source_id","reviewed")
@@ -358,8 +361,12 @@ def _interim_extraordinary(q,owners,segs,per_segment,allocations):
                          "holdings":dict(h),"category":"Treas. Reg. 1.706-4(e)(2)("+it["category"]+")","source_id":it["source_id"]})
     return pools,evidence
 
-def _extraordinary(q,owners):
-    """Allocate 1.706-4(e) extraordinary items by the interests held when each occurred."""
+def _extraordinary(q,owners,special_periods=None):
+    """Allocate 1.706-4(e) extraordinary items by the interests held when each occurred.
+
+    1.706-4(e)(1) shares an item by the partners' interests "in the partnership item" at that
+    time, so a box under a special allocation uses that interest period's agreed ratio."""
+    special_periods=special_periods or {}
     from datetime import date
     periods=[(date.fromisoformat(p["start"]),date.fromisoformat(p["end"]),p) for p in q["interest_periods"]]
     totals={n:0 for n in EXTRAORDINARY_BOXES};shares={n:{o:0 for o in owners} for n in EXTRAORDINARY_BOXES}
@@ -382,6 +389,8 @@ def _extraordinary(q,owners):
         if d.isoformat()==p["end"] and p["end"]!="2025-12-31":
             raise WorkpaperError("An extraordinary item on the day an interest varies depends on the time of day; review it outside this workpaper.")
         weights={o:Fraction(u,p["total_units"]) for o,u in p["holdings"].items()}
+        if box in special_periods:
+            weights=special_periods[box][[x for _,_,x in periods].index(p)]
         for o,v in _allocate(n,weights).items():shares[box][o]+=v
         totals[box]+=n
         evidence.append({"item_id":item,"box":box,"amount":usd(n),"date":d.isoformat(),
@@ -417,7 +426,7 @@ def _special_varying(q,owners,period_evidence):
     """Special allocations under the proration method: each interest period has its own
     agreed ratio, used only for partners holding an interest in that period (section
     706(d) bars allocating a period's items to someone who held no interest then)."""
-    out={};evidence=[];seen=set();year=sum(e["days"] for e in period_evidence)
+    out={};evidence=[];seen=set();year=sum(e["days"] for e in period_evidence);by_period={}
     for a in rows(q["special_allocations"],100):
         shape(a,VARYING_SPECIAL_ALLOCATION);reviewed(a["reviewed"]);aid=ident(a["allocation_id"]);ident(a["agreement_source_id"])
         if aid in seen:raise WorkpaperError("Duplicate special allocation.")
@@ -430,7 +439,7 @@ def _special_varying(q,owners,period_evidence):
         pu=a["period_units"]
         if type(pu) is not list or len(pu)!=len(period_evidence):
             raise WorkpaperError("Give special allocation units for each interest period, in order.")
-        w={o:Fraction(0) for o in owners};shown=[]
+        w={o:Fraction(0) for o in owners};shown=[];each=[]
         for row,e,src in zip(pu,period_evidence,q["interest_periods"]):
             shape(row,("start","units"))
             if row["start"]!=e["start"]:raise WorkpaperError("Give special allocation units for each interest period, in order.")
@@ -441,14 +450,15 @@ def _special_varying(q,owners,period_evidence):
                 raise WorkpaperError("A special allocation can't give a period's items to a partner holding no interest in that period.")
             total=sum(u.values())
             for o,n in u.items():w[o]+=Fraction(n*e["days"],total*year)
+            each.append({o:Fraction(n,total) for o,n in u.items()})
             shown.append({"start":e["start"],"end":e["end"],"units":dict(u)})
         for b in boxes:
             if b in out:raise WorkpaperError("A K-1 box can have only one special allocation.")
-            out[b]=w
+            out[b]=w;by_period[b]=each
         evidence.append({"allocation_id":aid,"boxes":list(boxes),"period_units":shown,
                          "agreement_source_id":a["agreement_source_id"]})
     if not out:raise WorkpaperError("List at least one special allocation or use the standard schema.")
-    return out,evidence
+    return out,evidence,by_period
 
 def _section_704c(q,owners,units,page1_tax_depreciation,box1=0):
     """Traditional-method 704(c) adjustments, as per-box deltas from a pure units allocation.
@@ -534,11 +544,10 @@ def allocate(q,h):
     extraordinary=varying and "extraordinary_items" in q
     if varying:
         special="special_allocations" in q
-        if special and extraordinary:
-            raise WorkpaperError("Special allocations together with extraordinary items are not built.")
         _validate(q,VARYING_SCHEMA,VARYING_ROOT+(("extraordinary_items",) if extraordinary else ())
                   +(("special_allocations",) if special else ()),h)
-        _scope(q["scope"],VARYING_EI_SCOPE if extraordinary else VARYING_SPECIAL_SCOPE if special else VARYING_SCOPE)
+        _scope(q["scope"],VARYING_EI_SPECIAL_SCOPE if extraordinary and special else VARYING_EI_SCOPE if extraordinary
+               else VARYING_SPECIAL_SCOPE if special else VARYING_SCOPE)
     elif interim:
         extraordinary="extraordinary_items" in q
         special="special_allocations" in q
@@ -581,17 +590,18 @@ def allocate(q,h):
             weights,period_evidence,agreement=_varying_weights(q,owners)
         else:
             weights={o:Fraction(n,sum(units.values())) for o,n in units.items()}
+        special_periods={}
+        if special and varying:
+            box_weights,special_evidence,special_periods=_special_varying(q,owners,period_evidence)
+        else:
+            box_weights,special_evidence=_special(q,owners) if special else ({},[])
         if extraordinary:
-            ei_totals,ei_shares,ei_evidence=_extraordinary(q,owners)
+            ei_totals,ei_shares,ei_evidence=_extraordinary(q,owners,special_periods)
             for n,v in ei_totals.items():
                 if n not in SIGNED and v>k[n]:
                     raise WorkpaperError(f"Extraordinary items in box {n} are more than the Schedule K amount.")
         else:
             ei_totals,ei_shares,ei_evidence={},{},[]
-        if special and varying:
-            box_weights,special_evidence=_special_varying(q,owners,period_evidence)
-        else:
-            box_weights,special_evidence=_special(q,owners) if special else ({},[])
         c_pool,c_shares,c_evidence=_section_704c(q,owners,units,values["tax_depreciation"],k["1"]) if sec704c else ({},{},[])
         allocations={n:_allocate(k[n]-ei_totals.get(n,0)-c_pool.get(n,0),box_weights.get(n,weights)) for n in PRO_RATA}
         for shared in (ei_shares,c_shares):

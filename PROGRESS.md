@@ -1091,3 +1091,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/partnership_workpapers.py`: optional `special_allocations` on the interim closing schema with `INTERIM_SPECIAL_SCOPE`; each segment's closed-books items in a named box follow that segment's agreed units, only among partners holding an interest then (section 706(d)); combined with extraordinary items it is refused.
 - Verified: `tests/test_partnership_interim_special.py` (2 passed); partnership, 704(c) and K-1 tests 311 passed, 1 failing only for the D: drive instructions PDF.
+
+## 2026-12-14 - Extraordinary items with special allocations
+
+- `taxora/partnership_workpapers.py`: under the proration method, extraordinary items and special allocations may be used together (`VARYING_EI_SPECIAL_SCOPE`). An item in a specially allocated box follows that interest period's agreed ratio (1.706-4(e)(1), interests "in the partnership item"); other boxes keep the holdings on the item's date. Under interim closing the pairing is still refused.
+- Verified: `tests/test_partnership_extraordinary_special.py` (1 passed, figures checked by hand); partnership, 704(c) and K-1 tests pass apart from the D: drive PDF check.
