@@ -18,8 +18,11 @@ Source: 26 CFR 1.1446-6 (eCFR, read 2026-12-14), paraphrased:
   may consider only part of the certified amount.
 - (d)(3)(i): a copy of the certificate and the computation go with Form 8813 and Form 8805.
 
-The regulation does not say which rate category a reduction lowers, so when a partner has ECTI in
-more than one category the split is a reviewed entry. Updated and defective certificates are
+The Instructions for Forms 8804, 8805 and 8813 (lines 4c, 4g, 4k, 4o and 4s) say a certified
+reduction offsets the income categories under the section 1(h) netting rules and Notice 97-59; that
+netting is not built, so when a partner has ECTI in more than one category the split is a reviewed
+entry made under those rules. For a partner with no tax under the $1,000 rule, pass
+``de_minimis_certificate`` true to taxora/form8804.py, which leaves the partner out of line 4. Updated and defective certificates are
 reviewed by the preparer, and a publicly traded
 partnership (which withholds on distributions under 1.1446-4) is not covered: this module attests only that the certificate used is the first for the
 year and has not been revoked.
@@ -59,8 +62,8 @@ def _split(total, ecti, given, label, pid):
     if len(used) == 1 and given is None:
         return {k: total if k == used[0] else 0 for k in KINDS}
     if given is None:
-        raise WorkpaperError(f"{pid}: the regulation does not say which rate category the {label} reduces; "
-                             "enter a reviewed split.")
+        raise WorkpaperError(f"{pid}: split the {label} across rate categories under "
+                             "the section 1(h) netting rules and Notice 97-59 (reviewed entry).")
     shape(given, KINDS)
     out = {k: cents(given[k]) for k in KINDS}
     if sum(out.values()) != total or any(out[k] and not ecti[k] for k in KINDS):

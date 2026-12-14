@@ -30,6 +30,24 @@ def partner(**kw):
 
 
 class Form8805Tests(unittest.TestCase):
+    def test_de_minimis_partner_left_out_of_line_4(self):
+        q = {"tax_year": 2025, "publicly_traded_partnership": False,
+             "partners": [{"partner_id": "F1", "corporate": False, "ecti": dict(ZERO, ordinary="2000.00"),
+                           "state_local_reduction": ZERO, "certified_reduction": ZERO, "de_minimis_certificate": True},
+                          {"partner_id": "F2", "corporate": True, "ecti": dict(ZERO, ordinary="1000.00"),
+                           "state_local_reduction": ZERO, "certified_reduction": ZERO}],
+             "payments": dict.fromkeys(("6a", "6b", "6c", "6d", "6e", "6f", "6g"), "0.00"),
+             "schedule_a_penalty": "0.00", "allocated_to_partners": "0.00", "source_id": "ws", "reviewed": True}
+        r = calculate(q, digest(q))
+        self.assertEqual((r["lines"]["4e"], r["lines"]["4a"], r["lines"]["5f"]), ("0.00", "1000.00", "210.00"))
+        self.assertEqual(r["forms_8805"][0]["line_10"], "0.00")
+        self.assertTrue(any("8804-C" in x for x in r["review"]))
+        out = statements(r, PARTNERSHIP, [partner(), partner(partner_id="F2", partner_type="corporation")])
+        self.assertEqual((out["forms"][0]["lines"]["9"], out["forms"][0]["lines"]["10"]), ("2000.00", "0.00"))
+        q["partners"][1]["de_minimis_certificate"] = True
+        with self.assertRaises(WorkpaperError):
+            calculate(q, digest(q))
+
     def test_lines_9_and_10(self):
         out = statements(form8804(), PARTNERSHIP, [partner()])
         lines = out["forms"][0]["lines"]

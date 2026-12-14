@@ -18,6 +18,11 @@ Sources (read 2026-12-14):
   partnership uses 37% and 21% with no preferential rates; amounts on lines 4a, 4e, 4i, 4m and 4q are
   not negative; Form 8805 line 10 applies the same reductions and rates to each partner's ECTI.
 
+A partner for whom the partnership relied on a certificate under 1.1446-6(c)(1)(ii) (optional
+``de_minimis_certificate`` true; see taxora/form8804c.py) is left out of the line 4 ECTI and gets -0-
+on Form 8805 line 10, though a Form 8805 is still completed with the certificate and a computation
+attached (Instructions for Forms 8804, 8805 and 8813, lines 4 and Form 8805 line 10).
+
 Reductions are reviewed amounts and cannot exceed the ECTI they reduce. Each Form 8805 is figured on
 the partner's own amounts; Form 8804 line 5 is figured on the totals, so the two can differ by
 rounding cents, which is reported. Installment payments (Form 8813) and the Schedule A penalty
@@ -66,7 +71,10 @@ def calculate(q, expected_digest):
     sums = {g: [0, 0, 0] for g in GROUPS}
     out, ids = [], set()
     for p in rows(q["partners"], 5000):
-        shape(p, PARTNER)
+        shape(p, PARTNER + ("de_minimis_certificate",) if type(p) is dict and "de_minimis_certificate" in p else PARTNER)
+        dm = p.get("de_minimis_certificate", False)
+        if type(dm) is not bool:
+            raise WorkpaperError("Say whether a de minimis certificate is relied on for the partner.")
         pid = ident(p["partner_id"])
         if pid in ids:
             raise WorkpaperError("Form 8804 lists a foreign partner twice.")
@@ -77,13 +85,17 @@ def calculate(q, expected_digest):
         state = _amounts(p["state_local_reduction"], "state and local reduction")
         cert = _amounts(p["certified_reduction"], "certified reduction")
         own = {g: [0, 0, 0] for g in GROUPS}
+        if dm and (p["corporate"] or ptp or any(state.values()) or any(cert.values())):
+            raise WorkpaperError(f"Form 8805 for {pid}: a de minimis certificate is for a nonresident alien individual "
+                                 "in a partnership that is not publicly traded, with no other reductions.")
         for k in KINDS:
             if state[k] + cert[k] > ecti[k]:
                 raise WorkpaperError(f"Form 8805 for {pid}: reductions to {k} exceed its ECTI.")
             g = _group(p["corporate"], k, ptp)
             for i, v in enumerate((ecti[k], state[k], cert[k])):
                 own[g][i] += v
-                sums[g][i] += v
+                if not dm:
+                    sums[g][i] += v
         tax = 0
         lines = {}
         for g, (a, _, _, _, _, pct) in GROUPS.items():
@@ -92,8 +104,12 @@ def calculate(q, expected_digest):
                 lines[g] = {"ecti": usd(own[g][0]), "net": usd(net), "rate": f"{pct}%",
                             "tax": usd(rate(net, pct, 100))}
                 tax += rate(net, pct, 100)
+        if dm:
+            tax = 0
+            for v in lines.values():
+                v["tax"] = usd(0)
         out.append({"partner_id": pid, "corporate": p["corporate"], "by_rate": lines, "line_10": usd(tax),
-                    "_tax": tax})
+                    "de_minimis_certificate": dm, "_tax": tax})
     if not out:
         raise WorkpaperError("Form 8804 needs at least one foreign partner's ECTI.")
     lines = {}
@@ -125,6 +141,9 @@ def calculate(q, expected_digest):
         review.append("Attach Schedule A (Form 8804) for the line 8 penalty and check the box on line 8.")
     if any(sums[g][1] for g in GROUPS):
         review.append("Attach the state and local tax reduction calculation to Forms 8805 and 8813.")
+    if any(p["de_minimis_certificate"] for p in out):
+        review.append("Attach the Form 8804-C relied on for no tax (1.1446-6(c)(1)(ii)) and the calculation statement "
+                      "to that partner's Form 8805.")
     if any(sums[g][2] for g in GROUPS):
         review.append("Attach the Forms 8804-C relied on, with the calculation statement, to Forms 8805.")
     return {"lines": {k: usd(v) for k, v in lines.items()}, "forms_8805": out, "number_of_forms_8805": len(out),
