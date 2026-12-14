@@ -7,6 +7,10 @@ independently reviewed section 752 shares. The allocation schemas are:
   an optional ``special_allocations`` list (with SPECIAL_SCOPE) gives named K-1
   boxes their own ratios from the reviewed partnership agreement (section 704(b));
   whether they have substantial economic effect is a reviewed attestation;
+  an optional ``section_704c_properties`` list (with SECTION_704C_SCOPE) applies the
+  section 704(c) traditional method to contributed property (Treas. Reg. 1.704-3(b)):
+  the property's tax depreciation in box 1 and any sale gain are allocated by
+  ``taxora.section704c_traditional`` and the rest of each box by units;
 * varying (``VARYING_SCHEMA``): partners' interests change during the year and
   the partners agreed in writing to the proration method with the calendar day
   convention, Treas. Reg. 1.706-4(a)(3)(iii), (c)(1)(i) and (f). With no
@@ -79,6 +83,12 @@ CONVENTIONS=("calendar_day","semi_monthly","monthly")
 SPECIAL_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
        "special_allocations_per_partnership_agreement_704b_reviewed","no_704c_743b_or_ptp_items")
 SPECIAL_ALLOCATION=("allocation_id","boxes","units","agreement_source_id","reviewed")
+SECTION_704C_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
+       "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
+       "no_special_allocations_743b_or_ptp_items")
+SECTION_704C_PROPERTY=("property_id","contributor","book_value_start","tax_basis_start","book_depreciation",
+       "tax_depreciation","sale","gain_box","source_id","reviewed")
+SECTION_704C_GAIN_BOXES=("1","9a","10")
 EXTRAORDINARY_ITEM=("item_id","box","amount","date","category","source_id","reviewed")
 # Treas. Reg. 1.706-4(e)(2)(i)-(xiii); (xiii) is a qualified conservation contribution.
 EXTRAORDINARY_CATEGORIES=("i","ii","iii","iv","v","vi","vii","viii","ix","x","xi","xii","xiii")
@@ -298,9 +308,57 @@ def _special(q,owners):
     if not out:raise WorkpaperError("List at least one special allocation or use the standard schema.")
     return out,evidence
 
+def _section_704c(q,owners,units,page1_tax_depreciation):
+    """Traditional-method 704(c) adjustments, as per-box deltas from a pure units allocation.
+
+    Each property's tax depreciation is part of Schedule K box 1 and any sale gain is
+    part of its reviewed gain box. Those amounts are taken out of the box, the rest is
+    shared by units, and the property amounts are added back by
+    taxora.section704c_traditional (Treas. Reg. 1.704-3(b)).
+    """
+    from .section704c_traditional import traditional_year
+    pool={};shares={};evidence=[];seen=set();dep_total=0
+    def add(box,total,per):
+        pool[box]=pool.get(box,0)+total
+        row=shares.setdefault(box,{o:0 for o in owners})
+        for o,v in per.items():row[o]+=int(v*100)
+    for it in rows(q["section_704c_properties"],100):
+        shape(it,SECTION_704C_PROPERTY);reviewed(it["reviewed"]);pid=ident(it["property_id"]);ident(it["source_id"])
+        if pid in seen:raise WorkpaperError("Duplicate section 704(c) property.")
+        seen.add(pid)
+        if it["contributor"] not in owners:raise WorkpaperError("Section 704(c) contributor must be a listed partner.")
+        vals={f:cents(it[f]) for f in ("book_value_start","tax_basis_start","book_depreciation","tax_depreciation")}
+        sale=it["sale"];box=it["gain_box"]
+        if sale is None:
+            if box is not None:raise WorkpaperError("A section 704(c) gain box needs a sale.")
+        else:
+            if type(sale) is not dict or set(sale)!={"amount_realized"}:
+                raise WorkpaperError("A section 704(c) sale needs exactly amount_realized.")
+            if type(box) is not str or box not in SECTION_704C_GAIN_BOXES:
+                raise WorkpaperError("Section 704(c) sale gain goes to box 1, 9a or 10.")
+            sale={"amount_realized":usd(cents(sale["amount_realized"]))}
+        try:
+            r=traditional_year(contributor=it["contributor"],book_sharing_units=dict(units),
+                               **{f:usd(v) for f,v in vals.items()},sale=sale)
+        except ValueError as e:
+            raise WorkpaperError(str(e)) from None
+        dep_total+=vals["tax_depreciation"]
+        add("1",-vals["tax_depreciation"],{o:-v for o,v in r["tax_depreciation"].items()})
+        if sale is not None:
+            gain=sum(int(v*100) for v in r["tax_gain"].values())
+            add(box,gain,r["tax_gain"])
+        evidence.append({"property_id":pid,"source_id":it["source_id"],"gain_box":box,
+                         **{k:({o:usd(int(v*100)) for o,v in x.items()} if type(x) is dict else
+                               usd(int(x*100)) if not isinstance(x,(str,bool)) else x)
+                            for k,x in r.items()}})
+    if not evidence:raise WorkpaperError("List at least one section 704(c) property or use the standard schema.")
+    if dep_total>page1_tax_depreciation:
+        raise WorkpaperError("Section 704(c) tax depreciation exceeds page 1 tax depreciation.")
+    return pool,shares,evidence
+
 def allocate(q,h):
     varying=type(q) is dict and q.get("schema")==VARYING_SCHEMA
-    special=False
+    special=sec704c=False
     interim=type(q) is dict and q.get("schema")==INTERIM_SCHEMA
     extraordinary=varying and "extraordinary_items" in q
     if varying:
@@ -310,8 +368,12 @@ def allocate(q,h):
         _validate(q,INTERIM_SCHEMA,INTERIM_ROOT,h);_scope(q["scope"],INTERIM_SCOPE)
     else:
         special="special_allocations" in q if type(q) is dict else False
-        _validate(q,ALLOCATION_SCHEMA,ROOT+(("special_allocations",) if special else ()),h)
-        _scope(q["scope"],SPECIAL_SCOPE if special else SCOPE)
+        sec704c="section_704c_properties" in q if type(q) is dict else False
+        if special and sec704c:
+            raise WorkpaperError("Special allocations together with section 704(c) properties are not built.")
+        _validate(q,ALLOCATION_SCHEMA,ROOT+(("special_allocations",) if special else ())
+                  +(("section_704c_properties",) if sec704c else ()),h)
+        _scope(q["scope"],SPECIAL_SCOPE if special else SECTION_704C_SCOPE if sec704c else SCOPE)
     k=_money_map(q["schedule_k"],K_LINES,SIGNED)
     values=_money_map(q["ordinary"],ORDINARY_FIELDS)
     try:
@@ -343,9 +405,11 @@ def allocate(q,h):
         else:
             ei_totals,ei_shares,ei_evidence={},{},[]
         box_weights,special_evidence=_special(q,owners) if special else ({},[])
-        allocations={n:_allocate(k[n]-ei_totals.get(n,0),box_weights.get(n,weights)) for n in PRO_RATA}
-        for n,per in ei_shares.items():
-            for o,v in per.items():allocations[n][o]=allocations[n].get(o,0)+v
+        c_pool,c_shares,c_evidence=_section_704c(q,owners,units,values["tax_depreciation"]) if sec704c else ({},{},[])
+        allocations={n:_allocate(k[n]-ei_totals.get(n,0)-c_pool.get(n,0),box_weights.get(n,weights)) for n in PRO_RATA}
+        for shared in (ei_shares,c_shares):
+            for n,per in shared.items():
+                for o,v in per.items():allocations[n][o]=allocations[n].get(o,0)+v
         allocations["6a"],allocations["6b"]=_allocate_dividends(k["6a"],k["6b"],box_weights.get("6a",weights))
     actual={o:dict.fromkeys(PAYMENTS,0) for o in owners};payment_refs={o:[] for o in owners}
     seen_ids=set();seen_sources=set()
@@ -402,6 +466,9 @@ def allocate(q,h):
         "message":"Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain."})
     result=_base(q,h,INTERIM_VERSION if interim else VARYING_VERSION if varying else ALLOCATION_VERSION,
                  ALLOCATION_RESULT,controls,diags,matched)
+    if sec704c:
+        result["section_704c"]=c_evidence
+        result["sources"]["704(c)"]="https://www.law.cornell.edu/cfr/text/26/1.704-3"
     if special:
         result["special_allocations"]=special_evidence
         result["sources"]["704(b)"]="https://www.law.cornell.edu/cfr/text/26/1.704-1"
