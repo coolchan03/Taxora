@@ -63,6 +63,10 @@ class Form1041PageOneTests(unittest.TestCase):
         self.assertEqual(r["23"], Decimal("800.00"))
         self.assertEqual(r["24"], Decimal("80.00"))
 
+    def test_form4970_tax_is_included_as_schedule_g_line8(self):
+        r = page1(interest="1000.00", other_schedule_g_taxes="25.00")
+        self.assertEqual(r["24"], Decimal("115.00"))
+
     def test_missing_input_is_refused(self):
         with self.assertRaises(ValueError):
             page1(interest=None)
@@ -225,9 +229,11 @@ class ScheduleGTaxTests(unittest.TestCase):
         regular = schedule_g_tax(taxable_income="20000.00")["1a"]
         self.assertLessEqual(qd, regular)
 
-    def test_other_schedule_g_taxes_refused_when_nonzero(self):
-        with self.assertRaises(ValueError):
-            schedule_g_tax(taxable_income="5000.00", other_schedule_g_taxes="25.00")
+    def test_schedule_g_line8_increases_total_tax(self):
+        out = schedule_g_tax(taxable_income="5000.00", other_schedule_g_taxes="25.00")
+        self.assertEqual(out["1a"], Decimal("759.00"))
+        self.assertEqual(out["8"], Decimal("25.00"))
+        self.assertEqual(out["9"], Decimal("784.00"))
 
     def test_qualified_dividends_cannot_exceed_ordinary_dividends(self):
         with self.assertRaises(ValueError):

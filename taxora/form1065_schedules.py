@@ -19,6 +19,7 @@ Refused, not built here: Schedule M-3 (Form 1065), and Schedule K-1 boxes that n
 statements or checkbox logic (boxes 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23).
 Missing input is refused; it is never zeroed. Synthetic amounts only in tests.
 """
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -488,16 +489,42 @@ def build_k1_print(amounts: dict, *, item_l=None) -> K1Print:
     Refuses unknown/unbuilt boxes, blanks, and an Item L amount whose reported ending
     balance does not reconcile to the supplied capital activity.
     """
+    if type(amounts) is not dict:
+        raise ValueError("Schedule K-1 amounts must be an object.")
+    from taxora import form1065_k1_codes as codes
+    coded = {}
     for box in amounts:
+        if codes.is_coded(box):
+            codes.split_key(box)
+            amt = _req(f"Schedule K-1 {codes.caption(box)}", amounts[box])
+            if amt < 0 and codes.must_be_nonnegative(box):
+                raise ValueError(f"Schedule K-1 {codes.caption(box)} cannot be negative.")
+            coded[box] = amt
+            continue
+        if box in ("11", "13", "14", "15", "17", "18", "19", "20"):
+            raise ValueError(f"Schedule K-1 box {box} is reported by code; enter it as, for example, '{box}A'.")
+        coded_other = re.match(r"^(\d+)([A-Z]{1,2})$", box) if type(box) is str else None
+        if coded_other and coded_other.group(1) in K1_BOX_CAPTIONS:
+            raise ValueError(f"Schedule K-1 box {coded_other.group(1)} code {coded_other.group(2)} is not built; refuse rather than print it.")
         if box not in K1_BOX_CAPTIONS:
             raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
         if box not in K1_BUILT_BOXES:
             raise ValueError(f"Schedule K-1 box {box} is not built; refuse rather than print it.")
+    supplied = {k: v for k, v in amounts.items() if k not in coded}
+    if "4c" in supplied and ("4a" not in supplied or "4b" not in supplied):
+        raise ValueError("Schedule K-1 box 4c requires boxes 4a and 4b to verify its total.")
+    if "4a" in supplied and "4b" in supplied:
+        derived = k1_total_guaranteed_payments(supplied["4a"], supplied["4b"])
+        if "4c" in supplied and _req("Schedule K-1 box 4c", supplied["4c"]) != derived:
+            raise ValueError("Schedule K-1 box 4c must equal boxes 4a plus 4b.")
+        supplied["4c"] = str(derived)
     rows = []
     for box in _ORDER:
-        if box in amounts:
-            amt = _req(f"Schedule K-1 box {box}", amounts[box])
+        if box in supplied:
+            amt = _req(f"Schedule K-1 box {box}", supplied[box])
             rows.append(K1Row(box, K1_BOX_CAPTIONS[box], amt))
+        for key in sorted((k for k in coded if codes.split_key(k)[0] == box), key=codes.order_key):
+            rows.append(K1Row(key, codes.caption(key), coded[key]))
     if item_l is not None:
         if type(item_l) is not dict:
             raise ValueError("Schedule K-1 Item L must be an object.")

@@ -1,15 +1,18 @@
-"""Form 1120 page 1 income, deductions and tax chain (flat corporate rate).
+"""Form 1120 page 1 income, deductions, Schedule J tax and payment chain.
 
 Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10; 27 = 12 through 26;
 28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30; 35 owed; 36 overpayment.
-Scope: page 1 with one flat 21% rate; Schedule J income tax lines (schedule_j). No AMT, credits, or state items yet.
-NOL 80% limit applied to post-2017 NOLs only (pre-2018 NOL layer not built).
-RATE: 21% flat under IRC 11(b). Verify the Schedule J instruction text before marking DONE.
+Scope: page 1 with one flat 21% rate and Schedule J lines 1a-12. Schedule J credit limits,
+alternative minimum tax, deferred tax lines and Schedule J payments remain refused/explicit inputs.
+Form 1120 line 29a uses the 2025 pre-2018/post-2017 NOL split; its 80% base is line 28 before
+line 29b special deductions. Vintage eligibility and historical usage remain caller-reviewed.
+RATE: 21% flat under IRC 11(b), verified in the 2025 Instructions for Form 1120.
 Exact Decimal money. Blank input is refused. Negative taxable income yields zero tax.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.corporate_nol_roll import nol_deduction_2025
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
@@ -26,7 +29,7 @@ def _req(name, value):
 
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
-            nol_deduction, special_deductions, **amounts) -> dict:
+            nol_deduction, special_deductions, schedule_j_inputs=None, **amounts) -> dict:
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
     cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
@@ -42,17 +45,37 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l11 = l3 + sum(income_items.values(), Decimal("0.00"))
     l27 = sum(deduction_items.values(), Decimal("0.00"))
     l28 = l11 - l27
-    base = l28 - special                                   # 80% limit base: taxable income before NOL
-    if nol > Decimal("0.80") * max(base, Decimal("0.00")):
-        raise ValueError("Line 29a NOL deduction exceeds 80% of taxable income before the NOL "
-                         "(Instructions for Form 1120, 2025).")
+    has_pre = "pre2018_nol_carryover" in amounts
+    has_post = "post2017_nol_carryover" in amounts
+    if has_pre != has_post:
+        raise ValueError("Both pre2018_nol_carryover and post2017_nol_carryover are required together.")
+    pre_nol = _req("pre-2018 NOL carryover", amounts["pre2018_nol_carryover"] if has_pre else "0.00")
+    post_nol = _req("post-2017 NOL carryover", amounts["post2017_nol_carryover"] if has_post else nol_deduction)
+    # Form 1120 line 28 precedes line 29a NOL and line 29b special deductions;
+    # section 250 and NOL deductions are excluded from the 80% limit base.
+    nol_limit = nol_deduction_2025(
+        taxable_income_without_nol_199a_250=f"{l28:.2f}",
+        pre2018_carryover=f"{pre_nol:.2f}",
+        post2017_carryover=f"{post_nol:.2f}",
+    )
+    if nol != nol_limit["deduction"]:
+        raise ValueError("Reported line 29a NOL deduction does not match the reviewed vintage computation.")
     l29c = nol + special
     l30 = l28 - l29c
-    l31 = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
+    if schedule_j_inputs is None:
+        schedule_j_inputs = {}
+    if type(schedule_j_inputs) is not dict:
+        raise ValueError("Reviewed Schedule J inputs must be an object.")
+    j = schedule_j(taxable_income=f"{l30:.2f}", **schedule_j_inputs)
+    if "23" in j and j["23"] != paid:
+        raise ValueError("Form 1120 line 33 payments do not reconcile to Schedule J line 23.")
+    l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
     l35 = max(l31 - paid, Decimal("0.00"))
     l36 = max(paid - l31, Decimal("0.00"))
     return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,
-            "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36}
+            "29a": nol, "29b": special,
+            "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36,
+            "schedule_j": j, "payments": paid}
 
 
 CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)
@@ -60,7 +83,8 @@ OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J
 
 
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
-               other_tax_lines=None, deferred_11b="0.00", deferred_11c="0.00") -> dict:
+               other_tax_lines=None, deferred_11b="0.00", deferred_11c="0.00",
+               payment_lines=None) -> dict:
     """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
@@ -98,5 +122,20 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
         raise ValueError("Schedule J lines 11b and 11c (deferred taxes) are not built; refusing.")
     l11a = l7 + l8 + l10
     l12 = l11a
-    return {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8, "10": l10,
-            "11a": l11a, "12": l12}
+    result = {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8, "10": l10,
+              "11a": l11a, "12": l12}
+    if payment_lines is not None:
+        required = {"13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b"}
+        if type(payment_lines) is not dict or set(payment_lines) != required:
+            raise ValueError("Schedule J payment lines require explicit reviewed amounts for lines 13-18, 20a-20z, and 22a-22b.")
+        payments = {line: _req(f"Schedule J line {line}", value)
+                    for line, value in payment_lines.items()}
+        if any(value < 0 for value in payments.values()):
+            raise ValueError("Schedule J payments and refundable credits cannot be negative.")
+        if payments["16"] != 0:
+            raise ValueError("Schedule J line 16 is reserved and must be zero.")
+        l19 = sum((payments[str(line)] for line in range(13, 19)), Decimal("0.00"))
+        l21 = sum((payments[key] for key in ("20a", "20b", "20c", "20z")), Decimal("0.00"))
+        l23 = l19 + l21 + payments["22a"] + payments["22b"]
+        result.update({**payments, "19": l19, "21": l21, "23": l23})
+    return result

@@ -6,8 +6,9 @@ Exact cents; no rounding.
 
 Scope: Part I line 2 property rows (gain = (d) + (e) - (f)), lines 3-8 inputs, lines 9-12,
 Part II lines 10-17 and individual lines 18a/18b. Not built: Part III (lines 19-32, sections
-1245/1250/1252/1254/1255 detail), Part IV recapture (lines 33-35). Lines 6, 10, 13-16 are
-carried in as signed amounts from other forms; they are not computed here.
+1245/1250/1252/1254/1255 detail), Part IV recapture (lines 33-35). Line 6 (gain, from Part III
+line 32 in taxora/form4797_part3.py) and lines 10, 13-16 (signed) are carried in; line 13 comes
+from Part III line 31.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
 
@@ -23,12 +24,17 @@ def _signed(v):
     return cents(v, True)
 
 
-def form4797(*, part1, line8="0.00", line10="0.00", line13="0.00", line14="0.00",
-             line15="0.00", line16="0.00", line18a="0.00") -> dict:
+def form4797(*, part1, line6="0.00", line8="0.00", line10="0.00", line13="0.00", line14="0.00",
+             line15="0.00", line16="0.00", line18a="0.00", pass_through=False) -> dict:
     """Return Form 4797 line values and routing amounts.
 
     part1: list of dicts with proceeds, cost, depreciation (line 2 columns d, f, e).
     Returns {"lines": {...}, "schedule_d_long_term_gain": str, "schedule_a_line16_loss": str}.
+
+    pass_through=True is the partnership or S corporation return. Form 4797 (2025) line 7:
+    "Partnerships and S corporations. Report the gain or (loss) following the instructions for
+    Form 1065, Schedule K, line 10, or Form 1120-S, Schedule K, line 9. Skip lines 8, 9, 11, and
+    12 below." Line 7 then stays out of line 17 (page 1), and line 8 must be zero.
     """
     g_total = 0
     for r in part1:
@@ -37,14 +43,20 @@ def form4797(*, part1, line8="0.00", line10="0.00", line13="0.00", line14="0.00"
         dep = _nonneg(r.get("depreciation", "0.00"))
         g_total += proceeds + dep - cost            # line 2 column (g) per row
 
-    l7 = g_total                                    # line 7: combine lines 2-6 (3-6 are 0 here)
+    l6 = _nonneg(line6)                             # line 6: Part III line 32 gain other than casualty or theft
+    l7 = g_total + l6                               # line 7: combine lines 2-6 (3-5 are 0 here)
     l8 = _nonneg(line8)                             # nonrecaptured net 1231 losses, prior years
-    l9 = max(0, l7 - l8)                            # line 9
-    if l9 > 0:
-        l12 = l8                                    # line 12 = line 8 amount when line 9 > 0
+    if pass_through:
+        if l8:
+            raise WorkpaperError("Partnerships and S corporations skip Form 4797 line 8.")
+        l9 = l11 = l12 = 0                          # skipped; line 7 goes to Schedule K
     else:
-        l12 = max(0, l7)                            # line 12 = gain from line 7 when line 9 is zero
-    l11 = min(0, l7)                                # loss from line 7 (shown negative)
+        l9 = max(0, l7 - l8)                        # line 9
+        if l9 > 0:
+            l12 = l8                                # line 12 = line 8 amount when line 9 > 0
+        else:
+            l12 = max(0, l7)                        # line 12 = gain from line 7 when line 9 is zero
+        l11 = min(0, l7)                            # loss from line 7 (shown negative)
 
     l10 = _signed(line10)
     l13 = _signed(line13)
@@ -53,13 +65,15 @@ def form4797(*, part1, line8="0.00", line10="0.00", line13="0.00", line14="0.00"
     l16 = _signed(line16)
     l17 = l10 + l11 + l12 + l13 + l14 + l15 + l16   # line 17: lines 10-16 combined
 
+    if pass_through and _nonneg(line18a):
+        raise WorkpaperError("Form 4797 line 18a is for individual returns only.")
     l18a = _nonneg(line18a)
     l18b = l17 + l18a                               # redetermine excluding the 4684 loss
 
     return {
         "lines": {
             "2g": usd(g_total) if part1 else usd(0),
-            "7": usd(l7), "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
+            "6": usd(l6), "7": usd(l7), "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
             "10": usd(l10), "13": usd(l13), "14": usd(l14), "15": usd(l15), "16": usd(l16),
             "17": usd(l17), "18a": usd(l18a), "18b": usd(l18b),
         },

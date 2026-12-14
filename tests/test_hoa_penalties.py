@@ -1,0 +1,54 @@
+"""Form 1120-H penalty estimates (synthetic)."""
+import datetime
+import unittest
+
+from taxora.hoa_penalties import estimate
+from taxora.individual_payroll import WorkpaperError
+
+D = datetime.date
+
+
+def run(**kw):
+    x = {"tax_year": 2025, "original_due": D(2026, 4, 15), "filing_due": D(2026, 4, 15),
+         "filed_on": D(2026, 6, 20), "tax": "10000.00", "payments": [], "as_of": D(2026, 6, 20)}
+    x.update(kw)
+    return estimate(**x)
+
+
+class HoaPenalties(unittest.TestCase):
+    def test_no_extension_filed_three_months_late_unpaid(self):
+        r = run()
+        # 3 months late: 5% of 10,000 = 500 a month less 50 of late payment each month = 1,350
+        self.assertEqual((r["months_late_filing"], r["late_filing_penalty"]), (3, "1350.00"))
+        self.assertEqual((r["late_payment_months"], r["late_payment_penalty"]), (3, "150.00"))
+
+    def test_extension_and_partial_payment(self):
+        r = run(filing_due=D(2026, 10, 15), filed_on=D(2026, 10, 1),
+                payments=[{"date": D(2026, 4, 15), "amount": "6000.00"},
+                          {"date": D(2026, 6, 1), "amount": "4000.00"}], as_of=D(2026, 10, 1))
+        self.assertEqual(r["late_filing_penalty"], "0.00")
+        self.assertEqual(r["late_payment_penalty"], "40.00")  # 0.5% of 4,000 for April 15 to June 1: 2 months
+
+    def test_minimum_and_cap(self):
+        r = run(tax="400.00", filed_on=D(2026, 6, 10), as_of=D(2026, 6, 10))
+        self.assertEqual(r["late_filing_penalty"], "36.00")  # 56 days, 2 months: 20 - 2 = 18 each
+        self.assertFalse(r["minimum_applied"])
+        r = run(tax="400.00", filed_on=D(2026, 6, 20))
+        self.assertEqual(r["late_filing_penalty"], "400.00")  # over 60 days: smaller of $525 or the tax
+        self.assertTrue(r["minimum_applied"])
+        r = run(filed_on=D(2031, 1, 1), as_of=D(2031, 1, 1))
+        self.assertEqual(r["late_payment_penalty"], "2500.00")  # 25% cap
+        self.assertEqual(r["months_late_filing"], 5)
+        self.assertEqual(r["late_filing_penalty"], "2250.00")  # 5 months x (500 - 50)
+
+    def test_refusals(self):
+        with self.assertRaises(WorkpaperError):
+            run(tax_year=2024)
+        with self.assertRaises(WorkpaperError):
+            run(filing_due=D(2026, 3, 1))
+        with self.assertRaises(WorkpaperError):
+            run(payments=[{"date": "2026-04-15", "amount": "1.00"}])
+
+
+if __name__ == "__main__":
+    unittest.main()

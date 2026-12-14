@@ -4,8 +4,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from taxora.form1120s_other_deductions import compute_line20
+from taxora.reference_files import reference_path
 
-IRS_ROOT = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025")
+IRS_ROOT = reference_path("federal", "irs", "2025")
 
 
 def item(**changes):

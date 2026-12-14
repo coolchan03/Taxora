@@ -1,6 +1,7 @@
 """Form 1065 page 1 ordinary income and deductions chain (lines 1a through 23).
 
-Printed 2025 captions (references/federal/irs/2025/f1065--2025.pdf, page 1):
+Printed 2025 captions (`references/federal/irs/2025/f1065--2025.pdf`, SHA-256
+0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f; page 1):
 1a gross receipts or sales; 1b less returns and allowances; 1c balance;
 2 cost of goods sold (attach Form 1125-A); 3 gross profit = 1c - 2;
 4 ordinary income (loss) from other partnerships, estates, and trusts; 5 net farm profit (loss);
@@ -85,6 +86,8 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
     if missing:
         raise ValueError(f"Missing Form 1065 input: {REQUIRED_INPUTS[missing[0]]}.")
     v = {k: _req(k, amounts[k]) for k in REQUIRED_INPUTS}
+    if v["guaranteed_payments"] < ZERO:
+        raise ValueError("Line 10 guaranteed payments cannot be negative.")
 
     if other_pass_through_inputs is None:
         if v["ordinary_income_other_partnerships"] != ZERO:
@@ -138,7 +141,7 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
         from taxora.form4797 import form4797
         require_verified("f4797", 2025)
         try:
-            calculated_line6 = money(form4797(**form4797_inputs)["lines"]["17"])
+            calculated_line6 = money(form4797(**form4797_inputs, pass_through=True)["lines"]["17"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Invalid Form 4797 inputs for Form 1065 line 6: {exc}") from None
         if v["net_gain_4797"] != calculated_line6:

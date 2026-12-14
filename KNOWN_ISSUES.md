@@ -1,0 +1,187 @@
+# Known issues
+
+One running list of what is open, refused, entered by hand or untested, so it can be dealt
+with later. Each entry says what it is, why it is open and what would close it. Add to it
+whenever work leaves something open; take an entry out only when the fix is pushed with tests.
+`CORE_GAPS.md` keeps the ordered core gap list; this file keeps everything.
+
+Last updated 2026-12-14.
+
+## Neither return can be filed yet
+
+1. **No fileable Form 1065 or Form 1120-H.** The partnership return path
+   (`taxora/form1065_return.py`, `--form1065-return`) and the HOA text return
+   (`taxora/hoa_pdf.review_text`, `--hoa-return`) are review copies; `can_file` is always False.
+   *Why:* the Form 1065 official-form output (`taxora/form1065_pdf.py`) is a review draft that
+   leaves Schedule B (pages 2-4), the signature and preparer block and the statements unfilled;
+   there is no electronic filing
+   (MeF schemas, transmitter setup, IRS acceptance testing), no signature step, and the open
+   items below. The HOA PDF (`review_pdf`) fills the official form but is a review draft with
+   signatures left blank. *Closes when:* an official-form or e-file output exists, the open items
+   that touch a return are closed, and a filing gate is designed and reviewed by Alex.
+
+2a. **Form 1065 PDF pages not filled yet.** `taxora/form1065_pdf.py` fills every page of Form
+   1065 (page 1, Schedule B with the partnership representative, Schedule K and the Analysis,
+   Schedules L, M-1 and M-2) and the K-1s. Still blank: item G boxes other than those the header
+   gives, the signature and paid preparer block, fiscal-year dates, and the attached statements as
+   pages (other deductions, Schedule B question 3a/3b tables past five rows, which print "See
+   attached statement" on the fifth row, and K-1 coded boxes past their printed slots, which print
+   "* STMT"). Zero amounts and counts are left blank. *Closes when:* those pages and statements
+   are added with read-back tests.
+
+## Rules left open because the IRS text was not readable here
+
+Until 2026-12-14 the cloud copy could read only the first 120,000 characters of the 2025
+Instructions for Form 1065. Alex then allowed www.irs.gov, so the full PDFs now download into the
+gitignored `references/federal/irs/2025/` folder. Each item below closes when its rule is built
+from that text with tests.
+
+2. **Self-employment earnings (Schedule K line 14a worksheet, K-1 box 14).** PARTLY CLOSED
+   2026-12-14: `taxora/partnership_self_employment.py` computes the 2025 worksheet (i1065 pages
+   44-45) from `self_employment_worksheet`. Still open: (a) codes B and C (gross farming and
+   nonfarm income) are entered per partner, not figured; (b) line 4a "other items" beyond
+   guaranteed payments, the section 1402(i) dealer adjustment and group investment programs are
+   not built; (c) the general partners' share of line 3a follows box 1 (the instruction says to
+   allocate it like page 1 line 23), which differs only when box 1 carries special allocations.
+3. **Form 1065 page 1 line 4 (ordinary income from other partnerships, estates and trusts).**
+   Rule read 2026-12-14 (2025 i1065 p. 19): line 4 takes only the ordinary amount from the other
+   entity's K-1, with a statement of each entity's name, address and EIN; PTP ordinary income goes
+   to Schedule K line 11 and K-1 box 11 code ZZ; portfolio amounts go to Schedules K and K-1; rental
+   real estate goes to Form 8825 line 22a. `taxora/form1065_other_pass_through.py` already follows
+   this for line 4 itself. Still open: the PTP, portfolio and rental amounts are refused rather than
+   routed to those lines; routing them closes this.
+4. **K-1 box 19 code D on Schedule K.** CLOSED 2026-12-14: 2025 i1065 p. 50 says Schedule K line
+   19a combines codes A, D and F, so line 19a now includes code D. The 2026 draft K-1 instructions
+   rework box 19 into codes A-F, so the 2026 year still needs its own pass.
+5. **Schedule K line 6c (dividend equivalents) in the Analysis of Net Income (Loss).** Text read
+   2026-12-14: Form 1065 page 5 says analysis line 1 combines "Schedule K, lines 1 through 11",
+   while Schedule M-1 line 2 lists lines 1, 2, 3c, 5, 6a, 7, 8, 9a, 10 and 11 (no 6c), and the
+   line 6c instruction (i1065 p. 37) treats it as information for section 871(m). Leaving 6c out
+   is the likely reading but no sentence says so, so a nonzero line 6c is still refused. Closes
+   with a reviewed source (for example a later IRS e-file test return with line 6c).
+6. **Schedule B question 10 netting.** The 743(b)/734(b) netting follows the printed words only;
+   the instructions' netting text was not readable, so netting is flagged for review.
+7. **K-1 codes without a read heading are refused, not guessed:** box 11 G, H, T-X; box 13 Q, T,
+   U, AF-AJ; box 19 E-G; and codes that share a heading without their own caption (box 15 C, D, P,
+   AN, BD-BG; box 17 D, E; box 20 F, G, BA-BD).
+
+8. **Schedule K line 20a and 20b (investment income and expenses).** CLOSED 2026-12-14 for the
+    return path: 2025 i1065 p. 51 says line 20a is the investment income included on Schedule K
+    lines 5, 6a, 7 and 11, and line 20b is investment expenses other than interest. In the path line
+    11 and line 13e must be zero, so code A is each partner's share of lines 5, 6a and 7 and code B
+    is zero. Reopens when line 11 or 13e is built (their investment part must then be split out).
+9. **Schedule K line 17a (post-1986 depreciation adjustment).** AMT depreciation is not
+    computed. When page 1 line 16a is not zero the return stays open until the preparer enters
+    the reviewed K-1 box 17 code A per partner, zero if none (`amt_depreciation`). Depreciation
+    on Form 8825 or Form 1125-A does not raise this flag yet. Closes when AMT depreciation is
+    computed from the Form 4562 assets.
+10. **Schedule M-2 line 9 equals the partners' item L ending capital.** CLOSED 2026-12-14: the
+    2025 i1065 p. 63 says line 9 "should equal the total of the amounts reported as the partners'
+    ending capital accounts in item L" (tax-basis capital). It says "should", so a difference stays
+    an open item rather than an error.
+
+## Entered by hand or inferred, for review
+
+11. **Self-employment amounts** (entry 2): codes B and C are preparer-entered; the older
+   `self_employment` input (all codes entered by hand) is still accepted with a review note.
+12. **Item F (total assets) tie.** The return flags item F when it differs from Schedule L line 14
+   column (d). The item F instruction ("total assets at the end of the tax year, as determined by
+   the accounting method regularly used in keeping the partnership's books") was read; treating
+   that as Schedule L line 14 column (d) is an inference, so it is an open item, not an error.
+13. **HOA text copy, lines 23a-23f and 26a-26b.** Labels are descriptions from the 2025
+    instructions as kept in `taxora/hoa_payments.py`, not the printed captions (only the PDF
+    copy carries those). *Closes when:* the printed captions are read from the 2025 Form 1120-H.
+14. **Form 1065 line 21 (other deductions) statement.** Items are the preparer's reviewed
+    list (`taxora/form1065_other_deductions.py`); the 2025 instruction list for line 21 was not
+    read here, so nothing checks that each item belongs on line 21 beyond the reviewed answers.
+15. **"Form 4562 not required" for line 16a** is the preparer's reviewed answer; the 2025
+    Form 4562 "who must file" test is not checked by the return path.
+
+## Refused instead of computed
+
+16. **Partnership Form 4562 covers GDS equipment only.** Section 179 now stays off line 22 and
+    must equal Schedule K line 12 (2025 i4562, line 22). Listed property (Part V), ADS,
+    amortization (Part VI) and more than two section 179 elections are not built. *Closes when:*
+    those parts of Form 4562 are built with tests.
+17. **Two or more curative section 704(c) properties in one workpaper.** Refused: each would
+    draw on the full box 1 income, so a partner could give up more income than it has. *Closes
+    when:* curative income is shared across properties under Treas. Reg. 1.704-3(c), with tests.
+18. **Form 1065 page 1 lines 24-27 and 29** (look-back interest, BBA imputed underpayment, other
+    taxes, elective payment) must be zero in the return path until their forms are joined.
+19. **Schedule K lines not built in the return path** must be zero there (everything except
+    the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
+    `self_employment`, 17a from `amt_depreciation`, and 20a/20b computed from lines 5, 6a and 7); line 20c is also refused when a
+    section 199A statement is given.
+20. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
+    Not computed: neither the partner allocation nor Schedule D (Form 1065) carries them. The
+    preparer can enter reviewed per-partner amounts (`capital_gain_detail`), and the return notes
+    that they were entered by hand; nothing checks them against line 9a or Schedule D. *Closes
+    when:* the rules for both are read and built into Schedule D and the allocation, with tests.
+21. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
+    built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
+    not wired in.
+22. **Schedules K-2 and K-3** are not built; when the domestic filing exception is not met, or
+    not given, the return stays open.
+23. **HOA attachments in the text copy are summaries.** The line 7 and line 15 statements print
+    in full, but Schedule D, Form 4562 and Form 4797 print one line each (the amount that carries
+    to Form 1120-H). Only the PDF fills those forms line by line, and it needs the IRS PDFs on
+    Alex's D: drive. Closes when a fileable copy is built (entry 1).
+
+## Tests
+
+24. **6 tests fail in this Linux checkout, all for want of tkinter** (the desktop UI). Down
+    from 40 on 2026-12-14: reference PDFs are now found through `taxora/reference_files.py`
+    (TAXORA_REFERENCES, then Alex's D: drive copy, then the gitignored `references/` in the
+    checkout), and the IRS PDFs the tests pin were downloaded from irs.gov into that folder; every
+    one matches its SHA-256 pin. The `.artifacts` scratch folder must exist. Mississippi and
+    Louisiana state PDFs still come only from the D: drive here. *Closes when:* run where tkinter
+    is installed (Alex's computer, or `apt install python3-tk`).
+25. **19 test modules are not collected here** (tkinter UI screens and integration tests that
+    open the UI or the local library): `test_business_workpapers`, `test_client_list_ui`,
+    `test_corporate_chain_viewer`, `test_corporate_viewer`, `test_form461_integration`,
+    `test_hoa_screen_ui`, `test_linked_basis_integration`, `test_linked_income_integration`,
+    `test_linked_k1_integration`, `test_linked_k1_loss_integration`,
+    `test_linked_k1_nol_integration`, `test_linked_tax_and_return_binding_integration`,
+    `test_loss_integration`, `test_nol_integration`, `test_partnership_integration`,
+    `test_regular_tax_cli`, `test_reviewed_package`, `test_ui_personal_return_screen`,
+    `test_workpaper_viewer`. *Closes when:* run on Alex's computer.
+26. **Three hoa-2025 tests were changed in the merge with the codex branch** (merge commit
+    dc54e80): where codex rewrote Form 8990 Schedule A and the carryforward rolls and the Form
+    3800 vintage roll, the codex version was kept and three hoa-2025 tests now use its inputs (in
+    `tests/test_business_interest_8990_part2.py`, `tests/test_business_interest_8990_schedules.py`
+    and `tests/test_form3800_part3_carryforward.py`). *Why open:* Alex has not reviewed which
+    version of those functions should stand. *Closes when:* Alex confirms, or the old cases are
+    restored as extra tests against the kept code.
+27. **IRS test returns: scenario 2 checked, the others not yet.** IRS publishes 2025 Form 1065
+    e-file test scenarios (ATS scenarios 1-4, A and B, irs.gov/pub/irs-wi). Scenario 2 (Jennings
+    Boats LLC, three individual general partners, ordinary income and distributions only) now runs
+    through the core path in `tests/test_form1065_ats.py`: page 1 lines 1c, 21, 22, 23, Schedule K
+    lines 1 and 19a, the Analysis line 1, Schedule M-1 lines 1, 5, 9, each K-1's box 1, box 19A and
+    item L ending all match the IRS copy. The scenario is not internally consistent: its Schedule
+    M-2 (line 1 2,673,193, line 3 123,603, line 9 2,710,546) does not tie to Schedule L line 21
+    (473,192 beginning, 2,749,483 end), to the K-1 item L totals (current-year income 162,540) or
+    to Schedule M-1 line 9 (383,177,836). The test uses the item L totals for M-2 and checks that
+    the gates flag the remaining mismatches. *Still open:* scenarios 1, 3, 4, A and B use Schedule
+    M-3, Forms 4797, 8825, 4562 and many K-1s, which the core path doesn't cover yet. *Closes
+    when:* each scenario has a test like scenario 2's.
+28. **Amounts keep cents; e-file needs whole dollars.** Allocations keep cents (scenario 2's
+    K-1 box 1 is 114,953,350.80 where the IRS copy prints 114,953,351). The Form 1065
+    instructions allow cents on a paper return, but rounding to whole dollars must then apply to
+    all amounts, and MeF amount fields are believed to be whole dollars only (to confirm against
+    the MeF schema). Rounding each K-1 separately can leave the K-1s a dollar off Schedule K.
+    *Closes when:* the return has a whole-dollar mode that rounds every amount and spreads the
+    rounding difference so the K-1s still add up to Schedule K, checked against the MeF schema.
+29. **Self-employment worksheet: a partner that is itself a partnership.** The worksheet (i1065
+    pp. 44-45) leaves only "limited partners, estates, trusts, corporations, exempt organizations,
+    and IRAs" out of line 3c, and the K-1 note says not to complete box 14 for "an estate, a trust,
+    a corporation, an exempt organization, or an IRA", but the box 14 sentence speaks of "each
+    individual general partner". `taxora/partnership_self_employment.py` treats any non-individual
+    partner, a partnership included, as outside lines 3c and 4c. *Why open:* the IRS text doesn't
+    settle a general partner that is a partnership (found in the 2026-12-14 audit). *Closes when:*
+    a reviewer decides from the instructions, Schedule SE guidance or the regulations whether a
+    partnership partner gets box 14 code A, and the code follows.
+30. **Schedule B question 13b was read from a draft.** The Schedule B wording came from the IRS
+    ATS copy, which asks 13b for Form 8964 counts; the final 2025 form and instructions (page 28)
+    reserve 13b. CLOSED 2026-12-14: 13b is no longer asked, the rest of the wording was compared
+    with the final form and matches, and the source now names the final form.
+

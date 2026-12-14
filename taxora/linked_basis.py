@@ -52,6 +52,10 @@ def _stock_controls(request,source,entry):
         inc[i]=max(0,amount);loss[l]=max(0,-amount)
     inc.update({"3d":boxes["4"],"3e":boxes["5a"],"3f":boxes["6"],
                 "3k":boxes["16:A"]+boxes["16:B"]})
+    # These printed increase lines are not derivable from the K-1 boxes
+    # currently normalized here; the recipient workpaper carries reviewed
+    # evidence and the source comparison remains explicit.
+    inc.update({"3j":0,"3l":0,"3m":0})
     loss["41"]=boxes["11"]
     # Qualified dividends are informational subsets, not extra income.
     controls={};diags=[]
@@ -66,7 +70,7 @@ def _stock_controls(request,source,entry):
     shape(request["controls"]["current_by_line"],LOSS)
     income_boxes={"3a":("1",),"3b":("2",),"3c":("3",),"3d":("4",),"3e":("5a",),
                   "3f":("6",),"3g":("7","8a"),"3h":("9",),"3i":(),
-                  "3k":("16:A","16:B")}
+                  "3j":(),"3k":("16:A","16:B"),"3l":(),"3m":()}
     loss_boxes={"35":("1",),"36":("2",),"37":("3",),"38":("7","8a"),"39":("9",),"41":("11",)}
     for line,n in inc.items():
         compare("7203.income."+line,n,request["income"][line],income_boxes[line])

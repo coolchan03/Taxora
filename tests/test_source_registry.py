@@ -9,9 +9,10 @@ from taxora.source_registry import (
     BLOCKED, UNVERIFIED, VERIFIED, Source, SourceRegistryError,
     get_source, require_verified, validate_source, validate_registry,
 )
+from taxora.reference_files import reference_path
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IRS_REFERENCE_ROOT = Path(r"D:\AI Projects\Taxora\references\federal\irs\2025")
+IRS_REFERENCE_ROOT = reference_path("federal", "irs", "2025")
 
 
 class SourceRegistryTests(unittest.TestCase):

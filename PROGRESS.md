@@ -582,3 +582,642 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Sources: pinned 2025 Form 1120-S and Instructions (`f1120s--2025.pdf`, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`; `i1120s--2025.pdf`, SHA-256 `eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2`).
 - Added line 20 itemized statement rows, reviewed allowable trade/business and not-reported-elsewhere checks, source references, signed arithmetic for negative section 481(a) adjustments, exact total and chain reconciliation.
 - Focused statement/chain/source tests: 50 passed, 110 subtests. Full suite: 2,456 passed, 1,594 subtests, 3 environment failures: two Tk tests cannot load the installed Tcl/Tk files and the return-evidence test requires P: but this checkout is on D:. Checklist 6.2 remains partial.
+## Batch: Form 8990 digest-bound carryforward review
+- Added a reviewed multi-year workpaper path to `taxora/business_interest_8990_reviewed.py`, reusing the existing 2025 carryforward rules. Consecutive-year nonpartnership disallowance rolls to next-year line 2; partnership line 31 routes to same-year Part II line 32 and never carries to line 2.
+- The review request is bound by the existing canonical digest and requires explicit reviewed Form 8990 lines 1, 3, 4 and 29 per consecutive year. It emits pinned IRS source hashes and remains non-fileable. The calculator does not infer future-year limits or historical applicability.
+- Sources: `references/federal/irs/2025/f8990--2025.pdf` SHA-256 `60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5`; `i8990--122025.pdf` SHA-256 `001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3`.
+- Focused suite: 45 Form 8990 tests passed. `git diff --check` clean.
+- Checklist 10.4 remains PARTIAL: source-linked entity and line 29 data, historical applicability, exceptional schedule cases, ratio precision validation, and print/export remain open.
+- Full branch suite `python -m pytest tests -q`: 2,317 passed, 1 skipped, 1,519 subtests passed; 2 environment failures remain (Tk test cannot load `icons.tcl`; evidence-storage test requires P: drive). Form 8990 focused suite: 45 passed.
+
+## Batch: Form 3800 vintage-input validation
+- Confirmed 2025 IRS Form 3800 and instructions hashes match the local primary-source PDFs: `f3800--2025.pdf` SHA-256 `cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555`; `i3800--2025.pdf` SHA-256 `97e4570dab8ffdfad85f43c1582f4167d05fce5a86033f60570d0a39a49a146e`.
+- Hardened `carryforward_roll` to reject duplicate opening vintages for an origin year, opening vintages that originate in the first roll year or later, and sub-cent current/limit/opening balances; source-defined 20-year life and oldest-first roll remain unchanged.
+- Focused verification: `python -m pytest tests/test_form3800_part3_carryforward.py tests/test_form3800.py -q`: 20 passed, 3 subtests passed; `git diff --check` clean.
+- 10.5 remains PARTIAL for missing source-form credit calculations, cross-class ordering/composition, carryback computation, Part V/VI detail, and review/print workflow.
+
+## Batch: Form 8990 Part II/III ratio precision
+- IRS Form 8990 (`references/federal/irs/2025/f8990--2025.pdf`, SHA-256 `60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5`) labels lines 35 and 40 as decimal ratios and gives no 4-place ratio rounding instruction. Both computations now preserve the fixed arithmetic-context quotient through line 36/41 cents rounding.
+- Hand trace: line 34/39 = $1; line 26 = $3; line 22 = $10,000. The ratio 1/3 times $10,000 rounds to $3,333.33; rounding the ratio to four places first would incorrectly yield $3,333.00.
+- Focused suite: 49 tests passed. (Part II, Part III and reviewed multi-year Form 8990 tests.)
+- Checklist 10.4 stays PARTIAL: entity/source integration, historical carryforward limitations, exceptional Schedule A cases, CFC/K-1 integration, and print/export remain open.
+
+## Batch: Form 1120-S Schedule K-1 box 13 details
+- Added optional box 13 credit detail rows to the Schedule K-1 draft renderer. The printed box 13 total is required when detail is supplied; details appear as a separate attached statement so amounts are not added twice to the printed total. Reserved and unknown codes and blank values are refused.
+- Source: `references/federal/irs/2025/i1120ssk--2025.pdf`, SHA-256 `fb6194da1d1f9e898385f4a5b3df1355f04c478f9422d969b182d4dc04f2a355`; code captions and reserved ranges checked against the Box 13 List of Codes.
+- Hand case: box 13 total $120.00; details C=$100, H=$20 appear in printed order; ZZ=$5 separate synthetic case. No aggregation or double counting performed by renderer.
+- Focused verification: `python -m pytest tests/test_form1120s_box13_codes.py tests/test_form1120s_print.py -q`: 34 passed, 3 subtests passed.
+- Checklist 6.4 remains PARTIAL for other K-1 boxes/statements, full K-1 packet, and schedule printing.
+
+## Batch: Form 1065 calculated print reconciliation
+- Reviewed pending commit `42224e1` against the current branch. Its manual-line renderer duplicates the exposed chain-to-print path and validates caller-supplied total lines. The active bridge recomputes totals from required source amounts and emits unsupported lines 24-32a as `MISSING`; this path is retained and tested via the CLI.
+- Added an independent tie-out test on the bridge's actual PrintSet output for 2025 page 1 lines 1c = 1a - 1b; 3 = 1c - 2; 8 = lines 3-7; 16c = 16a - 16b; 22 = deductions 9-21; and 23 = 8 - 22.
+- Source: `references/federal/irs/2025/f1065--2025.pdf`, SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`; rendered source hash agrees with the pinned 2025 form.
+- Verification: Form 1065 bridge/chain/print suite 38 passed; CLI suite 4 passed with 9 subtests. Full suite pending this batch.
+- Form 1065 remains partial: tax/payment chain, K-1 code boxes, full schedules, PDF output and full review path remain open.
+- Corrected malformed Form 8990 instructions hash in checklist 10.4 after independently matching it against the pinned-source digest already recorded above.
+
+## Batch: Form 1065 guaranteed-payment total reconciliation
+- Schedule K-1 box 4c is now derived as boxes 4a plus 4b; a caller-provided 4c is checked against that derived total and requires both components. The reviewed partnership allocation retains reviewed Schedule K box 4c as a provenance and reconciliation control, checks it against 4a+4b, derives each partner's 4c from actual reviewed payment records, and reconciles those allocations and page 1 line 10.
+- Sources: `references/federal/irs/2025/f1065sk1--2025.pdf`, SHA-256 `66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547`, printed Part III lines 4a-4c; 2025 Form 1065 page 1 line 10 verified in `f1065--2025.pdf` SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`.
+- Hand case: partner A service payments $18,000 + capital payments $0 = box 4c $18,000; partner B service payments $0 + capital payments $2,000 = box 4c $2,000; total $20,000 ties to Schedule K boxes 4a+4b and page 1 line 10. Mismatches remain blockers.
+- Focused verification: 141 partnership/K-1/linking tests passed, 60 subtests passed. Full suite: 2,334 passed, 1 skipped, 1 environment failure (evidence database path must be P: while this worktree is C:). Tk test behavior varied between runs because the local Tcl/Tk installation is incomplete.
+- Checklist 5.1 remains PARTIAL: fixed-rights allocation and limited basis scope do not satisfy complete 1065 allocation/basis gate.
+
+## Batch: Form 1120-S Schedule M-2 four-column arithmetic
+- Implemented line 6 and line 8 arithmetic for columns (a)-(d), requiring explicit cent-exact inputs for lines 1-5 and 7 in each column. Line 4 loss, line 5 other reductions, and line 7 distributions are entered as nonnegative magnitudes and subtracted. No account classification is inferred.
+- Sources: `references/federal/irs/2025/f1120s--2025.pdf`, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`; `i1120s--2025.pdf`, SHA-256 `eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2`. Printed form specifies lines 6 and 8; instructions explain account-specific columns. Synthetic trace follows the IRS worksheet: AAA line 2 $10,000 + line 3 $20,000 - line 5 $36,000 = line 6 ($6,000), distributions $0, line 8 ($6,000); column (d) line 3 $5,000 and distributions $5,000 yields ending $0.
+- Focused verification: full Form 1120-S calculation/print/K-1 modules plus partnership workpapers: 114 passed, 37 subtests passed. Full suite: 2,336 passed, 1 skipped, 2 environment failures (incomplete local Tcl/Tk files; evidence database path requires P: while this worktree is C:).
+- Checklist 6.3 remains PARTIAL for column-specific tax-account rules, Schedule K/K-1 print outputs and remaining schedule coverage.
+
+## Batch: Louisiana individual refundable and nonrefundable credits
+- Added reviewed 2025 Louisiana Schedule F EIC calculation and Schedule J child-care/school-readiness worksheet calculation. The CLI accepts only explicit 2025 modes, rejects unknown fields and returns non-fileable results with pinned source hashes.
+- Sources: official LDR `references/state-local/US-LA/2025/IT540i-WEB-2025.pdf`, SHA-256 `79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643`; `IT540WEB-BC-2025-F.pdf`, SHA-256 `4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627`. Manually inspected schedule and worksheet text; EIC is 5% rounded to nearest dollar; nonrefundable child-care percentages are 30% through $35,000, then 10%, capped at $25 above $60,000; school readiness multiplies the available current child-care credit by star weights and rounds to dollars. Worksheet carryforward order and 2020-2024 vintage window are represented; underlying vintage qualification remains caller-reviewed.
+- Hand traces: federal childcare credit $2,000 × 30% = $600; prior childcare credit $200 used first; with $1,000 tax available, child-care current $600 and prior $200 apply, then prior readiness $200 applies; $400 current readiness remains carried. EIC $3,121 × 5% = $156.05, rounded to $156. A second trace confirms available $100 childcare credit yields $200 readiness at 5-star weighting even when only $50 tax is available; all unused amounts carry.
+- Focused verification: `python -m pytest tests/test_state_la_credits.py tests/test_state_la_credits_cli.py tests/test_state_la.py -q`: 34 passed, 10 subtests passed. Full suite: 2,348 passed, 1 skipped, 1 environment failure; `tests/test_return_evidence.py::EvidenceFileTests::test_actual_file_inventory_preview_attach_and_replay` requires a P: drive database but this isolated worktree is on C:.
+- Checklist 11.3 is PARTIAL; full Louisiana Schedule C-J, adjustment worksheets, corporate return, full return composition, and full gate remain open.
+
+### 2025 refundable child-care and school-readiness worksheet
+- Implemented Louisiana refundable child-care worksheet Lines 3-11 and refundable school-readiness worksheet Lines 1-4 for federal AGI through $25,000. The workpaper applies the $3,000 one-dependent/$6,000 two-or-more expense cap, earned-income limitation, 35%-30% AGI bands, 50% factor, star weights, and whole-dollar readiness rounding.
+- Required evidence includes one-five per-dependent amounts already limited under 2025 IRC §21/Form 2441, taxpayer/spouse earned income, reviewed dependent qualification, and R-10614 facility star counts. Form 2441 itself and qualification determination are upstream reviewed inputs. Louisiana CLI requests now require a source revision and matching review digest, return pinned sources, and remain non-fileable.
+- Official LDR references and SHA-256 were rechecked from `D:\AI Projects\Taxora\references\state-local\US-LA\2025`: IT-540 `4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627`; instructions `79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643`.
+- Hand cases cover one/two dependents, shared cap, lower spouse earned income, star weighting, nearest-dollar rounding, all AGI percentage bands and boundary/refusal conditions. Focused verification: `python -m pytest tests/test_state_la_credits.py tests/test_state_la_credits_cli.py tests/test_state_la.py tests/test_source_pins_business.py -q`: 42 passed, 23 subtests passed. Checklist 11.3 remains PARTIAL.
+
+## Batch: Form 1120-S Schedule K line 18 source correction
+- Re-extracted the IRS 2025 Form 1120-S printed Schedule K. Line 18 expressly combines lines 1-10 and subtracts lines 11-12e and 16f; credit items and other separately reported lines are not added to line 18. The official local source hash matches the documented pin (`f1120s--2025.pdf`, `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`).
+- Renamed the primary calculation API to `k_income_loss_reconciliation`, retained the old name as a compatibility alias, and corrected the checklist/module description. The hand trace remains $98,210 with synthetic inputs.
+- Focused verification: `python -m pytest tests/test_form1120s_schedules.py tests/test_form1120s_chain.py tests/test_form1120s_print.py tests/test_source_pins_business.py -q`: 65 passed, 18 subtests passed.
+
+## Batch: Louisiana Schedule E adjustment reconciliation
+- Implemented 2025 Schedule E lines 1-5: signed federal AGI/negative checkbox, mandatory lines 2A-2E, up to seven source-code-validated exemptions from the printed 2025 code table, line 3 addition, line 4H total, and line 5 zero floor to IT-540 line 7.
+- Add-back/exemption statutory qualification and source amounts remain review inputs; CLI is digest-bound and non-fileable. Source pins: official LDR IT-540 form `4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627`; instructions `79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643`.
+- Hand case: $100,000 federal AGI + $1,620 reviewed add-backs − $2,300 exemptions = $99,320 Louisiana AGI; negative $1,000 federal AGI with no add-backs/exemptions floors to zero and sets the negative checkbox.
+- Focused verification: `python -m pytest tests/test_state_la_credits.py tests/test_state_la_credits_cli.py tests/test_state_la.py -q`: 46 passed, 30 subtests passed. Checklist 11.3 remains PARTIAL.
+
+### Louisiana school-expense deduction worksheet
+- Added reviewed per-dependent calculation of 2025 tuition (100%, capped $6,000), home-school expenses (50%, capped $6,000), and quality-public expenses (50%, capped $6,000), outputting Schedule E codes 17E, 18E and 19E. Each row requires qualification review and confirmation START K12-funded amounts were excluded. More than six dependents is refused pending the required attachment path.
+- Hand cases verify each percentage, caps applied per dependent, and aggregated same-code deduction. Focused Louisiana suite: `python -m pytest tests/test_state_la_credits.py tests/test_state_la_credits_cli.py tests/test_state_la.py -q`: 50 passed, 34 subtests. Checklist 11.3 remains PARTIAL.
+
+### Louisiana Schedule C additional priority-1 credits
+- Added source-computed Form/Schedule C codes 150, 155 and 190: playground donations ×36% up to $720; qualified State Bond Commission filing fee ×72%; eligible maternal-wellness donations ×50% limited to 50% of reviewed Louisiana income tax liability. Eligibility and receipts remain reviewed facts; unsupported codes are refused.
+- Hand cases exercise rates/caps and unsupported/unreviewed input refusal. Focused Louisiana suite with source-pin checks: `python -m pytest tests/test_state_la_credits.py tests/test_state_la_credits_cli.py tests/test_state_la.py tests/test_source_pins_business.py -q`: 55 passed, 38 subtests. Checklist 11.3 remains PARTIAL.
+- Full suite after the Louisiana Schedule C/E changes: 2,408 passed, 1,595 subtests passed, 1 environment failure. `tests/test_return_evidence.py::EvidenceFileTests::test_actual_file_inventory_preview_attach_and_replay` requires a P: drive database, while this isolated checkout is on C:.
+
+### Louisiana Schedule F stillborn-child refundable credit
+- Added 2025 Schedule F code 76F fixed $2,000 refundable credit with fail-closed evidence for event year, claimant named as mother, and reviewed fetal-death certificate.
+- Focused Louisiana suite with source-pin checks: 58 passed, 41 subtests. The official IT-540 source pins are verified by `tests/test_state_la_credits_cli.py`; checklist 11.3 remains PARTIAL.
+- Full suite after this change: 2,410 passed, 1,598 subtests passed, 2 environment failures: Tcl/Tk UI initialization and the return-evidence P: drive requirement while this worktree is on C:.
+
+### Louisiana Schedule C credit for taxes paid to another state
+- Implemented the 2025 instructions' lesser-of formula per state: actual net income tax paid, or Louisiana income tax liability multiplied by the fraction of Louisiana taxable income attributable to that state. Inputs require explicit review for filed return, withholding excluded, qualifying-state reciprocity, and supporting payment/income records; unknown/duplicate jurisdictions and unsupported cases fail closed. Output is a Schedule C line 1B candidate, not a complete R-10606 attachment.
+- Hand case: $2,000 Louisiana liability × $25,000/$100,000 = $500 limit; with $1,000 paid, credit is $500; with $100 paid, credit is $100. Zero attributable income gives zero credit.
+- Focused Louisiana suite with source-pin tests: 61 passed, 50 subtests. Form R-10606 completion and full return integration remain open; Checklist 11.3 stays PARTIAL.
+- Full suite after this addition: 2,413 passed, 1,607 subtests passed, 2 environment failures (missing Tcl/Tk files and P: drive database policy in a C: worktree).
+
+## Batch: Correct Form 1120 reconciliation checklist status
+- Verified the official 2025 Form 1120 hash and inspected printed Schedule M-1/M-2 lines. Existing code computes M-1 lines 1-10 and ties line 10 to page 1 line 28; M-2 computes lines 1-8 and ties to Schedule L line 25. Existing tests cover arithmetic, missing/negative inputs, and tie diagnostics.
+- Changed checklist item 7.3 from TODO to PARTIAL, recording existing source-pinned work and explicitly retaining full M-3 and complete Schedule L account preparation as open.
+- Schedule M-3 Parts I-III are not represented as fully implemented; only the recorded line 11 / line 30 tie-outs and draft Part II/III arithmetic are present.
+
+## Batch: Form 3800 Part III/IV detail reconciliation
+- Added Part III detail aggregation across current-year source-credit rows, including the distinction between passive credit before and after its limitation, nonpassive credit, passive/nonpassive transfer amounts, EPE, amount applied, and computed columns (g)/(j). Registration numbers, credit-entity EINs, and item counts are retained; multiple identifiers flag the need for Part V detail.
+- Added Part IV vintage aggregation across printed rows, with columns (a)-(i), latest origin year, optional Part VI item counts and pass-through EINs, and reconciliation of Part I lines 2, 4 and 5 inputs. A 2026 carryback to 2025 requires an explicit carryback flag. Inputs for passive limitations, applied credit, and adjustments/recapture remain reviewed facts. Added digest-bound, non-fileable CLI mode `--form3800-detail`.
+- Sources verified against local official IRS files: `references/federal/irs/2025/f3800--2025.pdf`, SHA-256 `cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555`; `i3800--2025.pdf`, SHA-256 `97e4570dab8ffdfad85f43c1582f4167d05fce5a86033f60570d0a39a49a146e`.
+- Hand traces: Part III line 1c combines passive $125 + nonpassive $200 − transfer-out $20 = column (g) $305; EPE $75 and amount applied $175 produce column (j) $75. Part IV line 1c includes passive carryover $100 before limitation/$80 after, plus $60 nonpassive; applied $60 and adjusted $10 leave $70 for 2026. Explicit $75 nonpassive 2026 carryback reports in 2025 Part IV and Part I line 5.
+- Focused verification: `python -m pytest tests/test_form3800_part3_carryforward.py tests/test_form3800_detail_cli.py tests/test_form3800.py tests/test_form3800_sections_bcd.py -q`: 32 passed, 3 subtests passed. Latest full suite: 2,356 passed, 1 skipped, 2 environment failures: `tests/test_hoa_screen_ui.py::HoaScreenWidgetTests::test_empty_screen_is_blocked_and_shows_the_missing_items_error` could not initialize the incomplete local Tcl/Tk installation, and `tests/test_return_evidence.py::EvidenceFileTests::test_actual_file_inventory_preview_attach_and_replay` requires a P: drive database while this worktree is on C:.
+- Checklist 10.5 remains PARTIAL for complete Part I/II cross-part ordering, source-credit calculations, Parts V/VI, carryback calculations, output and review path.
+
+### Follow-up source reconciliation
+- Rechecked the exact 2025 IRS Form 3800 and Instructions PDFs against their recorded SHA-256 pins. The Instructions state that Part I line 2 includes allowed passive carryovers from Part IV column (e), while lines 4/5 take nonpassive amounts from column (f); Part IV still displays passive pre-limit in (d) and post-limit in (e).
+- Corrected `part_iv_detail` to route column (e), not column (d), to Part I line 2. Added hand-computed $100 pre-limit/$80 allowed passive case and mixed passive/nonpassive plus 2026 carryback routing case.
+- Focused verification: `python -m pytest tests/test_form3800_part3_carryforward.py tests/test_form3800_detail_cli.py -q`: 25 passed, 3 subtests passed. Full suite: 2,384 passed, 3 skipped, 1,567 subtests passed; two environment-only failures remain: Tcl/Tk initialization for `test_client_list_ui.py::ClientListViewTests::test_header_click_sorts_then_reverses`, and the P: drive requirement in `test_return_evidence.py::EvidenceFileTests::test_actual_file_inventory_preview_attach_and_replay`.
+
+## Batch: Form 8990 partnership-specific EBIE carryforward
+- Added a multi-year Schedule A roll keyed to a stable partnership ID. Each partnership's prior-year column (i) becomes its own next-year column (d); balances remain tracked if a partnership has no new current-year row. Current EBIE, ETI, EBII, treated-as-paid additions and basis reductions are explicit reviewed inputs. The roll is exposed as an optional subworkpaper through the existing digest-bound `--form8990` carryforward mode.
+- Source: `references/federal/irs/2025/i8990--122025.pdf`, SHA-256 `001d2a9c1f4ca0d74226bc763d73049f5088ab2d5c3f2553b2dfa107de19a2f3`; Schedule A instructions state column (d) carries prior-year column (i), column (h) is limited by partnership-specific ETI plus EBII with specified reviewed additions, and column (i) is remaining EBIE less qualifying basis reduction.
+- Hand trace: 2024 current EBIE $1,000 with ETI/EBII $250 gives column (h) $250 and (i) $750. In 2025 the same partnership reports $300 current EBIE and $300 ETI/EBII; column (e) $1,050, (h) $300, less a reviewed $25 basis adjustment gives (i) $725.
+- Focused verification: `python -m pytest tests/test_business_interest_8990_reviewed.py tests/test_business_interest_8990_carryforward.py tests/test_business_interest_8990_schedules.py tests/test_business_interest_8990_part2.py tests/test_business_interest_8990.py -q`: 52 passed. Latest full suite: 2,360 passed, 1 skipped, 1 environment failure; `tests/test_return_evidence.py::EvidenceFileTests::test_actual_file_inventory_preview_attach_and_replay` requires P: while this isolated worktree is on C:.
+- Checklist 10.4 remains PARTIAL for source/entity integration, exceptional cases, cross-return K-1/basis linkage, other CFC/business rules, and final print/review gates.
+
+## Batch: Form 4970 accumulation-distribution tax arithmetic
+- Added `taxora/form4970.py` for Form 4970 lines 1-28 using explicit reviewed beneficiary prior-year taxable incomes, tax-on-recomputed-income values, baseline pre-credit taxes, credit changes, AMT changes, Schedule J allocations, and trust tax. The engine does not approximate historical tax tables or recompute prior credits/AMT; those values must come from reviewed prior-year records. It selects the middle three of 2020-2024, refuses tied extreme incomes needing human review, computes lines 1-28 and retains review-only status.
+- Corrected the Schedule J bridge: Form 4970 line 28, not the sum of Schedule J Part III trust-level line 25 values, is the relevant Schedule G line 8 candidate for a trust/estate beneficiary. Schedule G line 8 is now accepted in the Form 1041 chain and included in line 9 total tax.
+- Sources: `references/federal/irs/2025/f4970--2025.pdf`, SHA-256 `ca60bf19f34733d0e9e899c2c04e60f87f6fbe3f0415293ab203de9f1044de65`; `i1041--2025.pdf`, SHA-256 `46b0412208e267bc26c3fd1542983a9a376c2685279286f5e285773b3196ffbb`; `f1041sj--2025.pdf`, SHA-256 `a00364036815a65c05f1ed8d934ce918c6536a3a10c3885d09c83288c5e41ef3`. Pinned source test covers Form 4970.
+- Hand case: distribution $12,000, pre-age exclusion $0, allocated trust tax $300, exempt interest $600, 3 throwback years; Form 4970 line 3 $12,000; line 7 $11,700; line 10 $1,000; line 11 3; line 12 $3,900. For middle years 2021-2023, line 19 each $2,000, line 20 credit adjustment $100 in 2021, line 22 AMT adjustment $50 in 2022; lines 23 sum $5,950; line 25 $1,983.33; line 26 $5,949.99; line 28 $5,649.99.
+- Verification: `python -m pytest tests/test_form4970.py tests/test_form1041_chain.py tests/test_form1041_schedule_j.py tests/test_source_pins_business.py -q`: 49 passed, 7 subtests. Checklist 8.1 remains PARTIAL due historical tax sourcing, approvals, other tax forms and complete return/print gates.
+
+## Batch: Form 1120-S Schedule K income/deduction subtotal boundary
+- Expanded the existing Schedule K income/deduction subtotal to require every printed income subline for lines 1-10, including lines 3a/3b, 5b, 8b and 8c. Renamed the helper from `k_line18` to `k_income_deduction_subtotal`: the printed line 18 also requires credit lines 13a-13g/13z, tax-exempt income 16a and nondeductible expense 16c, which this subtotal does not compute. It rejects unknown and missing inputs rather than implying the full line 18 is supported.
+- Source: 2025 Form 1120-S, Schedule K, lines 1-18, `references/federal/irs/2025/f1120s--2025.pdf`, SHA-256 `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`. Source PDFs are ignored local files in this checkout; expected hash is covered by the source pin test.
+- Hand calculation of the subtotal: $100,000 + $100 + $50 + $500 + $200 + $75 + $1,000 + $25 + $10 − $3,000 − $700 − $50 = $98,210. Omission tests cover each newly required split line.
+- Focused verification before the accurate naming correction: Schedule K/M-1/M-2/L tests 19 passed, 11 subtests; source-pin test passed. Item 6.3 remains PARTIAL; Schedule K line 18 and Schedule K/K-1 source/output/review support are not complete.
+
+## Batch: Mississippi 2025 resident Form 80-105 tax workpaper
+- Replaced the synthetic-only Mississippi individual rate prototype with a bounded 2025 resident 80-105 workpaper. It calculates line 10 age/blindness/dependent exemptions, status-specific line 11 exemption, line 12 total, line 14 standard deduction, line 16 taxable income, progressive line 17 tax (0% through $10,000, 4.4% excess, whole-dollar half-up), line 20, and basic payment/refund/balance lines from independently reviewed line 13 AGI.
+- It does not compute line 49 income or line 65 adjustments and does not accept any credit amounts. Nonresident/part-year returns, combined/separate spouse allocation, itemized deductions, Form 80-160, other credits, consumer use tax, catastrophe savings tax, penalties/interest, print/review and filing remain unsupported. The state registry remains unsupported for MS 2025; corporate is incomplete.
+- Inspected official MDoR 2025 resident Form 80-105 `80105258.pdf` (Rev. 09/25), SHA-256 `57fa91016bf72d1ad734b83528985d8ea0a85501e4a0dbf1f44db83c6827d4fa`; instructions `80100251.pdf` (Rev. 12/25), SHA-256 `f0d2eb70d26f0934dba9d7dbceb21ee519d038061210f703c084cfcc85f85824`. Form/instructions specify status exemptions and standard deductions, $1,500 per dependent/age/blindness exemption, 0% first $10,000 and 4.4% excess, whole-dollar rounding, and three other-state-credit limits.
+- Hand check: single AGI $50,000 − $2,300 standard deduction − $6,000 exemption = taxable $41,700; ($41,700 − $10,000) × 4.4% = $1,394.80 → $1,395. With $1,300 payments, balance due is $95. Another check: head-of-family with one dependent, AGI $20,000 − $3,400 − ($8,000+$1,500) = $7,100 taxable, $0 income tax. Source review corrected the printed line mapping: line 9 is the exemption count, line 10 its $1,500 amount, line 11 filing-status exemption, line 12 total.
+- Checklist 11.2 remains PARTIAL; source schedule integration, remaining 80-105 paths, complete output/review, and corporate return work remain open.
+
+## Batch: Form 1120 vintage-aware NOL deduction
+- Corrected Form 1120 Schedule J line 29a validation to apply the 2025 pre-2018/post-2017 split from Instructions line 29a. The 80% base is Form 1120 line 28 before line 29a NOL and line 29b special deductions (including section 250), and post-2017 NOLs are limited to 80% of the excess over pre-2018 NOLs. The pre-2018 deduction is capped at current taxable income. The caller may supply both vintage balances; they must reconcile exactly to reported line 29a. If omitted, the reported amount is treated as post-2017 and still checked against the limit.
+- Hand cases: line 28 $398,000; $10,000 pre-2018 plus $500,000 post-2017 carryover; 80% × ($398,000 - $10,000) = $310,400 post-2017 allowed, total line 29a $320,400. A separate $10,000 line 29b special deduction then yields line 30 $67,600. Mismatching declared line 29a is refused.
+- Sources: `references/federal/irs/2025/i1120--2025.pdf`, SHA-256 `49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358`; `f1120--2025.pdf`, SHA-256 `016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e`. Added the printed 2025 Form 1120 PDF to the source-pin suite.
+- Verification: `python -m pytest tests/test_form1120_chain.py tests/test_corporate_nol_2025.py tests/test_corporate_nol_roll.py tests/test_form1120_print.py tests/test_corporate_nodes_limits.py tests/test_source_pins_business.py tests/test_source_registry.py -q`: 163 passed, 59 subtests; `git diff --check` clean. Checklist items 7.1 and 7.2 remain PARTIAL for missing source-form computations, AMT/credits, other tax and full output/review coverage.
+
+## Batch: Form 7203 basis increases on lines 3j, 3l and 3m
+- Extended the bounded shareholder-basis workpaper to accept reviewed amounts for every printed Form 7203 Part I increase line 3a-3m. Lines 3j (excess non-oil/gas depletion), 3l (business-credit recapture) and 3m (other basis increases) now enter line 4 and the existing stock/debt basis roll-forward; independent income-total control includes all three. Linked K-1 basis reviews carry these inputs but do not infer them from unsupported K-1 boxes.
+- Hand check: reviewed line 3j $100 + 3l $200 + 3m $300 produces line 4 $600 and line 5 $1,600 from $1,000 opening basis; distributions $200 and nondeductibles $100 produce line 7 $1,400 and stock basis before loss reduction $1,300; $600 income permits $200 debt-basis restoration after distribution/nondeductible adjustments under current bounded model; ending stock basis $1,100.
+- Source: 2025 Form 7203 `references/federal/irs/2025/f7203--2025.pdf`, SHA-256 `e138560a8c5d591f1619544cbf189658e6d4540e13e9b3726b6fcd653cb2ad1d`; instructions [Instructions for Form 7203](https://www.irs.gov/instructions/i7203) describe line 3j as excess non-oil/gas depletion and lines 3a-3m as increases included in line 4. Lines 3l and 3m remain explicit reviewed inputs because their supporting source documents and category eligibility require reviewer classification.
+- Focused verification: `python -m pytest tests/test_shareholder_basis.py tests/test_business_workpapers.py tests/test_workpaper_viewer.py tests/test_linked_k1.py tests/test_linked_k1_integration.py tests/test_linked_k1_loss.py tests/test_linked_k1_loss_integration.py tests/test_linked_k1_nol.py tests/test_linked_k1_nol_integration.py tests/test_linked_k1_income.py tests/test_linked_k1_tax.py tests/test_source_pins_business.py -q`: 137 passed, 76 subtests. Full suite: 2,412 passed, 3 skipped, 1 failed, 1,607 subtests passed; the sole failure is `tests/test_return_evidence.py::EvidenceFileTests::test_actual_file_inventory_preview_attach_and_replay`, which requires the project P: drive and cannot pass from this C: worktree. `git -c core.whitespace=cr-at-eol diff --check` is clean. Item 6.1 remains PARTIAL; exact scope and remaining gaps are in `BACKEND_CHECKLIST.md`.
+
+## Batch: Form 4562 MACRS source trace clarification
+- Corrected the Form 4562 Part III docstring and checklist 9.2: `taxora/macrs.py` table values are tested against Publication 946 (2025), Appendix A Tables A-1 to A-5, and the official IRS URL is cited. The PDF is absent from the local 2025 reference folder, so this does not close the required local source hash pin. No MACRS rates or tax calculations changed.
+- Source: [IRS Publication 946 (2025)](https://www.irs.gov/pub/irs-pdf/p946.pdf); exact Table A-1 rates and representative mid-quarter rates are checked in `tests/test_macrs.py`. Source-cache hash and verification against the acquired local PDF remain open.
+
+## Batch: Form 1120-S page-one validation and source pins
+- Hardened the 2025 S-corporation page-one chain: gross receipts, returns/allowances, COGS, all deduction lines, payments/credits and estimated penalty must be nonnegative. Signed loss-capable lines 4 and 5 remain supported. Existing excess net passive income and built-in-gains calculations still require their dedicated worksheet inputs; unsupported LIFO recapture and Form 4255 remain refused.
+- Corrected the stale Schedule D (Form 1120-S) source hash after checking the canonical PDF: `f1120ssd--2025.pdf` SHA-256 `8fdd83e437cd27eb1a7fe9095973304171d48c3d82dba130a15864333c76a078`. Also pinned the 2025 Form 1120-S and instructions hashes in the business source-pin test.
+- Sources: `f1120s--2025.pdf` `c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d`; `i1120s--2025.pdf` `eab655cff9226dbc6d80213350bac050009ba90daf621c182d31c541bc62c3f2`; `f1120ssd--2025.pdf` `8fdd83e437cd27eb1a7fe9095973304171d48c3d82dba130a15864333c76a078`.
+- Verification: `python -m pytest tests/test_form1120s_chain.py tests/test_form1120s_enpi.py tests/test_form1120s_builtin_gains.py tests/test_form1120s_schedules.py tests/test_form1120s_print.py tests/test_form7203_stock_basis.py tests/test_source_pins_business.py -q`: 81 passed, 13 subtests; diff check clean. Checklist 6.2 remains PARTIAL for source-form integrations, other corporate taxes and complete review/print gates.
+
+## Batch: Form 1065 ordinary income chain validation and source pins
+- Form 1065 page 1 line 10 guaranteed payments now reject negative amounts. Existing line 1c-23 calculations, net depreciation line 16c, Form 7205 building aggregation and independent line 20 reconciliation are documented as a PARTIAL backend scope in checklist 5.2.
+- Added source hash checks for the 2025 Form 1065 and instructions: `f1065--2025.pdf` SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`; `i1065--2025.pdf` SHA-256 `f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786`.
+- Verification: `python -m pytest tests/test_form1065_chain.py tests/test_form1065_chain_print.py tests/test_form1065_schedules.py tests/test_partnership_workpapers.py tests/test_form7205.py tests/test_source_pins_business.py -q`: 98 passed, 37 subtests; `git diff --check` clean. Item 5.2 remains PARTIAL for upstream form calculations, full schedules/allocations, and final return gates.
+
+## 2026-12-14 - Business branches combined; GPL-3.0; AI tool approvals and organizers
+
+- Base: this branch now starts from `taxora/hoa-2025` merged with `codex/taxora-biz-gate-close` (48 business commits that were only on the codex branch). Conflicts kept both sides' safeguards: verified-source checks from hoa-2025 and the fixed arithmetic context and input checks from codex. Where codex rewrote a function (Form 8990 Schedule A and carryforward rolls, Form 3800 vintage roll) its version is kept and three hoa-2025 tests now use its inputs; Form 1120-S chain and schedules keep the fuller hoa-2025 version with codex's names as aliases; Form 8990 Part II still refuses a negative line 31.
+- Earlier work on this branch had been started from `main` by mistake and mostly repeated existing modules; it was removed in this merge. Kept and ported: `taxora/agent_tools.py` (permission-scoped AI tools: scopes, grants, human approval bound to the exact arguments, expiry, audit log) and `taxora/engagements.py` (engagement letters from complete templates only, signature evidence, organizers built from the prior year).
+- License: GPL-3.0-or-later (`LICENSE`, `pyproject.toml`, README). Alex left the choice open; GPL-3.0 keeps Taxora free and lets GPL-compatible engines be reused under their own terms.
+- Verification in a Linux checkout without tkinter or the D: reference library: 2,419 passed, 15 skipped; the 40 failures are the same environment-only ones seen on `taxora/hoa-2025` alone (IRS PDFs only on D:, scratch `.artifacts` folders, no Tk), and 19 Tk-only test modules were not collected. No checklist gate is marked complete by this entry.
+
+## 2026-12-14 - Form 1065 varying-interest allocation (partial)
+
+- Source: Treas. Reg. 1.706-4 (https://www.law.cornell.edu/cfr/text/26/1.706-4): interim closing is the default (a)(3)(iii); the proration method needs a dated written agreement kept with the books by the return due date including extensions (f); the calendar day convention treats a variation as made at the end of its day (c)(1)(i); with no interim closing the year is one segment (a)(3)(vi) and items are prorated across proration periods (a)(3)(ix); extraordinary items may not be prorated (e)(1).
+- `taxora/partnership_workpapers.py` accepts `VARYING_SCHEMA` (`taxora/reviewed-partnership-varying-allocation/1`): reviewed interest periods covering 2025 without gaps, units per partner per period, and the proration agreement. Each item is allocated by exact day-weighted fractions with the existing largest-remainder cent rule, and the result carries the periods and agreement as evidence. The linked outside-basis workpaper accepts it as a source. The fixed schema is unchanged.
+- Hand case: A 60%/B 40% for 181 days, then A 40%/B 40%/C 20% for 184 days; line 1 of 40,000.00 gives A 19,967.12, B 16,000.00, C 4,032.88 (C gets the leftover cent). 9 new tests; 29 existing partnership tests unchanged.
+- Out of scope and refused through required scope attestations: interim closing method, extraordinary items, special allocations, section 704(c).
+
+## 2026-12-14 - Schedule K-1 (Form 1065) coded boxes (partial)
+
+- New `taxora/form1065_k1_codes.py`: code captions for K-1 boxes 11, 13, 14, 18 and 19, taken from the code headings of the 2025 Partner's Instructions for Schedule K-1 (Form 1065) web page (read 2026-12-14). Codes whose headings were not read (box 11 G, H, T-X; box 13 Q, T, U, AF-AJ; box 19 E-G; every box 15, 17 and 20 code) are refused, not guessed.
+- `form1065_schedules.build_k1_print` accepts coded keys such as `13A` and `19D`, refuses a bare coded box (`13`), refuses negative amounts for box 13, 18, 19 and codes 14B/14C, and orders rows by box and then by the instructions' code order. The chain print bridge prints coded rows in place of the bare box line, and `build_k1_print_from_allocation` previews one partner's K-1 straight from the reviewed allocation workpaper's box candidates.
+- Verification: `python -m pytest tests/test_form1065_k1_codes.py tests/test_form1065_chain_print.py tests/test_form1065_schedules.py -q` - 73 passed (one environment-only failure: the pinned D: drive instructions PDF is not present in this container).
+- Full suite (Tk modules ignored, no tkinter for Python 3.13 here): 40 failed, 2438 passed, 15 skipped. The 40 failures are the same environment-only set as the baseline (D: drive PDFs, `.artifacts` scratch, Tk).
+- Checklist 5.3 stays PARTIAL.
+
+## 2026-12-14 - Form 1065 Schedules L, M-1, M-2 text previews
+
+- New `taxora/form1065_schedule_print.py`: text previews of Schedule L (beginning and end of year laid out in printed columns (a)-(d), contra lines carrying the net), Schedule M-1 and Schedule M-2. Captions are quoted from Form 1065 (2025) as printed in the IRS Assurance Testing System copy (https://www.irs.gov/pub/irs-wi/ty25-f1065-ats-scenario-a.pdf, read 2026-12-14). Amounts come only from the existing `schedule_l_1065`, `m1_1065` and `m2_1065`; unknown or missing inputs are refused. `--form1065-print` gains modes `schedule_l`, `schedule_m1` and `schedule_m2`.
+- Verification: `python -m pytest tests/test_form1065_schedule_print.py -q` - 8 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2446 passed, 15 skipped.
+- Checklist 5.3 stays PARTIAL (M-3 Part I questions, Parts II/III and complete K/K-1 output remain).
+
+## 2026-12-14 - Schedule M-3 (Form 1065) Parts II and III
+
+- New `taxora/form1065_m3_part23.py`: every printed Part II input line (1-22 with 21a-21g, and 25) and Part III line (1-30 with 23a/23b) is required with columns (a)-(d). Computes Part III line 31, Part II line 23, line 24 (line 31 with signs reversed, as the form says) and line 26; checks a+b+c=d on every row, that line 25 has no (b)/(c) amounts, that reserved Part III line 22 is zero, and that line 26 column (a) equals Part I line 11 and column (d) equals Analysis of Net Income (Loss) line 1. Captions are quoted from Schedule M-3 (Form 1065) (Rev. December 2021) in the IRS ATS 2025 Form 1065 packet (https://www.irs.gov/pub/irs-wi/TY25-F1065-ats-scenario03.pdf, read 2026-12-14).
+- Not checked: which cells the printed form shades. Part I questions 1a-3b remain open.
+- Verification: `python -m pytest tests/test_form1065_m3_part23.py -q` - 4 passed (hand case: book 47,800, tax 47,000; line 26 (b)+(c) = -800). Full suite (Tk modules ignored): 40 failed (same environment-only set), 2450 passed, 15 skipped.
+
+## 2026-12-14 - Form 1120-H line 21 and line 22 supporting detail
+
+- New `taxora/hoa_credit_support.py`: line 21 credits must come from reviewed, source-linked Form 1118 or Form 3800 rows that add up to the entered line 21 (investment credit refused, other forms refused as not listed in the 2025 instructions). Line 22 recapture rows must be LIHTC, QEV or NMTC with a matching support form (4255, 8611, 8874, 8874-B) and add up to the entered recapture; each kind produces the printed notation, for example "LIHTC recapture 1000.00". Excessive elective payment recapture is refused because the instructions give no label for it. Source: Instructions for Form 1120-H (2025), lines 21 and 22 (https://www.irs.gov/instructions/i1120h, read 2026-12-14).
+- Verification: `python -m pytest tests/test_hoa_credit_support.py -q` - 5 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2455 passed, 15 skipped. Checklist 3.5 stays PARTIAL until the detail is wired into the HOA screen and PDF.
+
+## 2026-12-14 - Form 1065 interim closing allocation
+
+- `taxora/partnership_workpapers.py` accepts `INTERIM_SCHEMA` (`taxora/reviewed-partnership-interim-closing-allocation/1`): reviewed segments covering 2025, each with its own closed-books amounts for every pro-rata K-1 box and the partners' units for that segment. Each segment is allocated on its own with the existing largest-remainder cent rule, and segment totals must equal Schedule K. Without an agreement the calendar day convention applies and a segment ends only when an interest varies; a dated written agreement (by the return due date) allows the semi-monthly or monthly convention and regular closings, and segment ends are checked against the convention. Source: Treas. Reg. 1.706-4(a)(3)(iii), (vii), (c)(1), (c)(3)(i), (d)(1), (f) (https://www.law.cornell.edu/cfr/text/26/1.706-4).
+- Hand case: line 1 of 10,000 in the first half at 60/40 and 30,000 in the second at 40/40/20 gives A 18,000, B 16,000, C 6,000 (the proration method gives A 19,967.12 on the same year).
+- Verification: `python -m pytest tests/test_partnership_interim_closing.py -q` - 8 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2463 passed, 15 skipped. Extraordinary items, special allocations and section 704(c) remain open (checklist 5.1 PARTIAL).
+
+## 2026-12-14 - Extraordinary items under the proration method
+
+- The varying-interest (proration) allocation accepts an optional `extraordinary_items` list with the `VARYING_EI_SCOPE` attestations. Each reviewed item names its K-1 box, amount, date and Treas. Reg. 1.706-4(e)(2) paragraph (i-xiii); it is allocated by the units held during the interest period containing its date, and only the rest of that box is prorated by day. An item on a day an interest varies is refused, because 1.706-4(e)(1) allocates by the time of day it occurred. Source: https://www.law.cornell.edu/cfr/text/26/1.706-4.
+- Hand case: a 5,000 section 1231 gain on March 1 (A 60 / B 40) gives A 3,000, B 2,000, C 0; prorating it would have given A 2,495.89.
+- Verification: `python -m pytest tests/test_partnership_extraordinary_items.py -q` - 4 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2467 passed, 15 skipped.
+
+## 2026-12-14 - Special allocations in the Form 1065 allocation workpaper
+
+- The fixed allocation accepts an optional `special_allocations` list with the `SPECIAL_SCOPE` attestations: each reviewed row names the K-1 boxes, the partners' units for those boxes and the agreement source. Those boxes use their own ratios; every other box keeps the standard ratio. Ordinary and qualified dividends must share one special allocation, and a box can have only one. Whether the allocation has substantial economic effect under section 704(b) stays a reviewed attestation, not a computation.
+- Verification: `python -m pytest tests/test_partnership_special_allocations.py -q` - 4 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2471 passed, 15 skipped.
+
+## 2026-12-14 - Schedule M-3 (Form 1065) Part I questions
+
+- `taxora/form1065_m3.py` gains `part1_questions`: lines 1a-1c follow the printed skip pattern (1a Yes skips 1b and 1c; 1b Yes skips 1c; 1c No skips lines 2-3b and line 4a becomes net income per books and records), line 2 needs a period ending in 2025, a Yes on 3a or 3b needs an attached restatement statement, and line 4a needs one of the five printed accounting standards (Other needs a description). Wording read from Schedule M-3 (Form 1065) (Rev. December 2021) in the IRS ATS 2025 packet.
+- Verification: `python -m pytest tests/test_form1065_m3.py -q` - 10 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2473 passed, 15 skipped.
+
+## 2026-12-14 - Section 704(c) traditional method
+
+- New `taxora/section704c_traditional.py`: `traditional_year` allocates one year's book and tax depreciation for one contributed property, and a sale if any. Noncontributing partners get tax depreciation equal to their book depreciation as far as the partnership's tax depreciation allows (ceiling rule), and the contributor takes the built-in gain or loss on sale. Rules read from Treas. Reg. 1.704-3(a)(3)(ii), (b)(1) and (b)(2) Example 1 (Cornell LII). Curative and remedial methods and wiring into the allocation workpaper are still open.
+- Verification: `python -m pytest tests/test_section704c_traditional.py -q` - 5 passed (Example 1 year 1 depreciation of $400 all to B; sale at $9,000 gives $5,400 to A; sale at $10,000 gives $5,900 to A and $500 to B).
+  Full suite (Tk modules ignored): 40 failed (same environment-only set), 2478 passed, 15 skipped.
+
+## 2026-12-14 - Section 704(c) in the Form 1065 allocation workpaper
+
+- The fixed allocation schema in `taxora/partnership_workpapers.py` takes an optional reviewed `section_704c_properties` list with `SECTION_704C_SCOPE`. For each property, its tax depreciation (part of box 1) and any sale gain (box 1, 9a or 10) are taken out of the box, the rest is shared by units, and the property amounts are added back as `taxora/section704c_traditional.py` allocates them. Property tax depreciation cannot exceed page 1 tax depreciation; special allocations together with 704(c) properties are refused as not built. The result lists each property under `section_704c` and cites Treas. Reg. 1.704-3.
+- Verification: `python -m pytest tests/test_partnership_section704c.py -q` - 4 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2482 passed, 15 skipped.
+
+## 2026-12-14 - Schedule K-1 (Form 1065) boxes 15, 17 and 20 by code
+
+- `taxora/form1065_k1_codes.py` adds code captions for box 15 (credits), box 17 (AMT items) and box 20 (other information), read from the code headings of the Partner's Instructions for Schedule K-1 (Form 1065) (2025) on irs.gov. Codes that share a heading without their own caption (box 15 C, D, P, AN and BD-BG; box 17 D and E; box 20 F, G and BA-BD) stay refused. The K-1 print bridge prints these rows in place of the bare box and refuses a bare 15, 17 or 20.
+- Verification: `python -m pytest tests/test_form1065_k1_codes.py tests/test_form1065_chain_print.py -q` passes. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2484 passed, 15 skipped.
+
+## 2026-12-14 - Schedules K-2 and K-3 domestic filing exception
+
+- New `taxora/k2k3_filing_exception.py`: `domestic_filing_exception` checks the four criteria in the 2025 Partnership Instructions for Schedules K-2 and K-3 (no or limited passive foreign activity with at most $300 of creditable foreign taxes on a payee statement; direct partner kinds (a)-(h); notice to each partner by the time its K-1 is furnished; no Schedule K-3 request on or before the 1-month date), refuses a QDD or foreign partnership, and gives the 1-month deadline for a Schedule K-3 asked for after the 1-month date. The weekend roll of the 1-month date is inferred from the instructions' August 17, 2026 example and flagged for review; legal holidays are not modeled.
+- Verification: `python -m pytest tests/test_k2k3_filing_exception.py -q` - 7 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2491 passed, 15 skipped.
+
+## 2026-12-14 - Schedules K-2 and K-3 Form 1116 exemption exception
+
+- `taxora/k2k3_filing_exception.py` gains `form1116_exemption_exception`: partners whose notice of Form 1116 exemption eligibility arrives by the 1-month date get no Schedule K-3; when every partner sent one, Schedules K-2 and K-3 need not be completed; a partner without a timely notice is presumed to need Form 1116. A notice after the 1-month date is treated as no notice and flagged for review (the instructions' wording on late notices was read only in summary).
+- Verification: `python -m pytest tests/test_k2k3_filing_exception.py -q` - 9 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2493 passed, 15 skipped.
+
+## 2026-12-14 - Special allocations with varying interests
+
+- The varying-interest (proration) schema in `taxora/partnership_workpapers.py` takes an optional `special_allocations` list with `VARYING_SPECIAL_SCOPE`. Each allocation gives agreed units for every interest period, in order; a box is shared by day-weighting each period's ratio, and units for a partner holding no interest in that period are refused (section 706(d)). Combining it with extraordinary items is refused as not built.
+- Verification: `python -m pytest tests/test_partnership_varying_special.py -q` - 3 passed (box 12 of $6,000: B $4,487.67, C $1,512.33). Full suite (Tk modules ignored): 40 failed (same environment-only set), 2496 passed, 15 skipped.
+
+## 2026-12-14 - Extraordinary items under the interim closing method
+
+- The interim closing schema in `taxora/partnership_workpapers.py` takes an optional `extraordinary_items` list with `INTERIM_EI_SCOPE`. Each item names its box, amount, date, Treas. Reg. 1.706-4(e)(2) category and the reviewed holdings at the time of day it occurred; it stays in its segment's closed-books amount but is taken out of that segment's pool and shared by those holdings, whatever the convention (1.706-4(e)(1)). An item larger than its segment's amount for a box that can't be negative is refused.
+- Verification: `python -m pytest tests/test_partnership_interim_extraordinary.py tests/test_partnership_interim_closing.py -q` - 10 passed (a $5,000 gain on June 25 under the monthly convention goes A $2,000, B $2,000, C $1,000 instead of the first segment's 60/40). Full suite (Tk modules ignored): 40 failed (same environment-only set), 2498 passed, 15 skipped.
+
+## 2026-12-14 - Audit pass: Schedule M-3 (Form 1065) lines 21a-21g
+
+- Audit of `taxora/form1065_m3_part23.py` against the Instructions for Schedule M-3 (Form 1065) (Rev. November 2023) on irs.gov: line 21a column (a) holds all income statement gains and losses on dispositions and is reversed in column (b) or (c); lines 21b-21g report the tax amounts. Added blockers when line 21a column (d) or lines 21b-21g column (a) carry an amount. The per-row a+b+c=d identity was confirmed to hold on these lines.
+- Verification: `python -m pytest tests/test_form1065_m3_part23.py -q` - 5 passed.
+
+## 2026-12-14 - Audit pass: Form 1120-H line 22 and extraordinary items
+
+- `taxora/hoa_credit_support.py`: re-read the 2025 Form 1120-H instructions for line 22. They name Form 4255 for every kind, Form 8611 for the low-income housing credit, Regulations section 1.30-1 for the qualified electric vehicle credit, and Forms 8874/8874-B for the new markets credit. A QEV row may now rest on a Regulations section 1.30-1 statement (no QEV form is named); the docstring quotes the instructions exactly.
+- `taxora/partnership_workpapers.py`: under the proration method, extraordinary items in a box that can't be negative may no longer exceed the Schedule K amount (that left a negative prorated remainder). A test comment that called a box 9a amount a section 1231 sale now calls it a capital gain.
+- Verification: `python -m pytest tests/test_hoa_credit_support.py tests/test_partnership_extraordinary_items.py -q` - 11 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2501 passed, 15 skipped.
+
+## 2026-12-14 - Section 704(c) remedial method
+
+- `taxora/section704c_traditional.py`: `traditional_year(..., method="remedial")` adds remedial allocations under Treas. Reg. 1.704-3(d): a noncontributing partner whose tax item the ceiling rule limits gets a remedial item for the shortfall, and the contributor an equal offsetting item (income for depreciation, gain for a loss, loss for a gain). Book depreciation under (d)(2) stays a reviewed input. Curative allocations are refused as not built.
+- The Form 1065 workpaper's `section_704c_properties` rows now name their method; remedial items go into box 1 (depreciation) or the sale's gain box and net to zero across partners ((d)(4)).
+- Verification: `python -m pytest tests/test_section704c_traditional.py tests/test_partnership_section704c.py -q` - 14 passed, including (d)(7) Example 1 (years 1-4 tax depreciation $800 to M and $200 to L with no remedial items; year 5 a $300 remedial deduction to M and $300 offsetting income to L). Full suite (Tk modules ignored): 40 failed (same environment-only set), 2506 passed, 15 skipped.
+
+## 2026-12-14 - Section 704(c) curative allocations
+
+- `taxora/section704c_traditional.py`: `method="curative"` with a reviewed `curative_income` amount moves income from each noncontributing partner to the contributor, by no more than that partner's ceiling-rule shortfall in depreciation and its book share of the income (Treas. Reg. 1.704-3(c)(3)(i)). Curative allocations on a sale and prior-year catch-up are refused as not built.
+- In the Form 1065 workpaper, a curative property uses box 1 ordinary income as the curative item, capped by net box 1 income; whether it has the same effect as income from the property stays the reviewed section 704(c) attestation.
+- Verification: `python -m pytest tests/test_section704c_traditional.py tests/test_partnership_section704c.py -q` - 18 passed, including (c)(4) Example 1 ($100 of inventory income moved from F to E). Full suite (Tk modules ignored): 40 failed (same environment-only set), 2510 passed, 15 skipped.
+
+## 2026-12-14 - Schedule K-1 box 20 code Z: section 199A statement
+
+- `taxora/partnership_199a_statement.py`: builds each partner's section 199A statement from reviewed inputs. For each trade or business the partnership conducts directly it reports the partner's share of QBI, W-2 wages and UBIA and the SSTB flag (26 CFR 1.199A-6(b)(3)(i)); W-2 wages follow the reviewed wage expense allocation (1.199A-2(b)(4)) and UBIA the year-end depreciation allocation (1.199A-2(a)(3)(ii)). Items reported by a lower-tier RPE, qualified REIT dividends and qualified PTP income go on the same attachment ((b)(3)(ii)). An aggregated business needs two or more trades, can't be an SSTB (1.199A-4(b)(1)(iv)), and produces the (c)(4)(i) disclosure with each trade's description, entity name, EIN and any change during the year.
+- Form 1065 page 1 line 4 routing of PTP, rental and portfolio amounts stays refused: the 2025 line 4 instruction text could not be read from this environment.
+- Verification: `python -m pytest tests/test_partnership_199a_statement.py -q` - 7 passed.
+
+## 2026-12-14 - Section 743(b) adjustment and section 755 allocation
+
+- `taxora/section743b.py`: for a 2025 transfer with a section 754 election (or a substantial built-in loss), computes the transferee's previously taxed capital from the hypothetical sale, adds its share of liabilities, and takes the section 743(b) adjustment as its basis in the interest less that share (26 CFR 1.743-1(b), (d)). Allocates the adjustment under 1.755-1: ordinary income property gets the transferee's hypothetical income or loss from that class, capital gain property the rest; a class decrease beyond capital gain basis moves to ordinary income property by fair market value; within capital gain property each item gets its gain less its FMV share of (class gain minus class adjustment), and an item's decrease is capped at its basis with the excess spread by basis. Reports the (k)(2) notice due date (30 days after a sale, one year after a death) and whether the notice came in time.
+- Verification: `python -m pytest tests/test_section743b.py -q` - 8 passed, including 1.743-1(d)(3) Examples 1 and 2 and 1.755-1(b)(2)(ii) and (b)(3)(iv) Examples 1 and 2 (Example 2 in cents: $33,603.90 and $2,646.10 where the regulation rounds to $33,604 and $2,646).
+
+## 2026-12-14 - Audit pass two (work since audit pass one)
+
+- Reviewed: section 704(c) workpaper wiring (traditional, remedial, curative), interim-closing extraordinary items, special allocations with varying interests, the section 199A statement and the section 743(b) module, each against the regulation text read today.
+- Fix: two or more curative section 704(c) properties would each have drawn on the full box 1 income, so a partner could give up more income than it had. The workpaper now refuses more than one curative property (not built) instead of overstating the shift. New test.
+- No other changes: the interim extraordinary item uses the holdings at the time it occurred under 1.706-4(e)(1); varying-interest special allocations keep 706(d) (no units to a partner holding no interest in that period); the 199A and 743(b) results match the regulation rules and examples.
+- Verification: `python -m pytest tests/test_partnership_section704c.py -q` - 7 passed.
+
+## 2026-12-14 - Section 734(b) adjustment after a distribution
+
+- `taxora/section734b.py`: with a section 754 election, or a substantial basis reduction (section 731(a)(2) loss plus the 734(b)(2)(B) excess above $250,000), adjusts undistributed property by the distributee's section 731 gain or loss and by the difference between the partnership's and the distributee's basis in each distributed asset (26 USC 734). Allocates under 26 CFR 1.755-1(c): gain or loss only to capital gain property, basis differences to property of the same character; an increase first to appreciated property by appreciation and the rest by fair market value; a decrease first to depreciated property by depreciation and the rest by adjusted basis, never below zero, with any remainder carried over until property of that character is acquired. Increases and decreases in the same class are netted, which the result flags for review.
+- Verification: `python -m pytest tests/test_section734b.py -q` - 6 passed, including the 1.755-1(c)(6) example ($18,518.52 and $6,481.48 in cents where the regulation rounds to $18,519 and $6,481).
+
+## 2026-12-14 - Partnership distributions: sections 731, 732 and 733
+
+- `taxora/partnership_distribution.py`: gain when money (including marketable securities) exceeds the partner's basis in the interest (26 USC 731(a)(1)); loss on a liquidation of only money, receivables and inventory (731(a)(2)); distributed property basis under 732(a) (capped at basis less money) or 732(b) (basis less money in a liquidation), placed by 732(c): receivables and inventory first up to the partnership's basis, then other property, with increases to appreciated property first and then by fair market value, and decreases to depreciated property first and then by adjusted basis; basis left in the interest under 733. The result carries the inputs `taxora/section734b.py` needs. Sections 751(b), 737, 704(c)(1)(B) and 732(d) are attested as not involved.
+- Verification: `python -m pytest tests/test_partnership_distribution.py -q` - 7 passed (hand-computed cases).
+
+## 2026-12-14 - Section 743(b) recovery and sale effect
+
+- `taxora/section743b_recovery.py`: recovers a positive 2025 section 743(b) adjustment as newly purchased recovery property placed in service at the transfer (26 CFR 1.743-1(j)(4)(i)), using the MACRS GDS tables in `taxora/macrs.py` with a reviewed recovery period and convention, and reports the first-year amount as additional depreciation to the transferee. On a sale, the transferee's gain or loss is its share of the partnership's gain or loss less the remaining positive adjustment ((j)(3)(i)). Negative adjustments, bonus depreciation, section 179 and other methods are refused as not built.
+- Verification: `python -m pytest tests/test_section743b_recovery.py -q` - 3 passed.
+
+## 2026-12-14 - Schedule K-2/K-3 Part I check boxes
+
+- Retried the paused items. The printed 2025 Schedule K-2 (irs.gov prior-year PDF) shows Part I box 7 and box 12 as "Reserved for future use", which settles the gap in the instructions. `taxora/k2k3.py` `part_i` validates checked boxes: reserved boxes are refused, each box lists the attachment the 2025 instructions name (box 11's attachment isn't named in the text read, so it is a reviewed statement), and on Schedule K-3 boxes 1-5, 10 and 11 are flagged as carrying the partner's distributive share.
+- Form 1065 page 1 line 4 routing stays paused: the HTML and PDF 2025 instructions both stop before the line 4 text in this environment, and only older years' copies were found.
+- Verification: `python -m pytest tests/test_k2k3_part1.py tests/test_k2k3.py -q` - 22 passed.
+
+## 2026-12-14 - Form 7217 and marketable securities in distributions
+
+- `taxora/partnership_distribution.py` now produces Form 7217 (Partner's Report of Property Distributed by a Partnership, Rev. December 2024) Part I lines 1 and 3-10 and Part II columns (b), (d) and (e), from the form and its instructions on irs.gov. Fix found while reading them: marketable securities count as money for the section 731(a)(1) gain test (line 5b) but do not reduce the basis available for property (line 9 subtracts cash only), so they are now a separate input and are listed as distributed property. Line 10 is checked against the column (e) total except when a section 731(a)(2) loss applies.
+- The partner basis worksheet in `partnership_workpapers.basis` still handles cash distributions only; its line captions for property distributions were not found in a readable source, so property distributions are not wired into it yet.
+- Verification: `python -m pytest tests/test_partnership_distribution.py tests/test_section734b.py -q` - 16 passed.
+
+## 2026-12-14 - Recovery of a negative section 743(b) adjustment
+
+- `taxora/section743b_recovery.py` now recovers a decrease under Treas. Reg. 1.743-1(j)(4)(ii): the amount recovered in the year is the decrease times the partnership's basis recovered that year over its basis at the transfer (rounded half up to the cent); it reduces the transferee's share of depreciation from the property, then its reviewed share from other partnership property, and any rest is ordinary income. The regulation names no order among other properties, so only the total is reported.
+- Checked against (j)(4)(ii) Examples 1-3 (read 2026-12-14 at law.cornell.edu). A sale after a decrease increases the transferee's gain by the unrecovered decrease ((j)(3)(i)).
+- New root input `other_property_depreciation_share` (None unless a decrease is recovered). Tests: 6 in `tests/test_section743b_recovery.py`.
+
+## 2026-12-14 - Section 743(b) on Schedule K-1
+
+- New `taxora/section743b_k1.py`: nets each partner's 2025 section 743(b) income adjustments into box 11 code F (net positive) or box 13 code V (net negative), totals the adjustment left at year end in box 20 code U, and gives the statement by reviewed asset grouping and by the partnership item adjusted. Sources: 2025 Partner's Instructions for Schedule K-1 (Form 1065) codes 11F, 13V and the section 743(b) adjustments paragraph; IRS "Clarifications for disregarded entity reporting and Section 743(b) reporting" Examples Q4-2, Q4-3 and FAQ 6 (read 2026-12-14).
+- `items_from_recovery` turns a `section743b_recovery` result into K-1 items (recovery, recovered decrease, sale effect). Tests: 5 in `tests/test_section743b_k1.py`; `k1_amounts` feeds 11F, 13V and 20U to the existing K-1 print model.
+
+## 2026-12-14 - Schedule K-1 items M and N
+
+- New `taxora/k1_items_mn.py`: item M "Yes" when the partner contributed property with a built-in gain or loss during the tax year, with the statement of property, date and built-in gain or loss (FMV less adjusted basis at contribution), or the count and total gain and total loss for a date with more than 10 properties; item N beginning and ending net unrecognized section 704(c) gain or loss as the aggregate of reviewed per-property balances under a named reasonable method. `item_n_from_traditional` gives one property's balance from a `section704c_traditional` result.
+- Source: 2025 Partner's Instructions for Schedule K-1 (Form 1065), items M and N (read 2026-12-14). Tests: 5 in `tests/test_k1_items_mn.py`.
+
+## 2026-12-14 - Sections 704(c)(1)(B) and 737
+
+- New `taxora/section737.py`: for one contributing partner and a 2025 distribution, the 704(c)(1)(B) gain or loss on its contributed property going to another partner (reviewed 704(c) amount on a sale at FMV) and the basis increase applied first (1.704-4(e)(1)), then section 737: the excess distribution (FMV of property received, other than its own contributed property, over basis less money, not below zero), net precontribution gain from its property contributed within 7 years (5 years if contributed on or before June 8, 1997; property contributed on or before October 3, 1989 left out), the lesser of the two, character in proportion to the positive net categories, and the basis for section 732.
+- Sources: 26 U.S.C. 737 and its 1997 amendment note; 26 CFR 1.737-1 and 1.704-4 (law.cornell.edu, read 2026-12-14). The regulation text still says five years; the statute governs. Tests: 5 in `tests/test_section737.py` (1.737-1(e) Examples 1, 3, 4 reproduced).
+
+## 2026-12-14 - Form 1065 Schedule B question 10
+
+- New `taxora/form1065_schedule_b10.py`: question 10a (section 754 election and its effective date), 10b and 10c (optional 743(b) and 734(b) adjustments: net positive and net negative totals, netted per partner and per property following the printed words), 10d (mandatory adjustments for a substantial built-in loss or substantial basis reduction, total), 10e reserved. Takes the results of `section743b` and `section734b`.
+- Printed wording read 2026-12-14 from the IRS ATS copy of Form 1065 (2025). The instructions' netting text was not readable here, so netting is flagged for review. Tests: 3 in `tests/test_form1065_schedule_b10.py`.
+
+## 2026-12-14 - Form 1065 Schedule B, questions 1-33
+
+- New `taxora/form1065_schedule_b.py`: every Schedule B question with its printed wording (IRS ATS copy of Form 1065 (2025), read 2026-12-14 through a text extraction and flagged to check against the printed form), answer validation (Yes/No, checkboxes, counts, percentages, EINs), the entries a "Yes" calls for (3a/3b tables, foreign country, Forms 8805 count, 16b, 267A amount, 8996 amount, 7874 percentages, Schedule B-2 total), the attachments the answers call for, the partnership representative flag when question 33 is No, and a plain-text preview. Question 10 comes from `form1065_schedule_b10`. Tests: 3 in `tests/test_form1065_schedule_b.py`.
+
+## 2026-12-14 - Form 1065 page 1 header
+
+- New `taxora/form1065_header.py`: items A-J (business activity, product, six-digit code, EIN, start date, total assets, item G's five boxes, item H accounting method with "Other", item I counted from the list of everyone who was a partner during the year, item J) and the caution above line 1a, with a text preview. Printed wording from the IRS ATS copy of Form 1065 (2025), read 2026-12-14. Tests: 3 in `tests/test_form1065_header.py`. Checklist 5.5 moves from TODO to PARTIAL.
+
+## 2026-12-14 - Assembled Form 1065 text set
+
+- New `taxora/form1065_package.py`: assembles the header, page 1, Schedule B, Schedules L/M-1/M-2 and one K-1 per partner into one text preview. Item I and the K-1s must match the partner list; without a Yes to Schedule B question 4, Schedules L, M-1 and M-2 are required. Schedule K and the Analysis of Net Income (Loss) are listed as open, so the set is reported incomplete until they are printed. Tests: 3 in `tests/test_form1065_package.py`.
+
+## 2026-12-14 - Schedule K print and Analysis of Net Income (Loss)
+
+- New `taxora/form1065_schedule_k_print.py`: Schedule K lines 1-21 with printed captions (IRS ATS copy of Form 1065 (2025)), 3c and 4c checked or filled from their parts, types required on lines 11, 13e and 15d-15f when nonzero, checkboxes 16a/16b (not both); the Analysis of Net Income (Loss) per Return line 1 (lines 1, 2, 3c, 4c, 5, 6a, 7, 8, 9a, 10, 11 less 12, 13a-13e and 21) and line 2 by partner type, which must add up to line 1. A nonzero line 6c is refused for the analysis because the instructions on it were not readable here.
+- `taxora/form1065_package.py` now prints both and checks Schedule M-1 line 9 against analysis line 1. Tests: 3 new in `tests/test_form1065_schedule_k_print.py`, 1 new in `tests/test_form1065_package.py`.
+
+## 2026-12-14 - Schedule B-1 (Form 1065)
+
+- New `taxora/form1065_schedule_b1.py`: Part I (entities owning 50% or more, Schedule B question 2a) and Part II (individuals or estates, question 2b) with column headings from the IRS draft of Schedule B-1 (Rev. August 2019). Rows must match the 2a/2b answers; maximum percentages are 50-100 and may total over 100% because they include indirect ownership (Example 1 in the instructions); a disregarded entity is refused so its owner is listed instead; duplicates are refused. The wording is flagged for a check against the final printed form.
+- `taxora/form1065_package.py` lists Schedule B-1 as open after a Yes to 2a or 2b and prints it when attached. Tests: 3 new in `tests/test_form1065_schedule_b1.py`, 1 new in `tests/test_form1065_package.py`.
+
+## 2026-12-14 - Schedule B-2 (Form 1065) election out
+
+- New `taxora/form1065_schedule_b2.py`: eligibility for the election out of the centralized partnership audit regime from 26 CFR 301.6221(b)-1 and the December 2018 Schedule B-2 instructions. Counts every Schedule K-1 the partnership furnishes plus each S corporation partner's shareholder statements (Example 4: 51 + 50 = 101 is ineligible), refuses partnerships, trusts, disregarded entities, nominees, QSubs, other estates and non-corporate foreign entities as partners, requires U.S. TINs, splits Parts I/IV at 15 and II/V at 12 rows, ties Part III line 3 to Schedule B question 33, and gives the 30-day partner notice date.
+- `taxora/form1065_package.py` lists Schedule B-2 as open after a Yes to question 33 and checks Part III line 1 against item I. Tests: 3 new in `tests/test_form1065_schedule_b2.py`, 1 new in `tests/test_form1065_package.py`.
+
+## 2026-12-14 - Form 8825 rental real estate
+
+- New `taxora/form8825.py` (digest-bound, review-only): Form 8825 (Rev. December 2025) for a partnership or S corporation. Each property's lines 2a-19 with type and column (c) codes, Schedule A (Form 8825) for filers with a Schedule M-3 requirement, reserved lines 15-16 refused, pages of four properties, lines 20a, 20b, 21 (Form 4797 Part II line 17 gain by activity), 22a/22b (pass-through amounts with name and EIN) and line 23 for Schedule K line 2 of Form 1065 or 1120-S. The per-activity statement is built when there is more than one rental activity. Review flags: section 280A personal use (greater of 14 days or 10% of fair rental days), line 8 interest and Form 8990, line 14 and Form 4562. Captions come from the IRS draft of the form and the December 2025 instructions. Tests: 4 in `tests/test_form8825.py`.
+- `taxora/form1065_package.py` now takes the Form 8825 model, ties Schedule K line 2 to line 23, and lists Form 8825 as open when line 2 is nonzero without it (1 new package test).
+
+## 2026-12-14 - Schedule D (Form 1065)
+
+- New `taxora/form1065_schedule_d.py` (digest-bound, review-only): Schedule D (Form 1065) 2025 lines 1a-15 with columns (d), (e), (g), (h); Form 8949 box totals A-L placed on lines 1b-3 and 8b-10 (digital asset boxes G-L per the 2025 instructions); lines 1a/8a refuse adjustments; a QOF disposal needs Form 8949 totals; line 7 goes to Schedule K line 8 and line 15 to 9a, or each to line 11 as its own described item with a reviewed reason. Captions for lines 1a-3 and 8a-10 come from the IRS 2026 draft, which matches the 2025 instructions; the rest from the 2024 form. Tests: 3 in `tests/test_form1065_schedule_d.py`.
+- `taxora/form1065_package.py` ties Schedule K lines 8 and 9a to it and lists it as open when those lines are nonzero without it (1 new package test).
+
+## 2026-12-14 - Schedule K-1 Parts I and II
+
+- New `taxora/k1_parts_1_2.py`: Schedule K-1 (Form 1065) 2025 items A-D and E-K3 with the printed wording from the IRS ATS K-1 and rules from the 2025 Partner's Instructions (item E for disregarded entities, item J for partners admitted or leaving during the year and the zero capital percentage, item K1 beginning and ending liabilities). Checks that item J percentages add up to 100%, that the ending capital percentage is zero when item L ending capital is not positive, and that Sale or Exchange is checked only for a decrease. Tests: 4 in `tests/test_k1_parts_1_2.py`.
+
+## 2026-12-14 - Section 752 liability shares
+
+- New `taxora/section752.py` (digest-bound): each partner's share of recourse liabilities by reviewed economic risk of loss, and of nonrecourse liabilities and qualified nonrecourse financing by the three tiers of Treas. Reg. 1.752-3(a) (reviewed minimum gain and section 704(c) gain, then the excess by profits, a significant item or expected deductions, optionally first up to remaining built-in gain). Reproduces 1.752-3(c) Example 1. `k1_liabilities` builds K-1 item K1 rows from the beginning and ending results. Tests: 4 in `tests/test_section752.py`.
+
+## 2026-12-14 - Form 8804 and 8805 section 1446 tax
+
+- New `taxora/form8804.py` (digest-bound): Form 8804 Part III lines 4a-13 and each foreign partner's Form 8805 line 10. Corporate partners at 21%; non-corporate ECTI at 37%, 28%, 25% or 20% by type, with no preferential rates for a publicly traded partnership; reviewed state and local and Form 8804-C reductions that cannot exceed the ECTI; payments, the Schedule A penalty, balance due, overpayment and the amount allocated to partners. Reports any rounding difference between the Forms 8805 and line 5f. Captions come from the IRS Rev. 12-2026 draft and instructions; they still need checking against the form used for 2025. Tests: 3 in `tests/test_form8804.py`.
+
+## 2026-12-14 - Partnership minimum gain
+
+- Added `taxora/minimum_gain.py` (digest-bound): minimum gain per nonrecourse liability, nonrecourse deductions from the net increase less proceeds distributions, the minimum gain chargeback on a net decrease by prior-year shares with reviewed (f)(2)-(5) exceptions, and each partner's rolled-forward share; `tier1_by_liability` gives a reviewable spread for section 752 tier 1.
+- Source: 26 CFR 1.704-2 read on law.cornell.edu on 2026-12-14. Tested against 1.704-2(m) Example 1 and its (iv) variation.
+- Verification: `python3 -m pytest -q tests/test_minimum_gain.py` (3 passed).
+- Added `calculate_partner_nonrecourse` for partner nonrecourse debt (1.704-2(b)(4), (i)): deductions follow the economic risk of loss, chargebacks follow start-of-year shares, checked against 1.704-2(f)(7) Example 2 (6 tests in the file now pass).
+- Not covered: the (d)(2) priority rules for several liabilities on one property, and the (e) test itself (a reviewed confirmation).
+
+## 2026-12-14 - Section 1446 installments (Form 8813)
+
+- Added `taxora/form1446_installments.py` (digest-bound): required installments under the annualized method (standard periods, or options 1 and 2 with Form 8842) or the prior-year safe harbor, per-partner payments, due dates and shortfalls.
+- Sources: 26 CFR 1.1446-3(b) and (d)(1)(ii) (ecfr.gov), 26 U.S.C. 6655(e)(2)(B)(ii), and the Instructions for Form 8804-W (2027) for the annualization periods. Checked against 1.1446-3(e)(4)(i) Example 1 ($37 of tax, $9.25 a quarter).
+- Verification: `python3 -m pytest -q tests/test_form1446_installments.py` (3 passed).
+- Not covered: the adjusted seasonal method, extraordinary items, 1.1446-6 certificates and state and local tax reductions, PTPs (1.1446-4), short years, and the Schedule A addition to tax.
+
+## 2026-12-14 - Form 4797 Part III and Part IV
+
+- Added `taxora/form4797_part3.py` (digest-bound) with the printed 2025 captions (f4797--2025.pdf, created 4/16/25, read on irs.gov) and the 2025 instructions' rules for lines 26b, 26f and 27b.
+- Verification: `python3 -m pytest -q tests/test_form4797_part3.py tests/test_form4797.py` (13 passed).
+- Not covered: the S corporation section 291 case (flagged for review). `form4797()` now accepts line 6 from Part III line 32, with line 13 from line 31 (test added).
+
+## 2026-12-14 - Return due dates and Form 7004 extensions
+
+- Added `taxora/return_due_dates.py`: original due dates, the Form 7004 due date and extended due dates for Forms 1065, 1120-S, 8804, 1120, 1120-H and 1041, with weekends, federal holidays and DC holidays (26 U.S.C. 7503), the June 30 year-end rules and the 1120-H June short-year rule.
+- Sources: IRS Form 7004 Due Dates chart PY2025 (dated 11/03/2025), Instructions for Form 7004 (12/2025), Instructions for Form 1120-H (2025).
+- Verification: `python3 -m pytest -q tests/test_return_due_dates.py` (4 passed; 14 chart rows reproduced).
+- Not covered: the 1.6081-5 additional extension, foreign corporations, Form 1120-POL and disaster postponements.
+
+## 2026-12-14 - Form 1065 penalty estimates
+
+- Added `taxora/form1065_penalties.py`: section 6698 late filing ($255 per partner per month, 12 months at most) and the Schedule K-1/K-3 furnishing penalty ($340 each, yearly maximums, intentional rule per statement), from the 2025 Instructions for Form 1065, Penalties.
+- Verification: `python3 -m pytest -q tests/test_form1065_penalties.py` (3 passed).
+
+## 2026-12-14 - Form 1120-H penalty estimates
+
+- Added `taxora/hoa_penalties.py`: late filing (5% a month, 25% at most, $525 minimum after 60 days) and late payment (1/2% a month, 25% at most) estimates for 2025 Forms 1120-H, with the 6651(c)(1) overlap reduction. The instructions also confirm that estimated tax does not apply to an association electing Form 1120-H.
+- Verification: `python3 -m pytest -q tests/test_hoa_penalties.py` (4 passed).
+
+## 2026-12-14 - Section 751(a) sale of a partnership interest
+
+- Added `taxora/section751_sale.py` (digest-bound): the selling partner's ordinary income from section 751 property, the residual capital gain or loss, look-through amounts and the 1.751-1(a)(3) statement. Source: 26 CFR 1.751-1 (law.cornell.edu, read 2026-12-14); reproduces Example 1 ($7,000 ordinary, $1,000 capital loss).
+- Verification: `python3 -m pytest -q tests/test_section751_sale.py` (3 passed).
+
+## 2026-12-14 - Form 8308 Part IV
+
+- Added `taxora/form8308.py`: Part IV rows, K-1 box 20 codes AB/AC/AD, and the notice, furnishing and attachment dates from the Instructions for Form 8308 (11/2025) and the 2025 Partner's Instructions for Schedule K-1.
+- Verification: `python3 -m pytest -q tests/test_form8308.py` (2 passed). Parts I-III (names, addresses, interest type boxes) are not modeled.
+
+## 2026-12-14 - Section 736 payments
+
+- Added `taxora/section736.py` (digest-bound): yearly 736(a)/736(b) split for fixed, non-fixed and agreed payments, with section 731 gain or loss or the 1.736-1(b)(6) election. Source: 26 CFR 1.736-1 (law.cornell.edu, read 2026-12-14); reproduces Examples 1-3.
+- Verification: `python3 -m pytest -q tests/test_section736.py` (3 passed). Not covered: a fixed-payment shortfall carried forward, section 751(b), and property distributions.
+
+## 2026-12-14 - Section 754 election statement
+
+- Added `taxora/section754_statement.py`: the 1.754-1(b)(1) statement and its timing check. Source: 26 CFR 1.754-1 (law.cornell.edu, read 2026-12-14). Verification: `python3 -m pytest -q tests/test_section754_statement.py` (2 passed).
+
+## 2026-12-14 - Like-kind reduction and basis adjustments under 704(c)(1)(B)
+
+- `taxora/section737.py` now takes `like_kind_property` (26 U.S.C. 704(c)(2); 26 CFR 1.704-4(d)(3)) and reports each property's partnership basis adjustment before the distribution (1.704-4(e)). A new scope item attests that no 1.704-4(c) exception applies. Sources read 2026-12-14 at law.cornell.edu.
+- Verification: `python3 -m pytest -q tests/test_section737.py` (7 passed; reproduces 1.704-4(d)(4) and (e)(4) Examples).
+
+## 2026-12-14 - Curative allocations: catch-up and sale
+
+- `taxora/section704c_traditional.py`: `prior_shortfall`, `catch_up_agreement`, `curative_cap` and `sale_gain_cures_depreciation` (Treas. Reg. 1.704-3(c)(3)(i)-(iii), law.cornell.edu, read 2026-12-14). Reproduces (c)(4) Example 3(ii)(C); a synthetic sale case checks curative gain for current and prior shortfalls.
+- Verification: `python3 -m pytest -q tests/test_section704c_traditional.py` (14 passed). Wired into the allocation workpaper as optional `curative_terms` (`python3 -m pytest -q tests/test_partnership_section704c.py`, 8 passed).
+
+## 2026-12-14 - Bonus depreciation on a 743(b) increase
+
+- `taxora/section743b_recovery.py`: recovery method `macrs_gds_with_bonus` with the 1.168(k)-2(b)(3)(iv)(D) conditions as reviewed attestations, the 2025 rate by transfer date, the transitional 40%/60% election and the class election out; MACRS covers the rest. Source: 26 CFR 1.168(k)-2 (law.cornell.edu, read 2026-12-14).
+- Verification: `python3 -m pytest -q tests/test_section743b_recovery.py` (7 passed).
+
+## 2026-12-14 - 743(b) increase on remedial-method property
+
+- `taxora/section743b_recovery.py`: recovery method `remedial_704c` (26 CFR 1.743-1(j)(4)(i)(B)(2), read 2026-12-14), using (j)(4)(i)(C) Example 2's $320,000 adjustment; the yearly recovery ratio is a reviewed input.
+- Verification: `python3 -m pytest -q tests/test_section743b_recovery.py` (8 passed).
+
+## 2026-12-14 - Schedule A (Form 8804)
+
+- Added `taxora/form8804_schedule_a.py` (digest-bound): the 2025 underpayment penalty for estimated section 1446 tax, lines 1-13 and 44-65. Sources: f8804sa--2025.pdf and i8804sa--2025.pdf (irs.gov, read 2026-12-14). Part VII is cross-checked against Part III line 12.
+- Verification: `python3 -m pytest -q tests/test_form8804_schedule_a.py` (8 passed). Part V/VI annualized lines 30-43 are in `annualized`; Part IV (adjusted seasonal) is not computed and its line 43 is a reviewed entry.
+
+## 2026-12-14 - Form 7004 application
+
+- Added `taxora/form7004.py` (digest-bound): lines 1-8 and the due and extended dates. Sources: IRS draft f7004 (Rev. December 2025) and the Instructions for Form 7004 (12/2025), read 2026-12-14. Verification: `python3 -m pytest -q tests/test_form7004.py` (4 passed).
+
+## 2026-12-14 - ECTI allocable to foreign partners
+
+- Added `taxora/form8804_ecti.py` (digest-bound): 26 CFR 1.1446-2 and 1.1446-3(a)(2) (law.cornell.edu, read 2026-12-14), feeding `taxora/form8804.py`. Verification: `python3 -m pytest -q tests/test_form8804_ecti.py` (4 passed; Examples 1-3 of 1.1446-2(b)(5)).
+
+## 2026-12-14 - Form 8805 statements
+
+- Added `taxora/form8805_print.py` with 2 tests: Form 8805 (Rev. November 2019) statements built from a `form8804` result and reviewed identity details. Line 9 is ECTI before state and local and Form 8804-C reductions, line 10 is the partner's credit, line 7 stays blank when line 6 is SAME, Schedule T is only for trust or estate partners and cannot exceed lines 9 and 10.
+- Verified: `python3 -m pytest -q tests/test_form8805_print.py` (2 passed).
+
+## 2026-12-14 - Form 8804-C certificates
+
+- Added `taxora/form8804c.py` with 5 tests from 26 CFR 1.1446-6: the 90% state and local reduction, certified deductions and losses with the net operating loss limit, the received-date rule, partial consideration, the $1,000 rule, reviewed splits by rate category, and output used directly by `form8804`.
+- Verified: `python3 -m pytest -q tests/test_form8804c.py` (5 passed).
+- Section 1446 installments now take the `form8804c` reductions per installment, subtracted at their full amount from annualized ECTI (1.1446-6(e) Example 4), and the $1,000 rule; `tests/test_form1446_installments.py` 4 passed.
+
+## 2026-12-14 - Special allocations under interim closing
+
+- `taxora/partnership_workpapers.py`: optional `special_allocations` on the interim closing schema with `INTERIM_SPECIAL_SCOPE`; each segment's closed-books items in a named box follow that segment's agreed units, only among partners holding an interest then (section 706(d)); combined with extraordinary items it is refused.
+- Verified: `tests/test_partnership_interim_special.py` (2 passed); partnership, 704(c) and K-1 tests 311 passed, 1 failing only for the D: drive instructions PDF.
+
+## 2026-12-14 - Extraordinary items with special allocations
+
+- `taxora/partnership_workpapers.py`: under the proration method, extraordinary items and special allocations may be used together (`VARYING_EI_SPECIAL_SCOPE`). An item in a specially allocated box follows that interest period's agreed ratio (1.706-4(e)(1), interests "in the partnership item"); other boxes keep the holdings on the item's date. Under interim closing the pairing is still refused.
+- Verified: `tests/test_partnership_extraordinary_special.py` (1 passed, figures checked by hand); partnership, 704(c) and K-1 tests pass apart from the D: drive PDF check.
+
+## 2026-12-14 - Section 704(c) with special allocations
+
+- `taxora/partnership_workpapers.py`: the fixed schema accepts `section_704c_properties` and `special_allocations` together (`SPECIAL_704C_SCOPE`). Book shares for the 704(c) computation follow the box 1 special ratio; a sale is refused unless its gain box shares that ratio.
+- Verified: `tests/test_partnership_special_704c.py` (2 passed, figures checked by hand); partnership, 704(c) and K-1 tests 314 passed, 1 failing only for the D: drive PDF.
+
+## 2026-12-14 - Section 704(c) with varying interests
+
+- `taxora/partnership_workpapers.py`: the proration schema accepts `section_704c_properties` (`VARYING_704C_SCOPE`); book shares for the ceiling rule are the day-weighted interests, and a contributor who does not hold an interest in every period is refused.
+- Verified: `tests/test_partnership_varying_704c.py` (2 passed, ceiling-rule split checked by hand).
+- Form 8804: optional `de_minimis_certificate` per partner leaves that partner out of line 4 and gives -0- on Form 8805 line 10, with a review note to attach the Form 8804-C (Instructions for Forms 8804, 8805 and 8813). `form8804c` now says the category split follows the section 1(h) netting rules and Notice 97-59. Verified: 27 section 1446 tests passed.
+- `form8804c`: reviewed choice to apply state and local and certified deductions in the 26 U.S.C. 1(h)(1) order (ordinary, unrecaptured section 1250, 28% rate, adjusted net capital gain) when no capital losses are certified, as the Form 8804 instructions direct for lines 4c-4s. Verified: `tests/test_form8804c.py` 6 passed.
+
+## 2026-12-14 - Section 731(c) marketable securities
+
+- Added `taxora/section731c.py` with 4 tests from Treas. Reg. 1.731-2 (T.D. 8707): amount treated as money after the net-gain reduction, the section 731(c) share of 731(a) gain, basis of distributed securities (section 732 basis plus that gain by appreciation), outside basis under section 733 without it, and the (d)(1) exceptions. Examples 1-3 reproduced.
+- Verified: `python3 -m pytest -q tests/test_section731c.py` (4 passed).
+
+## 2026-12-14 - Section 732(d) special basis for a transferee
+
+- `taxora/partnership_distribution.py`: optional `section_732d` block (election within 2 years of the transfer with no section 754 election, or mandatory when all three 1.732-1(d)(4) conditions held). Each listed asset's reviewed special adjustment is added to the partnership's basis before the 732(a)-(c) rules; Form 7217 column (b) and line 3 include it and column (c)(i) is checked. Like-property carryover (1.732-1(d)(1)(v)) is refused, and the section 734(b) inputs are withheld with a review note.
+- Audited the Form 8804 Schedule A Part VII payment application and Parts V-VI; no errors found.
+- Verified: `tests/test_partnership_distribution_732d.py` (6 passed; 1.732-1(d)(1)(vi) example: inventory 4,000, X 5,111.11, Y 6,388.89) and `tests/test_partnership_distribution.py` (9 passed).
+
+## 2026-12-14 - Imputed underpayment (section 6225)
+
+- Added `taxora/imputed_underpayment.py` from 26 CFR 301.6225-1 (read at law.cornell.edu): groupings, subgroupings, netting within a subgroup, the highest-rate multiplication, credit-grouping additions and subtractions, creditable foreign tax expenditures, adjustments that do not result in an imputed underpayment, and the (f)(3) chapter 1 net negative rule. A rate other than 37% for 2018-2025 gets a review note.
+- Verified: `tests/test_imputed_underpayment.py` (9 passed; 301.6225-1(h) Examples 1-4, 8, 9, 12-15 at the examples' 40% rate).
+- Added `taxora/form8986.py` (Instructions for Form 8986, read 2026-12-14): Part II items D-G and each partner's Part V columns (d), (f), (g), (h), with the partners' shares tied to the partnership's adjustment by line and code, the 60-day section 6226 deadline, and the AAR note. Verified: `tests/test_form8986.py` (3 passed).
+- Added `taxora/form8082_aar.py` (Instructions for Form 8082 (10/2025)): BBA AAR items B, C1, C2, E, Part II pages, the payment schedule to Form 1065 line 26 and the AAR filing window. Verified: `tests/test_form8082_aar.py` (4 passed).
+- Added `form8986.form8985`: Form 8985 Part I items C and E, Part II items D-G and Part IV totals by K-1 line and code (Instructions for Form 8985 and 8985-V). Verified: `tests/test_form8986.py` (4 passed).
+
+## 2026-12-14 - Form 4562 Part V Section A
+
+- `taxora/form4562_listed_property.py`: `section_a` figures columns (c)-(i) and lines 25-29 for 2025 listed property (Instructions for Form 4562 (2025) Part V, read 2026-12-14; Rev. Proc. 2025-16 Tables 1 and 2). `part_v_totals` now adds line 25 into line 28 as the printed line says.
+- Verified: `tests/test_form4562_part_v.py` (11 passed; the instructions' 60% truck limit of $7,320 reproduced).
+- `taxora/imputed_underpayment.py`: optional `modifications` (26 CFR 301.6225-2(d)(2)-(4)): amended-return and tax-exempt amounts leave the total netted partnership adjustment; rate modification at 21% (C corporations) or 20% (individuals' capital gain and qualified dividends). Form 8082 item E and the Form 8980 attachment follow from it. Verified: `tests/test_imputed_underpayment.py` 13 passed (301.6225-2(f) Examples 2-4, 6), `tests/test_form8082_aar.py` 5 passed.
+
+## 2026-12-14 - Form 8978 for push-out partners
+
+- `taxora/form8978.py`: Form 8978 (Rev. January 2023) Parts I-III and Schedule A from the Instructions for Form 8978 (Rev. December 2024, read 2026-12-14). Reporting year must include the Form 8986 furnishing date; columns run from the first affected year and end before the reporting year; lines 5 and 11 accept a statement figure only when it differs from the arithmetic; no interest on a line 13 decrease; penalties and interest need statement ids. `schedule_a_rows` builds Schedule A from a `form8986.statements` result using column (g); the instructions name column (h), which on the December 2024 Form 8986 is the corrected total, so this is flagged in the review notes.
+- Verified: `tests/test_form8978.py` (6 passed; Examples 3 and 4 reproduced), with `tests/test_form8986.py` 10 passed together.
+
+## 2026-12-14 - Property distributions on the partner basis worksheet
+
+- `taxora/partnership_workpapers.py`: optional `property_distributions` on every allocation schema (the cash-only scope key is swapped for `PROPERTY_SCOPE_KEY`), listed per partner; `basis` then fills worksheet lines 8c, 8d, 10 and 11a (captions read from i1065sk1--2025.pdf on 2026-12-14) with each property at the partnership's adjusted basis limited by section 732(a)(2) after actual and deemed money; property never creates line 11b gain; several properties over the limit are refused toward the 732(c) workpaper. Box 19 code C and Schedule K line 19b stay open.
+- Verified: `tests/test_partnership_property_distributions.py` 6 passed; partnership/basis/1065/linked selection 432 passed, with only the three D: drive source-hash tests failing as before.
+
+## 2026-12-14 - Daily compounded underpayment interest
+
+- `taxora/irs_interest.py`: interest under sections 6601, 6621 and 6622 from reviewed quarterly rates (Rev. Rul. 2025-07 read 2026-12-14 for the daily compounding and its factor tables), with amounts due and payments by date and a segment list. The 366-day factor for leap-year days is Taxora's reading and is flagged.
+- Verified: `tests/test_irs_interest.py` 5 passed (table factors for 1 and 2 days at 0.5% reproduced; quarter, year and payment cases checked against the formula).
+
+## 2026-12-14 - Section 732(d) like property
+
+- `taxora/partnership_distribution.py`: `distributed_property_is_the_adjusted_property` now also takes `like_property_with_relinquished_interest` (26 CFR 1.732-1(d)(1)(v), read 2026-12-14): the special adjustment applies to the like property received, with a review note on the likeness and the relinquished interest.
+- Verified: `tests/test_partnership_distribution_732d.py` and `tests/test_partnership_distribution.py` 16 passed.
+
+## 2026-12-14 - Batch audit after the BBA, 8978, distribution and interest work
+
+- Full suite: 2,734 passed, 15 skipped, 40 failed. Every failure is environmental: the D: drive reference PDFs and source hashes, the missing `.artifacts` folder used by the return store and migration tests, and `tkinter` for the desktop viewer. None touches the modules added in this batch.
+- Spot checks against the sources: Form 8978 Schedule A uses Form 8986 column (g) (Example 4 only works that way); the 732(a)(2) limit and money-first order on the basis worksheet; the daily compound factor matches the Rev. Rul. 2025-07 table; the 1.732-1(d)(1)(v) like-property rule needs the relinquishment.
+
+## 2026-12-14 - Core first: one partnership return path
+
+- Change of approach (Alex): core items first. Checked whether a simple partnership and a simple HOA reach a finished printed return; the gap list is in `CORE_GAPS.md`.
+- `taxora/form1065_return.py` (`build`): page 1, page 1 lines 24-32a, the reviewed allocation (same line 23 and partners as header item I), Schedule K from the allocation's figures on printed line numbers, one K-1 per partner, Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2 (with the L line 21 to M-2 ties) and the package. What it can't finish yet is listed as open items; `can_file` stays False.
+- `tax_and_payment` in `taxora/form1065_chain_print.py`: line 28 and lines 31/32a from the printed line text; nonzero lines 24-27 and 29 refused until their forms are joined.
+- K-1 boxes with nothing to report can be marked reviewed "none" (`none_reported`).
+- 10 tests in `tests/test_form1065_return.py`; existing 1065 print, chain and package tests still pass.
+- Section 199A in the return path: optional `section_199a` (the reviewed box 20 code Z statement workpaper); the K-1s print box 20 code Z as STMT and each partner's statement is printed after the set. With it, the simple limited-partner case reaches a complete set with no open items (`ready_for_review` True, `can_file` still False). 12 tests in `tests/test_form1065_return.py`.
+- K-1 Parts I and II in the return path: optional `k1_parts` runs `taxora/k1_parts_1_2.py` and adds items M and N (2025 wording from the IRS ATS copy); item A must be the header EIN, item K1 must equal the allocation's opening and closing liability shares, and the ending capital used for item J must be item L's. Items M Yes, N nonzero and K3 are left as open items. 18 tests across `tests/test_form1065_return.py` and `tests/test_k1_parts_1_2.py`.
+- Paused: self-employment (Schedule K 14a worksheet) — the 2025 Instructions for Form 1065 section is beyond the readable part of the IRS page from this copy.
+- `--form1065-return REVIEWED_JSON --review-digest DIGEST` prints the assembled set and its gates (complete, ready for review, can file: no, open items). Synthetic example `examples/1065-return-2025-synthetic.json` reaches complete and ready for review.
+- Schedules K-2/K-3 domestic filing exception in the return path (optional `k2k3_exception`): when met, Schedule K line 16b is checked and K-1 box 16 is "none"; otherwise K-2/K-3 stay open. The package now prints Schedule K lines 16a and 16b. 16 tests in `tests/test_form1065_return.py`.
+- HOA from data to a printed return here: the checks in `taxora/hoa_pdf.py` moved into `prepare` (eligibility, section 528 qualification, the calculation, Schedule D, Forms 4562 and 4797, statements, payments, identity), so they run without the pinned IRS PDF. `review_text` prints lines 1-25 with gates; `--hoa-return INPUT_JSON` prints it. The PDF export runs the same `prepare`. 5 tests in `tests/test_hoa_return.py`; the PDF tests still need the pinned form on Alex's computer.
+- Audit of the core batch: the return path now also flags item F against Schedule L line 14 column (d), Schedule M-2 line 3 against Schedule M-1 line 9 and Schedule M-2 line 9 against the total of the partners' item L ending capital (both as kept from the 2025 instructions in `taxora/form1065_schedules.py`; an earlier unsourced books-income tie was replaced; item F's instruction text was read from the IRS PDF), and a missing item L when K-1 Parts I and II are given (Schedule M-1 line 9 to the Analysis line 1 was already enforced by the package). Full suite: 2755+ passed; the 40 failures are the same before and after and come from the D: drive reference PDFs, tkinter and the missing local .artifacts folder.
+- Self-employment in the return path: optional `self_employment` takes the preparer's reviewed K-1 box 14 codes A-C per partner (not computed; the 2025 line 14a worksheet is still unreadable here). Schedule K lines 14a-14c are their totals and must not also be given in `schedule_k_other_lines`; a review note says they were entered. A simple general partnership now reaches complete and ready for review. It stays open without it when there are individual general partners or guaranteed payments. 19 tests in `tests/test_form1065_return.py`.
+- HOA text copy: lines 23a-23f, backup withholding and the line 26 split (same checks as the PDF's `refund_fields`; bank details are not printed). An overpayment without a line 26 split is an open item and `--hoa-return` lists open items. 6 tests in `tests/test_hoa_return.py`.
+- New `KNOWN_ISSUES.md` (Alex asked that every open issue be noted): one running list of rules left open because the IRS text was unreadable here, hand-entered amounts, refused cases, environment-only test failures, uncollected test modules, the three tests changed in the codex merge, and why neither return can be filed yet; each with why it is open and what closes it.
+- Return path attachments: optional `form8825` and `schedule_d` (reviewed workpaper and digest) and `schedule_b1`/`schedule_b2` go to the package, which ties Form 8825 line 23 to Schedule K line 2, Schedule D to lines 8 and 9a, and B-1/B-2 to Schedule B. A rental or capital-gain partnership can now finish. 22 tests in `tests/test_form1065_return.py`. New known issue: lines 9b/9c are not carried by the allocation.
+- Page 1 support in the return path: new `taxora/form1065_other_deductions.py` (reviewed line 21 statement, printed after the set) and optional `depreciation` (Form 4562 from `taxora/corporate_4562.py` tied to line 16a, or a reviewed "not required"). Without them a nonzero line 21 or 16a is an open item. Partnership section 179 on Form 4562 is refused (it belongs on Schedule K line 12). 24 tests in `tests/test_form1065_return.py`; the synthetic example now carries its line 21 statement.
+- Partnership section 179: 2025 Instructions for Form 4562, line 22 (read from irs.gov 2026-12-14): "A partnership or S corporation does not include any section 179 expense deduction (line 12) on this line". The return path now takes line 22 less line 12 for page 1 line 16a and requires Schedule K line 12 to equal Form 4562 line 12; a nonzero line 12 without the Form 4562 is an open item. Line 11 for partnerships (smaller of line 5 or the partnership's active trade or business section 702(a) items) is the reviewed `active_income`. 25 tests.
+- Schedule K lines 9b/9c in the return path: optional `capital_gain_detail` takes the preparer's reviewed per-partner amounts (not computed); Schedule K takes their totals, the K-1s print them and a review note says they were entered. 26 tests.
+- HOA text copy attachments: `review_text` now prints the line 7 and line 15 statements and a summary line for each attached Form 4562 (line 22 to line 14), Form 4797 (Part II line 17 to line 6) and Schedule D (line 18 to line 5); the checks are the same `prepare` checks as the PDF. Tests in `tests/test_hoa_return.py` (8 pass). The pdf-based HOA tests still fail here only for lack of the D: drive PDFs, same count as before.
+- Audit of this session's partnership and HOA work: the section 179, Form 4562, line 21, 8825/Schedule D/B-1/B-2, self-employment and 9b/9c pieces were reread against their sources; no rule changes. Two findings: (1) Schedule K line 20a/20b investment income was silently zero for a partnership with interest income, so the return path now takes preparer-entered box 20 codes A/B (`investment_income`) and stays open without them when Schedule K lines 5, 6a or 7 are not zero (the line 20a rules aren't readable here); (2) the Schedule M-2 line 9 = item L tie could not be reread here (IRS's 2025 ATS scenario 3 agrees with it). Both, and the unrun IRS ATS test returns, are in KNOWN_ISSUES.md. 29 return-path tests pass.
+- Schedule K line 17a in the return path: optional `amt_depreciation` takes the preparer's reviewed K-1 box 17 code A per partner (signed; not computed); without it a nonzero page 1 line 16a leaves the return open. Tests in `tests/test_form1065_return.py` (31 pass). Noted in KNOWN_ISSUES.md.
+- Bug fix, Form 4797 on pass-through returns: `taxora/form4797.form4797(..., pass_through=True)` skips lines 8, 9, 11 and 12 as the 2025 Form 4797 line 7 says for partnerships and S corporations (line 8 and 18a refused), so a section 1231 gain or loss no longer lands on Form 1065 page 1 line 6 or Form 1120-S line 4. Both chains use it. The Form 1065 return path ties Schedule K line 10 to Form 4797 line 7 and leaves a nonzero line 10 open without Form 4797. Tests updated and added (full suite: 2776 passed, the same 40 environment-only failures).
+- 2026-12-14: Form 1065 self-employment worksheet (2025 i1065 pp. 44-45, read from the full PDF now
+  that irs.gov is reachable) in `taxora/partnership_self_employment.py`, wired into the return path
+  as optional `self_employment_worksheet`; it fills Schedule K 14a-14c and K-1 box 14 and prints
+  the worksheet. 10 new tests; tests/test_form1065_return.py and the new file pass (39).
+- 2026-12-14: Schedule K line 19a now includes K-1 box 19 code D (2025 i1065 p. 50: line 19a
+  combines codes A, D and F). Page 1 line 4 rule read from the full instructions; the existing
+  line 4 workpaper matches it, and routing PTP/portfolio/rental amounts stays listed in
+  KNOWN_ISSUES. 1 new test.
+- 2026-12-14: Schedule K line 20a/20b computed (2025 i1065 p. 51): code A is each partner's share
+  of lines 5, 6a and 7, code B zero while lines 11 and 13e must be zero; an entered
+  investment_income must agree. M-2 line 9 tie and the line 6c text checked against the full
+  instructions; KNOWN_ISSUES updated.
+- 2026-12-14: Reference PDFs now resolve through `taxora/reference_files.py` (TAXORA_REFERENCES,
+  D: drive, or the gitignored `references/` folder). With the IRS PDFs downloaded from irs.gov
+  (all matching their pins), the full suite here is 2813 passed, 6 failed (tkinter only), down
+  from 40 failed; the HOA PDF tests now run against the official Form 1120-H here too.
+- 2026-12-14: `taxora/form1065_pdf.py` and `--form1065-pdf` fill the pinned official 2025 Form 1065
+  (page 1, Schedule K, Analysis, L, M-1, M-2) and one Schedule K-1 per partner (Parts I-III)
+  from the built return, flattened and marked draft; `build()` now returns the form models under
+  "forms". 7 new tests read the printed text back from the filled pages. Schedule B and the
+  preparer block are listed in KNOWN_ISSUES.
+- 2026-12-14: Checked the Form 1065 return path against IRS ATS scenario 2 (Jennings Boats LLC).
+  `tests/test_form1065_ats.py` (4 tests) builds it from entered data; page 1, Schedule K lines 1
+  and 19a, the Analysis, M-1 and each K-1's box 1, 19A and item L match the IRS copy. The
+  scenario's own M-2 doesn't tie to its L or item L, and the gates flag that. New known issues:
+  27 (other scenarios), 28 (whole-dollar rounding for e-file).
+- 2026-12-14 audit of this session's additions (self-employment worksheet, K 19a code D,
+  K 20a/20b, reference paths, Form 1065/K-1 PDFs) against i1065 pp. 44-45, 50-51 and a filled
+  scenario 2 PDF: no code changes needed. One open question noted (known issue 29, partnership
+  partners on the self-employment worksheet).
+- 2026-12-14: Schedule B question 13b now follows the final 2025 form (reserved; the ATS draft
+  asked for Form 8964 counts). Added the Designation of Partnership Representative: when question
+  33 is No, schedule_b.partnership_representative (name, U.S. address, phone, and a designated
+  individual for an entity PR) is checked, and its absence is an open item (i1065 p. 29).
+- 2026-12-14: The Form 1065 PDF now fills Schedule B (pages 2-4) and the Designation of
+  Partnership Representative from the built return; checked by reading the filled pages back
+  (tests/test_form1065_pdf.py, 9 tests).

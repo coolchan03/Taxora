@@ -1,6 +1,6 @@
 """Form 1120-S excess net passive income worksheet draft tests (synthetic amounts)."""
 import unittest
-from decimal import Decimal
+from decimal import Decimal, getcontext
 
 from taxora.form1120s_enpi import enpi_tax
 
@@ -42,3 +42,19 @@ class EnpiTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             enpi_tax(gross_receipts=None, passive_investment_income="1.00",
                      directly_connected_deductions="0.00", taxable_income="1.00")
+
+    def test_taxable_income_cannot_be_negative(self):
+        with self.assertRaisesRegex(ValueError, "taxable income"):
+            enpi_tax(gross_receipts="100.00", passive_investment_income="50.00",
+                     directly_connected_deductions="0.00", taxable_income="-1.00")
+
+    def test_ratio_arithmetic_is_independent_of_process_decimal_context(self):
+        original = getcontext().prec
+        try:
+            getcontext().prec = 6
+            result = enpi_tax(gross_receipts="1000000.00", passive_investment_income="400000.00",
+                              directly_connected_deductions="40000.00", taxable_income="1000000.00")
+        finally:
+            getcontext().prec = original
+        self.assertEqual(result["8"], Decimal("135000.0000000000000000000000000000000000"))
+        self.assertEqual(result["11"], Decimal("28350.00"))

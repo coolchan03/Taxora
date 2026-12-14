@@ -7,8 +7,9 @@ from taxora.state_ms_nonbusiness import (
     FORM_SHA256, INSTRUCTIONS_SHA256, LINES, MississippiNonbusinessError,
     compute_83_150,
 )
+from taxora.reference_files import reference_path
 
-ROOT = Path(r"D:\AI Projects\Taxora\references\state-local\US-MS\2025")
+ROOT = reference_path("state-local", "US-MS", "2025")
 FORM = "83150258.pdf"
 INSTRUCTIONS = "2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf"
 

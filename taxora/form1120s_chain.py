@@ -1,6 +1,7 @@
 """Form 1120-S (2025) page 1: income, deductions, ordinary business income, tax and payments.
 
-Printed 2025 captions (f1120s--2025.pdf, page 1):
+Printed 2025 captions (`references/federal/irs/2025/f1120s--2025.pdf`, SHA-256
+c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d; page 1):
   1a gross receipts or sales; 1b returns and allowances; 1c balance
   2 cost of goods sold (attach Form 1125-A); 3 gross profit = 1c - 2
   4 net gain (loss) from Form 4797, Part II, line 17; 5 other income (loss)
@@ -126,7 +127,7 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
         require_verified("f4797", 2025)
         try:
             from taxora.form4797 import form4797
-            calculated_4797 = form4797(**form4797_inputs)["lines"]["17"]
+            calculated_4797 = form4797(**form4797_inputs, pass_through=True)["lines"]["17"]
             if values["gain_form_4797"] != money(calculated_4797):
                 raise ValueError("Form 1120-S line 4 does not reconcile to Form 4797 line 17.")
         except (KeyError, TypeError, ValueError) as exc:
@@ -162,6 +163,8 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Invalid Schedule D built-in gains inputs: {exc}") from None
     penalty = _req("line 25 estimated tax penalty", estimated_penalty)
+    if penalty < ZERO:
+        raise ValueError("Form 1120-S line 25 estimated tax penalty cannot be negative.")
 
     l1c = values["gross_receipts"] - values["returns_allowances"]
     l3 = l1c - values["cost_of_goods_sold"]

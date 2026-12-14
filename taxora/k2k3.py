@@ -147,3 +147,51 @@ def validate_items(items):
                         source=it["source"], country_code=country if it["source"] == "foreign" else "",
                         category=category if it["source"] == "foreign" else ""))
     return out
+
+
+# Part I attachments named in the 2025 Partnership Instructions for Schedules K-2 and
+# K-3 (Form 1065), https://www.irs.gov/pub/irs-pdf/i1065s23.pdf (read 2026-12-14).
+# Box 11's attachment is not named in the text read; it is a reviewed statement.
+PART_I_ATTACHMENTS = {
+    "1": "statement",
+    "2": "partially completed Schedule I (Form 1118)",
+    "3": "statement (Section 1, potentially suspended taxes; Section 2 if applicable)",
+    "4": "statement",
+    "5": "statement with Worksheet 1, Worksheet 2, or both",
+    "6": "Section 267A Disallowed Deduction statement",
+    "8": "Form(s) 5471",
+    "9": "applicable forms",
+    "10": "Table 2 or Table 3 statement",
+    "11": "reviewed statement",
+    "12": "section 6038B information (Schedule K-3 only)",
+    "13": "description and statement",
+}
+# Boxes the instructions say carry the partner's distributive share on Schedule K-3.
+K3_SHARE_BOXES = ("1", "2", "3", "4", "5", "10", "11")
+
+
+def part_i(form, checked):
+    """Validate Part I check boxes and list the attachment each needs.
+
+    checked maps box number to {"attached": True, "reviewed": True}. Reserved boxes (7
+    on both schedules, 12 on Schedule K-2) can't be checked. On Schedule K-3 a box from
+    K3_SHARE_BOXES is flagged as carrying the partner's distributive share.
+    """
+    if form not in ("K-2", "K-3"):
+        raise WorkpaperError("Part I check boxes are for Schedule K-2 or K-3.")
+    if type(checked) is not dict:
+        raise WorkpaperError("Part I check boxes must be a mapping of box numbers.")
+    table = CAPTIONS[(form, "I")]
+    out = []
+    for box in sorted(checked, key=lambda b: int(b) if type(b) is str and b.isdigit() else 0):
+        if box not in table:
+            raise WorkpaperError("Unknown Schedule K-2/K-3 Part I box.")
+        if table[box] == "Reserved for future use":
+            raise WorkpaperError(f"Schedule {form} Part I box {box} is reserved for future use.")
+        v = checked[box]
+        if type(v) is not dict or set(v) != {"attached", "reviewed"} or v["attached"] is not True \
+                or v["reviewed"] is not True:
+            raise WorkpaperError(f"Schedule {form} Part I box {box} needs its attachment and a review.")
+        out.append({"box": box, "caption": table[box], "attachment": PART_I_ATTACHMENTS[box],
+                    "partner_share": form == "K-3" and box in K3_SHARE_BOXES})
+    return out

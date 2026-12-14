@@ -1,7 +1,9 @@
 """Form 1120-S (2025) Schedule K line 18, Schedule M-1, M-2 and Schedule L tie-outs.
 
 Captions pinned to the printed 2025 Form 1120-S (references/federal/irs/2025/f1120s--2025.pdf):
-- Schedule K line 18 = combine lines 1 through 10, less lines 11 through 12e and 16f.
+- Schedule K line 18 = lines 1-10, less lines 11-12e and 16f. Credits,
+  tax-exempt income, and nondeductible expenses are separately reported and
+  are not included in this reconciliation line.
 - Schedule M-1: 4 = lines 1 + 2 + 3; 7 = lines 5 + 6; line 8 = Schedule K line 18;
   result = line 4 - line 7 must equal line 8.
 - Schedule M-2: 6 = lines 1 through 5 (line 4 loss is subtracted); 8 = line 6 - line 7.
@@ -25,7 +27,9 @@ FORM_M1 = "Schedule M-1 (Form 1120-S)"
 FORM_M2 = "Schedule M-2 (Form 1120-S)"
 FORM_L = "Schedule L (Form 1120-S)"
 
-K_ADD_LINES = ("1", "2", "3c", "4", "5a", "6", "7", "8a", "9", "10")
+# The complete printed line 18 formula. Other Schedule K entries such as
+# credits, tax-exempt income, and nondeductible expenses are not part of it.
+K_ADD_LINES = ("1", "2", "3a", "3b", "3c", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10")
 K_SUBTRACT_LINES = ("11", "12a", "12b", "12c", "12d", "12e", "16f")
 K_ALL_LINES = ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
                "11", "12a", "12b", "12c", "12d", "12e", "16f")
@@ -65,6 +69,15 @@ def schedule_k_1120s(items: dict) -> dict:
 def k_line18(items: dict) -> Decimal:
     """Compatibility wrapper returning Schedule K line 18 only."""
     return schedule_k_1120s(items)["18"]
+
+
+def k_income_loss_reconciliation(items: dict) -> Decimal:
+    """Compute Schedule K line 18: lines 1-10 less 11-12e and 16f."""
+    return schedule_k_1120s(items)["18"]
+
+
+# Backward-compatible name retained for existing callers.
+k_income_deduction_subtotal = k_income_loss_reconciliation
 
 
 def m1_reconcile(*, net_income_per_books, income_k_not_books, expenses_books_not_k=None,
@@ -183,6 +196,42 @@ def m2_four_columns(*, aaa, pttep, accumulated_earnings_profits, oaa,
         output[column] = {"1": l1, "2": l2, "3": l3, "4": l4, "5": l5,
                           "6": l6, "7": l7, "8": l8}
     return output
+
+
+def _nonnegative_amount(form, label, value) -> Decimal:
+    amount = _req(form, label, value)
+    if amount < ZERO:
+        raise ValueError(f"{form} {label} must be entered as a nonnegative amount.")
+    return amount
+
+
+M2_COLUMNS = ("a", "b", "c", "d")
+M2_INPUT_LINES = ("1", "2", "3", "4", "5", "7")
+
+
+def m2_roll_forward_all_columns(columns: dict) -> dict:
+    """Compute Schedule M-2 lines 6 and 8 for all four printed 1120-S columns.
+
+    Lines 1, 2, and 3 are signed amounts. Losses (line 4), other reductions
+    (line 5), and distributions (line 7) are nonnegative magnitudes and are
+    subtracted. The caller supplies reviewed source workpapers for each column;
+    this function performs only the printed arithmetic.
+    """
+    if type(columns) is not dict or set(columns) != set(M2_COLUMNS):
+        raise ValueError("Schedule M-2 requires exactly columns a, b, c, and d.")
+    result = {}
+    for column in M2_COLUMNS:
+        values = columns[column]
+        if type(values) is not dict or set(values) != set(M2_INPUT_LINES):
+            raise ValueError(f"Schedule M-2 column ({column}) requires lines 1, 2, 3, 4, 5, and 7.")
+        line = {key: _req(FORM_M2, f"column ({column}) line {key}", values[key])
+                for key in ("1", "2", "3")}
+        for key in ("4", "5", "7"):
+            line[key] = _nonnegative_amount(FORM_M2, f"column ({column}) line {key}", values[key])
+        line["6"] = line["1"] + line["2"] + line["3"] - line["4"] - line["5"]
+        line["8"] = line["6"] - line["7"]
+        result[column] = line
+    return result
 
 
 def tie_schedule_l_1120s(assets: dict, liabilities: dict, equity: dict):
