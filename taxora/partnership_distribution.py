@@ -38,8 +38,9 @@ would have with a section 743(b) adjustment; the IRS may require it after 2 year
 the transfer, partnership property other than money was worth more than 110 percent of its
 basis (26 USC 732(d), read 2026-12-14 at law.cornell.edu). Treas. Reg. 1.732-1(d) (2004
 CFR, read 2026-12-14): (d)(1)(iii) the election; (d)(1)(iv) the special adjustment is not
-reduced by depreciation or depletion; (d)(1)(v) a carryover to like property, which is not
-built here; (d)(1)(vi) the example (inventory 3,500 plus 500, then Assets X 5,111 and
+reduced by depreciation or depletion; (d)(1)(v) the adjustment applies to like property
+received when the transferee relinquished its interest in the adjusted property (reviewed;
+the like property's adjustments are entered directly); (d)(1)(vi) the example (inventory 3,500 plus 500, then Assets X 5,111 and
 Y 6,389), which the tests reproduce; (d)(2)-(3) the election goes on the return for the
 distribution year (or the first year the basis matters) with a schedule showing the
 computation and its section 755 allocation; (d)(4) the three conditions that make it
@@ -63,6 +64,7 @@ SCOPE_732D = ("no_section_751b_737_or_704c1b", "no_section_732f_or_731c3_reducti
 D732 = ("basis", "interest_acquired_date", "distribution_date", "no_section_754_election_at_transfer",
         "adjustments", "distributed_property_is_the_adjusted_property", "mandatory_conditions",
         "computation_source_id", "reviewed")
+LIKE_PROPERTY = "like_property_with_relinquished_interest"
 MANDATORY = ("fmv_over_110_percent_of_basis_at_transfer", "liquidation_would_shift_basis_to_depreciable_property",
              "adjustment_would_change_basis_of_distributed_property")
 PROPERTY = ("asset_id", "kind", "property_class", "partnership_basis", "fair_market_value")
@@ -112,10 +114,18 @@ def _section_732d(v):
     if v["no_section_754_election_at_transfer"] is not True:
         raise WorkpaperError("With a section 754 election in effect, section 743(b) and Treas. Reg. 1.732-2 apply "
                              "instead of section 732(d).")
-    if v["distributed_property_is_the_adjusted_property"] is not True:
-        raise WorkpaperError("Carrying the special adjustment over to like property (1.732-1(d)(1)(v)) is not built.")
+    same = v["distributed_property_is_the_adjusted_property"]
+    if same is not True and same != LIKE_PROPERTY:
+        raise WorkpaperError("Say true when the distributed property is the property that would have had the "
+                             f"special adjustment, or {LIKE_PROPERTY!r} under 1.732-1(d)(1)(v).")
     within = dist <= _two_years(acquired)
     notes = []
+    if same == LIKE_PROPERTY:
+        notes.append("Under 1.732-1(d)(1)(v) the special basis adjustment applies to like property received "
+                     "because the transferee relinquished, in exchange, its interest in the property that "
+                     "would have had the adjustment (whether the partnership kept or disposed of it); the "
+                     "adjustments here are on the distributed like property, and both the likeness and the "
+                     "relinquishment are reviewed.")
     if v["basis"] == "election":
         if v["mandatory_conditions"] is not None:
             raise WorkpaperError("Leave mandatory_conditions null for an election.")

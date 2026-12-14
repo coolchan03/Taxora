@@ -1148,3 +1148,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/irs_interest.py`: interest under sections 6601, 6621 and 6622 from reviewed quarterly rates (Rev. Rul. 2025-07 read 2026-12-14 for the daily compounding and its factor tables), with amounts due and payments by date and a segment list. The 366-day factor for leap-year days is Taxora's reading and is flagged.
 - Verified: `tests/test_irs_interest.py` 5 passed (table factors for 1 and 2 days at 0.5% reproduced; quarter, year and payment cases checked against the formula).
+
+## 2026-12-14 - Section 732(d) like property
+
+- `taxora/partnership_distribution.py`: `distributed_property_is_the_adjusted_property` now also takes `like_property_with_relinquished_interest` (26 CFR 1.732-1(d)(1)(v), read 2026-12-14): the special adjustment applies to the like property received, with a review note on the likeness and the relinquished interest.
+- Verified: `tests/test_partnership_distribution_732d.py` and `tests/test_partnership_distribution.py` 16 passed.

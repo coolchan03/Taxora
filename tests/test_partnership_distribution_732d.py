@@ -81,6 +81,13 @@ class Section732dTests(unittest.TestCase):
         with self.assertRaisesRegex(WorkpaperError, "three"):
             run(example(basis="mandatory", interest_acquired_date="2020-01-15", mandatory_conditions=bad))
 
+    def test_like_property_carries_the_adjustment(self):
+        same = run(example())
+        like = run(example(distributed_property_is_the_adjusted_property="like_property_with_relinquished_interest"))
+        self.assertEqual([r["distributee_basis"] for r in like["distributed_property"]],
+                         [r["distributee_basis"] for r in same["distributed_property"]])
+        self.assertTrue(any("1.732-1(d)(1)(v)" in n for n in like["section_732d"]["review"]))
+
     def test_decrease_and_refusals(self):
         out = run(example(adjustments=[{"asset_id": "Y", "amount": "-1000.00"}]))
         f = out["form_7217"]
@@ -89,7 +96,7 @@ class Section732dTests(unittest.TestCase):
             (dict(adjustments=[{"asset_id": "Z", "amount": "1.00"}]), "not distributed"),
             (dict(adjustments=[{"asset_id": "X", "amount": "-2000.01"}]), "below zero"),
             (dict(no_section_754_election_at_transfer=False), "754"),
-            (dict(distributed_property_is_the_adjusted_property=False), "like property"),
+            (dict(distributed_property_is_the_adjusted_property=False), "like_property"),
             (dict(distribution_date="2024-01-01"), "before the transfer"),
             (dict(adjustments=[]), "at least one"),
             (dict(basis="other"), "election or mandatory"),
