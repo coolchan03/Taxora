@@ -55,5 +55,41 @@ class TraditionalMethodTests(unittest.TestCase):
             traditional_year(**BASE, sale={"price": "1"})
 
 
+class RemedialMethodTests(unittest.TestCase):
+    """Treas. Reg. 1.704-3(d)(7) Example 1: L contributes property with $4,000 tax basis and
+    $10,000 book value (4 years left of a 10-year straight-line period); M contributes cash; 50/50."""
+    BASE = dict(contributor="L", book_sharing_units={"L": 1, "M": 1}, method="remedial")
+
+    def test_years_1_to_4_no_remedial_items(self):
+        r = traditional_year(**self.BASE, book_value_start="10000", tax_basis_start="4000",
+                             book_depreciation="1600", tax_depreciation="1000")
+        self.assertEqual(r["tax_depreciation"], {"L": D("200.00"), "M": D("800.00")})
+        self.assertEqual(r["remedial_depreciation"], {"L": D("0.00"), "M": D("0.00")})
+
+    def test_year_5_remedial_depreciation(self):
+        # After year 4: book value 10,000 - 4 x 1,600 = 3,600; tax basis 0.
+        r = traditional_year(**self.BASE, book_value_start="3600", tax_basis_start="0",
+                             book_depreciation="600", tax_depreciation="0")
+        self.assertEqual(r["tax_depreciation"], {"L": D("0.00"), "M": D("0.00")})
+        # M gets a $300 remedial deduction; L gets $300 of offsetting income.
+        self.assertEqual(r["remedial_depreciation"], {"L": D("-300.00"), "M": D("300.00")})
+
+    def test_remedial_on_a_book_loss_sale(self):
+        r = traditional_year(contributor="A", book_sharing_units={"A": 1, "B": 1}, method="remedial",
+                             book_value_start="9000", tax_basis_start="3600", book_depreciation="0",
+                             tax_depreciation="0", sale={"amount_realized": "8000"})
+        self.assertEqual(r["tax_gain"], {"A": D("4400.00"), "B": D("0.00")})
+        # B's $500 book loss is limited by the ceiling rule: remedial loss to B, offsetting gain to A.
+        self.assertEqual(r["remedial_gain"], {"A": D("500.00"), "B": D("-500.00")})
+
+    def test_traditional_has_no_remedial_items_and_curative_is_refused(self):
+        r = traditional_year(contributor="L", book_sharing_units={"L": 1, "M": 1}, book_value_start="3600",
+                             tax_basis_start="0", book_depreciation="600", tax_depreciation="0")
+        self.assertNotIn("remedial_depreciation", r)
+        with self.assertRaisesRegex(ValueError, "curative"):
+            traditional_year(**dict(self.BASE, method="curative"), book_value_start="1", tax_basis_start="1",
+                             book_depreciation="0", tax_depreciation="0")
+
+
 if __name__ == "__main__":
     unittest.main()

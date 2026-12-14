@@ -17,6 +17,15 @@ tax item of the opposite sign from the partnership's tax item; when the tax item
 too small, noncontributing partners share it in proportion to their book amounts and
 the contributing partner gets nothing (the ceiling rule). Reverse section 704(c)
 allocations after a revaluation are outside this module.
+
+`method="remedial"` adds remedial allocations, Treas. Reg. 1.704-3(d) (Cornell LII,
+read 2026-12-14): when the ceiling rule leaves a noncontributing partner's tax item
+short of its book item, that partner gets a remedial item for the difference, of the
+same type as the limited item, and the contributing partner gets an equal offsetting
+item (income for limited depreciation, gain for a limited loss, loss for a limited
+gain). Remedial items are notional: they don't change the partnership's taxable
+income or its basis in the property ((d)(4)). Book depreciation under (d)(2) is a
+reviewed input; this module does not compute it. Curative allocations are not built.
 """
 from decimal import Decimal
 from fractions import Fraction
@@ -65,13 +74,29 @@ def _split(tax_total, book_shares, contributor):
     return out, True
 
 
+def _remedial(book_shares, tax_shares, contributor):
+    """Noncontributors' shortfall from their book item, and the contributor's offset."""
+    out = {o: 0 for o in book_shares}
+    for o, b in book_shares.items():
+        if o == contributor:
+            continue
+        gap = b - tax_shares[o]
+        if gap and (gap > 0) == (b > 0):
+            out[o] = gap
+    out[contributor] = -sum(out.values())
+    return out
+
+
 def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_basis_start,
-                     book_depreciation, tax_depreciation, sale=None):
-    """Allocate one year's depreciation, and a sale if any, under the traditional method.
+                     book_depreciation, tax_depreciation, sale=None, method="traditional"):
+    """Allocate one year's depreciation, and a sale if any, under the traditional method
+    (with remedial allocations when method="remedial").
 
     `sale` is None or {"amount_realized": ...}; a sale happens after the year's
     depreciation, and disposes of the whole property.
     """
+    if method not in ("traditional", "remedial"):
+        raise ValueError("Section 704(c) method must be traditional or remedial; curative is not built.")
     weights = _units(book_sharing_units, contributor)
     book_v = _cents("book value at the start of the year", book_value_start, nonnegative=True)
     tax_b = _cents("adjusted tax basis at the start of the year", tax_basis_start, nonnegative=True)
@@ -90,8 +115,12 @@ def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_b
         "depreciation_ceiling_rule_applied": dep_limited,
         "book_value_end": _usd(book_v), "tax_basis_end": _usd(tax_b),
         "built_in_gain_end": _usd(book_v - tax_b),
-        "source": SOURCE, "method": "traditional",
+        "source": SOURCE, "method": method,
     }
+    if method == "remedial":
+        rd = _remedial(book_dep_shares, tax_dep_shares, contributor)
+        # Positive: remedial depreciation deduction; negative: offsetting income.
+        result["remedial_depreciation"] = {o: _usd(v) for o, v in rd.items()}
     if sale is not None:
         if type(sale) is not dict or set(sale) != {"amount_realized"}:
             raise ValueError("A section 704(c) sale needs exactly amount_realized.")
@@ -103,6 +132,9 @@ def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_b
             "book_gain": {o: _usd(v) for o, v in book_gain_shares.items()},
             "tax_gain": {o: _usd(v) for o, v in tax_gain_shares.items()},
             "sale_ceiling_rule_applied": sale_limited,
+            **({"remedial_gain": {o: _usd(v) for o, v in
+                                  _remedial(book_gain_shares, tax_gain_shares, contributor).items()}}
+               if method == "remedial" else {}),
             "book_value_end": ZERO, "tax_basis_end": ZERO, "built_in_gain_end": ZERO,
         })
     return result

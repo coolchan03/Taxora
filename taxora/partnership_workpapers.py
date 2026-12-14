@@ -10,7 +10,8 @@ independently reviewed section 752 shares. The allocation schemas are:
   an optional ``section_704c_properties`` list (with SECTION_704C_SCOPE) applies the
   section 704(c) traditional method to contributed property (Treas. Reg. 1.704-3(b)):
   the property's tax depreciation in box 1 and any sale gain are allocated by
-  ``taxora.section704c_traditional`` and the rest of each box by units;
+  ``taxora.section704c_traditional`` and the rest of each box by units; a property
+  on the remedial method also gets its notional remedial items (1.704-3(d));
 * varying (``VARYING_SCHEMA``): partners' interests change during the year and
   the partners agreed in writing to the proration method with the calendar day
   convention, Treas. Reg. 1.706-4(a)(3)(iii), (c)(1)(i) and (f). With no
@@ -96,7 +97,7 @@ VARYING_SPECIAL_ALLOCATION=("allocation_id","boxes","period_units","agreement_so
 SECTION_704C_SCOPE=tuple(x for x in SCOPE if x!="no_special_allocations_704c_743b_or_ptp")+(
        "section_704c_traditional_method_per_agreement_reviewed","section_704c_properties_complete",
        "no_special_allocations_743b_or_ptp_items")
-SECTION_704C_PROPERTY=("property_id","contributor","book_value_start","tax_basis_start","book_depreciation",
+SECTION_704C_PROPERTY=("property_id","contributor","method","book_value_start","tax_basis_start","book_depreciation",
        "tax_depreciation","sale","gain_box","source_id","reviewed")
 SECTION_704C_GAIN_BOXES=("1","9a","10")
 EXTRAORDINARY_ITEM=("item_id","box","amount","date","category","source_id","reviewed")
@@ -429,7 +430,7 @@ def _section_704c(q,owners,units,page1_tax_depreciation):
             sale={"amount_realized":usd(cents(sale["amount_realized"]))}
         try:
             r=traditional_year(contributor=it["contributor"],book_sharing_units=dict(units),
-                               **{f:usd(v) for f,v in vals.items()},sale=sale)
+                               **{f:usd(v) for f,v in vals.items()},sale=sale,method=it["method"])
         except ValueError as e:
             raise WorkpaperError(str(e)) from None
         dep_total+=vals["tax_depreciation"]
@@ -437,6 +438,11 @@ def _section_704c(q,owners,units,page1_tax_depreciation):
         if sale is not None:
             gain=sum(int(v*100) for v in r["tax_gain"].values())
             add(box,gain,r["tax_gain"])
+        if it["method"]=="remedial":
+            # Notional items that net to zero (Treas. Reg. 1.704-3(d)(4)): a remedial
+            # depreciation deduction lowers box 1, the offsetting income raises it.
+            add("1",0,{o:-v for o,v in r["remedial_depreciation"].items()})
+            if sale is not None:add(box,0,r["remedial_gain"])
         evidence.append({"property_id":pid,"source_id":it["source_id"],"gain_box":box,
                          **{k:({o:usd(int(v*100)) for o,v in x.items()} if type(x) is dict else
                                usd(int(x*100)) if not isinstance(x,(str,bool)) else x)
