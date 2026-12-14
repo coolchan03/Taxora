@@ -65,13 +65,13 @@ def _check_value(node_id: str, value: Any) -> Any:
 
 @dataclass(frozen=True)
 class Source:
-    kind: str  # "document" | "import" | "preparer" | "prior_year"
+    kind: str  # "document" | "import" | "preparer" | "prior_year" | "linked_return"
     reference: str  # document id, import batch hash, preparer id, prior return id
     page: int | None = None
     box: str | None = None
 
     def __post_init__(self) -> None:
-        if self.kind not in {"document", "import", "preparer", "prior_year"}:
+        if self.kind not in {"document", "import", "preparer", "prior_year", "linked_return"}:
             raise GraphError(f"unknown source kind {self.kind!r}")
         if not self.reference:
             raise GraphError("source reference required")
