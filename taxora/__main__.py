@@ -30,6 +30,8 @@ def main(argv=None):
     actions.add_argument("--hoa-pdf", nargs=2, type=Path, metavar=("INPUT_JSON", "OUTPUT_PDF"),
                          help="Export a 2025 HOA review draft on the official form.")
     actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
+    actions.add_argument("--hoa-return", type=Path, metavar="INPUT_JSON",
+                         help="Check a 2025 HOA return and print a text review copy with filing gates.")
     actions.add_argument("--calculate", type=Path, metavar="INPUT_JSON",
         help="Calculate {tax_year,form,jurisdiction,inputs,input_sources}; print evidence as JSON.")
     actions.add_argument("--coverage", action="store_true", help="Inspect exact registered calculation coverage.")
@@ -103,6 +105,19 @@ def main(argv=None):
                 raise ValueError(f"Invalid HOA review input: {exc}") from None
             with destination.open("xb") as output:
                 output.write(pdf)
+            return 0
+        if args.hoa_return:
+            from .hoa_pdf import review_text
+            data = _json_file(args.hoa_return)
+            try:
+                result = review_text(**data)
+            except (KeyError, TypeError) as exc:
+                raise ValueError(f"Invalid HOA review input: {exc}") from None
+            print(result["text"], end="")
+            print("Gates:")
+            print(f"  complete: {'yes' if result['complete'] else 'no'}")
+            print(f"  ready for review: {'yes' if result['ready_for_review'] else 'no'}")
+            print("  can file: no (text preview; no fileable copy or e-file yet)")
             return 0
         if args.hoa:
             from .ui.hoa_screen import open_hoa

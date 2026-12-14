@@ -26,6 +26,10 @@ data to a finished printed return with the filing gates applied? Ordered by what
 6. Schedule K placement of K-1 box 19 code D is not confirmed from the instructions.
 
 ## HOA (Form 1120-H)
-- Data to the official PDF already works (`taxora/hoa_pdf.py`), but only where the pinned
-  IRS form PDF is on disk (Alex's computer). It cannot be checked in this cloud copy; the
-  text preview (`taxora/hoa_print.py`) is the only output here.
+1. DONE 2026-12-14. Data to the official PDF already worked (`taxora/hoa_pdf.py`), but only
+   where the pinned IRS form PDF is on disk (Alex's computer), so none of its checks could run
+   without it. The checks are now `prepare`; `review_text` runs them and prints lines 1-25
+   with the gates, and `python -m taxora --hoa-return FILE` prints it. Synthetic example
+   `examples/1120h-return-2025-synthetic.json`; tests in `tests/test_hoa_return.py`.
+2. Lines 23a-23f and the line 26 refund split print only on the official PDF, not in the
+   text copy.

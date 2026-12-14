@@ -91,13 +91,14 @@ def refund_fields(line25, direction):
     return fields
 
 
-def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
-               identity, template=FORM, overpayment=None, statements=None, schedule_d=None,
-               eligibility=None, form_4797=None, form_4562=None):
-    """Fill items A-E and lines 1-26. Leave signatures blank."""
-    source = Path(template).read_bytes()
-    if sha256(source).hexdigest() != PIN:
-        raise ValueError("Unexpected 2025 Form 1120-H template.")
+def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
+            identity, overpayment=None, statements=None, schedule_d=None,
+            eligibility=None, form_4797=None, form_4562=None):
+    """Run every check behind the review copy and return what it prints.
+
+    Eligibility, qualification, the line calculation, attachments and payments are
+    checked here; nothing here needs the official PDF template.
+    """
     kind = inputs["association_type"]
     # i1120h--2025.pdf p. 2, Definitions. Filing itself makes the election.
     if (not isinstance(eligibility, dict) or eligibility.get("type_confirmed") != kind
@@ -163,7 +164,23 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     if set(identity) != set(keys) or any(type(identity[k]) is not str or
             (k != "suite" and not identity[k].strip()) for k in keys):
         raise ValueError("Provide the association identity and address, including an optional blank suite.")
-    fields = {f"f1_{i:02}[0]": identity[k].strip() for i, k in enumerate(keys, 4)}
+    return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
+            "sales": sales, "depreciation": depreciation, "values": values,
+            "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
+            "backup_withholding": inputs["backup_withholding"]}
+
+
+def review_pdf(*, template=FORM, **kwargs):
+    """Fill items A-E and lines 1-26. Leave signatures blank."""
+    source = Path(template).read_bytes()
+    if sha256(source).hexdigest() != PIN:
+        raise ValueError("Unexpected 2025 Form 1120-H template.")
+    p = prepare(**kwargs)
+    kind, lines, checked, values = p["kind"], p["lines"], p["checked"], p["values"]
+    capital, sales, depreciation, identity = p["capital"], p["sales"], p["depreciation"], p["identity"]
+    overpayment = p["overpayment"]
+    keys = tuple(identity)
+    fields = {f"f1_{i:02}[0]": identity[k] for i, k in enumerate(keys, 4)}
     fields["f1_04[0]"] = "DRAFT - NOT FOR FILING - " + fields["f1_04[0]"]
     fields.update({f"f1_{i:02}[0]": str(money(v)) for i, v in enumerate(values, 13)})
     index = TYPES.index(kind)
@@ -172,7 +189,7 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     writer = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     writer.update_page_form_field_values(writer.pages[0], fields, auto_regenerate=False)
     _draw_selected_boxes(writer.pages[0])
-    _print_withholding(writer.pages[0], money(inputs["backup_withholding"]))
+    _print_withholding(writer.pages[0], money(p["backup_withholding"]))
     if capital is not None:
         corporate_schedule_d.append_pdf(writer, FORM.parent, identity, capital)
         _draw_selected_boxes(writer.pages[-1], ("c1_1[",))
@@ -184,3 +201,29 @@ def review_pdf(*, inputs, items, expenditures, qualifying_expenditures, tax_exem
     output = BytesIO()
     writer.write(output)
     return output.getvalue()
+
+
+def review_text(**kwargs):
+    """Run the same checks as the review PDF and return a text copy with filing gates.
+
+    Needs no PDF template. The text is a review copy only: it is never a fileable return.
+    """
+    from taxora import hoa_print
+
+    p = prepare(**kwargs)
+    entered = dict(zip(("1", "2", "3", "4", "5", "6", "7"), INCOME))
+    entered.update(zip(("9", "10", "11", "12", "13", "14", "15"), EXPENSES))
+    entered["21"] = "tax_credits"
+    inputs = kwargs["inputs"]
+    lines = {}
+    for key, _ in hoa_print.LINES:
+        raw = inputs.get(entered[key]) if key in entered else p["lines"].get(f"line{key}")
+        if raw is not None:
+            lines[key] = str(money(raw))
+    identity = p["identity"]
+    text = hoa_print.render(lines, tax_year=2025, entity_name=identity["name"],
+                            ein=identity["ein"], fileable=False)
+    complete = all(key in lines for key, _ in hoa_print.LINES)
+    return {"schema": "taxora/form1120h-return-preview/1", "text": text, "lines": lines,
+            "complete": complete, "ready_for_review": complete, "can_file": False,
+            "association_type": p["kind"]}
