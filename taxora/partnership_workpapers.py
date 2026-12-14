@@ -10,7 +10,14 @@ independently reviewed section 752 shares. Two allocation schemas exist:
   interim closing the year is one segment (1.706-4(a)(3)(vi)), so each item is
   prorated by day across the reviewed interest periods (1.706-4(a)(3)(ix)).
   Extraordinary items may not be prorated (1.706-4(e)(1)); a return with any
-  is outside this scope and must be marked unhandled. The schedule_k
+  is outside this scope and must be marked unhandled;
+* interim closing (``INTERIM_SCHEMA``): the default method under 1.706-4(a)(3)(iii).
+  Each reviewed segment carries its own closed-books item amounts and the
+  partners' units for that segment, and is allocated on its own (1.706-4(a)(3)(vii)).
+  Segments end only at variations unless the partners agreed in writing to regular
+  monthly or semi-monthly closings (1.706-4(d)(1)); the semi-monthly or monthly
+  convention also needs that dated agreement (1.706-4(c)(3)(i), (f)), and segment
+  ends must fall where the convention puts them (1.706-4(c)(1)). The schedule_k
 record contains normalized K-1 box totals (not literal Schedule K line names). No inference of
 special allocations, liability allocation rules, ownership, or tax capital.
 """
@@ -55,6 +62,15 @@ VARYING_SCOPE=tuple(x for x in SCOPE if x!="unchanged_roster_and_uniform_allocat
        "proration_method_agreed_in_writing_1_706_4f","single_segment_no_interim_closing",
        "calendar_day_convention_applied_to_interest_periods","no_extraordinary_items_1_706_4e")
 VARYING_ROOT=ROOT+("interest_periods","proration_agreement")
+INTERIM_VERSION="2025.US.1065.varying-interest-interim-closing.1"
+INTERIM_SCHEMA="taxora/reviewed-partnership-interim-closing-allocation/1"
+INTERIM_SCOPE=tuple(x for x in SCOPE if x!="unchanged_roster_and_uniform_allocation_rights")+(
+       "uniform_allocation_rights_within_each_segment",
+       "segment_items_from_closed_books_1_706_4d","no_extraordinary_items_1_706_4e")
+INTERIM_ROOT=ROOT+("segments","closing_agreement")
+SEGMENT=("start","end","source_id","reviewed","total_units","holdings","items")
+CLOSING_AGREEMENT=("source_id","agreement_date","return_due_date","reviewed","convention","regular_closings")
+CONVENTIONS=("calendar_day","semi_monthly","monthly")
 AGREEMENT=("source_id","agreement_date","return_due_date","reviewed")
 INTEREST_PERIOD=("start","end","source_id","reviewed","total_units","holdings")
 AMOUNT=("amount","source_id","reviewed")
@@ -142,10 +158,84 @@ def _varying_weights(q,roster):
     return weights,evidence,{"source_id":a["source_id"],"agreement_date":signed.isoformat(),
                              "return_due_date":due.isoformat()}
 
+def _month_end(d):
+    from datetime import timedelta
+    return (d+timedelta(days=1)).day==1
+
+def _interim_segments(q,roster,k):
+    """Interim closing method (Treas. Reg. 1.706-4(a)(3)(iii), (c), (d), (f)).
+
+    Each reviewed segment carries the item amounts from its own closed books and
+    the partners' units for that segment; each segment is allocated on its own.
+    """
+    a=q["closing_agreement"]
+    if a is None:
+        convention,regular,agreement="calendar_day",False,None
+    else:
+        shape(a,CLOSING_AGREEMENT);reviewed(a["reviewed"]);ident(a["source_id"])
+        signed=_iso(a["agreement_date"],"Closing agreement date")
+        due=_iso(a["return_due_date"],"Return due date including extensions")
+        if not (2026<=due.year<=2027) or signed>due:
+            raise WorkpaperError("The partners' agreement must be dated by the 2025 return due date, including extensions.")
+        convention,regular=a["convention"],a["regular_closings"]
+        if convention not in CONVENTIONS or type(regular) is not bool:
+            raise WorkpaperError("Closing agreement needs a calendar_day, semi_monthly or monthly convention and a true/false regular_closings.")
+        if convention=="calendar_day" and not regular:
+            raise WorkpaperError("The calendar day convention with closings only at variations needs no agreement; leave closing_agreement null.")
+        if regular and convention=="calendar_day":
+            raise WorkpaperError("Regular closings are monthly or semi-monthly; choose that convention.")
+        agreement={"source_id":a["source_id"],"agreement_date":signed.isoformat(),"return_due_date":due.isoformat(),
+                   "convention":convention,"regular_closings":regular}
+    segs=list(rows(q["segments"],365))
+    if len(segs)<2:
+        raise WorkpaperError("An interim closing allocation needs at least two segments; use the fixed schema otherwise.")
+    periods=[];totals={n:0 for n in PRO_RATA};per_segment=[];previous=None
+    for p in segs:
+        shape(p,SEGMENT)
+        h=p["holdings"]
+        if type(h) is not dict or not h or not all(type(v) is int and v>0 for v in h.values()):
+            raise WorkpaperError("Each segment needs positive whole units for each partner holding an interest.")
+        if type(p["total_units"]) is not int or sum(h.values())!=p["total_units"]:
+            raise WorkpaperError("Segment units must add up to the segment's total units.")
+        end=_iso(p["end"],"Segment end")
+        if end.isoformat()!="2025-12-31":
+            if convention=="monthly" and not _month_end(end):
+                raise WorkpaperError("Under the monthly convention a segment can only end on the last day of a month.")
+            if convention=="semi_monthly" and not (end.day==15 or _month_end(end)):
+                raise WorkpaperError("Under the semi-monthly convention a segment can only end on the 15th or the last day of a month.")
+        if previous is not None and previous==h and not regular:
+            raise WorkpaperError("Without an agreement for regular closings, a segment ends only when an interest varies.")
+        previous=dict(h)
+        items=_money_map(p["items"],PRO_RATA,SIGNED)
+        if items["6b"]>items["6a"]:raise WorkpaperError("Qualified dividends exceed ordinary dividends in a segment.")
+        for n in PRO_RATA:totals[n]+=items[n]
+        weights={o:Fraction(u,p["total_units"]) for o,u in h.items()}
+        per_segment.append((weights,items))
+        periods.append({"start":p["start"],"end":p["end"],"source_id":p["source_id"],"reviewed":p["reviewed"],
+                        "outstanding_shares":p["total_units"],"holdings":dict(h)})
+    owners,day_weights,_,_,evidence=_period_weights({"owner_ids":sorted(roster),"ownership_periods":periods})
+    for n in PRO_RATA:
+        if totals[n]!=k[n]:
+            raise WorkpaperError(f"Segment amounts for box {n} do not add up to the Schedule K total.")
+    allocations={n:{o:0 for o in owners} for n in PRO_RATA}
+    for weights,items in per_segment:
+        for n in PRO_RATA:
+            if n in ("6a","6b"):continue
+            for o,v in _allocate(items[n],weights).items():allocations[n][o]+=v
+        div_o,div_q=_allocate_dividends(items["6a"],items["6b"],weights)
+        for o in weights:
+            allocations["6a"][o]+=div_o[o];allocations["6b"][o]+=div_q[o]
+    for e,(_,items) in zip(evidence,per_segment):
+        e["total_units"]=e.pop("outstanding_shares");e["items"]={n:usd(v) for n,v in items.items()}
+    return allocations,day_weights,evidence,convention,agreement
+
 def allocate(q,h):
     varying=type(q) is dict and q.get("schema")==VARYING_SCHEMA
+    interim=type(q) is dict and q.get("schema")==INTERIM_SCHEMA
     if varying:
         _validate(q,VARYING_SCHEMA,VARYING_ROOT,h);_scope(q["scope"],VARYING_SCOPE)
+    elif interim:
+        _validate(q,INTERIM_SCHEMA,INTERIM_ROOT,h);_scope(q["scope"],INTERIM_SCOPE)
     else:
         _validate(q,ALLOCATION_SCHEMA,ROOT,h);_scope(q["scope"],SCOPE)
     k=_money_map(q["schedule_k"],K_LINES,SIGNED)
@@ -159,20 +249,23 @@ def allocate(q,h):
     if k["6b"]>k["6a"]:raise WorkpaperError("Qualified dividends exceed ordinary dividends.")
     owners={};units={};debts={}
     for o in rows(q["owners"],100):
-        shape(o,VARYING_OWNER if varying else OWNER);reviewed(o["reviewed"]);key=ident(o["owner_id"]);ident(o["agreement_source_id"])
-        weight=1 if varying else o["allocation_units"]
+        shape(o,VARYING_OWNER if varying or interim else OWNER);reviewed(o["reviewed"]);key=ident(o["owner_id"]);ident(o["agreement_source_id"])
+        weight=1 if varying or interim else o["allocation_units"]
         if key in owners or type(weight) is not int or not 0<weight<=1000000000:
             raise WorkpaperError("Unique partner and positive whole allocation units required.")
         owners[key]=o;units[key]=weight
         shape(o["liabilities"],PERIODS)
         debts[key]={p:_money_map(o["liabilities"][p],DEBT) for p in PERIODS}
     if len(owners)<2:raise WorkpaperError("At least two reviewed partners required.")
-    if varying:
-        weights,period_evidence,agreement=_varying_weights(q,owners)
+    if interim:
+        allocations,weights,period_evidence,convention,agreement=_interim_segments(q,owners,k)
     else:
-        weights={o:Fraction(n,sum(units.values())) for o,n in units.items()}
-    allocations={n:_allocate(k[n],weights) for n in PRO_RATA}
-    allocations["6a"],allocations["6b"]=_allocate_dividends(k["6a"],k["6b"],weights)
+        if varying:
+            weights,period_evidence,agreement=_varying_weights(q,owners)
+        else:
+            weights={o:Fraction(n,sum(units.values())) for o,n in units.items()}
+        allocations={n:_allocate(k[n],weights) for n in PRO_RATA}
+        allocations["6a"],allocations["6b"]=_allocate_dividends(k["6a"],k["6b"],weights)
     actual={o:dict.fromkeys(PAYMENTS,0) for o in owners};payment_refs={o:[] for o in owners}
     seen_ids=set();seen_sources=set()
     for p in rows(q["payments"],10000):
@@ -226,7 +319,13 @@ def allocate(q,h):
         "message":"Additional source items require review before linked basis computation."})
     diags.append({"code":"1065.RETURN_INCOMPLETE","severity":"critical",
         "message":"Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain."})
-    result=_base(q,h,VARYING_VERSION if varying else ALLOCATION_VERSION,ALLOCATION_RESULT,controls,diags,matched)
+    result=_base(q,h,INTERIM_VERSION if interim else VARYING_VERSION if varying else ALLOCATION_VERSION,
+                 ALLOCATION_RESULT,controls,diags,matched)
+    if interim:
+        result["sources"].update(VARYING_SOURCES)
+        result.update({"allocation_method":"interim closing, "+convention.replace("_"," ")+" convention",
+                       "allocation_fraction_basis":"day-weighted average interest, for information; items follow each segment's closed books",
+                       "segments":period_evidence,"closing_agreement":agreement})
     if varying:
         result["sources"].update(VARYING_SOURCES)
         result.update({"allocation_method":"proration, calendar day convention, one segment",
