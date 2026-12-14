@@ -1143,3 +1143,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/partnership_workpapers.py`: optional `property_distributions` on every allocation schema (the cash-only scope key is swapped for `PROPERTY_SCOPE_KEY`), listed per partner; `basis` then fills worksheet lines 8c, 8d, 10 and 11a (captions read from i1065sk1--2025.pdf on 2026-12-14) with each property at the partnership's adjusted basis limited by section 732(a)(2) after actual and deemed money; property never creates line 11b gain; several properties over the limit are refused toward the 732(c) workpaper. Box 19 code C and Schedule K line 19b stay open.
 - Verified: `tests/test_partnership_property_distributions.py` 6 passed; partnership/basis/1065/linked selection 432 passed, with only the three D: drive source-hash tests failing as before.
+
+## 2026-12-14 - Daily compounded underpayment interest
+
+- `taxora/irs_interest.py`: interest under sections 6601, 6621 and 6622 from reviewed quarterly rates (Rev. Rul. 2025-07 read 2026-12-14 for the daily compounding and its factor tables), with amounts due and payments by date and a segment list. The 366-day factor for leap-year days is Taxora's reading and is flagged.
+- Verified: `tests/test_irs_interest.py` 5 passed (table factors for 1 and 2 days at 0.5% reproduced; quarter, year and payment cases checked against the formula).
