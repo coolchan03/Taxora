@@ -1006,3 +1006,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Added `taxora/form4797_part3.py` (digest-bound) with the printed 2025 captions (f4797--2025.pdf, created 4/16/25, read on irs.gov) and the 2025 instructions' rules for lines 26b, 26f and 27b.
 - Verification: `python3 -m pytest -q tests/test_form4797_part3.py tests/test_form4797.py` (13 passed).
 - Not covered: the S corporation section 291 case (flagged for review). `form4797()` now accepts line 6 from Part III line 32, with line 13 from line 31 (test added).
+
+## 2026-12-14 - Return due dates and Form 7004 extensions
+
+- Added `taxora/return_due_dates.py`: original due dates, the Form 7004 due date and extended due dates for Forms 1065, 1120-S, 8804, 1120, 1120-H and 1041, with weekends, federal holidays and DC holidays (26 U.S.C. 7503), the June 30 year-end rules and the 1120-H June short-year rule.
+- Sources: IRS Form 7004 Due Dates chart PY2025 (dated 11/03/2025), Instructions for Form 7004 (12/2025), Instructions for Form 1120-H (2025).
+- Verification: `python3 -m pytest -q tests/test_return_due_dates.py` (4 passed; 14 chart rows reproduced).
+- Not covered: the 1.6081-5 additional extension, foreign corporations, Form 1120-POL and disaster postponements.

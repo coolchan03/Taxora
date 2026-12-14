@@ -13,7 +13,7 @@ Updated by the loop after each verified change.
 - 1.6 TODO  Historical rule years 2010-2024 each verified against its own official form and instructions
 
 ## 2. Diagnostics and error guidance (every return)
-- 2.1 PARTIAL  Blocking diagnostics for critical issues
+- 2.1 PARTIAL  Blocking diagnostics for critical issues. Return due dates for Forms 1065, 1120-S, 8804, 1120, 1120-H and 1041 with Form 7004 extended dates, federal and DC holidays and the June 30 year-end rules (`taxora/return_due_dates.py`, 4 tests checked against rows of the IRS Form 7004 Due Dates chart PY2025)
 - 2.2 PARTIAL  Each diagnostic names (taxora/diagnostics.py enforces form, line, message and fix, 6 tests; balance-check done; HOA qualification and payments refusals migrated via taxora/diagnostics.py DiagnosticError, 5 tests in tests/test_hoa_diagnostics.py; HOA income classification refusals migrated too; individual_*, corporate and other modules still raise plain errors, so 2.2 stays PARTIAL) the form line and the exact fix (for example: "Balance sheet does not balance: assets 1,200.00 vs liabilities plus equity 1,150.00; difference 50.00 in Accounts Receivable, check opening balances")
 - 2.3 TODO  Diagnostics link to the input screen that fixes them
 - 2.4 DONE  Balance-sheet and trial-balance balancing checks with a difference report (taxora/balance_check.py, 8 tests)
