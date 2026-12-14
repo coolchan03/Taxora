@@ -1028,3 +1028,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Added `taxora/section751_sale.py` (digest-bound): the selling partner's ordinary income from section 751 property, the residual capital gain or loss, look-through amounts and the 1.751-1(a)(3) statement. Source: 26 CFR 1.751-1 (law.cornell.edu, read 2026-12-14); reproduces Example 1 ($7,000 ordinary, $1,000 capital loss).
 - Verification: `python3 -m pytest -q tests/test_section751_sale.py` (3 passed).
+
+## 2026-12-14 - Form 8308 Part IV
+
+- Added `taxora/form8308.py`: Part IV rows, K-1 box 20 codes AB/AC/AD, and the notice, furnishing and attachment dates from the Instructions for Form 8308 (11/2025) and the 2025 Partner's Instructions for Schedule K-1.
+- Verification: `python3 -m pytest -q tests/test_form8308.py` (2 passed). Parts I-III (names, addresses, interest type boxes) are not modeled.
