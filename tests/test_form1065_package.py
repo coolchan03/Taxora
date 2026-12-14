@@ -105,5 +105,26 @@ class PackageScheduleB1(unittest.TestCase):
         self.assertIn("Notify each partner of the election by 2026-04-15.", out["text"])
 
 
+    def test_schedule_k_line_2_ties_to_form_8825(self):
+        from taxora.form1065_schedule_k_print import schedule_k
+        from taxora.form8825 import calculate
+        from taxora.individual_payroll import digest
+        from tests.test_form1065_schedule_k_print import full
+        from tests.test_form8825 import prop, q
+        a = base()
+        a["4"] = True
+        kw = dict(header=hdr(["P1", "P2"]), page1=PAGE1,
+                  schedule_b=schedule_b(a, question_10(section_754_election=False, effective_date=None)),
+                  k1s={"P1": k1("500.00"), "P2": k1("500.00")})
+        sk = schedule_k(full(**{"2": "12000.00"}))
+        self.assertIn("Form 8825 (Rental Real Estate Income and Expenses)", assemble(schedule_k=sk, **kw)["open_parts"])
+        x = q([prop("P1")])
+        f = calculate(x, digest(x))
+        out = assemble(schedule_k=sk, form8825=f, **kw)
+        self.assertFalse(any("8825" in p for p in out["open_parts"]))
+        with self.assertRaises(ValueError):
+            assemble(schedule_k=schedule_k(full(**{"2": "1.00"})), form8825=f, **kw)
+
+
 if __name__ == "__main__":
     unittest.main()
