@@ -1108,3 +1108,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Verified: `tests/test_partnership_varying_704c.py` (2 passed, ceiling-rule split checked by hand).
 - Form 8804: optional `de_minimis_certificate` per partner leaves that partner out of line 4 and gives -0- on Form 8805 line 10, with a review note to attach the Form 8804-C (Instructions for Forms 8804, 8805 and 8813). `form8804c` now says the category split follows the section 1(h) netting rules and Notice 97-59. Verified: 27 section 1446 tests passed.
 - `form8804c`: reviewed choice to apply state and local and certified deductions in the 26 U.S.C. 1(h)(1) order (ordinary, unrecaptured section 1250, 28% rate, adjusted net capital gain) when no capital losses are certified, as the Form 8804 instructions direct for lines 4c-4s. Verified: `tests/test_form8804c.py` 6 passed.
+
+## 2026-12-14 - Section 731(c) marketable securities
+
+- Added `taxora/section731c.py` with 4 tests from Treas. Reg. 1.731-2 (T.D. 8707): amount treated as money after the net-gain reduction, the section 731(c) share of 731(a) gain, basis of distributed securities (section 732 basis plus that gain by appreciation), outside basis under section 733 without it, and the (d)(1) exceptions. Examples 1-3 reproduced.
+- Verified: `python3 -m pytest -q tests/test_section731c.py` (4 passed).
