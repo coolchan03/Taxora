@@ -40,6 +40,26 @@ class Package(unittest.TestCase):
         self.assertIn("Schedule M-2", out["open_parts"])
         self.assertIn("MISSING", out["text"])
 
+    def test_schedule_k_analysis_and_m1_tie(self):
+        from taxora.form1065_schedule_k_print import CAPTIONS, analysis, schedule_k
+        from taxora.form1065_schedule_print import schedule_m1_print
+        k = schedule_k({**{x: "0.00" for x in CAPTIONS}, "1": "1000.00"})
+        cols = {c: "0.00" for c in ("corporate", "individual_active", "individual_passive", "partnership",
+                                    "exempt_organization", "nominee_other")}
+        a = analysis(k, {"general": dict(cols, individual_active="1000.00"), "limited": cols})
+        b = base()
+        b["4"] = True
+        args = dict(header=hdr(["P1", "P2"]), page1=PAGE1,
+                    schedule_b=schedule_b(b, question_10(section_754_election=False, effective_date=None)),
+                    k1s={"P1": k1("500.00"), "P2": k1("500.00")}, schedule_k=k, net_income_analysis=a)
+        out = assemble(**args)
+        self.assertTrue(out["complete"])
+        self.assertIn("Analysis of Net Income (Loss) per Return", out["text"])
+        m1 = schedule_m1_print(net_income_per_books="900.00", income_on_k_not_books="0", guaranteed_payments="0",
+                               expenses_on_books_not_on_k="0", tax_exempt_interest="0", deductions_on_k_not_books="0")
+        with self.assertRaises(ValueError):
+            assemble(**args, schedule_m1=m1)
+
     def test_k1_count_must_match_item_i(self):
         with self.assertRaises(ValueError):
             assemble(header=hdr(["P1", "P2", "P3"]), page1=PAGE1,

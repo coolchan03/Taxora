@@ -6,19 +6,20 @@ no amounts. Two cross-checks come from the printed form: item I is one Schedule 
 each person who was a partner at any time during the tax year", so the K-1s must match
 the header's partner list; and a "Yes" to Schedule B question 4 means the partnership "is
 not required to complete Schedules L, M-1, and M-2", so without it all three are
-required. Parts Taxora does not print yet (pages 3-5 other than these schedules, Schedule
-K, and any attachments) are listed as open, and the set is never called complete while
+required. Schedule K and the Analysis of Net Income (Loss) come from
+taxora.form1065_schedule_k_print; when M-1 and the analysis are both given, M-1 line 9
+must equal analysis line 1. Parts not given are listed as open, and the set is never called complete while
 any is open or any line is MISSING. A text preview, not a fileable copy.
 """
 from .form1065_header import render_text as render_header
 from .form1065_print import PrintSet, render_text as render_printset
 from .form1065_schedule_b import render_text as render_schedule_b
+from .form1065_schedule_k_print import render_analysis
 from .form1065_schedule_print import render_schedule_l, render_schedule_m1, render_schedule_m2
 
-NOT_PRINTED = ("Schedule K (Partners' Distributive Share Items)", "Analysis of Net Income (Loss) per Return")
 
-
-def assemble(*, header, page1, schedule_b, k1s, schedule_l=None, schedule_m1=None, schedule_m2=None):
+def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_analysis=None,
+             schedule_l=None, schedule_m1=None, schedule_m2=None):
     """Return {"text", "complete", "open_parts"} for the return set."""
     if type(header) is not dict or "items" not in header:
         raise ValueError("The return set needs the page 1 header model.")
@@ -32,11 +33,22 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_l=None, schedule_m1=Non
         raise ValueError("Attach one Schedule K-1 for each partner counted in item I.")
     small = schedule_b["answers"]["4"]
     parts = {"Schedule L": schedule_l, "Schedule M-1": schedule_m1, "Schedule M-2": schedule_m2}
-    open_parts = list(NOT_PRINTED)
+    open_parts = []
+    if schedule_k is None:
+        open_parts.append("Schedule K (Partners' Distributive Share Items)")
+    if net_income_analysis is None:
+        open_parts.append("Analysis of Net Income (Loss) per Return")
+    if schedule_m1 is not None and net_income_analysis is not None:
+        if schedule_m1["lines"]["9"] != net_income_analysis["line1"]:
+            raise ValueError("Schedule M-1 line 9 must equal Analysis of Net Income (Loss) per Return line 1.")
     if not small:
         open_parts += [name for name, model in parts.items() if model is None]
     text = ["Form 1065 (2025) return set - text preview, not a fileable government copy", "=" * 78,
             render_header(header), render_printset(page1), render_schedule_b(schedule_b)]
+    if schedule_k is not None:
+        text.append(render_printset(schedule_k["print"]))
+    if net_income_analysis is not None:
+        text.append(render_analysis(net_income_analysis))
     if schedule_l is not None:
         text.append(render_schedule_l(schedule_l))
     if schedule_m1 is not None:
@@ -46,7 +58,8 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_l=None, schedule_m1=Non
     for partner in sorted(k1s):
         text.append(f"Schedule K-1 for partner {partner}")
         text.append(render_printset(k1s[partner]))
-    missing = not page1.complete or any(not k.complete for k in k1s.values())
+    missing = (not page1.complete or any(not k.complete for k in k1s.values())
+               or (schedule_k is not None and not schedule_k["print"].complete))
     if schedule_l is not None and not schedule_l["balanced"]:
         open_parts.append("Schedule L does not balance")
     attachments = list(schedule_b["attachments"])
@@ -55,6 +68,7 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_l=None, schedule_m1=Non
     if open_parts:
         text.append("Open parts: " + "; ".join(open_parts))
     complete = not missing and not open_parts
-    text.append("Set complete." if complete else "Set incomplete.")
+    text.append("Every part Taxora prints is present with no MISSING line; attachments, signatures and the "
+                "partnership representative block are outside this preview." if complete else "Set incomplete.")
     return {"text": "\n".join(text), "complete": complete, "open_parts": open_parts,
             "attachments": attachments}

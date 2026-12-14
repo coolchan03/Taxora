@@ -948,3 +948,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-14 - Assembled Form 1065 text set
 
 - New `taxora/form1065_package.py`: assembles the header, page 1, Schedule B, Schedules L/M-1/M-2 and one K-1 per partner into one text preview. Item I and the K-1s must match the partner list; without a Yes to Schedule B question 4, Schedules L, M-1 and M-2 are required. Schedule K and the Analysis of Net Income (Loss) are listed as open, so the set is reported incomplete until they are printed. Tests: 3 in `tests/test_form1065_package.py`.
+
+## 2026-12-14 - Schedule K print and Analysis of Net Income (Loss)
+
+- New `taxora/form1065_schedule_k_print.py`: Schedule K lines 1-21 with printed captions (IRS ATS copy of Form 1065 (2025)), 3c and 4c checked or filled from their parts, types required on lines 11, 13e and 15d-15f when nonzero, checkboxes 16a/16b (not both); the Analysis of Net Income (Loss) per Return line 1 (lines 1, 2, 3c, 4c, 5, 6a, 7, 8, 9a, 10, 11 less 12, 13a-13e and 21) and line 2 by partner type, which must add up to line 1. A nonzero line 6c is refused for the analysis because the instructions on it were not readable here.
+- `taxora/form1065_package.py` now prints both and checks Schedule M-1 line 9 against analysis line 1. Tests: 3 new in `tests/test_form1065_schedule_k_print.py`, 1 new in `tests/test_form1065_package.py`.
