@@ -8,7 +8,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
-from . import form4136, form8826, hoa_3800
+from . import form2439, form4136, form8826, hoa_3800
 from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
 from .hoa_screen import build_view
 from .hoa_payments import settle
@@ -116,7 +116,7 @@ def refund_fields(line25, direction):
 def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
             identity, overpayment=None, statements=None, schedule_d=None,
             eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None,
-            form_3800=None, carryovers_3800=None, form_8826=None, form_4136=None):
+            form_3800=None, carryovers_3800=None, form_8826=None, form_4136=None, form_2439=None):
     """Run every check behind the review copy and return what it prints.
 
     Eligibility, qualification, the line calculation, attachments and payments are
@@ -212,13 +212,22 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     if gains != ordinary + transfer + losses:
         raise ValueError("Classify Form 4797 equipment gains before losses in Qualification.")
     capital = None
-    if schedule_d is not None or money(inputs["capital_gain"]) or transfer:
-        capital = corporate_schedule_d.compute(schedule_d, equipment_gain=transfer)
+    fund_gain = money(0)
+    if form_2439 is not None or money(inputs["capital_gain_credit"]):
+        fund_gain, paid = form2439.compute(form_2439, identity.get("ein"))
+        if paid != money(inputs["capital_gain_credit"]):
+            raise ValueError(f"Form 2439 box 2 total ({paid}) must match line 23d.")
+        attachments["Form 2439"] = True
+        supported.add("capital_gain_credit")
+    if sum(money(item.amount) for item in classified if item.category == "fund_gain") != fund_gain:
+        raise ValueError("Classify the full Form 2439 box 1a total in Qualification.")
+    if schedule_d is not None or money(inputs["capital_gain"]) or transfer or fund_gain:
+        capital = corporate_schedule_d.compute(schedule_d, equipment_gain=transfer, undistributed=fund_gain)
         if capital["18"] != money(inputs["capital_gain"]):
             raise ValueError("Schedule D line 18 must match Form 1120-H line 5.")
         supported.add("capital_gain")
         # Schedule D losses can absorb some or all of the line 11 transfer.
-        losses += max(money(0), transfer - capital["18"])
+        losses += max(money(0), transfer + fund_gain - capital["18"])
     if any(d.code not in {"QUALIFICATION_NOT_VALIDATED", "COVERAGE_PARTIAL", "FILING_UNAVAILABLE"}
            for d in result.diagnostics
            if not (d.code == "UNSUPPORTED_ATTACHMENT" and len(d.fields) == 1 and d.fields[0] in supported)):
@@ -247,7 +256,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         raise ValueError("Provide the association identity and address, including an optional blank suite.")
     return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
             "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
-            "business": business, "histories": histories, "access": access, "fuel": fuel,
+            "business": business, "histories": histories, "access": access, "fuel": fuel, "funds": form_2439,
             "sales": sales, "depreciation": depreciation, "values": values,
             "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
             "backup_withholding": inputs["backup_withholding"]}
@@ -277,6 +286,8 @@ def review_pdf(*, template=FORM, **kwargs):
     if capital is not None:
         corporate_schedule_d.append_pdf(writer, FORM.parent, identity, capital)
         _draw_selected_boxes(writer.pages[-1], ("c1_1[",))
+    if p["funds"]:
+        form2439.append_pdf(writer, FORM.parent, identity, p["funds"], _draw_selected_boxes)
     if p["business"] is not None:
         start = len(writer.pages)
         hoa_3800.append_pdf(writer, FORM.parent, identity, p["business"])
@@ -344,6 +355,10 @@ def review_text(**kwargs):
     for key, label, field in payments:
         out.append(f"{key:>4}  {label:<70} {money(inputs[field]):>12}")
     out.extend(p["credit_detail"])
+    for number, fund in enumerate(p["funds"] or [], 1):
+        gain, paid = money(fund["gain"]), money(fund["tax"])
+        out.append(f"Form 2439 Copy B {number} attached. Form 8949 box {fund['box']} gain {gain}, "
+                   f"tax {paid}, basis increase {gain - paid}.")
     if p["fuel"] is not None:
         main, activities = p["fuel"]
         out.append(f"Form 4136 attached. Line 17 {main['total']:.2f}. Qualifying activities: {len(activities)}.")

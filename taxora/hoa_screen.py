@@ -26,6 +26,7 @@ FORM = "Form 1120-H"
 ASSOCIATION_TYPES = tuple(ASSESSMENT_FOR_TYPE)
 
 CATEGORY_LABELS = {
+    "fund_gain": "Form 2439 undistributed gains",
     "equipment_gain": "Form 4797 equipment gains before losses",
     "assessment_condominium": "Condominium assessment",
     "assessment_residential": "Residential assessment",

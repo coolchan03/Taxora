@@ -9,7 +9,7 @@ description = "Deterministic professional tax preparation foundation"
 requires-python = ">=3.13"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
-dependencies = ["cryptography>=43", "pypdf>=7.2,<8"]
+dependencies = ["cryptography>=43", "pypdf>=7.2,<8", "pypdfium2>=5.15.2,<6", "Pillow>=12"]
 
 [project.scripts]
 taxora = "taxora.__main__:main"

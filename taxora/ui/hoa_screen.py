@@ -246,6 +246,24 @@ class HoaReviewEditor(ttk.Notebook):
                              "No highway vehicles, personal use, visible dye, prior claims or duplicate refunds.").pack(anchor="w")
         self.fuel_rows.edit_modified(False)
         self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_reviewed))
+        self.funds = list(review.get("form_2439", []))
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="2439")
+        ttk.Label(tab, text="Select the issuer's Copy B PDF page. Include box 1a as Form 2439 income in Qualification.\n"
+                  "Enter the net Schedule D gain on line 5 and box 2 tax on line 23d.").pack(anchor="w")
+        self.fund_list = tk.Listbox(tab, height=5)
+        self.fund_list.pack(fill="x")
+        for fund in self.funds:
+            self._show_fund(fund)
+        self.fund_inputs = []
+        for label in ("Copy B page number", "Box 1a gain", "Box 2 tax", "Form 8949 box F or L (digital assets)"):
+            ttk.Label(tab, text=label).pack(anchor="w")
+            entry = ttk.Entry(tab)
+            entry.pack(anchor="w")
+            self.fund_inputs.append(entry)
+        ttk.Button(tab, text="Confirm 2025 amounts and shareholder, then import Copy B",
+                   command=self._add_fund).pack(anchor="w")
+        ttk.Button(tab, text="Remove selected notice", command=self._remove_fund).pack(anchor="w")
         self.statements = {}
         for line, title in (("7", "Other income"), ("15", "Other deductions")):
             tab = ttk.Frame(self, padding=12)
@@ -262,6 +280,63 @@ class HoaReviewEditor(ttk.Notebook):
         if box.edit_modified():
             flag.set(False)
             box.edit_modified(False)
+
+    def _show_fund(self, fund):
+        self.fund_list.insert("end", f"Copy B   {fund['box']}   gain {fund['gain']}   tax {fund['tax']}")
+
+    def _remove_fund(self):
+        selected = self.fund_list.curselection()
+        if selected:
+            self.funds.pop(selected[0])
+            self.fund_list.delete(selected[0])
+
+    def _add_fund(self):
+        from tkinter import filedialog, messagebox
+        from taxora import form2439
+        page, gain, tax, box = (entry.get().strip() for entry in self.fund_inputs)
+        path = filedialog.askopenfilename(parent=self, filetypes=[("Copy B", "*.pdf")])
+        if not path:
+            return
+        try:
+            ein = self.identity["ein"].get().strip()
+            if not ein:
+                raise ValueError("Enter the association EIN first.")
+            fund = dict(gain=gain, tax=tax, box=box.upper(), reviewed=True, ein=ein,
+                        copy=form2439.capture_copy(path, int(page)))
+            form2439.compute([*self.funds, fund], ein)
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("Form 2439", str(exc), parent=self)
+            return
+        from PIL import ImageTk
+        image = form2439.copy_image(fund["copy"])
+        image.thumbnail((950, 1150))
+        preview = tk.Toplevel(self)
+        preview.title("Verify Form 2439 Copy B")
+        photo = ImageTk.PhotoImage(image, master=preview)
+        confirmed = []
+        ttk.Label(preview, text=f"Confirm the 2025 Copy B shows EIN {ein}, gain {gain} and tax {tax}. "
+                  "Cancel if any information is missing.").pack()
+        def accept():
+            confirmed.append(True)
+            preview.destroy()
+        ttk.Button(preview, text="Confirm visible Copy B details", command=accept).pack()
+        ttk.Button(preview, text="Cancel", command=preview.destroy).pack()
+        canvas = tk.Canvas(preview, width=image.width, height=min(image.height, 550),
+                           scrollregion=(0, 0, image.width, image.height))
+        scroll = ttk.Scrollbar(preview, command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(fill="both", expand=True)
+        canvas.create_image(0, 0, anchor="nw", image=photo)
+        preview.transient(self.winfo_toplevel())
+        preview.grab_set()
+        self.wait_window(preview)
+        if not confirmed:
+            return
+        self.funds.append(fund)
+        self._show_fund(fund)
+        for entry in self.fund_inputs:
+            entry.delete(0, "end")
 
     def payload(self):
         screen = self.screen
@@ -369,6 +444,10 @@ class HoaReviewEditor(ttk.Notebook):
                         raise ValueError("Enter a four-digit Form 3800 origin year.")
                     parts[1] = int(parts[1])
                 data.setdefault(key, []).append(dict(zip(columns, parts), reviewed=reviewed))
+        if any(entry.get().strip() for entry in self.fund_inputs):
+            raise ValueError("Import or clear the unfinished Form 2439 notice.")
+        if self.funds:
+            data["form_2439"] = list(self.funds)
         return data
 
 

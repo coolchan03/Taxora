@@ -11,6 +11,7 @@ _LOCAL_REF = Path(__file__).resolve().parents[1] / "references" / "federal" / "i
 _CANONICAL_REF = reference_path("federal", "irs", "2025")
 REF = _LOCAL_REF if _LOCAL_REF.exists() else _CANONICAL_REF
 PINS = {
+    "f2439--2021-11.pdf": "430e5aa3f7e79eeb600c1137dd1e0f75b2f3a94a490357defe6f6a04c44a7ecb",
     "f4136--2025.pdf": "87ea4218f72fc7a1549d28f53e7968d6a6602a11a3be41a8e6561b3c8b35c5d6",
     "f4136sa--2025.pdf": "86ce549a7f1e44ef9dd7a800ee12063bb2755a262a4c5cb5b2a8b322c93eb411",
     "i4136--2025.pdf": "d3d63fc3e5af24a8d4c8466b415c3d9269233af67f24d29640a5b4581e10c9f1",
