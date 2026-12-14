@@ -127,7 +127,7 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
         require_verified("f4797", 2025)
         try:
             from taxora.form4797 import form4797
-            calculated_4797 = form4797(**form4797_inputs)["lines"]["17"]
+            calculated_4797 = form4797(**form4797_inputs, pass_through=True)["lines"]["17"]
             if values["gain_form_4797"] != money(calculated_4797):
                 raise ValueError("Form 1120-S line 4 does not reconcile to Form 4797 line 17.")
         except (KeyError, TypeError, ValueError) as exc:

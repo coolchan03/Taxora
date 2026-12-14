@@ -127,13 +127,26 @@ class Form1065ChainTests(unittest.TestCase):
 
     def test_negative_line_4_to_7_losses_allowed(self):
         cfg = dict(BASE, net_gain_4797="-2000.00", ordinary_income_other_partnerships="-500.00",
-                   form4797_inputs={"part1": [{"proceeds": "0", "cost": "2000"}]},
+                   form4797_inputs={"part1": [], "line10": "-2000.00"},
                    other_pass_through_inputs={"return_period_start": "2025-01-01", "return_period_end": "2025-12-31",
                        "sources": [{**BASE["other_pass_through_inputs"]["sources"][0],
                                     "ordinary_income_loss": "-500.00"}]})
         r = compute(**cfg)
         # 3 = 295000; 4 = -500; 5 = 0; 6 = -2000; 7 = 3000
         self.assertEqual(r["8"], Decimal("295500.00"))
+
+    def test_section_1231_gain_or_loss_stays_off_line_6(self):
+        # f4797 (2025) line 7: partnerships report line 7 on Schedule K line 10 and skip
+        # lines 8, 9, 11 and 12, so a Part I gain or loss never reaches page 1 line 6.
+        cfg = dict(BASE, net_gain_4797="0.00",
+                   form4797_inputs={"part1": [{"proceeds": "0", "cost": "2000"}]})
+        self.assertEqual(compute(**cfg)["6"], Decimal("0.00"))
+        cfg["net_gain_4797"] = "-2000.00"
+        with self.assertRaisesRegex(ValueError, "line 17"):
+            compute(**cfg)
+        cfg = dict(BASE, form4797_inputs={"part1": [], "line10": "2000.00", "line8": "100.00"})
+        with self.assertRaisesRegex(ValueError, "line 8"):
+            compute(**cfg)
 
     def test_exact_decimal_outputs(self):
         r = compute(**BASE)

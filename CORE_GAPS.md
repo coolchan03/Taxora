@@ -43,6 +43,11 @@ Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
     line 17a (post-1986 depreciation adjustment) and K-1 box 17 as zero/none with no flag. The
     return now stays open when page 1 line 16a is not zero until the preparer enters the reviewed
     box 17 code A per partner, zero if none (`amt_depreciation`).
+11. DONE 2026-12-14 (bug fix). Form 4797 for a partnership or S corporation ran the individual
+    path: a Part I section 1231 gain or loss went through lines 11/12 into line 17 and so onto
+    Form 1065 page 1 line 6 (Form 1120-S line 4). The 2025 Form 4797 line 7 says partnerships and
+    S corporations report line 7 on Schedule K and skip lines 8, 9, 11 and 12. Fixed, and the
+    return path now ties Schedule K line 10 to Form 4797 line 7 (open without a Form 4797).
 
 ## HOA (Form 1120-H)
 1. DONE 2026-12-14. Data to the official PDF already worked (`taxora/hoa_pdf.py`), but only

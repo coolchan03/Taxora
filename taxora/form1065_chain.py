@@ -141,7 +141,7 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
         from taxora.form4797 import form4797
         require_verified("f4797", 2025)
         try:
-            calculated_line6 = money(form4797(**form4797_inputs)["lines"]["17"])
+            calculated_line6 = money(form4797(**form4797_inputs, pass_through=True)["lines"]["17"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Invalid Form 4797 inputs for Form 1065 line 6: {exc}") from None
         if v["net_gain_4797"] != calculated_line6:

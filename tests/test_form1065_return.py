@@ -518,3 +518,23 @@ class AmtDepreciation(unittest.TestCase):
         out = build(q)
         self.assertRegex(out["text"], r"17  Alternative minimum tax \(AMT\) items\s+none")
         self.assertFalse(any(i.startswith("Schedule K line 17a") for i in out["open_items"]))
+
+
+class Section1231(unittest.TestCase):
+    def test_schedule_k_line_10_ties_to_form_4797_line_7(self):
+        q = return_input()
+        w = q["allocation"]["workpaper"]
+        w["schedule_k"]["10"] = m(3000, "k-10")
+        q["allocation"]["digest"] = digest(w)
+        q["net_income_analysis"]["limited"]["individual_passive"] = "84000"
+        q["schedule_m1"]["net_income_per_books"] = "84000"
+        self.assertIn("Schedule K line 10 (net section 1231 gain or loss) needs the Form 4797 that reports it.",
+                      build(q)["open_items"])
+        # 5000 proceeds + 1000 depreciation - 3000 cost = 3000 on line 7; not on page 1 line 6.
+        q["page1"]["form4797_inputs"] = {"part1": [{"proceeds": "5000", "cost": "3000", "depreciation": "1000"}]}
+        out = build(q)
+        self.assertFalse(any(i.startswith("Schedule K line 10") for i in out["open_items"]))
+        self.assertRegex(out["text"], r"\n   6  Net gain \(loss\) from Form 4797.*\s0\.00\n")
+        q["page1"]["form4797_inputs"]["part1"][0]["proceeds"] = "4000"
+        with self.assertRaisesRegex(WorkpaperError, "line 10"):
+            build(q)

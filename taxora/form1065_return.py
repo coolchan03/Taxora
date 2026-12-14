@@ -51,6 +51,7 @@ from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
 from . import corporate_4562
+from .form4797 import form4797
 
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
@@ -344,6 +345,14 @@ def build(q):
             raise WorkpaperError("Schedule K line 12 does not equal the Form 4562 line 12 section 179 deduction.")
     elif k_values["12"] != ZERO:
         open_items.append("Schedule K line 12 (section 179 deduction) needs the Form 4562 that elects it.")
+    # Form 4797 (2025) line 7: "Partnerships and S corporations. Report the gain or (loss) following
+    # the instructions for Form 1065, Schedule K, line 10".
+    if page1_inputs.get("form4797_inputs") is not None:
+        line7 = money(form4797(**page1_inputs["form4797_inputs"], pass_through=True)["lines"]["7"])
+        if line7 != k_values["10"]:
+            raise WorkpaperError("Schedule K line 10 does not equal Form 4797 line 7.")
+    elif k_values["10"] != ZERO:
+        open_items.append("Schedule K line 10 (net section 1231 gain or loss) needs the Form 4797 that reports it.")
     general_individuals = sum((_dec(net_income["line2"]["general"][c])
                                for c in ("individual_active", "individual_passive")), ZERO)
     # Guaranteed payments can be self-employment earnings for any partner, so they also leave it open.
