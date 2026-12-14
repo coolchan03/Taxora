@@ -1124,3 +1124,4 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - Added `taxora/imputed_underpayment.py` from 26 CFR 301.6225-1 (read at law.cornell.edu): groupings, subgroupings, netting within a subgroup, the highest-rate multiplication, credit-grouping additions and subtractions, creditable foreign tax expenditures, adjustments that do not result in an imputed underpayment, and the (f)(3) chapter 1 net negative rule. A rate other than 37% for 2018-2025 gets a review note.
 - Verified: `tests/test_imputed_underpayment.py` (9 passed; 301.6225-1(h) Examples 1-4, 8, 9, 12-15 at the examples' 40% rate).
+- Added `taxora/form8986.py` (Instructions for Form 8986, read 2026-12-14): Part II items D-G and each partner's Part V columns (d), (f), (g), (h), with the partners' shares tied to the partnership's adjustment by line and code, the 60-day section 6226 deadline, and the AAR note. Verified: `tests/test_form8986.py` (3 passed).
