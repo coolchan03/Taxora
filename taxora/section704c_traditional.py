@@ -1,0 +1,108 @@
+"""Section 704(c) traditional method for one contributed property (one contributor).
+
+Source: Treas. Reg. 1.704-3, https://www.law.cornell.edu/cfr/text/26/1.704-3 (read 2026-12-14):
+- (a)(3)(ii): built-in gain is the excess of book value over the contributing partner's
+  adjusted tax basis at contribution (built-in loss is the reverse), and it shrinks as
+  book value and tax basis come together.
+- (b)(1): noncontributing partners' tax cost recovery deductions must, to the extent
+  possible, equal their book allocations; on a sale the built-in gain or loss goes to
+  the contributing partner; the ceiling rule caps the total allocated at the
+  partnership's actual tax item from the property for the year.
+- (b)(2) Example 1 is reproduced in the tests.
+
+Scope: one property, one contributing partner, the traditional method only (no
+curative or remedial allocations), whole-year amounts in cents. Book amounts are
+shared by the reviewed book sharing units. A noncontributing partner is never given a
+tax item of the opposite sign from the partnership's tax item; when the tax item is
+too small, noncontributing partners share it in proportion to their book amounts and
+the contributing partner gets nothing (the ceiling rule). Reverse section 704(c)
+allocations after a revaluation are outside this module.
+"""
+from decimal import Decimal
+from fractions import Fraction
+
+from taxora.money import money
+from taxora.scorp_allocation import _allocate
+
+ZERO = Decimal("0.00")
+SOURCE = "Treas. Reg. 1.704-3(a)(3)(ii), (b)(1)-(2), https://www.law.cornell.edu/cfr/text/26/1.704-3"
+
+
+def _cents(label, value, *, nonnegative=False):
+    if value is None or isinstance(value, bool):
+        raise ValueError(f"Section 704(c) {label} is required.")
+    d = money(str(value) if isinstance(value, Decimal) else value)
+    if nonnegative and d < 0:
+        raise ValueError(f"Section 704(c) {label} cannot be negative.")
+    return int(d * 100)
+
+
+def _usd(c):
+    return (Decimal(c) / 100).quantize(Decimal("0.01"))
+
+
+def _units(units, contributor):
+    if type(units) is not dict or len(units) < 2 or contributor not in units:
+        raise ValueError("Book sharing units must name the contributing partner and at least one other partner.")
+    if not all(type(k) is str and k and type(v) is int and v >= 0 for k, v in units.items()) or not sum(units.values()):
+        raise ValueError("Book sharing units must be whole nonnegative numbers.")
+    total = sum(units.values())
+    return {o: Fraction(n, total) for o, n in units.items()}
+
+
+def _split(tax_total, book_shares, contributor):
+    """Give noncontributors their book amounts as far as the tax total allows."""
+    sign = 1 if tax_total >= 0 else -1
+    targets = {o: (max(0, v) if sign > 0 else min(0, v)) for o, v in book_shares.items() if o != contributor}
+    need = sum(targets.values())
+    if abs(need) <= abs(tax_total):
+        out = dict(targets)
+        out[contributor] = tax_total - need
+        return out, False
+    weights = {o: Fraction(abs(v), abs(need)) for o, v in targets.items()}
+    out = _allocate(tax_total, weights)
+    out[contributor] = 0
+    return out, True
+
+
+def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_basis_start,
+                     book_depreciation, tax_depreciation, sale=None):
+    """Allocate one year's depreciation, and a sale if any, under the traditional method.
+
+    `sale` is None or {"amount_realized": ...}; a sale happens after the year's
+    depreciation, and disposes of the whole property.
+    """
+    weights = _units(book_sharing_units, contributor)
+    book_v = _cents("book value at the start of the year", book_value_start, nonnegative=True)
+    tax_b = _cents("adjusted tax basis at the start of the year", tax_basis_start, nonnegative=True)
+    book_d = _cents("book depreciation", book_depreciation, nonnegative=True)
+    tax_d = _cents("tax depreciation", tax_depreciation, nonnegative=True)
+    if book_d > book_v or tax_d > tax_b:
+        raise ValueError("Section 704(c) depreciation cannot exceed the property's book value or tax basis.")
+    book_dep_shares = _allocate(book_d, weights)
+    tax_dep_shares, dep_limited = _split(tax_d, book_dep_shares, contributor)
+    book_v -= book_d
+    tax_b -= tax_d
+    result = {
+        "contributor": contributor,
+        "book_depreciation": {o: _usd(v) for o, v in book_dep_shares.items()},
+        "tax_depreciation": {o: _usd(v) for o, v in tax_dep_shares.items()},
+        "depreciation_ceiling_rule_applied": dep_limited,
+        "book_value_end": _usd(book_v), "tax_basis_end": _usd(tax_b),
+        "built_in_gain_end": _usd(book_v - tax_b),
+        "source": SOURCE, "method": "traditional",
+    }
+    if sale is not None:
+        if type(sale) is not dict or set(sale) != {"amount_realized"}:
+            raise ValueError("A section 704(c) sale needs exactly amount_realized.")
+        realized = _cents("amount realized", sale["amount_realized"], nonnegative=True)
+        book_gain, tax_gain = realized - book_v, realized - tax_b
+        book_gain_shares = _allocate(book_gain, weights)
+        tax_gain_shares, sale_limited = _split(tax_gain, book_gain_shares, contributor)
+        result.update({
+            "book_gain": {o: _usd(v) for o, v in book_gain_shares.items()},
+            "tax_gain": {o: _usd(v) for o, v in tax_gain_shares.items()},
+            "sale_ceiling_rule_applied": sale_limited,
+            "book_value_end": ZERO, "tax_basis_end": ZERO, "built_in_gain_end": ZERO,
+        })
+    return result

@@ -806,3 +806,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/form1065_m3.py` gains `part1_questions`: lines 1a-1c follow the printed skip pattern (1a Yes skips 1b and 1c; 1b Yes skips 1c; 1c No skips lines 2-3b and line 4a becomes net income per books and records), line 2 needs a period ending in 2025, a Yes on 3a or 3b needs an attached restatement statement, and line 4a needs one of the five printed accounting standards (Other needs a description). Wording read from Schedule M-3 (Form 1065) (Rev. December 2021) in the IRS ATS 2025 packet.
 - Verification: `python -m pytest tests/test_form1065_m3.py -q` - 10 passed. Full suite (Tk modules ignored): 40 failed (same environment-only set), 2473 passed, 15 skipped.
+
+## 2026-12-14 - Section 704(c) traditional method
+
+- New `taxora/section704c_traditional.py`: `traditional_year` allocates one year's book and tax depreciation for one contributed property, and a sale if any. Noncontributing partners get tax depreciation equal to their book depreciation as far as the partnership's tax depreciation allows (ceiling rule), and the contributor takes the built-in gain or loss on sale. Rules read from Treas. Reg. 1.704-3(a)(3)(ii), (b)(1) and (b)(2) Example 1 (Cornell LII). Curative and remedial methods and wiring into the allocation workpaper are still open.
+- Verification: `python -m pytest tests/test_section704c_traditional.py -q` - 5 passed (Example 1 year 1 depreciation of $400 all to B; sale at $9,000 gives $5,400 to A; sale at $10,000 gives $5,900 to A and $500 to B).
+  Full suite (Tk modules ignored): 40 failed (same environment-only set), 2478 passed, 15 skipped.
