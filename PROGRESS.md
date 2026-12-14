@@ -904,3 +904,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Retried the paused items. The printed 2025 Schedule K-2 (irs.gov prior-year PDF) shows Part I box 7 and box 12 as "Reserved for future use", which settles the gap in the instructions. `taxora/k2k3.py` `part_i` validates checked boxes: reserved boxes are refused, each box lists the attachment the 2025 instructions name (box 11's attachment isn't named in the text read, so it is a reviewed statement), and on Schedule K-3 boxes 1-5, 10 and 11 are flagged as carrying the partner's distributive share.
 - Form 1065 page 1 line 4 routing stays paused: the HTML and PDF 2025 instructions both stop before the line 4 text in this environment, and only older years' copies were found.
 - Verification: `python -m pytest tests/test_k2k3_part1.py tests/test_k2k3.py -q` - 22 passed.
+
+## 2026-12-14 - Form 7217 and marketable securities in distributions
+
+- `taxora/partnership_distribution.py` now produces Form 7217 (Partner's Report of Property Distributed by a Partnership, Rev. December 2024) Part I lines 1 and 3-10 and Part II columns (b), (d) and (e), from the form and its instructions on irs.gov. Fix found while reading them: marketable securities count as money for the section 731(a)(1) gain test (line 5b) but do not reduce the basis available for property (line 9 subtracts cash only), so they are now a separate input and are listed as distributed property. Line 10 is checked against the column (e) total except when a section 731(a)(2) loss applies.
+- The partner basis worksheet in `partnership_workpapers.basis` still handles cash distributions only; its line captions for property distributions were not found in a readable source, so property distributions are not wired into it yet.
+- Verification: `python -m pytest tests/test_partnership_distribution.py tests/test_section734b.py -q` - 16 passed.

@@ -92,7 +92,7 @@ class DistributionToSection734bTests(unittest.TestCase):
     def test_1_755_1_c_6_from_the_distribution_workpaper(self):
         from taxora.partnership_distribution import SCOPE, calculate as distribute
         d = {"tax_year": 2025, "partner": "A", "liquidating": True, "basis_in_interest_before": "75000.00",
-             "money_distributed": "0.00", "scope": dict.fromkeys(SCOPE, True), "source_id": "ws", "reviewed": True,
+             "money_distributed": "0.00", "marketable_securities_fmv": "0.00", "scope": dict.fromkeys(SCOPE, True), "source_id": "ws", "reviewed": True,
              "property": [{"asset_id": "3", "kind": "other", "property_class": "capital_gain",
                            "partnership_basis": "50000.00", "fair_market_value": "50000.00"},
                           {"asset_id": "5", "kind": "inventory", "property_class": "ordinary_income",
