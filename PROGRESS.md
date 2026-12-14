@@ -1237,3 +1237,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   spreads each K-1 line's rounding so the partners still add up. IRS ATS scenario 2's K-1 box 1
   now matches the IRS copy to the dollar. KNOWN_ISSUES 28 narrowed to the 199A statement text and
   the MeF schema check.
+
+- 2026-12-14: Form 1120-H checked against IRS ATS scenario 10 (Lurker Oaks HOA, IRS test data):
+  lines 8 through 25 match (`tests/test_form1120h_ats.py`); the review path refuses the scenario
+  on qualification because its items B to D are blank. The HOA text copy now prints the 2025
+  form's own captions for lines 23a-23f (KNOWN_ISSUES 13 closed). Rates (30%, 32% timeshare),
+  the $100 specific deduction, the line 20 floor at zero and the 60%/90% tests were re-read in
+  i1120h--2025 and agree with the code.

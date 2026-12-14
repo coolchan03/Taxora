@@ -75,7 +75,7 @@ class HoaTextReturn(unittest.TestCase):
 
     def test_payments_print(self):
         text = review_text(**sample())["text"]
-        self.assertRegex(text, r"23b  Estimated tax payments .*200\.00")
+        self.assertRegex(text, r"23b  Current year's estimated tax payments .*200\.00")
         self.assertIn("Backup Withholding", text)
 
 

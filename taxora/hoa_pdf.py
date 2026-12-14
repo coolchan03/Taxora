@@ -225,14 +225,15 @@ def review_text(**kwargs):
     text = hoa_print.render(lines, tax_year=2025, entity_name=identity["name"],
                             ein=identity["ein"], fileable=False)
     complete = all(key in lines for key, _ in hoa_print.LINES)
-    # Lines 23a-23f and backup withholding: descriptions from the 2025 instructions as kept in
-    # taxora/hoa_payments.py (not the printed captions, which only the PDF copy carries).
-    payments = [("23a", "Prior year overpayment credited", "prior_overpayment"),
-                ("23b", "Estimated tax payments", "estimated_payments"),
+    # Lines 23a-23f: the captions printed on the 2025 Form 1120-H (f1120h--2025.pdf); backup
+    # withholding is the instructions' label for the amount added to line 23g.
+    payments = [("23a", "Preceding year's overpayment credited to the current year", "prior_overpayment"),
+                ("23b", "Current year's estimated tax payments", "estimated_payments"),
                 ("23c", "Tax deposited with Form 7004", "extension_payment"),
-                ("23d", "Credit from Form 2439", "capital_gain_credit"),
-                ("23e", "Credit for federal tax on fuels (Form 4136)", "fuel_credit"),
-                ("23f", "Elective payment amount from Form 3800", "elective_payment"),
+                ("23d", "Credit for tax paid on undistributed capital gains (attach Form 2439)",
+                 "capital_gain_credit"),
+                ("23e", "Credit for federal tax paid on fuels (attach Form 4136)", "fuel_credit"),
+                ("23f", "Elective payment election amount from Form 3800", "elective_payment"),
                 ("", "Backup Withholding (included in line 23g)", "backup_withholding")]
     out = ["Payments and credits (lines 23a-23f):"]
     for key, label, field in payments:

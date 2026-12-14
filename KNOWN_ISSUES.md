@@ -92,9 +92,10 @@ from that text with tests.
    column (d). The item F instruction ("total assets at the end of the tax year, as determined by
    the accounting method regularly used in keeping the partnership's books") was read; treating
    that as Schedule L line 14 column (d) is an inference, so it is an open item, not an error.
-13. **HOA text copy, lines 23a-23f and 26a-26b.** Labels are descriptions from the 2025
-    instructions as kept in `taxora/hoa_payments.py`, not the printed captions (only the PDF
-    copy carries those). *Closes when:* the printed captions are read from the 2025 Form 1120-H.
+13. **CLOSED: HOA text copy, lines 23a-23f.** The text copy now prints the captions from the
+    2025 Form 1120-H (f1120h--2025.pdf), and the HOA lines were checked against IRS ATS scenario 10
+    (`tests/test_form1120h_ats.py`): lines 8 through 25 match. That scenario leaves items B to D
+    blank, so the review path refuses it on the 60% gross income test, as it should.
 14. **Form 1065 line 21 (other deductions) statement.** Items are the preparer's reviewed
     list (`taxora/form1065_other_deductions.py`); the 2025 instruction list for line 21 was not
     read here, so nothing checks that each item belongs on line 21 beyond the reviewed answers.
