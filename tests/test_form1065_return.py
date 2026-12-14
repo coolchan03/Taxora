@@ -119,6 +119,31 @@ class SimplePartnershipReturn(unittest.TestCase):
         self.assertTrue(any("Self-employment" in i for i in out["open_items"]))
         self.assertFalse(out["complete"])  # K-1 box 14 stays MISSING
 
+    def test_entered_self_employment_closes_box_14(self):
+        q = return_input(general=True)
+        q["self_employment"] = {"entered_by": "preparer", "partners": {
+            "A": {"A": "40000", "B": "0", "C": "75000"}, "B": {"A": "40000", "B": "0", "C": "75000"}}}
+        out = build(q)
+        self.assertFalse(any("Self-employment" in i for i in out["open_items"]))
+        self.assertTrue(any("entered by the preparer" in n for n in out["review_notes"]))
+        text = out["text"]
+        self.assertRegex(text, r"14a .*80000\.00")
+        self.assertRegex(text, r"14c .*150000\.00")
+        self.assertIn("40000.00", text)
+        q["schedule_k_other_lines"]["14a"] = "1"
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+    def test_self_employment_input_is_checked(self):
+        q = return_input(general=True)
+        q["self_employment"] = {"entered_by": "software", "partners": {}}
+        with self.assertRaises(WorkpaperError):
+            build(q)
+        q["self_employment"] = {"entered_by": "preparer", "partners": {
+            "A": {"A": "1", "B": "-1", "C": "0"}, "B": {"A": "1", "B": "0", "C": "0"}}}
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
     def test_page1_and_allocation_must_agree(self):
         q = return_input()
         q["page1"]["other_deductions"] = "30001.00"

@@ -48,7 +48,8 @@ from .k2k3_filing_exception import domestic_filing_exception
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
 OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
-            "k1_parts", "k2k3_exception"}
+            "k1_parts", "k2k3_exception", "self_employment"}
+SE_CODES = {"A": "14a", "B": "14b", "C": "14c"}
 LIABILITY_KEYS = {"nonrecourse": "nonrecourse", "qualified_nonrecourse": "qualified_nonrecourse_financing",
                   "recourse": "recourse"}
 ITEM_M = "Did the partner contribute property with a built-in gain (loss)?"
@@ -126,8 +127,31 @@ def _k1_parts(q, head, result, item_l, open_items):
     return {"model": model, "items_m_n": out}
 
 
-def schedule_k_from_allocation(result, other_lines, checkboxes=None):
-    """Return (Schedule K model, review notes) from an allocation result."""
+def _self_employment(q, partners):
+    """Optional reviewed, preparer-entered box 14 codes A-C per partner (not computed here)."""
+    if "self_employment" not in q:
+        return None
+    given = q["self_employment"]
+    if type(given) is not dict or set(given) != {"entered_by", "partners"} or given["entered_by"] != "preparer" \
+            or type(given["partners"]) is not dict or set(given["partners"]) != partners:
+        raise WorkpaperError("self_employment needs entered_by \"preparer\" and box 14 codes A-C for each "
+                             "of the allocation's partners.")
+    out = {}
+    for pid, row in given["partners"].items():
+        if type(row) is not dict or set(row) != set(SE_CODES):
+            raise WorkpaperError(f"self_employment for {pid} needs box 14 codes A, B and C.")
+        out[pid] = {code: money(row[code]) for code in SE_CODES}
+        if out[pid]["B"] < ZERO or out[pid]["C"] < ZERO:
+            raise WorkpaperError("Gross farming or fishing income and gross nonfarm income cannot be negative.")
+    return out
+
+
+def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=None):
+    """Return (Schedule K model, review notes) from an allocation result.
+
+    entered adds reviewed amounts the allocation does not carry (Schedule K lines 14a-14c
+    from the self_employment input); those lines must then be zero in other_lines.
+    """
     candidates = result["schedule_k_candidates"]
     unknown = set(candidates) - set(DIRECT) - NOT_ON_K
     if unknown:
@@ -142,6 +166,10 @@ def schedule_k_from_allocation(result, other_lines, checkboxes=None):
         amount = money(value)
         if line not in ("3a", "3b") and amount != ZERO:
             raise WorkpaperError(f"Schedule K line {line} is not built in the return path yet; it must be zero.")
+        amounts[line] = amount
+    for line, amount in (entered or {}).items():
+        if amounts.get(line, ZERO) != ZERO:
+            raise WorkpaperError(f"Schedule K line {line} is given twice.")
         amounts[line] = amount
     notes = []
     if money(candidates.get("19D", "0")) != ZERO:
@@ -193,8 +221,11 @@ def build(q):
     else:
         k2k3_notes.append("Whether Schedules K-2 and K-3 are required (domestic filing exception) is not given.")
     met = k2k3 is not None and k2k3["exception_met"]
+    se_given = _self_employment(q, partners)
+    se_totals = {line: sum((se_given[p][code] for p in se_given), ZERO)
+                 for code, line in SE_CODES.items()} if se_given else None
     k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
-                                                {"16b": True} if met else None)
+                                                {"16b": True} if met else None, se_totals)
     notes = notes + k2k3_notes
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
@@ -202,10 +233,11 @@ def build(q):
     open_items = list(notes)
     general_individuals = sum((_dec(net_income["line2"]["general"][c])
                                for c in ("individual_active", "individual_passive")), ZERO)
-    se_open = general_individuals != ZERO and all(k_values[k] == ZERO for k in SE_LINES)
+    # Guaranteed payments can be self-employment earnings for any partner, so they also leave it open.
+    se_open = se_given is None and (general_individuals != ZERO or k_values["4c"] != ZERO)
     if se_open:
-        open_items.append("Self-employment earnings (Schedule K line 14a, K-1 box 14) for individual "
-                          "general partners are not computed yet.")
+        open_items.append("Self-employment earnings (Schedule K line 14a, K-1 box 14) are not computed yet; "
+                          "enter the reviewed amounts as self_employment.")
     qbi = None
     if "section_199a" in q:
         s199a = q["section_199a"]
@@ -227,13 +259,16 @@ def build(q):
     k1s = {}
     for partner, owner in result["owners"].items():
         amounts = dict(owner["box_candidates"])
+        for code, value in (se_given or {}).get(partner, {}).items():
+            if value != ZERO:
+                amounts["14" + code] = f"{value:.2f}"
         for box, lines in K1_ZERO_AMOUNT.items():
             if all(k_values[k] == ZERO for k in lines):
                 amounts[box] = "0.00"
         none = [box for box, lines in K1_NONE.items() if all(k_values[k] == ZERO for k in lines)]
         if met:
             none.append("16")  # no Schedule K-3 attached under the domestic filing exception
-        if not se_open and all(k_values[k] == ZERO for k in SE_LINES):
+        if not se_open and not any(k.startswith("14") and k[2:].isalpha() for k in amounts):
             none.append("14")
         if qbi is None and not qbi_open and all(k_values[k] == ZERO for k in INFO_LINES):
             none.append("20")
@@ -286,4 +321,6 @@ def build(q):
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "allocation_diagnostics": result["diagnostics"],
-            "review_notes": (k2k3["review"] if k2k3 else [])}
+            "review_notes": (k2k3["review"] if k2k3 else []) + (
+                ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "
+                 "preparer; Taxora does not compute the line 14a worksheet yet."] if se_given else [])}
