@@ -1075,3 +1075,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-14 - ECTI allocable to foreign partners
 
 - Added `taxora/form8804_ecti.py` (digest-bound): 26 CFR 1.1446-2 and 1.1446-3(a)(2) (law.cornell.edu, read 2026-12-14), feeding `taxora/form8804.py`. Verification: `python3 -m pytest -q tests/test_form8804_ecti.py` (4 passed; Examples 1-3 of 1.1446-2(b)(5)).
+
+## 2026-12-14 - Form 8805 statements
+
+- Added `taxora/form8805_print.py` with 2 tests: Form 8805 (Rev. November 2019) statements built from a `form8804` result and reviewed identity details. Line 9 is ECTI before state and local and Form 8804-C reductions, line 10 is the partner's credit, line 7 stays blank when line 6 is SAME, Schedule T is only for trust or estate partners and cannot exceed lines 9 and 10.
+- Verified: `python3 -m pytest -q tests/test_form8805_print.py` (2 passed).
