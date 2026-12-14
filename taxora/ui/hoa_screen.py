@@ -182,14 +182,17 @@ class HoaReviewEditor(ttk.Notebook):
             if key == "form_3800":
                 tab = ttk.Frame(self, padding=12)
                 self.add(tab, text="3800")
-                ttk.Label(tab, text="Direct current-year credits only. No transfers, elective payments, CAMT, BEAT,\n"
+                ttk.Label(tab, text="Direct current-year credits only. No transfers, CAMT, BEAT,\n"
                           "pass-throughs, carryovers, controlled groups or special limits. Check application order.\n"
-                          "Use one row per line, for example 1e | 100 | 100. Enter line 38 on the 21–22 tab.").pack(anchor="w")
+                          "Use one row per line, for example 1e | 100 | 100. Enter line 38 on the 21–22 tab.\n"
+                          "For reviewed full elections only, append | registration number from Form 3468\n"
+                          "on 1d (48C), 1v (48E) or 4a (48). Enter the net payment on line 23f.").pack(anchor="w")
             ttk.Label(tab, text=caption).pack(anchor="w")
             box = tk.Text(tab, height=5, width=65, wrap="none")
             box.pack(fill="both", expand=True)
             for item in review.get(key, []):
-                box.insert("end", " | ".join(str(item[name]) for name in names) + "\n")
+                columns = names + (("registration",) if "registration" in item else ())
+                box.insert("end", " | ".join(str(item[name]) for name in columns) + "\n")
             verified = tk.BooleanVar(tab, value=bool(review.get(key)) and
                                      all(item.get("reviewed") is True for item in review.get(key, [])))
             ttk.Checkbutton(tab, text="I reviewed these amounts against the source records.",
@@ -282,10 +285,11 @@ class HoaReviewEditor(ttk.Notebook):
                 if not line.strip():
                     continue
                 parts = [part.strip() for part in line.split("|")]
-                if len(parts) != len(names):
+                columns = names + (("registration",) if key == "form_3800" and len(parts) == 4 else ())
+                if len(parts) != len(columns):
                     raise ValueError("Separate all credit and recapture fields with |.")
                 reviewed = verified.get() and not box.edit_modified()
-                data.setdefault(key, []).append(dict(zip(names, parts), reviewed=reviewed))
+                data.setdefault(key, []).append(dict(zip(columns, parts), reviewed=reviewed))
         return data
 
 

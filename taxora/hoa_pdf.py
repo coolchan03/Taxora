@@ -150,7 +150,10 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     if form_3800 is not None:
         business, sources, unused = hoa_3800.compute(
             form_3800, lines["line20"], credits["by_form"].get(CREDIT_FORMS["1118"], 0),
-            credits["by_form"].get(CREDIT_FORMS["3800"], 0))
+            credits["by_form"].get(CREDIT_FORMS["3800"], 0), elective_payment=inputs["elective_payment"])
+        supported.add("elective_payment")
+        if 168 in business[3]:
+            support.append(f"Form 3800 gross election {business[3][168]:.2f}, net line 23f {business[3][170]:.2f}")
         missing = sorted((set(missing) - {"Form 3800"}) | set(sources))
         support.append(f"Form 3800 attached. Line 38 allowed credit {business[1][21]}")
         if unused:
@@ -190,7 +193,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         line22=lines["line22"], line23a=inputs["prior_overpayment"], estimated=inputs["estimated_payments"],
         line23c=inputs["extension_payment"], form2439=inputs["capital_gain_credit"],
         fuel4136=inputs["fuel_credit"], elective3800=inputs["elective_payment"],
-        backup=inputs["backup_withholding"])
+        backup=inputs["backup_withholding"], attachments={"Form 3800": True} if business else {})
     if findings or any(money(lines[k]) != money(v) for k, v in settlement.items()):
         raise ValueError("Review HOA payment support and reconcile lines 23g through 25.")
     if money(tax_exempt_interest) < 0:

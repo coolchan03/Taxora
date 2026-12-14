@@ -10,6 +10,7 @@ from .money import money
 
 # f3800--2025.pdf pp. 3–4. Preserve reserved and excluded row positions.
 ROWS = {
+    "1d": (3, "3468"), "1v": (21, "3468"), "4a": (1, "3468"),
     "1b": (1, "7207"), "1c": (2, "6765"), "1e": (4, "8826"), "1f": (5, "8835"),
     "1g": (6, "7210"), "1h": (7, "8820"), "1i": (8, "8874"), "1j": (9, "8881"),
     "1k": (10, "8882"), "1l": (11, "8864"), "1m": (12, "8896"), "1n": (13, "8906"),
@@ -23,23 +24,40 @@ ROWS = {
 }
 
 
-def compute(rows, regular_tax, foreign_credit, claimed):
+INVESTMENT_ELECTIONS = {"1d", "1v", "4a"}  # Sections 48C, 48E and 48.
+
+
+def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0):
     """i3800--2025.pdf pp. 6–10. Reconcile reviewed column (i) by credit class."""
     if not isinstance(rows, list) or not rows:
         raise ValueError("Enter reviewed Form 3800 Part III credits.")
     items = []
     seen = set()
+    registrations = set()
     for row in rows:
-        if (not isinstance(row, dict) or set(row) != {"line", "amount", "applied", "reviewed"}
-                or row["reviewed"] is not True or type(row["line"]) is not str
+        if (not isinstance(row, dict) or row.get("reviewed") is not True or type(row.get("line")) is not str
                 or row["line"] not in ROWS or row["line"] in seen):
             raise ValueError("Use one reviewed entry per supported Form 3800 Part III line.")
+        election = row["line"] in INVESTMENT_ELECTIONS
+        required = {"line", "amount", "applied", "reviewed"}
+        if election:
+            required.add("registration")
+        if set(row) != required:
+            raise ValueError("Section 48, 48C and 48E elections require a Form 3468 registration number.")
+        registration = row.get("registration")
+        if election:
+            if (not isinstance(registration, str) or not registration.isascii()
+                    or not registration.isalnum() or len(registration) != 12
+                    or registration.upper() in registrations):
+                raise ValueError("Check the unique registration number from each Form 3468.")
+            registrations.add(registration.upper())
         seen.add(row["line"])
         amount, applied = money(row["amount"]), money(row["applied"])
         if amount <= 0:
             raise ValueError("Enter a positive Form 3800 credit.")
         items.append(dict(line=row["line"], nonpassive=amount, applied=applied, passive=0,
-                          passive_allowed=0, passive_transfer=0, nonpassive_transfer=0, epe=0))
+                          passive_allowed=0, passive_transfer=0, nonpassive_transfer=0,
+                          registration_number=registration, epe=amount if election else 0))
     detail = part_iii_detail(items)
     totals = detail["totals"]
     ordinary, zone, specified = (totals[k]["e"] for k in ("2", "3", "5"))
@@ -53,6 +71,14 @@ def compute(rows, regular_tax, foreign_credit, claimed):
             raise ValueError(f"Form 3800 Part III line {group} applied credit must total {allowed}.")
     if claimed != money(b["line38"]):
         raise ValueError(f"Form 3800 line 38 ({b['line38']}) must match the business credit on line 21.")
+    # 26 CFR 1.6417-2(e)(2)(iii). Column (i) allocations must preserve the aggregate net election.
+    total = totals["6"]
+    excess = max(0, total["g"] - money(a["line16"]))
+    net = min(total["h"], excess)
+    if total["j"] != net:
+        raise ValueError("Review Form 3800 column (i) allocations against the aggregate net election.")
+    if money(elective_payment) != net:
+        raise ValueError(f"Form 3800 Part III line 6(j) ({net:.2f}) must match Form 1120-H line 23f.")
     first = {4: ordinary, 9: ordinary, 10: regular_tax, 11: 0, 12: regular_tax, 13: foreign_credit,
              15: foreign_credit, 16: a["line11"], 21: a["line16"], 22: a["line17"]}
     if money(a["line11"]):
@@ -69,7 +95,12 @@ def compute(rows, regular_tax, foreign_credit, claimed):
         if values["e"]:
             for offset, column in ((5, "e"), (7, "g"), (9, "i")):
                 pages[page][10 * index + offset] = values[column]
-    unused = totals["6"]["g"] - totals["6"]["i"]
+            if values["h"]:
+                pages[page][10 * index + 8] = values["h"]
+                pages[page][10 * index + 10] = values["j"]
+                if line in INVESTMENT_ELECTIONS:
+                    pages[page][10 * index + 2] = values["b"][0]
+    unused = total["g"] - total["i"] - net
     return pages, sorted({f"Form {ROWS[line][1]}" for line in seen}), unused
 
 
