@@ -1221,3 +1221,5 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - 2026-12-14: The Form 1065 PDF now fills Schedule B (pages 2-4) and the Designation of
   Partnership Representative from the built return; checked by reading the filled pages back
   (tests/test_form1065_pdf.py, 9 tests).
+- 2026-12-14: The Form 1065 PDF now ends with statement pages: page 1 line 21 other deductions,
+  Schedule B 3a/3b rows past five, and K-1 coded-box overflow (tests/test_form1065_pdf.py, 11).

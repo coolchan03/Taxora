@@ -7,9 +7,10 @@ and one Schedule K-1 per partner
 flattened, so the K-1 copies cannot share field values. The name line is marked
 "DRAFT - NOT FOR FILING": the return path does not authorize filing.
 
-Not filled yet (listed in KNOWN_ISSUES.md): the paid preparer and signature block, and the
-statements that Schedule B tables past five rows and the K-1 boxes point to. Zero amounts and
-zero counts are left blank.
+Statement pages follow the forms: the page 1 line 21 other deductions statement, Schedule B
+question 3a/3b rows past the fifth, and each K-1 coded box that has more codes than printed slots
+(the box shows "* STMT"). Not filled yet (listed in KNOWN_ISSUES.md): the paid preparer and
+signature block. Zero amounts and zero counts are left blank.
 
 Field names were matched to printed line numbers by their position on the 2025 forms;
 tests/test_form1065_pdf.py reads the printed text back from the filled pages.
@@ -20,7 +21,8 @@ from hashlib import sha256
 from io import BytesIO
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import ArrayObject, NameObject
+from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject
+from textwrap import wrap
 
 from .individual_payroll import WorkpaperError
 from .reference_files import reference_path
@@ -166,6 +168,7 @@ def k1_fields(k1, parts=None, partner=None):
                  and _amount(amount)]
         if len(coded) > len(slots):
             coded = coded[:len(slots) - 1] + [("*", "STMT")]
+            # Codes not printed in the box: on the partner's statement (see k1_statements).
         for (code_field, amount_field), (code, amount) in zip(slots, coded):
             fields[code_field] = code
             fields[amount_field] = amount if amount == "STMT" else _amount(amount)
@@ -176,6 +179,79 @@ def k1_fields(k1, parts=None, partner=None):
     else:
         fields["f1_7[0]"] = DRAFT
     return fields
+
+
+def k1_statements(k1):
+    """[(box, [(code, amount), ...])] for each coded box with more codes than printed slots."""
+    rows = {r.line: r.amount for r in k1.rows}
+    out = []
+    for box, slots in K1_SLOTS.items():
+        coded = [(line[len(box):], amount) for line, amount in rows.items()
+                 if line.startswith(box) and line[len(box):].isalpha() and line[len(box):].isupper()
+                 and _amount(amount)]
+        if len(coded) > len(slots):
+            out.append((box, coded[len(slots) - 1:]))
+    return out
+
+
+STATEMENT_WIDTH = 84
+STATEMENT_ROWS = 44
+COURIER = {"/Type": "/Font", "/Subtype": "/Type1", "/BaseFont": "/Courier", "/Encoding": "/WinAnsiEncoding"}
+
+
+def _statement_lines(rows):
+    """[(label, amount)] as fixed-width lines with a right-aligned amount column."""
+    body = []
+    for label, amount in rows:
+        value = amount if isinstance(amount, str) else f"{Decimal(amount):.2f}"
+        parts = wrap(str(label), STATEMENT_WIDTH - 22) or [""]
+        body.extend(parts[:-1])
+        body.append(f"{parts[-1]:{STATEMENT_WIDTH - 22}} {value:>21}")
+    return body
+
+
+def statements(forms):
+    """[(title, body lines)] for every statement the filled forms point to."""
+    out = []
+    line21 = forms.get("line21_statement")
+    if line21:
+        body = _statement_lines([(r["description"], r["amount"]) for r in line21])
+        total = sum((r["amount"] for r in line21), Decimal(0))
+        body.append(f"{'Total (Form 1065, page 1, line 21)':{STATEMENT_WIDTH - 22}} {total:>21.2f}")
+        out.append(("Form 1065, page 1, line 21 - Other deductions", body))
+    answers = forms["schedule_b"]["answers"]
+    for k, (_, _, cols) in B_ROWS.items():
+        rows = answers[f"{k}_rows"]
+        if len(rows) > TABLE_ROWS:
+            body = []
+            for row in rows[TABLE_ROWS - 1:]:
+                body.extend(wrap(" | ".join("" if row[c] is None else str(row[c]) for c in cols), STATEMENT_WIDTH))
+            out.append((f"Schedule B (Form 1065), question {k}, continued ({' | '.join(cols)})", body))
+    for partner in sorted(forms["k1s"]):
+        for box, coded in k1_statements(forms["k1s"][partner]):
+            out.append((f"Schedule K-1 for partner {partner}, box {box} - codes not printed in the box",
+                        _statement_lines([(f"Code {code}", amount) for code, amount in coded])))
+    return out
+
+
+def _append_statements(writer, identity, items):
+    font = DictionaryObject({NameObject(k): NameObject(v) for k, v in COURIER.items()})
+    header = wrap(identity, STATEMENT_WIDTH)
+    for title, body in items:
+        capacity = STATEMENT_ROWS - len(header) - 3
+        chunks = [body[i:i + capacity] for i in range(0, len(body), capacity)] or [[]]
+        for n, chunk in enumerate(chunks, 1):
+            page = writer.add_blank_page(width=612, height=792)
+            page[NameObject("/Resources")] = DictionaryObject({
+                NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+            lines = [f"{DRAFT}    2025 Form 1065 statement", *header,
+                     f"{title}    page {n} of {len(chunks)}", "-" * STATEMENT_WIDTH, *chunk]
+            # Hex strings keep entered text apart from PDF operators.
+            commands = ["BT /F1 10 Tf 14 TL 50 742 Td"]
+            commands.extend(f"<{text.encode('cp1252', 'replace').hex()}> Tj T*" for text in lines)
+            stream = DecodedStreamObject()
+            stream.set_data(("\n".join(commands) + "\nET").encode("ascii"))
+            page.replace_contents(stream)
 
 
 def _parts_fields(parts, partner):
@@ -313,6 +389,8 @@ def _review_pdf(forms, name, address, template, k1_template):
         writer.append(PdfReader(BytesIO(k1_form)))
         page = writer.pages[-1]
         _fill(writer, page, k1_fields(forms["k1s"][partner], forms.get("k1_parts"), partner))
+    ein = forms["header"]["items"].get("D", "")
+    _append_statements(writer, f"{name or 'Partnership'}   EIN {ein}", statements(forms))
     if "/AcroForm" in writer._root_object:
         del writer._root_object["/AcroForm"]
     out = BytesIO()

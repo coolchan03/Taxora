@@ -30,9 +30,10 @@ class FilledReturn(unittest.TestCase):
         cls.pages = text(cls.pdf)
 
     def test_pages(self):
-        # Form 1065 pages 1-6, then one K-1 for each of the two partners; no form fields left.
+        # Form 1065 pages 1-6, one K-1 for each of the two partners, then the line 21 statement;
+        # no form fields left.
         reader = PdfReader(io.BytesIO(self.pdf))
-        self.assertEqual(len(reader.pages), 8)
+        self.assertEqual(len(reader.pages), 9)
         self.assertFalse(any(p.get("/Annots") and any(a.get_object().get("/FT") for a in p["/Annots"])
                              for p in reader.pages))
 
@@ -60,8 +61,16 @@ class FilledReturn(unittest.TestCase):
         self.assertEqual(self.pages[2].count("\u2714"), 13)  # 10c, 10d, 12, 14, 16a, 19-25, 27
         self.assertEqual(self.pages[3].count("\u2714"), 5)
 
+    def test_line21_statement_page(self):
+        page = self.pages[8]
+        self.assertIn("DRAFT - NOT FOR FILING", page)
+        self.assertIn("Example Partners LLC EIN 00-0000001", page)
+        self.assertRegex(page, r"Office supplies +12000\.00")
+        self.assertRegex(page, r"Professional fees +18000\.00")
+        self.assertRegex(page, r"Total \(Form 1065, page 1, line 21\) +30000\.00")
+
     def test_k1s(self):
-        for page in self.pages[6:]:
+        for page in self.pages[6:8]:
             self.assertIn("40000.00", page)
             self.assertIn("25500.00", page)  # item L ending capital
             self.assertIn("DRAFT - NOT FOR FILING", page)
@@ -113,6 +122,22 @@ class Fields(unittest.TestCase):
         self.assertEqual(pages[1]["f2_42[0]"], "See attached statement")  # row 5 of 7
         self.assertEqual(pages[3]["f4_04[0]"], "Pat")
         self.assertNotIn("f4_11[0]", pages[3])  # no designated individual
+
+    def test_overflow_statements(self):
+        from decimal import Decimal
+        from taxora.form1065_pdf import statements
+        from taxora.form1065_print import PrintRow, PrintSet
+        rows = tuple(PrintRow(line=f"19{c}", caption="", amount=Decimal(n), field_id=None, attachments=())
+                     for c, n in (("A", "1"), ("D", "2"), ("F", "3")))
+        forms = {"k1s": {"P1": PrintSet(form="Schedule K-1 (Form 1065)", rows=rows, attachments=())},
+                 "schedule_b": {"answers": {"3a_rows": [], "3b_rows": [
+                     {"name": f"Fund {i}", "ein": None, "entity_type": "Partnership", "country": "US",
+                      "max_percent_profit_loss_capital": "25"} for i in range(6)]}}}
+        got = dict(statements(forms))
+        k1 = got["Schedule K-1 for partner P1, box 19 - codes not printed in the box"]
+        self.assertEqual([l.split()[:3] for l in k1], [["Code", "D", "2.00"], ["Code", "F", "3.00"]])
+        b = next(v for t, v in got.items() if t.startswith("Schedule B (Form 1065), question 3b"))
+        self.assertEqual(b, ["Fund 4 |  | Partnership | US | 25", "Fund 5 |  | Partnership | US | 25"])
 
     def test_wrong_template_is_refused(self):
         with tempfile.TemporaryDirectory() as d:

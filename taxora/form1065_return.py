@@ -195,6 +195,7 @@ def _page1_support(q, values):
         if result["line21"] != values["21"]:
             raise WorkpaperError("Form 1065 line 21 does not equal its other deductions statement.")
         texts.append(form1065_other_deductions.render_text(result))
+        support["line21_statement"] = result["statement"]
     elif values["21"] != ZERO:
         open_items.append("Page 1 line 21 (other deductions) needs its itemized statement.")
     if "depreciation" in q:
@@ -520,7 +521,8 @@ def build(q):
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
             "forms": {"header": head, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
-                      "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts},
+                      "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
+                      "line21_statement": page1_support.get("line21_statement")},
             "allocation_diagnostics": result["diagnostics"],
             "review_notes": (k2k3["review"] if k2k3 else []) + (
                 ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "
