@@ -47,6 +47,17 @@ class HoaScreenWidgetTests(unittest.TestCase):
     def tearDown(self):
         self.root.destroy()
 
+    def test_credit_review_invalidated_on_edit(self):
+        from tests.test_hoa_pdf import credit_sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        data = credit_sample()
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        self.assertEqual(editor.payload(), data)
+        editor.support["credit_rows"][0].insert("1.0", " ")
+        self.root.update()
+        self.assertFalse(editor.payload()["credit_rows"][0]["reviewed"])
+
     def test_return_editor_roundtrip(self):
         from tests.test_hoa_pdf import sample
         from taxora.ui.hoa_screen import HoaReviewEditor

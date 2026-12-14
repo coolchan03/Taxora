@@ -168,6 +168,27 @@ class HoaReviewEditor(ttk.Notebook):
         self.elections.pack(fill="both", expand=True)
         for key, value in election.get("eligible", {}).items():
             self.elections.insert("end", f"{key} {value}\n")
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="21–22")
+        ttk.Label(tab, text="One entry per row. Separate fields with |. Source IDs identify your records.\n"
+                  "The draft lists required attachments. Supply the actual forms separately.").pack(anchor="w")
+        self.support = {}
+        for key, names, caption in (
+                ("credit_rows", ("form", "amount", "source_id"), "21  Form 1118 or 3800 | Amount | Source ID"),
+                ("recapture_rows", ("kind", "support_form", "amount", "source_id"),
+                 "22  LIHTC, QEV or NMTC | Support form | Amount | Source ID")):
+            ttk.Label(tab, text=caption).pack(anchor="w")
+            box = tk.Text(tab, height=5, width=65, wrap="none")
+            box.pack(fill="both", expand=True)
+            for item in review.get(key, []):
+                box.insert("end", " | ".join(str(item[name]) for name in names) + "\n")
+            verified = tk.BooleanVar(tab, value=bool(review.get(key)) and
+                                     all(item.get("reviewed") is True for item in review.get(key, [])))
+            ttk.Checkbutton(tab, text="I reviewed these amounts against the source records.",
+                            variable=verified).pack(anchor="w")
+            box.edit_modified(False)
+            box.bind("<<Modified>>", lambda event, flag=verified: self._reset_review(event.widget, flag))
+            self.support[key] = (box, names, verified)
         self.statements = {}
         for line, title in (("7", "Other income"), ("15", "Other deductions")):
             tab = ttk.Frame(self, padding=12)
@@ -178,6 +199,12 @@ class HoaReviewEditor(ttk.Notebook):
             for item in review.get("statements", {}).get(line, []):
                 box.insert("end", f"{item['type']} {item['amount']}\n")
             self.statements[line] = box
+
+    @staticmethod
+    def _reset_review(box, flag):
+        if box.edit_modified():
+            flag.set(False)
+            box.edit_modified(False)
 
     def payload(self):
         screen = self.screen
@@ -242,6 +269,15 @@ class HoaReviewEditor(ttk.Notebook):
                     raise ValueError(f"Line {line}, row {i} needs a description and amount.")
                 data.setdefault("statements", {}).setdefault(line, []).append(
                     {"type": parts[0].strip(), "amount": parts[1]})
+        for key, (box, names, verified) in self.support.items():
+            for line in box.get("1.0", "end").splitlines():
+                if not line.strip():
+                    continue
+                parts = [part.strip() for part in line.split("|")]
+                if len(parts) != len(names):
+                    raise ValueError("Separate all credit and recapture fields with |.")
+                reviewed = verified.get() and not box.edit_modified()
+                data.setdefault(key, []).append(dict(zip(names, parts), reviewed=reviewed))
         return data
 
 

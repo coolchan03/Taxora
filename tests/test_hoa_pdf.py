@@ -23,7 +23,47 @@ def equipment():
     return dict(ordinary_only=True, sales=[first, dict(first, description="Pump", price="250", reported=False)])
 
 
+def credit_sample():
+    data = sample()
+    data["inputs"].update(tax_credits="30", credit_recapture="15")
+    data["credit_rows"] = [dict(form="1118", amount="10", source_id="Foreign tax", reviewed=True),
+                           dict(form="3800", amount="20", source_id="GBC", reviewed=True)]
+    data["recapture_rows"] = [dict(kind=k, support_form=f, amount="5", source_id=k, reviewed=True)
+                              for k, f in (("LIHTC", "8611"), ("QEV", "4255"), ("NMTC", "8874-B"))]
+    return data
+
+
 class ReviewTests(unittest.TestCase):
+    def test_credit_review_rejects_overclaim_and_ambiguous_source(self):
+        data = credit_sample()
+        data["credit_rows"][0]["source_id"] = "Ref|2"
+        with self.assertRaisesRegex(ValueError, "printable"):
+            review_pdf(**data)
+        data = credit_sample()
+        data["credit_rows"][0]["amount"] = "221"
+        data["inputs"]["tax_credits"] = "241"
+        with self.assertRaisesRegex(ValueError, "exceed"):
+            review_pdf(**data)
+
+    def test_credit_review(self):
+        # references/federal/irs/2025/i1120h--2025.pdf p. 7. 240 - 30 + 15 - 200 = 25.
+        from taxora.hoa_pdf import review_text
+        data = credit_sample()
+        text = review_text(**data)
+        self.assertFalse(text["ready_for_review"])
+        self.assertEqual(text["lines"]["24"], "25.00")
+        self.assertIn("Attach Form 1118", str(text["open_items"]))
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = reader.get_form_text_fields()
+        self.assertEqual(fields["f1_37[0]"], "30.00")
+        self.assertEqual(fields["f1_38[0]"], "225.00")
+        for kind in ("LIHTC", "NMTC", "QEV"):
+            self.assertIn(f"{kind} recapture 5.00", reader.pages[0].extract_text())
+        self.assertIn("Form 8874-B", reader.pages[-1].extract_text())
+        data["credit_rows"][0]["reviewed"] = False
+        with self.assertRaisesRegex(ValueError, "reviewed"):
+            review_pdf(**data)
+
     def test_long_held_equipment_cross_form_transfer(self):
         # references/federal/irs/2025/f4797--2025.pdf lines 19–25b, 30–32, 6–9, 12–13, 17
         # and f1120sd--2025.pdf lines 11, 15–18. 900 - (500 + 50 - 100) = 450.

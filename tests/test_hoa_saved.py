@@ -10,6 +10,22 @@ from tests.test_ui_session import snapshot
 
 
 class SavedHoaTests(unittest.TestCase):
+    def test_credit_support_reopens_and_checks_changed_totals(self):
+        from tests.test_hoa_pdf import credit_sample
+        data = credit_sample()
+        base = dict(inputs=data["inputs"], form="1120-H")
+        self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
+        self.session.set_hoa_review(data)
+        saved = snapshot(self.session.begin_save().data, 2, 2025)
+        reopened = ReturnSession()
+        reopened.load("synthetic.taxora", 2025, "1120-H", saved)
+        self.assertIn("Form 3800", PdfReader(BytesIO(reopened.hoa_pdf())).pages[-1].extract_text())
+        reopened.edit_input("credit_recapture", "12")
+        ticket = reopened.begin_save()
+        reopened.acknowledge(ticket, snapshot(ticket.data, 3, 2025))
+        with self.assertRaisesRegex(ValueError, "recapture rows total"):
+            reopened.hoa_pdf()
+
     def test_desktop_export_from_reopened_client(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory

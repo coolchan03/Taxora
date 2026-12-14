@@ -8,6 +8,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
+from .hoa_credit_support import line21_credit_support, line22_recapture_support
 from .hoa_screen import build_view
 from .hoa_payments import settle
 from .hoa_statements import append_statements, append_table, reconcile
@@ -58,6 +59,25 @@ def _print_withholding(page, amount):
     page.replace_contents(content)
 
 
+def _print_recapture(page, notes):
+    """i1120h--2025.pdf p. 7. Print vertically in the right margin beside line 22."""
+    if not notes:
+        return
+    fonts = page["/Resources"]["/Font"]
+    fonts[NameObject("/Recapture")] = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Courier")})
+    content = page.get_contents()
+    commands = ["q BT /Recapture 7 Tf 0 g"]
+    for index, note in enumerate(notes):
+        x = 584 + index * 7
+        y = 318 - len(note) * 2.1
+        commands.append(f"0 1 -1 0 {x} {y} Tm <{note.encode('ascii').hex()}> Tj")
+    commands.append("ET Q")
+    content.set_data(content.get_data() + b"\n" + "\n".join(commands).encode("ascii"))
+    page.replace_contents(content)
+
+
 def refund_fields(line25, direction):
     """2025 i1120h, lines 26a-e. A deposit is optional even with a refund."""
     balance = money(line25)
@@ -94,7 +114,7 @@ def refund_fields(line25, direction):
 
 def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
             identity, overpayment=None, statements=None, schedule_d=None,
-            eligibility=None, form_4797=None, form_4562=None):
+            eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None):
     """Run every check behind the review copy and return what it prints.
 
     Eligibility, qualification, the line calculation, attachments and payments are
@@ -114,6 +134,16 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     lines = result.lines
     checked = reconcile(inputs, statements)
     supported = set(checked)
+    credits = line21_credit_support(entered_line21=inputs["tax_credits"],
+                                    rows=[] if credit_rows is None else credit_rows)
+    recapture = line22_recapture_support(entered_recapture=inputs["credit_recapture"],
+                                         rows=[] if recapture_rows is None else recapture_rows)
+    if credits["line21"] > money(lines["line20"]):
+        raise ValueError("Line 21 credits exceed line 20 tax. Review the allowable credits.")
+    supported.update(("tax_credits", "credit_recapture"))
+    support = [f"{label} {amount:.2f}" for label, amount in credits["by_form"].items()]
+    support.extend(recapture["notations"])
+    missing = sorted(set(credits["attachments"] + recapture["attachments"]))
     depreciation = None
     if form_4562 is not None:
         depreciation = corporate_4562.prepare(form_4562)
@@ -166,6 +196,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             (k != "suite" and not identity[k].strip()) for k in keys):
         raise ValueError("Provide the association identity and address, including an optional blank suite.")
     return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
+            "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
             "sales": sales, "depreciation": depreciation, "values": values,
             "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
             "backup_withholding": inputs["backup_withholding"]}
@@ -191,6 +222,7 @@ def review_pdf(*, template=FORM, **kwargs):
     writer.update_page_form_field_values(writer.pages[0], fields, auto_regenerate=False)
     _draw_selected_boxes(writer.pages[0])
     _print_withholding(writer.pages[0], money(p["backup_withholding"]))
+    _print_recapture(writer.pages[0], p["notations"])
     if capital is not None:
         corporate_schedule_d.append_pdf(writer, FORM.parent, identity, capital)
         _draw_selected_boxes(writer.pages[-1], ("c1_1[",))
@@ -199,6 +231,10 @@ def review_pdf(*, template=FORM, **kwargs):
     if depreciation is not None:
         corporate_4562.append_pdf(writer, FORM.parent, identity, depreciation)
     append_statements(writer, identity, checked)
+    if p["credit_detail"]:
+        append_table(writer, identity, "Lines 21 and 22 - Credits and recapture",
+                     "Reviewed amounts", p["credit_detail"] + ["", "Required support not included:"]
+                     + p["missing_forms"])
     if depreciation is not None and len(depreciation[2]) > 2:
         fields, _, elections = depreciation
         body = [f"{name:40} {cost:>21.2f} {amount:>21.2f}" for name, cost, amount in elections]
@@ -244,7 +280,8 @@ def review_text(**kwargs):
     out = ["Payments and credits (lines 23a-23f):"]
     for key, label, field in payments:
         out.append(f"{key:>4}  {label:<70} {money(inputs[field]):>12}")
-    open_items = []
+    out.extend(p["credit_detail"])
+    open_items = [f"Attach {name} for credit or recapture support." for name in p["missing_forms"]]
     split = refund_fields(p["lines"]["line25"], p["overpayment"]) if p["overpayment"] is not None \
         or not money(p["lines"]["line25"]) else None
     if split is None:

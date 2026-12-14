@@ -58,6 +58,11 @@ def _check_row(label, row, fields):
         raise ValueError(f"Form 1120-H {label} must be reviewed before it is used.")
     if type(row["source_id"]) is not str or not row["source_id"].strip():
         raise ValueError(f"Form 1120-H {label} needs a source_id for its supporting form.")
+    source = row["source_id"]
+    if not source.isprintable() or source.strip() != source or "|" in source:
+        raise ValueError("Use a single printable source ID without | or surrounding spaces.")
+    if any(type(row[key]) is not str for key in fields - {"amount", "reviewed", "source_id"}):
+        raise ValueError(f"Form 1120-H {label} requires text for form and credit identifiers.")
 
 
 def line21_credit_support(*, entered_line21, rows):
