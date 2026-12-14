@@ -12,7 +12,8 @@ must equal analysis line 1. When Schedule B question 2a or 2b is Yes, Schedule B
 taxora.form1065_schedule_b1) is attached, and it must be the B-1 built from this Schedule B.
 A Yes to question 33 attaches Schedule B-2 (taxora.form1065_schedule_b2), whose Part III line 1
 must equal item I, the number of Schedules K-1. Schedule K line 2 must equal Form 8825 line 23
-(taxora.form8825) when both are given; a nonzero line 2 without Form 8825 is an open part.
+(taxora.form8825) when both are given; a nonzero line 2 without Form 8825 is an open part. Schedule K lines 8 and 9a tie the same way
+to Schedule D (Form 1065) lines 7 and 15 (taxora.form1065_schedule_d).
 Parts not given are listed as open, and the set is never called complete while
 any is open or any line is MISSING. A text preview, not a fileable copy.
 """
@@ -25,12 +26,13 @@ from .form1065_schedule_b1 import render_text as render_schedule_b1
 from .form1065_schedule_b2 import render_text as render_schedule_b2
 from .form1065_schedule_k_print import render_analysis
 from .form8825 import render_text as render_form8825
+from .form1065_schedule_d import render_text as render_schedule_d
 from .form1065_schedule_print import render_schedule_l, render_schedule_m1, render_schedule_m2
 
 
 def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_analysis=None,
              schedule_l=None, schedule_m1=None, schedule_m2=None, schedule_b1=None,
-             schedule_b2=None, form8825=None):
+             schedule_b2=None, form8825=None, schedule_d=None):
     """Return {"text", "complete", "open_parts"} for the return set."""
     if type(header) is not dict or "items" not in header:
         raise ValueError("The return set needs the page 1 header model.")
@@ -75,6 +77,15 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
             raise ValueError("Schedule K line 2 must equal Form 8825 line 23.")
     elif schedule_k is not None and schedule_k["values"]["2"] not in (None, Decimal("0.00")):
         open_parts.append("Form 8825 (Rental Real Estate Income and Expenses)")
+    if schedule_d is not None:
+        if schedule_k is not None:
+            for line in ("8", "9a"):
+                if line in schedule_d["schedule_k"] and \
+                        schedule_k["values"][line] != Decimal(schedule_d["schedule_k"][line]):
+                    raise ValueError(f"Schedule K line {line} must equal the Schedule D (Form 1065) net routed to it.")
+    elif schedule_k is not None and any(schedule_k["values"][line] not in (None, Decimal("0.00"))
+                                        for line in ("8", "9a")):
+        open_parts.append("Schedule D (Form 1065) (Capital Gains and Losses)")
     if not small:
         open_parts += [name for name, model in parts.items() if model is None]
     text = ["Form 1065 (2025) return set - text preview, not a fileable government copy", "=" * 78,
@@ -85,6 +96,8 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
         text.append(render_schedule_b2(schedule_b2))
     if form8825 is not None:
         text.append(render_form8825(form8825))
+    if schedule_d is not None:
+        text.append(render_schedule_d(schedule_d))
     if schedule_k is not None:
         text.append(render_printset(schedule_k["print"]))
     if net_income_analysis is not None:

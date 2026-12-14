@@ -126,5 +126,25 @@ class PackageScheduleB1(unittest.TestCase):
             assemble(schedule_k=schedule_k(full(**{"2": "1.00"})), form8825=f, **kw)
 
 
+    def test_schedule_k_lines_8_and_9a_tie_to_schedule_d(self):
+        from taxora.form1065_schedule_d import calculate
+        from taxora.form1065_schedule_k_print import schedule_k
+        from taxora.individual_payroll import digest
+        from tests.test_form1065_schedule_d import ZERO, q as dq
+        from tests.test_form1065_schedule_k_print import full
+        a = base()
+        a["4"] = True
+        kw = dict(header=hdr(["P1", "P2"]), page1=PAGE1,
+                  schedule_b=schedule_b(a, question_10(section_754_election=False, effective_date=None)),
+                  k1s={"P1": k1("500.00"), "P2": k1("500.00")})
+        sk = schedule_k(full(**{"8": "100.00", "9a": "25.00"}))
+        self.assertIn("Schedule D (Form 1065) (Capital Gains and Losses)", assemble(schedule_k=sk, **kw)["open_parts"])
+        x = dq(amounts=dict(ZERO, **{"5": "100.00", "14": "25.00"}))
+        d = calculate(x, digest(x))
+        self.assertFalse(any("Schedule D" in p for p in assemble(schedule_k=sk, schedule_d=d, **kw)["open_parts"]))
+        with self.assertRaises(ValueError):
+            assemble(schedule_k=schedule_k(full(**{"8": "100.00", "9a": "20.00"})), schedule_d=d, **kw)
+
+
 if __name__ == "__main__":
     unittest.main()
