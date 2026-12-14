@@ -77,6 +77,8 @@ def return_input(general=False):
                         "other_increases": "0", "distributions_cash": "50000", "distributions_property": "0",
                         "other_decreases": "0"},
         "item_l": {o: item_l(o) for o in ("A", "B")},
+        "investment_income": {"entered_by": "preparer",
+                              "partners": {o: {"20A": "500", "20B": "0"} for o in ("A", "B")}},
         "other_deductions": [
             {"description": "Office supplies", "source_reference": "ledger-6100", "amount": "12000.00",
              "allowable_trade_or_business": True, "reported_elsewhere": False},
@@ -91,9 +93,9 @@ class SimplePartnershipReturn(unittest.TestCase):
         self.assertEqual(out["open_parts"], [])
         self.assertEqual(out["page1_line23"], "80000.00")
         missing = [l for l in out["text"].splitlines() if l.rstrip().endswith("MISSING")]
-        self.assertEqual(len(missing), 4)
-        # K-1 box 20 waits on 199A, box 16 on the K-2/K-3 decision
-        self.assertEqual(sum("Other information" in l for l in missing), 2)
+        # Box 16 waits on the K-2/K-3 decision. Box 20 prints its code A rows, and the 199A
+        # statement is still an open item below.
+        self.assertEqual(len(missing), 2)
         self.assertEqual(sum("Schedule K-3" in l for l in missing), 2)
         self.assertFalse(out["complete"])
         self.assertIn("Schedule K-1 for partner B", out["text"])
@@ -459,3 +461,33 @@ class ReturnCommand(unittest.TestCase):
             with contextlib.redirect_stdout(err), contextlib.redirect_stderr(err):
                 code = main(["--form1065-return", str(path), "--review-digest", "0" * 64])
             self.assertNotEqual(code, 0)
+
+
+class InvestmentIncome(unittest.TestCase):
+    def test_interest_needs_investment_income(self):
+        q = return_input()
+        del q["investment_income"]
+        self.assertIn("Schedule K lines 20a and 20b (investment income and expenses, K-1 box 20 codes A "
+                      "and B) are not computed yet; enter the reviewed amounts as investment_income.",
+                      build(q)["open_items"])
+
+    def test_entered_investment_income_prints(self):
+        q = return_input()
+        q["investment_income"]["partners"]["B"]["20B"] = "40"
+        r = build(q)
+        self.assertNotIn("investment_income", " ".join(r["open_items"]))
+        text = r["text"]
+        self.assertRegex(text, r"20a  Investment income\s+1000\.00")
+        self.assertRegex(text, r"20b  Investment expenses\s+40\.00")
+        self.assertRegex(text, r"20A  Box 20, code A: Investment income\s+500\.00")
+        self.assertRegex(text, r"20B  Box 20, code B: Investment expenses\s+40\.00")
+        self.assertTrue(any("Investment income and expenses" in n for n in r["review_notes"]))
+
+    def test_investment_income_is_checked(self):
+        for bad in ({"entered_by": "computed", "partners": {}},
+                    {"entered_by": "preparer", "partners": {"A": {"20A": "1", "20B": "0"}}},
+                    {"entered_by": "preparer", "partners": {o: {"20A": "-1", "20B": "0"} for o in "AB"}}):
+            q = return_input()
+            q["investment_income"] = bad
+            with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
+                build(q)

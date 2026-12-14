@@ -56,8 +56,12 @@ ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
 OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
-            "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail"}
+            "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
+            "investment_income"}
 GAIN_DETAIL = ("9b", "9c")
+INVESTMENT = {"20A": "20a", "20B": "20b"}
+# Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
+PORTFOLIO_LINES = ("5", "6a", "7")
 SE_CODES = {"A": "14a", "B": "14b", "C": "14c"}
 LIABILITY_KEYS = {"nonrecourse": "nonrecourse", "qualified_nonrecourse": "qualified_nonrecourse_financing",
                   "recourse": "recourse"}
@@ -321,6 +325,10 @@ def build(q):
     gain_given = _entered(q, "capital_gain_detail", partners, GAIN_DETAIL)
     if gain_given:
         se_totals.update({line: sum((gain_given[p][line] for p in gain_given), ZERO) for line in GAIN_DETAIL})
+    invest_given = _entered(q, "investment_income", partners, tuple(INVESTMENT))
+    if invest_given:
+        se_totals.update({line: sum((invest_given[p][code] for p in invest_given), ZERO)
+                          for code, line in INVESTMENT.items()})
     k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
                                                 {"16b": True} if met else None, se_totals)
     notes = notes + k2k3_notes
@@ -348,9 +356,12 @@ def build(q):
         qbi = qbi_statement.calculate(s199a["workpaper"], s199a["digest"])
         if set(qbi["statements"]) != partners:
             raise WorkpaperError("The Section 199A statement must cover the allocation's partners.")
-        if any(k_values[k] != ZERO for k in INFO_LINES):
-            raise WorkpaperError("Schedule K lines 20a-20c are not built in the return path yet.")
+        if k_values["20c"] != ZERO:
+            raise WorkpaperError("Schedule K line 20c is not built in the return path yet.")
     qbi_open = qbi is None and k_values["1"] != ZERO
+    if invest_given is None and any(k_values[k] != ZERO for k in PORTFOLIO_LINES):
+        open_items.append("Schedule K lines 20a and 20b (investment income and expenses, K-1 box 20 codes A "
+                          "and B) are not computed yet; enter the reviewed amounts as investment_income.")
     if qbi_open:
         open_items.append("Section 199A information for the K-1s (box 20, code Z statement) is not wired "
                           "into the return path yet.")
@@ -366,6 +377,9 @@ def build(q):
                 amounts["14" + code] = f"{value:.2f}"
         for line, value in (gain_given or {}).get(partner, {}).items():
             amounts[line] = f"{value:.2f}"
+        for code, value in (invest_given or {}).get(partner, {}).items():
+            if value != ZERO:
+                amounts[code] = f"{value:.2f}"
         for box, lines in K1_ZERO_AMOUNT.items():
             if all(k_values[k] == ZERO for k in lines):
                 amounts[box] = "0.00"
@@ -437,4 +451,6 @@ def build(q):
                 ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "
                  "preparer; Taxora does not compute the line 14a worksheet yet."] if se_given else []) + (
                 ["Collectibles (28%) gain and unrecaptured section 1250 gain (Schedule K lines 9b and 9c) "
-                 "were entered by the preparer; Taxora does not compute them yet."] if gain_given else [])}
+                 "were entered by the preparer; Taxora does not compute them yet."] if gain_given else []) + (
+                ["Investment income and expenses (Schedule K lines 20a and 20b) were entered by the preparer; "
+                 "Taxora does not compute them yet."] if invest_given else [])}

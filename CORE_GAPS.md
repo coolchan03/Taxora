@@ -35,6 +35,10 @@ Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
    amount with no statement or Form 4562 behind it. The return path now takes a reviewed
    line 21 statement and a Form 4562 workpaper (or the reviewed answer that it isn't required),
    ties each to page 1 and leaves the line open without it.
+9. DONE 2026-12-14 (entered, not computed). A partnership with interest, dividends or royalties
+   (Schedule K lines 5, 6a, 7) printed Schedule K line 20a and K-1 box 20 code A as zero with no
+   flag, and lines 20a/20b could not be entered. The return now stays open until the preparer
+   enters the reviewed box 20 codes A and B (`investment_income`); see KNOWN_ISSUES.md entry 8.
 
 ## HOA (Form 1120-H)
 1. DONE 2026-12-14. Data to the official PDF already worked (`taxora/hoa_pdf.py`), but only
@@ -47,4 +51,4 @@ Everything left open, refused or entered by hand is also in `KNOWN_ISSUES.md`.
    no line 26 split is an open item.
 3. DONE 2026-12-14. The text copy prints the line 7 and line 15 statements and one summary line
    each for an attached Form 4562 (line 22), Form 4797 (Part II line 17) and Schedule D
-   (line 18). Full line-by-line attachments are still PDF only (KNOWN_ISSUES.md entry 20).
+   (line 18). Full line-by-line attachments are still PDF only (KNOWN_ISSUES.md entry 22).

@@ -793,5 +793,18 @@
       "allowable_trade_or_business": true,
       "reported_elsewhere": false
     }
-  ]
+  ],
+  "investment_income": {
+    "entered_by": "preparer",
+    "partners": {
+      "A": {
+        "20A": "500",
+        "20B": "0"
+      },
+      "B": {
+        "20A": "500",
+        "20B": "0"
+      }
+    }
+  }
 }
