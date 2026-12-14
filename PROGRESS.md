@@ -985,3 +985,10 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-14 - Form 8804 and 8805 section 1446 tax
 
 - New `taxora/form8804.py` (digest-bound): Form 8804 Part III lines 4a-13 and each foreign partner's Form 8805 line 10. Corporate partners at 21%; non-corporate ECTI at 37%, 28%, 25% or 20% by type, with no preferential rates for a publicly traded partnership; reviewed state and local and Form 8804-C reductions that cannot exceed the ECTI; payments, the Schedule A penalty, balance due, overpayment and the amount allocated to partners. Reports any rounding difference between the Forms 8805 and line 5f. Captions come from the IRS Rev. 12-2026 draft and instructions; they still need checking against the form used for 2025. Tests: 3 in `tests/test_form8804.py`.
+
+## 2026-12-14 - Partnership minimum gain
+
+- Added `taxora/minimum_gain.py` (digest-bound): minimum gain per nonrecourse liability, nonrecourse deductions from the net increase less proceeds distributions, the minimum gain chargeback on a net decrease by prior-year shares with reviewed (f)(2)-(5) exceptions, and each partner's rolled-forward share; `tier1_by_liability` gives a reviewable spread for section 752 tier 1.
+- Source: 26 CFR 1.704-2 read on law.cornell.edu on 2026-12-14. Tested against 1.704-2(m) Example 1 and its (iv) variation.
+- Verification: `python3 -m pytest -q tests/test_minimum_gain.py` (3 passed).
+- Not covered: the (d)(2) priority rules for several liabilities on one property, partner nonrecourse debt and its deductions (1.704-2(i)), and the (e) test itself (a reviewed confirmation).
