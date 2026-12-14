@@ -33,8 +33,22 @@ less of another tax item and the contributor more, by no more than the year's
 shortfall ((c)(3)(i)). `curative_income` is the reviewed amount of the other tax
 item for the year; it must have substantially the same effect as income from the
 contributed property ((c)(3)(iii)), which is a reviewed attestation. A noncontributor
-can give up at most its book share of that income. Curative allocations on a sale,
-and catching up prior years ((c)(3)(ii)), are not built.
+can give up at most its book share of that income.
+
+Prior years and a sale, Treas. Reg. 1.704-3(c)(3) (read 2026-12-14): (i) a curative
+allocation may not exceed the amount needed to offset the ceiling rule for the current
+year, or, for one made on a disposition of the property, for the current and prior
+years; (ii) a partnership may offset a prior year's ceiling rule effect in a later year
+if the allocations are made over a reasonable period, such as the property's economic
+life, and the partnership agreement in effect for the contribution year provides for
+them; (iii)(B) gain on the disposition of the property may offset limited cost recovery
+when the agreement in effect for the contribution (or revaluation) year provides for it.
+`prior_shortfall` is each noncontributor's reviewed unrecovered prior-year shortfall,
+used only with `catch_up_agreement` or on a sale; `curative_cap` is the reviewed most
+curative income this year for a reasonable period ((c)(4) Example 3(ii)(C): $400 a year
+over ten years). On a sale with `sale_gain_cures_depreciation`, a noncontributor's tax
+gain moves to the contributor up to the shortfall still left. A shortfall from a sale
+limited by the ceiling rule is not cured here.
 """
 from decimal import Decimal
 from fractions import Fraction
@@ -98,7 +112,8 @@ def _remedial(book_shares, tax_shares, contributor):
 
 def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_basis_start,
                      book_depreciation, tax_depreciation, sale=None, method="traditional",
-                     curative_income=None):
+                     curative_income=None, prior_shortfall=None, catch_up_agreement=False,
+                     curative_cap=None, sale_gain_cures_depreciation=False):
     """Allocate one year's depreciation, and a sale if any, under the traditional method
     (with remedial allocations when method="remedial").
 
@@ -109,8 +124,13 @@ def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_b
         raise ValueError("Section 704(c) method must be traditional, remedial or curative.")
     if (method == "curative") != (curative_income is not None):
         raise ValueError("Curative allocations need the reviewed curative_income amount, and only they take it.")
-    if method == "curative" and sale is not None:
-        raise ValueError("Curative allocations on a sale of the property are not built.")
+    if method != "curative" and (prior_shortfall is not None or catch_up_agreement or curative_cap is not None
+                                 or sale_gain_cures_depreciation):
+        raise ValueError("Prior shortfalls, catch-up, caps and curative gain are for curative allocations only.")
+    if type(catch_up_agreement) is not bool or type(sale_gain_cures_depreciation) is not bool:
+        raise ValueError("Curative agreement flags must be true or false.")
+    if sale_gain_cures_depreciation and sale is None:
+        raise ValueError("Curative gain needs a sale of the property.")
     weights = _units(book_sharing_units, contributor)
     book_v = _cents("book value at the start of the year", book_value_start, nonnegative=True)
     tax_b = _cents("adjusted tax basis at the start of the year", tax_basis_start, nonnegative=True)
@@ -139,11 +159,25 @@ def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_b
         income = _cents("curative income", curative_income, nonnegative=True)
         income_shares = _allocate(income, weights)
         gaps = _remedial(book_dep_shares, tax_dep_shares, contributor)
-        shift = {o: (min(g, max(0, income_shares[o])) if o != contributor else 0) for o, g in gaps.items()}
+        others = [o for o in gaps if o != contributor]
+        prior = {o: 0 for o in others}
+        if prior_shortfall is not None:
+            if type(prior_shortfall) is not dict or not set(prior_shortfall) <= set(others):
+                raise ValueError("Prior shortfalls are for noncontributing partners only.")
+            prior.update({o: _cents("prior shortfall", v, nonnegative=True) for o, v in prior_shortfall.items()})
+            if any(prior.values()) and not (catch_up_agreement or sale is not None):
+                raise ValueError("Prior-year shortfalls are cured in a later year only under the contribution-year "
+                                 "agreement (1.704-3(c)(3)(ii)) or on a disposition.")
+        need = {o: gaps[o] + prior[o] for o in others}
+        shift = {o: min(need[o], max(0, income_shares[o])) for o in others}
+        if curative_cap is not None:
+            cap = _cents("curative cap", curative_cap, nonnegative=True)
+            if sum(shift.values()) > cap:
+                shift = _allocate(cap, {o: Fraction(v, sum(shift.values())) for o, v in shift.items()})
         shift[contributor] = -sum(shift.values())
         # Positive: income the noncontributor gives up; negative: income the contributor takes.
         result["curative_income_shift"] = {o: _usd(v) for o, v in shift.items()}
-        result["curative_shortfall_left"] = {o: _usd(gaps[o] - shift[o]) for o in gaps if o != contributor}
+        result["curative_shortfall_left"] = {o: _usd(need[o] - shift[o]) for o in others}
     if sale is not None:
         if type(sale) is not dict or set(sale) != {"amount_realized"}:
             raise ValueError("A section 704(c) sale needs exactly amount_realized.")
@@ -151,6 +185,15 @@ def traditional_year(*, contributor, book_sharing_units, book_value_start, tax_b
         book_gain, tax_gain = realized - book_v, realized - tax_b
         book_gain_shares = _allocate(book_gain, weights)
         tax_gain_shares, sale_limited = _split(tax_gain, book_gain_shares, contributor)
+        if sale_gain_cures_depreciation:
+            left = {o: need[o] - shift[o] for o in others}
+            gain_shift = {o: min(left[o], max(0, tax_gain_shares[o])) for o in others}
+            for o, v in gain_shift.items():
+                tax_gain_shares[o] -= v
+                tax_gain_shares[contributor] += v
+            gain_shift[contributor] = -sum(gain_shift.values())
+            result["curative_gain_shift"] = {o: _usd(v) for o, v in gain_shift.items()}
+            result["curative_shortfall_left"] = {o: _usd(left[o] - gain_shift[o]) for o in others}
         result.update({
             "book_gain": {o: _usd(v) for o, v in book_gain_shares.items()},
             "tax_gain": {o: _usd(v) for o, v in tax_gain_shares.items()},

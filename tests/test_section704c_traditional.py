@@ -118,8 +118,48 @@ class CurativeMethodTests(unittest.TestCase):
             traditional_year(**base, method="curative")
         with self.assertRaisesRegex(ValueError, "curative_income"):
             traditional_year(**base, curative_income="1")
-        with self.assertRaisesRegex(ValueError, "on a sale"):
-            traditional_year(**base, method="curative", curative_income="1", sale={"amount_realized": "1"})
+        with self.assertRaisesRegex(ValueError, "curative allocations only"):
+            traditional_year(**base, prior_shortfall={"F": "1"})
+        with self.assertRaisesRegex(ValueError, "needs a sale"):
+            traditional_year(**base, method="curative", curative_income="1", sale_gain_cures_depreciation=True)
+        with self.assertRaisesRegex(ValueError, "contribution-year"):
+            traditional_year(**base, method="curative", curative_income="1", prior_shortfall={"F": "1"})
+        with self.assertRaisesRegex(ValueError, "noncontributing"):
+            traditional_year(**base, method="curative", curative_income="1", prior_shortfall={"E": "1"},
+                             catch_up_agreement=True)
+
+    def test_example_3_reasonable_period_and_catch_up(self):
+        # 1.704-3(c)(4) Example 3(ii)(C): J's equipment (basis 1,000, book 10,000) has one year
+        # of cost recovery left; K's tax depreciation is 4,000 short; 8,000 of sales income;
+        # over the 10-year economic life only 400 of K's share goes to J this year.
+        year1 = traditional_year(contributor="J", book_sharing_units={"J": 1, "K": 1}, method="curative",
+                                 book_value_start="10000", tax_basis_start="1000", book_depreciation="10000",
+                                 tax_depreciation="1000", curative_income="8000", curative_cap="400")
+        self.assertEqual(year1["curative_income_shift"], {"J": D("-400.00"), "K": D("400.00")})
+        self.assertEqual(year1["curative_shortfall_left"], {"K": D("3600.00")})
+        year2 = dict(contributor="J", book_sharing_units={"J": 1, "K": 1}, method="curative",
+                     book_value_start="0", tax_basis_start="0", book_depreciation="0", tax_depreciation="0",
+                     curative_income="1000", curative_cap="400", prior_shortfall={"K": "3600"})
+        r = traditional_year(**year2, catch_up_agreement=True)
+        self.assertEqual(r["curative_income_shift"], {"J": D("-400.00"), "K": D("400.00")})
+        self.assertEqual(r["curative_shortfall_left"], {"K": D("3200.00")})
+
+    def test_curative_gain_on_sale_covers_prior_years(self):
+        # Synthetic: Example 1's equipment in a later year with 100 of F's shortfall left
+        # from before, sold for 9,000 after this year's depreciation; the agreement lets
+        # gain on the sale cure limited depreciation (1.704-3(c)(3)(iii)(B)).
+        base = dict(contributor="E", book_sharing_units={"E": 1, "F": 1}, method="curative",
+                    book_value_start="9000", tax_basis_start="3600", book_depreciation="1000",
+                    tax_depreciation="400", curative_income="0", prior_shortfall={"F": "100"},
+                    sale={"amount_realized": "9000"})
+        r = traditional_year(**base, sale_gain_cures_depreciation=True)
+        self.assertEqual(r["book_gain"], {"E": D("500.00"), "F": D("500.00")})
+        self.assertEqual(r["curative_gain_shift"], {"E": D("-200.00"), "F": D("200.00")})
+        self.assertEqual(r["tax_gain"], {"E": D("5500.00"), "F": D("300.00")})
+        self.assertEqual(r["curative_shortfall_left"], {"F": D("0.00")})
+        plain = traditional_year(**base)
+        self.assertEqual(plain["tax_gain"], {"E": D("5300.00"), "F": D("500.00")})
+        self.assertEqual(plain["curative_shortfall_left"], {"F": D("200.00")})
 
 
 if __name__ == "__main__":

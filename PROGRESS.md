@@ -1047,3 +1047,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - `taxora/section737.py` now takes `like_kind_property` (26 U.S.C. 704(c)(2); 26 CFR 1.704-4(d)(3)) and reports each property's partnership basis adjustment before the distribution (1.704-4(e)). A new scope item attests that no 1.704-4(c) exception applies. Sources read 2026-12-14 at law.cornell.edu.
 - Verification: `python3 -m pytest -q tests/test_section737.py` (7 passed; reproduces 1.704-4(d)(4) and (e)(4) Examples).
+
+## 2026-12-14 - Curative allocations: catch-up and sale
+
+- `taxora/section704c_traditional.py`: `prior_shortfall`, `catch_up_agreement`, `curative_cap` and `sale_gain_cures_depreciation` (Treas. Reg. 1.704-3(c)(3)(i)-(iii), law.cornell.edu, read 2026-12-14). Reproduces (c)(4) Example 3(ii)(C); a synthetic sale case checks curative gain for current and prior shortfalls.
+- Verification: `python3 -m pytest -q tests/test_section704c_traditional.py` (14 passed). Not yet wired into the allocation workpaper's input schema.
