@@ -977,3 +977,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 ## 2026-12-14 - Schedule K-1 Parts I and II
 
 - New `taxora/k1_parts_1_2.py`: Schedule K-1 (Form 1065) 2025 items A-D and E-K3 with the printed wording from the IRS ATS K-1 and rules from the 2025 Partner's Instructions (item E for disregarded entities, item J for partners admitted or leaving during the year and the zero capital percentage, item K1 beginning and ending liabilities). Checks that item J percentages add up to 100%, that the ending capital percentage is zero when item L ending capital is not positive, and that Sale or Exchange is checked only for a decrease. Tests: 4 in `tests/test_k1_parts_1_2.py`.
+
+## 2026-12-14 - Section 752 liability shares
+
+- New `taxora/section752.py` (digest-bound): each partner's share of recourse liabilities by reviewed economic risk of loss, and of nonrecourse liabilities and qualified nonrecourse financing by the three tiers of Treas. Reg. 1.752-3(a) (reviewed minimum gain and section 704(c) gain, then the excess by profits, a significant item or expected deductions, optionally first up to remaining built-in gain). Reproduces 1.752-3(c) Example 1. `k1_liabilities` builds K-1 item K1 rows from the beginning and ending results. Tests: 4 in `tests/test_section752.py`.
