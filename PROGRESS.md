@@ -936,3 +936,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 
 - New `taxora/form1065_schedule_b10.py`: question 10a (section 754 election and its effective date), 10b and 10c (optional 743(b) and 734(b) adjustments: net positive and net negative totals, netted per partner and per property following the printed words), 10d (mandatory adjustments for a substantial built-in loss or substantial basis reduction, total), 10e reserved. Takes the results of `section743b` and `section734b`.
 - Printed wording read 2026-12-14 from the IRS ATS copy of Form 1065 (2025). The instructions' netting text was not readable here, so netting is flagged for review. Tests: 3 in `tests/test_form1065_schedule_b10.py`.
+
+## 2026-12-14 - Form 1065 Schedule B, questions 1-33
+
+- New `taxora/form1065_schedule_b.py`: every Schedule B question with its printed wording (IRS ATS copy of Form 1065 (2025), read 2026-12-14 through a text extraction and flagged to check against the printed form), answer validation (Yes/No, checkboxes, counts, percentages, EINs), the entries a "Yes" calls for (3a/3b tables, foreign country, Forms 8805 count, 16b, 267A amount, 8996 amount, 7874 percentages, Schedule B-2 total), the attachments the answers call for, the partnership representative flag when question 33 is No, and a plain-text preview. Question 10 comes from `form1065_schedule_b10`. Tests: 3 in `tests/test_form1065_schedule_b.py`.
