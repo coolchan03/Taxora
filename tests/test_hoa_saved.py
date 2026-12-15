@@ -20,6 +20,11 @@ class SavedHoaTests(unittest.TestCase):
         reopened = ReturnSession()
         reopened.load("synthetic.taxora", 2025, "1120-H", saved)
         pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
+        from taxora.hoa_pdf import review_text
+        trace_before = review_text(**data)["trace"]["line20"]
+        trace_after = review_text(inputs=reopened.inputs, **saved["data"]["hoa_review"])["trace"]["line20"]
+        self.assertEqual(trace_after, trace_before)
+        self.assertEqual(trace_after["sources"], ["irs-1120h-2025-form", "irs-1120h-2025-instructions"])
         self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "26.90")
         self.assertEqual(len(pdf.pages), 13)
 
