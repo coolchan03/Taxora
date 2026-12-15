@@ -40,6 +40,33 @@ class Form1120ScheduleCTests(unittest.TestCase):
         self.assertEqual(result["line9"], 20000)
         self.assertEqual(result["worksheet"][29], 20000)
 
+    def test_public_utility_preferred_dividend_lines_4_and_5(self):
+        data = workpaper()
+        data["dividends"] = [
+            {"line": "4", "amount": "1000.00", "ownership_percent": "10",
+             "holding_period_met": True, "source_id": "utility-under-20",
+             "qualification": "section244_eligible_public_utility_preferred",
+             "consolidated_return_member": False, "reviewed": True},
+            {"line": "5", "amount": "1000.00", "ownership_percent": "25",
+             "holding_period_met": True, "source_id": "utility-20-plus",
+             "qualification": "section244_eligible_public_utility_preferred",
+             "consolidated_return_member": False, "reviewed": True},
+        ]
+        result = compute(workpaper=data, line28="100000.00", line4_dividends="2000.00")
+        self.assertEqual((result["line4c"], result["line5c"], result["line9"], result["line24"]),
+                         (233, 267, 500, 500))
+        self.assertEqual((result["worksheet"][5], result["worksheet"][16], result["worksheet"][19]),
+                         (267, 1000, 233))
+
+    def test_public_utility_lines_require_qualification_and_ownership_class(self):
+        data = workpaper()
+        row = {"line": "4", "amount": "1000", "ownership_percent": "20",
+               "holding_period_met": True, "source_id": "utility", "qualification": None,
+               "consolidated_return_member": False, "reviewed": True}
+        data["dividends"] = [row]
+        with self.assertRaisesRegex(ValueError, "line 4 requires"):
+            compute(workpaper=data, line28="10000", line4_dividends="1000")
+
     def test_nol_created_by_dividends_deduction_uses_full_drd(self):
         data = workpaper()
         data["dividends"] = [data["dividends"][1]]

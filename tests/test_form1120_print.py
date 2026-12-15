@@ -209,6 +209,17 @@ class RenderTests(unittest.TestCase):
                          "79.82")
         self.assertIn({"form": "Form 8611", "cited_on": "Schedule J, line 9b"}, doc["attachments"])
 
+
+class ScheduleCPrintTests(unittest.TestCase):
+    def test_supported_utility_dividend_lines_have_print_captions(self):
+        section = p.build_schedule_c_supported({"4a": "1000.00", "4c": "233.00",
+                                                "5a": "1000.00", "5c": "267.00"})
+        values = {line["key"]: line["value"] for line in section["lines"]}
+        self.assertEqual((values["4a"], values["4c"], values["5a"], values["5c"]),
+                         ("1000.00", "233.00", "1000.00", "267.00"))
+        self.assertIn("23.3%", next(line["caption"] for line in section["lines"] if line["key"] == "4c"))
+        self.assertIn("26.7%", next(line["caption"] for line in section["lines"] if line["key"] == "5c"))
+
     def test_calculated_schedule_c_summary_is_included_in_return_print(self):
         from taxora.form1120_chain import compute
         from tests.test_form1120_chain import BASE as INPUTS
