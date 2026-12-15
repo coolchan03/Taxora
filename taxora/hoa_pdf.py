@@ -218,6 +218,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
                 supplied_by_report[row["passive_report_line"]] += money(row["passive_allowed"])
         if allowed_by_report != supplied_by_report:
             raise ValueError("Form 8810 Worksheet 6 allowed amounts must match Form 3800 passive destination lines.")
+        missing.append("Form 8810")
     if form_3800 is not None or carryovers_3800 is not None:
         business, sources, unused = hoa_3800.compute(
             [] if form_3800 is None else form_3800, lines["line20"],

@@ -49,6 +49,7 @@ class ReviewTests(unittest.TestCase):
         prepared = prepare(**data)
         self.assertEqual(prepared["passive_8810"]["line9"], 50)
         self.assertEqual(prepared["business"][0][5], 50)
+        self.assertIn("Form 8810", prepared["missing_forms"])
 
     def test_form8810_rejects_mismatched_worksheet_allocation_and_prior_carryover(self):
         data = sample()
