@@ -83,6 +83,12 @@ class ReviewTests(unittest.TestCase):
         vintage = prepared["passive_8810"]["allocation"]["vintages"][0]
         self.assertEqual((vintage["origin_year"], vintage["credits"], vintage["allowed"],
                           vintage["unallowed"]), (2024, 50, 50, 0))
+        self.assertTrue(any("origin 2024: allowed 50.00, unallowed carryforward 0.00" in row
+                            for row in prepared["credit_detail"]))
+        data["credit_rows"][0]["amount"] = "49"
+        data["inputs"]["tax_credits"] = "49"
+        with self.assertRaisesRegex(ValueError, "line 9 must match"):
+            prepare(**data)
 
     def test_credit_review_rejects_overclaim_and_ambiguous_source(self):
         data = credit_sample()
