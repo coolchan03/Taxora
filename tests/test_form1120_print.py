@@ -220,6 +220,13 @@ class ScheduleCPrintTests(unittest.TestCase):
         self.assertIn("23.3%", next(line["caption"] for line in section["lines"] if line["key"] == "4c"))
         self.assertIn("26.7%", next(line["caption"] for line in section["lines"] if line["key"] == "5c"))
 
+    def test_supported_foreign_dividend_lines_are_printed(self):
+        section = p.build_schedule_c_supported({"6a": "1000.00", "6c": "500.00",
+                                                "7a": "1000.00", "7c": "650.00"})
+        values = {line["key"]: line["value"] for line in section["lines"]}
+        self.assertEqual((values["6a"], values["6c"], values["7a"], values["7c"]),
+                         ("1000.00", "500.00", "1000.00", "650.00"))
+
     def test_calculated_schedule_c_summary_is_included_in_return_print(self):
         from taxora.form1120_chain import compute
         from tests.test_form1120_chain import BASE as INPUTS

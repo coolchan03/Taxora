@@ -67,6 +67,32 @@ class Form1120ScheduleCTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 4 requires"):
             compute(workpaper=data, line28="10000", line4_dividends="1000")
 
+    def test_us_source_foreign_dividend_lines_6_and_7(self):
+        data = workpaper()
+        qualification = "section245a_eligible_us_source_foreign_dividend"
+        data["dividends"] = [
+            {"line": "6", "amount": "1000.00", "ownership_percent": "10",
+             "holding_period_met": True, "source_id": "foreign-10", "qualification": qualification,
+             "consolidated_return_member": False, "reviewed": True},
+            {"line": "7", "amount": "1000.00", "ownership_percent": "25",
+             "holding_period_met": True, "source_id": "foreign-25", "qualification": qualification,
+             "consolidated_return_member": False, "reviewed": True},
+        ]
+        result = compute(workpaper=data, line28="100000.00", line4_dividends="2000.00")
+        self.assertEqual((result["line6c"], result["line7c"], result["line9"], result["line24"]),
+                         (500, 650, 1150, 1150))
+        self.assertEqual((result["worksheet"][5], result["worksheet"][16], result["worksheet"][19]),
+                         (650, 1000, 500))
+
+    def test_foreign_dividend_classification_enforces_section_245_ownership(self):
+        data = workpaper()
+        data["dividends"] = [{"line": "6", "amount": "1000", "ownership_percent": "9.99",
+                              "holding_period_met": True, "source_id": "foreign-under-10",
+                              "qualification": "section245a_eligible_us_source_foreign_dividend",
+                              "consolidated_return_member": False, "reviewed": True}]
+        with self.assertRaisesRegex(ValueError, "line 6 requires"):
+            compute(workpaper=data, line28="10000", line4_dividends="1000")
+
     def test_nol_created_by_dividends_deduction_uses_full_drd(self):
         data = workpaper()
         data["dividends"] = [data["dividends"][1]]
