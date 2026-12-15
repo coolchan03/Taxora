@@ -23,6 +23,39 @@ def fuel_sample():
 
 
 class FuelTests(unittest.TestCase):
+    def test_train_diesel_credit_and_schedule_a_lines(self):
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            train_diesel_gallons="10", train_diesel_cost="34.50")
+        data["form_4136"]["train_use_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "69.33"
+        data["overpayment"] = dict(credit="0", refund="29.33")
+        main, _ = compute(data["form_4136"])
+        self.assertEqual((main["train_diesel_credit"], main["total"]),
+                         (Decimal("2.43"), Decimal("69.33")))
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        for form, field, expected in (("Form4136", "f1_85[0]", "10"),
+                                      ("Form4136", "f1_86[0]", "34"),
+                                      ("Form4136", "f1_87[0]", "50"),
+                                      ("Form4136", "f1_88[0]", "2"),
+                                      ("Form4136", "f1_89[0]", "43"),
+                                      ("Form4136A1", "f1_84[0]", "10"),
+                                      ("Form4136A1", "f1_85[0]", "34"),
+                                      ("Form4136A1", "f1_86[0]", "50"),
+                                      ("Form4136A1", "f1_87[0]", "2"),
+                                      ("Form4136A1", "f1_88[0]", "43"),
+                                      ("Form4136", "f4_124[0]", "69"),
+                                      ("Form4136", "f4_125[0]", "33")):
+            self.assertEqual(fields[form, field], expected)
+
+    def test_train_use_requires_reviewed_purpose(self):
+        data = fuel_sample()["form_4136"]
+        data["activities"][0].update(train_diesel_gallons="10", train_diesel_cost="34.50")
+        with self.assertRaisesRegex(ValueError, "used in trains"):
+            compute(data)
+
     def test_farm_use_gasoline_and_diesel_are_routed_to_their_form_lines(self):
         data = fuel_sample()
         activity = data["form_4136"]["activities"][0]

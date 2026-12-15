@@ -12,20 +12,25 @@ from .source_registry import require_verified
 
 FIELDS = ("code", "make", "model", "equipment", "gas_gallons", "gas_cost", "diesel_gallons", "diesel_cost")
 FARM_FIELDS = ("farm_gas_gallons", "farm_gas_cost", "farm_diesel_gallons", "farm_diesel_cost")
+TRAIN_FIELDS = ("train_diesel_gallons", "train_diesel_cost")
 RATES = {"gas": Decimal("0.183"), "diesel": Decimal("0.243")}
 
 
 def compute(data):
     """i4136--2025.pdf pp. 1–4, lines 1a and 3a. Sum Schedule A credits after rounding."""
     require_verified("i4136", 2025)
-    if (not isinstance(data, dict) or set(data) not in (
-            {"activities", "reviewed"}, {"activities", "reviewed", "farm_use_reviewed"})
+    allowed_data = [{"activities", "reviewed"}, {"activities", "reviewed", "farm_use_reviewed"},
+                    {"activities", "reviewed", "train_use_reviewed"},
+                    {"activities", "reviewed", "farm_use_reviewed", "train_use_reviewed"}]
+    if (not isinstance(data, dict) or set(data) not in allowed_data
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
         raise ValueError("Review each qualifying Form 4136 business activity and its fuel records.")
     activities = []
     seen = set()
     for row in data["activities"]:
-        if not isinstance(row, dict) or set(row) not in (set(FIELDS), set(FIELDS) | set(FARM_FIELDS)):
+        allowed_row = [set(FIELDS), set(FIELDS) | set(FARM_FIELDS),
+                       set(FIELDS) | set(TRAIN_FIELDS), set(FIELDS) | set(FARM_FIELDS) | set(TRAIN_FIELDS)]
+        if not isinstance(row, dict) or set(row) not in allowed_row:
             raise ValueError("Complete all Form 4136 business and fuel fields.")
         if type(row["code"]) is not str or not re.fullmatch(r"[0-9]{6}", row["code"]):
             raise ValueError("Enter the six-digit principal business activity code.")
@@ -40,8 +45,11 @@ def compute(data):
         seen.add(signature)
         activity = dict(row)
         has_farm_fields = set(FARM_FIELDS).issubset(row)
+        has_train_fields = set(TRAIN_FIELDS).issubset(row)
         if has_farm_fields and data.get("farm_use_reviewed") is not True:
             raise ValueError("Review that farm-use fuel was used on a farm for farming purposes.")
+        if has_train_fields and data.get("train_use_reviewed") is not True:
+            raise ValueError("Review that the undyed diesel was used in trains.")
         activity["farm_use_reviewed"] = data.get("farm_use_reviewed") is True
         for fuel, rate in RATES.items():
             raw = str(row[fuel + "_gallons"])
@@ -69,8 +77,22 @@ def compute(data):
             activity[farm_cost_key] = farm_cost
             activity[f"farm_{fuel}_credit"] = (farm_gallons * rate).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP)
+        train_gallons, train_cost = Decimal("0"), money(0)
+        if has_train_fields:
+            raw_train = str(row["train_diesel_gallons"])
+            if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_train):
+                raise ValueError("Enter nonnegative train diesel gallons with up to three decimal places.")
+            train_gallons = Decimal(raw_train)
+            train_cost = money(row["train_diesel_cost"])
+            if train_cost < 0 or bool(train_gallons) != bool(train_cost):
+                raise ValueError("Match actual fuel costs to qualified train diesel gallons.")
+        activity["train_diesel_gallons"] = train_gallons
+        activity["train_diesel_cost"] = train_cost
+        activity["train_diesel_credit"] = (train_gallons * RATES["diesel"]).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP)
         activity["total"] = sum((activity[f"{prefix}{fuel}_credit"] for prefix in ("", "farm_")
                                  for fuel in RATES), money(0))
+        activity["total"] += activity["train_diesel_credit"]
         if not activity["total"]:
             raise ValueError("Each Form 4136 activity needs a positive fuel credit.")
         activities.append(activity)
@@ -78,6 +100,9 @@ def compute(data):
     for key in (*FIELDS[4:], *FARM_FIELDS, "gas_credit", "diesel_credit",
                 "farm_gas_credit", "farm_diesel_credit", "total"):
         main[key] = sum((a.get(key, money(0)) for a in activities), money(0))
+    main["train_diesel_gallons"] = sum((a["train_diesel_gallons"] for a in activities), Decimal("0"))
+    main["train_diesel_cost"] = sum((a["train_diesel_cost"] for a in activities), money(0))
+    main["train_diesel_credit"] = sum((a["train_diesel_credit"] for a in activities), money(0))
     return main, activities
 
 
@@ -123,6 +148,10 @@ def append_pdf(writer, root, identity, result):
                 fields[f"f1_{gallons-offset}[0]"] = _gallons(activity[f"farm_{fuel}_gallons"])
                 _split(fields, 1, cost - offset, activity[f"farm_{fuel}_cost"])
                 _split(fields, 1, cost + 2 - offset, activity[f"farm_{fuel}_credit"])
+        if activity["train_diesel_gallons"]:
+            fields[f"f1_{85-offset}[0]"] = _gallons(activity["train_diesel_gallons"])
+            _split(fields, 1, 86 - offset, activity["train_diesel_cost"])
+            _split(fields, 1, 88 - offset, activity["train_diesel_credit"])
         doc.update_page_form_field_values(doc.pages[0], fields, auto_regenerate=False)
         total = {}
         _split(total, 4, 39 if i else 124, activity["total"])
