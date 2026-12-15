@@ -95,6 +95,15 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
                          nonpassive_credits="0", disposition_loss="4000")
         self.assertEqual(result["line7"], Decimal("0.00"))
 
+    def test_closely_held_disposition_loss_equal_to_net_income_on_line3_zeros_line7(self):
+        result = compute(association_type="residential", corporation_type="closely_held",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="3000",
+                         nonpassive_credits="0", current_passive_credits="500",
+                         disposition_loss="7000")
+        self.assertEqual((result["line7"], result["line8"], result["line9"]),
+                         (Decimal("0.00"), Decimal("500.00"), Decimal("0.00")))
+
     def test_refuses_missing_entity_eligibility_and_inconsistent_tax(self):
         values = dict(association_type="residential", corporation_type="closely_held",
                       taxable_income="10000", tax_before_credits=Decimal("3000.00"),

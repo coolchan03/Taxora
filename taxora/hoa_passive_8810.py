@@ -60,6 +60,22 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
         if tax != expected_tax:
             raise ValueError("Form 8810 tax before credits must reconcile to Form 1120-H line 20.")
 
+        # 2025 Instructions for Form 8810, line 7: a closely held corporation
+        # with a net-income line 3 fully offset by an entire-disposition loss
+        # enters zero without completing the line 7 tax computation.
+        if (corporation_type == "closely_held" and passive > ZERO
+                and disposition_loss >= passive + active):
+            return {
+                "form": "8810", "line5a": current_credits, "line5b": prior_credits,
+                "line6": current_credits + prior_credits, "line7": ZERO,
+                "line8": money(f"{current_credits + prior_credits:.2f}"), "line9": ZERO,
+                "passive_tax": ZERO, "active_tax_after_nonpassive_credits": ZERO,
+                "tax_before_credits": tax, "taxable_income": taxable,
+                "net_passive_income": passive, "net_active_income": active,
+                "disposition_loss": disposition_loss, "nonpassive_credits": other_credits,
+                "sources": [source_form, source_instructions],
+            }
+
         passive_income = max(passive - disposition_loss, ZERO)
         remainder = max(taxable - passive_income, ZERO)
         remainder_tax = tax_on(remainder)

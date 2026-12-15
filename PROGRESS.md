@@ -1261,7 +1261,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   amounts. Hand traces: $10,000 residential taxable income with $4,000 net passive income yields
   $1,200 tax attributable; with $3,000 net active income and $200 nonpassive credits, line 7 is
   $1,900; $1,500 passive credits against $1,200 line 7 yields $300 unallowed and $1,200 allowed.
-  Entire-disposition loss adjustment and the 32% timeshare tax rate are covered. Form and
+  Entire-disposition loss adjustment, including the 2025 closely held corporation line 7 zero rule when the loss equals or exceeds net income on line 3, and the 32% timeshare tax rate are covered. Form and
   instructions are pinned at `f8810--2025.pdf` SHA-256
   `54c7216971125a9108298f5ac6d6cc5ee438593471c33a3e01ac25a5d1bc0c98` and `i8810--2025.pdf`
   SHA-256 `f96c40cfc833011eff70802e9caa7917f648221ecdbd4a04aa97584794d7d8f1` (archived IRS 2025 instructions; the prior current-year URL had advanced to 2026).
