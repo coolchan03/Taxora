@@ -6,9 +6,13 @@ active income, and nonpassive-credit amounts are upstream workpaper inputs; this
 module computes the printed line 7 limitation from those reviewed amounts.
 """
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
+from hashlib import sha256
+from io import BytesIO
+from pypdf import PdfReader, PdfWriter
 
 from .money import arithmetic_context, money
 from .source_registry import require_verified
+from .reference_files import reference_path
 
 ZERO = Decimal("0.00")
 RATES = {"condominium": Decimal("0.30"), "residential": Decimal("0.30"), "timeshare": Decimal("0.32")}
@@ -17,7 +21,8 @@ RATES = {"condominium": Decimal("0.30"), "residential": Decimal("0.30"), "timesh
 def compute(*, association_type, corporation_type, taxable_income, tax_before_credits,
             net_passive_income, net_active_income, nonpassive_credits,
             current_passive_credits=0, prior_unallowed_credits=0,
-            disposition_loss=0):
+            disposition_loss=0, current_passive_income=None,
+            current_passive_deductions=None, prior_unallowed_losses=None):
     """Compute Form 8810 lines 5a–9 for a 2025 Form 1120-H.
 
     ``corporation_type`` must be ``personal_service`` or ``closely_held``. This
@@ -50,6 +55,19 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
     if min(taxable, active, other_credits, current_credits, prior_credits,
            disposition_loss) < ZERO:
         raise ValueError("Form 8810 income, tax and nonpassive credits cannot be negative.")
+    line1a = line1b = line1c = line1d = line3 = line4 = None
+    components = (current_passive_income, current_passive_deductions, prior_unallowed_losses)
+    if any(value is not None for value in components):
+        if any(value is None for value in components):
+            raise ValueError("Form 8810 lines 1a-1c require current income, current deductions and prior losses.")
+        line1a, line1b, line1c = (money(str(value)) for value in components)
+        if min(line1a, line1b, line1c) < ZERO:
+            raise ValueError("Form 8810 lines 1a-1c cannot be negative.")
+        line1d = line1a - line1b - line1c
+        if line1d != passive:
+            raise ValueError("Form 8810 line 1d must equal lines 1a less 1b and 1c.")
+        line3 = max(-(line1d + active), ZERO)
+        line4 = line1a + active
 
     with localcontext(arithmetic_context()):
         tax_rate = RATES[association_type]
@@ -70,6 +88,8 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
                 "line6": current_credits + prior_credits, "line7": ZERO,
                 "line8": money(f"{current_credits + prior_credits:.2f}"), "line9": ZERO,
                 "passive_tax": ZERO, "active_tax_after_nonpassive_credits": ZERO,
+                "line1a": line1a, "line1b": line1b, "line1c": line1c,
+                "line1d": line1d, "line2": active, "line3": line3, "line4": line4,
                 "tax_before_credits": tax, "taxable_income": taxable,
                 "net_passive_income": passive, "net_active_income": active,
                 "disposition_loss": disposition_loss, "nonpassive_credits": other_credits,
@@ -110,6 +130,8 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
         "line9": money(f"{allowed_credits:.2f}"),
         "passive_tax": money(f"{passive_tax:.2f}"),
         "active_tax_after_nonpassive_credits": active_tax,
+        "line1a": line1a, "line1b": line1b, "line1c": line1c,
+        "line1d": line1d, "line2": active, "line3": line3, "line4": line4,
         "tax_before_credits": tax,
         "taxable_income": taxable,
         "net_passive_income": passive,
@@ -205,3 +227,27 @@ def allocate_credits(result, credits):
     if sum((item["allowed"] for item in allocations), ZERO) != result["line9"]:
         raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 9.")
     return {"credits": allocations}
+
+
+def append_pdf(writer, identity, result):
+    """Attach the 2025 Form 8810 Parts I-II calculated from reviewed workpaper totals."""
+    source_record = require_verified("f8810", 2025)
+    source_path = reference_path("federal", "irs", "2025", "f8810--2025.pdf")
+    source = source_path.read_bytes()
+    if sha256(source).hexdigest() != source_record.sha256:
+        raise ValueError("Unexpected 2025 Form 8810 template.")
+    if type(result) is not dict or result.get("form") != "8810" or result.get("line1d") is None:
+        raise ValueError("Complete Form 8810 Part I reviewed totals before attaching the form.")
+    document = PdfWriter(clone_from=PdfReader(BytesIO(source)))
+    values = {"f1_1[0]": identity["name"], "f1_2[0]": identity["ein"]}
+    mapping = {3: "line1a", 4: "line1b", 5: "line1c", 6: "line1d", 7: "line2",
+               8: "line3", 9: "line4", 10: "line5a", 11: "line5b", 12: "line6",
+               13: "line7", 14: "line8", 15: "line9"}
+    for field, key in mapping.items():
+        values[f"f1_{field}[0]"] = str(result[key])
+    document.update_page_form_field_values(document.pages[0], values, auto_regenerate=False)
+    buffer = BytesIO()
+    document.write(buffer)
+    reader = PdfReader(buffer)
+    reader.add_form_topname("Form8810")
+    writer.append(reader)

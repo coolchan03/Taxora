@@ -16,6 +16,7 @@ class SavedHoaTests(unittest.TestCase):
         data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
         data["form_8810"] = dict(
             corporation_type="personal_service", net_passive_income="400", net_active_income="0",
+            current_passive_income="400", current_passive_deductions="0", prior_unallowed_losses="0",
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
                           origin_year=2025, amount="50", reviewed=True)])
@@ -32,7 +33,7 @@ class SavedHoaTests(unittest.TestCase):
         review = saved["data"]["hoa_review"]
         self.assertEqual(review["form_8810"], data["form_8810"])
         self.assertEqual(review["form_3800"], data["form_3800"])
-        self.assertEqual(len(PdfReader(BytesIO(reopened.hoa_pdf())).pages), 11)
+        self.assertEqual(len(PdfReader(BytesIO(reopened.hoa_pdf())).pages), 12)
 
     def test_fuel_activities_survive_reopening(self):
         from tests.test_hoa_4136 import fuel_sample

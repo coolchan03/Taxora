@@ -40,16 +40,26 @@ class ReviewTests(unittest.TestCase):
         data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
         data["form_8810"] = dict(
             corporation_type="personal_service", net_passive_income="400", net_active_income="0",
+            current_passive_income="400", current_passive_deductions="0", prior_unallowed_losses="0",
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
                           origin_year=2025, amount="50", reviewed=True)])
         data["form_3800"] = [dict(line="1e", amount="0", applied="50", reviewed=True,
                                   passive="50", passive_allowed="50", passive_report_line="3")]
+        data["overpayment"] = dict(credit="0", refund="10")
         from taxora.hoa_pdf import prepare
         prepared = prepare(**data)
         self.assertEqual(prepared["passive_8810"]["line9"], 50)
         self.assertEqual(prepared["business"][0][5], 50)
-        self.assertIn("Form 8810", prepared["missing_forms"])
+        self.assertIn("Form 8810", prepared["attachments"])
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertEqual(len(reader.pages), 12)
+        fields = {key.split(".")[-1]: value.get("/V") for key, value in reader.get_fields().items()
+                  if key.startswith("Form8810.")}
+        for field, expected in (("f1_1[0]", "Synthetic HOA"), ("f1_2[0]", "00-0000000"),
+                                ("f1_3[0]", "400.00"), ("f1_6[0]", "400.00"),
+                                ("f1_10[0]", "50.00"), ("f1_15[0]", "50.00")):
+            self.assertEqual(fields[field], expected)
 
     def test_form8810_rejects_mismatched_worksheet_allocation_and_prior_carryover(self):
         data = sample()
@@ -57,6 +67,7 @@ class ReviewTests(unittest.TestCase):
         data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
         data["form_8810"] = dict(
             corporation_type="personal_service", net_passive_income="400", net_active_income="0",
+            current_passive_income="400", current_passive_deductions="0", prior_unallowed_losses="0",
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
                           origin_year=2025, amount="50", reviewed=True)])
