@@ -1,6 +1,7 @@
 """Credits, recapture, payments and balance for Form 1120-H (2025), lines 21-25.
 
-Source: 2025 Instructions for Form 1120-H (pinned in taxora/rules.py _SOURCE_META):
+Source: 2025 Form 1120-H, page 1, and Instructions for Form 1120-H (2025),
+https://www.irs.gov/instructions/i1120h, line 23g:
   line 21  Enter total applicable credits and attach the form(s). Homeowners
            associations generally cannot claim the investment credit (sections 48,
            48C, 48E); they can only make the elective payment election (line 23f).
@@ -11,10 +12,12 @@ Source: 2025 Instructions for Form 1120-H (pinned in taxora/rules.py _SOURCE_MET
   line 23e Credit for federal tax on fuels; attach Form 4136.
   line 23f Elective payment amount from Form 3800, Part III, line 6, column (j).
   backup   Backup withholding is added to line 23g and labelled "Backup Withholding".
-  line 23g Total payments and credits = lines 23a through 23f.
+  line 23g Total payments and credits = lines 23a through 23f plus backup withholding.
   line 24  Amount owed; line 25 overpayment.
 
-Printed f1120h--2025.pdf identifies prior credit (23a) and Form 7004 deposits (23c).
+The printed form labels line 23g as the total of lines 23a through 23f.
+The instructions say to include backup withholding on line 23g, without a separate
+printed line. Its annotation remains explicit in the generated review copy.
 Line 22 is an input here:
 the arithmetic that produces it is handled by the total-tax calculation, not this module.
 """
@@ -91,9 +94,7 @@ def recapture_findings(label: str, amount: str) -> tuple:
     return tuple(findings)
 
 
-def credit_findings(investment_credit: str) -> tuple:
-    """Investment credits are not claimable on line 21 for an association."""
-    if _amount(investment_credit, "investment credit", "investment_credit") != 0:
-        return (Finding("INVESTMENT_CREDIT_NOT_ALLOWED", "line21",
-                        "Homeowners associations generally cannot claim the investment credit (sections 48, 48C, 48E). Use the line 23f election or remove it."),)
+def credit_findings(line21_credit: str) -> tuple:
+    """Validate line 21 amount syntax; supported forms and reconciliation are checked separately."""
+    _amount(line21_credit, "line21 credit", "line21")
     return ()
