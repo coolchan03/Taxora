@@ -16,6 +16,28 @@ def run(**kw):
 
 
 class HoaPenalties(unittest.TestCase):
+    def test_on_time_payment_and_filing_have_no_penalty(self):
+        r = run(filed_on=D(2026, 4, 15), as_of=D(2026, 4, 15),
+                payments=[{"date": D(2026, 4, 15), "amount": "10000.00"}])
+        self.assertEqual(r["unpaid_tax_at_due_date"], "0.00")
+        self.assertEqual((r["months_late_filing"], r["late_filing_penalty"]), (0, "0.00"))
+        self.assertEqual((r["late_payment_months"], r["late_payment_penalty"]), (0, "0.00"))
+
+    def test_payment_after_due_date_does_not_reduce_filing_penalty_base(self):
+        r = run(payments=[{"date": D(2026, 4, 16), "amount": "10000.00"}],
+                filed_on=D(2026, 5, 15), as_of=D(2026, 5, 15))
+        self.assertEqual(r["unpaid_tax_at_due_date"], "10000.00")
+        self.assertEqual(r["late_filing_penalty"], "450.00")
+        self.assertEqual(r["late_payment_penalty"], "50.00")
+
+    def test_zero_tax_and_excess_payment(self):
+        for tax, amount in (("0.00", "0.00"), ("400.00", "500.00")):
+            with self.subTest(tax=tax, amount=amount):
+                r = run(tax=tax, payments=[{"date": D(2026, 4, 15), "amount": amount}])
+                self.assertEqual(r["unpaid_tax_at_due_date"], "0.00")
+                self.assertEqual((r["late_filing_penalty"], r["late_payment_penalty"]),
+                                 ("0.00", "0.00"))
+
     def test_no_extension_filed_three_months_late_unpaid(self):
         r = run()
         # 3 months late: 5% of 10,000 = 500 a month less 50 of late payment each month = 1,350
