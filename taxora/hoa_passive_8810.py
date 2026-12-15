@@ -26,11 +26,13 @@ WORKSHEET1_DEDUCTIONS = (
 def compute_worksheets(activities):
     """Compute 2025 Form 8810 Worksheets 1 and 2 by reviewed passive activity."""
     required = {"activity_id", "income", "deductions", "prior_unallowed_losses", "reviewed"}
+    optional = {"prior_unallowed_loss_lines"}
     if type(activities) is not list or not activities:
         raise ValueError("Form 8810 Worksheets 1 and 2 need at least one reviewed passive activity.")
     rows, seen = [], set()
     for entry in activities:
-        if (type(entry) is not dict or set(entry) != required or entry["reviewed"] is not True
+        if (type(entry) is not dict or set(entry) not in (required, required | optional)
+                or entry["reviewed"] is not True
                 or type(entry["activity_id"]) is not str or not entry["activity_id"].strip()
                 or not entry["activity_id"].isprintable() or entry["activity_id"] in seen
                 or type(entry["income"]) is not dict or set(entry["income"]) != set(WORKSHEET1_INCOME)
@@ -43,16 +45,119 @@ def compute_worksheets(activities):
         prior = money(str(entry["prior_unallowed_losses"]))
         if min(*income.values(), *deductions.values(), prior) < ZERO:
             raise ValueError("Form 8810 Worksheet 1 amounts and prior losses cannot be negative.")
+        prior_lines = None
+        if "prior_unallowed_loss_lines" in entry:
+            if (type(entry["prior_unallowed_loss_lines"]) is not dict
+                    or set(entry["prior_unallowed_loss_lines"]) != set(WORKSHEET1_DEDUCTIONS)):
+                raise ValueError("Form 8810 prior losses require separate reviewed amounts for every Worksheet 1 deduction/loss line.")
+            prior_lines = {key: money(str(value))
+                           for key, value in entry["prior_unallowed_loss_lines"].items()}
+            if min(prior_lines.values()) < ZERO or sum(prior_lines.values(), ZERO) != prior:
+                raise ValueError("Form 8810 prior loss line details must be nonnegative and total the reviewed prior loss.")
         income_total = sum(income.values(), ZERO)
         deduction_total = sum(deductions.values(), ZERO)
         net = income_total - deduction_total - prior
         rows.append({"activity_id": entry["activity_id"], "income": income,
                      "deductions": deductions, "prior_unallowed_losses": prior,
+                     "prior_unallowed_loss_lines": prior_lines,
                      "line1a": income_total, "line1b": deduction_total, "line1c": prior,
                      "overall_gain": max(net, ZERO), "overall_loss": max(-net, ZERO)})
     totals = {key: sum((row[key] for row in rows), ZERO) for key in ("line1a", "line1b", "line1c")}
     totals["line1d"] = totals["line1a"] - totals["line1b"] - totals["line1c"]
     return {"activities": rows, "totals": totals}
+
+
+def allocate_loss_worksheets(worksheets, line3):
+    """Compute 2025 Form 8810 Worksheets 3 and 4 from reviewed activity lines.
+
+    Prior-year unallowed losses must be separated by the form line on which
+    they originated. Current Form 1120 deductions are allocated within line 1;
+    Schedule D/Form 8949 and Form 4797 unallowed losses are allocated as
+    separate return-level net-loss classes, following the IRS worked example.
+    """
+    if type(worksheets) is not dict or type(worksheets.get("activities")) is not list:
+        raise ValueError("Form 8810 Worksheets 3 and 4 require completed Worksheets 1 and 2.")
+    signed_line3 = money(str(line3))
+    rows = worksheets["activities"]
+    for row in rows:
+        if row["prior_unallowed_losses"] and row["prior_unallowed_loss_lines"] is None:
+            raise ValueError("Form 8810 Worksheets 3 and 4 require prior suspended losses classified by return line.")
+    activity_losses = {row["activity_id"]: row["overall_loss"] for row in rows if row["overall_loss"]}
+    total_activity_loss = sum(activity_losses.values(), ZERO)
+    unallowed_total = max(-signed_line3, ZERO)
+    if unallowed_total > total_activity_loss:
+        raise ValueError("Form 8810 line 3 unallowed loss exceeds Worksheet 2 activity losses.")
+    if unallowed_total and not total_activity_loss:
+        raise ValueError("Form 8810 line 3 has an unallowed loss but Worksheet 2 has no activity losses.")
+
+    def prorate(total, bases):
+        positive = [(key, value) for key, value in bases.items() if value > ZERO]
+        base_total = sum((value for _, value in positive), ZERO)
+        if total > ZERO and (not base_total or total > base_total):
+            raise ValueError("Form 8810 loss allocation exceeds the reviewed loss base.")
+        result = {key: ZERO for key in bases}
+        if not total:
+            return result
+        assigned = ZERO
+        with localcontext(arithmetic_context()):
+            for key, base in positive[:-1]:
+                share = (total * base / base_total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                share = min(share, base, total - assigned)
+                result[key] = share
+                assigned += share
+        result[positive[-1][0]] = total - assigned
+        return result
+
+    worksheet3_allocations = prorate(unallowed_total, activity_losses)
+    worksheet3 = []
+    worksheet4 = []
+    form1120_keys = tuple(key for key in WORKSHEET1_DEDUCTIONS
+                          if key not in ("schedule_d_losses", "form_4797_losses"))
+    form1120_lines = dict(zip(form1120_keys, (f"1{chr(97 + index)}" for index in range(len(form1120_keys)))))
+    for row in rows:
+        activity = row["activity_id"]
+        loss = row["overall_loss"]
+        if loss and unallowed_total:
+            ratio = loss / total_activity_loss
+            worksheet3.append({"activity_id": activity, "loss": loss, "ratio": ratio,
+                               "unallowed": worksheet3_allocations[activity]})
+        current = row["deductions"]
+        prior = row["prior_unallowed_loss_lines"] or dict.fromkeys(WORKSHEET1_DEDUCTIONS, ZERO)
+        form1120_deductions = {key: current[key] + prior[key] for key in form1120_keys}
+        form1120_income = row["income"]["gross_receipts"] + row["income"]["other_passive_income"]
+        form1120_net_loss = max(sum(form1120_deductions.values(), ZERO) - form1120_income, ZERO)
+        schedule_d_losses = current["schedule_d_losses"] + prior["schedule_d_losses"]
+        schedule_d_net_loss = max(schedule_d_losses - row["income"]["schedule_d_gains"], ZERO)
+        form4797_losses = current["form_4797_losses"] + prior["form_4797_losses"]
+        form4797_net_loss = max(form4797_losses - row["income"]["form_4797_gains"], ZERO)
+        loss_classes = {"form1120": form1120_net_loss, "schedule_d": schedule_d_net_loss,
+                        "form4797": form4797_net_loss}
+        activity_unallowed = worksheet3_allocations.get(activity, ZERO)
+        class_unallowed = prorate(activity_unallowed, loss_classes)
+        form1120_parts = prorate(class_unallowed["form1120"], form1120_deductions)
+        form1120_rows = []
+        for key in form1120_keys:
+            amount = form1120_deductions[key]
+            ratio = amount / sum(form1120_deductions.values(), ZERO) if amount and sum(form1120_deductions.values(), ZERO) else ZERO
+            withheld = form1120_parts[key]
+            form1120_rows.append({"line": form1120_lines[key], "source": key, "amount": amount,
+                                  "ratio": ratio, "unallowed": withheld, "allowed": amount - withheld})
+        worksheet4.append({"activity_id": activity,
+                            "form1120_deductions": form1120_rows,
+                            "form1120_unallowed": class_unallowed["form1120"],
+                            "schedule_d": {"amount": schedule_d_losses, "net_loss": schedule_d_net_loss,
+                                           "unallowed": class_unallowed["schedule_d"],
+                                           "allowed": schedule_d_losses - class_unallowed["schedule_d"]},
+                            "form4797": {"amount": form4797_losses, "net_loss": form4797_net_loss,
+                                         "unallowed": class_unallowed["form4797"],
+                                         "allowed": form4797_losses - class_unallowed["form4797"]},
+                            "unallowed_total": activity_unallowed})
+    if sum((row["unallowed"] for row in worksheet3), ZERO) != unallowed_total:
+        raise ValueError("Form 8810 Worksheet 3 activity allocations do not reconcile to line 3.")
+    if sum((row["unallowed_total"] for row in worksheet4), ZERO) != unallowed_total:
+        raise ValueError("Form 8810 Worksheet 4 allocations do not reconcile to Worksheet 3.")
+    return {"worksheet3": worksheet3, "worksheet3_unallowed_total": unallowed_total,
+            "worksheet4": worksheet4}
 
 
 def compute(*, association_type, corporation_type, taxable_income, tax_before_credits,

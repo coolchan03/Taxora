@@ -4,8 +4,8 @@ from io import BytesIO
 import unittest
 
 from taxora.hoa_passive_8810 import (WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME,
-                                     allocate_credits, append_pdf, compute, compute_worksheets,
-                                     validate_basis_election)
+                                     allocate_credits, allocate_loss_worksheets, append_pdf,
+                                     compute, compute_worksheets, validate_basis_election)
 
 
 class HoaPassiveCreditLimitTests(unittest.TestCase):
@@ -36,6 +36,58 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
             compute_worksheets([dict(row, deductions={})])
         with self.assertRaisesRegex(ValueError, "income and deduction lines"):
             compute_worksheets([dict(row, reviewed=False)])
+
+    def test_worksheets_3_and_4_match_the_irs_form_8810_example(self):
+        income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+        income.update(gross_receipts="100000", schedule_d_gains="1000", form_4797_gains="5000")
+        deductions = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+        deductions.update(salaries_and_wages="120000", schedule_d_losses="2000",
+                          form_4797_losses="2000")
+        activities = [dict(activity_id="A", income=income, deductions=deductions,
+                           prior_unallowed_losses="0", reviewed=True)]
+        worksheets = compute_worksheets(activities)
+        result = allocate_loss_worksheets(worksheets, "-18000")
+        w3 = result["worksheet3"][0]
+        self.assertEqual((w3["loss"], w3["ratio"], w3["unallowed"]),
+                         (Decimal("18000.00"), Decimal("1"), Decimal("18000.00")))
+        w4 = result["worksheet4"][0]
+        self.assertEqual(w4["form1120_unallowed"], Decimal("17142.86"))
+        self.assertEqual((w4["schedule_d"]["net_loss"], w4["schedule_d"]["unallowed"],
+                          w4["schedule_d"]["allowed"]),
+                         (Decimal("1000.00"), Decimal("857.14"), Decimal("1142.86")))
+        self.assertEqual((w4["form4797"]["net_loss"], w4["form4797"]["unallowed"],
+                          w4["form4797"]["allowed"]),
+                         (Decimal("0.00"), Decimal("0.00"), Decimal("2000.00")))
+        wages = next(row for row in w4["form1120_deductions"] if row["source"] == "salaries_and_wages")
+        self.assertEqual((wages["amount"], wages["unallowed"], wages["allowed"]),
+                         (Decimal("120000.00"), Decimal("17142.86"), Decimal("102857.14")))
+        self.assertEqual(result["worksheet3_unallowed_total"], Decimal("18000.00"))
+
+    def test_worksheet3_prorates_loss_between_activities_and_requires_prior_loss_classes(self):
+        def activity(name, receipts, expenses, prior="0", prior_lines=None):
+            income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+            income["gross_receipts"] = str(receipts)
+            deductions = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+            deductions["salaries_and_wages"] = str(expenses)
+            entry = dict(activity_id=name, income=income, deductions=deductions,
+                         prior_unallowed_losses=str(prior), reviewed=True)
+            if prior_lines is not None:
+                entry["prior_unallowed_loss_lines"] = prior_lines
+            return entry
+        sheets = compute_worksheets([activity("A", 0, 200), activity("B", 0, 100)])
+        result = allocate_loss_worksheets(sheets, "-60")
+        self.assertEqual([(row["activity_id"], row["ratio"], row["unallowed"])
+                          for row in result["worksheet3"]], [
+            ("A", Decimal("0.6666666666666666666666666667"), Decimal("40.00")),
+            ("B", Decimal("0.3333333333333333333333333333"), Decimal("20.00")),
+        ])
+        prior = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+        prior["salaries_and_wages"] = "10"
+        with self.assertRaisesRegex(ValueError, "classified by return line"):
+            allocate_loss_worksheets(compute_worksheets([activity("C", 0, 0, "10")]), "-10")
+        resolved = compute_worksheets([activity("C", 0, 0, "10", prior)])
+        self.assertEqual(allocate_loss_worksheets(resolved, "-10")["worksheet4"][0]
+                         ["form1120_unallowed"], Decimal("10.00"))
 
     def test_form_part_i_lines_preserve_signed_net_loss(self):
         result = compute(association_type="residential", corporation_type="closely_held",

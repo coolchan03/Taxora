@@ -1,5 +1,6 @@
 """2025 references/federal/irs/2025/f1120h--2025.pdf, items A-E and lines 1-25."""
 from io import BytesIO
+from decimal import Decimal
 import unittest
 
 from pypdf import PdfReader
@@ -137,6 +138,35 @@ class ReviewTests(unittest.TestCase):
                             if widget.get_object().get("/T") == "c1_1[0]"
                             and widget.get_object().get("/AS") == "/1")
         self.assertIn(b"1.2 4 m 3.2 1.7 l 6.8 6.5 l S", basis_widget["/AP"]["/N"]["/1"].get_object().get_data())
+
+    def test_form8810_worksheets3_and4_reconcile_and_print(self):
+        from taxora.hoa_passive_8810 import WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME
+        data = sample()
+        income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+        income.update(gross_receipts="100000", schedule_d_gains="1000", form_4797_gains="5000")
+        deductions = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+        deductions.update(salaries_and_wages="120000", schedule_d_losses="2000",
+                          form_4797_losses="2000")
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[
+                dict(activity_id="Rental activity", income=income, deductions=deductions,
+                     prior_unallowed_losses="0", reviewed=True)],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="Rental activity", source_line="2", report_line="3",
+                          origin_year=2025, amount="500", reviewed=True)])
+        data["form_3800"] = [dict(line="1e", amount="0", applied="0", reviewed=True,
+                                  passive="500", passive_allowed="0", passive_report_line="3")]
+        from taxora.hoa_pdf import prepare
+        prepared = prepare(**data)
+        loss_sheets = prepared["passive_8810"]["loss_worksheets"]
+        self.assertEqual(loss_sheets["worksheet3_unallowed_total"], 18000)
+        self.assertEqual(loss_sheets["worksheet4"][0]["form1120_unallowed"], Decimal("17142.86"))
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        self.assertIn("Form 8810 Worksheet 3 - Allocation of unallowed losses", text)
+        self.assertIn("Form 8810 Worksheet 4 - Allowed and unallowed losses", text)
+        self.assertIn("17142.86", text)
+        self.assertIn("857.14", text)
 
     def test_credit_review_rejects_overclaim_and_ambiguous_source(self):
         data = credit_sample()

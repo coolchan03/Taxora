@@ -222,6 +222,8 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             current_passive_deductions=worksheets_8810["totals"]["line1b"],
             prior_unallowed_losses=worksheets_8810["totals"]["line1c"])
         passive_8810["worksheets"] = worksheets_8810
+        passive_8810["loss_worksheets"] = hoa_passive_8810.allocate_loss_worksheets(
+            worksheets_8810, passive_8810["line3"])
         passive_8810["allocation"] = hoa_passive_8810.allocate_credits(passive_8810, passive_rows)
         if "basis_election" in form_8810:
             passive_8810["basis_election"] = hoa_passive_8810.validate_basis_election(
@@ -422,6 +424,38 @@ def review_pdf(*, template=FORM, **kwargs):
         append_table(writer, identity, "Form 8810 Worksheet 2 - Activity totals",
                      f"{'Activity':30} {'Income':>10} {'Deductions':>10} {'Prior loss':>10} "
                      f"{'Gain':>10} {'Loss':>10}", worksheet2)
+        loss_worksheets = p["passive_8810"]["loss_worksheets"]
+        if loss_worksheets["worksheet3"]:
+            worksheet3_rows = [f"{row['activity_id'][:30]:30} {row['loss']:>12.2f} "
+                               f"{row['ratio']:>10.6f} {row['unallowed']:>12.2f}"
+                               for row in loss_worksheets["worksheet3"]]
+            worksheet3_rows.append(f"{'Totals':30} "
+                                   f"{sum((r['loss'] for r in loss_worksheets['worksheet3']), money(0)):>12.2f} "
+                                   f"{money(1 if loss_worksheets['worksheet3_unallowed_total'] else 0):>10.2f} "
+                                   f"{loss_worksheets['worksheet3_unallowed_total']:>12.2f}")
+            append_table(writer, identity, "Form 8810 Worksheet 3 - Allocation of unallowed losses",
+                         f"{'Activity':30} {'Activity loss':>12} {'Ratio':>10} {'Unallowed':>12}",
+                         worksheet3_rows)
+        worksheet4_rows = []
+        for activity in loss_worksheets["worksheet4"]:
+            if not activity["unallowed_total"]:
+                continue
+            for deduction in activity["form1120_deductions"]:
+                worksheet4_rows.append(
+                    f"{activity['activity_id'][:16]:16} {'1120':8} {deduction['line']:>4} "
+                    f"{deduction['amount']:>11.2f} {deduction['ratio']:>8.5f} "
+                    f"{deduction['unallowed']:>11.2f} {deduction['allowed']:>11.2f}")
+            for form_name, line, values in (("Sch D", "2", activity["schedule_d"]),
+                                            ("4797", "3", activity["form4797"])):
+                if values["amount"]:
+                    worksheet4_rows.append(
+                        f"{activity['activity_id'][:16]:16} {form_name:8} {line:>4} "
+                        f"{values['amount']:>11.2f} {'-':>8} {values['unallowed']:>11.2f} "
+                        f"{values['allowed']:>11.2f}")
+        if worksheet4_rows:
+            append_table(writer, identity, "Form 8810 Worksheet 4 - Allowed and unallowed losses",
+                         f"{'Activity':16} {'Form':8} {'Line':>4} {'Amount':>11} {'Ratio':>8} "
+                         f"{'Unallowed':>11} {'Allowed':>11}", worksheet4_rows)
         source_rows = kwargs["form_8810"]["credits"]
         append_table(writer, identity, "Form 8810 Worksheet 5 - Passive credit inputs",
                      f"{'Activity':26} {'Source':9} {'Destination':12} {'Year':4} {'Credit':>10}",
