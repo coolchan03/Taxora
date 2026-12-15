@@ -93,6 +93,20 @@ class Form1120ScheduleCTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 6 requires"):
             compute(workpaper=data, line28="10000", line4_dividends="1000")
 
+    def test_wholly_owned_foreign_subsidiary_dividend_line_8(self):
+        data = workpaper()
+        data["dividends"] = [{"line": "8", "amount": "1000.00", "ownership_percent": "100",
+                              "holding_period_met": True, "source_id": "foreign-wholly-owned",
+                              "qualification": "section245b_eligible_wholly_owned_subsidiary",
+                              "consolidated_return_member": False, "reviewed": True}]
+        result = compute(workpaper=data, line28="100000.00", line4_dividends="1000.00")
+        self.assertEqual((result["line8a"], result["line8c"], result["line9"], result["line24"]),
+                         (1000, 1000, 1000, 1000))
+        self.assertEqual((result["worksheet"][5], result["worksheet"][16]), (1000, 1000))
+        data["dividends"][0]["ownership_percent"] = "99.99"
+        with self.assertRaisesRegex(ValueError, "line 8 requires"):
+            compute(workpaper=data, line28="100000.00", line4_dividends="1000.00")
+
     def test_nol_created_by_dividends_deduction_uses_full_drd(self):
         data = workpaper()
         data["dividends"] = [data["dividends"][1]]

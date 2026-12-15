@@ -227,6 +227,11 @@ class ScheduleCPrintTests(unittest.TestCase):
         self.assertEqual((values["6a"], values["6c"], values["7a"], values["7c"]),
                          ("1000.00", "500.00", "1000.00", "650.00"))
 
+    def test_wholly_owned_subsidiary_dividend_lines_are_printed(self):
+        section = p.build_schedule_c_supported({"8a": "1000.00", "8c": "1000.00"})
+        values = {line["key"]: line["value"] for line in section["lines"]}
+        self.assertEqual((values["8a"], values["8c"]), ("1000.00", "1000.00"))
+
     def test_calculated_schedule_c_summary_is_included_in_return_print(self):
         from taxora.form1120_chain import compute
         from tests.test_form1120_chain import BASE as INPUTS
