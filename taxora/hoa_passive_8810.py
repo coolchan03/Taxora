@@ -1,0 +1,104 @@
+"""Form 8810 passive-credit tax limitation for a 2025 Form 1120-H.
+
+Sources: 2025 Form 8810 Part II and line 7 computation, plus the 2025 Instructions
+for Form 8810, Part II and Computation for Line 7. Entity-level passive income,
+active income, and nonpassive-credit amounts are upstream workpaper inputs; this
+module computes the printed line 7 limitation from those reviewed amounts.
+"""
+from decimal import Decimal, InvalidOperation, localcontext
+
+from .money import arithmetic_context, money
+from .source_registry import require_verified
+
+ZERO = Decimal("0.00")
+RATES = {"condominium": Decimal("0.30"), "residential": Decimal("0.30"), "timeshare": Decimal("0.32")}
+
+
+def compute(*, association_type, corporation_type, taxable_income, tax_before_credits,
+            net_passive_income, net_active_income, nonpassive_credits,
+            current_passive_credits=0, prior_unallowed_credits=0,
+            disposition_loss=0):
+    """Compute Form 8810 lines 5a–9 for a 2025 Form 1120-H.
+
+    ``corporation_type`` must be ``personal_service`` or ``closely_held``. This
+    function does not determine whether an association meets either legal test,
+    nor does it classify activities or compute their net income; those must be
+    reviewed and supplied by the corresponding source workpapers.
+    """
+    source_form = require_verified("f8810", 2025)
+    source_instructions = require_verified("i8810", 2025)
+    if association_type not in RATES:
+        raise ValueError("Form 8810 requires a reviewed 1120-H association type.")
+    if corporation_type not in ("personal_service", "closely_held"):
+        raise ValueError("Form 8810 applies only to a personal service or closely held corporation.")
+    active = money(str(net_active_income))
+    if corporation_type == "personal_service" and active != ZERO:
+        raise ValueError("A personal service corporation must enter zero net active income on Form 8810 line 2.")
+
+    taxable = money(str(taxable_income))
+    try:
+        tax = Decimal(str(tax_before_credits))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError("Form 8810 tax before credits must be a calculated Form 1120-H amount.") from exc
+    if not tax.is_finite() or tax < ZERO:
+        raise ValueError("Form 8810 tax before credits must be finite and nonnegative.")
+    passive = money(str(net_passive_income))
+    other_credits = money(str(nonpassive_credits))
+    current_credits = money(str(current_passive_credits))
+    prior_credits = money(str(prior_unallowed_credits))
+    disposition_loss = money(str(disposition_loss))
+    if min(taxable, active, other_credits, current_credits, prior_credits,
+           disposition_loss) < ZERO:
+        raise ValueError("Form 8810 income, tax and nonpassive credits cannot be negative.")
+
+    with localcontext(arithmetic_context()):
+        tax_rate = RATES[association_type]
+        def tax_on(income):
+            return max(Decimal(0), income) * tax_rate
+
+        expected_tax = tax_on(taxable)
+        if tax != expected_tax:
+            raise ValueError("Form 8810 tax before credits must reconcile to Form 1120-H line 20.")
+
+        passive_income = max(passive - disposition_loss, ZERO)
+        remainder = max(taxable - passive_income, ZERO)
+        remainder_tax = tax_on(remainder)
+        passive_tax = max(tax - remainder_tax, ZERO)
+
+        if corporation_type == "personal_service":
+            line7 = passive_tax
+            active_tax = ZERO
+        else:
+            passive_for_active = passive_income if passive > ZERO else passive
+            active_plus_passive = active + passive_for_active
+            income_after_activities = max(taxable - active_plus_passive, ZERO)
+            tax_after_activities = tax_on(income_after_activities)
+            tax_for_active = max(remainder_tax - tax_after_activities, ZERO)
+            active_tax = max(tax_for_active - other_credits, ZERO)
+            line7 = passive_tax + active_tax
+
+        line7 = money(f"{line7:.2f}")
+        passive_tax = money(f"{passive_tax:.2f}")
+        active_tax = money(f"{active_tax:.2f}")
+        total_passive_credits = current_credits + prior_credits
+        unallowed_credits = max(total_passive_credits - line7, ZERO)
+        allowed_credits = total_passive_credits - unallowed_credits
+
+    return {
+        "form": "8810",
+        "line5a": current_credits,
+        "line5b": prior_credits,
+        "line6": total_passive_credits,
+        "line7": line7,
+        "line8": money(f"{unallowed_credits:.2f}"),
+        "line9": money(f"{allowed_credits:.2f}"),
+        "passive_tax": money(f"{passive_tax:.2f}"),
+        "active_tax_after_nonpassive_credits": active_tax,
+        "tax_before_credits": tax,
+        "taxable_income": taxable,
+        "net_passive_income": passive,
+        "net_active_income": active,
+        "disposition_loss": disposition_loss,
+        "nonpassive_credits": other_credits,
+        "sources": [source_form, source_instructions],
+    }

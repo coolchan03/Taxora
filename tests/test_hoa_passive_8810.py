@@ -1,0 +1,92 @@
+"""Form 8810 corporate passive-credit limitation for 2025 Form 1120-H."""
+from decimal import Decimal
+import unittest
+
+from taxora.hoa_passive_8810 import compute
+
+
+class HoaPassiveCreditLimitTests(unittest.TestCase):
+    def test_personal_service_corporation_uses_tax_attributable_to_passive_income(self):
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="0",
+                         nonpassive_credits="0")
+        # Form 8810 line 7 computation: 3,000 - tax(10,000 - 4,000) = 1,200.
+        self.assertEqual(result["line7"], Decimal("1200.00"))
+        self.assertEqual(result["passive_tax"], Decimal("1200.00"))
+
+    def test_lines_5_through_9_limit_current_and_prior_passive_credits(self):
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="0",
+                         nonpassive_credits="0", current_passive_credits="500",
+                         prior_unallowed_credits="1000")
+        self.assertEqual((result["line5a"], result["line5b"], result["line6"],
+                          result["line7"], result["line8"], result["line9"]),
+                         tuple(Decimal(x) for x in ("500.00", "1000.00", "1500.00",
+                                                    "1200.00", "300.00", "1200.00")))
+
+    def test_closely_held_corporation_adds_active_income_tax_after_other_credits(self):
+        result = compute(association_type="residential", corporation_type="closely_held",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="3000",
+                         nonpassive_credits="200")
+        # Part I F = 3,000 - 1,800 = 1,200. Part II P =
+        # (1,800 - 900) - 200 = 700. Line 7 = 1,900.
+        self.assertEqual(result["passive_tax"], Decimal("1200.00"))
+        self.assertEqual(result["active_tax_after_nonpassive_credits"], Decimal("700.00"))
+        self.assertEqual(result["line7"], Decimal("1900.00"))
+
+    def test_closely_held_passive_loss_reduces_active_taxable_income(self):
+        result = compute(association_type="residential", corporation_type="closely_held",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="-1000", net_active_income="3000",
+                         nonpassive_credits="100")
+        # Part I F = 0. Part II: 3,000 - tax(10,000 - (3,000 - 1,000)) - 100 = 500.
+        self.assertEqual(result["line7"], Decimal("500.00"))
+
+    def test_timeshare_rate_and_zero_floor(self):
+        result = compute(association_type="timeshare", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3200.00"),
+                         net_passive_income="2000", net_active_income="0",
+                         nonpassive_credits="0")
+        self.assertEqual(result["line7"], Decimal("640.00"))
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="0", net_active_income="0",
+                         nonpassive_credits="0")
+        self.assertEqual(result["line7"], Decimal("0.00"))
+
+    def test_entire_activity_disposition_loss_reduces_attributable_passive_income(self):
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="0",
+                         nonpassive_credits="0", disposition_loss="4000")
+        self.assertEqual(result["line7"], Decimal("0.00"))
+
+    def test_refuses_missing_entity_eligibility_and_inconsistent_tax(self):
+        values = dict(association_type="residential", corporation_type="closely_held",
+                      taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                      net_passive_income="4000", net_active_income="3000",
+                      nonpassive_credits="200")
+        for changes, message in (({"corporation_type": "other"}, "only to a personal service"),
+                                 ({"tax_before_credits": Decimal("2999")}, "reconcile"),
+                                 ({"association_type": "unknown"}, "association type")):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, message):
+                compute(**(values | changes))
+        with self.assertRaisesRegex(ValueError, "net active income"):
+            compute(**(values | {"corporation_type": "personal_service"}))
+
+    def test_result_exposes_hash_pinned_sources(self):
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="0",
+                         nonpassive_credits="0")
+        self.assertEqual([source.sha256 for source in result["sources"]], [
+            "54c7216971125a9108298f5ac6d6cc5ee438593471c33a3e01ac25a5d1bc0c98",
+            "a925353fb3b1dca7542955e4d7faba757bbb1b209c936dec1fac6036bab6dc84",
+        ])
+
+
+if __name__ == "__main__":
+    unittest.main()

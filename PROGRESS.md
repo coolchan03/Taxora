@@ -1254,3 +1254,19 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   and the whole-dollar K-1s match. Fixed a bug it found: K line 20a / box 20 code A was forced to
   equal the partners' share of lines 5, 6a and 7; the instructions allow less, so an entered
   amount from zero up to that share is now accepted. Gaps it shows are in KNOWN_ISSUES 27.
+
+- 2026-12-15: Added `taxora/hoa_passive_8810.py` for the Form 8810 corporate passive-credit
+  limit used by eligible 1120-H filers. It computes the tax attributable to passive and active
+  income, Form 8810 lines 5a-9, and the credit allowed/unallowed totals from reviewed workpaper
+  amounts. Hand traces: $10,000 residential taxable income with $4,000 net passive income yields
+  $1,200 tax attributable; with $3,000 net active income and $200 nonpassive credits, line 7 is
+  $1,900; $1,500 passive credits against $1,200 line 7 yields $300 unallowed and $1,200 allowed.
+  Entire-disposition loss adjustment and the 32% timeshare tax rate are covered. Form and
+  instructions are pinned at `f8810--2025.pdf` SHA-256
+  `54c7216971125a9108298f5ac6d6cc5ee438593471c33a3e01ac25a5d1bc0c98` and `i8810--2025.pdf`
+  SHA-256 `a925353fb3b1dca7542955e4d7faba757bbb1b209c936dec1fac6036bab6dc84`.
+  Verification: `python -m pytest tests/test_hoa_passive_8810.py tests/test_source_pins_business.py
+  tests/test_hoa_3800.py tests/test_hoa_pdf.py tests/test_hoa_saved.py -q`: 45 passed, 28
+  subtests passed. This is a calculation primitive only:
+  association eligibility, activity income computation, per-activity credit allocation,
+  Form 8810 printing, and integration into HOA Form 3800 remain open. Keep checklist 3.5 PARTIAL.
