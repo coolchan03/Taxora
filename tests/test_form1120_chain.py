@@ -20,6 +20,33 @@ BASE = dict(
 
 
 class Form1120ChainTests(unittest.TestCase):
+    def test_form8993_section250_deduction_flows_through_schedule_c_and_form1120(self):
+        from tests.test_form1120_schedule_c import workpaper
+        from tests.test_form8993 import workpaper as section250_workpaper
+        dividends = workpaper()
+        dividends["dividends"] = []
+        section250 = section250_workpaper()
+        section250["exclusions"] = {key: "0.00" for key in section250["exclusions"]}
+        section250["dei_allocable_deductions"] = "0.00"
+        section250["qbai"] = "0.00"
+        section250["foreign_receipts"] = {"general": "100000.00", "intangible": "0.00", "services": "0.00"}
+        section250["foreign_cogs"] = {"general": "0.00", "intangible": "0.00", "services": "0.00"}
+        section250["foreign_allocable_deductions"] = {"general": "0.00", "intangible": "0.00", "services": "0.00"}
+        section250["interest_deductions"] = section250["research_deductions"] = "0.00"
+        section250["other_apportioned_deductions"] = "0.00"
+        section250["gilti_inclusion"] = section250["section78_gilti_grossup"] = "0.00"
+        result = compute(**{**BASE, "dividends": "0.00", "special_deductions": "37500.00",
+                           "schedule_c_inputs": dividends,
+                           "form8993_inputs": {"workpaper": section250,
+                                                "taxable_income_without_section250": "393000.00"}})
+        self.assertEqual(result["form_8993"]["section250_deduction"], Decimal("37500.00"))
+        self.assertEqual(result["schedule_c"]["line22"], Decimal("37500.00"))
+        self.assertEqual(result["schedule_c"]["line24"], Decimal("37500.00"))
+        self.assertEqual(result["29b"], Decimal("37500.00"))
+        self.assertEqual(result["30"], Decimal("355500.00"))
+        self.assertEqual(result["30"] + result["schedule_c"]["line22"],
+                         result["form_8993"]["lines"][24])
+
     def test_schedule_c_computes_page1_dividends_and_special_deduction(self):
         from tests.test_form1120_schedule_c import workpaper
         result = compute(**{**BASE, "dividends": "200000.00", "special_deductions": "115000.00",

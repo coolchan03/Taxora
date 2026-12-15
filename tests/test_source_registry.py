@@ -88,6 +88,8 @@ class SourceRegistryTests(unittest.TestCase):
             ("f8995a", 2025): "3362db81b8ef60cfaa93354858c6c92bac16e63984be0805c6479d272a6ec9aa",
             ("f4562", 2025): "c05f9d1f5e26b1b21e18b0a13adbbcd3d568bb9f3ca53bd7bba7c795c7799b4a",
             ("f8990", 2025): "60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5",
+            ("f8993", 2025): "1d84d5af53c5ff704e4c310f3643e51d7e6eabdfebc211490f4d43c9af8ba4ad",
+            ("i8993", 2025): "14c03d694e0dc5e7612281f9efaad7e4e555bde7169d4ee836cddb510c5e9ef2",
             ("f3800", 2025): "cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555",
             ("f6251", 2025): "6995bfd29c6fe1b80fdc396c9c4796c7cef58a966070db0346721eae815fea3f",
             ("f8949", 2025): "274513891e4e281d11e14286f14b9df724c24b6030fca0f0681da64fb2e7f525",

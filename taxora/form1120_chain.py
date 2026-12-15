@@ -17,6 +17,7 @@ from taxora.generated_2025 import FORM_1120
 from taxora.corporate_nol_roll import nol_deduction_2025
 from taxora.hoa_form8611 import compute as compute_form8611
 from taxora.form1120_schedule_c import compute as compute_schedule_c
+from taxora.form8993 import compute as compute_form8993
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
@@ -39,6 +40,7 @@ def _req(name, value):
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             nol_deduction, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
+            form8993_inputs=None,
             **amounts) -> dict:
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
@@ -59,12 +61,35 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     calculated = {n: Decimal(value) for n, value in result.lines.items()}
     l28 = calculated["28"]
     schedule_c = None
+    form8993 = None
     if schedule_c_inputs is not None:
         schedule_c = compute_schedule_c(workpaper=schedule_c_inputs, line28=f"{l28:.2f}",
                                         line4_dividends=f"{page['4']:.2f}",
                                         nol_deduction=f"{nol:.2f}")
+        if form8993_inputs is not None:
+            required_8993 = {"workpaper", "taxable_income_without_section250"}
+            if type(form8993_inputs) is not dict or set(form8993_inputs) != required_8993:
+                raise ValueError("Form 8993 inputs require its reviewed workpaper and line 24 taxable income.")
+            taxable_without_250 = _req("Form 8993 line 24 taxable income without section 250",
+                                        form8993_inputs["taxable_income_without_section250"])
+            expected_without_250 = l28 - nol - schedule_c["line24"]
+            if taxable_without_250 != expected_without_250:
+                raise ValueError("Form 8993 line 24 must equal Form 1120 line 28 less line 29a and non-section-250 special deductions.")
+            form8993 = compute_form8993(workpaper=form8993_inputs["workpaper"],
+                                        form1120_line11=f"{calculated['11']:.2f}",
+                                        taxable_income_without_section250=f"{taxable_without_250:.2f}")
+            schedule_c = compute_schedule_c(workpaper=schedule_c_inputs, line28=f"{l28:.2f}",
+                                            line4_dividends=f"{page['4']:.2f}",
+                                            nol_deduction=f"{nol:.2f}",
+                                            section250_deduction=f"{form8993['section250_deduction']:.2f}")
+        elif schedule_c["line22"]:
+            raise ValueError("Form 1120 Schedule C line 22 requires a computed Form 8993 workpaper.")
         if schedule_c["line24"] != special:
             raise ValueError("Form 1120 line 29b special deductions must match Schedule C line 24.")
+        if form8993 is not None and calculated["30"] + schedule_c["line22"] != form8993["lines"][24]:
+            raise ValueError("Form 8993 line 24 must reconcile to Form 1120 line 30 plus Schedule C line 22.")
+    elif form8993_inputs is not None:
+        raise ValueError("Form 8993 calculation requires the Form 1120 Schedule C workpaper.")
     has_pre = "pre2018_nol_carryover" in amounts
     has_post = "post2017_nol_carryover" in amounts
     if has_pre != has_post:
@@ -97,7 +122,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     return {**page1_inputs, **calculated, "29a": nol, "29b": special,
             "31": l31, "35": l35, "36": l36,
             "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
-            "schedule_c": schedule_c}
+            "schedule_c": schedule_c, "form_8993": form8993}
 
 
 CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)

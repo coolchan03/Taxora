@@ -179,6 +179,14 @@ class Form1120ScheduleCTests(unittest.TestCase):
         self.assertEqual(result["line24"], 30000)
         self.assertEqual((result["line10c"], result["line11c"]), (10000, 20000))
 
+    def test_section250_deduction_enters_worksheet_line6_and_is_limited_on_line22(self):
+        data = workpaper()
+        data["dividends"] = []
+        result = compute(workpaper=data, line28="100000.00", line4_dividends="0.00",
+                         section250_deduction="100000.00")
+        self.assertEqual((result["worksheet"][6], result["worksheet"][30], result["line22"], result["line24"]),
+                         (100000, 50000, 50000, 50000))
+
     def test_rejects_unattested_sbic_and_consolidated_affiliated_dividends(self):
         data = workpaper()
         data["dividends"] = [{"line": "10", "amount": "1000", "ownership_percent": "0",

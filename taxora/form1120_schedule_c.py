@@ -7,10 +7,11 @@ section 245A dividends on line 13, qualifying FSC foreign-trade dividends on
 line 12, licensed SBIC dividends on line 10, and
 qualifying nonconsolidated section 243(b) affiliated-
 group dividends on line 11. Debt-financed, other FSC, CFC, section
-250, and other special categories require separate source workpapers and are
-refused here. Worksheet lines follow the IRS 2025 instructions for lines 9 and
-22; unsupported deductions are zero only because this restricted schema
-prohibits those categories.
+250, and other special categories require source workpapers and are refused
+here, except section 250 which is supplied by the bounded Form 8993 calculator
+from reviewed allocation inputs. Worksheet lines follow the IRS 2025
+instructions for lines 9 and 22; unsupported deductions are zero only because
+this restricted schema prohibits those categories.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import urlsplit
@@ -36,7 +37,8 @@ def _amount(value, label):
     return amount
 
 
-def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
+def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
+            section250_deduction="0.00"):
     """Calculate Schedule C lines 1, 2, 9, 23, 24 and worksheet 1-30.
 
     `line28` is Form 1120 taxable income before NOL and special deductions;
@@ -118,10 +120,11 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
     col_c = {key: value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
              for key, value in col_c.items()}
     reported_nol = _amount(nol_deduction, "line 29a NOL deduction")
+    section250 = _amount(section250_deduction, "Form 8993 section 250 deduction before section 246(b)")
     if reported_nol:
         raise ValueError("Form 1120 Schedule C NOL limitation adjustment requires reviewed full Schedule C dividend classes and section 250 (Form 8993) amounts; this restricted workpaper cannot determine it.")
     unrestricted_drd = sum((col_c[key] for key in ("1", "2", "4", "5", "6", "7", "8")), ZERO)
-    unrestricted_special = unrestricted_drd + col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"]
+    unrestricted_special = unrestricted_drd + col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"] + section250
     if taxable_base - reported_nol - unrestricted_special < ZERO:
         return {"form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
                 "line2a": line_a["2"], "line2c": col_c["2"],
@@ -135,13 +138,13 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
                 "line12a": line_a["12"], "line12c": col_c["12"],
                 "line13a": line_a["13"], "line13c": col_c["13"],
                 "line9": unrestricted_drd, "line23": dividends_total,
-                "line24": unrestricted_special, "worksheet": None,
+                "line22": section250, "line24": unrestricted_special, "worksheet": None,
                 "section246b_limitation_applies": False,
                 "source": {"form": FORM_SOURCE, "instructions": INSTRUCTIONS_SOURCE}}
     # Worksheet lines 1-8. Line 2 includes the 100% deductions entered on lines 10-13.
     w1, w2 = taxable_base, col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"]
     w3, w4 = w1 - w2, _cent((w1 - w2) * Decimal("0.65"))
-    w5, w6 = col_c["2"] + col_c["5"] + col_c["7"] + col_c["8"], ZERO
+    w5, w6 = col_c["2"] + col_c["5"] + col_c["7"] + col_c["8"], section250
     w7, w8 = w5 + w6, w4 - w5 - w6
     worksheet = {1: w1, 2: w2, 3: w3, 4: w4, 5: w5, 6: w6, 7: w7}
     if w8 >= ZERO:
@@ -195,7 +198,8 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
         w28_or_15_or_6 = w28
     line9 = (w12_or_8 + w25_or_19).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     line9 = max(line9, ZERO)
-    line24 = line9 + col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"]
+    line22 = w28_or_15_or_6
+    line24 = line9 + col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"] + line22
     worksheet[29] = line9
     worksheet[30] = w28_or_15_or_6
     return {"form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
@@ -209,6 +213,6 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
             "line11a": line_a["11"], "line11c": col_c["11"],
             "line12a": line_a["12"], "line12c": col_c["12"],
             "line13a": line_a["13"], "line13c": col_c["13"], "line9": line9,
-            "line23": dividends_total, "line24": line24, "worksheet": worksheet,
+            "line22": line22, "line23": dividends_total, "line24": line24, "worksheet": worksheet,
             "section246b_limitation_applies": True,
             "source": {"form": FORM_SOURCE, "instructions": INSTRUCTIONS_SOURCE}}
