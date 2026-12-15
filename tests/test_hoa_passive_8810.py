@@ -2,10 +2,41 @@
 from decimal import Decimal
 import unittest
 
-from taxora.hoa_passive_8810 import compute
+from taxora.hoa_passive_8810 import allocate_credits, compute
 
 
 class HoaPassiveCreditLimitTests(unittest.TestCase):
+    def test_worksheet6_allocates_disallowed_credit_by_activity_and_form(self):
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="0", nonpassive_credits="0",
+                         current_passive_credits="500", prior_unallowed_credits="1000")
+        rows = [
+            dict(activity_id="A", line="1c", origin_year=2024, amount="1000", reviewed=True),
+            dict(activity_id="A", line="1c", origin_year=2025, amount="300", reviewed=True),
+            dict(activity_id="B", line="1e", origin_year=2025, amount="200", reviewed=True),
+        ]
+        allocation = allocate_credits(result, rows)
+        self.assertEqual([(r["activity_id"], r["unallowed"], r["allowed"])
+                          for r in allocation["credits"]], [
+            ("A", Decimal("0.00"), Decimal("1000.00")),
+            ("A", Decimal("260.00"), Decimal("40.00")),
+            ("B", Decimal("40.00"), Decimal("160.00")),
+        ])
+        self.assertEqual(allocation["current_by_line"], {"1c": Decimal("40.00"), "1e": Decimal("160.00")})
+        self.assertEqual(allocation["carryovers_by_vintage"], {("1c", 2024): Decimal("1000.00")})
+
+    def test_worksheet6_refuses_unreviewed_or_unreconciled_rows(self):
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="0", nonpassive_credits="0",
+                         current_passive_credits="500", prior_unallowed_credits="1000")
+        row = dict(activity_id="A", line="1c", origin_year=2025, amount="500", reviewed=True)
+        with self.assertRaisesRegex(ValueError, "reconcile"):
+            allocate_credits(result, [row])
+        with self.assertRaisesRegex(ValueError, "review"):
+            allocate_credits(result, [dict(row, reviewed=False)])
+
     def test_personal_service_corporation_uses_tax_attributable_to_passive_income(self):
         result = compute(association_type="residential", corporation_type="personal_service",
                          taxable_income="10000", tax_before_credits=Decimal("3000.00"),

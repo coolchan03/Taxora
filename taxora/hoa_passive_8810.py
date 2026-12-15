@@ -5,7 +5,7 @@ for Form 8810, Part II and Computation for Line 7. Entity-level passive income,
 active income, and nonpassive-credit amounts are upstream workpaper inputs; this
 module computes the printed line 7 limitation from those reviewed amounts.
 """
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 
 from .money import arithmetic_context, money
 from .source_registry import require_verified
@@ -102,3 +102,91 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
         "nonpassive_credits": other_credits,
         "sources": [source_form, source_instructions],
     }
+
+
+def allocate_credits(result, credits):
+    """Allocate Form 8810 line 8/9 by activity and Form 3800 credit line.
+
+    ``credits`` contains one reviewed amount per activity, Form 3800 line, and
+    originating year. Worksheet 6 allocates the unallowed amount pro rata by
+    activity/form; vintage-level carryforward accounting remains explicit in
+    the returned rows for downstream carryover reconciliation.
+    """
+    if type(result) is not dict or result.get("form") != "8810" or type(credits) is not list:
+        raise ValueError("Use a computed Form 8810 result and a list of reviewed passive credits.")
+    required = {"activity_id", "line", "origin_year", "amount", "reviewed"}
+    normalized = []
+    seen = set()
+    for row in credits:
+        if type(row) is not dict or set(row) != required or row["reviewed"] is not True:
+            raise ValueError("Each Form 8810 credit needs activity, Form 3800 line, origin year, amount and review status.")
+        activity, line, year = row["activity_id"], row["line"], row["origin_year"]
+        if (type(activity) is not str or not activity.strip() or not activity.isprintable()
+                or type(line) is not str or not line.strip() or not line.isprintable()
+                or type(year) is not int or year < 2005 or year > 2025):
+            raise ValueError("Check the Form 8810 activity, Form 3800 line and 2005-2025 credit year.")
+        amount = money(str(row["amount"]))
+        if amount <= ZERO:
+            raise ValueError("Form 8810 passive credit amounts must be positive.")
+        key = (activity, line, year)
+        if key in seen:
+            raise ValueError("Combine passive credits for the same activity, Form 3800 line and year.")
+        seen.add(key)
+        normalized.append({"activity_id": activity, "line": line, "origin_year": year,
+                           "amount": amount, "reviewed": True})
+
+    current = sum((row["amount"] for row in normalized if row["origin_year"] == 2025), ZERO)
+    prior = sum((row["amount"] for row in normalized if row["origin_year"] < 2025), ZERO)
+    if current != result["line5a"] or prior != result["line5b"]:
+        raise ValueError("Form 8810 activity credits must reconcile to lines 5a and 5b.")
+    total = current + prior
+    if not total:
+        if result["line8"] or result["line9"]:
+            raise ValueError("Form 8810 lines 8 and 9 must be zero when no passive credits are listed.")
+        return {"credits": [], "current_by_line": {}, "carryovers_by_vintage": {}}
+
+    groups = {}
+    for row in normalized:
+        key = (row["activity_id"], row["line"])
+        groups[key] = groups.get(key, ZERO) + row["amount"]
+    unallowed_by_group = {}
+    assigned = ZERO
+    ordered_groups = sorted(groups)
+    with localcontext(arithmetic_context()):
+        for group in ordered_groups[:-1]:
+            share = (result["line8"] * groups[group] / total).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP)
+            share = min(share, groups[group], result["line8"] - assigned)
+            unallowed_by_group[group] = share
+            assigned += share
+        last = ordered_groups[-1]
+        unallowed_by_group[last] = result["line8"] - assigned
+    if sum(unallowed_by_group.values(), ZERO) != result["line8"]:
+        raise ValueError("Form 8810 Worksheet 6 cent allocation does not reconcile to line 8.")
+
+    allocations = []
+    current_by_line = {}
+    carryovers_by_vintage = {}
+    for group in ordered_groups:
+        group_rows = sorted((row for row in normalized
+                             if (row["activity_id"], row["line"]) == group),
+                            key=lambda row: (row["origin_year"], row["line"]))
+        group_unallowed = unallowed_by_group[group]
+        remaining_allowed = groups[group] - group_unallowed
+        for row in group_rows:
+            allowed = min(row["amount"], remaining_allowed)
+            remaining_allowed -= allowed
+            disallowed = row["amount"] - allowed
+            allocation = {**row, "unallowed": disallowed, "allowed": allowed}
+            allocations.append(allocation)
+            if row["origin_year"] == 2025:
+                current_by_line[row["line"]] = current_by_line.get(row["line"], ZERO) + allowed
+            else:
+                vintage = (row["line"], row["origin_year"])
+                carryovers_by_vintage[vintage] = carryovers_by_vintage.get(vintage, ZERO) + allowed
+    if sum((item["unallowed"] for item in allocations), ZERO) != result["line8"]:
+        raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 8.")
+    if sum((item["allowed"] for item in allocations), ZERO) != result["line9"]:
+        raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 9.")
+    return {"credits": allocations, "current_by_line": current_by_line,
+            "carryovers_by_vintage": carryovers_by_vintage}
