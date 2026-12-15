@@ -10,6 +10,7 @@ from taxora.source_registry import (
     get_source, require_verified, validate_source, validate_registry,
 )
 from taxora.reference_files import reference_path
+from scripts.verify_irs_manifest import manifest_hash
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IRS_REFERENCE_ROOT = reference_path("federal", "irs", "2025")
@@ -18,6 +19,12 @@ IRS_REFERENCE_ROOT = reference_path("federal", "irs", "2025")
 class SourceRegistryTests(unittest.TestCase):
     def test_registry_is_internally_consistent(self):
         validate_registry()
+
+    def test_hoa_form_pin_matches_manifest_and_local_pdf(self):
+        source = require_verified("f1120h", 2025)
+        self.assertEqual(source.sha256, manifest_hash("f1120h--2025.pdf"))
+        data = reference_path("federal", "irs", "2025", "f1120h--2025.pdf").read_bytes()
+        self.assertEqual(hashlib.sha256(data).hexdigest(), source.sha256)
 
     def test_every_computing_source_is_verified_with_sha256(self):
         computing = [s for s in sr.SOURCES if s.used_by]

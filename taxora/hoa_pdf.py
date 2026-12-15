@@ -17,9 +17,11 @@ from . import corporate_4562, corporate_4797, corporate_schedule_d
 from .money import money
 from .rules import calculate
 from .reference_files import reference_path
+from .source_registry import require_verified
 
+_FORM_SOURCE = require_verified("f1120h", 2025)
 FORM = reference_path("federal", "irs", "2025", "f1120h--2025.pdf")
-PIN = "dffaa4d3079cc0ba14e7f50c823bf19ff9595c54c274d03ffe859c60382eab6f"
+PIN = _FORM_SOURCE.sha256
 TYPES = ("condominium", "residential", "timeshare")
 INCOME = ("dividends", "interest", "rents", "royalties", "capital_gain", "gain_4797", "other_income")
 EXPENSES = ("wages", "repairs", "rent_expense", "taxes", "interest_expense", "depreciation", "other_deductions")

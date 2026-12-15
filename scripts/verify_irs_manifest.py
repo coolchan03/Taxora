@@ -7,6 +7,7 @@ from pathlib import Path
 from taxora.reference_files import reference_path
 
 MANIFEST = Path(__file__).resolve().parents[1] / "data" / "irs-2025-pdf-sha256.json"
+GENERATED_BY = "federal/irs/2025 PDFs, SHA-256 verified 2026-12-15"
 
 def verify(root=None):
     manifest = json.loads(MANIFEST.read_text(encoding="utf8"))
@@ -31,6 +32,14 @@ def verify(root=None):
                         and not any(x in p.name.lower() for x in ("fresh", "current", "reference", "draft", "rev")))
     problems.extend(f"unmanifested: {name}" for name in unexpected)
     return problems
+
+
+def manifest_hash(filename):
+    manifest = json.loads(MANIFEST.read_text(encoding="utf8"))
+    for item in manifest["files"]:
+        if item["file"] == filename:
+            return item["sha256"]
+    raise KeyError(f"{filename} is not pinned in the IRS PDF manifest")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

@@ -80,6 +80,10 @@ SOURCES = (
            used_by=("taxora/form8995a.py",), note="Matches PROGRESS.md pin."),
 
     # Business and other forms
+    Source("f1120h", 2025, _IRS_PRIOR + "f1120h--2025.pdf",
+           "dffaa4d3079cc0ba14e7f50c823bf19ff9595c54c274d03ffe859c60382eab6f", VERIFIED,
+           used_by=("taxora/hoa_pdf.py",),
+           note="2025 Form 1120-H, pinned to archived official PDF; references/federal/irs/2025/i1120h--2025.pdf is separately source pinned in taxora/rules.py."),
     Source("f1120", 2025, _IRS_PRIOR + "f1120--2025.pdf",
            "016c7fb4042a565c23a98014b17019af7ddc89e3260dd3f926b84d6688b7be6e", VERIFIED,
            note="Matches PROGRESS.md pin."),
