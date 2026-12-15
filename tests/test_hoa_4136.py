@@ -2,6 +2,7 @@
 i4136--2025.pdf pp. 1–4 and i1120h--2025.pdf p. 7 line 23e.
 """
 from io import BytesIO
+from decimal import Decimal
 import unittest
 from pypdf import PdfReader
 from taxora.form4136 import compute
@@ -22,6 +23,48 @@ def fuel_sample():
 
 
 class FuelTests(unittest.TestCase):
+    def test_farm_use_gasoline_and_diesel_are_routed_to_their_form_lines(self):
+        data = fuel_sample()
+        activity = data["form_4136"]["activities"][0]
+        activity.update(farm_gas_gallons="10", farm_gas_cost="31.25",
+                        farm_diesel_gallons="20", farm_diesel_cost="69.00")
+        data["form_4136"]["farm_use_reviewed"] = True
+        main, activities = compute(data["form_4136"])
+        self.assertEqual((main["farm_gas_credit"], main["farm_diesel_credit"], main["total"]),
+                         (Decimal("1.83"), Decimal("4.86"), Decimal("73.59")))
+        self.assertEqual(activities[0]["farm_gas_gallons"], Decimal("10"))
+        # Base total is 66.90; farm use adds 1.83 + 4.86, or 73.59 in total.
+        data["inputs"]["fuel_credit"] = "73.59"
+        data["overpayment"] = dict(credit="0", refund="33.59")
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        for form, field, expected in (("Form4136", "f1_26[0]", "10"),
+                                      ("Form4136", "f1_27[0]", "31"),
+                                      ("Form4136", "f1_29[0]", "1"),
+                                      ("Form4136", "f1_30[0]", "83"),
+                                      ("Form4136", "f1_77[0]", "20"),
+                                      ("Form4136", "f1_78[0]", "69"),
+                                      ("Form4136", "f1_80[0]", "4"),
+                                      ("Form4136", "f1_81[0]", "86"),
+                                      ("Form4136A1", "f1_25[0]", "10"),
+                                      ("Form4136A1", "f1_26[0]", "31"),
+                                      ("Form4136A1", "f1_28[0]", "1"),
+                                      ("Form4136A1", "f1_29[0]", "83"),
+                                      ("Form4136A1", "f1_76[0]", "20"),
+                                      ("Form4136A1", "f1_77[0]", "69"),
+                                      ("Form4136A1", "f1_79[0]", "4"),
+                                      ("Form4136A1", "f1_80[0]", "86")):
+            self.assertEqual(fields[form, field], expected)
+        self.assertEqual(fields["topmostSubform[0]", "f1_43[0]"], "73.59")
+
+    def test_farm_use_requires_reviewed_qualifying_purpose(self):
+        data = fuel_sample()["form_4136"]
+        data["activities"][0].update(farm_gas_gallons="10", farm_gas_cost="31.25",
+                                     farm_diesel_gallons="0", farm_diesel_cost="0")
+        with self.assertRaisesRegex(ValueError, "farming purposes"):
+            compute(data)
+
     def test_multiple_activities(self):
         # 100 x .183 + 200 x .243 = 66.90. Payments 266.90 less 240 tax = 26.90.
         data = fuel_sample()
