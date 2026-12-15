@@ -97,6 +97,8 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
     col_c = {key: value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
              for key, value in col_c.items()}
     reported_nol = _amount(nol_deduction, "line 29a NOL deduction")
+    if reported_nol:
+        raise ValueError("Form 1120 Schedule C NOL limitation adjustment requires reviewed full Schedule C dividend classes and section 250 (Form 8993) amounts; this restricted workpaper cannot determine it.")
     unrestricted_drd = col_c["1"] + col_c["2"] + col_c["4"] + col_c["5"]
     unrestricted_special = unrestricted_drd + col_c["10"] + col_c["11"]
     if taxable_base - reported_nol - unrestricted_special < ZERO:

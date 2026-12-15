@@ -75,6 +75,11 @@ class Form1120ScheduleCTests(unittest.TestCase):
         self.assertFalse(result["section246b_limitation_applies"])
         self.assertIsNone(result["worksheet"])
 
+    def test_reported_nol_refuses_incomplete_limitation_base(self):
+        with self.assertRaisesRegex(ValueError, "full Schedule C dividend classes and section 250"):
+            compute(workpaper=workpaper(), line28="200000.00", line4_dividends="200000.00",
+                    nol_deduction="1000.00")
+
     def test_schedule_c_adjusts_limit_base_for_section1059_and_capital_loss_carryback(self):
         data = workpaper()
         data["dividends"] = [data["dividends"][0]]
