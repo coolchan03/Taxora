@@ -169,6 +169,23 @@ class ScheduleJTests(unittest.TestCase):
 
 
 class ScheduleJCreditsAndOtherTaxesTests(unittest.TestCase):
+    def test_computed_form8611_recapture_flows_to_schedule_j_line9b(self):
+        from tests.test_hoa_form8611 import workpaper
+        wp = workpaper(unused_credits="0", unused_basis_addition_credits="0", interest="0")
+        result = compute(**{**BASE, "schedule_j_inputs": {"form_8611": [wp]}})
+        self.assertEqual(result["schedule_j"]["9b"], Decimal("79.82"))
+        self.assertEqual(result["schedule_j"]["10"], Decimal("79.82"))
+        self.assertEqual(result["31"], Decimal("83659.82"))
+        self.assertEqual(result["form_8611"][0]["lines"][14], Decimal("79.82"))
+
+    def test_computed_form8611_cannot_be_duplicated_on_schedule_j_line9b(self):
+        from tests.test_hoa_form8611 import workpaper
+        with self.assertRaisesRegex(ValueError, "Do not duplicate"):
+            compute(**{**BASE, "schedule_j_inputs": {
+                "form_8611": [workpaper(unused_credits="0", unused_basis_addition_credits="0",
+                                         interest="0")],
+                "other_tax_lines": {"9b": "79.82"}}})
+
     def test_credits_reduce_line7_and_flow_to_line12(self):
         from taxora.form1120_chain import schedule_j
         r = schedule_j(taxable_income="100000.00", credit_lines={"5c": "1000.00", "5a": "500.00"})

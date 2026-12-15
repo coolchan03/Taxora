@@ -15,6 +15,7 @@ from taxora.money import money
 from taxora.engine import evaluate
 from taxora.generated_2025 import FORM_1120
 from taxora.corporate_nol_roll import nol_deduction_2025
+from taxora.hoa_form8611 import compute as compute_form8611
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
@@ -76,6 +77,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     if type(schedule_j_inputs) is not dict:
         raise ValueError("Reviewed Schedule J inputs must be an object.")
     j = schedule_j(taxable_income=f"{l30:.2f}", **schedule_j_inputs)
+    lihtc_8611 = j.pop("form_8611", [])
     if "23" in j and j["23"] != paid:
         raise ValueError("Form 1120 line 33 payments do not reconcile to Schedule J line 23.")
     l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
@@ -83,7 +85,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l36 = max(paid - l31, Decimal("0.00"))
     return {**calculated, "29a": nol, "29b": special,
             "31": l31, "35": l35, "36": l36,
-            "schedule_j": j, "payments": paid}
+            "schedule_j": j, "payments": paid, "form_8611": lihtc_8611}
 
 
 CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)
@@ -91,7 +93,7 @@ OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J
 
 
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
-               other_tax_lines=None, deferred_11b="0.00", deferred_11c="0.00",
+               other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
                payment_lines=None) -> dict:
     """Schedule J lines 1a through 12.
 
@@ -121,6 +123,21 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
     l7 = l4 - l6
     l8 = _req("Schedule J line 8 personal holding company tax", phc_tax)
     other_tax_lines = dict(other_tax_lines or {})
+    lihtc_8611 = []
+    if form_8611 is not None:
+        if type(form_8611) is not list or not form_8611:
+            raise ValueError("Form 8611 requires a nonempty list of reviewed building workpapers.")
+        seen_buildings = set()
+        for workpaper in form_8611:
+            result = compute_form8611(workpaper)
+            if result["building_id"] in seen_buildings:
+                raise ValueError("Each Form 8611 workpaper must identify a different building.")
+            seen_buildings.add(result["building_id"])
+            lihtc_8611.append(result)
+        computed_recapture = sum((form["lines"][14] for form in lihtc_8611), Decimal("0.00"))
+        if "9b" in other_tax_lines:
+            raise ValueError("Do not duplicate computed Form 8611 recapture in Schedule J line 9b.")
+        other_tax_lines["9b"] = f"{computed_recapture:.2f}"
     for key in other_tax_lines:
         if key not in OTHER_TAX_LINES:
             raise ValueError(f"Schedule J line {key} is not an other-tax line 9a-9z.")
@@ -130,8 +147,14 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
         raise ValueError("Schedule J lines 11b and 11c (deferred taxes) are not built; refusing.")
     l11a = l7 + l8 + l10
     l12 = l11a
-    result = {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8, "10": l10,
-              "11a": l11a, "12": l12}
+    result = {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8,
+              **{line: _req(f"Schedule J line {line}", credit_lines.get(line, "0.00"))
+                 for line in CREDIT_LINES},
+              **{line: _req(f"Schedule J line {line}", other_tax_lines.get(line, "0.00"))
+                 for line in OTHER_TAX_LINES},
+              "10": l10, "11a": l11a, "12": l12}
+    if lihtc_8611:
+        result["form_8611"] = lihtc_8611
     if payment_lines is not None:
         required = {"13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b"}
         if type(payment_lines) is not dict or set(payment_lines) != required:

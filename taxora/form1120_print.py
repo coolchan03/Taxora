@@ -253,6 +253,9 @@ def build_calculated_form1120(result, *, schedule_l, m1, m2, attachments,
     page1["33"] = result.get("payments")
     page1 = {key: None if value is None else f"{value:.2f}" for key, value in page1.items()}
     schedule_j = {key: f"{value:.2f}" for key, value in schedule_j.items()}
+    attachments = list(attachments)
+    if result.get("form_8611"):
+        attachments.append(("Form 8611", "9b"))
     return build_form1120(page1=page1, schedule_j=schedule_j, schedule_l=schedule_l,
                           m1=m1, m2=m2, attachments=attachments, tax_year=tax_year,
                           entity_name=entity_name, ein=ein, fileable=False)

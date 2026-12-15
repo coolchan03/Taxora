@@ -196,6 +196,19 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(next(line for line in schedule_j["lines"] if line["key"] == "23")["value"],
                          "80000.00")
 
+    def test_form8611_recapture_prints_on_schedule_j_and_cites_attachment(self):
+        from taxora.form1120_chain import compute
+        from tests.test_form1120_chain import BASE as INPUTS
+        from tests.test_hoa_form8611 import workpaper
+        result = compute(**{**INPUTS, "schedule_j_inputs": {
+            "form_8611": [workpaper(unused_credits="0", unused_basis_addition_credits="0",
+                                     interest="0")]}})
+        doc = p.build_calculated_form1120(result, schedule_l={}, m1={}, m2={}, attachments=[])
+        schedule_j = next(s for s in doc["sections"] if s["title"] == "Schedule J")
+        self.assertEqual(next(line for line in schedule_j["lines"] if line["key"] == "9b")["value"],
+                         "79.82")
+        self.assertIn({"form": "Form 8611", "cited_on": "Schedule J, line 9b"}, doc["attachments"])
+
 
 if __name__ == "__main__":
     unittest.main()
