@@ -118,6 +118,16 @@ SCHEDULE_J_LINES = (
            "and 22b. Enter here and on page 1, line 33"),
 )
 
+SCHEDULE_C_SUPPORTED_LINES = (
+    ("1a", "Dividends from less-than-20%-owned domestic corporations"),
+    ("1c", "Special deduction, 50%"),
+    ("2a", "Dividends from 20%-or-more-owned domestic corporations"),
+    ("2c", "Special deduction, 65%"),
+    ("9", "Dividends-received deduction after section 246(b) limitation"),
+    ("23", "Total dividends and inclusions (Form 1120, line 4)"),
+    ("24", "Total special deductions (Form 1120, line 29b)"),
+)
+
 SCHEDULE_L_LINES = (
     ("1", "Cash"),
     ("2a", "Trade notes and accounts receivable"),
@@ -248,21 +258,33 @@ def build_calculated_form1120(result, *, schedule_l, m1, m2, attachments,
     schedule_j = result["schedule_j"]
     if result.get("31") != schedule_j.get("12"):
         raise ValueError("Form 1120 line 31 does not reconcile to Schedule J line 12.")
-    page1 = {key: result.get(key) for key in
-             ("1c", "3", "11", "27", "28", "29c", "30", "31", "35", "36")}
+    page1 = {key: result.get(key) for key, _ in PAGE1_LINES}
     page1["33"] = result.get("payments")
     page1 = {key: None if value is None else f"{value:.2f}" for key, value in page1.items()}
     schedule_j = {key: f"{value:.2f}" for key, value in schedule_j.items()}
     attachments = list(attachments)
     if result.get("form_8611"):
         attachments.append(("Form 8611", "9b"))
+    schedule_c = None
+    if result.get("schedule_c") is not None:
+        c = result["schedule_c"]
+        schedule_c = {"1a": f"{c['line1a']:.2f}", "1c": f"{c['line1c']:.2f}",
+                      "2a": f"{c['line2a']:.2f}", "2c": f"{c['line2c']:.2f}",
+                      "9": f"{c['line9']:.2f}", "23": f"{c['line23']:.2f}",
+                      "24": f"{c['line24']:.2f}"}
     return build_form1120(page1=page1, schedule_j=schedule_j, schedule_l=schedule_l,
                           m1=m1, m2=m2, attachments=attachments, tax_year=tax_year,
-                          entity_name=entity_name, ein=ein, fileable=False)
+                          entity_name=entity_name, ein=ein, fileable=False, schedule_c=schedule_c)
 
 
 def build_schedule_j(values):
     return build_section("Schedule J", SCHEDULE_J_LINES, values)
+
+
+def build_schedule_c_supported(values):
+    """Print only the domestic-dividend Schedule C lines computed by this workpaper."""
+    return build_section("Schedule C - supported domestic dividend lines",
+                         SCHEDULE_C_SUPPORTED_LINES, values)
 
 
 def build_schedule_m1(values):
@@ -323,10 +345,13 @@ def build_attachments(requests):
 
 
 def build_form1120(*, page1, schedule_j, schedule_l, m1, m2, attachments, tax_year=2025,
-                   entity_name="", ein="", fileable=False):
+                   entity_name="", ein="", fileable=False, schedule_c=None):
     """Assemble the printable set. attachments: list of (form_name, cited_line_key)."""
-    sections = [build_page1(page1), build_schedule_j(schedule_j), build_schedule_l(schedule_l),
-                build_schedule_m1(m1), build_schedule_m2(m2)]
+    sections = [build_page1(page1)]
+    if schedule_c is not None:
+        sections.append(build_schedule_c_supported(schedule_c))
+    sections.extend((build_schedule_j(schedule_j), build_schedule_l(schedule_l),
+                     build_schedule_m1(m1), build_schedule_m2(m2)))
     atts = build_attachments(attachments)
     complete = all(s["complete"] for s in sections)
     return {"tax_year": tax_year, "entity_name": entity_name, "ein": ein,

@@ -20,6 +20,21 @@ BASE = dict(
 
 
 class Form1120ChainTests(unittest.TestCase):
+    def test_schedule_c_computes_page1_dividends_and_special_deduction(self):
+        from tests.test_form1120_schedule_c import workpaper
+        result = compute(**{**BASE, "dividends": "200000.00", "special_deductions": "115000.00",
+                           "schedule_c_inputs": workpaper()})
+        self.assertEqual(result["4"], Decimal("200000.00"))
+        self.assertEqual(result["29b"], Decimal("115000.00"))
+        self.assertEqual(result["schedule_c"]["line23"], Decimal("200000.00"))
+        self.assertEqual(result["schedule_c"]["line24"], Decimal("115000.00"))
+
+    def test_schedule_c_must_reconcile_dividends_and_special_deduction(self):
+        from tests.test_form1120_schedule_c import workpaper
+        with self.assertRaisesRegex(ValueError, "line 29b"):
+            compute(**{**BASE, "dividends": "200000.00", "special_deductions": "115001.00",
+                       "schedule_c_inputs": workpaper()})
+
     def test_gross_profit_and_total_income(self):
         r = compute(**BASE)
         self.assertEqual(r["1c"], Decimal("990000.00"))

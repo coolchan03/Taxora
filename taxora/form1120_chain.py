@@ -16,6 +16,7 @@ from taxora.engine import evaluate
 from taxora.generated_2025 import FORM_1120
 from taxora.corporate_nol_roll import nol_deduction_2025
 from taxora.hoa_form8611 import compute as compute_form8611
+from taxora.form1120_schedule_c import compute as compute_schedule_c
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
@@ -37,7 +38,8 @@ def _req(name, value):
 
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
-            nol_deduction, special_deductions, schedule_j_inputs=None, **amounts) -> dict:
+            nol_deduction, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
+            **amounts) -> dict:
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
     cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
@@ -56,6 +58,13 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         raise ValueError("Incomplete Form 1120 page 1 arithmetic.")
     calculated = {n: Decimal(value) for n, value in result.lines.items()}
     l28 = calculated["28"]
+    schedule_c = None
+    if schedule_c_inputs is not None:
+        schedule_c = compute_schedule_c(workpaper=schedule_c_inputs, line28=f"{l28:.2f}",
+                                        line4_dividends=f"{page['4']:.2f}",
+                                        nol_deduction=f"{nol:.2f}")
+        if schedule_c["line24"] != special:
+            raise ValueError("Form 1120 line 29b special deductions must match Schedule C line 24.")
     has_pre = "pre2018_nol_carryover" in amounts
     has_post = "post2017_nol_carryover" in amounts
     if has_pre != has_post:
@@ -83,9 +92,12 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
     l35 = max(l31 - paid, Decimal("0.00"))
     l36 = max(paid - l31, Decimal("0.00"))
-    return {**calculated, "29a": nol, "29b": special,
+    page1_inputs = {"1a": gross, "1b": returns, "2": cogs,
+                    **{str(line): page[str(line)] for line in PAGE_ROWS}}
+    return {**page1_inputs, **calculated, "29a": nol, "29b": special,
             "31": l31, "35": l35, "36": l36,
-            "schedule_j": j, "payments": paid, "form_8611": lihtc_8611}
+            "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
+            "schedule_c": schedule_c}
 
 
 CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)

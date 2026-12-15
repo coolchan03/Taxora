@@ -1,0 +1,154 @@
+"""2025 Form 1120 Schedule C, domestic dividends and section 246(b) worksheet.
+
+Supported input: reviewed domestic dividends on lines 1 and 2 with the section
+243 holding-period test satisfied. Foreign, debt-financed, utility, FSC, CFC,
+section 250, and other special categories require separate source workpapers and
+are refused here. Worksheet lines follow the IRS 2025 instructions for lines 9
+and 22; unsupported deductions are zero only because this restricted schema
+prohibits those categories.
+"""
+from decimal import Decimal, ROUND_HALF_UP
+from urllib.parse import urlsplit
+
+from .money import money
+from .source_registry import require_verified
+
+FORM_SOURCE = require_verified("f1120", 2025)
+INSTRUCTIONS_SOURCE = require_verified("i1120", 2025)
+ZERO = Decimal("0.00")
+
+
+def _cent(value):
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _amount(value, label):
+    if value is None or isinstance(value, bool):
+        raise ValueError(f"Form 1120 Schedule C {label} is required.")
+    amount = money(value)
+    if amount < ZERO:
+        raise ValueError(f"Form 1120 Schedule C {label} cannot be negative.")
+    return amount
+
+
+def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
+    """Calculate Schedule C lines 1, 2, 9, 23, 24 and worksheet 1-30.
+
+    `line28` is Form 1120 taxable income before NOL and special deductions;
+    reviewed addbacks reconstruct the worksheet's line 1 without section 1059
+    adjustments or a section 1212(a)(1) capital-loss carryback.
+    """
+    required = {"dividends", "section1059_addback", "capital_loss_carryback_addback", "reviewed"}
+    if type(workpaper) is not dict or set(workpaper) != required or workpaper["reviewed"] is not True:
+        raise ValueError("Provide a reviewed Form 1120 Schedule C domestic-dividend workpaper.")
+    rows = workpaper["dividends"]
+    if type(rows) is not list:
+        raise ValueError("Form 1120 Schedule C dividends must be a list of reviewed entries.")
+    line_a = {"1": ZERO, "2": ZERO}
+    seen = set()
+    for index, row in enumerate(rows, 1):
+        fields = {"line", "amount", "ownership_percent", "holding_period_met", "source_id", "reviewed"}
+        if type(row) is not dict or set(row) != fields or row["reviewed"] is not True:
+            raise ValueError(f"Schedule C dividend {index} needs reviewed source, ownership and holding-period details.")
+        if type(row["line"]) is not str or row["line"] not in line_a:
+            raise ValueError("Only domestic non-debt-financed Schedule C dividend lines 1 and 2 are supported.")
+        if type(row["holding_period_met"]) is not bool or row["holding_period_met"] is not True:
+            raise ValueError("Schedule C dividends require review that the section 243 holding-period test is met.")
+        ownership = Decimal(str(row["ownership_percent"]))
+        if not ownership.is_finite() or not ZERO <= ownership <= Decimal("100"):
+            raise ValueError("Schedule C dividend ownership must be a percentage from 0 through 100.")
+        if row["line"] == "1" and not ownership < 20:
+            raise ValueError("Schedule C line 1 requires less than 20% ownership.")
+        if row["line"] == "2" and not ownership >= 20:
+            raise ValueError("Schedule C line 2 requires at least 20% ownership.")
+        source_id = row["source_id"]
+        if (type(source_id) is not str or not source_id.strip() or source_id.strip() != source_id
+                or not source_id.isprintable() or "|" in source_id or source_id in seen):
+            raise ValueError("Each Schedule C dividend needs a unique printable source identifier.")
+        seen.add(source_id)
+        line_a[row["line"]] += _amount(row["amount"], f"line {row['line']} dividend")
+
+    dividends_total = sum(line_a.values(), ZERO)
+    if dividends_total != _amount(line4_dividends, "line 4 dividends"):
+        raise ValueError("Schedule C line 23 dividends must match Form 1120 page 1 line 4.")
+    line28_value = money(line28)
+    taxable_base = (line28_value
+                    + _amount(workpaper["section1059_addback"], "section 1059 addback")
+                    + _amount(workpaper["capital_loss_carryback_addback"], "capital loss carryback addback"))
+    col_c = {"1": line_a["1"] * Decimal("0.50"),
+             "2": line_a["2"] * Decimal("0.65")}
+    col_c = {key: value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+             for key, value in col_c.items()}
+    reported_nol = _amount(nol_deduction, "line 29a NOL deduction")
+    unrestricted_drd = sum(col_c.values(), ZERO)
+    if taxable_base - reported_nol - unrestricted_drd < ZERO:
+        return {"form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
+                "line2a": line_a["2"], "line2c": col_c["2"], "line9": unrestricted_drd,
+                "line23": dividends_total, "line24": unrestricted_drd, "worksheet": None,
+                "section246b_limitation_applies": False,
+                "source": {"form": FORM_SOURCE, "instructions": INSTRUCTIONS_SOURCE}}
+    # Worksheet lines 1-8. Lines 2 and 6 are zero by this workpaper's scope.
+    w1, w2 = taxable_base, ZERO
+    w3, w4 = w1 - w2, _cent((w1 - w2) * Decimal("0.65"))
+    w5, w6 = col_c["2"], ZERO
+    w7, w8 = w5 + w6, w4 - w5 - w6
+    worksheet = {1: w1, 2: w2, 3: w3, 4: w4, 5: w5, 6: w6, 7: w7}
+    if w8 >= ZERO:
+        # IRS worksheet: enter line 5 on line 8 when its test is nonnegative.
+        worksheet[8] = w5
+        worksheet[9] = worksheet[10] = worksheet[11] = worksheet[12] = ZERO
+        worksheet[13] = worksheet[14] = worksheet[15] = ZERO
+        w12_or_8 = w5
+        w15_or_6 = w6
+    else:
+        if w7 <= ZERO:
+            raise ValueError("Schedule C section 246(b) worksheet has an invalid zero denominator.")
+        ratio_9 = (w5 / w7).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+        w10 = w7 - w4
+        w11 = _cent(w10 * ratio_9)
+        w12 = w5 - w11
+        w13 = Decimal("1.000000") - ratio_9
+        w14 = _cent(w13 * w10)
+        w15 = w6 - w14
+        worksheet.update({8: None, 9: ratio_9, 10: w10, 11: w11, 12: w12,
+                          13: w13, 14: w14, 15: w15})
+        w12_or_8, w15_or_6 = w12, w15
+
+    w16 = line_a["2"]
+    w17 = w3 - w16
+    w18 = _cent(w17 * Decimal("0.50"))
+    w19 = col_c["1"]
+    w20 = w15_or_6 + w19
+    w21 = w18 - w20
+    worksheet.update({16: w16, 17: w17, 18: w18, 19: w19, 20: w20})
+    if w21 >= ZERO:
+        # IRS worksheet: enter line 19 on line 21 when its test is nonnegative.
+        worksheet[21] = w19
+        worksheet[22] = worksheet[23] = worksheet[24] = worksheet[25] = ZERO
+        worksheet[26] = worksheet[27] = worksheet[28] = ZERO
+        w25_or_19 = w19
+        w28_or_15_or_6 = w15_or_6
+    else:
+        if w20 <= ZERO:
+            raise ValueError("Schedule C section 246(b) worksheet has an invalid zero denominator.")
+        ratio_22 = (w19 / w20).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+        w23 = w20 - w18
+        w24 = _cent(w23 * ratio_22)
+        w25 = w19 - w24
+        w26 = Decimal("1.000000") - ratio_22
+        w27 = _cent(w23 * w26)
+        w28 = w15_or_6 - w27
+        worksheet.update({21: None, 22: ratio_22, 23: w23, 24: w24, 25: w25,
+                          26: w26, 27: w27, 28: w28})
+        w25_or_19 = w25
+        w28_or_15_or_6 = w28
+    line9 = (w12_or_8 + w25_or_19).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    line9 = max(line9, ZERO)
+    line24 = line9
+    worksheet[29] = line9
+    worksheet[30] = w28_or_15_or_6
+    return {"form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
+            "line2a": line_a["2"], "line2c": col_c["2"], "line9": line9,
+            "line23": dividends_total, "line24": line24, "worksheet": worksheet,
+            "section246b_limitation_applies": True,
+            "source": {"form": FORM_SOURCE, "instructions": INSTRUCTIONS_SOURCE}}

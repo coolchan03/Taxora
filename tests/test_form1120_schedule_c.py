@@ -1,0 +1,90 @@
+"""2025 Form 1120 Schedule C, restricted domestic DRD cases, hand-calculated."""
+from hashlib import sha256
+import unittest
+from urllib.parse import urlsplit
+
+from taxora.form1120_schedule_c import FORM_SOURCE, INSTRUCTIONS_SOURCE, compute
+from taxora.reference_files import reference_path
+
+
+def workpaper():
+    return {"dividends": [
+        {"line": "1", "amount": "100000.00", "ownership_percent": "10",
+         "holding_period_met": True, "source_id": "domestic-10", "reviewed": True},
+        {"line": "2", "amount": "100000.00", "ownership_percent": "25",
+         "holding_period_met": True, "source_id": "domestic-25", "reviewed": True}],
+        "section1059_addback": "0.00", "capital_loss_carryback_addback": "0.00",
+        "reviewed": True}
+
+
+class Form1120ScheduleCTests(unittest.TestCase):
+    def test_source_pins_and_dividends_received_deduction_hand_case(self):
+        for source in (FORM_SOURCE, INSTRUCTIONS_SOURCE):
+            self.assertEqual(sha256(reference_path("federal", "irs", "2025", urlsplit(source.url).path.rsplit("/", 1)[-1])
+                                    .read_bytes()).hexdigest(), source.sha256)
+        result = compute(workpaper=workpaper(), line28="500000.00", line4_dividends="200000.00")
+        # Line 1: 100,000 x 50%; line 2: 100,000 x 65%; total line 9/24 = 115,000.
+        self.assertEqual((result["line1c"], result["line2c"], result["line9"], result["line23"], result["line24"]),
+                         (50000, 65000, 115000, 200000, 115000))
+        self.assertEqual(result["worksheet"][29], 115000)
+        self.assertTrue(result["section246b_limitation_applies"])
+
+    def test_taxable_income_limit_reduces_drds_by_class(self):
+        data = workpaper()
+        data["dividends"] = [data["dividends"][0]]
+        data["dividends"][0]["amount"] = "50000.00"
+        result = compute(workpaper=data, line28="40000.00", line4_dividends="50000.00")
+        # Schedule C worksheet line 19 caps the 50% category at half of taxable income.
+        self.assertEqual(result["line9"], 20000)
+        self.assertEqual(result["worksheet"][29], 20000)
+
+    def test_nol_created_by_dividends_deduction_uses_full_drd(self):
+        data = workpaper()
+        data["dividends"] = [data["dividends"][1]]
+        result = compute(workpaper=data, line28="40000.00", line4_dividends="100000.00")
+        self.assertEqual(result["line9"], 65000)
+        self.assertFalse(result["section246b_limitation_applies"])
+        self.assertIsNone(result["worksheet"])
+
+    def test_schedule_c_adjusts_limit_base_for_section1059_and_capital_loss_carryback(self):
+        data = workpaper()
+        data["dividends"] = [data["dividends"][0]]
+        data["dividends"][0]["amount"] = "50000.00"
+        data["section1059_addback"] = "5000.00"
+        data["capital_loss_carryback_addback"] = "5000.00"
+        result = compute(workpaper=data, line28="30000.00", line4_dividends="50000.00")
+        self.assertEqual(result["worksheet"][1], 40000)
+        self.assertEqual(result["line9"], 20000)
+
+    def test_twenty_percent_dividend_with_equal_base_has_no_zero_division(self):
+        data = workpaper()
+        data["dividends"] = [data["dividends"][1]]
+        result = compute(workpaper=data, line28="100000.00", line4_dividends="100000.00")
+        self.assertEqual(result["line9"], 65000)
+        self.assertEqual(result["worksheet"][29], 65000)
+
+    def test_requires_holding_period_unique_sources_and_exact_return_tie(self):
+        data = workpaper()
+        data["dividends"][0]["holding_period_met"] = False
+        with self.assertRaisesRegex(ValueError, "holding-period"):
+            compute(workpaper=data, line28="500000", line4_dividends="200000")
+        data = workpaper()
+        data["dividends"][1]["source_id"] = "domestic-10"
+        with self.assertRaisesRegex(ValueError, "unique"):
+            compute(workpaper=data, line28="500000", line4_dividends="200000")
+        with self.assertRaisesRegex(ValueError, "line 23 dividends"):
+            compute(workpaper=workpaper(), line28="500000", line4_dividends="199999")
+
+    def test_refuses_unsupported_categories_and_wrong_ownership_ranges(self):
+        data = workpaper()
+        data["dividends"][0]["line"] = "3"
+        with self.assertRaisesRegex(ValueError, "Only domestic"):
+            compute(workpaper=data, line28="500000", line4_dividends="200000")
+        data = workpaper()
+        data["dividends"][0]["ownership_percent"] = "20"
+        with self.assertRaisesRegex(ValueError, "less than 20%"):
+            compute(workpaper=data, line28="500000", line4_dividends="200000")
+
+
+if __name__ == "__main__":
+    unittest.main()

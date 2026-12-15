@@ -209,6 +209,18 @@ class RenderTests(unittest.TestCase):
                          "79.82")
         self.assertIn({"form": "Form 8611", "cited_on": "Schedule J, line 9b"}, doc["attachments"])
 
+    def test_calculated_schedule_c_summary_is_included_in_return_print(self):
+        from taxora.form1120_chain import compute
+        from tests.test_form1120_chain import BASE as INPUTS
+        from tests.test_form1120_schedule_c import workpaper
+        result = compute(**{**INPUTS, "dividends": "200000.00", "special_deductions": "115000.00",
+                           "schedule_c_inputs": workpaper()})
+        doc = p.build_calculated_form1120(result, schedule_l={}, m1={}, m2={}, attachments=[])
+        self.assertEqual(doc["sections"][1]["title"],
+                         "Schedule C - supported domestic dividend lines")
+        line9 = next(row for row in doc["sections"][1]["lines"] if row["key"] == "9")
+        self.assertEqual(line9["value"], "115000.00")
+
 
 if __name__ == "__main__":
     unittest.main()
