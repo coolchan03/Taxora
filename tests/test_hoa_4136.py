@@ -23,6 +23,37 @@ def fuel_sample():
 
 
 class FuelTests(unittest.TestCase):
+    def test_eligible_bus_diesel_uses_reduced_credit_rate(self):
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            bus_diesel_gallons="10", bus_diesel_cost="34.50")
+        data["form_4136"]["bus_use_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "68.60"
+        data["overpayment"] = dict(credit="0", refund="28.60")
+        main, _ = compute(data["form_4136"])
+        self.assertEqual((main["bus_diesel_credit"], main["total"]),
+                         (Decimal("1.70"), Decimal("68.60")))
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        for form, field, expected in (("Form4136", "f1_93[0]", "10"),
+                                      ("Form4136", "f1_94[0]", "34"),
+                                      ("Form4136", "f1_95[0]", "50"),
+                                      ("Form4136", "f1_96[0]", "1"),
+                                      ("Form4136", "f1_97[0]", "70"),
+                                      ("Form4136A1", "f1_92[0]", "10"),
+                                      ("Form4136A1", "f1_93[0]", "34"),
+                                      ("Form4136A1", "f1_94[0]", "50"),
+                                      ("Form4136A1", "f1_95[0]", "1"),
+                                      ("Form4136A1", "f1_96[0]", "70")):
+            self.assertEqual(fields[form, field], expected)
+
+    def test_bus_diesel_requires_eligibility_attestation(self):
+        data = fuel_sample()["form_4136"]
+        data["activities"][0].update(bus_diesel_gallons="10", bus_diesel_cost="34.50")
+        with self.assertRaisesRegex(ValueError, "intercity or local bus"):
+            compute(data)
+
     def test_train_diesel_credit_and_schedule_a_lines(self):
         data = fuel_sample()
         data["form_4136"]["activities"][0].update(
