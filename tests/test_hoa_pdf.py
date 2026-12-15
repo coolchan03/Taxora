@@ -34,6 +34,40 @@ def credit_sample():
 
 
 class ReviewTests(unittest.TestCase):
+    def test_form8810_current_passive_credit_reconciles_into_form3800(self):
+        data = sample()
+        data["inputs"]["tax_credits"] = "50"
+        data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_passive_income="400", net_active_income="0",
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                          origin_year=2025, amount="50", reviewed=True)])
+        data["form_3800"] = [dict(line="1e", amount="0", applied="50", reviewed=True,
+                                  passive="50", passive_allowed="50", passive_report_line="3")]
+        from taxora.hoa_pdf import prepare
+        prepared = prepare(**data)
+        self.assertEqual(prepared["passive_8810"]["line9"], 50)
+        self.assertEqual(prepared["business"][0][5], 50)
+
+    def test_form8810_rejects_mismatched_worksheet_allocation_and_prior_carryover(self):
+        data = sample()
+        data["inputs"]["tax_credits"] = "50"
+        data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_passive_income="400", net_active_income="0",
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                          origin_year=2025, amount="50", reviewed=True)])
+        data["form_3800"] = [dict(line="1e", amount="0", applied="50", reviewed=True,
+                                  passive="50", passive_allowed="49", passive_report_line="3")]
+        from taxora.hoa_pdf import prepare
+        with self.assertRaisesRegex(ValueError, "Worksheet 6"):
+            prepare(**data)
+        data["form_8810"]["credits"][0]["origin_year"] = 2024
+        with self.assertRaisesRegex(ValueError, "prior-year"):
+            prepare(**data)
+
     def test_credit_review_rejects_overclaim_and_ambiguous_source(self):
         data = credit_sample()
         data["credit_rows"][0]["source_id"] = "Ref|2"

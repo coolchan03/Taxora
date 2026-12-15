@@ -158,6 +158,7 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
     seen = set()
     registrations = set()
     facilities = {}
+    passive_allowed_by_report = {"3": money(0), "24": money(0), "33": money(0)}
     for row in rows:
         if (not isinstance(row, dict) or row.get("reviewed") is not True or type(row.get("line")) is not str
                 or row["line"] not in ROWS):
@@ -168,6 +169,10 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
         required = {"line", "amount", "applied", "reviewed"}
         if election:
             required.add("registration")
+        passive_fields = {"passive", "passive_allowed", "passive_report_line"}
+        has_passive = bool(set(row) & passive_fields)
+        if has_passive:
+            required.update(passive_fields)
         if set(row) != required:
             raise ValueError("Section 48, 48C and 48E elections require a Form 3468 registration number.")
         registration = row.get("registration")
@@ -179,24 +184,50 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
             registrations.add(registration.upper())
         seen.add(row["line"])
         amount, applied = money(row["amount"]), money(row["applied"])
-        if amount <= 0:
+        passive = money(row.get("passive", 0))
+        passive_allowed = money(row.get("passive_allowed", 0))
+        report_line = row.get("passive_report_line")
+        if amount < 0 or passive < 0 or passive_allowed < 0 or passive_allowed > passive:
+            raise ValueError("Form 3800 passive and nonpassive credit amounts are invalid.")
+        if amount + passive <= 0:
             raise ValueError("Enter a positive Form 3800 credit.")
-        if not 0 <= applied <= amount:
-            raise ValueError("Applied credit cannot exceed the credit for that facility or line.")
+        if has_passive:
+            expected_report_line = "24" if row["line"] == "3" else "33" if row["line"].startswith("4") else "3"
+            if report_line != expected_report_line:
+                raise ValueError("Passive Form 3800 credit has the wrong 2025 destination line.")
+            passive_allowed_by_report[report_line] += passive_allowed
+        if not 0 <= applied <= amount + passive_allowed:
+            message = ("Applied credit cannot exceed the credit for that facility or line."
+                       if not has_passive else
+                       "Applied credit cannot exceed nonpassive plus allowed passive credit.")
+            raise ValueError(message)
         if election:
             facilities.setdefault(row["line"], []).append((registration, amount, applied))
-        items.append(dict(line=row["line"], nonpassive=amount, applied=applied, passive=0,
-                          passive_allowed=0, passive_transfer=0, nonpassive_transfer=0,
+        items.append(dict(line=row["line"], nonpassive=amount, applied=applied, passive=passive,
+                          passive_allowed=passive_allowed, passive_transfer=0, nonpassive_transfer=0,
                           registration_number=registration, epe=amount if election else 0))
     detail = part_iii_detail(items)
     totals = detail["totals"]
-    ordinary, zone, specified = (totals[k]["e"] for k in ("2", "3", "5"))
-    zone += iv["7"]["f"] - iv["6"]["f"] - iv["5"]["f"]
+    ordinary = totals["2"]["e"]
+    zone_nonpassive = totals["3"]["e"] + iv["7"]["f"] - iv["6"]["f"] - iv["5"]["f"]
+    zone_passive_before = totals["3"]["d"] + sum(
+        (money(item["passive_before"]) for item in prior if item["line"] == "3"), money(0))
+    zone_passive_allowed = passive_allowed_by_report["24"]
+    zone = zone_nonpassive + zone_passive_allowed
+    specified = totals["5"]["e"]
+    specified_passive_allowed = passive_allowed_by_report["33"]
+    specified_passive_before = totals["5"]["d"] + sum(
+        (money(item["passive_before"]) for item in prior if item["line"].startswith("4")), money(0))
+    passive_before = totals["2"]["d"] + iv["6"]["d"]
+    passive_general_allowed = passive_allowed_by_report["3"]
+    if passive_general_allowed > passive_before:
+        raise ValueError("Form 3800 Part I line 3 cannot exceed passive credits on line 2.")
     # Without CAMT, corporate line 11 equals line 12 and line 14 is zero.
     a = form3800_limit(regular_tax=regular_tax, amt=0, tmt=0, ftc=str(foreign_credit),
-                       other_10b=0, credits=str(ordinary + iv["6"]["f"]))
+                       other_10b=0, credits=str(ordinary + passive_general_allowed + iv["6"]["f"]))
     b = form3800_bcd(line11=a["line11"], line13=a["line13"], line14=0, line17=a["line17"],
-                     line25=str(zone), line30=str(specified), line33=0, line34=str(iv["5"]["f"]), line35=0)
+                     line25=str(zone), line30=str(specified), line33=str(specified_passive_allowed),
+                     line34=str(iv["5"]["f"]), line35=0)
     limits = {"2": money(a["line17"]), "3": money(b["line26"]), "5": money(b["line37"])}
     carry_pages, breakdown = _carry_pages(prior, limits)
     for group, allowed in limits.items():
@@ -212,14 +243,18 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
         raise ValueError("Review Form 3800 column (i) allocations against the aggregate net election.")
     if money(elective_payment) != net:
         raise ValueError(f"Form 3800 Part III line 6(j) ({net:.2f}) must match Form 1120-H line 23f.")
-    first = {4: ordinary, 7: iv["6"]["f"], 9: ordinary + iv["6"]["f"],
+    first = {4: ordinary, 5: passive_before, 6: passive_general_allowed,
+             7: iv["6"]["f"], 9: ordinary + passive_general_allowed + iv["6"]["f"],
              10: regular_tax, 11: 0, 12: regular_tax, 13: foreign_credit,
              15: foreign_credit, 16: a["line11"], 21: a["line16"], 22: a["line17"]}
     if money(a["line11"]):
         first.update({17: a["line12"], 18: a["line13"], 19: 0, 20: a["line15"]})
     second = {int(key[4:]) - 17: value for key, value in b.items() if zone or int(key[4:]) >= 26}
-    if zone:
-        second.update({5: zone, 8: zone})
+    if zone_nonpassive or zone_passive_before or zone_passive_allowed:
+        second.update({5: zone_nonpassive, 6: zone_passive_before,
+                       7: zone_passive_allowed, 8: zone})
+    if specified_passive_before or specified_passive_allowed:
+        second.update({15: specified_passive_before, 16: specified_passive_allowed})
     second[13] = specified
     second[17] = iv["5"]["f"]
     pages = [first, second, {}, {}]
@@ -227,8 +262,8 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
     for line, values in {**detail["lines"], **totals}.items():
         index = summary[line] if line in summary else ROWS[line][0]
         page = 2 if line.startswith("1") or line == "2" else 3
-        if values["e"]:
-            for offset, column in ((5, "e"), (7, "g"), (9, "i")):
+        if any(values[key] for key in ("d", "e", "f", "g", "h", "i", "j")):
+            for offset, column in ((4, "d"), (5, "e"), (7, "g"), (9, "i")):
                 pages[page][10 * index + offset] = values[column]
             if values["h"]:
                 pages[page][10 * index + 8] = values["h"]

@@ -1,5 +1,6 @@
 """references/federal/irs/2025/f3800--2025.pdf pp. 1–4 and i3800--2025.pdf pp. 6–10."""
 from io import BytesIO
+from decimal import Decimal
 import unittest
 from pypdf import PdfReader
 
@@ -22,6 +23,32 @@ def election_sample():
 
 
 class BusinessCreditTests(unittest.TestCase):
+    def test_form8810_current_passive_credit_flows_to_part_i_and_part_iii(self):
+        passive = dict(line="1e", amount="0", applied="150", reviewed=True,
+                       passive="200", passive_allowed="150", passive_report_line="3")
+        pages, _, unused = compute([passive], "30000", 0, 150)
+        self.assertEqual((pages[0][5], pages[0][6], pages[0][9]),
+                         (Decimal("200.00"), Decimal("150.00"), Decimal("150.00")))
+        self.assertEqual((pages[2][44], pages[2][47], pages[2][49], unused),
+                         (Decimal("200.00"), Decimal("150.00"), Decimal("150.00"), Decimal("0.00")))
+
+    def test_form8810_passive_credits_route_to_part_ii_lines24_and33(self):
+        zone = dict(line="3", amount="0", applied="60", reviewed=True,
+                    passive="90", passive_allowed="60", passive_report_line="24")
+        pages, _, _ = compute([zone], "30000", 0, 60)
+        self.assertEqual((pages[1][6], pages[1][7], pages[1][8]),
+                         (Decimal("90.00"), Decimal("60.00"), Decimal("60.00")))
+        self.assertEqual((pages[3][4], pages[3][7]),
+                         (Decimal("90.00"), Decimal("60.00")))
+
+        specified = dict(line="4b", amount="0", applied="60", reviewed=True,
+                         passive="90", passive_allowed="60", passive_report_line="33")
+        pages, _, _ = compute([specified], "30000", 0, 60)
+        self.assertEqual((pages[1][15], pages[1][16]),
+                         (Decimal("90.00"), Decimal("60.00")))
+        self.assertEqual((pages[3][24], pages[3][27]),
+                         (Decimal("90.00"), Decimal("60.00")))
+
     def test_incomplete_history_blocks_export(self):
         from taxora.hoa_3800 import history_statements
         prior = dict(line="1e", year=2023, amount="50", reviewed=True)

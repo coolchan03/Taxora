@@ -8,7 +8,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
-from . import form2439, form4136, form8826, hoa_3800
+from . import form2439, form4136, form8826, hoa_3800, hoa_passive_8810
 from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
 from .hoa_screen import build_view
 from .hoa_payments import settle
@@ -118,7 +118,8 @@ def refund_fields(line25, direction):
 def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_interest,
             identity, overpayment=None, statements=None, schedule_d=None,
             eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None,
-            form_3800=None, carryovers_3800=None, form_8826=None, form_4136=None, form_2439=None):
+            form_3800=None, carryovers_3800=None, form_8810=None, form_8826=None,
+            form_4136=None, form_2439=None):
     """Run every check behind the review copy and return what it prints.
 
     Eligibility, qualification, the line calculation, attachments and payments are
@@ -171,7 +172,52 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     support.extend(recapture["notations"])
     missing = sorted(set(credits["attachments"] + recapture["attachments"]))
     business = None
+    passive_8810 = None
     histories = []
+    if form_8810 is not None:
+        required_8810 = {"corporation_type", "net_passive_income", "net_active_income",
+                         "nonpassive_credits", "disposition_loss", "credits", "reviewed"}
+        if type(form_8810) is not dict or set(form_8810) != required_8810 or form_8810["reviewed"] is not True:
+            raise ValueError("Provide reviewed Form 8810 income, credit and activity detail.")
+        passive_rows = form_8810["credits"]
+        if type(passive_rows) is not list:
+            raise ValueError("Form 8810 credits must be reviewed activity rows.")
+        current_passive = sum((money(str(row.get("amount", 0))) for row in passive_rows
+                               if type(row) is dict and row.get("origin_year") == 2025), money(0))
+        prior_passive = sum((money(str(row.get("amount", 0))) for row in passive_rows
+                             if type(row) is dict and type(row.get("origin_year")) is int
+                             and row["origin_year"] < 2025), money(0))
+        passive_8810 = hoa_passive_8810.compute(
+            association_type=kind, corporation_type=form_8810["corporation_type"],
+            taxable_income=lines["line19"], tax_before_credits=lines["line20"],
+            net_passive_income=form_8810["net_passive_income"],
+            net_active_income=form_8810["net_active_income"],
+            nonpassive_credits=form_8810["nonpassive_credits"],
+            current_passive_credits=current_passive, prior_unallowed_credits=prior_passive,
+            disposition_loss=form_8810["disposition_loss"])
+        passive_8810["allocation"] = hoa_passive_8810.allocate_credits(passive_8810, passive_rows)
+        if passive_8810["line5b"]:
+            raise ValueError("Form 8810 prior-year passive carryovers need Form 3800 Part IV vintage reconciliation.")
+        if form_3800 is None:
+            raise ValueError("Form 8810 passive credits require reviewed Form 3800 Part III detail.")
+        if passive_8810["line5a"] and credits["by_form"].get(CREDIT_FORMS["3800"], 0) != passive_8810["line9"]:
+            raise ValueError("Form 8810 line 9 must match the Form 3800 credit claimed on Form 1120-H line 21.")
+        if type(form_3800) is not list or any(type(row) is not dict for row in form_3800):
+            raise ValueError("Form 8810 requires reviewed Form 3800 Part III detail rows.")
+        allowed_by_report = {"3": money(0), "24": money(0), "33": money(0)}
+        for allocation in passive_8810["allocation"]["credits"]:
+            allowed_by_report[allocation["report_line"]] += allocation["allowed"]
+        supplied_by_report = {"3": money(0), "24": money(0), "33": money(0)}
+        for row in form_3800:
+            passive_fields = {"passive", "passive_allowed", "passive_report_line"}
+            if set(row) & passive_fields and not passive_fields.issubset(row):
+                raise ValueError("Form 3800 passive credit needs its before-limit, allowed and destination amounts.")
+            if passive_fields.issubset(row):
+                if row["passive_report_line"] not in supplied_by_report:
+                    raise ValueError("Form 3800 passive credit has an unsupported destination line.")
+                supplied_by_report[row["passive_report_line"]] += money(row["passive_allowed"])
+        if allowed_by_report != supplied_by_report:
+            raise ValueError("Form 8810 Worksheet 6 allowed amounts must match Form 3800 passive destination lines.")
     if form_3800 is not None or carryovers_3800 is not None:
         business, sources, unused = hoa_3800.compute(
             [] if form_3800 is None else form_3800, lines["line20"],
@@ -259,7 +305,8 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
             "trace": result.trace, "sources": result.source_catalog,
             "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
-            "business": business, "histories": histories, "access": access, "fuel": fuel, "funds": form_2439,
+            "business": business, "passive_8810": passive_8810, "histories": histories,
+            "access": access, "fuel": fuel, "funds": form_2439,
             "sales": sales, "depreciation": depreciation, "values": values,
             "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
             "backup_withholding": inputs["backup_withholding"]}
