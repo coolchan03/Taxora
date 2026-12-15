@@ -257,6 +257,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             (k != "suite" and not identity[k].strip()) for k in keys):
         raise ValueError("Provide the association identity and address, including an optional blank suite.")
     return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
+            "trace": result.trace, "sources": result.source_catalog,
             "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
             "business": business, "histories": histories, "access": access, "fuel": fuel, "funds": form_2439,
             "sales": sales, "depreciation": depreciation, "values": values,
@@ -393,6 +394,7 @@ def review_text(**kwargs):
     if open_items:
         text += "Not finished:\n" + "\n".join("- " + item for item in open_items) + "\n"
     return {"schema": "taxora/form1120h-return-preview/1", "text": text, "lines": lines,
+            "trace": p["trace"], "sources": p["sources"],
             "complete": complete, "open_items": open_items,
             "ready_for_review": complete and not open_items, "can_file": False,
             "association_type": p["kind"]}

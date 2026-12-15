@@ -51,6 +51,12 @@ class ReviewTests(unittest.TestCase):
         data = credit_sample()
         text = review_text(**data)
         self.assertFalse(text["ready_for_review"])
+        trace = text["trace"]["line20"]
+        self.assertEqual(trace["operation"], "tax")
+        self.assertIn("irs-1120h-2025-form", trace["sources"])
+        source = text["sources"]["irs-1120h-2025-form"]
+        self.assertEqual(source["tax_year"], 2025)
+        self.assertEqual(len(source["sha256"]), 64)
         self.assertEqual(text["lines"]["24"], "25.00")
         self.assertIn("Attach Form 1118", str(text["open_items"]))
         reader = PdfReader(BytesIO(review_pdf(**data)))
