@@ -232,6 +232,11 @@ class ScheduleCPrintTests(unittest.TestCase):
         values = {line["key"]: line["value"] for line in section["lines"]}
         self.assertEqual((values["8a"], values["8c"]), ("1000.00", "1000.00"))
 
+    def test_section_245a_line_13_is_printed(self):
+        section = p.build_schedule_c_supported({"13a": "1000.00", "13c": "1000.00"})
+        values = {line["key"]: line["value"] for line in section["lines"]}
+        self.assertEqual((values["13a"], values["13c"]), ("1000.00", "1000.00"))
+
     def test_calculated_schedule_c_summary_is_included_in_return_print(self):
         from taxora.form1120_chain import compute
         from tests.test_form1120_chain import BASE as INPUTS
