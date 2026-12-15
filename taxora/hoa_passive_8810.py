@@ -109,8 +109,9 @@ def allocate_credits(result, credits):
 
     ``credits`` contains one reviewed amount per activity, Form 3800 line, and
     originating year. Worksheet 6 allocates the unallowed amount pro rata by
-    activity/form; vintage-level carryforward accounting remains explicit in
-    the returned rows for downstream carryover reconciliation.
+    activity/form. It does not split that result by originating year, so the
+    output deliberately preserves Worksheet 6 rows instead of inventing a
+    vintage allocation.
     """
     if type(result) is not dict or result.get("form") != "8810" or type(credits) is not list:
         raise ValueError("Use a computed Form 8810 result and a list of reviewed passive credits.")
@@ -143,7 +144,7 @@ def allocate_credits(result, credits):
     if not total:
         if result["line8"] or result["line9"]:
             raise ValueError("Form 8810 lines 8 and 9 must be zero when no passive credits are listed.")
-        return {"credits": [], "current_by_line": {}, "carryovers_by_vintage": {}}
+        return {"credits": []}
 
     groups = {}
     for row in normalized:
@@ -165,28 +166,18 @@ def allocate_credits(result, credits):
         raise ValueError("Form 8810 Worksheet 6 cent allocation does not reconcile to line 8.")
 
     allocations = []
-    current_by_line = {}
-    carryovers_by_vintage = {}
     for group in ordered_groups:
-        group_rows = sorted((row for row in normalized
-                             if (row["activity_id"], row["line"]) == group),
-                            key=lambda row: (row["origin_year"], row["line"]))
+        group_rows = [row for row in normalized
+                      if (row["activity_id"], row["line"]) == group]
         group_unallowed = unallowed_by_group[group]
-        remaining_allowed = groups[group] - group_unallowed
-        for row in group_rows:
-            allowed = min(row["amount"], remaining_allowed)
-            remaining_allowed -= allowed
-            disallowed = row["amount"] - allowed
-            allocation = {**row, "unallowed": disallowed, "allowed": allowed}
-            allocations.append(allocation)
-            if row["origin_year"] == 2025:
-                current_by_line[row["line"]] = current_by_line.get(row["line"], ZERO) + allowed
-            else:
-                vintage = (row["line"], row["origin_year"])
-                carryovers_by_vintage[vintage] = carryovers_by_vintage.get(vintage, ZERO) + allowed
+        allocations.append({"activity_id": group[0], "line": group[1],
+                            "credits": groups[group],
+                            "ratio": groups[group] / total,
+                            "unallowed": group_unallowed,
+                            "allowed": groups[group] - group_unallowed,
+                            "origin_years": sorted({row["origin_year"] for row in group_rows})})
     if sum((item["unallowed"] for item in allocations), ZERO) != result["line8"]:
         raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 8.")
     if sum((item["allowed"] for item in allocations), ZERO) != result["line9"]:
         raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 9.")
-    return {"credits": allocations, "current_by_line": current_by_line,
-            "carryovers_by_vintage": carryovers_by_vintage}
+    return {"credits": allocations}

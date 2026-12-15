@@ -17,14 +17,14 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
             dict(activity_id="B", line="1e", origin_year=2025, amount="200", reviewed=True),
         ]
         allocation = allocate_credits(result, rows)
-        self.assertEqual([(r["activity_id"], r["unallowed"], r["allowed"])
+        self.assertEqual([(r["activity_id"], r["line"], r["credits"], r["unallowed"], r["allowed"])
                           for r in allocation["credits"]], [
-            ("A", Decimal("0.00"), Decimal("1000.00")),
-            ("A", Decimal("260.00"), Decimal("40.00")),
-            ("B", Decimal("40.00"), Decimal("160.00")),
+            ("A", "1c", Decimal("1300.00"), Decimal("260.00"), Decimal("1040.00")),
+            ("B", "1e", Decimal("200.00"), Decimal("40.00"), Decimal("160.00")),
         ])
-        self.assertEqual(allocation["current_by_line"], {"1c": Decimal("40.00"), "1e": Decimal("160.00")})
-        self.assertEqual(allocation["carryovers_by_vintage"], {("1c", 2024): Decimal("1000.00")})
+        self.assertEqual(sum((r["unallowed"] for r in allocation["credits"]), Decimal("0.00")), result["line8"])
+        self.assertEqual(sum((r["allowed"] for r in allocation["credits"]), Decimal("0.00")), result["line9"])
+        self.assertEqual(allocation["credits"][0]["origin_years"], [2024, 2025])
 
     def test_worksheet6_refuses_unreviewed_or_unreconciled_rows(self):
         result = compute(association_type="residential", corporation_type="personal_service",
