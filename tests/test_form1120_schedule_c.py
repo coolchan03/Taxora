@@ -10,9 +10,11 @@ from taxora.reference_files import reference_path
 def workpaper():
     return {"dividends": [
         {"line": "1", "amount": "100000.00", "ownership_percent": "10",
-         "holding_period_met": True, "source_id": "domestic-10", "reviewed": True},
+         "holding_period_met": True, "source_id": "domestic-10", "qualification": None,
+         "consolidated_return_member": False, "reviewed": True},
         {"line": "2", "amount": "100000.00", "ownership_percent": "25",
-         "holding_period_met": True, "source_id": "domestic-25", "reviewed": True}],
+         "holding_period_met": True, "source_id": "domestic-25", "qualification": None,
+         "consolidated_return_member": False, "reviewed": True}],
         "section1059_addback": "0.00", "capital_loss_carryback_addback": "0.00",
         "reviewed": True}
 
@@ -63,6 +65,36 @@ class Form1120ScheduleCTests(unittest.TestCase):
         self.assertEqual(result["line9"], 65000)
         self.assertEqual(result["worksheet"][29], 65000)
 
+    def test_sbic_and_affiliated_group_100_percent_deductions_enter_worksheet_line2(self):
+        data = workpaper()
+        data["dividends"] = [
+            {"line": "10", "amount": "10000.00", "ownership_percent": "0",
+             "holding_period_met": True, "source_id": "sbic", "qualification": "sbic_federal_licensee",
+             "consolidated_return_member": False, "reviewed": True},
+            {"line": "11", "amount": "20000.00", "ownership_percent": "85",
+             "holding_period_met": True, "source_id": "affiliate",
+             "qualification": "section243b_qualified", "consolidated_return_member": False,
+             "reviewed": True}]
+        result = compute(workpaper=data, line28="200000.00", line4_dividends="30000.00")
+        self.assertEqual(result["worksheet"][2], 30000)
+        self.assertEqual(result["line9"], 0)
+        self.assertEqual(result["line24"], 30000)
+        self.assertEqual((result["line10c"], result["line11c"]), (10000, 20000))
+
+    def test_rejects_unattested_sbic_and_consolidated_affiliated_dividends(self):
+        data = workpaper()
+        data["dividends"] = [{"line": "10", "amount": "1000", "ownership_percent": "0",
+                              "holding_period_met": True, "source_id": "sbic", "qualification": None,
+                              "consolidated_return_member": False, "reviewed": True}]
+        with self.assertRaisesRegex(ValueError, "federal SBIC licensee"):
+            compute(workpaper=data, line28="10000", line4_dividends="1000")
+        data["dividends"][0] = {"line": "11", "amount": "1000", "ownership_percent": "85",
+                               "holding_period_met": True, "source_id": "affiliate",
+                               "qualification": "section243b_qualified", "consolidated_return_member": True,
+                               "reviewed": True}
+        with self.assertRaisesRegex(ValueError, "line 11"):
+            compute(workpaper=data, line28="10000", line4_dividends="1000")
+
     def test_requires_holding_period_unique_sources_and_exact_return_tie(self):
         data = workpaper()
         data["dividends"][0]["holding_period_met"] = False
@@ -78,7 +110,7 @@ class Form1120ScheduleCTests(unittest.TestCase):
     def test_refuses_unsupported_categories_and_wrong_ownership_ranges(self):
         data = workpaper()
         data["dividends"][0]["line"] = "3"
-        with self.assertRaisesRegex(ValueError, "Only domestic"):
+        with self.assertRaisesRegex(ValueError, "Only Schedule C"):
             compute(workpaper=data, line28="500000", line4_dividends="200000")
         data = workpaper()
         data["dividends"][0]["ownership_percent"] = "20"

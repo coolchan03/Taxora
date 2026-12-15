@@ -1,10 +1,11 @@
 """2025 Form 1120 Schedule C, domestic dividends and section 246(b) worksheet.
 
-Supported input: reviewed domestic dividends on lines 1 and 2 with the section
-243 holding-period test satisfied. Foreign, debt-financed, utility, FSC, CFC,
-section 250, and other special categories require separate source workpapers and
-are refused here. Worksheet lines follow the IRS 2025 instructions for lines 9
-and 22; unsupported deductions are zero only because this restricted schema
+Supported input: reviewed domestic dividends on lines 1 and 2, licensed SBIC
+dividends on line 10, and qualifying nonconsolidated section 243(b) affiliated-
+group dividends on line 11. Foreign, debt-financed, utility, FSC, CFC, section
+250, and other special categories require separate source workpapers and are
+refused here. Worksheet lines follow the IRS 2025 instructions for lines 9 and
+22; unsupported deductions are zero only because this restricted schema
 prohibits those categories.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -44,23 +45,32 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
     rows = workpaper["dividends"]
     if type(rows) is not list:
         raise ValueError("Form 1120 Schedule C dividends must be a list of reviewed entries.")
-    line_a = {"1": ZERO, "2": ZERO}
+    line_a = {key: ZERO for key in ("1", "2", "10", "11")}
     seen = set()
     for index, row in enumerate(rows, 1):
-        fields = {"line", "amount", "ownership_percent", "holding_period_met", "source_id", "reviewed"}
+        fields = {"line", "amount", "ownership_percent", "holding_period_met", "source_id",
+                  "qualification", "consolidated_return_member", "reviewed"}
         if type(row) is not dict or set(row) != fields or row["reviewed"] is not True:
             raise ValueError(f"Schedule C dividend {index} needs reviewed source, ownership and holding-period details.")
         if type(row["line"]) is not str or row["line"] not in line_a:
-            raise ValueError("Only domestic non-debt-financed Schedule C dividend lines 1 and 2 are supported.")
+            raise ValueError("Only Schedule C dividend lines 1, 2, 10 and 11 are supported.")
         if type(row["holding_period_met"]) is not bool or row["holding_period_met"] is not True:
             raise ValueError("Schedule C dividends require review that the section 243 holding-period test is met.")
         ownership = Decimal(str(row["ownership_percent"]))
         if not ownership.is_finite() or not ZERO <= ownership <= Decimal("100"):
             raise ValueError("Schedule C dividend ownership must be a percentage from 0 through 100.")
-        if row["line"] == "1" and not ownership < 20:
+        qualification = row["qualification"]
+        if type(row["consolidated_return_member"]) is not bool:
+            raise ValueError("Review whether the corporation is a member of a consolidated return.")
+        if row["line"] == "1" and (not ownership < 20 or qualification is not None):
             raise ValueError("Schedule C line 1 requires less than 20% ownership.")
-        if row["line"] == "2" and not ownership >= 20:
+        if row["line"] == "2" and (not ownership >= 20 or qualification is not None):
             raise ValueError("Schedule C line 2 requires at least 20% ownership.")
+        if row["line"] == "10" and qualification != "sbic_federal_licensee":
+            raise ValueError("Schedule C line 10 requires review that the corporation was a federal SBIC licensee when it received the dividend.")
+        if row["line"] == "11" and (not ownership >= 80 or row["consolidated_return_member"]
+                                     or qualification != "section243b_qualified"):
+            raise ValueError("Schedule C line 11 requires a qualifying section 243(b) affiliated-group dividend and nonconsolidated treatment.")
         source_id = row["source_id"]
         if (type(source_id) is not str or not source_id.strip() or source_id.strip() != source_id
                 or not source_id.isprintable() or "|" in source_id or source_id in seen):
@@ -76,19 +86,24 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
                     + _amount(workpaper["section1059_addback"], "section 1059 addback")
                     + _amount(workpaper["capital_loss_carryback_addback"], "capital loss carryback addback"))
     col_c = {"1": line_a["1"] * Decimal("0.50"),
-             "2": line_a["2"] * Decimal("0.65")}
+             "2": line_a["2"] * Decimal("0.65"),
+             "10": line_a["10"], "11": line_a["11"]}
     col_c = {key: value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
              for key, value in col_c.items()}
     reported_nol = _amount(nol_deduction, "line 29a NOL deduction")
-    unrestricted_drd = sum(col_c.values(), ZERO)
-    if taxable_base - reported_nol - unrestricted_drd < ZERO:
+    unrestricted_drd = col_c["1"] + col_c["2"]
+    unrestricted_special = unrestricted_drd + col_c["10"] + col_c["11"]
+    if taxable_base - reported_nol - unrestricted_special < ZERO:
         return {"form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
-                "line2a": line_a["2"], "line2c": col_c["2"], "line9": unrestricted_drd,
-                "line23": dividends_total, "line24": unrestricted_drd, "worksheet": None,
+                "line2a": line_a["2"], "line2c": col_c["2"],
+                "line10a": line_a["10"], "line10c": col_c["10"],
+                "line11a": line_a["11"], "line11c": col_c["11"],
+                "line9": unrestricted_drd, "line23": dividends_total,
+                "line24": unrestricted_special, "worksheet": None,
                 "section246b_limitation_applies": False,
                 "source": {"form": FORM_SOURCE, "instructions": INSTRUCTIONS_SOURCE}}
-    # Worksheet lines 1-8. Lines 2 and 6 are zero by this workpaper's scope.
-    w1, w2 = taxable_base, ZERO
+    # Worksheet lines 1-8. Line 2 includes the 100% deductions entered on lines 10-11.
+    w1, w2 = taxable_base, col_c["10"] + col_c["11"]
     w3, w4 = w1 - w2, _cent((w1 - w2) * Decimal("0.65"))
     w5, w6 = col_c["2"], ZERO
     w7, w8 = w5 + w6, w4 - w5 - w6
@@ -144,11 +159,13 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00"):
         w28_or_15_or_6 = w28
     line9 = (w12_or_8 + w25_or_19).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     line9 = max(line9, ZERO)
-    line24 = line9
+    line24 = line9 + col_c["10"] + col_c["11"]
     worksheet[29] = line9
     worksheet[30] = w28_or_15_or_6
     return {"form": "1120 Schedule C", "line1a": line_a["1"], "line1c": col_c["1"],
-            "line2a": line_a["2"], "line2c": col_c["2"], "line9": line9,
+            "line2a": line_a["2"], "line2c": col_c["2"],
+            "line10a": line_a["10"], "line10c": col_c["10"],
+            "line11a": line_a["11"], "line11c": col_c["11"], "line9": line9,
             "line23": dividends_total, "line24": line24, "worksheet": worksheet,
             "section246b_limitation_applies": True,
             "source": {"form": FORM_SOURCE, "instructions": INSTRUCTIONS_SOURCE}}
