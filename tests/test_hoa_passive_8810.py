@@ -1,9 +1,11 @@
 """Form 8810 corporate passive-credit limitation for 2025 Form 1120-H."""
 from decimal import Decimal
+from io import BytesIO
 import unittest
 
 from taxora.hoa_passive_8810 import (WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME,
-                                     allocate_credits, compute, compute_worksheets)
+                                     allocate_credits, append_pdf, compute, compute_worksheets,
+                                     validate_basis_election)
 
 
 class HoaPassiveCreditLimitTests(unittest.TestCase):
@@ -89,6 +91,60 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
             allocate_credits(result, [dict(row, reviewed=False)])
         with self.assertRaisesRegex(ValueError, "source/destination"):
             allocate_credits(result, [dict(row, report_line="24")])
+
+    def test_part_iii_basis_election_requires_eligible_disposition_and_is_bounded(self):
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="0", nonpassive_credits="0",
+                         current_passive_credits="1500", prior_unallowed_credits="0")
+        credits = [dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+                        amount="1500", reviewed=True)]
+        allocation = allocate_credits(result, credits)
+        election = dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+                        property_description="Solar panels on clubhouse",
+                        basis_reduction="500", amount="300", entire_interest_disposed=True,
+                        fully_taxable_transaction=True, reviewed=True)
+        checked = validate_basis_election(election, allocation)
+        self.assertEqual((checked["amount"], checked["remaining_activity_credit_carryforward"]),
+                         (Decimal("300.00"), result["line8"] - Decimal("300.00")))
+        with self.assertRaisesRegex(ValueError, "entire-interest fully taxable"):
+            validate_basis_election(dict(election, fully_taxable_transaction=False), allocation)
+        with self.assertRaisesRegex(ValueError, "original basis reduction"):
+            validate_basis_election(dict(election, amount="501"), allocation)
+        with self.assertRaisesRegex(ValueError, "selected vintage's unallowed credit"):
+            validate_basis_election(dict(election, basis_reduction="2000", amount="1000"), allocation)
+
+    def test_part_iii_election_populates_and_checks_the_pinned_form(self):
+        from pypdf import PdfReader, PdfWriter
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="0", nonpassive_credits="0",
+                         current_passive_credits="1500", prior_unallowed_credits="0",
+                         current_passive_income="4000", current_passive_deductions="0",
+                         prior_unallowed_losses="0")
+        credits = [dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+                        amount="1500", reviewed=True)]
+        allocation = allocate_credits(result, credits)
+        result["basis_election"] = validate_basis_election(
+            dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+                 property_description="Solar panels on clubhouse",
+                 basis_reduction="500", amount="300", entire_interest_disposed=True,
+                 fully_taxable_transaction=True, reviewed=True), allocation)
+        writer = PdfWriter()
+        append_pdf(writer, {"name": "SYNTHETIC HOA", "ein": "00-0000000"}, result)
+        buffer = BytesIO()
+        writer.write(buffer)
+        reader = PdfReader(BytesIO(buffer.getvalue()))
+        fields = {key.rsplit(".", 1)[-1]: value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        self.assertEqual(fields["f1_16[0]"], "A")
+        self.assertEqual(fields["f1_17[0]"], "Solar panels on clubhouse")
+        self.assertEqual(fields["f1_18[0]"], "")
+        self.assertEqual(fields["f1_19[0]"], "300.00")
+        self.assertEqual(fields["c1_1[0]"], "/1")
+        widget = next(a.get_object() for a in reader.pages[0]["/Annots"]
+                      if a.get_object().get("/T") == "c1_1[0]")
+        self.assertEqual(widget["/AS"], "/1")
 
     def test_personal_service_corporation_uses_tax_attributable_to_passive_income(self):
         result = compute(association_type="residential", corporation_type="personal_service",

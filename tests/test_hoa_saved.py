@@ -29,16 +29,20 @@ class SavedHoaTests(unittest.TestCase):
 
     def test_form8810_workpaper_survives_save_and_reopen(self):
         data = sample()
-        data["inputs"]["tax_credits"] = "50"
-        data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
+        data["inputs"]["tax_credits"] = "120"
+        data["credit_rows"] = [dict(form="3800", amount="120", source_id="Passive GBC", reviewed=True)]
         data["form_8810"] = dict(
             corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                          origin_year=2025, amount="50", reviewed=True)])
-        data["form_3800"] = [dict(line="1e", amount="0", applied="50", reviewed=True,
-                                  passive="50", passive_allowed="50", passive_report_line="3")]
-        data["overpayment"] = dict(credit="0", refund="10")
+                          origin_year=2025, amount="500", reviewed=True)],
+            basis_election=dict(activity_id="rental-1", source_line="2", report_line="3", origin_year=2025,
+                                property_description="Solar panels on clubhouse",
+                                basis_reduction="400", amount="300", entire_interest_disposed=True,
+                                fully_taxable_transaction=True, reviewed=True))
+        data["form_3800"] = [dict(line="1e", amount="0", applied="120", reviewed=True,
+                                  passive="500", passive_allowed="120", passive_report_line="3")]
+        data["overpayment"] = dict(credit="0", refund="80")
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
@@ -49,7 +53,11 @@ class SavedHoaTests(unittest.TestCase):
         review = saved["data"]["hoa_review"]
         self.assertEqual(review["form_8810"], data["form_8810"])
         self.assertEqual(review["form_3800"], data["form_3800"])
-        self.assertEqual(len(PdfReader(BytesIO(reopened.hoa_pdf())).pages), 16)
+        pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
+        self.assertEqual(len(pdf.pages), 17)
+        fields = {key.rsplit(".", 1)[-1]: value.get("/V") for key, value in pdf.get_fields().items()}
+        self.assertEqual(fields["f1_19[0]"], "300.00")
+        self.assertEqual(fields["c1_1[0]"], "/1")
 
     def test_fuel_activities_survive_reopening(self):
         from tests.test_hoa_4136 import fuel_sample

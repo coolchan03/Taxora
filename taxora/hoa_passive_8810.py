@@ -293,8 +293,66 @@ def allocate_credits(result, credits):
     return {"credits": allocations, "vintages": vintage_allocations}
 
 
+def validate_basis_election(election, allocation):
+    """Validate the optional Form 8810 Part III basis-restoration election.
+
+    Eligibility and the original basis reduction are reviewed facts. The
+    elected amount cannot exceed either the original reduction or the current
+    unallowed credit allocated to the named activity on Worksheet 6.
+    """
+    required = {"activity_id", "source_line", "report_line", "origin_year",
+                "property_description", "basis_reduction", "amount",
+                "entire_interest_disposed", "fully_taxable_transaction", "reviewed"}
+    if (type(election) is not dict or set(election) != required
+            or election["reviewed"] is not True
+            or election["entire_interest_disposed"] is not True
+            or election["fully_taxable_transaction"] is not True):
+        raise ValueError("Form 8810 Part III requires reviewed proof of an entire-interest fully taxable disposition.")
+    activity = election["activity_id"]
+    source_line = election["source_line"]
+    report_line = election["report_line"]
+    origin_year = election["origin_year"]
+    description = election["property_description"].strip() if type(election["property_description"]) is str else ""
+    if (type(activity) is not str or not activity.strip() or len(activity) > 60
+            or not activity.isprintable() or type(description) is not str
+            or not description.strip() or len(description) > 100 or not description.isprintable()):
+        raise ValueError("Form 8810 Part III activity and credit-property description must be printable and fit the form.")
+    if (source_line not in ("2", "23", "32")
+            or report_line not in ("3", "24", "33")
+            or {"2": "3", "23": "24", "32": "33"}.get(source_line) != report_line
+            or type(origin_year) is not int or not 2005 <= origin_year <= 2025):
+        raise ValueError("Form 8810 Part III needs a valid Form 3800 source/destination and 2005-2025 origin vintage.")
+    basis_reduction = money(str(election["basis_reduction"]))
+    amount = money(str(election["amount"]))
+    if basis_reduction <= ZERO or amount <= ZERO:
+        raise ValueError("Form 8810 Part III basis reduction and elected amount must be positive.")
+    if type(allocation) is not dict or type(allocation.get("credits")) is not list:
+        raise ValueError("Form 8810 Part III requires completed Worksheet 6 activity allocations.")
+    vintage = next((row for row in allocation.get("vintages", [])
+                    if row["activity_id"] == activity and row["source_line"] == source_line
+                    and row["report_line"] == report_line and row["origin_year"] == origin_year), None)
+    if vintage is None or not vintage["unallowed"]:
+        raise ValueError("Form 8810 Part III election does not match a vintage with unallowed passive credit.")
+    if amount > basis_reduction:
+        raise ValueError("Form 8810 Part III elected basis increase exceeds the original basis reduction.")
+    if amount > vintage["unallowed"]:
+        raise ValueError("Form 8810 Part III elected amount exceeds the selected vintage's unallowed credit.")
+    total_unallowed = sum((row["unallowed"] for row in allocation["vintages"]), ZERO)
+    activity_unallowed = sum((row["unallowed"] for row in allocation["vintages"]
+                              if row["activity_id"] == activity), ZERO)
+    return {"activity_id": activity, "source_line": source_line, "report_line": report_line,
+            "origin_year": origin_year, "property_description": description,
+            "basis_reduction": basis_reduction, "amount": amount,
+            "selected_vintage_unallowed_credit": vintage["unallowed"],
+            "remaining_vintage_credit_carryforward": vintage["unallowed"] - amount,
+            "remaining_activity_credit_carryforward": activity_unallowed - amount,
+            "remaining_total_credit_carryforward": total_unallowed - amount,
+            "entire_interest_disposed": True, "fully_taxable_transaction": True,
+            "reviewed": True}
+
+
 def append_pdf(writer, identity, result):
-    """Attach the 2025 Form 8810 Parts I-II calculated from reviewed workpaper totals."""
+    """Attach the pinned 2025 Form 8810 and reviewed Parts I-III values."""
     source_record = require_verified("f8810", 2025)
     source_path = reference_path("federal", "irs", "2025", "f8810--2025.pdf")
     source = source_path.read_bytes()
@@ -309,6 +367,25 @@ def append_pdf(writer, identity, result):
                13: "line7", 14: "line8", 15: "line9"}
     for field, key in mapping.items():
         values[f"f1_{field}[0]"] = str(result[key])
+    election = result.get("basis_election")
+    if election is not None:
+        if type(election) is not dict or election.get("reviewed") is not True:
+            raise ValueError("Validate the Form 8810 Part III basis election before attaching it.")
+        description = election["property_description"]
+        if len(description) > 34:
+            split = description.rfind(" ", 0, 35)
+            if split <= 0:
+                split = 34
+                first_line, second_line = description[:split], description[split:]
+            else:
+                first_line, second_line = description[:split], description[split + 1:]
+        else:
+            first_line, second_line = description, ""
+        values.update({"f1_16[0]": election["activity_id"],
+                       "f1_17[0]": first_line,
+                       "f1_18[0]": second_line,
+                       "f1_19[0]": f"{election['amount']:.2f}",
+                       "c1_1[0]": "/1"})
     document.update_page_form_field_values(document.pages[0], values, auto_regenerate=False)
     buffer = BytesIO()
     document.write(buffer)

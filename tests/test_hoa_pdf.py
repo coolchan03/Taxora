@@ -101,6 +101,43 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 9 must match"):
             prepare(**data)
 
+    def test_reviewed_form8810_basis_election_flows_to_attached_pdf(self):
+        data = sample()
+        data["inputs"]["tax_credits"] = "120"
+        data["credit_rows"] = [dict(form="3800", amount="120", source_id="Passive GBC", reviewed=True)]
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                          origin_year=2025, amount="500", reviewed=True)],
+            basis_election=dict(activity_id="rental-1", source_line="2", report_line="3", origin_year=2025,
+                                property_description="Solar panels on clubhouse",
+                                basis_reduction="400", amount="300", entire_interest_disposed=True,
+                                fully_taxable_transaction=True, reviewed=True))
+        data["form_3800"] = [dict(line="1e", amount="0", applied="120", reviewed=True,
+                                  passive="500", passive_allowed="120", passive_report_line="3")]
+        data["overpayment"] = dict(credit="0", refund="80")
+        from taxora.hoa_pdf import prepare
+        prepared = prepare(**data)
+        self.assertEqual(prepared["passive_8810"]["line8"], 380)
+        self.assertEqual(prepared["passive_8810"]["basis_election"]["remaining_total_credit_carryforward"], 80)
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {key.rsplit(".", 1)[-1]: value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        self.assertEqual(fields["f1_16[0]"], "rental-1")
+        self.assertEqual(fields["f1_19[0]"], "300.00")
+        self.assertEqual(fields["c1_1[0]"], "/1")
+        part_iii_statement = next(page.extract_text() or "" for page in reader.pages
+                                  if "Form 8810 Part III - Basis election carryforward adjustment"
+                                  in (page.extract_text() or ""))
+        self.assertIn("400.00", part_iii_statement)
+        self.assertIn("300.00", part_iii_statement)
+        self.assertIn("80.00", part_iii_statement)
+        basis_widget = next(widget.get_object() for page in reader.pages for widget in page.get("/Annots", [])
+                            if widget.get_object().get("/T") == "c1_1[0]"
+                            and widget.get_object().get("/AS") == "/1")
+        self.assertIn(b"1.2 4 m 3.2 1.7 l 6.8 6.5 l S", basis_widget["/AP"]["/N"]["/1"].get_object().get_data())
+
     def test_credit_review_rejects_overclaim_and_ambiguous_source(self):
         data = credit_sample()
         data["credit_rows"][0]["source_id"] = "Ref|2"

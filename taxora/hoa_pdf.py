@@ -197,7 +197,9 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     if form_8810 is not None:
         required_8810 = {"corporation_type", "activities", "net_active_income",
                          "nonpassive_credits", "disposition_loss", "credits", "reviewed"}
-        if type(form_8810) is not dict or set(form_8810) != required_8810 or form_8810["reviewed"] is not True:
+        if (type(form_8810) is not dict
+                or set(form_8810) not in (required_8810, required_8810 | {"basis_election"})
+                or form_8810["reviewed"] is not True):
             raise ValueError("Provide reviewed Form 8810 income, credit and activity detail.")
         passive_rows = form_8810["credits"]
         if type(passive_rows) is not list:
@@ -221,6 +223,14 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             prior_unallowed_losses=worksheets_8810["totals"]["line1c"])
         passive_8810["worksheets"] = worksheets_8810
         passive_8810["allocation"] = hoa_passive_8810.allocate_credits(passive_8810, passive_rows)
+        if "basis_election" in form_8810:
+            passive_8810["basis_election"] = hoa_passive_8810.validate_basis_election(
+                form_8810["basis_election"], passive_8810["allocation"])
+            election = passive_8810["basis_election"]
+            support.append(
+                f"Form 8810 basis election {election['activity_id'][:16]}: "
+                f"basis +{election['amount']:.2f}; activity credit carryforward "
+                f"{election['remaining_activity_credit_carryforward']:.2f}")
         if form_3800 is None:
             raise ValueError("Form 8810 passive credits require reviewed Form 3800 Part III detail.")
         if passive_8810["line6"] and credits["by_form"].get(CREDIT_FORMS["3800"], 0) != passive_8810["line9"]:
@@ -384,7 +394,9 @@ def review_pdf(*, template=FORM, **kwargs):
     if p["access"] is not None:
         form8826.append_pdf(writer, FORM.parent, identity, p["access"])
     if p["passive_8810"] is not None:
+        start = len(writer.pages)
         hoa_passive_8810.append_pdf(writer, identity, p["passive_8810"])
+        _draw_selected_boxes(writer.pages[start], ("c1_1[",))
         # i8810--2025.pdf pp. 7-9, 11 and 13: supporting Worksheets 1, 2, 5 and 6.
         activity_rows = p["passive_8810"]["worksheets"]["activities"]
         worksheet1 = []
@@ -424,6 +436,18 @@ def review_pdf(*, template=FORM, **kwargs):
                       f"{row['origin_year']:>4} {row['credits']:>10.2f} "
                       f"{row['unallowed']:>10.2f} {row['allowed']:>10.2f}"
                       for row in vintage_rows] or ["No passive activity credits."])
+        election = p["passive_8810"].get("basis_election")
+        if election is not None:
+            source_destination = f"{election['source_line']}>{election['report_line']}"
+            election_row = (f"{election['activity_id'][:12]:12} {source_destination:>8} "
+                            f"{election['origin_year']:>4} {election['basis_reduction']:>10.2f} "
+                            f"{election['amount']:>10.2f} "
+                            f"{election['remaining_vintage_credit_carryforward']:>11.2f} "
+                            f"{election['remaining_activity_credit_carryforward']:>12.2f}")
+            append_table(writer, identity, "Form 8810 Part III - Basis election carryforward adjustment",
+                         f"{'Activity':12} {'Form 3800':8} {'Year':4} {'Basis red.':>10} "
+                         f"{'Elected':>10} {'Vintage left':>11} {'Activity left':>12}",
+                         [election_row])
     for recapture_form in p["lihtc_8611"]:
         hoa_form8611.append_pdf(writer, identity, recapture_form)
         if recapture_form["interest_vintages"]:
