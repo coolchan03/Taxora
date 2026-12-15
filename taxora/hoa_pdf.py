@@ -175,14 +175,14 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     passive_8810 = None
     histories = []
     if form_8810 is not None:
-        required_8810 = {"corporation_type", "net_passive_income", "net_active_income",
-                         "current_passive_income", "current_passive_deductions", "prior_unallowed_losses",
+        required_8810 = {"corporation_type", "activities", "net_active_income",
                          "nonpassive_credits", "disposition_loss", "credits", "reviewed"}
         if type(form_8810) is not dict or set(form_8810) != required_8810 or form_8810["reviewed"] is not True:
             raise ValueError("Provide reviewed Form 8810 income, credit and activity detail.")
         passive_rows = form_8810["credits"]
         if type(passive_rows) is not list:
             raise ValueError("Form 8810 credits must be reviewed activity rows.")
+        worksheets_8810 = hoa_passive_8810.compute_worksheets(form_8810["activities"])
         current_passive = sum((money(str(row.get("amount", 0))) for row in passive_rows
                                if type(row) is dict and row.get("origin_year") == 2025), money(0))
         prior_passive = sum((money(str(row.get("amount", 0))) for row in passive_rows
@@ -191,14 +191,15 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         passive_8810 = hoa_passive_8810.compute(
             association_type=kind, corporation_type=form_8810["corporation_type"],
             taxable_income=lines["line19"], tax_before_credits=lines["line20"],
-            net_passive_income=form_8810["net_passive_income"],
+            net_passive_income=worksheets_8810["totals"]["line1d"],
             net_active_income=form_8810["net_active_income"],
             nonpassive_credits=form_8810["nonpassive_credits"],
             current_passive_credits=current_passive, prior_unallowed_credits=prior_passive,
             disposition_loss=form_8810["disposition_loss"],
-            current_passive_income=form_8810["current_passive_income"],
-            current_passive_deductions=form_8810["current_passive_deductions"],
-            prior_unallowed_losses=form_8810["prior_unallowed_losses"])
+            current_passive_income=worksheets_8810["totals"]["line1a"],
+            current_passive_deductions=worksheets_8810["totals"]["line1b"],
+            prior_unallowed_losses=worksheets_8810["totals"]["line1c"])
+        passive_8810["worksheets"] = worksheets_8810
         passive_8810["allocation"] = hoa_passive_8810.allocate_credits(passive_8810, passive_rows)
         if form_3800 is None:
             raise ValueError("Form 8810 passive credits require reviewed Form 3800 Part III detail.")
@@ -363,7 +364,31 @@ def review_pdf(*, template=FORM, **kwargs):
         form8826.append_pdf(writer, FORM.parent, identity, p["access"])
     if p["passive_8810"] is not None:
         hoa_passive_8810.append_pdf(writer, identity, p["passive_8810"])
-        # i8810--2025.pdf pp. 11 and 13: Worksheets 5 and 6 are retained for records.
+        # i8810--2025.pdf pp. 7-9, 11 and 13: supporting Worksheets 1, 2, 5 and 6.
+        activity_rows = p["passive_8810"]["worksheets"]["activities"]
+        worksheet1 = []
+        for activity in activity_rows:
+            for section, values in (("Income", activity["income"]),
+                                    ("Deductions", activity["deductions"])):
+                worksheet1.extend(f"{activity['activity_id'][:24]:24} {section:11} "
+                                  f"{line.replace('_', ' ')[:25]:25} {value:>10.2f}"
+                                  for line, value in values.items())
+            worksheet1.append(f"{activity['activity_id'][:24]:24} {'Worksheet 2':11} "
+                              f"{'Overall gain':25} {activity['overall_gain']:>10.2f}")
+            worksheet1.append(f"{'':24} {'Worksheet 2':11} {'Overall loss':25} "
+                              f"{activity['overall_loss']:>10.2f}")
+        append_table(writer, identity, "Form 8810 Worksheet 1 - Income and deductions",
+                     f"{'Activity':24} {'Schedule':11} {'Line':25} {'Amount':>10}", worksheet1)
+        worksheet2 = [f"{row['activity_id'][:30]:30} {row['line1a']:>10.2f} "
+                      f"{row['line1b']:>10.2f} {row['line1c']:>10.2f} "
+                      f"{row['overall_gain']:>10.2f} {row['overall_loss']:>10.2f}"
+                      for row in activity_rows]
+        totals = p["passive_8810"]["worksheets"]["totals"]
+        worksheet2.append(f"{'Totals':30} {totals['line1a']:>10.2f} {totals['line1b']:>10.2f} "
+                          f"{totals['line1c']:>10.2f} {'':>10} {'':>10}")
+        append_table(writer, identity, "Form 8810 Worksheet 2 - Activity totals",
+                     f"{'Activity':30} {'Income':>10} {'Deductions':>10} {'Prior loss':>10} "
+                     f"{'Gain':>10} {'Loss':>10}", worksheet2)
         source_rows = kwargs["form_8810"]["credits"]
         append_table(writer, identity, "Form 8810 Worksheet 5 - Passive credit inputs",
                      f"{'Activity':26} {'Source':9} {'Destination':12} {'Year':4} {'Credit':>10}",

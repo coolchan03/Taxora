@@ -33,14 +33,22 @@ def credit_sample():
     return data
 
 
+def passive_activity():
+    from taxora.hoa_passive_8810 import WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME
+    income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+    income["gross_receipts"] = "400"
+    return dict(activity_id="rental-1", income=income,
+                deductions=dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0"),
+                prior_unallowed_losses="0", reviewed=True)
+
+
 class ReviewTests(unittest.TestCase):
     def test_form8810_current_passive_credit_reconciles_into_form3800(self):
         data = sample()
         data["inputs"]["tax_credits"] = "50"
         data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
         data["form_8810"] = dict(
-            corporation_type="personal_service", net_passive_income="400", net_active_income="0",
-            current_passive_income="400", current_passive_deductions="0", prior_unallowed_losses="0",
+            corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
                           origin_year=2025, amount="50", reviewed=True)])
@@ -53,7 +61,9 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(prepared["business"][0][5], 50)
         self.assertIn("Form 8810", prepared["attachments"])
         reader = PdfReader(BytesIO(review_pdf(**data)))
-        self.assertEqual(len(reader.pages), 14)
+        self.assertEqual(len(reader.pages), 16)
+        self.assertTrue(any("Form 8810 Worksheet 1" in page.extract_text() for page in reader.pages))
+        self.assertTrue(any("Form 8810 Worksheet 2" in page.extract_text() for page in reader.pages))
         self.assertIn("Form 8810 Worksheet 6", reader.pages[-1].extract_text())
         fields = {key.split(".")[-1]: value.get("/V") for key, value in reader.get_fields().items()
                   if key.startswith("Form8810.")}
@@ -68,8 +78,7 @@ class ReviewTests(unittest.TestCase):
         data["inputs"]["tax_credits"] = "50"
         data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
         data["form_8810"] = dict(
-            corporation_type="personal_service", net_passive_income="400", net_active_income="0",
-            current_passive_income="400", current_passive_deductions="0", prior_unallowed_losses="0",
+            corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
                           origin_year=2025, amount="50", reviewed=True)])

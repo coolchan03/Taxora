@@ -16,6 +16,43 @@ from .reference_files import reference_path
 
 ZERO = Decimal("0.00")
 RATES = {"condominium": Decimal("0.30"), "residential": Decimal("0.30"), "timeshare": Decimal("0.32")}
+WORKSHEET1_INCOME = ("gross_receipts", "schedule_d_gains", "form_4797_gains", "other_passive_income")
+WORKSHEET1_DEDUCTIONS = (
+    "cost_of_goods_sold", "officer_compensation", "salaries_and_wages", "repairs_and_maintenance",
+    "bad_debts", "rents", "taxes_and_licenses", "interest", "depreciation", "depletion",
+    "advertising", "other_deductions", "schedule_d_losses", "form_4797_losses")
+
+
+def compute_worksheets(activities):
+    """Compute 2025 Form 8810 Worksheets 1 and 2 by reviewed passive activity."""
+    required = {"activity_id", "income", "deductions", "prior_unallowed_losses", "reviewed"}
+    if type(activities) is not list or not activities:
+        raise ValueError("Form 8810 Worksheets 1 and 2 need at least one reviewed passive activity.")
+    rows, seen = [], set()
+    for entry in activities:
+        if (type(entry) is not dict or set(entry) != required or entry["reviewed"] is not True
+                or type(entry["activity_id"]) is not str or not entry["activity_id"].strip()
+                or not entry["activity_id"].isprintable() or entry["activity_id"] in seen
+                or type(entry["income"]) is not dict or set(entry["income"]) != set(WORKSHEET1_INCOME)
+                or type(entry["deductions"]) is not dict
+                or set(entry["deductions"]) != set(WORKSHEET1_DEDUCTIONS)):
+            raise ValueError("Review each Form 8810 activity and provide all Worksheet 1 income and deduction lines.")
+        seen.add(entry["activity_id"])
+        income = {key: money(str(value)) for key, value in entry["income"].items()}
+        deductions = {key: money(str(value)) for key, value in entry["deductions"].items()}
+        prior = money(str(entry["prior_unallowed_losses"]))
+        if min(*income.values(), *deductions.values(), prior) < ZERO:
+            raise ValueError("Form 8810 Worksheet 1 amounts and prior losses cannot be negative.")
+        income_total = sum(income.values(), ZERO)
+        deduction_total = sum(deductions.values(), ZERO)
+        net = income_total - deduction_total - prior
+        rows.append({"activity_id": entry["activity_id"], "income": income,
+                     "deductions": deductions, "prior_unallowed_losses": prior,
+                     "line1a": income_total, "line1b": deduction_total, "line1c": prior,
+                     "overall_gain": max(net, ZERO), "overall_loss": max(-net, ZERO)})
+    totals = {key: sum((row[key] for row in rows), ZERO) for key in ("line1a", "line1b", "line1c")}
+    totals["line1d"] = totals["line1a"] - totals["line1b"] - totals["line1c"]
+    return {"activities": rows, "totals": totals}
 
 
 def compute(*, association_type, corporation_type, taxable_income, tax_before_credits,

@@ -2,10 +2,39 @@
 from decimal import Decimal
 import unittest
 
-from taxora.hoa_passive_8810 import allocate_credits, compute
+from taxora.hoa_passive_8810 import (WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME,
+                                     allocate_credits, compute, compute_worksheets)
 
 
 class HoaPassiveCreditLimitTests(unittest.TestCase):
+    def test_worksheets_1_and_2_sum_activity_income_deductions_and_prior_losses(self):
+        def activity(name, income, expense, prior):
+            inc = dict.fromkeys(WORKSHEET1_INCOME, "0")
+            inc["gross_receipts"] = str(income)
+            ded = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+            ded["repairs_and_maintenance"] = str(expense)
+            return dict(activity_id=name, income=inc, deductions=ded,
+                        prior_unallowed_losses=str(prior), reviewed=True)
+
+        result = compute_worksheets([activity("A", 400, 100, 50), activity("B", 300, 400, 20)])
+        self.assertEqual(result["totals"], {"line1a": Decimal("700.00"),
+                                            "line1b": Decimal("500.00"),
+                                            "line1c": Decimal("70.00"),
+                                            "line1d": Decimal("130.00")})
+        self.assertEqual([(row["overall_gain"], row["overall_loss"]) for row in result["activities"]],
+                         [(Decimal("250.00"), Decimal("0.00")),
+                          (Decimal("0.00"), Decimal("120.00"))])
+
+    def test_worksheets_reject_missing_or_unreviewed_source_rows(self):
+        income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+        deductions = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+        row = dict(activity_id="A", income=income, deductions=deductions,
+                   prior_unallowed_losses="0", reviewed=True)
+        with self.assertRaisesRegex(ValueError, "income and deduction lines"):
+            compute_worksheets([dict(row, deductions={})])
+        with self.assertRaisesRegex(ValueError, "income and deduction lines"):
+            compute_worksheets([dict(row, reviewed=False)])
+
     def test_form_part_i_lines_preserve_signed_net_loss(self):
         result = compute(association_type="residential", corporation_type="closely_held",
                          taxable_income="10000", tax_before_credits=Decimal("3000.00"),
