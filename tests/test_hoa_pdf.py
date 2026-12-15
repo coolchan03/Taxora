@@ -61,7 +61,7 @@ class ReviewTests(unittest.TestCase):
                                 ("f1_10[0]", "50.00"), ("f1_15[0]", "50.00")):
             self.assertEqual(fields[field], expected)
 
-    def test_form8810_rejects_mismatched_worksheet_allocation_and_prior_carryover(self):
+    def test_form8810_rejects_mismatched_worksheet_and_tracks_prior_credit_vintage(self):
         data = sample()
         data["inputs"]["tax_credits"] = "50"
         data["credit_rows"] = [dict(form="3800", amount="50", source_id="Passive GBC", reviewed=True)]
@@ -77,8 +77,12 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Worksheet 6"):
             prepare(**data)
         data["form_8810"]["credits"][0]["origin_year"] = 2024
-        with self.assertRaisesRegex(ValueError, "prior-year"):
-            prepare(**data)
+        data["form_3800"][0]["passive_allowed"] = "50"
+        prepared = prepare(**data)
+        self.assertEqual(prepared["passive_8810"]["line5b"], 50)
+        vintage = prepared["passive_8810"]["allocation"]["vintages"][0]
+        self.assertEqual((vintage["origin_year"], vintage["credits"], vintage["allowed"],
+                          vintage["unallowed"]), (2024, 50, 50, 0))
 
     def test_credit_review_rejects_overclaim_and_ambiguous_source(self):
         data = credit_sample()

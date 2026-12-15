@@ -29,6 +29,12 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
         self.assertEqual(sum((r["unallowed"] for r in allocation["credits"]), Decimal("0.00")), result["line8"])
         self.assertEqual(sum((r["allowed"] for r in allocation["credits"]), Decimal("0.00")), result["line9"])
         self.assertEqual(allocation["credits"][0]["origin_years"], [2024, 2025])
+        self.assertEqual([(r["activity_id"], r["origin_year"], r["unallowed"], r["allowed"])
+                          for r in allocation["vintages"]], [
+            ("A", 2024, Decimal("200.00"), Decimal("800.00")),
+            ("A", 2025, Decimal("60.00"), Decimal("240.00")),
+            ("B", 2025, Decimal("40.00"), Decimal("160.00")),
+        ])
 
     def test_worksheet6_refuses_unreviewed_or_unreconciled_rows(self):
         result = compute(association_type="residential", corporation_type="personal_service",

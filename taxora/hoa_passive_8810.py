@@ -148,8 +148,8 @@ def allocate_credits(result, credits):
     ``credits`` contains reviewed current/prior amounts from Form 3800 Part III
     summary line 2, 23, or 32, with the Form 3800 destination line 3, 24, or 33.
     Worksheet 6 allocates the unallowed amount pro rata by activity and
-    destination line. It does not split that result by originating year, so the
-    output preserves Worksheet 6 rows instead of inventing a vintage allocation.
+    destination line, then splits each activity's result across originating
+    years in proportion to the reviewed credit amounts, preserving cents.
     """
     if type(result) is not dict or result.get("form") != "8810" or type(credits) is not list:
         raise ValueError("Use a computed Form 8810 result and a list of reviewed passive credits.")
@@ -186,7 +186,7 @@ def allocate_credits(result, credits):
     if not total:
         if result["line8"] or result["line9"]:
             raise ValueError("Form 8810 lines 8 and 9 must be zero when no passive credits are listed.")
-        return {"credits": []}
+        return {"credits": [], "vintages": []}
 
     groups = {}
     for row in normalized:
@@ -208,6 +208,7 @@ def allocate_credits(result, credits):
         raise ValueError("Form 8810 Worksheet 6 cent allocation does not reconcile to line 8.")
 
     allocations = []
+    vintage_allocations = []
     for group in ordered_groups:
         group_rows = [row for row in normalized
                       if (row["activity_id"], row["report_line"]) == group]
@@ -215,18 +216,42 @@ def allocate_credits(result, credits):
         source_lines = {row["source_line"] for row in group_rows}
         if len(source_lines) != 1:
             raise ValueError("A Form 8810 Worksheet 6 row cannot combine different Form 3800 source lines.")
-        allocations.append({"activity_id": group[0], "source_line": source_lines.pop(),
+        source_line = source_lines.pop()
+        allocations.append({"activity_id": group[0], "source_line": source_line,
                             "report_line": group[1],
                             "credits": groups[group],
                             "ratio": groups[group] / total,
                             "unallowed": group_unallowed,
                             "allowed": groups[group] - group_unallowed,
                             "origin_years": sorted({row["origin_year"] for row in group_rows})})
+        by_year = {}
+        for row in group_rows:
+            by_year[row["origin_year"]] = by_year.get(row["origin_year"], ZERO) + row["amount"]
+        assigned_vintage = ZERO
+        years = sorted(by_year)
+        for year in years[:-1]:
+            unallowed = (group_unallowed * by_year[year] / groups[group]).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP)
+            unallowed = min(unallowed, by_year[year], group_unallowed - assigned_vintage)
+            vintage_allocations.append({"activity_id": group[0], "source_line": source_line,
+                                        "report_line": group[1], "origin_year": year,
+                                        "credits": by_year[year], "unallowed": unallowed,
+                                        "allowed": by_year[year] - unallowed})
+            assigned_vintage += unallowed
+        last_year = years[-1]
+        last_unallowed = group_unallowed - assigned_vintage
+        vintage_allocations.append({"activity_id": group[0], "source_line": allocations[-1]["source_line"],
+                                    "report_line": group[1], "origin_year": last_year,
+                                    "credits": by_year[last_year], "unallowed": last_unallowed,
+                                    "allowed": by_year[last_year] - last_unallowed})
     if sum((item["unallowed"] for item in allocations), ZERO) != result["line8"]:
         raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 8.")
     if sum((item["allowed"] for item in allocations), ZERO) != result["line9"]:
         raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 9.")
-    return {"credits": allocations}
+    if (sum((item["unallowed"] for item in vintage_allocations), ZERO) != result["line8"]
+            or sum((item["allowed"] for item in vintage_allocations), ZERO) != result["line9"]):
+        raise ValueError("Form 8810 Worksheet 6 vintage allocations do not reconcile to lines 8 and 9.")
+    return {"credits": allocations, "vintages": vintage_allocations}
 
 
 def append_pdf(writer, identity, result):

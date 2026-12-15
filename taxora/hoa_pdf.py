@@ -200,8 +200,6 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             current_passive_deductions=form_8810["current_passive_deductions"],
             prior_unallowed_losses=form_8810["prior_unallowed_losses"])
         passive_8810["allocation"] = hoa_passive_8810.allocate_credits(passive_8810, passive_rows)
-        if passive_8810["line5b"]:
-            raise ValueError("Form 8810 prior-year passive carryovers need Form 3800 Part IV vintage reconciliation.")
         if form_3800 is None:
             raise ValueError("Form 8810 passive credits require reviewed Form 3800 Part III detail.")
         if passive_8810["line5a"] and credits["by_form"].get(CREDIT_FORMS["3800"], 0) != passive_8810["line9"]:
