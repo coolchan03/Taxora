@@ -12,14 +12,21 @@ Exact Decimal money. Blank input is refused. Negative taxable income yields zero
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.engine import evaluate
+from taxora.generated_2025 import FORM_1120
 from taxora.corporate_nol_roll import nol_deduction_2025
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
 
-INCOME_FIELDS = ("dividends", "interest", "other_income")  # lines 4, 5, 10
-DEDUCTION_FIELDS = ("salaries", "taxes_licenses", "depreciation", "advertising",
-                    "other_deductions")  # lines 13, 17, 20, 22, 26
+INCOME_FIELDS = ("dividends", "interest", "gross_rents", "gross_royalties",
+                 "capital_gain_net_income", "gain_4797", "other_income")
+DEDUCTION_FIELDS = ("officer_compensation", "salaries", "repairs", "bad_debts", "rents",
+                    "taxes_licenses", "interest_expense", "charitable_contributions",
+                    "depreciation", "depletion", "advertising", "pension_plans",
+                    "employee_benefits", "energy_efficient_buildings", "other_deductions")
+PAGE_ROWS = dict(enumerate(INCOME_FIELDS, 4)) | dict(enumerate(DEDUCTION_FIELDS, 12))
+LEGACY_ROWS = {4, 5, 10, 13, 17, 20, 22, 26}
 
 
 def _req(name, value):
@@ -37,14 +44,17 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     nol = _req("line 29a net operating loss deduction", nol_deduction)
     special = _req("line 29b special deductions", special_deductions)
 
-    income_items = {k: _req(k, amounts.get(k)) for k in INCOME_FIELDS}
-    deduction_items = {k: _req(k, amounts.get(k)) for k in DEDUCTION_FIELDS}
-
-    l1c = gross - returns
-    l3 = l1c - cogs
-    l11 = l3 + sum(income_items.values(), Decimal("0.00"))
-    l27 = sum(deduction_items.values(), Decimal("0.00"))
-    l28 = l11 - l27
+    page = {"1a": gross, "1b": returns, "2": cogs, "29a": nol, "29b": special}
+    # Older records omit the entire expansion. Never accept a partially entered set.
+    expanded = any(name in amounts for n, name in PAGE_ROWS.items() if n not in LEGACY_ROWS)
+    for n, name in PAGE_ROWS.items():
+        default = None if expanded or n in LEGACY_ROWS else 0
+        page[str(n)] = _req(name, amounts.get(name, default))
+    result = evaluate(FORM_1120, {n: str(value) for n, value in page.items()})
+    if len(result.lines) != len(FORM_1120.rules):
+        raise ValueError("Incomplete Form 1120 page 1 arithmetic.")
+    calculated = {n: Decimal(value) for n, value in result.lines.items()}
+    l28 = calculated["28"]
     has_pre = "pre2018_nol_carryover" in amounts
     has_post = "post2017_nol_carryover" in amounts
     if has_pre != has_post:
@@ -60,8 +70,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     )
     if nol != nol_limit["deduction"]:
         raise ValueError("Reported line 29a NOL deduction does not match the reviewed vintage computation.")
-    l29c = nol + special
-    l30 = l28 - l29c
+    l30 = calculated["30"]
     if schedule_j_inputs is None:
         schedule_j_inputs = {}
     if type(schedule_j_inputs) is not dict:
@@ -72,9 +81,8 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
     l35 = max(l31 - paid, Decimal("0.00"))
     l36 = max(paid - l31, Decimal("0.00"))
-    return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,
-            "29a": nol, "29b": special,
-            "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36,
+    return {**calculated, "29a": nol, "29b": special,
+            "31": l31, "35": l35, "36": l36,
             "schedule_j": j, "payments": paid}
 
 

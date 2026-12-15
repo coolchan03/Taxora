@@ -263,16 +263,14 @@ def form1065_sections():
 
 def form1120_sections():
     """Adapt the reviewed Form 1120 page-1 and Schedule J input rows."""
-    from .form1120_chain import DEDUCTION_FIELDS, INCOME_FIELDS
+    from .form1120_chain import PAGE_ROWS
     rows = [
         ("gross_receipts", "line 1a gross receipts"),
         ("returns_allowances", "line 1b returns and allowances"),
         ("cost_of_goods_sold", "line 2 cost of goods sold"),
     ]
     rows.extend((name, f"line {line} {name.replace('_', ' ')}")
-                for name, line in zip(INCOME_FIELDS, ("4", "5", "10")))
-    rows.extend((name, f"line {line} {name.replace('_', ' ')}")
-                for name, line in zip(DEDUCTION_FIELDS, ("13", "17", "20", "22", "26")))
+                for line, name in PAGE_ROWS.items())
     rows.extend((
         ("nol_deduction", "line 29a net operating loss deduction"),
         ("special_deductions", "line 29b special deductions"),
