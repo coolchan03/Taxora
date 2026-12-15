@@ -426,6 +426,12 @@ def review_pdf(*, template=FORM, **kwargs):
                       for row in vintage_rows] or ["No passive activity credits."])
     for recapture_form in p["lihtc_8611"]:
         hoa_form8611.append_pdf(writer, identity, recapture_form)
+        if recapture_form["interest_vintages"]:
+            rows = [f"{v['prior_year']:4} {v['start_date']} {v['end_date']} "
+                    f"{v['recapture_amount']:>12} {v['interest']:>12}"
+                    for v in recapture_form["interest_vintages"]]
+            append_table(writer, identity, "Form 8611 line 11 - Daily compounded interest",
+                         f"{'Tax year':4} {'From':10} {'Through':10} {'Recapture':>12} {'Interest':>12}", rows)
     append_statements(writer, identity, checked)
     for title, body in p["histories"]:
         append_table(writer, identity, title, "Year and credit allowed", body)
@@ -479,6 +485,10 @@ def review_text(**kwargs):
     for key, label, field in payments:
         out.append(f"{key:>4}  {label:<70} {money(inputs[field]):>12}")
     out.extend(p["credit_detail"])
+    for form in p["lihtc_8611"]:
+        for vintage in form["interest_vintages"]:
+            out.append(f"Form 8611 line 11 interest for {vintage['prior_year']}: "
+                       f"{vintage['interest']} from {vintage['start_date']} through {vintage['end_date']}.")
     for number, fund in enumerate(p["funds"] or [], 1):
         gain, paid = money(fund["gain"]), money(fund["tax"])
         out.append(f"Form 2439 Copy B {number} attached. Form 8949 box {fund['box']} gain {gain}, "

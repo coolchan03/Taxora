@@ -19,6 +19,8 @@ def workpaper(**updates):
                 set_aside_breached=False, tax_exempt_bond=False, bond_issuer="",
                 bond_issue_date="", bond_name="", bond_cusip="", prior_recapture="100",
                 unused_credits="900", unused_basis_addition_credits="100", interest="30",
+                interest_vintages=[],
+                recapture_tax_year=2025,
                 reviewed=True)
     data.update(updates)
     return data
@@ -59,6 +61,41 @@ class Form8611Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tax-exempt bond fields"):
             compute(workpaper(tax_exempt_bond=True))
 
+    def test_line11_interest_is_computed_per_prior_year_with_daily_compounding(self):
+        from decimal import Decimal, localcontext
+        vintage = {"prior_year": 2023, "prior_return_due_date_year": 2024, "recapture_amount": "1000.00",
+                   "prior_return_due_date": "2024-04-15",
+                   "recapture_return_due_date": "2026-04-15", "filed_and_paid_date": "2026-10-01",
+                   "rates": [
+                       {"quarter_start": "2024-04-01", "annual_percent": "8", "ruling": "Rev. Rul. test"},
+                       {"quarter_start": "2024-07-01", "annual_percent": "8", "ruling": "Rev. Rul. test"},
+                       {"quarter_start": "2024-10-01", "annual_percent": "8", "ruling": "Rev. Rul. test"},
+                       {"quarter_start": "2025-01-01", "annual_percent": "7", "ruling": "Rev. Rul. test"},
+                       {"quarter_start": "2025-04-01", "annual_percent": "7", "ruling": "Rev. Rul. test"},
+                       {"quarter_start": "2025-07-01", "annual_percent": "7", "ruling": "Rev. Rul. test"},
+                       {"quarter_start": "2025-10-01", "annual_percent": "7", "ruling": "Rev. Rul. test"},
+                       {"quarter_start": "2026-01-01", "annual_percent": "7", "ruling": "Rev. Rul. test"},
+                       {"quarter_start": "2026-04-01", "annual_percent": "7", "ruling": "Rev. Rul. test"},
+                   ], "source_id": "interest-2023", "reviewed": True}
+        result = compute(workpaper(interest="0", interest_vintages=[vintage], recapture_tax_year=2026))
+        from datetime import date, timedelta
+        expected_rates = {row["quarter_start"]: Decimal(row["annual_percent"])
+                          for row in vintage["rates"]}
+        with localcontext() as context:
+            context.prec = 50
+            expected_balance = Decimal("1000.00")
+            day = date(2024, 4, 15)
+            end = date(2026, 4, 15)
+            while day < end:
+                day += timedelta(days=1)
+                quarter = f"{day.year}-{((day.month - 1) // 3) * 3 + 1:02d}-01"
+                year_days = 366 if day.year % 4 == 0 and (day.year % 100 != 0 or day.year % 400 == 0) else 365
+                expected_balance *= 1 + expected_rates[quarter] / 100 / year_days
+            expected_interest = (expected_balance - Decimal("1000.00")).quantize(Decimal("0.01"))
+        self.assertEqual(result["lines"][11], expected_interest)
+        self.assertEqual(result["interest_vintages"][0]["prior_year"], 2023)
+        self.assertEqual(result["interest_vintages"][0]["end_date"], "2026-04-15")
+
     def test_form8611_pdf_fields_are_populated(self):
         from pypdf import PdfWriter
         writer = PdfWriter()
@@ -93,6 +130,30 @@ class Form8611Tests(unittest.TestCase):
             data["recapture_rows"] = [dict(kind="LIHTC", support_form="8611", amount="79.82",
                                            source_id="B-1", reviewed=True)]
             prepare(**data)
+
+    def test_interest_vintage_schedule_is_printed_with_hoa_return(self):
+        from tests.test_hoa_pdf import sample
+        from taxora.hoa_pdf import review_pdf
+        data = sample()
+        interest_workpaper = workpaper(unused_credits="0", unused_basis_addition_credits="0",
+                                       interest="0", interest_vintages=[{
+            "prior_year": 2023, "prior_return_due_date_year": 2024, "recapture_amount": "1000",
+            "prior_return_due_date": "2024-04-15", "recapture_return_due_date": "2025-04-15",
+            "filed_and_paid_date": "2025-04-15", "rates": [
+                {"quarter_start": "2024-04-01", "annual_percent": "8", "ruling": "Rev. Rul. test"},
+                {"quarter_start": "2024-07-01", "annual_percent": "8", "ruling": "Rev. Rul. test"},
+                {"quarter_start": "2024-10-01", "annual_percent": "8", "ruling": "Rev. Rul. test"},
+                {"quarter_start": "2025-01-01", "annual_percent": "7", "ruling": "Rev. Rul. test"},
+                {"quarter_start": "2025-04-01", "annual_percent": "7", "ruling": "Rev. Rul. test"}],
+            "source_id": "interest-vintage-2023", "reviewed": True}])
+        data["form_8611"] = [interest_workpaper]
+        data["inputs"]["credit_recapture"] = str(compute(interest_workpaper)["lines"][14])
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        self.assertIn("Form 8611 line 11 - Daily compounded interest", text)
+        self.assertIn("2023", text)
+        self.assertIn("2024-04-15", text)
+        self.assertIn("2025-04-15", text)
 
 
 if __name__ == "__main__":
