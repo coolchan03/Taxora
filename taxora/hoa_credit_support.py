@@ -31,7 +31,6 @@ SOURCE = "Instructions for Form 1120-H (2025), lines 21 and 22, https://www.irs.
 
 CREDIT_FORMS = {"1118": "Foreign tax credit (Form 1118)",
                 "3800": "General business credit (Form 3800)"}
-INVESTMENT_CREDIT_FORMS = ("3468",)
 
 RECAPTURE_KINDS = {
     "LIHTC": ("low-income housing credit", ("4255", "8611")),
@@ -76,9 +75,6 @@ def line21_credit_support(*, entered_line21, rows):
     for i, row in enumerate(rows, 1):
         _check_row(f"line 21 credit row {i}", row, CREDIT_ROW)
         form = row["form"]
-        if form in INVESTMENT_CREDIT_FORMS:
-            raise ValueError("Homeowners associations generally cannot claim the investment credit; "
-                             "use the line 23f elective payment election instead.")
         if form not in CREDIT_FORMS:
             raise ValueError(f"Form 1120-H line 21 credit from Form {form} is not listed in the 2025 instructions.")
         if row["source_id"] in seen:
