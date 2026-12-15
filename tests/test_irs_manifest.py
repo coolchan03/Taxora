@@ -12,6 +12,11 @@ def test_committed_irs_manifest_matches_reference_archive():
     assert len(names) == len(manifest["files"])
 
 
+def test_manifest_is_packaged_in_git():
+    assert MANIFEST.is_file()
+    assert MANIFEST.parent.name == "data"
+
+
 def test_manifest_rejects_changed_pdf(tmp_path):
     manifest = json.loads(MANIFEST.read_text(encoding="utf8"))
     for entry in manifest["files"]:

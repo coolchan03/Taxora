@@ -6,7 +6,7 @@ from pathlib import Path
 
 from taxora.reference_files import reference_path
 
-MANIFEST = Path(__file__).resolve().parents[1] / "references" / "irs-2025-pdf-sha256.json"
+MANIFEST = Path(__file__).resolve().parents[1] / "data" / "irs-2025-pdf-sha256.json"
 
 def verify(root=None):
     manifest = json.loads(MANIFEST.read_text(encoding="utf8"))
