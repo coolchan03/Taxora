@@ -244,7 +244,7 @@ class ReturnSession:
                 "inputs", "items", "expenditures", "qualifying_expenditures",
                 "tax_exempt_interest", "identity", "statements", "overpayment", "schedule_d",
                 "eligibility", "form_4797", "form_4562", "credit_rows", "recapture_rows", "form_3800",
-                "carryovers_3800", "form_8810", "form_8826", "form_4136", "form_2439"}:
+                "carryovers_3800", "form_8810", "form_8826", "form_4136", "form_2439", "form_8611"}:
             raise ValueError("Invalid HOA review fields.")
         review = deepcopy(payload)
         if not _same_json(review.pop("inputs", self.inputs), self.inputs):

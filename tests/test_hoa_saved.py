@@ -10,6 +10,23 @@ from tests.test_ui_session import snapshot
 
 
 class SavedHoaTests(unittest.TestCase):
+    def test_form8611_workpaper_survives_save_and_reopen(self):
+        from tests.test_hoa_form8611 import workpaper
+        data = sample()
+        data["inputs"]["credit_recapture"] = "79.82"
+        data["form_8611"] = [workpaper(unused_credits="0", unused_basis_addition_credits="0",
+                                       interest="0")]
+        base = dict(inputs=data["inputs"], form="1120-H")
+        self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
+        self.session.set_hoa_review(data)
+        saved = snapshot(self.session.begin_save().data, 2, 2025)
+        reopened = ReturnSession()
+        reopened.load("synthetic.taxora", 2025, "1120-H", saved)
+        review = saved["data"]["hoa_review"]
+        self.assertEqual(review["form_8611"], data["form_8611"])
+        pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
+        self.assertEqual(len(pdf.pages), 3)
+
     def test_form8810_workpaper_survives_save_and_reopen(self):
         data = sample()
         data["inputs"]["tax_credits"] = "50"

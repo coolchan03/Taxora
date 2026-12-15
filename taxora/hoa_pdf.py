@@ -8,7 +8,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
-from . import form2439, form4136, form8826, hoa_3800, hoa_passive_8810
+from . import form2439, form4136, form8826, hoa_3800, hoa_passive_8810, hoa_form8611
 from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
 from .hoa_screen import build_view
 from .hoa_payments import settle
@@ -119,7 +119,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             identity, overpayment=None, statements=None, schedule_d=None,
             eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None,
             form_3800=None, carryovers_3800=None, form_8810=None, form_8826=None,
-            form_4136=None, form_2439=None):
+            form_4136=None, form_2439=None, form_8611=None):
     """Run every check behind the review copy and return what it prints.
 
     Eligibility, qualification, the line calculation, attachments and payments are
@@ -163,8 +163,28 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             credit_rows = [dict(form="3800", amount=limit["allowed"], source_id="Form 8826", reviewed=True)]
     credits = line21_credit_support(entered_line21=inputs["tax_credits"],
                                     rows=[] if credit_rows is None else credit_rows)
-    recapture = line22_recapture_support(entered_recapture=inputs["credit_recapture"],
-                                         rows=[] if recapture_rows is None else recapture_rows)
+    recapture_rows = [] if recapture_rows is None else list(recapture_rows)
+    lihtc_8611 = []
+    if form_8611 is not None:
+        if type(form_8611) is not list or not form_8611:
+            raise ValueError("Form 8611 requires a nonempty list of reviewed building workpapers.")
+        seen_buildings = set()
+        for workpaper in form_8611:
+            computed = hoa_form8611.compute(workpaper)
+            if computed["building_id"] in seen_buildings:
+                raise ValueError("Each Form 8611 workpaper must identify a different building.")
+            seen_buildings.add(computed["building_id"])
+            if any(row.get("kind") == "LIHTC" and row.get("support_form") == "8611"
+                   for row in recapture_rows if type(row) is dict):
+                raise ValueError("Do not duplicate computed Form 8611 recapture in manual line 22 rows.")
+            amount = computed["lines"][14]
+            if amount:
+                recapture_rows.append(dict(kind="LIHTC", support_form="8611", amount=str(amount),
+                                           source_id=computed["building_id"], reviewed=True))
+            lihtc_8611.append(computed)
+    recapture = line22_recapture_support(entered_recapture=inputs["credit_recapture"], rows=recapture_rows)
+    if lihtc_8611:
+        attachments["Form 8611"] = True
     if credits["line21"] > money(lines["line20"]):
         raise ValueError("Line 21 credits exceed line 20 tax. Review the allowable credits.")
     supported.update(("tax_credits", "credit_recapture"))
@@ -316,6 +336,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
             "attachments": attachments,
             "business": business, "passive_8810": passive_8810, "histories": histories,
+            "lihtc_8611": lihtc_8611,
             "access": access, "fuel": fuel, "funds": form_2439,
             "sales": sales, "depreciation": depreciation, "values": values,
             "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
@@ -403,6 +424,8 @@ def review_pdf(*, template=FORM, **kwargs):
                       f"{row['origin_year']:>4} {row['credits']:>10.2f} "
                       f"{row['unallowed']:>10.2f} {row['allowed']:>10.2f}"
                       for row in vintage_rows] or ["No passive activity credits."])
+    for recapture_form in p["lihtc_8611"]:
+        hoa_form8611.append_pdf(writer, identity, recapture_form)
     append_statements(writer, identity, checked)
     for title, body in p["histories"]:
         append_table(writer, identity, title, "Year and credit allowed", body)
