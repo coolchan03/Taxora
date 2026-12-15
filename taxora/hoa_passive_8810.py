@@ -123,33 +123,37 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
 def allocate_credits(result, credits):
     """Allocate Form 8810 line 8/9 by activity and Form 3800 credit line.
 
-    ``credits`` contains one reviewed amount per activity, Form 3800 line, and
-    originating year. Worksheet 6 allocates the unallowed amount pro rata by
-    activity/form. It does not split that result by originating year, so the
-    output deliberately preserves Worksheet 6 rows instead of inventing a
-    vintage allocation.
+    ``credits`` contains reviewed current/prior amounts from Form 3800 Part III
+    summary line 2, 23, or 32, with the Form 3800 destination line 3, 24, or 33.
+    Worksheet 6 allocates the unallowed amount pro rata by activity and
+    destination line. It does not split that result by originating year, so the
+    output preserves Worksheet 6 rows instead of inventing a vintage allocation.
     """
     if type(result) is not dict or result.get("form") != "8810" or type(credits) is not list:
         raise ValueError("Use a computed Form 8810 result and a list of reviewed passive credits.")
-    required = {"activity_id", "line", "origin_year", "amount", "reviewed"}
+    required = {"activity_id", "source_line", "report_line", "origin_year", "amount", "reviewed"}
     normalized = []
     seen = set()
     for row in credits:
         if type(row) is not dict or set(row) != required or row["reviewed"] is not True:
             raise ValueError("Each Form 8810 credit needs activity, Form 3800 line, origin year, amount and review status.")
-        activity, line, year = row["activity_id"], row["line"], row["origin_year"]
+        activity = row["activity_id"]
+        source_line, report_line, year = row["source_line"], row["report_line"], row["origin_year"]
         if (type(activity) is not str or not activity.strip() or not activity.isprintable()
-                or type(line) is not str or not line.strip() or not line.isprintable()
+                or source_line not in ("2", "23", "32")
+                or report_line not in ("3", "24", "33")
+                or {"2": "3", "23": "24", "32": "33"}[source_line] != report_line
                 or type(year) is not int or year < 2005 or year > 2025):
-            raise ValueError("Check the Form 8810 activity, Form 3800 line and 2005-2025 credit year.")
+            raise ValueError("Check the Form 8810 activity, Form 3800 source/destination lines and 2005-2025 credit year.")
         amount = money(str(row["amount"]))
         if amount <= ZERO:
             raise ValueError("Form 8810 passive credit amounts must be positive.")
-        key = (activity, line, year)
+        key = (activity, source_line, report_line, year)
         if key in seen:
             raise ValueError("Combine passive credits for the same activity, Form 3800 line and year.")
         seen.add(key)
-        normalized.append({"activity_id": activity, "line": line, "origin_year": year,
+        normalized.append({"activity_id": activity, "source_line": source_line,
+                           "report_line": report_line, "origin_year": year,
                            "amount": amount, "reviewed": True})
 
     current = sum((row["amount"] for row in normalized if row["origin_year"] == 2025), ZERO)
@@ -164,7 +168,7 @@ def allocate_credits(result, credits):
 
     groups = {}
     for row in normalized:
-        key = (row["activity_id"], row["line"])
+        key = (row["activity_id"], row["report_line"])
         groups[key] = groups.get(key, ZERO) + row["amount"]
     unallowed_by_group = {}
     assigned = ZERO
@@ -184,9 +188,13 @@ def allocate_credits(result, credits):
     allocations = []
     for group in ordered_groups:
         group_rows = [row for row in normalized
-                      if (row["activity_id"], row["line"]) == group]
+                      if (row["activity_id"], row["report_line"]) == group]
         group_unallowed = unallowed_by_group[group]
-        allocations.append({"activity_id": group[0], "line": group[1],
+        source_lines = {row["source_line"] for row in group_rows}
+        if len(source_lines) != 1:
+            raise ValueError("A Form 8810 Worksheet 6 row cannot combine different Form 3800 source lines.")
+        allocations.append({"activity_id": group[0], "source_line": source_lines.pop(),
+                            "report_line": group[1],
                             "credits": groups[group],
                             "ratio": groups[group] / total,
                             "unallowed": group_unallowed,

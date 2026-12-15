@@ -12,15 +12,19 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
                          net_passive_income="4000", net_active_income="0", nonpassive_credits="0",
                          current_passive_credits="500", prior_unallowed_credits="1000")
         rows = [
-            dict(activity_id="A", line="1c", origin_year=2024, amount="1000", reviewed=True),
-            dict(activity_id="A", line="1c", origin_year=2025, amount="300", reviewed=True),
-            dict(activity_id="B", line="1e", origin_year=2025, amount="200", reviewed=True),
+            dict(activity_id="A", source_line="2", report_line="3", origin_year=2024,
+                 amount="1000", reviewed=True),
+            dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+                 amount="300", reviewed=True),
+            dict(activity_id="B", source_line="2", report_line="3", origin_year=2025,
+                 amount="200", reviewed=True),
         ]
         allocation = allocate_credits(result, rows)
-        self.assertEqual([(r["activity_id"], r["line"], r["credits"], r["unallowed"], r["allowed"])
+        self.assertEqual([(r["activity_id"], r["source_line"], r["report_line"],
+                           r["credits"], r["unallowed"], r["allowed"])
                           for r in allocation["credits"]], [
-            ("A", "1c", Decimal("1300.00"), Decimal("260.00"), Decimal("1040.00")),
-            ("B", "1e", Decimal("200.00"), Decimal("40.00"), Decimal("160.00")),
+            ("A", "2", "3", Decimal("1300.00"), Decimal("260.00"), Decimal("1040.00")),
+            ("B", "2", "3", Decimal("200.00"), Decimal("40.00"), Decimal("160.00")),
         ])
         self.assertEqual(sum((r["unallowed"] for r in allocation["credits"]), Decimal("0.00")), result["line8"])
         self.assertEqual(sum((r["allowed"] for r in allocation["credits"]), Decimal("0.00")), result["line9"])
@@ -31,11 +35,14 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
                          taxable_income="10000", tax_before_credits=Decimal("3000.00"),
                          net_passive_income="4000", net_active_income="0", nonpassive_credits="0",
                          current_passive_credits="500", prior_unallowed_credits="1000")
-        row = dict(activity_id="A", line="1c", origin_year=2025, amount="500", reviewed=True)
+        row = dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+                   amount="500", reviewed=True)
         with self.assertRaisesRegex(ValueError, "reconcile"):
             allocate_credits(result, [row])
         with self.assertRaisesRegex(ValueError, "review"):
             allocate_credits(result, [dict(row, reviewed=False)])
+        with self.assertRaisesRegex(ValueError, "source/destination"):
+            allocate_credits(result, [dict(row, report_line="24")])
 
     def test_personal_service_corporation_uses_tax_attributable_to_passive_income(self):
         result = compute(association_type="residential", corporation_type="personal_service",
