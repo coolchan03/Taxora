@@ -75,6 +75,10 @@ Windows wheels are graph-only; README reports OTS crashes on Windows. Stated gra
 
 Pinned source: https://github.com/mmacpherson/tenforty/tree/53a08c4c47826008d5c880d7007006a001549c94
 
+#### OpenTaxSolver 2025 coverage check for business-return work
+
+The locally retained Windows archive `D:\AI Projects\Taxora\OpenTaxSolver2025_23.07_mswin.zip` (SHA-256 `f3616b521f2a95df73950914806e958acb67d4674fe6eb586da7e43e1e96794d`, 284 archive entries) was inventoried by filename. It contains 2025 individual federal and state solver sources, including Form 1040 schedules, but no Form 1120, Form 1120-H, Form 3800, Form 4136, or Form 1118 calculation source. It therefore offers no calculation implementation to reuse for the active HOA or regular-corporation lanes. Any reuse from OTS should be targeted to supported individual-return forms, with its bundled-source license review and independent IRS fixtures completed first. The OTS archive was inspected as a read-only reference; it was not extracted into Taxora or modified.
+
 ### PolicyEngine/policyengine-us
 
 Policy simulation scope and broad coverage claims are not a professional filing certification.
