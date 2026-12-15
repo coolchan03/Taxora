@@ -1,0 +1,42 @@
+"""Verify archived 2025 IRS PDFs against the committed byte/hash manifest."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+from taxora.reference_files import reference_path
+
+MANIFEST = Path(__file__).resolve().parents[1] / "references" / "irs-2025-pdf-sha256.json"
+
+def verify(root=None):
+    manifest = json.loads(MANIFEST.read_text(encoding="utf8"))
+    base = Path(root) if root else reference_path(*manifest["archive"].split("/"))
+    problems = []
+    expected = {item["file"] for item in manifest["files"]}
+    for item in manifest["files"]:
+        path = base / item["file"]
+        if not path.is_file():
+            problems.append(f"missing: {item['file']}")
+            continue
+        digest = hashlib.sha256()
+        size = 0
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+                size += len(block)
+        if size != item["bytes"] or digest.hexdigest() != item["sha256"]:
+            problems.append(f"hash mismatch: {item['file']}")
+    unexpected = sorted(p.name for p in base.glob("*.pdf") if "2025" in p.name
+                        and p.name not in expected
+                        and not any(x in p.name.lower() for x in ("fresh", "current", "reference", "draft", "rev")))
+    problems.extend(f"unmanifested: {name}" for name in unexpected)
+    return problems
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, help="Directory containing the IRS PDFs")
+    args = parser.parse_args()
+    errors = verify(args.root)
+    if errors:
+        raise SystemExit("\n".join(errors))
+    print(f"Verified {len(json.loads(MANIFEST.read_text(encoding='utf8'))['files'])} IRS PDFs.")
