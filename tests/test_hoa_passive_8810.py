@@ -115,7 +115,7 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
                          nonpassive_credits="0")
         self.assertEqual([source.sha256 for source in result["sources"]], [
             "54c7216971125a9108298f5ac6d6cc5ee438593471c33a3e01ac25a5d1bc0c98",
-            "a925353fb3b1dca7542955e4d7faba757bbb1b209c936dec1fac6036bab6dc84",
+            "f96c40cfc833011eff70802e9caa7917f648221ecdbd4a04aa97584794d7d8f1",
         ])
 
 

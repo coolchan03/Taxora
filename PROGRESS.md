@@ -1264,7 +1264,7 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   Entire-disposition loss adjustment and the 32% timeshare tax rate are covered. Form and
   instructions are pinned at `f8810--2025.pdf` SHA-256
   `54c7216971125a9108298f5ac6d6cc5ee438593471c33a3e01ac25a5d1bc0c98` and `i8810--2025.pdf`
-  SHA-256 `a925353fb3b1dca7542955e4d7faba757bbb1b209c936dec1fac6036bab6dc84`.
+  SHA-256 `f96c40cfc833011eff70802e9caa7917f648221ecdbd4a04aa97584794d7d8f1` (archived IRS 2025 instructions; the prior current-year URL had advanced to 2026).
   Verification: `python -m pytest tests/test_hoa_passive_8810.py tests/test_source_pins_business.py
   tests/test_hoa_3800.py tests/test_hoa_pdf.py tests/test_hoa_saved.py -q`: 45 passed, 28
   subtests passed. This is a calculation primitive only:
