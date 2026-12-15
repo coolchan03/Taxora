@@ -66,7 +66,9 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
         line1d = line1a - line1b - line1c
         if line1d != passive:
             raise ValueError("Form 8810 line 1d must equal lines 1a less 1b and 1c.")
-        line3 = max(-(line1d + active), ZERO)
+        # Form 8810 line 3 is the signed combination of lines 1d and 2. A loss
+        # remains negative; it is not the positive amount of the suspended loss.
+        line3 = line1d + active
         line4 = line1a + active
 
     with localcontext(arithmetic_context()):

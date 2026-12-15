@@ -6,6 +6,17 @@ from taxora.hoa_passive_8810 import allocate_credits, compute
 
 
 class HoaPassiveCreditLimitTests(unittest.TestCase):
+    def test_form_part_i_lines_preserve_signed_net_loss(self):
+        result = compute(association_type="residential", corporation_type="closely_held",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="-2000", net_active_income="0", nonpassive_credits="0",
+                         current_passive_income="1000", current_passive_deductions="3000",
+                         prior_unallowed_losses="0")
+        self.assertEqual((result["line1a"], result["line1b"], result["line1c"], result["line1d"],
+                          result["line2"], result["line3"], result["line4"]),
+                         tuple(Decimal(value) for value in
+                               ("1000.00", "3000.00", "0.00", "-2000.00", "0.00", "-2000.00", "1000.00")))
+
     def test_worksheet6_allocates_disallowed_credit_by_activity_and_form(self):
         result = compute(association_type="residential", corporation_type="personal_service",
                          taxable_income="10000", tax_before_credits=Decimal("3000.00"),

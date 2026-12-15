@@ -58,7 +58,8 @@ class ReviewTests(unittest.TestCase):
                   if key.startswith("Form8810.")}
         for field, expected in (("f1_1[0]", "Synthetic HOA"), ("f1_2[0]", "00-0000000"),
                                 ("f1_3[0]", "400.00"), ("f1_6[0]", "400.00"),
-                                ("f1_10[0]", "50.00"), ("f1_15[0]", "50.00")):
+                                ("f1_8[0]", "400.00"), ("f1_10[0]", "50.00"),
+                                ("f1_15[0]", "50.00")):
             self.assertEqual(fields[field], expected)
 
     def test_form8810_rejects_mismatched_worksheet_and_tracks_prior_credit_vintage(self):
