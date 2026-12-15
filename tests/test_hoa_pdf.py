@@ -53,7 +53,8 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(prepared["business"][0][5], 50)
         self.assertIn("Form 8810", prepared["attachments"])
         reader = PdfReader(BytesIO(review_pdf(**data)))
-        self.assertEqual(len(reader.pages), 12)
+        self.assertEqual(len(reader.pages), 14)
+        self.assertIn("Form 8810 Worksheet 6", reader.pages[-1].extract_text())
         fields = {key.split(".")[-1]: value.get("/V") for key, value in reader.get_fields().items()
                   if key.startswith("Form8810.")}
         for field, expected in (("f1_1[0]", "Synthetic HOA"), ("f1_2[0]", "00-0000000"),

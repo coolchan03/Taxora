@@ -33,7 +33,7 @@ class SavedHoaTests(unittest.TestCase):
         review = saved["data"]["hoa_review"]
         self.assertEqual(review["form_8810"], data["form_8810"])
         self.assertEqual(review["form_3800"], data["form_3800"])
-        self.assertEqual(len(PdfReader(BytesIO(reopened.hoa_pdf())).pages), 12)
+        self.assertEqual(len(PdfReader(BytesIO(reopened.hoa_pdf())).pages), 14)
 
     def test_fuel_activities_survive_reopening(self):
         from tests.test_hoa_4136 import fuel_sample

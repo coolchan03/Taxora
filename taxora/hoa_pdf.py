@@ -363,6 +363,21 @@ def review_pdf(*, template=FORM, **kwargs):
         form8826.append_pdf(writer, FORM.parent, identity, p["access"])
     if p["passive_8810"] is not None:
         hoa_passive_8810.append_pdf(writer, identity, p["passive_8810"])
+        # i8810--2025.pdf pp. 11 and 13: Worksheets 5 and 6 are retained for records.
+        source_rows = kwargs["form_8810"]["credits"]
+        append_table(writer, identity, "Form 8810 Worksheet 5 - Passive credit inputs",
+                     f"{'Activity':26} {'Source':9} {'Destination':12} {'Year':4} {'Credit':>10}",
+                     [f"{row['activity_id'][:26]:26} {row['source_line']:>9} "
+                      f"{row['report_line']:>12} {row['origin_year']:>4} {money(row['amount']):>10.2f}"
+                      for row in source_rows])
+        vintage_rows = p["passive_8810"]["allocation"]["vintages"]
+        append_table(writer, identity, "Form 8810 Worksheet 6 - Allowed and unallowed by vintage",
+                     f"{'Activity':24} {'Destination':10} {'Year':4} {'Credit':>10} "
+                     f"{'Unallowed':>10} {'Allowed':>10}",
+                     [f"{row['activity_id'][:24]:24} {row['report_line']:>10} "
+                      f"{row['origin_year']:>4} {row['credits']:>10.2f} "
+                      f"{row['unallowed']:>10.2f} {row['allowed']:>10.2f}"
+                      for row in vintage_rows] or ["No passive activity credits."])
     append_statements(writer, identity, checked)
     for title, body in p["histories"]:
         append_table(writer, identity, title, "Year and credit allowed", body)
