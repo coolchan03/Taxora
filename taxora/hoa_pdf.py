@@ -453,6 +453,26 @@ def review_pdf(*, template=FORM, **kwargs):
                      "Workpaper only: attach the completed Form 1118 and applicable schedules."])
         append_table(writer, identity, "Form 1118 - Schedule B FTC limitation workpaper",
                      "Reviewed amounts | USD", body)
+        schedule_k_rows = []
+        for category in p["foreign_credit"]["categories"]:
+            ledger = category["schedule_k"]
+            schedule_k_rows.append(f"Category {category['code']} - Schedule K carryover reconciliation")
+            for year in range(2015, 2026):
+                opening = ledger["line1"].get(year, money(0))
+                adjustment = ledger["line2"].get(year, money(0))
+                adjusted = ledger["line3"].get(year, money(0))
+                used = ledger["line4"].get(year, money(0))
+                ending = ledger["line8"].get(year, money(0))
+                schedule_k_rows.append(
+                    f"{year}: line 1 {opening:.2f}; line 2 {adjustment:.2f}; "
+                    f"line 3 {adjusted:.2f}; line 4 {used:.2f}; line 8 {ending:.2f}")
+            schedule_k_rows.extend((f"Line 5 expired (tenth preceding year): {ledger['line5_total']:.2f}",
+                                    f"Line 6 current-year excess taxes: {ledger['line6_total']:.2f}",
+                                    f"Line 7 carried back: {ledger['line7_total']:.2f}",
+                                    f"Line 8 carryforward total: {ledger['line8_total']:.2f}",
+                                    f"Schedule B Part II line 5 carryover used: {ledger['schedule_b_line5']:.2f}"))
+        append_table(writer, identity, "Form 1118 Schedule K - Foreign tax carryover workpaper",
+                     "Reviewed carryover vintages | USD", schedule_k_rows)
     if p["business"] is not None:
         start = len(writer.pages)
         hoa_3800.append_pdf(writer, FORM.parent, identity, p["business"])
@@ -654,6 +674,13 @@ def review_text(**kwargs):
                 out.append(f"Form 1118 Schedule A {row['category']} {row['foreign_taxpayer_id']} "
                            f"{row['country_code']}: line 12 {row['line12']:.2f}, "
                            f"line 16 {row['line16']:.2f}, line 17 {row['line17']:.2f}.")
+        for category in p["foreign_credit"]["categories"]:
+            ledger = category["schedule_k"]
+            out.append(f"Form 1118 Schedule K {category['code']}: line 4 used "
+                       f"{ledger['line4_total']:.2f}, line 5 expired {ledger['line5_total']:.2f}, "
+                       f"line 6 generated {ledger['line6_total']:.2f}, "
+                       f"line 7 carryback {ledger['line7_total']:.2f}, "
+                       f"line 8 carryforward {ledger['line8_total']:.2f}.")
     for form in p["lihtc_8611"]:
         for vintage in form["interest_vintages"]:
             out.append(f"Form 8611 line 11 interest for {vintage['prior_year']}: "
@@ -700,4 +727,8 @@ def review_text(**kwargs):
             "association_type": p["kind"],
             "form_8810_loss_carryforward": (
                 p["passive_8810"]["loss_carryforward_bundle"]
-                if p["passive_8810"] is not None else None)}
+                if p["passive_8810"] is not None else None),
+            "form_1118_schedule_k_carryforward": (
+                {row["code"]: row["schedule_k"]["carryforward_bundle"]
+                 for row in p["foreign_credit"]["categories"]}
+                if p["foreign_credit"] is not None else None)}

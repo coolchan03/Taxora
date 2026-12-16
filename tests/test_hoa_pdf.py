@@ -242,6 +242,7 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("Form 8874-B", reader.pages[-1].extract_text())
 
     def test_computed_form1118_credit_ties_to_hoa_line21(self):
+        from tests.test_form1118 import empty_schedule_k
         data = credit_sample()
         data["credit_rows"] = [row for row in data["credit_rows"] if row["form"] != "1118"]
         data["form_1118"] = {
@@ -254,6 +255,7 @@ class ReviewTests(unittest.TestCase):
                 "source_id": "hoa-pas-2025", "reviewed": True}],
             "boycott_reduction": "0", "boycott_reviewed": True, "boycott_source_id": "hoa-boycott-review",
         }
+        data["form_1118"]["categories"][0]["schedule_k"] = empty_schedule_k("PAS")
         from taxora.form1118_schedule_a import DEDUCTION_COLUMNS, INCOME_COLUMNS
         foreign_income = dict.fromkeys(INCOME_COLUMNS, "0")
         foreign_income["sales"] = "50"
@@ -273,9 +275,12 @@ class ReviewTests(unittest.TestCase):
         self.assertTrue(any("Attach Form 1118" in item for item in text["open_items"]))
         self.assertTrue(any("Form 1118 Schedule A PAS Unrelated code CA: line 12 50.00" in line
                             for line in text["text"].splitlines()))
+        self.assertEqual(text["form_1118_schedule_k_carryforward"]["PAS"]["target_year"], 2026)
         pdf = PdfReader(BytesIO(review_pdf(**data)))
         self.assertTrue(any("line 14 credit 10.00" in page.extract_text() for page in pdf.pages))
         self.assertTrue(any("Form 1118 Schedule A - Foreign income and deductions" in page.extract_text()
+                            for page in pdf.pages))
+        self.assertTrue(any("Form 1118 Schedule K - Foreign tax carryover workpaper" in page.extract_text()
                             for page in pdf.pages))
 
         data["credit_rows"][0]["reviewed"] = False

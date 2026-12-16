@@ -5,6 +5,19 @@ from decimal import Decimal
 from taxora.form1118 import compute
 
 
+def empty_schedule_k(code="PAS"):
+    return {
+        "schema": "taxora/form1118-schedule-k-carryforward/1", "tax_year": 2025,
+        "category": code,
+        "opening_vintages": [dict(origin_year=year, amount="0", source_id=f"prior-K-{year}",
+                                   reviewed=True) for year in range(2015, 2025)],
+        "adjustments": [], "adjustments_reviewed": True, "adjustments_source_id": "no-adjustments-review",
+        "carryback_to_prior_year": dict(amount="0", prior_year_excess_limitation="0",
+                                         source_id="no-carryback-review", reviewed=True),
+        "reviewed": True,
+    }
+
+
 def category(code="PAS", **changes):
     row = {
         "code": code, "schedule_a_line17": "30000", "taxes_paid_accrued": "8000",
@@ -12,6 +25,7 @@ def category(code="PAS", **changes):
         "high_tax_reclass": "0", "carrybacks_carryovers": "0", "worldwide_taxable_income": "100000",
         "line8b_adjustment": "0", "limitation_increase_960c": "0", "schedule_j_required": False,
         "source_id": f"workpaper-{code}", "reviewed": True,
+        "schedule_k": empty_schedule_k(code),
     }
     row.update(changes)
     return row
@@ -61,6 +75,17 @@ class Form1118Tests(unittest.TestCase):
         self.assertEqual(result["schedule_a"]["categories"]["PAS"]["line17"], Decimal("30000.00"))
         data["categories"][0]["schedule_a_line17"] = "29999"
         with self.assertRaisesRegex(ValueError, "must match the Schedule B input"):
+            compute(data)
+
+    def test_schedule_k_fifo_carryover_is_reconciled_to_schedule_b_line5(self):
+        data = request([category(taxes_paid_accrued="5000", carrybacks_carryovers="100")])
+        data["categories"][0]["schedule_k"]["opening_vintages"][0]["amount"] = "100"
+        result = compute(data)
+        self.assertEqual(result["categories"][0]["line5"], Decimal("100.00"))
+        self.assertEqual(result["categories"][0]["schedule_k"]["line4_total"], Decimal("-100.00"))
+        self.assertEqual(result["categories"][0]["schedule_k"]["line8_total"], Decimal("0.00"))
+        data["categories"][0]["carrybacks_carryovers"] = "99"
+        with self.assertRaisesRegex(ValueError, "line 5 must match Schedule K"):
             compute(data)
 
     def test_credit_is_limited_by_foreign_tax_paid(self):

@@ -12,6 +12,7 @@ from tests.test_ui_session import snapshot
 
 class SavedHoaTests(unittest.TestCase):
     def test_form1118_limitation_workpaper_survives_save_and_reopen(self):
+        from tests.test_form1118 import empty_schedule_k
         data = sample()
         data["inputs"]["tax_credits"] = "10"
         data["form_1118"] = {
@@ -24,6 +25,7 @@ class SavedHoaTests(unittest.TestCase):
                 "source_id": "saved-hoa-pas", "reviewed": True}],
             "boycott_reduction": "0", "boycott_reviewed": True, "boycott_source_id": "saved-boycott-review",
         }
+        data["form_1118"]["categories"][0]["schedule_k"] = empty_schedule_k("PAS")
         from taxora.form1118_schedule_a import DEDUCTION_COLUMNS, INCOME_COLUMNS
         foreign_income = dict.fromkeys(INCOME_COLUMNS, "0")
         foreign_income["sales"] = "50"

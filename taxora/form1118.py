@@ -9,7 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from .money import money
 from .source_registry import require_verified
-from . import form1118_schedule_a
+from . import form1118_schedule_a, form1118_schedule_k
 
 ZERO = Decimal("0.00")
 CATEGORIES = {"PAS", "GEN", "FB"}
@@ -17,7 +17,7 @@ CATEGORY_FIELDS = {
     "code", "schedule_a_line17", "taxes_paid_accrued", "taxes_suspended_909",
     "taxes_deemed_paid", "schedule_g_reductions", "high_tax_reclass",
     "carrybacks_carryovers", "worldwide_taxable_income", "line8b_adjustment",
-    "limitation_increase_960c", "schedule_j_required", "source_id", "reviewed",
+    "limitation_increase_960c", "schedule_j_required", "source_id", "reviewed", "schedule_k",
 }
 ROOT_FIELDS = {"tax_year", "reviewed", "us_tax_liability", "categories",
                "boycott_reduction", "boycott_reviewed", "boycott_source_id",
@@ -100,13 +100,18 @@ def compute(data):
         reductions = _amount("line 3 Schedule G reductions", row["schedule_g_reductions"])
         reclass = _amount("line 4 high-tax reclassification", row["high_tax_reclass"], signed=True)
         carry = _amount("line 5 carryovers and carrybacks", row["carrybacks_carryovers"])
-        total_taxes = paid + suspended + deemed - reductions + reclass + carry
-        if total_taxes < ZERO:
-            raise ValueError("Form 1118 line 6 total foreign taxes cannot be negative.")
         increase = _amount("line 12 section 960(c) increase", row["limitation_increase_960c"])
 
         fraction = min(Decimal("1"), _round_ratio(foreign_income, worldwide_net))
         line11 = (fraction * us_tax).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        current_taxes = paid + suspended + deemed - reductions + reclass
+        if current_taxes < ZERO:
+            raise ValueError("Form 1118 current-year foreign taxes cannot be negative.")
+        carry_schedule = form1118_schedule_k.compute(
+            row["schedule_k"], current_year_foreign_taxes=current_taxes, line11_limitation=line11)
+        if carry != carry_schedule["schedule_b_line5"]:
+            raise ValueError("Form 1118 Schedule B line 5 must match Schedule K carryover use.")
+        total_taxes = current_taxes + carry
         line13 = line11 + increase
         line14 = min(total_taxes, line13)
         categories.append({
@@ -115,7 +120,7 @@ def compute(data):
             "line7": foreign_income, "line8a": worldwide, "line8b": adjustment,
             "line8c": worldwide_net, "line9": fraction, "line10": us_tax,
             "line11": line11, "line12": increase, "line13": line13, "line14": line14,
-            "source_id": row["source_id"],
+            "source_id": row["source_id"], "schedule_k": carry_schedule,
         })
 
     if set(schedule_a["categories"]) != seen:
@@ -132,7 +137,7 @@ def compute(data):
         "part_iii_line10": part3_10, "source_ids": [row["source_id"] for row in categories],
         "schedule_a": schedule_a,
         "sources": ["f1118--2025.pdf pp. 2-3", "i1118--2025.pdf pp. 13-15"],
-        "limitations": ["Schedules A and G-K must be prepared and reviewed separately.",
+        "limitations": ["Schedules C-I, H, J, and L remain separate reviewed workpapers.",
                         "Only PAS, GEN, and FB categories are supported.",
-                        "Schedule J adjustments and foreign-tax carryover tracking are not computed."],
+                        "Schedule K carryovers are computed; carryback of current-year excess and section 905(c) carryover adjustments require reviewed inputs."],
     }
