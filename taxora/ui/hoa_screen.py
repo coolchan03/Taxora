@@ -234,7 +234,8 @@ class HoaReviewEditor(ttk.Notebook):
         self.add(tab, text="4136")
         fuel = review.get("form_4136", {})
         ttk.Label(tab, text="One row per qualifying business activity. Diesel types: 2 off-highway, 6 qualified local bus,\n"
-                  "7 school bus, or 8 non-propulsion heating oil/motorboat. Type 2 is the default.\n"
+                  "7 school bus, 8 non-propulsion use, 11 blood collector, 13 nonprofit education,\n"
+                  "14 government, or 15 aircraft museum. Type 2 is the default.\n"
                   "Enter eight required fields, then optional columns: diesel type, gasoline type (4 fishing, 5/7 bus,\n"
                   "11 blood collector, 13 nonprofit education, 14 government, 15 aircraft museum),\n"
                   "other gasoline gallons/cost,\n"
@@ -258,6 +259,10 @@ class HoaReviewEditor(ttk.Notebook):
         self.fuel_type67_reviewed = tk.BooleanVar(tab, value=fuel.get("diesel_type67_use_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_type67_reviewed,
                         text="For diesel type 6 or 7: reviewed qualified local-bus or school-bus use and eligibility.").pack(anchor="w")
+        self.fuel_diesel_other_reviewed = tk.BooleanVar(tab, value=fuel.get("diesel_other_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_diesel_other_reviewed,
+                        text="For diesel type 11, 13, 14, or 15: reviewed qualified organization/use and claimant eligibility; "
+                             "for types 13/14, also verified the claim right was not waived.").pack(anchor="w")
         self.fuel_fishing_reviewed = tk.BooleanVar(tab, value=fuel.get("fishing_use_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_fishing_reviewed,
                         text="For gasoline type 4: reviewed the boat was engaged in commercial fishing.").pack(anchor="w")
@@ -442,6 +447,7 @@ class HoaReviewEditor(ttk.Notebook):
                                      reviewed=self.fuel_reviewed.get() and not self.fuel_rows.edit_modified(),
                                      diesel_type8_use_reviewed=self.fuel_type8_reviewed.get(),
                                      diesel_type67_use_reviewed=self.fuel_type67_reviewed.get(),
+                                     diesel_other_use_reviewed=self.fuel_diesel_other_reviewed.get(),
                                      fishing_use_reviewed=self.fuel_fishing_reviewed.get(),
                                      gas_bus_use_reviewed=self.fuel_gas_bus_reviewed.get(),
                                      gas_other_use_reviewed=self.fuel_gas_other_reviewed.get())

@@ -99,6 +99,26 @@ class FuelTests(unittest.TestCase):
                   for key, value in reader.get_fields().items()}
         self.assertEqual(fields["Form4136A2", "f1_63[0]"], "7")
 
+    def test_diesel_special_organization_types_require_review_and_print(self):
+        for use_type in ("11", "13", "14", "15"):
+            claim = fuel_sample()["form_4136"]
+            claim["activities"][0]["diesel_use_type"] = use_type
+            with self.assertRaisesRegex(ValueError, "claimant eligibility"):
+                compute(claim)
+            claim["diesel_other_use_reviewed"] = True
+            main, activities = compute(claim)
+            self.assertEqual((main["diesel_credit"], activities[0]["diesel_use_type"]),
+                             (Decimal("48.60"), use_type))
+
+        data = fuel_sample()
+        data["form_4136"]["activities"][1]["diesel_use_type"] = "14"
+        data["form_4136"]["diesel_other_use_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "66.90"
+        data["overpayment"] = dict(credit="0", refund="26.90")
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in PdfReader(BytesIO(review_pdf(**data))).get_fields().items()}
+        self.assertEqual(fields["Form4136A2", "f1_63[0]"], "14")
+
     def test_diesel_type6_or7_requires_specific_review(self):
         claim = fuel_sample()["form_4136"]
         claim["activities"][1]["diesel_use_type"] = "6"
@@ -167,7 +187,7 @@ class FuelTests(unittest.TestCase):
         claim["diesel_type8_use_reviewed"] = True
         claim["diesel_type67_use_reviewed"] = True
         claim["activities"][1]["diesel_use_type"] = "5"
-        with self.assertRaisesRegex(ValueError, "type of use 2, 6, 7, or 8"):
+        with self.assertRaisesRegex(ValueError, "type of use 2, 6, 7, 8, 11, 13, 14, or 15"):
             compute(claim)
 
     def test_eligible_bus_diesel_uses_reduced_credit_rate(self):

@@ -91,6 +91,26 @@ class SavedHoaTests(unittest.TestCase):
                             if key.startswith("Form4136A1.") and key.endswith("f1_16[0]"))
         self.assertEqual(fishing_type, "7")
 
+    def test_special_diesel_use_attestation_survives_reopening(self):
+        from tests.test_hoa_4136 import fuel_sample
+        data = fuel_sample()
+        data["form_4136"]["activities"][1]["diesel_use_type"] = "14"
+        data["form_4136"]["diesel_other_use_reviewed"] = True
+        data["form_4136"]["diesel_type8_use_reviewed"] = False
+        data["form_4136"]["diesel_type67_use_reviewed"] = False
+        data["inputs"]["fuel_credit"] = "66.90"
+        data["overpayment"] = dict(credit="0", refund="26.90")
+        base = dict(inputs=data["inputs"], form="1120-H")
+        self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
+        self.session.set_hoa_review(data)
+        saved = snapshot(self.session.begin_save().data, 2, 2025)
+        reopened = ReturnSession()
+        reopened.load("synthetic.taxora", 2025, "1120-H", saved)
+        pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
+        schedule_type = next(value.get("/V") for key, value in pdf.get_fields().items()
+                             if key.startswith("Form4136A2.") and key.endswith("f1_63[0]"))
+        self.assertEqual(schedule_type, "14")
+
     def test_access_credit_reopens_without_duplicate_credit_entry(self):
         from tests.test_hoa_8826 import access_sample
         data = access_sample()

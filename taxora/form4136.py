@@ -29,7 +29,7 @@ def compute(data):
     attestations = {
         "farm_use_reviewed", "train_use_reviewed", "bus_use_reviewed",
         "diesel_type8_use_reviewed", "diesel_type67_use_reviewed", "fishing_use_reviewed",
-        "gas_bus_use_reviewed", "gas_other_use_reviewed",
+        "diesel_other_use_reviewed", "gas_bus_use_reviewed", "gas_other_use_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
@@ -58,8 +58,9 @@ def compute(data):
             raise ValueError("Review duplicate Form 4136 activities.")
         seen.add(signature)
         activity = dict(row)
-        if "diesel_use_type" in activity and activity["diesel_use_type"] not in ("2", "6", "7", "8"):
-            raise ValueError("Undyed diesel line 3a supports reviewed type of use 2, 6, 7, or 8.")
+        if "diesel_use_type" in activity and activity["diesel_use_type"] not in (
+                "2", "6", "7", "8", "11", "13", "14", "15"):
+            raise ValueError("Undyed diesel line 3a supports reviewed type of use 2, 6, 7, 8, 11, 13, 14, or 15.")
         diesel_use_type = activity.get("diesel_use_type", "2")
         if "diesel_use_type" in activity and diesel_use_type in ("6", "7") \
                 and data.get("diesel_type67_use_reviewed") is not True:
@@ -69,6 +70,12 @@ def compute(data):
             raise ValueError(
                 "Review that type 8 diesel was used other than as fuel in a train or diesel highway vehicle, "
                 "and not for off-highway business use."
+            )
+        if "diesel_use_type" in activity and diesel_use_type in ("11", "13", "14", "15") \
+                and data.get("diesel_other_use_reviewed") is not True:
+            raise ValueError(
+                "Review qualified blood-collector, nonprofit educational, government, or aircraft-museum "
+                "use and claimant eligibility, including any required no-waiver condition."
             )
         activity["diesel_use_type"] = diesel_use_type
         has_farm_fields = set(FARM_FIELDS).issubset(row)
