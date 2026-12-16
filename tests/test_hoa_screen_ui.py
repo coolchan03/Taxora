@@ -121,12 +121,19 @@ class HoaScreenWidgetTests(unittest.TestCase):
             aviation_commercial_gallons="100", aviation_commercial_cost="50.00",
             export_gas_gallons="10", export_gas_cost="6.00",
             export_diesel_gallons="10", export_diesel_cost="6.00")
-        data["form_4136"]["activities"][0].update(kerosene_gallons="10", kerosene_cost="6.00")
+        data["form_4136"]["activities"][0].update(
+            kerosene_gallons="10", kerosene_cost="6.00", kerosene_use_type="8")
+        data["form_4136"]["activities"][0].update(
+            kerosene_farm_gallons="10", kerosene_farm_cost="6.00",
+            kerosene_bus_gallons="10", kerosene_bus_cost="6.00",
+            kerosene_export_gallons="10", kerosene_export_cost="6.00")
         data["form_4136"]["aviation_use_reviewed"] = True
         data["form_4136"]["aviation_export_reviewed"] = True
         data["form_4136"]["aviation_lust_reviewed"] = True
         data["form_4136"]["aviation_commercial_reviewed"] = True
         data["form_4136"]["kerosene_use_reviewed"] = True
+        data["form_4136"]["farm_use_reviewed"] = True
+        data["form_4136"]["kerosene_bus_use_reviewed"] = True
         data["form_4136"]["exported_fuel_reviewed"] = True
         data["form_4136"].update(diesel_type8_use_reviewed=False, diesel_type67_use_reviewed=False,
                                  diesel_other_use_reviewed=False, fishing_use_reviewed=False,

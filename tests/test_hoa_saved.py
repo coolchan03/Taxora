@@ -95,19 +95,30 @@ class SavedHoaTests(unittest.TestCase):
             aviation_commercial_gallons="100", aviation_commercial_cost="50.00",
             export_gas_gallons="10", export_gas_cost="6.00",
             export_diesel_gallons="10", export_diesel_cost="6.00")
-        data["form_4136"]["activities"][0].update(kerosene_gallons="10", kerosene_cost="6.00")
+        data["form_4136"]["activities"][0].update(
+            kerosene_gallons="10", kerosene_cost="6.00", kerosene_use_type="8")
+        data["form_4136"]["activities"][0].update(
+            kerosene_044_gallons="10", kerosene_044_cost="6.00",
+            kerosene_219_gallons="10", kerosene_219_cost="6.00")
+        data["form_4136"]["activities"][0].update(
+            kerosene_farm_gallons="10", kerosene_farm_cost="6.00",
+            kerosene_bus_gallons="10", kerosene_bus_cost="6.00",
+            kerosene_export_gallons="10", kerosene_export_cost="6.00")
         data["form_4136"]["gas_bus_use_reviewed"] = True
         data["form_4136"]["aviation_use_reviewed"] = True
         data["form_4136"]["aviation_export_reviewed"] = True
         data["form_4136"]["aviation_lust_reviewed"] = True
         data["form_4136"]["aviation_commercial_reviewed"] = True
         data["form_4136"]["kerosene_use_reviewed"] = True
+        data["form_4136"]["kerosene_offhighway_reviewed"] = True
+        data["form_4136"]["kerosene_bus_use_reviewed"] = True
+        data["form_4136"]["farm_use_reviewed"] = True
         data["form_4136"]["exported_fuel_reviewed"] = True
         data["form_4136"]["fishing_use_reviewed"] = False
         data["form_4136"]["activities"][1]["diesel_use_type"] = "8"
         data["form_4136"]["diesel_type8_use_reviewed"] = True
-        data["inputs"]["fuel_credit"] = "94.41"
-        data["overpayment"] = dict(credit="0", refund="54.41")
+        data["inputs"]["fuel_credit"] = "103.59"
+        data["overpayment"] = dict(credit="0", refund="63.59")
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
@@ -120,7 +131,7 @@ class SavedHoaTests(unittest.TestCase):
         trace_after = review_text(inputs=reopened.inputs, **saved["data"]["hoa_review"])["trace"]["line20"]
         self.assertEqual(trace_after, trace_before)
         self.assertEqual(trace_after["sources"], ["irs-1120h-2025-form", "irs-1120h-2025-instructions"])
-        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "54.41")
+        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "63.59")
         self.assertEqual(len(pdf.pages), 13)
         schedule_type = next(value.get("/V") for key, value in pdf.get_fields().items()
                              if key.startswith("Form4136A2.") and key.endswith("f1_63[0]"))
@@ -146,9 +157,13 @@ class SavedHoaTests(unittest.TestCase):
         export_diesel_gallons = next(value.get("/V") for key, value in pdf.get_fields().items()
                                      if key.startswith("Form4136A1.") and key.endswith("f1_92[0]"))
         self.assertEqual(export_diesel_gallons, "10")
-        kerosene_gallons = next(value.get("/V") for key, value in pdf.get_fields().items()
-                                if key.startswith("Form4136A1.") and key.endswith("f2_19[0]"))
-        self.assertEqual(kerosene_gallons, "10")
+        for field in ("f1_100[0]", "f1_103[0]", "f1_111[0]", "f1_119[0]", "f1_127[0]", "f1_135[0]"):
+            gallons = next(value.get("/V") for key, value in pdf.get_fields().items()
+                           if key.startswith("Form4136A1.") and key.endswith(field))
+            self.assertEqual(gallons, "10")
+        kerosene_type = next(value.get("/V") for key, value in pdf.get_fields().items()
+                             if key.startswith("Form4136A1.") and key.endswith("f1_98[0]"))
+        self.assertEqual(kerosene_type, "8")
 
     def test_special_diesel_use_attestation_survives_reopening(self):
         from tests.test_hoa_4136 import fuel_sample

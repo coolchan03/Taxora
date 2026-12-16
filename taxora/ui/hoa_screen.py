@@ -254,6 +254,9 @@ class HoaReviewEditor(ttk.Notebook):
         ttk.Checkbutton(tab, variable=self.fuel_reviewed,
                         text="I reviewed qualifying business use, activity codes, taxed fuel, costs, sellers and dates.\n"
                              "No highway vehicles, personal use, visible dye, prior claims or duplicate refunds.").pack(anchor="w")
+        self.fuel_farm_use_reviewed = tk.BooleanVar(tab, value=fuel.get("farm_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_farm_use_reviewed,
+                        text="For farm fuel, including kerosene line 4b: reviewed use on a farm for farming purposes.").pack(anchor="w")
         self.fuel_type8_reviewed = tk.BooleanVar(tab, value=fuel.get("diesel_type8_use_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_type8_reviewed,
                         text="For type 8 diesel: reviewed it was not used to propel a train or diesel highway vehicle,\n"
@@ -293,10 +296,18 @@ class HoaReviewEditor(ttk.Notebook):
                         text="For aviation gasoline line 2a: reviewed use in commercial aviation other than foreign trade.").pack(anchor="w")
         self.fuel_kerosene_reviewed = tk.BooleanVar(tab, value=fuel.get("kerosene_use_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_kerosene_reviewed,
-                        text="For kerosene line 4a: reviewed eligible nontaxable non-aviation use and undyed-fuel status.").pack(anchor="w")
+                        text="For kerosene line 4a: reviewed eligible use, ultimate-purchaser status, undyed fuel, and any type 13/14 no-waiver rule.").pack(anchor="w")
+        self.fuel_kerosene_offhighway_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("kerosene_offhighway_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_kerosene_offhighway_reviewed,
+                        text="For kerosene lines 4e/4f: reviewed type 2 off-highway business use, ultimate-purchaser status, undyed fuel, and tax-rate records.").pack(anchor="w")
+        self.fuel_kerosene_bus_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("kerosene_bus_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_kerosene_bus_reviewed,
+                        text="For kerosene line 4c: reviewed eligible intercity/local-bus use and ultimate-purchaser status.").pack(anchor="w")
         self.fuel_exported_reviewed = tk.BooleanVar(tab, value=fuel.get("exported_fuel_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_exported_reviewed,
-                        text="For exported gasoline/diesel: reviewed type 3 export and retained proof of exportation.").pack(anchor="w")
+                        text="For exported gasoline, diesel, or kerosene: reviewed type 3 export and retained proof of exportation.").pack(anchor="w")
         self.fuel_rows.edit_modified(False)
         self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_reviewed))
         self.funds = list(review.get("form_2439", []))
@@ -469,6 +480,7 @@ class HoaReviewEditor(ttk.Notebook):
         if activities or self.fuel_reviewed.get():
             data["form_4136"] = dict(activities=activities,
                                      reviewed=self.fuel_reviewed.get() and not self.fuel_rows.edit_modified(),
+                                     farm_use_reviewed=self.fuel_farm_use_reviewed.get(),
                                      diesel_type8_use_reviewed=self.fuel_type8_reviewed.get(),
                                      diesel_type67_use_reviewed=self.fuel_type67_reviewed.get(),
                                      diesel_other_use_reviewed=self.fuel_diesel_other_reviewed.get(),
@@ -480,6 +492,8 @@ class HoaReviewEditor(ttk.Notebook):
                                      aviation_lust_reviewed=self.fuel_aviation_lust_reviewed.get(),
                                      aviation_commercial_reviewed=self.fuel_aviation_commercial_reviewed.get(),
                                      kerosene_use_reviewed=self.fuel_kerosene_reviewed.get(),
+                                     kerosene_offhighway_reviewed=self.fuel_kerosene_offhighway_reviewed.get(),
+                                     kerosene_bus_use_reviewed=self.fuel_kerosene_bus_reviewed.get(),
                                      exported_fuel_reviewed=self.fuel_exported_reviewed.get())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()
