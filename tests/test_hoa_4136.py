@@ -25,6 +25,7 @@ def fuel_sample():
                              kerosene_commercial_aviation_reviewed=False,
                              kerosene_noncommercial_aviation_reviewed=False,
                              kerosene_aviation_lust_reviewed=False,
+                             diesel_water_use_reviewed=False, diesel_water_export_reviewed=False,
                              activities=[first, second])
     data["inputs"]["fuel_credit"] = "66.90"
     data["overpayment"] = dict(credit="0", refund="26.90")
@@ -201,6 +202,59 @@ class FuelTests(unittest.TestCase):
                     main_type, schedule_type = ((60, 17) if fuel.endswith("_243") else (68, 25))
                     self.assertEqual(fields["Form4136", f"f2_{main_type}[0]"], use_type)
                     self.assertEqual(fields["Form4136A1", f"f2_{schedule_type}[0]"], use_type)
+
+    def test_diesel_water_emulsion_line14a_use_rates_and_line14b_export(self):
+        for use_type, rate, expected, printed_type in (
+                ("2", Decimal("0.197"), Decimal("19.70"), "2"),
+                ("5", Decimal("0.124"), Decimal("12.40"), "Bus")):
+            with self.subTest(use_type=use_type):
+                data = fuel_sample()
+                data["form_4136"]["activities"][0].update(
+                    diesel_water_gallons="100", diesel_water_cost="45.00", diesel_water_use_type=use_type)
+                with self.assertRaisesRegex(ValueError, "diesel-water emulsion use"):
+                    compute(data["form_4136"])
+                data["form_4136"]["diesel_water_use_reviewed"] = True
+                main, _ = compute(data["form_4136"])
+                self.assertEqual(main["diesel_water_credit"], expected)
+                total = Decimal("66.90") + expected
+                data["inputs"]["fuel_credit"] = str(total)
+                data["overpayment"] = dict(credit="0", refund=str(total - Decimal("40.00")))
+                output = PdfReader(BytesIO(review_pdf(**data)))
+                fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                          for key, value in output.get_fields().items()}
+                self.assertEqual(fields["Form4136", "f4_86[0]"], printed_type)
+                self.assertEqual(fields["Form4136", "f4_88[0]"], "100")
+                self.assertEqual(fields["Form4136", "f4_91[0]"], str(int(expected)))
+                self.assertEqual(fields["Form4136A1", "f4_1[0]"], printed_type)
+                self.assertEqual(fields["Form4136A1", "f4_3[0]"], "100")
+                self.assertEqual(fields["Form4136A1", "f4_6[0]"], str(int(expected)))
+                if use_type == "5":
+                    self.assertEqual(fields["Form4136", "f4_87[0]"], ".124")
+                    self.assertEqual(fields["Form4136A1", "f4_2[0]"], ".124")
+                    for page_index in (4, 8):
+                        text = output.pages[page_index].extract_text()
+                        for visible in ("Bus", "$.124", "100", "45.00", "12.40"):
+                            self.assertIn(visible, text)
+
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            diesel_water_export_gallons="100", diesel_water_export_cost="45.00")
+        with self.assertRaisesRegex(ValueError, "type 3 export"):
+            compute(data["form_4136"])
+        data["form_4136"]["diesel_water_export_reviewed"] = True
+        total = Decimal("66.90") + Decimal("19.80")
+        data["inputs"]["fuel_credit"] = str(total)
+        data["overpayment"] = dict(credit="0", refund=str(total - Decimal("40.00")))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in PdfReader(BytesIO(review_pdf(**data))).get_fields().items()}
+        self.assertEqual(fields["Form4136", "f4_96[0]"], "100")
+        self.assertEqual(fields["Form4136A1", "f4_11[0]"], "100")
+        self.assertEqual(fields["Form4136", "f4_99[0]"], "19")
+        self.assertEqual(fields["Form4136A1", "f4_14[0]"], "19")
+        for page_index in (4, 8):
+            text = PdfReader(BytesIO(review_pdf(**data))).pages[page_index].extract_text()
+            for visible in ("100", "45.00", "19.80"):
+                self.assertIn(visible, text)
 
     def test_zero_kerosene_fields_do_not_require_use_attestation(self):
         claim = fuel_sample()["form_4136"]

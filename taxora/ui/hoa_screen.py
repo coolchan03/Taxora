@@ -317,6 +317,14 @@ class HoaReviewEditor(ttk.Notebook):
             tab, value=fuel.get("kerosene_aviation_lust_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_kerosene_aviation_lust_reviewed,
                         text="For kerosene line 5e: reviewed type 9 foreign-trade aviation use and LUST tax paid.").pack(anchor="w")
+        self.fuel_diesel_water_use_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("diesel_water_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_diesel_water_use_reviewed,
+                        text="For diesel-water emulsion line 14a: reviewed qualifying emulsion, allowed use, ultimate-purchaser status, and any type 13/14 no-waiver rule.").pack(anchor="w")
+        self.fuel_diesel_water_export_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("diesel_water_export_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_diesel_water_export_reviewed,
+                        text="For diesel-water emulsion line 14b: reviewed type 3 export and retained proof of exportation.").pack(anchor="w")
         self.fuel_exported_reviewed = tk.BooleanVar(tab, value=fuel.get("exported_fuel_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_exported_reviewed,
                         text="For exported gasoline, diesel, or nonaviation kerosene: reviewed type 3 export and retained proof of exportation.").pack(anchor="w")
@@ -509,6 +517,8 @@ class HoaReviewEditor(ttk.Notebook):
                                      kerosene_commercial_aviation_reviewed=self.fuel_kerosene_commercial_aviation_reviewed.get(),
                                      kerosene_noncommercial_aviation_reviewed=self.fuel_kerosene_noncommercial_aviation_reviewed.get(),
                                      kerosene_aviation_lust_reviewed=self.fuel_kerosene_aviation_lust_reviewed.get(),
+                                     diesel_water_use_reviewed=self.fuel_diesel_water_use_reviewed.get(),
+                                     diesel_water_export_reviewed=self.fuel_diesel_water_export_reviewed.get(),
                                      exported_fuel_reviewed=self.fuel_exported_reviewed.get())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()

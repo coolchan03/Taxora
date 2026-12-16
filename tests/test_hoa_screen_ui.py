@@ -136,6 +136,9 @@ class HoaScreenWidgetTests(unittest.TestCase):
             data["form_4136"]["activities"][0][fuel + "_cost"] = "6.00"
             if use_type:
                 data["form_4136"]["activities"][0][fuel + "_use_type"] = use_type
+        data["form_4136"]["activities"][0].update(
+            diesel_water_gallons="10", diesel_water_cost="6.00", diesel_water_use_type="2",
+            diesel_water_export_gallons="10", diesel_water_export_cost="6.00")
         data["form_4136"]["aviation_use_reviewed"] = True
         data["form_4136"]["aviation_export_reviewed"] = True
         data["form_4136"]["aviation_lust_reviewed"] = True
@@ -146,6 +149,8 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data["form_4136"]["kerosene_commercial_aviation_reviewed"] = True
         data["form_4136"]["kerosene_noncommercial_aviation_reviewed"] = True
         data["form_4136"]["kerosene_aviation_lust_reviewed"] = True
+        data["form_4136"]["diesel_water_use_reviewed"] = True
+        data["form_4136"]["diesel_water_export_reviewed"] = True
         data["form_4136"]["exported_fuel_reviewed"] = True
         data["form_4136"].update(diesel_type8_use_reviewed=False, diesel_type67_use_reviewed=False,
                                  diesel_other_use_reviewed=False, fishing_use_reviewed=False,

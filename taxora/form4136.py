@@ -24,6 +24,8 @@ KEROSENE_FIELDS = ("kerosene_gallons", "kerosene_cost")
 KEROSENE_FARM_FIELDS = ("kerosene_farm_gallons", "kerosene_farm_cost")
 KEROSENE_BUS_FIELDS = ("kerosene_bus_gallons", "kerosene_bus_cost")
 KEROSENE_EXPORT_FIELDS = ("kerosene_export_gallons", "kerosene_export_cost")
+DIESEL_WATER_FIELDS = ("diesel_water_gallons", "diesel_water_cost")
+DIESEL_WATER_EXPORT_FIELDS = ("diesel_water_export_gallons", "diesel_water_export_cost")
 KEROSENE_REDUCED_FIELDS = ("kerosene_044_gallons", "kerosene_044_cost",
                            "kerosene_219_gallons", "kerosene_219_cost")
 AVIATION_KEROSENE_RATES = {
@@ -46,7 +48,8 @@ OPTIONAL_FIELDS = (*FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS, *FISH_FIELDS,
                    *AVIATION_FIELDS, *AVIATION_EXPORT_FIELDS, *AVIATION_LUST_FIELDS,
                    *AVIATION_COMMERCIAL_FIELDS, *EXPORT_FIELDS, *KEROSENE_FIELDS,
                    *KEROSENE_FARM_FIELDS, *KEROSENE_BUS_FIELDS, *KEROSENE_EXPORT_FIELDS,
-                   *KEROSENE_REDUCED_FIELDS, *AVIATION_KEROSENE_FIELDS)
+                   *KEROSENE_REDUCED_FIELDS, *AVIATION_KEROSENE_FIELDS,
+                   *DIESEL_WATER_FIELDS, *DIESEL_WATER_EXPORT_FIELDS)
 ACTIVITY_OPTIONAL_FIELDS = (
     "diesel_use_type", "gas_other_use_type", "aviation_use_type", *FISH_FIELDS,
     "kerosene_use_type",
@@ -54,7 +57,8 @@ ACTIVITY_OPTIONAL_FIELDS = (
     *AVIATION_FIELDS, *AVIATION_EXPORT_FIELDS, *AVIATION_LUST_FIELDS, *AVIATION_COMMERCIAL_FIELDS,
     *EXPORT_FIELDS, *KEROSENE_FIELDS, *KEROSENE_FARM_FIELDS, *KEROSENE_BUS_FIELDS,
     *KEROSENE_EXPORT_FIELDS, *KEROSENE_REDUCED_FIELDS, *AVIATION_KEROSENE_FIELDS,
-    *AVIATION_KEROSENE_TYPES,
+    *AVIATION_KEROSENE_TYPES, *DIESEL_WATER_FIELDS, *DIESEL_WATER_EXPORT_FIELDS,
+    "diesel_water_use_type",
 )
 RATES = {"gas": Decimal("0.183"), "diesel": Decimal("0.243")}
 AVIATION_GAS_RATE = Decimal("0.193")
@@ -78,6 +82,7 @@ def compute(data):
         "exported_fuel_reviewed", "kerosene_use_reviewed", "kerosene_offhighway_reviewed",
         "kerosene_bus_use_reviewed", "kerosene_commercial_aviation_reviewed",
         "kerosene_noncommercial_aviation_reviewed", "kerosene_aviation_lust_reviewed",
+        "diesel_water_use_reviewed", "diesel_water_export_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
@@ -90,6 +95,7 @@ def compute(data):
                   set(AVIATION_FIELDS), set(AVIATION_EXPORT_FIELDS), set(AVIATION_LUST_FIELDS),
                   set(AVIATION_COMMERCIAL_FIELDS), set(KEROSENE_FIELDS),
                   set(KEROSENE_FARM_FIELDS), set(KEROSENE_BUS_FIELDS), set(KEROSENE_EXPORT_FIELDS),
+                  set(DIESEL_WATER_FIELDS), set(DIESEL_WATER_EXPORT_FIELDS),
                   *(set((name + "_gallons", name + "_cost")) for name in AVIATION_KEROSENE_RATES),
                   {"kerosene_044_gallons", "kerosene_044_cost"},
                   {"kerosene_219_gallons", "kerosene_219_cost"},
@@ -97,7 +103,7 @@ def compute(data):
                   {"export_diesel_gallons", "export_diesel_cost"})
         allowed_row_fields = set(FIELDS) | set(OPTIONAL_FIELDS) | {
             "diesel_use_type", "gas_other_use_type", "aviation_use_type", "kerosene_use_type",
-            *AVIATION_KEROSENE_TYPES,
+            *AVIATION_KEROSENE_TYPES, "diesel_water_use_type",
         }
         if (not isinstance(row, dict) or not set(FIELDS).issubset(row)
                 or not set(row).issubset(allowed_row_fields)
@@ -322,6 +328,46 @@ def compute(data):
                 activity[fuel + "_gallons"] and activity.get(fuel + "_use_type") == "9"
                 for fuel in ("aviation_kerosene_noncommercial_243", "aviation_kerosene_noncommercial_218")):
             raise ValueError("Aviation kerosene line 5e LUST tax requires the corresponding type 9 line 5c or 5d claim.")
+        diesel_water_type = row.get("diesel_water_use_type", "")
+        if "diesel_water_use_type" in row and not set(DIESEL_WATER_FIELDS).issubset(row) \
+                and diesel_water_type not in ("", None):
+            raise ValueError("Enter diesel-water emulsion line 14a gallons and cost with its use type.")
+        diesel_water_gallons, diesel_water_cost = Decimal("0"), money(0)
+        if set(DIESEL_WATER_FIELDS).issubset(row):
+            raw_gallons = str(row["diesel_water_gallons"])
+            if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
+                raise ValueError("Enter nonnegative diesel-water emulsion gallons with up to three decimals.")
+            diesel_water_gallons = Decimal(raw_gallons)
+            diesel_water_cost = money(row["diesel_water_cost"])
+            if diesel_water_cost < 0 or bool(diesel_water_gallons) != bool(diesel_water_cost):
+                raise ValueError("Match actual costs to qualified diesel-water emulsion gallons.")
+            if diesel_water_gallons and diesel_water_type not in ("1", "2", "5", "6", "7", "8", "11", "13", "14", "15"):
+                raise ValueError("Diesel-water emulsion line 14a requires type 1, 2, 5, 6, 7, 8, 11, 13, 14, or 15.")
+            if diesel_water_gallons and data.get("diesel_water_use_reviewed") is not True:
+                raise ValueError("Review qualified diesel-water emulsion use, ultimate-purchaser status and no-waiver rules.")
+            if not diesel_water_gallons and diesel_water_type not in ("", None):
+                raise ValueError("Diesel-water emulsion use type requires positive qualified gallons.")
+        activity["diesel_water_gallons"] = diesel_water_gallons
+        activity["diesel_water_cost"] = diesel_water_cost
+        diesel_water_rate = Decimal("0.124") if diesel_water_type == "5" else Decimal("0.197")
+        activity["diesel_water_credit"] = (diesel_water_gallons * diesel_water_rate).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP)
+        activity["diesel_water_use_type"] = diesel_water_type or None
+        diesel_water_export_gallons, diesel_water_export_cost = Decimal("0"), money(0)
+        if set(DIESEL_WATER_EXPORT_FIELDS).issubset(row):
+            raw_gallons = str(row["diesel_water_export_gallons"])
+            if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
+                raise ValueError("Enter nonnegative exported diesel-water emulsion gallons with up to three decimals.")
+            diesel_water_export_gallons = Decimal(raw_gallons)
+            diesel_water_export_cost = money(row["diesel_water_export_cost"])
+            if diesel_water_export_cost < 0 or bool(diesel_water_export_gallons) != bool(diesel_water_export_cost):
+                raise ValueError("Match actual costs to exported diesel-water emulsion gallons.")
+            if diesel_water_export_gallons and data.get("diesel_water_export_reviewed") is not True:
+                raise ValueError("Review diesel-water emulsion type 3 export and retain proof of exportation.")
+        activity["diesel_water_export_gallons"] = diesel_water_export_gallons
+        activity["diesel_water_export_cost"] = diesel_water_export_cost
+        activity["diesel_water_export_credit"] = (diesel_water_export_gallons * Decimal("0.198")).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP)
         if "gas_other_use_type" in row and not has_fishing_fields:
             raise ValueError("Enter gasoline line 1c gallons and cost with its use type.")
         if has_farm_fields and data.get("farm_use_reviewed") is not True:
@@ -422,7 +468,8 @@ def compute(data):
                               + activity["kerosene_farm_credit"] + activity["kerosene_bus_credit"]
                               + activity["kerosene_export_credit"]
                               + activity["kerosene_044_credit"] + activity["kerosene_219_credit"]
-                              + sum((activity[name + "_credit"] for name in AVIATION_KEROSENE_RATES), money(0)))
+                              + sum((activity[name + "_credit"] for name in AVIATION_KEROSENE_RATES), money(0))
+                              + activity["diesel_water_credit"] + activity["diesel_water_export_credit"])
         if not activity["total"]:
             raise ValueError("Each Form 4136 activity needs a positive fuel credit.")
         activities.append(activity)
@@ -476,6 +523,12 @@ def compute(data):
     for fuel in ("aviation_kerosene_noncommercial_243", "aviation_kerosene_noncommercial_218"):
         uses = {a.get(fuel + "_use_type") for a in activities if a[fuel + "_gallons"]}
         main[fuel + "_use_type"] = next(iter(uses)) if len(uses) == 1 else None
+    for fuel in ("diesel_water", "diesel_water_export"):
+        for suffix, zero in (("gallons", Decimal("0")), ("cost", money(0)), ("credit", money(0))):
+            key = f"{fuel}_{suffix}"
+            main[key] = sum((a[key] for a in activities), zero)
+    diesel_water_types = {a.get("diesel_water_use_type") for a in activities if a["diesel_water_gallons"]}
+    main["diesel_water_use_type"] = next(iter(diesel_water_types)) if len(diesel_water_types) == 1 else None
     gas_other_use_types = {a["gas_other_use_type"] for a in activities if a["fishing_gas_gallons"]}
     main["gas_other_use_type"] = next(iter(gas_other_use_types)) if len(gas_other_use_types) == 1 else None
     diesel_use_types = {a["diesel_use_type"] for a in activities if a["diesel_gallons"]}
@@ -495,6 +548,40 @@ def _split(fields, page, start, amount):
 
 def _gallons(value):
     return format(value.normalize(), "f") if value else "0"
+
+
+def _overlay_diesel_water_rows(page, schedule, writer, activity):
+    """Draw line 14 values over IRS form widgets, including the type-5 rate."""
+    row_y = 668.756 if schedule else 326.756
+    export_y = row_y - 12.5
+    line17_y = 482.75 if schedule else 110.75
+    x0 = 292
+    y0 = row_y - 2.788
+    from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject
+    commands = []
+    if activity["diesel_water_gallons"]:
+        commands.append(f"q 1 1 1 rg {x0} {y0} 32 12 re f Q")
+        use_type = activity["diesel_water_use_type"]
+        if use_type is not None:
+            rate = ".124" if use_type == "5" else ".197"
+            commands.append(f"BT /T1_0 8 Tf 293.984 {row_y} Td (${rate}) Tj ET")
+            label = "Bus" if use_type == "5" else use_type
+        else:
+            label = "See Sch A"
+        commands.append(f"BT /T1_0 8 Tf 254 {row_y} Td ({label}) Tj ET")
+        commands.append(f"BT /T1_0 8 Tf 328 {row_y} Td ({_gallons(activity['diesel_water_gallons'])}) Tj ET")
+        commands.append(f"BT /T1_0 8 Tf 411 {row_y} Td ({activity['diesel_water_cost']:.2f}) Tj ET")
+        commands.append(f"BT /T1_0 8 Tf 490 {row_y} Td ({activity['diesel_water_credit']:.2f}) Tj ET")
+    if activity["diesel_water_export_gallons"]:
+        commands.append(f"BT /T1_0 8 Tf 328 {export_y} Td ({_gallons(activity['diesel_water_export_gallons'])}) Tj ET")
+        commands.append(f"BT /T1_0 8 Tf 411 {export_y} Td ({activity['diesel_water_export_cost']:.2f}) Tj ET")
+        commands.append(f"BT /T1_0 8 Tf 490 {export_y} Td ({activity['diesel_water_export_credit']:.2f}) Tj ET")
+    commands.append(f"BT /T1_0 8 Tf 460 {line17_y} Td ({activity['total']:.2f}) Tj ET")
+    stream = DecodedStreamObject()
+    stream.set_data("\n".join(commands).encode("ascii"))
+    current = page.get("/Contents")
+    streams = list(current) if isinstance(current, ArrayObject) else [current]
+    page[NameObject("/Contents")] = ArrayObject([*streams, writer._add_object(stream)])
 
 
 def append_pdf(writer, root, identity, result):
@@ -642,6 +729,21 @@ def append_pdf(writer, root, identity, result):
             put_page_money(2, main_cost if not i else sched_cost, main_credit if not i else sched_credit,
                            activity[fuel + "_cost"], activity[fuel + "_credit"])
 
+        if activity["diesel_water_gallons"]:
+            raw_type = activity["diesel_water_use_type"]
+            printed_type = "Bus" if raw_type == "5" else raw_type
+            put("f4_86[0]" if not i else "f4_1[0]", printed_type)
+            if raw_type == "5":
+                put("f4_87[0]" if not i else "f4_2[0]", ".124")
+            put("f4_88[0]" if not i else "f4_3[0]", _gallons(activity["diesel_water_gallons"]))
+            put_page_money(4, 89 if not i else 4, 91 if not i else 6,
+                           activity["diesel_water_cost"], activity["diesel_water_credit"])
+        if activity["diesel_water_export_gallons"]:
+            put("f4_96[0]" if not i else "f4_11[0]",
+                _gallons(activity["diesel_water_export_gallons"]))
+            put_page_money(4, 97 if not i else 12, 99 if not i else 14,
+                           activity["diesel_water_export_cost"], activity["diesel_water_export_credit"])
+
         # Diesel lines 3a-b share cost and credit; separate line 3c and 3d boxes follow.
         diesel_type, diesel_gallons = ("f1_63[0]", 65) if i else ("f1_64[0]", 66)
         farm_diesel_type, farm_diesel_gallons = ("f1_66[0]", 68) if i else ("f1_67[0]", 69)
@@ -668,6 +770,9 @@ def append_pdf(writer, root, identity, result):
         doc.update_page_form_field_values(doc.pages[0], fields, auto_regenerate=False)
         if len(doc.pages) > 1:
             doc.update_page_form_field_values(doc.pages[1], fields, auto_regenerate=False)
+        if len(doc.pages) > 3:
+            doc.update_page_form_field_values(doc.pages[3], fields, auto_regenerate=True)
+            _overlay_diesel_water_rows(doc.pages[3], bool(i), doc, activity)
         if i:
             # Schedule A line 17 subtotal is on its fourth page.
             total = {}
