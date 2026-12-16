@@ -139,7 +139,10 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data["form_4136"]["activities"][0].update(
             diesel_water_gallons="10", diesel_water_cost="6.00", diesel_water_use_type="2",
             diesel_water_export_gallons="10", diesel_water_export_cost="6.00",
-            diesel_water_blender_gallons="10", diesel_water_blender_cost="6.00")
+            diesel_water_blender_gallons="10", diesel_water_blender_cost="6.00",
+            export_dyed_diesel_gallons="10", export_dyed_diesel_cost="6.00",
+            export_gasoline_blendstock_gallons="10", export_gasoline_blendstock_cost="6.00",
+            export_dyed_kerosene_gallons="10", export_dyed_kerosene_cost="6.00")
         data["form_4136"]["aviation_use_reviewed"] = True
         data["form_4136"]["aviation_export_reviewed"] = True
         data["form_4136"]["aviation_lust_reviewed"] = True
@@ -154,6 +157,7 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data["form_4136"]["diesel_water_export_reviewed"] = True
         data["form_4136"]["diesel_water_blending_reviewed"] = True
         data["form_4136"]["diesel_water_blender_registration"] = "1234567890"
+        data["form_4136"]["dyed_fuel_export_reviewed"] = True
         data["form_4136"]["exported_fuel_reviewed"] = True
         data["form_4136"].update(diesel_type8_use_reviewed=False, diesel_type67_use_reviewed=False,
                                  diesel_other_use_reviewed=False, fishing_use_reviewed=False,

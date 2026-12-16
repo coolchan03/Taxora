@@ -27,6 +27,7 @@ def fuel_sample():
                              kerosene_aviation_lust_reviewed=False,
                              diesel_water_use_reviewed=False, diesel_water_export_reviewed=False,
                              diesel_water_blending_reviewed=False, diesel_water_blender_registration="",
+                             dyed_fuel_export_reviewed=False,
                              activities=[first, second])
     data["inputs"]["fuel_credit"] = "66.90"
     data["overpayment"] = dict(credit="0", refund="26.90")
@@ -293,6 +294,51 @@ class FuelTests(unittest.TestCase):
         for certification in ("at least 14% water", "U.S. manufacturer", "taxed at $.244",
                               "blender's trade or business"):
             self.assertIn(certification, statement)
+
+    def test_exported_dyed_fuel_lines16a_and16b(self):
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            export_dyed_diesel_gallons="100", export_dyed_diesel_cost="45.00",
+            export_gasoline_blendstock_gallons="50", export_gasoline_blendstock_cost="25.00",
+            export_dyed_kerosene_gallons="200", export_dyed_kerosene_cost="80.00")
+        with self.assertRaisesRegex(ValueError, "exporter eligibility"):
+            compute(data["form_4136"])
+        data["form_4136"]["dyed_fuel_export_reviewed"] = True
+        main, activities = compute(data["form_4136"])
+        self.assertEqual(main["exported_dyed_fuel_credit"], Decimal("0.15"))
+        self.assertEqual(main["exported_dyed_kerosene_credit"], Decimal("0.20"))
+        self.assertEqual(activities[0]["total"], Decimal("18.65"))
+        data["inputs"]["fuel_credit"] = "67.25"
+        data["overpayment"] = dict(credit="0", refund="27.25")
+        output = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in output.get_fields().items()}
+        self.assertEqual(fields["Form4136", "f4_111[0]"], "150")
+        self.assertEqual(fields["Form4136", "f4_112[0]"], "70")
+        self.assertEqual(fields["Form4136", "f4_115[0]"], "15")
+        self.assertEqual(fields["Form4136", "f4_118[0]"], "200")
+        self.assertEqual(fields["Form4136", "f4_122[0]"], "20")
+        self.assertEqual(fields["Form4136A1", "f4_26[0]"], "150")
+        self.assertEqual(fields["Form4136A1", "f4_33[0]"], "200")
+        for page_index in (4, 8):
+            text = output.pages[page_index].extract_text()
+            for visible in ("150", "70.00", "0.15", "200", "80.00", "0.20"):
+                self.assertIn(visible, text)
+
+        rounding_data = fuel_sample()
+        rounding = rounding_data["form_4136"]
+        rounding["activities"][0].update(
+            export_dyed_diesel_gallons="5", export_dyed_diesel_cost="0.10",
+            export_gasoline_blendstock_gallons="5", export_gasoline_blendstock_cost="0.10")
+        rounding["dyed_fuel_export_reviewed"] = True
+        main, _ = compute(rounding)
+        self.assertEqual(main["exported_dyed_fuel_credit"], Decimal("0.01"))
+        rounding_data["inputs"]["fuel_credit"] = "66.91"
+        rounding_data["overpayment"] = dict(credit="0", refund="26.91")
+        rounded_fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                          for key, value in PdfReader(BytesIO(review_pdf(**rounding_data))).get_fields().items()}
+        self.assertEqual(rounded_fields["Form4136", "f4_115[0]"], "01")
+        self.assertEqual(rounded_fields["Form4136A1", "f4_30[0]"], "01")
 
     def test_zero_kerosene_fields_do_not_require_use_attestation(self):
         claim = fuel_sample()["form_4136"]

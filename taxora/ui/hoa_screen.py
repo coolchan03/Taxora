@@ -329,6 +329,10 @@ class HoaReviewEditor(ttk.Notebook):
             tab, value=fuel.get("diesel_water_blending_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_diesel_water_blending_reviewed,
                         text="For Form 4136 line 15: reviewed that the filer produced and sold or used the emulsion, verified an active IRS Form 637 M registration, and reviewed all four certifications.").pack(anchor="w")
+        self.fuel_dyed_export_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("dyed_fuel_export_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_dyed_export_reviewed,
+                        text="For Form 4136 lines 16a-b: reviewed exporter eligibility, dyed-fuel identity, $.001 tax paid and proof of exportation.").pack(anchor="w")
         self.fuel_diesel_water_blender_registration = tk.StringVar(
             tab, value=fuel.get("diesel_water_blender_registration", ""))
         ttk.Label(tab, text="Form 637 M registration number").pack(anchor="w")
@@ -529,6 +533,7 @@ class HoaReviewEditor(ttk.Notebook):
                                      diesel_water_export_reviewed=self.fuel_diesel_water_export_reviewed.get(),
                                      diesel_water_blending_reviewed=self.fuel_diesel_water_blending_reviewed.get(),
                                      diesel_water_blender_registration=self.fuel_diesel_water_blender_registration.get().strip(),
+                                     dyed_fuel_export_reviewed=self.fuel_dyed_export_reviewed.get(),
                                      exported_fuel_reviewed=self.fuel_exported_reviewed.get())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()
