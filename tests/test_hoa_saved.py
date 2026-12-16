@@ -1,5 +1,6 @@
 """2025 Form 1120-H, references/federal/irs/2025/f1120h--2025.pdf."""
 from io import BytesIO
+from decimal import Decimal
 import unittest
 
 from pypdf import PdfReader
@@ -146,11 +147,17 @@ class SavedHoaTests(unittest.TestCase):
         data["form_4136"].update(
             ultimate_vendor_sales_reviewed=True,
             ultimate_vendor_claims=[sale("6a", sale_id="GOV-DIESEL-1", gallons="100", cost="244.00")])
+        data["form_4136"]["activities"][0].update(
+            alternative_lpg_quantity="100", alternative_lpg_unit="gallons",
+            alternative_lpg_cost="135.30", alternative_fuel_use_type="5")
+        data["form_4136"]["alternative_fuel_use_reviewed"] = True
         data["form_4136"]["fishing_use_reviewed"] = False
         data["form_4136"]["activities"][1]["diesel_use_type"] = "8"
         data["form_4136"]["diesel_type8_use_reviewed"] = True
-        data["inputs"]["fuel_credit"] = "165.00"
-        data["overpayment"] = dict(credit="0", refund="125.00")
+        from taxora.form4136 import compute as compute_fuel
+        expected_fuel = compute_fuel(data["form_4136"])[0]["total"]
+        data["inputs"]["fuel_credit"] = str(expected_fuel)
+        data["overpayment"] = dict(credit="0", refund=str(expected_fuel - Decimal("40.00")))
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
@@ -163,7 +170,7 @@ class SavedHoaTests(unittest.TestCase):
         trace_after = review_text(inputs=reopened.inputs, **saved["data"]["hoa_review"])["trace"]["line20"]
         self.assertEqual(trace_after, trace_before)
         self.assertEqual(trace_after["sources"], ["irs-1120h-2025-form", "irs-1120h-2025-instructions"])
-        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "125.00")
+        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], str(expected_fuel - Decimal("40.00")))
         self.assertEqual(len(pdf.pages), 15)
         schedule_type = next(value.get("/V") for key, value in pdf.get_fields().items()
                              if key.startswith("Form4136A2.") and key.endswith("f1_63[0]"))
@@ -189,6 +196,9 @@ class SavedHoaTests(unittest.TestCase):
         export_diesel_gallons = next(value.get("/V") for key, value in pdf.get_fields().items()
                                      if key.startswith("Form4136A1.") and key.endswith("f1_92[0]"))
         self.assertEqual(export_diesel_gallons, "10")
+        alt_fuel_gallons = next(value.get("/V") for key, value in pdf.get_fields().items()
+                                if key.startswith("Form4136A1.") and key.endswith("f3_31[0]"))
+        self.assertEqual(alt_fuel_gallons, "74")
         for field in ("f1_100[0]", "f1_103[0]", "f1_111[0]", "f1_119[0]", "f1_127[0]", "f1_135[0]"):
             gallons = next(value.get("/V") for key, value in pdf.get_fields().items()
                            if key.startswith("Form4136A1.") and key.endswith(field))

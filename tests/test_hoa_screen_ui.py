@@ -98,6 +98,24 @@ class HoaScreenWidgetTests(unittest.TestCase):
         self.assertEqual(row["registration"], "UV12345678")
         self.assertTrue(row["supporting_document_reviewed"])
 
+    def test_alternative_fuel_review_roundtrip(self):
+        from tests.test_hoa_4136 import fuel_sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            alternative_lpg_quantity="100", alternative_lpg_unit="gallons",
+            alternative_lpg_cost="135.30", alternative_fuel_use_type="5")
+        data["form_4136"]["alternative_fuel_use_reviewed"] = True
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        self.assertTrue(editor.fuel_alternative_use_reviewed.get())
+        payload = editor.payload()
+        activity = payload["form_4136"]["activities"][0]
+        self.assertEqual(activity["alternative_lpg_quantity"], "100")
+        self.assertEqual(activity["alternative_lpg_unit"], "gallons")
+        self.assertEqual(activity["alternative_fuel_use_type"], "5")
+        self.assertTrue(payload["form_4136"]["alternative_fuel_use_reviewed"])
+
     def test_type8_fuel_review_roundtrip(self):
         from tests.test_hoa_4136 import fuel_sample
         from taxora.ui.hoa_screen import HoaReviewEditor

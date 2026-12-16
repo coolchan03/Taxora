@@ -439,6 +439,10 @@ def review_pdf(*, template=FORM, **kwargs):
         if vendor["vendor_statement"]:
             append_table(writer, identity, "Form 4136 lines 6-8 ultimate-vendor sale statement",
                          "Buyer and sale details - 2025", vendor["vendor_statement"])
+        if vendor.get("alternative_fuel_statement"):
+            append_table(writer, identity, "Form 4136 line 11 alternative-fuel use statement",
+                         "Activity, type of use, equivalents, rate, cost and credit - 2025",
+                         vendor["alternative_fuel_statement"])
     if p["access"] is not None:
         form8826.append_pdf(writer, FORM.parent, identity, p["access"])
     if p["passive_8810"] is not None:

@@ -9,6 +9,7 @@ from pypdf import PdfReader, PdfWriter
 from .money import money
 from .source_registry import require_verified
 from . import form4136_vendor
+from . import form4136_alternative
 
 
 FIELDS = ("code", "make", "model", "equipment", "gas_gallons", "gas_cost", "diesel_gallons", "diesel_cost")
@@ -62,7 +63,7 @@ OPTIONAL_FIELDS = (*FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS, *FISH_FIELDS,
                    *KEROSENE_FARM_FIELDS, *KEROSENE_BUS_FIELDS, *KEROSENE_EXPORT_FIELDS,
                    *KEROSENE_REDUCED_FIELDS, *AVIATION_KEROSENE_FIELDS,
                    *DIESEL_WATER_FIELDS, *DIESEL_WATER_EXPORT_FIELDS, *DIESEL_WATER_BLEND_FIELDS,
-                   *DYE_EXPORT_FIELDS)
+                   *DYE_EXPORT_FIELDS, *form4136_alternative.FIELDS)
 ACTIVITY_OPTIONAL_FIELDS = (
     "diesel_use_type", "gas_other_use_type", "aviation_use_type", *FISH_FIELDS,
     "kerosene_use_type",
@@ -73,6 +74,7 @@ ACTIVITY_OPTIONAL_FIELDS = (
     *AVIATION_KEROSENE_TYPES, *DIESEL_WATER_FIELDS, *DIESEL_WATER_EXPORT_FIELDS,
     *DIESEL_WATER_BLEND_FIELDS, *DYE_EXPORT_FIELDS,
     "diesel_water_use_type",
+    *form4136_alternative.FIELDS, "alternative_fuel_use_type",
 )
 RATES = {"gas": Decimal("0.183"), "diesel": Decimal("0.243")}
 AVIATION_GAS_RATE = Decimal("0.193")
@@ -106,6 +108,7 @@ def compute(data):
         *CARD_ISSUER_FIELDS,
         "ultimate_vendor_claims",
         "ultimate_vendor_sales_reviewed",
+        "alternative_fuel_use_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
@@ -150,10 +153,12 @@ def compute(data):
                   {"kerosene_044_gallons", "kerosene_044_cost"},
                   {"kerosene_219_gallons", "kerosene_219_cost"},
                   {"export_gas_gallons", "export_gas_cost"},
-                  {"export_diesel_gallons", "export_diesel_cost"})
+                  {"export_diesel_gallons", "export_diesel_cost"},
+                  *(set((f"alternative_{fuel}_{suffix}" for suffix in ("quantity", "unit", "cost")))
+                    for fuel in form4136_alternative.FUELS))
         allowed_row_fields = set(FIELDS) | set(OPTIONAL_FIELDS) | {
             "diesel_use_type", "gas_other_use_type", "aviation_use_type", "kerosene_use_type",
-            *AVIATION_KEROSENE_TYPES, "diesel_water_use_type",
+            *AVIATION_KEROSENE_TYPES, "diesel_water_use_type", "alternative_fuel_use_type",
         }
         if (not isinstance(row, dict) or not set(FIELDS).issubset(row)
                 or not set(row).issubset(allowed_row_fields)
@@ -171,6 +176,9 @@ def compute(data):
             raise ValueError("Review duplicate Form 4136 activities.")
         seen.add(signature)
         activity = dict(row)
+        alternative_reviewed = data.get("alternative_fuel_use_reviewed") is True
+        activity["alternative_fuel_claims"] = form4136_alternative.compute(
+            row, row.get("alternative_fuel_use_type"), alternative_reviewed)
         if "diesel_use_type" in activity and activity["diesel_use_type"] not in (
                 "2", "6", "7", "8", "11", "13", "14", "15"):
             raise ValueError("Undyed diesel line 3a supports reviewed type of use 2, 6, 7, 8, 11, 13, 14, or 15.")
@@ -567,7 +575,8 @@ def compute(data):
                               + activity["diesel_water_credit"] + activity["diesel_water_export_credit"]
                               + activity["diesel_water_blender_credit"]
                               + activity["exported_dyed_fuel_credit"]
-                              + activity["export_dyed_kerosene_credit"])
+                              + activity["export_dyed_kerosene_credit"]
+                              + sum((claim["credit"] for claim in activity["alternative_fuel_claims"].values()), money(0)))
         activity["vendor_claims"] = vendor_result["activities"][len(activities)]
         activity["total"] += sum((claim["credit"] for claim in activity["vendor_claims"].values()), money(0))
         if not activity["total"]:
@@ -673,6 +682,26 @@ def compute(data):
     }
     main["vendor_statement"] = vendor_result["statement"]
     main["vendor_sales"] = vendor_result["records"]
+    alternative_claims = {}
+    for activity in activities:
+        for line, claim in activity["alternative_fuel_claims"].items():
+            target = alternative_claims.setdefault(line, dict(claim, quantity=Decimal("0"), gallons=Decimal("0"),
+                                                               cost=money(0), credit=money(0), use_types=set()))
+            for key in ("quantity", "gallons", "cost", "credit"):
+                target[key] += claim[key]
+            target["use_types"].add(claim["use_type"])
+    for claim in alternative_claims.values():
+        claim["use_type"] = next(iter(claim["use_types"])) if len(claim["use_types"]) == 1 else None
+        claim["use_types"] = sorted(claim["use_types"])
+    main["alternative_fuel_claims"] = alternative_claims
+    main["alternative_fuel_statement"] = [
+        f"Activity {index}; line {line}; type of use {claim['use_type']}; "
+        f"qualified gallons or GGE/DGE {claim['gallons']}; rate ${claim['rate']}; "
+        f"cost ${claim['cost']}; credit ${claim['credit']}"
+        for index, activity in enumerate(activities, 1)
+        for line, claim in activity["alternative_fuel_claims"].items()
+        if alternative_claims[line]["use_type"] is None
+    ]
     return main, activities
 
 
@@ -756,6 +785,33 @@ def _overlay_vendor_claims(page, schedule, writer, activity, form_page):
 
     if not commands:
         return
+    stream = DecodedStreamObject()
+    stream.set_data("\n".join(commands).encode("ascii"))
+    current = page.get("/Contents")
+    streams = list(current) if isinstance(current, ArrayObject) else [current]
+    page[NameObject("/Contents")] = ArrayObject([*streams, writer._add_object(stream)])
+
+
+def _overlay_alternative_claims(page, schedule, writer, activity):
+    """Draw Form 4136 line 11 amounts and reduced type-5 rates over the IRS form."""
+    claims = activity["alternative_fuel_claims"]
+    if not claims:
+        return
+    from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject
+    commands = []
+    y0 = 533.97 if schedule else 305.971
+    for index, line in enumerate(("11a", "11b", "11c", "11d", "11e", "11f", "11g", "11h")):
+        claim = claims.get(line)
+        if not claim:
+            continue
+        y = y0 - 12 * index
+        if claim["use_type"] == "5":
+            commands.append(f"q 1 1 1 rg 289 {y - 1} 33 12 re f Q")
+            commands.append(f"BT /T1_0 8 Tf 294 {y + 1} Td (${claim['rate']:.3f}) Tj ET")
+            commands.append(f"BT /T1_0 7 Tf 35 {y + 1} Td (Bus) Tj ET")
+        elif claim["use_type"] is None:
+            commands.append(f"q 1 1 1 rg 289 {y - 1} 33 12 re f Q")
+            commands.append(f"BT /T1_0 7 Tf 290 {y + 1} Td (See stmt) Tj ET")
     stream = DecodedStreamObject()
     stream.set_data("\n".join(commands).encode("ascii"))
     current = page.get("/Contents")
@@ -925,6 +981,15 @@ def append_pdf(writer, root, identity, result):
                 if line in ("8d", "8e"):
                     displayed_type = claim["use_type"] or ("See stmt" if line in ("8d", "8e") else "9")
                     put(f"f{page}_{type_field_main if not i else type_field_schedule}[0]", displayed_type)
+
+        for row_index, line in enumerate(("11a", "11b", "11c", "11d", "11e", "11f", "11g", "11h")):
+            claim = activity["alternative_fuel_claims"].get(line)
+            if not claim:
+                continue
+            start = (29 if i else 79) + 8 * row_index
+            put(f"f3_{start}[0]", claim["use_type"] or ("See stmt" if not i else ""))
+            put(f"f3_{start + 2}[0]", _gallons(claim["gallons"]))
+            put_page_money(3, start + 3, start + 5, claim["cost"], claim["credit"])
 
         # Gasoline lines 1a-1c share the actual-cost and credit boxes.
         gas_type, gas_gallons = ("f1_9[0]", 11) if i else ("f1_10[0]", 12)
@@ -1103,6 +1168,7 @@ def append_pdf(writer, root, identity, result):
             doc.update_page_form_field_values(doc.pages[2], fields, auto_regenerate=True)
             if not i:
                 _overlay_vendor_claims(doc.pages[2], False, doc, activity, 3)
+            _overlay_alternative_claims(doc.pages[2], bool(i), doc, activity)
         if len(doc.pages) > 3:
             doc.update_page_form_field_values(doc.pages[3], fields, auto_regenerate=True)
             _overlay_form4136_page4_claims(doc.pages[3], bool(i), doc, activity)

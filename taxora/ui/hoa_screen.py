@@ -242,6 +242,7 @@ class HoaReviewEditor(ttk.Notebook):
                   "farm diesel gallons/cost, train diesel gallons/cost, bus diesel gallons/cost, aviation gas 2b gallons/cost,\n"
                   "exported aviation gas 2c gallons/cost, foreign-trade aviation gas 2d gallons/cost, commercial\n"
                   "aviation gas 2a gallons/cost, exported gasoline 1d gallons/cost, exported diesel 3e gallons/cost.").pack(anchor="w")
+        ttk.Label(tab, text="Line 11 optional columns: for each fuel in this order, enter quantity | unit | actual cost | use type: LPG, P-Series, CNG, liquefied hydrogen, coal-derived liquid, biomass liquid, LNG, biomass-derived gas; then an optional shared use type default. Types: 1, 2, 4, 5, 6, 7, 11, 13, 14, 15. LPG units: gallons/pounds; CNG: pounds/cubic_feet; LNG: gallons/pounds; other fuels: gallons. IRS GGE/DGE conversions are calculated.").pack(anchor="w")
         self.fuel_rows = tk.Text(tab, height=8, width=68, wrap="none")
         self.fuel_rows.pack(fill="both", expand=True)
         for activity in fuel.get("activities", []):
@@ -264,6 +265,10 @@ class HoaReviewEditor(ttk.Notebook):
                         text="I reviewed each active registration, eligible tax-excluded/repaid/consented sale, undyed fuel, required unexpired buyer certificate or waiver (including no reason to doubt it), and no-duplicate-gallon support.").pack(anchor="w")
         self.vendor_rows.edit_modified(False)
         self.vendor_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_vendor_sales_reviewed))
+        self.fuel_alternative_use_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("alternative_fuel_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_alternative_use_reviewed,
+                        text="For line 11, I reviewed ultimate-purchaser status, federal tax paid, eligible nontaxable use, and that no gallons were claimed or refunded elsewhere.").pack(anchor="w")
         self.fuel_reviewed = tk.BooleanVar(tab, value=fuel.get("reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_reviewed,
                         text="I reviewed qualifying business use, activity codes, taxed fuel, costs, sellers and dates.\n"
@@ -378,6 +383,7 @@ class HoaReviewEditor(ttk.Notebook):
                         text="For exported gasoline, diesel, or nonaviation kerosene: reviewed type 3 export and retained proof of exportation.").pack(anchor="w")
         self.fuel_rows.edit_modified(False)
         self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_reviewed))
+        self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_alternative_use_reviewed), add="+")
         self.funds = list(review.get("form_2439", []))
         tab = ttk.Frame(self, padding=12)
         self.add(tab, text="2439")
@@ -571,6 +577,9 @@ class HoaReviewEditor(ttk.Notebook):
                                      diesel_water_blender_registration=self.fuel_diesel_water_blender_registration.get().strip(),
                                      dyed_fuel_export_reviewed=self.fuel_dyed_export_reviewed.get(),
                                      exported_fuel_reviewed=self.fuel_exported_reviewed.get())
+            if self.fuel_alternative_use_reviewed.get():
+                data["form_4136"]["alternative_fuel_use_reviewed"] = (
+                    not self.fuel_rows.edit_modified())
             registration = self.fuel_card_issuer_registration.get().strip()
             if registration:
                 data["form_4136"]["card_issuer_registration"] = registration
