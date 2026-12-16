@@ -95,6 +95,31 @@ class Form1118Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "column 14 must match Schedule H"):
             compute(data)
 
+    def test_schedule_h_interest_flows_into_schedule_a_and_line8b(self):
+        from tests.test_form1118_schedule_h_assets import group, request as h_request
+        data = request([category("PAS"), category("GEN")])
+        for row in data["schedule_a_rows"]:
+            row["income"]["sales"] = "30350"
+            row["apportioned_deductions"] = "350"
+        h = h_request()
+        h["financial_asset_total"] = "1000"
+        h["interest_nonfinancial_total"] = "1000"
+        h["interest_financial_total"] = "500"
+        h["stewardship_deductions"] = "0"
+        h["industrial_investor_damages"] = "0"
+        h["other_asset_based_deductions"] = "0"
+        h["groups"] = [group("PAS", "100", "300", "0", "100"),
+                        group("GEN", "0", "200", "0", "300"),
+                        group("US", "100", "300", "0", "600")]
+        data["schedule_h_assets"] = h
+        result = compute(data)
+        self.assertEqual(result["schedule_a"]["categories"]["PAS"]["line17"], Decimal("30000.00"))
+        self.assertEqual(result["schedule_a"]["categories"]["GEN"]["line17"], Decimal("30000.00"))
+        self.assertEqual(result["schedule_h_assets"]["foreign_deductions_by_category"], {
+            "PAS": Decimal("350.00"), "GEN": Decimal("350.00")})
+        self.assertEqual([item["line8b"] for item in result["categories"]],
+                         [Decimal("-200.00"), Decimal("-200.00")])
+
     def test_schedule_k_fifo_carryover_is_reconciled_to_schedule_b_line5(self):
         data = request([category(taxes_paid_accrued="5000", carrybacks_carryovers="100")])
         data["categories"][0]["schedule_k"]["opening_vintages"][0]["amount"] = "100"

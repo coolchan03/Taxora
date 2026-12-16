@@ -19,6 +19,9 @@ def request():
         "nonfinancial_specific_assets": "0", "nonfinancial_excluded_assets": "0",
         "financial_asset_total": "0", "financial_related_party_assets": "0",
         "financial_specific_assets": "0", "financial_excluded_assets": "0",
+        "interest_nonfinancial_total": "0", "interest_nonfinancial_related_party": "0",
+        "interest_nonfinancial_specific": "0", "interest_financial_total": "0",
+        "interest_financial_related_party": "0", "interest_financial_specific": "0",
         "stewardship_deductions": "100", "industrial_investor_damages": "50",
         "other_asset_based_deductions": "50",
         "groups": [group("PAS", "100", "200"), group("GEN", "0", "200"),
@@ -31,7 +34,8 @@ class Form1118ScheduleHAssetTests(unittest.TestCase):
         result = compute(request())
         self.assertEqual(result["foreign_deductions_by_category"], {"PAS": 40, "GEN": 40})
         self.assertEqual(result["foreign_deductions_by_type"], {
-            "stewardship": 40, "industrial_investor_damages": 20, "other_asset_based": 20})
+            "stewardship": 40, "industrial_investor_damages": 20, "other_asset_based": 20,
+            "interest_nonfinancial": 0, "interest_financial": 0})
         self.assertEqual(result["section_245a_deductions"], 40)
         self.assertEqual(result["schedule_b_line8b_adjustment"], -40)
         self.assertEqual(sum(row["stewardship"] for row in result["groups"]), 100)
@@ -70,6 +74,30 @@ class Form1118ScheduleHAssetTests(unittest.TestCase):
         data["groups"] = [group("FB", "10", "190"), group("GEN", "0", "200"),
                           group("US", "90", "510")]
         with self.assertRaisesRegex(ValueError, "cannot include section 245A"):
+            compute(data)
+
+    def test_interest_uses_separate_financial_bases_and_245a_asset_rows(self):
+        data = request()
+        data["financial_asset_total"] = "1000"
+        data["interest_nonfinancial_total"] = "1000"
+        data["interest_financial_total"] = "500"
+        data["stewardship_deductions"] = "0"
+        data["industrial_investor_damages"] = "0"
+        data["other_asset_based_deductions"] = "0"
+        data["groups"] = [group("PAS", "100", "300", "0", "100"),
+                          group("GEN", "0", "200", "0", "300"),
+                          group("US", "100", "300", "0", "600")]
+        result = compute(data)
+        self.assertEqual(result["foreign_deductions_by_category"], {
+            "PAS": Decimal("350.00"), "GEN": Decimal("350.00")})
+        self.assertEqual(result["section_245a_deductions"], Decimal("200.00"))
+        self.assertEqual(result["form_lines"]["1a"]["interest_nonfinancial"], Decimal("1000.00"))
+        self.assertEqual(result["form_lines"]["1a"]["interest_financial"], Decimal("500.00"))
+
+    def test_refuses_specific_interest_deductions_without_direct_allocation_detail(self):
+        data = request()
+        data["interest_nonfinancial_related_party"] = "25"
+        with self.assertRaisesRegex(ValueError, "lines 1b and 1c need the specific-allocation"):
             compute(data)
 
 

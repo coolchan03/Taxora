@@ -18,7 +18,8 @@ def _amount(value):
 
 
 def _line_values(row):
-    return [row.get("assets_nonfinancial", 0), row.get("assets_financial", 0), "", "",
+    return [row.get("assets_nonfinancial", 0), row.get("assets_financial", 0),
+            row.get("interest_nonfinancial", 0), row.get("interest_financial", 0),
             row.get("stewardship", 0), row.get("industrial_investor_damages", 0),
             row.get("other_asset_based", 0), row.get("total_expenses", 0)]
 
@@ -61,16 +62,20 @@ def append_pdf(writer, identity, calculation):
         row_start = 42 + 25 * index
         if not residual_group:
             values[f"f11_{code_field}[0]"] = row["code"]
-        amounts_245a = [row["assets_nonfinancial_245a"], row["assets_financial_245a"], "", "",
+        amounts_245a = [row["assets_nonfinancial_245a"], row["assets_financial_245a"],
+                        row["interest_nonfinancial_245a"], row["interest_financial_245a"],
                         row["stewardship_245a"], row["industrial_investor_damages_245a"],
                         row["other_asset_based_245a"], row["section_245a_deductions"]]
-        amounts_other = [row["assets_nonfinancial_other"], row["assets_financial_other"], "", "",
+        amounts_other = [row["assets_nonfinancial_other"], row["assets_financial_other"],
+                         row["interest_nonfinancial_other"], row["interest_financial_other"],
                          row["stewardship_other"], row["industrial_investor_damages_other"],
-                         row["other_asset_based_other"], row["other_foreign_deductions"]]
-        amounts_total = [row["assets_nonfinancial"], row["assets_financial"], "", "",
+                         row["other_asset_based_other"], row["other_non245a_deductions"]]
+        amounts_total = [row["assets_nonfinancial"], row["assets_financial"],
+                         row["interest_nonfinancial"], row["interest_financial"],
                          row["stewardship"], row["industrial_investor_damages"],
                          row["other_asset_based"], sum((row[key] for key in (
-                             "stewardship", "industrial_investor_damages", "other_asset_based")), 0)]
+                             "interest_nonfinancial", "interest_financial", "stewardship",
+                             "industrial_investor_damages", "other_asset_based")), 0)]
         for row_offset, row_values in enumerate((amounts_245a, amounts_other, amounts_total)):
             for column, amount in enumerate(row_values):
                 values[f"f11_{row_start + row_offset * 8 + column}[0]"] = _amount(amount)

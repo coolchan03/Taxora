@@ -1,7 +1,7 @@
-"""2025 Form 1118 Schedule H Part II noninterest asset apportionment.
+"""2025 Form 1118 Schedule H Part II asset-based deduction apportionment.
 
-Computes columns (c)-(e) across statutory and residual groupings. Interest
-apportionment is excluded pending its separate financial/nonfinancial formulas.
+Computes fungible financial and nonfinancial interest plus columns (c)-(e).
+Specific interest allocations under lines 1b and 1c remain unsupported.
 """
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
@@ -16,7 +16,10 @@ ROOT_FIELDS = {"tax_year", "reviewed", "asset_value_method", "nonfinancial_asset
                "nonfinancial_related_party_assets", "nonfinancial_specific_assets",
                "nonfinancial_excluded_assets", "financial_asset_total",
                "financial_related_party_assets", "financial_specific_assets",
-               "financial_excluded_assets", "stewardship_deductions",
+               "financial_excluded_assets", "interest_nonfinancial_total",
+               "interest_nonfinancial_related_party", "interest_nonfinancial_specific",
+               "interest_financial_total", "interest_financial_related_party",
+               "interest_financial_specific", "stewardship_deductions",
                "industrial_investor_damages", "other_asset_based_deductions",
                "groups", "source_id"}
 
@@ -74,6 +77,9 @@ def compute(data):
               "nonfinancial_specific_assets", "nonfinancial_excluded_assets",
               "financial_asset_total", "financial_related_party_assets",
               "financial_specific_assets", "financial_excluded_assets",
+              "interest_nonfinancial_total", "interest_nonfinancial_related_party",
+              "interest_nonfinancial_specific", "interest_financial_total",
+              "interest_financial_related_party", "interest_financial_specific",
               "stewardship_deductions", "industrial_investor_damages",
               "other_asset_based_deductions")
     totals = {key: _amount(data[key], key.replace("_", " ")) for key in fields}
@@ -113,6 +119,25 @@ def compute(data):
         if grouped != denominator:
             raise ValueError(f"Schedule H {kind} grouping assets must reconcile to line 2 assets.")
 
+        direct_related = totals[f"interest_{kind}_related_party"]
+        direct_specific = totals[f"interest_{kind}_specific"]
+        if direct_related or direct_specific:
+            raise ValueError("Schedule H interest deductions on lines 1b and 1c need the specific-allocation workpaper.")
+        if totals[f"interest_{kind}_total"] and denominator <= ZERO:
+            raise ValueError(f"Schedule H cannot apportion {kind} interest without positive assets.")
+
+        cells = []
+        for group in groups:
+            for asset_type in ("245a", "other"):
+                cells.append({"group": group, "asset_type": asset_type,
+                              "basis": group[f"assets_{kind}_{asset_type}"]})
+        _allocate(totals[f"interest_{kind}_total"], cells, "basis", "interest")
+        for cell in cells:
+            group = cell["group"]
+            group[f"interest_{kind}_{cell['asset_type']}"] = cell["interest"]
+        for group in groups:
+            group[f"interest_{kind}"] = group[f"interest_{kind}_245a"] + group[f"interest_{kind}_other"]
+
     for source, output in (("stewardship_deductions", "stewardship"),
                            ("industrial_investor_damages", "industrial_investor_damages"),
                            ("other_asset_based_deductions", "other_asset_based")):
@@ -120,8 +145,10 @@ def compute(data):
 
     expense_kinds = ("stewardship", "industrial_investor_damages", "other_asset_based")
     for group in groups:
-        group["section_245a_deductions"] = ZERO
-        group["other_foreign_deductions"] = ZERO
+        group["section_245a_deductions"] = (group["interest_nonfinancial_245a"]
+                                              + group["interest_financial_245a"])
+        group["other_non245a_deductions"] = (group["interest_nonfinancial_other"]
+                                              + group["interest_financial_other"])
         for kind in expense_kinds:
             allocated = group[kind]
             if group["assets_total"]:
@@ -132,18 +159,22 @@ def compute(data):
             group[f"{kind}_245a"] = section_245a
             group[f"{kind}_other"] = allocated - section_245a
             group["section_245a_deductions"] += section_245a
-            if group["code"] != "US":
-                group["other_foreign_deductions"] += group[f"{kind}_other"]
+            group["other_non245a_deductions"] += group[f"{kind}_other"]
 
-    foreign = {group["code"]: group["other_foreign_deductions"]
+    foreign = {group["code"]: group["other_non245a_deductions"]
                for group in groups if group["code"] in CATEGORIES}
     by_kind = {kind: sum((group[f"{kind}_other"] for group in groups
                           if group["code"] in CATEGORIES), ZERO)
                for kind in expense_kinds}
+    by_kind.update({f"interest_{kind}": sum((group[f"interest_{kind}_other"] for group in groups
+                                              if group["code"] in CATEGORIES), ZERO)
+                    for kind in ("nonfinancial", "financial")})
     section_245a = sum((group["section_245a_deductions"] for group in groups), ZERO)
     form_lines = {
         "1a": {"assets_nonfinancial": totals["nonfinancial_asset_total"],
                "assets_financial": totals["financial_asset_total"],
+               "interest_nonfinancial": totals["interest_nonfinancial_total"],
+               "interest_financial": totals["interest_financial_total"],
                "stewardship": totals["stewardship_deductions"],
                "industrial_investor_damages": totals["industrial_investor_damages"],
                "other_asset_based": totals["other_asset_based_deductions"]},
@@ -155,13 +186,16 @@ def compute(data):
                "assets_financial": totals["financial_excluded_assets"]},
         "2": {"assets_nonfinancial": sum((g["assets_nonfinancial"] for g in groups), ZERO),
               "assets_financial": sum((g["assets_financial"] for g in groups), ZERO),
+              "interest_nonfinancial": totals["interest_nonfinancial_total"],
+              "interest_financial": totals["interest_financial_total"],
               "stewardship": totals["stewardship_deductions"],
               "industrial_investor_damages": totals["industrial_investor_damages"],
               "other_asset_based": totals["other_asset_based_deductions"]},
     }
     for line in form_lines.values():
         line["total_expenses"] = sum((line.get(key, ZERO) for key in (
-            "stewardship", "industrial_investor_damages", "other_asset_based")), ZERO)
+            "interest_nonfinancial", "interest_financial", "stewardship",
+            "industrial_investor_damages", "other_asset_based")), ZERO)
     return {"tax_year": 2025, "asset_value_method": data["asset_value_method"],
             "groups": groups, "foreign_deductions_by_category": foreign,
             "foreign_deductions_by_type": by_kind,
@@ -170,4 +204,4 @@ def compute(data):
             "schedule_b_line8b_adjustment": -section_245a,
             "source_id": data["source_id"],
             "sources": ["f1118--2025.pdf p. 11", "i1118--2025.pdf pp. 28-30"],
-            "limitations": ["Interest columns (b)(iii)-(iv) and Schedule H Parts I and III are separate computations."]}
+            "limitations": ["Specific interest allocations on lines 1b and 1c and Schedule H Parts I and III are not computed."]}

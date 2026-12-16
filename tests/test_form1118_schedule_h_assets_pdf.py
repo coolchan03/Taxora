@@ -32,6 +32,8 @@ class Form1118ScheduleHAssetsPdfTests(unittest.TestCase):
         self.assertEqual(captured[0]["f11_54[0]"], "20.00")
         self.assertEqual(captured[0]["f11_57[0]"], "40.00")
         self.assertEqual(captured[0]["f11_191[0]"], "40.00")
+        self.assertEqual(captured[0]["f11_182[0]"], "80.00")  # U.S. residual, non-245A deductions
+        self.assertEqual(captured[0]["f11_190[0]"], "100.00")
 
         output = BytesIO()
         writer.write(output)
@@ -41,6 +43,42 @@ class Form1118ScheduleHAssetsPdfTests(unittest.TestCase):
         text = reader.pages[0].extract_text()
         self.assertIn("DRAFT - NOT FOR FILING - SCHEDULE H PART II", text)
         self.assertIn("Apportionment of Certain Deductions", text)
+
+    def test_official_page_prints_separate_interest_bases_and_apportionments(self):
+        data = request()
+        data["financial_asset_total"] = "1000"
+        data["interest_nonfinancial_total"] = "1000"
+        data["interest_financial_total"] = "500"
+        data["stewardship_deductions"] = "0"
+        data["industrial_investor_damages"] = "0"
+        data["other_asset_based_deductions"] = "0"
+        from tests.test_form1118_schedule_h_assets import group
+        data["groups"] = [group("PAS", "100", "300", "0", "100"),
+                          group("GEN", "0", "200", "0", "300"),
+                          group("US", "100", "300", "0", "600")]
+        calculation = compute(data)
+        captured = []
+        update = PdfWriter.update_page_form_field_values
+
+        def record_fields(writer, page, fields, **kwargs):
+            captured.append(dict(fields))
+            return update(writer, page, fields, **kwargs)
+
+        writer = PdfWriter()
+        with patch.object(PdfWriter, "update_page_form_field_values", record_fields):
+            append_pdf(writer, {"name": "Sample HOA", "ein": "12-3456789"}, calculation)
+        values = captured[0]
+        self.assertEqual(values["f11_3[0]"], "1000.00")
+        self.assertEqual(values["f11_4[0]"], "500.00")
+        self.assertEqual(values["f11_44[0]"], "100.00")  # PAS 245A, nonfinancial interest
+        self.assertEqual(values["f11_49[0]"], "100.00")  # PAS 245A total interest
+        self.assertEqual(values["f11_52[0]"], "300.00")  # PAS other, nonfinancial interest
+        self.assertEqual(values["f11_53[0]"], "50.00")  # PAS other, financial interest
+        self.assertEqual(values["f11_57[0]"], "350.00")  # PAS other total interest
+        self.assertEqual(values["f11_60[0]"], "400.00")  # PAS total nonfinancial interest
+        self.assertEqual(values["f11_61[0]"], "50.00")
+        self.assertEqual(values["f11_65[0]"], "450.00")
+        self.assertEqual(values["f11_191[0]"], "200.00")
 
 
 if __name__ == "__main__":

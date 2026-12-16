@@ -318,6 +318,9 @@ class ReviewTests(unittest.TestCase):
             "nonfinancial_specific_assets": "0", "nonfinancial_excluded_assets": "0",
             "financial_asset_total": "0", "financial_related_party_assets": "0",
             "financial_specific_assets": "0", "financial_excluded_assets": "0",
+            "interest_nonfinancial_total": "0", "interest_nonfinancial_related_party": "0",
+            "interest_nonfinancial_specific": "0", "interest_financial_total": "0",
+            "interest_financial_related_party": "0", "interest_financial_specific": "0",
             "stewardship_deductions": "20", "industrial_investor_damages": "0",
             "other_asset_based_deductions": "0",
             "groups": [h_group("PAS", "100", "400"), h_group("US", "100", "400")],
@@ -346,7 +349,7 @@ class ReviewTests(unittest.TestCase):
                             for page in pdf.pages))
         self.assertTrue(any("DRAFT - NOT FOR FILING - SCHEDULE H PART II" in page.extract_text()
                             for page in pdf.pages))
-        self.assertTrue(any("Schedule A allocation 8.00" in page.extract_text()
+        self.assertTrue(any("U.S. source residual non-245A allocation 8.00" in page.extract_text()
                             for page in pdf.pages))
 
         data["credit_rows"][0]["reviewed"] = False
