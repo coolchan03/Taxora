@@ -424,6 +424,17 @@ def review_pdf(*, template=FORM, **kwargs):
         start = len(writer.pages)
         form4136.append_pdf(writer, FORM.parent, identity, p["fuel"])
         _draw_selected_boxes(writer.pages[start], ("c1_1[",))
+        blender = p["fuel"][0]
+        if blender["diesel_water_blender_gallons"]:
+            append_table(writer, identity, "Form 4136 line 15 certification",
+                         "Claimant certification - 2025", [
+                             f"Form 637 M registration: {blender['diesel_water_blender_registration']}",
+                             f"Undyed diesel gallons taxed at $.244: {blender['diesel_water_blender_gallons']}",
+                             "Emulsion contains at least 14% water.",
+                             "Additive registered by U.S. manufacturer with EPA under Clean Air Act section 211.",
+                             "Undyed diesel taxed at $.244 produced the emulsion.",
+                             "Emulsion was used or sold for use in blender's trade or business.",
+                         ])
     if p["access"] is not None:
         form8826.append_pdf(writer, FORM.parent, identity, p["access"])
     if p["passive_8810"] is not None:

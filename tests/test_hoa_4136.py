@@ -26,6 +26,7 @@ def fuel_sample():
                              kerosene_noncommercial_aviation_reviewed=False,
                              kerosene_aviation_lust_reviewed=False,
                              diesel_water_use_reviewed=False, diesel_water_export_reviewed=False,
+                             diesel_water_blending_reviewed=False, diesel_water_blender_registration="",
                              activities=[first, second])
     data["inputs"]["fuel_credit"] = "66.90"
     data["overpayment"] = dict(credit="0", refund="26.90")
@@ -255,6 +256,43 @@ class FuelTests(unittest.TestCase):
             text = PdfReader(BytesIO(review_pdf(**data))).pages[page_index].extract_text()
             for visible in ("100", "45.00", "19.80"):
                 self.assertIn(visible, text)
+
+    def test_diesel_water_blender_line15_registration_statement_and_credit(self):
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            diesel_water_blender_gallons="100", diesel_water_blender_cost="24.40")
+        data["form_4136"]["diesel_water_blending_reviewed"] = True
+        with self.assertRaisesRegex(ValueError, "M registration number"):
+            compute(data["form_4136"])
+        data["form_4136"]["diesel_water_blender_registration"] = "1234567890"
+        data["form_4136"]["diesel_water_blending_reviewed"] = False
+        with self.assertRaisesRegex(ValueError, "four Form 4136 line 15 certifications"):
+            compute(data["form_4136"])
+        data["form_4136"]["diesel_water_blending_reviewed"] = True
+        main, activities = compute(data["form_4136"])
+        self.assertEqual(main["diesel_water_blender_credit"], Decimal("4.60"))
+        self.assertEqual(activities[0]["diesel_water_blender_credit"], Decimal("4.60"))
+        total = Decimal("71.50")
+        data["inputs"]["fuel_credit"] = str(total)
+        data["overpayment"] = dict(credit="0", refund=str(total - Decimal("40.00")))
+        output = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in output.get_fields().items()}
+        self.assertEqual(fields["Form4136", "f4_102[0]"], "1234567890")
+        self.assertEqual(fields["Form4136", "f4_104[0]"], "100")
+        self.assertEqual(fields["Form4136", "f4_107[0]"], "4")
+        self.assertEqual(fields["Form4136A1", "f4_17[0]"], "1234567890")
+        self.assertEqual(fields["Form4136A1", "f4_19[0]"], "100")
+        self.assertEqual(fields["Form4136A1", "f4_22[0]"], "4")
+        for page_index in (4, 8):
+            text = output.pages[page_index].extract_text()
+            for visible in ("1234567890", "100", "24.40", "4.60"):
+                self.assertIn(visible, text)
+        statement = output.pages[-1].extract_text()
+        self.assertTrue(all(len(line) <= 84 for line in statement.splitlines()))
+        for certification in ("at least 14% water", "U.S. manufacturer", "taxed at $.244",
+                              "blender's trade or business"):
+            self.assertIn(certification, statement)
 
     def test_zero_kerosene_fields_do_not_require_use_attestation(self):
         claim = fuel_sample()["form_4136"]

@@ -115,6 +115,7 @@ class SourceRegistryTests(unittest.TestCase):
             ("f1040sf", 2025): "c6f7f19e1a4f5729515b2ac4604a06e0c2215043fdf94ad0f914f76396d7ec09",
             ("i1040sf", 2025): "857bfefc9895a944b2f0094f229a59ab49e8a7395b9fad18ce85387a2e65ece2",
             ("p946", 2025): "07fadfb2a6ee34767d77b9a2d3a28413c4afa2d0bd2f0488fd6a4b1b9b5904c4",
+            ("p510", 2025): "2ac8115b2433a4a378ed57ffb61cfaea7325cf43e0a63550635951b17534f6c7",
             ("i1040sd", 2025): "650643a686378b7573e4f4476ee4e7c9f9bab1384314dca32dc336f7b2276002",
         }
         for key, sha in expected.items():
@@ -123,6 +124,9 @@ class SourceRegistryTests(unittest.TestCase):
         p946 = IRS_REFERENCE_ROOT / "p946--2025.pdf"
         self.assertTrue(p946.is_file(), f"Required cited source missing: {p946}")
         self.assertEqual(hashlib.sha256(p946.read_bytes()).hexdigest(), expected[("p946", 2025)])
+        p510 = IRS_REFERENCE_ROOT / "p510--2025.pdf"
+        self.assertTrue(p510.is_file(), f"Required cited source missing: {p510}")
+        self.assertEqual(hashlib.sha256(p510.read_bytes()).hexdigest(), expected[("p510", 2025)])
 
     def test_source_is_immutable(self):
         s = get_source("f4797", 2025)
