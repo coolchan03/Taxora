@@ -18,6 +18,7 @@ def fuel_sample():
                   gas_gallons="0", gas_cost="0", diesel_gallons="200", diesel_cost="690.15")
     data["form_4136"] = dict(reviewed=True, aviation_use_reviewed=False,
                              aviation_export_reviewed=False, aviation_lust_reviewed=False,
+                             aviation_commercial_reviewed=False,
                              activities=[first, second])
     data["inputs"]["fuel_credit"] = "66.90"
     data["overpayment"] = dict(credit="0", refund="26.90")
@@ -25,16 +26,41 @@ def fuel_sample():
 
 
 class FuelTests(unittest.TestCase):
+    def test_commercial_aviation_gasoline_line2a_rate_review_and_printed_forms(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][0].update(aviation_commercial_gallons="100",
+                                      aviation_commercial_cost="50.00")
+        with self.assertRaisesRegex(ValueError, "commercial aviation"):
+            compute(claim)
+        claim["aviation_commercial_reviewed"] = True
+        main, activities = compute(claim)
+        self.assertEqual((main["aviation_commercial_credit"], main["total"]),
+                         (Decimal("15.00"), Decimal("81.90")))
+        self.assertEqual(activities[0]["aviation_commercial_gallons"], Decimal("100"))
+
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            aviation_commercial_gallons="100", aviation_commercial_cost="50.00")
+        data["form_4136"]["aviation_commercial_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "81.90"
+        data["overpayment"] = dict(credit="0", refund="41.90")
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in PdfReader(BytesIO(review_pdf(**data))).get_fields().items()}
+        self.assertEqual(fields["Form4136", "f1_34[0]"], "100")
+        self.assertEqual(fields["Form4136A1", "f1_33[0]"], "100")
+
     def test_unused_aviation_lines_accept_zero_gallons_and_zero_cost_without_attestation(self):
         claim = fuel_sample()["form_4136"]
         claim["activities"][0].update(
             aviation_gallons="0", aviation_cost="0", aviation_use_type="",
             aviation_export_gallons="0", aviation_export_cost="0",
-            aviation_lust_gallons="0", aviation_lust_cost="0")
+            aviation_lust_gallons="0", aviation_lust_cost="0",
+            aviation_commercial_gallons="0", aviation_commercial_cost="0")
         main, _ = compute(claim)
         self.assertEqual((main["aviation_credit"], main["aviation_export_credit"],
-                          main["aviation_lust_credit"], main["total"]),
-                         (Decimal("0.00"), Decimal("0.00"), Decimal("0.00"), Decimal("66.90")))
+                          main["aviation_lust_credit"], main["aviation_commercial_credit"], main["total"]),
+                         (Decimal("0.00"), Decimal("0.00"), Decimal("0.00"),
+                          Decimal("0.00"), Decimal("66.90")))
 
     def test_aviation_lust_line2d_foreign_trade_rate_and_printed_forms(self):
         claim = fuel_sample()["form_4136"]
