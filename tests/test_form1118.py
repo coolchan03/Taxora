@@ -120,6 +120,37 @@ class Form1118Tests(unittest.TestCase):
         self.assertEqual([item["line8b"] for item in result["categories"]],
                          [Decimal("-200.00"), Decimal("-200.00")])
 
+    def test_schedule_h_specific_interest_is_schedule_a_allocable_deduction(self):
+        from tests.test_form1118_schedule_h_assets import group, request as h_request
+        data = request([category("PAS"), category("GEN")])
+        for row in data["schedule_a_rows"]:
+            row["income"]["sales"] = "30000"
+        data["schedule_a_rows"][1]["income"]["sales"] = "30025"
+        h = h_request()
+        h["nonfinancial_asset_total"] = "1200"
+        h["nonfinancial_related_party_assets"] = "100"
+        h["nonfinancial_specific_assets"] = "100"
+        h["interest_nonfinancial_total"] = "50"
+        h["interest_nonfinancial_related_party"] = "50"
+        h["stewardship_deductions"] = "0"
+        h["industrial_investor_damages"] = "0"
+        h["other_asset_based_deductions"] = "0"
+        h["groups"] = [group("PAS", "100", "200"), group("GEN", "0", "200"),
+                        group("US", "100", "400")]
+        h["groups"][0]["assets_nonfinancial_related_party_245a"] = "50"
+        h["groups"][1]["assets_nonfinancial_related_party_other"] = "50"
+        h["groups"][1]["assets_nonfinancial_specific_other"] = "100"
+        data["schedule_h_assets"] = h
+        result = compute(data)
+        self.assertEqual(result["schedule_a"]["categories"]["PAS"]["line17"],
+                         Decimal("30000.00"))
+        self.assertEqual(result["schedule_a"]["categories"]["GEN"]["line13k"],
+                         Decimal("25.00"))
+        self.assertEqual(result["schedule_a"]["categories"]["GEN"]["line17"],
+                         Decimal("30000.00"))
+        self.assertEqual([item["line8b"] for item in result["categories"]],
+                         [Decimal("-25.00"), Decimal("-25.00")])
+
     def test_schedule_k_fifo_carryover_is_reconciled_to_schedule_b_line5(self):
         data = request([category(taxes_paid_accrued="5000", carrybacks_carryovers="100")])
         data["categories"][0]["schedule_k"]["opening_vintages"][0]["amount"] = "100"

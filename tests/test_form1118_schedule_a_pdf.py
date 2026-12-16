@@ -91,6 +91,52 @@ class Form1118ScheduleAPdfTests(unittest.TestCase):
         self.assertIn("ledger-CA", text)
         self.assertIn("400.00", text)
 
+    def test_schedule_h_specific_interest_flows_to_schedule_a_column_13j(self):
+        from taxora.form1118_schedule_h_assets import compute as compute_h
+        from tests.test_form1118_schedule_h_assets import group, request as h_request
+        h_data = h_request()
+        h_data["nonfinancial_asset_total"] = "1200"
+        h_data["nonfinancial_related_party_assets"] = "100"
+        h_data["nonfinancial_specific_assets"] = "100"
+        h_data["interest_nonfinancial_total"] = "50"
+        h_data["interest_nonfinancial_related_party"] = "50"
+        h_data["stewardship_deductions"] = "0"
+        h_data["industrial_investor_damages"] = "0"
+        h_data["other_asset_based_deductions"] = "0"
+        h_data["groups"] = [group("PAS", "100", "200"), group("GEN", "0", "200"),
+                            group("US", "100", "400")]
+        h_data["groups"][0]["assets_nonfinancial_related_party_245a"] = "50"
+        h_data["groups"][1]["assets_nonfinancial_related_party_other"] = "50"
+        h_data["groups"][1]["assets_nonfinancial_specific_other"] = "100"
+        h = compute_h(h_data)
+        rows = []
+        for category, country, sales in (("PAS", "CA", "30000"), ("GEN", "GB", "30025")):
+            item = row(category=category, country_code=country, apportioned_deductions="0")
+            item["income"]["sales"] = sales
+            rows.append(item)
+        calculation = self._calculation(rows)
+        captured = []
+        update = PdfWriter.update_page_form_field_values
+
+        def record_fields(writer, page, fields, **kwargs):
+            captured.append(dict(fields))
+            return update(writer, page, fields, **kwargs)
+
+        writer = PdfWriter()
+        with patch.object(PdfWriter, "update_page_form_field_values", record_fields):
+            append_pdf(writer, {"name": "Sample HOA", "ein": "12-3456789"}, calculation, h)
+        self.assertEqual(captured[0]["f1_118[0]"], "25.00")
+        self.assertEqual(captured[0]["f1_119[0]"], "25.00")
+        self.assertEqual(captured[0]["f1_123[0]"], "30000.00")
+        self.assertEqual(captured[1]["f1_118[0]"], "")
+        output = BytesIO()
+        writer.write(output)
+        packet = PdfReader(BytesIO(output.getvalue()))
+        self.assertTrue(any("Schedule H Part II line 1b interest assigned to" in
+                            (page.extract_text() or "") for page in packet.pages))
+        self.assertTrue(any("source=assets-gen-2025" in (page.extract_text() or "")
+                            for page in packet.pages))
+
 
 if __name__ == "__main__":
     unittest.main()

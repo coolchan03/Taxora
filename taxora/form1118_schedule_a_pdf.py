@@ -42,11 +42,20 @@ def append_pdf(writer, identity, calculation, schedule_h_assets=None):
         if type(row) is not dict or row.get("category") not in {"PAS", "GEN", "FB"}:
             raise ValueError("Form 1118 Schedule A contains an invalid computed category row.")
         groups.setdefault(row["category"], []).append(row)
+    h_source_by_category = {}
+    direct_interest = {}
     if schedule_h_assets is not None:
         by_category = (schedule_h_assets.get("foreign_deductions_by_category")
                        if type(schedule_h_assets) is dict else None)
-        if type(by_category) is not dict or set(by_category) != set(groups):
+        direct_interest = schedule_h_assets.get("foreign_direct_interest_by_category")
+        if (type(by_category) is not dict or set(by_category) != set(groups)
+                or type(direct_interest) is not dict or set(direct_interest) != set(groups)):
             raise ValueError("Schedule H categories must match the computed Schedule A categories.")
+        h_source_by_category = {row["code"]: row["source_id"]
+                                for row in schedule_h_assets.get("groups", [])
+                                if row.get("code") in groups}
+        if set(h_source_by_category) != set(groups):
+            raise ValueError("Schedule H grouping source IDs must match the computed Schedule A categories.")
 
     template = PdfReader(BytesIO(raw))
     continuation = []
@@ -60,6 +69,8 @@ def append_pdf(writer, identity, calculation, schedule_h_assets=None):
         for chunk_start in range(0, len(rows), 3):
             chunk = rows[chunk_start:chunk_start + 3]
             h_on_this_page = h_amount if chunk_start == 0 else 0
+            direct_on_this_page = (direct_interest[category] if schedule_h_assets is not None
+                                    and chunk_start == 0 else 0)
             values = {"f1_1[0]": "25", "f1_6[0]": identity["name"],
                       "f1_7[0]": identity["ein"], "f1_8[0]": category}
             for index, row in enumerate(chunk):
@@ -129,13 +140,15 @@ def append_pdf(writer, identity, calculation, schedule_h_assets=None):
                 values[field] = _amount(sum((r["deductions"][key] for r in chunk), 0))
             chunk_line14 = (_sum(chunk, "line14") if schedule_h_assets is None else h_on_this_page)
             chunk_line16 = (_sum(chunk, "line16") if schedule_h_assets is None else
-                            _sum(chunk, "line13k") + _sum(chunk, "line15") + h_on_this_page)
+                            _sum(chunk, "line13k") + direct_on_this_page
+                            + _sum(chunk, "line15") + h_on_this_page)
             chunk_line17 = (_sum(chunk, "line17") if schedule_h_assets is None else
                             _sum(chunk, "line12") - chunk_line16)
             values_by_field = [
                 _sum([r["deductions"] for r in chunk], "currency_loss"), "",
-                _sum([r["deductions"] for r in chunk], "other_allocable_deductions"),
-                _sum(chunk, "line13k"), chunk_line14, _sum(chunk, "line15"),
+                _sum([r["deductions"] for r in chunk], "other_allocable_deductions") + direct_on_this_page,
+                _sum(chunk, "line13k") + direct_on_this_page,
+                chunk_line14, _sum(chunk, "line15"),
                 chunk_line16, chunk_line17,
             ]
             for field, value in zip((f"f1_{n}[0]" for n in range(116, 124)), values_by_field):
@@ -159,6 +172,11 @@ def append_pdf(writer, identity, calculation, schedule_h_assets=None):
             output = BytesIO()
             filled_writer.write(output)
             writer.add_page(PdfReader(BytesIO(output.getvalue())).pages[0])
+        if direct_interest.get(category, 0):
+            detail = (f"{category} | Schedule H Part II line 1b interest assigned to "
+                      f"Schedule A column 13(j)={direct_interest[category]:.2f} | "
+                      f"source={h_source_by_category[category]}")
+            continuation.extend(wrap(detail, 84, subsequent_indent="  "))
 
     append_table(writer, identity, "Form 1118 Schedule A - source and deduction detail",
                  "Category | Reference ID | Country | Computed amounts (USD) and source", continuation)

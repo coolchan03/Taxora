@@ -67,6 +67,11 @@ def compute(data):
         for code, amount in h_categories.items():
             if schedule_a["categories"][code]["line14"] != amount:
                 raise ValueError(f"Form 1118 {code} Schedule A column 14 must match Schedule H Part II.")
+        for code, amount in schedule_h_assets["foreign_direct_interest_by_category"].items():
+            category_total = schedule_a["categories"][code]
+            category_total["line13k"] += amount
+            category_total["line16"] += amount
+            category_total["line17"] -= amount
     us_tax = _amount("line 10 U.S. income tax", data["us_tax_liability"])
     boycott = _amount("Part III line 9 boycott reduction", data["boycott_reduction"])
     if data["boycott_reviewed"] is not True:

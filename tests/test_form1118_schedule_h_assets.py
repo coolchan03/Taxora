@@ -9,6 +9,10 @@ def group(code, nf_245a="0", nf_other="0", fin_245a="0", fin_other="0"):
     return {"code": code, "assets_nonfinancial_245a": nf_245a,
             "assets_nonfinancial_other": nf_other, "assets_financial_245a": fin_245a,
             "assets_financial_other": fin_other, "reviewed": True,
+            **{f"assets_{kind}_{purpose}_{asset_type}": "0"
+               for kind in ("nonfinancial", "financial")
+               for purpose in ("related_party", "specific")
+               for asset_type in ("245a", "other")},
             "source_id": f"assets-{code.lower()}-2025"}
 
 
@@ -94,11 +98,71 @@ class Form1118ScheduleHAssetTests(unittest.TestCase):
         self.assertEqual(result["form_lines"]["1a"]["interest_nonfinancial"], Decimal("1000.00"))
         self.assertEqual(result["form_lines"]["1a"]["interest_financial"], Decimal("500.00"))
 
-    def test_refuses_specific_interest_deductions_without_direct_allocation_detail(self):
+    def test_line_1b_interest_allocates_to_schedule_a_and_245a_by_related_assets(self):
         data = request()
-        data["interest_nonfinancial_related_party"] = "25"
-        with self.assertRaisesRegex(ValueError, "lines 1b and 1c need the specific-allocation"):
+        data["nonfinancial_asset_total"] = "1200"
+        data["nonfinancial_related_party_assets"] = "100"
+        data["nonfinancial_specific_assets"] = "100"
+        data["interest_nonfinancial_total"] = "50"
+        data["interest_nonfinancial_related_party"] = "50"
+        data["groups"] = [group("PAS", "100", "200"), group("GEN", "0", "200"),
+                          group("US", "100", "400")]
+        data["groups"][0]["assets_nonfinancial_related_party_245a"] = "50"
+        data["groups"][1]["assets_nonfinancial_related_party_other"] = "50"
+        data["groups"][1]["assets_nonfinancial_specific_other"] = "100"
+        result = compute(data)
+        self.assertEqual(result["foreign_direct_interest_by_category"], {
+            "PAS": Decimal("0.00"), "GEN": Decimal("25.00")})
+        self.assertEqual(result["foreign_deductions_by_category"], {
+            "PAS": Decimal("40.00"), "GEN": Decimal("40.00")})
+        self.assertEqual(result["section_245a_deductions"], Decimal("65.00"))
+        self.assertEqual(result["groups"][0]["interest_nonfinancial"], Decimal("25.00"))
+        self.assertEqual(result["groups"][1]["interest_nonfinancial"], Decimal("25.00"))
+        self.assertEqual(result["form_lines"]["2"]["interest_nonfinancial"], Decimal("0.00"))
+        self.assertEqual(result["form_lines"]["1b"]["interest_nonfinancial"], Decimal("50.00"))
+        self.assertEqual(result["form_lines"]["1c"]["interest_nonfinancial"], Decimal("0.00"))
+
+    def test_line_1c_interest_refuses_without_direct_income_source_workpaper(self):
+        data = request()
+        data["nonfinancial_specific_assets"] = "100"
+        data["groups"][0]["assets_nonfinancial_other"] = "100"
+        data["groups"][1]["assets_nonfinancial_specific_other"] = "100"
+        data["interest_nonfinancial_total"] = "50"
+        data["interest_nonfinancial_specific"] = "50"
+        with self.assertRaisesRegex(ValueError, "line 1c interest needs its direct-income"):
             compute(data)
+
+    def test_related_party_interest_cannot_exceed_line_1a_total(self):
+        data = request()
+        data["nonfinancial_asset_total"] = "1100"
+        data["nonfinancial_related_party_assets"] = "100"
+        data["interest_nonfinancial_total"] = "10"
+        data["interest_nonfinancial_related_party"] = "20"
+        data["groups"][0]["assets_nonfinancial_related_party_other"] = "100"
+        with self.assertRaisesRegex(ValueError, "line 1b and 1c interest cannot exceed line 1a"):
+            compute(data)
+
+    def test_specific_interest_requires_grouped_assets_to_reconcile_to_form_lines(self):
+        data = request()
+        data["nonfinancial_related_party_assets"] = "50"
+        data["groups"][0]["assets_nonfinancial_other"] = "150"
+        data["groups"][0]["assets_nonfinancial_related_party_other"] = "25"
+        with self.assertRaisesRegex(ValueError, "related party assets must reconcile"):
+            compute(data)
+
+    def test_rounding_remainder_never_allocates_to_zero_basis_group(self):
+        data = request()
+        data["interest_nonfinancial_total"] = "1"
+        data["stewardship_deductions"] = "0"
+        data["industrial_investor_damages"] = "0"
+        data["other_asset_based_deductions"] = "0"
+        data["groups"] = [group("PAS", "0", "333.33"),
+                          group("GEN", "0", "333.33"),
+                          group("US", "333.34", "0")]
+        result = compute(data)
+        us = next(item for item in result["groups"] if item["code"] == "US")
+        self.assertEqual(us["interest_nonfinancial_other"], Decimal("0.00"))
+        self.assertEqual(us["interest_nonfinancial_245a"], Decimal("0.34"))
 
 
 if __name__ == "__main__":

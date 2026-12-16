@@ -432,6 +432,9 @@ def review_pdf(*, template=FORM, **kwargs):
             for row in schedule_h["groups"]:
                 allocation_label = ("foreign Schedule A" if row["code"] != "US"
                                     else "U.S. source residual")
+                direct_interest_label = ("direct interest to Schedule A column 13(j)"
+                                         if row["code"] != "US"
+                                         else "U.S. source direct interest allocation")
                 h_rows.append(
                     f"{row['code']}: nonfinancial assets {row['assets_nonfinancial']:.2f}; "
                     f"financial assets {row['assets_financial']:.2f}; "
@@ -442,10 +445,12 @@ def review_pdf(*, template=FORM, **kwargs):
                     f"other asset-based {row['other_asset_based']:.2f}; "
                     f"section 245A deductions {row['section_245a_deductions']:.2f}; "
                     f"{allocation_label} non-245A allocation {row['other_non245a_deductions']:.2f}; "
+                    f"{direct_interest_label} "
+                    f"{row['direct_interest_non245a']:.2f}; "
                     f"source {row['source_id']}")
             h_rows.extend((f"Section 245A deductions, Schedule B line 8b adjustment: "
                            f"{schedule_h['schedule_b_line8b_adjustment']:.2f}",
-                           "Interest deductions and Schedule H Parts I and III are not included."))
+                           "Specific line 1c interest and Schedule H Parts I and III are not included."))
             append_table(writer, identity, "Form 1118 Schedule H Part II - asset apportionment",
                          "Reviewed asset and deduction allocation | USD", h_rows)
         body = []

@@ -80,6 +80,35 @@ class Form1118ScheduleHAssetsPdfTests(unittest.TestCase):
         self.assertEqual(values["f11_65[0]"], "450.00")
         self.assertEqual(values["f11_191[0]"], "200.00")
 
+    def test_official_page_reports_specific_interest_and_net_fungible_line_two(self):
+        data = request()
+        data["nonfinancial_asset_total"] = "1200"
+        data["nonfinancial_related_party_assets"] = "100"
+        data["nonfinancial_specific_assets"] = "100"
+        data["interest_nonfinancial_total"] = "50"
+        data["interest_nonfinancial_related_party"] = "50"
+        from tests.test_form1118_schedule_h_assets import group
+        data["groups"] = [group("PAS", "100", "200"), group("GEN", "0", "200"),
+                          group("US", "100", "400")]
+        data["groups"][0]["assets_nonfinancial_related_party_245a"] = "50"
+        data["groups"][1]["assets_nonfinancial_related_party_other"] = "50"
+        data["groups"][1]["assets_nonfinancial_specific_other"] = "100"
+        result = compute(data)
+        captured = []
+        update = PdfWriter.update_page_form_field_values
+
+        def record_fields(writer, page, fields, **kwargs):
+            captured.append(dict(fields))
+            return update(writer, page, fields, **kwargs)
+
+        writer = PdfWriter()
+        with patch.object(PdfWriter, "update_page_form_field_values", record_fields):
+            append_pdf(writer, {"name": "Sample HOA", "ein": "12-3456789"}, result)
+        self.assertEqual(captured[0]["f11_3[0]"], "50.00")
+        self.assertEqual(captured[0]["f11_11[0]"], "50.00")
+        self.assertEqual(captured[0]["f11_19[0]"], "")
+        self.assertEqual(captured[0]["f11_35[0]"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

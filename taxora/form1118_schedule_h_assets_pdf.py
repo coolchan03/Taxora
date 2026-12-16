@@ -1,4 +1,4 @@
-"""Fill supported noninterest rows on 2025 Form 1118 Schedule H Part II."""
+"""Fill 2025 Form 1118 Schedule H Part II from the reviewed allocation workpaper."""
 from hashlib import sha256
 from io import BytesIO
 
@@ -25,7 +25,7 @@ def _line_values(row):
 
 
 def append_pdf(writer, identity, calculation):
-    """Append the pinned Schedule H page with computed columns (c)-(e)."""
+    """Append the pinned Schedule H page with computed interest and asset deductions."""
     source = require_verified("f1118", 2025)
     if source.sha256 != PIN:
         raise ValueError("Unexpected IRS Form 1118 source registry pin.")
@@ -63,13 +63,16 @@ def append_pdf(writer, identity, calculation):
         if not residual_group:
             values[f"f11_{code_field}[0]"] = row["code"]
         amounts_245a = [row["assets_nonfinancial_245a"], row["assets_financial_245a"],
-                        row["interest_nonfinancial_245a"], row["interest_financial_245a"],
+                        row["interest_nonfinancial_245a"] + row["interest_nonfinancial_related_party_245a"],
+                        row["interest_financial_245a"] + row["interest_financial_related_party_245a"],
                         row["stewardship_245a"], row["industrial_investor_damages_245a"],
                         row["other_asset_based_245a"], row["section_245a_deductions"]]
         amounts_other = [row["assets_nonfinancial_other"], row["assets_financial_other"],
-                         row["interest_nonfinancial_other"], row["interest_financial_other"],
+                         row["interest_nonfinancial_other"] + row["interest_nonfinancial_related_party_other"],
+                         row["interest_financial_other"] + row["interest_financial_related_party_other"],
                          row["stewardship_other"], row["industrial_investor_damages_other"],
-                         row["other_asset_based_other"], row["other_non245a_deductions"]]
+                         row["other_asset_based_other"],
+                         row["other_non245a_deductions"] + row["direct_interest_non245a"]]
         amounts_total = [row["assets_nonfinancial"], row["assets_financial"],
                          row["interest_nonfinancial"], row["interest_financial"],
                          row["stewardship"], row["industrial_investor_damages"],
