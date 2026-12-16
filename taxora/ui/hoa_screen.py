@@ -291,6 +291,9 @@ class HoaReviewEditor(ttk.Notebook):
             tab, value=fuel.get("aviation_commercial_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_aviation_commercial_reviewed,
                         text="For aviation gasoline line 2a: reviewed use in commercial aviation other than foreign trade.").pack(anchor="w")
+        self.fuel_kerosene_reviewed = tk.BooleanVar(tab, value=fuel.get("kerosene_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_kerosene_reviewed,
+                        text="For kerosene line 4a: reviewed eligible nontaxable non-aviation use and undyed-fuel status.").pack(anchor="w")
         self.fuel_exported_reviewed = tk.BooleanVar(tab, value=fuel.get("exported_fuel_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_exported_reviewed,
                         text="For exported gasoline/diesel: reviewed type 3 export and retained proof of exportation.").pack(anchor="w")
@@ -476,6 +479,7 @@ class HoaReviewEditor(ttk.Notebook):
                                      aviation_export_reviewed=self.fuel_aviation_export_reviewed.get(),
                                      aviation_lust_reviewed=self.fuel_aviation_lust_reviewed.get(),
                                      aviation_commercial_reviewed=self.fuel_aviation_commercial_reviewed.get(),
+                                     kerosene_use_reviewed=self.fuel_kerosene_reviewed.get(),
                                      exported_fuel_reviewed=self.fuel_exported_reviewed.get())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()

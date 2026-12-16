@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2026-12-16 HOA backend continuation
+- Form 4136 line 4a: calculated nontaxable non-aviation undyed kerosene at $.243 per gallon (100 gallons → $24.30), requires reviewed use/undyed status, populates the main Form 4136 line and per-activity Schedule A line 5c, and preserves the claim across HOA editor and save/reopen.
+- Pinned-source evidence: `f4136--2025.pdf` p. 2, `f4136sa--2025.pdf` p. 2, and `i4136--2025.pdf` p. 4; official IRS row CRN 346.
+- Verification: `python -m pytest tests/test_hoa_4136.py tests/test_hoa_saved.py tests/test_hoa_screen_ui.py -q` — 63 passed, 8 subtests passed. Form 4136 checklist item 3.5 remains PARTIAL; other kerosene lines, other fuels, and additional related requirements remain open.
+
 ## 2026-12-15 HOA backend continuation
 - Form 1118 (HOA): implemented a source-pinned 2025 Schedule B limitation engine for reviewed PAS/GEN/FB categories, computing Part II lines 6-14 and Part III lines 7-10 with rounding from the IRS instructions; category inputs reconcile into HOA line 21, the review PDF includes a clearly labeled Schedule B workpaper, and the review payload survives save/reopen. Full Form 1118 preparation remains partial: Schedules A/C-I/J/K/L, full category/carryover treatment, and official Form 1118 attachment are not implemented. Sources pinned in `taxora/source_registry.py`: f1118--2025.pdf and i1118--2025.pdf. Verification: `python -m pytest tests/test_form1118.py tests/test_source_registry.py tests/test_hoa_pdf.py tests/test_hoa_saved.py -q` — 56 passed, 156 subtests passed.
 - Form 4136: added reviewed gasoline line 1c types 5/7 and 11/13/14/15, and undyed-diesel line 3a types 11/13/14/15; per-activity Schedule A codes, UI serialization, and saved-review paths are covered. Sources: pinned 2025 Form 4136 and Instructions pp. 3-4. Commits pushed on taxora/hoa-review-2025: 5782d76, 6db60b0, d0264ec, a34e16c.

@@ -20,14 +20,15 @@ AVIATION_EXPORT_FIELDS = ("aviation_export_gallons", "aviation_export_cost")
 AVIATION_LUST_FIELDS = ("aviation_lust_gallons", "aviation_lust_cost")
 AVIATION_COMMERCIAL_FIELDS = ("aviation_commercial_gallons", "aviation_commercial_cost")
 EXPORT_FIELDS = ("export_gas_gallons", "export_gas_cost", "export_diesel_gallons", "export_diesel_cost")
+KEROSENE_FIELDS = ("kerosene_gallons", "kerosene_cost")
 OPTIONAL_FIELDS = (*FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS, *FISH_FIELDS,
                    *AVIATION_FIELDS, *AVIATION_EXPORT_FIELDS, *AVIATION_LUST_FIELDS,
-                   *AVIATION_COMMERCIAL_FIELDS, *EXPORT_FIELDS)
+                   *AVIATION_COMMERCIAL_FIELDS, *EXPORT_FIELDS, *KEROSENE_FIELDS)
 ACTIVITY_OPTIONAL_FIELDS = (
     "diesel_use_type", "gas_other_use_type", "aviation_use_type", *FISH_FIELDS,
     *FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS,
     *AVIATION_FIELDS, *AVIATION_EXPORT_FIELDS, *AVIATION_LUST_FIELDS, *AVIATION_COMMERCIAL_FIELDS,
-    *EXPORT_FIELDS,
+    *EXPORT_FIELDS, *KEROSENE_FIELDS,
 )
 RATES = {"gas": Decimal("0.183"), "diesel": Decimal("0.243")}
 AVIATION_GAS_RATE = Decimal("0.193")
@@ -35,6 +36,7 @@ AVIATION_EXPORT_RATE = Decimal("0.194")
 AVIATION_LUST_RATE = Decimal("0.001")
 AVIATION_COMMERCIAL_RATE = Decimal("0.15")
 EXPORT_RATES = {"export_gas": Decimal("0.184"), "export_diesel": Decimal("0.244")}
+KEROSENE_RATE = Decimal("0.243")
 
 
 def compute(data):
@@ -46,7 +48,7 @@ def compute(data):
         "diesel_other_use_reviewed", "gas_bus_use_reviewed", "gas_other_use_reviewed",
         "aviation_use_reviewed", "aviation_export_reviewed", "aviation_lust_reviewed",
         "aviation_commercial_reviewed",
-        "exported_fuel_reviewed",
+        "exported_fuel_reviewed", "kerosene_use_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
@@ -57,7 +59,8 @@ def compute(data):
         present_optional = set(row) - set(FIELDS) if isinstance(row, dict) else set()
         groups = (set(FARM_FIELDS), set(TRAIN_FIELDS), set(BUS_FIELDS), set(FISH_FIELDS),
                   set(AVIATION_FIELDS), set(AVIATION_EXPORT_FIELDS), set(AVIATION_LUST_FIELDS),
-                  set(AVIATION_COMMERCIAL_FIELDS), {"export_gas_gallons", "export_gas_cost"},
+                  set(AVIATION_COMMERCIAL_FIELDS), set(KEROSENE_FIELDS),
+                  {"export_gas_gallons", "export_gas_cost"},
                   {"export_diesel_gallons", "export_diesel_cost"})
         allowed_row_fields = set(FIELDS) | set(OPTIONAL_FIELDS) | {
             "diesel_use_type", "gas_other_use_type", "aviation_use_type",
@@ -193,6 +196,21 @@ def compute(data):
             activity[gallons_key] = gallons
             activity[cost_key] = cost
             activity[fuel + "_credit"] = (gallons * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        kerosene_gallons, kerosene_cost = Decimal("0"), money(0)
+        if set(KEROSENE_FIELDS).issubset(row):
+            raw_kerosene = str(row["kerosene_gallons"])
+            if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_kerosene):
+                raise ValueError("Enter nonnegative nontaxable-use kerosene gallons with up to three decimals.")
+            kerosene_gallons = Decimal(raw_kerosene)
+            kerosene_cost = money(row["kerosene_cost"])
+            if kerosene_cost < 0 or bool(kerosene_gallons) != bool(kerosene_cost):
+                raise ValueError("Match actual kerosene costs to qualified gallons.")
+            if kerosene_gallons and data.get("kerosene_use_reviewed") is not True:
+                raise ValueError("Review nontaxable non-aviation kerosene use and that the fuel was undyed.")
+        activity["kerosene_gallons"] = kerosene_gallons
+        activity["kerosene_cost"] = kerosene_cost
+        activity["kerosene_credit"] = (kerosene_gallons * KEROSENE_RATE).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP)
         if "gas_other_use_type" in row and not has_fishing_fields:
             raise ValueError("Enter gasoline line 1c gallons and cost with its use type.")
         if has_farm_fields and data.get("farm_use_reviewed") is not True:
@@ -288,7 +306,8 @@ def compute(data):
                               + activity["fishing_gas_credit"] + activity["aviation_credit"]
                               + activity["aviation_export_credit"] + activity["aviation_lust_credit"]
                               + activity["aviation_commercial_credit"]
-                              + activity["export_gas_credit"] + activity["export_diesel_credit"])
+                              + activity["export_gas_credit"] + activity["export_diesel_credit"]
+                              + activity["kerosene_credit"])
         if not activity["total"]:
             raise ValueError("Each Form 4136 activity needs a positive fuel credit.")
         activities.append(activity)
@@ -324,6 +343,9 @@ def compute(data):
         for suffix, zero in (("gallons", Decimal("0")), ("cost", money(0)), ("credit", money(0))):
             key = f"{fuel}_{suffix}"
             main[key] = sum((a[key] for a in activities), zero)
+    for suffix, zero in (("gallons", Decimal("0")), ("cost", money(0)), ("credit", money(0))):
+        key = f"kerosene_{suffix}"
+        main[key] = sum((a[key] for a in activities), zero)
     gas_other_use_types = {a["gas_other_use_type"] for a in activities if a["fishing_gas_gallons"]}
     main["gas_other_use_type"] = next(iter(gas_other_use_types)) if len(gas_other_use_types) == 1 else None
     diesel_use_types = {a["diesel_use_type"] for a in activities if a["diesel_gallons"]}
@@ -375,6 +397,13 @@ def append_pdf(writer, root, identity, result):
             for key, value in {**cost_fields, **credit_fields}.items():
                 put(key, value)
 
+        def put_page_money(page, cost_start, credit_start, cost, credit):
+            cost_fields, credit_fields = {}, {}
+            _split(cost_fields, page, cost_start, cost)
+            _split(credit_fields, page, credit_start, credit)
+            for key, value in {**cost_fields, **credit_fields}.items():
+                put(key, value)
+
         # Gasoline lines 1a-1c share the actual-cost and credit boxes.
         gas_type, gas_gallons = ("f1_9[0]", 11) if i else ("f1_10[0]", 12)
         farm_gas_type, farm_gas_gallons = ("f1_12[0]", 14) if i else ("f1_13[0]", 15)
@@ -419,6 +448,14 @@ def append_pdf(writer, root, identity, result):
                 put(f"f1_{gallons_field}[0]", _gallons(activity[fuel + "_gallons"]))
                 put_money(cost_start, credit_start, activity[fuel + "_cost"], activity[fuel + "_credit"])
 
+        if activity["kerosene_gallons"]:
+            # Main line 4a shares cost/credit boxes with line 4b; Schedule A line 5c is separate.
+            put("f2_3[0]" if not i else "f2_19[0]", _gallons(activity["kerosene_gallons"]))
+            if i:
+                put_page_money(2, 20, 22, activity["kerosene_cost"], activity["kerosene_credit"])
+            else:
+                put_page_money(2, 7, 9, activity["kerosene_cost"], activity["kerosene_credit"])
+
         # Diesel lines 3a-b share cost and credit; separate line 3c and 3d boxes follow.
         diesel_type, diesel_gallons = ("f1_63[0]", 65) if i else ("f1_64[0]", 66)
         farm_diesel_type, farm_diesel_gallons = ("f1_66[0]", 68) if i else ("f1_67[0]", 69)
@@ -443,6 +480,8 @@ def append_pdf(writer, root, identity, result):
                 put_money(cost_schedule if i else cost_main, credit_schedule if i else credit_main,
                           activity[fuel + "_cost"], activity[fuel + "_credit"])
         doc.update_page_form_field_values(doc.pages[0], fields, auto_regenerate=False)
+        if len(doc.pages) > 1:
+            doc.update_page_form_field_values(doc.pages[1], fields, auto_regenerate=False)
         if i:
             # Schedule A line 17 subtotal is on its fourth page.
             total = {}
