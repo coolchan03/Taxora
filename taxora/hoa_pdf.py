@@ -422,9 +422,11 @@ def review_pdf(*, template=FORM, **kwargs):
     if p["foreign_credit"] is not None:
         schedule_a = p["foreign_credit"].get("schedule_a")
         schedule_h = p["foreign_credit"].get("schedule_h_assets")
+        schedule_h_part_iii = p["foreign_credit"].get("schedule_h_part_iii")
+        schedule_h_schedule_a = p["foreign_credit"].get("schedule_h_schedule_a")
         if schedule_a is not None:
             from . import form1118_schedule_a_pdf
-            form1118_schedule_a_pdf.append_pdf(writer, identity, schedule_a, schedule_h)
+            form1118_schedule_a_pdf.append_pdf(writer, identity, schedule_a, schedule_h_schedule_a)
         if schedule_h is not None:
             from . import form1118_schedule_h_assets_pdf
             form1118_schedule_h_assets_pdf.append_pdf(writer, identity, schedule_h)
@@ -450,9 +452,28 @@ def review_pdf(*, template=FORM, **kwargs):
                     f"source {row['source_id']}")
             h_rows.extend((f"Section 245A deductions, Schedule B line 8b adjustment: "
                            f"{schedule_h['schedule_b_line8b_adjustment']:.2f}",
-                           "Specific line 1c interest and Schedule H Parts I and III are not included."))
+                           ("Specific line 1c interest, Schedule H Part I, and unsupported Part III classes are not included."
+                            if schedule_h_part_iii is not None else
+                            "Specific line 1c interest and Schedule H Parts I and III are not included.")))
             append_table(writer, identity, "Form 1118 Schedule H Part II - asset apportionment",
                          "Reviewed asset and deduction allocation | USD", h_rows)
+        if schedule_h_part_iii is not None:
+            from . import form1118_schedule_h_part_iii_pdf
+            form1118_schedule_h_part_iii_pdf.append_pdf(writer, schedule_h_part_iii)
+            damages_rows = []
+            for claim in schedule_h_part_iii["claims"]:
+                allocations = ", ".join(f"{code}={amount:.2f}"
+                                          for code, amount in sorted(claim["allocations_by_group"].items()))
+                damages_rows.append(
+                    f"{claim['claim_id']}: {claim['income_class']}; damages {claim['expense']:.2f}; "
+                    f"group allocations {allocations}; class source {claim['gross_income_source_id']}; "
+                    f"claim source {claim['source_id']}")
+            damages_rows.append(
+                "Schedule A column 14 by category: " + ", ".join(
+                    f"{code}={amount:.2f}" for code, amount in
+                    sorted(schedule_h_part_iii["foreign_deductions_by_category"].items())))
+            append_table(writer, identity, "Form 1118 Schedule H Part III - product/service damages",
+                         "Claim and relevant gross-income class allocation workpaper", damages_rows)
         body = []
         for row in p["foreign_credit"]["categories"]:
             body.extend([
@@ -707,6 +728,13 @@ def review_text(**kwargs):
                 out.append(f"Form 1118 Schedule A {row['category']} {row['foreign_taxpayer_id']} "
                            f"{row['country_code']}: line 12 {row['line12']:.2f}, "
                            f"line 16 {row['line16']:.2f}, line 17 {row['line17']:.2f}.")
+        schedule_h_part_iii = p["foreign_credit"].get("schedule_h_part_iii")
+        if schedule_h_part_iii is not None:
+            for claim in schedule_h_part_iii["claims"]:
+                out.append(f"Form 1118 Schedule H Part III {claim['claim_id']} "
+                           f"({claim['income_class']}): {claim['expense']:.2f}; "
+                           f"group allocations {claim['allocations_by_group']}; "
+                           f"gross-income source {claim['gross_income_source_id']}.")
         for category in p["foreign_credit"]["categories"]:
             ledger = category["schedule_k"]
             out.append(f"Form 1118 Schedule K {category['code']}: line 4 used "

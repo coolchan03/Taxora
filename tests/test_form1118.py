@@ -151,6 +151,24 @@ class Form1118Tests(unittest.TestCase):
         self.assertEqual([item["line8b"] for item in result["categories"]],
                          [Decimal("-25.00"), Decimal("-25.00")])
 
+    def test_schedule_h_part_iii_product_damages_reconcile_to_schedule_a_column14(self):
+        from tests.test_form1118_schedule_h_part_iii import request as damages_request
+        data = request([category("PAS"), category("GEN")])
+        for row, income, deduction in zip(data["schedule_a_rows"], ("30250", "30125"), ("250", "125")):
+            row["income"]["sales"] = income
+            row["apportioned_deductions"] = deduction
+        data["schedule_h_part_iii"] = damages_request()
+        result = compute(data)
+        self.assertEqual(result["schedule_h_part_iii"]["foreign_deductions_by_category"], {
+            "PAS": Decimal("250.00"), "GEN": Decimal("125.00")})
+        self.assertEqual(result["schedule_a"]["categories"]["PAS"]["line17"], Decimal("30000.00"))
+        self.assertEqual(result["schedule_a"]["categories"]["GEN"]["line17"], Decimal("30000.00"))
+        self.assertEqual(result["schedule_h_schedule_a"]["foreign_deductions_by_category"], {
+            "PAS": Decimal("250.00"), "GEN": Decimal("125.00")})
+        data["schedule_a_rows"][0]["apportioned_deductions"] = "249"
+        with self.assertRaisesRegex(ValueError, "column 14 must match Schedule H Part II/III"):
+            compute(data)
+
     def test_schedule_k_fifo_carryover_is_reconciled_to_schedule_b_line5(self):
         data = request([category(taxes_paid_accrued="5000", carrybacks_carryovers="100")])
         data["categories"][0]["schedule_k"]["opening_vintages"][0]["amount"] = "100"

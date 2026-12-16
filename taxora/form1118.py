@@ -9,7 +9,8 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from .money import money
 from .source_registry import require_verified
-from . import form1118_schedule_a, form1118_schedule_h_assets, form1118_schedule_k
+from . import (form1118_schedule_a, form1118_schedule_h_assets,
+               form1118_schedule_h_part_iii, form1118_schedule_k)
 
 ZERO = Decimal("0.00")
 CATEGORIES = {"PAS", "GEN", "FB"}
@@ -54,24 +55,52 @@ def compute(data):
     """Compute the Schedule B foreign-tax-credit limitation from reviewed totals."""
     require_verified("f1118", 2025)
     require_verified("i1118", 2025)
-    if (type(data) is not dict or set(data) not in (ROOT_FIELDS, ROOT_FIELDS | {"schedule_h_assets"})
+    allowed_fields = {frozenset(ROOT_FIELDS),
+                      frozenset(ROOT_FIELDS | {"schedule_h_assets"}),
+                      frozenset(ROOT_FIELDS | {"schedule_h_part_iii"}),
+                      frozenset(ROOT_FIELDS | {"schedule_h_assets", "schedule_h_part_iii"})}
+    if (type(data) is not dict or frozenset(data) not in allowed_fields
             or data["tax_year"] != 2025 or data["reviewed"] is not True):
         raise ValueError("Review the complete 2025 Form 1118 Schedule A and Schedule B input set.")
     schedule_a = form1118_schedule_a.compute(data["schedule_a_rows"])
     schedule_h_assets = None
+    schedule_h_part_iii = None
     if "schedule_h_assets" in data:
         schedule_h_assets = form1118_schedule_h_assets.compute(data["schedule_h_assets"])
-        h_categories = schedule_h_assets["foreign_deductions_by_category"]
-        if set(h_categories) != set(schedule_a["categories"]):
-            raise ValueError("Form 1118 Schedule H categories must match Schedule A categories.")
-        for code, amount in h_categories.items():
-            if schedule_a["categories"][code]["line14"] != amount:
-                raise ValueError(f"Form 1118 {code} Schedule A column 14 must match Schedule H Part II.")
+    if "schedule_h_part_iii" in data:
+        schedule_h_part_iii = form1118_schedule_h_part_iii.compute(
+            data["schedule_h_part_iii"], statutory_categories=set(schedule_a["categories"]))
+    schedule_h_categories = {code: ZERO for code in schedule_a["categories"]}
+    if schedule_h_assets is not None:
+        if set(schedule_h_assets["foreign_deductions_by_category"]) != set(schedule_h_categories):
+            raise ValueError("Form 1118 Schedule H Part II categories must match Schedule A categories.")
+        for code, amount in schedule_h_assets["foreign_deductions_by_category"].items():
+            schedule_h_categories[code] += amount
         for code, amount in schedule_h_assets["foreign_direct_interest_by_category"].items():
             category_total = schedule_a["categories"][code]
             category_total["line13k"] += amount
             category_total["line16"] += amount
             category_total["line17"] -= amount
+    if schedule_h_part_iii is not None:
+        for code, amount in schedule_h_part_iii["foreign_deductions_by_category"].items():
+            schedule_h_categories[code] += amount
+    if schedule_h_assets is not None or schedule_h_part_iii is not None:
+        for code, amount in schedule_h_categories.items():
+            if schedule_a["categories"][code]["line14"] != amount:
+                raise ValueError(f"Form 1118 {code} Schedule A column 14 must match Schedule H Part II/III.")
+    schedule_h_schedule_a = None
+    if schedule_h_assets is not None or schedule_h_part_iii is not None:
+        source_groups = (schedule_h_assets["groups"] if schedule_h_assets is not None else
+                         [{"code": code, "source_id": data["schedule_h_part_iii"]["source_id"]}
+                          for code in sorted(schedule_h_categories)] +
+                         [{"code": "US", "source_id": data["schedule_h_part_iii"]["source_id"]}])
+        schedule_h_schedule_a = {
+            "foreign_deductions_by_category": schedule_h_categories,
+            "foreign_direct_interest_by_category": (
+                schedule_h_assets["foreign_direct_interest_by_category"] if schedule_h_assets is not None
+                else {code: ZERO for code in schedule_h_categories}),
+            "groups": source_groups,
+        }
     us_tax = _amount("line 10 U.S. income tax", data["us_tax_liability"])
     boycott = _amount("Part III line 9 boycott reduction", data["boycott_reduction"])
     if data["boycott_reviewed"] is not True:
@@ -107,6 +136,8 @@ def compute(data):
         adjustment = _amount(adjustment_label, row["line8b_adjustment"], signed=True)
         if schedule_h_assets is not None:
             adjustment += schedule_h_assets["schedule_b_line8b_adjustment"]
+        if schedule_h_part_iii is not None:
+            adjustment += schedule_h_part_iii["schedule_b_line8b_adjustment"]
         worldwide_net = worldwide - adjustment
         if worldwide_net <= ZERO:
             raise ValueError("Form 1118 line 8c adjusted worldwide taxable income must be positive.")
@@ -156,6 +187,8 @@ def compute(data):
         "part_iii_line10": part3_10, "source_ids": [row["source_id"] for row in categories],
         "schedule_a": schedule_a,
         "schedule_h_assets": schedule_h_assets,
+        "schedule_h_part_iii": schedule_h_part_iii,
+        "schedule_h_schedule_a": schedule_h_schedule_a,
         "sources": ["f1118--2025.pdf pp. 2-3", "i1118--2025.pdf pp. 13-15"],
         "limitations": ["Schedules C-I, H, J, and L remain separate reviewed workpapers.",
                         "Only PAS, GEN, and FB categories are supported.",
