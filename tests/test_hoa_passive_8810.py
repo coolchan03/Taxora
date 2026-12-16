@@ -6,6 +6,7 @@ import unittest
 from taxora.hoa_passive_8810 import (WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME,
                                      allocate_credits, allocate_loss_worksheets, append_pdf,
                                      apply_loss_carryforward_bundle, build_loss_carryforward_bundle,
+                                     apply_credit_carryforward_bundle, build_credit_carryforward_bundle,
                                      compute, compute_worksheets, validate_basis_election)
 
 
@@ -183,6 +184,51 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
             allocate_credits(result, [dict(row, reviewed=False)])
         with self.assertRaisesRegex(ValueError, "source/destination"):
             allocate_credits(result, [dict(row, report_line="24")])
+
+    def test_passive_credit_carryforward_preserves_vintage_and_basis_election_reduction(self):
+        result = compute(association_type="residential", corporation_type="personal_service",
+                         taxable_income="10000", tax_before_credits=Decimal("3000.00"),
+                         net_passive_income="4000", net_active_income="0", nonpassive_credits="0",
+                         current_passive_credits="1500", prior_unallowed_credits="0")
+        credits = [dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+                        amount="1500", reviewed=True)]
+        allocation = allocate_credits(result, credits)
+        election = validate_basis_election(
+            dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+                 property_description="Solar panels", basis_reduction="500", amount="100",
+                 entire_interest_disposed=True, fully_taxable_transaction=True, reviewed=True),
+            allocation)
+        bundle = build_credit_carryforward_bundle(allocation, basis_election=election)
+        self.assertEqual((bundle["source_year"], bundle["target_year"]), (2025, 2026))
+        self.assertEqual(bundle["credits"], [dict(activity_id="A", source_line="2", report_line="3",
+                                                  origin_year=2025,
+                                                  amount=f"{result['line8'] - Decimal('100.00'):.2f}",
+                                                  reviewed=True)])
+        current_activities = [dict(activity_id="A")]
+        current_credits = [dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+                                amount="25", reviewed=True)]
+        incoming = dict(schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
+                        target_year=2025, reviewed=True,
+                        credits=[dict(activity_id="A", source_line="2", report_line="3", origin_year=2024,
+                                      amount="80.00", reviewed=True)])
+        imported = apply_credit_carryforward_bundle(incoming, current_activities, current_credits, 2025)
+        self.assertEqual([row["origin_year"] for row in imported], [2025, 2024])
+        self.assertEqual(imported[1]["amount"], "80.00")
+        self.assertEqual(len(current_credits), 1)
+
+    def test_passive_credit_carryforward_rejects_wrong_year_duplicates_and_unknown_activity(self):
+        bundle = dict(schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
+                      target_year=2025, reviewed=True,
+                      credits=[dict(activity_id="A", source_line="2", report_line="3", origin_year=2024,
+                                    amount="80", reviewed=True)])
+        with self.assertRaisesRegex(ValueError, "target year"):
+            apply_credit_carryforward_bundle(bundle, [dict(activity_id="A")], [], 2026)
+        with self.assertRaisesRegex(ValueError, "match a current activity"):
+            apply_credit_carryforward_bundle(bundle, [dict(activity_id="B")], [], 2025)
+        existing = [dict(activity_id="A", source_line="2", report_line="3", origin_year=2024,
+                         amount="80", reviewed=True)]
+        with self.assertRaisesRegex(ValueError, "combined by activity"):
+            apply_credit_carryforward_bundle(bundle, [dict(activity_id="A")], existing, 2025)
 
     def test_part_iii_basis_election_requires_eligible_disposition_and_is_bounded(self):
         result = compute(association_type="residential", corporation_type="personal_service",

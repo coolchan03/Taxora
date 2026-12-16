@@ -102,6 +102,36 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 9 must match"):
             prepare(**data)
 
+    def test_prior_passive_credit_bundle_imports_and_remaining_balance_exports(self):
+        data = sample()
+        data["inputs"]["tax_credits"] = "120"
+        data["credit_rows"] = [dict(form="3800", amount="120", source_id="Passive GBC", reviewed=True)]
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                          origin_year=2025, amount="5000", reviewed=True)],
+            credit_carryforward_bundle=dict(
+                schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
+                target_year=2025, reviewed=True,
+                credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                              origin_year=2024, amount="20", reviewed=True)]))
+        data["form_3800"] = [dict(line="1e", amount="0", applied="120", reviewed=True,
+                                  passive="5020", passive_allowed="120", passive_report_line="3")]
+        data["overpayment"] = dict(credit="0", refund="80")
+        from taxora.hoa_pdf import prepare
+        prepared = prepare(**data)
+        result = prepared["passive_8810"]
+        self.assertEqual((result["line5a"], result["line5b"], result["line6"]), (5000, 20, 5020))
+        self.assertEqual(result["line8"], Decimal("4900.00"))
+        self.assertEqual(result["allocation"]["vintages"][0]["origin_year"], 2024)
+        carryforward = result["credit_carryforward_bundle"]
+        self.assertEqual((carryforward["source_year"], carryforward["target_year"]), (2025, 2026))
+        self.assertGreater(sum((Decimal(row["amount"]) for row in carryforward["credits"]), Decimal(0)), 0)
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        self.assertIn("Form 8810 reviewed credit carryforward to 2026", text)
+
     def test_reviewed_form8810_basis_election_flows_to_attached_pdf(self):
         data = sample()
         data["inputs"]["tax_credits"] = "120"

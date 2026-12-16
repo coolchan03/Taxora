@@ -23,6 +23,7 @@ WORKSHEET1_DEDUCTIONS = (
     "bad_debts", "rents", "taxes_and_licenses", "interest", "depreciation", "depletion",
     "advertising", "other_deductions", "schedule_d_losses", "form_4797_losses")
 CARRYFORWARD_SCHEMA = "taxora/hoa-form8810-loss-carryforward/1"
+CREDIT_CARRYFORWARD_SCHEMA = "taxora/hoa-form8810-credit-carryforward/1"
 
 
 def compute_worksheets(activities):
@@ -488,6 +489,101 @@ def allocate_credits(result, credits):
             or sum((item["allowed"] for item in vintage_allocations), ZERO) != result["line9"]):
         raise ValueError("Form 8810 Worksheet 6 vintage allocations do not reconcile to lines 8 and 9.")
     return {"credits": allocations, "vintages": vintage_allocations}
+
+
+def build_credit_carryforward_bundle(allocation, source_year=2025, basis_election=None):
+    """Package Worksheet 6 unallowed credit by activity and origin year.
+
+    A reviewed Part III basis election reduces only its selected vintage before
+    the next-year bundle is emitted.
+    """
+    if (type(source_year) is not int or not 2005 <= source_year <= 9998
+            or type(allocation) is not dict or type(allocation.get("vintages")) is not list):
+        raise ValueError("Form 8810 credit carryforward needs a source year and completed Worksheet 6.")
+    rows = []
+    election_key = None
+    election_amount = ZERO
+    election_matched = False
+    if basis_election is not None:
+        if type(basis_election) is not dict or basis_election.get("reviewed") is not True:
+            raise ValueError("Review the Form 8810 basis election before carrying passive credits forward.")
+        election_key = (basis_election.get("activity_id"), basis_election.get("source_line"),
+                        basis_election.get("report_line"), basis_election.get("origin_year"))
+        election_amount = money(str(basis_election.get("amount")))
+    seen = set()
+    for vintage in allocation["vintages"]:
+        required = {"activity_id", "source_line", "report_line", "origin_year", "credits", "unallowed", "allowed"}
+        if type(vintage) is not dict or set(vintage) != required:
+            raise ValueError("Form 8810 Worksheet 6 has an incomplete credit vintage.")
+        activity, source_line, report_line, year = (vintage["activity_id"], vintage["source_line"],
+                                                     vintage["report_line"], vintage["origin_year"])
+        key = (activity, source_line, report_line, year)
+        credits = money(str(vintage["credits"]))
+        amount = money(str(vintage["unallowed"]))
+        allowed = money(str(vintage["allowed"]))
+        if (key in seen or type(activity) is not str or not activity.strip()
+                or not activity.isprintable() or source_line not in ("2", "23", "32")
+                or report_line != {"2": "3", "23": "24", "32": "33"}[source_line]
+                or type(year) is not int or not 2005 <= year <= source_year
+                or min(credits, amount, allowed) < ZERO or credits != amount + allowed):
+            raise ValueError("Review the Form 8810 unallowed credit vintage before carryforward.")
+        seen.add(key)
+        if key == election_key:
+            if election_amount > amount:
+                raise ValueError("The Form 8810 basis election exceeds the selected unallowed vintage.")
+            amount -= election_amount
+            election_amount = ZERO
+            election_matched = True
+        if amount:
+            rows.append({"activity_id": activity, "source_line": source_line,
+                         "report_line": report_line, "origin_year": year,
+                         "amount": f"{amount:.2f}", "reviewed": True})
+    if election_amount or (election_key is not None and not election_matched):
+        raise ValueError("The Form 8810 basis election does not match an unallowed credit vintage.")
+    rows.sort(key=lambda row: (row["activity_id"], row["source_line"], row["origin_year"]))
+    return {"schema": CREDIT_CARRYFORWARD_SCHEMA, "source_year": source_year,
+            "target_year": source_year + 1, "credits": rows, "reviewed": True}
+
+
+def apply_credit_carryforward_bundle(bundle, activities, credits, tax_year):
+    """Import a reviewed preceding-year Worksheet 6 credit package."""
+    if (type(bundle) is not dict
+            or set(bundle) != {"schema", "source_year", "target_year", "credits", "reviewed"}
+            or bundle.get("schema") != CREDIT_CARRYFORWARD_SCHEMA
+            or bundle.get("reviewed") is not True
+            or type(bundle.get("source_year")) is not int
+            or not 2005 <= bundle["source_year"] <= 9998
+            or type(bundle.get("target_year")) is not int
+            or bundle["target_year"] != bundle["source_year"] + 1
+            or type(tax_year) is not int or bundle["target_year"] != tax_year
+            or type(bundle.get("credits")) is not list
+            or type(activities) is not list or type(credits) is not list):
+        raise ValueError("Review the Form 8810 passive-credit carryforward and confirm its target year.")
+    activity_ids = set()
+    for activity in activities:
+        if type(activity) is not dict or type(activity.get("activity_id")) is not str:
+            raise ValueError("Current Form 8810 activities need stable IDs before importing credit carryforwards.")
+        if activity["activity_id"] in activity_ids:
+            raise ValueError("Current Form 8810 activity IDs must be unique before importing credit carryforwards.")
+        activity_ids.add(activity["activity_id"])
+    result = deepcopy(credits)
+    seen = {(row.get("activity_id"), row.get("source_line"), row.get("report_line"), row.get("origin_year"))
+            for row in result if type(row) is dict}
+    for row in bundle["credits"]:
+        required = {"activity_id", "source_line", "report_line", "origin_year", "amount", "reviewed"}
+        if (type(row) is not dict or set(row) != required or row["reviewed"] is not True
+                or type(row["activity_id"]) is not str or row["activity_id"] not in activity_ids
+                or row["source_line"] not in ("2", "23", "32")
+                or row["report_line"] != {"2": "3", "23": "24", "32": "33"}[row["source_line"]]
+                or type(row["origin_year"]) is not int or not 2005 <= row["origin_year"] <= bundle["source_year"]):
+            raise ValueError("Each passive-credit carryforward must match a current activity and valid origin year.")
+        amount = money(str(row["amount"]))
+        key = (row["activity_id"], row["source_line"], row["report_line"], row["origin_year"])
+        if amount <= ZERO or key in seen:
+            raise ValueError("Passive-credit carryforward amounts must be positive and combined by activity and vintage.")
+        seen.add(key)
+        result.append(deepcopy(row))
+    return result
 
 
 def validate_basis_election(election, allocation):

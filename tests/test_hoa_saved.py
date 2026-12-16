@@ -79,9 +79,14 @@ class SavedHoaTests(unittest.TestCase):
             basis_election=dict(activity_id="rental-1", source_line="2", report_line="3", origin_year=2025,
                                 property_description="Solar panels on clubhouse",
                                 basis_reduction="400", amount="300", entire_interest_disposed=True,
-                                fully_taxable_transaction=True, reviewed=True))
+                                fully_taxable_transaction=True, reviewed=True),
+            credit_carryforward_bundle=dict(
+                schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
+                target_year=2025, reviewed=True,
+                credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
+                              origin_year=2024, amount="50", reviewed=True)]))
         data["form_3800"] = [dict(line="1e", amount="0", applied="120", reviewed=True,
-                                  passive="500", passive_allowed="120", passive_report_line="3")]
+                                  passive="550", passive_allowed="120", passive_report_line="3")]
         data["overpayment"] = dict(credit="0", refund="80")
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
@@ -94,7 +99,9 @@ class SavedHoaTests(unittest.TestCase):
         self.assertEqual(review["form_8810"], data["form_8810"])
         self.assertEqual(review["form_3800"], data["form_3800"])
         pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
-        self.assertEqual(len(pdf.pages), 17)
+        self.assertEqual(len(pdf.pages), 18)
+        self.assertTrue(any("Form 8810 reviewed credit carryforward to 2026" in page.extract_text()
+                            for page in pdf.pages))
         fields = {key.rsplit(".", 1)[-1]: value.get("/V") for key, value in pdf.get_fields().items()}
         self.assertEqual(fields["f1_19[0]"], "300.00")
         self.assertEqual(fields["c1_1[0]"], "/1")
