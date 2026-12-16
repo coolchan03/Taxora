@@ -75,7 +75,7 @@ class SavedHoaTests(unittest.TestCase):
             corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                          origin_year=2025, amount="500", reviewed=True)],
+                          origin_year=2025, amount="500", part_iv_line="1e", reviewed=True)],
             basis_election=dict(activity_id="rental-1", source_line="2", report_line="3", origin_year=2025,
                                 property_description="Solar panels on clubhouse",
                                 basis_reduction="400", amount="300", entire_interest_disposed=True,
@@ -84,9 +84,9 @@ class SavedHoaTests(unittest.TestCase):
                 schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
                 target_year=2025, reviewed=True,
                 credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                              origin_year=2024, amount="50", reviewed=True)]))
-        data["form_3800"] = [dict(line="1e", amount="0", applied="120", reviewed=True,
-                                  passive="550", passive_allowed="120", passive_report_line="3")]
+                              origin_year=2024, amount="50", part_iv_line="1e", reviewed=True)]))
+        data["form_3800"] = [dict(line="1e", amount="0", applied="109.09", reviewed=True,
+                                  passive="500", passive_allowed="109.09", passive_report_line="3")]
         data["overpayment"] = dict(credit="0", refund="80")
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))

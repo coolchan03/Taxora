@@ -147,11 +147,11 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
                          net_passive_income="4000", net_active_income="0", nonpassive_credits="0",
                          current_passive_credits="500", prior_unallowed_credits="1000")
         rows = [
-            dict(activity_id="A", source_line="2", report_line="3", origin_year=2024,
+            dict(activity_id="A", source_line="2", report_line="3", part_iv_line="1e", origin_year=2024,
                  amount="1000", reviewed=True),
-            dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+            dict(activity_id="A", source_line="2", report_line="3", part_iv_line="1e", origin_year=2025,
                  amount="300", reviewed=True),
-            dict(activity_id="B", source_line="2", report_line="3", origin_year=2025,
+            dict(activity_id="B", source_line="2", report_line="3", part_iv_line="1e", origin_year=2025,
                  amount="200", reviewed=True),
         ]
         allocation = allocate_credits(result, rows)
@@ -190,7 +190,7 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
                          taxable_income="10000", tax_before_credits=Decimal("3000.00"),
                          net_passive_income="4000", net_active_income="0", nonpassive_credits="0",
                          current_passive_credits="1500", prior_unallowed_credits="0")
-        credits = [dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
+        credits = [dict(activity_id="A", source_line="2", report_line="3", part_iv_line="1e", origin_year=2025,
                         amount="1500", reviewed=True)]
         allocation = allocate_credits(result, credits)
         election = validate_basis_election(
@@ -203,6 +203,7 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
         self.assertEqual(bundle["credits"], [dict(activity_id="A", source_line="2", report_line="3",
                                                   origin_year=2025,
                                                   amount=f"{result['line8'] - Decimal('100.00'):.2f}",
+                                                  part_iv_line="1e",
                                                   reviewed=True)])
         current_activities = [dict(activity_id="A")]
         current_credits = [dict(activity_id="A", source_line="2", report_line="3", origin_year=2025,
@@ -210,17 +211,18 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
         incoming = dict(schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
                         target_year=2025, reviewed=True,
                         credits=[dict(activity_id="A", source_line="2", report_line="3", origin_year=2024,
-                                      amount="80.00", reviewed=True)])
+                                      amount="80.00", part_iv_line="1e", reviewed=True)])
         imported = apply_credit_carryforward_bundle(incoming, current_activities, current_credits, 2025)
         self.assertEqual([row["origin_year"] for row in imported], [2025, 2024])
         self.assertEqual(imported[1]["amount"], "80.00")
+        self.assertEqual(imported[1]["part_iv_line"], "1e")
         self.assertEqual(len(current_credits), 1)
 
     def test_passive_credit_carryforward_rejects_wrong_year_duplicates_and_unknown_activity(self):
         bundle = dict(schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
                       target_year=2025, reviewed=True,
                       credits=[dict(activity_id="A", source_line="2", report_line="3", origin_year=2024,
-                                    amount="80", reviewed=True)])
+                                    amount="80", part_iv_line="1e", reviewed=True)])
         with self.assertRaisesRegex(ValueError, "target year"):
             apply_credit_carryforward_bundle(bundle, [dict(activity_id="A")], [], 2026)
         with self.assertRaisesRegex(ValueError, "match a current activity"):

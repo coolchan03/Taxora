@@ -6,6 +6,7 @@ active income, and nonpassive-credit amounts are upstream workpaper inputs; this
 module computes the printed line 7 limitation from those reviewed amounts.
 """
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
+import re
 from hashlib import sha256
 from io import BytesIO
 from copy import deepcopy
@@ -391,10 +392,12 @@ def allocate_credits(result, credits):
     if type(result) is not dict or result.get("form") != "8810" or type(credits) is not list:
         raise ValueError("Use a computed Form 8810 result and a list of reviewed passive credits.")
     required = {"activity_id", "source_line", "report_line", "origin_year", "amount", "reviewed"}
+    optional = {"pass_through_ein", "part_vi_item_count", "part_iv_line"}
     normalized = []
     seen = set()
     for row in credits:
-        if type(row) is not dict or set(row) != required or row["reviewed"] is not True:
+        if (type(row) is not dict or not required <= set(row) or set(row) - required - optional
+                or row["reviewed"] is not True):
             raise ValueError("Each Form 8810 credit needs activity, Form 3800 line, origin year, amount and review status.")
         activity = row["activity_id"]
         source_line, report_line, year = row["source_line"], row["report_line"], row["origin_year"]
@@ -411,9 +414,32 @@ def allocate_credits(result, credits):
         if key in seen:
             raise ValueError("Combine passive credits for the same activity, Form 3800 line and year.")
         seen.add(key)
-        normalized.append({"activity_id": activity, "source_line": source_line,
-                           "report_line": report_line, "origin_year": year,
-                           "amount": amount, "reviewed": True})
+        normalized_row = {"activity_id": activity, "source_line": source_line,
+                          "report_line": report_line, "origin_year": year,
+                          "amount": amount, "reviewed": True}
+        ein = row.get("pass_through_ein")
+        item_count = row.get("part_vi_item_count")
+        part_iv_line = row.get("part_iv_line")
+        if ein is not None:
+            if type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein):
+                raise ValueError("Form 8810 pass-through EIN must use NN-NNNNNNN format.")
+            normalized_row["pass_through_ein"] = ein
+        if item_count is not None:
+            if type(item_count) is not int or item_count < 1:
+                raise ValueError("Form 8810 source item count must be a positive integer.")
+            normalized_row["part_vi_item_count"] = item_count
+        if part_iv_line is not None:
+            from .hoa_3800 import ORDER
+            valid_line = (part_iv_line in ORDER and
+                          ((report_line == "3" and part_iv_line.startswith("1"))
+                           or (report_line == "24" and part_iv_line == "3")
+                           or (report_line == "33" and part_iv_line.startswith("4"))))
+            if not valid_line:
+                raise ValueError("Form 8810 carryover has an invalid originating Form 3800 Part IV line.")
+            normalized_row["part_iv_line"] = part_iv_line
+        elif year < 2025:
+            raise ValueError("Prior-year Form 8810 credit needs its originating Form 3800 Part IV line.")
+        normalized.append(normalized_row)
 
     current = sum((row["amount"] for row in normalized if row["origin_year"] == 2025), ZERO)
     prior = sum((row["amount"] for row in normalized if row["origin_year"] < 2025), ZERO)
@@ -462,25 +488,44 @@ def allocate_credits(result, credits):
                             "allowed": groups[group] - group_unallowed,
                             "origin_years": sorted({row["origin_year"] for row in group_rows})})
         by_year = {}
+        provenance_by_year = {}
         for row in group_rows:
-            by_year[row["origin_year"]] = by_year.get(row["origin_year"], ZERO) + row["amount"]
+            year = row["origin_year"]
+            by_year[year] = by_year.get(year, ZERO) + row["amount"]
+            provenance = provenance_by_year.setdefault(year, {})
+            key = (row.get("pass_through_ein"), row.get("part_vi_item_count", 1), row.get("part_iv_line"))
+            provenance[key] = provenance.get(key, ZERO) + row["amount"]
         assigned_vintage = ZERO
         years = sorted(by_year)
         for year in years[:-1]:
             unallowed = (group_unallowed * by_year[year] / groups[group]).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP)
             unallowed = min(unallowed, by_year[year], group_unallowed - assigned_vintage)
-            vintage_allocations.append({"activity_id": group[0], "source_line": source_line,
-                                        "report_line": group[1], "origin_year": year,
-                                        "credits": by_year[year], "unallowed": unallowed,
-                                        "allowed": by_year[year] - unallowed})
+            vintage_row = {"activity_id": group[0], "source_line": source_line,
+                           "report_line": group[1], "origin_year": year,
+                           "credits": by_year[year], "unallowed": unallowed,
+                           "allowed": by_year[year] - unallowed}
+            matching = list(provenance_by_year[year].items())
+            if len(matching) == 1 and matching[0][0][0] is not None:
+                vintage_row["pass_through_ein"] = matching[0][0][0]
+                vintage_row["part_vi_item_count"] = matching[0][0][1]
+            if len(matching) == 1 and matching[0][0][2] is not None:
+                vintage_row["part_iv_line"] = matching[0][0][2]
+            vintage_allocations.append(vintage_row)
             assigned_vintage += unallowed
         last_year = years[-1]
         last_unallowed = group_unallowed - assigned_vintage
-        vintage_allocations.append({"activity_id": group[0], "source_line": allocations[-1]["source_line"],
-                                    "report_line": group[1], "origin_year": last_year,
-                                    "credits": by_year[last_year], "unallowed": last_unallowed,
-                                    "allowed": by_year[last_year] - last_unallowed})
+        last_row = {"activity_id": group[0], "source_line": source_line,
+                    "report_line": group[1], "origin_year": last_year,
+                    "credits": by_year[last_year], "unallowed": last_unallowed,
+                    "allowed": by_year[last_year] - last_unallowed}
+        matching = list(provenance_by_year[last_year].items())
+        if len(matching) == 1 and matching[0][0][0] is not None:
+            last_row["pass_through_ein"] = matching[0][0][0]
+            last_row["part_vi_item_count"] = matching[0][0][1]
+        if len(matching) == 1 and matching[0][0][2] is not None:
+            last_row["part_iv_line"] = matching[0][0][2]
+        vintage_allocations.append(last_row)
     if sum((item["unallowed"] for item in allocations), ZERO) != result["line8"]:
         raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 8.")
     if sum((item["allowed"] for item in allocations), ZERO) != result["line9"]:
@@ -513,7 +558,8 @@ def build_credit_carryforward_bundle(allocation, source_year=2025, basis_electio
     seen = set()
     for vintage in allocation["vintages"]:
         required = {"activity_id", "source_line", "report_line", "origin_year", "credits", "unallowed", "allowed"}
-        if type(vintage) is not dict or set(vintage) != required:
+        optional = {"pass_through_ein", "part_vi_item_count", "part_iv_line"}
+        if type(vintage) is not dict or not required <= set(vintage) or set(vintage) - required - optional:
             raise ValueError("Form 8810 Worksheet 6 has an incomplete credit vintage.")
         activity, source_line, report_line, year = (vintage["activity_id"], vintage["source_line"],
                                                      vintage["report_line"], vintage["origin_year"])
@@ -527,6 +573,23 @@ def build_credit_carryforward_bundle(allocation, source_year=2025, basis_electio
                 or type(year) is not int or not 2005 <= year <= source_year
                 or min(credits, amount, allowed) < ZERO or credits != amount + allowed):
             raise ValueError("Review the Form 8810 unallowed credit vintage before carryforward.")
+        ein = vintage.get("pass_through_ein")
+        item_count = vintage.get("part_vi_item_count")
+        part_iv_line = vintage.get("part_iv_line")
+        if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
+            raise ValueError("Form 8810 carryforward pass-through EIN must use NN-NNNNNNN format.")
+        if item_count is not None and (type(item_count) is not int or item_count < 1):
+            raise ValueError("Form 8810 carryforward source item count must be positive.")
+        if part_iv_line is not None:
+            from .hoa_3800 import ORDER
+            valid_line = (part_iv_line in ORDER and
+                          ((report_line == "3" and part_iv_line.startswith("1"))
+                           or (report_line == "24" and part_iv_line == "3")
+                           or (report_line == "33" and part_iv_line.startswith("4"))))
+            if not valid_line:
+                raise ValueError("Form 8810 carryforward originating Form 3800 line is invalid.")
+        elif amount > ZERO:
+            raise ValueError("Form 8810 carryforward needs its originating Form 3800 Part IV line.")
         seen.add(key)
         if key == election_key:
             if election_amount > amount:
@@ -535,9 +598,18 @@ def build_credit_carryforward_bundle(allocation, source_year=2025, basis_electio
             election_amount = ZERO
             election_matched = True
         if amount:
-            rows.append({"activity_id": activity, "source_line": source_line,
-                         "report_line": report_line, "origin_year": year,
-                         "amount": f"{amount:.2f}", "reviewed": True})
+            if part_iv_line is None:
+                raise ValueError("Form 8810 carryforward needs its originating Form 3800 Part IV line.")
+            row = {"activity_id": activity, "source_line": source_line,
+                   "report_line": report_line, "origin_year": year,
+                   "amount": f"{amount:.2f}", "reviewed": True}
+            if ein is not None:
+                row["pass_through_ein"] = ein
+            if item_count is not None:
+                row["part_vi_item_count"] = item_count
+            if part_iv_line is not None:
+                row["part_iv_line"] = part_iv_line
+            rows.append(row)
     if election_amount or (election_key is not None and not election_matched):
         raise ValueError("The Form 8810 basis election does not match an unallowed credit vintage.")
     rows.sort(key=lambda row: (row["activity_id"], row["source_line"], row["origin_year"]))
@@ -571,13 +643,26 @@ def apply_credit_carryforward_bundle(bundle, activities, credits, tax_year):
             for row in result if type(row) is dict}
     for row in bundle["credits"]:
         required = {"activity_id", "source_line", "report_line", "origin_year", "amount", "reviewed"}
-        if (type(row) is not dict or set(row) != required or row["reviewed"] is not True
+        optional = {"pass_through_ein", "part_vi_item_count", "part_iv_line"}
+        if (type(row) is not dict or not required <= set(row) or set(row) - required - optional
+                or row["reviewed"] is not True
                 or type(row["activity_id"]) is not str or row["activity_id"] not in activity_ids
                 or row["source_line"] not in ("2", "23", "32")
                 or row["report_line"] != {"2": "3", "23": "24", "32": "33"}[row["source_line"]]
                 or type(row["origin_year"]) is not int or not 2005 <= row["origin_year"] <= bundle["source_year"]):
             raise ValueError("Each passive-credit carryforward must match a current activity and valid origin year.")
         amount = money(str(row["amount"]))
+        ein = row.get("pass_through_ein")
+        item_count = row.get("part_vi_item_count")
+        part_iv_line = row.get("part_iv_line")
+        if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
+            raise ValueError("Form 8810 carryforward pass-through EIN must use NN-NNNNNNN format.")
+        if item_count is not None and (type(item_count) is not int or item_count < 1):
+            raise ValueError("Form 8810 carryforward source item count must be positive.")
+        if part_iv_line is not None:
+            from .hoa_3800 import ORDER
+            if part_iv_line not in ORDER:
+                raise ValueError("Form 8810 carryforward originating Form 3800 line is invalid.")
         key = (row["activity_id"], row["source_line"], row["report_line"], row["origin_year"])
         if amount <= ZERO or key in seen:
             raise ValueError("Passive-credit carryforward amounts must be positive and combined by activity and vintage.")

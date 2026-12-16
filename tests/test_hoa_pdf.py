@@ -52,7 +52,7 @@ class ReviewTests(unittest.TestCase):
             corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                          origin_year=2025, amount="50", reviewed=True)])
+                          origin_year=2025, amount="50", part_iv_line="1e", reviewed=True)])
         data["form_3800"] = [dict(line="1e", amount="0", applied="50", reviewed=True,
                                   passive="50", passive_allowed="50", passive_report_line="3")]
         data["overpayment"] = dict(credit="0", refund="10")
@@ -82,14 +82,14 @@ class ReviewTests(unittest.TestCase):
             corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                          origin_year=2025, amount="50", reviewed=True)])
+                          origin_year=2025, amount="50", part_iv_line="1e", reviewed=True)])
         data["form_3800"] = [dict(line="1e", amount="0", applied="50", reviewed=True,
                                   passive="50", passive_allowed="49", passive_report_line="3")]
         from taxora.hoa_pdf import prepare
         with self.assertRaisesRegex(ValueError, "Worksheet 6"):
             prepare(**data)
         data["form_8810"]["credits"][0]["origin_year"] = 2024
-        data["form_3800"][0]["passive_allowed"] = "50"
+        data["form_3800"] = []
         prepared = prepare(**data)
         self.assertEqual(prepared["passive_8810"]["line5b"], 50)
         vintage = prepared["passive_8810"]["allocation"]["vintages"][0]
@@ -99,7 +99,7 @@ class ReviewTests(unittest.TestCase):
                             for row in prepared["credit_detail"]))
         data["credit_rows"][0]["amount"] = "49"
         data["inputs"]["tax_credits"] = "49"
-        with self.assertRaisesRegex(ValueError, "line 9 must match"):
+        with self.assertRaisesRegex(ValueError, "line 38"):
             prepare(**data)
 
     def test_prior_passive_credit_bundle_imports_and_remaining_balance_exports(self):
@@ -110,21 +110,27 @@ class ReviewTests(unittest.TestCase):
             corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                          origin_year=2025, amount="5000", reviewed=True)],
+                          origin_year=2025, amount="5000", part_iv_line="1e", reviewed=True)],
             credit_carryforward_bundle=dict(
                 schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
                 target_year=2025, reviewed=True,
                 credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                              origin_year=2024, amount="20", reviewed=True)]))
-        data["form_3800"] = [dict(line="1e", amount="0", applied="120", reviewed=True,
-                                  passive="5020", passive_allowed="120", passive_report_line="3")]
+                              origin_year=2024, amount="20", part_iv_line="1e", reviewed=True)]))
+        data["form_3800"] = [dict(line="1e", amount="0", applied="119.52", reviewed=True,
+                                  passive="5000", passive_allowed="119.52", passive_report_line="3")]
         data["overpayment"] = dict(credit="0", refund="80")
         from taxora.hoa_pdf import prepare
         prepared = prepare(**data)
         result = prepared["passive_8810"]
+        self.assertIn("Form 3800 history statement for imported passive-credit vintages",
+                      prepared["missing_forms"])
         self.assertEqual((result["line5a"], result["line5b"], result["line6"]), (5000, 20, 5020))
         self.assertEqual(result["line8"], Decimal("4900.00"))
         self.assertEqual(result["allocation"]["vintages"][0]["origin_year"], 2024)
+        self.assertEqual({key: prepared["business"][4][key] for key in range(40, 46)}, {
+            40: Decimal("20.00"), 41: Decimal("0.48"), 42: Decimal("0.00"),
+            43: Decimal("0.48"), 44: Decimal("0.00"), 45: Decimal("0.00")})
+        self.assertEqual(prepared["business"][6][162], Decimal("0.00"))
         carryforward = result["credit_carryforward_bundle"]
         self.assertEqual((carryforward["source_year"], carryforward["target_year"]), (2025, 2026))
         self.assertGreater(sum((Decimal(row["amount"]) for row in carryforward["credits"]), Decimal(0)), 0)
@@ -140,7 +146,7 @@ class ReviewTests(unittest.TestCase):
             corporation_type="personal_service", net_active_income="0", activities=[passive_activity()],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                          origin_year=2025, amount="500", reviewed=True)],
+                          origin_year=2025, amount="500", part_iv_line="1e", reviewed=True)],
             basis_election=dict(activity_id="rental-1", source_line="2", report_line="3", origin_year=2025,
                                 property_description="Solar panels on clubhouse",
                                 basis_reduction="400", amount="300", entire_interest_disposed=True,
@@ -183,7 +189,7 @@ class ReviewTests(unittest.TestCase):
                      prior_unallowed_losses="0", reviewed=True)],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="Rental activity", source_line="2", report_line="3",
-                          origin_year=2025, amount="500", reviewed=True)])
+                          origin_year=2025, amount="500", part_iv_line="1e", reviewed=True)])
         data["form_3800"] = [dict(line="1e", amount="0", applied="0", reviewed=True,
                                   passive="500", passive_allowed="0", passive_report_line="3")]
         from taxora.hoa_pdf import prepare
@@ -220,7 +226,7 @@ class ReviewTests(unittest.TestCase):
                      prior_unallowed_losses="0", reviewed=True)],
             nonpassive_credits="0", disposition_loss="0", reviewed=True,
             credits=[dict(activity_id="Rental activity", source_line="2", report_line="3",
-                          origin_year=2025, amount="500", reviewed=True)])
+                          origin_year=2025, amount="500", part_iv_line="1e", reviewed=True)])
         bundle = build_loss_carryforward_bundle(
             {"worksheet4": [{"activity_id": "Rental activity",
                              "form1120_deductions": [{"source": "salaries_and_wages",

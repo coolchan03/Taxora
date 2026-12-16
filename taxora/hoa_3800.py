@@ -64,11 +64,6 @@ def _carryovers(rows):
                 or row["reviewed"] is not True or row["line"] not in ORDER
                 or type(row["year"]) is not int):
             raise ValueError("Review the Form 3800 carryforward line, originating year and positive amount.")
-        if row["line"] == "3" and (
-                row.get("pass_through_ein") is not None
-                or row.get("passive_before", 0)
-                or row.get("passive_after", 0)):
-            raise ValueError("Form 3800 Part IV line 3 has no pass-through or passive columns.")
         amount = money(str(row["amount"]))
         passive_before = money(str(row.get("passive_before", 0)))
         passive_after = money(str(row.get("passive_after", 0)))
@@ -258,14 +253,14 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
     zone_nonpassive = totals["3"]["e"] + iv["7"]["f"] - iv["6"]["f"] - iv["5"]["f"]
     zone_passive_before = totals["3"]["d"] + sum(
         (money(item["passive_before"]) for item in prior if item["line"] == "3"), money(0))
-    zone_passive_allowed = passive_allowed_by_report["24"]
+    zone_passive_allowed = passive_allowed_by_report["24"] + iv["7"]["e"] - iv["6"]["e"] - iv["5"]["e"]
     zone = zone_nonpassive + zone_passive_allowed
     specified = totals["5"]["e"]
-    specified_passive_allowed = passive_allowed_by_report["33"]
+    specified_passive_allowed = passive_allowed_by_report["33"] + iv["5"]["e"]
     specified_passive_before = totals["5"]["d"] + sum(
         (money(item["passive_before"]) for item in prior if item["line"].startswith("4")), money(0))
     passive_before = totals["2"]["d"] + iv["6"]["d"]
-    passive_general_allowed = passive_allowed_by_report["3"]
+    passive_general_allowed = passive_allowed_by_report["3"] + iv["6"]["e"]
     if passive_general_allowed > passive_before:
         raise ValueError("Form 3800 Part I line 3 cannot exceed passive credits on line 2.")
     # Without CAMT, corporate line 11 equals line 12 and line 14 is zero.
@@ -327,6 +322,35 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
         pages.extend((9, fields) for fields in breakdown[1:])
     unused = total["g"] - total["i"] - net
     return pages, sorted({f"Form {ROWS[line][1]}" for line in seen}), unused
+
+
+def passive_carryovers_from_8810(allocation):
+    """Convert reviewed Form 8810 Worksheet 6 vintages into Form 3800 Part IV rows."""
+    if type(allocation) is not dict or type(allocation.get("vintages")) is not list:
+        raise ValueError("Form 3800 passive carryovers require computed Form 8810 Worksheet 6 vintages.")
+    rows = []
+    for vintage in allocation["vintages"]:
+        if vintage["origin_year"] >= 2025:
+            continue
+        amount = money(str(vintage["credits"]))
+        if amount <= 0:
+            continue
+        line = vintage.get("part_iv_line")
+        valid_line = (line in ORDER and
+                      ((vintage["report_line"] == "3" and line.startswith("1"))
+                       or (vintage["report_line"] == "24" and line == "3")
+                       or (vintage["report_line"] == "33" and line.startswith("4"))))
+        if not valid_line:
+            raise ValueError("Form 8810 credit carryforward needs its reviewed Form 3800 Part IV originating line.")
+        item = {"line": line, "year": vintage["origin_year"], "amount": "0",
+                "passive_before": str(vintage["credits"]),
+                "passive_after": str(vintage["allowed"]), "reviewed": True}
+        if vintage.get("pass_through_ein"):
+            item["pass_through_ein"] = vintage["pass_through_ein"]
+        if vintage.get("part_vi_item_count"):
+            item["part_vi_item_count"] = vintage["part_vi_item_count"]
+        rows.append(item)
+    return rows
 
 
 def append_pdf(writer, root, identity, pages):

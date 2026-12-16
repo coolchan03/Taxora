@@ -251,6 +251,9 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         passive_8810["loss_carryforward_bundle"] = hoa_passive_8810.build_loss_carryforward_bundle(
             passive_8810["loss_worksheets"], source_year=2025)
         passive_8810["allocation"] = hoa_passive_8810.allocate_credits(passive_8810, passive_rows)
+        derived_passive_carryovers = hoa_3800.passive_carryovers_from_8810(passive_8810["allocation"])
+        if derived_passive_carryovers:
+            missing.append("Form 3800 history statement for imported passive-credit vintages")
         election = None
         if "basis_election" in form_8810:
             passive_8810["basis_election"] = hoa_passive_8810.validate_basis_election(
@@ -265,13 +268,12 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
                 passive_8810["allocation"], source_year=2025, basis_election=election))
         if form_3800 is None:
             raise ValueError("Form 8810 passive credits require reviewed Form 3800 Part III detail.")
-        if passive_8810["line6"] and credits["by_form"].get(CREDIT_FORMS["3800"], 0) != passive_8810["line9"]:
-            raise ValueError("Form 8810 line 9 must match the Form 3800 credit claimed on Form 1120-H line 21.")
         if type(form_3800) is not list or any(type(row) is not dict for row in form_3800):
             raise ValueError("Form 8810 requires reviewed Form 3800 Part III detail rows.")
         allowed_by_report = {"3": money(0), "24": money(0), "33": money(0)}
-        for allocation in passive_8810["allocation"]["credits"]:
-            allowed_by_report[allocation["report_line"]] += allocation["allowed"]
+        for vintage in passive_8810["allocation"]["vintages"]:
+            if vintage["origin_year"] == 2025:
+                allowed_by_report[vintage["report_line"]] += vintage["allowed"]
         supplied_by_report = {"3": money(0), "24": money(0), "33": money(0)}
         for row in form_3800:
             passive_fields = {"passive", "passive_allowed", "passive_report_line"}
@@ -289,14 +291,16 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
                 f"{vintage['report_line']} / origin {vintage['origin_year']}: "
                 f"allowed {vintage['allowed']:.2f}, unallowed carryforward {vintage['unallowed']:.2f}")
         attachments["Form 8810"] = True
-    if form_3800 is not None or carryovers_3800 is not None:
+    if form_3800 is not None or carryovers_3800 is not None or (passive_8810 and derived_passive_carryovers):
+        combined_carryovers = list(carryovers_3800 or []) + (derived_passive_carryovers if passive_8810 else [])
         business, sources, unused = hoa_3800.compute(
             [] if form_3800 is None else form_3800, lines["line20"],
             credits["by_form"].get(CREDIT_FORMS["1118"], 0),
             credits["by_form"].get(CREDIT_FORMS["3800"], 0), elective_payment=inputs["elective_payment"],
-            carryovers=carryovers_3800)
-        if carryovers_3800:
-            histories, absent = hoa_3800.history_statements(carryovers_3800)
+            carryovers=combined_carryovers)
+        if combined_carryovers:
+            manual_histories, absent = hoa_3800.history_statements(carryovers_3800 or [])
+            histories.extend(manual_histories)
             missing.extend(absent)
             support.append(f"Form 3800 Part IV previous credits applied {business[6][160]:.2f}, "
                            f"remaining for 2026 {business[6][162]:.2f}")
