@@ -64,6 +64,23 @@ class HoaScreenWidgetTests(unittest.TestCase):
         self.root.update()
         self.assertFalse(editor.payload()["form_4136"]["reviewed"])
 
+    def test_registered_card_issuer_line13_roundtrip(self):
+        from tests.test_hoa_4136 import fuel_sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        data = fuel_sample()
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        editor.fuel_card_issuer_registration.set("1234567890")
+        editor.fuel_card_issuer_eligibility_reviewed.set(True)
+        editor.fuel_card_issuer_vars["aviation_kerosene"][0].set("100")
+        editor.fuel_card_issuer_vars["aviation_kerosene"][1].set("219.00")
+        editor.fuel_card_issuer_aviation_rate.set("0.244")
+        payload = editor.payload()
+        self.assertEqual(payload["form_4136"]["card_issuer_registration"], "1234567890")
+        self.assertTrue(payload["form_4136"]["card_issuer_eligibility_reviewed"])
+        self.assertEqual(payload["form_4136"]["card_issuer_aviation_kerosene_gallons"], "100")
+        self.assertEqual(payload["form_4136"]["card_issuer_aviation_kerosene_tax_rate"], "0.244")
+
     def test_type8_fuel_review_roundtrip(self):
         from tests.test_hoa_4136 import fuel_sample
         from taxora.ui.hoa_screen import HoaReviewEditor

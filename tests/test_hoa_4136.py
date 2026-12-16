@@ -340,6 +340,45 @@ class FuelTests(unittest.TestCase):
         self.assertEqual(rounded_fields["Form4136", "f4_115[0]"], "01")
         self.assertEqual(rounded_fields["Form4136A1", "f4_30[0]"], "01")
 
+    def test_registered_credit_card_issuer_line13_claims_and_fail_closed_rules(self):
+        data = fuel_sample()
+        claim = data["form_4136"]
+        claim.update(card_issuer_registration="1234567890",
+                     card_issuer_eligibility_reviewed=True,
+                     card_issuer_diesel_gallons="100", card_issuer_diesel_cost="244.00",
+                     card_issuer_kerosene_gallons="50", card_issuer_kerosene_cost="122.00",
+                     card_issuer_aviation_kerosene_gallons="100",
+                     card_issuer_aviation_kerosene_cost="219.00")
+        claim["card_issuer_eligibility_reviewed"] = False
+        with self.assertRaisesRegex(ValueError, "eligibility"):
+            compute(claim)
+        claim["card_issuer_eligibility_reviewed"] = True
+        main, _ = compute(claim)
+        self.assertEqual(main["card_issuer_total"], Decimal("58.25"))
+        self.assertEqual(main["total"], Decimal("125.15"))
+        data["inputs"]["fuel_credit"] = "125.15"
+        data["overpayment"] = dict(credit="0", refund="85.15")
+        pdf = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in pdf.get_fields().items()}
+        self.assertEqual(fields["Form4136", "f4_64[0]"], "1234567890")
+        self.assertEqual(fields["Form4136", "f4_66[0]"], "100")
+        self.assertEqual(fields["Form4136", "f4_70[0]"], "30")
+        self.assertIn("1234567890", pdf.pages[4].extract_text())
+        for visible in ("100", "244.00", "24.30", "50", "122.00", "12.15", "219.00", "21.80"):
+            self.assertIn(visible, pdf.pages[4].extract_text())
+        claim["card_issuer_aviation_kerosene_tax_rate"] = "0.244"
+        main, _ = compute(claim)
+        self.assertEqual(main["card_issuer_claims"]["aviation_kerosene"]["credit"], Decimal("24.30"))
+        data["inputs"]["fuel_credit"] = "127.65"
+        data["overpayment"] = dict(credit="0", refund="87.65")
+        alternate = PdfReader(BytesIO(review_pdf(**data)))
+        alternate_text = alternate.pages[4].extract_text()
+        self.assertIn("state or local government taxed at $.244", alternate_text)
+        self.assertIn("$.243", alternate_text)
+        with self.assertRaisesRegex(ValueError, "registration"):
+            compute(dict(claim, card_issuer_registration=""))
+
     def test_zero_kerosene_fields_do_not_require_use_attestation(self):
         claim = fuel_sample()["form_4136"]
         claim["activities"][0].update(kerosene_gallons="0", kerosene_cost="0", kerosene_use_type="")

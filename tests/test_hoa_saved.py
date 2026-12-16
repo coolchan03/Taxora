@@ -138,11 +138,15 @@ class SavedHoaTests(unittest.TestCase):
         data["form_4136"]["diesel_water_blender_registration"] = "1234567890"
         data["form_4136"]["dyed_fuel_export_reviewed"] = True
         data["form_4136"]["exported_fuel_reviewed"] = True
+        data["form_4136"].update(card_issuer_registration="1234567890",
+                                 card_issuer_eligibility_reviewed=True,
+                                 card_issuer_diesel_gallons="100",
+                                 card_issuer_diesel_cost="244.00")
         data["form_4136"]["fishing_use_reviewed"] = False
         data["form_4136"]["activities"][1]["diesel_use_type"] = "8"
         data["form_4136"]["diesel_type8_use_reviewed"] = True
-        data["inputs"]["fuel_credit"] = "116.40"
-        data["overpayment"] = dict(credit="0", refund="76.40")
+        data["inputs"]["fuel_credit"] = "140.70"
+        data["overpayment"] = dict(credit="0", refund="100.70")
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
@@ -155,7 +159,7 @@ class SavedHoaTests(unittest.TestCase):
         trace_after = review_text(inputs=reopened.inputs, **saved["data"]["hoa_review"])["trace"]["line20"]
         self.assertEqual(trace_after, trace_before)
         self.assertEqual(trace_after["sources"], ["irs-1120h-2025-form", "irs-1120h-2025-instructions"])
-        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "76.40")
+        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "100.70")
         self.assertEqual(len(pdf.pages), 14)
         schedule_type = next(value.get("/V") for key, value in pdf.get_fields().items()
                              if key.startswith("Form4136A2.") and key.endswith("f1_63[0]"))
@@ -202,6 +206,8 @@ class SavedHoaTests(unittest.TestCase):
         blender_registration = next(value.get("/V") for key, value in pdf.get_fields().items()
                                     if key.startswith("Form4136A1.") and key.endswith("f4_17[0]"))
         self.assertEqual(blender_registration, "1234567890")
+        self.assertEqual(saved["data"]["hoa_review"]["form_4136"]["card_issuer_registration"], "1234567890")
+        self.assertIn("24.30", pdf.pages[4].extract_text())
         self.assertIn("at least 14% water", pdf.pages[-1].extract_text())
 
     def test_special_diesel_use_attestation_survives_reopening(self):

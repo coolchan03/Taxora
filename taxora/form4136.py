@@ -32,6 +32,11 @@ DYE_EXPORT_FIELDS = (
     "export_gasoline_blendstock_gallons", "export_gasoline_blendstock_cost",
     "export_dyed_kerosene_gallons", "export_dyed_kerosene_cost",
 )
+CARD_ISSUER_FIELDS = (
+    "card_issuer_diesel_gallons", "card_issuer_diesel_cost",
+    "card_issuer_kerosene_gallons", "card_issuer_kerosene_cost",
+    "card_issuer_aviation_kerosene_gallons", "card_issuer_aviation_kerosene_cost",
+)
 KEROSENE_REDUCED_FIELDS = ("kerosene_044_gallons", "kerosene_044_cost",
                            "kerosene_219_gallons", "kerosene_219_cost")
 AVIATION_KEROSENE_RATES = {
@@ -82,6 +87,7 @@ def compute(data):
     """i4136--2025.pdf pp. 1–4; f4136--2025.pdf pp. 1–2 and Schedule A fuel rows."""
     require_verified("i4136", 2025)
     require_verified("p510", 2025)
+    require_verified("f4136", 2025)
     attestations = {
         "farm_use_reviewed", "train_use_reviewed", "bus_use_reviewed",
         "diesel_type8_use_reviewed", "diesel_type67_use_reviewed", "fishing_use_reviewed",
@@ -94,10 +100,36 @@ def compute(data):
         "diesel_water_use_reviewed", "diesel_water_export_reviewed",
         "diesel_water_blending_reviewed", "diesel_water_blender_registration",
         "dyed_fuel_export_reviewed",
+        "card_issuer_registration", "card_issuer_eligibility_reviewed",
+        "card_issuer_aviation_kerosene_tax_rate",
+        *CARD_ISSUER_FIELDS,
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
         raise ValueError("Review each qualifying Form 4136 business activity and its fuel records.")
+    card_registration = data.get("card_issuer_registration", "")
+    if (type(card_registration) is not str or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 -]{0,31}", card_registration.strip())):
+        card_registration = ""
+    else:
+        card_registration = card_registration.strip()
+    card_rate = data.get("card_issuer_aviation_kerosene_tax_rate", "0.219")
+    if card_rate not in ("0.219", "0.244"):
+        raise ValueError("Choose the tax-paid rate for Form 4136 line 13c.")
+    card_issuer_claims = {}
+    for fuel in ("diesel", "kerosene", "aviation_kerosene"):
+        gallons_key, cost_key = f"card_issuer_{fuel}_gallons", f"card_issuer_{fuel}_cost"
+        raw = str(data.get(gallons_key, "0"))
+        if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw):
+            raise ValueError("Enter nonnegative Form 4136 line 13 gallons with up to three decimals.")
+        gallons, cost = Decimal(raw), money(data.get(cost_key, 0))
+        if cost < 0 or bool(gallons) != bool(cost):
+            raise ValueError("Match actual fuel costs to Form 4136 line 13 qualified gallons.")
+        if gallons and (not card_registration or data.get("card_issuer_eligibility_reviewed") is not True):
+            raise ValueError("Line 13 requires the IRS issuer registration and review of every issuer eligibility condition.")
+        rate = {"diesel": Decimal("0.243"), "kerosene": Decimal("0.243"),
+                "aviation_kerosene": Decimal("0.243") if card_rate == "0.244" else Decimal("0.218")}[fuel]
+        card_issuer_claims[fuel] = {"gallons": gallons, "cost": cost,
+                                    "credit": (gallons * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)}
     activities = []
     seen = set()
     for row in data["activities"]:
@@ -539,6 +571,11 @@ def compute(data):
                 "farm_gas_credit", "farm_diesel_credit", "total"):
         main[key] = sum((a.get(key, money(0)) for a in activities), money(0))
     main["train_diesel_gallons"] = sum((a["train_diesel_gallons"] for a in activities), Decimal("0"))
+    main["card_issuer_claims"] = card_issuer_claims
+    main["card_issuer_registration"] = card_registration
+    main["card_issuer_aviation_kerosene_tax_rate"] = card_rate
+    main["card_issuer_total"] = sum((claim["credit"] for claim in card_issuer_claims.values()), money(0))
+    main["total"] += main["card_issuer_total"]
     main["train_diesel_cost"] = sum((a["train_diesel_cost"] for a in activities), money(0))
     main["train_diesel_credit"] = sum((a["train_diesel_credit"] for a in activities), money(0))
     main["bus_diesel_gallons"] = sum((a["bus_diesel_gallons"] for a in activities), Decimal("0"))
@@ -628,6 +665,22 @@ def _overlay_form4136_page4_claims(page, schedule, writer, activity):
     y0 = row_y - 2.788
     from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject
     commands = []
+    if not schedule and activity.get("card_issuer_total"):
+        commands.append(f"BT /T1_0 8 Tf 465 547 Td ({activity['card_issuer_registration']}) Tj ET")
+        for fuel, y in (("diesel", 464.75), ("kerosene", 440.75), ("aviation_kerosene", 416.75)):
+            claim = activity["card_issuer_claims"][fuel]
+            if not claim["gallons"]:
+                continue
+            commands.append(f"BT /T1_0 8 Tf 328 {y} Td ({_gallons(claim['gallons'])}) Tj ET")
+            commands.append(f"BT /T1_0 8 Tf 411 {y} Td ({claim['cost']:.2f}) Tj ET")
+            commands.append(f"BT /T1_0 8 Tf 490 {y} Td ({claim['credit']:.2f}) Tj ET")
+        if activity["card_issuer_claims"]["aviation_kerosene"]["gallons"]:
+            if activity["card_issuer_aviation_kerosene_tax_rate"] == "0.244":
+                commands.append("q 1 1 1 rg 64 408 220 23 re f Q")
+                commands.append("BT /T1_0 7 Tf 65 428 Td (Kerosene for use in aviation sold for the exclusive use of a) Tj ET")
+                commands.append("BT /T1_0 7 Tf 65 416 Td (state or local government taxed at $.244) Tj ET")
+                commands.append("q 1 1 1 rg 286 407 35 13 re f Q")
+                commands.append("BT /T1_0 8 Tf 294 416.75 Td ($.243) Tj ET")
     if activity["diesel_water_gallons"]:
         commands.append(f"q 1 1 1 rg {x0} {y0} 32 12 re f Q")
         use_type = activity["diesel_water_use_type"]
@@ -839,6 +892,14 @@ def append_pdf(writer, root, identity, result):
                 _gallons(activity["diesel_water_blender_gallons"]))
             put_page_money(4, 105 if not i else 20, 107 if not i else 22,
                            activity["diesel_water_blender_cost"], activity["diesel_water_blender_credit"])
+        if not i and activity.get("card_issuer_total"):
+            put("f4_64[0]", activity["card_issuer_registration"])
+            for fuel, columns in (("diesel", (66, 67, 69)), ("kerosene", (73, 74, 76)),
+                                  ("aviation_kerosene", (80, 81, 83))):
+                claim = activity["card_issuer_claims"][fuel]
+                if claim["gallons"]:
+                    put(f"f4_{columns[0]}[0]", _gallons(claim["gallons"]))
+                    put_page_money(4, columns[1], columns[2], claim["cost"], claim["credit"])
         line16a_gallons = activity["export_dyed_diesel_gallons"] + activity["export_gasoline_blendstock_gallons"]
         if line16a_gallons:
             put("f4_111[0]" if not i else "f4_26[0]", _gallons(line16a_gallons))

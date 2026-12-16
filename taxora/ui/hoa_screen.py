@@ -337,6 +337,28 @@ class HoaReviewEditor(ttk.Notebook):
             tab, value=fuel.get("diesel_water_blender_registration", ""))
         ttk.Label(tab, text="Form 637 M registration number").pack(anchor="w")
         ttk.Entry(tab, textvariable=self.fuel_diesel_water_blender_registration).pack(fill="x")
+        self.fuel_card_issuer_registration = tk.StringVar(
+            tab, value=fuel.get("card_issuer_registration", ""))
+        ttk.Label(tab, text="Form 4136 line 13 registered credit-card issuer registration number").pack(anchor="w")
+        ttk.Entry(tab, textvariable=self.fuel_card_issuer_registration).pack(fill="x")
+        self.fuel_card_issuer_eligibility_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("card_issuer_eligibility_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_card_issuer_eligibility_reviewed,
+                        text="For line 13: reviewed active IRS registration, government-only purchase, tax not collected or purchaser consent, vendor reimbursement, and valid purchaser certificate.").pack(anchor="w")
+        self.fuel_card_issuer_vars = {}
+        for issuer_fuel, label in (("diesel", "Diesel"), ("kerosene", "Kerosene"),
+                            ("aviation_kerosene", "Aviation kerosene")):
+            ttk.Label(tab, text=f"Line 13 {label}: gallons and actual cost").pack(anchor="w")
+            gallons = tk.StringVar(tab, value=fuel.get(f"card_issuer_{issuer_fuel}_gallons", "0"))
+            cost = tk.StringVar(tab, value=fuel.get(f"card_issuer_{issuer_fuel}_cost", "0"))
+            ttk.Entry(tab, textvariable=gallons).pack(fill="x")
+            ttk.Entry(tab, textvariable=cost).pack(fill="x")
+            self.fuel_card_issuer_vars[issuer_fuel] = (gallons, cost)
+        self.fuel_card_issuer_aviation_rate = tk.StringVar(
+            tab, value=fuel.get("card_issuer_aviation_kerosene_tax_rate", "0.219"))
+        ttk.Label(tab, text="Line 13c aviation kerosene tax paid").pack(anchor="w")
+        ttk.Combobox(tab, textvariable=self.fuel_card_issuer_aviation_rate,
+                     values=("0.219", "0.244"), state="readonly").pack(fill="x")
         self.fuel_exported_reviewed = tk.BooleanVar(tab, value=fuel.get("exported_fuel_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_exported_reviewed,
                         text="For exported gasoline, diesel, or nonaviation kerosene: reviewed type 3 export and retained proof of exportation.").pack(anchor="w")
@@ -535,6 +557,18 @@ class HoaReviewEditor(ttk.Notebook):
                                      diesel_water_blender_registration=self.fuel_diesel_water_blender_registration.get().strip(),
                                      dyed_fuel_export_reviewed=self.fuel_dyed_export_reviewed.get(),
                                      exported_fuel_reviewed=self.fuel_exported_reviewed.get())
+            registration = self.fuel_card_issuer_registration.get().strip()
+            if registration:
+                data["form_4136"]["card_issuer_registration"] = registration
+            if self.fuel_card_issuer_eligibility_reviewed.get():
+                data["form_4136"]["card_issuer_eligibility_reviewed"] = True
+            if self.fuel_card_issuer_aviation_rate.get() != "0.219":
+                data["form_4136"]["card_issuer_aviation_kerosene_tax_rate"] = self.fuel_card_issuer_aviation_rate.get()
+            for issuer_fuel, (gallons, cost) in self.fuel_card_issuer_vars.items():
+                gallons_value, cost_value = gallons.get().strip(), cost.get().strip()
+                if gallons_value not in ("", "0", "0.0", "0.00") or cost_value not in ("", "0", "0.0", "0.00"):
+                    data["form_4136"][f"card_issuer_{issuer_fuel}_gallons"] = gallons_value
+                    data["form_4136"][f"card_issuer_{issuer_fuel}_cost"] = cost_value
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()
         if any(access.values()) or costs or self.access_reviewed.get():
