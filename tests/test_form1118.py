@@ -1,0 +1,79 @@
+"""2025 Form 1118 Schedule B math; pinned Form 1118 and instructions pp. 2-3, 13-15."""
+import unittest
+from decimal import Decimal
+
+from taxora.form1118 import compute
+
+
+def category(code="PAS", **changes):
+    row = {
+        "code": code, "schedule_a_line17": "30000", "taxes_paid_accrued": "8000",
+        "taxes_suspended_909": "0", "taxes_deemed_paid": "0", "schedule_g_reductions": "0",
+        "high_tax_reclass": "0", "carrybacks_carryovers": "0", "worldwide_taxable_income": "100000",
+        "line8b_adjustment": "0", "limitation_increase_960c": "0", "schedule_j_required": False,
+        "source_id": f"workpaper-{code}", "reviewed": True,
+    }
+    row.update(changes)
+    return row
+
+
+def request(categories=None, *, tax="21000", boycott="0"):
+    return {"tax_year": 2025, "reviewed": True, "us_tax_liability": tax,
+            "categories": [category()] if categories is None else categories,
+            "boycott_reduction": boycott, "boycott_reviewed": True, "boycott_source_id": "review-5713"}
+
+
+class Form1118Tests(unittest.TestCase):
+    def test_category_limitation_and_part_iii_summary(self):
+        result = compute(request())
+        row = result["categories"][0]
+        self.assertEqual((row["line6"], row["line9"], row["line11"], row["line14"]),
+                         (Decimal("8000.00"), Decimal("0.300000"), Decimal("6300.00"), Decimal("6300.00")))
+        self.assertEqual((result["part_iii_line7"], result["part_iii_line10"]),
+                         (Decimal("6300.00"), Decimal("6300.00")))
+
+    def test_credit_is_limited_by_foreign_tax_paid(self):
+        result = compute(request([category(taxes_paid_accrued="1000")]))
+        self.assertEqual(result["categories"][0]["line14"], Decimal("1000.00"))
+
+    def test_part_three_caps_sum_of_category_credits_at_us_tax(self):
+        result = compute(request([category("PAS", schedule_a_line17="40000"),
+                                  category("GEN", schedule_a_line17="40000"),
+                                  category("FBR", schedule_a_line17="40000")], tax="10000"))
+        self.assertEqual(result["part_iii_line7"], Decimal("12000.00"))
+        self.assertEqual(result["part_iii_line8"], Decimal("10000.00"))
+        self.assertEqual(result["part_iii_line10"], Decimal("10000.00"))
+
+    def test_boycott_reduction_applies_after_overall_limit(self):
+        result = compute(request(boycott="125"))
+        self.assertEqual(result["part_iii_line10"], Decimal("6175.00"))
+        with self.assertRaisesRegex(ValueError, "cannot exceed"):
+            compute(request(boycott="7000"))
+
+    def test_negative_line8b_adjustment_increases_worldwide_denominator(self):
+        result = compute(request([category(line8b_adjustment="-10000")]))
+        row = result["categories"][0]
+        self.assertEqual(row["line8c"], Decimal("110000.00"))
+        self.assertEqual(row["line9"], Decimal("0.272727"))
+
+    def test_refuses_schedule_j_loss_or_recharacterization_adjustment(self):
+        with self.assertRaisesRegex(ValueError, "Schedule J loss"):
+            compute(request([category(schedule_j_required=True)]))
+
+    def test_refuses_unsupported_category_instead_of_treating_it_as_general(self):
+        with self.assertRaisesRegex(ValueError, "PAS, GEN, and FBR"):
+            compute(request([category("901j")]))
+
+    def test_unknown_root_fields_and_unreviewed_boycott_decision_fail_closed(self):
+        data = request()
+        data["foreign_tax_credit"] = "6300"
+        with self.assertRaisesRegex(ValueError, "complete 2025 Form 1118"):
+            compute(data)
+        data = request()
+        data["boycott_reviewed"] = False
+        with self.assertRaisesRegex(ValueError, "boycott reduction"):
+            compute(data)
+
+
+if __name__ == "__main__":
+    unittest.main()

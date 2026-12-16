@@ -200,6 +200,29 @@ class ReviewTests(unittest.TestCase):
         for kind in ("LIHTC", "NMTC", "QEV"):
             self.assertIn(f"{kind} recapture 5.00", reader.pages[0].extract_text())
         self.assertIn("Form 8874-B", reader.pages[-1].extract_text())
+
+    def test_computed_form1118_credit_ties_to_hoa_line21(self):
+        data = credit_sample()
+        data["credit_rows"] = [row for row in data["credit_rows"] if row["form"] != "1118"]
+        data["form_1118"] = {
+            "tax_year": 2025, "reviewed": True, "us_tax_liability": "240",
+            "categories": [{
+                "code": "PAS", "schedule_a_line17": "50", "taxes_paid_accrued": "10",
+                "taxes_suspended_909": "0", "taxes_deemed_paid": "0", "schedule_g_reductions": "0",
+                "high_tax_reclass": "0", "carrybacks_carryovers": "0", "worldwide_taxable_income": "500",
+                "line8b_adjustment": "0", "limitation_increase_960c": "0", "schedule_j_required": False,
+                "source_id": "hoa-pas-2025", "reviewed": True}],
+            "boycott_reduction": "0", "boycott_reviewed": True, "boycott_source_id": "hoa-boycott-review",
+        }
+        from taxora.hoa_pdf import prepare, review_pdf, review_text
+        prepared = prepare(**data)
+        self.assertEqual(prepared["foreign_credit"]["part_iii_line10"], 10)
+        self.assertIn("Foreign tax credit (Form 1118) 10.00", prepared["credit_detail"])
+        text = review_text(**data)
+        self.assertTrue(any("Attach Form 1118" in item for item in text["open_items"]))
+        pdf = PdfReader(BytesIO(review_pdf(**data)))
+        self.assertTrue(any("line 14 credit 10.00" in page.extract_text() for page in pdf.pages))
+
         data["credit_rows"][0]["reviewed"] = False
         with self.assertRaisesRegex(ValueError, "reviewed"):
             review_pdf(**data)

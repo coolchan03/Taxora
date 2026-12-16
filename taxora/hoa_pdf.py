@@ -8,7 +8,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
-from . import form2439, form4136, form8826, hoa_3800, hoa_passive_8810, hoa_form8611
+from . import form1118, form2439, form4136, form8826, hoa_3800, hoa_passive_8810, hoa_form8611
 from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
 from .hoa_screen import build_view
 from .hoa_payments import settle
@@ -119,7 +119,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             identity, overpayment=None, statements=None, schedule_d=None,
             eligibility=None, form_4797=None, form_4562=None, credit_rows=None, recapture_rows=None,
             form_3800=None, carryovers_3800=None, form_8810=None, form_8826=None,
-            form_4136=None, form_2439=None, form_8611=None):
+            form_4136=None, form_2439=None, form_8611=None, form_1118=None):
     """Run every check behind the review copy and return what it prints.
 
     Eligibility, qualification, the line calculation, attachments and payments are
@@ -147,6 +147,18 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             raise ValueError(f"Form 4136 line 17 ({fuel[0]['total']}) must match line 23e.")
         supported.add("fuel_credit")
         attachments["Form 4136"] = True
+    foreign_credit = form1118.compute(form_1118) if form_1118 is not None else None
+    if foreign_credit is not None:
+        if credit_rows is None:
+            credit_rows = []
+        elif type(credit_rows) is not list:
+            raise ValueError("Form 1120-H line 21 credit rows must be a list.")
+        else:
+            credit_rows = list(credit_rows)
+        if any(type(row) is dict and row.get("form") == "1118" for row in credit_rows):
+            raise ValueError("Use the computed Form 1118 summary once; do not duplicate it in credit_rows.")
+        credit_rows.append(dict(form="1118", amount=str(foreign_credit["part_iii_line10"]),
+                                source_id="form1118-2025-summary", reviewed=True))
     access = form8826.compute(form_8826) if form_8826 is not None else None
     if access and form_3800 is None and carryovers_3800 is None:
         # For a single direct credit, Part II determines the entire applied amount.
@@ -350,6 +362,7 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             "business": business, "passive_8810": passive_8810, "histories": histories,
             "lihtc_8611": lihtc_8611,
             "access": access, "fuel": fuel, "funds": form_2439,
+            "foreign_credit": foreign_credit,
             "sales": sales, "depreciation": depreciation, "values": values,
             "identity": {k: identity[k].strip() for k in keys}, "overpayment": overpayment,
             "backup_withholding": inputs["backup_withholding"]}
@@ -381,6 +394,24 @@ def review_pdf(*, template=FORM, **kwargs):
         _draw_selected_boxes(writer.pages[-1], ("c1_1[",))
     if p["funds"]:
         form2439.append_pdf(writer, FORM.parent, identity, p["funds"], _draw_selected_boxes)
+    if p["foreign_credit"] is not None:
+        body = []
+        for row in p["foreign_credit"]["categories"]:
+            body.extend([
+                f"Category {row['code']} | Source {row['source_id']}",
+                f"Schedule B Part II lines 1a-5 taxes: {row['line1a'] + row['line1b'] + row['line2'] - row['line3'] + row['line4'] + row['line5']:.2f}",
+                f"Line 6 total taxes {row['line6']:.2f}; line 7 foreign taxable income {row['line7']:.2f}",
+                f"Line 8c worldwide taxable income {row['line8c']:.2f}; line 9 fraction {row['line9']}",
+                f"Line 10 U.S. tax {row['line10']:.2f}; line 11 limit {row['line11']:.2f}",
+                f"Line 12 increase {row['line12']:.2f}; line 13 limit {row['line13']:.2f}; line 14 credit {row['line14']:.2f}",
+            ])
+        body.extend([f"Part III line 7 separate credits {p['foreign_credit']['part_iii_line7']:.2f}",
+                     f"Part III line 8 allowed before boycott {p['foreign_credit']['part_iii_line8']:.2f}",
+                     f"Part III line 9 boycott reduction {p['foreign_credit']['part_iii_line9']:.2f}",
+                     f"Part III line 10 foreign tax credit {p['foreign_credit']['part_iii_line10']:.2f}",
+                     "Workpaper only: attach the completed Form 1118 and applicable schedules."])
+        append_table(writer, identity, "Form 1118 - Schedule B FTC limitation workpaper",
+                     "Reviewed amounts | USD", body)
     if p["business"] is not None:
         start = len(writer.pages)
         hoa_3800.append_pdf(writer, FORM.parent, identity, p["business"])
@@ -543,6 +574,8 @@ def review_text(**kwargs):
     for key, label, field in payments:
         out.append(f"{key:>4}  {label:<70} {money(inputs[field]):>12}")
     out.extend(p["credit_detail"])
+    if p["foreign_credit"] is not None:
+        out.append(f"Computed Form 1118 Part III line 10: {p['foreign_credit']['part_iii_line10']:.2f}.")
     for form in p["lihtc_8611"]:
         for vintage in form["interest_vintages"]:
             out.append(f"Form 8611 line 11 interest for {vintage['prior_year']}: "

@@ -10,6 +10,31 @@ from tests.test_ui_session import snapshot
 
 
 class SavedHoaTests(unittest.TestCase):
+    def test_form1118_limitation_workpaper_survives_save_and_reopen(self):
+        data = sample()
+        data["inputs"]["tax_credits"] = "10"
+        data["form_1118"] = {
+            "tax_year": 2025, "reviewed": True, "us_tax_liability": "240",
+            "categories": [{
+                "code": "PAS", "schedule_a_line17": "50", "taxes_paid_accrued": "10",
+                "taxes_suspended_909": "0", "taxes_deemed_paid": "0", "schedule_g_reductions": "0",
+                "high_tax_reclass": "0", "carrybacks_carryovers": "0", "worldwide_taxable_income": "500",
+                "line8b_adjustment": "0", "limitation_increase_960c": "0", "schedule_j_required": False,
+                "source_id": "saved-hoa-pas", "reviewed": True}],
+            "boycott_reduction": "0", "boycott_reviewed": True, "boycott_source_id": "saved-boycott-review",
+        }
+        base = dict(inputs=data["inputs"], form="1120-H")
+        self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
+        self.session.set_hoa_review(data)
+        saved = snapshot(self.session.begin_save().data, 2, 2025)
+        reopened = ReturnSession()
+        reopened.load("synthetic.taxora", 2025, "1120-H", saved)
+        review = saved["data"]["hoa_review"]
+        self.assertEqual(review["form_1118"], data["form_1118"])
+        pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
+        self.assertTrue(any("Part III line 10 foreign tax credit 10.00" in page.extract_text()
+                            for page in pdf.pages))
+
     def test_form8611_workpaper_survives_save_and_reopen(self):
         from tests.test_hoa_form8611 import workpaper
         data = sample()
