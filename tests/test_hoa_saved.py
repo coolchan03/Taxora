@@ -24,6 +24,16 @@ class SavedHoaTests(unittest.TestCase):
                 "source_id": "saved-hoa-pas", "reviewed": True}],
             "boycott_reduction": "0", "boycott_reviewed": True, "boycott_source_id": "saved-boycott-review",
         }
+        from taxora.form1118_schedule_a import DEDUCTION_COLUMNS, INCOME_COLUMNS
+        foreign_income = dict.fromkeys(INCOME_COLUMNS, "0")
+        foreign_income["sales"] = "50"
+        data["form_1118"]["schedule_a_rows"] = [{
+            "category": "PAS", "foreign_taxpayer_id": "Unrelated code", "country_code": "CA",
+            "currency_gain_code": None, "currency_loss_code": None, "income": foreign_income,
+            "deductions": dict.fromkeys(DEDUCTION_COLUMNS, "0"),
+            "apportioned_deductions": "0", "net_operating_loss_deduction": "0",
+            "source_id": "foreign-sales-ledger", "reviewed": True,
+        }]
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
@@ -34,6 +44,8 @@ class SavedHoaTests(unittest.TestCase):
         self.assertEqual(review["form_1118"], data["form_1118"])
         pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
         self.assertTrue(any("Part III line 10 foreign tax credit 10.00" in page.extract_text()
+                            for page in pdf.pages))
+        self.assertTrue(any("Form 1118 Schedule A - Foreign income and deductions" in page.extract_text()
                             for page in pdf.pages))
 
     def test_form8611_workpaper_survives_save_and_reopen(self):

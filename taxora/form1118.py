@@ -9,6 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from .money import money
 from .source_registry import require_verified
+from . import form1118_schedule_a
 
 ZERO = Decimal("0.00")
 CATEGORIES = {"PAS", "GEN", "FB"}
@@ -19,7 +20,8 @@ CATEGORY_FIELDS = {
     "limitation_increase_960c", "schedule_j_required", "source_id", "reviewed",
 }
 ROOT_FIELDS = {"tax_year", "reviewed", "us_tax_liability", "categories",
-               "boycott_reduction", "boycott_reviewed", "boycott_source_id"}
+               "boycott_reduction", "boycott_reviewed", "boycott_source_id",
+               "schedule_a_rows"}
 
 
 def _amount(name, value, *, signed=False):
@@ -52,9 +54,10 @@ def compute(data):
     """Compute the Schedule B foreign-tax-credit limitation from reviewed totals."""
     require_verified("f1118", 2025)
     require_verified("i1118", 2025)
-    if (type(data) is not dict or set(data) - ROOT_FIELDS or set(data) != ROOT_FIELDS
+    if (type(data) is not dict or set(data) != ROOT_FIELDS
             or data["tax_year"] != 2025 or data["reviewed"] is not True):
-        raise ValueError("Review the complete 2025 Form 1118 Schedule B input set.")
+        raise ValueError("Review the complete 2025 Form 1118 Schedule A and Schedule B input set.")
+    schedule_a = form1118_schedule_a.compute(data["schedule_a_rows"])
     us_tax = _amount("line 10 U.S. income tax", data["us_tax_liability"])
     boycott = _amount("Part III line 9 boycott reduction", data["boycott_reduction"])
     if data["boycott_reviewed"] is not True:
@@ -80,6 +83,9 @@ def compute(data):
             raise ValueError("Schedule J loss, recapture, or recharacterization adjustments are not computed here.")
 
         foreign_income = _amount("Schedule A line 17", row["schedule_a_line17"])
+        source_total = schedule_a["categories"].get(code, {}).get("line17")
+        if source_total != foreign_income:
+            raise ValueError(f"Form 1118 {code} Schedule A line 17 must match the Schedule B input.")
         worldwide = _amount("line 8a taxable income", row["worldwide_taxable_income"])
         adjustment = _amount("line 8b adjustment", row["line8b_adjustment"], signed=True)
         worldwide_net = worldwide - adjustment
@@ -112,6 +118,9 @@ def compute(data):
             "source_id": row["source_id"],
         })
 
+    if set(schedule_a["categories"]) != seen:
+        raise ValueError("Form 1118 Schedule A categories must exactly match the Schedule B categories.")
+
     part3_7 = sum((row["line14"] for row in categories), ZERO)
     part3_8 = min(us_tax, part3_7)
     if boycott > part3_8:
@@ -121,6 +130,7 @@ def compute(data):
         "tax_year": 2025, "categories": categories, "part_iii_line7": part3_7,
         "part_iii_line8": part3_8, "part_iii_line9": boycott,
         "part_iii_line10": part3_10, "source_ids": [row["source_id"] for row in categories],
+        "schedule_a": schedule_a,
         "sources": ["f1118--2025.pdf pp. 2-3", "i1118--2025.pdf pp. 13-15"],
         "limitations": ["Schedules A and G-K must be prepared and reviewed separately.",
                         "Only PAS, GEN, and FB categories are supported.",

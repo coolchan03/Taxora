@@ -3,6 +3,7 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 import re
+import textwrap
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
@@ -404,6 +405,37 @@ def review_pdf(*, template=FORM, **kwargs):
     if p["funds"]:
         form2439.append_pdf(writer, FORM.parent, identity, p["funds"], _draw_selected_boxes)
     if p["foreign_credit"] is not None:
+        schedule_a = p["foreign_credit"].get("schedule_a")
+        if schedule_a is not None:
+            schedule_a_rows = []
+            for row in schedule_a["rows"]:
+                schedule_a_rows.extend(textwrap.wrap(
+                    f"{row['category']} country {row['country_code']}; column 1(a) "
+                    f"{row['foreign_taxpayer_id']}; source {row['source_id']}", width=84))
+                for field, column in form1118.form1118_schedule_a.INCOME_FORM_COLUMNS.items():
+                    label = column + (f" ({row['currency_gain_code']})"
+                                      if field == "currency_gain" and row["currency_gain_code"] else "")
+                    schedule_a_rows.append(
+                        f"Column {label}: {row['income'][field]:.2f}")
+                for field, column in form1118.form1118_schedule_a.DEDUCTION_FORM_COLUMNS.items():
+                    label = column + (f" ({row['currency_loss_code']})"
+                                      if field == "currency_loss" and row["currency_loss_code"] else "")
+                    schedule_a_rows.append(
+                        f"Column {label}: {row['deductions'][field]:.2f}")
+                schedule_a_rows.extend((f"Column 12 total income: {row['line12']:.2f}",
+                                        f"Column 14 apportioned deductions: {row['line14']:.2f}",
+                                        f"Column 15 NOL deduction: {row['line15']:.2f}",
+                                        f"Column 16 total deductions: {row['line16']:.2f}",
+                                        f"Column 17 net income or loss: {row['line17']:.2f}"))
+            for category, totals in schedule_a["categories"].items():
+                schedule_a_rows.extend(textwrap.wrap(
+                    f"{category} totals: line 12 {totals['line12']:.2f}; "
+                    f"13(k) {totals['line13k']:.2f}; 14 {totals['line14']:.2f}; "
+                    f"15 {totals['line15']:.2f}; 16 {totals['line16']:.2f}; "
+                    f"17 {totals['line17']:.2f}", width=84))
+            append_table(writer, identity, "Form 1118 Schedule A - Foreign income and deductions",
+                         "Reviewed source rows, line 12 income less deductions on lines 13-16 = line 17",
+                         schedule_a_rows)
         body = []
         for row in p["foreign_credit"]["categories"]:
             body.extend([
@@ -616,6 +648,12 @@ def review_text(**kwargs):
     out.extend(p["credit_detail"])
     if p["foreign_credit"] is not None:
         out.append(f"Computed Form 1118 Part III line 10: {p['foreign_credit']['part_iii_line10']:.2f}.")
+        schedule_a = p["foreign_credit"].get("schedule_a")
+        if schedule_a is not None:
+            for row in schedule_a["rows"]:
+                out.append(f"Form 1118 Schedule A {row['category']} {row['foreign_taxpayer_id']} "
+                           f"{row['country_code']}: line 12 {row['line12']:.2f}, "
+                           f"line 16 {row['line16']:.2f}, line 17 {row['line17']:.2f}.")
     for form in p["lihtc_8611"]:
         for vintage in form["interest_vintages"]:
             out.append(f"Form 8611 line 11 interest for {vintage['prior_year']}: "

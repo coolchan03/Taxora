@@ -18,8 +18,21 @@ def category(code="PAS", **changes):
 
 
 def request(categories=None, *, tax="21000", boycott="0"):
+    categories = [category()] if categories is None else categories
+    from taxora.form1118_schedule_a import DEDUCTION_COLUMNS, INCOME_COLUMNS
+    rows = []
+    country_codes = ("CA", "GB", "FR")
+    for index, item in enumerate(categories):
+        income = dict.fromkeys(INCOME_COLUMNS, "0")
+        income["sales"] = str(item["schedule_a_line17"])
+        rows.append({"category": item["code"], "foreign_taxpayer_id": "Unrelated code",
+                     "country_code": country_codes[index],
+                     "currency_gain_code": None, "currency_loss_code": None, "income": income,
+                     "deductions": dict.fromkeys(DEDUCTION_COLUMNS, "0"),
+                     "apportioned_deductions": "0", "net_operating_loss_deduction": "0",
+                     "source_id": f"foreign-ledger-{index}", "reviewed": True})
     return {"tax_year": 2025, "reviewed": True, "us_tax_liability": tax,
-            "categories": [category()] if categories is None else categories,
+            "categories": categories, "schedule_a_rows": rows,
             "boycott_reduction": boycott, "boycott_reviewed": True, "boycott_source_id": "review-5713"}
 
 
@@ -31,6 +44,24 @@ class Form1118Tests(unittest.TestCase):
                          (Decimal("8000.00"), Decimal("0.300000"), Decimal("6300.00"), Decimal("6300.00")))
         self.assertEqual((result["part_iii_line7"], result["part_iii_line10"]),
                          (Decimal("6300.00"), Decimal("6300.00")))
+
+    def test_schedule_a_calculated_line17_must_tie_to_each_schedule_b_category(self):
+        from taxora.form1118_schedule_a import DEDUCTION_COLUMNS, INCOME_COLUMNS
+        data = request()
+        income = dict.fromkeys(INCOME_COLUMNS, "0")
+        income["sales"] = "30000"
+        data["schedule_a_rows"] = [{
+            "category": "PAS", "foreign_taxpayer_id": "Unrelated code", "country_code": "CA",
+            "currency_gain_code": None, "currency_loss_code": None, "income": income,
+            "deductions": dict.fromkeys(DEDUCTION_COLUMNS, "0"),
+            "apportioned_deductions": "0", "net_operating_loss_deduction": "0",
+            "source_id": "foreign-sales-ledger", "reviewed": True,
+        }]
+        result = compute(data)
+        self.assertEqual(result["schedule_a"]["categories"]["PAS"]["line17"], Decimal("30000.00"))
+        data["categories"][0]["schedule_a_line17"] = "29999"
+        with self.assertRaisesRegex(ValueError, "must match the Schedule B input"):
+            compute(data)
 
     def test_credit_is_limited_by_foreign_tax_paid(self):
         result = compute(request([category(taxes_paid_accrued="1000")]))
@@ -81,6 +112,10 @@ class Form1118Tests(unittest.TestCase):
         data = request()
         data["boycott_reviewed"] = False
         with self.assertRaisesRegex(ValueError, "boycott reduction"):
+            compute(data)
+        data = request()
+        del data["schedule_a_rows"]
+        with self.assertRaisesRegex(ValueError, "Schedule A and Schedule B"):
             compute(data)
 
 

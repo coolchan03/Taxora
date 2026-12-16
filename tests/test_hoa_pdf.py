@@ -254,14 +254,29 @@ class ReviewTests(unittest.TestCase):
                 "source_id": "hoa-pas-2025", "reviewed": True}],
             "boycott_reduction": "0", "boycott_reviewed": True, "boycott_source_id": "hoa-boycott-review",
         }
+        from taxora.form1118_schedule_a import DEDUCTION_COLUMNS, INCOME_COLUMNS
+        foreign_income = dict.fromkeys(INCOME_COLUMNS, "0")
+        foreign_income["sales"] = "50"
+        data["form_1118"]["schedule_a_rows"] = [{
+            "category": "PAS", "foreign_taxpayer_id": "Unrelated code", "country_code": "CA",
+            "currency_gain_code": None, "currency_loss_code": None, "income": foreign_income,
+            "deductions": dict.fromkeys(DEDUCTION_COLUMNS, "0"),
+            "apportioned_deductions": "0", "net_operating_loss_deduction": "0",
+            "source_id": "foreign-sales-ledger", "reviewed": True,
+        }]
         from taxora.hoa_pdf import prepare, review_pdf, review_text
         prepared = prepare(**data)
         self.assertEqual(prepared["foreign_credit"]["part_iii_line10"], 10)
+        self.assertEqual(prepared["foreign_credit"]["schedule_a"]["categories"]["PAS"]["line17"], 50)
         self.assertIn("Foreign tax credit (Form 1118) 10.00", prepared["credit_detail"])
         text = review_text(**data)
         self.assertTrue(any("Attach Form 1118" in item for item in text["open_items"]))
+        self.assertTrue(any("Form 1118 Schedule A PAS Unrelated code CA: line 12 50.00" in line
+                            for line in text["text"].splitlines()))
         pdf = PdfReader(BytesIO(review_pdf(**data)))
         self.assertTrue(any("line 14 credit 10.00" in page.extract_text() for page in pdf.pages))
+        self.assertTrue(any("Form 1118 Schedule A - Foreign income and deductions" in page.extract_text()
+                            for page in pdf.pages))
 
         data["credit_rows"][0]["reviewed"] = False
         with self.assertRaisesRegex(ValueError, "reviewed"):
