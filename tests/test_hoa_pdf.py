@@ -344,6 +344,8 @@ class ReviewTests(unittest.TestCase):
                             for page in pdf.pages))
         self.assertTrue(any("Form 1118 Schedule H Part II - asset apportionment" in page.extract_text()
                             for page in pdf.pages))
+        self.assertTrue(any("DRAFT - NOT FOR FILING - SCHEDULE H PART II" in page.extract_text()
+                            for page in pdf.pages))
         self.assertTrue(any("Schedule A allocation 8.00" in page.extract_text()
                             for page in pdf.pages))
 

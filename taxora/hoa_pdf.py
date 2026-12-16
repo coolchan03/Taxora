@@ -426,6 +426,8 @@ def review_pdf(*, template=FORM, **kwargs):
             from . import form1118_schedule_a_pdf
             form1118_schedule_a_pdf.append_pdf(writer, identity, schedule_a, schedule_h)
         if schedule_h is not None:
+            from . import form1118_schedule_h_assets_pdf
+            form1118_schedule_h_assets_pdf.append_pdf(writer, identity, schedule_h)
             h_rows = []
             for row in schedule_h["groups"]:
                 h_rows.append(

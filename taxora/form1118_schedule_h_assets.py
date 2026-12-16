@@ -141,9 +141,31 @@ def compute(data):
                           if group["code"] in CATEGORIES), ZERO)
                for kind in expense_kinds}
     section_245a = sum((group["section_245a_deductions"] for group in groups), ZERO)
+    form_lines = {
+        "1a": {"assets_nonfinancial": totals["nonfinancial_asset_total"],
+               "assets_financial": totals["financial_asset_total"],
+               "stewardship": totals["stewardship_deductions"],
+               "industrial_investor_damages": totals["industrial_investor_damages"],
+               "other_asset_based": totals["other_asset_based_deductions"]},
+        "1b": {"assets_nonfinancial": totals["nonfinancial_related_party_assets"],
+               "assets_financial": totals["financial_related_party_assets"]},
+        "1c": {"assets_nonfinancial": totals["nonfinancial_specific_assets"],
+               "assets_financial": totals["financial_specific_assets"]},
+        "1d": {"assets_nonfinancial": totals["nonfinancial_excluded_assets"],
+               "assets_financial": totals["financial_excluded_assets"]},
+        "2": {"assets_nonfinancial": sum((g["assets_nonfinancial"] for g in groups), ZERO),
+              "assets_financial": sum((g["assets_financial"] for g in groups), ZERO),
+              "stewardship": totals["stewardship_deductions"],
+              "industrial_investor_damages": totals["industrial_investor_damages"],
+              "other_asset_based": totals["other_asset_based_deductions"]},
+    }
+    for line in form_lines.values():
+        line["total_expenses"] = sum((line.get(key, ZERO) for key in (
+            "stewardship", "industrial_investor_damages", "other_asset_based")), ZERO)
     return {"tax_year": 2025, "asset_value_method": data["asset_value_method"],
             "groups": groups, "foreign_deductions_by_category": foreign,
             "foreign_deductions_by_type": by_kind,
+            "form_lines": form_lines,
             "section_245a_deductions": section_245a,
             "schedule_b_line8b_adjustment": -section_245a,
             "source_id": data["source_id"],
