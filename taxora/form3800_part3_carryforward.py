@@ -158,9 +158,15 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
     carryback_nonpassive = ZERO
     with localcontext(arithmetic_context()):
         for item in items:
-            if type(item) is not dict or set(item) - (_PART_IV_REQUIRED | {"part_vi_item_count", "pass_through_ein", "carryback"}) \
+            optional = {"part_vi_item_count", "pass_through_ein", "carryback", "history", "history_changed"}
+            if type(item) is not dict or set(item) - (_PART_IV_REQUIRED | optional) \
                     or not _PART_IV_REQUIRED <= set(item):
                 raise ValueError("Each Part IV vintage requires its source line, year, passive amounts, nonpassive amount, applied and adjusted amounts.")
+            if ("history" in item and (type(item["history"]) is not str or not item["history"].strip()
+                                       or not item["history"].isprintable())):
+                raise ValueError("Part IV credit history must be nonempty printable text.")
+            if "history_changed" in item and type(item["history_changed"]) is not bool:
+                raise ValueError("Part IV history-change review must be true or false.")
             line = item["line"]
             year = item["origin_year"]
             if type(line) is not str or line not in _PART_IV_LINES:

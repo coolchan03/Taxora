@@ -115,15 +115,17 @@ class ReviewTests(unittest.TestCase):
                 schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
                 target_year=2025, reviewed=True,
                 credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                              origin_year=2024, amount="20", part_iv_line="1e", reviewed=True)]))
+                              origin_year=2024, amount="20", part_iv_line="1e",
+                              history="50 2024=30", history_changed=True, reviewed=True)]))
         data["form_3800"] = [dict(line="1e", amount="0", applied="119.52", reviewed=True,
                                   passive="5000", passive_allowed="119.52", passive_report_line="3")]
         data["overpayment"] = dict(credit="0", refund="80")
         from taxora.hoa_pdf import prepare
         prepared = prepare(**data)
         result = prepared["passive_8810"]
-        self.assertIn("Form 3800 history statement for imported passive-credit vintages",
-                      prepared["missing_forms"])
+        self.assertNotIn("Form 3800 history statement for imported passive-credit vintages",
+                         prepared["missing_forms"])
+        self.assertTrue(any("Form 3800 Part IV 1e" in title for title, _ in prepared["histories"]))
         self.assertEqual((result["line5a"], result["line5b"], result["line6"]), (5000, 20, 5020))
         self.assertEqual(result["line8"], Decimal("4900.00"))
         self.assertEqual(result["allocation"]["vintages"][0]["origin_year"], 2024)
@@ -137,6 +139,13 @@ class ReviewTests(unittest.TestCase):
         reader = PdfReader(BytesIO(review_pdf(**data)))
         text = "\n".join(page.extract_text() or "" for page in reader.pages)
         self.assertIn("Form 8810 reviewed credit carryforward to 2026", text)
+        self.assertIn("Original credit 50.00", text)
+        self.assertIn("Carryforward changed from original report: Yes", text)
+        from copy import deepcopy
+        incomplete = deepcopy(data)
+        del incomplete["form_8810"]["credit_carryforward_bundle"]["credits"][0]["history"]
+        missing_history = prepare(**incomplete)["missing_forms"]
+        self.assertTrue(any("history statement" in item for item in missing_history))
 
     def test_reviewed_form8810_basis_election_flows_to_attached_pdf(self):
         data = sample()

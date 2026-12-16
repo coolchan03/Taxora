@@ -139,6 +139,20 @@ class BusinessCreditTests(unittest.TestCase):
                           Decimal("0.00"), Decimal("30.00")))
         self.assertEqual(pages[0][39], "12-3456789")
 
+    def test_passive_vintages_combine_for_part_iv_without_losing_history_rows(self):
+        from taxora.hoa_3800 import combine_passive_carryovers
+        rows = [
+            dict(line="1e", year=2024, amount="0", passive_before="30", passive_after="10",
+                 history="40 2024=10", reviewed=True),
+            dict(line="1e", year=2024, amount="0", passive_before="20", passive_after="5",
+                 history="25 2024=5", reviewed=True),
+        ]
+        combined = combine_passive_carryovers(rows)
+        self.assertEqual(len(combined), 1)
+        self.assertEqual((combined[0]["passive_before"], combined[0]["passive_after"]), ("50.00", "15.00"))
+        self.assertEqual(combined[0]["part_vi_item_count"], 2)
+        self.assertNotIn("history", combined[0])
+
     def test_multiple_facilities_and_continuation(self):
         # references/federal/irs/2025/f3800--2025.pdf pp. 4, 8 and i3800--2025.pdf pp. 9, 12.
         # 16 facilities x 25 = 400. Applied 16 x 15 = 240, leaving 160.

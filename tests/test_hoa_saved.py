@@ -84,7 +84,8 @@ class SavedHoaTests(unittest.TestCase):
                 schema="taxora/hoa-form8810-credit-carryforward/1", source_year=2024,
                 target_year=2025, reviewed=True,
                 credits=[dict(activity_id="rental-1", source_line="2", report_line="3",
-                              origin_year=2024, amount="50", part_iv_line="1e", reviewed=True)]))
+                              origin_year=2024, amount="50", part_iv_line="1e",
+                              history="100 2024=50", reviewed=True)]))
         data["form_3800"] = [dict(line="1e", amount="0", applied="109.09", reviewed=True,
                                   passive="500", passive_allowed="109.09", passive_report_line="3")]
         data["overpayment"] = dict(credit="0", refund="80")
@@ -99,9 +100,10 @@ class SavedHoaTests(unittest.TestCase):
         self.assertEqual(review["form_8810"], data["form_8810"])
         self.assertEqual(review["form_3800"], data["form_3800"])
         pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
-        self.assertEqual(len(pdf.pages), 18)
+        self.assertEqual(len(pdf.pages), 19)
         self.assertTrue(any("Form 8810 reviewed credit carryforward to 2026" in page.extract_text()
                             for page in pdf.pages))
+        self.assertTrue(any("Original credit 100.00" in page.extract_text() for page in pdf.pages))
         fields = {key.rsplit(".", 1)[-1]: value.get("/V") for key, value in pdf.get_fields().items()}
         self.assertEqual(fields["f1_19[0]"], "300.00")
         self.assertEqual(fields["c1_1[0]"], "/1")

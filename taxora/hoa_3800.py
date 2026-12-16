@@ -55,7 +55,8 @@ ORDER = "4b 4c 1c 4i 4d 1t 1e 1f 4e 3 4f 1h 1i 1j 1k 4g 1l 1m 1bb 1n 1cc 1p 1s 1
 def _carryovers(rows):
     items = []
     seen = set()
-    optional = {"history", "pass_through_ein", "part_vi_item_count", "passive_before", "passive_after"}
+    optional = {"history", "history_changed", "pass_through_ein", "part_vi_item_count",
+                "passive_before", "passive_after"}
     if not isinstance(rows, list):
         raise ValueError("Provide a list of Form 3800 carryforwards.")
     for row in rows:
@@ -74,6 +75,9 @@ def _carryovers(rows):
         if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
             raise ValueError("Form 3800 pass-through entity EIN must use NN-NNNNNNN format.")
         item_count = row.get("part_vi_item_count")
+        history_changed = row.get("history_changed", False)
+        if type(history_changed) is not bool:
+            raise ValueError("Form 3800 carryforward history-change review must be true or false.")
         if item_count is not None and (type(item_count) is not int or item_count < 1):
             raise ValueError("Form 3800 Part VI item count must be a positive integer.")
         key = (row["line"], row["year"], ein)
@@ -87,6 +91,8 @@ def _carryovers(rows):
             item["pass_through_ein"] = ein
         if item_count is not None:
             item["part_vi_item_count"] = item_count
+        if "history_changed" in row:
+            item["history_changed"] = history_changed
         items.append(item)
     items.sort(key=lambda item: (item["origin_year"], ORDER.index(item["line"])))
     return items, part_iv_detail(items, tax_year=2025)["totals"]
@@ -124,7 +130,8 @@ def history_statements(rows):
         balance = money(str(row["amount"])) + money(str(row.get("passive_before", 0)))
         if original - sum(allowed.values()) != balance:
             raise ValueError("Original credit less prior use must match the carryforward into 2025.")
-        body = [f"Original credit {original:.2f}   Carryforward changed from original report: No"]
+        changed = "Yes" if row.get("history_changed", False) else "No"
+        body = [f"Original credit {original:.2f}   Carryforward changed from original report: {changed}"]
         for y, value in sorted(allowed.items()):
             kind = "Carryback" if y < year else "Origin" if y == year else "Carryforward"
             body.append(f"{y}  {kind:<15} {value:>18.2f}")
@@ -349,8 +356,30 @@ def passive_carryovers_from_8810(allocation):
             item["pass_through_ein"] = vintage["pass_through_ein"]
         if vintage.get("part_vi_item_count"):
             item["part_vi_item_count"] = vintage["part_vi_item_count"]
+        if vintage.get("history"):
+            item["history"] = vintage["history"]
+        if "history_changed" in vintage:
+            item["history_changed"] = vintage["history_changed"]
         rows.append(item)
     return rows
+
+
+def combine_passive_carryovers(rows):
+    """Combine Worksheet 6 source rows into the Part IV line/year/EIN aggregates."""
+    combined = {}
+    for row in rows:
+        key = (row["line"], row["year"], row.get("pass_through_ein"))
+        target = combined.get(key)
+        if target is None:
+            combined[key] = dict(row)
+            continue
+        for field in ("amount", "passive_before", "passive_after"):
+            target[field] = str(money(str(target[field])) + money(str(row[field])))
+        target["part_vi_item_count"] = (target.get("part_vi_item_count", 1)
+                                         + row.get("part_vi_item_count", 1))
+        target.pop("history", None)
+        target.pop("history_changed", None)
+    return list(combined.values())
 
 
 def append_pdf(writer, root, identity, pages):
