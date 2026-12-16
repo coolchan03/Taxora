@@ -8,6 +8,7 @@ from pypdf import PdfReader, PdfWriter
 
 from .money import money
 from .source_registry import require_verified
+from . import form4136_vendor
 
 
 FIELDS = ("code", "make", "model", "equipment", "gas_gallons", "gas_cost", "diesel_gallons", "diesel_cost")
@@ -103,10 +104,14 @@ def compute(data):
         "card_issuer_registration", "card_issuer_eligibility_reviewed",
         "card_issuer_aviation_kerosene_tax_rate",
         *CARD_ISSUER_FIELDS,
+        "ultimate_vendor_claims",
+        "ultimate_vendor_sales_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
         raise ValueError("Review each qualifying Form 4136 business activity and its fuel records.")
+    vendor_result = form4136_vendor.compute(data.get("ultimate_vendor_claims", []), len(data["activities"]),
+                                             data.get("ultimate_vendor_sales_reviewed", False))
     card_registration = data.get("card_issuer_registration", "")
     if (type(card_registration) is not str or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 -]{0,31}", card_registration.strip())):
         card_registration = ""
@@ -563,6 +568,8 @@ def compute(data):
                               + activity["diesel_water_blender_credit"]
                               + activity["exported_dyed_fuel_credit"]
                               + activity["export_dyed_kerosene_credit"])
+        activity["vendor_claims"] = vendor_result["activities"][len(activities)]
+        activity["total"] += sum((claim["credit"] for claim in activity["vendor_claims"].values()), money(0))
         if not activity["total"]:
             raise ValueError("Each Form 4136 activity needs a positive fuel credit.")
         activities.append(activity)
@@ -643,6 +650,29 @@ def compute(data):
     main["aviation_use_type"] = next(iter(aviation_use_types)) if len(aviation_use_types) == 1 else None
     kerosene_use_types = {a.get("kerosene_use_type") for a in activities if a["kerosene_gallons"]}
     main["kerosene_use_type"] = next(iter(kerosene_use_types)) if len(kerosene_use_types) == 1 else None
+    main_vendor_claims = {}
+    for activity in activities:
+        for line, claim in activity["vendor_claims"].items():
+            target = main_vendor_claims.setdefault(line, {"gallons": Decimal("0"), "cost": money(0),
+                                                           "credit": money(0), "rate": claim["rate"],
+                                                           "crn": claim["crn"], "use_types": set(),
+                                                           "registrations": set()})
+            for key in ("gallons", "cost", "credit"):
+                target[key] += claim[key]
+            target["use_types"].update(claim["use_types"])
+            target["registrations"].update(claim["registrations"])
+    for claim in main_vendor_claims.values():
+        claim["use_type"] = next(iter(claim["use_types"])) if len(claim["use_types"]) == 1 else None
+        claim["use_types"] = sorted(claim["use_types"])
+        claim["registrations"] = sorted(claim["registrations"])
+    main["vendor_claims"] = main_vendor_claims
+    main["vendor_registrations"] = {
+        section: sorted({row["registration"] for row in vendor_result["records"]
+                         if row["line"].startswith(section)})
+        for section in ("6", "7", "8")
+    }
+    main["vendor_statement"] = vendor_result["statement"]
+    main["vendor_sales"] = vendor_result["records"]
     return main, activities
 
 
@@ -654,6 +684,83 @@ def _split(fields, page, start, amount):
 
 def _gallons(value):
     return format(value.normalize(), "f") if value else "0"
+
+
+def _overlay_vendor_claims(page, schedule, writer, activity, form_page):
+    """Draw ultimate-vendor values because the IRS fuel-form widgets lack appearances."""
+    from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject
+    claims = activity["vendor_claims"]
+    commands = []
+
+    def registration(section, x, y):
+        numbers = sorted({number for line, claim in claims.items()
+                          if line.startswith(section) for number in claim["registrations"]})
+        if numbers:
+            commands.append(f"BT /T1_0 7 Tf {x} {y} Td ({', '.join(numbers)}) Tj ET")
+
+    def row(line, y, *, show_cost=True, type_text=None):
+        claim = claims.get(line)
+        if not claim:
+            return
+        if type_text is not None:
+            commands.append(f"BT /T1_0 7 Tf 253 {y} Td ({type_text}) Tj ET")
+        commands.append(f"BT /T1_0 8 Tf 328 {y} Td ({_gallons(claim['gallons'])}) Tj ET")
+        if show_cost:
+            commands.append(f"BT /T1_0 8 Tf 411 {y} Td ({claim['cost']:.2f}) Tj ET")
+            commands.append(f"BT /T1_0 8 Tf 490 {y} Td ({claim['credit']:.2f}) Tj ET")
+
+    if schedule:
+        if form_page == 2:
+            registration("6", 465, 573.75)
+            registration("7", 465, 423.75)
+            registration("8", 465, 278.75)
+            row("6a", 460.75)
+            row("6b", 448.75)
+            row("7a", 316.75, show_cost=False)
+            row("7b", 304.75, show_cost=False)
+            if "7a" in claims or "7b" in claims:
+                cost = sum((claims[line]["cost"] for line in ("7a", "7b") if line in claims), money(0))
+                credit = sum((claims[line]["credit"] for line in ("7a", "7b") if line in claims), money(0))
+                commands.append(f"BT /T1_0 8 Tf 411 304.75 Td ({cost:.2f}) Tj ET")
+                commands.append(f"BT /T1_0 8 Tf 490 304.75 Td ({credit:.2f}) Tj ET")
+            row("7c", 292.75)
+            for line, y in (("8a", 154.75), ("8b", 130.75), ("8c", 118.75),
+                            ("8d", 106.75), ("8e", 94.75), ("8f", 82.75)):
+                claim = claims.get(line)
+                type_text = None
+                if claim and line in ("8d", "8e"):
+                    type_text = claim["use_type"] or "See stmt"
+                row(line, y, type_text=type_text)
+    elif form_page == 2:
+        registration("6", 465, 399.75)
+        registration("7", 465, 250.75)
+        row("6a", 286.75)
+        row("6b", 274.75)
+        row("7a", 142.75, show_cost=False)
+        row("7b", 130.75, show_cost=False)
+        if "7a" in claims or "7b" in claims:
+            cost = sum((claims[line]["cost"] for line in ("7a", "7b") if line in claims), money(0))
+            credit = sum((claims[line]["credit"] for line in ("7a", "7b") if line in claims), money(0))
+            commands.append(f"BT /T1_0 8 Tf 411 130.75 Td ({cost:.2f}) Tj ET")
+            commands.append(f"BT /T1_0 8 Tf 490 130.75 Td ({credit:.2f}) Tj ET")
+        row("7c", 118.75)
+    else:
+        registration("8", 465, 723.75)
+        for line, y in (("8a", 598.75), ("8b", 574.75), ("8c", 562.75),
+                        ("8d", 550.75), ("8e", 538.75), ("8f", 526.75)):
+            claim = claims.get(line)
+            type_text = None
+            if claim and line in ("8d", "8e"):
+                type_text = claim["use_type"] or "See stmt"
+            row(line, y, type_text=type_text)
+
+    if not commands:
+        return
+    stream = DecodedStreamObject()
+    stream.set_data("\n".join(commands).encode("ascii"))
+    current = page.get("/Contents")
+    streams = list(current) if isinstance(current, ArrayObject) else [current]
+    page[NameObject("/Contents")] = ArrayObject([*streams, writer._add_object(stream)])
 
 
 def _overlay_form4136_page4_claims(page, schedule, writer, activity):
@@ -765,6 +872,59 @@ def append_pdf(writer, root, identity, result):
             _split(credit_fields, page, credit_start, credit)
             for key, value in {**cost_fields, **credit_fields}.items():
                 put(key, value)
+
+        vendor_claims = activity["vendor_claims"]
+        if vendor_claims:
+            section_registrations = {
+                section: sorted({registration for line, claim in vendor_claims.items()
+                                 if line.startswith(section) for registration in claim["registrations"]})
+                for section in ("6", "7", "8")
+            }
+            for section, main_field, schedule_field in (("6", "f2_84[0]", "f2_41[0]"),
+                                                        ("7", "f2_99[0]", "f2_56[0]"),
+                                                        ("8", "f3_1[0]", "f2_73[0]")):
+                registrations = section_registrations[section]
+                if registrations:
+                    put(main_field if not i else schedule_field, ", ".join(registrations))
+
+            for line, main_fields, schedule_fields in (
+                    ("6a", (86, 87, 89), (43, 44, 46)), ("6b", (93, 94, 96), (50, 51, 53)),
+                    ("7a", (101, None, None), (58, None, None)),
+                    ("7b", (103, None, None), (60, None, None)),
+                    ("7c", (110, 111, 113), (67, 68, 70))):
+                claim = vendor_claims.get(line)
+                if not claim:
+                    continue
+                fields_for_line = main_fields if not i else schedule_fields
+                page = 2 if line.startswith("6") or line.startswith("7") else 3
+                put(f"f2_{fields_for_line[0]}[0]", _gallons(claim["gallons"]))
+                if fields_for_line[1] is not None:
+                    put_page_money(page, fields_for_line[1], fields_for_line[2], claim["cost"], claim["credit"])
+
+            seven_a, seven_b = vendor_claims.get("7a"), vendor_claims.get("7b")
+            if seven_a or seven_b:
+                cost = sum((claim["cost"] for claim in (seven_a, seven_b) if claim), money(0))
+                credit = sum((claim["credit"] for claim in (seven_a, seven_b) if claim), money(0))
+                cost_start, credit_start = ((85, 87) if i else (104, 106))
+                put_page_money(2, cost_start, credit_start, cost, credit)
+
+            for line, fields_main, fields_schedule, type_field_main, type_field_schedule in (
+                    ("8a", (4, 5, 7), (76, 77, 79), 2, 74),
+                    ("8b", (12, 13, 15), (84, 85, 87), 10, 82),
+                    ("8c", (20, 21, 23), (92, 93, 95), 18, 90),
+                    ("8d", (28, 29, 31), (100, 101, 103), 26, 98),
+                    ("8e", (36, 37, 39), (108, 109, 111), 34, 106),
+                    ("8f", (44, 45, 47), (116, 117, 119), 42, 114)):
+                claim = vendor_claims.get(line)
+                if not claim:
+                    continue
+                col = fields_main if not i else fields_schedule
+                page = 3 if not i else 2
+                put(f"f{page}_{col[0]}[0]", _gallons(claim["gallons"]))
+                put_page_money(page, col[1], col[2], claim["cost"], claim["credit"])
+                if line in ("8d", "8e"):
+                    displayed_type = claim["use_type"] or ("See stmt" if line in ("8d", "8e") else "9")
+                    put(f"f{page}_{type_field_main if not i else type_field_schedule}[0]", displayed_type)
 
         # Gasoline lines 1a-1c share the actual-cost and credit boxes.
         gas_type, gas_gallons = ("f1_9[0]", 11) if i else ("f1_10[0]", 12)
@@ -938,6 +1098,11 @@ def append_pdf(writer, root, identity, result):
         doc.update_page_form_field_values(doc.pages[0], fields, auto_regenerate=False)
         if len(doc.pages) > 1:
             doc.update_page_form_field_values(doc.pages[1], fields, auto_regenerate=False)
+            _overlay_vendor_claims(doc.pages[1], bool(i), doc, activity, 2)
+        if len(doc.pages) > 2:
+            doc.update_page_form_field_values(doc.pages[2], fields, auto_regenerate=True)
+            if not i:
+                _overlay_vendor_claims(doc.pages[2], False, doc, activity, 3)
         if len(doc.pages) > 3:
             doc.update_page_form_field_values(doc.pages[3], fields, auto_regenerate=True)
             _overlay_form4136_page4_claims(doc.pages[3], bool(i), doc, activity)

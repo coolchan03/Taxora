@@ -81,6 +81,23 @@ class HoaScreenWidgetTests(unittest.TestCase):
         self.assertEqual(payload["form_4136"]["card_issuer_aviation_kerosene_gallons"], "100")
         self.assertEqual(payload["form_4136"]["card_issuer_aviation_kerosene_tax_rate"], "0.244")
 
+    def test_registered_ultimate_vendor_sale_review_roundtrip(self):
+        from tests.test_hoa_4136 import fuel_sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        data = fuel_sample()
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        editor.vendor_rows.insert("1.0", "1 | 6a | INV-1 | 100 | 244.00 | UV12345678 |  | City | 123456789 | 1 Main, Austin TX | 2025-06-30 | yes")
+        self.root.update()
+        self.assertFalse(editor.fuel_vendor_sales_reviewed.get())
+        editor.fuel_vendor_sales_reviewed.set(True)
+        payload = editor.payload()
+        self.assertTrue(payload["form_4136"]["ultimate_vendor_sales_reviewed"])
+        row = payload["form_4136"]["ultimate_vendor_claims"][0]
+        self.assertEqual(row["line"], "6a")
+        self.assertEqual(row["registration"], "UV12345678")
+        self.assertTrue(row["supporting_document_reviewed"])
+
     def test_type8_fuel_review_roundtrip(self):
         from tests.test_hoa_4136 import fuel_sample
         from taxora.ui.hoa_screen import HoaReviewEditor

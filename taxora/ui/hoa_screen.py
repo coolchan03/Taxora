@@ -250,6 +250,20 @@ class HoaReviewEditor(ttk.Notebook):
                    for key in form4136.ACTIVITY_OPTIONAL_FIELDS):
                 row_values.extend(activity.get(key, "") for key in form4136.ACTIVITY_OPTIONAL_FIELDS)
             self.fuel_rows.insert("end", " | ".join(str(value) for value in row_values) + "\n")
+        ttk.Label(tab, text="Registered ultimate-vendor sales: one pipe-delimited row per sale and claim. Columns: activity number (1-based) | line (6a-8f) | invoice/reference | gallons | actual cost | IRS registration (UV/UP/UB/UA + number) | use type when required | buyer name | buyer TIN | buyer address | sale date (YYYY-MM-DD) | required buyer certificate/waiver checked (yes). Use types are required for 8d/e/f. A sale may appear twice only for a matching 8f claim paired to the same type 9 line 8d/e sale.").pack(anchor="w")
+        self.vendor_rows = tk.Text(tab, height=5, width=68, wrap="none")
+        self.vendor_rows.pack(fill="both", expand=True)
+        for row in fuel.get("ultimate_vendor_claims", []):
+            columns = ("activity_index", "line", "sale_id", "gallons", "cost", "registration",
+                       "use_type", "buyer_name", "buyer_tin", "buyer_address", "sale_date")
+            self.vendor_rows.insert("end", " | ".join(str(row.get(key, "")) for key in columns)
+                                    + " | yes\n")
+        self.fuel_vendor_sales_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("ultimate_vendor_sales_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_vendor_sales_reviewed,
+                        text="I reviewed each active registration, eligible tax-excluded/repaid/consented sale, undyed fuel, required unexpired buyer certificate or waiver (including no reason to doubt it), and no-duplicate-gallon support.").pack(anchor="w")
+        self.vendor_rows.edit_modified(False)
+        self.vendor_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_vendor_sales_reviewed))
         self.fuel_reviewed = tk.BooleanVar(tab, value=fuel.get("reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_reviewed,
                         text="I reviewed qualifying business use, activity codes, taxed fuel, costs, sellers and dates.\n"
@@ -569,6 +583,21 @@ class HoaReviewEditor(ttk.Notebook):
                 if gallons_value not in ("", "0", "0.0", "0.00") or cost_value not in ("", "0", "0.0", "0.00"):
                     data["form_4136"][f"card_issuer_{issuer_fuel}_gallons"] = gallons_value
                     data["form_4136"][f"card_issuer_{issuer_fuel}_cost"] = cost_value
+            vendor_rows = []
+            for line in self.vendor_rows.get("1.0", "end").splitlines():
+                if not line.strip():
+                    continue
+                parts = [part.strip() for part in line.split("|")]
+                if len(parts) != 12:
+                    raise ValueError("Each ultimate-vendor sale needs 12 pipe-delimited fields.")
+                vendor_rows.append(dict(zip(("activity_index", "line", "sale_id", "gallons", "cost",
+                                             "registration", "use_type", "buyer_name", "buyer_tin",
+                                             "buyer_address", "sale_date"), parts[:11]),
+                                        supporting_document_reviewed=parts[11].casefold() == "yes"))
+            if vendor_rows or self.fuel_vendor_sales_reviewed.get():
+                data["form_4136"]["ultimate_vendor_claims"] = vendor_rows
+                data["form_4136"]["ultimate_vendor_sales_reviewed"] = (
+                    self.fuel_vendor_sales_reviewed.get() and not self.vendor_rows.edit_modified())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()
         if any(access.values()) or costs or self.access_reviewed.get():

@@ -435,6 +435,10 @@ def review_pdf(*, template=FORM, **kwargs):
                              "Undyed diesel taxed at $.244 produced the emulsion.",
                              "Emulsion was used or sold for use in blender's trade or business.",
                          ])
+        vendor = p["fuel"][0]
+        if vendor["vendor_statement"]:
+            append_table(writer, identity, "Form 4136 lines 6-8 ultimate-vendor sale statement",
+                         "Buyer and sale details - 2025", vendor["vendor_statement"])
     if p["access"] is not None:
         form8826.append_pdf(writer, FORM.parent, identity, p["access"])
     if p["passive_8810"] is not None:

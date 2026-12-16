@@ -142,11 +142,15 @@ class SavedHoaTests(unittest.TestCase):
                                  card_issuer_eligibility_reviewed=True,
                                  card_issuer_diesel_gallons="100",
                                  card_issuer_diesel_cost="244.00")
+        from tests.test_form4136_vendor import sale
+        data["form_4136"].update(
+            ultimate_vendor_sales_reviewed=True,
+            ultimate_vendor_claims=[sale("6a", sale_id="GOV-DIESEL-1", gallons="100", cost="244.00")])
         data["form_4136"]["fishing_use_reviewed"] = False
         data["form_4136"]["activities"][1]["diesel_use_type"] = "8"
         data["form_4136"]["diesel_type8_use_reviewed"] = True
-        data["inputs"]["fuel_credit"] = "140.70"
-        data["overpayment"] = dict(credit="0", refund="100.70")
+        data["inputs"]["fuel_credit"] = "165.00"
+        data["overpayment"] = dict(credit="0", refund="125.00")
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
@@ -159,8 +163,8 @@ class SavedHoaTests(unittest.TestCase):
         trace_after = review_text(inputs=reopened.inputs, **saved["data"]["hoa_review"])["trace"]["line20"]
         self.assertEqual(trace_after, trace_before)
         self.assertEqual(trace_after["sources"], ["irs-1120h-2025-form", "irs-1120h-2025-instructions"])
-        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "100.70")
-        self.assertEqual(len(pdf.pages), 14)
+        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "125.00")
+        self.assertEqual(len(pdf.pages), 15)
         schedule_type = next(value.get("/V") for key, value in pdf.get_fields().items()
                              if key.startswith("Form4136A2.") and key.endswith("f1_63[0]"))
         self.assertEqual(schedule_type, "8")
@@ -208,7 +212,9 @@ class SavedHoaTests(unittest.TestCase):
         self.assertEqual(blender_registration, "1234567890")
         self.assertEqual(saved["data"]["hoa_review"]["form_4136"]["card_issuer_registration"], "1234567890")
         self.assertIn("24.30", pdf.pages[4].extract_text())
-        self.assertIn("at least 14% water", pdf.pages[-1].extract_text())
+        self.assertEqual(saved["data"]["hoa_review"]["form_4136"]["ultimate_vendor_claims"][0]["line"], "6a")
+        self.assertIn("123456789", pdf.pages[-1].extract_text())
+        self.assertTrue(any("at least 14% water" in page.extract_text() for page in pdf.pages))
 
     def test_special_diesel_use_attestation_survives_reopening(self):
         from tests.test_hoa_4136 import fuel_sample
