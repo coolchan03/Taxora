@@ -3,7 +3,7 @@ import datetime
 from decimal import Decimal, ROUND_HALF_UP
 import unittest
 
-from taxora.hoa_penalties import estimate
+from taxora.hoa_penalties import estimate, interest_on_assessed_late_payment_penalty
 from taxora.individual_payroll import WorkpaperError
 
 D = datetime.date
@@ -17,6 +17,68 @@ def run(**kw):
 
 
 class HoaPenalties(unittest.TestCase):
+    def test_assessed_late_payment_penalty_interest_starts_only_after_notice_deadline(self):
+        kw = {"tax_year": 2025, "penalty": "1000.00", "notice_date": D(2026, 4, 15),
+              "payment_due_date": D(2026, 5, 6), "payments": [], "as_of": D(2026, 5, 6),
+              "interest_rates": [{"quarter_start": "2026-04-01", "annual_percent": "6",
+                                  "ruling": "Rev. Rul. 2026-5"}],
+              "source_id": "irs-notice-2026-05", "reviewed": True}
+        before_deadline = interest_on_assessed_late_payment_penalty(**kw)
+        self.assertEqual(before_deadline["interest"], "0.00")
+        self.assertIn("deadline has not passed", before_deadline["status"])
+        kw["as_of"] = D(2026, 5, 7)
+        after_deadline = interest_on_assessed_late_payment_penalty(**kw)
+        expected = (Decimal("1000") * ((Decimal(1) + Decimal("0.06") / 365) ** 22 - 1))\
+            .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        self.assertEqual(after_deadline["interest"], str(expected))
+        self.assertEqual(after_deadline["status"],
+                         "calculated from reviewed notice, allocations, and quarterly rates")
+
+    def test_assessed_penalty_paid_within_notice_period_has_no_interest(self):
+        result = interest_on_assessed_late_payment_penalty(
+            tax_year=2025, penalty="1000.00", notice_date=D(2026, 4, 15),
+            payment_due_date=D(2026, 5, 6),
+            payments=[{"date": D(2026, 5, 6), "amount": "1000.00", "source_id": "payment-1"}],
+            as_of=D(2026, 5, 10), interest_rates=[], source_id="irs-notice", reviewed=True)
+        self.assertEqual(result["interest"], "0.00")
+        self.assertIn("paid by notice deadline", result["status"])
+
+    def test_penalty_specific_payment_allocation_reduces_interest_balance(self):
+        rates = [{"quarter_start": "2026-04-01", "annual_percent": "6", "ruling": "Rev. Rul. 2026-5"}]
+        result = interest_on_assessed_late_payment_penalty(
+            tax_year=2025, penalty="1000.00", notice_date=D(2026, 4, 15),
+            payment_due_date=D(2026, 5, 6),
+            payments=[{"date": D(2026, 5, 10), "amount": "400.00", "source_id": "payment-alloc-1"}],
+            as_of=D(2026, 5, 15), interest_rates=rates, source_id="irs-notice", reviewed=True)
+        without_payment = interest_on_assessed_late_payment_penalty(
+            tax_year=2025, penalty="1000.00", notice_date=D(2026, 4, 15),
+            payment_due_date=D(2026, 5, 6), payments=[], as_of=D(2026, 5, 15),
+            interest_rates=rates, source_id="irs-notice", reviewed=True)
+        self.assertGreater(Decimal(result["interest"]), Decimal("0"))
+        self.assertLess(Decimal(result["interest"]), Decimal(without_payment["interest"]))
+
+    def test_assessed_penalty_interest_refuses_unreviewed_or_excess_allocations(self):
+        kw = {"tax_year": 2025, "penalty": "1000.00", "notice_date": D(2026, 4, 15),
+              "payment_due_date": D(2026, 5, 6), "payments": [], "as_of": D(2026, 5, 10),
+              "interest_rates": [], "source_id": "irs-notice", "reviewed": True}
+        kw["reviewed"] = False
+        with self.assertRaises(WorkpaperError):
+            interest_on_assessed_late_payment_penalty(**kw)
+        kw["reviewed"] = True
+        kw["payments"] = [{"date": D(2026, 5, 7), "amount": "1001.00", "source_id": "payment-1"}]
+        with self.assertRaisesRegex(WorkpaperError, "exceed"):
+            interest_on_assessed_late_payment_penalty(**kw)
+
+    def test_penalty_estimate_includes_optional_assessed_penalty_interest(self):
+        interest = {"penalty": "1000.00", "notice_date": D(2026, 4, 15),
+                    "payment_due_date": D(2026, 5, 6), "payments": [],
+                    "interest_rates": [{"quarter_start": "2026-04-01", "annual_percent": "6",
+                                        "ruling": "Rev. Rul. 2026-5"}],
+                    "source_id": "irs-notice", "reviewed": True}
+        result = run(as_of=D(2026, 5, 15), assessed_penalty_interest=interest)
+        self.assertGreater(Decimal(result["assessed_late_payment_penalty_interest"]["interest"]), 0)
+        self.assertIn("6601", result["assessed_late_payment_penalty_interest"]["sources"][0])
+
     def test_daily_compounded_interest_uses_reviewed_quarterly_rate(self):
         rates = [{"quarter_start": "2026-04-01", "annual_percent": "6",
                   "ruling": "Rev. Rul. 2026-5"}]
