@@ -278,7 +278,7 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(text["form_1118_schedule_k_carryforward"]["PAS"]["target_year"], 2026)
         pdf = PdfReader(BytesIO(review_pdf(**data)))
         self.assertTrue(any("line 14 credit 10.00" in page.extract_text() for page in pdf.pages))
-        self.assertTrue(any("Form 1118 Schedule A - Foreign income and deductions" in page.extract_text()
+        self.assertTrue(any("Form 1118 Schedule A - source and deduction detail" in page.extract_text()
                             for page in pdf.pages))
         self.assertTrue(any("Form 1118 Schedule K - Foreign tax carryover workpaper" in page.extract_text()
                             for page in pdf.pages))

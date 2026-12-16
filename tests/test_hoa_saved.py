@@ -47,7 +47,7 @@ class SavedHoaTests(unittest.TestCase):
         pdf = PdfReader(BytesIO(reopened.hoa_pdf()))
         self.assertTrue(any("Part III line 10 foreign tax credit 10.00" in page.extract_text()
                             for page in pdf.pages))
-        self.assertTrue(any("Form 1118 Schedule A - Foreign income and deductions" in page.extract_text()
+        self.assertTrue(any("Form 1118 Schedule A - source and deduction detail" in page.extract_text()
                             for page in pdf.pages))
 
     def test_form8611_workpaper_survives_save_and_reopen(self):
