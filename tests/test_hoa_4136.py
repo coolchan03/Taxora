@@ -19,6 +19,7 @@ def fuel_sample():
     data["form_4136"] = dict(reviewed=True, aviation_use_reviewed=False,
                              aviation_export_reviewed=False, aviation_lust_reviewed=False,
                              aviation_commercial_reviewed=False,
+                             exported_fuel_reviewed=False,
                              activities=[first, second])
     data["inputs"]["fuel_credit"] = "66.90"
     data["overpayment"] = dict(credit="0", refund="26.90")
@@ -26,6 +27,29 @@ def fuel_sample():
 
 
 class FuelTests(unittest.TestCase):
+    def test_exported_gasoline_and_diesel_lines_use_their_2025_rates_and_fields(self):
+        for fuel, gallons_field, cost_field, expected_credit, main_type, main_gallons, schedule_type, schedule_gallons in (
+                ("export_gas", "export_gas_gallons", "export_gas_cost", "18.40", "f1_24[0]", "f1_26[0]",
+                 "f1_23[0]", "f1_25[0]"),
+                ("export_diesel", "export_diesel_gallons", "export_diesel_cost", "24.40", "f1_91[0]", "f1_93[0]",
+                 "f1_90[0]", "f1_92[0]")):
+            with self.subTest(fuel=fuel):
+                data = fuel_sample()
+                data["form_4136"]["activities"][0].update({gallons_field: "100", cost_field: "45.00"})
+                with self.assertRaisesRegex(ValueError, "proof of exportation"):
+                    compute(data["form_4136"])
+                data["form_4136"]["exported_fuel_reviewed"] = True
+                main, _ = compute(data["form_4136"])
+                self.assertEqual(main[fuel + "_credit"], Decimal(expected_credit))
+                data["inputs"]["fuel_credit"] = str(Decimal("66.90") + Decimal(expected_credit))
+                data["overpayment"] = dict(credit="0", refund=str(Decimal("26.90") + Decimal(expected_credit)))
+                fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                          for key, value in PdfReader(BytesIO(review_pdf(**data))).get_fields().items()}
+                self.assertEqual(fields["Form4136", main_type], "3")
+                self.assertEqual(fields["Form4136", main_gallons], "100")
+                self.assertEqual(fields["Form4136A1", schedule_type], "3")
+                self.assertEqual(fields["Form4136A1", schedule_gallons], "100")
+
     def test_commercial_aviation_gasoline_line2a_rate_review_and_printed_forms(self):
         claim = fuel_sample()["form_4136"]
         claim["activities"][0].update(aviation_commercial_gallons="100",
@@ -55,7 +79,9 @@ class FuelTests(unittest.TestCase):
             aviation_gallons="0", aviation_cost="0", aviation_use_type="",
             aviation_export_gallons="0", aviation_export_cost="0",
             aviation_lust_gallons="0", aviation_lust_cost="0",
-            aviation_commercial_gallons="0", aviation_commercial_cost="0")
+            aviation_commercial_gallons="0", aviation_commercial_cost="0",
+            export_gas_gallons="0", export_gas_cost="0",
+            export_diesel_gallons="0", export_diesel_cost="0")
         main, _ = compute(claim)
         self.assertEqual((main["aviation_credit"], main["aviation_export_credit"],
                           main["aviation_lust_credit"], main["aviation_commercial_credit"], main["total"]),
