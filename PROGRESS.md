@@ -1,5 +1,14 @@
 # Taxora progress
 
+## 2026-12-15 HOA backend continuation
+
+- Form 4136: added reviewed gasoline line 1c types 5/7 and 11/13/14/15, and undyed-diesel line 3a types 11/13/14/15; per-activity Schedule A codes, UI serialization, and saved-review paths are covered. Sources: pinned 2025 Form 4136 and Instructions pp. 3-4. Commits pushed on taxora/hoa-review-2025: 5782d76, 6db60b0, d0264ec, a34e16c.
+- Verification before the latest persistence-only addition: python -m pytest tests/test_hoa_4136.py tests/test_hoa_saved.py tests/test_hoa_screen_ui.py -q — 49 passed, 6 subtests; specialty gasoline save/reopen regression — 1 passed.
+- HOA late-payment interest now has an optional backend path using the shared daily-compounding engine when reviewed quarterly rates/rulings are supplied; taxes paid by the due date produce zero interest, missing rates remain explicitly uncomputed, and output includes segment/source details. Interest on penalties and payment allocation remain uncomputed. IRS source for the 2026 Q2 rate fixture: Rev. Rul. 2026-5 (6%); the broader 2025 HOA gate remains partial.
+- Verification: python -m pytest tests/test_hoa_penalties.py -q — 9 passed, 2 subtests passed.
+- Combined verification after interest integration: python -m pytest tests/test_hoa_4136.py tests/test_hoa_saved.py tests/test_hoa_screen_ui.py tests/test_hoa_penalties.py -q — 59 passed, 8 subtests passed. Specialty gasoline persistence was rerun separately and passed.
+
+
 ## 2026-12-11 business backend continuation
 
 - Form 1065 page 1: added strict unknown-field rejection and source-registry enforcement to the existing lines 1a-23 computation; registered verified 2025 Form 1065 (`f1065--2025.pdf`, SHA-256 `0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f`) and instructions (`i1065--2025.pdf`, SHA-256 `f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786`). The registry entries cite the local canonical D: reference library. The full return remains partial; checklist 5.2 now documents exact supported lines and remaining leaf-workpaper scope.

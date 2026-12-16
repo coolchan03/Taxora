@@ -5,7 +5,8 @@ Sources:
   month or part of a month the return is late, up to 25%; for a return over 60 days late, a minimum of the
   smaller of the tax due or $525; late payment 1/2 of 1% of the unpaid tax for each month or part of a month,
   up to 25%; neither applies with reasonable cause. Estimated tax does not apply to an association electing
-  Form 1120-H. Interest under section 6621 runs from the due date and is not figured here.
+  Form 1120-H. Underpayment interest under sections 6601, 6621, and 6622 is computed only when reviewed
+  quarterly rates are supplied; interest on penalties and payment-allocation ordering are not figured.
 - 26 U.S.C. 6651(b)(1)-(2): the filing penalty is on the tax required to be shown less amounts paid by the
   payment due date; the payment penalty for each month is on the tax shown less amounts paid by the start of
   that month. 6651(c)(1): for a month both apply, the filing penalty is reduced by the payment penalty.
@@ -14,7 +15,8 @@ Payment is due by the original due date; Form 7004 extends only the time to file
 import datetime
 
 from .form1065_penalties import _add_months, months_late
-from .individual_payroll import WorkpaperError, cents, usd
+from .individual_payroll import WorkpaperError, cents, usd, digest as interest_digest
+from .irs_interest import compute as compute_interest
 
 SOURCE = "Instructions for Form 1120-H (2025), Penalties; 26 U.S.C. 6651(b), (c)(1)"
 MINIMUM = 52500
@@ -24,12 +26,13 @@ def _half_up(numerator, denominator):
     return (2 * numerator + denominator) // (2 * denominator)
 
 
-def estimate(*, tax_year, original_due, filing_due, filed_on, tax, payments, as_of):
+def estimate(*, tax_year, original_due, filing_due, filed_on, tax, payments, as_of, interest_rates=None):
     """Estimate the late filing and late payment penalties.
 
     original_due: the return's original due date (when the tax is due). filing_due: the due date with any
     Form 7004 extension. tax: the tax required to be shown (decimal string). payments: list of
-    {"date": date, "amount": str}. as_of: the date to figure the late payment penalty through.
+    {"date": date, "amount": str}. as_of: the date to figure the late payment penalty through. Optional
+    interest_rates are quarterly reviewed rate records accepted by taxora.irs_interest.
     """
     if tax_year != 2025:
         raise WorkpaperError("These penalty amounts are for 2025 Forms 1120-H.")
@@ -77,7 +80,32 @@ def estimate(*, tax_year, original_due, filing_due, filed_on, tax, payments, as_
                       "charged separately from the due date.")
     if as_of < filed_on:
         review.append("The late payment figure runs only to the as-of date.")
-    return {"unpaid_tax_at_due_date": usd(net), "months_late_filing": months, "late_filing_penalty": usd(filing),
-            "late_payment_months": len(pay_months), "late_payment_penalty": usd(total_pay),
-            "minimum_applied": late_over_60 and filing == min(MINIMUM, net) and filing > 0,
-            "review": review, "source": SOURCE}
+    result = {"unpaid_tax_at_due_date": usd(net), "months_late_filing": months,
+              "late_filing_penalty": usd(filing), "late_payment_months": len(pay_months),
+              "late_payment_penalty": usd(total_pay),
+              "minimum_applied": late_over_60 and filing == min(MINIMUM, net) and filing > 0,
+              "review": review, "source": SOURCE}
+    if not net or as_of <= original_due:
+        result.update(interest="0.00", interest_status="no post-due unpaid tax period")
+    elif interest_rates is None:
+        result.update(interest=None, interest_status="not calculated; reviewed quarterly rates are required")
+    else:
+        interest_input = {
+            "start_date": original_due.isoformat(), "end_date": as_of.isoformat(),
+            "amounts": [{"date": original_due.isoformat(), "kind": "amount_due", "amount": usd(net),
+                         "source_id": "hoa-tax-due"}],
+            "rates": interest_rates, "source_id": "hoa-tax-2025-interest", "reviewed": True,
+        }
+        interest_input["amounts"].extend(
+            {"date": d.isoformat(), "kind": "payment", "amount": usd(a),
+             "source_id": f"hoa-payment-{i + 1}"}
+            for i, (d, a) in enumerate(pays) if original_due < d <= as_of and a
+        )
+        interest_result = compute_interest(interest_input, interest_digest(interest_input))
+        result.update(interest=interest_result["interest"],
+                      interest_balance=interest_result["balance_with_interest"],
+                      interest_segments=interest_result["segments"],
+                      interest_review=interest_result["review_notes"],
+                      interest_sources=interest_result["sources"],
+                      interest_status="calculated from reviewed quarterly rates")
+    return result

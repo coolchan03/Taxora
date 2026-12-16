@@ -1,5 +1,6 @@
-"""Form 1120-H penalty estimates (synthetic)."""
+"""Form 1120-H penalties: 2025 instructions and a synthetic Rev. Rul. 2026-5 interest fixture."""
 import datetime
+from decimal import Decimal, ROUND_HALF_UP
 import unittest
 
 from taxora.hoa_penalties import estimate
@@ -16,6 +17,21 @@ def run(**kw):
 
 
 class HoaPenalties(unittest.TestCase):
+    def test_daily_compounded_interest_uses_reviewed_quarterly_rate(self):
+        rates = [{"quarter_start": "2026-04-01", "annual_percent": "6",
+                  "ruling": "Rev. Rul. 2026-5"}]
+        r = run(as_of=D(2026, 6, 15), filed_on=D(2026, 6, 15), interest_rates=rates)
+        expected = (Decimal("10000") * ((Decimal(1) + Decimal("0.06") / 365) ** 61 - 1))\
+            .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        self.assertEqual(r["interest"], str(expected))
+        self.assertEqual(r["interest_status"], "calculated from reviewed quarterly rates")
+        self.assertEqual(r["interest_segments"][0]["annual_percent"], "6")
+
+    def test_interest_is_not_reported_as_zero_when_rates_are_missing(self):
+        r = run()
+        self.assertIsNone(r["interest"])
+        self.assertIn("rates are required", r["interest_status"])
+
     def test_on_time_payment_and_filing_have_no_penalty(self):
         r = run(filed_on=D(2026, 4, 15), as_of=D(2026, 4, 15),
                 payments=[{"date": D(2026, 4, 15), "amount": "10000.00"}])
