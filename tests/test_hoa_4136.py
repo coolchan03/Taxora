@@ -22,6 +22,9 @@ def fuel_sample():
                              exported_fuel_reviewed=False, kerosene_use_reviewed=False,
                              kerosene_offhighway_reviewed=False,
                              kerosene_bus_use_reviewed=False, farm_use_reviewed=False,
+                             kerosene_commercial_aviation_reviewed=False,
+                             kerosene_noncommercial_aviation_reviewed=False,
+                             kerosene_aviation_lust_reviewed=False,
                              activities=[first, second])
     data["inputs"]["fuel_credit"] = "66.90"
     data["overpayment"] = dict(credit="0", refund="26.90")
@@ -142,6 +145,62 @@ class FuelTests(unittest.TestCase):
                 self.assertEqual(fields["Form4136A1", schedule_cost], "45")
                 self.assertEqual(fields["Form4136", main_credit], str(int(expected)))
                 self.assertEqual(fields["Form4136A1", schedule_credit], str(int(expected)))
+
+    def test_aviation_kerosene_lines5a_to5e_rates_types_and_printed_fields(self):
+        unpaired = fuel_sample()["form_4136"]
+        unpaired["activities"][0].update(aviation_kerosene_lust_gallons="100",
+                                          aviation_kerosene_lust_cost="45.00")
+        unpaired["kerosene_aviation_lust_reviewed"] = True
+        with self.assertRaisesRegex(ValueError, "requires the corresponding type 9"):
+            compute(unpaired)
+
+        rows = (
+            ("aviation_kerosene_commercial_200", "kerosene_commercial_aviation_reviewed", None,
+             Decimal("20.00"), 46, 47, 49, 3, 4, 6),
+            ("aviation_kerosene_commercial_175", "kerosene_commercial_aviation_reviewed", None,
+             Decimal("17.50"), 54, 55, 57, 11, 12, 14),
+            ("aviation_kerosene_noncommercial_243", "kerosene_noncommercial_aviation_reviewed", "9",
+             Decimal("24.30"), 62, 63, 65, 19, 20, 22),
+            ("aviation_kerosene_noncommercial_218", "kerosene_noncommercial_aviation_reviewed", "10",
+             Decimal("21.80"), 70, 71, 73, 27, 28, 30),
+            ("aviation_kerosene_lust", "kerosene_aviation_lust_reviewed", None,
+             Decimal("0.10"), 78, 79, 81, 35, 36, 38),
+        )
+        for fuel, flag, use_type, expected, main_gallons, main_cost, main_credit, sched_gallons, sched_cost, sched_credit in rows:
+            with self.subTest(fuel=fuel):
+                data = fuel_sample()
+                values = {fuel + "_gallons": "100", fuel + "_cost": "45.00"}
+                if use_type:
+                    values[fuel + "_use_type"] = use_type
+                data["form_4136"]["activities"][0].update(values)
+                with self.assertRaises(ValueError):
+                    compute(data["form_4136"])
+                data["form_4136"][flag] = True
+                extra_base_credit = Decimal("0")
+                if fuel == "aviation_kerosene_lust":
+                    data["form_4136"]["activities"][0].update(
+                        aviation_kerosene_noncommercial_243_gallons="100",
+                        aviation_kerosene_noncommercial_243_cost="45.00",
+                        aviation_kerosene_noncommercial_243_use_type="9")
+                    data["form_4136"]["kerosene_noncommercial_aviation_reviewed"] = True
+                    extra_base_credit = Decimal("24.30")
+                main, _ = compute(data["form_4136"])
+                self.assertEqual(main[fuel + "_credit"], expected)
+                total = Decimal("66.90") + expected + extra_base_credit
+                data["inputs"]["fuel_credit"] = str(total)
+                data["overpayment"] = dict(credit="0", refund=str(total - Decimal("40.00")))
+                fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                          for key, value in PdfReader(BytesIO(review_pdf(**data))).get_fields().items()}
+                self.assertEqual(fields["Form4136", f"f2_{main_gallons}[0]"], "100")
+                self.assertEqual(fields["Form4136", f"f2_{main_cost}[0]"], "45")
+                self.assertEqual(fields["Form4136", f"f2_{main_credit}[0]"], str(int(expected)))
+                self.assertEqual(fields["Form4136A1", f"f2_{sched_gallons}[0]"], "100")
+                self.assertEqual(fields["Form4136A1", f"f2_{sched_cost}[0]"], "45")
+                self.assertEqual(fields["Form4136A1", f"f2_{sched_credit}[0]"], str(int(expected)))
+                if use_type:
+                    main_type, schedule_type = ((60, 17) if fuel.endswith("_243") else (68, 25))
+                    self.assertEqual(fields["Form4136", f"f2_{main_type}[0]"], use_type)
+                    self.assertEqual(fields["Form4136A1", f"f2_{schedule_type}[0]"], use_type)
 
     def test_zero_kerosene_fields_do_not_require_use_attestation(self):
         claim = fuel_sample()["form_4136"]

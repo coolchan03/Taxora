@@ -26,18 +26,35 @@ KEROSENE_BUS_FIELDS = ("kerosene_bus_gallons", "kerosene_bus_cost")
 KEROSENE_EXPORT_FIELDS = ("kerosene_export_gallons", "kerosene_export_cost")
 KEROSENE_REDUCED_FIELDS = ("kerosene_044_gallons", "kerosene_044_cost",
                            "kerosene_219_gallons", "kerosene_219_cost")
+AVIATION_KEROSENE_RATES = {
+    "aviation_kerosene_commercial_200": (Decimal("0.200"), "kerosene_commercial_aviation_reviewed", None),
+    "aviation_kerosene_commercial_175": (Decimal("0.175"), "kerosene_commercial_aviation_reviewed", None),
+    "aviation_kerosene_noncommercial_243": (
+        Decimal("0.243"), "kerosene_noncommercial_aviation_reviewed", "1|9|10|11|13|15|16"),
+    "aviation_kerosene_noncommercial_218": (
+        Decimal("0.218"), "kerosene_noncommercial_aviation_reviewed", "1|9|10|11|13|15|16"),
+    "aviation_kerosene_lust": (Decimal("0.001"), "kerosene_aviation_lust_reviewed", None),
+}
+AVIATION_KEROSENE_FIELDS = tuple(
+    field for name in AVIATION_KEROSENE_RATES for field in (name + "_gallons", name + "_cost")
+)
+AVIATION_KEROSENE_TYPES = (
+    "aviation_kerosene_noncommercial_243_use_type",
+    "aviation_kerosene_noncommercial_218_use_type",
+)
 OPTIONAL_FIELDS = (*FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS, *FISH_FIELDS,
                    *AVIATION_FIELDS, *AVIATION_EXPORT_FIELDS, *AVIATION_LUST_FIELDS,
                    *AVIATION_COMMERCIAL_FIELDS, *EXPORT_FIELDS, *KEROSENE_FIELDS,
                    *KEROSENE_FARM_FIELDS, *KEROSENE_BUS_FIELDS, *KEROSENE_EXPORT_FIELDS,
-                   *KEROSENE_REDUCED_FIELDS)
+                   *KEROSENE_REDUCED_FIELDS, *AVIATION_KEROSENE_FIELDS)
 ACTIVITY_OPTIONAL_FIELDS = (
     "diesel_use_type", "gas_other_use_type", "aviation_use_type", *FISH_FIELDS,
     "kerosene_use_type",
     *FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS,
     *AVIATION_FIELDS, *AVIATION_EXPORT_FIELDS, *AVIATION_LUST_FIELDS, *AVIATION_COMMERCIAL_FIELDS,
     *EXPORT_FIELDS, *KEROSENE_FIELDS, *KEROSENE_FARM_FIELDS, *KEROSENE_BUS_FIELDS,
-    *KEROSENE_EXPORT_FIELDS, *KEROSENE_REDUCED_FIELDS,
+    *KEROSENE_EXPORT_FIELDS, *KEROSENE_REDUCED_FIELDS, *AVIATION_KEROSENE_FIELDS,
+    *AVIATION_KEROSENE_TYPES,
 )
 RATES = {"gas": Decimal("0.183"), "diesel": Decimal("0.243")}
 AVIATION_GAS_RATE = Decimal("0.193")
@@ -59,7 +76,8 @@ def compute(data):
         "aviation_use_reviewed", "aviation_export_reviewed", "aviation_lust_reviewed",
         "aviation_commercial_reviewed",
         "exported_fuel_reviewed", "kerosene_use_reviewed", "kerosene_offhighway_reviewed",
-        "kerosene_bus_use_reviewed",
+        "kerosene_bus_use_reviewed", "kerosene_commercial_aviation_reviewed",
+        "kerosene_noncommercial_aviation_reviewed", "kerosene_aviation_lust_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
@@ -72,12 +90,14 @@ def compute(data):
                   set(AVIATION_FIELDS), set(AVIATION_EXPORT_FIELDS), set(AVIATION_LUST_FIELDS),
                   set(AVIATION_COMMERCIAL_FIELDS), set(KEROSENE_FIELDS),
                   set(KEROSENE_FARM_FIELDS), set(KEROSENE_BUS_FIELDS), set(KEROSENE_EXPORT_FIELDS),
+                  *(set((name + "_gallons", name + "_cost")) for name in AVIATION_KEROSENE_RATES),
                   {"kerosene_044_gallons", "kerosene_044_cost"},
                   {"kerosene_219_gallons", "kerosene_219_cost"},
                   {"export_gas_gallons", "export_gas_cost"},
                   {"export_diesel_gallons", "export_diesel_cost"})
         allowed_row_fields = set(FIELDS) | set(OPTIONAL_FIELDS) | {
             "diesel_use_type", "gas_other_use_type", "aviation_use_type", "kerosene_use_type",
+            *AVIATION_KEROSENE_TYPES,
         }
         if (not isinstance(row, dict) or not set(FIELDS).issubset(row)
                 or not set(row).issubset(allowed_row_fields)
@@ -274,6 +294,34 @@ def compute(data):
             activity[gallons_key] = gallons
             activity[cost_key] = cost
             activity[fuel + "_credit"] = (gallons * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        for fuel, (rate, review_flag, use_types) in AVIATION_KEROSENE_RATES.items():
+            gallons_key, cost_key = fuel + "_gallons", fuel + "_cost"
+            gallons, cost = Decimal("0"), money(0)
+            if {gallons_key, cost_key}.issubset(row):
+                raw_gallons = str(row[gallons_key])
+                if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_gallons):
+                    raise ValueError("Enter nonnegative aviation kerosene gallons with up to three decimals.")
+                gallons = Decimal(raw_gallons)
+                cost = money(row[cost_key])
+                if cost < 0 or bool(gallons) != bool(cost):
+                    raise ValueError("Match actual costs to qualified aviation kerosene gallons.")
+                if gallons and data.get(review_flag) is not True:
+                    raise ValueError(f"Review eligibility and claimant status for {fuel.replace('_', ' ')}.")
+            activity[gallons_key] = gallons
+            activity[cost_key] = cost
+            activity[fuel + "_credit"] = (gallons * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if use_types:
+                type_key = fuel + "_use_type"
+                use_type = row.get(type_key, "")
+                if gallons and use_type not in use_types.split("|"):
+                    raise ValueError("Noncommercial aviation kerosene requires type 1, 9, 10, 11, 13, 15, or 16.")
+                if not gallons and use_type not in ("", None):
+                    raise ValueError("Aviation kerosene use type requires positive qualified gallons.")
+                activity[type_key] = use_type or None
+        if activity["aviation_kerosene_lust_gallons"] and not any(
+                activity[fuel + "_gallons"] and activity.get(fuel + "_use_type") == "9"
+                for fuel in ("aviation_kerosene_noncommercial_243", "aviation_kerosene_noncommercial_218")):
+            raise ValueError("Aviation kerosene line 5e LUST tax requires the corresponding type 9 line 5c or 5d claim.")
         if "gas_other_use_type" in row and not has_fishing_fields:
             raise ValueError("Enter gasoline line 1c gallons and cost with its use type.")
         if has_farm_fields and data.get("farm_use_reviewed") is not True:
@@ -373,7 +421,8 @@ def compute(data):
                               + activity["kerosene_credit"]
                               + activity["kerosene_farm_credit"] + activity["kerosene_bus_credit"]
                               + activity["kerosene_export_credit"]
-                              + activity["kerosene_044_credit"] + activity["kerosene_219_credit"])
+                              + activity["kerosene_044_credit"] + activity["kerosene_219_credit"]
+                              + sum((activity[name + "_credit"] for name in AVIATION_KEROSENE_RATES), money(0)))
         if not activity["total"]:
             raise ValueError("Each Form 4136 activity needs a positive fuel credit.")
         activities.append(activity)
@@ -420,6 +469,13 @@ def compute(data):
         for suffix, zero in (("gallons", Decimal("0")), ("cost", money(0)), ("credit", money(0))):
             key = f"{fuel}_{suffix}"
             main[key] = sum((a[key] for a in activities), zero)
+    for fuel in AVIATION_KEROSENE_RATES:
+        for suffix, zero in (("gallons", Decimal("0")), ("cost", money(0)), ("credit", money(0))):
+            key = f"{fuel}_{suffix}"
+            main[key] = sum((a[key] for a in activities), zero)
+    for fuel in ("aviation_kerosene_noncommercial_243", "aviation_kerosene_noncommercial_218"):
+        uses = {a.get(fuel + "_use_type") for a in activities if a[fuel + "_gallons"]}
+        main[fuel + "_use_type"] = next(iter(uses)) if len(uses) == 1 else None
     gas_other_use_types = {a["gas_other_use_type"] for a in activities if a["fishing_gas_gallons"]}
     main["gas_other_use_type"] = next(iter(gas_other_use_types)) if len(gas_other_use_types) == 1 else None
     diesel_use_types = {a["diesel_use_type"] for a in activities if a["diesel_gallons"]}
@@ -567,6 +623,24 @@ def append_pdf(writer, root, identity, result):
                 else:
                     put_page_money(2, main_cost, main_credit,
                                    activity[fuel + "_cost"], activity[fuel + "_credit"])
+
+        aviation_rows = (
+            ("aviation_kerosene_commercial_200", 44, 46, 47, 49, 1, 3, 4, 6, None),
+            ("aviation_kerosene_commercial_175", 52, 54, 55, 57, 9, 11, 12, 14, None),
+            ("aviation_kerosene_noncommercial_243", 60, 62, 63, 65, 17, 19, 20, 22, (60, 17)),
+            ("aviation_kerosene_noncommercial_218", 68, 70, 71, 73, 25, 27, 28, 30, (68, 25)),
+            ("aviation_kerosene_lust", 76, 78, 79, 81, 33, 35, 36, 38, None),
+        )
+        for fuel, main_type, main_gallons, main_cost, main_credit, sched_type, sched_gallons, sched_cost, sched_credit, type_fields in aviation_rows:
+            gallons = activity[fuel + "_gallons"]
+            if not gallons:
+                continue
+            if type_fields:
+                use_type = activity[fuel + "_use_type"]
+                put(f"f2_{main_type if not i else sched_type}[0]", use_type)
+            put(f"f2_{main_gallons if not i else sched_gallons}[0]", _gallons(gallons))
+            put_page_money(2, main_cost if not i else sched_cost, main_credit if not i else sched_credit,
+                           activity[fuel + "_cost"], activity[fuel + "_credit"])
 
         # Diesel lines 3a-b share cost and credit; separate line 3c and 3d boxes follow.
         diesel_type, diesel_gallons = ("f1_63[0]", 65) if i else ("f1_64[0]", 66)

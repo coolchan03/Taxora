@@ -127,6 +127,15 @@ class HoaScreenWidgetTests(unittest.TestCase):
             kerosene_farm_gallons="10", kerosene_farm_cost="6.00",
             kerosene_bus_gallons="10", kerosene_bus_cost="6.00",
             kerosene_export_gallons="10", kerosene_export_cost="6.00")
+        for fuel, use_type in (("aviation_kerosene_commercial_200", None),
+                               ("aviation_kerosene_commercial_175", None),
+                               ("aviation_kerosene_noncommercial_243", "9"),
+                               ("aviation_kerosene_noncommercial_218", "10"),
+                               ("aviation_kerosene_lust", None)):
+            data["form_4136"]["activities"][0][fuel + "_gallons"] = "10"
+            data["form_4136"]["activities"][0][fuel + "_cost"] = "6.00"
+            if use_type:
+                data["form_4136"]["activities"][0][fuel + "_use_type"] = use_type
         data["form_4136"]["aviation_use_reviewed"] = True
         data["form_4136"]["aviation_export_reviewed"] = True
         data["form_4136"]["aviation_lust_reviewed"] = True
@@ -134,6 +143,9 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data["form_4136"]["kerosene_use_reviewed"] = True
         data["form_4136"]["farm_use_reviewed"] = True
         data["form_4136"]["kerosene_bus_use_reviewed"] = True
+        data["form_4136"]["kerosene_commercial_aviation_reviewed"] = True
+        data["form_4136"]["kerosene_noncommercial_aviation_reviewed"] = True
+        data["form_4136"]["kerosene_aviation_lust_reviewed"] = True
         data["form_4136"]["exported_fuel_reviewed"] = True
         data["form_4136"].update(diesel_type8_use_reviewed=False, diesel_type67_use_reviewed=False,
                                  diesel_other_use_reviewed=False, fishing_use_reviewed=False,
