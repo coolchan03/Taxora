@@ -9,7 +9,8 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
-from . import form1118, form2439, form4136, form8826, hoa_3800, hoa_passive_8810, hoa_form8611
+from . import (form1118, form1118_schedule_k_pdf, form2439, form4136, form8826,
+               hoa_3800, hoa_passive_8810, hoa_form8611)
 from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
 from .hoa_screen import build_view
 from .hoa_payments import settle
@@ -473,6 +474,12 @@ def review_pdf(*, template=FORM, **kwargs):
                                     f"Schedule B Part II line 5 carryover used: {ledger['schedule_b_line5']:.2f}"))
         append_table(writer, identity, "Form 1118 Schedule K - Foreign tax carryover workpaper",
                      "Reviewed carryover vintages | USD", schedule_k_rows)
+        for category in p["foreign_credit"]["categories"]:
+            ledger = category["schedule_k"]
+            if any((ledger["line1_total"], ledger["line2_total"], ledger["line4_total"],
+                    ledger["line5_total"], ledger["line6_total"], ledger["line7_total"],
+                    ledger["line8_total"])):
+                form1118_schedule_k_pdf.append_pdf(writer, identity, ledger)
     if p["business"] is not None:
         start = len(writer.pages)
         hoa_3800.append_pdf(writer, FORM.parent, identity, p["business"])

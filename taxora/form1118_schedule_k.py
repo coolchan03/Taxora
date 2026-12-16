@@ -68,14 +68,22 @@ def compute(data, *, current_year_foreign_taxes, line11_limitation):
     if type(data["adjustments"]) is not list:
         raise ValueError("Schedule K prior-year adjustments must be a list of reviewed entries.")
     adjustments = {year: money(0) for year in expected_years}
+    adjustment_kinds = {kind: {year: money(0) for year in expected_years}
+                        for kind in ADJUSTMENT_TYPES}
     for row in data["adjustments"]:
-        required_adjustment = {"origin_year", "kind", "amount", "source_id", "reviewed"}
+        required_adjustment = {"origin_year", "kind", "amount", "source_id", "reviewed", "description"}
         if (type(row) is not dict or set(row) != required_adjustment or row["reviewed"] is not True
                 or type(row["origin_year"]) is not int or row["origin_year"] not in expected_years
                 or type(row["kind"]) is not str or row["kind"] not in ADJUSTMENT_TYPES):
             raise ValueError("Schedule K adjustments need a valid vintage, type and review source.")
+        if (type(row["description"]) is not str or not row["description"].isascii()
+                or not row["description"].isprintable() or len(row["description"]) > 40
+                or (row["kind"] == "other" and not row["description"].strip())):
+            raise ValueError("Schedule K adjustments need a printable description for the carryover schedule.")
         _source(row["source_id"], "adjustment")
-        adjustments[row["origin_year"]] += _amount(row["amount"], "adjustment", signed=True)
+        adjustment_amount = _amount(row["amount"], "adjustment", signed=True)
+        adjustments[row["origin_year"]] += adjustment_amount
+        adjustment_kinds[row["kind"]][row["origin_year"]] += adjustment_amount
     adjusted = {year: balances[year] + adjustments[year] for year in expected_years}
     if min(adjusted.values()) < 0:
         raise ValueError("Schedule K adjustments cannot reduce a vintage below zero.")
@@ -123,6 +131,11 @@ def compute(data, *, current_year_foreign_taxes, line11_limitation):
             "line3": adjusted, "line4_used": line4, "line4": {year: -amount for year, amount in used.items()},
             "line5_expired": expired, "line6_generated": current_excess,
             "line7_carryback": -carryback_amount, "line8": closing,
+            "adjustments_by_type": adjustment_kinds,
+            "adjustment_entries": [dict(origin_year=row["origin_year"], kind=row["kind"],
+                                         amount=_amount(row["amount"], "adjustment", signed=True),
+                                         description=row["description"])
+                                   for row in data["adjustments"]],
             "line1_total": sum(balances.values(), money(0)),
             "line2_total": sum(adjustments.values(), money(0)),
             "line3_total": line3, "line4_total": -line4, "line5_total": -expired,
