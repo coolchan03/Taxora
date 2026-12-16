@@ -11,7 +11,7 @@ from .money import money
 from .source_registry import require_verified
 
 ZERO = Decimal("0.00")
-CATEGORIES = {"PAS", "GEN", "FBR"}
+CATEGORIES = {"PAS", "GEN", "FB"}
 CATEGORY_FIELDS = {
     "code", "schedule_a_line17", "taxes_paid_accrued", "taxes_suspended_909",
     "taxes_deemed_paid", "schedule_g_reductions", "high_tax_reclass",
@@ -68,8 +68,8 @@ def compute(data):
         if type(row) is not dict or set(row) != CATEGORY_FIELDS or row["reviewed"] is not True:
             raise ValueError("Each Form 1118 category must have all reviewed Schedule B amounts and source IDs.")
         code = row["code"]
-        if code not in CATEGORIES:
-            raise ValueError("This HOA Form 1118 path supports PAS, GEN, and FBR categories only.")
+        if type(code) is not str or code not in CATEGORIES:
+            raise ValueError("This HOA Form 1118 path supports PAS, GEN, and FB categories only.")
         if code in seen:
             raise ValueError("Combine income and tax workpapers for each Form 1118 category.")
         seen.add(code)
@@ -123,6 +123,6 @@ def compute(data):
         "part_iii_line10": part3_10, "source_ids": [row["source_id"] for row in categories],
         "sources": ["f1118--2025.pdf pp. 2-3", "i1118--2025.pdf pp. 13-15"],
         "limitations": ["Schedules A and G-K must be prepared and reviewed separately.",
-                        "Only PAS, GEN, and FBR categories are supported.",
+                        "Only PAS, GEN, and FB categories are supported.",
                         "Schedule J adjustments and foreign-tax carryover tracking are not computed."],
     }

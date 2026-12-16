@@ -39,7 +39,7 @@ class Form1118Tests(unittest.TestCase):
     def test_part_three_caps_sum_of_category_credits_at_us_tax(self):
         result = compute(request([category("PAS", schedule_a_line17="40000"),
                                   category("GEN", schedule_a_line17="40000"),
-                                  category("FBR", schedule_a_line17="40000")], tax="10000"))
+                                  category("FB", schedule_a_line17="40000")], tax="10000"))
         self.assertEqual(result["part_iii_line7"], Decimal("12000.00"))
         self.assertEqual(result["part_iii_line8"], Decimal("10000.00"))
         self.assertEqual(result["part_iii_line10"], Decimal("10000.00"))
@@ -61,8 +61,17 @@ class Form1118Tests(unittest.TestCase):
             compute(request([category(schedule_j_required=True)]))
 
     def test_refuses_unsupported_category_instead_of_treating_it_as_general(self):
-        with self.assertRaisesRegex(ValueError, "PAS, GEN, and FBR"):
+        with self.assertRaisesRegex(ValueError, "PAS, GEN, and FB"):
             compute(request([category("901j")]))
+
+    def test_line9_is_capped_at_one_when_foreign_income_exceeds_worldwide(self):
+        result = compute(request([category(schedule_a_line17="150000")]))
+        self.assertEqual(result["categories"][0]["line9"], Decimal("1"))
+        self.assertEqual(result["categories"][0]["line11"], Decimal("21000.00"))
+
+    def test_malformed_category_code_fails_with_validation_error(self):
+        with self.assertRaisesRegex(ValueError, "PAS, GEN, and FB"):
+            compute(request([category(code=["PAS"])]))
 
     def test_unknown_root_fields_and_unreviewed_boycott_decision_fail_closed(self):
         data = request()
