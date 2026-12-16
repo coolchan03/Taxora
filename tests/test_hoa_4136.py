@@ -23,6 +23,52 @@ def fuel_sample():
 
 
 class FuelTests(unittest.TestCase):
+    def test_gasoline_type5_and7_bus_uses_share_the_line1c_rate(self):
+        for use_type in ("5", "7"):
+            claim = fuel_sample()["form_4136"]
+            activity = claim["activities"][0]
+            activity.update(fishing_gas_gallons="10", fishing_gas_cost="31.25",
+                            gas_other_use_type=use_type)
+            claim["gas_bus_use_reviewed"] = True
+            main, _ = compute(claim)
+            self.assertEqual((main["fishing_gas_credit"], main["total"]),
+                             (Decimal("1.83"), Decimal("68.73")))
+            self.assertEqual(main["gas_other_use_type"], use_type)
+
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            fishing_gas_gallons="10", fishing_gas_cost="31.25", gas_other_use_type="7")
+        data["form_4136"]["gas_bus_use_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "68.73"
+        data["overpayment"] = dict(credit="0", refund="28.73")
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        self.assertEqual(fields["Form4136", "f1_17[0]"], "7")
+        self.assertEqual(fields["Form4136A1", "f1_16[0]"], "7")
+
+    def test_gasoline_bus_use_requires_reviewed_eligibility(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][0].update(
+            fishing_gas_gallons="10", fishing_gas_cost="31.25", gas_other_use_type="5")
+        with self.assertRaisesRegex(ValueError, "intercity/local or school-bus use"):
+            compute(claim)
+
+    def test_mixed_gasoline_line1c_types_stay_on_activity_schedules(self):
+        data = fuel_sample()
+        for activity, use_type in zip(data["form_4136"]["activities"], ("4", "7")):
+            activity.update(fishing_gas_gallons="10", fishing_gas_cost="31.25",
+                            gas_other_use_type=use_type)
+        data["form_4136"]["fishing_use_reviewed"] = True
+        data["form_4136"]["gas_bus_use_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "70.56"
+        data["overpayment"] = dict(credit="0", refund="30.56")
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in PdfReader(BytesIO(review_pdf(**data))).get_fields().items()}
+        self.assertIsNone(fields["Form4136", "f1_17[0]"])
+        self.assertEqual(fields["Form4136A1", "f1_16[0]"], "4")
+        self.assertEqual(fields["Form4136A2", "f1_16[0]"], "7")
+
     def test_qualified_local_and_school_bus_diesel_types(self):
         for use_type in ("6", "7"):
             claim = fuel_sample()["form_4136"]

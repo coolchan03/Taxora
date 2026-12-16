@@ -56,6 +56,7 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data["form_4136"]["diesel_type8_use_reviewed"] = False
         data["form_4136"]["diesel_type67_use_reviewed"] = False
         data["form_4136"]["fishing_use_reviewed"] = False
+        data["form_4136"]["gas_bus_use_reviewed"] = False
         self.assertEqual(editor.payload(), data)
         editor.fuel_rows.insert("1.0", " ")
         self.root.update()
@@ -69,6 +70,7 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data["form_4136"]["diesel_type8_use_reviewed"] = True
         data["form_4136"]["diesel_type67_use_reviewed"] = False
         data["form_4136"]["fishing_use_reviewed"] = False
+        data["form_4136"]["gas_bus_use_reviewed"] = False
         editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
         self.root.update()
         self.assertEqual(editor.payload(), data)
@@ -81,6 +83,7 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data["form_4136"]["diesel_type67_use_reviewed"] = True
         data["form_4136"]["diesel_type8_use_reviewed"] = False
         data["form_4136"]["fishing_use_reviewed"] = False
+        data["form_4136"]["gas_bus_use_reviewed"] = False
         editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
         self.root.update()
         self.assertEqual(editor.payload(), data)
@@ -92,6 +95,21 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data["form_4136"]["activities"][0].update(
             fishing_gas_gallons="10", fishing_gas_cost="31.25")
         data["form_4136"]["fishing_use_reviewed"] = True
+        data["form_4136"]["diesel_type8_use_reviewed"] = False
+        data["form_4136"]["diesel_type67_use_reviewed"] = False
+        data["form_4136"]["gas_bus_use_reviewed"] = False
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        self.assertEqual(editor.payload(), data)
+
+    def test_type7_gasoline_review_roundtrip(self):
+        from tests.test_hoa_4136 import fuel_sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            fishing_gas_gallons="10", fishing_gas_cost="31.25", gas_other_use_type="7")
+        data["form_4136"]["gas_bus_use_reviewed"] = True
+        data["form_4136"]["fishing_use_reviewed"] = False
         data["form_4136"]["diesel_type8_use_reviewed"] = False
         data["form_4136"]["diesel_type67_use_reviewed"] = False
         editor = HoaReviewEditor(self.root, data.pop("inputs"), data)

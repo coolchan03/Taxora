@@ -63,8 +63,9 @@ class SavedHoaTests(unittest.TestCase):
         from tests.test_hoa_4136 import fuel_sample
         data = fuel_sample()
         data["form_4136"]["activities"][0].update(
-            fishing_gas_gallons="10", fishing_gas_cost="31.25")
-        data["form_4136"]["fishing_use_reviewed"] = True
+            fishing_gas_gallons="10", fishing_gas_cost="31.25", gas_other_use_type="7")
+        data["form_4136"]["gas_bus_use_reviewed"] = True
+        data["form_4136"]["fishing_use_reviewed"] = False
         data["form_4136"]["activities"][1]["diesel_use_type"] = "8"
         data["form_4136"]["diesel_type8_use_reviewed"] = True
         data["inputs"]["fuel_credit"] = "68.73"
@@ -88,7 +89,7 @@ class SavedHoaTests(unittest.TestCase):
         self.assertEqual(schedule_type, "8")
         fishing_type = next(value.get("/V") for key, value in pdf.get_fields().items()
                             if key.startswith("Form4136A1.") and key.endswith("f1_16[0]"))
-        self.assertEqual(fishing_type, "4")
+        self.assertEqual(fishing_type, "7")
 
     def test_access_credit_reopens_without_duplicate_credit_entry(self):
         from tests.test_hoa_8826 import access_sample
