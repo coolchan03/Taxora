@@ -29,7 +29,7 @@ def compute(data):
     attestations = {
         "farm_use_reviewed", "train_use_reviewed", "bus_use_reviewed",
         "diesel_type8_use_reviewed", "diesel_type67_use_reviewed", "fishing_use_reviewed",
-        "gas_bus_use_reviewed",
+        "gas_bus_use_reviewed", "gas_other_use_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
@@ -85,12 +85,18 @@ def compute(data):
             raise ValueError("Review that the diesel qualifies for the intercity or local bus credit.")
         if has_fishing_fields:
             gas_other_use_type = row.get("gas_other_use_type", "4")
-            if gas_other_use_type not in ("4", "5", "7"):
-                raise ValueError("Gasoline line 1c supports reviewed type of use 4, 5, or 7.")
+            if gas_other_use_type not in ("4", "5", "7", "11", "13", "14", "15"):
+                raise ValueError("Gasoline line 1c supports reviewed type of use 4, 5, 7, 11, 13, 14, or 15.")
             if gas_other_use_type == "4" and data.get("fishing_use_reviewed") is not True:
                 raise ValueError("Review that gasoline was used in a boat engaged in commercial fishing.")
             if gas_other_use_type in ("5", "7") and data.get("gas_bus_use_reviewed") is not True:
                 raise ValueError("Review that gasoline qualifies for the intercity/local or school-bus use.")
+            if gas_other_use_type in ("11", "13", "14", "15") \
+                    and data.get("gas_other_use_reviewed") is not True:
+                raise ValueError(
+                    "Review qualified blood-collector, nonprofit educational, government, or aircraft-museum "
+                    "use and claimant eligibility, including any required no-waiver condition."
+                )
             activity["gas_other_use_type"] = gas_other_use_type
         activity["farm_use_reviewed"] = data.get("farm_use_reviewed") is True
         for fuel, rate in RATES.items():

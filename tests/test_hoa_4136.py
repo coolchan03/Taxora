@@ -54,6 +54,18 @@ class FuelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "intercity/local or school-bus use"):
             compute(claim)
 
+    def test_gasoline_special_organization_types_require_review_and_calculate(self):
+        for use_type in ("11", "13", "14", "15"):
+            claim = fuel_sample()["form_4136"]
+            claim["activities"][0].update(
+                fishing_gas_gallons="10", fishing_gas_cost="31.25", gas_other_use_type=use_type)
+            with self.assertRaisesRegex(ValueError, "claimant eligibility"):
+                compute(claim)
+            claim["gas_other_use_reviewed"] = True
+            main, _ = compute(claim)
+            self.assertEqual((main["fishing_gas_credit"], main["total"], main["gas_other_use_type"]),
+                             (Decimal("1.83"), Decimal("68.73"), use_type))
+
     def test_mixed_gasoline_line1c_types_stay_on_activity_schedules(self):
         data = fuel_sample()
         for activity, use_type in zip(data["form_4136"]["activities"], ("4", "7")):
