@@ -1,6 +1,7 @@
 """Official Schedule A PDF field mappings and continuation behavior."""
 import unittest
 from io import BytesIO
+from unittest.mock import patch
 
 from pypdf import PdfReader, PdfWriter
 
@@ -44,6 +45,32 @@ class Form1118ScheduleAPdfTests(unittest.TestCase):
             self.assertIn(expected, form_text)
         self.assertIn("foreign-ledger-2025", texts[1])
         self.assertIn("rental_other_expenses=10.00", texts[1])
+
+    def test_schedule_h_column14_prints_on_category_totals_row(self):
+        from taxora.form1118_schedule_h_assets import compute as compute_h
+        from tests.test_form1118_schedule_h_assets import request as h_request
+
+        rows = []
+        for code, country in (("PAS", "CA"), ("GEN", "GB")):
+            item = row(category=code, country_code=country, apportioned_deductions="40")
+            item["income"]["sales"] = "30000"
+            rows.append(item)
+        calculation = self._calculation(rows)
+        h = compute_h(h_request())
+        captured = []
+        update = PdfWriter.update_page_form_field_values
+
+        def record_fields(writer, page, fields, **kwargs):
+            captured.append(dict(fields))
+            return update(writer, page, fields, **kwargs)
+
+        writer = PdfWriter()
+        with patch.object(PdfWriter, "update_page_form_field_values", record_fields):
+            append_pdf(writer, {"name": "Sample HOA", "ein": "12-3456789"}, calculation, h)
+        self.assertEqual(captured[0]["f1_96[0]"], "")  # no column 14 on row A
+        self.assertEqual(captured[0]["f1_120[0]"], "40.00")  # column 14 on Totals
+        self.assertEqual(captured[0]["f1_122[0]"], "40.00")
+        self.assertEqual(captured[0]["f1_123[0]"], "29960.00")
 
     def test_more_than_three_rows_get_separate_official_pages(self):
         rows = []

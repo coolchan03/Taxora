@@ -421,16 +421,35 @@ def review_pdf(*, template=FORM, **kwargs):
         form2439.append_pdf(writer, FORM.parent, identity, p["funds"], _draw_selected_boxes)
     if p["foreign_credit"] is not None:
         schedule_a = p["foreign_credit"].get("schedule_a")
+        schedule_h = p["foreign_credit"].get("schedule_h_assets")
         if schedule_a is not None:
             from . import form1118_schedule_a_pdf
-            form1118_schedule_a_pdf.append_pdf(writer, identity, schedule_a)
+            form1118_schedule_a_pdf.append_pdf(writer, identity, schedule_a, schedule_h)
+        if schedule_h is not None:
+            h_rows = []
+            for row in schedule_h["groups"]:
+                h_rows.append(
+                    f"{row['code']}: nonfinancial assets {row['assets_nonfinancial']:.2f}; "
+                    f"financial assets {row['assets_financial']:.2f}; "
+                    f"stewardship {row['stewardship']:.2f}; "
+                    f"industrial/investor damages {row['industrial_investor_damages']:.2f}; "
+                    f"other asset-based {row['other_asset_based']:.2f}; "
+                    f"section 245A deductions {row['section_245a_deductions']:.2f}; "
+                    f"foreign Schedule A allocation {row['other_foreign_deductions']:.2f}; "
+                    f"source {row['source_id']}")
+            h_rows.extend((f"Section 245A deductions, Schedule B line 8b adjustment: "
+                           f"{schedule_h['schedule_b_line8b_adjustment']:.2f}",
+                           "Interest deductions and Schedule H Parts I and III are not included."))
+            append_table(writer, identity, "Form 1118 Schedule H Part II - asset apportionment",
+                         "Reviewed asset and deduction allocation | USD", h_rows)
         body = []
         for row in p["foreign_credit"]["categories"]:
             body.extend([
                 f"Category {row['code']} | Source {row['source_id']}",
                 f"Schedule B Part II lines 1a-5 taxes: {row['line1a'] + row['line1b'] + row['line2'] - row['line3'] + row['line4'] + row['line5']:.2f}",
                 f"Line 6 total taxes {row['line6']:.2f}; line 7 foreign taxable income {row['line7']:.2f}",
-                f"Line 8c worldwide taxable income {row['line8c']:.2f}; line 9 fraction {row['line9']}",
+                f"Line 8b adjustment {row['line8b']:.2f}; line 8c worldwide taxable income "
+                f"{row['line8c']:.2f}; line 9 fraction {row['line9']}",
                 f"Line 10 U.S. tax {row['line10']:.2f}; line 11 limit {row['line11']:.2f}",
                 f"Line 12 increase {row['line12']:.2f}; line 13 limit {row['line13']:.2f}; line 14 credit {row['line14']:.2f}",
             ])

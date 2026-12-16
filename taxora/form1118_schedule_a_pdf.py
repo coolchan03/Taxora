@@ -23,7 +23,7 @@ def _sum(rows, key):
     return sum((row[key] for row in rows), 0)
 
 
-def append_pdf(writer, identity, calculation):
+def append_pdf(writer, identity, calculation, schedule_h_assets=None):
     """Append Schedule A pages per category and a source/deduction detail ledger."""
     source = require_verified("f1118", 2025)
     if source.sha256 != PIN:
@@ -42,13 +42,24 @@ def append_pdf(writer, identity, calculation):
         if type(row) is not dict or row.get("category") not in {"PAS", "GEN", "FB"}:
             raise ValueError("Form 1118 Schedule A contains an invalid computed category row.")
         groups.setdefault(row["category"], []).append(row)
+    if schedule_h_assets is not None:
+        by_category = (schedule_h_assets.get("foreign_deductions_by_category")
+                       if type(schedule_h_assets) is dict else None)
+        if type(by_category) is not dict or set(by_category) != set(groups):
+            raise ValueError("Schedule H categories must match the computed Schedule A categories.")
 
     template = PdfReader(BytesIO(raw))
     continuation = []
     for category in sorted(groups):
         rows = groups[category]
+        h_amount = 0
+        if schedule_h_assets is not None:
+            h_amount = by_category[category]
+            if sum((row["line14"] for row in rows), 0) != h_amount:
+                raise ValueError("Schedule A column 14 rows must reconcile to Schedule H Part II.")
         for chunk_start in range(0, len(rows), 3):
             chunk = rows[chunk_start:chunk_start + 3]
+            h_on_this_page = h_amount if chunk_start == 0 else 0
             values = {"f1_1[0]": "25", "f1_6[0]": identity["name"],
                       "f1_7[0]": identity["ein"], "f1_8[0]": category}
             for index, row in enumerate(chunk):
@@ -75,9 +86,17 @@ def append_pdf(writer, identity, calculation):
                         "sales_expenses", "services_expenses")):
                     values[field] = _amount(deductions[key])
                 table4 = [f"f1_{92 + index * 8 + col}[0]" for col in range(8)]
+                if schedule_h_assets is None:
+                    line14, line16, line17 = row["line14"], row["line16"], row["line17"]
+                else:
+                    # The instructions require Schedule H allocations on Schedule A's
+                    # Totals row, not on individual taxpayer/country rows.
+                    line14 = 0
+                    line16 = row["line13k"] + row["line15"]
+                    line17 = row["line12"] - line16
                 table4_values = [deductions["currency_loss"], row.get("currency_loss_code") or "",
                                  deductions["other_allocable_deductions"], row["line13k"],
-                                 row["line14"], row["line15"], row["line16"], row["line17"]]
+                                 line14, row["line15"], line16, line17]
                 for field, value in zip(table4, table4_values):
                     values[field] = value if isinstance(value, str) else _amount(value)
                 detail = ", ".join(f"{key}={deductions[key]:.2f}" for key in DEDUCTION_COLUMNS)
@@ -108,11 +127,16 @@ def append_pdf(writer, identity, calculation):
                               "sales_expenses", "services_expenses")
             for field, key in zip((f"f1_{n}[0]" for n in range(85, 92)), deduction_keys):
                 values[field] = _amount(sum((r["deductions"][key] for r in chunk), 0))
+            chunk_line14 = (_sum(chunk, "line14") if schedule_h_assets is None else h_on_this_page)
+            chunk_line16 = (_sum(chunk, "line16") if schedule_h_assets is None else
+                            _sum(chunk, "line13k") + _sum(chunk, "line15") + h_on_this_page)
+            chunk_line17 = (_sum(chunk, "line17") if schedule_h_assets is None else
+                            _sum(chunk, "line12") - chunk_line16)
             values_by_field = [
                 _sum([r["deductions"] for r in chunk], "currency_loss"), "",
                 _sum([r["deductions"] for r in chunk], "other_allocable_deductions"),
-                _sum(chunk, "line13k"), _sum(chunk, "line14"), _sum(chunk, "line15"),
-                _sum(chunk, "line16"), _sum(chunk, "line17"),
+                _sum(chunk, "line13k"), chunk_line14, _sum(chunk, "line15"),
+                chunk_line16, chunk_line17,
             ]
             for field, value in zip((f"f1_{n}[0]" for n in range(116, 124)), values_by_field):
                 values[field] = value if isinstance(value, str) else _amount(value)

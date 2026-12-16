@@ -9,7 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from .money import money
 from .source_registry import require_verified
-from . import form1118_schedule_a, form1118_schedule_k
+from . import form1118_schedule_a, form1118_schedule_h_assets, form1118_schedule_k
 
 ZERO = Decimal("0.00")
 CATEGORIES = {"PAS", "GEN", "FB"}
@@ -54,10 +54,19 @@ def compute(data):
     """Compute the Schedule B foreign-tax-credit limitation from reviewed totals."""
     require_verified("f1118", 2025)
     require_verified("i1118", 2025)
-    if (type(data) is not dict or set(data) != ROOT_FIELDS
+    if (type(data) is not dict or set(data) not in (ROOT_FIELDS, ROOT_FIELDS | {"schedule_h_assets"})
             or data["tax_year"] != 2025 or data["reviewed"] is not True):
         raise ValueError("Review the complete 2025 Form 1118 Schedule A and Schedule B input set.")
     schedule_a = form1118_schedule_a.compute(data["schedule_a_rows"])
+    schedule_h_assets = None
+    if "schedule_h_assets" in data:
+        schedule_h_assets = form1118_schedule_h_assets.compute(data["schedule_h_assets"])
+        h_categories = schedule_h_assets["foreign_deductions_by_category"]
+        if set(h_categories) != set(schedule_a["categories"]):
+            raise ValueError("Form 1118 Schedule H categories must match Schedule A categories.")
+        for code, amount in h_categories.items():
+            if schedule_a["categories"][code]["line14"] != amount:
+                raise ValueError(f"Form 1118 {code} Schedule A column 14 must match Schedule H Part II.")
     us_tax = _amount("line 10 U.S. income tax", data["us_tax_liability"])
     boycott = _amount("Part III line 9 boycott reduction", data["boycott_reduction"])
     if data["boycott_reviewed"] is not True:
@@ -87,7 +96,12 @@ def compute(data):
         if source_total != foreign_income:
             raise ValueError(f"Form 1118 {code} Schedule A line 17 must match the Schedule B input.")
         worldwide = _amount("line 8a taxable income", row["worldwide_taxable_income"])
-        adjustment = _amount("line 8b adjustment", row["line8b_adjustment"], signed=True)
+        adjustment_label = "line 8b adjustment"
+        if schedule_h_assets is not None:
+            adjustment_label = "other line 8b adjustment excluding the Schedule H section 245A amount"
+        adjustment = _amount(adjustment_label, row["line8b_adjustment"], signed=True)
+        if schedule_h_assets is not None:
+            adjustment += schedule_h_assets["schedule_b_line8b_adjustment"]
         worldwide_net = worldwide - adjustment
         if worldwide_net <= ZERO:
             raise ValueError("Form 1118 line 8c adjusted worldwide taxable income must be positive.")
@@ -136,6 +150,7 @@ def compute(data):
         "part_iii_line8": part3_8, "part_iii_line9": boycott,
         "part_iii_line10": part3_10, "source_ids": [row["source_id"] for row in categories],
         "schedule_a": schedule_a,
+        "schedule_h_assets": schedule_h_assets,
         "sources": ["f1118--2025.pdf pp. 2-3", "i1118--2025.pdf pp. 13-15"],
         "limitations": ["Schedules C-I, H, J, and L remain separate reviewed workpapers.",
                         "Only PAS, GEN, and FB categories are supported.",

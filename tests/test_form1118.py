@@ -77,6 +77,24 @@ class Form1118Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must match the Schedule B input"):
             compute(data)
 
+    def test_schedule_h_asset_allocations_reconcile_to_schedule_a_column14(self):
+        from tests.test_form1118_schedule_h_assets import request as h_request
+        data = request([category("PAS", schedule_a_line17="29960"),
+                        category("GEN", schedule_a_line17="29960")])
+        for row in data["schedule_a_rows"]:
+            row["income"]["sales"] = "30000"
+        data["schedule_a_rows"][0]["apportioned_deductions"] = "40"
+        data["schedule_a_rows"][1]["apportioned_deductions"] = "40"
+        data["schedule_h_assets"] = h_request()
+        result = compute(data)
+        self.assertEqual(result["schedule_h_assets"]["foreign_deductions_by_category"],
+                         {"PAS": Decimal("40.00"), "GEN": Decimal("40.00")})
+        self.assertEqual(result["categories"][0]["line8b"], Decimal("-40.00"))
+        self.assertEqual(result["categories"][0]["line8c"], Decimal("100040.00"))
+        data["schedule_a_rows"][0]["apportioned_deductions"] = "39"
+        with self.assertRaisesRegex(ValueError, "column 14 must match Schedule H"):
+            compute(data)
+
     def test_schedule_k_fifo_carryover_is_reconciled_to_schedule_b_line5(self):
         data = request([category(taxes_paid_accrued="5000", carrybacks_carryovers="100")])
         data["categories"][0]["schedule_k"]["opening_vintages"][0]["amount"] = "100"
