@@ -25,7 +25,7 @@ def compute(data):
     require_verified("i4136", 2025)
     attestations = {
         "farm_use_reviewed", "train_use_reviewed", "bus_use_reviewed",
-        "diesel_type8_use_reviewed", "fishing_use_reviewed",
+        "diesel_type8_use_reviewed", "diesel_type67_use_reviewed", "fishing_use_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
@@ -52,9 +52,12 @@ def compute(data):
             raise ValueError("Review duplicate Form 4136 activities.")
         seen.add(signature)
         activity = dict(row)
-        if "diesel_use_type" in activity and activity["diesel_use_type"] not in ("2", "8"):
-            raise ValueError("Undyed diesel line 3a supports reviewed type of use 2 or 8.")
+        if "diesel_use_type" in activity and activity["diesel_use_type"] not in ("2", "6", "7", "8"):
+            raise ValueError("Undyed diesel line 3a supports reviewed type of use 2, 6, 7, or 8.")
         diesel_use_type = activity.get("diesel_use_type", "2")
+        if "diesel_use_type" in activity and diesel_use_type in ("6", "7") \
+                and data.get("diesel_type67_use_reviewed") is not True:
+            raise ValueError("Review that type 6 qualified local-bus or type 7 school-bus diesel qualifies.")
         if "diesel_use_type" in activity and diesel_use_type == "8" \
                 and data.get("diesel_type8_use_reviewed") is not True:
             raise ValueError(

@@ -233,7 +233,8 @@ class HoaReviewEditor(ttk.Notebook):
         tab = ttk.Frame(self, padding=12)
         self.add(tab, text="4136")
         fuel = review.get("form_4136", {})
-        ttk.Label(tab, text="One row per qualifying business activity. Type 2 is default; type 8 is non-propulsion heating oil/motorboat diesel.\n"
+        ttk.Label(tab, text="One row per qualifying business activity. Diesel types: 2 off-highway, 6 qualified local bus,\n"
+                  "7 school bus, or 8 non-propulsion heating oil/motorboat. Type 2 is the default.\n"
                   "Enter the eight required fields, then optional columns in order: diesel type, fishing gas gallons/cost,\n"
                   "farm gas gallons/cost, farm diesel gallons/cost, train diesel gallons/cost, bus diesel gallons/cost.").pack(anchor="w")
         self.fuel_rows = tk.Text(tab, height=8, width=68, wrap="none")
@@ -252,6 +253,9 @@ class HoaReviewEditor(ttk.Notebook):
         ttk.Checkbutton(tab, variable=self.fuel_type8_reviewed,
                         text="For type 8 diesel: reviewed it was not used to propel a train or diesel highway vehicle,\n"
                              "and was not off-highway business use (for example, qualifying heating oil/motorboat use).").pack(anchor="w")
+        self.fuel_type67_reviewed = tk.BooleanVar(tab, value=fuel.get("diesel_type67_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_type67_reviewed,
+                        text="For diesel type 6 or 7: reviewed qualified local-bus or school-bus use and eligibility.").pack(anchor="w")
         self.fuel_fishing_reviewed = tk.BooleanVar(tab, value=fuel.get("fishing_use_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_fishing_reviewed,
                         text="For commercial-fishing gasoline: reviewed the qualifying business use on the income-tax-year basis.").pack(anchor="w")
@@ -428,6 +432,7 @@ class HoaReviewEditor(ttk.Notebook):
             data["form_4136"] = dict(activities=activities,
                                      reviewed=self.fuel_reviewed.get() and not self.fuel_rows.edit_modified(),
                                      diesel_type8_use_reviewed=self.fuel_type8_reviewed.get(),
+                                     diesel_type67_use_reviewed=self.fuel_type67_reviewed.get(),
                                      fishing_use_reviewed=self.fuel_fishing_reviewed.get())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()

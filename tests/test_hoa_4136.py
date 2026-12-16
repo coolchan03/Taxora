@@ -23,6 +23,30 @@ def fuel_sample():
 
 
 class FuelTests(unittest.TestCase):
+    def test_qualified_local_and_school_bus_diesel_types(self):
+        for use_type in ("6", "7"):
+            claim = fuel_sample()["form_4136"]
+            claim["activities"][1]["diesel_use_type"] = use_type
+            claim["diesel_type67_use_reviewed"] = True
+            main, _ = compute(claim)
+            self.assertEqual((main["diesel_credit"], main["total"]),
+                             (Decimal("48.60"), Decimal("66.90")))
+            self.assertEqual(main["diesel_use_type"], use_type)
+
+        data = fuel_sample()
+        data["form_4136"]["activities"][1]["diesel_use_type"] = "7"
+        data["form_4136"]["diesel_type67_use_reviewed"] = True
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        self.assertEqual(fields["Form4136A2", "f1_63[0]"], "7")
+
+    def test_diesel_type6_or7_requires_specific_review(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][1]["diesel_use_type"] = "6"
+        with self.assertRaisesRegex(ValueError, "type 6 qualified local-bus"):
+            compute(claim)
+
     def test_commercial_fishing_gasoline_calculation_and_forms(self):
         data = fuel_sample()
         data["form_4136"]["activities"][0].update(
@@ -83,8 +107,9 @@ class FuelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Review that type 8"):
             compute(claim)
         claim["diesel_type8_use_reviewed"] = True
-        claim["activities"][1]["diesel_use_type"] = "6"
-        with self.assertRaisesRegex(ValueError, "type of use 2 or 8"):
+        claim["diesel_type67_use_reviewed"] = True
+        claim["activities"][1]["diesel_use_type"] = "5"
+        with self.assertRaisesRegex(ValueError, "type of use 2, 6, 7, or 8"):
             compute(claim)
 
     def test_eligible_bus_diesel_uses_reduced_credit_rate(self):
