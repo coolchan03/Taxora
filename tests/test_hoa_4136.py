@@ -23,6 +23,34 @@ def fuel_sample():
 
 
 class FuelTests(unittest.TestCase):
+    def test_commercial_fishing_gasoline_calculation_and_forms(self):
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            fishing_gas_gallons="10", fishing_gas_cost="31.25")
+        data["form_4136"]["fishing_use_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "68.73"
+        data["overpayment"] = dict(credit="0", refund="28.73")
+        main, activities = compute(data["form_4136"])
+        self.assertEqual(activities[0]["fishing_gas_credit"], Decimal("1.83"))
+        self.assertEqual(main["total"], Decimal("68.73"))
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        for form, values in (("Form4136", {"f1_17[0]": "4", "f1_19[0]": "10",
+                                            "f1_20[0]": "343", "f1_21[0]": "75",
+                                            "f1_22[0]": "20", "f1_23[0]": "13"}),
+                             ("Form4136A1", {"f1_16[0]": "4", "f1_18[0]": "10",
+                                              "f1_19[0]": "343", "f1_20[0]": "75",
+                                              "f1_21[0]": "20", "f1_22[0]": "13"})):
+            for field, expected in values.items():
+                self.assertEqual(fields[form, field], expected)
+
+    def test_commercial_fishing_use_requires_reviewed_purpose(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][0].update(fishing_gas_gallons="10", fishing_gas_cost="31.25")
+        with self.assertRaisesRegex(ValueError, "boat engaged in commercial fishing"):
+            compute(claim)
+
     def test_type8_diesel_use_is_reviewed_and_printed_per_activity(self):
         data = fuel_sample()
         diesel_activity = data["form_4136"]["activities"][1]
@@ -72,16 +100,16 @@ class FuelTests(unittest.TestCase):
         reader = PdfReader(BytesIO(review_pdf(**data)))
         fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
                   for key, value in reader.get_fields().items()}
-        for form, field, expected in (("Form4136", "f1_93[0]", "10"),
-                                      ("Form4136", "f1_94[0]", "34"),
-                                      ("Form4136", "f1_95[0]", "50"),
-                                      ("Form4136", "f1_96[0]", "1"),
-                                      ("Form4136", "f1_97[0]", "70"),
-                                      ("Form4136A1", "f1_92[0]", "10"),
-                                      ("Form4136A1", "f1_93[0]", "34"),
-                                      ("Form4136A1", "f1_94[0]", "50"),
-                                      ("Form4136A1", "f1_95[0]", "1"),
-                                      ("Form4136A1", "f1_96[0]", "70")):
+        for form, field, expected in (("Form4136", "f1_85[0]", "10"),
+                                      ("Form4136", "f1_86[0]", "34"),
+                                      ("Form4136", "f1_87[0]", "50"),
+                                      ("Form4136", "f1_88[0]", "1"),
+                                      ("Form4136", "f1_89[0]", "70"),
+                                      ("Form4136A1", "f1_84[0]", "10"),
+                                      ("Form4136A1", "f1_85[0]", "34"),
+                                      ("Form4136A1", "f1_86[0]", "50"),
+                                      ("Form4136A1", "f1_87[0]", "1"),
+                                      ("Form4136A1", "f1_88[0]", "70")):
             self.assertEqual(fields[form, field], expected)
 
     def test_bus_diesel_requires_eligibility_attestation(self):
@@ -103,16 +131,16 @@ class FuelTests(unittest.TestCase):
         reader = PdfReader(BytesIO(review_pdf(**data)))
         fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
                   for key, value in reader.get_fields().items()}
-        for form, field, expected in (("Form4136", "f1_85[0]", "10"),
-                                      ("Form4136", "f1_86[0]", "34"),
-                                      ("Form4136", "f1_87[0]", "50"),
-                                      ("Form4136", "f1_88[0]", "2"),
-                                      ("Form4136", "f1_89[0]", "43"),
-                                      ("Form4136A1", "f1_84[0]", "10"),
-                                      ("Form4136A1", "f1_85[0]", "34"),
-                                      ("Form4136A1", "f1_86[0]", "50"),
-                                      ("Form4136A1", "f1_87[0]", "2"),
-                                      ("Form4136A1", "f1_88[0]", "43"),
+        for form, field, expected in (("Form4136", "f1_77[0]", "10"),
+                                      ("Form4136", "f1_78[0]", "34"),
+                                      ("Form4136", "f1_79[0]", "50"),
+                                      ("Form4136", "f1_80[0]", "2"),
+                                      ("Form4136", "f1_81[0]", "43"),
+                                      ("Form4136A1", "f1_76[0]", "10"),
+                                      ("Form4136A1", "f1_77[0]", "34"),
+                                      ("Form4136A1", "f1_78[0]", "50"),
+                                      ("Form4136A1", "f1_79[0]", "2"),
+                                      ("Form4136A1", "f1_80[0]", "43"),
                                       ("Form4136", "f4_124[0]", "69"),
                                       ("Form4136", "f4_125[0]", "33")):
             self.assertEqual(fields[form, field], expected)
@@ -139,22 +167,26 @@ class FuelTests(unittest.TestCase):
         reader = PdfReader(BytesIO(review_pdf(**data)))
         fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
                   for key, value in reader.get_fields().items()}
-        for form, field, expected in (("Form4136", "f1_26[0]", "10"),
-                                      ("Form4136", "f1_27[0]", "31"),
-                                      ("Form4136", "f1_29[0]", "1"),
-                                      ("Form4136", "f1_30[0]", "83"),
-                                      ("Form4136", "f1_77[0]", "20"),
-                                      ("Form4136", "f1_78[0]", "69"),
-                                      ("Form4136", "f1_80[0]", "4"),
-                                      ("Form4136", "f1_81[0]", "86"),
-                                      ("Form4136A1", "f1_25[0]", "10"),
-                                      ("Form4136A1", "f1_26[0]", "31"),
-                                      ("Form4136A1", "f1_28[0]", "1"),
-                                      ("Form4136A1", "f1_29[0]", "83"),
-                                      ("Form4136A1", "f1_76[0]", "20"),
-                                      ("Form4136A1", "f1_77[0]", "69"),
-                                      ("Form4136A1", "f1_79[0]", "4"),
-                                      ("Form4136A1", "f1_80[0]", "86")):
+        for form, field, expected in (("Form4136", "f1_15[0]", "10"),
+                                      ("Form4136", "f1_20[0]", "343"),
+                                      ("Form4136", "f1_21[0]", "75"),
+                                      ("Form4136", "f1_22[0]", "20"),
+                                      ("Form4136", "f1_23[0]", "13"),
+                                      ("Form4136", "f1_69[0]", "20"),
+                                      ("Form4136", "f1_70[0]", "759"),
+                                      ("Form4136", "f1_71[0]", "15"),
+                                      ("Form4136", "f1_72[0]", "53"),
+                                      ("Form4136", "f1_73[0]", "46"),
+                                      ("Form4136A1", "f1_14[0]", "10"),
+                                      ("Form4136A1", "f1_19[0]", "343"),
+                                      ("Form4136A1", "f1_20[0]", "75"),
+                                      ("Form4136A1", "f1_21[0]", "20"),
+                                      ("Form4136A1", "f1_22[0]", "13"),
+                                      ("Form4136A1", "f1_68[0]", "20"),
+                                      ("Form4136A1", "f1_69[0]", "69"),
+                                      ("Form4136A1", "f1_70[0]", "00"),
+                                      ("Form4136A1", "f1_71[0]", "4"),
+                                      ("Form4136A1", "f1_72[0]", "86")):
             self.assertEqual(fields[form, field], expected)
         self.assertEqual(fields["topmostSubform[0]", "f1_43[0]"], "73.59")
 
@@ -179,6 +211,7 @@ class FuelTests(unittest.TestCase):
             self.assertEqual(fields["Form4136", key + "[0]"], value)
         self.assertEqual(fields["Form4136A1", "f4_39[0]"], "18")
         self.assertEqual(fields["Form4136A2", "f4_39[0]"], "48")
+        self.assertEqual(fields["Form4136A2", "f4_40[0]"], "60")
         self.assertEqual(fields["topmostSubform[0]", "f1_43[0]"], "66.90")
 
     def test_single_and_rounding(self):

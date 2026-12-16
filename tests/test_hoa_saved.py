@@ -62,8 +62,13 @@ class SavedHoaTests(unittest.TestCase):
     def test_fuel_activities_survive_reopening(self):
         from tests.test_hoa_4136 import fuel_sample
         data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            fishing_gas_gallons="10", fishing_gas_cost="31.25")
+        data["form_4136"]["fishing_use_reviewed"] = True
         data["form_4136"]["activities"][1]["diesel_use_type"] = "8"
         data["form_4136"]["diesel_type8_use_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "68.73"
+        data["overpayment"] = dict(credit="0", refund="28.73")
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
@@ -76,11 +81,14 @@ class SavedHoaTests(unittest.TestCase):
         trace_after = review_text(inputs=reopened.inputs, **saved["data"]["hoa_review"])["trace"]["line20"]
         self.assertEqual(trace_after, trace_before)
         self.assertEqual(trace_after["sources"], ["irs-1120h-2025-form", "irs-1120h-2025-instructions"])
-        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "26.90")
+        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "28.73")
         self.assertEqual(len(pdf.pages), 13)
         schedule_type = next(value.get("/V") for key, value in pdf.get_fields().items()
                              if key.startswith("Form4136A2.") and key.endswith("f1_63[0]"))
         self.assertEqual(schedule_type, "8")
+        fishing_type = next(value.get("/V") for key, value in pdf.get_fields().items()
+                            if key.startswith("Form4136A1.") and key.endswith("f1_16[0]"))
+        self.assertEqual(fishing_type, "4")
 
     def test_access_credit_reopens_without_duplicate_credit_entry(self):
         from tests.test_hoa_8826 import access_sample

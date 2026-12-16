@@ -1,4 +1,4 @@
-"""2025 Form 4136 and Schedule A. Gasoline and undyed diesel use types 1, 2, and 8, plus 3c–3d."""
+"""Reviewed 2025 Form 4136 and per-activity Schedule A calculations and printing."""
 from decimal import Decimal, ROUND_HALF_UP
 from hashlib import sha256
 from io import BytesIO
@@ -14,16 +14,18 @@ FIELDS = ("code", "make", "model", "equipment", "gas_gallons", "gas_cost", "dies
 FARM_FIELDS = ("farm_gas_gallons", "farm_gas_cost", "farm_diesel_gallons", "farm_diesel_cost")
 TRAIN_FIELDS = ("train_diesel_gallons", "train_diesel_cost")
 BUS_FIELDS = ("bus_diesel_gallons", "bus_diesel_cost")
-OPTIONAL_FIELDS = (*FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS)
+FISH_FIELDS = ("fishing_gas_gallons", "fishing_gas_cost")
+OPTIONAL_FIELDS = (*FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS, *FISH_FIELDS)
+ACTIVITY_OPTIONAL_FIELDS = ("diesel_use_type", *FISH_FIELDS, *FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS)
 RATES = {"gas": Decimal("0.183"), "diesel": Decimal("0.243")}
 
 
 def compute(data):
-    """i4136--2025.pdf pp. 1–4; f4136--2025.pdf pp. 1–2, lines 1a-b and 3a-d."""
+    """i4136--2025.pdf pp. 1–4; f4136--2025.pdf pp. 1–2, lines 1a-c and 3a-d."""
     require_verified("i4136", 2025)
     attestations = {
         "farm_use_reviewed", "train_use_reviewed", "bus_use_reviewed",
-        "diesel_type8_use_reviewed",
+        "diesel_type8_use_reviewed", "fishing_use_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
@@ -32,7 +34,7 @@ def compute(data):
     seen = set()
     for row in data["activities"]:
         present_optional = set(row) - set(FIELDS) if isinstance(row, dict) else set()
-        groups = (set(FARM_FIELDS), set(TRAIN_FIELDS), set(BUS_FIELDS))
+        groups = (set(FARM_FIELDS), set(TRAIN_FIELDS), set(BUS_FIELDS), set(FISH_FIELDS))
         allowed_row_fields = set(FIELDS) | set(OPTIONAL_FIELDS) | {"diesel_use_type"}
         if (not isinstance(row, dict) or not set(FIELDS).issubset(row)
                 or not set(row).issubset(allowed_row_fields)
@@ -63,12 +65,15 @@ def compute(data):
         has_farm_fields = set(FARM_FIELDS).issubset(row)
         has_train_fields = set(TRAIN_FIELDS).issubset(row)
         has_bus_fields = set(BUS_FIELDS).issubset(row)
+        has_fishing_fields = set(FISH_FIELDS).issubset(row)
         if has_farm_fields and data.get("farm_use_reviewed") is not True:
             raise ValueError("Review that farm-use fuel was used on a farm for farming purposes.")
         if has_train_fields and data.get("train_use_reviewed") is not True:
             raise ValueError("Review that the undyed diesel was used in trains.")
         if has_bus_fields and data.get("bus_use_reviewed") is not True:
             raise ValueError("Review that the diesel qualifies for the intercity or local bus credit.")
+        if has_fishing_fields and data.get("fishing_use_reviewed") is not True:
+            raise ValueError("Review that gasoline was used in a boat engaged in commercial fishing.")
         activity["farm_use_reviewed"] = data.get("farm_use_reviewed") is True
         for fuel, rate in RATES.items():
             raw = str(row[fuel + "_gallons"])
@@ -122,9 +127,23 @@ def compute(data):
         activity["bus_diesel_cost"] = bus_cost
         activity["bus_diesel_credit"] = (bus_gallons * Decimal("0.17")).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP)
+        fishing_gallons, fishing_cost = Decimal("0"), money(0)
+        if has_fishing_fields:
+            raw_fishing = str(row["fishing_gas_gallons"])
+            if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_fishing):
+                raise ValueError("Enter nonnegative commercial-fishing gasoline gallons with up to three decimals.")
+            fishing_gallons = Decimal(raw_fishing)
+            fishing_cost = money(row["fishing_gas_cost"])
+            if fishing_cost < 0 or bool(fishing_gallons) != bool(fishing_cost):
+                raise ValueError("Match actual gasoline costs to commercial-fishing gallons.")
+        activity["fishing_gas_gallons"] = fishing_gallons
+        activity["fishing_gas_cost"] = fishing_cost
+        activity["fishing_gas_credit"] = (fishing_gallons * RATES["gas"]).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP)
         activity["total"] = sum((activity[f"{prefix}{fuel}_credit"] for prefix in ("", "farm_")
                                  for fuel in RATES), money(0))
-        activity["total"] += activity["train_diesel_credit"] + activity["bus_diesel_credit"]
+        activity["total"] += (activity["train_diesel_credit"] + activity["bus_diesel_credit"]
+                              + activity["fishing_gas_credit"])
         if not activity["total"]:
             raise ValueError("Each Form 4136 activity needs a positive fuel credit.")
         activities.append(activity)
@@ -138,6 +157,9 @@ def compute(data):
     main["bus_diesel_gallons"] = sum((a["bus_diesel_gallons"] for a in activities), Decimal("0"))
     main["bus_diesel_cost"] = sum((a["bus_diesel_cost"] for a in activities), money(0))
     main["bus_diesel_credit"] = sum((a["bus_diesel_credit"] for a in activities), money(0))
+    main["fishing_gas_gallons"] = sum((a["fishing_gas_gallons"] for a in activities), Decimal("0"))
+    main["fishing_gas_cost"] = sum((a["fishing_gas_cost"] for a in activities), money(0))
+    main["fishing_gas_credit"] = sum((a["fishing_gas_credit"] for a in activities), money(0))
     diesel_use_types = {a["diesel_use_type"] for a in activities if a["diesel_gallons"]}
     main["diesel_use_type"] = next(iter(diesel_use_types)) if len(diesel_use_types) == 1 else None
     return main, activities
@@ -164,7 +186,6 @@ def append_pdf(writer, root, identity, result):
                 raise ValueError("Unexpected Form 4136 or Schedule A template.")
             templates[form] = source
         doc = PdfWriter(clone_from=PdfReader(BytesIO(templates[form])))
-        offset = int(bool(i))
         values = [identity["name"], identity["ein"]]
         if not i:
             values.append(len(activities))
@@ -174,48 +195,59 @@ def append_pdf(writer, root, identity, result):
             fields["c1_1[0]"] = "/1"
         schedule_names = PdfReader(BytesIO(templates[form])).get_fields() if i else {}
 
-        def schedule_fields(values):
-            if not i:
-                return values
-            return {next((name for name in schedule_names if name.endswith("." + key)), key): value
-                    for key, value in values.items()}
-        # CRNs 362 and 360 each share cost and credit boxes across bracketed rows.
-        for fuel, gallons, cost in (("gas", 12, 20), ("diesel", 66, 70)):
-            if activity[fuel + "_gallons"]:
-                if fuel == "diesel":
-                    type_field, gallon_field = ("f1_63[0]", "f1_65[0]") if i else ("f1_64[0]", "f1_66[0]")
-                    if activity["diesel_use_type"] is not None:
-                        fields.update(schedule_fields({type_field: activity["diesel_use_type"]}))
-                    fields.update(schedule_fields({gallon_field: _gallons(activity[fuel + "_gallons"])}))
-                else:
-                    fields.update(schedule_fields({f"f1_{gallons-offset}[0]": _gallons(activity[fuel + "_gallons"])}))
-                cost_fields, credit_fields = {}, {}
-                _split(cost_fields, 1, cost - offset, activity[fuel + "_cost"])
-                _split(credit_fields, 1, cost + 2 - offset, activity[fuel + "_credit"])
-                fields.update(schedule_fields(cost_fields))
-                fields.update(schedule_fields(credit_fields))
-        for fuel, gallons, cost in (("gas", 26, 27), ("diesel", 77, 78)):
-            if activity[f"farm_{fuel}_gallons"]:
-                fields.update(schedule_fields({f"f1_{gallons-offset}[0]": _gallons(activity[f"farm_{fuel}_gallons"])}))
-                cost_fields, credit_fields = {}, {}
-                _split(cost_fields, 1, cost - offset, activity[f"farm_{fuel}_cost"])
-                _split(credit_fields, 1, cost + 2 - offset, activity[f"farm_{fuel}_credit"])
-                fields.update(schedule_fields(cost_fields))
-                fields.update(schedule_fields(credit_fields))
-        if activity["train_diesel_gallons"]:
-            fields.update(schedule_fields({f"f1_{85-offset}[0]": _gallons(activity["train_diesel_gallons"])}))
+        def put(name, value):
+            if i:
+                name = next((key for key in schedule_names if key.endswith("." + name)), name)
+            fields[name] = str(value)
+
+        def put_money(cost_start, credit_start, cost, credit):
             cost_fields, credit_fields = {}, {}
-            _split(cost_fields, 1, 86 - offset, activity["train_diesel_cost"])
-            _split(credit_fields, 1, 88 - offset, activity["train_diesel_credit"])
-            fields.update(schedule_fields(cost_fields))
-            fields.update(schedule_fields(credit_fields))
-        if activity["bus_diesel_gallons"]:
-            fields.update(schedule_fields({f"f1_{93-offset}[0]": _gallons(activity["bus_diesel_gallons"])}))
-            cost_fields, credit_fields = {}, {}
-            _split(cost_fields, 1, 94 - offset, activity["bus_diesel_cost"])
-            _split(credit_fields, 1, 96 - offset, activity["bus_diesel_credit"])
-            fields.update(schedule_fields(cost_fields))
-            fields.update(schedule_fields(credit_fields))
+            _split(cost_fields, 1, cost_start, cost)
+            _split(credit_fields, 1, credit_start, credit)
+            for key, value in {**cost_fields, **credit_fields}.items():
+                put(key, value)
+
+        # Gasoline lines 1a-1c share the actual-cost and credit boxes.
+        gas_type, gas_gallons = ("f1_9[0]", 11) if i else ("f1_10[0]", 12)
+        farm_gas_type, farm_gas_gallons = ("f1_12[0]", 14) if i else ("f1_13[0]", 15)
+        fishing_type, fishing_gallons = ("f1_16[0]", 18) if i else ("f1_17[0]", 19)
+        if activity["gas_gallons"]:
+            put(gas_type, "2")
+            put(f"f1_{gas_gallons}[0]", _gallons(activity["gas_gallons"]))
+        if activity["farm_gas_gallons"]:
+            put(farm_gas_type, "1")
+            put(f"f1_{farm_gas_gallons}[0]", _gallons(activity["farm_gas_gallons"]))
+        if activity["fishing_gas_gallons"]:
+            put(fishing_type, "4")
+            put(f"f1_{fishing_gallons}[0]", _gallons(activity["fishing_gas_gallons"]))
+        gas_cost = activity["gas_cost"] + activity["farm_gas_cost"] + activity["fishing_gas_cost"]
+        gas_credit = activity["gas_credit"] + activity["farm_gas_credit"] + activity["fishing_gas_credit"]
+        if gas_cost:
+            put_money(19 if i else 20, 21 if i else 22, gas_cost, gas_credit)
+
+        # Diesel lines 3a-b share cost and credit; separate line 3c and 3d boxes follow.
+        diesel_type, diesel_gallons = ("f1_63[0]", 65) if i else ("f1_64[0]", 66)
+        farm_diesel_type, farm_diesel_gallons = ("f1_66[0]", 68) if i else ("f1_67[0]", 69)
+        if activity["diesel_gallons"]:
+            if activity["diesel_use_type"] is not None:
+                put(diesel_type, activity["diesel_use_type"])
+            put(f"f1_{diesel_gallons}[0]", _gallons(activity["diesel_gallons"]))
+        if activity["farm_diesel_gallons"]:
+            put(farm_diesel_type, "1")
+            put(f"f1_{farm_diesel_gallons}[0]", _gallons(activity["farm_diesel_gallons"]))
+        diesel_cost = activity["diesel_cost"] + activity["farm_diesel_cost"]
+        diesel_credit = activity["diesel_credit"] + activity["farm_diesel_credit"]
+        if diesel_cost:
+            put_money(69 if i else 70, 71 if i else 72, diesel_cost, diesel_credit)
+
+        for fuel, gall_main, gall_schedule, cost_main, cost_schedule, credit_main, credit_schedule in (
+                ("train_diesel", 77, 76, 78, 77, 80, 79),
+                ("bus_diesel", 85, 84, 86, 85, 88, 87)):
+            gallons = activity[fuel + "_gallons"]
+            if gallons:
+                put(f"f1_{gall_schedule if i else gall_main}[0]", _gallons(gallons))
+                put_money(cost_schedule if i else cost_main, credit_schedule if i else credit_main,
+                          activity[fuel + "_cost"], activity[fuel + "_credit"])
         doc.update_page_form_field_values(doc.pages[0], fields, auto_regenerate=False)
         if i:
             # Schedule A line 17 subtotal is on its fourth page.

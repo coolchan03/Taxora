@@ -233,15 +233,16 @@ class HoaReviewEditor(ttk.Notebook):
         tab = ttk.Frame(self, padding=12)
         self.add(tab, text="4136")
         fuel = review.get("form_4136", {})
-        ttk.Label(tab, text="One row per qualifying activity. Type 2 off-highway or type 8 (heating oil/motorboat) diesel.\n"
-                  "Code | Make | Model | Equipment | Gas gallons | Gas cost | Undyed diesel gallons | Diesel cost\n"
-                  "Optional: append | 8 for type 8 diesel; default is type 2. Equipment should reflect the most fuel used.").pack(anchor="w")
+        ttk.Label(tab, text="One row per qualifying business activity. Type 2 is default; type 8 is non-propulsion heating oil/motorboat diesel.\n"
+                  "Enter the eight required fields, then optional columns in order: diesel type, fishing gas gallons/cost,\n"
+                  "farm gas gallons/cost, farm diesel gallons/cost, train diesel gallons/cost, bus diesel gallons/cost.").pack(anchor="w")
         self.fuel_rows = tk.Text(tab, height=8, width=68, wrap="none")
         self.fuel_rows.pack(fill="both", expand=True)
         for activity in fuel.get("activities", []):
             row_values = [*(activity[k] for k in form4136.FIELDS)]
-            if activity.get("diesel_use_type", "2") != "2":
-                row_values.append(activity["diesel_use_type"])
+            if any(activity.get(key) not in (None, "", "0", "0.00")
+                   for key in form4136.ACTIVITY_OPTIONAL_FIELDS):
+                row_values.extend(activity.get(key, "") for key in form4136.ACTIVITY_OPTIONAL_FIELDS)
             self.fuel_rows.insert("end", " | ".join(str(value) for value in row_values) + "\n")
         self.fuel_reviewed = tk.BooleanVar(tab, value=fuel.get("reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_reviewed,
@@ -251,6 +252,9 @@ class HoaReviewEditor(ttk.Notebook):
         ttk.Checkbutton(tab, variable=self.fuel_type8_reviewed,
                         text="For type 8 diesel: reviewed it was not used to propel a train or diesel highway vehicle,\n"
                              "and was not off-highway business use (for example, qualifying heating oil/motorboat use).").pack(anchor="w")
+        self.fuel_fishing_reviewed = tk.BooleanVar(tab, value=fuel.get("fishing_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_fishing_reviewed,
+                        text="For commercial-fishing gasoline: reviewed the qualifying business use on the income-tax-year basis.").pack(anchor="w")
         self.fuel_rows.edit_modified(False)
         self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_reviewed))
         self.funds = list(review.get("form_2439", []))
@@ -413,16 +417,18 @@ class HoaReviewEditor(ttk.Notebook):
         for line in self.fuel_rows.get("1.0", "end").splitlines():
             if line.strip():
                 parts = [part.strip() for part in line.split("|")]
-                if len(parts) not in (len(form4136.FIELDS), len(form4136.FIELDS) + 1):
-                    raise ValueError("Enter all eight Form 4136 fields and optionally append diesel use type 8.")
+                if len(parts) < len(form4136.FIELDS) or len(parts) > len(form4136.FIELDS) + len(form4136.ACTIVITY_OPTIONAL_FIELDS):
+                    raise ValueError("Enter eight required Form 4136 fields followed by the documented optional columns.")
                 activity = dict(zip(form4136.FIELDS, parts[:len(form4136.FIELDS)]))
-                if len(parts) == len(form4136.FIELDS) + 1:
-                    activity["diesel_use_type"] = parts[-1]
+                for key, value in zip(form4136.ACTIVITY_OPTIONAL_FIELDS, parts[len(form4136.FIELDS):]):
+                    if value:
+                        activity[key] = value
                 activities.append(activity)
         if activities or self.fuel_reviewed.get():
             data["form_4136"] = dict(activities=activities,
                                      reviewed=self.fuel_reviewed.get() and not self.fuel_rows.edit_modified(),
-                                     diesel_type8_use_reviewed=self.fuel_type8_reviewed.get())
+                                     diesel_type8_use_reviewed=self.fuel_type8_reviewed.get(),
+                                     fishing_use_reviewed=self.fuel_fishing_reviewed.get())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()
         if any(access.values()) or costs or self.access_reviewed.get():
