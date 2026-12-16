@@ -209,14 +209,21 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     if form_8810 is not None:
         required_8810 = {"corporation_type", "activities", "net_active_income",
                          "nonpassive_credits", "disposition_loss", "credits", "reviewed"}
+        allowed_8810 = (required_8810, required_8810 | {"basis_election"},
+                        required_8810 | {"loss_carryforward_bundle"},
+                        required_8810 | {"basis_election", "loss_carryforward_bundle"})
         if (type(form_8810) is not dict
-                or set(form_8810) not in (required_8810, required_8810 | {"basis_election"})
+                or set(form_8810) not in allowed_8810
                 or form_8810["reviewed"] is not True):
             raise ValueError("Provide reviewed Form 8810 income, credit and activity detail.")
         passive_rows = form_8810["credits"]
         if type(passive_rows) is not list:
             raise ValueError("Form 8810 credits must be reviewed activity rows.")
-        worksheets_8810 = hoa_passive_8810.compute_worksheets(form_8810["activities"])
+        activity_inputs = form_8810["activities"]
+        if "loss_carryforward_bundle" in form_8810:
+            activity_inputs = hoa_passive_8810.apply_loss_carryforward_bundle(
+                form_8810["loss_carryforward_bundle"], activity_inputs, 2025)
+        worksheets_8810 = hoa_passive_8810.compute_worksheets(activity_inputs)
         current_passive = sum((money(str(row.get("amount", 0))) for row in passive_rows
                                if type(row) is dict and row.get("origin_year") == 2025), money(0))
         prior_passive = sum((money(str(row.get("amount", 0))) for row in passive_rows
@@ -236,6 +243,8 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         passive_8810["worksheets"] = worksheets_8810
         passive_8810["loss_worksheets"] = hoa_passive_8810.allocate_loss_worksheets(
             worksheets_8810, passive_8810["line3"])
+        passive_8810["loss_carryforward_bundle"] = hoa_passive_8810.build_loss_carryforward_bundle(
+            passive_8810["loss_worksheets"], source_year=2025)
         passive_8810["allocation"] = hoa_passive_8810.allocate_credits(passive_8810, passive_rows)
         if "basis_election" in form_8810:
             passive_8810["basis_election"] = hoa_passive_8810.validate_basis_election(
@@ -506,6 +515,18 @@ def review_pdf(*, template=FORM, **kwargs):
             append_table(writer, identity, "Form 8810 Worksheet 4 - Allowed and unallowed losses",
                          f"{'Activity':16} {'Form':8} {'Line':>4} {'Amount':>11} {'Ratio':>8} "
                          f"{'Unallowed':>11} {'Allowed':>11}", worksheet4_rows)
+        carryforward = p["passive_8810"]["loss_carryforward_bundle"]
+        carryforward_rows = []
+        for activity in carryforward["activities"]:
+            for source, amount in activity["prior_unallowed_loss_lines"].items():
+                if money(amount):
+                    carryforward_rows.append(
+                        f"{activity['activity_id'][:24]:24} {source[:28]:28} {money(amount):>12.2f}")
+        if carryforward_rows:
+            append_table(writer, identity,
+                         f"Form 8810 reviewed loss carryforward to {carryforward['target_year']}",
+                         f"{'Activity':24} {'Worksheet 1 source line':28} {'Balance':>12}",
+                         carryforward_rows)
         source_rows = kwargs["form_8810"]["credits"]
         append_table(writer, identity, "Form 8810 Worksheet 5 - Passive credit inputs",
                      f"{'Activity':26} {'Source':9} {'Destination':12} {'Year':4} {'Credit':>10}",
@@ -638,4 +659,7 @@ def review_text(**kwargs):
             "trace": p["trace"], "sources": p["sources"],
             "complete": complete, "open_items": open_items,
             "ready_for_review": complete and not open_items, "can_file": False,
-            "association_type": p["kind"]}
+            "association_type": p["kind"],
+            "form_8810_loss_carryforward": (
+                p["passive_8810"]["loss_carryforward_bundle"]
+                if p["passive_8810"] is not None else None)}

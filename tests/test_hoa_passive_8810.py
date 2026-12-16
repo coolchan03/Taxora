@@ -5,6 +5,7 @@ import unittest
 
 from taxora.hoa_passive_8810 import (WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME,
                                      allocate_credits, allocate_loss_worksheets, append_pdf,
+                                     apply_loss_carryforward_bundle, build_loss_carryforward_bundle,
                                      compute, compute_worksheets, validate_basis_election)
 
 
@@ -62,6 +63,45 @@ class HoaPassiveCreditLimitTests(unittest.TestCase):
         self.assertEqual((wages["amount"], wages["unallowed"], wages["allowed"]),
                          (Decimal("120000.00"), Decimal("17142.86"), Decimal("102857.14")))
         self.assertEqual(result["worksheet3_unallowed_total"], Decimal("18000.00"))
+
+    def test_loss_carryforward_bundle_preserves_activity_and_return_line_for_next_year(self):
+        income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+        income.update(gross_receipts="100000", schedule_d_gains="1000")
+        deductions = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+        deductions.update(salaries_and_wages="120000", schedule_d_losses="2000")
+        worksheet = compute_worksheets([dict(activity_id="Rental A", income=income,
+                                             deductions=deductions, prior_unallowed_losses="0",
+                                             reviewed=True)])
+        loss_sheets = allocate_loss_worksheets(worksheet, "-18000")
+        bundle = build_loss_carryforward_bundle(loss_sheets)
+        self.assertEqual((bundle["source_year"], bundle["target_year"], bundle["reviewed"]),
+                         (2025, 2026, True))
+        carried = bundle["activities"][0]
+        self.assertEqual(carried["prior_unallowed_losses"], "18000.00")
+        self.assertEqual(carried["prior_unallowed_loss_lines"]["salaries_and_wages"], "17142.86")
+        self.assertEqual(carried["prior_unallowed_loss_lines"]["schedule_d_losses"], "857.14")
+        current = [dict(activity_id="Rental A", income=income, deductions=deductions,
+                        prior_unallowed_losses="0", reviewed=True)]
+        imported = apply_loss_carryforward_bundle(bundle, current, 2026)
+        self.assertEqual(imported[0]["prior_unallowed_losses"], "18000.00")
+        self.assertEqual(imported[0]["prior_unallowed_loss_lines"], carried["prior_unallowed_loss_lines"])
+        self.assertNotIn("prior_unallowed_loss_lines", current[0])
+        next_worksheets = compute_worksheets(imported)
+        self.assertEqual(next_worksheets["totals"]["line1c"], Decimal("18000.00"))
+
+    def test_loss_carryforward_bundle_rejects_wrong_year_unknown_activity_and_existing_balance(self):
+        zero_lines = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0.00")
+        bundle = {"schema": "taxora/hoa-form8810-loss-carryforward/1", "source_year": 2024,
+                  "target_year": 2025, "reviewed": True,
+                  "activities": [dict(activity_id="A", prior_unallowed_losses="0.00",
+                                       prior_unallowed_loss_lines=zero_lines, reviewed=True)]}
+        current = [dict(activity_id="A", prior_unallowed_losses="0", reviewed=True)]
+        with self.assertRaisesRegex(ValueError, "this tax year"):
+            apply_loss_carryforward_bundle(bundle, current, 2026)
+        with self.assertRaisesRegex(ValueError, "match a current activity"):
+            apply_loss_carryforward_bundle(bundle, [dict(activity_id="B")], 2025)
+        with self.assertRaisesRegex(ValueError, "Clear existing prior loss"):
+            apply_loss_carryforward_bundle(bundle, [dict(activity_id="A", prior_unallowed_losses="1")], 2025)
 
     def test_worksheet3_prorates_loss_between_activities_and_requires_prior_loss_classes(self):
         def activity(name, receipts, expenses, prior="0", prior_lines=None):

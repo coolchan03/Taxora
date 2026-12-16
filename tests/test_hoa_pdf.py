@@ -167,6 +167,46 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("Form 8810 Worksheet 4 - Allowed and unallowed losses", text)
         self.assertIn("17142.86", text)
         self.assertIn("857.14", text)
+        self.assertIn("Form 8810 reviewed loss carryforward to 2026", text)
+        from taxora.hoa_pdf import review_text
+        preview = review_text(**data)
+        self.assertEqual(preview["form_8810_loss_carryforward"]["target_year"], 2026)
+        self.assertEqual(
+            preview["form_8810_loss_carryforward"]["activities"][0]
+            ["prior_unallowed_loss_lines"]["salaries_and_wages"], "17142.86")
+
+    def test_form8810_prior_year_loss_bundle_is_applied_in_return_review(self):
+        from taxora.hoa_passive_8810 import (WORKSHEET1_DEDUCTIONS, WORKSHEET1_INCOME,
+                                             build_loss_carryforward_bundle)
+        from taxora.hoa_pdf import prepare
+        data = sample()
+        income = dict.fromkeys(WORKSHEET1_INCOME, "0")
+        income["gross_receipts"] = "100000"
+        deductions = dict.fromkeys(WORKSHEET1_DEDUCTIONS, "0")
+        deductions["salaries_and_wages"] = "120000"
+        data["form_8810"] = dict(
+            corporation_type="personal_service", net_active_income="0", activities=[
+                dict(activity_id="Rental activity", income=income, deductions=deductions,
+                     prior_unallowed_losses="0", reviewed=True)],
+            nonpassive_credits="0", disposition_loss="0", reviewed=True,
+            credits=[dict(activity_id="Rental activity", source_line="2", report_line="3",
+                          origin_year=2025, amount="500", reviewed=True)])
+        bundle = build_loss_carryforward_bundle(
+            {"worksheet4": [{"activity_id": "Rental activity",
+                             "form1120_deductions": [{"source": "salaries_and_wages",
+                                                      "unallowed": "1000"}],
+                             "schedule_d": {"unallowed": "0"},
+                             "form4797": {"unallowed": "0"},
+                             "unallowed_total": "1000"}]}, source_year=2024)
+        data["form_8810"]["loss_carryforward_bundle"] = bundle
+        data["form_3800"] = [dict(line="1e", amount="0", applied="0", reviewed=True,
+                                  passive="500", passive_allowed="0", passive_report_line="3")]
+        result = prepare(**data)
+        worksheet = result["passive_8810"]["worksheets"]
+        self.assertEqual(worksheet["totals"]["line1c"], Decimal("1000.00"))
+        self.assertEqual(worksheet["activities"][0]["prior_unallowed_loss_lines"]
+                         ["salaries_and_wages"], Decimal("1000.00"))
+        self.assertNotIn("prior_unallowed_loss_lines", data["form_8810"]["activities"][0])
 
     def test_credit_review_rejects_overclaim_and_ambiguous_source(self):
         data = credit_sample()

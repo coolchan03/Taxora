@@ -8,6 +8,7 @@ module computes the printed line 7 limitation from those reviewed amounts.
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from hashlib import sha256
 from io import BytesIO
+from copy import deepcopy
 from pypdf import PdfReader, PdfWriter
 
 from .money import arithmetic_context, money
@@ -21,6 +22,7 @@ WORKSHEET1_DEDUCTIONS = (
     "cost_of_goods_sold", "officer_compensation", "salaries_and_wages", "repairs_and_maintenance",
     "bad_debts", "rents", "taxes_and_licenses", "interest", "depreciation", "depletion",
     "advertising", "other_deductions", "schedule_d_losses", "form_4797_losses")
+CARRYFORWARD_SCHEMA = "taxora/hoa-form8810-loss-carryforward/1"
 
 
 def compute_worksheets(activities):
@@ -158,6 +160,96 @@ def allocate_loss_worksheets(worksheets, line3):
         raise ValueError("Form 8810 Worksheet 4 allocations do not reconcile to Worksheet 3.")
     return {"worksheet3": worksheet3, "worksheet3_unallowed_total": unallowed_total,
             "worksheet4": worksheet4}
+
+
+def build_loss_carryforward_bundle(loss_worksheets, source_year=2025):
+    """Create next-year suspended-loss balances by activity and Worksheet 1 line."""
+    if (type(source_year) is not int or not 1987 <= source_year <= 9998
+            or type(loss_worksheets) is not dict or type(loss_worksheets.get("worksheet4")) is not list):
+        raise ValueError("Form 8810 carryforward needs a valid source year and completed Worksheet 4.")
+    activities, seen = [], set()
+    for row in loss_worksheets["worksheet4"]:
+        if type(row) is not dict or type(row.get("activity_id")) is not str:
+            raise ValueError("Form 8810 Worksheet 4 carryforward needs a reviewed activity ID.")
+        activity_id = row["activity_id"]
+        if not activity_id.strip() or not activity_id.isprintable() or activity_id in seen:
+            raise ValueError("Form 8810 carryforward activity IDs must be unique and printable.")
+        seen.add(activity_id)
+        lines = dict.fromkeys(WORKSHEET1_DEDUCTIONS, ZERO)
+        form1120_rows = row.get("form1120_deductions")
+        if type(form1120_rows) is not list:
+            raise ValueError("Form 8810 Worksheet 4 must include its Form 1120 deduction rows.")
+        seen_lines = set()
+        for deduction in form1120_rows:
+            if type(deduction) is not dict or not {"source", "unallowed"}.issubset(deduction):
+                raise ValueError("Form 8810 Worksheet 4 has an incomplete deduction row.")
+            source = deduction.get("source")
+            if source not in lines or source in seen_lines or source in ("schedule_d_losses", "form_4797_losses"):
+                raise ValueError("Form 8810 Worksheet 4 has an unsupported Form 1120 deduction line.")
+            seen_lines.add(source)
+            lines[source] = money(str(deduction["unallowed"]))
+        schedule_d = row.get("schedule_d")
+        form4797 = row.get("form4797")
+        if (type(schedule_d) is not dict or "unallowed" not in schedule_d
+                or type(form4797) is not dict or "unallowed" not in form4797):
+            raise ValueError("Form 8810 Worksheet 4 is missing Schedule D or Form 4797 balances.")
+        lines["schedule_d_losses"] = money(str(schedule_d["unallowed"]))
+        lines["form_4797_losses"] = money(str(form4797["unallowed"]))
+        if min(lines.values()) < ZERO or sum(lines.values(), ZERO) != money(str(row["unallowed_total"])):
+            raise ValueError("Form 8810 carryforward line balances must reconcile to Worksheet 4.")
+        total = sum(lines.values(), ZERO)
+        activities.append({"activity_id": activity_id,
+                           "prior_unallowed_losses": str(total),
+                           "prior_unallowed_loss_lines": {key: str(value) for key, value in lines.items()},
+                           "reviewed": True})
+    activities.sort(key=lambda item: item["activity_id"])
+    return {"schema": CARRYFORWARD_SCHEMA, "source_year": source_year,
+            "target_year": source_year + 1, "activities": activities, "reviewed": True}
+
+
+def apply_loss_carryforward_bundle(bundle, activities, tax_year):
+    """Apply a prior-year loss-balance bundle to matching reviewed activity inputs."""
+    required = {"schema", "source_year", "target_year", "activities", "reviewed"}
+    if (type(bundle) is not dict or set(bundle) != required
+            or bundle["schema"] != CARRYFORWARD_SCHEMA or bundle["reviewed"] is not True
+            or type(bundle["source_year"]) is not int or not 1987 <= bundle["source_year"] <= 9998
+            or type(bundle["target_year"]) is not int
+            or bundle["target_year"] != bundle["source_year"] + 1
+            or type(tax_year) is not int or isinstance(tax_year, bool)
+            or bundle["target_year"] != tax_year or type(bundle["activities"]) is not list
+            or type(activities) is not list):
+        raise ValueError("Review the Form 8810 carryforward bundle and confirm it is for this tax year.")
+    updated = deepcopy(activities)
+    by_id = {}
+    for activity in updated:
+        if type(activity) is not dict or type(activity.get("activity_id")) is not str:
+            raise ValueError("Current Form 8810 activities need stable IDs before importing carryforwards.")
+        if activity["activity_id"] in by_id:
+            raise ValueError("Current Form 8810 activity IDs must be unique before importing carryforwards.")
+        by_id[activity["activity_id"]] = activity
+    seen = set()
+    for row in bundle["activities"]:
+        if (type(row) is not dict
+                or set(row) != {"activity_id", "prior_unallowed_losses", "prior_unallowed_loss_lines", "reviewed"}
+                or row["reviewed"] is not True or type(row["activity_id"]) is not str
+                or not row["activity_id"].strip() or not row["activity_id"].isprintable()
+                or row["activity_id"] in seen
+                or row["activity_id"] not in by_id
+                or type(row["prior_unallowed_loss_lines"]) is not dict
+                or set(row["prior_unallowed_loss_lines"]) != set(WORKSHEET1_DEDUCTIONS)):
+            raise ValueError("Each carryforward activity must match a current activity and contain every source line.")
+        seen.add(row["activity_id"])
+        lines = {key: money(str(value)) for key, value in row["prior_unallowed_loss_lines"].items()}
+        total = money(str(row["prior_unallowed_losses"]))
+        if min(lines.values()) < ZERO or total < ZERO or sum(lines.values(), ZERO) != total:
+            raise ValueError("Form 8810 carried loss lines must reconcile to the activity total.")
+        activity = by_id[row["activity_id"]]
+        existing = money(str(activity.get("prior_unallowed_losses", 0)))
+        if existing or "prior_unallowed_loss_lines" in activity:
+            raise ValueError("Clear existing prior loss inputs before applying the reviewed carryforward bundle.")
+        activity["prior_unallowed_losses"] = str(total)
+        activity["prior_unallowed_loss_lines"] = {key: str(value) for key, value in lines.items()}
+    return updated
 
 
 def compute(*, association_type, corporation_type, taxable_income, tax_before_credits,
