@@ -103,6 +103,42 @@ class BusinessCreditTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compute([], "240", 0, 0, carryovers=invalid)
 
+    def test_pass_through_carryovers_print_year_ein_and_passive_columns(self):
+        # Hand case: $40+$60 nonpassive, $100 passive before/after; oldest $50 applied.
+        prior = [
+            dict(line="1e", year=2023, amount="40", pass_through_ein="11-1111111", reviewed=True),
+            dict(line="1e", year=2024, amount="60", pass_through_ein="22-2222222", reviewed=True),
+        ]
+        # Current Form 3800 limit allows the carryover before current credits are considered.
+        pages, _, _ = compute([], "1000", 0, 100, carryovers=prior)
+        self.assertEqual((pages[4][37], pages[4][38], pages[4][42], pages[4][43]),
+                         (2, 2024, Decimal("100.00"), Decimal("100.00")))
+        self.assertEqual((pages[8][1], pages[8][2], pages[8][3], pages[8][6], pages[8][7]),
+                         ("1e", 2023, "11-1111111", Decimal("40.00"), Decimal("40.00")))
+        self.assertEqual((pages[8][10], pages[8][11], pages[8][12], pages[8][15], pages[8][16]),
+                         ("1e", 2024, "22-2222222", Decimal("60.00"), Decimal("60.00")))
+        from taxora.form3800_part3_carryforward import part_iv_detail
+        summary = part_iv_detail([
+            dict(line="1e", origin_year=2023, nonpassive="40", passive_before="0", passive_after="0",
+                 applied="40", adjusted="0", pass_through_ein="11-1111111"),
+            dict(line="1e", origin_year=2024, nonpassive="60", passive_before="0", passive_after="0",
+                 applied="60", adjusted="0", pass_through_ein="22-2222222"),
+        ], tax_year=2025)
+        self.assertEqual(summary["lines"]["1e"]["c"], ["22-2222222"])
+
+    def test_single_vintage_prints_current_year_passive_before_after_and_source_ein(self):
+        from taxora.hoa_3800 import _carry_pages, _carryovers
+        from taxora.form3800_part3_carryforward import part_iv_detail
+        rows = [dict(line="1e", year=2024, amount="0", reviewed=True,
+                     pass_through_ein="12-3456789", passive_before="80", passive_after="60")]
+        items, _ = _carryovers(rows)
+        pages, unused = _carry_pages(items, {"2": Decimal("30"), "3": Decimal(0), "5": Decimal(0)})
+        self.assertEqual(unused, [])
+        self.assertEqual((pages[0][40], pages[0][41], pages[0][42], pages[0][43], pages[0][44], pages[0][45]),
+                         (Decimal("80.00"), Decimal("60.00"), Decimal("0.00"), Decimal("30.00"),
+                          Decimal("0.00"), Decimal("30.00")))
+        self.assertEqual(pages[0][39], "12-3456789")
+
     def test_multiple_facilities_and_continuation(self):
         # references/federal/irs/2025/f3800--2025.pdf pp. 4, 8 and i3800--2025.pdf pp. 9, 12.
         # 16 facilities x 25 = 400. Applied 16 x 15 = 240, leaving 160.

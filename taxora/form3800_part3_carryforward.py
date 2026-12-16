@@ -12,6 +12,7 @@ credit computations, payroll-tax elections, death/cessation deductions, and elec
 remain outside this workpaper.
 """
 from decimal import Decimal, localcontext
+import re
 
 from taxora.money import money, arithmetic_context
 
@@ -180,6 +181,9 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
                        ("passive_before", "passive_after", "nonpassive", "applied", "adjusted"))
             if min(numbers.values()) < ZERO or after > before:
                 raise ValueError("Part IV credit amounts are negative or passive-limited amount exceeds pre-limit amount.")
+            ein = item.get("pass_through_ein")
+            if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
+                raise ValueError("Part IV pass-through EIN must use NN-NNNNNNN format.")
             available = after + nonpassive
             if applied + adjusted > available:
                 raise ValueError("Part IV applied and adjusted amounts exceed available carryover.")
@@ -192,6 +196,9 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
             row = output.setdefault(line, {"a": None, "b": year, "c": set(), "d": ZERO, "e": ZERO,
                 "f": ZERO, "g": ZERO, "h": ZERO, "i": ZERO, "part_vi_item_count": None})
             row["b"] = max(row["b"], year)
+            ein_amounts = row.setdefault("_ein_amounts", {})
+            if ein is not None:
+                ein_amounts[ein] = ein_amounts.get(ein, ZERO) + available
             row["d"] += before
             row["e"] += after
             row["f"] += nonpassive
@@ -203,14 +210,13 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
                 if type(count) is not int or count < 0:
                     raise ValueError("Part IV Part VI item count must be a nonnegative integer.")
                 row["part_vi_item_count"] = (row["part_vi_item_count"] or 0) + count
-            ein = item.get("pass_through_ein")
             if ein is not None:
-                if type(ein) is not str or not ein.strip():
-                    raise ValueError("Part IV pass-through EIN must be nonempty text when supplied.")
                 row["c"].add(ein)
         rows = {}
         for line, row in output.items():
             row["c"] = sorted(row["c"])
+            ein_amounts = row.pop("_ein_amounts", {})
+            row["c"] = ([max(ein_amounts, key=ein_amounts.get)] if ein_amounts else [])
             row["a"] = row["part_vi_item_count"] if row["part_vi_item_count"] else None
             del row["part_vi_item_count"]
             rows[line] = row

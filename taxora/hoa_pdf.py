@@ -300,6 +300,8 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             missing.extend(absent)
             support.append(f"Form 3800 Part IV previous credits applied {business[6][160]:.2f}, "
                            f"remaining for 2026 {business[6][162]:.2f}")
+            support.append("Form 3800 Part IV and VI carryover detail attached; review source years, EINs, "
+                           "passive limitation amounts and prior-year history.")
         supported.add("elective_payment")
         attachments["Form 3800"] = True
         if 168 in business[3]:

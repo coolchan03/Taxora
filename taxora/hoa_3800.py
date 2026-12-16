@@ -1,6 +1,7 @@
 """2025 Form 3800 for direct nonpassive credits and carryforwards on Form 1120-H."""
 from hashlib import sha256
 from io import BytesIO
+import re
 from pypdf import PdfReader, PdfWriter
 
 from .form3800 import form3800_limit, form3800_bcd
@@ -54,19 +55,44 @@ ORDER = "4b 4c 1c 4i 4d 1t 1e 1f 4e 3 4f 1h 1i 1j 1k 4g 1l 1m 1bb 1n 1cc 1p 1s 1
 def _carryovers(rows):
     items = []
     seen = set()
+    optional = {"history", "pass_through_ein", "part_vi_item_count", "passive_before", "passive_after"}
     if not isinstance(rows, list):
         raise ValueError("Provide a list of Form 3800 carryforwards.")
     for row in rows:
-        if (type(row) is not dict or set(row) - {"history"} != {"line", "year", "amount", "reviewed"}
+        if (type(row) is not dict
+                or set(row) - optional != {"line", "year", "amount", "reviewed"}
                 or row["reviewed"] is not True or row["line"] not in ORDER
-                or type(row["year"]) is not int or money(row["amount"]) <= 0):
+                or type(row["year"]) is not int):
             raise ValueError("Review the Form 3800 carryforward line, originating year and positive amount.")
-        key = (row["line"], row["year"])
+        if row["line"] == "3" and (
+                row.get("pass_through_ein") is not None
+                or row.get("passive_before", 0)
+                or row.get("passive_after", 0)):
+            raise ValueError("Form 3800 Part IV line 3 has no pass-through or passive columns.")
+        amount = money(str(row["amount"]))
+        passive_before = money(str(row.get("passive_before", 0)))
+        passive_after = money(str(row.get("passive_after", 0)))
+        if (min(amount, passive_before, passive_after) < 0 or passive_after > passive_before
+                or amount + passive_before <= 0):
+            raise ValueError("Form 3800 carryover needs nonnegative, reconciled passive and nonpassive balances.")
+        ein = row.get("pass_through_ein")
+        if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
+            raise ValueError("Form 3800 pass-through entity EIN must use NN-NNNNNNN format.")
+        item_count = row.get("part_vi_item_count")
+        if item_count is not None and (type(item_count) is not int or item_count < 1):
+            raise ValueError("Form 3800 Part VI item count must be a positive integer.")
+        key = (row["line"], row["year"], ein)
         if key in seen:
-            raise ValueError("Combine carryforwards for the same line and year.")
+            raise ValueError("Combine carryforwards for the same line, year and pass-through EIN.")
         seen.add(key)
-        items.append(dict(line=row["line"], origin_year=row["year"], nonpassive=row["amount"],
-                          passive_before=0, passive_after=0, adjusted=0, applied=0))
+        item = dict(line=row["line"], origin_year=row["year"], nonpassive=str(amount),
+                    passive_before=str(passive_before), passive_after=str(passive_after),
+                    adjusted=0, applied=0)
+        if ein is not None:
+            item["pass_through_ein"] = ein
+        if item_count is not None:
+            item["part_vi_item_count"] = item_count
+        items.append(item)
     items.sort(key=lambda item: (item["origin_year"], ORDER.index(item["line"])))
     return items, part_iv_detail(items, tax_year=2025)["totals"]
 
@@ -76,7 +102,10 @@ def history_statements(rows):
     statements, missing = [], []
     for row in rows:
         line, year = row["line"], row["year"]
+        ein = row.get("pass_through_ein")
         title = f"Form 3800 Part IV {line} - Form {ROWS[line][1]} ({year})"
+        if ein:
+            title += f" - pass-through EIN {ein}"
         if "history" not in row:
             missing.append(title + " history statement")
             continue
@@ -97,13 +126,14 @@ def history_statements(rows):
             allowed[int(key)] = money(amount)
         if any(y not in allowed for y in range(year, 2025)) or any(v < 0 for v in allowed.values()):
             raise ValueError("Include nonnegative amounts for every year from origin through 2024.")
-        if original - sum(allowed.values()) != money(row["amount"]):
+        balance = money(str(row["amount"])) + money(str(row.get("passive_before", 0)))
+        if original - sum(allowed.values()) != balance:
             raise ValueError("Original credit less prior use must match the carryforward into 2025.")
         body = [f"Original credit {original:.2f}   Carryforward changed from original report: No"]
         for y, value in sorted(allowed.items()):
             kind = "Carryback" if y < year else "Origin" if y == year else "Carryforward"
             body.append(f"{y}  {kind:<15} {value:>18.2f}")
-        body.append(f"Balance entering 2025: {money(row['amount']):.2f}")
+        body.append(f"Balance entering 2025: {balance:.2f}")
         statements.append((title, body))
     return statements, missing
 
@@ -115,11 +145,12 @@ def _carry_pages(items, limits):
         line = item["line"]
         group = {"1": "2", "3": "3", "4": "5"}[line[0]]
         amount = money(item["nonpassive"])
-        applied = min(amount, limits[group])
+        passive_after = money(item["passive_after"])
+        applied = min(amount + passive_after, limits[group])
         limits[group] -= applied
         item["applied"] = str(applied)
         if item["origin_year"] == 2005:
-            item["adjusted"] = str(amount - applied)
+            item["adjusted"] = str(max(amount + passive_after - applied, money(0)))
         grouped.setdefault(line, []).append(item)
     result = part_iv_detail(items, tax_year=2025)
     pages = [{}, {}, {}]
@@ -132,9 +163,19 @@ def _carry_pages(items, limits):
             if line == "3":
                 index = 27
             pages[page][9 * index + 2] = values["b"]
-            if len(grouped[line]) > 1:
-                pages[page][9 * index + 1] = len(grouped[line])
+            ein_values = values["c"]
+            if ein_values and len(grouped[line]) == 1:
+                pages[page][9 * index + 3] = ein_values[0]
+            needs_breakdown = (len(grouped[line]) > 1
+                               or any(item.get("part_vi_item_count", 1) > 1 for item in grouped[line])
+                               or any(item["origin_year"] != 2024 for item in grouped[line]))
+            if needs_breakdown:
+                pages[page][9 * index + 1] = sum(
+                    item.get("part_vi_item_count", 1) for item in grouped[line])
                 breakdown.extend(grouped[line])
+            for offset, key in enumerate("de", 4):
+                if values[key]:
+                    pages[page][9 * index + offset] = values[key]
         for offset, key in enumerate("fghi", 6):
             pages[page][9 * index + offset] = values[key]
     extra = []
@@ -144,6 +185,11 @@ def _carry_pages(items, limits):
         start = 9 * (n % 35)
         fields = part_iv_detail([item], tax_year=2025)["lines"][item["line"]]
         extra[-1].update({start + 1: item["line"], start + 2: item["origin_year"]})
+        if item.get("pass_through_ein"):
+            extra[-1][start + 3] = item["pass_through_ein"]
+        for offset, key in enumerate("de", 4):
+            if fields[key]:
+                extra[-1][start + offset] = fields[key]
         for offset, key in enumerate("fghi", 6):
             extra[-1][start + offset] = fields[key]
     return pages, extra

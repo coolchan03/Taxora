@@ -180,8 +180,9 @@ class HoaReviewEditor(ttk.Notebook):
                 ("form_3800", ("line", "amount", "applied"),
                  "3800 Part III line | Nonpassive credit (e) | Applied (i)"),
                 ("carryovers_3800", ("line", "year", "amount"),
-                 "Part IV line | Origin year | Unchanged balance | Original credit and year=allowed amounts\n"
-                 "Include carrybacks and each year through 2024. Example 1e | 2024 | 150 | 200 2024=50")):
+                 "Part IV line | Origin year | Nonpassive amount | Original credit and year=allowed amounts\n"
+                 "Optional: | pass-through EIN | passive before | passive after | source item count. "
+                 "Example 1e | 2024 | 150 | 200 2024=0 | 12-3456789 | 80 | 60 | 2")):
             if key == "form_3800":
                 tab = ttk.Frame(self, padding=12)
                 self.add(tab, text="3800")
@@ -195,7 +196,11 @@ class HoaReviewEditor(ttk.Notebook):
             box = tk.Text(tab, height=5, width=65, wrap="none")
             box.pack(fill="both", expand=True)
             for item in review.get(key, []):
-                columns = names + tuple(k for k in ("registration", "history") if k in item)
+                extra = (("registration",) if key == "form_3800" and "registration" in item else ())
+                if key == "carryovers_3800":
+                    extra = tuple(k for k in ("history", "pass_through_ein", "passive_before",
+                                               "passive_after", "part_vi_item_count") if k in item)
+                columns = names + extra
                 box.insert("end", " | ".join(str(item[name]) for name in columns) + "\n")
             verified = tk.BooleanVar(tab, value=bool(review.get(key)) and
                                      all(item.get("reviewed") is True for item in review.get(key, [])))
@@ -629,8 +634,12 @@ class HoaReviewEditor(ttk.Notebook):
                     continue
                 parts = [part.strip() for part in line.split("|")]
                 columns = names + (("registration",) if key == "form_3800" and len(parts) == 4 else ())
-                if key == "carryovers_3800" and len(parts) == 4:
-                    columns = names + ("history",)
+                if key == "carryovers_3800":
+                    optional = ("history", "pass_through_ein", "passive_before", "passive_after",
+                                "part_vi_item_count")
+                    if len(parts) > len(names) + len(optional):
+                        raise ValueError("Too many Form 3800 carryover fields.")
+                    columns = names + optional[:max(0, len(parts) - len(names))]
                 if len(parts) != len(columns):
                     raise ValueError("Separate all credit and recapture fields with |.")
                 reviewed = verified.get() and not box.edit_modified()

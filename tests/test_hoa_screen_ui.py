@@ -287,6 +287,20 @@ class HoaScreenWidgetTests(unittest.TestCase):
         self.root.update()
         self.assertEqual(editor.payload(), data)
 
+    def test_carryover_editor_roundtrip_includes_ein_and_passive_amounts(self):
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        from tests.test_hoa_pdf import sample
+        data = sample()
+        data["carryovers_3800"] = [dict(line="1e", year=2024, amount="40", reviewed=True,
+                                       history="50 2024=10", pass_through_ein="12-3456789",
+                                       passive_before="80", passive_after="60", part_vi_item_count=2)]
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        carryover = editor.payload()["carryovers_3800"][0]
+        self.assertEqual({key: carryover[key] for key in ("pass_through_ein", "passive_before", "passive_after")},
+                         {"pass_through_ein": "12-3456789", "passive_before": "80", "passive_after": "60"})
+        self.assertEqual(carryover["part_vi_item_count"], "2")
+
     def test_credit_review_invalidated_on_edit(self):
         from tests.test_hoa_pdf import credit_sample
         from taxora.ui.hoa_screen import HoaReviewEditor
