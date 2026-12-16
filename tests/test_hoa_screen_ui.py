@@ -116,9 +116,11 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data = fuel_sample()
         data["form_4136"]["activities"][0].update(
             aviation_gallons="10", aviation_cost="25.00", aviation_use_type="2",
-            aviation_export_gallons="10", aviation_export_cost="25.00")
+            aviation_export_gallons="10", aviation_export_cost="25.00",
+            aviation_lust_gallons="100", aviation_lust_cost="30.00")
         data["form_4136"]["aviation_use_reviewed"] = True
         data["form_4136"]["aviation_export_reviewed"] = True
+        data["form_4136"]["aviation_lust_reviewed"] = True
         data["form_4136"].update(diesel_type8_use_reviewed=False, diesel_type67_use_reviewed=False,
                                  diesel_other_use_reviewed=False, fishing_use_reviewed=False,
                                  gas_bus_use_reviewed=False, gas_other_use_reviewed=False)

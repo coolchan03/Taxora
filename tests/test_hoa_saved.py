@@ -90,15 +90,17 @@ class SavedHoaTests(unittest.TestCase):
         data["form_4136"]["activities"][0].update(
             fishing_gas_gallons="10", fishing_gas_cost="31.25", gas_other_use_type="7",
             aviation_gallons="10", aviation_cost="25.00", aviation_use_type="2",
-            aviation_export_gallons="10", aviation_export_cost="25.00")
+            aviation_export_gallons="10", aviation_export_cost="25.00",
+            aviation_lust_gallons="100", aviation_lust_cost="30.00")
         data["form_4136"]["gas_bus_use_reviewed"] = True
         data["form_4136"]["aviation_use_reviewed"] = True
         data["form_4136"]["aviation_export_reviewed"] = True
+        data["form_4136"]["aviation_lust_reviewed"] = True
         data["form_4136"]["fishing_use_reviewed"] = False
         data["form_4136"]["activities"][1]["diesel_use_type"] = "8"
         data["form_4136"]["diesel_type8_use_reviewed"] = True
-        data["inputs"]["fuel_credit"] = "72.60"
-        data["overpayment"] = dict(credit="0", refund="32.60")
+        data["inputs"]["fuel_credit"] = "72.70"
+        data["overpayment"] = dict(credit="0", refund="32.70")
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
@@ -111,7 +113,7 @@ class SavedHoaTests(unittest.TestCase):
         trace_after = review_text(inputs=reopened.inputs, **saved["data"]["hoa_review"])["trace"]["line20"]
         self.assertEqual(trace_after, trace_before)
         self.assertEqual(trace_after["sources"], ["irs-1120h-2025-form", "irs-1120h-2025-instructions"])
-        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "32.60")
+        self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "32.70")
         self.assertEqual(len(pdf.pages), 13)
         schedule_type = next(value.get("/V") for key, value in pdf.get_fields().items()
                              if key.startswith("Form4136A2.") and key.endswith("f1_63[0]"))
@@ -125,6 +127,9 @@ class SavedHoaTests(unittest.TestCase):
         export_gallons = next(value.get("/V") for key, value in pdf.get_fields().items()
                               if key.startswith("Form4136A1.") and key.endswith("f1_49[0]"))
         self.assertEqual(export_gallons, "10")
+        lust_gallons = next(value.get("/V") for key, value in pdf.get_fields().items()
+                            if key.startswith("Form4136A1.") and key.endswith("f1_57[0]"))
+        self.assertEqual(lust_gallons, "100")
 
     def test_special_diesel_use_attestation_survives_reopening(self):
         from tests.test_hoa_4136 import fuel_sample

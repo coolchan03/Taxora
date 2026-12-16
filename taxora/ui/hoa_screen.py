@@ -240,7 +240,7 @@ class HoaReviewEditor(ttk.Notebook):
                   "11 blood collector, 13 nonprofit education, 14 government, 15 aircraft museum), aviation gas\n"
                   "type 1/2/9/10/11/13/14/15, other gasoline gallons/cost, farm gas gallons/cost,\n"
                   "farm diesel gallons/cost, train diesel gallons/cost, bus diesel gallons/cost, aviation gas 2b gallons/cost,\n"
-                  "and exported aviation gas 2c gallons/cost.").pack(anchor="w")
+                  "exported aviation gas 2c gallons/cost, and foreign-trade aviation gas 2d gallons/cost.").pack(anchor="w")
         self.fuel_rows = tk.Text(tab, height=8, width=68, wrap="none")
         self.fuel_rows.pack(fill="both", expand=True)
         for activity in fuel.get("activities", []):
@@ -282,6 +282,10 @@ class HoaReviewEditor(ttk.Notebook):
             tab, value=fuel.get("aviation_export_reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_aviation_export_reviewed,
                         text="For exported aviation gasoline line 2c: reviewed the type 3 export and retained IRS-accepted proof of exportation.").pack(anchor="w")
+        self.fuel_aviation_lust_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("aviation_lust_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_aviation_lust_reviewed,
+                        text="For aviation fuel line 2d: reviewed type 9 foreign-trade use and that LUST tax was paid.").pack(anchor="w")
         self.fuel_rows.edit_modified(False)
         self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_reviewed))
         self.funds = list(review.get("form_2439", []))
@@ -461,7 +465,8 @@ class HoaReviewEditor(ttk.Notebook):
                                      gas_bus_use_reviewed=self.fuel_gas_bus_reviewed.get(),
                                      gas_other_use_reviewed=self.fuel_gas_other_reviewed.get(),
                                      aviation_use_reviewed=self.fuel_aviation_use_reviewed.get(),
-                                     aviation_export_reviewed=self.fuel_aviation_export_reviewed.get())
+                                     aviation_export_reviewed=self.fuel_aviation_export_reviewed.get(),
+                                     aviation_lust_reviewed=self.fuel_aviation_lust_reviewed.get())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()
         if any(access.values()) or costs or self.access_reviewed.get():

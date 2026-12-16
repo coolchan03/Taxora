@@ -17,13 +17,55 @@ def fuel_sample():
     second = dict(code="238910", make="Beta", model="B2", equipment="Loader",
                   gas_gallons="0", gas_cost="0", diesel_gallons="200", diesel_cost="690.15")
     data["form_4136"] = dict(reviewed=True, aviation_use_reviewed=False,
-                             aviation_export_reviewed=False, activities=[first, second])
+                             aviation_export_reviewed=False, aviation_lust_reviewed=False,
+                             activities=[first, second])
     data["inputs"]["fuel_credit"] = "66.90"
     data["overpayment"] = dict(credit="0", refund="26.90")
     return data
 
 
 class FuelTests(unittest.TestCase):
+    def test_unused_aviation_lines_accept_zero_gallons_and_zero_cost_without_attestation(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][0].update(
+            aviation_gallons="0", aviation_cost="0", aviation_use_type="",
+            aviation_export_gallons="0", aviation_export_cost="0",
+            aviation_lust_gallons="0", aviation_lust_cost="0")
+        main, _ = compute(claim)
+        self.assertEqual((main["aviation_credit"], main["aviation_export_credit"],
+                          main["aviation_lust_credit"], main["total"]),
+                         (Decimal("0.00"), Decimal("0.00"), Decimal("0.00"), Decimal("66.90")))
+
+    def test_aviation_lust_line2d_foreign_trade_rate_and_printed_forms(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][0].update(aviation_lust_gallons="100", aviation_lust_cost="30.00")
+        with self.assertRaisesRegex(ValueError, "foreign trade and LUST tax was paid"):
+            compute(claim)
+        claim["aviation_lust_reviewed"] = True
+        main, activities = compute(claim)
+        self.assertEqual((main["aviation_lust_credit"], main["total"]),
+                         (Decimal("0.10"), Decimal("67.00")))
+        self.assertEqual(activities[0]["aviation_lust_gallons"], Decimal("100"))
+
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            aviation_lust_gallons="100", aviation_lust_cost="30.00")
+        data["form_4136"]["aviation_lust_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "67.00"
+        data["overpayment"] = dict(credit="0", refund="27.00")
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in PdfReader(BytesIO(review_pdf(**data))).get_fields().items()}
+        self.assertEqual(fields["Form4136", "f1_58[0]"], "100")
+        self.assertIsNone(fields["Form4136", "f1_56[0]"])
+        self.assertEqual(fields["Form4136A1", "f1_57[0]"], "100")
+
+    def test_aviation_lust_line2d_requires_reviewed_foreign_trade_use(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][0].update(aviation_lust_gallons="100", aviation_lust_cost="30.00")
+        claim["aviation_lust_reviewed"] = False
+        with self.assertRaisesRegex(ValueError, "Review that aviation fuel"):
+            compute(claim)
+
     def test_exported_aviation_gasoline_line2c_rate_proof_and_printed_forms(self):
         claim = fuel_sample()["form_4136"]
         claim["activities"][0].update(aviation_export_gallons="10", aviation_export_cost="25.00")
