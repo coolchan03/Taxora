@@ -233,17 +233,24 @@ class HoaReviewEditor(ttk.Notebook):
         tab = ttk.Frame(self, padding=12)
         self.add(tab, text="4136")
         fuel = review.get("form_4136", {})
-        ttk.Label(tab, text="Off-highway business use only. Enter one row per qualifying activity.\n"
+        ttk.Label(tab, text="One row per qualifying activity. Type 2 off-highway or type 8 (heating oil/motorboat) diesel.\n"
                   "Code | Make | Model | Equipment | Gas gallons | Gas cost | Undyed diesel gallons | Diesel cost\n"
-                  "Use the equipment consuming the most fuel. Enter 0 for unused fuel and cost.").pack(anchor="w")
+                  "Optional: append | 8 for type 8 diesel; default is type 2. Equipment should reflect the most fuel used.").pack(anchor="w")
         self.fuel_rows = tk.Text(tab, height=8, width=68, wrap="none")
         self.fuel_rows.pack(fill="both", expand=True)
         for activity in fuel.get("activities", []):
-            self.fuel_rows.insert("end", " | ".join(str(activity[k]) for k in form4136.FIELDS) + "\n")
+            row_values = [*(activity[k] for k in form4136.FIELDS)]
+            if activity.get("diesel_use_type", "2") != "2":
+                row_values.append(activity["diesel_use_type"])
+            self.fuel_rows.insert("end", " | ".join(str(value) for value in row_values) + "\n")
         self.fuel_reviewed = tk.BooleanVar(tab, value=fuel.get("reviewed") is True)
         ttk.Checkbutton(tab, variable=self.fuel_reviewed,
                         text="I reviewed qualifying business use, activity codes, taxed fuel, costs, sellers and dates.\n"
                              "No highway vehicles, personal use, visible dye, prior claims or duplicate refunds.").pack(anchor="w")
+        self.fuel_type8_reviewed = tk.BooleanVar(tab, value=fuel.get("diesel_type8_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_type8_reviewed,
+                        text="For type 8 diesel: reviewed it was not used to propel a train or diesel highway vehicle,\n"
+                             "and was not off-highway business use (for example, qualifying heating oil/motorboat use).").pack(anchor="w")
         self.fuel_rows.edit_modified(False)
         self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_reviewed))
         self.funds = list(review.get("form_2439", []))
@@ -406,12 +413,16 @@ class HoaReviewEditor(ttk.Notebook):
         for line in self.fuel_rows.get("1.0", "end").splitlines():
             if line.strip():
                 parts = [part.strip() for part in line.split("|")]
-                if len(parts) != len(form4136.FIELDS):
-                    raise ValueError("Enter all eight Form 4136 fields separated by |.")
-                activities.append(dict(zip(form4136.FIELDS, parts)))
+                if len(parts) not in (len(form4136.FIELDS), len(form4136.FIELDS) + 1):
+                    raise ValueError("Enter all eight Form 4136 fields and optionally append diesel use type 8.")
+                activity = dict(zip(form4136.FIELDS, parts[:len(form4136.FIELDS)]))
+                if len(parts) == len(form4136.FIELDS) + 1:
+                    activity["diesel_use_type"] = parts[-1]
+                activities.append(activity)
         if activities or self.fuel_reviewed.get():
             data["form_4136"] = dict(activities=activities,
-                                     reviewed=self.fuel_reviewed.get() and not self.fuel_rows.edit_modified())
+                                     reviewed=self.fuel_reviewed.get() and not self.fuel_rows.edit_modified(),
+                                     diesel_type8_use_reviewed=self.fuel_type8_reviewed.get())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()
         if any(access.values()) or costs or self.access_reviewed.get():

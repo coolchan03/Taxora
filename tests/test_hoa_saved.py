@@ -62,6 +62,8 @@ class SavedHoaTests(unittest.TestCase):
     def test_fuel_activities_survive_reopening(self):
         from tests.test_hoa_4136 import fuel_sample
         data = fuel_sample()
+        data["form_4136"]["activities"][1]["diesel_use_type"] = "8"
+        data["form_4136"]["diesel_type8_use_reviewed"] = True
         base = dict(inputs=data["inputs"], form="1120-H")
         self.session.load("synthetic.taxora", 2025, "1120-H", snapshot(base, year=2025))
         self.session.set_hoa_review(data)
@@ -76,6 +78,9 @@ class SavedHoaTests(unittest.TestCase):
         self.assertEqual(trace_after["sources"], ["irs-1120h-2025-form", "irs-1120h-2025-instructions"])
         self.assertEqual(pdf.get_form_text_fields()["f1_49[0]"], "26.90")
         self.assertEqual(len(pdf.pages), 13)
+        schedule_type = next(value.get("/V") for key, value in pdf.get_fields().items()
+                             if key.startswith("Form4136A2.") and key.endswith("f1_63[0]"))
+        self.assertEqual(schedule_type, "8")
 
     def test_access_credit_reopens_without_duplicate_credit_entry(self):
         from tests.test_hoa_8826 import access_sample

@@ -23,6 +23,42 @@ def fuel_sample():
 
 
 class FuelTests(unittest.TestCase):
+    def test_type8_diesel_use_is_reviewed_and_printed_per_activity(self):
+        data = fuel_sample()
+        diesel_activity = data["form_4136"]["activities"][1]
+        diesel_activity["diesel_use_type"] = "8"
+        data["form_4136"]["diesel_type8_use_reviewed"] = True
+        main, activities = compute(data["form_4136"])
+        self.assertEqual(main["total"], Decimal("66.90"))
+        self.assertEqual(activities[1]["diesel_use_type"], "8")
+        reader = PdfReader(BytesIO(review_pdf(**data)))
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in reader.get_fields().items()}
+        self.assertEqual(fields["Form4136A2", "f1_63[0]"], "8")
+        self.assertEqual(fields["Form4136A2", "f1_65[0]"], "200")
+        self.assertEqual(fields["Form4136A2", "f1_69[0]"], "690")
+        self.assertEqual(fields["Form4136A2", "f1_70[0]"], "15")
+        self.assertEqual(fields["Form4136A2", "f1_71[0]"], "48")
+        self.assertEqual(fields["Form4136A2", "f1_72[0]"], "60")
+
+    def test_main_type_box_stays_blank_when_activities_use_different_types(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][0].update(diesel_gallons="100", diesel_cost="300")
+        claim["activities"][1]["diesel_use_type"] = "8"
+        claim["diesel_type8_use_reviewed"] = True
+        main, _ = compute(claim)
+        self.assertIsNone(main["diesel_use_type"])
+
+    def test_type8_diesel_requires_explicit_review_and_rejects_other_types(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][1]["diesel_use_type"] = "8"
+        with self.assertRaisesRegex(ValueError, "Review that type 8"):
+            compute(claim)
+        claim["diesel_type8_use_reviewed"] = True
+        claim["activities"][1]["diesel_use_type"] = "6"
+        with self.assertRaisesRegex(ValueError, "type of use 2 or 8"):
+            compute(claim)
+
     def test_eligible_bus_diesel_uses_reduced_credit_rate(self):
         data = fuel_sample()
         data["form_4136"]["activities"][0].update(
@@ -142,7 +178,7 @@ class FuelTests(unittest.TestCase):
                            "f4_124":"66", "f4_125":"90"}.items():
             self.assertEqual(fields["Form4136", key + "[0]"], value)
         self.assertEqual(fields["Form4136A1", "f4_39[0]"], "18")
-        self.assertEqual(fields["Form4136A2", "f4_40[0]"], "60")
+        self.assertEqual(fields["Form4136A2", "f4_39[0]"], "48")
         self.assertEqual(fields["topmostSubform[0]", "f1_43[0]"], "66.90")
 
     def test_single_and_rounding(self):

@@ -53,10 +53,21 @@ class HoaScreenWidgetTests(unittest.TestCase):
         data = fuel_sample()
         editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
         self.root.update()
+        data["form_4136"]["diesel_type8_use_reviewed"] = False
         self.assertEqual(editor.payload(), data)
         editor.fuel_rows.insert("1.0", " ")
         self.root.update()
         self.assertFalse(editor.payload()["form_4136"]["reviewed"])
+
+    def test_type8_fuel_review_roundtrip(self):
+        from tests.test_hoa_4136 import fuel_sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        data = fuel_sample()
+        data["form_4136"]["activities"][1]["diesel_use_type"] = "8"
+        data["form_4136"]["diesel_type8_use_reviewed"] = True
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        self.assertEqual(editor.payload(), data)
 
     def test_access_editor_roundtrip(self):
         from tests.test_hoa_8826 import access_sample
