@@ -1,8 +1,8 @@
-"""2025 Form 1118 Schedule H Part III product/service damages allocation.
+"""2025 Form 1118 Schedule H Part III reviewed deduction allocations.
 
-Supports damages definitely related to a reviewed product or service gross-income
-class under 26 CFR 1.861-8(e)(5)(ii), apportioned by that class's gross income in
-each statutory/residual grouping. Other Part III deductions remain separate.
+Supports product/service damages under 26 CFR 1.861-8(e)(5)(ii), and reviewed
+officer compensation apportioned with a reasonable gross-income method under
+26 CFR 1.861-8(b)(3). Other Part III deductions remain separate.
 """
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
@@ -14,6 +14,8 @@ CATEGORIES = {"PAS", "GEN", "FB"}
 ROOT_FIELDS = {"tax_year", "reviewed", "statutory_categories", "claims", "source_id"}
 CLAIM_FIELDS = {"claim_id", "claim_type", "income_class", "expense", "gross_income_by_group",
                 "source_id", "gross_income_source_id", "reviewed"}
+OFFICER_FIELDS = CLAIM_FIELDS | {"section_245a_gross_income_by_group",
+                                "reasonable_method_reviewed"}
 
 
 def _amount(value, label):
@@ -68,65 +70,102 @@ def compute(data, *, statutory_categories):
             or len(data["statutory_categories"]) != len(statutory_categories)):
         raise ValueError("Schedule H Part III categories must match Schedule A categories.")
     if type(data["claims"]) is not list or not data["claims"]:
-        raise ValueError("Enter at least one reviewed product/service damages allocation.")
+        raise ValueError("Enter at least one reviewed Schedule H Part III deduction allocation.")
 
     group_codes = statutory_categories | {"US"}
     claims, seen = [], set()
     category_totals = {code: ZERO for code in statutory_categories}
     residual_total = ZERO
-    total_expense = ZERO
+    section_245a = ZERO
+    column_totals = {column: ZERO for column in ("officers_compensation", "product_liability_damages")}
+    group_245a = {code: ZERO for code in group_codes}
+    group_columns = {code: {"officers_compensation": ZERO,
+                            "product_liability_damages": ZERO} for code in group_codes}
     for item in data["claims"]:
-        if type(item) is not dict or set(item) != CLAIM_FIELDS or item["reviewed"] is not True:
-            raise ValueError("Each Schedule H Part III damages claim needs reviewed class and source detail.")
+        if type(item) is not dict or item.get("reviewed") is not True:
+            raise ValueError("Each Schedule H Part III deduction needs reviewed class and source detail.")
+        claim_type = item.get("claim_type")
+        if claim_type not in {"product_service_sales", "officers_compensation"}:
+            raise ValueError("Schedule H Part III supports reviewed product/service damages or officer compensation.")
+        expected_fields = OFFICER_FIELDS if claim_type == "officers_compensation" else CLAIM_FIELDS
+        if set(item) != expected_fields:
+            raise ValueError("Schedule H Part III deduction fields do not match the selected deduction class.")
         claim_id = item["claim_id"]
         if (type(claim_id) is not str or not claim_id.strip() or claim_id != claim_id.strip()
                 or len(claim_id) > 80 or claim_id in seen):
             raise ValueError("Schedule H Part III claim IDs must be stable and unique.")
         seen.add(claim_id)
-        if item["claim_type"] != "product_service_sales":
-            raise ValueError("Schedule H Part III currently supports only product/service sales-class damages.")
         if (type(item["income_class"]) is not str or not item["income_class"].strip()
                 or len(item["income_class"]) > 160 or not item["income_class"].isprintable()):
-            raise ValueError("Identify the product/service gross-income class for each claim.")
-        _source(item["source_id"], f"{claim_id} damages")
-        _source(item["gross_income_source_id"], f"{claim_id} class gross income")
-        expense = _amount(item["expense"], f"{claim_id} damages")
+            raise ValueError("Identify the gross-income class or reviewed officer compensation method.")
+        _source(item["source_id"], f"{claim_id} deduction")
+        _source(item["gross_income_source_id"], f"{claim_id} gross-income support")
+        expense = _amount(item["expense"], f"{claim_id} deduction")
         raw_income = item["gross_income_by_group"]
         if type(raw_income) is not dict or set(raw_income) != group_codes:
-            raise ValueError("Each claim must include reviewed class gross income for every statutory and residual group.")
+            raise ValueError("Each deduction needs reviewed gross income for every statutory and residual group.")
         groups = [{"code": code,
                    "gross_income": _amount(raw_income[code], f"{claim_id} {code} class gross income")}
                   for code in sorted(group_codes)]
         allocations = _allocate(expense, groups, "gross_income")
+        allocations_245a = {code: ZERO for code in group_codes}
+        if claim_type == "officers_compensation":
+            if item["reasonable_method_reviewed"] is not True:
+                raise ValueError("Review that gross income is a reasonable officer-compensation apportionment method.")
+            raw_245a = item["section_245a_gross_income_by_group"]
+            if type(raw_245a) is not dict or set(raw_245a) != group_codes:
+                raise ValueError("Officer compensation needs reviewed section 245A dividend income by grouping.")
+            for group in groups:
+                code = group["code"]
+                dividend_income = _amount(raw_245a[code], f"{claim_id} {code} section 245A dividend income")
+                if dividend_income > group["gross_income"]:
+                    raise ValueError("Section 245A dividend income cannot exceed its grouping's gross income.")
+                if group["gross_income"]:
+                    allocations_245a[code] = (allocations[code] * dividend_income / group["gross_income"]).quantize(
+                        Decimal("0.01"), rounding=ROUND_HALF_UP)
+        column = "officers_compensation" if claim_type == "officers_compensation" else "product_liability_damages"
+        column_totals[column] += expense
+        for code in group_codes:
+            group_columns[code][column] += allocations[code] - allocations_245a[code]
         for code in statutory_categories:
-            category_totals[code] += allocations[code]
-        residual_total += allocations["US"]
-        total_expense += expense
-        claims.append({"claim_id": claim_id, "claim_type": item["claim_type"],
+            category_totals[code] += allocations[code] - allocations_245a[code]
+        residual_total += allocations["US"] - allocations_245a["US"]
+        section_245a += sum(allocations_245a.values(), ZERO)
+        for code in group_codes:
+            group_245a[code] += allocations_245a[code]
+        claims.append({"claim_id": claim_id, "claim_type": claim_type,
                        "income_class": item["income_class"],
                        "expense": expense, "allocations_by_group": allocations,
+                       "section_245a_allocations_by_group": allocations_245a,
                        "gross_income_by_group": {row["code"]: row["gross_income"] for row in groups},
                        "source_id": item["source_id"],
                        "gross_income_source_id": item["gross_income_source_id"]})
 
-    if sum(category_totals.values(), ZERO) + residual_total != total_expense:
-        raise ValueError("Schedule H Part III allocations must reconcile to total product/service damages.")
-    group_totals = {code: sum((claim["allocations_by_group"][code] for claim in claims), ZERO)
+    total_expense = sum(column_totals.values(), ZERO)
+    if sum(category_totals.values(), ZERO) + residual_total + section_245a != total_expense:
+        raise ValueError("Schedule H Part III allocations must reconcile to total deductions.")
+    group_totals = {code: sum((claim["allocations_by_group"][code]
+                               - claim["section_245a_allocations_by_group"][code] for claim in claims), ZERO)
                     for code in group_codes}
+    line1 = {"officers_compensation": column_totals["officers_compensation"],
+             "product_liability_damages": column_totals["product_liability_damages"],
+             "section_245a_deductions": section_245a, "total_deductions": total_expense}
+    group_lines = {code: {"section_245a": group_245a[code],
+                          "other_officers_compensation": group_columns[code]["officers_compensation"],
+                          "other_product_liability_damages": group_columns[code]["product_liability_damages"],
+                          "other": group_totals[code], "other_total": group_totals[code],
+                          "total": group_245a[code] + group_totals[code]}
+                   for code in sorted(group_codes)}
     return {
         "tax_year": 2025, "claims": claims,
         "foreign_deductions_by_category": category_totals,
         "deductions_by_group": group_totals,
-        "section_245a_deductions": ZERO,
-        "schedule_b_line8b_adjustment": ZERO,
-        "form_lines": {"1": {"product_liability_damages": total_expense,
-                              "section_245a_deductions": ZERO,
-                              "total_deductions": total_expense},
-                       "2": {code: {"section_245a": ZERO,
-                                   "other": group_totals[code],
-                                   "total": group_totals[code]}
-                            for code in sorted(group_codes)}},
+        "section_245a_deductions": section_245a,
+        "schedule_b_line8b_adjustment": -section_245a,
+        "form_lines": {"1": line1, "2": group_lines,
+                       "3_section_245a": section_245a},
         "source_id": data["source_id"],
-        "sources": ["i1118--2025.pdf p. 30", "26 CFR 1.861-8(e)(5)(ii) (2025)"],
-        "limitations": ["Industrial-event damages, investor lawsuits, and other Schedule H Part III deduction classes are not computed."],
+        "sources": ["i1118--2025.pdf p. 30", "26 CFR 1.861-8(e)(5)(ii) (2025)",
+                    "26 CFR 1.861-8(b)(3) and 1.861-8T(c)(1) (2025)"],
+        "limitations": ["Officer compensation uses the explicitly reviewed reasonable gross-income method; alternate factual allocation methods and other Part III deduction classes are not computed."],
     }

@@ -464,16 +464,26 @@ def review_pdf(*, template=FORM, **kwargs):
             for claim in schedule_h_part_iii["claims"]:
                 allocations = ", ".join(f"{code}={amount:.2f}"
                                           for code, amount in sorted(claim["allocations_by_group"].items()))
+                section_245a = ", ".join(
+                    f"{code}={amount:.2f}" for code, amount in
+                    sorted(claim["section_245a_allocations_by_group"].items()) if amount)
+                label = ("officer compensation" if claim["claim_type"] == "officers_compensation"
+                         else "product/service damages")
                 damages_rows.append(
-                    f"{claim['claim_id']}: {claim['income_class']}; damages {claim['expense']:.2f}; "
+                    f"{claim['claim_id']}: {label}; {claim['income_class']}; "
+                    f"deduction {claim['expense']:.2f}; "
                     f"group allocations {allocations}; class source {claim['gross_income_source_id']}; "
-                    f"claim source {claim['source_id']}")
+                    f"claim source {claim['source_id']}"
+                    + (f"; section 245A allocations {section_245a}" if section_245a else ""))
             damages_rows.append(
                 "Schedule A column 14 by category: " + ", ".join(
                     f"{code}={amount:.2f}" for code, amount in
                     sorted(schedule_h_part_iii["foreign_deductions_by_category"].items())))
-            append_table(writer, identity, "Form 1118 Schedule H Part III - product/service damages",
-                         "Claim and relevant gross-income class allocation workpaper", damages_rows)
+            damages_rows.append(
+                f"Section 245A deduction total: {schedule_h_part_iii['section_245a_deductions']:.2f}; "
+                f"Schedule B line 8b adjustment: {schedule_h_part_iii['schedule_b_line8b_adjustment']:.2f}")
+            append_table(writer, identity, "Form 1118 Schedule H Part III - reviewed deductions",
+                         "Reviewed allocation by deduction class and gross-income grouping", damages_rows)
         body = []
         for row in p["foreign_credit"]["categories"]:
             body.extend([
@@ -732,8 +742,10 @@ def review_text(**kwargs):
         if schedule_h_part_iii is not None:
             for claim in schedule_h_part_iii["claims"]:
                 out.append(f"Form 1118 Schedule H Part III {claim['claim_id']} "
-                           f"({claim['income_class']}): {claim['expense']:.2f}; "
-                           f"group allocations {claim['allocations_by_group']}; "
+                           f"({claim['claim_type']}, {claim['income_class']}): {claim['expense']:.2f}; "
+                           f"gross grouping allocations before the section 245A split "
+                           f"{claim['allocations_by_group']}; "
+                           f"section 245A allocations {claim['section_245a_allocations_by_group']}; "
                            f"gross-income source {claim['gross_income_source_id']}.")
         for category in p["foreign_credit"]["categories"]:
             ledger = category["schedule_k"]

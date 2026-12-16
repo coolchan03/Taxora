@@ -303,12 +303,12 @@ class ReviewTests(unittest.TestCase):
         data["form_1118"]["categories"][0]["schedule_k"] = empty_schedule_k("PAS")
         from taxora.form1118_schedule_a import DEDUCTION_COLUMNS, INCOME_COLUMNS
         foreign_income = dict.fromkeys(INCOME_COLUMNS, "0")
-        foreign_income["sales"] = "59"
+        foreign_income["sales"] = "61"
         data["form_1118"]["schedule_a_rows"] = [{
             "category": "PAS", "foreign_taxpayer_id": "Unrelated code", "country_code": "CA",
             "currency_gain_code": None, "currency_loss_code": None, "income": foreign_income,
             "deductions": dict.fromkeys(DEDUCTION_COLUMNS, "0"),
-            "apportioned_deductions": "9", "net_operating_loss_deduction": "0",
+            "apportioned_deductions": "11", "net_operating_loss_deduction": "0",
             "source_id": "foreign-sales-ledger", "reviewed": True,
         }]
         from tests.test_form1118_schedule_h_assets import group as h_group
@@ -332,6 +332,14 @@ class ReviewTests(unittest.TestCase):
         data["form_1118"]["schedule_h_part_iii"]["claims"][0]["expense"] = "1"
         data["form_1118"]["schedule_h_part_iii"]["claims"][0]["gross_income_by_group"] = {
             "PAS": "1", "US": "0"}
+        data["form_1118"]["schedule_h_part_iii"]["claims"].append({
+            "claim_id": "officer-comp-hoa", "claim_type": "officers_compensation",
+            "income_class": "all gross income supported by officer services",
+            "expense": "2", "gross_income_by_group": {"PAS": "1", "US": "0"},
+            "section_245a_gross_income_by_group": {"PAS": "0", "US": "0"},
+            "reasonable_method_reviewed": True, "source_id": "hoa-payroll-ledger",
+            "gross_income_source_id": "hoa-gross-income-source", "reviewed": True,
+        })
         from taxora.hoa_pdf import prepare, review_pdf, review_text
         prepared = prepare(**data)
         self.assertEqual(prepared["foreign_credit"]["part_iii_line10"], 10)
@@ -339,12 +347,12 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(prepared["foreign_credit"]["schedule_h_assets"]
                          ["foreign_deductions_by_category"]["PAS"], 8)
         self.assertEqual(prepared["foreign_credit"]["schedule_h_part_iii"]
-                         ["foreign_deductions_by_category"]["PAS"], 1)
+                         ["foreign_deductions_by_category"]["PAS"], 3)
         self.assertEqual(prepared["foreign_credit"]["categories"][0]["line8b"], -4)
         self.assertIn("Foreign tax credit (Form 1118) 10.00", prepared["credit_detail"])
         text = review_text(**data)
         self.assertTrue(any("Attach Form 1118" in item for item in text["open_items"]))
-        self.assertTrue(any("Form 1118 Schedule A PAS Unrelated code CA: line 12 59.00" in line
+        self.assertTrue(any("Form 1118 Schedule A PAS Unrelated code CA: line 12 61.00" in line
                             for line in text["text"].splitlines()))
         self.assertEqual(text["form_1118_schedule_k_carryforward"]["PAS"]["target_year"], 2026)
         pdf = PdfReader(BytesIO(review_pdf(**data)))
@@ -359,6 +367,12 @@ class ReviewTests(unittest.TestCase):
                             for page in pdf.pages))
         self.assertTrue(any("DRAFT - NOT FOR FILING - SCHEDULE H PART III" in page.extract_text()
                             for page in pdf.pages))
+        self.assertTrue(any("officer compensation" in page.extract_text()
+                            and "officer-comp-hoa" in page.extract_text() for page in pdf.pages))
+        schedule_h_iii_page = next(page for page in pdf.pages
+                                   if "DRAFT - NOT FOR FILING - SCHEDULE H PART III" in page.extract_text())
+        page_fields = schedule_h_iii_page.extract_text()
+        self.assertIn("3.00", page_fields)
         self.assertTrue(any("U.S. source residual non-245A allocation 8.00" in page.extract_text()
                             for page in pdf.pages))
 

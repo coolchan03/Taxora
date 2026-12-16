@@ -169,6 +169,31 @@ class Form1118Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "column 14 must match Schedule H Part II/III"):
             compute(data)
 
+    def test_schedule_h_officer_compensation_flows_to_schedule_a_and_line8b(self):
+        from tests.test_form1118_schedule_h_part_iii import request as h_part_iii_request
+        data = request([category("PAS", schedule_a_line17="29812.50"),
+                        category("GEN", schedule_a_line17="29875.00")])
+        for row, income, deduction in zip(data["schedule_a_rows"], ("30000", "30000"),
+                                          ("187.50", "125")):
+            row["income"]["sales"] = income
+            row["apportioned_deductions"] = deduction
+        h = h_part_iii_request()
+        h["claims"] = [{
+            "claim_id": "officer-comp-1", "claim_type": "officers_compensation",
+            "income_class": "all gross income supported by officer services",
+            "expense": "1000", "gross_income_by_group": {
+                "PAS": "2000", "GEN": "1000", "US": "5000"},
+            "section_245a_gross_income_by_group": {"PAS": "500", "GEN": "0", "US": "2500"},
+            "reasonable_method_reviewed": True, "source_id": "payroll-1",
+            "gross_income_source_id": "income-1", "reviewed": True,
+        }]
+        data["schedule_h_part_iii"] = h
+        result = compute(data)
+        self.assertEqual(result["categories"][0]["line8b"], Decimal("-375.00"))
+        self.assertEqual(result["categories"][0]["line8c"], Decimal("100375.00"))
+        self.assertEqual(result["schedule_a"]["categories"]["PAS"]["line14"], Decimal("187.50"))
+        self.assertEqual(result["schedule_a"]["categories"]["GEN"]["line14"], Decimal("125.00"))
+
     def test_schedule_k_fifo_carryover_is_reconciled_to_schedule_b_line5(self):
         data = request([category(taxes_paid_accrued="5000", carrybacks_carryovers="100")])
         data["categories"][0]["schedule_k"]["opening_vintages"][0]["amount"] = "100"
