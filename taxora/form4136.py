@@ -15,12 +15,15 @@ FARM_FIELDS = ("farm_gas_gallons", "farm_gas_cost", "farm_diesel_gallons", "farm
 TRAIN_FIELDS = ("train_diesel_gallons", "train_diesel_cost")
 BUS_FIELDS = ("bus_diesel_gallons", "bus_diesel_cost")
 FISH_FIELDS = ("fishing_gas_gallons", "fishing_gas_cost")
-OPTIONAL_FIELDS = (*FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS, *FISH_FIELDS)
+AVIATION_FIELDS = ("aviation_gallons", "aviation_cost")
+OPTIONAL_FIELDS = (*FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS, *FISH_FIELDS, *AVIATION_FIELDS)
 ACTIVITY_OPTIONAL_FIELDS = (
-    "diesel_use_type", "gas_other_use_type", *FISH_FIELDS,
+    "diesel_use_type", "gas_other_use_type", "aviation_use_type", *FISH_FIELDS,
     *FARM_FIELDS, *TRAIN_FIELDS, *BUS_FIELDS,
+    *AVIATION_FIELDS,
 )
 RATES = {"gas": Decimal("0.183"), "diesel": Decimal("0.243")}
+AVIATION_GAS_RATE = Decimal("0.193")
 
 
 def compute(data):
@@ -30,6 +33,7 @@ def compute(data):
         "farm_use_reviewed", "train_use_reviewed", "bus_use_reviewed",
         "diesel_type8_use_reviewed", "diesel_type67_use_reviewed", "fishing_use_reviewed",
         "diesel_other_use_reviewed", "gas_bus_use_reviewed", "gas_other_use_reviewed",
+        "aviation_use_reviewed",
     }
     if (not isinstance(data, dict) or set(data) - {"activities", "reviewed"} - attestations
             or data["reviewed"] is not True or type(data["activities"]) is not list or not data["activities"]):
@@ -38,9 +42,9 @@ def compute(data):
     seen = set()
     for row in data["activities"]:
         present_optional = set(row) - set(FIELDS) if isinstance(row, dict) else set()
-        groups = (set(FARM_FIELDS), set(TRAIN_FIELDS), set(BUS_FIELDS), set(FISH_FIELDS))
+        groups = (set(FARM_FIELDS), set(TRAIN_FIELDS), set(BUS_FIELDS), set(FISH_FIELDS), set(AVIATION_FIELDS))
         allowed_row_fields = set(FIELDS) | set(OPTIONAL_FIELDS) | {
-            "diesel_use_type", "gas_other_use_type",
+            "diesel_use_type", "gas_other_use_type", "aviation_use_type",
         }
         if (not isinstance(row, dict) or not set(FIELDS).issubset(row)
                 or not set(row).issubset(allowed_row_fields)
@@ -82,6 +86,28 @@ def compute(data):
         has_train_fields = set(TRAIN_FIELDS).issubset(row)
         has_bus_fields = set(BUS_FIELDS).issubset(row)
         has_fishing_fields = set(FISH_FIELDS).issubset(row)
+        has_aviation_fields = set(AVIATION_FIELDS).issubset(row)
+        if "aviation_use_type" in row and not has_aviation_fields:
+            raise ValueError("Enter aviation gasoline line 2b gallons and cost with its use type.")
+        aviation_gallons, aviation_cost = Decimal("0"), money(0)
+        if has_aviation_fields:
+            raw_aviation = str(row["aviation_gallons"])
+            if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", raw_aviation):
+                raise ValueError("Enter nonnegative aviation gasoline gallons with up to three decimals.")
+            aviation_gallons = Decimal(raw_aviation)
+            aviation_cost = money(row["aviation_cost"])
+            if aviation_cost < 0 or bool(aviation_gallons) != bool(aviation_cost):
+                raise ValueError("Match actual aviation gasoline costs to qualified gallons.")
+            aviation_type = row.get("aviation_use_type", "")
+            if aviation_type not in ("1", "2", "9", "10", "11", "13", "14", "15"):
+                raise ValueError("Aviation gasoline line 2b supports reviewed types 1, 2, 9, 10, 11, 13, 14, or 15.")
+            if data.get("aviation_use_reviewed") is not True:
+                raise ValueError("Review aviation gasoline use, ultimate-purchaser status and any type 13/14 no-waiver rules.")
+            activity["aviation_use_type"] = aviation_type
+        activity["aviation_gallons"] = aviation_gallons
+        activity["aviation_cost"] = aviation_cost
+        activity["aviation_credit"] = (aviation_gallons * AVIATION_GAS_RATE).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP)
         if "gas_other_use_type" in row and not has_fishing_fields:
             raise ValueError("Enter gasoline line 1c gallons and cost with its use type.")
         if has_farm_fields and data.get("farm_use_reviewed") is not True:
@@ -174,7 +200,7 @@ def compute(data):
         activity["total"] = sum((activity[f"{prefix}{fuel}_credit"] for prefix in ("", "farm_")
                                  for fuel in RATES), money(0))
         activity["total"] += (activity["train_diesel_credit"] + activity["bus_diesel_credit"]
-                              + activity["fishing_gas_credit"])
+                              + activity["fishing_gas_credit"] + activity["aviation_credit"])
         if not activity["total"]:
             raise ValueError("Each Form 4136 activity needs a positive fuel credit.")
         activities.append(activity)
@@ -191,10 +217,15 @@ def compute(data):
     main["fishing_gas_gallons"] = sum((a["fishing_gas_gallons"] for a in activities), Decimal("0"))
     main["fishing_gas_cost"] = sum((a["fishing_gas_cost"] for a in activities), money(0))
     main["fishing_gas_credit"] = sum((a["fishing_gas_credit"] for a in activities), money(0))
+    main["aviation_gallons"] = sum((a["aviation_gallons"] for a in activities), Decimal("0"))
+    main["aviation_cost"] = sum((a["aviation_cost"] for a in activities), money(0))
+    main["aviation_credit"] = sum((a["aviation_credit"] for a in activities), money(0))
     gas_other_use_types = {a["gas_other_use_type"] for a in activities if a["fishing_gas_gallons"]}
     main["gas_other_use_type"] = next(iter(gas_other_use_types)) if len(gas_other_use_types) == 1 else None
     diesel_use_types = {a["diesel_use_type"] for a in activities if a["diesel_gallons"]}
     main["diesel_use_type"] = next(iter(diesel_use_types)) if len(diesel_use_types) == 1 else None
+    aviation_use_types = {a.get("aviation_use_type") for a in activities if a["aviation_gallons"]}
+    main["aviation_use_type"] = next(iter(aviation_use_types)) if len(aviation_use_types) == 1 else None
     return main, activities
 
 
@@ -258,6 +289,12 @@ def append_pdf(writer, root, identity, result):
         gas_credit = activity["gas_credit"] + activity["farm_gas_credit"] + activity["fishing_gas_credit"]
         if gas_cost:
             put_money(19 if i else 20, 21 if i else 22, gas_cost, gas_credit)
+
+        if activity["aviation_gallons"]:
+            put("f1_39[0]" if i else "f1_40[0]", activity["aviation_use_type"])
+            put(f"f1_{40 if i else 41}[0]", _gallons(activity["aviation_gallons"]))
+            put_money(42 if i else 43, 44 if i else 45,
+                      activity["aviation_cost"], activity["aviation_credit"])
 
         # Diesel lines 3a-b share cost and credit; separate line 3c and 3d boxes follow.
         diesel_type, diesel_gallons = ("f1_63[0]", 65) if i else ("f1_64[0]", 66)

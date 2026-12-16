@@ -237,9 +237,9 @@ class HoaReviewEditor(ttk.Notebook):
                   "7 school bus, 8 non-propulsion use, 11 blood collector, 13 nonprofit education,\n"
                   "14 government, or 15 aircraft museum. Type 2 is the default.\n"
                   "Enter eight required fields, then optional columns: diesel type, gasoline type (4 fishing, 5/7 bus,\n"
-                  "11 blood collector, 13 nonprofit education, 14 government, 15 aircraft museum),\n"
-                  "other gasoline gallons/cost,\n"
-                  "farm gas gallons/cost, farm diesel gallons/cost, train diesel gallons/cost, bus diesel gallons/cost.").pack(anchor="w")
+                  "11 blood collector, 13 nonprofit education, 14 government, 15 aircraft museum), aviation gas\n"
+                  "type 1/2/9/10/11/13/14/15, other gasoline gallons/cost, farm gas gallons/cost,\n"
+                  "farm diesel gallons/cost, train diesel gallons/cost, bus diesel gallons/cost, aviation gas gallons/cost.").pack(anchor="w")
         self.fuel_rows = tk.Text(tab, height=8, width=68, wrap="none")
         self.fuel_rows.pack(fill="both", expand=True)
         for activity in fuel.get("activities", []):
@@ -273,6 +273,10 @@ class HoaReviewEditor(ttk.Notebook):
         ttk.Checkbutton(tab, variable=self.fuel_gas_other_reviewed,
                         text="For gasoline type 11, 13, 14, or 15: reviewed qualified organization/use and claimant eligibility; "
                              "for types 13/14, also verified the claim right was not waived.").pack(anchor="w")
+        self.fuel_aviation_use_reviewed = tk.BooleanVar(tab, value=fuel.get("aviation_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_aviation_use_reviewed,
+                        text="For aviation gasoline line 2b: reviewed an eligible type of use and ultimate-purchaser status; "
+                             "for types 13/14, verified the claim was not waived and no certificate was given to the card issuer.").pack(anchor="w")
         self.fuel_rows.edit_modified(False)
         self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_reviewed))
         self.funds = list(review.get("form_2439", []))
@@ -450,7 +454,8 @@ class HoaReviewEditor(ttk.Notebook):
                                      diesel_other_use_reviewed=self.fuel_diesel_other_reviewed.get(),
                                      fishing_use_reviewed=self.fuel_fishing_reviewed.get(),
                                      gas_bus_use_reviewed=self.fuel_gas_bus_reviewed.get(),
-                                     gas_other_use_reviewed=self.fuel_gas_other_reviewed.get())
+                                     gas_other_use_reviewed=self.fuel_gas_other_reviewed.get(),
+                                     aviation_use_reviewed=self.fuel_aviation_use_reviewed.get())
         access = {k: v.get().strip() for k, v in self.access.items()}
         costs = self.access_costs.get("1.0", "end").strip()
         if any(access.values()) or costs or self.access_reviewed.get():

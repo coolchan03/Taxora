@@ -16,13 +16,50 @@ def fuel_sample():
                  gas_gallons="100", gas_cost="312.50", diesel_gallons="0", diesel_cost="0")
     second = dict(code="238910", make="Beta", model="B2", equipment="Loader",
                   gas_gallons="0", gas_cost="0", diesel_gallons="200", diesel_cost="690.15")
-    data["form_4136"] = dict(reviewed=True, activities=[first, second])
+    data["form_4136"] = dict(reviewed=True, aviation_use_reviewed=False, activities=[first, second])
     data["inputs"]["fuel_credit"] = "66.90"
     data["overpayment"] = dict(credit="0", refund="26.90")
     return data
 
 
 class FuelTests(unittest.TestCase):
+    def test_aviation_gasoline_line2b_types_eligibility_rate_and_printed_forms(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][0].update(aviation_gallons="10", aviation_cost="25.00",
+                                      aviation_use_type="2")
+        with self.assertRaisesRegex(ValueError, "Review aviation gasoline use"):
+            compute(claim)
+        claim["aviation_use_reviewed"] = True
+        main, activities = compute(claim)
+        self.assertEqual((main["aviation_credit"], main["total"]),
+                         (Decimal("1.93"), Decimal("68.83")))
+        self.assertEqual(activities[0]["aviation_use_type"], "2")
+
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            aviation_gallons="10", aviation_cost="25.00", aviation_use_type="2")
+        data["form_4136"]["aviation_use_reviewed"] = True
+        data["inputs"]["fuel_credit"] = "68.83"
+        data["overpayment"] = dict(credit="0", refund="28.83")
+        fields = {(key.split(".")[0], key.split(".")[-1]): value.get("/V")
+                  for key, value in PdfReader(BytesIO(review_pdf(**data))).get_fields().items()}
+        self.assertEqual(fields["Form4136", "f1_40[0]"], "2")
+        self.assertEqual(fields["Form4136", "f1_41[0]"], "10")
+        self.assertEqual(fields["Form4136A1", "f1_39[0]"], "2")
+        self.assertEqual(fields["Form4136A1", "f1_40[0]"], "10")
+
+    def test_aviation_gasoline_line2b_refuses_ineligible_type_and_unreviewed_category(self):
+        claim = fuel_sample()["form_4136"]
+        claim["activities"][0].update(aviation_gallons="10", aviation_cost="25.00",
+                                      aviation_use_type="3")
+        claim["aviation_use_reviewed"] = True
+        with self.assertRaisesRegex(ValueError, "supports reviewed types"):
+            compute(claim)
+        claim["activities"][0]["aviation_use_type"] = "14"
+        claim["aviation_use_reviewed"] = False
+        with self.assertRaisesRegex(ValueError, "ultimate-purchaser"):
+            compute(claim)
+
     def test_gasoline_type5_and7_bus_uses_share_the_line1c_rate(self):
         for use_type in ("5", "7"):
             claim = fuel_sample()["form_4136"]

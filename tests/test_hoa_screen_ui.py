@@ -110,6 +110,20 @@ class HoaScreenWidgetTests(unittest.TestCase):
         self.root.update()
         self.assertEqual(editor.payload(), data)
 
+    def test_aviation_gasoline_type_and_attestation_review_roundtrip(self):
+        from tests.test_hoa_4136 import fuel_sample
+        from taxora.ui.hoa_screen import HoaReviewEditor
+        data = fuel_sample()
+        data["form_4136"]["activities"][0].update(
+            aviation_gallons="10", aviation_cost="25.00", aviation_use_type="2")
+        data["form_4136"]["aviation_use_reviewed"] = True
+        data["form_4136"].update(diesel_type8_use_reviewed=False, diesel_type67_use_reviewed=False,
+                                 diesel_other_use_reviewed=False, fishing_use_reviewed=False,
+                                 gas_bus_use_reviewed=False, gas_other_use_reviewed=False)
+        editor = HoaReviewEditor(self.root, data.pop("inputs"), data)
+        self.root.update()
+        self.assertEqual(editor.payload(), data)
+
     def test_type7_gasoline_review_roundtrip(self):
         from tests.test_hoa_4136 import fuel_sample
         from taxora.ui.hoa_screen import HoaReviewEditor
