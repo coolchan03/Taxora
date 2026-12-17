@@ -1449,3 +1449,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Tests: tests/test_form1041_return.py, 11 hand-checked tests. Form 1041 suite 112 passed,
   16 subtests. No existing tests changed.
 - IRS ATS 2025 scenario 1 doesn't add up as a tax computation; noted in KNOWN_ISSUES 45.
+
+## 2026-12-17: Form 1040 workpapers wired into the line chain
+
+- Added `taxora/form1040_return.py`: runs the reviewed income-tax-settlement workpapers,
+  feeds their source lines into `taxora/form1040_chain.py`, and refuses the return unless
+  every computed line agrees to the cent (11b = 11a; 35a no more than 34).
+- Tests: tests/test_form1040_return.py, 4 tests (hand-checked lines 9, 14, 15, 24, 33, 34;
+  a disagreement and a stale record are refused). No existing tests changed.
