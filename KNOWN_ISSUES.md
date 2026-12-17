@@ -217,3 +217,16 @@ from that text with tests.
     and a software developer role (ETIN), then the schemas can be downloaded and the XML output
     built and tested against the ATS scenarios already in `tests/test_form1065_ats.py` and
     `tests/test_form1120h_ats.py`.
+34. **IRS manifest leaves out five PDFs the code reads.** `data/irs-2025-pdf-sha256.json` lists
+    272 files, but the Form 8810, 8993 and Publication 510 code reads `f8810--2025.pdf`,
+    `i8810--2025.pdf`, `f8993--2025.pdf`, `i8993--2025.pdf` and `p510--2025.pdf` from the same
+    folder, so `tests/test_irs_manifest.py` reports them as unmanifested once they are present
+    (and the 8810/8993 tests fail when they are absent). Their pins are in
+    `taxora/source_registry.py` and `tests/test_source_pins_business.py`. Some code also reads
+    revision-named copies (`f1118sk--2018.pdf`, `i1118sk--2018.pdf`, `f8611--2021-12.pdf`) of
+    files the registry pins under their irs-pdf names. *How Alex can fix it:* add those five
+    entries to the manifest (or move them to their own pinned list), and pick one file name
+    per source so a fresh checkout can fetch every PDF from one list.
+35. **Desktop (tkinter) tests can't run on Linux CI without Tk.** Six tests import the desktop
+    UI and fail with "No module named tkinter" where Tk isn't installed. *How Alex can fix
+    it:* install python3-tk on CI, or skip those tests when tkinter is missing.
