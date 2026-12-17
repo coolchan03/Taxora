@@ -13,14 +13,16 @@ One builder ties the existing pieces together and checks them against each other
   - when Form 4797 inputs are given, Schedule K line 9 must equal Form 4797 line 7 (2025 Form 4797
     line 7: "Partnerships and S corporations. Report the gain or (loss) following the instructions
     for ... Form 1120-S, Schedule K, line 9").
-Lines whose K-1 boxes need coded statements (10, 12a-12e, 13a-13g) stay on Schedule K and in
-Schedule M-2 but are listed as open items when nonzero, because their K-1 codes aren't built in
-this path. Line 17c (dividends from accumulated earnings and profits) is refused, because AE&P is
+Lines whose K-1 boxes need codes (10, 12a-12e, 13a-13g) print by code when `coded_items` gives
+each line's codes and amounts (they must add up to the line; see `taxora/form1120s_k1_codes.py`),
+spread by the same daily weights. A nonzero line without codes is listed as an open item. The
+statements some codes need (type of income or credit, ZZ*, property details) aren't built. Line 17c (dividends from accumulated earnings and profits) is refused, because AE&P is
 outside the Schedule M-2 derivation's scope. The result is a review draft, never a filed return.
 """
 from decimal import ROUND_FLOOR, Decimal
 
 from taxora.form1120s_chain import compute as compute_page1
+from taxora import form1120s_k1_codes as codes
 from taxora.form1120s_m2_derive import K_LINES as M2_K_LINES, derive as derive_m2
 from taxora.form1120s_print import (K1_LINES, render_chain_page1, render_k1, render_schedule_k_1120s,
                                     render_schedule_m1_1120s, render_schedule_m2_1120s)
@@ -33,6 +35,7 @@ from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights,
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
+OPTIONAL = {"whole_dollars", "coded_items"}
 OTHER_LINES = ("3a", "3b", "8b", "8c", "10", "12a", "12b", "12c", "12d", "12e",
                "13a", "13b", "13c", "13d", "13e", "13f", "13g",
                "15a", "15b", "15c", "15d", "15e", "15f", "16f", "17a", "17b", "17c")
@@ -94,9 +97,9 @@ def _cents(amount):
 
 def build(q):
     """Return the assembled Form 1120-S return set, its K-1s, open items and printed text."""
-    if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - {"whole_dollars"}:
+    if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise WorkpaperError(f"The Form 1120-S return input needs exactly: {', '.join(sorted(ROOT))} "
-                             "(and may give whole_dollars).")
+                             f"(and may give {', '.join(sorted(OPTIONAL))}).")
     whole = q.get("whole_dollars", False)
     if type(whole) is not bool:
         raise WorkpaperError("whole_dollars must be true or false.")
@@ -182,8 +185,9 @@ def build(q):
             raise WorkpaperError("Schedule K line 9 does not equal Form 4797 line 7.")
     elif k["9"] != ZERO:
         open_items.append("Schedule K line 9 (net section 1231 gain or loss) needs the Form 4797 that reports it.")
+    coded = _coded_items(q.get("coded_items", {}), k)
     for line, text in CODED_OPEN.items():
-        if k[line] != ZERO and text not in open_items:
+        if k[line] != ZERO and line not in coded:
             open_items.append(f"Schedule K line {line} is nonzero: {text}, which aren't built in this return path.")
     for item in result["unhandled_items"]:
         open_items.append(f"Allocation lists an item it doesn't handle: {item['item_id']}.")
@@ -199,6 +203,14 @@ def build(q):
         shares = _allocate(_cents(k[line]), weights)
         for pid in owners:
             k1[pid][box] = _money(f"K-1 box {box}", usd(shares[pid]))
+    for line, amounts in coded.items():
+        for code, amount in amounts.items():
+            key = codes.box_of(line) + code
+            shares = _allocate(_cents(amount), weights)
+            for pid in owners:
+                k1[pid][key] = _money(f"K-1 box {key}", usd(shares[pid]), line == "10")
+            if sum((k1[pid][key] for pid in owners), ZERO) != amount:
+                raise AssertionError(f"K-1 box {key} does not add up to its Schedule K amount.")
     for box in set(K1_BOX.values()) | set(SPREAD.values()):
         line = next(l for l, b in list(K1_BOX.items()) + list(SPREAD.items()) if b == box)
         k_line = FROM_ALLOCATION.get(line, line)
@@ -206,8 +218,8 @@ def build(q):
             raise AssertionError(f"K-1 box {box} does not add up to Schedule K line {k_line}.")
 
     if whole:
-        k1 = _whole_dollar_k1s(k, page1, k1, owners)
-    text = _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items)
+        k1 = _whole_dollar_k1s(k, page1, k1, owners, coded)
+    text = _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded)
     return {
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
@@ -217,7 +229,37 @@ def build(q):
     }
 
 
-def _whole_dollar_k1s(k, page1, k1, owners):
+def _coded_items(raw, k):
+    """Codes for Schedule K lines 10, 12a-12e and 13a-13g: each line's codes must add up to the line."""
+    if type(raw) is not dict:
+        raise WorkpaperError("coded_items must be an object of Schedule K line -> {code: amount}.")
+    out = {}
+    for line, amounts in raw.items():
+        if line not in codes.CODED_LINES:
+            raise WorkpaperError(f"coded_items line {line!r} isn't a coded Schedule K line "
+                                 f"({', '.join(codes.CODED_LINES)}).")
+        if type(amounts) is not dict or not amounts:
+            raise WorkpaperError(f"coded_items line {line} needs at least one code and amount.")
+        parsed = {}
+        for code, value in amounts.items():
+            try:
+                codes.caption(line, code)
+            except ValueError as exc:
+                raise WorkpaperError(str(exc)) from None
+            parsed[code] = _money(f"Schedule K line {line} code {code}", value, line == "10")
+        if sum(parsed.values(), ZERO) != k[line]:
+            raise WorkpaperError(f"coded_items for Schedule K line {line} add up to {sum(parsed.values(), ZERO)}, "
+                                 f"not the line's {k[line]}.")
+        box = codes.box_of(line)
+        for other, seen in out.items():
+            if codes.box_of(other) == box and set(seen) & set(parsed):
+                raise WorkpaperError(f"Box {box} code {sorted(set(seen) & set(parsed))[0]} is entered on two "
+                                     "Schedule K lines.")
+        out[line] = parsed
+    return out
+
+
+def _whole_dollar_k1s(k, page1, k1, owners, coded):
     """Whole-dollar K-1s that still add up to Schedule K.
 
     2025 Instructions for Form 1120-S, "Rounding Off to Whole Dollars": the corporation must
@@ -227,7 +269,8 @@ def _whole_dollar_k1s(k, page1, k1, owners):
     ties to the shareholder listed first, so each box adds up to its Schedule K line (IRS ATS
     1120-S scenario 5 prints box 2's 1,787.50 shares as 1,788 and 1,787 this way).
     """
-    for label, values in (("page 1", page1), ("Schedule K", k)):
+    coded_flat = {f"{line} code {code}": v for line, amounts in coded.items() for code, v in amounts.items()}
+    for label, values in (("page 1", page1), ("Schedule K", k), ("coded_items", coded_flat)):
         for line, amount in values.items():
             if isinstance(amount, Decimal) and amount != amount.to_integral_value():
                 raise WorkpaperError(f"whole_dollars needs {label} line {line} in whole dollars "
@@ -245,7 +288,9 @@ def _whole_dollar_k1s(k, page1, k1, owners):
     return out
 
 
-def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items):
+def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded):
+    coded_captions = {codes.box_of(line) + code: codes.caption(line, code)
+                      for line, amounts in coded.items() for code in amounts}
     parts = ["DRAFT - NOT FOR FILING. Form 1120-S review set.\n"]
     parts.append(render_chain_page1(page1_inputs, entity_name=name, ein=ein))
     k_items = {line: format(k[line], ".2f") for line in
@@ -277,9 +322,15 @@ def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open
     caps = dict(K1_LINES)
     for pid, boxes in k1.items():
         shown = {box: format(v, ".2f") for box, v in boxes.items()}
+        ordered = {}
+        for box in caps:
+            if box in ("10", "12", "13"):
+                for key in sorted((b for b in shown if b[:2] == box and len(b) > 2), key=codes.order):
+                    ordered[key] = f"{caps[box]}: {coded_captions[key]}"
+            elif box in shown:
+                ordered[box] = caps[box]
         parts.append(render_k1(shown, shareholder=f"{holders[pid]['name']} ({holders[pid]['tin']})",
-                               tax_year=2025, entity_name=name, ein=ein,
-                               captions={box: caps[box] for box in caps if box in shown}))
+                               tax_year=2025, entity_name=name, ein=ein, captions=ordered))
     if open_items:
         parts.append("Open items\n" + "\n".join(f"  - {item}" for item in open_items) + "\n")
     return "\n".join(parts)

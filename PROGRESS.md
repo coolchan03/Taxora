@@ -1349,3 +1349,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   go to the largest dropped fractions, so boxes still add up to Schedule K (i1120s 2025, "Rounding
   Off to Whole Dollars"). IRS ATS 1120-S scenario 5's printed K-1 splits match (box 2 1,788/1,787,
   box 11 5,732/5,731, 16D 17,993/17,994). 3 new tests.
+- Form 1120-S K-1 boxes 10, 12 and 13 by code (`taxora/form1120s_k1_codes.py`, `coded_items` in the
+  return set): codes transcribed from the i1120ssk 2025 List of Codes, each tied to the Schedule K
+  line i1120s 2025 says it comes from (12a: A, B; 12b: C-F; 12c: H; 12d: J; 12e: I, L, M, O, W-Z,
+  AA-AC, ZZ; 13a-13f: C-G, I; 13g: the rest); codes must add up to their line and are spread by
+  the daily weights. Box 12 code G is refused (statement only). 6 new hand-checked tests.

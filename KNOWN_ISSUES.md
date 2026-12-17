@@ -236,7 +236,8 @@ from that text with tests.
     derivation from Schedule K. `tests/test_form1120s_m2_derive.py` checks the derived figures
     and the lines that do agree. Nothing for Alex to do unless the IRS reissues the scenario.
 37. **Form 1120-S return set: what it doesn't do yet.** `taxora/form1120s_return.py` builds a
-    review draft only. Open: K-1 codes for boxes 10, 12 and 13 (nonzero lines
-    are listed as open items); K-1 Parts I-II, Schedule B and header items A-J; Schedules K-2/K-3;
+    review draft only. Open: the statements some K-1 codes need (type of
+    income or credit for ZZ*, property details for noncash contributions, box 12 code G, which is
+    refused); K-1 Parts I-II, Schedule B and header items A-J; Schedules K-2/K-3;
     and official PDF output. *Closes when:* each piece is built and checked against the IRS
     1120-S ATS scenarios 5-8.

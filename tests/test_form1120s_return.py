@@ -247,3 +247,56 @@ class WholeDollars(unittest.TestCase):
         q["whole_dollars"] = "yes"
         with self.assertRaisesRegex(WorkpaperError, "true or false"):
             build(q)
+
+
+class CodedBoxes(unittest.TestCase):
+    """K-1 boxes 12 and 13 by code (i1120s 2025 lines 12a and 13g; codes from i1120ssk 2025 List of Codes).
+
+    Hand check with the OwnershipChange daily weights (A 0.6 x 181/365, B 0.4, C 0.6 x 184/365):
+    12A 700 -> 208.27 / 280.00 / 211.73; 12B 300 -> 89.26 / 120.00 / 90.74; 13ZZ 365 -> 108.60 /
+    146.00 / 110.40.
+    """
+
+    def setUp(self):
+        oc = OwnershipChange()
+        oc.setUp()
+        self.q = oc.q
+        self.q["schedule_k_other_lines"].update({"12a": "1000", "13g": "365"})
+        self.q["schedule_m1"]["deductions_k_not_books"] = "13850"
+        self.q["coded_items"] = {"12a": {"A": "700", "B": "300"}, "13g": {"ZZ": "365"}}
+
+    def test_codes_spread_by_daily_weights(self):
+        r = rebuild(self.q)
+        self.assertEqual([r["k1s"][p]["12A"] for p in "ABC"], [D("208.27"), D("280.00"), D("211.73")])
+        self.assertEqual([r["k1s"][p]["12B"] for p in "ABC"], [D("89.26"), D("120.00"), D("90.74")])
+        self.assertEqual([r["k1s"][p]["13ZZ"] for p in "ABC"], [D("108.60"), D("146.00"), D("110.40")])
+        self.assertFalse(any("12a" in item or "13g" in item for item in r["open_items"]))
+        self.assertIn("Other deductions: Cash contributions (60%)", r["text"])
+        self.assertIn("Credits: Other credits", r["text"])
+
+    def test_whole_dollars(self):
+        self.q["whole_dollars"] = True
+        r = rebuild(self.q)
+        self.assertEqual([r["k1s"][p]["12A"] for p in "ABC"], [D("208"), D("280"), D("212")])
+        self.assertEqual(sum(r["k1s"][p]["12B"] for p in "ABC"), D("300"))
+
+    def test_codes_must_add_up_to_line(self):
+        self.q["coded_items"]["12a"]["B"] = "200"
+        with self.assertRaisesRegex(WorkpaperError, "add up to"):
+            rebuild(self.q)
+
+    def test_code_must_belong_to_line(self):
+        self.q["coded_items"]["12a"] = {"C": "1000"}
+        with self.assertRaisesRegex(WorkpaperError, "doesn't belong"):
+            rebuild(self.q)
+
+    def test_code_g_conservation_refused(self):
+        self.q["schedule_k_other_lines"]["12b"] = "0"
+        self.q["coded_items"]["12b"] = {"G": "0"}
+        with self.assertRaisesRegex(WorkpaperError, "code G"):
+            rebuild(self.q)
+
+    def test_uncoded_line_stays_open(self):
+        del self.q["coded_items"]["13g"]
+        r = rebuild(self.q)
+        self.assertTrue(any("line 13g" in item for item in r["open_items"]))
