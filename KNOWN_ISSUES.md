@@ -349,3 +349,16 @@ section 26(b) item lands elsewhere (for example line 1g or 1z), check it by hand
 carryback review and multi-year carryover approval in the return file remain workflow items.
 How to fix: build Form 1118 by category, reuse the 1120-H Part III/IV builder for Form 1120, and
 add Form 4626 Part II for the tentative minimum tax.
+
+C-3. **Form 1120 page 1 lines still entered by hand.** `taxora/form1120_sources.py` figures lines
+2, 8, 9, 19 and 20 from Form 1125-A, Schedule D, Form 4797, the charitable limit and Form 4562.
+Still reviewed entries: line 12 (Form 1125-E), line 18 (the Form 8990 limit exists in
+`taxora/business_interest_8990.py` but isn't wired to page 1; corporations under the $31 million
+gross receipts test aren't limited), Schedule J line 3 CAMT (Form 4626, applicable corporations
+only), and Schedule J other taxes 9a and 9c-9z (9b comes from Form 8611). Line 19 is refused
+when there is a line 29a NOL deduction, because the 80% NOL limit and the 10% charitable limit
+depend on each other; enter line 19 reviewed then. Schedule D, Form 4797 and Form 4562 are the
+bounded versions the Form 1120-H path uses (direct sales, capital gain distributions, up to four
+equipment sales, GDS equipment); capital loss carryovers and other supporting forms are refused.
+How to fix: wire Form 8990 with tentative taxable income from page 1, build Form 1125-E and Form
+4626, and widen the Schedule D/4797/4562 inputs.

@@ -48,6 +48,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.form1120_chain import compute as compute_page1
 from taxora.form1120_print import SCHEDULE_L_LINES
 from taxora.form2220 import Form2220Error, compute as compute_2220
+from taxora import form1120_sources
 from taxora.money import money
 from taxora.schedule_m1 import reconcile as reconcile_m1
 from taxora.schedule_m2 import roll_forward as roll_m2
@@ -58,7 +59,7 @@ from taxora.schedule_m3_part23 import COLUMNS as M3_COLUMNS, PART2_ROWS as M3_PA
 ZERO = Decimal("0.00")
 M3_THRESHOLD = Decimal("10000000")
 ROOT = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2"}
-OPTIONAL = {"estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3", "form_2220"}
+OPTIONAL = {"estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3", "form_2220", "sources"}
 PAYMENT_KINDS = {"overpayment_credit": "13", "estimated": "14", "extension_deposit": "17"}
 M3_PART1 = ("4a", "5a", "5b", "6a", "6b", "7a", "7b", "7c", "8", "9", "10a", "10b", "10c")
 SMALL_LIMIT = Decimal("250000")
@@ -175,8 +176,13 @@ def _build(q):
         if type(sj) is not dict:
             raise ReturnError("Form 1120 page 1: Reviewed Schedule J inputs must be an object.")
         page1_in["schedule_j_inputs"] = dict(sj, whole_dollars=True)
+    sources = None
     try:
+        if "sources" in q:
+            page1_in, sources = form1120_sources.apply(page1_in, q["sources"])
         result = compute_page1(**page1_in)
+        if sources is not None:
+            form1120_sources.check(result, sources)
     except (TypeError, ValueError) as exc:
         raise ReturnError(f"Form 1120 page 1: {exc}") from None
 
@@ -207,7 +213,7 @@ def _build(q):
             raise ReturnError(f"Schedules L, M-1 and M-2 are required: total receipts ({total_receipts}) and "
                               f"total assets ({item_d}) must both be less than $250,000 to answer "
                               f"Schedule K question 13 \"Yes\".")
-        return {"page1": _page1(result), "form_2220": form2220, "schedule_j": result["schedule_j"],
+        return {"page1": _page1(result), "form_2220": form2220, "sources": sources, "schedule_j": result["schedule_j"],
                 "schedule_c": result["schedule_c"], "schedule_l": None, "schedule_m1": None,
                 "schedule_m2": None, "item_d": item_d, "schedule_m3_required": False, "schedule_m3": None,
                 "schedule_k_13": {"total_receipts": total_receipts, "total_assets_end": item_d,
@@ -265,7 +271,7 @@ def _build(q):
            "answer": "Yes" if small_yes else "No",
            "distributions": (money(m2_in["cash_distributions"]) + money(m2_in["property_distributions"]))
            if small_yes else None}
-    return {"page1": _page1(result), "form_2220": form2220,
+    return {"page1": _page1(result), "form_2220": form2220, "sources": sources,
             "schedule_j": result["schedule_j"], "schedule_c": result["schedule_c"],
             "schedule_l": sched_l, "schedule_m1": m1, "schedule_m2": m2, "item_d": item_d,
             "schedule_m3_required": m3_required, "schedule_m3": m3, "schedule_k_13": k13,
