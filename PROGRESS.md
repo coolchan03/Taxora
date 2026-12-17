@@ -1457,3 +1457,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   every computed line agrees to the cent (11b = 11a; 35a no more than 34).
 - Tests: tests/test_form1040_return.py, 4 tests (hand-checked lines 9, 14, 15, 24, 33, 34;
   a disagreement and a stale record are refused). No existing tests changed.
+
+## 2026-12-17: Form 1040-NR Schedule NEC and lines 11b-37
+
+- Added `taxora/form1040nr_return.py`: Schedule NEC lines 1-18 (85% social security,
+  183-day rule for gains, Canada gambling, column (d) rate) and Form 1040-NR lines 11b-37
+  for individuals, line 16 from the 2025 Tax Table or the QDCGT worksheet.
+- Tests: tests/test_form1040nr_return.py, 8 hand-checked tests. Checklist 8.4 moved from
+  TODO to PARTIAL. Gaps in KNOWN_ISSUES 46. No existing tests changed.

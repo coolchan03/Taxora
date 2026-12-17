@@ -313,3 +313,13 @@ from that text with tests.
     with Alex or an IRS example; build the line 23 loss and NOL carryover from i1041 2025
     (line 23 and Schedule B instructions); use ATS scenarios only for field mapping once
     e-file work starts.
+
+46. **Form 1040-NR gaps.** `taxora/form1040nr_return.py` covers Schedule NEC and lines
+    11b-37 for individuals filing single, MFS or QSS. Not built: Schedule A (Form 1040-NR)
+    (line 12 is entered), the India student standard deduction, Schedule OI (residency and
+    treaty facts), Schedule P (partnership interest transfers), treaty claims (line 1k and
+    reduced NEC rates are entered, not checked against a treaty), estates and trusts
+    (Schedule W tax and the line 13b exemption are refused), dual-status returns, Form 1040-C
+    credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
+    rounded to cents; the form gives no rule). *How to fix:* queued work from i1040nr 2025;
+    treaty rates need a reviewed treaty table before they can be checked.
