@@ -51,8 +51,8 @@ def balances(values):
 
 def ats5():
     page1 = dict(
-        gross_receipts="1124560", returns_allowances="0", cost_of_goods_sold="669365",
-        gain_form_4797="5179", other_income="4860", compensation_officers="34973", salaries="100531",
+        gross_receipts="1124560", returns_allowances="0",
+        gain_form_4797="5179", other_income="4860", salaries="100531",
         repairs="0", bad_debts="0", rents="156855", taxes_licenses="13685", interest="13220",
         depreciation="1019", depletion="0", advertising="4093", pension="0", employee_benefits="0",
         energy_efficient_buildings="0", other_deductions="52938",
@@ -96,7 +96,29 @@ def ats5():
                                                "description": "Gain on Sale Sec 179 Assets"}]},
         "shareholders": {"SH1": {"name": "Mak A Desision", "tin": "000-00-0001"},
                          "SH5": {"name": "Issa Salesbury", "tin": "000-00-0005"}},
+        # Scenario 5's Form 1125-A (lines 1 335,266 and 5 334,099; line 8 669,365) and Form 1125-E
+        # (one officer, 34,973) feed page 1 lines 2 and 7; total receipts are over $500,000.
+        "sources": {"form_1125a": {"line1": "335266", "line2": "0", "line3": "0", "line4": "0",
+                                   "line5": "334099", "line7": "0"},
+                    "form_1125e": {"officers": [{"name": "Carmen Sandiego", "ssn": "000-00-0033",
+                                                 "percent_time": "100", "percent_common": "10",
+                                                 "percent_preferred": "0", "compensation": "34973"}],
+                                   "claimed_elsewhere": "0"}},
+        # Scenario 5's Schedule B: hybrid method, construction / pyrotechnics, every question No.
+        "schedule_b": schedule_b_no(**{"1": {"other": "Hybrid"}, "2a": "Construction", "2b": "Pyrotechnics"}),
+        # Synthetic K-2/K-3 facts: no foreign activity, both shareholders notified, no requests.
+        "k2k3": {"foreign_activity": {"none": True, "passive_category_only": None, "creditable_foreign_taxes": None,
+                                      "on_payee_statement": None},
+                 "notified": {"SH1": True, "SH5": True}, "filing_date": "2026-03-16", "k3_requests": []},
     }
+
+
+def schedule_b_no(**changes):
+    answers = {"1": "accrual", "2a": "Retail", "2b": "Goods", "4a": [], "4b": [], "5a": None, "5b": None,
+               "6": False, "7": False, "8": None, "9": False, "10": {"a": False, "b": False, "c": False},
+               "12": None, "13": False, "14a": False, "14b": None, "15": None, "16": False}
+    answers.update(changes)
+    return answers
 
 
 def rebuild(q):
@@ -164,6 +186,7 @@ class OwnershipChange(unittest.TestCase):
                                 payment("3", "C", "10000")]
         q["shareholders"] = {p: {"name": f"Shareholder {p}", "tin": f"000-00-000{i}"}
                              for i, p in enumerate("ABC", 1)}
+        q["k2k3"]["notified"] = dict.fromkeys("ABC", True)
         q["schedule_k_other_lines"].update({"15a": "365", "17a": "730"})
         self.q = q
 

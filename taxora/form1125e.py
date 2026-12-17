@@ -61,3 +61,20 @@ def compute(raw) -> dict:
     if line3 < 0 or line3 > total:
         raise Form1125EError("Form 1125-E line 3 must be from zero to the line 2 total.")
     return {"1": rows, "2": total, "3": line3, "4": total - line3}
+
+
+# Form 1120-S use (2025 i1120s line 7): the same $500,000 test, with total receipts figured
+# from the Form 1120-S lines.
+THRESHOLD = FILING_THRESHOLD
+
+
+def total_receipts_1120s(*, page1_1a, page1_4, page1_5, schedule_k, form8825=ZERO):
+    """Total receipts for the $500,000 test (2025 i1120s line 7): page 1 lines 1a, 4 and 5 as
+    entered; income on Schedule K lines 3a, 4, 5a and 6; income or net gain (positive amounts
+    only) on lines 7, 8a, 9 and 10; and the Form 8825 lines 2, 21 and 22a income given."""
+    total = money(str(page1_1a)) + money(str(page1_4)) + money(str(page1_5))
+    for line in ("3a", "4", "5a", "6"):
+        total += money(str(schedule_k.get(line, "0")))
+    for line in ("7", "8a", "9", "10"):
+        total += max(ZERO, money(str(schedule_k.get(line, "0"))))
+    return total + money(str(form8825))

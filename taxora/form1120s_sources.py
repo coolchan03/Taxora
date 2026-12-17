@@ -1,0 +1,49 @@
+"""Form 1120-S (2025) page 1 lines figured from their supporting forms (calculation only).
+
+2025 Instructions for Form 1120-S (i1120s--2025.pdf):
+  - line 2: "Enter on line 2 the amount from Form 1125-A, line 8" (`taxora/form1125a.py`);
+  - line 7: when total receipts are $500,000 or more, "Enter on Form 1120-S, line 7, the amount
+    from Form 1125-E, line 4" (`taxora/form1125e.py`);
+  - line 14: depreciation from Form 4562 less depreciation reported elsewhere, and "Don't include
+    any section 179 expense deduction on this line ... it is passed through to the shareholders
+    in box 11 of Schedule K-1"; Schedule K line 11: "show the total section 179 expense deduction
+    on Schedule K, line 11" (`taxora/corporate_4562.py`, reviewed GDS equipment; line 14 is Form
+    4562 line 22 less its line 12 section 179 deduction).
+A page 1 line figured here may not also be entered.
+"""
+from decimal import Decimal
+
+from taxora import corporate_4562, form1125e
+from taxora.form1125a import cost_of_goods_sold
+
+ZERO = Decimal("0.00")
+KEYS = {"form_1125a", "form_4562", "form_1125e"}
+FIELD = {"form_1125a": "cost_of_goods_sold", "form_4562": "depreciation", "form_1125e": "compensation_officers"}
+
+
+def apply(page1, sources):
+    """Fill page 1 lines from reviewed supporting-form inputs; returns (page1, detail)."""
+    if type(sources) is not dict or not sources or set(sources) - KEYS:
+        raise ValueError(f"sources may give: {', '.join(sorted(KEYS))}.")
+    page = dict(page1)
+    for key in sources:
+        if FIELD[key] in page:
+            raise ValueError(f"Page 1 {FIELD[key]} is figured from {key}; don't enter it too.")
+    detail = {}
+    if "form_1125a" in sources:
+        raw = sources["form_1125a"]
+        if type(raw) is not dict or set(raw) != {"line1", "line2", "line3", "line4", "line5", "line7"}:
+            raise ValueError("form_1125a needs lines 1-5 and 7.")
+        cogs = cost_of_goods_sold(**raw)
+        detail["form_1125a"] = cogs
+        page["cost_of_goods_sold"] = f"{cogs['8']:.2f}"
+    if "form_4562" in sources:
+        fields, line22, _ = corporate_4562.prepare(sources["form_4562"])
+        section179 = fields.get(20, ZERO)
+        detail["form_4562"] = {"12": section179, "22": line22, "page1_14": line22 - section179}
+        page["depreciation"] = f"{line22 - section179:.2f}"
+    if "form_1125e" in sources:
+        comp = form1125e.compute(sources["form_1125e"])
+        detail["form_1125e"] = comp
+        page["compensation_officers"] = f"{comp['4']:.2f}"
+    return page, detail

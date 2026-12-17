@@ -28,6 +28,8 @@ from taxora.form1120s_print import (K1_LINES, render_chain_page1, render_k1, ren
                                     render_schedule_m1_1120s, render_schedule_m2_1120s)
 from taxora.form1120s_schedules import m1_reconcile, schedule_k_1120s, schedule_l_1120s
 from taxora.form4797 import form4797
+from taxora import form1120s_k1_parts, form1120s_k2k3_exception, form1120s_schedule_b, form1120s_sources
+from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd
 from taxora.money import money
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
@@ -35,7 +37,7 @@ from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights,
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
-OPTIONAL = {"whole_dollars", "coded_items"}
+OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3"}
 OTHER_LINES = ("3a", "3b", "8b", "8c", "10", "12a", "12b", "12c", "12d", "12e",
                "13a", "13b", "13c", "13d", "13e", "13f", "13g",
                "15a", "15b", "15c", "15d", "15e", "15f", "16f", "17a", "17b", "17c")
@@ -109,6 +111,12 @@ def build(q):
     name, ein = head["name"], head["ein"]
 
     page1_inputs = _part(q, "page1")
+    sources = {}
+    if "sources" in q:
+        try:
+            page1_inputs, sources = form1120s_sources.apply(page1_inputs, q["sources"])
+        except (TypeError, ValueError) as exc:
+            raise WorkpaperError(f"Form 1120-S supporting forms: {exc}") from None
     try:
         page1 = compute_page1(**page1_inputs)
     except (TypeError, ValueError) as exc:
@@ -130,8 +138,9 @@ def build(q):
     if sorted(holders) != owners:
         raise WorkpaperError("shareholders must list exactly the allocation's shareholders.")
     for pid, row in holders.items():
-        if type(row) is not dict or set(row) != {"name", "tin"} or \
-                any(type(row[k]) is not str or not row[k].strip() for k in row):
+        if type(row) is not dict or not {"name", "tin"} <= set(row) or \
+                set(row) - {"name", "tin", "kind", "beneficial_owner", "loans"} or \
+                any(type(row[k]) is not str or not row[k].strip() for k in ("name", "tin")):
             raise WorkpaperError(f"Shareholder {pid} needs a name and TIN.")
 
     other_raw = _part(q, "schedule_k_other_lines")
@@ -185,6 +194,19 @@ def build(q):
             raise WorkpaperError("Schedule K line 9 does not equal Form 4797 line 7.")
     elif k["9"] != ZERO:
         open_items.append("Schedule K line 9 (net section 1231 gain or loss) needs the Form 4797 that reports it.")
+    if "form_4562" in sources and k["11"] != sources["form_4562"]["12"]:
+        raise WorkpaperError(f"Schedule K line 11 ({k['11']}) does not equal the Form 4562 line 12 section 179 "
+                             f"deduction ({sources['form_4562']['12']}).")
+    receipts = total_receipts_1120s(page1_1a=page1_inputs["gross_receipts"], page1_4=page1_inputs["gain_form_4797"],
+                                    page1_5=page1_inputs["other_income"],
+                                    schedule_k={line: k[line] for line in ("3a", "4", "5a", "6", "7", "8a", "9", "10")})
+    if receipts >= RECEIPTS_1125E and money(page1_inputs["compensation_officers"]) != ZERO \
+            and "form_1125e" not in sources:
+        open_items.append(f"Total receipts are {receipts:,.2f}, so page 1 line 7 needs Form 1125-E (sources form_1125e).")
+    elif k["2"] != ZERO and money(page1_inputs["compensation_officers"]) != ZERO and "form_1125e" not in sources:
+        open_items.append("Schedule K line 2 is nonzero: check whether the Form 8825 lines 2, 21 and 22a income "
+                          "brings total receipts to $500,000, which calls for Form 1125-E; Form 8825 isn't joined "
+                          "to this return yet.")
     coded = _coded_items(q.get("coded_items", {}), k)
     for line, text in CODED_OPEN.items():
         if k[line] != ZERO and line not in coded:
@@ -193,7 +215,32 @@ def build(q):
         open_items.append(f"Allocation lists an item it doesn't handle: {item['item_id']}.")
 
     # K-1 boxes: the allocation's lines, plus the other spread lines by the same daily weights.
-    _, weights, *_ = _weights(workpaper)
+    _, weights, first, last, evidence = _weights(workpaper)
+    header_items, k1_parts, parts_open = form1120s_k1_parts.build(
+        owners=owners, weights=weights, holders=holders, schedule_l=sched_l,
+        periods=[{"outstanding_shares": evidence[0]["outstanding_shares"], "holdings": first},
+                 {"outstanding_shares": evidence[-1]["outstanding_shares"], "holdings": last}])
+    open_items.extend(parts_open)
+    if "schedule_b" in q:
+        sched_b, b_open = form1120s_schedule_b.compute(
+            q["schedule_b"], shareholder_kinds=[k1_parts[pid]["F3"] for pid in owners],
+            total_receipts=receipts, total_assets=header_items["F"],
+            end_shares=next(iter(k1_parts.values()))["D"]["ending"])
+        open_items.extend(b_open)
+    else:
+        sched_b = None
+        open_items.append("Schedule B (Other Information) answers aren't given (schedule_b).")
+    if "k2k3" in q:
+        k2k3 = form1120s_k2k3_exception.compute(
+            q["k2k3"], shareholders=owners,
+            question_11=sched_b["11"] if sched_b else (receipts < form1120s_schedule_b.LIMIT_11
+                                                       and header_items["F"] < form1120s_schedule_b.LIMIT_11))
+        if k2k3["file_k2_k3"]:
+            open_items.append("Schedules K-2 and K-3 must be filed (" + " ".join(k2k3["failures"])
+                              + "); they aren't built in this return path.")
+    else:
+        k2k3 = None
+        open_items.append("Schedules K-2 and K-3: the filing exceptions aren't checked (k2k3).")
     k1 = {pid: {} for pid in owners}
     for pid in owners:
         boxes = result["owners"][pid]["box_candidates"]
@@ -223,8 +270,10 @@ def build(q):
     return {
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
-        "header_f_total_assets": sched_l["ending"]["15"],
-        "allocation_digest": digest(workpaper), "text": text,
+        "header_f_total_assets": sched_l["ending"]["15"], "header_items": header_items,
+        "k1_parts": k1_parts, "schedule_b": sched_b, "k2k3": k2k3,
+        "allocation_digest": digest(workpaper), "text": text, "sources": sources,
+        "total_receipts": receipts,
         "whole_dollars": whole, "can_file": False,
     }
 
