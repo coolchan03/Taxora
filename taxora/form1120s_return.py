@@ -227,6 +227,9 @@ def build(q):
             total_receipts=receipts, total_assets=header_items["F"],
             end_shares=next(iter(k1_parts.values()))["D"]["ending"])
         open_items.extend(b_open)
+        if sched_b["11"] and k["2"] != ZERO:
+            open_items.append("Schedule B question 11 is Yes without the Form 8825 lines 2, 21 and 22a income, "
+                              "which counts in total receipts; Form 8825 isn't joined to this return yet.")
     else:
         sched_b = None
         open_items.append("Schedule B (Other Information) answers aren't given (schedule_b).")

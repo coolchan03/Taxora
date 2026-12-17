@@ -53,6 +53,9 @@ class Figured(unittest.TestCase):
         self.assertEqual(b["4a_rows"][0]["percent"], D("100"))
         with self.assertRaisesRegex(WorkpaperError, "only when column \\(iv\\) is 100%"):
             run(schedule_b_no(**{"4a": [dict(row, percent="80")]}))
+        with self.assertRaisesRegex(WorkpaperError, "takes the EIN, or null"):
+            run(schedule_b_no(**{"4a": [dict(row, ein="")]}))
+        self.assertIsNone(run(schedule_b_no(**{"4a": [dict(row, ein=None)]}))[0]["4a_rows"][0]["ein"])
 
     def test_question_5b_against_item_d(self):
         b, open_items = run(schedule_b_no(**{"5b": {"outstanding": 100, "if_executed": 120}}))
@@ -86,6 +89,15 @@ class Refused(unittest.TestCase):
             run(schedule_b_no(**{"1": "hybrid"}))
         with self.assertRaisesRegex(WorkpaperError, "can't be negative"):
             run(schedule_b_no(**{"8": "-1"}))
+
+    def test_question_11_yes_with_form_8825_income_is_open(self):
+        # Raise the $250,000 limit so ATS scenario 5 answers Yes; its Schedule K line 2 is 3,575.
+        from unittest import mock
+        from taxora import form1120s_schedule_b
+        with mock.patch.object(form1120s_schedule_b, "LIMIT_11", D("10000000")):
+            r = build(ats5())
+        self.assertTrue(r["schedule_b"]["11"])
+        self.assertTrue(any("Form 8825 lines 2, 21 and 22a" in item for item in r["open_items"]))
 
     def test_missing_schedule_b_is_open(self):
         q = copy.deepcopy(ats5())

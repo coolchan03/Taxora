@@ -1501,3 +1501,28 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   coded lines, and the loss basis check above. Form 7203 read through with no changes.
 - Checklist 5.1, 5.2 and 5.3 marked DONE for the core; the niche rules left out are KNOWN_ISSUES
   item 48. KNOWN_ISSUES 3 closed and 8 updated. Partnership and 7203 tests: 401 passed.
+
+## 2026-12-17: Form 1120-S core close-out (checklist 6.1, 6.2, 6.3, 6.5)
+
+- Scope from Alex (05:59Z, "finish the rest of the core code"): this track did the S corporation
+  core. Work was pushed to `claude/taxora-progress-h51t5h` after merging
+  `claude/project-thread-tffkoe` into it.
+- Page 1 lines 2, 7 and 14 from Form 1125-A, Form 1125-E and Form 4562 (`taxora/form1120s_sources.py`);
+  total receipts for the $500,000 Form 1125-E test (2025 i1120s line 7). The C corporation track
+  added `taxora/form1125e.py` at the same time; its version is kept as the one engine and the
+  1120-S receipts test was added to it.
+- Page 1 item I and K-1 items D, F2, F3, G, H and I (`taxora/form1120s_k1_parts.py`), checked
+  against the instructions' item G and H example and ATS scenario 5.
+- Schedule B (`taxora/form1120s_schedule_b.py`) and the Schedules K-2/K-3 filing exceptions
+  (`taxora/form1120s_k2k3_exception.py`, the three examples in the 2025 S corporation K-2/K-3
+  instructions), both joined to the return set.
+- Form 7203: open account debt over $25,000 listed for formal-note tracking next year.
+- Changed existing tests (fixtures only, no assertions): `ats5()` in tests/test_form1120s_return.py
+  now gives page 1 lines 2 and 7 through `sources` (scenario 5's own Form 1125-A and Form 1125-E)
+  instead of entering them, and adds scenario 5's Schedule B answers and synthetic K-2/K-3 facts;
+  `OwnershipChange.setUp` marks shareholders A, B and C as notified. My own new
+  tests/test_form1120s_sources.py moved to the shared Form 1125-E input shape.
+- Audit of the new code: Schedule B rows now check the EIN entry, and a Yes to question 11 with
+  Schedule K line 2 income is an open item, since Form 8825 receipts aren't joined yet.
+- Checklist 6.1, 6.2, 6.3 and 6.5 marked DONE for the core; what stays open is KNOWN_ISSUES S-1,
+  with items 37 and 47 updated.
