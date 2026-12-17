@@ -635,3 +635,7 @@ Credit Limit Worksheets (lines 14 and 31) are entered; special rules for joint o
 V1-4684A. **Form 4684 Section A (2025) built** (`taxora/form4684_section_a.py`): per-event lines 2-12 and cross-event lines 13-18 with
 Worksheet 1-1 and the $500 qualified disaster rule. Sections B and C (business property, Ponzi-type losses), estates and trusts,
 the later-year reimbursement rules and the Form 6251 interplay are not built.
+
+V1-8615. **Form 8615 (2025) built** (`taxora/form8615_kiddie_tax.py`), lines 1-18, taxes taken from the reviewed 2025 tax table via
+`individual_regular_tax.ordinary_tax`. The QDCGT / Schedule D Tax Worksheet / Schedule J routes, itemizing children, Form 2555 and
+the line 1 unearned income worksheet are refused or entered.
