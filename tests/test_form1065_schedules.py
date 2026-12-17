@@ -411,9 +411,14 @@ class ScheduleK1PrintTests(unittest.TestCase):
                 build_k1_print(amounts)
 
     def test_unbuilt_box_refused(self):
-        for box in ("11", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"):
+        for box in ("11", "13", "14", "15", "16", "17", "18", "19", "20", "22", "23"):
             with self.assertRaises(ValueError, msg=box):
                 build_k1_print({box: "1.00"})
+
+    def test_box_21_prints_as_an_amount(self):
+        # Box 21 (foreign taxes paid or accrued) is a plain amount on the 2025 K-1.
+        rows = build_k1_print({"21": "50.01"}).rows
+        self.assertEqual([(r.box, str(r.amount)) for r in rows], [("21", "50.01")])
 
     def test_unknown_box_refused(self):
         with self.assertRaises(ValueError):

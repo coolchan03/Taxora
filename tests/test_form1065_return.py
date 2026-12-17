@@ -662,3 +662,58 @@ class DeemedDistributions(unittest.TestCase):
         model, notes = schedule_k_from_allocation(result, dict.fromkeys(OTHER_LINES, "0"))
         self.assertEqual(notes, [])
         self.assertEqual(str(model["values"]["19a"]), "56000.00")
+
+
+class CodedLines(unittest.TestCase):
+    """Schedule K lines 11, 13b, 13e, 20b and 21 shared out by the 50/50 allocation fraction
+    (2025 i1065 Schedule K lines 11, 13b, 13e, 20a-20b and 21 code lists). The amounts net to
+    zero (1,000.01 - 300 - 600 - 100.01), so the analysis, M-1, M-2 and item L stay the same."""
+
+    def coded(self):
+        q = return_input()
+        q["coded_lines"] = {"11": {"A": "1000.01"}, "13b": {"C": "300"}, "13e": {"L": "600"},
+                            "20b": {"B": "100"}, "21": {"": "100.01"}}
+        q["investment_income"]["partners"] = {o: {"20A": "500", "20B": "50"} for o in "AB"}
+        return q
+
+    def test_shared_to_the_cent(self):
+        r = build(self.coded())
+        k = r["schedule_k"]["values"] if "schedule_k" in r else None
+        text = r["text"]
+        for pattern in (r"11  Other income \(loss\)[^\n]*1000\.01", r"13b  Noncash contributions\s+300\.00",
+                        r"13e  Other deductions[^\n]*600\.00", r"20b  Investment expenses\s+100\.00",
+                        r"21  Total foreign taxes paid or accrued\s+100\.01"):
+            self.assertRegex(text, pattern)
+        # Partner A takes the odd cent of line 11 and of line 21 (largest remainder, ties by id).
+        self.assertRegex(text, r"11A  Box 11, code A[^\n]*500\.01")
+        self.assertRegex(text, r"11A  Box 11, code A[^\n]*500\.00")
+        self.assertRegex(text, r"13C  Box 13, code C[^\n]*150\.00")
+        self.assertRegex(text, r"13L  Box 13, code L[^\n]*300\.00")
+        self.assertRegex(text, r"20B  Box 20, code B[^\n]*50\.00")
+        self.assertEqual(r["page1_line23"], "80000.00")
+        del k
+
+    def test_investment_income_counts_line_11_code_a(self):
+        q = self.coded()
+        q["investment_income"]["partners"] = {"A": {"20A": "1000.01", "20B": "50"},
+                                               "B": {"20A": "1000.00", "20B": "50"}}
+        self.assertRegex(build(q)["text"], r"20a  Investment income\s+2000\.01")
+        q["investment_income"]["partners"]["B"]["20A"] = "1000.01"
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+    def test_refusals(self):
+        for bad in ({"12": {"": "1"}}, {"11": {"X": "1"}}, {"13e": {"K": "1"}}, {"13b": {"C": "-1"}},
+                    {"11": {}}, {"20b": {"A": "1"}}):
+            q = return_input()
+            q["coded_lines"] = bad
+            with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
+                build(q)
+        q = self.coded()
+        q["schedule_k_other_lines"]["11"] = "1000.01"
+        with self.assertRaises(WorkpaperError):
+            build(q)
+        q = self.coded()
+        q["investment_income"]["partners"] = {o: {"20A": "500", "20B": "0"} for o in "AB"}
+        with self.assertRaises(WorkpaperError):
+            build(q)
