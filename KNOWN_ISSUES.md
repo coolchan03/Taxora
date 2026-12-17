@@ -656,3 +656,8 @@ ordering worksheets and the Form 8915-F split are entered or not built.
 V1-6781. **Form 6781 (2025) built** (`taxora/form6781_section1256.py`): Part I 60/40, Part II straddle losses and gains, Part III memo total.
 Mixed straddle elections (boxes A-C) with straddle rows are refused. The cent-rounding of the 40/60 split is a judgment call (line 9 =
 line 7 - line 8).
+
+V1-2441. **Form 2441 (2025) built** (`taxora/form2441_dependent_care.py`): Part II credit lines 2-11 and Part III lines 12-31. Sources pinned in
+`data/irs-v1b-sources-sha256.json` (26 more 2025-revision PDFs: 1040-ES, 4868, 1040-X, 1120-X, 7004, 1116, 2441, 8582, 6252, 8995, 8936,
+and others). The Form 4972 Tax Rate Schedule (lines 24 and 27) is in the instructions, which the IRS no longer serves at either path, so
+Form 4972 is blocked (BLOCKED-4972). MFS rules for lines 19-21, Part I provider data and Worksheet A are not built.
