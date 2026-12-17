@@ -343,3 +343,11 @@ P1. **EIC eligibility is attested, not figured.** `taxora/eic_2025.py` computes 
     "SE tax not paid" reduction and the nontaxable combat pay election are not figured.
     *Closes when:* Schedule EIC tests are built from i1040gi 2025 Steps 1-6, with tests, and the
     module is wired into `form1040_return.py` in place of the reviewed line 27a figure.
+
+P2. **Capital gain leaf forms are entered, not figured.** `taxora/schedule_d_1040.py` takes
+    Form 4797 (lines 7 and 8), Form 6252, Forms 4684, 6781 and 8824, and Schedule K-1 /
+    Form 1099-DIV / Form 2439 amounts (Schedule D lines 4, 5, 11, 12, 13 and the worksheet
+    inputs) as reviewed caller inputs. Form 8949 column (f) codes are checked only for the
+    column (g) rule, not against the full 2025 code list (B, C, D, E, H, L, M, N, O, P, Q, R,
+    S, T, U, V, W, X, Y, Z). *How to fix:* build Form 4797 and Form 6252 from their 2025
+    instructions and feed their outputs here; add a code table check from i8949 2025.
