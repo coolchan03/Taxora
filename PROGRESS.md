@@ -1617,3 +1617,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Form 6765 (Rev. 12-2024) added per owner approval (7 tests).
 - 2026-12-17: Georgia Form 500 resident lines 7c-31 added (7 tests).
 - 2026-12-17: Georgia net worth tax added (7 tests). Full suite 4,035 tests, 0 new failures before this module.
+- 2026-12-17: Florida F-1120 lines 1-17 added (6 tests).
