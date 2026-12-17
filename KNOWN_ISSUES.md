@@ -237,11 +237,11 @@ from that text with tests.
     derivation from Schedule K. `tests/test_form1120s_m2_derive.py` checks the derived figures
     and the lines that do agree. Nothing for Alex to do unless the IRS reissues the scenario.
 37. **Form 1120-S return set: what it doesn't do yet.** `taxora/form1120s_return.py` builds a
-    review draft only. Open: the statements some K-1 codes need (type of
-    income or credit for ZZ*, property details for noncash contributions, box 12 code G, which is
-    refused); K-1 Parts I-II, Schedule B and header items A-J; Schedules K-2/K-3;
-    and official PDF output. *Closes when:* each piece is built and checked against the IRS
-    1120-S ATS scenarios 5-8.
+    review draft only. K-1 Parts I-II (items D, F2, F3, G, H, I), page 1 items F and I, Schedule B
+    and the Schedules K-2/K-3 filing exceptions were built on 2026-12-17 (see S-1). Open: the
+    statements some K-1 codes need (type of income or credit for ZZ*, property details for noncash
+    contributions, box 12 code G, which is refused) and official PDF output (UI-LATER).
+    *Closes when:* each piece is built and checked against the IRS 1120-S ATS scenarios 5-8.
 
 38. **IRS ATS 1120-S scenario 6 doesn't follow the 2025 K-1 code list, so it isn't used as a check.**
     Scenario 6 (WorkNAllDay, ty25-f1120s-ats-scenario06) puts "Expenses under Section 212" on
@@ -403,8 +403,10 @@ credit, recapture amounts on line 22 (still reviewed entries tied to their forms
 elections.
 47. **Form 7203 gaps (S corp and partnership track).** `taxora/form7203.py` builds Parts I-III
     from a K-1 with several loans. Not built: the Regulations 1.1367-1(g) election (refused),
-    two forms for a partial sale or redemption of stock during the year, and turning open-account
-    debt over $25,000 into a formal note (the caller enters each loan's kind). My readings to
+    two forms for a partial sale or redemption of stock during the year. Open-account debt over
+    $25,000 is now listed for formal-note tracking next year (2026-12-17); its repayment gain stays
+    ordinary, as the instructions' line 34 says, though their line 17 caution reads the other way
+    for gain, so a reviewer should confirm. My readings to
     check: boxes 7 and 8a go to line 3g or line 38 each on its own (not netted), and each box 10
     code is placed on its own; when the net increase can't fully restore several repaid loans, it
     is split by each loan's reduction (the regulation says only "in proportion" for the second
@@ -427,6 +429,27 @@ elections.
     item the agreement allocates specially can't be entered there yet.
     Printing, the official-form PDF and screens are UI-LATER (checklist sections 14-15).
     *Closes when:* each is built from its 2025 text with hand-checked tests.
+
+S-1. **Form 1120-S core (checklist 6.1, 6.2, 6.3, 6.5): what the core run left out.** Alex asked
+    on 2026-12-17 to finish the core code, so these items are DONE for the core and these stay open:
+    (a) page 1 line 13 interest isn't limited by Form 8990 yet; Schedule B question 10 makes a Yes
+    an open item, and the partnership 8990 engine isn't joined to Form 1120-S;
+    (b) page 1 lines 8-12 and 15-19 are entered amounts (no payroll, Form 8825 or depletion
+    workpaper joined); Form 8825 income isn't joined to the $500,000 Form 1125-E receipts test, so
+    a nonzero Schedule K line 2 gives an open item instead;
+    (c) Form 4562 listed property and its Part V aren't representable, so IRS ATS scenario 5's own
+    Form 4562 can't be fed through `sources` (its line 14 is entered);
+    (d) Schedule B-1 (question 3 Yes), Form 8990 (question 10 Yes) and Form 8996 (question 15) are
+    open items, not built;
+    (e) Schedules L and M-1 are still required input when Schedule B question 11 is Yes;
+    (f) header items A, B, C, E, G, H and J are identification entries with nothing to figure; they
+    wait for the form output (UI-LATER) and aren't taken in `header` yet;
+    (g) Schedules K-2 and K-3 themselves aren't built; when neither filing exception holds, the
+    return lists that as an open item;
+    (h) PTEP/AE&P distribution order (M-2 columns (b) and (c)) and the Regulations 1.1367-1(g)
+    election stay refused.
+    *Fix:* build each from its 2025 text with hand-checked tests; for (a), join
+    `taxora/business_interest_8990*.py` to page 1 line 13 the way the Form 1120 track joined it.
 
 ## Form 1040 personal-return track (entries P1 onward, kept apart so parallel tracks merge cleanly)
 

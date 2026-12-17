@@ -77,6 +77,8 @@ def _rows(answers, key, fields):
     for i, row in enumerate(rows, 1):
         if type(row) is not dict or set(row) != fields:
             raise WorkpaperError(f"Schedule B question {key} row {i} needs {', '.join(sorted(fields))}.")
+        if row["ein"] is not None and (type(row["ein"]) is not str or not row["ein"].strip()):
+            raise WorkpaperError(f"Schedule B question {key} row {i} column (ii) takes the EIN, or null if none.")
         out.append(row)
     return out
 
