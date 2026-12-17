@@ -3,7 +3,8 @@
 Maps come from scripts/build_field_maps.py, which reads the AcroForm field names and widget rectangles from the
 official PDF and attaches a line only when the printed box label sits immediately left of exactly one wide text
 field. Each map records the PDF SHA-256, the full widget inventory, the lines it mapped, the lines it refused, and a
-review status. A map whose status is not "visually_checked" is refused unless the caller passes allow_unreviewed=True.
+review status with the pages that were visually checked. A line on a page that was not visually checked is refused unless the
+caller passes allow_unreviewed=True.
 Nothing is guessed: an unknown line, form, year or page raises FieldMapError.
 """
 import json
@@ -26,9 +27,12 @@ def _load(form, year):
 
 def field_for(form, year, page, line, *, allow_unreviewed=False):
     data = _load(form, year)
-    status = (data.get("review") or {}).get("status")
-    if status != "visually_checked" and not allow_unreviewed:
-        raise FieldMapError(f"field map for form {form} year {year} is not visually checked")
+    review = data.get("review") or {}
+    if not allow_unreviewed:
+        if review.get("status") != "visually_checked":
+            raise FieldMapError(f"field map for form {form} year {year} is not visually checked")
+        if page not in review.get("pages", []):
+            raise FieldMapError(f"page {page} of form {form} year {year} was not visually checked")
     key = f"p{page}:{line}"
     name = data["mapped"].get(key)
     if name is None:

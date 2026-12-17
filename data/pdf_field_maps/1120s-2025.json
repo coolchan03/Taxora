@@ -3071,8 +3071,11 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "page 1 only: mapped labels filled into fields and rendered at 75 dpi; each landed in its own printed line box. Other pages are not reviewed and are refused. Fields printed \"Reserved for future use\" must not be filled.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
  },
  "sha256": "c4b7cae7f2283a2e3225523ea001a710109fee34aad909461421025b287cd18d",
  "source": "https://www.irs.gov/pub/irs-prior/f1120s--2025.pdf",

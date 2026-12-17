@@ -3358,8 +3358,11 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "page 1 only: mapped labels filled into fields and rendered at 75 dpi; each landed in its own printed line box. Other pages are not reviewed and are refused. Fields printed \"Reserved for future use\" must not be filled.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
  },
  "sha256": "0f19f556e12ef53c41ba27e5930b4373103f3abcf64693c4ea686451b2a8f56f",
  "source": "https://www.irs.gov/pub/irs-prior/f1065--2025.pdf",

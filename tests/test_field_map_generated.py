@@ -82,6 +82,15 @@ class AllGeneratedMapsTests(unittest.TestCase):
 
     def test_geometry_only_maps_refused_by_default(self):
         with self.assertRaises(FieldMapError):
-            g.field_for("1065", 2025, 1, "1a")
+            g.field_for("1040s3", 2025, 1, "1")
         # allowed only when the caller opts in
-        self.assertTrue(g.mapped_lines("1065", 2025))
+        self.assertTrue(g.mapped_lines("1040s3", 2025))
+
+    def test_only_reviewed_pages_are_served(self):
+        self.assertTrue(g.field_for("1065", 2025, 1, "9").startswith("topmostSubform[0].Page1"))
+        with self.assertRaises(FieldMapError):
+            g.field_for("1065", 2025, 2, "1")
+        with self.assertRaises(FieldMapError):
+            g.field_for("1065", 2025, 4, "1")
+        self.assertTrue(g.field_for("1120", 2025, 1, "28").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("1120s", 2025, 1, "22").startswith("topmostSubform[0].Page1"))
