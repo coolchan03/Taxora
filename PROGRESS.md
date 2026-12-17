@@ -1626,3 +1626,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: South Carolina SC1040 (lines 1-15, full table verified) built with 7 tests; Kentucky blocked by 403 on all DOR files; see KNOWN_ISSUES.
 
 - 2026-12-17: Virginia Form 760 (lines 3-18) built with 7 tests; table-range caveat in KNOWN_ISSUES V1-VA760.
+
+- 2026-12-17: West Virginia IT-140 (lines 1-10, full table verified) built with 7 tests.

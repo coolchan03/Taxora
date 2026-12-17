@@ -1,0 +1,17 @@
+{
+ "note": "West Virginia State Tax Department 2025 IT-140 sources (https://tax.wv.gov/Documents/PIT/2025/)",
+ "files": [
+  {
+   "file": "it140.PersonalIncomeTaxFormsAndInstructions.2025.pdf",
+   "sha256": "6383bf9748fde18c0469b0eb1b836f4ff6999a2c541bf4e909502a8b3132e0b0"
+  },
+  {
+   "file": "it140.TaxRateSchedules.2025.pdf",
+   "sha256": "858b44ba5a17bb9805b45208df1029e1f3965c85dd89d30f88ba2b99f364825d"
+  },
+  {
+   "file": "it140.TaxTable.2025.pdf",
+   "sha256": "428d272dd7a2aaa8be937c23d2660072efaffd47ea3ae224327e97fa05454347"
+  }
+ ]
+}
