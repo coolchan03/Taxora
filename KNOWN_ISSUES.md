@@ -688,3 +688,6 @@ the guessed URLs and need the owner's or a later session's help locating them.
 
 V1-AL65. **Alabama Form 65 (2025) lines 1-32 built** (`taxora/state_al_form65.py`). Lines 33 onward, Schedules A, B, C, K-1, composite and nonresident
 partner withholding are not built.
+
+V1-8936. **Form 8936 (2025) main form built** (`taxora/form8936_clean_vehicle.py`): Part I MAGI test and Parts II-V. Schedule A (Form 8936), the per-vehicle credit
+with VIN, MSRP, battery and acquisition-date rules, is not built; its credit totals are entered.
