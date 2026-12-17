@@ -274,3 +274,11 @@ from that text with tests.
     page 1, and the Form 8978 "treat as positive on line 2e" entry isn't modeled. *How to fix:*
     build the ESBT Tax Worksheet from i1041 2025 with an ESBT hand case, then the ESBT NIIT
     worksheet; no data is missing, it's queued work.
+
+42. **Schedule D (Form 1041) gaps.** `taxora/form1041_schedule_d.py` takes Part I/II rows as
+    column totals; it doesn't build Form 8949 line by line, the Unrecaptured Section 1250 Gain
+    Worksheet or the 28% Rate Gain Worksheet (lines 18b/18c are entered), the section 1202 QSB
+    exclusion, or the section 691(c) reduction of Part V line 22 for income in respect of a
+    decedent. The Schedule D Tax Worksheet exception case (line 18b/18c gains with line 18a or
+    19 column (2) zero or less) is refused. *How to fix:* build those worksheets from
+    i1041sd 2025 next to Schedule D; no data is missing.

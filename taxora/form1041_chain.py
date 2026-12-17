@@ -235,8 +235,14 @@ def schedule_g_tax(*, taxable_income, capital_gain="0.00", qualified_dividends_e
     return {"1a": tax, "8": line8, "9": tax + line8}
 
 
-def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw):
-    """Form 1041 page 1 lines 1-24. Every line input is required (zero must be stated)."""
+def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, schedule_d=None,
+                  form4952_4e="0.00", form4952_4g="0.00", **kw):
+    """Form 1041 page 1 lines 1-24. Every line input is required (zero must be stated).
+
+    schedule_d: a taxora.form1041_schedule_d.schedule_d result; line 4 must equal its Part III
+    line 19 column (3) gain or Part IV line 20 loss, and line 1a then follows Part V or the
+    Schedule D Tax Worksheet (i1041 2025 Schedule G line 1a).
+    """
     if entity_type is None:
         raise ValueError("Missing Form 1041 input: entity_type.")
     exemption = exemption_for(entity_type)
@@ -269,11 +275,28 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, **kw)
     floor = max(v["inversion_gain"], v["excess_inclusions"])
     loss = line23_raw < 0
     line23 = max(line23_raw, floor, ZERO)
-    tax = schedule_g_tax(taxable_income=line23,
-                         capital_gain=x["capital_gain"],
-                         qualified_dividends_estate=v["qualified_dividends_estate"],
-                         other_schedule_g_taxes=v["other_schedule_g_taxes"])
-    return {"9": line9, "16": line16, "17": line17, "18": line18, "19": line19,
+    sd_extra = {}
+    if schedule_d is not None:
+        from taxora.form1041_schedule_d import capital_loss_carryover, tax_line_1a
+        if x["capital_gain"] != schedule_d["page1_line4"]:
+            raise ValueError("Form 1041 line 4 must equal Schedule D line 19 column (3) gain "
+                             "or the line 20 loss; refused.")
+        line_1a = tax_line_1a(taxable_income=line23, schedule_d_result=schedule_d,
+                              qualified_dividends_estate=v["qualified_dividends_estate"],
+                              qualified_dividends_beneficiaries=v["qualified_dividends_beneficiaries"],
+                              form4952_4e=form4952_4e, form4952_4g=form4952_4g)
+        tax = {"1a": line_1a["1a"], "8": v["other_schedule_g_taxes"],
+               "9": line_1a["1a"] + v["other_schedule_g_taxes"]}
+        sd_extra = {"schedule_g_1a_method": line_1a["method"],
+                    "capital_loss_carryover": capital_loss_carryover(
+                        schedule_d_result=schedule_d, line23_before_floor=line23_raw,
+                        exemption=exemption)}
+    else:
+        tax = schedule_g_tax(taxable_income=line23,
+                             capital_gain=x["capital_gain"],
+                             qualified_dividends_estate=v["qualified_dividends_estate"],
+                             other_schedule_g_taxes=v["other_schedule_g_taxes"])
+    return {**sd_extra, "9": line9, "16": line16, "17": line17, "18": line18, "19": line19,
             "20": line20, "21": exemption, "22": line22, "23": line23,
             "loss_see_instructions": loss, "24": tax["9"], "schedule_b": sb_lines}
 

@@ -1405,3 +1405,16 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   line 28 $92.30; end-to-end complex trust (interest $20,000, fees $2,000: tax $4,609.50, NIIT
   $85.50, line 24 $4,695, line 28 $695). ESBT line 4 refused (KNOWN_ISSUES 41). 13 new tests;
   `python -m pytest tests/test_form1041_schedule_g.py tests/test_form1041_chain.py -q` 44 passed.
+- Schedule D (Form 1041) Parts I-V and the Capital Loss Carryover Worksheet
+  (`taxora/form1041_schedule_d.py`), wired into `compute_page1` with an optional `schedule_d`
+  result: page 1 line 4 must equal Part III line 19 column (3) gain or the Part IV loss (smaller
+  of the loss or $3,000), and Schedule G line 1a uses Part V, the existing Schedule D Tax
+  Worksheet or the rate schedule by the i1041 2025 line 1a and i1041sd 2025 conditions. Column
+  (1) beneficiaries' shares can't be negative, more than the total, or set when the total is a
+  loss (i1041sd "Line 17, Column (1)"). Hand checks: gain netting 19,500/-2,000 with a 5,000
+  beneficiaries' share; -5,500 limited to 3,000 with 1,000 short and 1,500 long carryovers (and
+  3,400/1,500 when line 23 is a loss); Part V $1,912.50, $7,664 and $262.50, equal to the Schedule
+  D Tax Worksheet in five cases; page 1 capital-gain trust line 24 $2,037.50. Audit found and
+  fixed Part V line 32 (the form subtracts line 30 from line 26, not line 31). Existing Form 1041
+  tests unchanged. `python -m pytest tests/test_form1041_schedule_d.py tests/test_form1041_chain.py
+  tests/test_form1041_schedule_g.py tests/test_form1041_schedule_j.py -q` 76 passed.
