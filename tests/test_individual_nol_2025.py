@@ -63,6 +63,9 @@ class IndividualNolTests(unittest.TestCase):
         with self.assertRaises(ChainError):
             chain(self.lines, nol={"pre2018_carryover": "0", "post2017_carryover": "1",
                                    "deductions_fixed": True})
+        with self.assertRaises(ChainError):  # QBI is limited by taxable income after the NOL
+            chain(dict(self.lines, **{"13a": "1000"}), schedule1=self.s1,
+                  nol={"pre2018_carryover": "0", "post2017_carryover": "1", "deductions_fixed": True})
         with self.assertRaises(ValueError):
             deduction(agi_before_nol="1", line12e="0", line13b="0", pre2018_carryover="-1",
                       post2017_carryover="0", deductions_fixed=True)

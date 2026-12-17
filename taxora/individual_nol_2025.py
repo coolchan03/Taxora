@@ -10,7 +10,8 @@ line 13b (the Schedule 1-A deductions); the line 13a QBI deduction is left out.
 Bounded, as `nol_vintages` in `taxora/_corporate_nodes/tax_loss_continuity.py`: line 12e and
 line 13b must not change with AGI (standard deduction, or itemized deductions with no AGI floor or
 phase-out, and no AGI-limited Schedule 1-A amount) because the base is figured once, before the
-NOL; pre-2018 NOLs larger than that base are refused (their carryover needs the Form 172 Part II
+NOL; the Form 1040 chain also refuses a line 13a QBI deduction and Schedule 1 lines 20-21 (they
+depend on income after the NOL); pre-2018 NOLs larger than that base are refused (their carryover needs the Form 172 Part II
 modified taxable income worksheet); farming carrybacks aren't built. The carryover to 2026 is the
 carryovers less the amount used.
 """

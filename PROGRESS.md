@@ -1526,3 +1526,22 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   Schedule K line 2 income is an open item, since Form 8825 receipts aren't joined yet.
 - Checklist 6.1, 6.2, 6.3 and 6.5 marked DONE for the core; what stays open is KNOWN_ISSUES S-1,
   with items 37 and 47 updated.
+
+## 2026-12-17: C corporation and HOA core close-out (checklist 10.3, 10.4, 10.5, 3.5)
+
+- Scope from Alex (05:59Z, "finish the rest of the core code"): NOL, Form 8990, Form 3800 core,
+  the core hand-entered Form 1120 lines and the core of HOA item 3.5.
+- Form 1120: line 18 from Form 8990 (`taxora/form1120_interest.py`), line 12 from Form 1125-E
+  (`taxora/form1125e.py`), line 29a figured from NOL vintages, Form 3800 Part I and credit use
+  (`taxora/form1120_gbc.py`), Form 8827 line 9 zero for a corporation that isn't an applicable
+  corporation.
+- Form 1040: Schedule 1 line 8a from the 2025 NOL limit (`taxora/individual_nol_2025.py`).
+- Form 1120-H: Form 3800 column (i) and line 21 figured (`hoa_3800.figure_credit_use`).
+- Changed test: test_special_deductions_reduce_nol_base (KNOWN_ISSUES C-3).
+- Audit (code review of the new commits): fixed an entered NOL on the Form 8990 line 6 page, the
+  binding-limit check ignoring the carryforward, Schedule C/Form 8993 checks on the line 6 page,
+  a figured NOL with Schedule C, QBI and AGI-limited adjustments with the individual NOL, and a
+  NaN percentage on Form 1125-E.
+- Checklist 10.3, 10.4, 10.5 and 3.5 DONE for the core; left-out cases in KNOWN_ISSUES C-1 to C-5.
+- Verification: focused Form 1120/1040/HOA/NOL tests 138 passed; full suite 3,257 passed with the
+  same 145 failures and 19 collection errors as before (missing reference PDFs and Tk).

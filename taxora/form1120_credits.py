@@ -20,21 +20,23 @@ Sources (downloaded from irs.gov, hashes pinned in tests/test_source_pins_busine
 Refused, not guessed: section 383/384 limits (both forms say to attach a separate
 computation), a controlled group member without its reviewed share of the $25,000
 (section 38(c)(6)(B)), and negative inputs. Part I line 6 and the Part III/IV amounts on
-lines 25, 30, 33, 34 and 35 are reviewed inputs here; Form 1118 (line 5a) stays entered.
+lines 25, 30, 33, 34 and 35 are reviewed inputs here unless the credits are given
+(then Part I lines 1-6 and the credit use come from taxora.form1120_gbc); Form 1118 (line 5a) stays entered.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form3800 import form3800_bcd
+from taxora.form1120_gbc import GeneralBusinessCreditError, credit_use, part_i
 from taxora.money import money
 
 ZERO = Decimal("0.00")
 GBC_THRESHOLD = Decimal("25000")
 GBC_SHARE = Decimal("0.25")
 
-FORM_3800_KEYS = {"part1_line6", "line25", "line30", "line33", "line34", "line35",
+FORM_3800_KEYS = {"part1_line6", "credits", "line25", "line30", "line33", "line34", "line35",
                   "controlled_group_member", "controlled_group_share", "section_383_384"}
 FORM_8827_KEYS = {"prior_year_camt", "prior_year_carryforward", "tentative_minimum_tax",
-                  "section_383_384"}
+                  "applicable_corporation", "section_383_384"}
 
 
 class CorporateCreditError(ValueError):
@@ -59,7 +61,9 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
     """Form 3800 Part II for a Form 1120 filer; returns lines 6-38 (line 38 goes to 5c).
 
     j: Schedule J values with lines 1c, 1e, 1f, 2, 3, 5a, 5b and 5f (Decimal).
-    raw: dict with part1_line6 (Part I line 6), optional line25/30/33/34/35 (Part III/IV),
+    raw: dict with part1_line6 (Part I line 6) or credits (taxora.form1120_gbc: nonpassive Part III
+      lines 1a-1zz and 2005-2024 carryforwards; adds part_i and credit_use to the result),
+      optional line25/30/33/34/35 (Part III/IV),
       controlled_group_member (bool) with controlled_group_share, section_383_384 (bool).
     """
     if type(raw) is not dict:
@@ -82,7 +86,17 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
         if "controlled_group_share" in raw:
             raise CorporateCreditError("Enter controlled_group_share only for a controlled group member.")
         threshold = GBC_THRESHOLD
-    line6 = _amount("Form 3800 Part I line 6", raw.get("part1_line6"))
+    figured = None
+    if "credits" in raw:
+        if "part1_line6" in raw:
+            raise CorporateCreditError("Form 3800 Part I line 6 is figured from the credits; don't enter it too.")
+        try:
+            figured = part_i(raw["credits"])
+        except GeneralBusinessCreditError as exc:
+            raise CorporateCreditError(str(exc)) from None
+        line6 = figured["6"]
+    else:
+        line6 = _amount("Form 3800 Part I line 6", raw.get("part1_line6"))
     more = {k: _amount(f"Form 3800 {k.replace('line', 'line ')}", raw.get(k, "0.00"))
             for k in ("line25", "line30", "line33", "line34", "line35")}
     line7 = _regular_tax(j)
@@ -113,6 +127,9 @@ def form3800_corporate(j, raw, *, unit=Decimal("0.01")) -> dict:
         lines[key[4:]] = money(value)
     lines.update({"25": more["line25"], "30": more["line30"], "33": more["line33"],
                   "34": more["line34"], "35": more["line35"]})
+    if figured is not None:
+        lines["part_i"] = figured
+        lines["credit_use"] = credit_use(raw["credits"], line17)
     return lines
 
 
@@ -121,7 +138,9 @@ def form8827(j, raw) -> dict:
 
     j: Schedule J values with lines 1c, 1e, 1f, 2, 5a, 5b and 5c (Decimal).
     raw: prior_year_camt (prior Form 4626 Part II line 13), prior_year_carryforward (prior Form
-      8827 line 12), tentative_minimum_tax (current Form 4626 Part II line 9), section_383_384.
+      8827 line 12), tentative_minimum_tax (current Form 4626 Part II line 9) or
+      applicable_corporation False (line 9 is then zero, i4626--2025.pdf "Calculating CAMT"),
+      section_383_384.
     """
     if type(raw) is not dict:
         raise CorporateCreditError("Form 8827 needs a dict of reviewed amounts.")
@@ -133,7 +152,20 @@ def form8827(j, raw) -> dict:
                                    "attached computation; it isn't built.")
     line1 = _amount("Form 8827 line 1 prior-year CAMT", raw.get("prior_year_camt"))
     line2 = _amount("Form 8827 line 2 prior-year carryforward", raw.get("prior_year_carryforward"))
-    line9 = _amount("Form 8827 line 9 tentative minimum tax", raw.get("tentative_minimum_tax"))
+    applicable = raw.get("applicable_corporation", True)
+    if type(applicable) is not bool:
+        raise CorporateCreditError("applicable_corporation must be true or false.")
+    if applicable:
+        line9 = _amount("Form 8827 line 9 tentative minimum tax", raw.get("tentative_minimum_tax"))
+    else:
+        # i4626--2025.pdf "Calculating CAMT": for any corporation that is not an applicable
+        # corporation, the tentative minimum tax for the tax year is zero.
+        if "tentative_minimum_tax" in raw:
+            raise CorporateCreditError("A corporation that isn't an applicable corporation has a "
+                                       "tentative minimum tax of zero; don't enter one.")
+        if j.get("3", ZERO) != 0:
+            raise CorporateCreditError("Schedule J line 3 CAMT applies only to an applicable corporation.")
+        line9 = ZERO
     line3 = line1 + line2
     line4 = _regular_tax(j)
     line5 = j["1f"]
