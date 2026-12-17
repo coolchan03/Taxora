@@ -282,3 +282,12 @@ from that text with tests.
     decedent. The Schedule D Tax Worksheet exception case (line 18b/18c gains with line 18a or
     19 column (2) zero or less) is refused. *How to fix:* build those worksheets from
     i1041sd 2025 next to Schedule D; no data is missing.
+
+43. **Schedule K-1 (Form 1041) gaps.** `taxora/form1041_k1.py` shares DNI by class but doesn't
+    build: box 9 directly apportioned depreciation, depletion and amortization; box 10; final-
+    year box 11 items (excess deductions, capital loss and NOL carryovers); boxes 12, 13 (other
+    than code A) and 14 (other than code A); the separate share rule; a charitable deduction in
+    DNI (tier 1 figured without it); capital gains allocated to one beneficiary by the governing
+    instrument instead of pro rata. Classes are entered net of deductions, as the preparer
+    allocates them. *How to fix:* add these from i1041 2025 Schedule K-1 box instructions, one
+    box at a time; no data is missing.

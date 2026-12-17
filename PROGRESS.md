@@ -1418,3 +1418,12 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   fixed Part V line 32 (the form subtracts line 30 from line 26, not line 31). Existing Form 1041
   tests unchanged. `python -m pytest tests/test_form1041_schedule_d.py tests/test_form1041_chain.py
   tests/test_form1041_schedule_g.py tests/test_form1041_schedule_j.py -q` 76 passed.
+- Schedule K-1 (Form 1041) beneficiary shares (`taxora/form1041_k1.py`): the i1041 2025 two-tier
+  rule (income required currently first, then other amounts, each limited to DNI and shared in
+  proportion), character by class into boxes 1-8 with 2b, 4b, 4c and 14A, last-beneficiary cent
+  adjustment so each box adds up, box 13A checked against Schedule G line 11, and Schedule B
+  line 12 when tax-exempt interest is the only tax-exempt income. The K-1 taxable total must equal
+  Schedule B line 15. Hand checks: DNI 40,000 (interest 10,000, dividends 20,000 with 15,000
+  qualified, tax-exempt 10,000) with tiers 20,000/10,000 and 20,000 (tier 2 gets 10,000); a
+  12,000 distribution (30%, line 12 3,000, line 15 9,000); tier 1 of 50,000 split 60/40; three-way
+  cent split. 7 new tests; gaps in KNOWN_ISSUES 43.
