@@ -204,6 +204,9 @@ class Form1120NolLimitAndScheduleJTests(unittest.TestCase):
     def test_line29a_needs_an_amount_or_the_carryovers(self):
         with self.assertRaisesRegex(ValueError, "line 29a"):
             compute(**dict(BASE, nol_deduction=None))
+        with self.assertRaisesRegex(ValueError, "Schedule C or Form 8993"):
+            compute(**dict(BASE, nol_deduction=None, pre2018_nol_carryover="0",
+                           post2017_nol_carryover="1000", schedule_c_inputs={}))
 
     def test_split_nol_must_match_reported_line29a_amount(self):
         with self.assertRaisesRegex(ValueError, "does not match the reviewed vintage computation"):

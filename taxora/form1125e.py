@@ -29,7 +29,7 @@ def _percent(value, label):
         p = Decimal(str(value))
     except Exception:
         raise Form1125EError(f"{label} must be a percentage.") from None
-    if type(value) not in (str, int) or not ZERO <= p <= 100:
+    if type(value) not in (str, int) or not p.is_finite() or not ZERO <= p <= 100:
         raise Form1125EError(f"{label} must be a percentage from 0 to 100.")
     return p
 

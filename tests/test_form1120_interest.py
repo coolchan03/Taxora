@@ -95,11 +95,21 @@ class Form1125EOnLine12(unittest.TestCase):
                          (D("100000.00"), D("90000.00"), D("90000.00")))
         self.assertFalse(detail["required"])  # total receipts 201,000 < 500,000
 
+    def test_entered_nol_is_refigured_on_the_line_6_page(self):
+        # Line 29a entered as 40,000 (no vintages): on the line 6 page it is treated as a post-2017
+        # carryover, so line 9 = 16,800 (80% of 21,000) as above; the final page keeps 40,000.
+        out = build(ret({"nol_deduction": "40000"}, form_8990=form8990()))
+        self.assertEqual((out["form_8990"]["lines"]["9"], out["page1"]["29a"], out["page1"]["30"]),
+                         ("16800.00", D("40000.00"), D("10000.00")))
+
     def test_bad_rows(self):
         from taxora.form1125e import Form1125EError, compute
         row = {"name": "A", "ssn": "1", "percent_time": "101", "percent_common": "0",
                "percent_preferred": "0", "compensation": "1"}
         with self.assertRaisesRegex(Form1125EError, "column \\(c\\)"):
+            compute({"officers": [row], "claimed_elsewhere": "0"})
+        row["percent_time"] = "NaN"
+        with self.assertRaises(Form1125EError):
             compute({"officers": [row], "claimed_elsewhere": "0"})
         row["percent_time"] = "100"
         with self.assertRaisesRegex(Form1125EError, "line 3"):
