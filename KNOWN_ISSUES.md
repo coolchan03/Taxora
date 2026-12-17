@@ -314,6 +314,15 @@ from that text with tests.
     with Alex or an IRS example; build the line 23 loss and NOL carryover from i1041 2025
     (line 23 and Schedule B instructions); use ATS scenarios only for field mapping once
     e-file work starts.
+    (d) Work in progress, saved when Alex paused work on Dec 17, 2026: `taxora/form1041_schedule_a.py`
+    builds Schedule A (Form 1041) lines 1-7 and Schedule B lines 2, 4 and 5 from i1041 2025, but
+    it has no tests yet and isn't wired into `form1041_return.build` (page 1 line 13 and
+    Schedule B lines 2, 4, 5 are still entered there). Its line 2 reads "gross income" as all
+    income items including tax-exempt income (Regulations section 1.642(c)-3(b)); confirm.
+    `taxora/form1041_k1.py` now allows a charitable deduction when income required currently is
+    within DNI, and still refuses it when tier 1 is more than DNI. Also queued: Form 172 Part I
+    for estates and trusts (line 1 = line 23 before the floor plus lines 13, 18 and 21). *How to
+    fix:* add hand-checked tests, wire Schedule A into the return set, then build Form 172 Part I.
 
 46. **Form 1040-NR gaps.** `taxora/form1040nr_return.py` covers Schedule NEC and lines
     11b-37 for individuals filing single, MFS or QSS. Not built: Schedule A (Form 1040-NR)
@@ -324,6 +333,11 @@ from that text with tests.
     credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
     rounded to cents; the form gives no rule). *How to fix:* queued work from i1040nr 2025;
     treaty rates need a reviewed treaty table before they can be checked.
+    Queued when work paused on Dec 17, 2026 (not started in code): Schedule A (Form 1040-NR)
+    lines 1a-8 (line 1b limited by the 2025 SALT limit, $40,000 or $20,000 MFS, reduced over
+    $500,000 MAGI), the India Article 21(2) standard deduction, Schedule OI item L into line 1k
+    (the i1040nr Andrea example is a ready hand case) and item H days into the Schedule NEC
+    183-day test.
 
 C-1. **Form 2220 (corporate estimated tax penalty) limits.** `taxora/form2220.py` figures
     Parts I-IV and Schedule A for a Form 1120 corporation with a 12-month tax year beginning

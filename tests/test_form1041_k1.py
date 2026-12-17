@@ -102,7 +102,10 @@ class TwoTiers(unittest.TestCase):
             beneficiary_shares(schedule_b_result=b, classes=CLASSES, beneficiaries=[
                 {"name": "A", "required_current": "11000", "other_amounts": "0"}])
         with self.assertRaisesRegex(ValueError, "charitable"):
-            beneficiary_shares(schedule_b_result=b, classes=CLASSES, beneficiaries=one,
+            # Tier 1 of 50,000 is more than DNI of 40,000 with a charitable deduction.
+            beneficiary_shares(schedule_b_result=sb("50000", "0", "10000"), classes=CLASSES,
+                               beneficiaries=[{"name": "A", "required_current": "50000",
+                                               "other_amounts": "0"}],
                                charitable_deduction_in_dni="1")
         with self.assertRaisesRegex(ValueError, "2b"):
             beneficiary_shares(schedule_b_result=b, classes={
