@@ -78,3 +78,28 @@ class ScheduleA1040NRTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class ScheduleAJoinedToLine12Tests(unittest.TestCase):
+    def test_schedule_a_line_8_feeds_form_1040nr_line_12(self):
+        from taxora.form1040nr_return import INPUTS, tax_lines
+        sa = run(entries={**BASE, "1a": "30000.00", "2": "1000.00"})
+        self.assertEqual(sa["8"], D("31000.00"))
+        lines = {k: "0" for k in INPUTS if k != "12"}
+        r = tax_lines(income={"11a": D("100000.00")}, filing_status="single",
+                      lines=lines, schedule_a=sa)
+        self.assertEqual(r["12"], D("31000.00"))
+        self.assertEqual(r["14"], D("31000.00"))
+        self.assertEqual(r["15"], D("69000.00"))
+
+    def test_refuses_line_12_entered_with_schedule_a(self):
+        from taxora.form1040nr_return import tax_lines
+        sa = run(entries={**BASE, "1a": "30000.00"})
+        with self.assertRaisesRegex(ValueError, "not both"):
+            tax_lines(income={"11a": D("100000.00")}, filing_status="single",
+                      lines={"12": "1.00"}, schedule_a=sa)
+
+
+if __name__ == "__main__":
+    unittest.main()

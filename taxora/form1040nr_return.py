@@ -99,12 +99,13 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
 
 
 def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends="0.00",
-              eci_net_capital_gain="0.00", line35a="0.00", line36="0.00"):
+              eci_net_capital_gain="0.00", line35a="0.00", line36="0.00", schedule_a=None):
     """Lines 11b-37 for an individual.
 
     income: a taxora.form1040nr_chain.compute_income result (line 11a).
     lines: entries for 12, 13a, 13c, 17, 19, 20, 23b, 23c, 25a-25c, 25e-25g, 26, 28-31.
     nec: a schedule_nec result; its line 15 goes on line 23a.
+    schedule_a: a form1040nr_schedule_a.schedule_a result; its line 8 goes on line 12.
     """
     if filing_status not in STATUSES:
         raise ValueError("Form 1040-NR individuals file as single, mfs or qss here; estates and "
@@ -114,6 +115,10 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     extra = set(lines) - set(INPUTS) - {"13b"}
     if extra:
         raise ValueError(f"Unknown Form 1040-NR lines: {sorted(extra)}.")
+    if schedule_a is not None:
+        if "12" in lines:
+            raise ValueError("Give either Schedule A (Form 1040-NR) or line 12, not both.")
+        lines = {**lines, "12": schedule_a["8"]}
     v = {k: _amt(f"line {k}", lines.get(k)) for k in INPUTS}
     out = {"11b": income["11a"]}
     out["14"] = v["12"] + v["13a"] + v["13c"]
