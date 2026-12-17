@@ -478,6 +478,30 @@ class Section199AInTheReturn(unittest.TestCase):
         out = build(q)
         self.assertTrue(any("must be filed" in i for i in out["open_items"]))
 
+    def test_k2_parts_figured_in_the_return(self):
+        q = return_input()
+        q["section_199a"] = qbi_workpaper()
+        q["k1_parts"] = k1_parts()
+        q["k2k3_exception"] = k2k3([{"partner_id": "A", "request_date": "2026-02-01",
+                                     "source_id": "req", "reviewed": True}])
+        half = {"numerator": 1, "denominator": 2}
+        q["k2"] = {"shares": {"A": half, "B": half},
+                   "part2": {"items": [{"line": "2", "column": "d", "amount": "10000.00", "country": "AA"},
+                                       {"line": "1", "column": "a", "amount": "30000.00", "country": "US"},
+                                       {"line": "25", "column": "a", "amount": "5000.01"}]},
+                   "part3_section4": {"taxes": {"method": "paid", "line1": [
+                       {"country": "AA", "type": "OTHR", "amounts": {"e_foreign": "1000.00"}}]}}}
+        out = build(q)
+        self.assertFalse(any("must be filed" in i for i in out["open_items"]))
+        parts = out["forms"]["k2_k3"]
+        self.assertEqual(parts["part2"]["k2"]["lines"]["55"]["total"]["g"], Decimal("34999.99"))
+        self.assertEqual([parts["part2"]["k3"][p]["lines"]["54"]["total"]["a"] for p in "AB"],
+                         [Decimal("2500.01"), Decimal("2500.00")])
+        self.assertEqual(parts["part3_section4"]["k3"]["B"]["line1"]["total"]["g"], Decimal("500.00"))
+        q["k2"]["shares"] = {"A": {"numerator": 1, "denominator": 1}}
+        with self.assertRaisesRegex(WorkpaperError, "allocation's partners"):
+            build(q)
+
     def test_parts_must_tie(self):
         for change in ("ein", "liability", "capital", "partner"):
             q = return_input()
