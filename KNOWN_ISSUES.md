@@ -453,27 +453,37 @@ S-1. **Form 1120-S core (checklist 6.1, 6.2, 6.3, 6.5): what the core run left o
 
 ## Form 1040 personal-return track (entries P1 onward, kept apart so parallel tracks merge cleanly)
 
-P1. **EIC eligibility is attested, not figured.** `taxora/eic_2025.py` computes line 27a from the
-    2025 EIC Table and Worksheets A/B, but Schedule EIC (qualifying-child relationship, age,
-    residency and tie-breaker tests), the no-child age 25-64 test, valid-SSN timing, the MFS
-    separated-spouse rule and Form 8862 are reviewed yes/no inputs. Worksheet B line 4b's
-    "SE tax not paid" reduction and the nontaxable combat pay election are not figured.
-    The worksheet result now feeds Form 1040 line 27a through `form1040_chain.chain(eic=...)`,
-    which checks its AGI against line 11. *Closes when:* Schedule EIC tests are built from
-    i1040gi 2025 Steps 1-6, with tests, and `form1040_return.py` passes the EIC result to the chain
-    in place of the reviewed line 27a figure.
+P1. **EIC eligibility: the tests are built; a few facts stay entered.** `taxora/schedule_eic_2025.py`
+    (16 tests) applies i1040gi 2025 Steps 1, 3 and 4 and the Definitions and Special Rules: the
+    qualifying-child relationship, age, joint-return, residency (with the born/died/placed
+    exception) and married-child tests, the qualifying-child-of-more-than-one-person tie-breakers,
+    the separated-spouse rule, and the no-child age 25-64, main-home and dependent tests. It feeds
+    `eic_2025.earned_income_credit` through `eic_with_schedule`. Still entered: the facts themselves
+    (days lived together, SSN validity, whether someone else could claim the child or the filer),
+    and Form 8862. Still open: a qualifying child without a valid SSN is refused (Pub 596 rule not
+    built); Worksheet B line 4b's "SE tax not paid" reduction and the combat pay election; the
+    child age cut-offs use the day-before-birthday convention (see P4 g). Line 27a now comes from
+    `eic_with_schedule` in `taxora/form1040_from_data.py` (2026-12-17); the EIC worksheets' earned
+    and investment income are still entered there. *How to fix:* add the Pub 596 no-SSN rule and
+    figure Step 5 earned income from line 1z, Schedule SE and the exclusions.
 
-P2. **Capital gain leaf forms are entered, not figured.** `taxora/schedule_d_1040.py` takes
-    Form 4797 (lines 7 and 8), Form 6252, Forms 4684, 6781 and 8824, and Schedule K-1 /
-    Form 1099-DIV / Form 2439 amounts (Schedule D lines 4, 5, 11, 12, 13 and the worksheet
-    inputs) as reviewed caller inputs. Form 8949 column (f) codes are checked only for the
-    column (g) rule, not against the full 2025 code list (B, C, D, E, H, L, M, N, O, P, Q, R,
-    S, T, U, V, W, X, Y, Z). *How to fix:* build Form 4797 and Form 6252 from their 2025
-    instructions and feed their outputs here; add a code table check from i8949 2025.
+P2. **Capital gain leaf forms: Forms 6252 and 4797 now feed Schedule D.** `taxora/form6252.py`
+    (Parts I-III from the 2025 form and its own instructions, line 19 to four places) and
+    `taxora/capital_leaves_1040.py` route Form 6252 line 26/37 to Form 4797 line 4 or 10 or to
+    Schedule D line 4 or 11, line 25 to Form 4797 line 15, Form 4797 line 9 to Schedule D line 11
+    and line 18b to Schedule 1 line 4 (6 tests). Form 4797 gained its line 4 input. Still entered:
+    Forms 2439, 4684, 6781 and 8824, Schedule K-1 and Form 1099-DIV amounts; the unrecaptured
+    section 1250 part of a Form 6252 gain (worksheet line 4); recapture on Form 6252 lines 12, 25
+    and 36 (from Form 4797 Part III). Form 8949 column (f) codes are checked only for the column (g)
+    rule, not against the full 2025 code list. *How to fix:* build Forms 4684, 6781 and 8824 and the
+    i8949 code table check; split the Form 6252 section 1250 gain per the Schedule D instructions.
 
 P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
-    (a) Schedule 1 Part I and Part II amounts from other forms (Schedules C, E and F, Forms 4797,
-    8889, 2555, 6198 and the like) are reviewed entries; Form 8889 (HSA) is not built.
+    (a) Schedule 1 Part I and Part II amounts from other forms (Schedules C, E and F, Forms 2555,
+    6198 and the like) are reviewed entries. Form 8889 (HSA) is now built (`taxora/form8889.py`,
+    13 tests; its line 13, 16, 17b, 20 and 21 amounts are returned for Schedule 1 lines 13 and 8f and
+    Schedule 2 lines 17c and 17d) and Form 4797 line 18b comes from `capital_leaves_1040`; both are
+    wired into Schedules 1 and 2 by `taxora/form1040_from_data.py` (2026-12-17).
     (b) Refused, with the reason given: self-employed health insurance needing Form 7206; IRA cases
     that send you to Pub 590-A (including joint earned income below the spousal minimums); student
     loan interest for MFS, a dependent, or foreign/territory exclusions (Pub 970).
@@ -481,8 +491,44 @@ P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
     Parts VI-VIII; the allocation module refuses a nonzero CRD.
     (d) Form 8582 Part IX puts the last-cent remainder on the last form with a loss. The 2025
     instructions give no rounding rule; this is my reading.
-    (e) `form1040_return.py` still feeds the chain from the reviewed settlement route; Schedule 1,
-    Schedule 3 and the EIC result are wired into `form1040_chain.chain` but not yet into that route.
-    *How to fix:* build Form 8889 and Form 7206 from their 2025 instructions; add the Pub 590-A and
+    (e) Done 2026-12-17: `taxora/form1040_from_data.py` builds Form 1040 from entered data
+    (Forms 6252/4797, Schedule D, Form 8889, Schedule 1, Form 8995 or 8995-A, line 16 by the right
+    worksheet, Form 6251 with Part III, Schedule 2, Form 8863, EIC, Schedule 8812, Schedule 3) and
+    checks every step against `form1040_chain.chain` (12 tests, three hand-checked returns). The older
+    `form1040_return.py` reviewed settlement route is left as it was and still takes the
+    hand-entered workpaper figures; the new path keeps hand entry for lines 13a, 16, 19, 27a, 28 and
+    29 as overrides that are reported next to the figured amount. Not wired, refused: Form 4952
+    election, Forms 8615/8814, Schedule J, Form 4972, Form 2555, AMT foreign tax credit, NOL figured
+    inside the new path (enter Schedule 1 line 8a, or use `chain(nol=...)`), Schedule SE (enter
+    Schedule 1 line 15 and Schedule 2 line 4), and QBI trade amounts (entered as Form 8995 line 1c).
+    *How to fix:* build Form 7206 from its 2025 instructions; add the Pub 590-A and
     Pub 970 worksheets; give the allocation module a CRD input and spread it by the Part VII ratios;
-    pass the schedule results from `form1040_return.build` into the chain.
+    point `form1040_return.build` at `form1040_from_data` once the settlement route is retired.
+
+P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
+    (a) Form 6251: line 8 (AMT foreign tax credit) is not built and is zero; Form 2555 filers are
+    refused; lines 2c-2t and 3 are entered differences, not figured from their own worksheets.
+    (b) Schedule 8812 (`taxora/schedule8812_limits.py`): MAGI lines 2a-2c (Form 2555, 4563, Puerto
+    Rico) are refused, as are the Additional Medicare Tax / RRTA path and Puerto Rico residents.
+    Credit Limit Worksheet A line 5 is floored at zero (my reading). Lines 1-27 are now figured by
+    `schedule8812` with the worksheets and the dependent counts (`dependent_counts`, filer valid-SSN
+    rule from the 2025 instructions), and `form1040_from_data` uses them. The older
+    `individual_credits.calculate` (reviewed route) still takes Worksheet A line 2 as one total and
+    refuses Worksheet B; it can be retired with that route.
+    (c) Form 8863: adjusted qualified education expenses (lines 27 and 31) and the Part III
+    eligibility answers are entered; MAGI other than Form 1040 line 11b (Pub 970) is refused; MFS
+    is refused as the instructions require.
+    (d) Form 8995-A: PTP SSTB income (Schedule A Part II) and aggregation (Schedule B) are refused;
+    Schedule C puts the last-cent remainder of a netted loss on the last positive trade (my
+    reading; the instructions give no rounding rule).
+    (e) Form 8889: married filers 55 or older with both self-only and family months are refused
+    (the $1,000 split is unclear in the 2025 instructions), as is the line 6 Steps 1-4 refigure for
+    spouses not family-covered every month. Part III lines 18 and 19 (testing-period failures from
+    earlier years) are entered. A dependent gets no line 13 deduction and the whole line 2 shows as
+    excess; confirm against Pub 969.
+    (f) Form 6252: line 19 uses exactly four decimals (the form says "at least 4").
+    (g) Schedule EIC: "under age 19 (24) at the end of 2025" is read with the day-before-birthday
+    convention the instructions use for age 25 ("before January 2, 2001"), so a child born
+    January 1, 2007 is not under 19. Confirm against Pub 596 (2025).
+    *How to fix:* each item names its source; build or confirm in that order when the niche work
+    starts.

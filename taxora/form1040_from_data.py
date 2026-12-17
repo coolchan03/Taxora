@@ -1,0 +1,378 @@
+"""Form 1040 (2025) from entered data: the schedules and forms figure the lines that used to be
+hand-entered, then form1040_chain.chain adds up lines 9-37.
+
+Order (each step feeds the next, as the 2025 forms and instructions route them):
+1. Forms 6252 and 4797 (capital_leaves_1040) -> Schedule D lines 4 and 11, Schedule 1 line 4;
+   Schedule D (schedule_d_1040) -> Form 1040 line 7a and lines 15, 16, 18, 19.
+2. Form 8889 for each HSA -> Schedule 1 lines 8f and 13, Schedule 2 lines 17c and 17d.
+3. Schedule 1 -> Form 1040 lines 8 and 10; line 11a = lines 1z to 8 less line 10.
+4. QBI deduction, line 13a: Form 8995 (individual_regular_tax.qbi_workpaper) when taxable income
+   before the deduction (line 11a less lines 12e and 13b, Form 8995 instructions line 11) is at or
+   under $197,300 ($394,600 MFJ/QSS) and no cooperative amounts; otherwise Form 8995-A. Line 12 of
+   both is line 3a plus net capital gain: the smaller of Schedule D lines 15 and 16 when both are
+   gains, line 7a when there is no Schedule D (2025 Instructions for Form 8995, line 12).
+5. Line 16: Schedule D Tax Worksheet when Schedule D line 18 or 19 has an amount, else the Qualified
+   Dividends and Capital Gain Tax Worksheet when line 3a or net capital gain is more than zero, else
+   the Tax Table or Tax Computation Worksheet.
+6. Form 6251 (amt_6251.amt_2025): line 2a is Schedule A line 7 when itemizing, else line 12e; 2b is the
+   refund on Schedule 1 line 1 (plus any on line 8z); 2e is Schedule 1 line 8a; line 10 is line 16 plus
+   Schedule 2 line 1z less Schedule 3 line 1. Part III lines 13, 14, 20 and 27 come from the regular-tax
+   worksheet (QDCGT lines 4 and 5, or Schedule D Tax Worksheet lines 13, 14 and 21, line 10 for line 15)
+   and Schedule D line 19; when no worksheet was completed, lines 20 and 27 are line 15. Gains that are
+   different for the AMT need `amt["part3_inputs"]`. AMT -> Schedule 2 line 2.
+7. Schedule 2 -> Form 1040 lines 17 and 23; line 18 = 16 + 17.
+8. Form 8863 (its own Credit Limit Worksheet uses line 18 and Schedule 3 lines 1, 2, 6d and 6l) ->
+   Schedule 3 line 3 and Form 1040 line 29.
+9. EIC (schedule_eic_2025.eic_with_schedule, AGI = line 11a) -> line 27a.
+10. Schedule 8812: lines 4 and 6 from the dependents, Credit Limit Worksheet A (line 18 and Schedule 3
+    lines 1, 2, 3, 4, 5b, 6d, 6f, 6l and 6m, less Worksheet B when it applies) for line 13, the Earned
+    Income Worksheet for line 18a -> lines 19 and 28.
+11. Schedule 3 -> lines 20 and 31; form1040_chain.chain -> lines 9-37, checked against steps 3-7.
+
+Each `qbi` trade's "qbi" is its Form 8995 line 1c / Form 8995-A line 2 amount (already reduced by
+the deductible part of self-employment tax, self-employed health insurance and retirement plan
+contributions that belong to it). EIC earned and investment income are the EIC worksheets' inputs.
+
+`overrides` keeps hand entry where the chain always had it (lines 13a, 16, 19, 27a, 28, 29): the
+entered amount replaces the figured one from that step on, and both are reported. Not built here, so
+refused rather than guessed: Schedule 1 line 8a NOL deduction (enter the reviewed amount, or use
+chain's nol route), Form 4952 investment interest election, Form 8615 / 8814 child's tax, Schedule J,
+Form 4972, Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Calculation only.
+"""
+from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.capital_leaves_1040 import capital_leaves
+from taxora.form6252 import form6252
+from taxora.schedule_d_1040 import schedule_d
+from taxora.form8889 import form8889
+from taxora.schedule1_1040 import schedule1 as schedule1_figure
+from taxora.individual_schedules_2_3 import schedule2 as schedule2_total, schedule3 as schedule3_total
+from taxora.individual_regular_tax import ordinary_tax, preferential_tax, qbi_workpaper
+from taxora.schedule_d_tax_worksheet import schedule_d_tax
+from taxora.form8995a import form8995a
+from taxora.amt_6251 import amt_2025
+from taxora.form8863 import form8863
+from taxora.schedule_eic_2025 import eic_with_schedule
+from taxora.schedule8812_limits import (credit_limit_worksheet_a, credit_limit_worksheet_b,
+                                        dependent_counts, earned_income_worksheet, lines_1_to_11,
+                                        schedule8812, LIMIT_A_LINES, LIMIT_B_LINES)
+from taxora.form1040_chain import chain
+
+
+class FromDataError(ValueError):
+    pass
+
+
+ENTERED = ("1z", "2b", "3a", "3b", "4b", "5b", "6b", "12e", "13b", "25d", "26", "30")
+OPTIONAL = ("7a",)
+FIGURED = ("8", "9", "10", "11a", "13a", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24",
+           "27a", "28", "29", "31", "32", "33", "34", "37")
+OVERRIDABLE = ("13a", "16", "19", "27a", "28", "29")
+QBI_SIMPLE_LIMIT = {"mfj": 39_460_000, "qss": 39_460_000}  # else $197,300 (Form 8995 line 11 test)
+
+
+def _need(ok, message):
+    if not ok:
+        raise FromDataError(message)
+
+
+def _c(v, signed=False):
+    return cents(v if type(v) is str else str(v), signed)
+
+
+def _keys(name, given, allowed):
+    _need(given is None or type(given) is dict, f"{name} must be a mapping.")
+    extra = set(given or {}) - set(allowed)
+    _need(not extra, f"{name} has unknown keys: {sorted(extra)}.")
+    return dict(given or {})
+
+
+def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule1=None,
+                       schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
+                       education=None, child_credits=None, eic=None, overrides=None):
+    _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
+    _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
+    _need((schedule_a_line7 is not None) == itemized,
+          "Give Schedule A line 7 (state and local taxes) exactly when the return itemizes.")
+    figured_here = sorted(set(lines or {}) & set(FIGURED))
+    _need(not figured_here, f"Form 1040 lines {figured_here} are figured here; to replace lines 13a, 16, 19, "
+          "27a, 28 or 29 with an amount of your own, use overrides.")
+    entered = _keys("lines", lines, ENTERED + OPTIONAL)
+    missing = [k for k in ENTERED if k not in entered]
+    _need(not missing, f"Form 1040 lines {missing} are required; enter zero explicitly.")
+    ov = _keys("overrides", overrides, OVERRIDABLE)
+    trace, used_overrides = {}, {}
+
+    def override(line, figured):
+        if line in ov:
+            used_overrides[line] = {"figured": usd(figured), "entered": usd(_c(ov[line]))}
+            return _c(ov[line])
+        return figured
+
+    qdiv = _c(entered["3a"])
+    _need(qdiv <= _c(entered["3b"]), "Qualified dividends (line 3a) can't be more than line 3b.")
+
+    # 1. Capital gains: Forms 6252 and 4797, Schedule D, line 7a.
+    s1in = _keys("schedule1", schedule1, ("part1", "part2", "options"))
+    part1 = dict(s1in.get("part1") or {})
+    part2 = dict(s1in.get("part2") or {})
+    sd = None
+    if capital is not None:
+        cap = _keys("capital", capital, ("form4797_part1", "form6252", "form4797_inputs", "line4_other",
+                                         "line11_other", "schedule_d"))
+        _need("7a" not in entered, "Line 7a comes from Schedule D; don't enter it too.")
+        _need("schedule_d" in cap, "capital needs schedule_d (the Schedule D entries).")
+        sd_in = _keys("capital.schedule_d", cap["schedule_d"],
+                      ("rows", "line1a", "line5", "line8a", "line12", "line13", "carryover", "prior_year",
+                       "rate_28", "section_1250"))
+        leaves = None
+        if cap.get("form4797_part1") or cap.get("form6252") or cap.get("form4797_inputs"):
+            sales = [form6252(**k) for k in (cap.get("form6252") or ())]
+            leaves = capital_leaves(part1=cap.get("form4797_part1") or (), form6252=sales,
+                                    form4797_inputs=cap.get("form4797_inputs"),
+                                    line4_other=cap.get("line4_other", "0"),
+                                    line11_other=cap.get("line11_other", "0"))
+            _need("4" not in part1, "Schedule 1 line 4 comes from Form 4797 line 18b; don't enter it too.")
+            part1["4"] = leaves["schedule1"]["4"]
+            line4, line11 = leaves["schedule_d"]["line4"], leaves["schedule_d"]["line11"]
+            trace["form4797"], trace["form6252"] = leaves["form4797"], sales
+        else:
+            line4, line11 = cap.get("line4_other", "0"), cap.get("line11_other", "0")
+        base = dict(filing_status=filing_status, line4=line4, line11=line11, qualified_dividends=entered["3a"],
+                    **{k: v for k, v in sd_in.items() if k not in ("rate_28", "section_1250")})
+        sd = schedule_d(**base)
+        if sd["questions"].get("17") == "yes":
+            sec1250 = dict(sd_in.get("section_1250") or {})
+            if leaves is not None:
+                for k, line in (("form4797_line7", "form4797_line7"), ("form4797_line8", "form4797_line8")):
+                    _need(k not in sec1250, f"{k} comes from Form 4797; don't enter it in section_1250.")
+                    sec1250[k] = leaves["unrecaptured_1250_inputs"][line]
+            sd = schedule_d(**base, rate_28=sd_in.get("rate_28"), section_1250=sec1250 or None)
+        else:
+            _need(not sd_in.get("rate_28") and not sd_in.get("section_1250"),
+                  "Schedule D lines 18 and 19 apply only when lines 15 and 16 are both gains.")
+        trace["schedule_d"] = sd
+        line7a = _c(sd["1040_line_candidates"]["7a"], True)
+        sd15, sd16 = _c(sd["lines"]["15"], True), _c(sd["lines"]["16"], True)
+        sd18, sd19 = _c(sd["lines"].get("18", "0")), _c(sd["lines"].get("19", "0"))
+        netcg = max(0, min(sd15, sd16)) if sd15 > 0 and sd16 > 0 else 0
+    else:
+        line7a = _c(entered.get("7a", "0"), True)
+        _need(line7a >= 0, "A capital loss on line 7a needs Schedule D; give capital.")
+        sd15 = sd16 = sd18 = sd19 = 0
+        netcg = line7a                      # capital gain distributions reported without Schedule D
+
+    # 2. Form 8889 for each HSA beneficiary.
+    hsa = list(hsa or ())
+    s2_8889 = {"17c": 0, "17d": 0}
+    if hsa:
+        for k in ("8f", "13"):
+            _need(k not in (part1 if k == "8f" else part2), f"Schedule 1 line {k} comes from Form 8889; "
+                  "don't enter it too.")
+        s1_8f = s1_13 = 0
+        figured = [form8889(**h) for h in hsa]
+        for f in figured:
+            s1_8f += _c(f["schedule1"]["8f"])
+            s1_13 += _c(f["schedule1"]["13"])
+            s2_8889["17c"] += _c(f["schedule2"]["17c"])
+            s2_8889["17d"] += _c(f["schedule2"]["17d"])
+        part1["8f"], part2["13"] = usd(s1_8f), usd(s1_13)
+        trace["form8889"] = figured
+
+    # 3. Schedule 1 and AGI.
+    other = sum(_c(entered[k], k == "7a") for k in ("1z", "2b", "3b", "4b", "5b", "6b")) + line7a
+    s1 = schedule1_figure(filing_status, part1, part2, form1040_other_income=usd(other),
+                          **(s1in.get("options") or {}))
+    agi = other + _c(s1["lines"]["10"], True) - _c(s1["lines"]["26"])
+    trace["schedule1"] = s1
+
+    # 4. QBI deduction, line 13a.
+    l12e, l13b = _c(entered["12e"]), _c(entered["13b"])
+    before = max(0, agi - l12e - l13b)
+    line13a = 0
+    if qbi is not None:
+        q = _keys("qbi", qbi, ("trades", "reit_ptp", "reit_ptp_loss_carryforward", "qbi_loss_carryforward",
+                              "dpad"))
+        trades = list(q.get("trades") or ())
+        _need(trades or _c(q.get("reit_ptp", "0"), True), "qbi needs trades or REIT/PTP income.")
+        coop = _c(q.get("dpad", "0")) > 0 or any(t.get("patron_qbi") or t.get("patron_w2") for t in trades)
+        if before <= QBI_SIMPLE_LIMIT.get(filing_status, 19_730_000) and not coop:
+            business = sum(_c(t["qbi"], True) for t in trades)
+            w = qbi_workpaper(before, qdiv, netcg, business, _c(q.get("reit_ptp", "0"), True),
+                              _c(q.get("qbi_loss_carryforward", "0")),
+                              _c(q.get("reit_ptp_loss_carryforward", "0")), filing_status, True)
+            line13a = _c(w["deduction"])
+            trace["qbi"] = dict(w, form="8995")
+        else:
+            _need(trades, "Form 8995-A needs at least one trade or business.")
+            w = form8995a(trades=trades, taxable_income=usd(before), filing_status=filing_status,
+                          reit_ptp=q.get("reit_ptp", "0"),
+                          reit_ptp_carryforward=usd(-_c(q.get("reit_ptp_loss_carryforward", "0"))),
+                          net_capital_gain_and_qualified_dividends=usd(qdiv + netcg),
+                          dpad=q.get("dpad", "0"), qbi_loss_carryforward=q.get("qbi_loss_carryforward", "0"))
+            line13a = _c(w["lines"]["39"])
+            trace["qbi"] = dict(w, form="8995-A")
+    line13a = override("13a", line13a)
+    line14 = l12e + line13a + l13b
+    line15 = max(0, agi - line14)
+
+    # 5. Regular tax, line 16.
+    sdtw = None
+    if sd18 or sd19:
+        method = "schedule_d_tax_worksheet"
+        if line15 > 0:
+            tax16, sdtw = schedule_d_tax(line15, qdiv, sd15, sd16, sd18, sd19, filing_status)
+        else:
+            tax16 = 0
+    elif qdiv or netcg:
+        method = "qualified_dividends_capital_gain_tax_worksheet"
+        tax16, qdcgt = preferential_tax(line15, qdiv, netcg, filing_status)
+        trace["qdcgt"] = qdcgt
+    else:
+        method = "tax_table_or_tax_computation_worksheet"
+        tax16, _ = ordinary_tax(line15, filing_status)
+    if sdtw is not None:
+        trace["schedule_d_tax_worksheet"] = sdtw
+    trace["line16_method"] = method
+    line16 = override("16", tax16)
+
+    # 6. Form 6251.
+    _need(schedule2 is None or type(schedule2) is dict, "schedule2 must be a mapping of line to amount.")
+    _need(schedule3 is None or type(schedule3) is dict, "schedule3 must be a mapping of line to amount.")
+    s2_in = dict(schedule2 or {})
+    s3_in = dict(schedule3 or {})
+    _need("2" not in s2_in, "Schedule 2 line 2 is the AMT figured here; don't enter it.")
+    a = _keys("amt", amt, ("schedule1a_line37", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
+    part3 = a.get("part3_inputs")
+    if part3 is None and (qdiv or netcg):
+        if method == "schedule_d_tax_worksheet":
+            if sdtw is not None:
+                sl = sdtw["line_candidates"]
+                part3 = {"line13": sl["13"], "line14": usd(sd19), "sdtw_line10": sl["10"],
+                         "line20": sl["14"], "line27": sl["21"]}
+            else:                           # line 15 is zero: worksheet lines 2-13 still set line 13
+                l7 = max(0, min(sd15, sd16))
+                l10 = qdiv + l7
+                l13 = l10 - min(l7, sd18 + sd19)
+                part3 = {"line13": usd(l13), "line14": usd(sd19), "sdtw_line10": usd(l10),
+                         "line20": "0.00", "line27": "0.00"}
+        else:
+            ql = trace["qdcgt"].get("line_candidates") or {}
+            l5 = ql.get("5", usd(line15))
+            part3 = {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
+    s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
+    line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
+    salt = schedule_a_line7 if itemized else entered["12e"]
+    refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
+    figured_amt = amt_2025(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
+                           sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt, refund=refund,
+                           nol=s1["lines"].get("8a", "0.00"), regular_tax=usd(line10_6251),
+                           other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
+                           qualified_dividends=usd(qdiv), part3_inputs=part3)
+    amt_line11 = _c(figured_amt["line11"])
+    _need(not (amt_line11 and _c(s3_in.get("1", "0"))),
+          "This return owes AMT and claims a foreign tax credit; the AMT foreign tax credit (Form 6251 "
+          "line 8) is not built. Figure Form 6251 by hand.")
+    trace["form6251"] = figured_amt
+
+    # 7. Schedule 2.
+    for k in ("17c", "17d"):
+        _need(not (hsa and k in s2_in), f"Schedule 2 line {k} comes from Form 8889; don't enter it too.")
+    s2_leaves = dict(s2_in, **{"2": usd(amt_line11)})
+    if hsa:
+        s2_leaves.update({k: usd(v) for k, v in s2_8889.items()})
+    s2 = schedule2_total(s2_leaves)
+    line17 = _c(s2["3"])
+    line18 = line16 + line17
+
+    # 8. Form 8863.
+    s3_leaves = dict(s3_in)
+    line29 = 0
+    if education is not None:
+        e = _keys("education", education, ("students", "no_refundable_aoc"))
+        _need("3" not in s3_in, "Schedule 3 line 3 comes from Form 8863; don't enter it too.")
+        prio = sum(_c(s3_in.get(k, "0")) for k in ("1", "2", "6d", "6l"))
+        f8863 = form8863(filing_status, magi=usd(agi), students=e["students"], form1040_line18=usd(line18),
+                         schedule3_priority=usd(prio), no_refundable_aoc=e.get("no_refundable_aoc", False))
+        s3_leaves["3"] = f8863["line_candidates"]["schedule3.3"]
+        line29 = _c(f8863["line_candidates"]["1040.29"])
+        trace["form8863"] = f8863
+    line29 = override("29", line29)
+
+    # 9. EIC.
+    eic_result, line27a = None, 0
+    if eic is not None:
+        ei = _keys("eic", eic, ("filer", "spouse", "children", "married", "earned_income", "investment_income",
+                                "no_disallowance_requiring_8862", "worksheet"))
+        eic_result = eic_with_schedule(filing_status=filing_status, agi=usd(agi), **ei)
+        line27a = _c(eic_result["credit"])
+        trace["eic"] = eic_result
+    line27a = override("27a", line27a)
+
+    # 10. Schedule 8812.
+    s3_check = schedule3_total(s3_leaves)
+    line19 = line28 = 0
+    if child_credits is not None:
+        cc = _keys("child_credits", child_credits,
+                   ("filer_tins", "dependents", "nontaxable_combat_pay", "statutory_employee", "business_profit",
+                    "farm_profit", "farm_optional_line15", "medicaid_waiver_not_included", "ss_medicare_withheld",
+                    "additional_medicare_or_rrta"))
+        ctc, odc, dep_trace = dependent_counts(filer_tins=cc["filer_tins"], dependents=cc["dependents"])
+        earned, eiw = earned_income_worksheet(
+            form1040_line1z=entered["1z"], nontaxable_combat_pay=cc.get("nontaxable_combat_pay", "0"),
+            statutory_employee=cc.get("statutory_employee", "0"), business_profit=cc.get("business_profit", "0"),
+            farm_profit=cc.get("farm_profit", "0"), farm_optional_line15=cc.get("farm_optional_line15"),
+            medicaid_waiver_not_included=cc.get("medicaid_waiver_not_included", "0"),
+            schedule1_line15=s1["lines"]["15"])
+        pre = lines_1_to_11(filing_status=filing_status, form1040_line11=usd(agi), ctc_children=ctc,
+                            other_dependents=odc)
+        line12 = max(0, pre["8"] - pre["11"])
+        b_lines = {k: s3_leaves[k] for k in LIMIT_B_LINES if _c(s3_leaves.get(k, "0"))}
+        wb15, wb = 0, None
+        if b_lines and ctc > 0 and line12:
+            wb15, wb = credit_limit_worksheet_b(
+                line12_8812=usd(line12), ctc_children=ctc, earned_income=earned,
+                ss_medicare_withheld=cc.get("ss_medicare_withheld", "0"), schedule1_line15=s1["lines"]["15"],
+                schedule2_5=s2.get("5", "0.00"), schedule2_6=s2.get("6", "0.00"), schedule2_13=s2.get("13", "0.00"),
+                form1040_27a=usd(line27a), schedule3_11=s3_leaves.get("11", "0"), schedule3=b_lines,
+                additional_medicare_or_rrta=cc.get("additional_medicare_or_rrta", False))
+        a_lines = {k: s3_leaves[k] for k in LIMIT_A_LINES if k in s3_leaves}
+        line13, wa = credit_limit_worksheet_a(form1040_line18=usd(line18), schedule3=a_lines,
+                                              worksheet_b_line15=wb15)
+        s8812 = schedule8812(filing_status=filing_status, form1040_line11=usd(agi), ctc_children=ctc,
+                             other_dependents=odc, line13=line13, earned_income=earned,
+                             nontaxable_combat_pay=cc.get("nontaxable_combat_pay", "0"),
+                             ss_medicare_withheld=cc.get("ss_medicare_withheld", "0"),
+                             schedule1_line15=s1["lines"]["15"], schedule2_5=s2.get("5", "0.00"),
+                             schedule2_6=s2.get("6", "0.00"), schedule2_13=s2.get("13", "0.00"),
+                             form1040_27a=usd(line27a), schedule3_11=s3_leaves.get("11", "0"),
+                             additional_medicare_or_rrta=cc.get("additional_medicare_or_rrta", False))
+        line19 = _c(s8812["1040_line_candidates"]["19"])
+        line28 = _c(s8812["1040_line_candidates"]["28"])
+        trace["schedule8812"] = dict(s8812, dependents=dep_trace, earned_income_worksheet=eiw,
+                                     credit_limit_worksheet_a=wa, credit_limit_worksheet_b=wb)
+    line19 = override("19", line19)
+    line28 = override("28", line28)
+
+    # 11. Schedule 3 and the chain.
+    s3 = s3_check
+    chain_lines = {k: entered[k] for k in ("1z", "2b", "3b", "4b", "5b", "6b", "12e", "13b", "25d", "26", "30")}
+    chain_lines.update({"7a": usd(line7a), "13a": usd(line13a), "16": usd(line16), "19": usd(line19),
+                        "28": usd(line28), "29": usd(line29)})
+    use_eic = (eic_result is not None and "27a" not in used_overrides and "lines" in eic_result)
+    if not use_eic:
+        chain_lines["27a"] = usd(line27a)
+    result = chain(chain_lines, schedule2=s2, schedule1=s1, schedule3=s3, eic=eic_result if use_eic else None)
+    for line, mine in (("11a", agi), ("14", line14), ("15", line15), ("18", line18)):
+        _need(_c(result[line], True) == mine, f"Form 1040 line {line} doesn't agree between steps; please report.")
+    form = dict(chain_lines, **result, **{"8": s1["lines"]["10"], "10": s1["lines"]["26"], "17": s2["3"],
+                                         "20": s3["8"], "23": s2["21"], "27a": usd(line27a), "31": s3["15"],
+                                         "3a": entered["3a"]})
+    return {"form1040": dict(sorted(form.items(), key=lambda kv: _order(kv[0]))),
+            "schedule1": s1["lines"], "schedule2": s2, "schedule3": s3,
+            "overrides": used_overrides, "trace": trace,
+            "can_file": False}
+
+
+def _order(line):
+    digits = "".join(ch for ch in line if ch.isdigit())
+    return (int(digits), line)
