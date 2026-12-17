@@ -61,3 +61,27 @@ class GeneratedFieldMapTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AllGeneratedMapsTests(unittest.TestCase):
+    def test_every_map_file_is_consistent(self):
+        import re
+        files = sorted(MAP.parent.glob("*-2025.json"))
+        self.assertGreaterEqual(len(files), 27)
+        for path in files:
+            data = json.loads(path.read_text())
+            self.assertEqual(path.name, f"{data['form']}-{data['year']}.json")
+            self.assertRegex(data["sha256"], r"^[0-9a-f]{64}$")
+            self.assertIn(data["review"]["status"], ("visually_checked", "geometry_only"))
+            inventory = {i["field"] for i in data["inventory"]}
+            fields = list(data["mapped"].values())
+            self.assertTrue(set(fields) <= inventory, path.name)
+            self.assertEqual(len(fields), len(set(fields)), f"{path.name} maps two lines to one field")
+            for key in data["mapped"]:
+                self.assertRegex(key, r"^p\d+:\d{1,2}[a-z]{0,2}$")
+
+    def test_geometry_only_maps_refused_by_default(self):
+        with self.assertRaises(FieldMapError):
+            g.field_for("1065", 2025, 1, "1a")
+        # allowed only when the caller opts in
+        self.assertTrue(g.mapped_lines("1065", 2025))
