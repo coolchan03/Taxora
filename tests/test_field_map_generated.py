@@ -101,6 +101,15 @@ class AllGeneratedMapsTests(unittest.TestCase):
         with self.assertRaises(g.FieldMapError):
             g.field_for("8960", 2025, 2, "1")
 
+    def test_schedule_c_4562_and_8990_are_served_after_visual_review(self):
+        self.assertTrue(g.field_for("1040sc", 2025, 1, "31").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("1040sc", 2025, 2, "42").startswith("topmostSubform[0].Page2"))
+        self.assertTrue(g.field_for("4562", 2025, 1, "17").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("8990", 2025, 1, "22").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("8990", 2025, 2, "31").startswith("topmostSubform[0].Page2"))
+        with self.assertRaises(g.FieldMapError):
+            g.field_for("8990", 2025, 3, "1")      # page 3 (Schedules A and B) was not inspected
+
     def test_only_reviewed_pages_are_served(self):
         self.assertTrue(g.field_for("1065", 2025, 1, "9").startswith("topmostSubform[0].Page1"))
         with self.assertRaises(FieldMapError):

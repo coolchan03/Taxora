@@ -2222,8 +2222,13 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "mapped labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (page 1 lines 1-5, 7-17; page 2 lines 21-23b, 25, 28, 29; the table rows (6, 19, 20, 24-27 rows, 30-36) and page 3 lines 43-44 are not mapped). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1,
+   2,
+   3
+  ],
+  "status": "visually_checked"
  },
  "sha256": "c05f9d1f5e26b1b21e18b0a13adbbcd3d568bb9f3ca53bd7bba7c795c7799b4a",
  "source": "https://www.irs.gov/pub/irs-prior/f4562--2025.pdf",

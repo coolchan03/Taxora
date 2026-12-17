@@ -1070,8 +1070,12 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "mapped labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (page 1 lines 1-22 and page 2 lines 23-42; page 3 (Schedules A and B) was not inspected). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "60eb4a9747a67b859d3b286b21dc678e5a53ef481db38abca7de65f1cef7eaf5",
  "source": "https://www.irs.gov/pub/irs-prior/f8990--2025.pdf",

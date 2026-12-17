@@ -717,8 +717,12 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "mapped labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (page 1 lines 1-32b and page 2 lines 35-42 and 48; vehicle information, Part V rows and checkboxes are not mapped). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "ddf401dbe060467d39f90ad2abf645df1de31512821a150dc68a3882bbf19716",
  "source": "https://www.irs.gov/pub/irs-prior/f1040sc--2025.pdf",

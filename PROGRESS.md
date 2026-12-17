@@ -1644,3 +1644,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Form 8990 Part I audited against the 2025 form and Dec 2025 instructions; no discrepancies (KNOWN_ISSUES V1-8990-AUDIT).
 
 - 2026-12-17: Schedule 3, Schedule F, Form 6251 and Form 8960 field maps visually checked and enabled (KNOWN_ISSUES V1-FIELDMAP-3).
+
+- 2026-12-17: Schedule C, Form 4562 and Form 8990 field maps visually checked and enabled (KNOWN_ISSUES V1-FIELDMAP-4).
