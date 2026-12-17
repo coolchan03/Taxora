@@ -459,3 +459,17 @@ class ScheduleJCreditLimits(unittest.TestCase):
         self.assertEqual(out["schedule_j"]["5c"], D("1000.00"))
         self.assertEqual(out["schedule_j"]["form_3800"]["38"], D("1000.00"))
         self.assertEqual((out["page1"]["31"], out["page1"]["36"]), (D("3200.00"), D("1000.00")))
+
+    def test_credit_detail_feeds_line_5c(self):
+        # Same tax 4,200 = line 16. Part I line 1 = 3,000 (Part III line 1c) + line 4 = 2,000
+        # (2020 carryforward) = 5,000; line 17 = 4,200: 2020 2,000 used, then 2,200 of the 2025
+        # credit; 800 of it is unused. Line 31 = 0; payments 4,200 -> overpayment 4,200.
+        q = tiny()
+        q["page1"]["schedule_j_inputs"] = {"form_3800": {"credits": {
+            "current": [{"line": "1c", "amount": "3000"}],
+            "carryforwards": [{"origin_year": 2020, "amount": "2000"}]}}}
+        out = build(q)
+        use = out["schedule_j"]["form_3800"]["credit_use"]
+        self.assertEqual((out["schedule_j"]["5c"], use["unused_2025_credit"], out["page1"]["31"]),
+                         (D("4200.00"), D("800.00"), D("0.00")))
+        self.assertEqual(use["used_by_origin"], {2020: D("2000.00"), 2025: D("2200.00")})

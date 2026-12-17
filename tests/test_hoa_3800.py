@@ -4,7 +4,7 @@ from decimal import Decimal
 import unittest
 from pypdf import PdfReader
 
-from taxora.hoa_3800 import compute
+from taxora.hoa_3800 import compute, figure_credit_use
 from taxora.hoa_pdf import review_pdf, review_text
 from tests.test_hoa_pdf import credit_sample, sample
 
@@ -102,6 +102,30 @@ class BusinessCreditTests(unittest.TestCase):
         for invalid in (prior * 2, [dict(prior[0], year=2004)], [dict(prior[0], reviewed=False)]):
             with self.assertRaises(ValueError):
                 compute([], "240", 0, 0, carryovers=invalid)
+
+    def test_column_i_and_line_21_figured_by_class_after_carryforwards(self):
+        # Same case as above with column (i) left out: carryforwards use 40, 25 and 100 of each
+        # class limit; the 2025 line 4b credit gets the 75 left in the specified class (line 37),
+        # so line 21 = 240 and 15 is unused (i3800--2025.pdf Credit Ordering Rule).
+        prior = [dict(line=k, year=2023, amount=str(v), reviewed=True)
+                 for k, v in [("1e", 40), ("3", 25), ("4b", 100)]]
+        bare = [dict(line="4b", amount="90", reviewed=True)]
+        out = figure_credit_use(bare, "240", 0, carryovers=prior)
+        self.assertEqual((out["rows"][0]["applied"], out["line21"], out["unused_2025_credit"]),
+                         ("75.00", Decimal("240.00"), Decimal("15.00")))
+        compute(out["rows"], "240", 0, out["line21"], carryovers=prior)  # reconciles as reviewed
+
+    def test_current_credits_used_in_the_listed_order(self):
+        # Tax 150 (under $25,000, so line 13 = 0): line 17 = 150. The research credit (1c) comes
+        # before the disabled access credit (1e) in the order list: 1c 100, then 1e 50; 50 unused.
+        bare = [dict(line="1e", amount="100", reviewed=True), dict(line="1c", amount="100", reviewed=True)]
+        out = figure_credit_use(bare, "150", 0)
+        self.assertEqual([r["applied"] for r in out["rows"]], ["50.00", "100.00"])
+        self.assertEqual((out["line21"], out["unused_2025_credit"]), (Decimal("150.00"), Decimal("50.00")))
+        for invalid in ([row("1c", 100, 0)], [dict(line="4a", amount="10", reviewed=True,
+                                                   registration="TEST12345678")]):
+            with self.assertRaises(ValueError):
+                figure_credit_use(invalid, "150", 0)
 
     def test_pass_through_carryovers_print_year_ein_and_passive_columns(self):
         # Hand case: $40+$60 nonpassive, $100 passive before/after; oldest $50 applied.

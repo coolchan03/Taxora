@@ -197,7 +197,33 @@ def _carry_pages(items, limits):
     return pages, extra
 
 
-def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, carryovers=None):
+def figure_credit_use(rows, regular_tax, foreign_credit, *, carryovers=None):
+    """Column (i) and Form 1120-H line 21 figured instead of entered (no elections).
+
+    i3800--2025.pdf "Credit Ordering Rule": carryforwards to 2025 are used first, earliest first
+    (as compute already does), then the credit earned in 2025; credits arising in one year are
+    used in the order listed under "Order in which credits are used" (ORDER). Each class (Part III
+    lines 2, 3 and 5) gets its own limit (Part II lines 17, 26 and 37). Section 48, 48C and 48E
+    elections keep their reviewed column (i) because the net elective payment depends on it.
+    Returns the rows with "applied" filled in, line 21 (Part II line 38) and the unused 2025
+    credit (carried back to 2024 first, then forward).
+    """
+    if not isinstance(rows, list):
+        raise ValueError("Enter reviewed Form 3800 Part III credits.")
+    if any(not isinstance(row, dict) or "applied" in row or row.get("line") in INVESTMENT_ELECTIONS
+           for row in rows):
+        raise ValueError("Leave column (i) out of every row to have it figured; section 48, 48C "
+                         "and 48E elections keep a reviewed column (i).")
+    figured = {}
+    pages, forms, unused = compute([dict(row, applied=0) for row in rows], regular_tax,
+                                   foreign_credit, None, carryovers=carryovers, _figured=figured)
+    filled = [dict(row, applied=str(figured["applied"][n])) for n, row in enumerate(rows)]
+    return {"rows": filled, "line21": figured["line38"], "unused_2025_credit": unused,
+            "pages": pages, "forms": forms}
+
+
+def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, carryovers=None,
+            _figured=None):
     """i3800--2025.pdf pp. 6–10. Reconcile reviewed column (i) by credit class."""
     prior, iv = _carryovers([] if carryovers is None else carryovers)
     if not isinstance(rows, list) or not (rows or prior):
@@ -278,6 +304,22 @@ def compute(rows, regular_tax, foreign_credit, claimed, *, elective_payment=0, c
                      line34=str(iv["5"]["f"]), line35=0)
     limits = {"2": money(a["line17"]), "3": money(b["line26"]), "5": money(b["line37"])}
     carry_pages, breakdown = _carry_pages(prior, limits)
+    if _figured is not None:
+        # What each class has left after its carryforwards goes to the 2025 credits in ORDER.
+        left = dict(limits)
+        order = sorted(range(len(items)), key=lambda n: ORDER.index(items[n]["line"]))
+        applied = {}
+        for n in order:
+            item = items[n]
+            group = {"1": "2", "3": "3", "4": "5"}[item["line"][0]]
+            use = min(item["nonpassive"] + item["passive_allowed"], left[group])
+            left[group] -= use
+            item["applied"] = use
+            applied[n] = use
+        detail = part_iii_detail(items)
+        totals = detail["totals"]
+        claimed = money(b["line38"])
+        _figured.update(applied=applied, line38=claimed)
     for group, allowed in limits.items():
         if totals[group]["i"] != allowed:
             raise ValueError(f"Form 3800 Part III line {group} applied credit must total {allowed}.")
