@@ -125,7 +125,15 @@ class Guards(unittest.TestCase):
     def test_wrong_prior_revision(self):f=fixture();f[1]["revision_id"]="other";self.reject(f)
     def test_changed_status(self):f=fixture();f[1]["filing_status"]="mfj";self.reject(f)
     def test_missing_review(self):f=fixture();f[0]["scope_reviewed"]=1;self.reject(f)
-    def test_foreign_magi(self):f=fixture();f[0]["magi"]="200000";self.reject(f)
+    def test_magi_below_agi(self):f=fixture();f[0]["magi"]="99999.99";self.reject(f)
+    def test_foreign_exclusions_raise_salt_worksheet_line4(self):
+        # i1040sca 2025 SALT worksheet: line 4 = AGI 450,000 + line 3e 100,000 = 550,000;
+        # 6 = 50,000; 7 = 15,000; 8 = 25,000 -> 5e 25,000 (AGI alone would give 40,000).
+        a,p=fixture("450000",expenses=[expense("state_income","60000")]);a["magi"]="550000"
+        r=run((a,p))
+        self.assertEqual(r["line_candidates"]["5e"],"25000.00")
+        self.assertEqual(r["line_candidates"]["3"],"33750.00")
+        self.assertEqual((r["salt"]["line3e_exclusions"],r["salt"]["line4"]),("100000.00","550000.00"))
     def test_negative_agi(self):self.reject(fixture("-100"))
     def test_wrong_election(self):self.reject(fixture(election="both"))
     def test_duplicate_expense(self):

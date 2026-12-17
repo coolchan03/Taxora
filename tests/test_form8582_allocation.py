@@ -42,6 +42,49 @@ class Allocation8582Tests(unittest.TestCase):
         with self.assertRaises(Form8582Error):
             allocate_8582(filing_status="single",magi="1.00",activities=[act("X","farm","-1.00")])
 
+class Form8582PartIXTests(unittest.TestCase):
+    def test_irs_example_28_rate_and_other_capital_loss(self):
+        # i8582 2025, Example of Form 8949 transactions: Activity I loses $1,000 (28% rate) and
+        # $3,000 (non-28%); Activity II has an overall gain of $870. Unallowed loss is $3,130,
+        # split 0.25/0.75 = $782.50 and $2,347.50; allowed $217.50 and $652.50 (total $870).
+        from taxora.form8582_allocation import allocate_8582
+        r = allocate_8582(filing_status="single", magi="100000.00", activities=[
+            dict(name="Activity I", kind="other", current="-4000.00", prior="0.00", split_forms=True,
+                 forms=[dict(form="Form 8949 Part II, 28% rate", loss_and_prior="1000.00"),
+                        dict(form="Form 8949 Part II, non-28% rate", loss_and_prior="3000.00")]),
+            dict(name="Activity II", kind="other", current="870.00", prior="0.00")])
+        self.assertEqual((r["line3"], r["line9"], r["unallowed"]), ("-3130.00", "0.00", "3130.00"))
+        lines = r["part9"][0]["lines"]
+        self.assertEqual([(x["ratio"], x["col_d"], x["col_e"]) for x in lines],
+                         [("0.2500", "782.50", "217.50"), ("0.7500", "2347.50", "652.50")])
+
+    def test_part9_income_on_one_form_and_cent_remainder(self):
+        from taxora.form8582_allocation import allocate_8582
+        r = allocate_8582(filing_status="single", magi="200000.00", activities=[
+            dict(name="Shop", kind="other", current="-1000.00", prior="0.00", split_forms=True,
+                 forms=[dict(form="Schedule C", loss_and_prior="1000.00"),
+                        dict(form="Form 4797 Part I", loss_and_prior="0.00", income="0.00"),
+                        dict(form="Form 4797 Part II", loss_and_prior="200.00", income="200.00")])])
+        lines = r["part9"][0]["lines"]
+        self.assertEqual([x["col_d"] for x in lines], ["1000.00", "0.00", "0.00"])
+        r = allocate_8582(filing_status="single", magi="200000.00", activities=[
+            dict(name="Thirds", kind="other", current="-100.00", prior="0.00", split_forms=True,
+                 forms=[dict(form="Schedule E", loss_and_prior="33.33"),
+                        dict(form="Form 4797 Part I", loss_and_prior="33.33"),
+                        dict(form="Form 4797 Part II", loss_and_prior="33.34")])])
+        d = [x["col_d"] for x in r["part9"][0]["lines"]]
+        self.assertEqual(d, ["33.33", "33.33", "33.34"])
+
+    def test_part9_must_tie_to_the_activity(self):
+        from taxora.form8582_allocation import allocate_8582
+        from taxora.form8582 import Form8582Error
+        with self.assertRaises(Form8582Error):
+            allocate_8582(filing_status="single", magi="1.00", activities=[
+                dict(name="X", kind="other", current="-100.00", split_forms=True,
+                     forms=[dict(form="Schedule C", loss_and_prior="60.00"),
+                            dict(form="Schedule E", loss_and_prior="30.00")])])
+
+
 if __name__=="__main__":
     unittest.main()
 
