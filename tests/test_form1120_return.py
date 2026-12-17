@@ -122,6 +122,15 @@ class SmallCorporation(unittest.TestCase):
         self.assertEqual((r["page1"]["35"], r["page1"]["36"]), (D("0"), D("100")))
 
 
+    def test_line32_counts_with_lines_31_and_34(self):
+        # f1120--2025 line 35: line 33 against lines 31, 32 and 34: 21,000 + 1,000 + 250 - 15,000.
+        q = small()
+        q["page1"]["section1062_installment"] = "1000"
+        q["schedule_l"]["ending"].update({"1": "116250", "18": "7250"})  # keep L balanced
+        r = build(q)
+        self.assertEqual((r["page1"]["32"], r["page1"]["35"], r["page1"]["36"]), (D("1000"), D("7250"), D("0")))
+
+
 class Gates(unittest.TestCase):
     def check(self, change, text):
         q = small()

@@ -253,12 +253,113 @@ class ScheduleJCreditsAndOtherTaxesTests(unittest.TestCase):
         self.assertEqual(r["10"], Decimal("350.00"))
         self.assertEqual(r["11a"], Decimal("21000.00") + Decimal("200.00") + Decimal("350.00"))
 
-    def test_deferred_taxes_refused_when_nonzero(self):
+    def test_line11c_entered_directly_refused(self):
+        # Changed 2026-12-17: lines 11b/11c are now built. Line 11c is 75% of the LIFO
+        # recapture tax (i1120 2025 line 11c Step 4), so entering line 11c itself is refused.
         from taxora.form1120_chain import schedule_j
-        with self.assertRaises(ValueError):
-            schedule_j(taxable_income="100000.00", deferred_11b="5.00")
+        with self.assertRaisesRegex(ValueError, "lifo_recapture_amount"):
+            schedule_j(taxable_income="100000.00", deferred_11c="5.00")
 
     def test_blank_other_tax_line_refused_not_zeroed(self):
         from taxora.form1120_chain import schedule_j
         with self.assertRaises(ValueError):
             schedule_j(taxable_income="100000.00", other_tax_lines={"9b": None})
+
+
+class ScheduleJFullLinesTests(unittest.TestCase):
+    """2025 Schedule J lines 1b-1z, 3, 11b-11c, line 15 and page 1 line 32 (f1120--2025 page 3;
+    i1120 2025 Schedule J line instructions and Line 32). Synthetic hand-checked amounts."""
+
+    def sj(self, **kw):
+        from taxora.form1120_chain import schedule_j
+        return schedule_j(taxable_income="100000.00", **kw)
+
+    def test_chapter1_taxes_and_camt_build_lines_2_and_4(self):
+        # 1a 21,000; 1c 500 + 1f 1,200 -> line 2 22,700; CAMT 3,000 -> line 4 25,700;
+        # credit 5c 1,000 -> line 7 24,700 = 11a = 12.
+        r = self.sj(tax_lines={"1c": "500.00", "1f": "1200.00"}, camt="3000.00",
+                    credit_lines={"5c": "1000.00"})
+        self.assertEqual((r["1a"], r["1c"], r["1f"], r["2"]),
+                         (Decimal("21000.00"), Decimal("500.00"), Decimal("1200.00"), Decimal("22700.00")))
+        self.assertEqual((r["3"], r["4"], r["7"], r["12"]),
+                         (Decimal("3000.00"), Decimal("25700.00"), Decimal("24700.00"), Decimal("24700.00")))
+
+    def test_credits_may_absorb_camt_but_not_more_than_line4(self):
+        r = self.sj(camt="3000.00", credit_lines={"5a": "24000.00"})
+        self.assertEqual(r["7"], Decimal("0.00"))
+        with self.assertRaisesRegex(ValueError, "credits exceed"):
+            self.sj(camt="3000.00", credit_lines={"5a": "24000.01"})
+
+    def test_deferred_taxes_reduce_line12(self):
+        # i1120 line 11c: Step 1 tax on 100,000 = 21,000; Step 2 tax on 100,000 - 10,000 LIFO
+        # recapture = 18,900; Step 3 = 2,100; Step 4 = 75% = 1,575. 11b 500.
+        # Line 12 = 21,000 - 500 - 1,575 = 18,925.
+        r = self.sj(deferred_11b="500.00", lifo_recapture_amount="10000.00")
+        self.assertEqual((r["11a"], r["lifo_recapture_tax"], r["11b"], r["11c"], r["12"]),
+                         (Decimal("21000.00"), Decimal("2100.00"), Decimal("500.00"),
+                          Decimal("1575.00"), Decimal("18925.00")))
+
+    def test_line11c_step2_keeps_other_entries(self):
+        # CAMT, other taxes and credits are the same in both runs, so Step 3 is 21% of 10,000.
+        r = self.sj(camt="3000.00", other_tax_lines={"9z": "40.00"}, credit_lines={"5c": "1000.00"},
+                    lifo_recapture_amount="10000.00")
+        self.assertEqual((r["11a"], r["11c"], r["12"]),
+                         (Decimal("23040.00"), Decimal("1575.00"), Decimal("21465.00")))
+        # Step 2 tax of 18,900 cannot absorb 20,000 of credits: the credit limit isn't built.
+        with self.assertRaisesRegex(ValueError, "credits exceed"):
+            self.sj(credit_lines={"5c": "20000.00"}, lifo_recapture_amount="10000.00")
+
+    def test_line11c_agrees_with_the_line11c_worksheet_module(self):
+        from taxora.form1120_deferred_lifo import deferred_lifo_recapture
+        sheet = deferred_lifo_recapture(taxable_income_with_recapture="100000.00",
+                                        taxable_income_without_recapture="90000.00",
+                                        lifo_recapture_amount="10000.00")
+        self.assertEqual(sheet["line11c"], self.sj(lifo_recapture_amount="10000.00")["11c"])
+
+    def test_line11c_rounds_to_cents(self):
+        # 21,000.00 - 20,999.98 (99,999.90 x 21%) = 0.02; 75% = 0.015 -> 0.02.
+        self.assertEqual(self.sj(lifo_recapture_amount="0.10")["11c"], Decimal("0.02"))
+
+    def test_deferred_taxes_cannot_exceed_line11a(self):
+        with self.assertRaisesRegex(ValueError, "line 12 cannot be negative"):
+            self.sj(deferred_11b="21000.00", lifo_recapture_amount="100.00")
+        with self.assertRaisesRegex(ValueError, "cannot exceed page 1 line 30"):
+            self.sj(lifo_recapture_amount="100000.01")
+
+    def test_bad_tax_lines_refused(self):
+        for lines, text in (({"1a": "1.00"}, "not a chapter 1"), ({"1h": "1.00"}, "not a chapter 1"),
+                            ({"1d": "-5.00"}, "line 5f")):
+            with self.assertRaisesRegex(ValueError, text):
+                self.sj(tax_lines=lines)
+        with self.assertRaisesRegex(ValueError, "line 3"):
+            self.sj(camt="-1.00")
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            self.sj(tax_lines={"1z": None})
+
+    def payment_lines(self, **amounts):
+        lines = {k: "0.00" for k in ("13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b")}
+        lines.update(amounts)
+        return lines
+
+    def test_line15_form4466_refund_is_subtracted(self):
+        # 13 1,000 + 14 20,000 - 15 3,000 + 17 500 = 18,500; 23 = 18,500 + 20b 200 = 18,700.
+        r = self.sj(payment_lines=self.payment_lines(**{"13": "1000.00", "14": "20000.00", "15": "3000.00",
+                                                        "17": "500.00", "20b": "200.00"}))
+        self.assertEqual((r["19"], r["21"], r["23"]),
+                         (Decimal("18500.00"), Decimal("200.00"), Decimal("18700.00")))
+
+    def test_line15_larger_than_payments_refused(self):
+        with self.assertRaisesRegex(ValueError, "Form 4466"):
+            self.sj(payment_lines=self.payment_lines(**{"14": "100.00", "15": "100.01"}))
+
+    def test_line32_adds_to_amount_owed(self):
+        base = compute(**{**BASE, "payments": "80000.00"})
+        self.assertEqual((base["31"], base["32"], base["35"]),
+                         (Decimal("83580.00"), Decimal("0.00"), Decimal("3580.00")))
+        r = compute(**{**BASE, "payments": "80000.00", "section1062_installment": "2000.00"})
+        self.assertEqual((r["32"], r["35"], r["36"]), (Decimal("2000.00"), Decimal("5580.00"), Decimal("0.00")))
+        r = compute(**{**BASE, "payments": "90000.00", "section1062_installment": "2000.00"})
+        self.assertEqual((r["35"], r["36"]), (Decimal("0.00"), Decimal("4420.00")))
+        with self.assertRaisesRegex(ValueError, "line 32"):
+            compute(**{**BASE, "section1062_installment": "-1.00"})
+

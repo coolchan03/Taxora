@@ -1,7 +1,8 @@
 """Form 1120 page 1 income, deductions, Schedule J tax and payment chain.
 
 Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10; 27 = 12 through 26;
-28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30; 35 owed; 36 overpayment.
+28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30; 32 = Form 1062 line 15;
+35 owed and 36 overpayment against lines 31 + 32 (f1120--2025).
 Scope: page 1 with one flat 21% rate and Schedule J lines 1a-12. Schedule J credit limits,
 alternative minimum tax, deferred tax lines and Schedule J payments remain refused/explicit inputs.
 Form 1120 line 29a uses the 2025 pre-2018/post-2017 NOL split; its 80% base is line 28 before
@@ -40,7 +41,7 @@ def _req(name, value):
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             nol_deduction, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
-            form8993_inputs=None,
+            form8993_inputs=None, section1062_installment="0.00",
             **amounts) -> dict:
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
@@ -115,38 +116,67 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     if "23" in j and j["23"] != paid:
         raise ValueError("Form 1120 line 33 payments do not reconcile to Schedule J line 23.")
     l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
-    l35 = max(l31 - paid, Decimal("0.00"))
-    l36 = max(paid - l31, Decimal("0.00"))
+    # Line 32: first installment of section 1062 applicable net tax liability (Form 1062
+    # line 15). 2025 lines 35/36 measure line 33 against lines 31 and 32 (and 34, added by
+    # form1120_return when a penalty is entered).
+    l32 = _req("line 32 first installment of section 1062 net tax liability", section1062_installment)
+    if l32 < 0:
+        raise ValueError("Form 1120 line 32 cannot be negative.")
+    l35 = max(l31 + l32 - paid, Decimal("0.00"))
+    l36 = max(paid - l31 - l32, Decimal("0.00"))
     page1_inputs = {"1a": gross, "1b": returns, "2": cogs,
                     **{str(line): page[str(line)] for line in PAGE_ROWS}}
     return {**page1_inputs, **calculated, "29a": nol, "29b": special,
-            "31": l31, "35": l35, "36": l36,
+            "31": l31, "32": l32, "35": l35, "36": l36,
             "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
             "schedule_c": schedule_c, "form_8993": form8993}
 
 
+TAX_LINES = ("1b", "1c", "1d", "1e", "1f", "1g", "1z")  # Schedule J chapter 1 taxes (printed 2025)
 CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)
+DEFERRED_LIFO_SHARE = Decimal("0.75")  # i1120 2025, line 11c Step 4
 OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J other taxes
 
 
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
                other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
-               payment_lines=None) -> dict:
+               payment_lines=None, tax_lines=None, camt="0.00", lifo_recapture_amount="0.00") -> dict:
     """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
+    tax_lines: reviewed Schedule J lines 1b-1z (Form 1120-L, 8621, 8978 increase, 197(f),
+      8991, 4255 column (q), other chapter 1 tax); line 2 = 1a through 1z.
+    camt: line 3, Form 4626 Part II line 13; line 4 = 2 + 3.
     credit_lines: dict of Schedule J lines 5a-5f (line 6 = their sum; line 7 = 4 - 6).
       Refused if line 6 exceeds line 4 (limitations not built: no guessing).
     phc_tax: Schedule J line 8 (Schedule PH); other_tax_lines: lines 9a-9z (line 10 = sum).
-    deferred_11b / deferred_11c must be zero (not built). The legacy `credits` string
+    deferred_11b: line 11b deferred QEF tax (Form 8621 Part III), entered.
+    lifo_recapture_amount: the LIFO recapture amount included in line 30 (i1120 2025 line 10
+      and line 11c). Line 11c follows the four steps: Step 1 is this Schedule J (lines 7 + 8
+      + 10); Step 2 completes Schedule J again with line 30 less the LIFO recapture amount and
+      the same other entries; Step 3 is the difference (the LIFO recapture tax); Step 4,
+      line 11c = 75% of Step 3. Entering line 11c directly (deferred_11c) is refused.
+      Line 12 = 11a - (11b + 11c).
+    payment_lines: line 15 (Form 4466 refund) is printed in parentheses and subtracted in
+      line 19 ("Combine lines 13 through 18"). The legacy `credits` string
       argument is still refused when nonzero.
     """
     l30 = _req("page 1 line 30 taxable income", taxable_income)
     if money(credits) != 0:
         raise ValueError("Use credit_lines for Schedule J credits 5a-5f.")
     l1a = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
-    l2 = l1a
-    l4 = l2
+    tax_lines = dict(tax_lines or {})
+    for key in tax_lines:
+        if key not in TAX_LINES:
+            raise ValueError(f"Schedule J line {key} is not a chapter 1 tax line 1b-1z.")
+    taxes = {k: _req(f"Schedule J line {k}", tax_lines.get(k, "0.00")) for k in TAX_LINES}
+    if any(v < 0 for v in taxes.values()):
+        raise ValueError("Schedule J lines 1b-1z cannot be negative (a Form 8978 decrease goes on line 5f).")
+    l2 = l1a + sum(taxes.values(), Decimal("0.00"))
+    l3 = _req("Schedule J line 3 corporate alternative minimum tax", camt)
+    if l3 < 0:
+        raise ValueError("Schedule J line 3 corporate alternative minimum tax cannot be negative.")
+    l4 = l2 + l3
     credit_lines = dict(credit_lines or {})
     for key in credit_lines:
         if key not in CREDIT_LINES:
@@ -180,16 +210,33 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
             raise ValueError(f"Schedule J line {key} is not an other-tax line 9a-9z.")
     l10 = sum((_req(f"Schedule J line {k}", other_tax_lines.get(k, "0.00")) for k in OTHER_TAX_LINES),
               Decimal("0.00"))
-    if _req("Schedule J line 11b", deferred_11b) != 0 or _req("Schedule J line 11c", deferred_11c) != 0:
-        raise ValueError("Schedule J lines 11b and 11c (deferred taxes) are not built; refusing.")
+    if _req("Schedule J line 11c", deferred_11c) != 0:
+        raise ValueError("Enter the LIFO recapture amount (lifo_recapture_amount); line 11c is computed from it.")
+    l11b = _req("Schedule J line 11b", deferred_11b)
+    lifo_amount = _req("LIFO recapture amount", lifo_recapture_amount)
+    if l11b < 0 or lifo_amount < 0:
+        raise ValueError("Schedule J deferred taxes and the LIFO recapture amount cannot be negative.")
     l11a = l7 + l8 + l10
-    l12 = l11a
-    result = {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8,
+    lifo_tax = Decimal("0.00")
+    if lifo_amount:
+        if lifo_amount > l30:
+            raise ValueError("The LIFO recapture amount cannot exceed page 1 line 30.")
+        step2 = schedule_j(taxable_income=f"{l30 - lifo_amount:.2f}", credit_lines=credit_lines,
+                           phc_tax=phc_tax, other_tax_lines=other_tax_lines, tax_lines=tax_lines,
+                           camt=camt)
+        lifo_tax = l11a - step2["11a"]  # Step 3 (Step 1 is this computation)
+    l11c = (lifo_tax * DEFERRED_LIFO_SHARE).quantize(CENT, rounding=ROUND_HALF_UP)  # Step 4
+    l12 = l11a - l11b - l11c
+    if l12 < 0:
+        raise ValueError("Schedule J line 12 cannot be negative: lines 11b and 11c exceed line 11a.")
+    result = {"1a": l1a, **taxes, "2": l2, "3": l3, "4": l4, "6": l6, "7": l7, "8": l8,
               **{line: _req(f"Schedule J line {line}", credit_lines.get(line, "0.00"))
                  for line in CREDIT_LINES},
               **{line: _req(f"Schedule J line {line}", other_tax_lines.get(line, "0.00"))
                  for line in OTHER_TAX_LINES},
-              "10": l10, "11a": l11a, "12": l12}
+              "10": l10, "11a": l11a, "11b": l11b, "11c": l11c, "12": l12}
+    if lifo_amount:
+        result["lifo_recapture_tax"] = lifo_tax
     if lihtc_8611:
         result["form_8611"] = lihtc_8611
     if payment_lines is not None:
@@ -202,7 +249,10 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
             raise ValueError("Schedule J payments and refundable credits cannot be negative.")
         if payments["16"] != 0:
             raise ValueError("Schedule J line 16 is reserved and must be zero.")
-        l19 = sum((payments[str(line)] for line in range(13, 19)), Decimal("0.00"))
+        # Line 15 is printed in parentheses: "Combine lines 13 through 18" subtracts it.
+        l19 = sum((payments[str(line)] for line in (13, 14, 17, 18)), Decimal("0.00")) - payments["15"]
+        if l19 < 0:
+            raise ValueError("Schedule J line 15 Form 4466 refund cannot exceed lines 13, 14, 17 and 18.")
         l21 = sum((payments[key] for key in ("20a", "20b", "20c", "20z")), Decimal("0.00"))
         l23 = l19 + l21 + payments["22a"] + payments["22b"]
         result.update({**payments, "19": l19, "21": l21, "23": l23})

@@ -4,10 +4,11 @@ One builder ties the existing pieces together and checks them against each other
 printing belongs to the UI and printing work):
   - page 1 lines 1a-30, Schedule C and Schedule J lines 1a-23 from `taxora/form1120_chain.py`
     (f1120--2025.pdf pages 1-3);
-  - line 34 estimated tax penalty, then line 35 amount owed and line 36 overpayment, measured
-    against lines 31 and 34 together (f1120--2025 line 35: "If line 33 is smaller than the total
-    of lines 31 and 34, enter amount owed"; line 36: "If line 33 is larger than the total of lines
-    31 and 34, enter amount overpaid");
+  - line 32 (first installment of section 1062 net tax liability, Form 1062 line 15) comes
+    from the chain; line 34 estimated tax penalty, then line 35 amount owed and line 36
+    overpayment, measured against lines 31, 32 and 34 together (f1120--2025 line 35: "If line 33
+    is smaller than the total of lines 31, 32, and 34, enter amount owed"; line 36: "If line 33
+    is larger than the total of lines 31, 32, and 34, enter amount overpaid");
   - Schedule L lines 15 and 28 are added up from the entered lines at both dates and must agree;
     item D is Schedule L line 15, column (d) (i1120 2025, "Item D. Total Assets");
   - Schedule M-1 line 10 must equal page 1 line 28. A corporation with total assets of
@@ -94,7 +95,7 @@ def build(q):
         raise ReturnError(f"Form 1120 page 1: {exc}") from None
 
     penalty = _amount("line 34 estimated tax penalty", q.get("estimated_tax_penalty", "0"))
-    owed_against = result["31"] + penalty
+    owed_against = result["31"] + result["32"] + penalty
     paid = result["payments"]
     result = dict(result, **{"34": penalty, "35": max(owed_against - paid, ZERO),
                              "36": max(paid - owed_against, ZERO)})

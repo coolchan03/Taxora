@@ -1362,3 +1362,14 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   and J, line 34 with lines 35/36, Schedule L totals tied at both dates, item D, Schedule M-1 tie
   or Schedule M-3 required at $10 million of assets, Schedule M-2 tied to Schedule L line 25. IRS
   ATS Form 1120 scenario 1 matches page 1, Schedule J, Schedule L and item D.
+- Form 1120 Schedule J completed to the 2025 line layout (`taxora/form1120_chain.py`): lines
+  1b-1z and line 3 (CAMT) now feed lines 2 and 4; line 11b is entered and line 11c is computed
+  by the i1120 four steps (Schedule J again without the LIFO recapture amount, 75% of the
+  difference), line 12 = 11a - 11b - 11c. Two fixes against f1120--2025: line 15 (Form 4466
+  refund, printed in parentheses) is now subtracted in line 19 instead of added, and page 1
+  line 32 (first installment of section 1062 tax, Form 1062 line 15) now counts with lines 31
+  and 34 in lines 35/36 (the 1120 return set's docstring had quoted lines "31 and 34"; the form
+  says "31, 32, and 34"). Changed test: `test_deferred_taxes_refused_when_nonzero` became
+  `test_line11c_entered_directly_refused` because lines 11b/11c are now built. 14 new hand-checked
+  tests. Verification: `python -m pytest tests/test_form1120_chain.py tests/test_form1120_return.py
+  tests/test_form1120_print.py tests/test_form1120_deferred_lifo.py -q` — 97 passed.
