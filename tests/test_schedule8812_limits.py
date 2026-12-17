@@ -75,3 +75,36 @@ class CreditLimitWorksheetATests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Schedule8812LinesTests(unittest.TestCase):
+    """Schedule 8812 (2025) lines 1-27: $2,200 / $500 per dependent, $400,000 / $200,000 threshold,
+    line 10 to the next $1,000, 5% reduction, $1,700 per child refundable, $2,500 earned income floor,
+    Part II-B with three or more children."""
+
+    def test_phase_out_rounds_up_to_the_next_thousand(self):
+        from taxora.schedule8812_limits import schedule8812
+        r = schedule8812(filing_status="mfj", form1040_line11="410500", ctc_children=2, other_dependents=0,
+                         line13=1_000_000, earned_income=41_050_000)
+        l = r["lines"]
+        self.assertEqual((l["10"], l["11"], l["12"], l["14"]), ("11000.00", "550.00", "3850.00", "3850.00"))
+        self.assertEqual(r["1040_line_candidates"], {"19": "3850.00", "28": "0.00"})
+
+    def test_part_ii_b_three_children(self):
+        from taxora.schedule8812_limits import schedule8812
+        r = schedule8812(filing_status="hoh", form1040_line11="10000", ctc_children=3, other_dependents=0,
+                         line13=0, earned_income=1_000_000, ss_medicare_withheld="2000")
+        l = r["lines"]
+        self.assertTrue(r["part_ii_b_used"])
+        self.assertEqual((l["16a"], l["16b"], l["17"], l["20"], l["25"], l["26"], l["27"]),
+                         ("6600.00", "5100.00", "5100.00", "1125.00", "2000.00", "2000.00", "2000.00"))
+
+    def test_dependent_counts(self):
+        from taxora.schedule8812_limits import dependent_counts
+        kid = {"age_at_year_end": 5, "qualifying_child": True, "us_citizen_national_or_resident": True,
+               "tin": "valid_ssn"}
+        deps = [kid, dict(kid, age_at_year_end=17), dict(kid, tin="itin"), dict(kid, tin="none")]
+        self.assertEqual(dependent_counts(filer_tins=["valid_ssn"], dependents=deps),
+                         (1, 2, ["line 4", "line 6", "line 6", "neither"]))
+        # With no filer holding a valid SSN the child tax credit isn't allowed; the child counts on line 6.
+        self.assertEqual(dependent_counts(filer_tins=["itin"], dependents=[kid])[:2], (0, 1))

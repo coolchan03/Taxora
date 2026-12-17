@@ -107,3 +107,124 @@ def credit_limit_worksheet_a(*, form1040_line18, schedule3=None, worksheet_b_lin
     l["4"] = worksheet_b_line15 if type(worksheet_b_line15) is int else cents(worksheet_b_line15)
     l["5"] = max(0, l["3"] - l["4"])
     return l["5"], {k: usd(v) for k, v in l.items()}
+
+
+CTC_PER_CHILD = 220_000             # $2,200 (Schedule 8812 line 5)
+ODC_PER_DEPENDENT = 50_000          # $500 (line 7)
+FILER_TINS = ("valid_ssn", "other_ssn", "itin")
+DEPENDENT_TINS = ("valid_ssn", "other_ssn", "itin", "atin", "none")
+
+
+def dependent_counts(*, filer_tins, dependents):
+    """Schedule 8812 lines 4 and 6 from each dependent's facts. `filer_tins` lists the taxpayer's
+    (and spouse's, on a joint return) identification number kind. Each dependent: age_at_year_end,
+    qualifying_child (meets the qualifying-child tests for the credit), us_citizen_national_or_resident,
+    tin ("valid_ssn" = SSN valid for employment issued by the return due date). The credit for a child
+    under 17 also needs at least one filer with a valid SSN; a dependent who misses the child tax credit
+    but has an identification number and meets the citizenship test counts on line 6."""
+    _need(type(filer_tins) in (list, tuple) and 1 <= len(filer_tins) <= 2, "List one or two filers.")
+    _need(all(t in FILER_TINS for t in filer_tins), f"Filer identification number must be one of {FILER_TINS}.")
+    ssn_filer = "valid_ssn" in filer_tins
+    ctc = odc = 0
+    trace = []
+    for d in dependents:
+        _need(type(d) is dict and set(d) == {"age_at_year_end", "qualifying_child",
+                                             "us_citizen_national_or_resident", "tin"},
+              "Each dependent needs age_at_year_end, qualifying_child, us_citizen_national_or_resident and tin.")
+        age = d["age_at_year_end"]
+        _need(type(age) is int and 0 <= age <= 130, "Dependent age must be a whole number of years.")
+        _need(type(d["qualifying_child"]) is bool and type(d["us_citizen_national_or_resident"]) is bool,
+              "qualifying_child and us_citizen_national_or_resident are yes or no.")
+        _need(d["tin"] in DEPENDENT_TINS, f"Dependent identification number must be one of {DEPENDENT_TINS}.")
+        domestic = d["us_citizen_national_or_resident"]
+        if ssn_filer and domestic and d["qualifying_child"] and age < 17 and d["tin"] == "valid_ssn":
+            ctc += 1
+            trace.append("line 4")
+        elif domestic and d["tin"] != "none":
+            odc += 1
+            trace.append("line 6")
+        else:
+            trace.append("neither")
+    return ctc, odc, trace
+
+
+def lines_1_to_11(*, filing_status, form1040_line11, ctc_children, other_dependents):
+    """Schedule 8812 lines 1-11 (int cents). Line 12 is line 8 minus line 11 when line 8 is more."""
+    _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
+    for n in (ctc_children, other_dependents):
+        _need(type(n) is int and n >= 0, "Dependent counts must be whole numbers.")
+    l = {"1": cents(form1040_line11, True)}
+    l["3"] = l["1"]
+    l["5"] = ctc_children * CTC_PER_CHILD
+    l["7"] = other_dependents * ODC_PER_DEPENDENT
+    l["8"] = l["5"] + l["7"]
+    l["9"] = 40_000_000 if filing_status == "mfj" else 20_000_000   # $400,000 MFJ, $200,000 others
+    over = max(0, l["3"] - l["9"])
+    l["10"] = -(-over // 100_000) * 100_000      # next multiple of $1,000
+    l["11"] = l["10"] // 20                      # 5% of a whole $1,000 multiple is exact
+    return l
+
+
+def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependents, line13,
+                 earned_income, nontaxable_combat_pay="0", ss_medicare_withheld="0", schedule1_line15="0",
+                 schedule2_5="0", schedule2_6="0", schedule2_13="0", form1040_27a="0", schedule3_11="0",
+                 additional_medicare_or_rrta=False, puerto_rico_resident=False, form2555=False):
+    """Schedule 8812 (2025) lines 1-27. Lines 2a-2d (excluded Puerto Rico, Form 2555 and Form 4563
+    income) are refused, so line 3 is line 1. `line13` is Credit Limit Worksheet A line 5 and
+    `earned_income` the Earned Income Worksheet line 7 (int cents). Returns the lines and the Form 1040
+    line 19 and 28 amounts. Line 10 rounds up to the next $1,000; the 15% product rounds half up."""
+    _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
+    _need(not puerto_rico_resident and not form2555,
+          "Excluded Puerto Rico income and Form 2555 (lines 2a-2d, Part II-B for Puerto Rico) are not built.")
+    for n in (ctc_children, other_dependents):
+        _need(type(n) is int and n >= 0, "Dependent counts must be whole numbers.")
+    _need(type(line13) is int and line13 >= 0, "Line 13 must be Credit Limit Worksheet A line 5 in cents.")
+    _need(type(earned_income) is int and earned_income >= 0, "Earned income must be int cents.")
+    l = lines_1_to_11(filing_status=filing_status, form1040_line11=form1040_line11,
+                      ctc_children=ctc_children, other_dependents=other_dependents)
+    skipped = []
+    if l["8"] <= l["11"]:
+        l["12"] = l["13"] = l["14"] = 0
+        skipped = ["13", "14", "16a", "16b", "17", "18a", "18b", "19", "20"] + [str(k) for k in range(21, 27)]
+        l["27"] = 0
+        return _out8812(l, ctc_children, other_dependents, skipped, False)
+    l["12"] = l["8"] - l["11"]
+    l["13"] = line13
+    l["14"] = min(l["12"], l["13"])
+    l["16a"] = l["12"] - l["14"]
+    l["16b"] = ctc_children * ACTC_PER_CHILD
+    if not l["16a"] or not l["16b"]:
+        skipped = ["17", "18a", "18b", "19", "20"] + [str(k) for k in range(21, 27)]
+        l["27"] = 0
+        return _out8812(l, ctc_children, other_dependents, skipped, False)
+    l["17"] = min(l["16a"], l["16b"])
+    l["18a"] = earned_income
+    l["18b"] = cents(nontaxable_combat_pay)
+    if l["18a"] > EARNED_FLOOR:
+        l["19"] = l["18a"] - EARNED_FLOOR
+    else:
+        skipped.append("19")
+        l["19"] = 0
+    l["20"] = rate(l["19"], 15, 100)
+    part_b = l["16b"] >= THREE_CHILD_ACTC and l["20"] < l["17"]
+    if part_b:
+        _need(not additional_medicare_or_rrta,
+              "Line 21 with Additional Medicare Tax or tier 1 RRTA tax needs the instructions' worksheet; not built.")
+        l["21"] = cents(ss_medicare_withheld)
+        l["22"] = sum(cents(x) for x in (schedule1_line15, schedule2_5, schedule2_6, schedule2_13))
+        l["23"] = l["21"] + l["22"]
+        l["24"] = cents(form1040_27a) + cents(schedule3_11)
+        l["25"] = max(0, l["23"] - l["24"])
+        l["26"] = max(l["20"], l["25"])
+        l["27"] = min(l["17"], l["26"])
+    else:
+        skipped += [str(k) for k in range(21, 27)]
+        l["27"] = min(l["17"], l["20"])
+    return _out8812(l, ctc_children, other_dependents, skipped, part_b)
+
+
+def _out8812(l, ctc, odc, skipped, part_b):
+    lines = {k: usd(v) for k, v in l.items()}
+    lines["4"], lines["6"] = ctc, odc
+    return {"lines": lines, "skipped_lines": skipped, "part_ii_b_used": part_b,
+            "1040_line_candidates": {"19": usd(l["14"]), "28": usd(l["27"])}}
