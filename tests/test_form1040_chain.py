@@ -115,3 +115,28 @@ class ScheduleWiringTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EICWiringTests(unittest.TestCase):
+    """Form 1040 (2025) line 27a from the EIC Worksheet. Worksheet A line 3 is line 11b. Single,
+    no child, $10,000 wages: the 2025 EIC Table's no-child column gives $649 (the 2025 maximum)."""
+    def setUp(self):
+        from taxora.eic_2025 import earned_income_credit, ATTESTATIONS
+        self.eic = lambda agi: earned_income_credit(
+            filing_status="single", qualifying_children=0, earned_income="10000", agi=agi,
+            investment_income="0", attestations={k: True for k in ATTESTATIONS}, age_25_to_64=True)
+        self.lines = ScheduleWiringTests.base(None, **{"1z": "10000.00", "12e": "15750.00"})
+        del self.lines["27a"]
+
+    def test_eic_feeds_line_27a_and_refund(self):
+        out = chain(self.lines, eic=self.eic("10000"))
+        self.assertEqual((out["15"], out["24"], out["32"], out["33"], out["34"]),
+                         ("0.00", "0.00", "649.00", "649.00", "649.00"))
+
+    def test_eic_agi_must_match_line_11(self):
+        with self.assertRaises(ChainError):
+            chain(self.lines, eic=self.eic("9000"))
+
+    def test_eic_not_entered_twice(self):
+        with self.assertRaises(ChainError):
+            chain({**self.lines, "27a": "649.00"}, eic=self.eic("10000"))

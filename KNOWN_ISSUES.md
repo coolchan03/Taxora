@@ -359,8 +359,10 @@ P1. **EIC eligibility is attested, not figured.** `taxora/eic_2025.py` computes 
     residency and tie-breaker tests), the no-child age 25-64 test, valid-SSN timing, the MFS
     separated-spouse rule and Form 8862 are reviewed yes/no inputs. Worksheet B line 4b's
     "SE tax not paid" reduction and the nontaxable combat pay election are not figured.
-    *Closes when:* Schedule EIC tests are built from i1040gi 2025 Steps 1-6, with tests, and the
-    module is wired into `form1040_return.py` in place of the reviewed line 27a figure.
+    The worksheet result now feeds Form 1040 line 27a through `form1040_chain.chain(eic=...)`,
+    which checks its AGI against line 11. *Closes when:* Schedule EIC tests are built from
+    i1040gi 2025 Steps 1-6, with tests, and `form1040_return.py` passes the EIC result to the chain
+    in place of the reviewed line 27a figure.
 
 P2. **Capital gain leaf forms are entered, not figured.** `taxora/schedule_d_1040.py` takes
     Form 4797 (lines 7 and 8), Form 6252, Forms 4684, 6781 and 8824, and Schedule K-1 /
@@ -369,3 +371,19 @@ P2. **Capital gain leaf forms are entered, not figured.** `taxora/schedule_d_104
     column (g) rule, not against the full 2025 code list (B, C, D, E, H, L, M, N, O, P, Q, R,
     S, T, U, V, W, X, Y, Z). *How to fix:* build Form 4797 and Form 6252 from their 2025
     instructions and feed their outputs here; add a code table check from i8949 2025.
+
+P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
+    (a) Schedule 1 Part I and Part II amounts from other forms (Schedules C, E and F, Forms 4797,
+    8889, 2555, 6198 and the like) are reviewed entries; Form 8889 (HSA) is not built.
+    (b) Refused, with the reason given: self-employed health insurance needing Form 7206; IRA cases
+    that send you to Pub 590-A (including joint earned income below the spousal minimums); student
+    loan interest for MFS, a dependent, or foreign/territory exclusions (Pub 970).
+    (c) Form 8582 prior-year CRD is applied in Parts I-III but not allocated across activities in
+    Parts VI-VIII; the allocation module refuses a nonzero CRD.
+    (d) Form 8582 Part IX puts the last-cent remainder on the last form with a loss. The 2025
+    instructions give no rounding rule; this is my reading.
+    (e) `form1040_return.py` still feeds the chain from the reviewed settlement route; Schedule 1,
+    Schedule 3 and the EIC result are wired into `form1040_chain.chain` but not yet into that route.
+    *How to fix:* build Form 8889 and Form 7206 from their 2025 instructions; add the Pub 590-A and
+    Pub 970 worksheets; give the allocation module a CRD input and spread it by the Part VII ratios;
+    pass the schedule results from `form1040_return.build` into the chain.

@@ -52,12 +52,17 @@ def _from_schedule(lines, name, result, pairs, strict):
     return lines
 
 
-def chain(lines, schedule2=None, schedule1=None, schedule3=None):
+def chain(lines, schedule2=None, schedule1=None, schedule3=None, eic=None):
     """Form 1040 lines 9-37. When `schedule2` (a schedule2() result) is given, line 23 is
     Schedule 2 line 21 and must not also be entered as an input; line 17 is Schedule 2 line 3
     (an entered line 17 must agree). `schedule1` (a schedule1_1040.schedule1() result) gives
     line 8 (Schedule 1 line 10) and line 10 (line 26); `schedule3` (a schedule3() result)
-    gives line 20 (Schedule 3 line 8) and line 31 (line 15). Those must not be entered too."""
+    gives line 20 (Schedule 3 line 8) and line 31 (line 15). Those must not be entered too.
+    `eic` (an eic_2025.earned_income_credit() result) gives line 27a, and the AGI it used must
+    equal line 11a (2025 EIC Worksheet A line 3 / Worksheet B line 8 is Form 1040 line 11b)."""
+    if eic is not None:
+        lines = _from_schedule(lines, "the EIC worksheet", eic.get("1040_line_candidates", {}),
+                               (("27a", "27a"),), True)
     if schedule1 is not None:
         lines = _from_schedule(lines, "Schedule 1", schedule1.get("lines", {}),
                                (("8", "10"), ("10", "26")), True)
@@ -72,8 +77,15 @@ def chain(lines, schedule2=None, schedule1=None, schedule3=None):
             raise ChainError("Schedule 2 result is missing line 21.")
         lines = {**lines, "23": schedule2["21"]}
     v = _load(lines)
+    if eic is not None:
+        agi_line = "3" if eic.get("worksheet") == "EIC Worksheet A" else "8"
+        if agi_line not in eic.get("lines", {}):
+            raise ChainError(f"EIC worksheet result is missing line {agi_line} (AGI).")
     line9 = v["1z"] + v["2b"] + v["3b"] + v["4b"] + v["5b"] + v["6b"] + v["7a"] + v["8"]
     line11a = line9 - v["10"]
+    if eic is not None and money(eic["lines"][agi_line]) != line11a:
+        raise ChainError(f"The EIC worksheet used AGI {eic['lines'][agi_line]}, but Form 1040 line 11 "
+                         f"is {amount(line11a)}; refigure the EIC with the line 11 amount.")
     line14 = v["12e"] + v["13a"] + v["13b"]
     line15 = max(ZERO, line11a - line14)
     line18 = v["16"] + v["17"]
