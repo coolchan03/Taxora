@@ -61,7 +61,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars"}
+            "whole_dollars", "amt_items"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -273,6 +273,36 @@ def _entered(q, key, partners, lines, signed=False):
     return out
 
 
+AMT_ITEMS = {"17B": "17b", "17C": "17c", "17D": "17d", "17E": "17e", "17F": "17f"}
+
+
+def _amt_items(q, partners):
+    """Optional reviewed K-1 box 17 codes B-F per partner (2025 i1065, lines 17b-17f).
+
+    Taxora does not compute AMT gain, depletion or oil and gas items yet, so the preparer enters
+    each partner's share. Line 17d (gross income) and 17e (deductions) cannot be negative; 17b, 17c
+    and 17f are adjustments and can be. Line 17f needs a statement that shows the type of item
+    ("other_items_type"), and the K-1 shows code F with an asterisk.
+    """
+    if "amt_items" not in q:
+        return None, None
+    given = q["amt_items"]
+    if type(given) is not dict or set(given) != {"entered_by", "partners", "other_items_type"}:
+        raise WorkpaperError("amt_items needs entered_by, partners and other_items_type.")
+    rows = _entered({"amt_items": {k: given[k] for k in ("entered_by", "partners")}}, "amt_items", partners,
+                    tuple(AMT_ITEMS), signed=True)
+    for pid, row in rows.items():
+        if row["17D"] < ZERO or row["17E"] < ZERO:
+            raise WorkpaperError("Oil, gas and geothermal gross income and deductions (17d, 17e) cannot be negative.")
+    kind = given["other_items_type"]
+    has_f = any(row["17F"] != ZERO for row in rows.values())
+    if has_f and (type(kind) is not str or not kind.strip()):
+        raise WorkpaperError("Line 17f needs other_items_type: the type of other AMT item for its statement.")
+    if not has_f and kind is not None:
+        raise WorkpaperError("other_items_type is only for a nonzero line 17f; give null.")
+    return rows, (kind.strip() if has_f else None)
+
+
 def _investment_income(q, result, partners):
     """K-1 box 20 codes A and B per partner (2025 i1065 p. 51, lines 20a and 20b).
 
@@ -391,6 +421,10 @@ def build(q):
     amt_given = _entered(q, "amt_depreciation", partners, ("17A",), signed=True)
     if amt_given:
         se_totals["17a"] = sum((amt_given[p]["17A"] for p in amt_given), ZERO)
+    amt_items, amt_type = _amt_items(q, partners)
+    if amt_items:
+        se_totals.update({line: sum((amt_items[p][code] for p in amt_items), ZERO)
+                          for code, line in AMT_ITEMS.items()})
     if any(v != ZERO for row in invest_given.values() for v in row.values()):
         se_totals.update({line: sum((invest_given[p][code] for p in invest_given), ZERO)
                           for code, line in INVESTMENT.items()})
@@ -463,7 +497,8 @@ def build(q):
         for line, value in (gain_given or {}).get(partner, {}).items():
             amounts[line] = f"{value:.2f}"
         for code, value in {**(invest_given or {}).get(partner, {}),
-                            **(amt_given or {}).get(partner, {})}.items():
+                            **(amt_given or {}).get(partner, {}),
+                            **(amt_items or {}).get(partner, {})}.items():
             if value != ZERO:
                 amounts[code] = f"{value:.2f}"
         for box, lines in K1_ZERO_AMOUNT.items():
@@ -537,7 +572,7 @@ def build(q):
             "forms": {"header": head, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
-                      "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole,
+                      "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,
                       "qbi_statements": None if qbi is None else {
                           pid: qbi_statement.render_text(qbi, pid) for pid in sorted(partners)}},
             "allocation_diagnostics": result["diagnostics"],
@@ -554,4 +589,6 @@ def build(q):
                  "own section 163(d)(4)(B) elections are made on the partner's Form 4952."]
                 if any(row["20A"] != ZERO for row in invest_given.values()) else []) + (
                 ["The post-1986 depreciation adjustment (Schedule K line 17a) was entered by the preparer; "
-                 "Taxora does not compute AMT depreciation yet."] if amt_given else [])}
+                 "Taxora does not compute AMT depreciation yet."] if amt_given else []) + (
+                ["AMT items on Schedule K lines 17b-17f were entered by the preparer; Taxora does not compute "
+                 "them yet."] if amt_items else [])}

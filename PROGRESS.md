@@ -1250,3 +1250,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   and the whole-dollar K-1s match. Fixed a bug it found: K line 20a / box 20 code A was forced to
   equal the partners' share of lines 5, 6a and 7; the instructions allow less, so an entered
   amount from zero up to that share is now accepted. Gaps it shows are in KNOWN_ISSUES 27.
+
+- 2026-12-17: Schedule K lines 17b-17f (AMT adjusted gain or loss, depletion, oil and gas gross
+  income and deductions, other AMT items) can now be entered per partner as reviewed amounts
+  (`amt_items`). Line 17f needs the item type; the K-1 shows code F* and both Form 1065 and each
+  K-1 get a statement with the type, as i1065 lines 17f says. IRS ATS scenario 3 now also checks
+  Schedule K lines 17a, 17b, 17c and 17f. Taxora still does not compute AMT amounts.

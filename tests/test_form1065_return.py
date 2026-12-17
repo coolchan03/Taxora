@@ -1,6 +1,7 @@
 """End to end: a simple synthetic two-partner partnership from entered data to the return set."""
 import copy
 import unittest
+from decimal import Decimal
 
 from taxora.form1065_return import OTHER_LINES, build
 from taxora.form1065_schedules import SCHEDULE_L_ASSET_LINES, SCHEDULE_L_LIABILITY_LINES
@@ -574,6 +575,36 @@ class InvestmentIncome(unittest.TestCase):
         r = build(q)
         self.assertRegex(r["text"], r"20a  Investment income\s+400\.00")
         self.assertRegex(r["text"], r"20A  Box 20, code A: Investment income\s+200\.00")
+
+
+def amt_items(f="0", kind=None, **extra):
+    row = {"17B": "-10", "17C": "20", "17D": "0", "17E": "0", "17F": f}
+    row.update(extra)
+    return {"entered_by": "preparer", "other_items_type": kind, "partners": {o: dict(row) for o in "AB"}}
+
+
+class AmtItems(unittest.TestCase):
+    # 2025 i1065 lines 17b-17f; 17f needs a statement of the item's type.
+    def test_entered_items_reach_schedule_k_and_k1s(self):
+        q = return_input()
+        q["amt_items"] = amt_items(f="-5", kind="Pre-1987 real property depreciation")
+        r = build(q)
+        k = r["forms"]["schedule_k"]["values"]
+        self.assertEqual((k["17b"], k["17c"], k["17f"]), (Decimal("-20"), Decimal("40"), Decimal("-10")))
+        rows = {x.line: x.amount for x in r["forms"]["k1s"]["A"].rows}
+        self.assertEqual((rows["17B"], rows["17C"], rows["17F"]), (Decimal("-10"), Decimal("20"), Decimal("-5")))
+        self.assertEqual(r["forms"]["amt_other_type"], "Pre-1987 real property depreciation")
+        self.assertTrue(any("17b-17f" in n for n in r["review_notes"]))
+
+    def test_rejected_inputs(self):
+        for bad in (amt_items(f="-5"),                        # 17f without its type
+                    amt_items(kind="Something"),              # a type with no 17f
+                    amt_items(**{"17D": "-1"}),               # gross income cannot be negative
+                    {"entered_by": "preparer", "partners": {}}):
+            q = return_input()
+            q["amt_items"] = bad
+            with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
+                build(q)
 
 
 class AmtDepreciation(unittest.TestCase):

@@ -189,6 +189,12 @@ def scenario3():
         "P1": {"A": "739523", "B": "0", "C": "739523"}, "P2": dict(zero), "P3": dict(zero)}}
     q["investment_income"] = {"entered_by": "preparer", "partners": {
         o: {"20A": str(K1_3[o]["20A"]), "20B": "0"} for o in UNITS3}}
+    q["amt_depreciation"] = {"entered_by": "preparer", "partners": {
+        o: {"17A": v} for o, v in (("P1", "-109684"), ("P2", "-44871"), ("P3", "-44871"))}}
+    q["amt_items"] = {"entered_by": "preparer", "other_items_type": "Other AMT items", "partners": {
+        o: {"17B": b, "17C": c, "17D": "0", "17E": "0", "17F": f}
+        for o, b, c, f in (("P1", "-8592", "340881", "-12156"), ("P2", "-3515", "139451", "-4973"),
+                           ("P3", "-3515", "139451", "-4972"))}}
     for key in ("schedule_l", "schedule_m1", "schedule_m2", "item_l"):
         q.pop(key)  # the scenario files Schedule M-3, which this path does not cover
     return q
@@ -209,7 +215,8 @@ class AtsScenario3(unittest.TestCase):
     def test_schedule_k_and_analysis(self):
         values = self.forms["schedule_k"]["values"]
         for line, value in {"1": 1336480, "5": 14225, "8": 2300, "9a": -2500, "10": -56500, "13a": 3000,
-                            "14a": 739523, "14c": 739523, "18c": 12000, "19a": 1900000, "20a": 6401}.items():
+                            "14a": 739523, "14c": 739523, "17a": -199426, "17b": -15622, "17c": 619783,
+                            "17f": -22101, "18c": 12000, "19a": 1900000, "20a": 6401}.items():
             self.assertEqual(Decimal(values[line]), value, line)
         self.assertEqual(Decimal(self.forms["analysis"]["line1"]), 1291005)
 

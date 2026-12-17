@@ -165,14 +165,15 @@ from that text with tests.
       item L ending match. Its own Schedule M-2 does not tie to Schedule L, item L or M-1; the test
       uses the item L totals and checks that the gates flag the rest.
     - Scenario 3 (Eastland Quarries): page 1 with Form 1125-A, Form 4797 and the line 7 and line
-      21 statements, Schedule K lines 1, 5, 8, 9a, 10, 13a, 14a, 14c, 18c, 19a, 20a, the Analysis,
+      21 statements, Schedule K lines 1, 5, 8, 9a, 10, 13a, 14a, 14c, 17a-17c, 17f, 18c, 19a, 20a,
+      the Analysis,
       and the K-1 amounts match (whole dollars; on box 10 partners 2 and 3 tie at -12,712.50 and
       the scenario gives the extra dollar to the other partner). It found a bug, now fixed: line
       20a was forced to equal the partners' whole share of lines 5, 6a and 7, but the instructions
       allow less (6,401 of 14,225 here). Not covered: the mid-year sale of partner 2's interest to
       partner 3 is modeled as whole-year units 110/45/45, which gives the same shares here but not
-      in general; Schedule K lines 17b, 17c and 17f (AMT adjusted gain, depletion, other AMT items)
-      cannot be entered in this path (open as a core gap); partner 1's box 14A (739,523) is entered
+      in general; Schedule K lines 17a-17f (AMT items) are entered as reviewed amounts
+      (`amt_depreciation`, `amt_items`), not computed; partner 1's box 14A (739,523) is entered
       as given because the scenario doesn't show how it differs from box 1 (735,064); the K-1 box
       19A amounts in the scenario do not add up to Schedule K line 19a, so box 19A isn't checked;
       Schedules L and M-3 are not checked.

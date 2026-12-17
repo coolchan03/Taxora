@@ -229,7 +229,8 @@ def k1_fields(k1, parts=None, partner=None):
             coded = coded[:len(slots) - 1] + [("*", "STMT")]
             # Codes not printed in the box: on the partner's statement (see k1_statements).
         for (code_field, amount_field), (code, amount) in zip(slots, coded):
-            fields[code_field] = code
+            # i1065 line 17f: other AMT items go in box 17 as code F with an asterisk and a statement.
+            fields[code_field] = "F*" if (box, code) == ("17", "F") else code
             fields[amount_field] = amount if amount == "STMT" else _amount(amount)
     fields.update({f"f1_{n}[0]": _amount(rows.get("L." + key)) or (_text(0) if "L." + key in rows else "")
                    for key, n in K1_L.items()})
@@ -278,6 +279,10 @@ def statements(forms):
         total = sum((r["amount"] for r in line21), Decimal(0))
         body.append(f"{'Total (Form 1065, page 1, line 21)':{STATEMENT_WIDTH - 22}} {_text(total):>21}")
         out.append(("Form 1065, page 1, line 21 - Other deductions", body))
+    kind = forms.get("amt_other_type")
+    if kind and Decimal(forms["schedule_k"]["values"].get("17f") or 0) != 0:
+        out.append(("Form 1065, Schedule K, line 17f - Other AMT items",
+                    _statement_lines([(kind, forms["schedule_k"]["values"]["17f"])])))
     answers = forms["schedule_b"]["answers"]
     for k, (_, _, cols) in B_ROWS.items():
         rows = answers[f"{k}_rows"]
@@ -295,6 +300,11 @@ def partner_statements(forms, partner):
     for box, coded in k1_statements(forms["k1s"][partner]):
         out.append((f"Schedule K-1 for partner {partner}, box {box} - codes not printed in the box",
                     _statement_lines([(f"Code {code}", amount) for code, amount in coded])))
+    kind = forms.get("amt_other_type")
+    other_amt = {r.line: r.amount for r in forms["k1s"][partner].rows}.get("17F")
+    if kind and other_amt not in (None, "") and Decimal(other_amt) != 0:
+        out.append((f"Schedule K-1 for partner {partner}, box 17 code F* - other AMT items",
+                    _statement_lines([(kind, other_amt)])))
     qbi = (forms.get("qbi_statements") or {}).get(partner)
     if qbi:
         first, *rest = qbi.splitlines()

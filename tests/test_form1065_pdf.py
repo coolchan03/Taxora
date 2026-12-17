@@ -169,6 +169,21 @@ class Fields(unittest.TestCase):
             with self.assertRaisesRegex(WorkpaperError, "pinned"):
                 review_pdf({}, template=bad)
 
+class OtherAmtItems(unittest.TestCase):
+    def test_code_f_star_and_statements(self):
+        from tests.test_form1065_return import amt_items
+        q = return_input()
+        q["k1_parts"] = k1_parts()
+        q["amt_items"] = amt_items(f="-5", kind="Pre-1987 real property depreciation")
+        r, pdf = return_pdf(q)
+        fields = k1_fields(r["forms"]["k1s"]["A"])
+        self.assertIn("F*", fields.values())
+        pages = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(pdf)).pages)
+        self.assertIn("box 17 code F* - other AMT items", pages)
+        self.assertIn("Schedule K, line 17f - Other AMT items", pages)
+        self.assertIn("Pre-1987 real property depreciation", pages)
+
+
 class WholeDollars(unittest.TestCase):
     def test_k1_lines_still_add_up(self):
         k1s = {p: NS(rows=[NS(line="1", amount=Decimal(a)), NS(line="13", amount=Decimal(b)),
