@@ -1634,3 +1634,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Oklahoma Form 511 blocked (2025 packet returns 404 at every URL); Arkansas and West Virginia built. See KNOWN_ISSUES V1-OK-BLOCKED.
 
 - 2026-12-17: Georgia Schedule 1 (additions, subtractions, retirement and military exclusions) built with 6 tests and wired to Form 500 line 9.
+
+- 2026-12-17: Georgia Form 600S blocked (no printed 2025 form available); see KNOWN_ISSUES V1-GA600S-BLOCKED.
