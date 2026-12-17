@@ -467,6 +467,51 @@ def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=Non
     return model, notes
 
 
+def _dollars(amount):
+    return f"${amount:,.2f}" if amount >= ZERO else f"-${-amount:,.2f}"
+
+
+def _line4_routing(q, page1_inputs):
+    """Checks for the page 1 line 4 amounts that go elsewhere (2025 i1065, line 4).
+
+    A PTP's ordinary income (loss) goes "separately on Schedule K, line 11, and in box 11 of
+    Schedule K-1 using code ZZ"; rental real estate income (loss) goes on "Form 8825, line 22a";
+    other rental activity and portfolio income (loss) go on Schedules K and K-1. Taxora can't tell
+    which part of an entered Schedule K line came from a lower-tier entity, so a route it can't
+    match is listed for review rather than refused."""
+    given = page1_inputs.get("other_pass_through_inputs")
+    if not given:
+        return []
+    from .form1065_other_pass_through import compute_line4
+    routed = compute_line4(**given)["routed"]
+    items = []
+    ptp = sum((r["amount"] for r in routed["schedule_k_11_zz"]), ZERO)
+    if ptp != ZERO:
+        zz = (q.get("coded_lines") or {}).get("11", {}).get("ZZ")
+        if zz is None:
+            items.append(f"Page 1 line 4 sources include {_dollars(ptp)} of PTP ordinary income (loss), which goes on "
+                         "Schedule K line 11 code ZZ; coded_lines has no line 11 code ZZ amount.")
+        else:
+            items.append(f"Check that Schedule K line 11 code ZZ ({_dollars(money(str(zz)))}) includes the "
+                         f"{_dollars(ptp)} of PTP ordinary income (loss) from the page 1 line 4 sources.")
+    given8825 = q.get("form8825") or {}
+    listed = {}
+    for row in given8825.get("pass_through_items", []) if type(given8825) is dict else []:
+        if type(row) is dict and type(row.get("ein")) is str:
+            listed[row["ein"]] = listed.get(row["ein"], ZERO) + money(str(row.get("amount", "0")))
+    for r in routed["form8825_22a"]:
+        if listed.get(r["ein"]) != r["amount"]:
+            items.append(f"Rental real estate income (loss) of {_dollars(r['amount'])} from {r['name']} goes on Form 8825 "
+                         "line 22a; the Form 8825 pass-through items don't show that amount for its EIN.")
+    for r in routed["schedule_k_3a"]:
+        items.append(f"Check that Schedule K line 3a includes the {_dollars(r['amount'])} of other rental income (loss) "
+                     f"from {r['name']}.")
+    for r in routed["schedule_k_portfolio"]:
+        items.append(f"Check that Schedule K line {r['line']} includes the {_dollars(r['amount'])} of portfolio income "
+                     f"(loss) from {r['name']}.")
+    return items
+
+
 def build(q):
     """Return the assembled return set and its gates."""
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
@@ -551,7 +596,7 @@ def build(q):
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
 
-    open_items = list(notes) + page1_open
+    open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs)
     prep = check_preparer(q["preparer"]) if "preparer" in q else None
     whole = q.get("whole_dollars", False)
     if type(whole) is not bool:

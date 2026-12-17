@@ -757,3 +757,33 @@ class PropertyDistributions(unittest.TestCase):
                                              "basis_includes_732d_734b_743b": True}
         with self.assertRaises(WorkpaperError):
             build(q)
+
+
+class Line4Routing(unittest.TestCase):
+    """Page 1 line 4 sources whose amounts go elsewhere (2025 i1065, page 1 line 4): a PTP's
+    ordinary income goes on Schedule K line 11 code ZZ and rental real estate income (loss) on
+    Form 8825 line 22a. Line 4 itself stays 0, so the rest of the return doesn't move."""
+
+    def routed(self, coded=None):
+        q = return_input()
+        src = {"address": "1 Main St, Austin, TX 78701", "entity_kind": "partnership",
+               "period_end": "2025-12-31", "portfolio_income_loss": "0.00", "basis_limit_reviewed": True}
+        q["page1"]["other_pass_through_inputs"] = {
+            "return_period_start": "2025-01-01", "return_period_end": "2025-12-31",
+            "sources": [dict(src, name="Listed Fund LP", ein="98-7654321", is_ptp=True,
+                             ordinary_income_loss="400.00", rental_activity_income_loss="0.00"),
+                        dict(src, name="Rental Partners LP", ein="12-3456789", is_ptp=False,
+                             ordinary_income_loss="0.00", rental_activity_income_loss="-250.00",
+                             rental_kind="real_estate")]}
+        if coded is not None:
+            q["coded_lines"] = coded
+        return q
+
+    def test_unmatched_routes_listed(self):
+        items = build(self.routed())["open_items"]
+        self.assertTrue(any("$400.00 of PTP" in i and "no line 11 code ZZ" in i for i in items), items)
+        self.assertTrue(any("-$250.00" in i and "Form 8825" in i and "Rental Partners LP" in i for i in items))
+
+    def test_ptp_with_code_zz_is_a_review_check(self):
+        items = build(self.routed({"11": {"ZZ": "0"}}))["open_items"]
+        self.assertTrue(any("code ZZ ($0.00) includes the $400.00" in i for i in items), items)
