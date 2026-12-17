@@ -1,0 +1,46 @@
+"""Loader for generated official-PDF field maps (data/pdf_field_maps/<form>-<year>.json).
+
+Maps come from scripts/build_field_maps.py, which reads the AcroForm field names and widget rectangles from the
+official PDF and attaches a line only when the printed box label sits immediately left of exactly one wide text
+field. Each map records the PDF SHA-256, the full widget inventory, the lines it mapped, the lines it refused, and a
+review status. A map whose status is not "visually_checked" is refused unless the caller passes allow_unreviewed=True.
+Nothing is guessed: an unknown line, form, year or page raises FieldMapError.
+"""
+import json
+from pathlib import Path
+
+from taxora.field_map import FieldMapError
+
+_DIR = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps"
+
+
+def _load(form, year):
+    path = _DIR / f"{form}-{year}.json"
+    if not path.is_file():
+        raise FieldMapError(f"no generated field map for form {form} year {year}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("form") != str(form) and data.get("form") != form:
+        raise FieldMapError(f"field map file for {form} {year} names a different form")
+    return data
+
+
+def field_for(form, year, page, line, *, allow_unreviewed=False):
+    data = _load(form, year)
+    status = (data.get("review") or {}).get("status")
+    if status != "visually_checked" and not allow_unreviewed:
+        raise FieldMapError(f"field map for form {form} year {year} is not visually checked")
+    key = f"p{page}:{line}"
+    name = data["mapped"].get(key)
+    if name is None:
+        raise FieldMapError(f"line {line!r} on page {page} of form {form} year {year} has no verified field")
+    if name not in {i["field"] for i in data["inventory"]}:
+        raise FieldMapError(f"field {name!r} is not in the official inventory")
+    return name
+
+
+def pdf_sha256(form, year):
+    return _load(form, year)["sha256"]
+
+
+def mapped_lines(form, year):
+    return sorted(_load(form, year)["mapped"])
