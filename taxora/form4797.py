@@ -4,7 +4,7 @@ Transcribed from the printed 2025 Form 4797, https://www.irs.gov/pub/irs-prior/f
 (sha256 e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54), extracted with pdftotext.
 Exact cents; no rounding.
 
-Scope: Part I line 2 property rows (gain = (d) + (e) - (f)), lines 3-8 inputs, lines 9-12,
+Scope: Part I line 2 property rows (gain = (d) + (e) - (f)), line 4 (Form 6252, taxora/form6252.py), lines 6-8 inputs, lines 9-12,
 Part II lines 10-17 and individual lines 18a/18b. Not built: Part III (lines 19-32, sections
 1245/1250/1252/1254/1255 detail), Part IV recapture (lines 33-35). Line 6 (gain, from Part III
 line 32 in taxora/form4797_part3.py) and lines 10, 13-16 (signed) are carried in; line 13 comes
@@ -24,7 +24,7 @@ def _signed(v):
     return cents(v, True)
 
 
-def form4797(*, part1, line6="0.00", line8="0.00", line10="0.00", line13="0.00", line14="0.00",
+def form4797(*, part1, line4="0.00", line6="0.00", line8="0.00", line10="0.00", line13="0.00", line14="0.00",
              line15="0.00", line16="0.00", line18a="0.00", pass_through=False) -> dict:
     """Return Form 4797 line values and routing amounts.
 
@@ -43,8 +43,9 @@ def form4797(*, part1, line6="0.00", line8="0.00", line10="0.00", line13="0.00",
         dep = _nonneg(r.get("depreciation", "0.00"))
         g_total += proceeds + dep - cost            # line 2 column (g) per row
 
+    l4 = _nonneg(line4)                             # line 4: section 1231 gain from Form 6252 line 26 or 37
     l6 = _nonneg(line6)                             # line 6: Part III line 32 gain other than casualty or theft
-    l7 = g_total + l6                               # line 7: combine lines 2-6 (3-5 are 0 here)
+    l7 = g_total + l4 + l6                          # line 7: combine lines 2-6 (3 and 5 are 0 here)
     l8 = _nonneg(line8)                             # nonrecaptured net 1231 losses, prior years
     if pass_through:
         if l8:
@@ -73,7 +74,7 @@ def form4797(*, part1, line6="0.00", line8="0.00", line10="0.00", line13="0.00",
     return {
         "lines": {
             "2g": usd(g_total) if part1 else usd(0),
-            "6": usd(l6), "7": usd(l7), "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
+            "4": usd(l4), "6": usd(l6), "7": usd(l7), "8": usd(l8), "9": usd(l9), "11": usd(l11), "12": usd(l12),
             "10": usd(l10), "13": usd(l13), "14": usd(l14), "15": usd(l15), "16": usd(l16),
             "17": usd(l17), "18a": usd(l18a), "18b": usd(l18b),
         },
