@@ -39,7 +39,32 @@ def scenario1():
               cash_distributions="0", stock_distributions="0", property_distributions="0",
               other_decreases="719511206")
     return {"header": {"name": "Help For All, Inc.", "ein": "00-0000001"}, "page1": page1,
-            "schedule_l": sched_l, "schedule_m1": None, "schedule_m2": m2}
+            "schedule_l": sched_l, "schedule_m1": None, "schedule_m2": m2, "schedule_m3": scenario1_m3()}
+
+
+def _row(a="0", b="0", c="0", d="0"):
+    return {"a": a, "b": b, "c": c, "d": d}
+
+
+def scenario1_m3():
+    """IRS ATS Form 1120 scenario 1 Schedule M-3 (Rev. 12-2019) as printed."""
+    part1 = {k: "0" for k in ("4a", "5a", "5b", "6a", "6b", "7a", "7b", "7c", "8", "9", "10a", "10b", "10c")}
+    part1["4a"] = "67250945"
+    part2 = {"9": _row("313415757", "61602988", "0", "375018745"),
+             "13": _row("8018387", "0", "0", "8018387"),
+             "17": _row("-199569", "-19676", "0", "-219245"),
+             "23a": _row("12052997", "0", "-12052997", "0"),
+             "23b": _row("0", "0", "11802202", "11802202"),
+             "28": _row("-116453420", "0", "0", "-116453420")}
+    part3 = {"1": _row("68193702", "0", "-68193702", "0"),
+             "3": _row("7000000", "0", "0", "7000000"),
+             "8": _row("-11808495", "14524714", "0", "2716219"),
+             "11": _row("442348", "0", "-221174", "221174"),
+             "16": _row("26201", "0", "-500", "25701"),
+             "28": _row("5399957", "-4680157", "0", "719800"),
+             "31": _row("8033864", "927493", "0", "8961357"),
+             "38": _row("72295630", "47304279", "-16350", "119583559")}
+    return {"part1": part1, "part2": part2, "part3": part3}
 
 
 def small():
@@ -91,7 +116,58 @@ class AtsScenario1(unittest.TestCase):
     def test_m3_required(self):
         self.assertTrue(self.r["schedule_m3_required"])
         self.assertIsNone(self.r["schedule_m1"])
-        self.assertTrue(any("Schedule M-3" in item for item in self.r["open_items"]))
+        self.assertEqual(self.r["open_items"], [])
+        q = scenario1()
+        del q["schedule_m3"]
+        with self.assertRaisesRegex(ReturnError, "Schedule M-3 is required"):
+            build(q)
+
+    def test_schedule_m3_matches_printed_totals(self):
+        m3 = self.r["schedule_m3"]
+        self.assertEqual(m3["part1"]["11"], D("67250945"))
+        p2 = m3["part2"]
+        self.assertEqual(tuple(p2["26"][c] for c in "abcd"),
+                         (D("333287572"), D("61583312"), D("-250795"), D("394620089")))
+        self.assertEqual(tuple(m3["part3"]["39"][c] for c in "abcd"),
+                         (D("149583207"), D("58076329"), D("-68431726"), D("139227810")))
+        self.assertEqual(tuple(p2["27"][c] for c in "abcd"),
+                         (D("-149583207"), D("-58076329"), D("68431726"), D("-139227810")))
+        self.assertEqual(tuple(p2["30"][c] for c in "abcd"),
+                         (D("67250945"), D("3506983"), D("68180931"), D("138938859")))
+
+    def test_whole_dollars_match_printed_tax(self):
+        q = scenario1()
+        q["whole_dollars"] = True
+        r = build(q)
+        self.assertEqual((r["schedule_j"]["1a"], r["page1"]["31"], r["page1"]["36"]),
+                         (D("29177160"), D("29160804"), D("839196")))
+
+    def test_whole_dollar_m3_cents_refused(self):
+        q = scenario1()
+        q["whole_dollars"] = True
+        q["schedule_m3"]["part3"]["16"] = _row("26200.50", "0", "-499.50", "25701")
+        q["schedule_m3"]["part3"]["11"] = _row("442348.50", "0", "-221174.50", "221174")
+        with self.assertRaisesRegex(ReturnError, r"Schedule M-3 Part III line 1[16]\(a\) is"):
+            build(q)
+
+    def test_m3_row_and_tie_gates(self):
+        for change, text in (
+                (lambda m: m["part3"]["31"].update(d="8961358"), "must equal column"),
+                (lambda m: m["part2"]["28"].update(b="1", d="-116453419"), "no differences"),
+                (lambda m: m["part1"].update({"10c": "1"}), "Part I line 11"),
+                (lambda m: m["part2"]["13"].update(c="1", d="8018388"), "page 1 line 28"),
+                (lambda m: m["part2"].update({"29a": _row()}), "isn't an entered line"),
+                (lambda m: m["part1"].pop("9"), "Part I needs")):
+            q = scenario1()
+            change(q["schedule_m3"])
+            with self.subTest(text), self.assertRaisesRegex(ReturnError, text):
+                build(q)
+
+    def test_m3_with_m1_refused(self):
+        q = scenario1()
+        q["schedule_m1"] = {}
+        with self.assertRaisesRegex(ReturnError, "instead of Schedule M-1"):
+            build(q)
 
     def test_printed_m2_refused(self):
         q = scenario1()
@@ -110,6 +186,21 @@ class SmallCorporation(unittest.TestCase):
         self.assertEqual(r["item_d"], D("115250"))
         self.assertFalse(r["schedule_m3_required"])
         self.assertEqual(r["open_items"], [])
+
+    def test_voluntary_schedule_m3_instead_of_m1(self):
+        # Book income 79,000; federal tax expense 21,000 is a permanent difference (Part III line 1);
+        # all other items have no differences (Part II line 28: 100,000). Line 30(a) 79,000 = Part I
+        # line 11; line 30(d) = 0 + 0 + 100,000 = page 1 line 28.
+        q = small()
+        q["schedule_m1"] = None
+        p1 = {k: "0" for k in ("4a", "5a", "5b", "6a", "6b", "7a", "7b", "7c", "8", "9", "10a", "10b", "10c")}
+        p1["4a"] = "79000"
+        q["schedule_m3"] = {"part1": p1, "part2": {"28": _row("100000", "0", "0", "100000")},
+                            "part3": {"1": _row("21000", "0", "-21000", "0")}}
+        r = build(q)
+        self.assertFalse(r["schedule_m3_required"])
+        self.assertEqual(tuple(r["schedule_m3"]["part2"]["30"][c] for c in "abcd"),
+                         (D("79000"), D("0"), D("21000"), D("100000")))
 
     def test_penalty_can_turn_overpayment_into_amount_owed(self):
         q = small()

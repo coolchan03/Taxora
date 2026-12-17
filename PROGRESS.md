@@ -1385,3 +1385,13 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   half up to the dollar ($8.40 to $8, $8.50 to $9) and any amount left with cents is refused by
   line. Hand checks: line 30 100,001 gives 1a 21,000; 100,003 gives 21,001; without the flag
   21,000.21 is kept. 6 new tests.
+- Form 1120 Schedule M-3 in the return set (`taxora/form1120_return.py`, reusing
+  `schedule_m3_draft.part1_line11` and `schedule_m3_part23.part2_totals`): Part I line 11, Part II
+  rows 1-25 and 28, Part III rows 1-38, line 39 reversed into Part II line 27, lines 26-30 with the
+  form's two ties (30(a) = Part I line 11; 30(d) = page 1 line 28), each row (a)+(b)+(c)=(d) as in
+  every i1120sm3 2025 worked example, and line 28 with nothing in columns (b) and (c). Required at
+  $10 million of total assets (the old open item is gone) or filed voluntarily instead of
+  Schedule M-1. Hand check: IRS ATS Form 1120 scenario 1's printed Schedule M-3 (lines 26, 27, 29a,
+  30 and Part III line 39 in all four columns) matches, and with whole dollars the printed tax
+  (Schedule J 1a 29,177,160, line 31 29,160,804, line 36 839,196) matches too. 6 new tests plus
+  6 subtests; 111 Form 1120 tests pass.

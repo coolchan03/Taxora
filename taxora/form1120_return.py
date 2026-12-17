@@ -25,6 +25,18 @@ plus lines 4 through 10) and total assets at the end of the year are both less t
 (cash distributions plus the book value of property distributions). When the schedules are
 given, total assets come from Schedule L line 15(d) and the question 13 amount from the
 Schedule M-2 cash and property distributions.
+Schedule M-3 (f1120sm3, Rev. 12-2019, which the June 2025 instructions say to use): when total
+assets are $10 million or more (i1120sm3 2025 "Who Must File": Schedule L line 15(d)), or when
+a smaller corporation files it voluntarily instead of Schedule M-1 (i1120 2025), `schedule_m3`
+gives Part I lines 4a-10c, Part II rows 1-25 and 28, and Part III rows 1-38, each Part II/III row
+in columns (a)-(d). Part I line 11 combines lines 4 through 10 with lines 5a and 6a (printed in
+parentheses) subtracted and the losses on 5b and 6b, entered as positive amounts, added. Part III
+line 39 goes to Part II line 27 with its sign reversed; line 29a = 26 + 27 + 28 and line 30 =
+29a (lines 29b and 29c are for mixed 1120/L/PC groups, which aren't built). Line 30(a) must equal
+Part I line 11 and line 30(d) must equal page 1 line 28 (form notes). Each row must satisfy
+(a) + (b) + (c) = (d), as every worked example in i1120sm3 2025 does (Part III line 28: 6,000 +
+3,000 = 9,000; line 26: 5,000 + (5,000) = 0), and line 28 ("Other items with no differences")
+must carry nothing in columns (b) and (c).
 `whole_dollars: true` follows i1120 2025 "Rounding Off to Whole Dollars": every amount on the
 return is in whole dollars or every amount uses cents. Schedule J lines 1a and 11c are rounded
 to the dollar (50 cents and over up), and any entered or computed amount left with cents is
@@ -38,11 +50,15 @@ from taxora.form1120_print import SCHEDULE_L_LINES
 from taxora.money import money
 from taxora.schedule_m1 import reconcile as reconcile_m1
 from taxora.schedule_m2 import roll_forward as roll_m2
+from taxora.schedule_m3_draft import part1_line11 as m3_part1_line11
+from taxora.schedule_m3_part23 import COLUMNS as M3_COLUMNS, PART2_ROWS as M3_PART2_ROWS, \
+    PART3_ROWS as M3_PART3_ROWS, part2_totals as m3_part2_totals
 
 ZERO = Decimal("0.00")
 M3_THRESHOLD = Decimal("10000000")
 ROOT = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2"}
-OPTIONAL = {"estimated_tax_penalty", "small_corporation", "whole_dollars"}
+OPTIONAL = {"estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3"}
+M3_PART1 = ("4a", "5a", "5b", "6a", "6b", "7a", "7b", "7c", "8", "9", "10a", "10b", "10c")
 SMALL_LIMIT = Decimal("250000")
 RECEIPT_LINES = ("1a", "4", "5", "6", "7", "8", "9", "10")
 L_ENTERED = tuple(k for k, _ in SCHEDULE_L_LINES if k not in ("15", "28"))
@@ -142,7 +158,7 @@ def _build(q):
                               f"Schedule K question 13 \"Yes\".")
         return {"page1": _page1(result), "schedule_j": result["schedule_j"],
                 "schedule_c": result["schedule_c"], "schedule_l": None, "schedule_m1": None,
-                "schedule_m2": None, "item_d": item_d, "schedule_m3_required": False,
+                "schedule_m2": None, "item_d": item_d, "schedule_m3_required": False, "schedule_m3": None,
                 "schedule_k_13": {"total_receipts": total_receipts, "total_assets_end": item_d,
                                   "answer": "Yes",
                                   "distributions": _amount("Schedule K question 13 distributions",
@@ -158,14 +174,18 @@ def _build(q):
     open_items = []
     m3_required = item_d >= M3_THRESHOLD
     m1_raw = q["schedule_m1"]
-    if m3_required:
+    m3_raw = q.get("schedule_m3")
+    if m3_required or m3_raw is not None:
         if m1_raw is not None:
-            raise ReturnError("Total assets are $10 million or more, so Schedule M-3 is filed instead of "
-                              "Schedule M-1; leave schedule_m1 empty (null).")
+            raise ReturnError("Schedule M-3 is filed instead of Schedule M-1 (required at total assets of "
+                              "$10 million or more); leave schedule_m1 empty (null).")
         m1 = None
-        open_items.append("Schedule M-3 (Form 1120) is required (total assets of $10 million or more) and "
-                          "isn't built in this return path.")
+        if m3_raw is None:
+            raise ReturnError("Total assets are $10 million or more, so Schedule M-3 is required: give "
+                              "schedule_m3 (Parts I-III).")
+        m3 = _schedule_m3(m3_raw, result["28"])
     else:
+        m3 = None
         if type(m1_raw) is not dict:
             raise ReturnError("schedule_m1 must be an object of Schedule M-1 inputs.")
         try:
@@ -197,8 +217,55 @@ def _build(q):
     return {"page1": _page1(result),
             "schedule_j": result["schedule_j"], "schedule_c": result["schedule_c"],
             "schedule_l": sched_l, "schedule_m1": m1, "schedule_m2": m2, "item_d": item_d,
-            "schedule_m3_required": m3_required, "schedule_k_13": k13, "open_items": open_items,
+            "schedule_m3_required": m3_required, "schedule_m3": m3, "schedule_k_13": k13,
+            "open_items": open_items,
             "can_file": False}
+
+
+def _m3_rows(raw, allowed, part):
+    if type(raw) is not dict:
+        raise ReturnError(f"Schedule M-3 {part} must be an object of line -> columns (a)-(d).")
+    unknown = sorted(set(raw) - set(allowed))
+    if unknown:
+        raise ReturnError(f"Schedule M-3 {part}: {', '.join(unknown)} isn't an entered line.")
+    rows = {}
+    for line, cols in raw.items():
+        if type(cols) is not dict or set(cols) != set(M3_COLUMNS):
+            raise ReturnError(f"Schedule M-3 {part} line {line} needs columns a, b, c and d.")
+        vals = {c: _amount(f"Schedule M-3 {part} line {line} column ({c})", cols[c], signed=True)
+                for c in M3_COLUMNS}
+        if vals["a"] + vals["b"] + vals["c"] != vals["d"]:
+            raise ReturnError(f"Schedule M-3 {part} line {line}: column (a) {vals['a']} plus (b) {vals['b']} "
+                              f"plus (c) {vals['c']} must equal column (d) {vals['d']}.")
+        rows[line] = vals
+    return rows
+
+
+def _schedule_m3(raw, line28):
+    if type(raw) is not dict or set(raw) != {"part1", "part2", "part3"}:
+        raise ReturnError("schedule_m3 needs part1, part2 and part3.")
+    p1 = raw["part1"]
+    if type(p1) is not dict or set(p1) != set(M3_PART1):
+        raise ReturnError(f"Schedule M-3 Part I needs lines {', '.join(M3_PART1)} (enter 0 if none).")
+    try:
+        line11 = m3_part1_line11(**{f"line{k}": p1[k] for k in M3_PART1})
+    except ValueError as exc:
+        raise ReturnError(f"Schedule M-3 Part I: {exc}") from None
+    part2 = _m3_rows(raw["part2"], list(M3_PART2_ROWS) + ["28"], "Part II")
+    part3 = _m3_rows(raw["part3"], M3_PART3_ROWS, "Part III")
+    if "28" in part2 and (part2["28"]["b"] or part2["28"]["c"]):
+        raise ReturnError("Schedule M-3 Part II line 28 is for items with no differences: columns (b) and (c) "
+                          "must be zero.")
+    line28_rows = {"28": part2.pop("28")} if "28" in part2 else None
+    totals = m3_part2_totals(part2, part3, line28_rows=line28_rows)
+    if totals["30"]["a"] != line11:
+        raise ReturnError(f"Schedule M-3 Part II line 30 column (a) ({totals['30']['a']}) does not equal "
+                          f"Part I line 11 ({line11}).")
+    if totals["30"]["d"] != line28:
+        raise ReturnError(f"Schedule M-3 Part II line 30 column (d) ({totals['30']['d']}) does not equal "
+                          f"Form 1120 page 1 line 28 ({line28}).")
+    return {"part1": {"11": line11}, "part2": {**part2, **totals},
+            "part3": {**part3, "39": {c: -totals["27"][c] for c in M3_COLUMNS}}}
 
 
 def _page1(result):
@@ -215,6 +282,12 @@ def _check_whole(out):
     for name in ("schedule_m1", "schedule_m2"):
         if out[name] is not None:
             parts.append((name.replace("schedule_", "Schedule ").replace("m", "M-"), out[name]))
+    if out.get("schedule_m3") is not None:
+        m3 = out["schedule_m3"]
+        parts.append(("Schedule M-3 Part I", m3["part1"]))
+        for part in ("part2", "part3"):
+            name = "Schedule M-3 Part II" if part == "part2" else "Schedule M-3 Part III"
+            parts.append((name, {f"{line}({c})": v for line, cols in m3[part].items() for c, v in cols.items()}))
     for label, lines in parts:
         for line, value in lines.items():
             if isinstance(value, Decimal) and value != value.to_integral_value():
