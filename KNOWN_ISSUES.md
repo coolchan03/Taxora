@@ -268,7 +268,12 @@ from that text with tests.
     Taxora should prepare consolidated returns (Form 851, consolidating schedules, M-3 Part II per
     member); if yes, that is its own checklist item.
 
-41. **Form 1041 ESBT tax and ESBT NIIT aren't built.** Schedule G line 4 (ESBT Tax Worksheet,
+41. **Form 1041 ESBT tax and ESBT NIIT aren't built.** PARTLY CLOSED 2026-12-17: the ESBT Tax
+    Worksheet lines 1-17 for ordinary S-portion income are built (`taxora/form1041_esbt_s_portion.py`,
+    37% of S-portion taxable income, 15 tests), feeding Schedule G line 4. Still open: S-portion
+    qualified dividends and capital gain (maximum tax, refused), S-portion Schedule I line 14b
+    (entered), S-portion credit limits (refused above line 14c), and the ESBT NIIT rules (refused).
+    Original note follows. Schedule G line 4 (ESBT Tax Worksheet,
     i1041 2025) and the ESBT Form 8960 rules (separate S and non-S portion NII, combined AGI,
     i8960 2025 "Special computational rules for ESBTs") are refused in
     `taxora/form1041_schedule_g.py`. Form 8960 line 19a (AGI) is entered, not worked out from

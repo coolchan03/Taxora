@@ -1558,3 +1558,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   return's open-item wording for a required K-2/K-3 now reads "their parts aren't given (k2)".
 - Stopped at Alex's request before 5.6 and 5.7; what's left is in KNOWN_ISSUES item S-2.
 
+## 2026-12-17: Form 1041 ESBT S-portion tax (Schedule G line 4)
+- Added `taxora/form1041_esbt_s_portion.py`: ESBT Tax Worksheet lines 1-17 for ordinary S-portion income, 37% of S-portion taxable income (i1041 2025 "ESBT (S Portion Only)"; no exemption, no rate schedule). Refuses qualified dividends and capital gain (maximum tax not built), requires every entry explicitly, and refuses credits above line 14c.
+- `taxora/form1041_schedule_g.py`: `schedule_g` and `compute` accept `esbt_s_portion`; line 4 takes worksheet line 17. Without it a nonzero line 4 is still refused.
+- Sources: i1041--2025.pdf and f1041--2025.pdf fetched from irs.gov/pub/irs-prior and matched to the SHA-256 pins in data/irs-2025-pdf-sha256.json.
+- Tests: tests/test_form1041_esbt_s_portion.py, 15 hand-checked tests. Full suite 3561 run; failures and errors identical to the Linux baseline (3546 run), which comes from missing gitignored references/ PDFs and tkinter, not this change.

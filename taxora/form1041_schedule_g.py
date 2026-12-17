@@ -12,7 +12,8 @@ Sources (pinned, official IRS 2025 text):
 
 Refused (ValueError), never estimated:
   - any negative entry; a missing Schedule G or Form 8960 entry
-  - line 4 (ESBT tax): the ESBT Tax Worksheet and the ESBT NIIT rules are not built
+  - line 4 (ESBT tax) without the S-portion worksheet (taxora/form1041_esbt_s_portion.py,
+    ordinary income only); the ESBT NIIT rules are not built
   - line 11 (estimates allocated to beneficiaries, Form 1041-T) larger than line 10
   - both a Form 8960 computation and an entered line 5
   - line 30a (credited to 2026) larger than line 29
@@ -72,12 +73,14 @@ def niit_trust(*, nii, deductions_18b, agi, qft_contracts_over_threshold=None, e
             "19c": l19c, "20": l20, "21": l21}
 
 
-def schedule_g(*, part1, part2, form8960=None):
+def schedule_g(*, part1, part2, form8960=None, esbt_s_portion=None):
     """Schedule G Part I lines 1a-9 and Part II lines 10-19.
 
     part1: entries for 1a-1d, 2a-2d, 4, 5 (unless form8960 is given), 6a-6c, 7, 8.
     part2: entries for 10, 11, 13-17, 18a-18c.
     form8960: keyword arguments for niit_trust; its line 21 becomes line 5.
+    esbt_s_portion: {"entries": ..., "reviewed": True} for form1041_esbt_s_portion.s_portion_tax;
+        its line 17 becomes line 4. Without it a nonzero line 4 is refused.
     """
     p1 = dict(part1)
     known = set(PART1_TAX + PART1_CREDITS + PART1_OTHER + ("4", "5"))
@@ -88,9 +91,18 @@ def schedule_g(*, part1, part2, form8960=None):
     out["1e"] = sum((out[k] for k in PART1_TAX), ZERO)
     out["2e"] = sum((out[k] for k in PART1_CREDITS), ZERO)
     out["3"] = max(out["1e"] - out["2e"], ZERO)
-    if _amt("Schedule G line 4 (ESBT tax)", p1.get("4", "0")) != 0:
-        raise ValueError("Schedule G line 4 (ESBT Tax Worksheet) is not built; refused.")
-    out["4"] = ZERO
+    if esbt_s_portion is not None:
+        if "4" in p1:
+            raise ValueError("Give the ESBT S-portion worksheet or Schedule G line 4, not both.")
+        from taxora.form1041_esbt_s_portion import s_portion_tax
+        worksheet = s_portion_tax(entries=esbt_s_portion["entries"],
+                                  reviewed=esbt_s_portion.get("reviewed"))
+        out["4"] = worksheet["17"]
+        out["esbt_s_portion"] = worksheet
+    else:
+        if _amt("Schedule G line 4 (ESBT tax)", p1.get("4", "0")) != 0:
+            raise ValueError("Schedule G line 4 (ESBT Tax Worksheet) needs esbt_s_portion; refused.")
+        out["4"] = ZERO
     niit = None
     if form8960 is not None:
         if "5" in p1:
@@ -135,8 +147,8 @@ def page1_lines_24_30(*, schedule_g_result, line25a="0.00", line25b="0.00", pena
             "29": l29, "30a": l30a, "30b": l29 - l30a}
 
 
-def compute(*, page1, part1, part2, form8960=None, line25a="0.00", line25b="0.00",
-            penalty="0.00", credited_to_next_year="0.00"):
+def compute(*, page1, part1, part2, form8960=None, esbt_s_portion=None, line25a="0.00",
+            line25b="0.00", penalty="0.00", credited_to_next_year="0.00"):
     """Page 1 lines 1-30 with Schedule G: line 1a comes from compute_page1's tax.
 
     Schedule G line 8 goes in part1, so page1's other_schedule_g_taxes must be zero.
@@ -147,7 +159,8 @@ def compute(*, page1, part1, part2, form8960=None, line25a="0.00", line25b="0.00
     if "1a" in part1:
         raise ValueError("Schedule G line 1a comes from page 1 taxable income; don't enter it.")
     p = compute_page1(**{**page1, "other_schedule_g_taxes": "0.00"})
-    g = schedule_g(part1={**part1, "1a": p["24"]}, part2=part2, form8960=form8960)
+    g = schedule_g(part1={**part1, "1a": p["24"]}, part2=part2, form8960=form8960,
+                   esbt_s_portion=esbt_s_portion)
     lines = page1_lines_24_30(schedule_g_result=g, line25a=line25a, line25b=line25b,
                               penalty=penalty, credited_to_next_year=credited_to_next_year)
     return {"page1": {**p, **lines}, "schedule_g": g}
