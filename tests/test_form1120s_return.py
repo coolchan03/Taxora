@@ -221,3 +221,29 @@ class Gates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WholeDollars(unittest.TestCase):
+    def test_scenario5_k1s_as_printed(self):
+        q = ats5()
+        q["whole_dollars"] = True
+        r = build(q)
+        a, b = r["k1s"]["SH1"], r["k1s"]["SH5"]
+        self.assertEqual((a["2"], b["2"]), (D("1788"), D("1787")))
+        self.assertEqual((a["11"], b["11"]), (D("5732"), D("5731")))
+        self.assertEqual((a["16D"], b["16D"]), (D("17993"), D("17994")))
+        self.assertNotIn("1787.50", r["text"])
+        self.assertIn("1788.00", r["text"])
+
+    def test_cents_on_schedule_k_refused(self):
+        q = ats5()
+        q["whole_dollars"] = True
+        q["schedule_k_other_lines"]["17a"] = "10.25"
+        with self.assertRaisesRegex(WorkpaperError, "whole dollars"):
+            build(q)
+
+    def test_flag_must_be_bool(self):
+        q = ats5()
+        q["whole_dollars"] = "yes"
+        with self.assertRaisesRegex(WorkpaperError, "true or false"):
+            build(q)

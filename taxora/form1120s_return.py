@@ -18,7 +18,7 @@ Schedule M-2 but are listed as open items when nonzero, because their K-1 codes 
 this path. Line 17c (dividends from accumulated earnings and profits) is refused, because AE&P is
 outside the Schedule M-2 derivation's scope. The result is a review draft, never a filed return.
 """
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 
 from taxora.form1120s_chain import compute as compute_page1
 from taxora.form1120s_m2_derive import K_LINES as M2_K_LINES, derive as derive_m2
@@ -94,8 +94,12 @@ def _cents(amount):
 
 def build(q):
     """Return the assembled Form 1120-S return set, its K-1s, open items and printed text."""
-    if type(q) is not dict or set(q) != ROOT:
-        raise WorkpaperError(f"The Form 1120-S return input needs exactly: {', '.join(sorted(ROOT))}.")
+    if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - {"whole_dollars"}:
+        raise WorkpaperError(f"The Form 1120-S return input needs exactly: {', '.join(sorted(ROOT))} "
+                             "(and may give whole_dollars).")
+    whole = q.get("whole_dollars", False)
+    if type(whole) is not bool:
+        raise WorkpaperError("whole_dollars must be true or false.")
     head = _part(q, "header")
     if set(head) != {"name", "ein"} or any(type(head[k]) is not str or not head[k].strip() for k in head):
         raise WorkpaperError("header needs the corporation's name and EIN.")
@@ -201,14 +205,44 @@ def build(q):
         if sum((k1[pid][box] for pid in owners), ZERO) != k[k_line]:
             raise AssertionError(f"K-1 box {box} does not add up to Schedule K line {k_line}.")
 
+    if whole:
+        k1 = _whole_dollar_k1s(k, page1, k1, owners)
     text = _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items)
     return {
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
         "header_f_total_assets": sched_l["ending"]["15"],
         "allocation_digest": digest(workpaper), "text": text,
-        "can_file": False,
+        "whole_dollars": whole, "can_file": False,
     }
+
+
+def _whole_dollar_k1s(k, page1, k1, owners):
+    """Whole-dollar K-1s that still add up to Schedule K.
+
+    2025 Instructions for Form 1120-S, "Rounding Off to Whole Dollars": the corporation must
+    either round off all amounts on its return to whole dollars or use cents for all amounts.
+    Page 1 and Schedule K must therefore already be whole dollars. Each shareholder's amount is
+    taken down to the dollar and the dollars still missing go to the largest dropped fractions,
+    ties to the shareholder listed first, so each box adds up to its Schedule K line (IRS ATS
+    1120-S scenario 5 prints box 2's 1,787.50 shares as 1,788 and 1,787 this way).
+    """
+    for label, values in (("page 1", page1), ("Schedule K", k)):
+        for line, amount in values.items():
+            if isinstance(amount, Decimal) and amount != amount.to_integral_value():
+                raise WorkpaperError(f"whole_dollars needs {label} line {line} in whole dollars "
+                                     f"({amount}); round the return's amounts first.")
+    out = {pid: dict(boxes) for pid, boxes in k1.items()}
+    for box in out[owners[0]]:
+        exact = [k1[pid][box] for pid in owners]
+        floors = [v.quantize(Decimal(1), rounding=ROUND_FLOOR) for v in exact]
+        missing = int(sum(exact) - sum(floors))
+        order = sorted(range(len(owners)), key=lambda i: (-(exact[i] - floors[i]), i))
+        for i, pid in enumerate(owners):
+            out[pid][box] = floors[i]
+        for i in order[:missing]:
+            out[owners[i]][box] = floors[i] + 1
+    return out
 
 
 def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items):

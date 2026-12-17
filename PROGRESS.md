@@ -1344,3 +1344,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   Schedule K lines 1-17 and line 18, Schedule M-1 tie, Schedule L ties, Schedule M-2 derived from
   Schedule K, item F, and a printed review set. IRS ATS 1120-S scenario 5 matches as printed.
   `render_schedule_k_1120s` now prints lines 5b, 8b and 8c instead of refusing them.
+- Whole-dollar K-1s for the Form 1120-S return set (`whole_dollars` option): page 1 and Schedule K
+  must already be whole dollars; each K-1 box is taken down to the dollar and the missing dollars
+  go to the largest dropped fractions, so boxes still add up to Schedule K (i1120s 2025, "Rounding
+  Off to Whole Dollars"). IRS ATS 1120-S scenario 5's printed K-1 splits match (box 2 1,788/1,787,
+  box 11 5,732/5,731, 16D 17,993/17,994). 3 new tests.
