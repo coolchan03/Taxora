@@ -1,0 +1,15 @@
+{
+ "note": "North Carolina DOR 2025 D-400 sources",
+ "files": [
+  {
+   "file": "d401i.pdf",
+   "url": "https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open",
+   "sha256": "ceaade9246b24d4f7e504919fafd74787ebec17db6d6bbcf1c954f71cfdc185b"
+  },
+  {
+   "file": "d400f.pdf",
+   "url": "https://www.ncdor.gov/2025-d-400-handwritten-version/open",
+   "sha256": "13baf98b51632941f80d91c6b41b9f728f43cedba309302eb65856fcc043e290"
+  }
+ ]
+}

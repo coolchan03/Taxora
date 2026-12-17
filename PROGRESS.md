@@ -1620,3 +1620,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Florida F-1120 lines 1-17 added (6 tests).
 
 - 2026-12-17: Tennessee FAE 170 (franchise, excise, total due) built with 7 hand-checked tests; see KNOWN_ISSUES V1-TNFAE170.
+
+- 2026-12-17: North Carolina D-400 (lines 6-19) built with 7 hand-checked tests; see KNOWN_ISSUES V1-NCD400.
