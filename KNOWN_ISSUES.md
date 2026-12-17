@@ -644,3 +644,8 @@ V1-2210. **Form 2210 (2025) built** (`taxora/form2210_underpayment.py`): Part I 
 penalty worksheet at 7% (all four 2025 rate periods), reproducing the instructions' Example 3 underpayments. Refused: Part II boxes B, C
 (Schedule AI) and D (actual-date withholding), fiscal-year filers and Form 1041. Line 8 (prior-year safe harbor) is entered. Box E is
 carried as a flag only.
+
+V1-8283. **Form 8283 (Rev. 12-2025) routing built** (`taxora/form8283_noncash.py`): $500 attach threshold, Section A/B routing, appraisal and
+vehicle checks. Section B donee/appraiser declarations, Part II partial interests, Section C and conservation relevant-basis detail
+are not built. Form 6765 and the Form 8832/2553 PDFs in the batch are older revisions (Dec 2024, Dec 2013, Dec 2017); their 2025
+applicability is unconfirmed and they are queued for owner confirmation.
