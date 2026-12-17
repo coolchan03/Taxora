@@ -259,3 +259,10 @@ from that text with tests.
     to 719,511,206 to tie; the builder refuses the printed figures. Everything else checked
     (page 1, Schedule J, Schedule L, item D) matches. *How to fix:* nothing in Taxora.
 
+
+40. **Consolidated Form 1120 returns aren't built.** The Form 1120 return set covers one
+    non-consolidated corporation. Schedule M-3 Part I lines 5a-8 (nonincludible and other
+    includible entities) are entered and combined but nothing checks their attached statements,
+    and Part II lines 29b/29c (mixed 1120/L/PC groups) are refused. *How to fix:* decide whether
+    Taxora should prepare consolidated returns (Form 851, consolidating schedules, M-3 Part II per
+    member); if yes, that is its own checklist item.
