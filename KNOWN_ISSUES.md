@@ -661,3 +661,8 @@ V1-2441. **Form 2441 (2025) built** (`taxora/form2441_dependent_care.py`): Part 
 `data/irs-v1b-sources-sha256.json` (26 more 2025-revision PDFs: 1040-ES, 4868, 1040-X, 1120-X, 7004, 1116, 2441, 8582, 6252, 8995, 8936,
 and others). The Form 4972 Tax Rate Schedule (lines 24 and 27) is in the instructions, which the IRS no longer serves at either path, so
 Form 4972 is blocked (BLOCKED-4972). MFS rules for lines 19-21, Part I provider data and Worksheet A are not built.
+
+V1-4868-1040X. **Form 4868 (2025)** (`taxora/form4868_extension.py`: lines 4-9, extended due dates) and **Form 1040-X (Rev. 12-2025)**
+(`taxora/form1040x_amended.py`: lines 1-23, columns A/B/C) built. 1040-X Part I dependents, Part II explanation, NOL/GBC carryback
+boxes and a negative line 19 are not built or refused. Form 1040-ES is a 2025 estimated-payment voucher set and is not needed for 2025
+returns (it matters for 2026, v1.1).
