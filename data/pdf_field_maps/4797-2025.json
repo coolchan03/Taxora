@@ -1508,8 +1508,12 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (page 1 lines 1a-18b; page 2 lines 20-29b, 30-35 map to the first column only (property A, or section 179 in column a); columns B-D and the table rows 2, 10 and 19 are not mapped). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "e8ab787f2caab6a5f22894e4d13585afafaefcbc59428b70e590a84ea8cf9b54",
  "source": "https://www.irs.gov/pub/irs-prior/f4797--2025.pdf",

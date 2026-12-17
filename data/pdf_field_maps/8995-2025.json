@@ -257,8 +257,11 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (lines 2-17; the line 1 business table rows are not mapped). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
  },
  "sha256": "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde",
  "source": "https://www.irs.gov/pub/irs-prior/f8995--2025.pdf",

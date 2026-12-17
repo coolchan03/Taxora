@@ -1648,3 +1648,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Schedule C, Form 4562 and Form 8990 field maps visually checked and enabled (KNOWN_ISSUES V1-FIELDMAP-4).
 
 - 2026-12-17: Schedules B, D and E field maps visually checked and enabled (KNOWN_ISSUES V1-FIELDMAP-5).
+
+- 2026-12-17: fixed leaf-name collision bug in pdf_fill (Form 8825); 4797, 8995, 8995-A, 8825 field maps visually checked (KNOWN_ISSUES V1-PDFFILL-BUG, V1-FIELDMAP-6).

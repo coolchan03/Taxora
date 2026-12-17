@@ -63,7 +63,20 @@ class PdfFillTests(unittest.TestCase):
 
     def test_unreviewed_page_needs_opt_in(self):
         with self.assertRaises(WorkpaperError):
-            fill_form("4797", 2025, find("f4797--2025.pdf") or self.pdf, {(1, "11"): "5"})
+            fill_form("1120sd", 2025, find("f1120sd--2025.pdf") or self.pdf, {(1, "11"): "5"})
+
+
+    def test_duplicate_leaf_names_are_filled_independently(self):
+        # Form 8825 has two fields named f1_99[0] (under Line14 and Line19). Filling by leaf name wrote line 19 into line 14 as well.
+        template = find("f8825--2025.pdf")
+        if not template:
+            self.skipTest("official Form 8825 not available")
+        import pypdf
+        out = fill_form("8825", 2025, template, {(1, "14"): "111", (1, "19"): "999"}, allow_unreviewed=True)
+        text = "".join(p.extract_text() or "" for p in pypdf.PdfReader(BytesIO(out)).pages)
+        self.assertIn("111", text)
+        self.assertIn("999", text)
+        self.assertEqual(text.count("999"), 1)
 
 
 if __name__ == "__main__":

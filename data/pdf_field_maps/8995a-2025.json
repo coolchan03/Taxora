@@ -854,8 +854,11 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (page 1 lines 2-16 map to the first column only (business A); columns B and C and the Part I table are not mapped; page 2 was not inspected). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
  },
  "sha256": "3362db81b8ef60cfaa93354858c6c92bac16e63984be0805c6479d272a6ec9aa",
  "source": "https://www.irs.gov/pub/irs-prior/f8995a--2025.pdf",

@@ -6,7 +6,7 @@ taxora.field_map_generated maps for that (page, line). Lines on pages that were 
 caller passes allow_unreviewed=True. Values are text only; amounts must be formatted by the caller. Every page of the template
 is kept; filled pages are flattened and their widgets removed so the copy is static, matching taxora/form1065_pdf.py.
 Refused (WorkpaperError): a template whose hash differs from the pin, an unmapped or unreviewed line, a non-text value, a
-line given twice. Nothing is filled for fields printed "Reserved for future use"; callers must not supply those lines.
+line given twice. Fields are addressed by fully qualified name, never by leaf name (Form 8825 has two f1_99[0]). Nothing is filled for fields printed "Reserved for future use"; callers must not supply those lines.
 """
 from hashlib import sha256
 from io import BytesIO
@@ -40,7 +40,7 @@ def fill_form(form, year, template, values, *, allow_unreviewed=False):
             field = maps.field_for(form, year, page, line, allow_unreviewed=allow_unreviewed)
         except FieldMapError as exc:
             raise WorkpaperError(str(exc)) from None
-        by_page.setdefault(page, {})[field.rsplit(".", 1)[-1]] = text
+        by_page.setdefault(page, {})[field] = text   # fully qualified name: leaf names repeat in some IRS PDFs (Form 8825 f1_99[0])
     reader = PdfReader(BytesIO(data))
     writer = PdfWriter()
     writer.append(reader)

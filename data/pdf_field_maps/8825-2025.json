@@ -1862,8 +1862,11 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "labels filled into fields (by fully qualified name) and rendered at 60 dpi; page 1 lines 2a-23 landed in their own boxes; lines 2a-19 map to the property A column only (B-D are not mapped) and the line 1 address table is not mapped. Lines 15 and 16 are printed \"Reserved for future use\" and are mapped like any other; they must not be filled. Leaf field names repeat on this form (f1_99[0] under Line14 and Line19), so it must be filled by full name, which taxora.pdf_fill now does. Page 2 was not inspected.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
  },
  "sha256": "cfe6a4afa0d52bd6ba695299c4f63992443ac2117e68d7409bab171f934f5be8",
  "source": "https://www.irs.gov/pub/irs-prior/f8825--2025.pdf",

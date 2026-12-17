@@ -16,7 +16,7 @@ for pi, page in enumerate(writer.pages):
     vals = {}
     for key, field in data["mapped"].items():
         if key.startswith(f"p{pi + 1}:"):
-            vals[field.rsplit(".", 1)[-1]] = key.split(":", 1)[1]
+            vals[field] = key.split(":", 1)[1]   # fully qualified: leaf names repeat (Form 8825 f1_99[0])
     if vals:
         writer.update_page_form_field_values(page, vals, auto_regenerate=False)
 writer.set_need_appearances_writer(True)

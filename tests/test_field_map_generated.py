@@ -82,9 +82,9 @@ class AllGeneratedMapsTests(unittest.TestCase):
 
     def test_geometry_only_maps_refused_by_default(self):
         with self.assertRaises(FieldMapError):
-            g.field_for("4797", 2025, 1, "11")
+            g.field_for("1120sd", 2025, 1, "11")
         # allowed only when the caller opts in
-        self.assertTrue(g.mapped_lines("4797", 2025))
+        self.assertTrue(g.mapped_lines("1120sd", 2025))
 
     def test_schedule_3_and_f_are_served_after_visual_review(self):
         self.assertTrue(g.field_for("1040s3", 2025, 1, "1").startswith("topmostSubform[0].Page1"))
@@ -119,6 +119,30 @@ class AllGeneratedMapsTests(unittest.TestCase):
         self.assertTrue(g.field_for("1040sd", 2025, 2, "16").startswith("topmostSubform[0].Page2"))
         self.assertTrue(g.field_for("1040se", 2025, 1, "26").startswith("topmostSubform[0].Page1"))
         self.assertTrue(g.field_for("1040se", 2025, 2, "41").startswith("topmostSubform[0].Page2"))
+
+    def test_4797_8995_8995a_after_visual_review(self):
+        self.assertTrue(g.field_for("4797", 2025, 1, "18a").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("4797", 2025, 2, "32").startswith("topmostSubform[0].Page2"))
+        self.assertTrue(g.field_for("8995", 2025, 1, "15").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("8995a", 2025, 1, "16").startswith("topmostSubform[0].Page1"))
+        with self.assertRaises(g.FieldMapError):
+            g.field_for("8995a", 2025, 2, "1")        # page 2 not inspected
+
+    def test_no_two_mapped_lines_share_a_field_or_leaf_name(self):
+        import glob, json, os
+        root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "pdf_field_maps")
+        for path in glob.glob(os.path.join(root, "*.json")):
+            data = json.load(open(path))
+            seen_full, seen_leaf = {}, {}
+            for key, field in data["mapped"].items():
+                page = key.split(":")[0]
+                leaf = (page, field.rsplit(".", 1)[-1])
+                self.assertNotIn(field, seen_full, f"{data['form']}: {key} and {seen_full.get(field)} share {field}")
+                seen_full[field] = key
+                # a repeated leaf is safe only because the filler uses full names; record it so a new collision is noticed
+                seen_leaf.setdefault(leaf, []).append(key)
+            collisions = {k: v for k, v in seen_leaf.items() if len(v) > 1}
+            self.assertEqual(collisions, {"p1:f1_99[0]".split(":")[0:1] and ("p1", "f1_99[0]"): ["p1:14", "p1:19"]} if data["form"] == "8825" else {}, data["form"])
 
     def test_only_reviewed_pages_are_served(self):
         self.assertTrue(g.field_for("1065", 2025, 1, "9").startswith("topmostSubform[0].Page1"))
