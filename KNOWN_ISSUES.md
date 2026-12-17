@@ -617,3 +617,7 @@ V1-8962. **Form 8962 (2025) built** (`taxora/form8962_ptc.py`, `taxora/ptc_table
 `scripts/build_ptc_table_2025.py` from the pinned i8962). Lines 1-8b, Part II annual/monthly, lines 24-29. Refused: Part IV
 allocation, Part V alternative marriage, Pub. 974 cases (not lawfully present, self-employed health insurance deduction),
 MFS without the exception. Modified AGI (lines 2a/2b) is entered, not computed from Worksheets 1-1/1-2.
+
+V1-8941. **Form 8941 (2025) built** (`taxora/form8941_small_employer_health.py`): lines 1-16, 20, Worksheets 2, 3, 5, 6. The
+instructions print $33,000 (form line 9 test) and $33,300 (Worksheet 6 lines 4-5); both are used as printed, to be confirmed
+by the owner. Worksheet 4 average-premium lookup, line 17/18 allocations and the Form 3800 transfer are not built.
