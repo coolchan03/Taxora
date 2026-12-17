@@ -104,7 +104,17 @@ def ats5():
                                                  "percent_time": "100", "percent_common": "10",
                                                  "percent_preferred": "0", "compensation": "34973"}],
                                    "claimed_elsewhere": "0"}},
+        # Scenario 5's Schedule B: hybrid method, construction / pyrotechnics, every question No.
+        "schedule_b": schedule_b_no(**{"1": {"other": "Hybrid"}, "2a": "Construction", "2b": "Pyrotechnics"}),
     }
+
+
+def schedule_b_no(**changes):
+    answers = {"1": "accrual", "2a": "Retail", "2b": "Goods", "4a": [], "4b": [], "5a": None, "5b": None,
+               "6": False, "7": False, "8": None, "9": False, "10": {"a": False, "b": False, "c": False},
+               "12": None, "13": False, "14a": False, "14b": None, "15": None, "16": False}
+    answers.update(changes)
+    return answers
 
 
 def rebuild(q):

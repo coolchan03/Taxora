@@ -28,7 +28,7 @@ from taxora.form1120s_print import (K1_LINES, render_chain_page1, render_k1, ren
                                     render_schedule_m1_1120s, render_schedule_m2_1120s)
 from taxora.form1120s_schedules import m1_reconcile, schedule_k_1120s, schedule_l_1120s
 from taxora.form4797 import form4797
-from taxora import form1120s_k1_parts, form1120s_sources
+from taxora import form1120s_k1_parts, form1120s_schedule_b, form1120s_sources
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd
 from taxora.money import money
@@ -37,7 +37,7 @@ from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights,
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
-OPTIONAL = {"whole_dollars", "coded_items", "sources"}
+OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b"}
 OTHER_LINES = ("3a", "3b", "8b", "8c", "10", "12a", "12b", "12c", "12d", "12e",
                "13a", "13b", "13c", "13d", "13e", "13f", "13g",
                "15a", "15b", "15c", "15d", "15e", "15f", "16f", "17a", "17b", "17c")
@@ -221,6 +221,15 @@ def build(q):
         periods=[{"outstanding_shares": evidence[0]["outstanding_shares"], "holdings": first},
                  {"outstanding_shares": evidence[-1]["outstanding_shares"], "holdings": last}])
     open_items.extend(parts_open)
+    if "schedule_b" in q:
+        sched_b, b_open = form1120s_schedule_b.compute(
+            q["schedule_b"], shareholder_kinds=[k1_parts[pid]["F3"] for pid in owners],
+            total_receipts=receipts, total_assets=header_items["F"],
+            end_shares=next(iter(k1_parts.values()))["D"]["ending"])
+        open_items.extend(b_open)
+    else:
+        sched_b = None
+        open_items.append("Schedule B (Other Information) answers aren't given (schedule_b).")
     k1 = {pid: {} for pid in owners}
     for pid in owners:
         boxes = result["owners"][pid]["box_candidates"]
@@ -251,7 +260,7 @@ def build(q):
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
         "header_f_total_assets": sched_l["ending"]["15"], "header_items": header_items,
-        "k1_parts": k1_parts,
+        "k1_parts": k1_parts, "schedule_b": sched_b,
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "whole_dollars": whole, "can_file": False,
