@@ -40,13 +40,27 @@ class Amt2025Tests(unittest.TestCase):
         r=run(agi="998750.00")
         self.assertEqual(r["line5"],"0.00"); self.assertEqual(r["line6"],"978750.00")
 
-    def test_mfs_above_900350_refused(self):
-        with self.assertRaises(AmtError):
-            run(filing_status="mfs",agi="925350.00")
+    def test_mfs_above_900350_adds_the_extra_amount(self):
+        # i6251 2025 line 4 example: 920,350 becomes 925,350 (25% of 20,000). Exemption is zero
+        # (68,500 - 25% x 299,000 < 0); 925,350 x 28% - 2,391 = 256,707.
+        r=run(filing_status="mfs",agi="940350.00")
+        self.assertEqual((r["line4"],r["line5"],r["line9"],r["line11"]),
+                         ("925350.00","0.00","256707.00","216707.00"))
 
-    def test_unbuilt_adjustment_refused(self):
-        with self.assertRaises(AmtError):
-            run(other_adjustments={"2c":"100.00"})
+    def test_mfs_extra_amount_capped(self):
+        r=run(filing_status="mfs",agi="1300000.00")
+        self.assertEqual(r["line4"],"1348500.00")      # 1,280,000 + 68,500 cap
+
+    def test_other_adjustments_enter_line_4(self):
+        # 2g private activity bond interest +5,000, 2i ISO +20,000, 2f ATNOLD (subtracted) 3,000,
+        # 2l depreciation -1,000: line 4 = 280,000 + 21,000 = 301,000.
+        r=run(other_adjustments={"2g":"5000","2i":"20000","2f":"3000","2l":"-1000"})
+        self.assertEqual(r["line4"],"301000.00")
+
+    def test_adjustment_line_checks(self):
+        for bad in ({"2a":"1"}, {"2g":"-1"}, {"9":"1"}):
+            with self.assertRaises(AmtError):
+                run(other_adjustments=bad)
 
     def test_capital_gain_worksheet_refused(self):
         with self.assertRaises(AmtError):
@@ -59,3 +73,59 @@ class Amt2025Tests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+from taxora.amt_6251 import part3
+
+
+class Part3Tests(unittest.TestCase):
+    """Form 6251 (2025) Part III lines 12-40, hand-checked line by line against the printed form."""
+    def test_fifteen_percent_only(self):
+        # 16 = 50,000; 17 = 150,000; 18 = 39,000; 21 = 0; 30 = 50,000; 31 = 7,500; 38 = 46,500; 39 = 52,000.
+        r=part3("single",line12="200000",line13="50000",line14="0",line20="200000",line27="200000")
+        l=r["lines"]
+        self.assertEqual((l["18"],l["31"],l["38"],l["39"],r["line7"]),
+                         ("39000.00","7500.00","46500.00","52000.00","46500.00"))
+        self.assertEqual(r["skipped_lines"],["35","36","37"])   # line 32 50,000 is not line 12
+
+    def test_zero_rate_band(self):
+        # 21 = 48,350 - 20,000 = 28,350 at 0%; 30 = 1,650; 31 = 247.50; 18 = 70,000 x 26% = 18,200.
+        r=part3("single",line12="100000",line13="30000",line14="0",line20="20000",line27="20000")
+        l=r["lines"]
+        self.assertEqual((l["23"],l["30"],l["31"],r["line7"]),("28350.00","1650.00","247.50","18447.50"))
+
+    def test_twenty_percent_band_joint(self):
+        # 18 = 300,000 x 28% - 4,782 = 79,218; 29 = 600,050 - 300,000 = 300,050; 31 = 45,007.50;
+        # 33 = 99,950; 34 = 19,990; 38 = 144,215.50 < 39 = 191,218.
+        r=part3("mfj",line12="700000",line13="400000",line14="0",line20="300000",line27="300000")
+        l=r["lines"]
+        self.assertEqual((l["18"],l["31"],l["33"],l["34"],r["line7"]),
+                         ("79218.00","45007.50","99950.00","19990.00","144215.50"))
+
+    def test_unrecaptured_1250_at_25_percent(self):
+        # 15 = min(340,000, 330,000); 17 = 270,000; 18 = 70,818; 31 = 45,000; 35 = 570,000;
+        # 36 = 30,000; 37 = 7,500; 38 = 123,318; 39 = 163,218.
+        r=part3("single",line12="600000",line13="300000",line14="40000",line20="100000",line27="150000",
+                sdtw_line10="330000")
+        l=r["lines"]
+        self.assertEqual((l["15"],l["18"],l["36"],l["37"],r["line7"]),
+                         ("330000.00","70818.00","30000.00","7500.00","123318.00"))
+
+    def test_line14_without_schedule_d_worksheet_refused(self):
+        with self.assertRaises(AmtError):
+            part3("single",line12="1",line13="1",line14="1",line20="0",line27="0")
+
+    def test_full_form_uses_part3(self):
+        # Line 4 = 300,000 - 11,900 = 288,100; line 6 = 200,000; Part III gives 46,500 (first test).
+        r=run(agi="300000.00",line14="11900.00",qualified_dividends="50000.00",regular_tax="40000.00",
+              part3_inputs=dict(line13="50000",line14="0",line20="200000",line27="200000"))
+        self.assertEqual((r["line6"],r["line7"],r["line11"],r["schedule2.2"]),
+                         ("200000.00","46500.00","6500.00","6500.00"))
+
+    def test_gains_without_part3_refused(self):
+        with self.assertRaises(AmtError):
+            run(qualified_dividends="1.00")
+
+    def test_qss_uses_joint_amounts(self):
+        r=run(filing_status="qss",agi="300000.00")
+        self.assertEqual(r["line5"],"137000.00")
