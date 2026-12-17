@@ -43,10 +43,11 @@ to the dollar (50 cents and over up), and any entered or computed amount left wi
 refused, naming its line.
 The result is a review draft, never a filed return.
 """
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form1120_chain import compute as compute_page1
 from taxora.form1120_print import SCHEDULE_L_LINES
+from taxora.form2220 import Form2220Error, compute as compute_2220
 from taxora.money import money
 from taxora.schedule_m1 import reconcile as reconcile_m1
 from taxora.schedule_m2 import roll_forward as roll_m2
@@ -57,7 +58,8 @@ from taxora.schedule_m3_part23 import COLUMNS as M3_COLUMNS, PART2_ROWS as M3_PA
 ZERO = Decimal("0.00")
 M3_THRESHOLD = Decimal("10000000")
 ROOT = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2"}
-OPTIONAL = {"estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3"}
+OPTIONAL = {"estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3", "form_2220"}
+PAYMENT_KINDS = {"overpayment_credit": "13", "estimated": "14", "extension_deposit": "17"}
 M3_PART1 = ("4a", "5a", "5b", "6a", "6b", "7a", "7b", "7c", "8", "9", "10a", "10b", "10c")
 SMALL_LIMIT = Decimal("250000")
 RECEIPT_LINES = ("1a", "4", "5", "6", "7", "8", "9", "10")
@@ -106,6 +108,46 @@ def _schedule_l(raw):
     return out
 
 
+def _form_2220(raw, result):
+    """Form 2220 (2025) from the return itself: line 1 = page 1 line 31 less Schedule J line 3 (CAMT),
+    line 2c = Schedule J line 20b (i2220 2025 lines 1 and 2c). Each payment's kind ties it to the
+    Schedule J line it is reported on: overpayment credit line 13, estimated payments line 14 and
+    deposits with Form 7004 line 17 (i2220 line 11 includes the overpayment credited from 2024;
+    a later payment shortens the Part IV period). A Form 4466 quick refund (line 15) isn't built."""
+    keys = {"tax_year_begins", "tax_year_ends", "section_338_tax", "line_2a", "line_2b", "prior_year",
+            "large_corporation", "payments"}
+    if type(raw) is not dict or not keys <= set(raw) or set(raw) - keys - {"adjusted_seasonal", "annualized"}:
+        raise ReturnError(f"form_2220 needs exactly: {', '.join(sorted(keys))} (and may give adjusted_seasonal, "
+                          "annualized).")
+    j = result["schedule_j"]
+    if "20b" not in j:
+        raise ReturnError("form_2220 needs the reviewed Schedule J payment lines (lines 13-22b), so its "
+                          "payments can be tied to lines 13, 14 and 17 and line 2c to line 20b.")
+    if j["15"] != 0:
+        raise ReturnError("form_2220 with a Form 4466 quick refund (Schedule J line 15) isn't built.")
+    if type(raw["payments"]) is not list:
+        raise ReturnError("form_2220 payments must be a list.")
+    totals = {line: ZERO for line in PAYMENT_KINDS.values()}
+    payments = []
+    for i, p in enumerate(raw["payments"], 1):
+        if type(p) is not dict or set(p) != {"date", "amount", "kind"} or p["kind"] not in PAYMENT_KINDS:
+            raise ReturnError(f"form_2220 payment {i} needs date, amount and kind "
+                              f"({', '.join(PAYMENT_KINDS)}).")
+        totals[PAYMENT_KINDS[p["kind"]]] += _amount(f"Form 2220 payment {i}", p["amount"])
+        payments.append({"date": p["date"], "amount": p["amount"]})
+    for line, total in totals.items():
+        if total != j[line]:
+            raise ReturnError(f"Form 2220 payments reported on Schedule J line {line} add up to {total}, but "
+                              f"line {line} is {j[line]}.")
+    q2220 = {k: v for k, v in raw.items() if k != "payments"}
+    q2220.update(payments=payments, line_1_total_tax=f"{result['31']:.2f}", camt=f"{j['3']:.2f}",
+                 line_2c=f"{j['20b']:.2f}")
+    try:
+        return compute_2220(q2220)
+    except Form2220Error as exc:
+        raise ReturnError(str(exc)) from None
+
+
 def build(q):
     out = _build(q)
     if q.get("whole_dollars") is True:
@@ -138,7 +180,16 @@ def _build(q):
     except (TypeError, ValueError) as exc:
         raise ReturnError(f"Form 1120 page 1: {exc}") from None
 
-    penalty = _amount("line 34 estimated tax penalty", q.get("estimated_tax_penalty", "0"))
+    form2220 = None
+    if "form_2220" in q:
+        if "estimated_tax_penalty" in q:
+            raise ReturnError("Give line 34 either as estimated_tax_penalty or as form_2220, not both.")
+        form2220 = _form_2220(q["form_2220"], result)
+        penalty = form2220["penalty"]
+        if whole:
+            penalty = penalty.quantize(Decimal("1"), rounding=ROUND_HALF_UP).quantize(Decimal("0.01"))
+    else:
+        penalty = _amount("line 34 estimated tax penalty", q.get("estimated_tax_penalty", "0"))
     owed_against = result["31"] + result["32"] + penalty
     paid = result["payments"]
     result = dict(result, **{"34": penalty, "35": max(owed_against - paid, ZERO),
@@ -156,7 +207,7 @@ def _build(q):
             raise ReturnError(f"Schedules L, M-1 and M-2 are required: total receipts ({total_receipts}) and "
                               f"total assets ({item_d}) must both be less than $250,000 to answer "
                               f"Schedule K question 13 \"Yes\".")
-        return {"page1": _page1(result), "schedule_j": result["schedule_j"],
+        return {"page1": _page1(result), "form_2220": form2220, "schedule_j": result["schedule_j"], "form_2220": form2220,
                 "schedule_c": result["schedule_c"], "schedule_l": None, "schedule_m1": None,
                 "schedule_m2": None, "item_d": item_d, "schedule_m3_required": False, "schedule_m3": None,
                 "schedule_k_13": {"total_receipts": total_receipts, "total_assets_end": item_d,
@@ -214,7 +265,7 @@ def _build(q):
            "answer": "Yes" if small_yes else "No",
            "distributions": (money(m2_in["cash_distributions"]) + money(m2_in["property_distributions"]))
            if small_yes else None}
-    return {"page1": _page1(result),
+    return {"page1": _page1(result), "form_2220": form2220,
             "schedule_j": result["schedule_j"], "schedule_c": result["schedule_c"],
             "schedule_l": sched_l, "schedule_m1": m1, "schedule_m2": m2, "item_d": item_d,
             "schedule_m3_required": m3_required, "schedule_m3": m3, "schedule_k_13": k13,

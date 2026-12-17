@@ -323,3 +323,15 @@ from that text with tests.
     credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
     rounded to cents; the form gives no rule). *How to fix:* queued work from i1040nr 2025;
     treaty rates need a reviewed treaty table before they can be checked.
+
+C-1. **Form 2220 (corporate estimated tax penalty) limits.** `taxora/form2220.py` figures
+    Parts I-IV and Schedule A for a Form 1120 corporation with a 12-month tax year beginning
+    in 2025 and feeds Form 1120 line 34 through `form_2220` in `taxora/form1120_return.py`.
+    Not built: short and 52-53 week years, S corporations and other filers (Forms 1120-S,
+    990-PF, 990-T), a Form 4466 quick refund (Schedule J line 15) with Form 2220, underpayment
+    periods past March 15, 2027 (the form's last line), and disaster-relief due dates. The
+    adjusted seasonal method's 70% base period test is a reviewed answer (it needs monthly
+    figures the form doesn't carry); the large corporation test ($1 million of taxable income
+    in a prior 3 years) is a reviewed input. Each 25% installment and each penalty
+    computation is rounded to the cent; the form gives no rule. *How to fix:* short years from
+    Regs. 1.6655-5; quick refund from i2220 line 11 and Form 4466 instructions.

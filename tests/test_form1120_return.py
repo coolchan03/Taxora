@@ -384,3 +384,52 @@ class Gates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def with_2220(whole=False, schedule_j_payments=True):
+    """tiny() with Form 2220: tax 4,200, no 2024 return, so 1,050 is due each quarter. Three
+    installments paid on time; the fourth is paid with Form 7004 on April 15, 2026.
+    Hand check (f2220 2025 lines 22-30, Rev. Rul. 2026-5): 1,050 x 16/365 x 7% = 3.22;
+    1,050 x 90/365 x 7% = 18.12; 1,050 x 15/365 x 6% = 2.59; line 38 = 23.93."""
+    q = tiny()
+    if schedule_j_payments:
+        lines = {k: "0" for k in ("13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b")}
+        lines.update({"14": "3150", "17": "1050"})
+        q["page1"]["schedule_j_inputs"] = {"payment_lines": lines}
+    q["form_2220"] = {
+        "tax_year_begins": "2025-01-01", "tax_year_ends": "2025-12-31", "section_338_tax": "0",
+        "line_2a": "0", "line_2b": "0", "prior_year": None, "large_corporation": False,
+        "payments": [{"date": "2025-04-15", "amount": "1050", "kind": "estimated"},
+                     {"date": "2025-06-16", "amount": "1050", "kind": "estimated"},
+                     {"date": "2025-09-15", "amount": "1050", "kind": "estimated"},
+                     {"date": "2026-04-15", "amount": "1050", "kind": "extension_deposit"}]}
+    if whole:
+        q["whole_dollars"] = True
+    return q
+
+
+class Form2220Line34(unittest.TestCase):
+    """f1120--2025 line 34 and f2220--2025 line 38 ("Enter ... on Form 1120, line 34")."""
+
+    def test_penalty_from_form_2220(self):
+        out = build(with_2220())
+        self.assertEqual(out["form_2220"]["1"], D("4200.00"))
+        self.assertEqual(out["form_2220"]["38"], D("23.93"))
+        self.assertEqual(out["page1"]["34"], D("23.93"))
+        self.assertEqual(out["page1"]["35"], D("23.93"))
+
+    def test_whole_dollar_return_rounds_line_34(self):
+        out = build(with_2220(whole=True))
+        self.assertEqual(out["page1"]["34"], D("24.00"))
+
+    def test_payments_must_tie_to_schedule_j(self):
+        q = with_2220()
+        q["form_2220"]["payments"][3]["kind"] = "estimated"
+        with self.assertRaisesRegex(ReturnError, "line 14 add up to 4200.00"):
+            build(q)
+        with self.assertRaisesRegex(ReturnError, "Schedule J payment lines"):
+            build(with_2220(schedule_j_payments=False))
+        q = with_2220()
+        q["estimated_tax_penalty"] = "10"
+        with self.assertRaisesRegex(ReturnError, "not both"):
+            build(q)
