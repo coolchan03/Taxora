@@ -2,6 +2,7 @@
 from decimal import Decimal
 from .engine import Input, Rule, Source, Package, evaluate, money
 from .model import CalculationResult, Diagnostic, validate_year
+from .generated_2025 import FORM_1120H
 
 FORM_SOURCE = "irs-1120h-2024-form"
 INSTRUCTION_SOURCE = "irs-1120h-2024-instructions"
@@ -62,8 +63,22 @@ def package_1120h(tax_year):
     inputs += (Input("tax_credits", "21  Tax credits (support required)"),
                Input("credit_recapture", "22  Credit recapture tax (support required)"))
     inputs += tuple(Input(name, label) for name, label in PAYMENT_FIELDS)
+    generated = {}
+    if tax_year == 2025:
+        if FORM_1120H.sources[0].sha256 != meta["form_sha"]:
+            raise ValueError("Generated HOA rules do not match the installed form.")
+        generated = {"line" + rule.id: rule for rule in FORM_1120H.rules}
+    fields = {label.split()[0]: key for key, label in INCOME_FIELDS + DEDUCTION_FIELDS}
+
     def line(name, label, operation, dependencies=(), parameters=(), instructions=False):
         sources = (form_source, instruction_source) if instructions else (form_source,)
+        if name in generated:
+            # Preserve the 2024 definitions as an independent compatibility check.
+            rule = generated[name]
+            mapped = tuple(fields.get(n, "line" + n) for n in rule.dependencies)
+            if (rule.operation, mapped) != (operation, tuple(dependencies)):
+                raise ValueError(f"Review changed HOA arithmetic for {name}.")
+            operation, dependencies = rule.operation, mapped
         return Rule(name, label, operation, tuple(dependencies), tuple(parameters), sources)
     rules = (
         line("line8", "8  Gross income excluding exempt function income", "sum",

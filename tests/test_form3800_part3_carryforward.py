@@ -61,10 +61,9 @@ class Form3800Part3Tests(unittest.TestCase):
         })
         self.assertEqual(result["totals"]["6"]["i"], Decimal("70.00"))
 
-    def test_part_i_line2_uses_passive_carryovers_allowed_after_limitation(self):
-        # Hand case: $100 passive carryover, only $80 allowed after the
-        # passive activity limitation. Part I line 2 must receive $80;
-        # Part IV keeps $100 in column (d) and $80 in column (e).
+    def test_part_i_line2_uses_passive_carryovers_before_limitation(self):
+        # references/federal/irs/2025/f3800--2025.pdf p. 1 line 2 takes IV 6(d).
+        # The $80 allowed after limitation belongs on line 3, not line 2.
         result = part_iv_detail([{
             "line": "1c", "origin_year": 2024, "passive_before": "100",
             "passive_after": "80", "nonpassive": "0", "applied": "0",
@@ -72,7 +71,7 @@ class Form3800Part3Tests(unittest.TestCase):
         }], tax_year=2025)
         self.assertEqual(result["lines"]["1c"]["d"], Decimal("100.00"))
         self.assertEqual(result["lines"]["1c"]["e"], Decimal("80.00"))
-        self.assertEqual(result["part_i"]["line2_passive_carryovers"], Decimal("80.00"))
+        self.assertEqual(result["part_i"]["line2_passive_carryovers"], Decimal("100.00"))
 
     def test_part_i_lines4_and5_only_route_nonpassive_vintages(self):
         # Hand case: passive $100/$80 (before/after); nonpassive carryforward
@@ -86,7 +85,7 @@ class Form3800Part3Tests(unittest.TestCase):
              "applied": "0", "adjusted": "0"},
         ], tax_year=2025)
         self.assertEqual(result["part_i"], {
-            "line2_passive_carryovers": Decimal("80.00"),
+            "line2_passive_carryovers": Decimal("100.00"),
             "line4_carryforward_nonpassive": Decimal("40.00"),
             "line5_carryback_nonpassive": Decimal("75.00"),
         })

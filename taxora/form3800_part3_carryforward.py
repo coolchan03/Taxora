@@ -12,6 +12,7 @@ credit computations, payroll-tax elections, death/cessation deductions, and elec
 remain outside this workpaper.
 """
 from decimal import Decimal, localcontext
+import re
 
 from taxora.money import money, arithmetic_context
 
@@ -35,8 +36,8 @@ _PART_III_OPTIONAL = {"item_count", "registration_number", "credit_entity_ein"}
 _PART_IV_LINES = (
     "1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h", "1i", "1j", "1k", "1l", "1m",
     "1n", "1o", "1p", "1q", "1s", "1t", "1u", "1v", "1w", "1x", "1y", "1aa", "1bb",
-    "1cc", "1dd", "1ee", "1ff", "1gg", "1jj", "1zz", "2", "3", "4a", "4b", "4c",
-    "4d", "4e", "4f", "4g", "4h", "4i", "4j", "4k", "4y", "4z", "5",
+    "1cc", "1dd", "1ee", "1ff", "1gg", "1zz", *("2" + letter for letter in "abcdefghijklmnopqrstuvwx"),
+    "2zz", "3", "4a", "4b", "4c", "4d", "4e", "4f", "4g", "4h", "4i", "4j", "4k", "4y", "4z",
 )
 _PART_IV_REQUIRED = {"line", "origin_year", "passive_before", "passive_after", "nonpassive",
                      "applied", "adjusted"}
@@ -142,7 +143,7 @@ def part_iii_detail(items) -> dict:
 
 
 def part_iv_detail(items, *, tax_year: int) -> dict:
-    """Reconcile Part IV carryover records into printed rows and lines 5/6.
+    """Reconcile Part IV carryover records into printed rows and lines 5–7.
 
     The origin-year, passive limitation, applied amount, and recapture/adjustment are
     reviewed per-vintage inputs. Part VI breakdown counts and pass-through EINs are
@@ -157,9 +158,15 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
     carryback_nonpassive = ZERO
     with localcontext(arithmetic_context()):
         for item in items:
-            if type(item) is not dict or set(item) - (_PART_IV_REQUIRED | {"part_vi_item_count", "pass_through_ein", "carryback"}) \
+            optional = {"part_vi_item_count", "pass_through_ein", "carryback", "history", "history_changed"}
+            if type(item) is not dict or set(item) - (_PART_IV_REQUIRED | optional) \
                     or not _PART_IV_REQUIRED <= set(item):
                 raise ValueError("Each Part IV vintage requires its source line, year, passive amounts, nonpassive amount, applied and adjusted amounts.")
+            if ("history" in item and (type(item["history"]) is not str or not item["history"].strip()
+                                       or not item["history"].isprintable())):
+                raise ValueError("Part IV credit history must be nonempty printable text.")
+            if "history_changed" in item and type(item["history_changed"]) is not bool:
+                raise ValueError("Part IV history-change review must be true or false.")
             line = item["line"]
             year = item["origin_year"]
             if type(line) is not str or line not in _PART_IV_LINES:
@@ -180,16 +187,24 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
                        ("passive_before", "passive_after", "nonpassive", "applied", "adjusted"))
             if min(numbers.values()) < ZERO or after > before:
                 raise ValueError("Part IV credit amounts are negative or passive-limited amount exceeds pre-limit amount.")
+            ein = item.get("pass_through_ein")
+            if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
+                raise ValueError("Part IV pass-through EIN must use NN-NNNNNNN format.")
             available = after + nonpassive
             if applied + adjusted > available:
                 raise ValueError("Part IV applied and adjusted amounts exceed available carryover.")
-            if carryback:
+            if carryback and line.startswith("2") and line != "2zz":
+                raise ValueError("Expired Part IV credits allow carryforwards only.")
+            if carryback and line.startswith(("1", "2")):
                 carryback_nonpassive += nonpassive
-            else:
+            elif line.startswith(("1", "2")):
                 carryforward_nonpassive += nonpassive
             row = output.setdefault(line, {"a": None, "b": year, "c": set(), "d": ZERO, "e": ZERO,
                 "f": ZERO, "g": ZERO, "h": ZERO, "i": ZERO, "part_vi_item_count": None})
             row["b"] = max(row["b"], year)
+            ein_amounts = row.setdefault("_ein_amounts", {})
+            if ein is not None:
+                ein_amounts[ein] = ein_amounts.get(ein, ZERO) + available
             row["d"] += before
             row["e"] += after
             row["f"] += nonpassive
@@ -201,29 +216,24 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
                 if type(count) is not int or count < 0:
                     raise ValueError("Part IV Part VI item count must be a nonnegative integer.")
                 row["part_vi_item_count"] = (row["part_vi_item_count"] or 0) + count
-            ein = item.get("pass_through_ein")
             if ein is not None:
-                if type(ein) is not str or not ein.strip():
-                    raise ValueError("Part IV pass-through EIN must be nonempty text when supplied.")
                 row["c"].add(ein)
         rows = {}
         for line, row in output.items():
             row["c"] = sorted(row["c"])
+            ein_amounts = row.pop("_ein_amounts", {})
+            row["c"] = ([max(ein_amounts, key=ein_amounts.get)] if ein_amounts else [])
             row["a"] = row["part_vi_item_count"] if row["part_vi_item_count"] else None
             del row["part_vi_item_count"]
             rows[line] = row
         line5 = {key: sum((row[key] for line, row in rows.items() if line.startswith("4")), ZERO)
                  for key in ("d", "e", "f", "g", "h", "i")}
-        line6 = {key: sum((row[key] for line, row in rows.items()), ZERO)
+        line6 = {key: sum((row[key] for line, row in rows.items() if line.startswith(("1", "2"))), ZERO)
                  for key in ("d", "e", "f", "g", "h", "i")}
-    # Form 3800 Part I line 2 includes passive carryovers allowed for this
-    # year, not the pre-limitation amount in Part IV column (d). Column (d)
-    # remains in the printed Part IV detail; column (e) is the allowed amount.
-    allowed_passive_carryovers = sum(
-        (row["e"] for row in rows.values()), ZERO)
-    return {"tax_year": tax_year, "lines": rows, "totals": {"5": line5, "6": line6},
+        line7 = {key: line6[key] + line5[key] + rows.get("3", {}).get(key, ZERO) for key in line6}
+    return {"tax_year": tax_year, "lines": rows, "totals": {"5": line5, "6": line6, "7": line7},
             "part_vi_item_detail_present": any(row["a"] is not None for row in rows.values()),
-            "part_i": {"line2_passive_carryovers": allowed_passive_carryovers,
+            "part_i": {"line2_passive_carryovers": line6["d"],
                        "line4_carryforward_nonpassive": carryforward_nonpassive,
                        "line5_carryback_nonpassive": carryback_nonpassive},
             "sources": [FORM_SOURCE, INSTRUCTIONS_SOURCE]}

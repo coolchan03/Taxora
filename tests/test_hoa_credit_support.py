@@ -25,8 +25,8 @@ class Line21Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not the entered"):
             line21_credit_support(entered_line21="10", rows=[credit("3800", "9", "g")])
 
-    def test_investment_credit_unlisted_and_unreviewed_refused(self):
-        with self.assertRaisesRegex(ValueError, "investment credit"):
+    def test_investment_credit_form_is_not_a_line21_credit_form(self):
+        with self.assertRaisesRegex(ValueError, "not listed"):
             line21_credit_support(entered_line21="5", rows=[credit("3468", "5", "x")])
         with self.assertRaisesRegex(ValueError, "not listed"):
             line21_credit_support(entered_line21="5", rows=[credit("8834", "5", "x")])

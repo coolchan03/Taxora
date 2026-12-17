@@ -12,14 +12,24 @@ Exact Decimal money. Blank input is refused. Negative taxable income yields zero
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.engine import evaluate
+from taxora.generated_2025 import FORM_1120
 from taxora.corporate_nol_roll import nol_deduction_2025
+from taxora.hoa_form8611 import compute as compute_form8611
+from taxora.form1120_schedule_c import compute as compute_schedule_c
+from taxora.form8993 import compute as compute_form8993
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
 
-INCOME_FIELDS = ("dividends", "interest", "other_income")  # lines 4, 5, 10
-DEDUCTION_FIELDS = ("salaries", "taxes_licenses", "depreciation", "advertising",
-                    "other_deductions")  # lines 13, 17, 20, 22, 26
+INCOME_FIELDS = ("dividends", "interest", "gross_rents", "gross_royalties",
+                 "capital_gain_net_income", "gain_4797", "other_income")
+DEDUCTION_FIELDS = ("officer_compensation", "salaries", "repairs", "bad_debts", "rents",
+                    "taxes_licenses", "interest_expense", "charitable_contributions",
+                    "depreciation", "depletion", "advertising", "pension_plans",
+                    "employee_benefits", "energy_efficient_buildings", "other_deductions")
+PAGE_ROWS = dict(enumerate(INCOME_FIELDS, 4)) | dict(enumerate(DEDUCTION_FIELDS, 12))
+LEGACY_ROWS = {4, 5, 10, 13, 17, 20, 22, 26}
 
 
 def _req(name, value):
@@ -29,7 +39,9 @@ def _req(name, value):
 
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
-            nol_deduction, special_deductions, schedule_j_inputs=None, **amounts) -> dict:
+            nol_deduction, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
+            form8993_inputs=None,
+            **amounts) -> dict:
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
     cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
@@ -37,14 +49,47 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     nol = _req("line 29a net operating loss deduction", nol_deduction)
     special = _req("line 29b special deductions", special_deductions)
 
-    income_items = {k: _req(k, amounts.get(k)) for k in INCOME_FIELDS}
-    deduction_items = {k: _req(k, amounts.get(k)) for k in DEDUCTION_FIELDS}
-
-    l1c = gross - returns
-    l3 = l1c - cogs
-    l11 = l3 + sum(income_items.values(), Decimal("0.00"))
-    l27 = sum(deduction_items.values(), Decimal("0.00"))
-    l28 = l11 - l27
+    page = {"1a": gross, "1b": returns, "2": cogs, "29a": nol, "29b": special}
+    # Older records omit the entire expansion. Never accept a partially entered set.
+    expanded = any(name in amounts for n, name in PAGE_ROWS.items() if n not in LEGACY_ROWS)
+    for n, name in PAGE_ROWS.items():
+        default = None if expanded or n in LEGACY_ROWS else 0
+        page[str(n)] = _req(name, amounts.get(name, default))
+    result = evaluate(FORM_1120, {n: str(value) for n, value in page.items()})
+    if len(result.lines) != len(FORM_1120.rules):
+        raise ValueError("Incomplete Form 1120 page 1 arithmetic.")
+    calculated = {n: Decimal(value) for n, value in result.lines.items()}
+    l28 = calculated["28"]
+    schedule_c = None
+    form8993 = None
+    if schedule_c_inputs is not None:
+        schedule_c = compute_schedule_c(workpaper=schedule_c_inputs, line28=f"{l28:.2f}",
+                                        line4_dividends=f"{page['4']:.2f}",
+                                        nol_deduction=f"{nol:.2f}")
+        if form8993_inputs is not None:
+            required_8993 = {"workpaper", "taxable_income_without_section250"}
+            if type(form8993_inputs) is not dict or set(form8993_inputs) != required_8993:
+                raise ValueError("Form 8993 inputs require its reviewed workpaper and line 24 taxable income.")
+            taxable_without_250 = _req("Form 8993 line 24 taxable income without section 250",
+                                        form8993_inputs["taxable_income_without_section250"])
+            expected_without_250 = l28 - nol - schedule_c["line24"]
+            if taxable_without_250 != expected_without_250:
+                raise ValueError("Form 8993 line 24 must equal Form 1120 line 28 less line 29a and non-section-250 special deductions.")
+            form8993 = compute_form8993(workpaper=form8993_inputs["workpaper"],
+                                        form1120_line11=f"{calculated['11']:.2f}",
+                                        taxable_income_without_section250=f"{taxable_without_250:.2f}")
+            schedule_c = compute_schedule_c(workpaper=schedule_c_inputs, line28=f"{l28:.2f}",
+                                            line4_dividends=f"{page['4']:.2f}",
+                                            nol_deduction=f"{nol:.2f}",
+                                            section250_deduction=f"{form8993['section250_deduction']:.2f}")
+        elif schedule_c["line22"]:
+            raise ValueError("Form 1120 Schedule C line 22 requires a computed Form 8993 workpaper.")
+        if schedule_c["line24"] != special:
+            raise ValueError("Form 1120 line 29b special deductions must match Schedule C line 24.")
+        if form8993 is not None and calculated["30"] + schedule_c["line22"] != form8993["lines"][24]:
+            raise ValueError("Form 8993 line 24 must reconcile to Form 1120 line 30 plus Schedule C line 22.")
+    elif form8993_inputs is not None:
+        raise ValueError("Form 8993 calculation requires the Form 1120 Schedule C workpaper.")
     has_pre = "pre2018_nol_carryover" in amounts
     has_post = "post2017_nol_carryover" in amounts
     if has_pre != has_post:
@@ -60,22 +105,24 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     )
     if nol != nol_limit["deduction"]:
         raise ValueError("Reported line 29a NOL deduction does not match the reviewed vintage computation.")
-    l29c = nol + special
-    l30 = l28 - l29c
+    l30 = calculated["30"]
     if schedule_j_inputs is None:
         schedule_j_inputs = {}
     if type(schedule_j_inputs) is not dict:
         raise ValueError("Reviewed Schedule J inputs must be an object.")
     j = schedule_j(taxable_income=f"{l30:.2f}", **schedule_j_inputs)
+    lihtc_8611 = j.pop("form_8611", [])
     if "23" in j and j["23"] != paid:
         raise ValueError("Form 1120 line 33 payments do not reconcile to Schedule J line 23.")
     l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
     l35 = max(l31 - paid, Decimal("0.00"))
     l36 = max(paid - l31, Decimal("0.00"))
-    return {"1c": l1c, "3": l3, "11": l11, "27": l27, "28": l28,
-            "29a": nol, "29b": special,
-            "29c": l29c, "30": l30, "31": l31, "35": l35, "36": l36,
-            "schedule_j": j, "payments": paid}
+    page1_inputs = {"1a": gross, "1b": returns, "2": cogs,
+                    **{str(line): page[str(line)] for line in PAGE_ROWS}}
+    return {**page1_inputs, **calculated, "29a": nol, "29b": special,
+            "31": l31, "35": l35, "36": l36,
+            "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
+            "schedule_c": schedule_c, "form_8993": form8993}
 
 
 CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)
@@ -83,7 +130,7 @@ OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J
 
 
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
-               other_tax_lines=None, deferred_11b="0.00", deferred_11c="0.00",
+               other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
                payment_lines=None) -> dict:
     """Schedule J lines 1a through 12.
 
@@ -113,6 +160,21 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
     l7 = l4 - l6
     l8 = _req("Schedule J line 8 personal holding company tax", phc_tax)
     other_tax_lines = dict(other_tax_lines or {})
+    lihtc_8611 = []
+    if form_8611 is not None:
+        if type(form_8611) is not list or not form_8611:
+            raise ValueError("Form 8611 requires a nonempty list of reviewed building workpapers.")
+        seen_buildings = set()
+        for workpaper in form_8611:
+            result = compute_form8611(workpaper)
+            if result["building_id"] in seen_buildings:
+                raise ValueError("Each Form 8611 workpaper must identify a different building.")
+            seen_buildings.add(result["building_id"])
+            lihtc_8611.append(result)
+        computed_recapture = sum((form["lines"][14] for form in lihtc_8611), Decimal("0.00"))
+        if "9b" in other_tax_lines:
+            raise ValueError("Do not duplicate computed Form 8611 recapture in Schedule J line 9b.")
+        other_tax_lines["9b"] = f"{computed_recapture:.2f}"
     for key in other_tax_lines:
         if key not in OTHER_TAX_LINES:
             raise ValueError(f"Schedule J line {key} is not an other-tax line 9a-9z.")
@@ -122,8 +184,14 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
         raise ValueError("Schedule J lines 11b and 11c (deferred taxes) are not built; refusing.")
     l11a = l7 + l8 + l10
     l12 = l11a
-    result = {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8, "10": l10,
-              "11a": l11a, "12": l12}
+    result = {"1a": l1a, "2": l2, "4": l4, "6": l6, "7": l7, "8": l8,
+              **{line: _req(f"Schedule J line {line}", credit_lines.get(line, "0.00"))
+                 for line in CREDIT_LINES},
+              **{line: _req(f"Schedule J line {line}", other_tax_lines.get(line, "0.00"))
+                 for line in OTHER_TAX_LINES},
+              "10": l10, "11a": l11a, "12": l12}
+    if lihtc_8611:
+        result["form_8611"] = lihtc_8611
     if payment_lines is not None:
         required = {"13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b"}
         if type(payment_lines) is not dict or set(payment_lines) != required:

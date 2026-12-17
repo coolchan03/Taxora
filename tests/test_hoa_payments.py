@@ -67,11 +67,10 @@ class RecaptureTests(unittest.TestCase):
 
 
 class CreditTests(unittest.TestCase):
-    def test_investment_credit_is_blocked_on_line_21(self):
-        findings = credit_findings("100.00")
-        self.assertEqual(findings[0].code, "INVESTMENT_CREDIT_NOT_ALLOWED")
+    def test_line_21_amount_uses_credit_support_reconciliation(self):
+        self.assertEqual(credit_findings("100.00"), ())
 
-    def test_no_investment_credit_is_clean(self):
+    def test_zero_line_21_credit_is_clean(self):
         self.assertEqual(credit_findings("0.00"), ())
 
 

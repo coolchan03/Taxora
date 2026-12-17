@@ -20,6 +20,48 @@ BASE = dict(
 
 
 class Form1120ChainTests(unittest.TestCase):
+    def test_form8993_section250_deduction_flows_through_schedule_c_and_form1120(self):
+        from tests.test_form1120_schedule_c import workpaper
+        from tests.test_form8993 import workpaper as section250_workpaper
+        dividends = workpaper()
+        dividends["dividends"] = []
+        section250 = section250_workpaper()
+        section250["exclusions"] = {key: "0.00" for key in section250["exclusions"]}
+        section250["dei_allocable_deductions"] = "0.00"
+        section250["qbai"] = "0.00"
+        section250["foreign_receipts"] = {"general": "100000.00", "intangible": "0.00", "services": "0.00"}
+        section250["foreign_cogs"] = {"general": "0.00", "intangible": "0.00", "services": "0.00"}
+        section250["foreign_allocable_deductions"] = {"general": "0.00", "intangible": "0.00", "services": "0.00"}
+        section250["interest_deductions"] = section250["research_deductions"] = "0.00"
+        section250["other_apportioned_deductions"] = "0.00"
+        section250["gilti_inclusion"] = section250["section78_gilti_grossup"] = "0.00"
+        result = compute(**{**BASE, "dividends": "0.00", "special_deductions": "37500.00",
+                           "schedule_c_inputs": dividends,
+                           "form8993_inputs": {"workpaper": section250,
+                                                "taxable_income_without_section250": "393000.00"}})
+        self.assertEqual(result["form_8993"]["section250_deduction"], Decimal("37500.00"))
+        self.assertEqual(result["schedule_c"]["line22"], Decimal("37500.00"))
+        self.assertEqual(result["schedule_c"]["line24"], Decimal("37500.00"))
+        self.assertEqual(result["29b"], Decimal("37500.00"))
+        self.assertEqual(result["30"], Decimal("355500.00"))
+        self.assertEqual(result["30"] + result["schedule_c"]["line22"],
+                         result["form_8993"]["lines"][24])
+
+    def test_schedule_c_computes_page1_dividends_and_special_deduction(self):
+        from tests.test_form1120_schedule_c import workpaper
+        result = compute(**{**BASE, "dividends": "200000.00", "special_deductions": "115000.00",
+                           "schedule_c_inputs": workpaper()})
+        self.assertEqual(result["4"], Decimal("200000.00"))
+        self.assertEqual(result["29b"], Decimal("115000.00"))
+        self.assertEqual(result["schedule_c"]["line23"], Decimal("200000.00"))
+        self.assertEqual(result["schedule_c"]["line24"], Decimal("115000.00"))
+
+    def test_schedule_c_must_reconcile_dividends_and_special_deduction(self):
+        from tests.test_form1120_schedule_c import workpaper
+        with self.assertRaisesRegex(ValueError, "line 29b"):
+            compute(**{**BASE, "dividends": "200000.00", "special_deductions": "115001.00",
+                       "schedule_c_inputs": workpaper()})
+
     def test_gross_profit_and_total_income(self):
         r = compute(**BASE)
         self.assertEqual(r["1c"], Decimal("990000.00"))
@@ -169,6 +211,23 @@ class ScheduleJTests(unittest.TestCase):
 
 
 class ScheduleJCreditsAndOtherTaxesTests(unittest.TestCase):
+    def test_computed_form8611_recapture_flows_to_schedule_j_line9b(self):
+        from tests.test_hoa_form8611 import workpaper
+        wp = workpaper(unused_credits="0", unused_basis_addition_credits="0", interest="0")
+        result = compute(**{**BASE, "schedule_j_inputs": {"form_8611": [wp]}})
+        self.assertEqual(result["schedule_j"]["9b"], Decimal("79.82"))
+        self.assertEqual(result["schedule_j"]["10"], Decimal("79.82"))
+        self.assertEqual(result["31"], Decimal("83659.82"))
+        self.assertEqual(result["form_8611"][0]["lines"][14], Decimal("79.82"))
+
+    def test_computed_form8611_cannot_be_duplicated_on_schedule_j_line9b(self):
+        from tests.test_hoa_form8611 import workpaper
+        with self.assertRaisesRegex(ValueError, "Do not duplicate"):
+            compute(**{**BASE, "schedule_j_inputs": {
+                "form_8611": [workpaper(unused_credits="0", unused_basis_addition_credits="0",
+                                         interest="0")],
+                "other_tax_lines": {"9b": "79.82"}}})
+
     def test_credits_reduce_line7_and_flow_to_line12(self):
         from taxora.form1120_chain import schedule_j
         r = schedule_j(taxable_income="100000.00", credit_lines={"5c": "1000.00", "5a": "500.00"})

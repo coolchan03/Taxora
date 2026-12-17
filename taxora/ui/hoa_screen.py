@@ -168,6 +168,245 @@ class HoaReviewEditor(ttk.Notebook):
         self.elections.pack(fill="both", expand=True)
         for key, value in election.get("eligible", {}).items():
             self.elections.insert("end", f"{key} {value}\n")
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="21–22")
+        ttk.Label(tab, text="One entry per row. Separate fields with |. Source IDs identify your records.\n"
+                  "The draft lists required attachments. Supply the actual forms separately.").pack(anchor="w")
+        self.support = {}
+        for key, names, caption in (
+                ("credit_rows", ("form", "amount", "source_id"), "21  Form 1118 or 3800 | Amount | Source ID"),
+                ("recapture_rows", ("kind", "support_form", "amount", "source_id"),
+                 "22  LIHTC, QEV or NMTC | Support form | Amount | Source ID"),
+                ("form_3800", ("line", "amount", "applied"),
+                 "3800 Part III line | Nonpassive credit (e) | Applied (i)"),
+                ("carryovers_3800", ("line", "year", "amount"),
+                 "Part IV line | Origin year | Nonpassive amount | Original credit and year=allowed amounts\n"
+                 "Optional: | pass-through EIN | passive before | passive after | source item count. "
+                 "Example 1e | 2024 | 150 | 200 2024=0 | 12-3456789 | 80 | 60 | 2")):
+            if key == "form_3800":
+                tab = ttk.Frame(self, padding=12)
+                self.add(tab, text="3800")
+                ttk.Label(tab, text="Direct credits only. No transfers, CAMT, BEAT, pass-throughs, carrybacks,\n"
+                          "controlled groups or special limits. Check application order and prior balances.\n"
+                          "Combine ordinary entries by line, for example 1e | 100 | 100. Enter line 38 on the 21–22 tab.\n"
+                          "For reviewed full elections only, append | registration number from Form 3468\n"
+                          "on 1d (48C), 1v (48E) or 4a (48). Enter one row per facility with the first registration first.\n"
+                          "Enter the net payment on line 23f.").pack(anchor="w")
+            ttk.Label(tab, text=caption).pack(anchor="w")
+            box = tk.Text(tab, height=5, width=65, wrap="none")
+            box.pack(fill="both", expand=True)
+            for item in review.get(key, []):
+                extra = (("registration",) if key == "form_3800" and "registration" in item else ())
+                if key == "carryovers_3800":
+                    extra = tuple(k for k in ("history", "pass_through_ein", "passive_before",
+                                               "passive_after", "part_vi_item_count") if k in item)
+                columns = names + extra
+                box.insert("end", " | ".join(str(item[name]) for name in columns) + "\n")
+            verified = tk.BooleanVar(tab, value=bool(review.get(key)) and
+                                     all(item.get("reviewed") is True for item in review.get(key, [])))
+            ttk.Checkbutton(tab, text="I reviewed these amounts against the source records.",
+                            variable=verified).pack(anchor="w")
+            box.edit_modified(False)
+            box.bind("<<Modified>>", lambda event, flag=verified: self._reset_review(event.widget, flag))
+            self.support[key] = (box, names, verified)
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="8826")
+        access = review.get("form_8826", {})
+        self.access = {}
+        for name, label in (("receipts", "2024 gross receipts including predecessors, less returns and allowances"),
+                            ("employees", "2024 employees working at least 30 hours per week for at least 20 weeks")):
+            ttk.Label(tab, text=label).pack(anchor="w")
+            var = tk.StringVar(tab, value=access.get(name, ""))
+            self.access[name] = var
+            ttk.Entry(tab, textvariable=var).pack(anchor="w")
+        ttk.Label(tab, text="If this is the only credit, leave tabs 3800 and 21–22 blank and enter the allowed amount on line 21.\n"
+                  "2025 eligible costs, one per row. Enter audio, visual, equipment or barrier and amount.\n"
+                  "For barrier removal include the facility's first service date. Example   barrier 650 1989-05-01").pack(anchor="w")
+        self.access_costs = tk.Text(tab, height=6, width=65)
+        self.access_costs.pack(fill="both", expand=True)
+        for expense in access.get("expenses", []):
+            self.access_costs.insert("end", f"{expense['kind']} {expense['amount']} {expense.get('facility_date', '')}\n")
+        self.access_reviewed = tk.BooleanVar(tab, value=access.get("reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.access_reviewed,
+                        text="Elect disabled access credit. Reviewed reasonable, necessary ADA costs. No common control\n"
+                             "or pass-throughs. Excluded line 6 credit from deductions, basis and other credits.").pack(anchor="w")
+        for var in self.access.values():
+            var.trace_add("write", lambda *_: self.access_reviewed.set(False))
+        self.access_costs.edit_modified(False)
+        self.access_costs.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.access_reviewed))
+        from taxora import form4136
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="4136")
+        fuel = review.get("form_4136", {})
+        ttk.Label(tab, text="One row per qualifying business activity. Diesel types: 2 off-highway, 6 qualified local bus,\n"
+                  "7 school bus, 8 non-propulsion use, 11 blood collector, 13 nonprofit education,\n"
+                  "14 government, or 15 aircraft museum. Type 2 is the default.\n"
+                  "Enter eight required fields, then optional columns: diesel type, gasoline type (4 fishing, 5/7 bus,\n"
+                  "11 blood collector, 13 nonprofit education, 14 government, 15 aircraft museum), aviation gas\n"
+                  "type 1/2/9/10/11/13/14/15, other gasoline gallons/cost, farm gas gallons/cost,\n"
+                  "farm diesel gallons/cost, train diesel gallons/cost, bus diesel gallons/cost, aviation gas 2b gallons/cost,\n"
+                  "exported aviation gas 2c gallons/cost, foreign-trade aviation gas 2d gallons/cost, commercial\n"
+                  "aviation gas 2a gallons/cost, exported gasoline 1d gallons/cost, exported diesel 3e gallons/cost.").pack(anchor="w")
+        ttk.Label(tab, text="Line 11 optional columns: for each fuel in this order, enter quantity | unit | actual cost | use type: LPG, P-Series, CNG, liquefied hydrogen, coal-derived liquid, biomass liquid, LNG, biomass-derived gas; then an optional shared use type default. Types: 1, 2, 4, 5, 6, 7, 11, 13, 14, 15. LPG units: gallons/pounds; CNG: pounds/cubic_feet; LNG: gallons/pounds; other fuels: gallons. IRS GGE/DGE conversions are calculated.").pack(anchor="w")
+        self.fuel_rows = tk.Text(tab, height=8, width=68, wrap="none")
+        self.fuel_rows.pack(fill="both", expand=True)
+        for activity in fuel.get("activities", []):
+            row_values = [*(activity[k] for k in form4136.FIELDS)]
+            if any(activity.get(key) not in (None, "", "0", "0.00")
+                   for key in form4136.ACTIVITY_OPTIONAL_FIELDS):
+                row_values.extend(activity.get(key, "") for key in form4136.ACTIVITY_OPTIONAL_FIELDS)
+            self.fuel_rows.insert("end", " | ".join(str(value) for value in row_values) + "\n")
+        ttk.Label(tab, text="Registered ultimate-vendor sales: one pipe-delimited row per sale and claim. Columns: activity number (1-based) | line (6a-8f) | invoice/reference | gallons | actual cost | IRS registration (UV/UP/UB/UA + number) | use type when required | buyer name | buyer TIN | buyer address | sale date (YYYY-MM-DD) | required buyer certificate/waiver checked (yes). Use types are required for 8d/e/f. A sale may appear twice only for a matching 8f claim paired to the same type 9 line 8d/e sale.").pack(anchor="w")
+        self.vendor_rows = tk.Text(tab, height=5, width=68, wrap="none")
+        self.vendor_rows.pack(fill="both", expand=True)
+        for row in fuel.get("ultimate_vendor_claims", []):
+            columns = ("activity_index", "line", "sale_id", "gallons", "cost", "registration",
+                       "use_type", "buyer_name", "buyer_tin", "buyer_address", "sale_date")
+            self.vendor_rows.insert("end", " | ".join(str(row.get(key, "")) for key in columns)
+                                    + " | yes\n")
+        self.fuel_vendor_sales_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("ultimate_vendor_sales_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_vendor_sales_reviewed,
+                        text="I reviewed each active registration, eligible tax-excluded/repaid/consented sale, undyed fuel, required unexpired buyer certificate or waiver (including no reason to doubt it), and no-duplicate-gallon support.").pack(anchor="w")
+        self.vendor_rows.edit_modified(False)
+        self.vendor_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_vendor_sales_reviewed))
+        self.fuel_alternative_use_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("alternative_fuel_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_alternative_use_reviewed,
+                        text="For line 11, I reviewed ultimate-purchaser status, federal tax paid, eligible nontaxable use, and that no gallons were claimed or refunded elsewhere.").pack(anchor="w")
+        self.fuel_reviewed = tk.BooleanVar(tab, value=fuel.get("reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_reviewed,
+                        text="I reviewed qualifying business use, activity codes, taxed fuel, costs, sellers and dates.\n"
+                             "No highway vehicles, personal use, visible dye, prior claims or duplicate refunds.").pack(anchor="w")
+        self.fuel_farm_use_reviewed = tk.BooleanVar(tab, value=fuel.get("farm_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_farm_use_reviewed,
+                        text="For farm fuel, including kerosene line 4b: reviewed use on a farm for farming purposes.").pack(anchor="w")
+        self.fuel_type8_reviewed = tk.BooleanVar(tab, value=fuel.get("diesel_type8_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_type8_reviewed,
+                        text="For type 8 diesel: reviewed it was not used to propel a train or diesel highway vehicle,\n"
+                             "and was not off-highway business use (for example, qualifying heating oil/motorboat use).").pack(anchor="w")
+        self.fuel_type67_reviewed = tk.BooleanVar(tab, value=fuel.get("diesel_type67_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_type67_reviewed,
+                        text="For diesel type 6 or 7: reviewed qualified local-bus or school-bus use and eligibility.").pack(anchor="w")
+        self.fuel_diesel_other_reviewed = tk.BooleanVar(tab, value=fuel.get("diesel_other_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_diesel_other_reviewed,
+                        text="For diesel type 11, 13, 14, or 15: reviewed qualified organization/use and claimant eligibility; "
+                             "for types 13/14, also verified the claim right was not waived.").pack(anchor="w")
+        self.fuel_fishing_reviewed = tk.BooleanVar(tab, value=fuel.get("fishing_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_fishing_reviewed,
+                        text="For gasoline type 4: reviewed the boat was engaged in commercial fishing.").pack(anchor="w")
+        self.fuel_gas_bus_reviewed = tk.BooleanVar(tab, value=fuel.get("gas_bus_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_gas_bus_reviewed,
+                        text="For gasoline type 5 or 7: reviewed qualifying intercity/local or school-bus use.").pack(anchor="w")
+        self.fuel_gas_other_reviewed = tk.BooleanVar(tab, value=fuel.get("gas_other_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_gas_other_reviewed,
+                        text="For gasoline type 11, 13, 14, or 15: reviewed qualified organization/use and claimant eligibility; "
+                             "for types 13/14, also verified the claim right was not waived.").pack(anchor="w")
+        self.fuel_aviation_use_reviewed = tk.BooleanVar(tab, value=fuel.get("aviation_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_aviation_use_reviewed,
+                        text="For aviation gasoline line 2b: reviewed an eligible type of use and ultimate-purchaser status; "
+                             "for types 13/14, verified the claim was not waived and no certificate was given to the card issuer.").pack(anchor="w")
+        self.fuel_aviation_export_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("aviation_export_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_aviation_export_reviewed,
+                        text="For exported aviation gasoline line 2c: reviewed the type 3 export and retained IRS-accepted proof of exportation.").pack(anchor="w")
+        self.fuel_aviation_lust_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("aviation_lust_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_aviation_lust_reviewed,
+                        text="For aviation fuel line 2d: reviewed type 9 foreign-trade use and that LUST tax was paid.").pack(anchor="w")
+        self.fuel_aviation_commercial_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("aviation_commercial_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_aviation_commercial_reviewed,
+                        text="For aviation gasoline line 2a: reviewed use in commercial aviation other than foreign trade.").pack(anchor="w")
+        self.fuel_kerosene_reviewed = tk.BooleanVar(tab, value=fuel.get("kerosene_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_kerosene_reviewed,
+                        text="For kerosene line 4a: reviewed eligible use, ultimate-purchaser status, undyed fuel, and any type 13/14 no-waiver rule.").pack(anchor="w")
+        self.fuel_kerosene_offhighway_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("kerosene_offhighway_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_kerosene_offhighway_reviewed,
+                        text="For kerosene lines 4e/4f: reviewed type 2 off-highway business use, ultimate-purchaser status, undyed fuel, and tax-rate records.").pack(anchor="w")
+        self.fuel_kerosene_bus_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("kerosene_bus_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_kerosene_bus_reviewed,
+                        text="For kerosene line 4c: reviewed eligible intercity/local-bus use and ultimate-purchaser status.").pack(anchor="w")
+        self.fuel_kerosene_commercial_aviation_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("kerosene_commercial_aviation_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_kerosene_commercial_aviation_reviewed,
+                        text="For kerosene lines 5a/5b: reviewed ultimate-purchaser commercial aviation use outside foreign trade and the tax rate paid.").pack(anchor="w")
+        self.fuel_kerosene_noncommercial_aviation_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("kerosene_noncommercial_aviation_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_kerosene_noncommercial_aviation_reviewed,
+                        text="For kerosene lines 5c/5d: reviewed nonexempt noncommercial aviation use, eligible type, claimant status, and no waiver.").pack(anchor="w")
+        self.fuel_kerosene_aviation_lust_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("kerosene_aviation_lust_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_kerosene_aviation_lust_reviewed,
+                        text="For kerosene line 5e: reviewed type 9 foreign-trade aviation use and LUST tax paid.").pack(anchor="w")
+        self.fuel_diesel_water_use_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("diesel_water_use_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_diesel_water_use_reviewed,
+                        text="For diesel-water emulsion line 14a: reviewed qualifying emulsion, allowed use, ultimate-purchaser status, and any type 13/14 no-waiver rule.").pack(anchor="w")
+        self.fuel_diesel_water_export_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("diesel_water_export_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_diesel_water_export_reviewed,
+                        text="For diesel-water emulsion line 14b: reviewed type 3 export and retained proof of exportation.").pack(anchor="w")
+        self.fuel_diesel_water_blending_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("diesel_water_blending_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_diesel_water_blending_reviewed,
+                        text="For Form 4136 line 15: reviewed that the filer produced and sold or used the emulsion, verified an active IRS Form 637 M registration, and reviewed all four certifications.").pack(anchor="w")
+        self.fuel_dyed_export_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("dyed_fuel_export_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_dyed_export_reviewed,
+                        text="For Form 4136 lines 16a-b: reviewed exporter eligibility, dyed-fuel identity, $.001 tax paid and proof of exportation.").pack(anchor="w")
+        self.fuel_diesel_water_blender_registration = tk.StringVar(
+            tab, value=fuel.get("diesel_water_blender_registration", ""))
+        ttk.Label(tab, text="Form 637 M registration number").pack(anchor="w")
+        ttk.Entry(tab, textvariable=self.fuel_diesel_water_blender_registration).pack(fill="x")
+        self.fuel_card_issuer_registration = tk.StringVar(
+            tab, value=fuel.get("card_issuer_registration", ""))
+        ttk.Label(tab, text="Form 4136 line 13 registered credit-card issuer registration number").pack(anchor="w")
+        ttk.Entry(tab, textvariable=self.fuel_card_issuer_registration).pack(fill="x")
+        self.fuel_card_issuer_eligibility_reviewed = tk.BooleanVar(
+            tab, value=fuel.get("card_issuer_eligibility_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_card_issuer_eligibility_reviewed,
+                        text="For line 13: reviewed active IRS registration, government-only purchase, tax not collected or purchaser consent, vendor reimbursement, and valid purchaser certificate.").pack(anchor="w")
+        self.fuel_card_issuer_vars = {}
+        for issuer_fuel, label in (("diesel", "Diesel"), ("kerosene", "Kerosene"),
+                            ("aviation_kerosene", "Aviation kerosene")):
+            ttk.Label(tab, text=f"Line 13 {label}: gallons and actual cost").pack(anchor="w")
+            gallons = tk.StringVar(tab, value=fuel.get(f"card_issuer_{issuer_fuel}_gallons", "0"))
+            cost = tk.StringVar(tab, value=fuel.get(f"card_issuer_{issuer_fuel}_cost", "0"))
+            ttk.Entry(tab, textvariable=gallons).pack(fill="x")
+            ttk.Entry(tab, textvariable=cost).pack(fill="x")
+            self.fuel_card_issuer_vars[issuer_fuel] = (gallons, cost)
+        self.fuel_card_issuer_aviation_rate = tk.StringVar(
+            tab, value=fuel.get("card_issuer_aviation_kerosene_tax_rate", "0.219"))
+        ttk.Label(tab, text="Line 13c aviation kerosene tax paid").pack(anchor="w")
+        ttk.Combobox(tab, textvariable=self.fuel_card_issuer_aviation_rate,
+                     values=("0.219", "0.244"), state="readonly").pack(fill="x")
+        self.fuel_exported_reviewed = tk.BooleanVar(tab, value=fuel.get("exported_fuel_reviewed") is True)
+        ttk.Checkbutton(tab, variable=self.fuel_exported_reviewed,
+                        text="For exported gasoline, diesel, or nonaviation kerosene: reviewed type 3 export and retained proof of exportation.").pack(anchor="w")
+        self.fuel_rows.edit_modified(False)
+        self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_reviewed))
+        self.fuel_rows.bind("<<Modified>>", lambda event: self._reset_review(event.widget, self.fuel_alternative_use_reviewed), add="+")
+        self.funds = list(review.get("form_2439", []))
+        tab = ttk.Frame(self, padding=12)
+        self.add(tab, text="2439")
+        ttk.Label(tab, text="Select the issuer's Copy B PDF page. Include box 1a as Form 2439 income in Qualification.\n"
+                  "Enter the net Schedule D gain on line 5 and box 2 tax on line 23d.").pack(anchor="w")
+        self.fund_list = tk.Listbox(tab, height=5)
+        self.fund_list.pack(fill="x")
+        for fund in self.funds:
+            self._show_fund(fund)
+        self.fund_inputs = []
+        for label in ("Copy B page number", "Box 1a gain", "Box 2 tax", "Form 8949 box F or L (digital assets)"):
+            ttk.Label(tab, text=label).pack(anchor="w")
+            entry = ttk.Entry(tab)
+            entry.pack(anchor="w")
+            self.fund_inputs.append(entry)
+        ttk.Button(tab, text="Confirm 2025 amounts and shareholder, then import Copy B",
+                   command=self._add_fund).pack(anchor="w")
+        ttk.Button(tab, text="Remove selected notice", command=self._remove_fund).pack(anchor="w")
         self.statements = {}
         for line, title in (("7", "Other income"), ("15", "Other deductions")):
             tab = ttk.Frame(self, padding=12)
@@ -178,6 +417,69 @@ class HoaReviewEditor(ttk.Notebook):
             for item in review.get("statements", {}).get(line, []):
                 box.insert("end", f"{item['type']} {item['amount']}\n")
             self.statements[line] = box
+
+    @staticmethod
+    def _reset_review(box, flag):
+        if box.edit_modified():
+            flag.set(False)
+            box.edit_modified(False)
+
+    def _show_fund(self, fund):
+        self.fund_list.insert("end", f"Copy B   {fund['box']}   gain {fund['gain']}   tax {fund['tax']}")
+
+    def _remove_fund(self):
+        selected = self.fund_list.curselection()
+        if selected:
+            self.funds.pop(selected[0])
+            self.fund_list.delete(selected[0])
+
+    def _add_fund(self):
+        from tkinter import filedialog, messagebox
+        from taxora import form2439
+        page, gain, tax, box = (entry.get().strip() for entry in self.fund_inputs)
+        path = filedialog.askopenfilename(parent=self, filetypes=[("Copy B", "*.pdf")])
+        if not path:
+            return
+        try:
+            ein = self.identity["ein"].get().strip()
+            if not ein:
+                raise ValueError("Enter the association EIN first.")
+            fund = dict(gain=gain, tax=tax, box=box.upper(), reviewed=True, ein=ein,
+                        copy=form2439.capture_copy(path, int(page)))
+            form2439.compute([*self.funds, fund], ein)
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("Form 2439", str(exc), parent=self)
+            return
+        from PIL import ImageTk
+        image = form2439.copy_image(fund["copy"])
+        image.thumbnail((950, 1150))
+        preview = tk.Toplevel(self)
+        preview.title("Verify Form 2439 Copy B")
+        photo = ImageTk.PhotoImage(image, master=preview)
+        confirmed = []
+        ttk.Label(preview, text=f"Confirm the 2025 Copy B shows EIN {ein}, gain {gain} and tax {tax}. "
+                  "Cancel if any information is missing.").pack()
+        def accept():
+            confirmed.append(True)
+            preview.destroy()
+        ttk.Button(preview, text="Confirm visible Copy B details", command=accept).pack()
+        ttk.Button(preview, text="Cancel", command=preview.destroy).pack()
+        canvas = tk.Canvas(preview, width=image.width, height=min(image.height, 550),
+                           scrollregion=(0, 0, image.width, image.height))
+        scroll = ttk.Scrollbar(preview, command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(fill="both", expand=True)
+        canvas.create_image(0, 0, anchor="nw", image=photo)
+        preview.transient(self.winfo_toplevel())
+        preview.grab_set()
+        self.wait_window(preview)
+        if not confirmed:
+            return
+        self.funds.append(fund)
+        self._show_fund(fund)
+        for entry in self.fund_inputs:
+            entry.delete(0, "end")
 
     def payload(self):
         screen = self.screen
@@ -242,6 +544,114 @@ class HoaReviewEditor(ttk.Notebook):
                     raise ValueError(f"Line {line}, row {i} needs a description and amount.")
                 data.setdefault("statements", {}).setdefault(line, []).append(
                     {"type": parts[0].strip(), "amount": parts[1]})
+        from taxora import form4136
+        activities = []
+        for line in self.fuel_rows.get("1.0", "end").splitlines():
+            if line.strip():
+                parts = [part.strip() for part in line.split("|")]
+                if len(parts) < len(form4136.FIELDS) or len(parts) > len(form4136.FIELDS) + len(form4136.ACTIVITY_OPTIONAL_FIELDS):
+                    raise ValueError("Enter eight required Form 4136 fields followed by the documented optional columns.")
+                activity = dict(zip(form4136.FIELDS, parts[:len(form4136.FIELDS)]))
+                for key, value in zip(form4136.ACTIVITY_OPTIONAL_FIELDS, parts[len(form4136.FIELDS):]):
+                    if value:
+                        activity[key] = value
+                activities.append(activity)
+        if activities or self.fuel_reviewed.get():
+            data["form_4136"] = dict(activities=activities,
+                                     reviewed=self.fuel_reviewed.get() and not self.fuel_rows.edit_modified(),
+                                     farm_use_reviewed=self.fuel_farm_use_reviewed.get(),
+                                     diesel_type8_use_reviewed=self.fuel_type8_reviewed.get(),
+                                     diesel_type67_use_reviewed=self.fuel_type67_reviewed.get(),
+                                     diesel_other_use_reviewed=self.fuel_diesel_other_reviewed.get(),
+                                     fishing_use_reviewed=self.fuel_fishing_reviewed.get(),
+                                     gas_bus_use_reviewed=self.fuel_gas_bus_reviewed.get(),
+                                     gas_other_use_reviewed=self.fuel_gas_other_reviewed.get(),
+                                     aviation_use_reviewed=self.fuel_aviation_use_reviewed.get(),
+                                     aviation_export_reviewed=self.fuel_aviation_export_reviewed.get(),
+                                     aviation_lust_reviewed=self.fuel_aviation_lust_reviewed.get(),
+                                     aviation_commercial_reviewed=self.fuel_aviation_commercial_reviewed.get(),
+                                     kerosene_use_reviewed=self.fuel_kerosene_reviewed.get(),
+                                     kerosene_offhighway_reviewed=self.fuel_kerosene_offhighway_reviewed.get(),
+                                     kerosene_bus_use_reviewed=self.fuel_kerosene_bus_reviewed.get(),
+                                     kerosene_commercial_aviation_reviewed=self.fuel_kerosene_commercial_aviation_reviewed.get(),
+                                     kerosene_noncommercial_aviation_reviewed=self.fuel_kerosene_noncommercial_aviation_reviewed.get(),
+                                     kerosene_aviation_lust_reviewed=self.fuel_kerosene_aviation_lust_reviewed.get(),
+                                     diesel_water_use_reviewed=self.fuel_diesel_water_use_reviewed.get(),
+                                     diesel_water_export_reviewed=self.fuel_diesel_water_export_reviewed.get(),
+                                     diesel_water_blending_reviewed=self.fuel_diesel_water_blending_reviewed.get(),
+                                     diesel_water_blender_registration=self.fuel_diesel_water_blender_registration.get().strip(),
+                                     dyed_fuel_export_reviewed=self.fuel_dyed_export_reviewed.get(),
+                                     exported_fuel_reviewed=self.fuel_exported_reviewed.get())
+            if self.fuel_alternative_use_reviewed.get():
+                data["form_4136"]["alternative_fuel_use_reviewed"] = (
+                    not self.fuel_rows.edit_modified())
+            registration = self.fuel_card_issuer_registration.get().strip()
+            if registration:
+                data["form_4136"]["card_issuer_registration"] = registration
+            if self.fuel_card_issuer_eligibility_reviewed.get():
+                data["form_4136"]["card_issuer_eligibility_reviewed"] = True
+            if self.fuel_card_issuer_aviation_rate.get() != "0.219":
+                data["form_4136"]["card_issuer_aviation_kerosene_tax_rate"] = self.fuel_card_issuer_aviation_rate.get()
+            for issuer_fuel, (gallons, cost) in self.fuel_card_issuer_vars.items():
+                gallons_value, cost_value = gallons.get().strip(), cost.get().strip()
+                if gallons_value not in ("", "0", "0.0", "0.00") or cost_value not in ("", "0", "0.0", "0.00"):
+                    data["form_4136"][f"card_issuer_{issuer_fuel}_gallons"] = gallons_value
+                    data["form_4136"][f"card_issuer_{issuer_fuel}_cost"] = cost_value
+            vendor_rows = []
+            for line in self.vendor_rows.get("1.0", "end").splitlines():
+                if not line.strip():
+                    continue
+                parts = [part.strip() for part in line.split("|")]
+                if len(parts) != 12:
+                    raise ValueError("Each ultimate-vendor sale needs 12 pipe-delimited fields.")
+                vendor_rows.append(dict(zip(("activity_index", "line", "sale_id", "gallons", "cost",
+                                             "registration", "use_type", "buyer_name", "buyer_tin",
+                                             "buyer_address", "sale_date"), parts[:11]),
+                                        supporting_document_reviewed=parts[11].casefold() == "yes"))
+            if vendor_rows or self.fuel_vendor_sales_reviewed.get():
+                data["form_4136"]["ultimate_vendor_claims"] = vendor_rows
+                data["form_4136"]["ultimate_vendor_sales_reviewed"] = (
+                    self.fuel_vendor_sales_reviewed.get() and not self.vendor_rows.edit_modified())
+        access = {k: v.get().strip() for k, v in self.access.items()}
+        costs = self.access_costs.get("1.0", "end").strip()
+        if any(access.values()) or costs or self.access_reviewed.get():
+            if not access["employees"].isdecimal():
+                raise ValueError("Enter a whole number of full-time employees for Form 8826.")
+            access["employees"] = int(access["employees"])
+            expenses = []
+            for line in costs.splitlines():
+                parts = line.split()
+                if not parts:
+                    continue
+                if len(parts) not in (2, 3):
+                    raise ValueError("Enter expense type, amount and facility date if applicable.")
+                expenses.append(dict(zip(("kind", "amount", "facility_date"), parts)))
+            data["form_8826"] = dict(access, expenses=expenses,
+                                     reviewed=self.access_reviewed.get() and not self.access_costs.edit_modified())
+        for key, (box, names, verified) in self.support.items():
+            for line in box.get("1.0", "end").splitlines():
+                if not line.strip():
+                    continue
+                parts = [part.strip() for part in line.split("|")]
+                columns = names + (("registration",) if key == "form_3800" and len(parts) == 4 else ())
+                if key == "carryovers_3800":
+                    optional = ("history", "pass_through_ein", "passive_before", "passive_after",
+                                "part_vi_item_count")
+                    if len(parts) > len(names) + len(optional):
+                        raise ValueError("Too many Form 3800 carryover fields.")
+                    columns = names + optional[:max(0, len(parts) - len(names))]
+                if len(parts) != len(columns):
+                    raise ValueError("Separate all credit and recapture fields with |.")
+                reviewed = verified.get() and not box.edit_modified()
+                if key == "carryovers_3800":
+                    if len(parts[1]) != 4 or not parts[1].isdecimal():
+                        raise ValueError("Enter a four-digit Form 3800 origin year.")
+                    parts[1] = int(parts[1])
+                data.setdefault(key, []).append(dict(zip(columns, parts), reviewed=reviewed))
+        if any(entry.get().strip() for entry in self.fund_inputs):
+            raise ValueError("Import or clear the unfinished Form 2439 notice.")
+        if self.funds:
+            data["form_2439"] = list(self.funds)
         return data
 
 

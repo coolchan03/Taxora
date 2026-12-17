@@ -118,6 +118,35 @@ SCHEDULE_J_LINES = (
            "and 22b. Enter here and on page 1, line 33"),
 )
 
+SCHEDULE_C_SUPPORTED_LINES = (
+    ("1a", "Dividends from less-than-20%-owned domestic corporations"),
+    ("1c", "Special deduction, 50%"),
+    ("2a", "Dividends from 20%-or-more-owned domestic corporations"),
+    ("2c", "Special deduction, 65%"),
+    ("4a", "Dividends from less-than-20%-owned taxable public utilities"),
+    ("4c", "Special deduction, 23.3%"),
+    ("5a", "Dividends from 20%-or-more-owned taxable public utilities"),
+    ("5c", "Special deduction, 26.7%"),
+    ("6a", "U.S.-source dividends from less-than-20%-owned foreign corporations"),
+    ("6c", "Special deduction, 50% under section 245(a)"),
+    ("7a", "U.S.-source dividends from 20%-or-more-owned foreign corporations"),
+    ("7c", "Special deduction, 65% under sections 243 and 245(a)"),
+    ("8a", "Dividends from wholly owned foreign subsidiaries"),
+    ("8c", "Special deduction, 100% under section 245(b)"),
+    ("10a", "Dividends received by a licensed small business investment company"),
+    ("10c", "Special deduction, 100% for qualifying SBIC dividends"),
+    ("11a", "Dividends qualifying under section 243(b)"),
+    ("11c", "Special deduction, 100% for qualifying affiliated-group dividends"),
+    ("12a", "FSC dividends attributable to foreign trade income"),
+    ("12c", "Special deduction, 100% under section 245(c)(1)(A)"),
+    ("13a", "Specified foreign-source dividends eligible under section 245A"),
+    ("13c", "Special deduction, 100% under section 245A"),
+    ("22", "Section 250 deduction from Form 8993 after section 246(b) limitation"),
+    ("9", "Dividends-received deduction after section 246(b) limitation"),
+    ("23", "Total dividends and inclusions (Form 1120, line 4)"),
+    ("24", "Total special deductions (Form 1120, line 29b)"),
+)
+
 SCHEDULE_L_LINES = (
     ("1", "Cash"),
     ("2a", "Trade notes and accounts receivable"),
@@ -195,11 +224,13 @@ SCHEDULE_K24_CAPTION = ('Does the corporation satisfy one or more of the followi
 _CITING = {
     **{("Page 1", k): c for k, c in PAGE1_LINES},
     **{("Schedule J", k): c for k, c in SCHEDULE_J_LINES},
+    **{("Schedule C", k): c for k, c in SCHEDULE_C_SUPPORTED_LINES},
     ("Schedule K", "K24"): SCHEDULE_K24_CAPTION,
 }
 _CITING_LOCATION = {
     "Page 1": "Page 1, line {}",
     "Schedule J": "Schedule J, line {}",
+    "Schedule C": "Schedule C, line {}",
     "Schedule K": "Schedule K, line {}",
 }
 
@@ -248,18 +279,45 @@ def build_calculated_form1120(result, *, schedule_l, m1, m2, attachments,
     schedule_j = result["schedule_j"]
     if result.get("31") != schedule_j.get("12"):
         raise ValueError("Form 1120 line 31 does not reconcile to Schedule J line 12.")
-    page1 = {key: result.get(key) for key in
-             ("1c", "3", "11", "27", "28", "29c", "30", "31", "35", "36")}
+    page1 = {key: result.get(key) for key, _ in PAGE1_LINES}
     page1["33"] = result.get("payments")
     page1 = {key: None if value is None else f"{value:.2f}" for key, value in page1.items()}
     schedule_j = {key: f"{value:.2f}" for key, value in schedule_j.items()}
+    attachments = list(attachments)
+    if result.get("form_8611"):
+        attachments.append(("Form 8611", "9b"))
+    if result.get("form_8993"):
+        attachments.append(("Form 8993", "22"))
+    schedule_c = None
+    if result.get("schedule_c") is not None:
+        c = result["schedule_c"]
+        schedule_c = {"1a": f"{c['line1a']:.2f}", "1c": f"{c['line1c']:.2f}",
+                      "2a": f"{c['line2a']:.2f}", "2c": f"{c['line2c']:.2f}",
+                      "4a": f"{c['line4a']:.2f}", "4c": f"{c['line4c']:.2f}",
+                      "5a": f"{c['line5a']:.2f}", "5c": f"{c['line5c']:.2f}",
+                      "6a": f"{c['line6a']:.2f}", "6c": f"{c['line6c']:.2f}",
+                      "7a": f"{c['line7a']:.2f}", "7c": f"{c['line7c']:.2f}",
+                      "8a": f"{c['line8a']:.2f}", "8c": f"{c['line8c']:.2f}",
+                      "10a": f"{c['line10a']:.2f}", "10c": f"{c['line10c']:.2f}",
+                      "11a": f"{c['line11a']:.2f}", "11c": f"{c['line11c']:.2f}",
+                      "12a": f"{c['line12a']:.2f}", "12c": f"{c['line12c']:.2f}",
+                      "13a": f"{c['line13a']:.2f}", "13c": f"{c['line13c']:.2f}",
+                      "22": f"{c['line22']:.2f}",
+                      "9": f"{c['line9']:.2f}", "23": f"{c['line23']:.2f}",
+                      "24": f"{c['line24']:.2f}"}
     return build_form1120(page1=page1, schedule_j=schedule_j, schedule_l=schedule_l,
                           m1=m1, m2=m2, attachments=attachments, tax_year=tax_year,
-                          entity_name=entity_name, ein=ein, fileable=False)
+                          entity_name=entity_name, ein=ein, fileable=False, schedule_c=schedule_c)
 
 
 def build_schedule_j(values):
     return build_section("Schedule J", SCHEDULE_J_LINES, values)
+
+
+def build_schedule_c_supported(values):
+    """Print only the domestic-dividend Schedule C lines computed by this workpaper."""
+    return build_section("Schedule C - supported domestic dividend lines",
+                         SCHEDULE_C_SUPPORTED_LINES, values)
 
 
 def build_schedule_m1(values):
@@ -302,14 +360,12 @@ def build_attachments(requests):
     for form, cited in requests:
         location = None
         for (section, key), caption in _CITING.items():
-            if key == cited:
+            if key == cited and form in caption:
                 location = (section, key, caption)
                 break
         if location is None:
             raise ValueError(f"Attachment {form}: line {cited} is not a printed caption; refusing.")
         section, key, caption = location
-        if form not in caption:
-            raise ValueError(f"Attachment {form} is not named by printed line {key}; refusing.")
         if form in seen:
             continue
         seen.add(form)
@@ -320,10 +376,13 @@ def build_attachments(requests):
 
 
 def build_form1120(*, page1, schedule_j, schedule_l, m1, m2, attachments, tax_year=2025,
-                   entity_name="", ein="", fileable=False):
+                   entity_name="", ein="", fileable=False, schedule_c=None):
     """Assemble the printable set. attachments: list of (form_name, cited_line_key)."""
-    sections = [build_page1(page1), build_schedule_j(schedule_j), build_schedule_l(schedule_l),
-                build_schedule_m1(m1), build_schedule_m2(m2)]
+    sections = [build_page1(page1)]
+    if schedule_c is not None:
+        sections.append(build_schedule_c_supported(schedule_c))
+    sections.extend((build_schedule_j(schedule_j), build_schedule_l(schedule_l),
+                     build_schedule_m1(m1), build_schedule_m2(m2)))
     atts = build_attachments(attachments)
     complete = all(s["complete"] for s in sections)
     return {"tax_year": tax_year, "entity_name": entity_name, "ein": ein,
