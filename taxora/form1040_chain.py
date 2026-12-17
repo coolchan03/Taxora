@@ -52,14 +52,18 @@ def _from_schedule(lines, name, result, pairs, strict):
     return lines
 
 
-def chain(lines, schedule2=None, schedule1=None, schedule3=None, eic=None):
+def chain(lines, schedule2=None, schedule1=None, schedule3=None, eic=None, nol=None):
     """Form 1040 lines 9-37. When `schedule2` (a schedule2() result) is given, line 23 is
     Schedule 2 line 21 and must not also be entered as an input; line 17 is Schedule 2 line 3
     (an entered line 17 must agree). `schedule1` (a schedule1_1040.schedule1() result) gives
     line 8 (Schedule 1 line 10) and line 10 (line 26); `schedule3` (a schedule3() result)
     gives line 20 (Schedule 3 line 8) and line 31 (line 15). Those must not be entered too.
     `eic` (an eic_2025.earned_income_credit() result) gives line 27a, and the AGI it used must
-    equal line 11a (2025 EIC Worksheet A line 3 / Worksheet B line 8 is Form 1040 line 11b)."""
+    equal line 11a (2025 EIC Worksheet A line 3 / Worksheet B line 8 is Form 1040 line 11b).
+    `nol` ({"pre2018_carryover", "post2017_carryover", "deductions_fixed"}) figures Schedule 1
+    line 8a by `individual_nol_2025.deduction`; Schedule 1 must then show line 8a as zero."""
+    if nol is not None:
+        return _with_nol(lines, schedule2, schedule1, schedule3, eic, nol)
     if eic is not None:
         lines = _from_schedule(lines, "the EIC worksheet", eic.get("1040_line_candidates", {}),
                                (("27a", "27a"),), True)
@@ -100,3 +104,31 @@ def chain(lines, schedule2=None, schedule1=None, schedule3=None, eic=None):
                 "21": line21, "22": line22, "24": line24, "32": line32, "33": line33,
                 "34": line34, "37": line37}
     return {k: amount(x) for k, x in computed.items()}
+
+
+def _with_nol(lines, schedule2, schedule1, schedule3, eic, nol):
+    """Schedule 1 line 8a from the 2025 NOL limit: figure line 11 without it, then again with it."""
+    from taxora.individual_nol_2025 import deduction
+    if schedule1 is None or money(schedule1.get("lines", {}).get("8a", "0")) != 0:
+        raise ChainError("To figure the NOL deduction, give the Schedule 1 result with line 8a at zero.")
+    if type(nol) is not dict or set(nol) != {"pre2018_carryover", "post2017_carryover", "deductions_fixed"}:
+        raise ChainError("nol needs pre2018_carryover, post2017_carryover and deductions_fixed.")
+    first = chain(lines, schedule2=schedule2, schedule1=schedule1, schedule3=schedule3)
+    for line in ("12e", "13b"):
+        if line not in lines:
+            raise ChainError(f"Form 1040 line {line} is needed for the NOL limit.")
+    try:
+        figured = deduction(agi_before_nol=first["11a"], line12e=lines["12e"], line13b=lines["13b"],
+                            **nol)
+    except ValueError as exc:
+        raise ChainError(str(exc)) from None
+    cut = figured["deduction"]
+    less = lambda value: amount(money(value) - cut)
+    sched = dict(schedule1, lines=dict(schedule1["lines"], **{
+        "8a": amount(cut), "9": less(schedule1["lines"]["9"]), "10": less(schedule1["lines"]["10"])}))
+    if "1040_line_candidates" in schedule1:
+        cand = dict(schedule1["1040_line_candidates"])
+        cand.update({k: less(cand[k]) for k in ("8", "9") if k in cand})
+        sched["1040_line_candidates"] = cand
+    out = chain(lines, schedule2=schedule2, schedule1=sched, schedule3=schedule3, eic=eic)
+    return dict(out, nol={k: amount(v) for k, v in figured.items()})
