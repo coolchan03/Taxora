@@ -51,8 +51,8 @@ def balances(values):
 
 def ats5():
     page1 = dict(
-        gross_receipts="1124560", returns_allowances="0", cost_of_goods_sold="669365",
-        gain_form_4797="5179", other_income="4860", compensation_officers="34973", salaries="100531",
+        gross_receipts="1124560", returns_allowances="0",
+        gain_form_4797="5179", other_income="4860", salaries="100531",
         repairs="0", bad_debts="0", rents="156855", taxes_licenses="13685", interest="13220",
         depreciation="1019", depletion="0", advertising="4093", pension="0", employee_benefits="0",
         energy_efficient_buildings="0", other_deductions="52938",
@@ -96,6 +96,14 @@ def ats5():
                                                "description": "Gain on Sale Sec 179 Assets"}]},
         "shareholders": {"SH1": {"name": "Mak A Desision", "tin": "000-00-0001"},
                          "SH5": {"name": "Issa Salesbury", "tin": "000-00-0005"}},
+        # Scenario 5's Form 1125-A (lines 1 335,266 and 5 334,099; line 8 669,365) and Form 1125-E
+        # (one officer, 34,973) feed page 1 lines 2 and 7; total receipts are over $500,000.
+        "sources": {"form_1125a": {"line1": "335266", "line2": "0", "line3": "0", "line4": "0",
+                                   "line5": "334099", "line7": "0"},
+                    "form_1125e": {"officers": [{"name": "Carmen Sandiego", "ssn": "000-00-0033",
+                                                 "time_percent": "100", "common_percent": "10",
+                                                 "preferred_percent": "0", "compensation": "34973"}],
+                                   "line3": "0"}},
     }
 
 

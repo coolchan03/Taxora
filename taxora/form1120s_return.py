@@ -28,6 +28,8 @@ from taxora.form1120s_print import (K1_LINES, render_chain_page1, render_k1, ren
                                     render_schedule_m1_1120s, render_schedule_m2_1120s)
 from taxora.form1120s_schedules import m1_reconcile, schedule_k_1120s, schedule_l_1120s
 from taxora.form4797 import form4797
+from taxora import form1120s_sources
+from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd
 from taxora.money import money
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
@@ -35,7 +37,7 @@ from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights,
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
-OPTIONAL = {"whole_dollars", "coded_items"}
+OPTIONAL = {"whole_dollars", "coded_items", "sources"}
 OTHER_LINES = ("3a", "3b", "8b", "8c", "10", "12a", "12b", "12c", "12d", "12e",
                "13a", "13b", "13c", "13d", "13e", "13f", "13g",
                "15a", "15b", "15c", "15d", "15e", "15f", "16f", "17a", "17b", "17c")
@@ -109,6 +111,12 @@ def build(q):
     name, ein = head["name"], head["ein"]
 
     page1_inputs = _part(q, "page1")
+    sources = {}
+    if "sources" in q:
+        try:
+            page1_inputs, sources = form1120s_sources.apply(page1_inputs, q["sources"])
+        except (TypeError, ValueError) as exc:
+            raise WorkpaperError(f"Form 1120-S supporting forms: {exc}") from None
     try:
         page1 = compute_page1(**page1_inputs)
     except (TypeError, ValueError) as exc:
@@ -185,6 +193,19 @@ def build(q):
             raise WorkpaperError("Schedule K line 9 does not equal Form 4797 line 7.")
     elif k["9"] != ZERO:
         open_items.append("Schedule K line 9 (net section 1231 gain or loss) needs the Form 4797 that reports it.")
+    if "form_4562" in sources and k["11"] != sources["form_4562"]["12"]:
+        raise WorkpaperError(f"Schedule K line 11 ({k['11']}) does not equal the Form 4562 line 12 section 179 "
+                             f"deduction ({sources['form_4562']['12']}).")
+    receipts = total_receipts_1120s(page1_1a=page1_inputs["gross_receipts"], page1_4=page1_inputs["gain_form_4797"],
+                                    page1_5=page1_inputs["other_income"],
+                                    schedule_k={line: k[line] for line in ("3a", "4", "5a", "6", "7", "8a", "9", "10")})
+    if receipts >= RECEIPTS_1125E and money(page1_inputs["compensation_officers"]) != ZERO \
+            and "form_1125e" not in sources:
+        open_items.append(f"Total receipts are {receipts:,.2f}, so page 1 line 7 needs Form 1125-E (sources form_1125e).")
+    elif k["2"] != ZERO and money(page1_inputs["compensation_officers"]) != ZERO and "form_1125e" not in sources:
+        open_items.append("Schedule K line 2 is nonzero: check whether the Form 8825 lines 2, 21 and 22a income "
+                          "brings total receipts to $500,000, which calls for Form 1125-E; Form 8825 isn't joined "
+                          "to this return yet.")
     coded = _coded_items(q.get("coded_items", {}), k)
     for line, text in CODED_OPEN.items():
         if k[line] != ZERO and line not in coded:
@@ -224,7 +245,8 @@ def build(q):
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
         "header_f_total_assets": sched_l["ending"]["15"],
-        "allocation_digest": digest(workpaper), "text": text,
+        "allocation_digest": digest(workpaper), "text": text, "sources": sources,
+        "total_receipts": receipts,
         "whole_dollars": whole, "can_file": False,
     }
 
