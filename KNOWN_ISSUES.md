@@ -628,3 +628,6 @@ or more, line C (multiple forms), 2b above 2a. Not built: nominee adjustments, t
 V1-8801. **Form 8801 (2025) Parts I-II built** (`taxora/form8801_prior_year_minimum_tax.py`). Part III (lines 27-55, the maximum
 capital gains computation), 1040-NR line 10 special rule and the MFS-above-$875,950 rule are refused. Lines 1, 2, 3, 12, 14, 16,
 19, 20, 22, 23 are entered from the 2024 Form 6251/8801 and the 2025 computation.
+
+V1-5695. **Form 5695 (2025) built** (`taxora/form5695_residential_energy.py`): Part I lines 1-16 and Part II lines 17-32. The two
+Credit Limit Worksheets (lines 14 and 31) are entered; special rules for joint occupants and condominiums are refused.
