@@ -19,6 +19,7 @@ from taxora.corporate_nol_roll import nol_deduction_2025
 from taxora.hoa_form8611 import compute as compute_form8611
 from taxora.form1120_schedule_c import compute as compute_schedule_c
 from taxora.form8993 import compute as compute_form8993
+from taxora.form1120_credits import form3800_corporate, form8827
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
@@ -141,7 +142,7 @@ OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
                other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
                payment_lines=None, tax_lines=None, camt="0.00", lifo_recapture_amount="0.00",
-               whole_dollars=False) -> dict:
+               whole_dollars=False, form_3800=None, form_8827=None) -> dict:
     """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
@@ -149,7 +150,11 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
       8991, 4255 column (q), other chapter 1 tax); line 2 = 1a through 1z.
     camt: line 3, Form 4626 Part II line 13; line 4 = 2 + 3.
     credit_lines: dict of Schedule J lines 5a-5f (line 6 = their sum; line 7 = 4 - 6).
-      Refused if line 6 exceeds line 4 (limitations not built: no guessing).
+      Refused if line 6 exceeds line 4.
+    form_3800: reviewed Form 3800 amounts (taxora.form1120_credits.form3800_corporate); line 5c
+      is then Form 3800 Part II line 38 and may not also be entered in credit_lines.
+    form_8827: reviewed Form 8827 amounts (taxora.form1120_credits.form8827); line 5d is then
+      Form 8827 line 11 and may not also be entered in credit_lines.
     phc_tax: Schedule J line 8 (Schedule PH); other_tax_lines: lines 9a-9z (line 10 = sum).
     deferred_11b: line 11b deferred QEF tax (Form 8621 Part III), entered.
     lifo_recapture_amount: the LIFO recapture amount included in line 30 (i1120 2025 line 10
@@ -189,12 +194,29 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
     for key in credit_lines:
         if key not in CREDIT_LINES:
             raise ValueError(f"Schedule J line {key} is not a credit line 5a-5f.")
+    figured = {}
+    if form_3800 is not None or form_8827 is not None:
+        base = {k: _req(f"Schedule J line {k}", credit_lines.get(k, "0.00")) for k in CREDIT_LINES}
+        if any(v < 0 for v in base.values()):
+            raise ValueError("Schedule J credits cannot be negative.")
+        base.update({"1c": taxes["1c"], "1e": taxes["1e"], "1f": taxes["1f"], "2": l2, "3": l3})
+        if form_3800 is not None:
+            if "5c" in credit_lines:
+                raise ValueError("Schedule J line 5c is figured from Form 3800; don't enter it too.")
+            figured["form_3800"] = form3800_corporate(base, form_3800, unit=unit)
+            base["5c"] = figured["form_3800"]["38"]
+            credit_lines["5c"] = f"{base['5c']:.2f}"
+        if form_8827 is not None:
+            if "5d" in credit_lines:
+                raise ValueError("Schedule J line 5d is figured from Form 8827; don't enter it too.")
+            figured["form_8827"] = form8827(base, form_8827)
+            credit_lines["5d"] = f"{figured['form_8827']['11']:.2f}"
     l6 = sum((_req(f"Schedule J line {k}", credit_lines.get(k, "0.00")) for k in CREDIT_LINES),
              Decimal("0.00"))
     if l6 < 0:
         raise ValueError("Schedule J credits cannot be negative.")
     if l6 > l4:
-        raise ValueError("Schedule J line 6 credits exceed line 4 tax; credit limitation not built.")
+        raise ValueError("Schedule J line 6 credits exceed line 4 tax; check the entered credits.")
     l7 = l4 - l6
     l8 = _req("Schedule J line 8 personal holding company tax", phc_tax)
     other_tax_lines = dict(other_tax_lines or {})
@@ -229,9 +251,13 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
     if lifo_amount:
         if lifo_amount > l30:
             raise ValueError("The LIFO recapture amount cannot exceed page 1 line 30.")
-        step2 = schedule_j(taxable_income=f"{l30 - lifo_amount:.2f}", credit_lines=credit_lines,
+        entered = {k: v for k, v in credit_lines.items()
+                   if not (k == "5c" and form_3800 is not None)
+                   and not (k == "5d" and form_8827 is not None)}
+        step2 = schedule_j(taxable_income=f"{l30 - lifo_amount:.2f}", credit_lines=entered,
                            phc_tax=phc_tax, other_tax_lines=other_tax_lines, tax_lines=tax_lines,
-                           camt=camt, whole_dollars=whole_dollars)
+                           camt=camt, whole_dollars=whole_dollars, form_3800=form_3800,
+                           form_8827=form_8827)
         lifo_tax = l11a - step2["11a"]  # Step 3 (Step 1 is this computation)
     l11c = (lifo_tax * DEFERRED_LIFO_SHARE).quantize(unit, rounding=ROUND_HALF_UP)  # Step 4
     l12 = l11a - l11b - l11c
@@ -245,6 +271,7 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
               "10": l10, "11a": l11a, "11b": l11b, "11c": l11c, "12": l12}
     if lifo_amount:
         result["lifo_recapture_tax"] = lifo_tax
+    result.update(figured)
     if lihtc_8611:
         result["form_8611"] = lihtc_8611
     if payment_lines is not None:

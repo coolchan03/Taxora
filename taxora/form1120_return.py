@@ -207,7 +207,7 @@ def _build(q):
             raise ReturnError(f"Schedules L, M-1 and M-2 are required: total receipts ({total_receipts}) and "
                               f"total assets ({item_d}) must both be less than $250,000 to answer "
                               f"Schedule K question 13 \"Yes\".")
-        return {"page1": _page1(result), "form_2220": form2220, "schedule_j": result["schedule_j"], "form_2220": form2220,
+        return {"page1": _page1(result), "form_2220": form2220, "schedule_j": result["schedule_j"],
                 "schedule_c": result["schedule_c"], "schedule_l": None, "schedule_m1": None,
                 "schedule_m2": None, "item_d": item_d, "schedule_m3_required": False, "schedule_m3": None,
                 "schedule_k_13": {"total_receipts": total_receipts, "total_assets_end": item_d,

@@ -433,3 +433,18 @@ class Form2220Line34(unittest.TestCase):
         q["estimated_tax_penalty"] = "10"
         with self.assertRaisesRegex(ReturnError, "not both"):
             build(q)
+
+
+class ScheduleJCreditLimits(unittest.TestCase):
+    """i1120--2025 Schedule J line 5c (Form 3800 Part II line 38) inside the return set."""
+
+    def test_general_business_credit_reduces_line_31(self):
+        # Tax 4,200 = Form 3800 line 11; line 13 = 0 (under $25,000); line 16 = 4,200;
+        # Part I line 6 = 1,000 -> line 17 = line 38 = 1,000 = 5c. Line 31 = 3,200;
+        # payments 4,200 -> line 36 overpayment 1,000.
+        q = tiny()
+        q["page1"]["schedule_j_inputs"] = {"form_3800": {"part1_line6": "1000"}}
+        out = build(q)
+        self.assertEqual(out["schedule_j"]["5c"], D("1000.00"))
+        self.assertEqual(out["schedule_j"]["form_3800"]["38"], D("1000.00"))
+        self.assertEqual((out["page1"]["31"], out["page1"]["36"]), (D("3200.00"), D("1000.00")))
