@@ -1563,3 +1563,16 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - `taxora/form1041_schedule_g.py`: `schedule_g` and `compute` accept `esbt_s_portion`; line 4 takes worksheet line 17. Without it a nonzero line 4 is still refused.
 - Sources: i1041--2025.pdf and f1041--2025.pdf fetched from irs.gov/pub/irs-prior and matched to the SHA-256 pins in data/irs-2025-pdf-sha256.json.
 - Tests: tests/test_form1041_esbt_s_portion.py, 15 hand-checked tests. Full suite 3561 run; failures and errors identical to the Linux baseline (3546 run), which comes from missing gitignored references/ PDFs and tkinter, not this change.
+
+## 2026-12-17: Niche backend slices (1040-NR, 1041, 990, 706/709, K-3)
+All sources are the pinned 2025 IRS PDFs (SHA-256 match against data/irs-2025-pdf-sha256.json). Each module
+refuses missing entries, negative amounts and unreviewed input sets; tests use synthetic, hand-checked values.
+- 1040-NR: `form1040nr_schedule_a.py` (lines 1a-8, joined to `form1040nr_return.py` line 12; the line 11b phase-down above $500,000 is refused, formula not in the pinned text).
+- 1041: `form1041_rate_gain_worksheets.py` (Schedule D unrecaptured section 1250 and 28% rate gain worksheets), `form1041_k1_direct_boxes.py` (K-1 boxes 9-11).
+- 709: `form709_schedule_a_part4.py` (non-spouse gifts, lines 1-3 and 8-11). Table, exclusion ($19,000), basic exclusion and credit checked against i709--2025.
+- 706: `form706_gross_estate.py` (Schedules A-I totals into Part V items 1-9, alternate valuation columns), `form706_schedule_m.py` (marital deduction, item 21), `form706_part2_credits.py` (Part II lines 13-23a; line 12 from `estate_tax` is rounded half-up to cents).
+- 990: `form990_core.py` (Part I, X, XI ties), `form990_part4.py` (schedule checklist), `form990_part7.py` (compensation), `form990_part5_part6.py`, `form990_part8.py` (revenue), `form990_part9.py` (functional expenses).
+- K-3: `k2k3_part3_factors.py` (Part III Sections 2-3 arithmetic).
+- Still open (KNOWN_ISSUES): 990 Part XII, narratives and Schedules A-R; 706 Schedules P, Q, R, T, U, W and assembly; 709 marital/charitable/split/GST; K-2/K-3 Section 1, Section 5, Parts IV-XIII; 1041 Schedule I refiguring and S-portion dividends/capital gain.
+- Blocked (2025 sources unavailable): Forms 8985, 8980, 8813, 8805 (items 5.6 and 5.7).
+- Per-module test runs pass; full-suite failure set matches the Linux baseline (environment-only: missing reference PDFs, no Tk).
