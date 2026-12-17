@@ -281,7 +281,7 @@ from that text with tests.
     build the ESBT Tax Worksheet from i1041 2025 with an ESBT hand case, then the ESBT NIIT
     worksheet; no data is missing, it's queued work.
 
-42. **Schedule D (Form 1041) gaps.** `taxora/form1041_schedule_d.py` takes Part I/II rows as
+42. **Schedule D (Form 1041) gaps.** PARTLY CLOSED 2026-12-17: the Unrecaptured Section 1250 worksheet (line 18b, 18 lines) and the 28% Rate Gain worksheet (line 18c, lines 1-7) are built in `taxora/form1041_rate_gain_worksheets.py` (11 tests), verified against i1041sd 2025. Still open: Form 6252 and partnership line 10 / K-1 line 11 amounts are entered, not recomputed; the section 1202 exclusion inputs are entered; the Schedule D Tax Worksheet exception case stays refused. Original note follows. `taxora/form1041_schedule_d.py` takes Part I/II rows as
     column totals; it doesn't build Form 8949 line by line, the Unrecaptured Section 1250 Gain
     Worksheet or the 28% Rate Gain Worksheet (lines 18b/18c are entered), the section 1202 QSB
     exclusion, or the section 691(c) reduction of Part V line 22 for income in respect of a
