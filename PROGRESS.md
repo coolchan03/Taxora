@@ -1640,3 +1640,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Mississippi 84-401 credit summary built with 3 tests (per-credit limits not built).
 
 - 2026-12-17: Mississippi 84-161 (credit for tax paid by an electing pass-through entity) built with 3 tests.
+
+- 2026-12-17: Form 8990 Part I audited against the 2025 form and Dec 2025 instructions; no discrepancies (KNOWN_ISSUES V1-8990-AUDIT).
