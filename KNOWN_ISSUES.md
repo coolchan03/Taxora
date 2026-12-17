@@ -621,3 +621,6 @@ MFS without the exception. Modified AGI (lines 2a/2b) is entered, not computed f
 V1-8941. **Form 8941 (2025) built** (`taxora/form8941_small_employer_health.py`): lines 1-16, 20, Worksheets 2, 3, 5, 6. The
 instructions print $33,000 (form line 9 test) and $33,300 (Worksheet 6 lines 4-5); both are used as printed, to be confirmed
 by the owner. Worksheet 4 average-premium lookup, line 17/18 allocations and the Form 3800 transfer are not built.
+
+V1-8814. **Form 8814 (2025) built** (`taxora/form8814_child_income.py`) for one child, lines 1a-15. Refused: line 4 of $13,500
+or more, line C (multiple forms), 2b above 2a. Not built: nominee adjustments, the Form 1040 line 16 box handling.
