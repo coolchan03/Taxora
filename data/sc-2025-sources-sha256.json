@@ -1,0 +1,17 @@
+{
+ "note": "South Carolina DOR 2025 SC1040 sources (https://dor.sc.gov/sites/dor/files/forms/<file>)",
+ "files": [
+  {
+   "file": "SC1040Instr_2025.pdf",
+   "sha256": "e75216d42f37f96c21cb8ca284b13a64b314958d2096c62970212cff94a2b931"
+  },
+  {
+   "file": "SC1040TT_2025.pdf",
+   "sha256": "bf27744d0b7fba462b7ff9f69ec9b66af21073de8b95485b2d50e95bc36726b5"
+  },
+  {
+   "file": "IITPacket_2025.pdf",
+   "sha256": "045a4e2babcf62690716f871b60dce72c44e1b78115a2465c2a63ad8244cb80d"
+  }
+ ]
+}
