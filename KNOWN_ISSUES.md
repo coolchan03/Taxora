@@ -241,3 +241,21 @@ from that text with tests.
     refused); K-1 Parts I-II, Schedule B and header items A-J; Schedules K-2/K-3;
     and official PDF output. *Closes when:* each piece is built and checked against the IRS
     1120-S ATS scenarios 5-8.
+
+38. **IRS ATS 1120-S scenario 6 doesn't follow the 2025 K-1 code list, so it isn't used as a check.**
+    Scenario 6 (WorkNAllDay, ty25-f1120s-ats-scenario06) puts "Expenses under Section 212" on
+    Schedule K line 12d (the form's caption is "Section 59(e)(2) expenditures") and prints it in
+    K-1 box 12 with code A (cash contributions 60%). The 2025 Instructions for Form 1120-S put
+    section 212 expenses on line 12e with code Z. It also prints the Form 8941 credit in box 13 with
+    code P, where the 2025 list has code BA for that credit, and its Schedule M-2 line 5 statement
+    lists a section 179 deduction of 11,463 while Schedule K line 11 is 62,935. These are e-file
+    test data, not worked examples. *How to fix:* nothing in Taxora; use scenario 6 only for
+    e-file schema tests once e-file exists. Scenario 5 stays the end-to-end check.
+
+39. **IRS ATS Form 1120 scenario 1's Schedule M-2 doesn't add up.** Line 1 is 1,300,720,012, line 2
+    67,250,945, line 4 1,804,817,786, line 5a 1,204,763,902, line 6 882,718,261 and line 7
+    2,087,482,163, but line 8 is printed as 1,085,306,580 (line 4 less line 7 would be
+    -282,664,377). Line 8 does match Schedule L line 25, so the test keeps lines 1-4 and sets line 7
+    to 719,511,206 to tie; the builder refuses the printed figures. Everything else checked
+    (page 1, Schedule J, Schedule L, item D) matches. *How to fix:* nothing in Taxora.
+

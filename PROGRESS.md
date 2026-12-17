@@ -1354,3 +1354,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   line i1120s 2025 says it comes from (12a: A, B; 12b: C-F; 12c: H; 12d: J; 12e: I, L, M, O, W-Z,
   AA-AC, ZZ; 13a-13f: C-G, I; 13g: the rest); codes must add up to their line and are spread by
   the daily weights. Box 12 code G is refused (statement only). 6 new hand-checked tests.
+- Checklist rule changed (Alex, 2026-12-17): backend calculation items are DONE when the 2025
+  calculation is complete, cited and hand-checked; screens and printouts moved to sections 14-15
+  (items 3.6, 3.9, 4.9, 4.10, 6.4 marked UI-LATER; new 14.6 and 15.4). No item newly qualified as
+  DONE: every remaining PARTIAL item still has open calculation work.
+- Form 1120 return set, calculation only (`taxora/form1120_return.py`, 13 tests): page 1, Schedule C
+  and J, line 34 with lines 35/36, Schedule L totals tied at both dates, item D, Schedule M-1 tie
+  or Schedule M-3 required at $10 million of assets, Schedule M-2 tied to Schedule L line 25. IRS
+  ATS Form 1120 scenario 1 matches page 1, Schedule J, Schedule L and item D.
