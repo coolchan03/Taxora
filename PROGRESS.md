@@ -1613,3 +1613,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Form 3115 Part IV 481(a) spread added (6 tests).
 - 2026-12-17: generated field-map pipeline added; Form 1040 2025 mapped (56 lines, visually checked); 7 tests.\n- 2026-12-17: COMPLETION_CHECKLIST 13-15 corrected from TODO to PARTIAL with evidence (storage, encrypted storage, backup, client list, UI screens, copies, print preview already exist). Earlier estimate of 0% for UI/printing/storage was wrong.
 - 2026-12-17: Mississippi Form 84-105 lines 1-22 added (5 tests); MS pass-through sources pinned.
+- 2026-12-17: Mississippi Forms 84-110 and 84-122 added (10 tests).
