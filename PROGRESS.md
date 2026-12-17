@@ -1326,3 +1326,16 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - HOA Form 1118 Schedule H Part II PDF output: added a pinned official page with fungible financial/nonfinancial interest columns (b)(iii)-(iv), noninterest columns (c)-(e), the line 4 section 245A total, and the selected asset valuation method; wired it into the HOA packet. Direct mapping checks cover official grouping and total fields plus flattened output. Fungible interest is allocated separately for financial and nonfinancial assets and flows into Schedule A; specific line 1b/c allocations remain unsupported. Source: pinned 2025 Form 1118 p. 11. Verification: tests/test_form1118_schedule_h_assets.py, tests/test_form1118_schedule_h_assets_pdf.py, tests/test_form1118.py, tests/test_form1118_schedule_a_pdf.py, tests/test_hoa_pdf.py, tests/test_hoa_saved.py, tests/test_source_pins_business.py and tests/test_source_registry.py — 77 passed, 167 subtests passed; compileall and git diff checks clean.
 
 - Form 1118 Schedule H Part II related-party interest (line 1b): the reviewed calculator now reconciles line 1b related-party asset values by statutory/residual grouping, allocates associated interest by those asset values, excludes it from fungible line 2 interest, sends statutory non-245A allocations to Schedule A column 13(j), and includes 245A allocations in the Schedule B line 8b adjustment. The official Schedule H and Schedule A pages and HOA review summary show the computed amounts; unsupported line 1c direct-income interest still fails closed. Sources: pinned 2025 Form 1118 p. 11 and Instructions p. 29. Verification: HOA Form 1118, save/reopen, screen, Form 3800/8810, and source-pin suites - 156 passed, 179 subtests passed; compileall and git diff checks clean.
+
+- 2026-12-17 (Claude, branch claude/taxora-progress-h51t5h): merged Alex's taxora/hoa-review-2025
+  (93 commits). Fetched the IRS PDFs the merged code reads into the gitignored references folder
+  (272 manifest files and 69 registry pins, every SHA-256 matched). Full suite: 3,053 passed; the
+  remaining failures are the Tk desktop tests (no tkinter here) and the manifest leaving out five
+  PDFs the code reads (KNOWN_ISSUES 34-35).
+- Form 1120-S Schedule M-2 columns (a) and (d) derived from Schedule K
+  (`taxora/form1120s_m2_derive.py`, 17 tests): the 2025 instructions' AAA ordering (income, then
+  decreases with any net negative adjustment held back, distributions not below zero, then the
+  adjustment), the OAA from tax-exempt income less related expenses, distributions left over
+  kept off M-2, and itemized line 3/5 statements. Hand-checked against the Schedule M-2
+  Worksheet example (i1120s--2025.pdf pp. 50-51) and IRS ATS 1120-S scenario 5 (its line 3
+  disagrees with its own Schedule K by 50; KNOWN_ISSUES 36).

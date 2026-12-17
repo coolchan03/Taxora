@@ -230,3 +230,8 @@ from that text with tests.
 35. **Desktop (tkinter) tests can't run on Linux CI without Tk.** Six tests import the desktop
     UI and fail with "No module named tkinter" where Tk isn't installed. *How Alex can fix
     it:* install python3-tk on CI, or skip those tests when tkinter is missing.
+36. **IRS ATS 1120-S scenario 5 Schedule M-2 line 3 doesn't match its Schedule K.** Its line 3
+    statement lists net rental real estate income of 3,625 while its own Schedule K line 2 (and
+    the K-1 box 2 amounts) show 3,575, so its M-2 lines 3, 6 and 8 are 50 higher than the
+    derivation from Schedule K. `tests/test_form1120s_m2_derive.py` checks the derived figures
+    and the lines that do agree. Nothing for Alex to do unless the IRS reissues the scenario.
