@@ -652,3 +652,7 @@ applicability is unconfirmed and they are queued for owner confirmation.
 
 V1-8606P3. **Form 8606 Part III (2025) built** (`taxora/form8606_part3_roth.py`), lines 19-25c. The Form 5329 additional tax, multi-Roth
 ordering worksheets and the Form 8915-F split are entered or not built.
+
+V1-6781. **Form 6781 (2025) built** (`taxora/form6781_section1256.py`): Part I 60/40, Part II straddle losses and gains, Part III memo total.
+Mixed straddle elections (boxes A-C) with straddle rows are refused. The cent-rounding of the 40/60 split is a judgment call (line 9 =
+line 7 - line 8).
