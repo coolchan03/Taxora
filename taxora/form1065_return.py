@@ -280,8 +280,8 @@ def _amt_items(q, partners):
     """Optional reviewed K-1 box 17 codes B-F per partner (2025 i1065, lines 17b-17f).
 
     Taxora does not compute AMT gain, depletion or oil and gas items yet, so the preparer enters
-    each partner's share. Line 17d (gross income) and 17e (deductions) cannot be negative; 17b, 17c
-    and 17f are adjustments and can be. Line 17f needs a statement that shows the type of item
+    each partner's share. Lines 17d and 17e must be zero here (their oil and gas / geothermal
+    statement is not built); 17b, 17c and 17f are adjustments and can be negative. Line 17f needs a statement that shows the type of item
     ("other_items_type"), and the K-1 shows code F with an asterisk.
     """
     if "amt_items" not in q:
@@ -292,8 +292,11 @@ def _amt_items(q, partners):
     rows = _entered({"amt_items": {k: given[k] for k in ("entered_by", "partners")}}, "amt_items", partners,
                     tuple(AMT_ITEMS), signed=True)
     for pid, row in rows.items():
-        if row["17D"] < ZERO or row["17E"] < ZERO:
-            raise WorkpaperError("Oil, gas and geothermal gross income and deductions (17d, 17e) cannot be negative.")
+        if row["17D"] != ZERO or row["17E"] != ZERO:
+            # i1065 lines 17d-17e: each partner gets a statement splitting oil and gas properties
+            # from geothermal deposits; that statement is not built (KNOWN_ISSUES 31).
+            raise WorkpaperError("Oil, gas and geothermal AMT amounts (17d, 17e) need the oil and gas / geothermal "
+                                 "statement, which is not built yet; they must be zero.")
     kind = given["other_items_type"]
     has_f = any(row["17F"] != ZERO for row in rows.values())
     if has_f and (type(kind) is not str or not kind.strip()):
@@ -584,7 +587,9 @@ def build(q):
                 if se_sheet is not None else []) + (
                 ["Collectibles (28%) gain and unrecaptured section 1250 gain (Schedule K lines 9b and 9c) "
                  "were entered by the preparer; Taxora does not compute them yet."] if gain_given else []) + (
-                ["Investment income (Schedule K line 20a) is the partners' shares of lines 5, 6a and 7; "
+                [("Investment income (Schedule K line 20a) was entered by the preparer, up to the partners' "
+                  "shares of lines 5, 6a and 7; " if "investment_income" in q else
+                  "Investment income (Schedule K line 20a) is the partners' shares of lines 5, 6a and 7; ") +
                  "line 20b is zero because line 13e (portfolio deductions) is zero in this path. A partner's "
                  "own section 163(d)(4)(B) elections are made on the partner's Form 4952."]
                 if any(row["20A"] != ZERO for row in invest_given.values()) else []) + (

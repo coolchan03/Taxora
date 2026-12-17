@@ -115,7 +115,7 @@ from that text with tests.
     taxes, elective payment) must be zero in the return path until their forms are joined.
 19. **Schedule K lines not built in the return path** must be zero there (everything except
     the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
-    `self_employment`, 17a from `amt_depreciation`, and 20a/20b computed from lines 5, 6a and 7); line 20c is also refused when a
+    `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a
     section 199A statement is given.
 20. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
     Not computed: neither the partner allocation nor Schedule D (Form 1065) carries them. The
@@ -202,4 +202,18 @@ from that text with tests.
     ATS copy, which asks 13b for Form 8964 counts; the final 2025 form and instructions (page 28)
     reserve 13b. CLOSED 2026-12-14: 13b is no longer asked, the rest of the wording was compared
     with the final form and matches, and the source now names the final form.
-
+31. **Schedule K lines 17d and 17e (oil, gas and geothermal AMT items) are refused.** i1065 lines
+    17d-17e: each partner needs a statement with the amounts figured separately for oil and gas
+    properties and for geothermal deposits, and items passed through in other boxes stay out of
+    17d/17e. That statement isn't built, so nonzero 17d or 17e is refused. *Closes when:* the
+    statement is built from separate oil-and-gas and geothermal inputs.
+32. **Item L after whole-dollar rounding.** Each item L line is rounded across partners so the
+    lines still add up, but within one partner beginning + changes can then differ from ending
+    by a dollar. *Closes when:* ending is derived from the rounded lines or the difference is
+    put on "other increase (decrease)", after checking which IRS expects.
+33. **No e-file output, and it needs Alex.** MeF schemas and business rules are given only to
+    registered software developers (IRS e-Services, an e-file application with an EFIN/ETIN),
+    and filing also needs ATS testing with the IRS. *How Alex can fix it:* apply for e-Services
+    and a software developer role (ETIN), then the schemas can be downloaded and the XML output
+    built and tested against the ATS scenarios already in `tests/test_form1065_ats.py` and
+    `tests/test_form1120h_ats.py`.

@@ -1256,3 +1256,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   (`amt_items`). Line 17f needs the item type; the K-1 shows code F* and both Form 1065 and each
   K-1 get a statement with the type, as i1065 lines 17f says. IRS ATS scenario 3 now also checks
   Schedule K lines 17a, 17b, 17c and 17f. Taxora still does not compute AMT amounts.
+
+- 2026-12-17: Audit of the 2026-12-14 to 12-17 batch (preparer block, whole dollars, line 20a,
+  AMT items, HOA captions) against i1065/i1120h 2025. Fixes: the line 20a review note now says
+  when the amount was entered; nonzero Schedule K lines 17d/17e are refused because their oil
+  and gas / geothermal statement isn't built (i1065 lines 17d-17e). New KNOWN_ISSUES 31-33
+  (17d/17e statement, item L footing after rounding, e-file needs an IRS developer setup).

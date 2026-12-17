@@ -599,7 +599,7 @@ class AmtItems(unittest.TestCase):
     def test_rejected_inputs(self):
         for bad in (amt_items(f="-5"),                        # 17f without its type
                     amt_items(kind="Something"),              # a type with no 17f
-                    amt_items(**{"17D": "-1"}),               # gross income cannot be negative
+                    amt_items(**{"17D": "5"}),                # 17d/17e statement not built
                     {"entered_by": "preparer", "partners": {}}):
             q = return_input()
             q["amt_items"] = bad
