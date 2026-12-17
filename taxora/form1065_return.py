@@ -46,6 +46,7 @@ from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
 from .k2k3_filing_exception import domestic_filing_exception
+from . import k2_part2, k2_part3_taxes
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
@@ -61,7 +62,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes"}
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -289,6 +290,30 @@ SPREAD_CODES = {
     "21": ("",),
 }
 SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "21": "21"}
+
+
+def _k2k3_parts(q, partners):
+    """Schedule K-2 Part II and Part III Section 4, with each partner's Schedule K-3 shares."""
+    k2 = q["k2"]
+    if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
+            or set(k2) - {"shares", "part2", "part3_section4"}:
+        raise WorkpaperError("k2 needs shares and part2 and/or part3_section4.")
+    if set(k2["shares"]) != set(partners):
+        raise WorkpaperError("k2 shares must list the allocation's partners.")
+    out = {}
+    if "part2" in k2:
+        p2 = k2["part2"]
+        if type(p2) is not dict or "items" not in p2 or set(p2) - {"items", "category_code", "special"}:
+            raise WorkpaperError("k2 part2 needs items (and may give category_code and special).")
+        out["part2"] = k2_part2.schedules_k3(p2["items"], k2["shares"], category_code=p2.get("category_code"),
+                                             special=p2.get("special"))
+    if "part3_section4" in k2:
+        p3 = k2["part3_section4"]
+        if type(p3) is not dict or "taxes" not in p3 or set(p3) - {"taxes", "category_code"}:
+            raise WorkpaperError("k2 part3_section4 needs taxes (and may give category_code).")
+        out["part3_section4"] = k2_part3_taxes.schedules_k3(p3["taxes"], k2["shares"],
+                                                            category_code=p3.get("category_code"))
+    return out
 
 
 def _share(total, fractions):
@@ -550,15 +575,19 @@ def build(q):
         k2k3 = domestic_filing_exception(q["k2k3_exception"])
         if {p["partner_id"] for p in q["k2k3_exception"]["partners"]} != partners:
             raise WorkpaperError("The K-2/K-3 domestic filing exception must list the allocation's partners.")
-        if not k2k3["exception_met"]:
+        if not k2k3["exception_met"] and "k2" not in q:
             k2k3_notes.append("Schedules K-2 and K-3 must be filed (the domestic filing exception is not met); "
-                              "they are not built in the return path.")
+                              "their parts aren't given (k2).")
         elif k2k3["schedule_k3_due"]:
             k2k3_notes.append("A partner asked for Schedule K-3 after the 1-month date; it is due to them "
                               "separately and is not built here.")
     else:
         k2k3_notes.append("Whether Schedules K-2 and K-3 are required (domestic filing exception) is not given.")
     met = k2k3 is not None and k2k3["exception_met"]
+    k2k3_parts = _k2k3_parts(q, partners) if "k2" in q else None
+    if k2k3_parts is not None:
+        k2k3_notes.append("Schedules K-2 and K-3 Parts II and III Section 4 are figured; the other parts "
+                          "(I, III Sections 1-3 and 5, IV-XIII) are entered or not built.")
     se_given = _self_employment(q, partners)
     se_sheet = _se_worksheet(q, result, page1_values) if "self_employment_worksheet" in q else None
     if se_sheet is not None:
@@ -739,11 +768,13 @@ def build(q):
             "forms": {"header": head, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
+                      "k2_k3": k2k3_parts,
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,
                       "qbi_statements": None if qbi is None else {
                           pid: qbi_statement.render_text(qbi, pid) for pid in sorted(partners)}},
             "allocation_diagnostics": result["diagnostics"],
-            "review_notes": (k2k3["review"] if k2k3 else []) + (
+            "review_notes": (k2k3["review"] if k2k3 else []) + [
+                n for part in (k2k3_parts or {}).values() for n in part["k2"]["review"]] + (
                 ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "
                  "preparer, not figured from the line 14a worksheet."] if se_given and se_sheet is None else []) + (
                 ["Schedule K line 14a comes from the 2025 Form 1065 self-employment worksheet; codes B and C "
