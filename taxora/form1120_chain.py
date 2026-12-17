@@ -5,8 +5,8 @@ Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10; 27 = 12 through 26;
 35 owed and 36 overpayment against lines 31 + 32 (f1120--2025).
 Scope: page 1 with one flat 21% rate and Schedule J lines 1a-12. Schedule J credit limits,
 alternative minimum tax, deferred tax lines and Schedule J payments remain refused/explicit inputs.
-Form 1120 line 29a uses the 2025 pre-2018/post-2017 NOL split; its 80% base is line 28 before
-line 29b special deductions. Vintage eligibility and historical usage remain caller-reviewed.
+Form 1120 line 29a uses the 2025 pre-2018/post-2017 NOL split; its 80% base is line 28 less the
+line 29b special deductions other than section 250, and it can't exceed line 28 less line 29b. Vintage eligibility and historical usage remain caller-reviewed.
 RATE: 21% flat under IRC 11(b), verified in the 2025 Instructions for Form 1120.
 Exact Decimal money. Blank input is refused. Negative taxable income yields zero tax.
 """
@@ -41,15 +41,21 @@ def _req(name, value):
 
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
-            nol_deduction, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
+            nol_deduction=None, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
             form8993_inputs=None, section1062_installment="0.00",
             **amounts) -> dict:
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
     cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
     paid = _req("line 33 total payments", payments)
-    nol = _req("line 29a net operating loss deduction", nol_deduction)
     special = _req("line 29b special deductions", special_deductions)
+    # Line 29a may be left out (None) when both carryover vintages are given: it is then figured
+    # from line 28 (i1120 2025, line 29a and line 30 "Net operating loss (NOL)").
+    figure_nol = nol_deduction is None
+    if figure_nol and not ("pre2018_nol_carryover" in amounts and "post2017_nol_carryover" in amounts):
+        raise ValueError("Missing Form 1120 input: line 29a net operating loss deduction "
+                         "(or give pre2018_nol_carryover and post2017_nol_carryover to figure it).")
+    nol = Decimal("0.00") if figure_nol else _req("line 29a net operating loss deduction", nol_deduction)
 
     page = {"1a": gross, "1b": returns, "2": cogs, "29a": nol, "29b": special}
     # Older records omit the entire expansion. Never accept a partially entered set.
@@ -62,6 +68,13 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         raise ValueError("Incomplete Form 1120 page 1 arithmetic.")
     calculated = {n: Decimal(value) for n, value in result.lines.items()}
     l28 = calculated["28"]
+    if figure_nol:
+        # Line 28 comes before line 29a, so the first pass gives the NOL base; the Schedule C
+        # workpaper refuses a nonzero NOL, and special deductions are an input here.
+        nol = _corporate_nol(l28, special, Decimal("0.00"), amounts)["deduction"]
+        page["29a"] = nol
+        result = evaluate(FORM_1120, {n: str(value) for n, value in page.items()})
+        calculated = {n: Decimal(value) for n, value in result.lines.items()}
     schedule_c = None
     form8993 = None
     if schedule_c_inputs is not None:
@@ -92,20 +105,9 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             raise ValueError("Form 8993 line 24 must reconcile to Form 1120 line 30 plus Schedule C line 22.")
     elif form8993_inputs is not None:
         raise ValueError("Form 8993 calculation requires the Form 1120 Schedule C workpaper.")
-    has_pre = "pre2018_nol_carryover" in amounts
-    has_post = "post2017_nol_carryover" in amounts
-    if has_pre != has_post:
-        raise ValueError("Both pre2018_nol_carryover and post2017_nol_carryover are required together.")
-    pre_nol = _req("pre-2018 NOL carryover", amounts["pre2018_nol_carryover"] if has_pre else "0.00")
-    post_nol = _req("post-2017 NOL carryover", amounts["post2017_nol_carryover"] if has_post else nol_deduction)
-    # Form 1120 line 28 precedes line 29a NOL and line 29b special deductions;
-    # section 250 and NOL deductions are excluded from the 80% limit base.
-    nol_limit = nol_deduction_2025(
-        taxable_income_without_nol_199a_250=f"{l28:.2f}",
-        pre2018_carryover=f"{pre_nol:.2f}",
-        post2017_carryover=f"{post_nol:.2f}",
-    )
-    if nol != nol_limit["deduction"]:
+    nol_detail = _corporate_nol(l28, special, schedule_c["line22"] if schedule_c else Decimal("0.00"),
+                                amounts, nol_given=nol)
+    if nol != nol_detail["deduction"]:
         raise ValueError("Reported line 29a NOL deduction does not match the reviewed vintage computation.")
     l30 = calculated["30"]
     if schedule_j_inputs is None:
@@ -130,7 +132,41 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     return {**page1_inputs, **calculated, "29a": nol, "29b": special,
             "31": l31, "32": l32, "35": l35, "36": l36,
             "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
-            "schedule_c": schedule_c, "form_8993": form8993}
+            "schedule_c": schedule_c, "form_8993": form8993, "nol": nol_detail}
+
+
+def _corporate_nol(l28, special, section250, amounts, nol_given=None):
+    """Line 29a with the 2025 pre-2018 / post-2017 split and the carryover to 2026.
+
+    i1120 2025, line 29a: enter the NOL carryovers "but do not enter more than the corporation's
+    taxable income (after special deductions)"; line 30: the 2025 deduction can't exceed pre-2018
+    NOLs plus the lesser of post-2017 NOLs or 80% of taxable income figured without the section
+    172, 199A and 250 deductions (so after the other line 29b special deductions). A line 30 of
+    zero or less is this year's NOL, a post-2017 loss carried forward (farming and insurance
+    carrybacks are not built). Without carryover inputs, line 29a is the entered amount and
+    both carryovers are taken as that amount, as before.
+    """
+    has_pre = "pre2018_nol_carryover" in amounts
+    has_post = "post2017_nol_carryover" in amounts
+    if has_pre != has_post:
+        raise ValueError("Both pre2018_nol_carryover and post2017_nol_carryover are required together.")
+    pre = _req("pre-2018 NOL carryover", amounts["pre2018_nol_carryover"] if has_pre else "0.00")
+    post = _req("post-2017 NOL carryover",
+                amounts["post2017_nol_carryover"] if has_post else f"{nol_given:.2f}")
+    base = l28 - (special - section250)
+    limit = nol_deduction_2025(taxable_income_without_nol_199a_250=f"{base:.2f}",
+                               pre2018_carryover=f"{pre:.2f}", post2017_carryover=f"{post:.2f}")
+    pre_used, post_used = limit["pre2018_used"], limit["post2017_used"]
+    room = max(l28 - special, Decimal("0.00"))
+    if pre_used + post_used > room:
+        post_used = max(room - pre_used, Decimal("0.00"))
+        pre_used = min(pre_used, room)
+    deduction = pre_used + post_used
+    generated = max(-(l28 - special), Decimal("0.00")) if deduction == 0 else Decimal("0.00")
+    return {"base_80pct": base, "limit_80pct": limit["limit_80pct"], "pre2018_used": pre_used,
+            "post2017_used": post_used, "deduction": deduction, "generated_2025": generated,
+            "pre2018_carryover_out": pre - pre_used,
+            "post2017_carryover_out": post - post_used + generated}
 
 
 TAX_LINES = ("1b", "1c", "1d", "1e", "1f", "1g", "1z")  # Schedule J chapter 1 taxes (printed 2025)
