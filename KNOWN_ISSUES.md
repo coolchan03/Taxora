@@ -451,6 +451,23 @@ S-1. **Form 1120-S core (checklist 6.1, 6.2, 6.3, 6.5): what the core run left o
     *Fix:* build each from its 2025 text with hand-checked tests; for (a), join
     `taxora/business_interest_8990*.py` to page 1 line 13 the way the Form 1120 track joined it.
 
+S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
+    asked to merge the personal work and do the niche items, then asked to save everything and stop.
+    Built and pushed: Schedule K-2/K-3 Part II (foreign tax credit limitation, lines 1-55 by line,
+    country and column, with lines 24, 54 and 55) in `taxora/k2_part2.py`, and Part III Section 4
+    (foreign taxes) in `taxora/k2_part3_taxes.py`, each with every partner's Schedule K-3 share,
+    joined to the Form 1065 return as the optional `k2` input (2025 i1065s23 Examples 9, 10 and 12
+    reproduced). Still open, so 5.4 stays PARTIAL:
+    (a) K-2/K-3 Part III Sections 1-3 and 5 (R&E, interest and FDII apportionment factors, section
+    743(b) adjustments) and Parts IV-XIII aren't built;
+    (b) Schedule K-3 Part II takes the partners' shares from `k2.shares` (plus per-line special
+    allocations); it isn't tied to the allocation engine's own fractions yet;
+    (c) the Schedule K-2/K-3 printed output waits for the UI work.
+    5.6 (adjusted seasonal method, extraordinary items and addition to tax for Form 8813, Form 8805
+    December 2026 captions) and 5.7 (Form 8985 batching, pass-through partner payment, Form 8980,
+    the partner's additional reporting year tax and interest, penalties) weren't started.
+    *Fix:* resume from the checklist entries for 5.4, 5.6 and 5.7 when Alex says to.
+
 ## Form 1040 personal-return track (entries P1 onward, kept apart so parallel tracks merge cleanly)
 
 P1. **EIC eligibility: the tests are built; a few facts stay entered.** `taxora/schedule_eic_2025.py`

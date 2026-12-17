@@ -1545,3 +1545,16 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Checklist 10.3, 10.4, 10.5 and 3.5 DONE for the core; left-out cases in KNOWN_ISSUES C-1 to C-5.
 - Verification: focused Form 1120/1040/HOA/NOL tests 138 passed; full suite 3,257 passed with the
   same 145 failures and 19 collection errors as before (missing reference PDFs and Tk).
+
+## 2026-12-17: Partnership K-2/K-3 foreign tax credit parts (checklist 5.4, still PARTIAL)
+
+- Merged the personal-return work (PR #4) into this branch; full suite 3,506 passed with the same 7
+  environment-only failures (no Tk, no IRS PDF archive).
+- New `taxora/k2_part2.py` and `taxora/k2_part3_taxes.py`: Schedule K-2 Part II and Part III
+  Section 4 with each partner's Schedule K-3 share, exact to the cent; optional `k2` input on the
+  Form 1065 return. Source: 2025 Schedule K-2 (Form 1065) and i1065s23--2025.pdf (SHA-256
+  7136d3cc7372c4a5d0bc66cab28473aa971299d4fdbff8bf8ba7bf8147fa59af), Examples 9, 10 and 12.
+- Test changes: one test added to tests/test_form1065_return.py; no existing test changed. The
+  return's open-item wording for a required K-2/K-3 now reads "their parts aren't given (k2)".
+- Stopped at Alex's request before 5.6 and 5.7; what's left is in KNOWN_ISSUES item S-2.
+
