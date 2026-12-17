@@ -167,17 +167,43 @@ class Form1120NolLimitAndScheduleJTests(unittest.TestCase):
             compute(**dict(BASE, nol_deduction="318400.01"))
 
     def test_special_deductions_reduce_nol_base(self):
-        # Section 250 is a special deduction on line 29b and is excluded from the 80% limit base.
-        r = compute(**dict(BASE, special_deductions="10000.00", nol_deduction="320400.00",
+        # i1120 2025 line 30: the 80% base is taxable income without the 172, 199A and 250
+        # deductions, so line 29b special deductions other than section 250 come off it. Without a
+        # Schedule C workpaper there is no Form 8993, so all of line 29b is non-250 here.
+        # Line 28 398,000 - 10,000 = 388,000; pre-2018 10,000; 80% x 378,000 = 302,400; total 312,400.
+        r = compute(**dict(BASE, special_deductions="10000.00", nol_deduction="312400.00",
                            pre2018_nol_carryover="10000.00", post2017_nol_carryover="310400.00"))
-        self.assertEqual(r["29a"], Decimal("320400.00"))
-        self.assertEqual(r["30"], Decimal("67600.00"))
+        self.assertEqual(r["29a"], Decimal("312400.00"))
+        self.assertEqual(r["30"], Decimal("75600.00"))
+        self.assertEqual(r["nol"]["post2017_carryover_out"], Decimal("8000.00"))
 
     def test_pre2018_nol_is_used_before_post2017_eighty_percent_limit(self):
         r = compute(**dict(BASE, pre2018_nol_carryover="10000.00",
                            post2017_nol_carryover="500000.00", nol_deduction="320400.00"))
         self.assertEqual(r["29a"], Decimal("320400.00"))
         self.assertEqual(r["30"], Decimal("77600.00"))
+
+    def test_line29a_is_figured_when_left_out(self):
+        # Same vintages as above, line 29a not entered: figured as 10,000 + 80% x 388,000 = 320,400.
+        r = compute(**dict(BASE, nol_deduction=None, pre2018_nol_carryover="10000.00",
+                           post2017_nol_carryover="500000.00"))
+        self.assertEqual(r["29a"], Decimal("320400.00"))
+        self.assertEqual(r["30"], Decimal("77600.00"))
+        self.assertEqual(r["nol"]["post2017_carryover_out"], Decimal("189600.00"))
+        self.assertEqual(r["schedule_j"]["1a"], Decimal("16296.00"))  # 21% of 77,600
+
+    def test_loss_year_carries_its_nol_forward(self):
+        # Line 30 below zero is a 2025 NOL (i1120 2025 line 30), added to the post-2017 carryover.
+        r = compute(**dict(BASE, salaries="650000.00", nol_deduction=None,
+                           pre2018_nol_carryover="0.00", post2017_nol_carryover="5000.00"))
+        self.assertEqual(r["28"], Decimal("-52000.00"))
+        self.assertEqual(r["29a"], Decimal("0.00"))
+        self.assertEqual(r["nol"]["generated_2025"], Decimal("52000.00"))
+        self.assertEqual(r["nol"]["post2017_carryover_out"], Decimal("57000.00"))
+
+    def test_line29a_needs_an_amount_or_the_carryovers(self):
+        with self.assertRaisesRegex(ValueError, "line 29a"):
+            compute(**dict(BASE, nol_deduction=None))
 
     def test_split_nol_must_match_reported_line29a_amount(self):
         with self.assertRaisesRegex(ValueError, "does not match the reviewed vintage computation"):
