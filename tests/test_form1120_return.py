@@ -131,6 +131,84 @@ class SmallCorporation(unittest.TestCase):
         self.assertEqual((r["page1"]["32"], r["page1"]["35"], r["page1"]["36"]), (D("1000"), D("7250"), D("0")))
 
 
+def tiny():
+    """Synthetic small corporation for Schedule K question 13.
+
+    Hand check: total receipts = line 1a 200,000 + line 5 interest 1,000 + line 10 other income 500
+    = 201,500 (1b and COGS aren't subtracted). Line 28 = 200,000 - 50,000 + 1,500 - 131,500 = 20,000;
+    tax 4,200 = payments. M-1: 15,800 + 4,200 = 20,000. M-2: 20,000 + 15,800 - 5,000 cash - 2,000
+    property = 28,800. L end: cash 38,800 = stock 10,000 + retained earnings 28,800. Question 13 amount
+    = 5,000 + 2,000 = 7,000.
+    """
+    page1 = dict(gross_receipts="200000", returns_allowances="0", cost_of_goods_sold="50000",
+                 payments="4200", nol_deduction="0", special_deductions="0",
+                 dividends="0", interest="1000", other_income="500", salaries="100000", taxes_licenses="0",
+                 depreciation="0", advertising="0", other_deductions="31500")
+    return {"header": {"name": "Synthetic Tiny Co.", "ein": "00-0000098"}, "page1": page1,
+            "schedule_l": {"beginning": {"1": "30000", "22b": "10000", "25": "20000"},
+                           "ending": {"1": "38800", "22b": "10000", "25": "28800"}},
+            "schedule_m1": dict(net_income_per_books="15800", federal_income_tax_per_books="4200",
+                                excess_capital_losses="0", income_not_recorded_on_books="0",
+                                expenses_not_deducted="0", income_on_books_not_on_return="0",
+                                deductions_not_charged_to_books="0"),
+            "schedule_m2": dict(beginning="20000", net_income_per_books="15800", other_increases="0",
+                                cash_distributions="5000", stock_distributions="0",
+                                property_distributions="2000", other_decreases="0")}
+
+
+def without_schedules(q, assets="38800", distributions="7000"):
+    q.update(schedule_l=None, schedule_m1=None, schedule_m2=None,
+             small_corporation={"total_assets_end": assets, "distributions": distributions})
+    return q
+
+
+class ScheduleKQuestion13(unittest.TestCase):
+    """f1120--2025 Schedule K question 13; i1120 2025 Schedules L, M-1, and M-2 and Item D."""
+
+    def test_large_corporation_answers_no(self):
+        k = build(small())["schedule_k_13"]
+        self.assertEqual((k["total_receipts"], k["total_assets_end"], k["answer"], k["distributions"]),
+                         (D("500000"), D("115250"), "No", None))
+
+    def test_small_corporation_with_schedules_answers_yes(self):
+        r = build(tiny())
+        self.assertEqual((r["page1"]["28"], r["page1"]["31"], r["page1"]["35"]), (D("20000"), D("4200"), D("0")))
+        k = r["schedule_k_13"]
+        self.assertEqual((k["total_receipts"], k["total_assets_end"], k["answer"], k["distributions"]),
+                         (D("201500"), D("38800"), "Yes", D("7000")))
+
+    def test_small_corporation_may_leave_schedules_out(self):
+        r = build(without_schedules(tiny()))
+        self.assertEqual((r["schedule_l"], r["schedule_m1"], r["schedule_m2"]), (None, None, None))
+        self.assertEqual((r["item_d"], r["schedule_k_13"]["answer"], r["schedule_k_13"]["distributions"]),
+                         (D("38800"), "Yes", D("7000")))
+
+    def test_receipts_of_250000_need_the_schedules(self):
+        q = without_schedules(tiny())
+        q["page1"].update(gross_receipts="248500", other_deductions="80000")  # receipts exactly 250,000
+        with self.assertRaisesRegex(ReturnError, "are required"):
+            build(q)
+
+    def test_assets_of_250000_need_the_schedules(self):
+        with self.assertRaisesRegex(ReturnError, "are required"):
+            build(without_schedules(tiny(), assets="250000"))
+        self.assertEqual(build(without_schedules(tiny(), assets="249999.99"))["schedule_k_13"]["answer"], "Yes")
+
+    def test_partial_or_mixed_inputs_refused(self):
+        q = tiny()
+        q["schedule_m2"] = None
+        with self.assertRaisesRegex(ReturnError, "both given"):
+            build(q)
+        q = tiny()
+        q["small_corporation"] = {"total_assets_end": "38800", "distributions": "7000"}
+        with self.assertRaisesRegex(ReturnError, "only for a return"):
+            build(q)
+        q = without_schedules(tiny())
+        del q["small_corporation"]["distributions"]
+        with self.assertRaisesRegex(ReturnError, "small_corporation needs"):
+            build(q)
+
+
 class Gates(unittest.TestCase):
     def check(self, change, text):
         q = small()

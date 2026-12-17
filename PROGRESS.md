@@ -1373,3 +1373,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   `test_line11c_entered_directly_refused` because lines 11b/11c are now built. 14 new hand-checked
   tests. Verification: `python -m pytest tests/test_form1120_chain.py tests/test_form1120_return.py
   tests/test_form1120_print.py tests/test_form1120_deferred_lifo.py -q` — 97 passed.
+- Form 1120 Schedule K question 13 (`taxora/form1120_return.py`): total receipts (page 1 line 1a
+  plus lines 4-10) and end-of-year total assets are compared with $250,000 (strictly less, per
+  f1120--2025); on "Yes" the return may leave Schedules L, M-1 and M-2 out and enter item D and
+  the question 13 amount (cash plus book value of property distributions) instead, as i1120 2025
+  allows. When the schedules are given, the amount comes from Schedule M-2 lines 5a and 5c.
+  6 hand-checked tests (`ScheduleKQuestion13`); 20 tests in the file pass.

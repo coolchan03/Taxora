@@ -17,8 +17,14 @@ printing belongs to the UI and printing work):
     it as an open item and takes no Schedule M-1;
   - Schedule M-2 (analysis of Schedule L line 25) starts from Schedule L line 25 at the beginning
     of the year and must end at Schedule L line 25 at the end of the year.
-The small-corporation exception (total receipts and assets under $250,000 with Schedule K
-question 13 answered "Yes") isn't used: Schedules L, M-1 and M-2 are always required here.
+Schedule K question 13 is answered from the figures: "Yes" when total receipts (page 1 line 1a
+plus lines 4 through 10) and total assets at the end of the year are both less than $250,000
+(f1120--2025 Schedule K question 13; i1120 2025 "Schedules L, M-1, and M-2" and Item D). On
+"Yes" the return may leave Schedules L, M-1 and M-2 out (all three as null) and instead give
+`small_corporation` with the end-of-year total assets (item D) and the question 13 amount
+(cash distributions plus the book value of property distributions). When the schedules are
+given, total assets come from Schedule L line 15(d) and the question 13 amount from the
+Schedule M-2 cash and property distributions.
 The result is a review draft, never a filed return.
 """
 from decimal import Decimal
@@ -32,7 +38,9 @@ from taxora.schedule_m2 import roll_forward as roll_m2
 ZERO = Decimal("0.00")
 M3_THRESHOLD = Decimal("10000000")
 ROOT = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2"}
-OPTIONAL = {"estimated_tax_penalty"}
+OPTIONAL = {"estimated_tax_penalty", "small_corporation"}
+SMALL_LIMIT = Decimal("250000")
+RECEIPT_LINES = ("1a", "4", "5", "6", "7", "8", "9", "10")
 L_ENTERED = tuple(k for k, _ in SCHEDULE_L_LINES if k not in ("15", "28"))
 ASSET_ADD = ("1", "2a", "3", "4", "5", "6", "7", "8", "9", "10a", "11a", "12", "13a", "14")
 ASSET_LESS = ("2b", "10b", "11b", "13b")
@@ -100,6 +108,31 @@ def build(q):
     result = dict(result, **{"34": penalty, "35": max(owed_against - paid, ZERO),
                              "36": max(paid - owed_against, ZERO)})
 
+    total_receipts = sum((result[line] for line in RECEIPT_LINES), ZERO)
+    schedules = (q["schedule_l"], q["schedule_m1"], q["schedule_m2"])
+    if all(x is None for x in schedules):
+        small = q.get("small_corporation")
+        if type(small) is not dict or set(small) != {"total_assets_end", "distributions"}:
+            raise ReturnError("Without Schedules L, M-1 and M-2, small_corporation needs total_assets_end "
+                              "and distributions (Schedule K question 13).")
+        item_d = _amount("item D total assets", small["total_assets_end"])
+        if not (total_receipts < SMALL_LIMIT and item_d < SMALL_LIMIT):
+            raise ReturnError(f"Schedules L, M-1 and M-2 are required: total receipts ({total_receipts}) and "
+                              f"total assets ({item_d}) must both be less than $250,000 to answer "
+                              f"Schedule K question 13 \"Yes\".")
+        return {"page1": _page1(result), "schedule_j": result["schedule_j"],
+                "schedule_c": result["schedule_c"], "schedule_l": None, "schedule_m1": None,
+                "schedule_m2": None, "item_d": item_d, "schedule_m3_required": False,
+                "schedule_k_13": {"total_receipts": total_receipts, "total_assets_end": item_d,
+                                  "answer": "Yes",
+                                  "distributions": _amount("Schedule K question 13 distributions",
+                                                           small["distributions"])},
+                "open_items": [], "can_file": False}
+    if "small_corporation" in q:
+        raise ReturnError("small_corporation is only for a return that leaves Schedules L, M-1 and M-2 out.")
+    if q["schedule_l"] is None or q["schedule_m2"] is None:
+        raise ReturnError("Schedules L and M-2 are either both given or (with Schedule M-1, under the "
+                          "Schedule K question 13 exception) all left out.")
     sched_l = _schedule_l(q["schedule_l"])
     item_d = sched_l["ending"]["15"]
     open_items = []
@@ -135,9 +168,19 @@ def build(q):
         raise ReturnError(f"Schedule M-2 line 8 ({m2['8']}) does not equal Schedule L line 25 at the "
                           f"end of the year ({sched_l['ending']['25']}).")
 
-    return {"page1": {k: v for k, v in result.items() if k not in ("schedule_j", "schedule_c", "form_8993",
-                                                                    "form_8611", "payments")},
+    small_yes = total_receipts < SMALL_LIMIT and item_d < SMALL_LIMIT
+    m2_in = q["schedule_m2"]
+    k13 = {"total_receipts": total_receipts, "total_assets_end": item_d,
+           "answer": "Yes" if small_yes else "No",
+           "distributions": (money(m2_in["cash_distributions"]) + money(m2_in["property_distributions"]))
+           if small_yes else None}
+    return {"page1": _page1(result),
             "schedule_j": result["schedule_j"], "schedule_c": result["schedule_c"],
             "schedule_l": sched_l, "schedule_m1": m1, "schedule_m2": m2, "item_d": item_d,
-            "schedule_m3_required": m3_required, "open_items": open_items,
+            "schedule_m3_required": m3_required, "schedule_k_13": k13, "open_items": open_items,
             "can_file": False}
+
+
+def _page1(result):
+    return {k: v for k, v in result.items()
+            if k not in ("schedule_j", "schedule_c", "form_8993", "form_8611", "payments")}
