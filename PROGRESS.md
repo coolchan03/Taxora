@@ -1577,4 +1577,5 @@ refuses missing entries, negative amounts and unreviewed input sets; tests use s
 - 990 (more): `form990_part8.py` (revenue), `form990_part9.py` (functional expenses).
 - Still open (KNOWN_ISSUES): 990 Part XII, narratives and Schedules A-R; 706 Schedules P, T, W and assembly; 709 split gifts and the printed return; K-2/K-3 Parts V, VII, VIII, XI-XIII; 1041 Schedule I refiguring and S-portion dividends/capital gain.
 - Blocked (2025 sources unavailable): Forms 8985, 8980, 8813, 8805 (items 5.6 and 5.7).
-- Full suite 3,724 tests: the failure set is identical to the Linux baseline (161: missing reference PDFs, no Tk); no new failures.
+- Also: `form990_sched_a_part2.py`, `form990_sched_a_part3.py` (Schedule A public support), `form990_schedule_m.py`, `form990t_core.py` (990-T Parts I-III), `form990pf_core.py` (990-PF Parts V, IX, X, XI), `form1040nr_schedule_p.py`, `form1040nr_schedule_oi.py`.
+- Full suite 3,768 tests: the failure set is identical to the Linux baseline (161: missing reference PDFs, no Tk); no new failures.
