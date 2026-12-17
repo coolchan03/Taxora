@@ -222,10 +222,13 @@ def _build(q):
             first_in = dict(page1_in)
             if first_in.get("nol_deduction") is not None and "post2017_nol_carryover" not in first_in:
                 # Line 29a entered without vintages: figure it on each page as a post-2017 carryover.
-                first_in.update(pre2018_nol_carryover="0.00", post2017_nol_carryover=first_in["nol_deduction"])
+                first_in.update(pre2018_nol_carryover="0.00", post2017_nol_carryover=first_in["nol_deduction"],
+                                nol_deduction=None)
             elif "post2017_nol_carryover" in first_in:
                 first_in["nol_deduction"] = None
-            # Line 6 page: no Schedule J (credits can't change taxable income).
+            # Line 6 page: no Schedule J (credits can't change taxable income). Line 29b stays as
+            # entered there: the Schedule C and Form 8993 checks tie to the final page's line 28.
+            first_in = {k: v for k, v in first_in.items() if k not in ("schedule_c_inputs", "form8993_inputs")}
             pass_a = lambda line18: run_page(dict(first_in, interest_expense=line18), schedule_j=False)[0]
             _, form8990 = form1120_interest.limit(q["form_8990"], pass_a)
             page1_in = dict(page1_in, interest_expense=f"{form8990['line18']:.2f}")

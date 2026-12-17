@@ -73,10 +73,12 @@ def limit(raw, run_page):
                        bii=f"{bii:.2f}", floor_plan=f"{fp:.2f}", adjustments=adj,
                        tax_shelter=raw["tax_shelter"])
     allowed = money(figured["line30"])
-    if allowed != bie + fp and first.get("form_8993") is not None:
-        raise ValueError("A binding Form 8990 limit with a Form 8993 section 250 deduction isn't built; "
-                         "enter line 18 reviewed.")
     final = run_page(f"{allowed + excepted:.2f}")
+    if allowed != bie + fp + cf and (final.get("form_8993") is not None
+                                     or final.get("schedule_c") is not None):
+        raise ValueError("A binding Form 8990 limit with Schedule C or Form 8993 special deductions "
+                         "isn't built (their taxable income limits change with line 6); enter line 18 "
+                         "reviewed.")
     detail = {"lines": figured["lines"], "small_business": figured["small_business"],
               "line18": allowed + excepted, "carryforward_to_2026": money(figured["line31"]),
               "excepted_interest_expense": excepted}

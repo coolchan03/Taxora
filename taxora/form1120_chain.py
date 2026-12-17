@@ -56,6 +56,10 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         raise ValueError("Missing Form 1120 input: line 29a net operating loss deduction "
                          "(or give pre2018_nol_carryover and post2017_nol_carryover to figure it).")
     nol = Decimal("0.00") if figure_nol else _req("line 29a net operating loss deduction", nol_deduction)
+    if figure_nol and (schedule_c_inputs is not None or form8993_inputs is not None):
+        # The NOL base leaves out the section 250 deduction, which Form 8993 figures after line 29a.
+        raise ValueError("Figuring line 29a with a Schedule C or Form 8993 workpaper isn't built; "
+                         "enter line 29a reviewed.")
 
     page = {"1a": gross, "1b": returns, "2": cogs, "29a": nol, "29b": special}
     # Older records omit the entire expansion. Never accept a partially entered set.
@@ -69,8 +73,8 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     calculated = {n: Decimal(value) for n, value in result.lines.items()}
     l28 = calculated["28"]
     if figure_nol:
-        # Line 28 comes before line 29a, so the first pass gives the NOL base; the Schedule C
-        # workpaper refuses a nonzero NOL, and special deductions are an input here.
+        # Line 28 comes before line 29a, so the first pass gives the NOL base; special deductions
+        # are an input here (no Schedule C or Form 8993 workpaper, so no section 250 amount).
         nol = _corporate_nol(l28, special, Decimal("0.00"), amounts)["deduction"]
         page["29a"] = nol
         result = evaluate(FORM_1120, {n: str(value) for n, value in page.items()})

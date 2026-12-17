@@ -113,6 +113,12 @@ def _with_nol(lines, schedule2, schedule1, schedule3, eic, nol):
         raise ChainError("To figure the NOL deduction, give the Schedule 1 result with line 8a at zero.")
     if type(nol) is not dict or set(nol) != {"pre2018_carryover", "post2017_carryover", "deductions_fixed"}:
         raise ChainError("nol needs pre2018_carryover, post2017_carryover and deductions_fixed.")
+    if money(lines.get("13a", "0")) != 0:
+        raise ChainError("Line 13a QBI deduction is limited by taxable income after the NOL; figure "
+                         "it after line 8a and enter line 8a reviewed.")
+    if any(money(schedule1["lines"].get(k, "0")) != 0 for k in ("20", "21")):
+        raise ChainError("The IRA and student loan interest deductions phase out with AGI, which "
+                         "the NOL lowers; enter line 8a reviewed.")
     first = chain(lines, schedule2=schedule2, schedule1=schedule1, schedule3=schedule3)
     for line in ("12e", "13b"):
         if line not in lines:
