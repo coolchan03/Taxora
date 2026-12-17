@@ -421,6 +421,17 @@ class Form2220Line34(unittest.TestCase):
     def test_whole_dollar_return_rounds_line_34(self):
         out = build(with_2220(whole=True))
         self.assertEqual(out["page1"]["34"], D("24.00"))
+        self.assertEqual((out["form_2220"]["38"], out["form_2220"]["penalty"]), (D("24.00"), D("24.00")))
+
+    def test_lines_2a_and_2b_tie_to_schedule_j(self):
+        q = with_2220()
+        q["form_2220"]["line_2a"] = "10"
+        with self.assertRaisesRegex(ReturnError, "line 2a must equal Schedule J line 8"):
+            build(q)
+        q = with_2220()
+        q["form_2220"]["line_2b"] = "5"
+        with self.assertRaisesRegex(ReturnError, "lines 9c and 9d"):
+            build(q)
 
     def test_payments_must_tie_to_schedule_j(self):
         q = with_2220()

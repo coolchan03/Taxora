@@ -51,6 +51,14 @@ def apply(page1, sources):
     for key in sources:
         if FIELD[key] in page:
             raise ValueError(f"Page 1 {FIELD[key]} is figured from {key}; don't enter it too.")
+    newer = {"capital_gain_net_income", "gain_4797", "charitable_contributions"}
+    older_layout = not any(k in page for k in ("gross_rents", "gross_royalties", "officer_compensation",
+                                               "repairs", "bad_debts", "rents", "interest_expense",
+                                               "depletion", "pension_plans", "employee_benefits",
+                                               "energy_efficient_buildings"))
+    if older_layout and newer & {FIELD[key] for key in sources}:
+        raise ValueError("schedule_d, form_4797 and charitable fill page 1 lines 8, 9 and 19, which need "
+                         "the full 2025 page 1 entry (every line 4-26 field, zeros included).")
     detail = {}
     if "form_1125a" in sources:
         raw = sources["form_1125a"]

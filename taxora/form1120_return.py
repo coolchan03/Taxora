@@ -127,6 +127,12 @@ def _form_2220(raw, result):
                           "payments can be tied to lines 13, 14 and 17 and line 2c to line 20b.")
     if j["15"] != 0:
         raise ReturnError("form_2220 with a Form 4466 quick refund (Schedule J line 15) isn't built.")
+    # f2220--2025 line 2a: PHC tax (Schedule PH line 26) included on line 1 = Schedule J line 8;
+    # line 2b: look-back interest under sections 460(b)(2) and 167(g) = Schedule J lines 9c and 9d.
+    for key, expected, where in (("line_2a", j["8"], "Schedule J line 8"),
+                                 ("line_2b", j["9c"] + j["9d"], "Schedule J lines 9c and 9d")):
+        if _amount(f"Form 2220 {key.replace('_', ' ')}", raw[key]) != expected:
+            raise ReturnError(f"Form 2220 {key.replace('_', ' ')} must equal {where} ({expected}).")
     if type(raw["payments"]) is not list:
         raise ReturnError("form_2220 payments must be a list.")
     totals = {line: ZERO for line in PAYMENT_KINDS.values()}
@@ -213,6 +219,7 @@ def _build(q):
         penalty = form2220["penalty"]
         if whole:
             penalty = penalty.quantize(Decimal("1"), rounding=ROUND_HALF_UP).quantize(Decimal("0.01"))
+            form2220 = dict(form2220, **{"38": penalty, "penalty": penalty})
     else:
         penalty = _amount("line 34 estimated tax penalty", q.get("estimated_tax_penalty", "0"))
     owed_against = result["31"] + result["32"] + penalty

@@ -65,6 +65,11 @@ class Form1120SourceLines(unittest.TestCase):
             form1120_sources.apply(PAGE, {"form_4797": sources()["form_4797"]})
         with self.assertRaisesRegex(ValueError, "NOL"):
             form1120_sources.apply(dict(PAGE, nol_deduction="1"), {"charitable": sources()["charitable"]})
+        older = {k: v for k, v in PAGE.items() if k not in ("gross_rents", "gross_royalties",
+                 "officer_compensation", "repairs", "bad_debts", "rents", "interest_expense",
+                 "depletion", "pension_plans", "employee_benefits", "energy_efficient_buildings")}
+        with self.assertRaisesRegex(ValueError, "full 2025 page 1 entry"):
+            form1120_sources.apply(older, {"charitable": sources()["charitable"]})
         with self.assertRaisesRegex(ValueError, "sources may give"):
             form1120_sources.apply(PAGE, {"form_8990": {}})
 

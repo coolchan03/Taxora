@@ -1465,3 +1465,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   for individuals, line 16 from the 2025 Tax Table or the QDCGT worksheet.
 - Tests: tests/test_form1040nr_return.py, 8 hand-checked tests. Checklist 8.4 moved from
   TODO to PARTIAL. Gaps in KNOWN_ISSUES 46. No existing tests changed.
+
+## 2026-12-17: Form 1120 items 7.1, 7.2 and 7.4 (C corporation core)
+- Line 34: Form 2220 (2025) Parts I-IV and Schedule A (`taxora/form2220.py`), tied to Schedule J lines 8, 9c/9d, 13, 14, 17 and 20b; Part IV rates 7%/6%/7%/7%/8% from the form and Rev. Ruls. 2026-5, 2026-10, 2026-15, 2026-25. Sources f2220--2025.pdf, i2220--2025.pdf.
+- Schedule J line 5c from Form 3800 Part II with the corporate rules and line 5d from Form 8827 (Rev. 12-2025) (`taxora/form1120_credits.py`). Sources f3800--2025.pdf, i3800--2025.pdf, f8827--2025.pdf, i1120--2025.pdf.
+- Page 1 lines 2, 8, 9, 19 and 20 from Form 1125-A, Schedule D, Form 4797, the charitable limit and Form 4562 (`taxora/form1120_sources.py`).
+- Schedule K questions 1-12 and 14-31 tied to the return (`taxora/form1120_schedule_k.py`).
+- Checklist: 7.1, 7.2 and 7.4 DONE under the calculation rule; 7.1b (Form 1118 into line 5a) PARTIAL; what stays entered is in KNOWN_ISSUES C-1 to C-3.
+- Verification: `python -m pytest tests/test_form2220.py tests/test_form1120_credits.py tests/test_form1120_sources.py tests/test_form1120_schedule_k.py tests/test_form1120_return.py tests/test_form1120_chain.py -q` — 114 passed, 17 subtests passed. A wider run of the 1120/HOA-related tests shows the same 72 failures before and after these changes (missing reference PDFs and Tk in this environment), and no new ones.

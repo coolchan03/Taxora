@@ -338,7 +338,8 @@ C-1. **Form 2220 (corporate estimated tax penalty) limits.** `taxora/form2220.py
 
 C-2. **Form 1120 credit limits: what is still entered by hand.** `taxora/form1120_credits.py`
 figures Schedule J line 5c (Form 3800 Part II) and line 5d (Form 8827), but these stay reviewed
-entries: Form 1118 foreign tax credit on line 5a (checklist 7.1b); Form 3800 Part I line 6 and
+entries: Form 1118 foreign tax credit on line 5a (checklist 7.1b; the Form 1118 Schedule A/B/H/K
+modules exist for the HOA review but aren't wired to Form 1120); Form 3800 Part I line 6 and
 Part II lines 25, 30, 33, 34 and 35, which come from the Part III/IV credit detail (the Form 1120-H
 path in `taxora/hoa_3800.py` builds that detail; the Form 1120 path doesn't yet); Form 4626 Part II
 line 9 tentative minimum tax for Form 8827 line 9; and section 383/384 cases, which both forms
@@ -347,8 +348,8 @@ reviewed share of the $25,000 (section 38(c)(6)(B)). Form 8827 line 4 uses Sched
 lines 1c, 1e and 1f, the corporate regular tax that the Form 3800 instructions define; if a
 section 26(b) item lands elsewhere (for example line 1g or 1z), check it by hand. Historical NOL
 carryback review and multi-year carryover approval in the return file remain workflow items.
-How to fix: build Form 1118 by category, reuse the 1120-H Part III/IV builder for Form 1120, and
-add Form 4626 Part II for the tentative minimum tax.
+How to fix: wire the Form 1118 modules into Schedule J line 5a, reuse the 1120-H Part III/IV
+builder for Form 1120, and add Form 4626 Part II for the tentative minimum tax.
 
 C-3. **Form 1120 page 1 lines still entered by hand.** `taxora/form1120_sources.py` figures lines
 2, 8, 9, 19 and 20 from Form 1125-A, Schedule D, Form 4797, the charitable limit and Form 4562.
