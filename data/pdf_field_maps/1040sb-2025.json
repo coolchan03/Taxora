@@ -366,7 +366,6 @@
   "p1:2": "topmostSubform[0].Page1[0].f1_31[0]",
   "p1:3": "topmostSubform[0].Page1[0].f1_32[0]",
   "p1:4": "topmostSubform[0].Page1[0].f1_33[0]",
-  "p1:5": "topmostSubform[0].Page1[0].f1_49[0]",
   "p1:6": "topmostSubform[0].Page1[0].f1_64[0]"
  },
  "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
@@ -614,11 +613,19 @@
   {
    "line": "p1:f1_66[0]",
    "reason": "no adjacent line label"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_49[0]",
+   "line": "p1:5",
+   "reason": "payer-list line: the mapped field is only the first row's amount, not a total; refused after visual review"
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "labels filled into fields and rendered at 60 dpi; lines 2, 3, 4 and 6 landed in their own boxes. Lines 1 and 5 (payer lists) were removed from the map because the field is only the first row amount. Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
  },
  "sha256": "dd1ec3719954532bd219343d81385a2ada3c8e9573fc755a3893f1fbbecc63e2",
  "source": "https://www.irs.gov/pub/irs-prior/f1040sb--2025.pdf",

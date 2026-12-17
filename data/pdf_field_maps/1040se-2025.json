@@ -1472,8 +1472,12 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "labels filled into fields and rendered at 60 dpi; page 1 lines 3-20 (these map to the property A column only; properties B and C are not mapped), 21, 22, 23a-23e, 24-26 and page 2 lines 30-32, 35-37, 39-43 landed in their own boxes. The table rows (28, 29a/b, 33, 34a/b, 38) are not mapped. Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "c5e2c8fa0ec5ee9153a0167734df634afe0ea8bb8483040766e5f4b1b12780f3",
  "source": "https://www.irs.gov/pub/irs-prior/f1040se--2025.pdf",

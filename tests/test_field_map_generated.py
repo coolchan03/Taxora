@@ -110,6 +110,16 @@ class AllGeneratedMapsTests(unittest.TestCase):
         with self.assertRaises(g.FieldMapError):
             g.field_for("8990", 2025, 3, "1")      # page 3 (Schedules A and B) was not inspected
 
+    def test_schedules_b_d_e_after_visual_review(self):
+        self.assertTrue(g.field_for("1040sb", 2025, 1, "4").startswith("topmostSubform[0].Page1"))
+        for refused in ("1", "5"):       # payer lists: only the first row amount, so never served
+            with self.assertRaises(g.FieldMapError):
+                g.field_for("1040sb", 2025, 1, refused)
+        self.assertTrue(g.field_for("1040sd", 2025, 1, "7").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("1040sd", 2025, 2, "16").startswith("topmostSubform[0].Page2"))
+        self.assertTrue(g.field_for("1040se", 2025, 1, "26").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("1040se", 2025, 2, "41").startswith("topmostSubform[0].Page2"))
+
     def test_only_reviewed_pages_are_served(self):
         self.assertTrue(g.field_for("1065", 2025, 1, "9").startswith("topmostSubform[0].Page1"))
         with self.assertRaises(FieldMapError):

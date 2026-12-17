@@ -432,8 +432,12 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "labels filled into fields and rendered at 60 dpi; page 1 lines 4-7 and 11-15, page 2 lines 16, 18, 19 and 21 landed in their own boxes. The table lines 1a-3 and 8a-10 (columns d, e, g, h) are not mapped. Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "90564c8b7e49280363612639b804d113ebedb516c2e87c70649f29c844da1d2e",
  "source": "https://www.irs.gov/pub/irs-prior/f1040sd--2025.pdf",
