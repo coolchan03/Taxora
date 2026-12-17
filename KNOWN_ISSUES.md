@@ -323,3 +323,13 @@ from that text with tests.
     credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
     rounded to cents; the form gives no rule). *How to fix:* queued work from i1040nr 2025;
     treaty rates need a reviewed treaty table before they can be checked.
+
+## Form 1040 personal-return track (entries P1 onward, kept apart so parallel tracks merge cleanly)
+
+P1. **EIC eligibility is attested, not figured.** `taxora/eic_2025.py` computes line 27a from the
+    2025 EIC Table and Worksheets A/B, but Schedule EIC (qualifying-child relationship, age,
+    residency and tie-breaker tests), the no-child age 25-64 test, valid-SSN timing, the MFS
+    separated-spouse rule and Form 8862 are reviewed yes/no inputs. Worksheet B line 4b's
+    "SE tax not paid" reduction and the nontaxable combat pay election are not figured.
+    *Closes when:* Schedule EIC tests are built from i1040gi 2025 Steps 1-6, with tests, and the
+    module is wired into `form1040_return.py` in place of the reviewed line 27a figure.
