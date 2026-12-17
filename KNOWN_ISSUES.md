@@ -631,3 +631,7 @@ capital gains computation), 1040-NR line 10 special rule and the MFS-above-$875,
 
 V1-5695. **Form 5695 (2025) built** (`taxora/form5695_residential_energy.py`): Part I lines 1-16 and Part II lines 17-32. The two
 Credit Limit Worksheets (lines 14 and 31) are entered; special rules for joint occupants and condominiums are refused.
+
+V1-4684A. **Form 4684 Section A (2025) built** (`taxora/form4684_section_a.py`): per-event lines 2-12 and cross-event lines 13-18 with
+Worksheet 1-1 and the $500 qualified disaster rule. Sections B and C (business property, Ponzi-type losses), estates and trusts,
+the later-year reimbursement rules and the Form 6251 interplay are not built.
