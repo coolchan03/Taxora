@@ -5,10 +5,19 @@ Lines from the printed 2025 Form 8995-A, https://www.irs.gov/pub/irs-prior/f8995
 Thresholds printed on lines 21 and 23: $197,300 / $50,000 (single, head of household, MFS) and
 $394,600 / $100,000 (married filing jointly). Exact cents.
 
-Refused, not built: specified service trade or business (SSTB) status, patron reduction (line 14),
-DPAD under section 199A(g) (line 38), and negative trade QBI (loss carryforward) on this path.
-Form 8995 (simplified) remains in taxora/individual_regular_tax.py for taxable income at or below
-the threshold.
+Schedule A (specified service trades or businesses, Part I), Schedule C (loss netting and
+carryforward) and Schedule D (patron reduction) are figured here from the printed schedules
+(f8995aa--2025.pdf; f8995ac and f8995ad Rev. December 2022) and the 2025 Instructions for Form
+8995-A (i8995a--2025.pdf): the SSTB applicable percentage is 100% less (taxable income less the
+threshold) / phase-in range, and applies to QBI, W-2 wages and UBIA; netted losses are apportioned
+among trades with positive QBI in proportion to their QBI (the last-cent remainder goes to the last
+such trade, my reading since the instructions give no rounding rule); a trade whose adjusted QBI is
+zero or less uses zero W-2 wages and UBIA; the patron reduction is the smaller of 9% of the QBI
+allocable to qualified cooperative payments or 50% of the W-2 wages allocable to them. Line 38 (DPAD)
+is an entered amount capped at line 33 minus line 37. Qualifying surviving spouses use the $197,300
+threshold ("all other returns"). Refused: PTP SSTB income (Schedule A Part II) and aggregation
+(Schedule B), which stay reviewed inputs. Form 8995 (simplified) remains in
+taxora/individual_regular_tax.py.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
@@ -28,41 +37,91 @@ def _q(x):
 def _thresholds(filing_status):
     if filing_status == "mfj":
         return Decimal("394600"), Decimal("100000")
-    if filing_status in ("single", "hoh", "mfs"):
+    if filing_status in ("single", "hoh", "mfs", "qss"):
         return Decimal("197300"), Decimal("50000")
     raise Form8995AError("Filing status must be single, mfj, hoh or mfs.")
 
 
+def _schedule_a(trade, ti, threshold, phase_range):
+    """Schedule A Part I: the SSTB applicable percentage of QBI, W-2 wages and UBIA."""
+    qbi, w2, ubia = money(trade["qbi"]), money(trade.get("w2", "0.00")), money(trade.get("ubia", "0.00"))
+    if not trade.get("sstb"):
+        return qbi, w2, ubia, None
+    if ti <= threshold:
+        pct = Decimal("1")
+    elif ti > threshold + phase_range:
+        pct = ZERO
+    else:
+        pct = Decimal("1") - (ti - threshold) / phase_range
+    out = (_q(qbi * pct), _q(w2 * pct), _q(ubia * pct))
+    return out + ({"9": f"{(Decimal('1') - pct):.6f}", "10": f"{pct:.6f}", "11": f"{out[0]:.2f}",
+                   "12": f"{out[1]:.2f}", "13": f"{out[2]:.2f}"},)
+
+
+def _schedule_c(qbis, carryforward):
+    """Schedule C: net losses (and the prior-year carryforward) against positive QBI."""
+    line3 = sum((q for q in qbis if q < 0), ZERO) - carryforward
+    line4 = sum((q for q in qbis if q > 0), ZERO)
+    line5 = min(-line3, line4)
+    reductions = [ZERO] * len(qbis)
+    positive = [i for i, q in enumerate(qbis) if q > 0]
+    left = line5
+    for n, i in enumerate(positive):
+        share = left if n == len(positive) - 1 else _q(line5 * qbis[i] / line4)
+        reductions[i] = share
+        left -= share
+    adjusted = [max(ZERO, q - r) for q, r in zip(qbis, reductions)]
+    line6 = min(ZERO, line3 + line5)
+    return adjusted, {"2": -carryforward, "3": line3, "4": line4, "5": line5, "6": line6,
+                      "column_b": reductions, "column_c": adjusted}
+
+
 def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carryforward,
-              net_capital_gain_and_qualified_dividends, dpad) -> dict:
+              net_capital_gain_and_qualified_dividends, dpad, qbi_loss_carryforward="0.00") -> dict:
+    """Form 8995-A (2025). Each trade: qbi (signed), w2, ubia, sstb (bool), and for a cooperative
+    patron patron_qbi / patron_w2 (Schedule D lines 2 and 4). `qbi_loss_carryforward` is the prior-year
+    qualified business net loss carryforward entered as a positive amount (Schedule C line 2).
+    `dpad` is the cooperative's section 199A(g) amount for line 38."""
     if not trades:
         raise Form8995AError("At least one trade or business is required.")
     threshold, phase_range = _thresholds(filing_status)
     ti = money(taxable_income)                                   # line 33
-    if money(dpad) != 0:
-        raise Form8995AError("Form 8995-A line 38 (DPAD) is not built.")
+    dpad_in = money(dpad)
+    if dpad_in < 0:
+        raise Form8995AError("Line 38 (DPAD) cannot be negative.")
     ncg = money(net_capital_gain_and_qualified_dividends)       # line 34
     if ncg < 0:
         raise Form8995AError("Line 34 cannot be negative.")
     reit = money(reit_ptp)                                       # line 28
     reit_cf = money(reit_ptp_carryforward)                       # line 29 (negative if loss)
+    carry = money(qbi_loss_carryforward)
+    if carry < 0:
+        raise Form8995AError("Enter the qualified business loss carryforward as a positive amount.")
+
+    sched_a, prepared = [], []
+    for t in trades:
+        if money(t.get("patron", "0.00")) != 0:
+            raise Form8995AError("Give the patron reduction as patron_qbi and patron_w2 (Schedule D lines 2 and 4).")
+        qbi, w2, ubia, a_lines = _schedule_a(t, ti, threshold, phase_range)
+        sched_a.append(a_lines)
+        prepared.append((qbi, w2, ubia, t))
+    qbis = [p[0] for p in prepared]
+    netting = any(q < 0 for q in qbis) or carry > 0
+    sched_c = None
+    if netting:
+        adjusted, sched_c = _schedule_c(qbis, carry)
+    else:
+        adjusted = qbis
 
     components = []
-    for t in trades:
-        if t.get("sstb"):
-            raise Form8995AError("SSTB trades are not built on Form 8995-A here.")
-        if money(t.get("patron", "0.00")) != 0:
-            raise Form8995AError("Patron reduction (line 14) is not built.")
-        qbi = money(t["qbi"])
-        if qbi < 0:
-            raise Form8995AError("Negative trade QBI (loss carryforward) is not built on this path.")
-        w2 = money(t.get("w2", "0.00"))
-        ubia = money(t.get("ubia", "0.00"))
+    for (qbi_raw, w2, ubia, t), qbi in zip(prepared, adjusted):
+        if qbi <= 0:
+            w2 = ubia = ZERO                                     # i8995a: no W-2 wages or UBIA
         line2 = qbi
         line3 = _q(line2 * TWENTY)
         if ti <= threshold:                                      # skip lines 4-12
             line13 = line3
-            lines = {"2": line2, "3": line3, "13": line13, "15": line13}
+            lines = {"2": line2, "3": line3, "13": line13}
         else:
             line4 = w2
             line5 = _q(line4 * Decimal("0.50"))
@@ -86,7 +145,13 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
             line13 = max(line11, line12)
             lines = {"2": line2, "3": line3, "4": line4, "5": line5, "6": line6, "7": line7,
                      "8": line8, "9": line9, "10": line10, "11": line11, "12": line12,
-                     "13": line13, "15": line13}
+                     "13": line13}
+        pq, pw = money(t.get("patron_qbi", "0.00")), money(t.get("patron_w2", "0.00"))
+        if pq < 0 or pw < 0:
+            raise Form8995AError("Schedule D amounts cannot be negative.")
+        line14 = min(_q(pq * Decimal("0.09")), _q(pw * Decimal("0.50")))   # Schedule D line 6
+        lines["14"] = line14
+        lines["15"] = lines["13"] - line14
         components.append(lines)
 
     line16 = sum((c["15"] for c in components), ZERO)            # line 16 total component
@@ -97,7 +162,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     line35 = max(ZERO, ti - ncg)                                 # line 35
     line36 = _q(line35 * TWENTY)                                 # line 36
     line37 = min(line32, line36)                                 # line 37
-    line39 = line37                                              # line 39 (line 38 is zero)
+    line38 = min(dpad_in, max(ZERO, ti - line37))                # line 38, capped at line 33 - 37
+    line39 = line37 + line38                                     # line 39
     line40 = min(ZERO, reit + reit_cf)                           # line 40 carryforward (negative)
 
     f = lambda d: f"{d:.2f}"
@@ -105,5 +171,9 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
         "components": [{k: f(v) for k, v in c.items()} for c in components],
         "lines": {"16": f(line16), "27": f(line27), "30": f(line30), "31": f(line31),
                   "32": f(line32), "33": f(ti), "35": f(line35), "36": f(line36),
-                  "37": f(line37), "39": f(line39), "40": f(line40)},
+                  "37": f(line37), "38": f(line38), "39": f(line39), "40": f(line40)},
+        "schedule_a": sched_a,
+        "schedule_c": None if sched_c is None else {
+            k: ([f(x) for x in v] if isinstance(v, list) else f(v)) for k, v in sched_c.items()},
+        "qbi_net_loss_carryforward": f(-sched_c["6"]) if sched_c else "0.00",
     }
