@@ -353,17 +353,25 @@ How to fix: wire the Form 1118 modules into Schedule J line 5a, reuse the 1120-H
 builder for Form 1120, and add Form 4626 Part II for the tentative minimum tax.
 
 C-3. **Form 1120 page 1 lines still entered by hand.** `taxora/form1120_sources.py` figures lines
-2, 8, 9, 19 and 20 from Form 1125-A, Schedule D, Form 4797, the charitable limit and Form 4562.
-Still reviewed entries: line 12 (Form 1125-E), line 18 (the Form 8990 limit exists in
-`taxora/business_interest_8990.py` but isn't wired to page 1; corporations under the $31 million
-gross receipts test aren't limited), Schedule J line 3 CAMT (Form 4626, applicable corporations
-only), and Schedule J other taxes 9a and 9c-9z (9b comes from Form 8611). Line 19 is refused
-when there is a line 29a NOL deduction, because the 80% NOL limit and the 10% charitable limit
-depend on each other; enter line 19 reviewed then. Schedule D, Form 4797 and Form 4562 are the
-bounded versions the Form 1120-H path uses (direct sales, capital gain distributions, up to four
-equipment sales, GDS equipment); capital loss carryovers and other supporting forms are refused.
-How to fix: wire Form 8990 with tentative taxable income from page 1, build Form 1125-E and Form
-4626, and widen the Schedule D/4797/4562 inputs.
+2, 8, 9, 12, 19 and 20 from Form 1125-A, Schedule D, Form 4797, Form 1125-E, the charitable limit
+and Form 4562; `taxora/form1120_interest.py` figures line 18 from Form 8990 (two page passes:
+line 6 with all business interest allowed, then line 30 as the deduction); line 29a is figured
+from the pre-2018 and post-2017 carryovers when it's left out. Still reviewed entries: Schedule J
+line 3 CAMT (Form 4626, applicable corporations only) and Schedule J other taxes 9a and 9c-9z (9b
+comes from Form 8611). Line 19 is refused with a line 29a NOL deduction, because the 80% NOL
+limit and the 10% charitable limit depend on each other; enter line 19 reviewed then. Form 8990
+here keeps all business interest on line 18 (no proportional split across farming or rental
+lines), refuses pass-through and S corporation lines 12, 14, 15 and 19, and refuses a binding limit
+with a Form 8993 section 250 deduction; the section 162(m), 280G and TARP pay limits are applied
+before Form 1125-E column (f). Schedule D, Form 4797 and Form 4562 are the bounded versions the Form
+1120-H path uses (direct sales, capital gain distributions, up to four equipment sales, GDS
+equipment); capital loss carryovers and other supporting forms are refused.
+*Changed test:* `tests/test_form1120_chain.py` test_special_deductions_reduce_nol_base now
+expects 312,400 (was 320,400): i1120 2025 line 30 puts the 80% base after the line 29b special
+deductions other than section 250, and line 29a can't exceed taxable income after special
+deductions; the old test treated all of line 29b as section 250 with no Form 8993.
+How to fix: build Form 4626, split Form 8990 interest across return lines, and widen the Schedule
+D/4797/4562 inputs.
 47. **Form 7203 gaps (S corp and partnership track).** `taxora/form7203.py` builds Parts I-III
     from a K-1 with several loans. Not built: the Regulations 1.1367-1(g) election (refused),
     two forms for a partial sale or redemption of stock during the year, and turning open-account

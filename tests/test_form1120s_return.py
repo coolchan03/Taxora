@@ -101,9 +101,9 @@ def ats5():
         "sources": {"form_1125a": {"line1": "335266", "line2": "0", "line3": "0", "line4": "0",
                                    "line5": "334099", "line7": "0"},
                     "form_1125e": {"officers": [{"name": "Carmen Sandiego", "ssn": "000-00-0033",
-                                                 "time_percent": "100", "common_percent": "10",
-                                                 "preferred_percent": "0", "compensation": "34973"}],
-                                   "line3": "0"}},
+                                                 "percent_time": "100", "percent_common": "10",
+                                                 "percent_preferred": "0", "compensation": "34973"}],
+                                   "claimed_elsewhere": "0"}},
     }
 
 

@@ -43,10 +43,7 @@ def apply(page1, sources):
         detail["form_4562"] = {"12": section179, "22": line22, "page1_14": line22 - section179}
         page["depreciation"] = f"{line22 - section179:.2f}"
     if "form_1125e" in sources:
-        raw = sources["form_1125e"]
-        if type(raw) is not dict or set(raw) != {"officers", "line3"}:
-            raise ValueError("form_1125e needs officers and line3.")
-        comp = form1125e.compute(**raw)
+        comp = form1125e.compute(sources["form_1125e"])
         detail["form_1125e"] = comp
         page["compensation_officers"] = f"{comp['4']:.2f}"
     return page, detail

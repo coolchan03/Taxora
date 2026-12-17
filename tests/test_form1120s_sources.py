@@ -20,8 +20,8 @@ FORM_4562 = {"reviewed": True,
 
 
 def officer(**changes):
-    row = {"name": "Pat Officer", "ssn": "1234", "time_percent": "100", "common_percent": "60",
-           "preferred_percent": "0", "compensation": "80000"}
+    row = {"name": "Pat Officer", "ssn": "1234", "percent_time": "100", "percent_common": "60",
+           "percent_preferred": "0", "compensation": "80000"}
     row.update(changes)
     return row
 
@@ -30,18 +30,18 @@ class Form1125E(unittest.TestCase):
     def test_lines_2_to_4(self):
         # Line 2 = 80,000 + 45,000.50 = 125,000.50; line 3 = 5,000 in cost of goods sold;
         # line 4 = 120,000.50.
-        r = form1125e(officers=[officer(), officer(name="Lee Officer", ssn="000-00-0002",
-                                                   common_percent="40", compensation="45000.50")],
-                      line3="5000")
+        r = form1125e({"officers": [officer(), officer(name="Lee Officer", ssn="000-00-0002",
+                                                       percent_common="40", compensation="45000.50")],
+                       "claimed_elsewhere": "5000"})
         self.assertEqual((r["2"], r["3"], r["4"]), (D("125000.50"), D("5000.00"), D("120000.50")))
 
     def test_refusals(self):
-        for rows, line3, message in (([], "0", "at least one"), ([officer(ssn="12-34")], "0", "column \\(b\\)"),
-                                     ([officer(common_percent="101")], "0", "over 100"),
+        for rows, line3, message in (([], "0", "at least one"), ([officer(ssn=" ")], "0", "column \\(b\\)"),
+                                     ([officer(percent_common="101")], "0", "from 0 to 100"),
                                      ([officer(compensation="-1")], "0", "negative"),
-                                     ([officer()], "90000", "more than line 2")):
+                                     ([officer()], "90000", "line 2 total")):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
-                form1125e(officers=rows, line3=line3)
+                form1125e({"officers": rows, "claimed_elsewhere": line3})
 
     def test_total_receipts(self):
         # 2025 i1120s line 7: 1a 400,000 + line 4 -2,000 + line 5 1,000 + K 3a 50,000 + K 4 1,500

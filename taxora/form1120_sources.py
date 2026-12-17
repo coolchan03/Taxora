@@ -9,6 +9,8 @@ i1120--2025.pdf (sha256 49476a6f...0743358) line instructions:
   - line 19 charitable contributions: 10% of taxable income figured without the contributions,
     the line 29b special deductions, the section 249 deduction, NOL carrybacks and capital loss
     carrybacks, with the excess carried over 5 years (`taxora/corporate_charitable.py`);
+  - line 12 compensation of officers = Form 1125-E line 4 (`taxora/form1125e.py`; the form is
+    required when total receipts, line 1a plus lines 4-10, are $500,000 or more);
   - line 20 depreciation = Form 4562 line 22 not claimed on Form 1125-A or elsewhere
     (`taxora/corporate_4562.py`, reviewed GDS equipment; leave assets whose depreciation is in
     cost of goods sold out of the Form 4562 inventory given here).
@@ -18,14 +20,14 @@ enter line 19 reviewed in that case (KNOWN_ISSUES C-3).
 """
 from decimal import Decimal
 
-from taxora import corporate_4562, corporate_4797, corporate_schedule_d
+from taxora import corporate_4562, corporate_4797, corporate_schedule_d, form1125e
 from taxora.corporate_charitable import charitable_limit
 from taxora.form1125a import cost_of_goods_sold
 from taxora.money import money
 
 ZERO = Decimal("0.00")
-KEYS = {"form_1125a", "schedule_d", "form_4797", "form_4562", "charitable"}
-FIELD = {"form_1125a": "cost_of_goods_sold", "schedule_d": "capital_gain_net_income",
+KEYS = {"form_1125a", "form_1125e", "schedule_d", "form_4797", "form_4562", "charitable"}
+FIELD = {"form_1125a": "cost_of_goods_sold", "form_1125e": "officer_compensation", "schedule_d": "capital_gain_net_income",
          "form_4797": "gain_4797", "form_4562": "depreciation",
          "charitable": "charitable_contributions"}
 INCOME = ("dividends", "interest", "gross_rents", "gross_royalties", "capital_gain_net_income",
@@ -84,11 +86,19 @@ def apply(page1, sources):
         _, line22, _ = corporate_4562.prepare(sources["form_4562"])
         detail["form_4562"] = {"22": line22}
         page["depreciation"] = _text(line22)
+    if "form_1125e" in sources:
+        officers = form1125e.compute(sources["form_1125e"])
+        receipts = _money(page, "gross_receipts") + sum((_money(page, k) for k in INCOME), ZERO)
+        detail["form_1125e"] = dict(officers, total_receipts=receipts,
+                                    required=receipts >= form1125e.FILING_THRESHOLD and officers["4"] > 0)
+        page["officer_compensation"] = _text(officers["4"])
     if "charitable" in sources:
         raw = sources["charitable"]
         if type(raw) is not dict or set(raw) != {"contributions", "carryforward_in", "section_249_deduction"}:
             raise ValueError("charitable needs contributions, carryforward_in and section_249_deduction.")
-        if money(page.get("nol_deduction", "0")) != 0:
+        figured_nol = page.get("nol_deduction") is None and "post2017_nol_carryover" in page and \
+            money(page["post2017_nol_carryover"]) + money(page.get("pre2018_nol_carryover", "0")) != 0
+        if figured_nol or money(page.get("nol_deduction") or "0") != 0:
             raise ValueError("With a line 29a NOL deduction, enter line 19 reviewed: the 80% NOL limit and "
                              "the 10% charitable limit depend on each other.")
         section_249 = money(raw["section_249_deduction"])
