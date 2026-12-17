@@ -299,3 +299,17 @@ from that text with tests.
     refigured Schedule D amounts for Part IV (regular-tax Part V amounts are used). Line 28's
     "smaller of those losses" is read as the loss nearer zero. *How to fix:* confirm the line 28
     reading with Alex or an IRS example; the rest is queued work from i1041si 2025.
+
+45. **Form 1041 return set and the IRS ATS scenarios.** `taxora/form1041_return.py` composes
+    page 1, Schedules B, D, G and I, Form 8960 and K-1 shares, but three things are open.
+    (a) Schedule B line 1's "smaller of those losses" is read as the loss nearer zero, as on
+    Schedule I line 28. (b) Page 1 line 23 is floored at zero for tax (`loss_see_instructions`
+    flags a loss); the form prints the loss itself, and the NOL that follows isn't carried.
+    (c) The IRS Form 1041 ATS 2025 scenario 1 (Pearl Purple Trust) can't be used as a math
+    check: it marks a simple trust but uses the $100 exemption and a charitable deduction,
+    prints Schedule B line 1 as 20,199 against line 17 of 21,049 with no corpus-dividend
+    statement, and its Form 8453-FE shows line 23 as -5,250 where page 1 shows -4,250. ATS
+    scenarios test e-file schemas, not arithmetic. *How to fix:* confirm the line 1 reading
+    with Alex or an IRS example; build the line 23 loss and NOL carryover from i1041 2025
+    (line 23 and Schedule B instructions); use ATS scenarios only for field mapping once
+    e-file work starts.

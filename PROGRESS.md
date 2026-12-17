@@ -1435,3 +1435,17 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   $7,855.50); distributions and estate tax deduction (AMT $3,658); Part IV 0/15/20/25% bands
   ($23,000, $8,055, $8,305, $11,562.50); a capital gain trust tied to Schedule D Part V (regular
   $36,449.50, AMT $48,768.50). 18 new tests; gaps in KNOWN_ISSUES 44.
+
+## 2026-12-17: Form 1041 return set
+
+- Added `taxora/form1041_return.py`: one calculation path from entries to page 1 lines 1-30,
+  Schedule B, Schedule D, Schedule I (line 1 from page 1 line 17, line 54 into Schedule G 1c),
+  Form 8960 (Schedule G line 5), Schedule G and K-1 shares, with cross-checks (K-1 tier 1 vs
+  Schedule B line 9, box 2b vs line 2b(1), box 13A vs Schedule G line 11). Carried lines
+  can't be entered by hand.
+- Schedule B line 1 now follows i1041 2025 (`schedule_b_line1`): the loss rules and the
+  simple-trust subtraction for dividends allocable to corpus. An entered line 1 must agree.
+- Fixed Schedule I line 47 to round to cents (it carried four decimal places into Part IV).
+- Tests: tests/test_form1041_return.py, 11 hand-checked tests. Form 1041 suite 112 passed,
+  16 subtests. No existing tests changed.
+- IRS ATS 2025 scenario 1 doesn't add up as a tax computation; noted in KNOWN_ISSUES 45.

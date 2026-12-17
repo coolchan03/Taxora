@@ -182,7 +182,7 @@ def schedule_i(*, part_i_result, part_ii_result, estate_tax_deduction="0.00",
         out["44"] = out["27"]
         out["45"] = PHASE_OUT
         out["46"] = max(out["44"] - out["45"], ZERO)
-        out["47"] = out["46"] * Decimal("0.25")
+        out["47"] = _round(out["46"] * Decimal("0.25"))
         out["48"] = max(out["43"] - out["47"], ZERO)
         out["49"] = out["44"] - out["48"]
     if capital_gain_rates is not None:

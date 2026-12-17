@@ -259,7 +259,8 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
     if no_distributions and schedule_b is not None:
         raise ValueError("Give either a Schedule B support set or no_distributions, not both.")
     if schedule_b is not None:
-        sb = schedule_b_for(schedule_b, line17)
+        sb = schedule_b_for(schedule_b, line17, line4=x["capital_gain"], entity_type=entity_type,
+                            ordinary_dividends=x["ordinary_dividends"])
         line18 = sb["15"]
         sb_lines = sb
     elif no_distributions:
@@ -288,6 +289,7 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
         tax = {"1a": line_1a["1a"], "8": v["other_schedule_g_taxes"],
                "9": line_1a["1a"] + v["other_schedule_g_taxes"]}
         sd_extra = {"schedule_g_1a_method": line_1a["method"],
+                    "schedule_d_part_v": line_1a.get("part_v"),
                     "capital_loss_carryover": capital_loss_carryover(
                         schedule_d_result=schedule_d, line23_before_floor=line23_raw,
                         exemption=exemption)}
@@ -301,9 +303,53 @@ def compute_page1(*, entity_type, no_distributions=False, schedule_b=None, sched
             "loss_see_instructions": loss, "24": tax["9"], "schedule_b": sb_lines}
 
 
-def schedule_b_for(sb_kwargs, line17):
-    """Schedule B with a cross-check: Schedule B line 1 must equal page 1 line 17."""
-    result = schedule_b(**sb_kwargs)
-    if _amt("Schedule B adjusted_total_income", sb_kwargs.get("adjusted_total_income")) != line17:
-        raise ValueError("Schedule B line 1 must equal page 1 line 17; refused.")
-    return result
+def schedule_b_line1(*, line17, line4, entity_type, ordinary_dividends="0.00",
+                     corpus_dividends="0.00"):
+    """Schedule B line 1, adjusted total income (i1041 2025, Schedule B Line 1).
+
+    Generally page 1 line 17. If line 4 and line 17 are both losses, the smaller of those
+    losses; if line 4 is zero or a gain and line 17 is a loss, zero. For a simple trust,
+    subtract extraordinary dividends or taxable stock dividends included on page 1 line 2
+    and allocable to corpus under the governing instrument and local law.
+    """
+    l17 = _amt("page 1 line 17", line17)
+    l4 = _amt("page 1 line 4", line4)
+    corpus = _amt("corpus dividends", corpus_dividends)
+    if corpus < 0:
+        raise ValueError("Dividends allocable to corpus can't be negative; refused.")
+    if corpus > 0 and entity_type != "simple_trust":
+        raise ValueError("The Schedule B line 1 subtraction for dividends allocable to corpus "
+                         "applies to a simple trust only; refused.")
+    if corpus > _amt("page 1 line 2a", ordinary_dividends):
+        raise ValueError("Dividends allocable to corpus can't be more than page 1 line 2a; "
+                         "refused.")
+    if l17 < 0:
+        line1 = max(l4, l17) if l4 < 0 else ZERO   # smaller loss = the one nearer zero
+    else:
+        line1 = l17
+    return line1 - corpus
+
+
+def schedule_b_for(sb_kwargs, line17, *, line4=None, entity_type=None,
+                   ordinary_dividends="0.00"):
+    """Schedule B with cross-checks against page 1.
+
+    Line 1 follows schedule_b_line1; an entered adjusted_total_income must agree with it.
+    corpus_dividends (simple trusts only) may be given in sb_kwargs. page1_line4_gain must
+    equal page 1 line 4.
+    """
+    kw = dict(sb_kwargs)
+    corpus = kw.pop("corpus_dividends", "0.00")
+    if line4 is None:
+        line4 = kw.get("page1_line4_gain", "0.00")
+    if kw.get("page1_line4_gain") is not None and _amt(
+            "Schedule B page1_line4_gain", kw["page1_line4_gain"]) != _amt("page 1 line 4", line4):
+        raise ValueError("Schedule B line 6 must use page 1 line 4; refused.")
+    line1 = schedule_b_line1(line17=line17, line4=line4, entity_type=entity_type,
+                             ordinary_dividends=ordinary_dividends, corpus_dividends=corpus)
+    entered = kw.get("adjusted_total_income")
+    if entered is not None and _amt("Schedule B adjusted_total_income", entered) != line1:
+        raise ValueError(f"Schedule B line 1 must be {line1} (i1041 Schedule B line 1 rules); "
+                         "refused.")
+    kw["adjusted_total_income"] = line1
+    return schedule_b(**kw)
