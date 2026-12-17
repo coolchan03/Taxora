@@ -685,3 +685,6 @@ V1-AL20S. **Alabama Form 20S (2025) page 1 and Schedule A built** (`taxora/state
 and nonresident withholding, Form 2220AL are not built; the apportionment factor and the special taxes on line 32 are entered. Alabama
 Form 65 (partnership) is pinned (25f65.pdf) but not yet built; Form 20C (corporate) and the Business Privilege Tax forms were not found at
 the guessed URLs and need the owner's or a later session's help locating them.
+
+V1-AL65. **Alabama Form 65 (2025) lines 1-32 built** (`taxora/state_al_form65.py`). Lines 33 onward, Schedules A, B, C, K-1, composite and nonresident
+partner withholding are not built.
