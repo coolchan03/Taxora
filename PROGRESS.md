@@ -1618,3 +1618,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Georgia Form 500 resident lines 7c-31 added (7 tests).
 - 2026-12-17: Georgia net worth tax added (7 tests). Full suite 4,035 tests, 0 new failures before this module.
 - 2026-12-17: Florida F-1120 lines 1-17 added (6 tests).
+
+- 2026-12-17: Tennessee FAE 170 (franchise, excise, total due) built with 7 hand-checked tests; see KNOWN_ISSUES V1-TNFAE170.

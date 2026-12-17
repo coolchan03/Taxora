@@ -1,0 +1,10 @@
+{
+ "note": "Tennessee Department of Revenue FAE 170 sources",
+ "files": [
+  {
+   "file": "fae170i.pdf",
+   "url": "https://www.tn.gov/content/dam/tn/revenue/documents/forms/fae/fae170instructions2025.pdf",
+   "sha256": "2800af588747b95617a65a022a8b323dc5b8ec55bcbd355861b01ab0413a4c43"
+  }
+ ]
+}
