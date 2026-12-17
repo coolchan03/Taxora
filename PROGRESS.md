@@ -1589,3 +1589,12 @@ refuses missing entries, negative amounts and unreviewed input sets; tests use s
 - 1040-NR: `substantial_presence_test.py` (7701(b) residency).
 - Full suite 3,817 tests: failure set identical to the Linux baseline (161 environmental); no new failures.
 - Deferred by the owner to a later session (probably Codex): Form 8980 and Form 706 Schedule P (see KNOWN_ISSUES.md DEFERRED-1).
+
+## v1.0 forms pass (2026-12-17)
+Built and pushed to draft PR #8 (each module has a header with pinned sources, refusals and gaps; hand-checked tests):
+Form 8962, 8941, 8814, 8801 (Parts I-II), 5695, 4684 Section A, 8615, 2210 (regular method, 7% all periods), 8283 routing, 8606 Part III,
+6781, 2441, 4868, 1040-X, 1120-X, 7004. New pins: `data/irs-v1-sources-sha256.json` (71 files), `data/irs-v1b-sources-sha256.json` (26 files).
+Blocked: Form 4972 (Tax Rate Schedule is in instructions the IRS no longer serves), Form 6765 (only a Dec 2024 form), Forms 8805/8813
+(only Dec 2026), Form 8980 and 706 Schedule P (deferred to Codex).
+Full suite: 3,929 tests, same 161 environment-only failures as the baseline (`/home/user/b0.txt`), no new failures.
+
