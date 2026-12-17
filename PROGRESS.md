@@ -1615,3 +1615,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Mississippi Form 84-105 lines 1-22 added (5 tests); MS pass-through sources pinned.
 - 2026-12-17: Mississippi Forms 84-110 and 84-122 added (10 tests).
 - 2026-12-17: Form 6765 (Rev. 12-2024) added per owner approval (7 tests).
+- 2026-12-17: Georgia Form 500 resident lines 7c-31 added (7 tests).
