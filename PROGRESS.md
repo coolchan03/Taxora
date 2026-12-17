@@ -1570,9 +1570,11 @@ refuses missing entries, negative amounts and unreviewed input sets; tests use s
 - 1040-NR: `form1040nr_schedule_a.py` (lines 1a-8, joined to `form1040nr_return.py` line 12; the line 11b phase-down above $500,000 is refused, formula not in the pinned text).
 - 1041: `form1041_rate_gain_worksheets.py` (Schedule D unrecaptured section 1250 and 28% rate gain worksheets), `form1041_k1_direct_boxes.py` (K-1 boxes 9-11).
 - 709: `form709_schedule_a_part4.py` (non-spouse gifts, lines 1-3 and 8-11). Table, exclusion ($19,000), basic exclusion and credit checked against i709--2025.
-- 706: `form706_gross_estate.py` (Schedules A-I totals into Part V items 1-9, alternate valuation columns), `form706_schedule_m.py` (marital deduction, item 21), `form706_part2_credits.py` (Part II lines 13-23a; line 12 from `estate_tax` is rounded half-up to cents).
+- 706: `form706_gross_estate.py` (Schedules A-I totals into Part V items 1-9, alternate valuation columns), `form706_schedule_m.py` (marital deduction, item 21), `form706_part2_credits.py` (Part II lines 13-23a; line 12 from `estate_tax` is rounded half-up to cents), `form706_schedule_q.py` (prior transfers credit), `form706_schedule_u.py` (conservation easement exclusion), `form706_schedule_r.py` (GST tax).
+- 709: also `form709_schedule_a_deductions.py` (marital and charitable lines 4-7), `form709_schedules_b_c.py` (prior periods, DSUE), `form709_schedule_d.py` (GST tax).
 - 990: `form990_core.py` (Part I, X, XI ties), `form990_part4.py` (schedule checklist), `form990_part7.py` (compensation), `form990_part5_part6.py`, `form990_part8.py` (revenue), `form990_part9.py` (functional expenses).
-- K-3: `k2k3_part3_factors.py` (Part III Sections 2-3 arithmetic).
-- Still open (KNOWN_ISSUES): 990 Part XII, narratives and Schedules A-R; 706 Schedules P, Q, R, T, U, W and assembly; 709 marital/charitable/split/GST; K-2/K-3 Section 1, Section 5, Parts IV-XIII; 1041 Schedule I refiguring and S-portion dividends/capital gain.
+- K-3: `k2k3_part3_factors.py` (Part III Sections 2-3 arithmetic), `k2k3_part3_sections_1_5.py` (Sections 1 and 5), `k3_parts_4_9_10.py` (Part IV 14F, Part IX line 19, Part X totals), `k3_part6.py` (CFC inclusion totals).
+- 990 (more): `form990_part8.py` (revenue), `form990_part9.py` (functional expenses).
+- Still open (KNOWN_ISSUES): 990 Part XII, narratives and Schedules A-R; 706 Schedules P, T, W and assembly; 709 split gifts and the printed return; K-2/K-3 Parts V, VII, VIII, XI-XIII; 1041 Schedule I refiguring and S-portion dividends/capital gain.
 - Blocked (2025 sources unavailable): Forms 8985, 8980, 8813, 8805 (items 5.6 and 5.7).
-- Per-module test runs pass; full-suite failure set matches the Linux baseline (environment-only: missing reference PDFs, no Tk).
+- Full suite 3,724 tests: the failure set is identical to the Linux baseline (161: missing reference PDFs, no Tk); no new failures.
