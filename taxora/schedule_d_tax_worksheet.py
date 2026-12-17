@@ -1,0 +1,114 @@
+"""2025 Schedule D Tax Worksheet (Form 1040 line 16), lines 1-47.
+
+Source: 2025 Instructions for Schedule D (Form 1040), pages 15-16,
+https://www.irs.gov/pub/irs-prior/i1040sd--2025.pdf (sha256 650643a6...). Thresholds printed on the
+worksheet: line 15 $48,350 single/MFS, $96,700 MFJ/QSS, $64,750 HOH; line 19 $197,300 single/MFS/HOH,
+$394,600 MFJ/QSS; line 26 $533,400 single, $300,000 MFS, $600,050 MFJ/QSS, $566,700 HOH.
+Lines 44 and 46 use the 2025 Tax Table under $100,000 and the Tax Computation Worksheet above it
+(taxora/individual_regular_tax.ordinary_tax).
+
+Use it when Schedule D line 18 (28% rate gain) or line 19 (unrecaptured section 1250 gain) is more
+than zero and lines 15 and 16 are gains, or when Form 4952 line 4g has an amount. Otherwise the
+Qualified Dividends and Capital Gain Tax Worksheet applies (individual_regular_tax.preferential_tax).
+Amounts are integer cents; each rate line rounds half up to the cent, as the QDCGT worksheet does.
+Form 2555 filers (Foreign Earned Income Tax Worksheet) are refused. Calculation only.
+"""
+from __future__ import annotations
+
+from .individual_payroll import WorkpaperError, rate, usd
+from .individual_regular_tax import ordinary_tax, status_check
+
+LINE15 = {"single": 4835000, "mfs": 4835000, "mfj": 9670000, "qss": 9670000, "hoh": 6475000}
+LINE19 = {"single": 19730000, "mfs": 19730000, "mfj": 39460000, "qss": 39460000, "hoh": 19730000}
+LINE26 = {"single": 53340000, "mfs": 30000000, "mfj": 60005000, "qss": 60005000, "hoh": 56670000}
+
+
+def need(ok, msg):
+    if not ok:
+        raise WorkpaperError(msg)
+
+
+def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,
+                   f4952_4g=0, f4952_4e=0, form_2555=False):
+    """Return (Form 1040 line 16 tax in cents, worksheet trace)."""
+    status_check(status)
+    need(not form_2555, "Form 2555 filers need the Foreign Earned Income Tax Worksheet, not built.")
+    for v in (taxable, qualified_dividends, sd15, sd16, sd18, sd19, f4952_4g, f4952_4e):
+        need(type(v) is int, "Exact integer cents required.")
+    need(all(v >= 0 for v in (qualified_dividends, sd18, sd19, f4952_4g, f4952_4e)),
+         "Qualified dividends, lines 18-19 and Form 4952 lines 4e/4g can't be negative.")
+    need(taxable > 0, "Form 1040 line 15 is zero or less; figure line 16 without this worksheet.")
+    need(not ((sd15 <= 0 or sd16 <= 0) and not qualified_dividends),
+         "Schedule D line 15 or 16 is zero or less with no qualified dividends; use the tax table.")
+    gains = sd15 > 0 and sd16 > 0
+    need((gains and (sd18 > 0 or sd19 > 0)) or f4952_4g > 0,
+         "Schedule D Tax Worksheet not required; use the Qualified Dividends and Capital Gain Tax Worksheet.")
+    need(sd18 + sd19 <= max(0, sd16) or not gains,
+         "Schedule D lines 18 and 19 can't be more than the net gain on line 16.")
+    l = {1: taxable, 2: qualified_dividends, 3: f4952_4g, 4: f4952_4e}
+    l[5] = max(0, l[3] - l[4])
+    l[6] = max(0, l[2] - l[5])
+    l[7] = max(0, min(sd15, sd16))  # lines 15 and 16 are gains here, or 4952 only
+    l[8] = min(l[3], l[4])
+    l[9] = max(0, l[7] - l[8])
+    l[10] = l[6] + l[9]
+    l[11] = sd18 + sd19
+    l[12] = min(l[9], l[11])
+    l[13] = l[10] - l[12]
+    l[14] = max(0, l[1] - l[13])
+    l[15] = LINE15[status]
+    l[16] = min(l[1], l[15])
+    l[17] = min(l[14], l[16])
+    l[18] = max(0, l[1] - l[10])
+    l[19] = min(l[1], LINE19[status])
+    l[20] = min(l[14], l[19])
+    l[21] = max(l[18], l[20])
+    l[22] = l[16] - l[17]
+    skipped = []
+    for k in range(23, 44):
+        l[k] = 0
+    if l[1] == l[16]:
+        skipped = list(range(23, 44))
+    else:
+        l[23] = min(l[1], l[13])
+        l[24] = l[22]
+        l[25] = max(0, l[23] - l[24])
+        l[26] = LINE26[status]
+        l[27] = min(l[1], l[26])
+        l[28] = l[21] + l[22]
+        l[29] = max(0, l[27] - l[28])
+        l[30] = min(l[25], l[29])
+        l[31] = rate(l[30], 15, 100)
+        l[32] = l[24] + l[30]
+        if l[1] == l[32]:
+            skipped = list(range(33, 44))
+        else:
+            l[33] = l[23] - l[32]
+            l[34] = rate(l[33], 20, 100)
+            if not sd19:
+                skipped += list(range(35, 41))
+            else:
+                l[35] = min(l[9], sd19)
+                l[36] = l[10] + l[21]
+                l[37] = l[1]
+                l[38] = max(0, l[36] - l[37])
+                l[39] = max(0, l[35] - l[38])
+                l[40] = rate(l[39], 25, 100)
+            if not sd18:
+                skipped += [41, 42, 43]
+            else:
+                l[41] = l[21] + l[22] + l[30] + l[33] + l[39]
+                l[42] = l[1] - l[41]
+                need(l[42] >= 0, "Schedule D Tax Worksheet line 42 is negative; check lines 18 and 19.")
+                l[43] = rate(l[42], 28, 100)
+    l[44], trace44 = ordinary_tax(l[21], status)
+    l[45] = l[31] + l[34] + l[40] + l[43] + l[44]
+    l[46], trace46 = ordinary_tax(l[1], status)
+    l[47] = min(l[45], l[46])
+    lines = {str(k): usd(v) for k, v in l.items() if k not in skipped}
+    return l[47], {"method": "schedule_d_tax_worksheet", "line_candidates": lines,
+                   "skipped_lines": [str(k) for k in skipped],
+                   "rate_buckets": {"zero": usd(l[22]), "fifteen": usd(l[30]), "twenty": usd(l[33]),
+                                    "twenty_five": usd(l[39]), "twenty_eight": usd(l[42])},
+                   "line44_trace": trace44, "line46_trace": trace46, "ordinary_tax_ceiling_used": l[46] < l[45],
+                   "source": "https://www.irs.gov/pub/irs-prior/i1040sd--2025.pdf"}
