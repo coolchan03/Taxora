@@ -91,7 +91,7 @@ def compute_line4(*, return_period_start, return_period_end, sources):
         ordinary = _amount(row["ordinary_income_loss"], f"source {index + 1} ordinary income/loss")
         portfolio = _amount(row["portfolio_income_loss"], f"source {index + 1} portfolio income/loss")
         rental = _amount(row["rental_activity_income_loss"], f"source {index + 1} rental activity income/loss")
-        if ordinary < ZERO and not row["basis_limit_reviewed"]:
+        if min(ordinary, portfolio, rental) < ZERO and not row["basis_limit_reviewed"]:
             raise ValueError("Form 1065 line 4 partnership loss requires a reviewed basis limitation review.")
         label = {"name": row["name"].strip(), "ein": row["ein"]}
         if row["is_ptp"]:

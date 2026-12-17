@@ -51,7 +51,9 @@ class Form1065OtherPassThroughTests(unittest.TestCase):
                                   "don't add up"),
                                  (dict(portfolio_income_loss="12.00", portfolio_lines={"3a": "12.00"}),
                                   "needs portfolio_lines"),
-                                 (dict(rental_kind="other"), "only for a nonzero rental")):
+                                 (dict(rental_kind="other"), "only for a nonzero rental"),
+                                 (dict(rental_activity_income_loss="-12.00", rental_kind="other",
+                                       basis_limit_reviewed=False), "basis limitation")):
             with self.subTest(changes=changes):
                 with self.assertRaisesRegex(ValueError, message):
                     compute_line4(return_period_start="2025-01-01", return_period_end="2025-12-31",

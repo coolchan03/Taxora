@@ -357,6 +357,8 @@ def _coded_lines(q, result, partners):
     for pid, owner in result["owners"].items():
         f = owner["allocation_fraction"]
         fractions[pid] = Fraction(f["numerator"], f["denominator"])
+    if sum(fractions.values()) != 1 or set(fractions) != set(partners):
+        raise WorkpaperError("coded_lines needs the partners' allocation fractions to add up to 1.")
     totals, per_partner = {}, {p: {} for p in partners}
     for line, codes in given.items():
         if type(codes) is not dict or not codes or set(codes) - set(SPREAD_CODES[line]):
