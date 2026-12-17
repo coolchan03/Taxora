@@ -639,3 +639,8 @@ the later-year reimbursement rules and the Form 6251 interplay are not built.
 V1-8615. **Form 8615 (2025) built** (`taxora/form8615_kiddie_tax.py`), lines 1-18, taxes taken from the reviewed 2025 tax table via
 `individual_regular_tax.ordinary_tax`. The QDCGT / Schedule D Tax Worksheet / Schedule J routes, itemizing children, Form 2555 and
 the line 1 unearned income worksheet are refused or entered.
+
+V1-2210. **Form 2210 (2025) built** (`taxora/form2210_underpayment.py`): Part I lines 1-9, Part III Section A lines 10-18 and the Section B
+penalty worksheet at 7% (all four 2025 rate periods), reproducing the instructions' Example 3 underpayments. Refused: Part II boxes B, C
+(Schedule AI) and D (actual-date withholding), fiscal-year filers and Form 1041. Line 8 (prior-year safe harbor) is entered. Box E is
+carried as a flag only.
