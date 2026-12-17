@@ -134,6 +134,20 @@ class Form8827Tests(unittest.TestCase):
                           D("7000.00"), D("0.00")))
         self.assertEqual(r["5d"], D("7000.00"))
 
+    def test_not_an_applicable_corporation_has_zero_tmt(self):
+        # i4626--2025.pdf "Calculating CAMT": TMT is zero for a corporation that isn't an
+        # applicable corporation. Line 4 = 210,000 = line 8; line 10 = 210,000; line 3 = 12,000
+        # -> line 11 = 12,000 = 5d; line 12 = 0.
+        r = sj(form_8827={"prior_year_camt": "12000.00", "prior_year_carryforward": "0.00",
+                          "applicable_corporation": False})
+        self.assertEqual((r["form_8827"]["9"], r["form_8827"]["11"], r["5d"]),
+                         (D("0.00"), D("12000.00"), D("12000.00")))
+        base = {"prior_year_camt": "1", "prior_year_carryforward": "0", "applicable_corporation": False}
+        for bad, kw in ((dict(base, tentative_minimum_tax="0"), {}), (base, {"camt": "100.00"}),
+                        (dict(base, applicable_corporation="no"), {})):
+            with self.subTest(bad=bad), self.assertRaises(CorporateCreditError):
+                sj(form_8827=bad, **kw)
+
     def test_refusals(self):
         good = {"prior_year_camt": "1.00", "prior_year_carryforward": "0.00",
                 "tentative_minimum_tax": "0.00"}

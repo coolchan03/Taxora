@@ -36,7 +36,7 @@ GBC_SHARE = Decimal("0.25")
 FORM_3800_KEYS = {"part1_line6", "credits", "line25", "line30", "line33", "line34", "line35",
                   "controlled_group_member", "controlled_group_share", "section_383_384"}
 FORM_8827_KEYS = {"prior_year_camt", "prior_year_carryforward", "tentative_minimum_tax",
-                  "section_383_384"}
+                  "applicable_corporation", "section_383_384"}
 
 
 class CorporateCreditError(ValueError):
@@ -138,7 +138,9 @@ def form8827(j, raw) -> dict:
 
     j: Schedule J values with lines 1c, 1e, 1f, 2, 5a, 5b and 5c (Decimal).
     raw: prior_year_camt (prior Form 4626 Part II line 13), prior_year_carryforward (prior Form
-      8827 line 12), tentative_minimum_tax (current Form 4626 Part II line 9), section_383_384.
+      8827 line 12), tentative_minimum_tax (current Form 4626 Part II line 9) or
+      applicable_corporation False (line 9 is then zero, i4626--2025.pdf "Calculating CAMT"),
+      section_383_384.
     """
     if type(raw) is not dict:
         raise CorporateCreditError("Form 8827 needs a dict of reviewed amounts.")
@@ -150,7 +152,20 @@ def form8827(j, raw) -> dict:
                                    "attached computation; it isn't built.")
     line1 = _amount("Form 8827 line 1 prior-year CAMT", raw.get("prior_year_camt"))
     line2 = _amount("Form 8827 line 2 prior-year carryforward", raw.get("prior_year_carryforward"))
-    line9 = _amount("Form 8827 line 9 tentative minimum tax", raw.get("tentative_minimum_tax"))
+    applicable = raw.get("applicable_corporation", True)
+    if type(applicable) is not bool:
+        raise CorporateCreditError("applicable_corporation must be true or false.")
+    if applicable:
+        line9 = _amount("Form 8827 line 9 tentative minimum tax", raw.get("tentative_minimum_tax"))
+    else:
+        # i4626--2025.pdf "Calculating CAMT": for any corporation that is not an applicable
+        # corporation, the tentative minimum tax for the tax year is zero.
+        if "tentative_minimum_tax" in raw:
+            raise CorporateCreditError("A corporation that isn't an applicable corporation has a "
+                                       "tentative minimum tax of zero; don't enter one.")
+        if j.get("3", ZERO) != 0:
+            raise CorporateCreditError("Schedule J line 3 CAMT applies only to an applicable corporation.")
+        line9 = ZERO
     line3 = line1 + line2
     line4 = _regular_tax(j)
     line5 = j["1f"]
