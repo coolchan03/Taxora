@@ -1,0 +1,223 @@
+"""Form 1120-S (2025) return set from entered data.
+
+The main case is IRS ATS test scenario 5 (Great Atomic Pyrotechnics & Design, Inc.,
+ty25-f1120s-ats-scenario05-08012025.pdf, irs.gov/pub/irs-efile; IRS test data, not a real
+taxpayer). Its page 1, Schedule K, line 18, Schedule M-1, Schedule L and K-1 figures are checked
+as printed. K-1 amounts here are in cents; the scenario prints whole dollars, so its 1,788/1,787
+split of box 2 is 1,787.50 each here (whole-dollar K-1 rounding for Form 1120-S is open).
+"""
+import copy
+import unittest
+from decimal import Decimal
+
+from taxora.form1120s_m2_derive import SCOPE as M2_SCOPE
+from taxora.form1120s_return import OTHER_LINES, build
+from taxora.form1120s_schedules import L_ASSET_LINES, L_LIABILITY_EQUITY_LINES
+from taxora.individual_payroll import WorkpaperError, digest
+from taxora.scorp_allocation import ALL_LINES, SCHEMA, SCOPE
+
+D = Decimal
+
+
+def m(amount, source):
+    return {"amount": amount, "source_id": source, "reviewed": True}
+
+
+def period(a, b, holdings, source):
+    return {"start": a, "end": b, "source_id": source, "reviewed": True,
+            "outstanding_shares": sum(holdings.values()), "holdings": holdings}
+
+
+def payment(i, owner, amount, when="2025-12-31"):
+    return {"allocation_id": "dist-" + i, "source_id": "bank-" + i, "date": when, "owner_id": owner,
+            "line": "16d", "amount": amount, "reviewed": True}
+
+
+def workpaper(k, periods, owners, payments, line22):
+    lines = {line: m("0.00", "k-" + line) for line in ALL_LINES}
+    for line, amount in k.items():
+        lines[line]["amount"] = amount
+    return {"schema": SCHEMA, "tax_year": 2025, "client_id": "ats-5", "return_id": "1120s-2025",
+            "revision_id": "r1", "scope": dict.fromkeys(SCOPE, True), "owner_ids": owners,
+            "ownership_periods": periods, "schedule_k": lines, "page1_line22": m(line22, "page1-22"),
+            "actual_payments": payments, "unhandled_items": []}
+
+
+def balances(values):
+    out = dict.fromkeys(L_ASSET_LINES + L_LIABILITY_EQUITY_LINES, "0")
+    out.update(values)
+    return out
+
+
+def ats5():
+    page1 = dict(
+        gross_receipts="1124560", returns_allowances="0", cost_of_goods_sold="669365",
+        gain_form_4797="5179", other_income="4860", compensation_officers="34973", salaries="100531",
+        repairs="0", bad_debts="0", rents="156855", taxes_licenses="13685", interest="13220",
+        depreciation="1019", depletion="0", advertising="4093", pension="0", employee_benefits="0",
+        energy_efficient_buildings="0", other_deductions="52938",
+        excess_net_passive_income_tax="0", schedule_d_tax="0", lifo_recapture_tax="0",
+        other_line23c_taxes="0", estimated_payments="0", tax_deposited_7004="0", fuel_credit="0",
+        elective_payment_3800="0", estimated_penalty="0",
+        form4797_inputs={"part1": [], "line13": "5179"},
+        other_income_inputs={"items": [{"description": "Miscellaneous Income", "income_type": "other",
+                                        "source_reference": "ats5:attachment-1", "amount": "4860",
+                                        "trade_or_business": True, "included_lines_1_to_4": False}]},
+        other_deductions_inputs={"items": [{"description": "Other deductions per Attachment 2",
+                                            "deduction_type": "other", "source_reference": "ats5:attachment-2",
+                                            "amount": "52938", "allowable_trade_or_business": True,
+                                            "reported_elsewhere": False}]},
+        excess_net_passive_inputs={"accumulated_e_and_p_at_year_end": False, "gross_receipts": "1124560",
+                                   "passive_investment_income": "0", "directly_connected_deductions": "0",
+                                   "taxable_income": "0"},
+    )
+    w = workpaper({"1": "87920", "2": "3575", "11": "11463", "16a": "486", "16c": "486", "16d": "35987"},
+                  [period("2025-01-01", "2025-12-31", {"SH1": 50, "SH5": 50}, "stock-ledger")],
+                  ["SH1", "SH5"], [payment("1", "SH1", "17993"), payment("2", "SH5", "17994")], "87920")
+    return {
+        "header": {"name": "Great Atomic Pyrotechnics & Design, Inc.", "ein": "00-0000006"},
+        "page1": page1,
+        "allocation": {"workpaper": w, "digest": digest(w)},
+        "schedule_k_other_lines": dict.fromkeys(OTHER_LINES, "0"),
+        "schedule_l": {
+            "beginning": balances({"1": "37504", "2a": "73320", "9": "1000", "10a": "69032", "10b": "-18478",
+                                   "14": "913", "16": "8891", "18": "9636", "20": "47957", "22": "1325",
+                                   "23": "95482"}),
+            "ending": balances({"1": "9214", "2a": "164008", "6": "277976", "10a": "69395", "10b": "-22583",
+                                "16": "75087", "18": "251816", "20": "36947", "22": "1325", "23": "132835"}),
+        },
+        "schedule_m1": {"net_income_per_books": "89997", "income_k_not_books": "2885",
+                        "depreciation_books_not_k": "0", "travel_entertainment_books_not_k": "486",
+                        "income_books_not_k": "486", "deductions_k_not_books": "12850"},
+        "schedule_m2": {"scope": dict.fromkeys(M2_SCOPE, True),
+                        "beginning": {"a": "30238", "b": "0", "c": "0", "d": "0"},
+                        "tax_exempt_related_expenses": "0",
+                        "other_adjustments": [{"column": "a", "line": "3", "reviewed": True, "amount": "2800",
+                                               "description": "Gain on Sale Sec 179 Assets"}]},
+        "shareholders": {"SH1": {"name": "Mak A Desision", "tin": "000-00-0001"},
+                         "SH5": {"name": "Issa Salesbury", "tin": "000-00-0005"}},
+    }
+
+
+def rebuild(q):
+    w = q["allocation"]["workpaper"]
+    q["allocation"]["digest"] = digest(w)
+    return build(q)
+
+
+class AtsScenario5(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.r = build(ats5())
+
+    def test_page1(self):
+        p = self.r["page1"]
+        self.assertEqual((p["1c"], p["3"], p["6"], p["21"], p["22"]),
+                         (D("1124560"), D("455195"), D("465234"), D("377314"), D("87920")))
+
+    def test_schedule_k_and_line_18(self):
+        k = self.r["schedule_k"]
+        self.assertEqual((k["1"], k["2"], k["11"], k["16a"], k["16c"], k["16d"], k["18"]),
+                         (D("87920"), D("3575"), D("11463"), D("486"), D("486"), D("35987"), D("80032")))
+
+    def test_schedule_m1_ties(self):
+        m1 = self.r["schedule_m1"]
+        self.assertEqual((m1["4"], m1["7"], m1["result"]), (D("93368"), D("13336"), D("80032")))
+
+    def test_schedule_l_and_item_f(self):
+        self.assertEqual((self.r["schedule_l"]["beginning"]["15"], self.r["schedule_l"]["ending"]["27"]),
+                         (D("163291"), D("498010")))
+        self.assertEqual(self.r["header_f_total_assets"], D("498010"))   # item F as printed
+
+    def test_k1s(self):
+        a, b = self.r["k1s"]["SH1"], self.r["k1s"]["SH5"]
+        self.assertEqual((a["1"], b["1"]), (D("43960"), D("43960")))
+        self.assertEqual((a["2"], b["2"]), (D("1787.50"), D("1787.50")))   # printed 1,788 / 1,787
+        self.assertEqual((a["11"], b["11"]), (D("5731.50"), D("5731.50")))
+        self.assertEqual((a["16A"], a["16C"], b["16A"], b["16C"]), (D("243"),) * 4)
+        self.assertEqual((a["16D"], b["16D"]), (D("17993"), D("17994")))   # as printed
+
+    def test_m2(self):
+        a = self.r["schedule_m2"]["lines"]["a"]
+        self.assertEqual((a["2"], a["5"], a["7"]), (D("87920"), D("11949"), D("35987")))
+
+    def test_text_and_no_open_items(self):
+        self.assertEqual(self.r["open_items"], [])
+        text = self.r["text"]
+        for needle in ("DRAFT - NOT FOR FILING", "Schedule K (Form 1120-S)", "Schedule M-2 (Form 1120-S)",
+                       "Issa Salesbury (000-00-0005)", "Gain on Sale Sec 179 Assets", "80032.00"):
+            self.assertIn(needle, text)
+        self.assertNotIn("MISSING", text)
+        self.assertFalse(self.r["can_file"])
+
+
+class OwnershipChange(unittest.TestCase):
+    """Synthetic: A holds 60 and B 40 shares to June 30; then C buys A's 60 (181 and 184 days)."""
+
+    def setUp(self):
+        q = ats5()
+        w = q["allocation"]["workpaper"]
+        w["owner_ids"] = ["A", "B", "C"]
+        w["ownership_periods"] = [period("2025-01-01", "2025-06-30", {"A": 60, "B": 40}, "r1"),
+                                  period("2025-07-01", "2025-12-31", {"B": 40, "C": 60}, "r2")]
+        w["actual_payments"] = [payment("1", "A", "10000", "2025-06-30"), payment("2", "B", "15987"),
+                                payment("3", "C", "10000")]
+        q["shareholders"] = {p: {"name": f"Shareholder {p}", "tin": f"000-00-000{i}"}
+                             for i, p in enumerate("ABC", 1)}
+        q["schedule_k_other_lines"].update({"15a": "365", "17a": "730"})
+        self.q = q
+
+    def test_daily_weights_for_spread_lines(self):
+        r = rebuild(self.q)
+        # A: 60/100 * 181/365; B: 40/100; C: 60/100 * 184/365.
+        self.assertEqual([r["k1s"][p]["15A"] for p in "ABC"], [D("108.60"), D("146.00"), D("110.40")])
+        self.assertEqual([r["k1s"][p]["17A"] for p in "ABC"], [D("217.20"), D("292.00"), D("220.80")])
+        self.assertEqual(sum(r["k1s"][p]["1"] for p in "ABC"), D("87920"))
+
+    def test_coded_lines_are_open_items(self):
+        self.q["schedule_k_other_lines"]["12a"] = "1000"
+        self.q["schedule_m1"]["deductions_k_not_books"] = "13850"
+        r = rebuild(self.q)
+        self.assertTrue(any("line 12a" in item for item in r["open_items"]))
+        self.assertEqual(r["schedule_k"]["18"], D("79032"))
+
+
+class Gates(unittest.TestCase):
+    def check(self, change, text):
+        q = ats5()
+        change(q)
+        with self.assertRaisesRegex(WorkpaperError, text):
+            rebuild(q)
+
+    def test_m1_must_tie(self):
+        self.check(lambda q: q["schedule_m1"].update(net_income_per_books="90000"), "M-1 line 8")
+
+    def test_schedule_l_must_balance(self):
+        self.check(lambda q: q["schedule_l"]["ending"].update({"1": "9215"}), "line 15 does not equal line 27")
+
+    def test_line_1_must_be_page1_line22(self):
+        def change(q):
+            w = q["allocation"]["workpaper"]
+            w["schedule_k"]["1"]["amount"] = "87921"
+            w["page1_line22"]["amount"] = "87921"
+        self.check(change, "page 1 line 22")
+
+    def test_3c_must_be_3a_less_3b(self):
+        self.check(lambda q: q["schedule_k_other_lines"].update({"3a": "100"}), "3c")
+
+    def test_aep_dividends_refused(self):
+        self.check(lambda q: q["schedule_k_other_lines"].update({"17c": "5"}), "17c")
+
+    def test_shareholders_must_match(self):
+        self.check(lambda q: q["shareholders"].pop("SH5"), "shareholders")
+
+    def test_line9_must_equal_form4797_line7(self):
+        def change(q):
+            w = q["allocation"]["workpaper"]
+            w["schedule_k"]["9"]["amount"] = "100"
+            q["schedule_m1"]["income_k_not_books"] = "2985"
+        self.check(change, "Form 4797 line 7")
+
+
+if __name__ == "__main__":
+    unittest.main()

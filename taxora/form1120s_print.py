@@ -361,7 +361,8 @@ def render_schedule_k_1120s(items, *, tax_year, entity_name, ein, attachments=No
     """Render the printed Schedule K amount lines; calculate 3c and 18 from reviewed inputs."""
     from taxora.form1120s_schedules import schedule_k_1120s
 
-    calculated = schedule_k_1120s(items)
+    # Lines 5b, 8b and 8c are printed parts of 5a and 8a; they aren't in the line 18 formula.
+    calculated = schedule_k_1120s({k: v for k, v in items.items() if k not in ("5b", "8b", "8c")})
     values = dict(items)
     values["3c"] = f"{calculated['3c']:.2f}"
     values["18"] = f"{calculated['18']:.2f}"

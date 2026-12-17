@@ -235,3 +235,9 @@ from that text with tests.
     the K-1 box 2 amounts) show 3,575, so its M-2 lines 3, 6 and 8 are 50 higher than the
     derivation from Schedule K. `tests/test_form1120s_m2_derive.py` checks the derived figures
     and the lines that do agree. Nothing for Alex to do unless the IRS reissues the scenario.
+37. **Form 1120-S return set: what it doesn't do yet.** `taxora/form1120s_return.py` builds a
+    review draft only. Open: whole-dollar K-1 rounding (amounts are in cents, so IRS scenario 5's
+    1,788/1,787 split prints as 1,787.50 each); K-1 codes for boxes 10, 12 and 13 (nonzero lines
+    are listed as open items); K-1 Parts I-II, Schedule B and header items A-J; Schedules K-2/K-3;
+    and official PDF output. *Closes when:* each piece is built and checked against the IRS
+    1120-S ATS scenarios 5-8.

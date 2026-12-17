@@ -1339,3 +1339,8 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   kept off M-2, and itemized line 3/5 statements. Hand-checked against the Schedule M-2
   Worksheet example (i1120s--2025.pdf pp. 50-51) and IRS ATS 1120-S scenario 5 (its line 3
   disagrees with its own Schedule K by 50; KNOWN_ISSUES 36).
+- Form 1120-S return set from entered data (`taxora/form1120s_return.py`, 16 tests): page 1,
+  per-share-per-day K-1s with the other pro rata lines spread by the same daily weights,
+  Schedule K lines 1-17 and line 18, Schedule M-1 tie, Schedule L ties, Schedule M-2 derived from
+  Schedule K, item F, and a printed review set. IRS ATS 1120-S scenario 5 matches as printed.
+  `render_schedule_k_1120s` now prints lines 5b, 8b and 8c instead of refusing them.
