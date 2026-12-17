@@ -1610,3 +1610,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Forms 8911 and 8908 added (8 tests); see KNOWN_ISSUES V1-8911, V1-8908.
 - 2026-12-17: Form 8864 added (4 tests); 6252 and 8582 audited as already built; 1045 recorded as blocked (needs prior-year engine and instructions).
 - 2026-12-17: Form 8594 added (6 tests); see KNOWN_ISSUES V1-8594.
+- 2026-12-17: Form 3115 Part IV 481(a) spread added (6 tests).

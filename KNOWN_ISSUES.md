@@ -704,3 +704,5 @@ V1-8582-AUDIT. **Form 8582 already built** (`form8582`, `form8582_allocation`; s
 V1-1045. **Form 1045 not built.** It recomputes prior-year tax before and after the carryback, which needs the prior-year engine (v1.4/v1.5 years) and the Form 1045 instructions (not pinned). Revisit with the NOL/carryback work.
 
 V1-8594. **Form 8594 built** (`form8594_asset_acquisition`): Part II residual-method allocation by class (I-VI, VII residual) and Part III supplemental redetermination, from f8594/i8594 (Rev. 11-2021, latest posted). Per-asset allocation within a class not built.
+
+V1-3115. **Form 3115 section 481(a) built** (`form3115_section_481a`): net adjustment and ratable spread (1 year negative, 4 years positive, 2 under exam). Rest of Form 3115 not built; exam special categories and section 985 refused.
