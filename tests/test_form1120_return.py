@@ -209,6 +209,59 @@ class ScheduleKQuestion13(unittest.TestCase):
             build(q)
 
 
+def small_variant(other_deductions, ni_books, cash, tax_payable):
+    q = small()
+    q["page1"]["other_deductions"] = other_deductions
+    q["schedule_m1"]["net_income_per_books"] = ni_books
+    q["schedule_m2"]["net_income_per_books"] = ni_books
+    end = 40000 - 20000 + D(ni_books)
+    q["schedule_l"]["ending"].update({"1": cash, "18": tax_payable, "25": str(end)})
+    return q
+
+
+class WholeDollars(unittest.TestCase):
+    """i1120 2025 "Rounding Off to Whole Dollars": $8.40 rounds to $8 and $8.50 to $9."""
+
+    def test_line1a_rounds_down_under_50_cents(self):
+        # Line 30 100,001 x 21% = 21,000.21 -> 21,000. Line 35 = 21,000 + 250 - 15,000 = 6,250.
+        # M-1: 79,001 + 21,000 = 100,001. L end: 6,250 + 10,000 + 99,001 = 115,251.
+        q = small_variant("49999", "79001", "115251", "6250")
+        q["schedule_m1"]["federal_income_tax_per_books"] = "21000"
+        q["whole_dollars"] = True
+        r = build(q)
+        self.assertEqual((r["page1"]["30"], r["schedule_j"]["1a"], r["page1"]["31"], r["page1"]["35"]),
+                         (D("100001"), D("21000"), D("21000"), D("6250")))
+
+    def test_line1a_rounds_up_from_50_cents(self):
+        # Line 30 100,003 x 21% = 21,000.63 -> 21,001. Line 35 = 6,251. M-1: 79,002 + 21,001.
+        q = small_variant("49997", "79002", "115253", "6251")
+        q["schedule_m1"]["federal_income_tax_per_books"] = "21001"
+        q["whole_dollars"] = True
+        r = build(q)
+        self.assertEqual((r["schedule_j"]["1a"], r["page1"]["35"]), (D("21001"), D("6251")))
+
+    def test_cents_kept_without_the_flag(self):
+        q = small_variant("49999", "79000.79", "115251", "6250.21")
+        q["schedule_m1"]["federal_income_tax_per_books"] = "21000.21"
+        q["schedule_l"]["ending"]["25"] = "99000.79"
+        r = build(q)
+        self.assertEqual((r["schedule_j"]["1a"], r["page1"]["35"]), (D("21000.21"), D("6250.21")))
+
+    def test_cents_refused_on_a_whole_dollar_return(self):
+        q = small()
+        q["whole_dollars"] = True
+        q["estimated_tax_penalty"] = "250.50"
+        q["schedule_l"]["ending"].update({"1": "115250.50", "18": "6250.50"})
+        with self.assertRaisesRegex(ReturnError, "page 1 line 3[45] is"):
+            build(q)
+
+    def test_flag_must_be_bool(self):
+        q = small()
+        q["whole_dollars"] = "yes"
+        with self.assertRaisesRegex(ReturnError, "true or false"):
+            build(q)
+
+
 class Gates(unittest.TestCase):
     def check(self, change, text):
         q = small()

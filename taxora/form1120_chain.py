@@ -140,7 +140,8 @@ OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J
 
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
                other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
-               payment_lines=None, tax_lines=None, camt="0.00", lifo_recapture_amount="0.00") -> dict:
+               payment_lines=None, tax_lines=None, camt="0.00", lifo_recapture_amount="0.00",
+               whole_dollars=False) -> dict:
     """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
@@ -157,6 +158,10 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
       the same other entries; Step 3 is the difference (the LIFO recapture tax); Step 4,
       line 11c = 75% of Step 3. Entering line 11c directly (deferred_11c) is refused.
       Line 12 = 11a - (11b + 11c).
+    whole_dollars: the corporation rounds every amount to whole dollars (i1120 2025 "Rounding
+      Off to Whole Dollars": drop under 50 cents, raise 50-99 cents); the computed lines 1a and
+      11c are then rounded to the dollar. Entered amounts with cents are left for the caller to
+      refuse.
     payment_lines: line 15 (Form 4466 refund) is printed in parentheses and subtracted in
       line 19 ("Combine lines 13 through 18"). The legacy `credits` string
       argument is still refused when nonzero.
@@ -164,7 +169,10 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
     l30 = _req("page 1 line 30 taxable income", taxable_income)
     if money(credits) != 0:
         raise ValueError("Use credit_lines for Schedule J credits 5a-5f.")
-    l1a = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
+    if type(whole_dollars) is not bool:
+        raise ValueError("whole_dollars must be true or false.")
+    unit = Decimal("1") if whole_dollars else CENT
+    l1a = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(unit, rounding=ROUND_HALF_UP)
     tax_lines = dict(tax_lines or {})
     for key in tax_lines:
         if key not in TAX_LINES:
@@ -223,9 +231,9 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
             raise ValueError("The LIFO recapture amount cannot exceed page 1 line 30.")
         step2 = schedule_j(taxable_income=f"{l30 - lifo_amount:.2f}", credit_lines=credit_lines,
                            phc_tax=phc_tax, other_tax_lines=other_tax_lines, tax_lines=tax_lines,
-                           camt=camt)
+                           camt=camt, whole_dollars=whole_dollars)
         lifo_tax = l11a - step2["11a"]  # Step 3 (Step 1 is this computation)
-    l11c = (lifo_tax * DEFERRED_LIFO_SHARE).quantize(CENT, rounding=ROUND_HALF_UP)  # Step 4
+    l11c = (lifo_tax * DEFERRED_LIFO_SHARE).quantize(unit, rounding=ROUND_HALF_UP)  # Step 4
     l12 = l11a - l11b - l11c
     if l12 < 0:
         raise ValueError("Schedule J line 12 cannot be negative: lines 11b and 11c exceed line 11a.")

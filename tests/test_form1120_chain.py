@@ -363,3 +363,12 @@ class ScheduleJFullLinesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 32"):
             compute(**{**BASE, "section1062_installment": "-1.00"})
 
+    def test_whole_dollar_lines_1a_and_11c(self):
+        # 100,003 x 21% = 21,000.63 -> 21,001; Step 2 on 100,000 = 21,000; Step 3 = 1; 75% = 0.75 -> 1.
+        from taxora.form1120_chain import schedule_j
+        r = schedule_j(taxable_income="100003.00", lifo_recapture_amount="3.00", whole_dollars=True)
+        self.assertEqual((r["1a"], r["lifo_recapture_tax"], r["11c"], r["12"]),
+                         (Decimal("21001"), Decimal("1"), Decimal("1"), Decimal("21000")))
+        with self.assertRaisesRegex(ValueError, "true or false"):
+            schedule_j(taxable_income="1.00", whole_dollars=1)
+

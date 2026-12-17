@@ -25,6 +25,10 @@ plus lines 4 through 10) and total assets at the end of the year are both less t
 (cash distributions plus the book value of property distributions). When the schedules are
 given, total assets come from Schedule L line 15(d) and the question 13 amount from the
 Schedule M-2 cash and property distributions.
+`whole_dollars: true` follows i1120 2025 "Rounding Off to Whole Dollars": every amount on the
+return is in whole dollars or every amount uses cents. Schedule J lines 1a and 11c are rounded
+to the dollar (50 cents and over up), and any entered or computed amount left with cents is
+refused, naming its line.
 The result is a review draft, never a filed return.
 """
 from decimal import Decimal
@@ -38,7 +42,7 @@ from taxora.schedule_m2 import roll_forward as roll_m2
 ZERO = Decimal("0.00")
 M3_THRESHOLD = Decimal("10000000")
 ROOT = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2"}
-OPTIONAL = {"estimated_tax_penalty", "small_corporation"}
+OPTIONAL = {"estimated_tax_penalty", "small_corporation", "whole_dollars"}
 SMALL_LIMIT = Decimal("250000")
 RECEIPT_LINES = ("1a", "4", "5", "6", "7", "8", "9", "10")
 L_ENTERED = tuple(k for k, _ in SCHEDULE_L_LINES if k not in ("15", "28"))
@@ -87,6 +91,13 @@ def _schedule_l(raw):
 
 
 def build(q):
+    out = _build(q)
+    if q.get("whole_dollars") is True:
+        _check_whole(out)
+    return out
+
+
+def _build(q):
     """Build a Form 1120 review set from entered data. See the module docstring for the gates."""
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise ReturnError(f"The Form 1120 return input needs exactly: {', '.join(sorted(ROOT))} "
@@ -97,8 +108,17 @@ def build(q):
         raise ReturnError("header needs the corporation's name and EIN.")
     if type(q["page1"]) is not dict:
         raise ReturnError("page1 must be an object of Form 1120 chain inputs.")
+    whole = q.get("whole_dollars", False)
+    if type(whole) is not bool:
+        raise ReturnError("whole_dollars must be true or false.")
+    page1_in = dict(q["page1"])
+    if whole:
+        sj = page1_in.get("schedule_j_inputs") or {}
+        if type(sj) is not dict:
+            raise ReturnError("Form 1120 page 1: Reviewed Schedule J inputs must be an object.")
+        page1_in["schedule_j_inputs"] = dict(sj, whole_dollars=True)
     try:
-        result = compute_page1(**q["page1"])
+        result = compute_page1(**page1_in)
     except (TypeError, ValueError) as exc:
         raise ReturnError(f"Form 1120 page 1: {exc}") from None
 
@@ -184,3 +204,20 @@ def build(q):
 def _page1(result):
     return {k: v for k, v in result.items()
             if k not in ("schedule_j", "schedule_c", "form_8993", "form_8611", "payments")}
+
+
+def _check_whole(out):
+    """Refuse any amount with cents on a whole-dollar return (i1120 2025 Rounding Off)."""
+    parts = [("page 1", out["page1"]), ("Schedule J", out["schedule_j"]),
+             ("Schedule K question 13", out["schedule_k_13"])]
+    if out["schedule_l"] is not None:
+        parts += [(f"Schedule L ({p})", out["schedule_l"][p]) for p in ("beginning", "ending")]
+    for name in ("schedule_m1", "schedule_m2"):
+        if out[name] is not None:
+            parts.append((name.replace("schedule_", "Schedule ").replace("m", "M-"), out[name]))
+    for label, lines in parts:
+        for line, value in lines.items():
+            if isinstance(value, Decimal) and value != value.to_integral_value():
+                raise ReturnError(f"whole_dollars: {label} line {line} is {value}; the return must use "
+                                  "whole dollars for every amount or cents for every amount.")
+

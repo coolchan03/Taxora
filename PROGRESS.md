@@ -1379,3 +1379,9 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   the question 13 amount (cash plus book value of property distributions) instead, as i1120 2025
   allows. When the schedules are given, the amount comes from Schedule M-2 lines 5a and 5c.
   6 hand-checked tests (`ScheduleKQuestion13`); 20 tests in the file pass.
+- Form 1120 whole-dollar returns (`whole_dollars: true` in `taxora/form1120_return.py`, passed to
+  `schedule_j` in `taxora/form1120_chain.py`): i1120 2025 "Rounding Off to Whole Dollars" lets the
+  corporation use whole dollars for every amount or cents for every amount; lines 1a and 11c round
+  half up to the dollar ($8.40 to $8, $8.50 to $9) and any amount left with cents is refused by
+  line. Hand checks: line 30 100,001 gives 1a 21,000; 100,003 gives 21,001; without the flag
+  21,000.21 is kept. 6 new tests.
