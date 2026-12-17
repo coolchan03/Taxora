@@ -1628,3 +1628,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Virginia Form 760 (lines 3-18) built with 7 tests; table-range caveat in KNOWN_ISSUES V1-VA760.
 
 - 2026-12-17: West Virginia IT-140 (lines 1-10, full table verified) built with 7 tests.
+
+- 2026-12-17: Arkansas AR1000F (lines 25-30, printed Regular table) built with 6 tests.
