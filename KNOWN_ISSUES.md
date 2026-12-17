@@ -694,3 +694,6 @@ with VIN, MSRP, battery and acquisition-date rules, is not built; its credit tot
 
 V1-8396. **Form 8396 built** (`form8396_mortgage_interest_credit`): lines 1-17. Refused: credit rate above 20%, reissued certificates (instructions not pinned). Line 8 (Credit Limit Worksheet) entered.
 V1-8859. **Form 8859 built** (`form8859_dc_homebuyer`): carryforward lines 1-4 plus the Tax Liability Limit Worksheet; worksheet line 2 credit total entered.
+
+V1-8911. **Form 8911 built** (`form8911_refueling_property`): Part I lines 1-3 and Part II lines 4-10 from the Rev. 12-2025 form. Refused when the line 9 limit binds (carryforward text not pinned). Schedule A (Form 8911) credit figuring not built.
+V1-8908. **Form 8908 built** (`form8908_energy_efficient_home`): questions A-E and lines 1a-8 per-home amounts (Rev. 12-2025). Part II certifier table not built beyond the line E tie-out.

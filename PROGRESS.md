@@ -1607,3 +1607,4 @@ PDF field mapping; storage; UI; installer.
 
 
 - 2026-12-17: Form 8396 and Form 8859 added (11 tests); see KNOWN_ISSUES V1-8396, V1-8859.
+- 2026-12-17: Forms 8911 and 8908 added (8 tests); see KNOWN_ISSUES V1-8911, V1-8908.
