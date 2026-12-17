@@ -649,3 +649,6 @@ V1-8283. **Form 8283 (Rev. 12-2025) routing built** (`taxora/form8283_noncash.py
 vehicle checks. Section B donee/appraiser declarations, Part II partial interests, Section C and conservation relevant-basis detail
 are not built. Form 6765 and the Form 8832/2553 PDFs in the batch are older revisions (Dec 2024, Dec 2013, Dec 2017); their 2025
 applicability is unconfirmed and they are queued for owner confirmation.
+
+V1-8606P3. **Form 8606 Part III (2025) built** (`taxora/form8606_part3_roth.py`), lines 19-25c. The Form 5329 additional tax, multi-Roth
+ordering worksheets and the Form 8915-F split are entered or not built.
