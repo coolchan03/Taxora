@@ -63,7 +63,7 @@ class PdfFillTests(unittest.TestCase):
 
     def test_unreviewed_page_needs_opt_in(self):
         with self.assertRaises(WorkpaperError):
-            fill_form("1040s3", 2025, find("f1040s3--2025.pdf") or self.pdf, {(1, "1"): "5"})
+            fill_form("4797", 2025, find("f4797--2025.pdf") or self.pdf, {(1, "11"): "5"})
 
 
 if __name__ == "__main__":

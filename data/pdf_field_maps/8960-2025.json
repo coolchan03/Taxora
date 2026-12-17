@@ -239,8 +239,11 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "mapped labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (page 1 lines 1-21). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
  },
  "sha256": "9b323b7166b5845a776f781b8c82eef94ccd998354e88fc33a1051c3b3789731",
  "source": "https://www.irs.gov/pub/irs-prior/f8960--2025.pdf",

@@ -389,8 +389,12 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "mapped labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (page 1 lines 1a-11 and page 2 lines 12-40; a few page 1 labels (2b, 2f, 2s) sit beside printed parentheses or bars but in the correct row). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "6995bfd29c6fe1b80fdc396c9c4796c7cef58a966070db0346721eae815fea3f",
  "source": "https://www.irs.gov/pub/irs-prior/f6251--2025.pdf",

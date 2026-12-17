@@ -82,9 +82,24 @@ class AllGeneratedMapsTests(unittest.TestCase):
 
     def test_geometry_only_maps_refused_by_default(self):
         with self.assertRaises(FieldMapError):
-            g.field_for("1040s3", 2025, 1, "1")
+            g.field_for("4797", 2025, 1, "11")
         # allowed only when the caller opts in
-        self.assertTrue(g.mapped_lines("1040s3", 2025))
+        self.assertTrue(g.mapped_lines("4797", 2025))
+
+    def test_schedule_3_and_f_are_served_after_visual_review(self):
+        self.assertTrue(g.field_for("1040s3", 2025, 1, "1").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("1040s3", 2025, 1, "13z").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("1040sf", 2025, 1, "9").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("1040sf", 2025, 2, "50").startswith("topmostSubform[0].Page2"))
+        with self.assertRaises(g.FieldMapError):
+            g.field_for("1040sf", 2025, 3, "1")
+
+    def test_6251_and_8960_are_served_after_visual_review(self):
+        self.assertTrue(g.field_for("6251", 2025, 1, "1a").startswith("topmostSubform[0].Page1"))
+        self.assertTrue(g.field_for("6251", 2025, 2, "40").startswith("topmostSubform[0].Page2"))
+        self.assertTrue(g.field_for("8960", 2025, 1, "17").startswith("topmostSubform[0].Page1"))
+        with self.assertRaises(g.FieldMapError):
+            g.field_for("8960", 2025, 2, "1")
 
     def test_only_reviewed_pages_are_served(self):
         self.assertTrue(g.field_for("1065", 2025, 1, "9").startswith("topmostSubform[0].Page1"))

@@ -242,8 +242,11 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "note": "mapped labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (lines 1-15, 5a-5b, 6a-6m, 6z, 13a-13z). Line 6e is printed \"Reserved for future use\" and is mapped like any other; it must not be filled.",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
  },
  "sha256": "008cfd3fe3ebd0860452069b90fd0a3d53dda6dd8a5d870278370aa899a63f82",
  "source": "https://www.irs.gov/pub/irs-prior/f1040s3--2025.pdf",
