@@ -1465,3 +1465,12 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   for individuals, line 16 from the 2025 Tax Table or the QDCGT worksheet.
 - Tests: tests/test_form1040nr_return.py, 8 hand-checked tests. Checklist 8.4 moved from
   TODO to PARTIAL. Gaps in KNOWN_ISSUES 46. No existing tests changed.
+
+## 2026-12-17: Form 7203 from the K-1 (S corp and partnership track)
+
+- Scope from Alex (01:12Z): this track does Form 1120-S and Form 1065 core only. The Form 990-T
+  draft started before that was parked outside the repo, not committed.
+- Added `taxora/form7203.py`: Form 7203 Parts I-III from a 2025 Schedule K-1 (Form 1120-S),
+  any number of loans, debt restoration and reductions per Regs. 1.1367-2, Part III pro rata.
+- Tests: tests/test_form7203.py, 8 hand-checked tests. Checklist 6.1 text updated (PARTIAL).
+  Gaps in KNOWN_ISSUES 47. No existing tests changed.

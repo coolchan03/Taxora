@@ -324,6 +324,16 @@ from that text with tests.
     rounded to cents; the form gives no rule). *How to fix:* queued work from i1040nr 2025;
     treaty rates need a reviewed treaty table before they can be checked.
 
+47. **Form 7203 gaps (S corp and partnership track).** `taxora/form7203.py` builds Parts I-III
+    from a K-1 with several loans. Not built: the Regulations 1.1367-1(g) election (refused),
+    two forms for a partial sale or redemption of stock during the year, and turning open-account
+    debt over $25,000 into a formal note (the caller enters each loan's kind). My readings to
+    check: boxes 7 and 8a go to line 3g or line 38 each on its own (not netted), and each box 10
+    code is placed on its own; when the net increase can't fully restore several repaid loans, it
+    is split by each loan's reduction (the regulation says only "in proportion" for the second
+    step). Fix: confirm these readings against Regs. 1.1367-2(c)(2) and the next Form 7203
+    revision.
+
 ## Form 1040 personal-return track (entries P1 onward, kept apart so parallel tracks merge cleanly)
 
 P1. **EIC eligibility is attested, not figured.** `taxora/eic_2025.py` computes line 27a from the
