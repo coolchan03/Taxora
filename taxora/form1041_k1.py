@@ -16,8 +16,10 @@ Sources (pinned, official IRS 2025 text):
 The preparer allocates deductions to classes (the instructions leave indirect deductions to a
 reasonable choice), so classes are entered net of deductions; they must add up to DNI.
 Refused (ValueError): a negative class; classes that don't add up to Schedule B line 7;
-distributions that don't add up to Schedule B line 11; a charitable deduction in DNI (the
-tier 1 DNI "figured without the charitable deduction" isn't built); qualified dividends,
+distributions that don't add up to Schedule B line 11; a charitable deduction when income
+required currently is more than DNI (the tier 1 limit is then DNI figured without the charitable
+deduction, section 662(a)(1), which isn't built; when tier 1 is within DNI that limit can't bind,
+and tier 2 is limited to DNI less tier 1 as usual); qualified dividends,
 28% gain or section 1250 gain above their parent class; beneficiary box 13A amounts that don't
 add up to Schedule G line 11; a K-1 total that doesn't match Schedule B line 15.
 Exact Decimal shares; each box rounds half up to cents and the last beneficiary takes the
@@ -69,9 +71,7 @@ def beneficiary_shares(*, schedule_b_result, classes, beneficiaries,
     classes: amounts net of allocated deductions, keyed by the names in CLASSES and SUBSETS.
     beneficiaries: [{"name", "required_current", "other_amounts", "estimated_tax_credit"?}].
     """
-    if _amt("charitable deduction in DNI", charitable_deduction_in_dni) != 0:
-        raise ValueError("The tier 1 rule with a charitable deduction (DNI figured without it) "
-                         "isn't built; refused.")
+    charity = _amt("charitable deduction in DNI", charitable_deduction_in_dni)
     known = {n for _, n in CLASSES} | {n for _, n, _ in SUBSETS}
     extra = set(classes) - known
     if extra:
@@ -92,6 +92,12 @@ def beneficiary_shares(*, schedule_b_result, classes, beneficiaries,
         raise ValueError("Beneficiary distributions must add up to Schedule B line 11.")
 
     total1, total2 = sum(t1, ZERO), sum(t2, ZERO)
+    if charity and total1 > dni:
+        # Tier 1 is limited by DNI figured without the charitable deduction (section
+        # 662(a)(1)), which then differs from the DNI the classes add up to; not built.
+        raise ValueError("Income required currently is more than DNI and the trust has a "
+                         "charitable deduction: the tier 1 limit (DNI figured without the "
+                         "charitable deduction) isn't built; refused.")
     inc1 = t1 if total1 <= dni else [dni * a / total1 for a in t1]
     left = dni - sum(inc1, ZERO)
     inc2 = t2 if total2 <= left else [left * a / total2 for a in t2]
