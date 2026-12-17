@@ -1,0 +1,76 @@
+"""Schedule K-1 (Form 1041) 2025 boxes 9, 10 and 11 by beneficiary: directly apportioned
+deductions, estate tax deduction, and final-year deductions and carryovers.
+
+Sources (pinned, verified against data/irs-2025-pdf-sha256.json):
+  f1041sk1--2025.pdf: box 9 "Directly apportioned deductions", box 10 "Estate tax deduction",
+    box 11 "Final year deductions" with codes A-F (A and B excess deductions on termination;
+    C and D unused capital loss; E and F NOL carryover).
+  i1041sk1--2025.pdf: "Box 9--Directly Apportioned Deductions", "Box 11, Code A", "Box 11, Code B",
+    "Box 11, Codes C and D", "Box 11, Codes E and F".
+
+Each beneficiary's amount is an entry; the module requires that the beneficiaries' amounts add up
+to the trust's total for that box (an unallocated or over-allocated amount is refused, nothing is
+forced to tie). Box 11 is allowed only in the final year (item E checked).
+
+Refused (ValueError): a negative amount, a beneficiary with no entry where a total is given, a
+box total that doesn't tie, a box 11 code outside A-F, box 11 used without item E, and the
+box 9 code list (not built: the box 9 entries are a single amount per beneficiary).
+"""
+from decimal import Decimal
+
+from taxora.money import money
+
+ZERO = Decimal("0.00")
+BOX11_CODES = ("A", "B", "C", "D", "E", "F")
+
+
+def _amt(label, value):
+    if value is None:
+        raise ValueError(f"Missing Schedule K-1 (Form 1041) entry: {label}.")
+    amount = money(value if isinstance(value, str) else str(value))
+    if amount < ZERO:
+        raise ValueError(f"Schedule K-1 (Form 1041) {label} can't be negative.")
+    return amount
+
+
+def _tie(label, by_beneficiary, total):
+    if not by_beneficiary:
+        raise ValueError(f"Schedule K-1 {label} needs beneficiary amounts; enter 0.00 for each.")
+    amounts = {b: _amt(f"{label} for {b}", a) for b, a in by_beneficiary.items()}
+    if sum(amounts.values(), ZERO) != _amt(f"{label} total", total):
+        raise ValueError(f"Schedule K-1 {label}: beneficiary amounts must add up to the trust's "
+                         "total for the box.")
+    return amounts
+
+
+def direct_boxes(*, box9_total, box9_by_beneficiary, box10_total, box10_by_beneficiary,
+                 final_year, box11_totals=None, box11_by_beneficiary=None, reviewed):
+    """Return {beneficiary: {"9": amount, "10": amount, "11": {code: amount}}}.
+
+    box11_totals: {code: total} and box11_by_beneficiary: {code: {beneficiary: amount}}; only when
+    final_year is True. Codes not given are not reported.
+    """
+    if reviewed is not True:
+        raise ValueError("Schedule K-1 (Form 1041) boxes 9-11 require an explicitly reviewed input set.")
+    b9 = _tie("box 9", box9_by_beneficiary, box9_total)
+    b10 = _tie("box 10", box10_by_beneficiary, box10_total)
+    if set(b9) != set(b10):
+        raise ValueError("Boxes 9 and 10 must list the same beneficiaries.")
+    out = {b: {"9": b9[b], "10": b10[b], "11": {}} for b in b9}
+
+    box11_totals = box11_totals or {}
+    box11_by_beneficiary = box11_by_beneficiary or {}
+    if box11_totals or box11_by_beneficiary:
+        if final_year is not True:
+            raise ValueError("Box 11 final-year amounts need item E (final Form 1041) checked.")
+    for code in set(box11_totals) | set(box11_by_beneficiary):
+        if code not in BOX11_CODES:
+            raise ValueError(f"Schedule K-1 box 11 code {code} isn't built here; refused.")
+        if code not in box11_totals or code not in box11_by_beneficiary:
+            raise ValueError(f"Box 11 code {code} needs both its total and beneficiary amounts.")
+        per = _tie(f"box 11 code {code}", box11_by_beneficiary[code], box11_totals[code])
+        if set(per) != set(out):
+            raise ValueError(f"Box 11 code {code} must list every beneficiary in boxes 9 and 10.")
+        for b, amount in per.items():
+            out[b]["11"][code] = amount
+    return out

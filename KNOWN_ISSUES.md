@@ -289,7 +289,7 @@ from that text with tests.
     19 column (2) zero or less) is refused. *How to fix:* build those worksheets from
     i1041sd 2025 next to Schedule D; no data is missing.
 
-43. **Schedule K-1 (Form 1041) gaps.** `taxora/form1041_k1.py` shares DNI by class but doesn't
+43. **Schedule K-1 (Form 1041) gaps.** PARTLY CLOSED 2026-12-17: boxes 9 (directly apportioned deductions, single amount per beneficiary), 10 (estate tax deduction) and 11 codes A-F (final year, item E) are allocated by beneficiary with exact ties in `taxora/form1041_k1_direct_boxes.py` (8 tests), verified against f1041sk1 and i1041sk1 2025. Still open: box 9 code detail, the separate share rule, box 11 carryover amounts per the instructions, boxes 12, 13 (other than A) and 14 (other than A), and the charitable deduction in DNI. Original note follows. `taxora/form1041_k1.py` shares DNI by class but doesn't
     build: box 9 directly apportioned depreciation, depletion and amortization; box 10; final-
     year box 11 items (excess deductions, capital loss and NOL carryovers); boxes 12, 13 (other
     than code A) and 14 (other than code A); the separate share rule; a charitable deduction in
