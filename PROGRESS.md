@@ -1638,3 +1638,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Georgia Form 600S blocked (no printed 2025 form available); see KNOWN_ISSUES V1-GA600S-BLOCKED.
 
 - 2026-12-17: Mississippi 84-401 credit summary built with 3 tests (per-credit limits not built).
+
+- 2026-12-17: Mississippi 84-161 (credit for tax paid by an electing pass-through entity) built with 3 tests.
