@@ -291,3 +291,11 @@ from that text with tests.
     instrument instead of pro rata. Classes are entered net of deductions, as the preparer
     allocates them. *How to fix:* add these from i1041 2025 Schedule K-1 box instructions, one
     box at a time; no data is missing.
+
+44. **Schedule I (Form 1041) gaps.** `taxora/form1041_schedule_i.py` takes the Part I
+    adjustments (lines 2-21) as entered differences; it doesn't refigure them (AMT Form 4952,
+    depreciation, depletion, ISO). Not built: ESBT S-portion Schedule I; the AMT foreign tax
+    credit (line 51 is entered); ATNOLs from disaster losses that escape the 90% limit; AMT
+    refigured Schedule D amounts for Part IV (regular-tax Part V amounts are used). Line 28's
+    "smaller of those losses" is read as the loss nearer zero. *How to fix:* confirm the line 28
+    reading with Alex or an IRS example; the rest is queued work from i1041si 2025.

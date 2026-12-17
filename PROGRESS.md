@@ -1427,3 +1427,11 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   qualified, tax-exempt 10,000) with tiers 20,000/10,000 and 20,000 (tier 2 gets 10,000); a
   12,000 distribution (30%, line 12 3,000, line 15 9,000); tier 1 of 50,000 split 60/40; three-way
   cent split. 7 new tests; gaps in KNOWN_ISSUES 43.
+- Schedule I (Form 1041) AMT for estates and trusts (`taxora/form1041_schedule_i.py`): Part I
+  lines 1-23 (section 199A deduction on line 21 as a negative, NOL added back, ATNOLD limited to
+  90% of AMTI without it), Part II lines 28-42 (line 28 loss rules, line 39 tax-exempt fraction),
+  Part III lines 43-54 and Part IV lines 55-83 with the 2025 amounts from f1041si. Hand checks: ISO
+  adjustment above $225,300 (line 50 $96,018, AMT $42,568.50); phase-out (line 49 $143,675, AMT
+  $7,855.50); distributions and estate tax deduction (AMT $3,658); Part IV 0/15/20/25% bands
+  ($23,000, $8,055, $8,305, $11,562.50); a capital gain trust tied to Schedule D Part V (regular
+  $36,449.50, AMT $48,768.50). 18 new tests; gaps in KNOWN_ISSUES 44.
