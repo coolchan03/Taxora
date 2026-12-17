@@ -1588,4 +1588,4 @@ refuses missing entries, negative amounts and unreviewed input sets; tests use s
 - Foreign partner withholding: `form1446_adjusted_seasonal.py` (6655(e)(3) via 1.1446-3(b)(1)).
 - 1040-NR: `substantial_presence_test.py` (7701(b) residency).
 - Full suite 3,817 tests: failure set identical to the Linux baseline (161 environmental); no new failures.
-
+- Deferred by the owner to a later session (probably Codex): Form 8980 and Form 706 Schedule P (see KNOWN_ISSUES.md DEFERRED-1).
