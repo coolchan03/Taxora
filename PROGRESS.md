@@ -1576,6 +1576,16 @@ refuses missing entries, negative amounts and unreviewed input sets; tests use s
 - K-3: `k2k3_part3_factors.py` (Part III Sections 2-3 arithmetic), `k2k3_part3_sections_1_5.py` (Sections 1 and 5), `k3_parts_4_9_10.py` (Part IV 14F, Part IX line 19, Part X totals), `k3_part6.py` (CFC inclusion totals).
 - 990 (more): `form990_part8.py` (revenue), `form990_part9.py` (functional expenses).
 - Still open (KNOWN_ISSUES): 990 Part XII, narratives and Schedules A-R; 706 Schedules P, T, W and assembly; 709 split gifts and the printed return; K-2/K-3 Parts V, VII, VIII, XI-XIII; 1041 Schedule I refiguring and S-portion dividends/capital gain.
-- Blocked (2025 sources unavailable): Forms 8985, 8980, 8813, 8805 (items 5.6 and 5.7).
+- Blocked: Form 8980 (XFA form, no readable instructions found), Forms 8805/8813 for 2025 (only Rev. December 2026 served), 706 Schedule P (no form PDF), 990 Schedule R (2025 file is a placeholder).
 - Also: `form990_sched_a_part2.py`, `form990_sched_a_part3.py` (Schedule A public support), `form990_schedule_m.py`, `form990t_core.py` (990-T Parts I-III), `form990pf_core.py` (990-PF Parts V, IX, X, XI), `form1040nr_schedule_p.py`, `form1040nr_schedule_oi.py`.
 - Full suite 3,768 tests: the failure set is identical to the Linux baseline (161: missing reference PDFs, no Tk); no new failures.
+
+### 2026-12-17 (later pass)
+- BBA: `bba_pass_through_payment.py` (Form 8985 pass-through payment: IU, penalty, daily compounded interest; reproduces the instructions' $11,408 example). Source pins in `data/irs-bba-pdf-sha256.json`.
+- 706: `form706_schedule_t.py` (2032A column totals, 1,420,000 ceiling, 50% and 25% tests), `form706_schedule_w.py` (continuation totals).
+- K-3: `k3_part5.py` (Part V), `k3_parts_11_12_13.py` (Parts XI, XII, XIII), `k3_part8_deemed_paid.py` (section 960(a) deemed paid, both IRS examples).
+- 990: `form990_part12.py`, `form990_schedule_c_part2a.py` (lobbying limits table and 4-year averaging), `form990_schedule_n.py`, `form990_schedule_h_parts1_3.py`.
+- Foreign partner withholding: `form1446_adjusted_seasonal.py` (6655(e)(3) via 1.1446-3(b)(1)).
+- 1040-NR: `substantial_presence_test.py` (7701(b) residency).
+- Full suite 3,817 tests: failure set identical to the Linux baseline (161 environmental); no new failures.
+
