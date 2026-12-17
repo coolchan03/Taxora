@@ -691,3 +691,6 @@ partner withholding are not built.
 
 V1-8936. **Form 8936 (2025) main form built** (`taxora/form8936_clean_vehicle.py`): Part I MAGI test and Parts II-V. Schedule A (Form 8936), the per-vehicle credit
 with VIN, MSRP, battery and acquisition-date rules, is not built; its credit totals are entered.
+
+V1-8396. **Form 8396 built** (`form8396_mortgage_interest_credit`): lines 1-17. Refused: credit rate above 20%, reissued certificates (instructions not pinned). Line 8 (Credit Limit Worksheet) entered.
+V1-8859. **Form 8859 built** (`form8859_dc_homebuyer`): carryforward lines 1-4 plus the Tax Liability Limit Worksheet; worksheet line 2 credit total entered.

@@ -1605,3 +1605,5 @@ and 65 (page 1 arithmetic). Sources: `data/al-2025-sources-sha256.json` (4 files
 audits and builds, 1120-W, 2553, 8832, 851/1122, 3115, 8594; Alabama credits and schedules, Form 20C/BPT; other southern states; printing and
 PDF field mapping; storage; UI; installer.
 
+
+- 2026-12-17: Form 8396 and Form 8859 added (11 tests); see KNOWN_ISSUES V1-8396, V1-8859.
