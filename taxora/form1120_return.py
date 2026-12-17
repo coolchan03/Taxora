@@ -49,6 +49,7 @@ from taxora.form1120_chain import compute as compute_page1
 from taxora.form1120_print import SCHEDULE_L_LINES
 from taxora.form2220 import Form2220Error, compute as compute_2220
 from taxora import form1120_sources
+from taxora.form1120_schedule_k import ScheduleKError, compute as compute_schedule_k
 from taxora.money import money
 from taxora.schedule_m1 import reconcile as reconcile_m1
 from taxora.schedule_m2 import roll_forward as roll_m2
@@ -59,7 +60,7 @@ from taxora.schedule_m3_part23 import COLUMNS as M3_COLUMNS, PART2_ROWS as M3_PA
 ZERO = Decimal("0.00")
 M3_THRESHOLD = Decimal("10000000")
 ROOT = {"header", "page1", "schedule_l", "schedule_m1", "schedule_m2"}
-OPTIONAL = {"estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3", "form_2220", "sources"}
+OPTIONAL = {"estimated_tax_penalty", "small_corporation", "whole_dollars", "schedule_m3", "form_2220", "sources", "schedule_k"}
 PAYMENT_KINDS = {"overpayment_credit": "13", "estimated": "14", "extension_deposit": "17"}
 M3_PART1 = ("4a", "5a", "5b", "6a", "6b", "7a", "7b", "7c", "8", "9", "10a", "10b", "10c")
 SMALL_LIMIT = Decimal("250000")
@@ -151,9 +152,27 @@ def _form_2220(raw, result):
 
 def build(q):
     out = _build(q)
+    out["schedule_k"] = _schedule_k(q, out) if "schedule_k" in q else None
     if q.get("whole_dollars") is True:
         _check_whole(out)
     return out
+
+
+def _schedule_k(q, out):
+    """Schedule K questions 1-12 and 14-31 tied to the return (taxora/form1120_schedule_k.py)."""
+    page1 = q["page1"]
+    carryover = None
+    if "pre2018_nol_carryover" in page1 and "post2017_nol_carryover" in page1:
+        carryover = money(page1["pre2018_nol_carryover"]) + money(page1["post2017_nol_carryover"])
+    f3800 = (page1.get("schedule_j_inputs") or {}).get("form_3800") or {}
+    try:
+        return compute_schedule_k(q["schedule_k"], item_d=out["item_d"], nol_deduction=out["page1"]["29a"],
+                                  nol_carryover=carryover, schedule_j=out["schedule_j"],
+                                  controlled_group_member=f3800.get("controlled_group_member") is True)
+    except ScheduleKError as exc:
+        raise ReturnError(str(exc)) from None
+    except ValueError as exc:
+        raise ReturnError(f"Schedule K: {exc}") from None
 
 
 def _build(q):
@@ -334,6 +353,8 @@ def _check_whole(out):
     """Refuse any amount with cents on a whole-dollar return (i1120 2025 Rounding Off)."""
     parts = [("page 1", out["page1"]), ("Schedule J", out["schedule_j"]),
              ("Schedule K question 13", out["schedule_k_13"])]
+    if out.get("schedule_k") is not None:
+        parts.append(("Schedule K question", out["schedule_k"]["answers"]))
     if out["schedule_l"] is not None:
         parts += [(f"Schedule L ({p})", out["schedule_l"][p]) for p in ("beginning", "ending")]
     for name in ("schedule_m1", "schedule_m2"):
