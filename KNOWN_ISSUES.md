@@ -266,3 +266,11 @@ from that text with tests.
     and Part II lines 29b/29c (mixed 1120/L/PC groups) are refused. *How to fix:* decide whether
     Taxora should prepare consolidated returns (Form 851, consolidating schedules, M-3 Part II per
     member); if yes, that is its own checklist item.
+
+41. **Form 1041 ESBT tax and ESBT NIIT aren't built.** Schedule G line 4 (ESBT Tax Worksheet,
+    i1041 2025) and the ESBT Form 8960 rules (separate S and non-S portion NII, combined AGI,
+    i8960 2025 "Special computational rules for ESBTs") are refused in
+    `taxora/form1041_schedule_g.py`. Form 8960 line 19a (AGI) is entered, not worked out from
+    page 1, and the Form 8978 "treat as positive on line 2e" entry isn't modeled. *How to fix:*
+    build the ESBT Tax Worksheet from i1041 2025 with an ESBT hand case, then the ESBT NIIT
+    worksheet; no data is missing, it's queued work.

@@ -1395,3 +1395,13 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
   30 and Part III line 39 in all four columns) matches, and with whole dollars the printed tax
   (Schedule J 1a 29,177,160, line 31 29,160,804, line 36 839,196) matches too. 6 new tests plus
   6 subtests; 111 Form 1120 tests pass.
+- Form 1041 Schedule G Parts I-II, Form 8960 lines 18a-21 for estates and trusts, and page 1
+  lines 24-30 (`taxora/form1041_schedule_g.py`): line 1a from page 1 taxable income, lines 1b-1d,
+  credits 2a-2d with line 3 floored at zero, line 5 from Form 8960 line 21 (2025 line 19b
+  threshold $15,650; QFT threshold times contracts over it), 6a-8, Part II line 12 = 10 - 11
+  (Form 1041-T can't exceed line 10) and line 19 through 18c, and page 1 lines 28/29 against
+  24 + 25a + 25b + 27 with line 30a capped at line 29. Hand checks: i8960 2025 QFT example
+  ($37,000, two contracts, $216.60); complex trust NIIT $355.30; Schedule G line 9 $4,382.30 and
+  line 28 $92.30; end-to-end complex trust (interest $20,000, fees $2,000: tax $4,609.50, NIIT
+  $85.50, line 24 $4,695, line 28 $695). ESBT line 4 refused (KNOWN_ISSUES 41). 13 new tests;
+  `python -m pytest tests/test_form1041_schedule_g.py tests/test_form1041_chain.py -q` 44 passed.
