@@ -1598,3 +1598,10 @@ Blocked: Form 4972 (Tax Rate Schedule is in instructions the IRS no longer serve
 (only Dec 2026), Form 8980 and 706 Schedule P (deferred to Codex).
 Full suite: 3,929 tests, same 161 environment-only failures as the baseline (`/home/user/b0.txt`), no new failures.
 
+## v1.0 forms pass, part 2 (2026-12-17)
+Added: Form 1116 (Parts III-IV), Alabama Form 40 (lines 10-17, tables generated and verified from the pinned booklet), Alabama Forms 20S
+and 65 (page 1 arithmetic). Sources: `data/al-2025-sources-sha256.json` (4 files). Full suite after this pass: see `/home/user/after10-tests.log`
+(same 161 environment-only failures as the baseline, no new ones). Still open for v1.0: federal 8582/6252/8936/8911/8908/8933/8864/8396/8859/1045/1139
+audits and builds, 1120-W, 2553, 8832, 851/1122, 3115, 8594; Alabama credits and schedules, Form 20C/BPT; other southern states; printing and
+PDF field mapping; storage; UI; installer.
+
