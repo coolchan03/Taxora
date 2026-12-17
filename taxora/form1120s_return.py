@@ -28,7 +28,7 @@ from taxora.form1120s_print import (K1_LINES, render_chain_page1, render_k1, ren
                                     render_schedule_m1_1120s, render_schedule_m2_1120s)
 from taxora.form1120s_schedules import m1_reconcile, schedule_k_1120s, schedule_l_1120s
 from taxora.form4797 import form4797
-from taxora import form1120s_sources
+from taxora import form1120s_k1_parts, form1120s_sources
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd
 from taxora.money import money
@@ -138,8 +138,9 @@ def build(q):
     if sorted(holders) != owners:
         raise WorkpaperError("shareholders must list exactly the allocation's shareholders.")
     for pid, row in holders.items():
-        if type(row) is not dict or set(row) != {"name", "tin"} or \
-                any(type(row[k]) is not str or not row[k].strip() for k in row):
+        if type(row) is not dict or not {"name", "tin"} <= set(row) or \
+                set(row) - {"name", "tin", "kind", "beneficial_owner", "loans"} or \
+                any(type(row[k]) is not str or not row[k].strip() for k in ("name", "tin")):
             raise WorkpaperError(f"Shareholder {pid} needs a name and TIN.")
 
     other_raw = _part(q, "schedule_k_other_lines")
@@ -214,7 +215,12 @@ def build(q):
         open_items.append(f"Allocation lists an item it doesn't handle: {item['item_id']}.")
 
     # K-1 boxes: the allocation's lines, plus the other spread lines by the same daily weights.
-    _, weights, *_ = _weights(workpaper)
+    _, weights, first, last, evidence = _weights(workpaper)
+    header_items, k1_parts, parts_open = form1120s_k1_parts.build(
+        owners=owners, weights=weights, holders=holders, schedule_l=sched_l,
+        periods=[{"outstanding_shares": evidence[0]["outstanding_shares"], "holdings": first},
+                 {"outstanding_shares": evidence[-1]["outstanding_shares"], "holdings": last}])
+    open_items.extend(parts_open)
     k1 = {pid: {} for pid in owners}
     for pid in owners:
         boxes = result["owners"][pid]["box_candidates"]
@@ -244,7 +250,8 @@ def build(q):
     return {
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
-        "header_f_total_assets": sched_l["ending"]["15"],
+        "header_f_total_assets": sched_l["ending"]["15"], "header_items": header_items,
+        "k1_parts": k1_parts,
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
         "whole_dollars": whole, "can_file": False,
