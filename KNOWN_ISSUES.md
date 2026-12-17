@@ -321,8 +321,10 @@ from that text with tests.
     e-file work starts.
 
 46. **Form 1040-NR gaps.** `taxora/form1040nr_return.py` covers Schedule NEC and lines
-    11b-37 for individuals filing single, MFS or QSS. Not built: Schedule A (Form 1040-NR)
-    (line 12 is entered), the India student standard deduction, Schedule OI (residency and
+    11b-37 for individuals filing single, MFS or QSS. Schedule A (Form 1040-NR) lines 1a-8 are
+    built in `taxora/form1040nr_schedule_a.py` (11 tests) but not yet joined to line 12 of the
+    return. Refused: the line 1b phase-down above $500,000 of line 11b (formula not in the pinned
+    2025 text). Not built: the India student standard deduction, Schedule OI (residency and
     treaty facts), Schedule P (partnership interest transfers), treaty claims (line 1k and
     reduced NEC rates are entered, not checked against a treaty), estates and trusts
     (Schedule W tax and the line 13b exemption are refused), dual-status returns, Form 1040-C
