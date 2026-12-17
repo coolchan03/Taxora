@@ -106,6 +106,10 @@ def ats5():
                                    "claimed_elsewhere": "0"}},
         # Scenario 5's Schedule B: hybrid method, construction / pyrotechnics, every question No.
         "schedule_b": schedule_b_no(**{"1": {"other": "Hybrid"}, "2a": "Construction", "2b": "Pyrotechnics"}),
+        # Synthetic K-2/K-3 facts: no foreign activity, both shareholders notified, no requests.
+        "k2k3": {"foreign_activity": {"none": True, "passive_category_only": None, "creditable_foreign_taxes": None,
+                                      "on_payee_statement": None},
+                 "notified": {"SH1": True, "SH5": True}, "filing_date": "2026-03-16", "k3_requests": []},
     }
 
 
@@ -182,6 +186,7 @@ class OwnershipChange(unittest.TestCase):
                                 payment("3", "C", "10000")]
         q["shareholders"] = {p: {"name": f"Shareholder {p}", "tin": f"000-00-000{i}"}
                              for i, p in enumerate("ABC", 1)}
+        q["k2k3"]["notified"] = dict.fromkeys("ABC", True)
         q["schedule_k_other_lines"].update({"15a": "365", "17a": "730"})
         self.q = q
 
