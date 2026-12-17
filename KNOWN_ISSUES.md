@@ -666,3 +666,7 @@ V1-4868-1040X. **Form 4868 (2025)** (`taxora/form4868_extension.py`: lines 4-9, 
 (`taxora/form1040x_amended.py`: lines 1-23, columns A/B/C) built. 1040-X Part I dependents, Part II explanation, NOL/GBC carryback
 boxes and a negative line 19 are not built or refused. Form 1040-ES is a 2025 estimated-payment voucher set and is not needed for 2025
 returns (it matters for 2026, v1.1).
+
+V1-1120X-7004. **Form 1120-X (Rev. 12-2025)** (`taxora/form1120x_amended.py`) and **Form 7004** (`taxora/form7004_extension.py`: due dates for
+1065, 1120-S, 1120 and 1041 plus Part II lines 6-8) built. 7004 handles weekend roll-forward only (no federal holiday table); foreign
+corporation and June 30 Form 1120 year-end rules are refused. 1120-X elections (A, B), Part II text and the carryback box are not built.
