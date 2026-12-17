@@ -697,3 +697,8 @@ V1-8859. **Form 8859 built** (`form8859_dc_homebuyer`): carryforward lines 1-4 p
 
 V1-8911. **Form 8911 built** (`form8911_refueling_property`): Part I lines 1-3 and Part II lines 4-10 from the Rev. 12-2025 form. Refused when the line 9 limit binds (carryforward text not pinned). Schedule A (Form 8911) credit figuring not built.
 V1-8908. **Form 8908 built** (`form8908_energy_efficient_home`): questions A-E and lines 1a-8 per-home amounts (Rev. 12-2025). Part II certifier table not built beyond the line E tie-out.
+
+V1-8864. **Form 8864 built** (`form8864_biodiesel_credit`): lines 7-13 (Rev. 12-2025; lines 1-6 reserved). Registration/eligibility rules not built.
+V1-6252-AUDIT. **Form 6252 already built** (`form6252`, audited against f6252--2025 this session): no change needed.
+V1-8582-AUDIT. **Form 8582 already built** (`form8582`, `form8582_allocation`; sources cited are the 2025 form and i8582--2025): no change needed.
+V1-1045. **Form 1045 not built.** It recomputes prior-year tax before and after the carryback, which needs the prior-year engine (v1.4/v1.5 years) and the Form 1045 instructions (not pinned). Revisit with the NOL/carryback work.
