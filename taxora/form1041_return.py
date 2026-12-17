@@ -97,7 +97,8 @@ def build(q):
         rates = qi.get("capital_gain_rates")
         method = p.get("schedule_g_1a_method")
         gain_rates_apply = (method not in (None, "tax rate schedule")
-                            or _amt("line 2b(2)", page1["qualified_dividends_estate"]) > 0)
+                            or _amt("line 2b(2)", page1["qualified_dividends_estate"]) > 0
+                            or _amt("line 4", page1["capital_gain"]) > 0)
         if rates == "from_part_v":
             if p.get("schedule_d_part_v") is None:
                 raise ValueError("capital_gain_rates 'from_part_v' needs Schedule D Part V.")
