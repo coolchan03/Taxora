@@ -1611,4 +1611,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: Form 8864 added (4 tests); 6252 and 8582 audited as already built; 1045 recorded as blocked (needs prior-year engine and instructions).
 - 2026-12-17: Form 8594 added (6 tests); see KNOWN_ISSUES V1-8594.
 - 2026-12-17: Form 3115 Part IV 481(a) spread added (6 tests).
-- 2026-12-17: generated field-map pipeline added; Form 1040 2025 mapped (56 lines, visually checked); 7 tests.\n
+- 2026-12-17: generated field-map pipeline added; Form 1040 2025 mapped (56 lines, visually checked); 7 tests.\n- 2026-12-17: COMPLETION_CHECKLIST 13-15 corrected from TODO to PARTIAL with evidence (storage, encrypted storage, backup, client list, UI screens, copies, print preview already exist). Earlier estimate of 0% for UI/printing/storage was wrong.

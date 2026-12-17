@@ -113,22 +113,22 @@ Updated by the loop after each verified change.
 
 ## 13. Storage, backup and security
 - 13.1 PARTIAL  Single .taxora file per client, revisions, autosave
-- 13.2 TODO  Encryption at rest (decision with user; default on)
-- 13.3 TODO  Encrypted backups and restore tested end to end
+- 13.2 PARTIAL  Encryption at rest: `taxora/encrypted_storage.py` (AES-GCM adapter over the SQLite store, tests in `tests/test_encrypted_storage.py`). The owner moved encryption to v1.1, so default-on is not decided here
+- 13.3 PARTIAL  Encrypted backups: `taxora/backup.py` create/restore with AES-GCM (`tests/test_backup.py`); restore into a live store end to end not verified
 - 13.4 DONE  Audit history of changes (taxora/audit_history.py: append-only SHA-256 hash chain, detects edit and removal; 4 tests in tests/test_audit_history.py; not yet persisted to the .taxora store)
 
 ## 14. User interface
-- 14.1 TODO  Single navigation, keyboard-first, compact tables, light and dark themes (UI UX Pro Max design system first)
-- 14.2 TODO  Client list with sortable client number
-- 14.3 TODO  Return entry screens per form, with line captions
-- 14.4 TODO  Diagnostics panel that jumps to the input
-- 14.5 TODO  Print preview and print for every form and schedule
+- 14.1 PARTIAL  (modules and tests exist: `taxora/ui_kit/navigation.py`, `taxora/ui_theme.py`, `tests/test_ui_navigation.py`, `tests/test_ui_theme.py`; visual quality not reviewed this session) Single navigation, keyboard-first, compact tables, light and dark themes (UI UX Pro Max design system first)
+- 14.2 PARTIAL  Client list with sortable client number (`taxora/client_list.py`, `taxora/ui/client_list.py`, tests)
+- 14.3 PARTIAL  Return entry screens per form, with line captions (`taxora/ui/return_entry_screen.py`, `taxora/ui_personal_return_screen.py`; covers some forms only)
+- 14.4 PARTIAL  Diagnostics panel that jumps to the input (`taxora/ui/diagnostics_panel.py`)
+- 14.5 PARTIAL  Print preview (`taxora/print_preview.py`); printing for every form and schedule not built
 - 14.6 TODO  Screens moved here from the form sections: HOA editor (was 3.9), personal return screen (was 4.10)
 
 ## 15. Printing and packages
-- 15.1 TODO  Government copy, client copy and preparer copy
-- 15.2 TODO  Field mapping to official PDF field names (no invented IDs)
-- 15.3 TODO  Attachments in IRS assembly order
+- 15.1 PARTIAL  Government copy, client copy and preparer copy (`taxora/copies.py`, `taxora/package_assembly.py`, tests)
+- 15.2 PARTIAL  Field mapping to official PDF field names (no invented IDs): hand-verified Form 1040 lines in `taxora/field_map.py`; 28 generated maps in `data/pdf_field_maps/` with the loader `taxora/field_map_generated.py` and filler `taxora/pdf_fill.py`. Visually checked: 1040 pages 1-2, Schedules 1, 2, A, SE, and page 1 of 1065, 1120, 1120-S. All other pages and forms are geometry-only and refused by default (see KNOWN_ISSUES V1-FIELDMAP, V1-FIELDMAP-2, V1-PDFFILL)
+- 15.3 PARTIAL  Attachments in IRS assembly order (`taxora/form1040_print.py` attachment sequence numbers; other returns not covered)
 - 15.4 TODO  Printable sets moved here from the form sections: Form 1120-H review PDF (was 3.6), Form 1040 (was 4.9), Form 1065 and K-1 set (print parts of 5.5), Form 1120-S and K-1s (was 6.4; the 1120-S review text in 6.5), Form 1120 (was 7.4)
 
 ## 16. Release
