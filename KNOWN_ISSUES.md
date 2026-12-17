@@ -680,3 +680,8 @@ midpoint (the first two rows print 0 and 1). Not built: credits (Schedules OC an
 Form 40A, Schedule A, Schedule B, Schedule W-2 and the other Alabama schedules, Forms 65, 20C, 20S. The booklet prints one joint standard
 deduction row with a typo (25,500 for 26,500); the generator corrects it and tests record that. The list of "other southern states" is still
 the owner's to confirm.
+
+V1-AL20S. **Alabama Form 20S (2025) page 1 and Schedule A built** (`taxora/state_al_form20s.py`). Schedules B, C (apportionment), PC (credits), PAB, composite
+and nonresident withholding, Form 2220AL are not built; the apportionment factor and the special taxes on line 32 are entered. Alabama
+Form 65 (partnership) is pinned (25f65.pdf) but not yet built; Form 20C (corporate) and the Business Privilege Tax forms were not found at
+the guessed URLs and need the owner's or a later session's help locating them.

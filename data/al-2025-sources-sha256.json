@@ -14,6 +14,20 @@
       "description": "2025 Form 40 instruction booklet (standard deduction charts, tax table)",
       "bytes": 2892056,
       "sha256": "7871a80bd580dff9bbfe0fd8252664bfd2394d3c51bd98199cdd5162a4b46699"
+    },
+    {
+      "file": "25f20s.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2025/12/25f20s.pdf",
+      "description": "2025 Alabama Form 20S (S corporation)",
+      "bytes": 175442,
+      "sha256": "c685bb6f40499948cc3994db4d318ae9e4e9ff58d10956573dba075baa9d0ad5"
+    },
+    {
+      "file": "25f65.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2025/12/25f65.pdf",
+      "description": "2025 Alabama Form 65 (partnership)",
+      "bytes": 220418,
+      "sha256": "762854feccad4064b77532c11e207b16d745610fda96df12b2a9ae78cec4b11e"
     }
   ]
 }
