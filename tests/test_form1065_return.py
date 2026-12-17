@@ -1,5 +1,6 @@
 """End to end: a simple synthetic two-partner partnership from entered data to the return set."""
 import copy
+import re
 import unittest
 from decimal import Decimal
 
@@ -715,5 +716,44 @@ class CodedLines(unittest.TestCase):
             build(q)
         q = self.coded()
         q["investment_income"]["partners"] = {o: {"20A": "500", "20B": "0"} for o in "AB"}
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+
+class PropertyDistributions(unittest.TestCase):
+    """Schedule K line 19b and K-1 box 19 code C at the partnership's adjusted basis (2025 i1065
+    line 19b). Land with a 6,000 basis goes to partner A: M-2 line 7, item L and Schedule L follow."""
+
+    def with_land(self, codes=True):
+        from taxora.partnership_workpapers import PROPERTY_SCOPE_KEY
+        q = return_input()
+        w = q["allocation"]["workpaper"]
+        w["scope"] = {(PROPERTY_SCOPE_KEY if k == "cash_only_nonliquidating_transactions" else k): True
+                      for k in w["scope"]}
+        w["property_distributions"] = [{"distribution_id": "pd-1", "owner_id": "A", "date": "2025-12-31",
+                                        "property_id": "land-1", "partnership_basis": "6000",
+                                        "fair_market_value": "9000", "source_id": "deed-1", "reviewed": True}]
+        q["allocation"]["digest"] = digest(w)
+        q["schedule_m2"]["distributions_property"] = "6000"
+        q["schedule_l"]["end"] = period("45000", "45000")
+        q["header"]["F"] = "45000.00"
+        q["item_l"]["A"] = dict(item_l("A"), withdrawals_distributions="31000", ending="19500")
+        if codes:
+            q["property_distributions_codes"] = {"code": "C", "no_services_code_g": True,
+                                                 "basis_includes_732d_734b_743b": True}
+        return q
+
+    def test_line_19b_and_box_19c(self):
+        r = build(self.with_land())
+        self.assertRegex(r["text"], r"19b  Distributions of other property\s+6000\.00")
+        self.assertRegex(r["text"], r"19C  Box 19, code C: Other property\s+6000\.00")
+        self.assertEqual(len(re.findall(r"19C  Box 19, code C", r["text"])), 1)
+
+    def test_codes_needed(self):
+        with self.assertRaises(WorkpaperError):
+            build(self.with_land(codes=False))
+        q = return_input()
+        q["property_distributions_codes"] = {"code": "C", "no_services_code_g": True,
+                                             "basis_includes_732d_734b_743b": True}
         with self.assertRaises(WorkpaperError):
             build(q)

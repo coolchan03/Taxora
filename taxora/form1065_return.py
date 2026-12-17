@@ -61,7 +61,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines"}
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -305,6 +305,27 @@ def _share(total, fractions):
     return {p: Decimal(sign * floor[p]) / 100 for p in fractions}
 
 
+def _property_distributions(q, result, partners):
+    """Schedule K line 19b and K-1 box 19 code C from the allocation's property distributions.
+
+    2025 i1065 line 19b: distributions of property not on line 19a, codes B, C and G, at "the
+    adjusted basis of the property to the partnership immediately before the distribution,
+    taking into account any adjustments under section 732(d), 734(b), or 743(b)". The allocation
+    scope already rules out section 737 property (code B), so every row is code C once the
+    preparer confirms none went to a partner for services (code G) and each row's
+    partnership_basis includes those adjustments."""
+    rows = {p: result["owners"][p].get("property_distributions") for p in partners}
+    if all(r is None for r in rows.values()):
+        if "property_distributions_codes" in q:
+            raise WorkpaperError("property_distributions_codes is only for an allocation with property distributions.")
+        return None
+    given = q.get("property_distributions_codes")
+    if given != {"code": "C", "no_services_code_g": True, "basis_includes_732d_734b_743b": True}:
+        raise WorkpaperError("Property distributions need property_distributions_codes: code \"C\", "
+                             "no_services_code_g true and basis_includes_732d_734b_743b true.")
+    return {p: sum((money(row["partnership_basis"]) for row in (rows[p] or [])), ZERO) for p in partners}
+
+
 def _line_types(coded):
     """The type printed beside Schedule K lines 11 and 13e: the K-1 code's caption for one code,
     else "See statement" (2025 i1065: identify the type, attach a statement for more than one)."""
@@ -514,6 +535,9 @@ def build(q):
     if any(v != ZERO for row in invest_given.values() for v in row.values()):
         se_totals.update({line: sum((invest_given[p][code] for p in invest_given), ZERO)
                           for code, line in INVESTMENT.items()})
+    prop_given = _property_distributions(q, result, partners)
+    if prop_given is not None:
+        se_totals["19b"] = sum(prop_given.values(), ZERO)
     for line, total in coded_totals.items():
         if line == "20b" and se_totals.get("20b") == total:
             continue  # carried through investment_income code B
@@ -589,6 +613,8 @@ def build(q):
                 amounts["14" + code] = f"{value:.2f}"
         for line, value in (gain_given or {}).get(partner, {}).items():
             amounts[line] = f"{value:.2f}"
+        if prop_given and prop_given[partner] != ZERO:
+            amounts["19C"] = f"{prop_given[partner]:.2f}"
         for code, value in {**{k: v for k, v in coded_k1[partner].items() if k != "20B"},
                             **(invest_given or {}).get(partner, {}),
                             **(amt_given or {}).get(partner, {}),
@@ -679,9 +705,10 @@ def build(q):
                 ["Collectibles (28%) gain and unrecaptured section 1250 gain (Schedule K lines 9b and 9c) "
                  "were entered by the preparer; Taxora does not compute them yet."] if gain_given else []) + (
                 [("Investment income (Schedule K line 20a) was entered by the preparer, up to the partners' "
-                  "shares of lines 5, 6a and 7; " if "investment_income" in q else
-                  "Investment income (Schedule K line 20a) is the partners' shares of lines 5, 6a and 7; ") +
-                 "line 20b is zero because line 13e (portfolio deductions) is zero in this path. A partner's "
+                  "shares of lines 5, 6a and 7 and line 11 code A; " if "investment_income" in q else
+                  "Investment income (Schedule K line 20a) is the partners' shares of lines 5, 6a and 7 and "
+                  "line 11 code A; ") +
+                 "line 20b is the investment expenses entered on coded_lines (zero without it). A partner's "
                  "own section 163(d)(4)(B) elections are made on the partner's Form 4952."]
                 if any(row["20A"] != ZERO for row in invest_given.values()) else []) + (
                 ["The post-1986 depreciation adjustment (Schedule K line 17a) was entered by the preparer; "
