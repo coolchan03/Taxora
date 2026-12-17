@@ -1630,3 +1630,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: West Virginia IT-140 (lines 1-10, full table verified) built with 7 tests.
 
 - 2026-12-17: Arkansas AR1000F (lines 25-30, printed Regular table) built with 6 tests.
+
+- 2026-12-17: Oklahoma Form 511 blocked (2025 packet returns 404 at every URL); Arkansas and West Virginia built. See KNOWN_ISSUES V1-OK-BLOCKED.
