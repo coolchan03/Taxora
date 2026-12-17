@@ -119,5 +119,31 @@ class LossesAndDebt(unittest.TestCase):
                 form7203(beginning_stock_basis="0", **kw)
 
 
+
+class OpenAccountOver25000(unittest.TestCase):
+    """Instructions for Form 7203 (Rev. 12-2022), lines 17 and 34: an open account debt whose year-end
+    balance is more than $25,000 becomes a formal note at the start of the next tax year."""
+
+    def run_loans(self, *loans):
+        return form7203(k1={"1": "1000"}, beginning_stock_basis="5000", loans=list(loans))
+
+    def test_year_end_balance_over_25000(self):
+        # 20,000 at the start plus a 6,000 net advance = 26,000 at year end; the formal note isn't flagged.
+        r = self.run_loans(loan("OA", "open", l16="20000", l17="6000", l21="20000"),
+                           loan("N1", l16="30000", l21="30000"))
+        self.assertEqual(r["part2"]["loans"][0]["20"], D("26000"))
+        self.assertEqual((r["formal_note_next_year"], r["review"]), (["OA"], []))
+
+    def test_exactly_25000_stays_open(self):
+        r = self.run_loans(loan("OA", "open", l16="20000", l17="5000", l21="20000"))
+        self.assertEqual(r["formal_note_next_year"], [])
+
+    def test_began_the_year_above_25000(self):
+        # 30,000 at the start, 10,000 net repayment: year end 20,000; started over the limit.
+        r = self.run_loans(loan("OA", "open", l16="30000", l19="10000", l21="30000"))
+        self.assertEqual(r["formal_note_next_year"], [])
+        self.assertIn("began the year above $25,000", r["review"][0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -44,6 +44,7 @@ BOX10_CODES = ("A", "B", "C", "D", "E", "F", "G", "I", "J", "K", "M", "N", "O", 
 BOX16_CODES = ("A", "B", "C", "D", "E", "F")
 K1_KEYS = set(SIGNED_BOXES) | set(INCOME_BOXES) | {"10", "11", "12", "16"}
 LOAN_KEYS = {"loan_id", "kind", "16", "17", "19", "21"}
+OPEN_LIMIT = Decimal("25000")
 
 
 def _m(value, what):
@@ -233,6 +234,13 @@ def form7203(*, k1, beginning_stock_basis, contributions="0", line3j="0", line3l
         "suspended_losses": {line: p3[line]["e"] for line in LOSS_LINES if p3[line]["e"]},
         "nondeductible_not_carried": max(ZERO, nd_excess - line28),
         "net_increase": net_increase,
+        # Instructions for Form 7203, line 17: an open account debt whose year-end balance is more
+        # than $25,000 is classified as a formal note at the beginning of the next tax year and
+        # must be separately tracked (Regs. 1.1367-2(a)(2)(ii)).
+        "formal_note_next_year": [r["loan_id"] for r in rows if r["kind"] == "open" and r["20"] > OPEN_LIMIT],
+        "review": [f"Open account {r['loan_id']} began the year above $25,000, so it was classified as a formal "
+                   "note at the start of the year and is tracked separately; its repayment gain is still "
+                   "ordinary (line 34)." for r in rows if r["kind"] == "open" and r["16"] > OPEN_LIMIT],
     }
 
 
