@@ -2,8 +2,8 @@
 
 One tax-year package only. Below $100k use the published IRS tax table;
 above use the Tax Computation Worksheet. Qualified capital gains use the
-line 16 QDCGT worksheet. No Form 8615/8814, Schedule D special-rate
-worksheet, 4952 election, foreign exclusions, income averaging, AMT or
+line 16 QDCGT worksheet, or the Schedule D Tax Worksheet when Schedule D
+line 18 or 19 has an amount. No Form 8615/8814, 4952 election, foreign exclusions, income averaging, AMT or
 special taxes inferred here. Review-only; no storage, posting or filing.
 """
 from bisect import bisect_right
@@ -104,10 +104,11 @@ def capital_amounts(c,status):
     need(qualified<=ordinary,"Qualified dividends exceed ordinary dividends.")
     seven=cents(c["1040_7a"],True);st=cents(c["schedule_d_7"],True)
     lt=cents(c["schedule_d_15"],True);net=cents(c["schedule_d_16"],True)
-    # The special-rate Schedule D worksheet and election to treat investment
-    # gains as ordinary require their own implementation.
-    need(not cents(c["schedule_d_18"]) and not cents(c["schedule_d_19"]),
-         "Special 25/28 percent gain worksheet is not admitted.")
+    # Schedule D lines 18 (28% rate gain) and 19 (unrecaptured section 1250
+    # gain) send line 16 to the Schedule D Tax Worksheet
+    # (taxora/schedule_d_tax_worksheet.py). The Form 4952 election to treat
+    # investment gains as ordinary still requires its own review.
+    special=cents(c["schedule_d_18"])+cents(c["schedule_d_19"])
     mode=c["mode"];need(type(mode) is str and mode in ("none","distributions_only","schedule_d"),
          "Explicit reviewed capital-gain treatment required.")
     if mode=="schedule_d":
@@ -115,11 +116,12 @@ def capital_amounts(c,status):
         expected=max(net,-(150000 if status=="mfs" else 300000))
         need(seven==expected,"Schedule D and Form 1040 capital result do not reconcile.")
         eligible=max(0,min(lt,net))
+        need(special<=eligible,"Schedule D lines 18 and 19 exceed the net capital gain.")
     elif mode=="distributions_only":
-        need(not(st or lt or net) and seven>0,"Invalid capital-gain-distribution-only treatment.")
+        need(not(st or lt or net or special) and seven>0,"Invalid capital-gain-distribution-only treatment.")
         eligible=seven
     else:
-        need(not(st or lt or net or seven),"Capital entries conflict with reviewed no-capital-income scope.")
+        need(not(st or lt or net or seven or special),"Capital entries conflict with reviewed no-capital-income scope.")
         eligible=0
     return ordinary,qualified,seven,eligible
 
@@ -181,7 +183,13 @@ def calculate(tax,prior,trusted):
     required=bool(tax["qbi_items"] or old_business or old_reit)
     qbi=qbi_workpaper(before,qualified,eligible,business,reit_ptp,old_business,old_reit,status,required)
     qbid=cents(qbi["deduction"]);taxable=max(0,before-qbid)
-    due,worksheet=preferential_tax(taxable,qualified,eligible,status)
+    cap=tax["capital"];sd18=cents(cap["schedule_d_18"]);sd19=cents(cap["schedule_d_19"])
+    if (sd18 or sd19) and taxable>0:
+        from .schedule_d_tax_worksheet import schedule_d_tax
+        due,worksheet=schedule_d_tax(taxable,qualified,cents(cap["schedule_d_15"],True),
+            cents(cap["schedule_d_16"],True),sd18,sd19,status)
+    else:
+        due,worksheet=preferential_tax(taxable,qualified,eligible,status)
     control=tax["controls"];shape(control,CONTROLS);reviewed(control["reviewed"])
     need(ident(control["source_document_id"]) not in docs,"Independent tax controls reuse a source.")
     expected={"business_total":business,"reit_ptp_total":reit_ptp,"income_before_qbi":before,"13a":qbid,"15":taxable,"16":due}

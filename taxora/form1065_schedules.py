@@ -466,7 +466,7 @@ K1_ITEM_L_CAPTIONS = {
 
 # Boxes built as plain amounts. All others are refused below.
 K1_BUILT_BOXES = ("1", "2", "3", "4a", "4b", "4c", "5", "6a", "6b", "6c", "7", "8",
-                  "9a", "9b", "9c", "10", "12")
+                  "9a", "9b", "9c", "10", "12", "21")
 
 _ORDER = list(K1_BOX_CAPTIONS)
 

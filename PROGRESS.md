@@ -1473,3 +1473,31 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Schedule K questions 1-12 and 14-31 tied to the return (`taxora/form1120_schedule_k.py`).
 - Checklist: 7.1, 7.2 and 7.4 DONE under the calculation rule; 7.1b (Form 1118 into line 5a) PARTIAL; what stays entered is in KNOWN_ISSUES C-1 to C-3.
 - Verification: `python -m pytest tests/test_form2220.py tests/test_form1120_credits.py tests/test_form1120_sources.py tests/test_form1120_schedule_k.py tests/test_form1120_return.py tests/test_form1120_chain.py -q` — 114 passed, 17 subtests passed. A wider run of the 1120/HOA-related tests shows the same 72 failures before and after these changes (missing reference PDFs and Tk in this environment), and no new ones.
+## 2026-12-17: Form 7203 from the K-1 (S corp and partnership track)
+
+- Scope from Alex (01:12Z): this track does Form 1120-S and Form 1065 core only. The Form 990-T
+  draft started before that was parked outside the repo, not committed.
+- Added `taxora/form7203.py`: Form 7203 Parts I-III from a 2025 Schedule K-1 (Form 1120-S),
+  any number of loans, debt restoration and reductions per Regs. 1.1367-2, Part III pro rata.
+- Tests: tests/test_form7203.py, 8 hand-checked tests. Checklist 6.1 text updated (PARTIAL).
+  Gaps in KNOWN_ISSUES 47. No existing tests changed.
+
+## 2026-12-17: Form 1065 core close-out (checklist 5.1-5.3)
+
+- Schedule K lines 11, 13b, 13d, 13e, 20b and 21 shared to the K-1s by code from `coded_lines`
+  (largest-remainder cents, ties by partner id; Schedule K type is the code's caption or "See
+  statement"); line 20a code A now includes each partner's share of positive line 11 code A.
+- Schedule K line 19b and K-1 box 19 code C from the allocation's property distributions, at the
+  partnership's adjusted basis (2025 i1065 line 19b), after a reviewed code C / no-services check.
+- Page 1 line 4: PTP ordinary income routed to Schedule K line 11 code ZZ, rental real estate to
+  Form 8825 line 22a, other rental to Schedule K line 3a and portfolio amounts by Schedule K line
+  (2025 i1065 p. 19); the return set lists any route it can't match. A rental or portfolio loss
+  now needs the basis review too.
+- Changed existing tests: `test_unbuilt_box_refused` (tests/test_form1065_schedules.py) no longer
+  lists box 21, which is now built; `test_ptp_rental_and_portfolio_income_refused_on_line4`
+  (tests/test_form1065_other_pass_through.py) is replaced by routing and refusal tests, since
+  those amounts are now routed rather than refused.
+- Audit of the new code: added a check that the allocation fractions add up to 1 before sharing
+  coded lines, and the loss basis check above. Form 7203 read through with no changes.
+- Checklist 5.1, 5.2 and 5.3 marked DONE for the core; the niche rules left out are KNOWN_ISSUES
+  item 48. KNOWN_ISSUES 3 closed and 8 updated. Partnership and 7203 tests: 401 passed.

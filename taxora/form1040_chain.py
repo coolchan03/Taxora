@@ -2,7 +2,9 @@
 
 Inputs are the source-line amounts as exact money strings (for example 1z, 2b, 12e, 16,
 19, 20, 23, 25d, 27a-31), each supplied by its own reviewed workpaper. Every input is
-required: a missing input is refused, never zeroed. Negative inputs are refused.
+required: a missing input is refused, never zeroed. Negative inputs are refused except
+line 7a (capital loss) and line 8 (Schedule 1 line 10 can be a loss), which the form allows.
+Schedules 1, 2 and 3 results can supply lines 8 and 10, 17 and 23, and 20 and 31.
 Only the computed lines 9, 11a, 14, 15, 18, 21, 22, 24, 32, 33, 34 and 37 are derived here.
 Lines 34 (overpayment) and 37 (amount owed) are mutually exclusive; both are reported.
 Review-only; nothing is filed or written.
@@ -17,6 +19,7 @@ class ChainError(ValueError):
 INPUTS = ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a", "13b", "16",
           "17", "19", "20", "23", "25d", "26", "27a", "28", "29", "30", "31")
 ZERO = Decimal("0")
+SIGNED = ("7a", "8")
 
 
 def _load(lines):
@@ -25,7 +28,7 @@ def _load(lines):
         if key not in lines:
             raise ChainError(f"Form 1040 line input {key} is required; enter zero explicitly.")
         value = money(lines[key])
-        if value < 0:
+        if value < 0 and key not in SIGNED:
             raise ChainError(f"Form 1040 line {key} cannot be negative.")
         out[key] = value
     extra = set(lines) - set(INPUTS)
@@ -34,9 +37,39 @@ def _load(lines):
     return out
 
 
-def chain(lines, schedule2=None):
+def _from_schedule(lines, name, result, pairs, strict):
+    """Copy schedule lines onto Form 1040 lines. A line also entered by hand is refused when
+    `strict`, otherwise it must agree to the cent."""
+    lines = dict(lines)
+    for form_line, sched_line in pairs:
+        if sched_line not in result:
+            raise ChainError(f"{name} result is missing line {sched_line}.")
+        if form_line in lines:
+            if strict or money(lines[form_line]) != money(result[sched_line]):
+                raise ChainError(f"Form 1040 line {form_line} comes from {name} line {sched_line}; "
+                                 "do not enter a different amount here too.")
+        lines[form_line] = result[sched_line]
+    return lines
+
+
+def chain(lines, schedule2=None, schedule1=None, schedule3=None, eic=None):
     """Form 1040 lines 9-37. When `schedule2` (a schedule2() result) is given, line 23 is
-    Schedule 2 line 21 and must not also be entered as an input."""
+    Schedule 2 line 21 and must not also be entered as an input; line 17 is Schedule 2 line 3
+    (an entered line 17 must agree). `schedule1` (a schedule1_1040.schedule1() result) gives
+    line 8 (Schedule 1 line 10) and line 10 (line 26); `schedule3` (a schedule3() result)
+    gives line 20 (Schedule 3 line 8) and line 31 (line 15). Those must not be entered too.
+    `eic` (an eic_2025.earned_income_credit() result) gives line 27a, and the AGI it used must
+    equal line 11a (2025 EIC Worksheet A line 3 / Worksheet B line 8 is Form 1040 line 11b)."""
+    if eic is not None:
+        lines = _from_schedule(lines, "the EIC worksheet", eic.get("1040_line_candidates", {}),
+                               (("27a", "27a"),), True)
+    if schedule1 is not None:
+        lines = _from_schedule(lines, "Schedule 1", schedule1.get("lines", {}),
+                               (("8", "10"), ("10", "26")), True)
+    if schedule3 is not None:
+        lines = _from_schedule(lines, "Schedule 3", schedule3, (("20", "8"), ("31", "15")), True)
+    if schedule2 is not None and "3" in schedule2:
+        lines = _from_schedule(lines, "Schedule 2", schedule2, (("17", "3"),), False)
     if schedule2 is not None:
         if "23" in lines:
             raise ChainError("Form 1040 line 23 comes from Schedule 2 line 21; do not enter it here too.")
@@ -44,8 +77,15 @@ def chain(lines, schedule2=None):
             raise ChainError("Schedule 2 result is missing line 21.")
         lines = {**lines, "23": schedule2["21"]}
     v = _load(lines)
+    if eic is not None:
+        agi_line = "3" if eic.get("worksheet") == "EIC Worksheet A" else "8"
+        if agi_line not in eic.get("lines", {}):
+            raise ChainError(f"EIC worksheet result is missing line {agi_line} (AGI).")
     line9 = v["1z"] + v["2b"] + v["3b"] + v["4b"] + v["5b"] + v["6b"] + v["7a"] + v["8"]
     line11a = line9 - v["10"]
+    if eic is not None and money(eic["lines"][agi_line]) != line11a:
+        raise ChainError(f"The EIC worksheet used AGI {eic['lines'][agi_line]}, but Form 1040 line 11 "
+                         f"is {amount(line11a)}; refigure the EIC with the line 11 amount.")
     line14 = v["12e"] + v["13a"] + v["13b"]
     line15 = max(ZERO, line11a - line14)
     line18 = v["16"] + v["17"]

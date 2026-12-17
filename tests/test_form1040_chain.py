@@ -68,5 +68,75 @@ class ChainTests(unittest.TestCase):
             chain(self.base(**{"99": "1.00"}))
 
 
+class ScheduleWiringTests(unittest.TestCase):
+    """Form 1040 (2025): line 8 = Schedule 1 line 10, line 10 = Schedule 1 line 26,
+    line 17 = Schedule 2 line 3, line 20 = Schedule 3 line 8, line 31 = Schedule 3 line 15."""
+    def base(self, **kw):
+        d = {k: "0.00" for k in ("1z", "2b", "3b", "4b", "5b", "6b", "7a", "8", "10", "12e", "13a",
+                                 "13b", "16", "17", "19", "20", "23", "25d", "26", "27a", "28", "29",
+                                 "30", "31")}
+        d.update(kw)
+        return d
+
+    def test_schedules_1_2_3_feed_the_chain(self):
+        from taxora.schedule1_1040 import schedule1
+        from taxora.individual_schedules_2_3 import schedule2, schedule3
+        s1 = schedule1("single", {"3": "-4000", "7": "1000"}, {"18": "100"})
+        s2 = schedule2({"1a": "250", "4": "800"})
+        s3 = schedule3({"2": "600", "10": "300"})
+        lines = self.base(**{"1z": "60000", "7a": "-3000", "12e": "15750", "16": "4000", "25d": "5000"})
+        for k in ("8", "10", "17", "20", "23", "31"):
+            del lines[k]
+        r = chain(lines, schedule2=s2, schedule1=s1, schedule3=s3)
+        # 9 = 60,000 - 3,000 - 3,000 = 54,000; 11a = 53,900; 15 = 38,150.
+        self.assertEqual((r["9"], r["11a"], r["15"]), ("54000.00", "53900.00", "38150.00"))
+        # 18 = 4,000 + Schedule 2 line 3 (250); 22 = 4,250 - 600 = 3,650; 23 = Schedule 2
+        # line 21 (line 4 only, 800); 24 = 4,450.
+        self.assertEqual((r["18"], r["22"], r["24"]), ("4250.00", "3650.00", "4450.00"))
+        # 33 = 5,000 + 300 = 5,300; overpayment 34 = 850.
+        self.assertEqual((r["33"], r["34"], r["37"]), ("5300.00", "850.00", "0.00"))
+
+    def test_capital_loss_and_schedule1_loss_allowed_others_refused(self):
+        r = chain(self.base(**{"1z": "1000", "7a": "-3000", "8": "-500"}))
+        self.assertEqual((r["9"], r["15"]), ("-2500.00", "0.00"))
+        with self.assertRaises(ChainError):
+            chain(self.base(**{"16": "-1"}))
+
+    def test_schedule_lines_not_entered_twice(self):
+        from taxora.schedule1_1040 import schedule1
+        from taxora.individual_schedules_2_3 import schedule2
+        with self.assertRaises(ChainError):
+            chain(self.base(), schedule1=schedule1("single", {}, {}))
+        with self.assertRaises(ChainError):
+            chain(self.base(**{"17": "1"}), schedule2=schedule2({"1a": "2"}) | {})
+        lines = self.base(**{"17": "2"}); del lines["23"]
+        self.assertEqual(chain(lines, schedule2=schedule2({"1a": "2"}))["18"], "2.00")
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class EICWiringTests(unittest.TestCase):
+    """Form 1040 (2025) line 27a from the EIC Worksheet. Worksheet A line 3 is line 11b. Single,
+    no child, $10,000 wages: the 2025 EIC Table's no-child column gives $649 (the 2025 maximum)."""
+    def setUp(self):
+        from taxora.eic_2025 import earned_income_credit, ATTESTATIONS
+        self.eic = lambda agi: earned_income_credit(
+            filing_status="single", qualifying_children=0, earned_income="10000", agi=agi,
+            investment_income="0", attestations={k: True for k in ATTESTATIONS}, age_25_to_64=True)
+        self.lines = ScheduleWiringTests.base(None, **{"1z": "10000.00", "12e": "15750.00"})
+        del self.lines["27a"]
+
+    def test_eic_feeds_line_27a_and_refund(self):
+        out = chain(self.lines, eic=self.eic("10000"))
+        self.assertEqual((out["15"], out["24"], out["32"], out["33"], out["34"]),
+                         ("0.00", "0.00", "649.00", "649.00", "649.00"))
+
+    def test_eic_agi_must_match_line_11(self):
+        with self.assertRaises(ChainError):
+            chain(self.lines, eic=self.eic("9000"))
+
+    def test_eic_not_entered_twice(self):
+        with self.assertRaises(ChainError):
+            chain({**self.lines, "27a": "649.00"}, eic=self.eic("10000"))

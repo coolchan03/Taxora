@@ -61,7 +61,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items"}
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -275,6 +275,108 @@ def _entered(q, key, partners, lines, signed=False):
 
 AMT_ITEMS = {"17B": "17b", "17C": "17c", "17D": "17d", "17E": "17e", "17F": "17f"}
 
+# Schedule K lines the allocation doesn't carry that this path shares out by each partner's
+# allocation fraction, with the K-1 box codes each line takes (2025 i1065 Schedule K
+# instructions: line 11 codes; line 13b codes C-G, line 13d code J, line 13e codes I, L-S, W-Z,
+# AA-AE and ZZ (code K, EBIE, and code V, section 743(b) adjustments, come from their own
+# workpapers); line 20b is box 20 code B; line 21 is box 21 with no code).
+SPREAD_CODES = {
+    "11": ("A", "B", "C", "D", "E", "F", "I", "J", "K", "M", "O", "P", "Q", "R", "S", "ZZ"),
+    "13b": ("C", "D", "E", "F", "G"),
+    "13d": ("J",),
+    "13e": ("I", "L", "M", "N", "O", "P", "R", "S", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "ZZ"),
+    "20b": ("B",),
+    "21": ("",),
+}
+SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "21": "21"}
+
+
+def _share(total, fractions):
+    """Split total (cents, signed) by the partners' allocation fractions, exact to the cent: each
+    share is rounded toward zero and the leftover cents go to the largest remainders."""
+    from fractions import Fraction
+    sign = -1 if total < ZERO else 1
+    cents = int(abs(total) * 100)
+    exact = {p: Fraction(cents) * f for p, f in fractions.items()}
+    floor = {p: int(v) for p, v in exact.items()}
+    order = sorted(fractions, key=lambda p: (-(exact[p] - floor[p]), p))
+    for p in order[:cents - sum(floor.values())]:
+        floor[p] += 1
+    return {p: Decimal(sign * floor[p]) / 100 for p in fractions}
+
+
+def _property_distributions(q, result, partners):
+    """Schedule K line 19b and K-1 box 19 code C from the allocation's property distributions.
+
+    2025 i1065 line 19b: distributions of property not on line 19a, codes B, C and G, at "the
+    adjusted basis of the property to the partnership immediately before the distribution,
+    taking into account any adjustments under section 732(d), 734(b), or 743(b)". The allocation
+    scope already rules out section 737 property (code B), so every row is code C once the
+    preparer confirms none went to a partner for services (code G) and each row's
+    partnership_basis includes those adjustments."""
+    rows = {p: result["owners"][p].get("property_distributions") for p in partners}
+    if all(r is None for r in rows.values()):
+        if "property_distributions_codes" in q:
+            raise WorkpaperError("property_distributions_codes is only for an allocation with property distributions.")
+        return None
+    given = q.get("property_distributions_codes")
+    if given != {"code": "C", "no_services_code_g": True, "basis_includes_732d_734b_743b": True}:
+        raise WorkpaperError("Property distributions need property_distributions_codes: code \"C\", "
+                             "no_services_code_g true and basis_includes_732d_734b_743b true.")
+    return {p: sum((money(row["partnership_basis"]) for row in (rows[p] or [])), ZERO) for p in partners}
+
+
+def _line_types(coded):
+    """The type printed beside Schedule K lines 11 and 13e: the K-1 code's caption for one code,
+    else "See statement" (2025 i1065: identify the type, attach a statement for more than one)."""
+    from .form1065_k1_codes import caption
+    out = {}
+    for line in ("11", "13e"):
+        codes = [c for c, v in coded.get(line, {}).items() if money(str(v)) != ZERO]
+        if len(codes) == 1:
+            out[line] = caption(SPREAD_BOX[line] + codes[0])
+        elif codes:
+            out[line] = "See statement"
+    return out
+
+
+def _coded_lines(q, result, partners):
+    """Optional coded_lines: Schedule K lines 11, 13b, 13d, 13e, 20b and 21 by K-1 code, shared
+    out by each partner's allocation fraction (the same ratio the allocation uses for the
+    boxes it carries). Returns (Schedule K totals, per-partner K-1 amounts by box key)."""
+    if "coded_lines" not in q:
+        return {}, {p: {} for p in partners}
+    given = q["coded_lines"]
+    if type(given) is not dict or set(given) - set(SPREAD_CODES):
+        raise WorkpaperError("coded_lines takes Schedule K lines " + ", ".join(SPREAD_CODES) + ".")
+    if "segments" in result:
+        raise WorkpaperError("coded_lines can't be shared out under the interim closing method; each "
+                             "segment's items follow its own books.")
+    fractions = {}
+    from fractions import Fraction
+    for pid, owner in result["owners"].items():
+        f = owner["allocation_fraction"]
+        fractions[pid] = Fraction(f["numerator"], f["denominator"])
+    if sum(fractions.values()) != 1 or set(fractions) != set(partners):
+        raise WorkpaperError("coded_lines needs the partners' allocation fractions to add up to 1.")
+    totals, per_partner = {}, {p: {} for p in partners}
+    for line, codes in given.items():
+        if type(codes) is not dict or not codes or set(codes) - set(SPREAD_CODES[line]):
+            raise WorkpaperError(f"coded_lines line {line} takes codes "
+                                 + ", ".join(c or "(none)" for c in SPREAD_CODES[line]) + ".")
+        total = ZERO
+        for code, value in codes.items():
+            amount = money(str(value))
+            if line != "11" and amount < ZERO:
+                raise WorkpaperError(f"Schedule K line {line} code {code or '(none)'} can't be negative.")
+            total += amount
+            for pid, part in _share(amount, fractions).items():
+                if part != ZERO:
+                    key = SPREAD_BOX[line] + code
+                    per_partner[pid][key] = per_partner[pid].get(key, ZERO) + part
+        totals[line] = total
+    return totals, per_partner
+
 
 def _amt_items(q, partners):
     """Optional reviewed K-1 box 17 codes B-F per partner (2025 i1065, lines 17b-17f).
@@ -306,13 +408,13 @@ def _amt_items(q, partners):
     return rows, (kind.strip() if has_f else None)
 
 
-def _investment_income(q, result, partners):
+def _investment_income(q, result, partners, coded_k1=None):
     """K-1 box 20 codes A and B per partner (2025 i1065 p. 51, lines 20a and 20b).
 
     Line 20a is "the investment income included on Schedule K, lines 5, 6a, 7, and 11"; line 20b
-    is investment expenses other than interest. In this path line 11 and line 13e (portfolio
-    deductions) must be zero, so code B is zero. Code A defaults to each partner's share of lines
-    5, 6a and 7. Not all of that need be investment income ("Generally, investment income and
+    is investment expenses other than interest. Code B is each partner's share of line 20b from
+    coded_lines (zero without it). Code A defaults to each partner's share of lines 5, 6a and 7
+    plus a positive share of line 11 code A (other portfolio income). Not all of that need be investment income ("Generally, investment income and
     investment expenses don't include any income or expenses from a passive activity"), so an
     entered investment_income may give less, from zero up to that share (IRS ATS scenario 3 reports
     6,401 of 14,225 interest).
@@ -320,21 +422,24 @@ def _investment_income(q, result, partners):
     out = {}
     for pid in partners:
         boxes = result["owners"][pid]["box_candidates"]
+        coded = (coded_k1 or {}).get(pid, {})
         share = sum((money(str(boxes.get(k, "0"))) for k in PORTFOLIO_LINES), ZERO)
+        share += max(ZERO, coded.get("11A", ZERO))
         if share < ZERO:
             raise WorkpaperError(f"Partner {pid}'s share of Schedule K lines 5, 6a and 7 is negative.")
-        out[pid] = {"20A": share, "20B": ZERO}
+        out[pid] = {"20A": share, "20B": coded.get("20B", ZERO)}
     given = _entered(q, "investment_income", partners, tuple(INVESTMENT))
     if given is not None:
         for pid, row in given.items():
-            if row["20B"] != ZERO or not ZERO <= row["20A"] <= out[pid]["20A"]:
+            if row["20B"] != out[pid]["20B"] or not ZERO <= row["20A"] <= out[pid]["20A"]:
                 raise WorkpaperError("investment_income code A must be from zero up to each partner's share of "
-                                     "Schedule K lines 5, 6a and 7, and code B must be zero.")
+                                     "Schedule K lines 5, 6a, 7 and line 11 code A, and code B must be the "
+                                     "partner's share of line 20b.")
         out = given
     return out
 
 
-def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=None):
+def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=None, types=None):
     """Return (Schedule K model, review notes) from an allocation result.
 
     entered adds reviewed amounts the allocation does not carry (Schedule K lines 14a-14c
@@ -360,8 +465,53 @@ def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=Non
             raise WorkpaperError(f"Schedule K line {line} is given twice.")
         amounts[line] = amount
     notes = []
-    model = schedule_k({k: f"{v:.2f}" for k, v in amounts.items()}, checkboxes=checkboxes)
+    model = schedule_k({k: f"{v:.2f}" for k, v in amounts.items()}, types=types, checkboxes=checkboxes)
     return model, notes
+
+
+def _dollars(amount):
+    return f"${amount:,.2f}" if amount >= ZERO else f"-${-amount:,.2f}"
+
+
+def _line4_routing(q, page1_inputs):
+    """Checks for the page 1 line 4 amounts that go elsewhere (2025 i1065, line 4).
+
+    A PTP's ordinary income (loss) goes "separately on Schedule K, line 11, and in box 11 of
+    Schedule K-1 using code ZZ"; rental real estate income (loss) goes on "Form 8825, line 22a";
+    other rental activity and portfolio income (loss) go on Schedules K and K-1. Taxora can't tell
+    which part of an entered Schedule K line came from a lower-tier entity, so a route it can't
+    match is listed for review rather than refused."""
+    given = page1_inputs.get("other_pass_through_inputs")
+    if not given:
+        return []
+    from .form1065_other_pass_through import compute_line4
+    routed = compute_line4(**given)["routed"]
+    items = []
+    ptp = sum((r["amount"] for r in routed["schedule_k_11_zz"]), ZERO)
+    if ptp != ZERO:
+        zz = (q.get("coded_lines") or {}).get("11", {}).get("ZZ")
+        if zz is None:
+            items.append(f"Page 1 line 4 sources include {_dollars(ptp)} of PTP ordinary income (loss), which goes on "
+                         "Schedule K line 11 code ZZ; coded_lines has no line 11 code ZZ amount.")
+        else:
+            items.append(f"Check that Schedule K line 11 code ZZ ({_dollars(money(str(zz)))}) includes the "
+                         f"{_dollars(ptp)} of PTP ordinary income (loss) from the page 1 line 4 sources.")
+    given8825 = q.get("form8825") or {}
+    listed = {}
+    for row in given8825.get("pass_through_items", []) if type(given8825) is dict else []:
+        if type(row) is dict and type(row.get("ein")) is str:
+            listed[row["ein"]] = listed.get(row["ein"], ZERO) + money(str(row.get("amount", "0")))
+    for r in routed["form8825_22a"]:
+        if listed.get(r["ein"]) != r["amount"]:
+            items.append(f"Rental real estate income (loss) of {_dollars(r['amount'])} from {r['name']} goes on Form 8825 "
+                         "line 22a; the Form 8825 pass-through items don't show that amount for its EIN.")
+    for r in routed["schedule_k_3a"]:
+        items.append(f"Check that Schedule K line 3a includes the {_dollars(r['amount'])} of other rental income (loss) "
+                     f"from {r['name']}.")
+    for r in routed["schedule_k_portfolio"]:
+        items.append(f"Check that Schedule K line {r['line']} includes the {_dollars(r['amount'])} of portfolio income "
+                     f"(loss) from {r['name']}.")
+    return items
 
 
 def build(q):
@@ -420,7 +570,8 @@ def build(q):
     gain_given = _entered(q, "capital_gain_detail", partners, GAIN_DETAIL)
     if gain_given:
         se_totals.update({line: sum((gain_given[p][line] for p in gain_given), ZERO) for line in GAIN_DETAIL})
-    invest_given = _investment_income(q, result, partners)
+    coded_totals, coded_k1 = _coded_lines(q, result, partners)
+    invest_given = _investment_income(q, result, partners, coded_k1)
     amt_given = _entered(q, "amt_depreciation", partners, ("17A",), signed=True)
     if amt_given:
         se_totals["17a"] = sum((amt_given[p]["17A"] for p in amt_given), ZERO)
@@ -431,13 +582,23 @@ def build(q):
     if any(v != ZERO for row in invest_given.values() for v in row.values()):
         se_totals.update({line: sum((invest_given[p][code] for p in invest_given), ZERO)
                           for code, line in INVESTMENT.items()})
+    prop_given = _property_distributions(q, result, partners)
+    if prop_given is not None:
+        se_totals["19b"] = sum(prop_given.values(), ZERO)
+    for line, total in coded_totals.items():
+        if line == "20b" and se_totals.get("20b") == total:
+            continue  # carried through investment_income code B
+        if line in se_totals:
+            raise WorkpaperError(f"Schedule K line {line} is given twice.")
+        se_totals[line] = total
     k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
-                                                {"16b": True} if met else None, se_totals)
+                                                {"16b": True} if met else None, se_totals,
+                                                _line_types(q.get("coded_lines", {})))
     notes = notes + k2k3_notes
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
 
-    open_items = list(notes) + page1_open
+    open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs)
     prep = check_preparer(q["preparer"]) if "preparer" in q else None
     whole = q.get("whole_dollars", False)
     if type(whole) is not bool:
@@ -499,7 +660,10 @@ def build(q):
                 amounts["14" + code] = f"{value:.2f}"
         for line, value in (gain_given or {}).get(partner, {}).items():
             amounts[line] = f"{value:.2f}"
-        for code, value in {**(invest_given or {}).get(partner, {}),
+        if prop_given and prop_given[partner] != ZERO:
+            amounts["19C"] = f"{prop_given[partner]:.2f}"
+        for code, value in {**{k: v for k, v in coded_k1[partner].items() if k != "20B"},
+                            **(invest_given or {}).get(partner, {}),
                             **(amt_given or {}).get(partner, {}),
                             **(amt_items or {}).get(partner, {})}.items():
             if value != ZERO:
@@ -588,9 +752,10 @@ def build(q):
                 ["Collectibles (28%) gain and unrecaptured section 1250 gain (Schedule K lines 9b and 9c) "
                  "were entered by the preparer; Taxora does not compute them yet."] if gain_given else []) + (
                 [("Investment income (Schedule K line 20a) was entered by the preparer, up to the partners' "
-                  "shares of lines 5, 6a and 7; " if "investment_income" in q else
-                  "Investment income (Schedule K line 20a) is the partners' shares of lines 5, 6a and 7; ") +
-                 "line 20b is zero because line 13e (portfolio deductions) is zero in this path. A partner's "
+                  "shares of lines 5, 6a and 7 and line 11 code A; " if "investment_income" in q else
+                  "Investment income (Schedule K line 20a) is the partners' shares of lines 5, 6a and 7 and "
+                  "line 11 code A; ") +
+                 "line 20b is the investment expenses entered on coded_lines (zero without it). A partner's "
                  "own section 163(d)(4)(B) elections are made on the partner's Form 4952."]
                 if any(row["20A"] != ZERO for row in invest_given.values()) else []) + (
                 ["The post-1986 depreciation adjustment (Schedule K line 17a) was entered by the preparer; "

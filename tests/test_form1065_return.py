@@ -1,5 +1,6 @@
 """End to end: a simple synthetic two-partner partnership from entered data to the return set."""
 import copy
+import re
 import unittest
 from decimal import Decimal
 
@@ -662,3 +663,127 @@ class DeemedDistributions(unittest.TestCase):
         model, notes = schedule_k_from_allocation(result, dict.fromkeys(OTHER_LINES, "0"))
         self.assertEqual(notes, [])
         self.assertEqual(str(model["values"]["19a"]), "56000.00")
+
+
+class CodedLines(unittest.TestCase):
+    """Schedule K lines 11, 13b, 13e, 20b and 21 shared out by the 50/50 allocation fraction
+    (2025 i1065 Schedule K lines 11, 13b, 13e, 20a-20b and 21 code lists). The amounts net to
+    zero (1,000.01 - 300 - 600 - 100.01), so the analysis, M-1, M-2 and item L stay the same."""
+
+    def coded(self):
+        q = return_input()
+        q["coded_lines"] = {"11": {"A": "1000.01"}, "13b": {"C": "300"}, "13e": {"L": "600"},
+                            "20b": {"B": "100"}, "21": {"": "100.01"}}
+        q["investment_income"]["partners"] = {o: {"20A": "500", "20B": "50"} for o in "AB"}
+        return q
+
+    def test_shared_to_the_cent(self):
+        r = build(self.coded())
+        k = r["schedule_k"]["values"] if "schedule_k" in r else None
+        text = r["text"]
+        for pattern in (r"11  Other income \(loss\)[^\n]*1000\.01", r"13b  Noncash contributions\s+300\.00",
+                        r"13e  Other deductions[^\n]*600\.00", r"20b  Investment expenses\s+100\.00",
+                        r"21  Total foreign taxes paid or accrued\s+100\.01"):
+            self.assertRegex(text, pattern)
+        # Partner A takes the odd cent of line 11 and of line 21 (largest remainder, ties by id).
+        self.assertRegex(text, r"11A  Box 11, code A[^\n]*500\.01")
+        self.assertRegex(text, r"11A  Box 11, code A[^\n]*500\.00")
+        self.assertRegex(text, r"13C  Box 13, code C[^\n]*150\.00")
+        self.assertRegex(text, r"13L  Box 13, code L[^\n]*300\.00")
+        self.assertRegex(text, r"20B  Box 20, code B[^\n]*50\.00")
+        self.assertEqual(r["page1_line23"], "80000.00")
+        del k
+
+    def test_investment_income_counts_line_11_code_a(self):
+        q = self.coded()
+        q["investment_income"]["partners"] = {"A": {"20A": "1000.01", "20B": "50"},
+                                               "B": {"20A": "1000.00", "20B": "50"}}
+        self.assertRegex(build(q)["text"], r"20a  Investment income\s+2000\.01")
+        q["investment_income"]["partners"]["B"]["20A"] = "1000.01"
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+    def test_refusals(self):
+        for bad in ({"12": {"": "1"}}, {"11": {"X": "1"}}, {"13e": {"K": "1"}}, {"13b": {"C": "-1"}},
+                    {"11": {}}, {"20b": {"A": "1"}}):
+            q = return_input()
+            q["coded_lines"] = bad
+            with self.subTest(bad=bad), self.assertRaises(WorkpaperError):
+                build(q)
+        q = self.coded()
+        q["schedule_k_other_lines"]["11"] = "1000.01"
+        with self.assertRaises(WorkpaperError):
+            build(q)
+        q = self.coded()
+        q["investment_income"]["partners"] = {o: {"20A": "500", "20B": "0"} for o in "AB"}
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+
+class PropertyDistributions(unittest.TestCase):
+    """Schedule K line 19b and K-1 box 19 code C at the partnership's adjusted basis (2025 i1065
+    line 19b). Land with a 6,000 basis goes to partner A: M-2 line 7, item L and Schedule L follow."""
+
+    def with_land(self, codes=True):
+        from taxora.partnership_workpapers import PROPERTY_SCOPE_KEY
+        q = return_input()
+        w = q["allocation"]["workpaper"]
+        w["scope"] = {(PROPERTY_SCOPE_KEY if k == "cash_only_nonliquidating_transactions" else k): True
+                      for k in w["scope"]}
+        w["property_distributions"] = [{"distribution_id": "pd-1", "owner_id": "A", "date": "2025-12-31",
+                                        "property_id": "land-1", "partnership_basis": "6000",
+                                        "fair_market_value": "9000", "source_id": "deed-1", "reviewed": True}]
+        q["allocation"]["digest"] = digest(w)
+        q["schedule_m2"]["distributions_property"] = "6000"
+        q["schedule_l"]["end"] = period("45000", "45000")
+        q["header"]["F"] = "45000.00"
+        q["item_l"]["A"] = dict(item_l("A"), withdrawals_distributions="31000", ending="19500")
+        if codes:
+            q["property_distributions_codes"] = {"code": "C", "no_services_code_g": True,
+                                                 "basis_includes_732d_734b_743b": True}
+        return q
+
+    def test_line_19b_and_box_19c(self):
+        r = build(self.with_land())
+        self.assertRegex(r["text"], r"19b  Distributions of other property\s+6000\.00")
+        self.assertRegex(r["text"], r"19C  Box 19, code C: Other property\s+6000\.00")
+        self.assertEqual(len(re.findall(r"19C  Box 19, code C", r["text"])), 1)
+
+    def test_codes_needed(self):
+        with self.assertRaises(WorkpaperError):
+            build(self.with_land(codes=False))
+        q = return_input()
+        q["property_distributions_codes"] = {"code": "C", "no_services_code_g": True,
+                                             "basis_includes_732d_734b_743b": True}
+        with self.assertRaises(WorkpaperError):
+            build(q)
+
+
+class Line4Routing(unittest.TestCase):
+    """Page 1 line 4 sources whose amounts go elsewhere (2025 i1065, page 1 line 4): a PTP's
+    ordinary income goes on Schedule K line 11 code ZZ and rental real estate income (loss) on
+    Form 8825 line 22a. Line 4 itself stays 0, so the rest of the return doesn't move."""
+
+    def routed(self, coded=None):
+        q = return_input()
+        src = {"address": "1 Main St, Austin, TX 78701", "entity_kind": "partnership",
+               "period_end": "2025-12-31", "portfolio_income_loss": "0.00", "basis_limit_reviewed": True}
+        q["page1"]["other_pass_through_inputs"] = {
+            "return_period_start": "2025-01-01", "return_period_end": "2025-12-31",
+            "sources": [dict(src, name="Listed Fund LP", ein="98-7654321", is_ptp=True,
+                             ordinary_income_loss="400.00", rental_activity_income_loss="0.00"),
+                        dict(src, name="Rental Partners LP", ein="12-3456789", is_ptp=False,
+                             ordinary_income_loss="0.00", rental_activity_income_loss="-250.00",
+                             rental_kind="real_estate")]}
+        if coded is not None:
+            q["coded_lines"] = coded
+        return q
+
+    def test_unmatched_routes_listed(self):
+        items = build(self.routed())["open_items"]
+        self.assertTrue(any("$400.00 of PTP" in i and "no line 11 code ZZ" in i for i in items), items)
+        self.assertTrue(any("-$250.00" in i and "Form 8825" in i and "Rental Partners LP" in i for i in items))
+
+    def test_ptp_with_code_zz_is_a_review_check(self):
+        items = build(self.routed({"11": {"ZZ": "0"}}))["open_items"]
+        self.assertTrue(any("code ZZ ($0.00) includes the $400.00" in i for i in items), items)

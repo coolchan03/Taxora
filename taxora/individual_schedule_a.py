@@ -137,7 +137,10 @@ def charity_calculation(current,prior,agi,itemize):
 def calculate(current,prior,trusted):
     """Reviewed domestic 2025 Schedule A, ordinary cash 60% gifts only.
 
-    Scope excludes negative AGI, foreign/territory MAGI adjustments, NOL
+    `magi` is SALT worksheet line 4: AGI (line 2) plus line 3e, the excluded Puerto Rico
+    income and Form 2555 lines 45 and 50 and Form 4563 line 15 amounts, so it is never
+    below AGI (i1040sca--2025.pdf sha256 b0999b12..., Line 5e worksheet).
+    Scope excludes negative AGI, NOL
     effects, noncash or other-limit donations, standard-deduction-year
     continuity, changed filing status/spouse, casualty/disaster adjustments,
     other taxes or line 16 deductions, mixed-use/refinance exceptions,
@@ -154,7 +157,7 @@ def calculate(current,prior,trusted):
     need(current["client_id"]==prior["client_id"] and current["filing_status"]==prior["filing_status"]
         and ident(current["prior_revision_id"])==prior["revision_id"],"Charity opening identity or revision mismatch.")
     status=current["filing_status"];agi=cents(current["agi"]);magi=cents(current["magi"])
-    need(agi==magi,"Foreign or territorial adjustments require separate review.")
+    need(magi>=agi,"SALT worksheet line 4 (AGI plus line 3e exclusions) cannot be below AGI.")
     itemize=current["itemize"];need(type(itemize) is bool,"Explicit itemization decision required.")
     election=current["tax_election"]
     need(type(election) is str and election in ("state_income","sales_actual","sales_table"),
@@ -189,8 +192,10 @@ def calculate(current,prior,trusted):
     totals={**amounts,**payments,"average_debt":average,"prior_charity":carryin}
     shape(ctrl["totals"],CONTROL_FIELDS)
     need(all(cents(ctrl["totals"][k])==v for k,v in totals.items()),"Reviewed Schedule A control totals do not reconcile.")
-    # 2025 Schedule A SALT worksheet line 2 is Form 1040 line 11b (AGI); line 3e exclusions are refused above.
-    limit,salt=salt_limit(status,agi)
+    # 2025 Schedule A SALT worksheet: line 2 is Form 1040 line 11b (AGI), line 3e the
+    # Puerto Rico / Form 2555 / Form 4563 exclusions, line 4 their sum (the reviewed magi).
+    limit,salt=salt_limit(status,magi)
+    salt={"line2_agi":usd(agi),"line3e_exclusions":usd(magi-agi),"line4":usd(magi),**salt}
     floor=rate(agi,75,1000)
     l={"1":amounts["medical"],"2":agi,"3":floor,"4":max(0,amounts["medical"]-floor),
         "5a":amounts[election],"5b":amounts["real_estate"],"5c":amounts["personal_property"]}

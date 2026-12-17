@@ -5,7 +5,7 @@ with later. Each entry says what it is, why it is open and what would close it. 
 whenever work leaves something open; take an entry out only when the fix is pushed with tests.
 `CORE_GAPS.md` keeps the ordered core gap list; this file keeps everything.
 
-Last updated 2026-12-14.
+Last updated 2026-12-17.
 
 ## Neither return can be filed yet
 
@@ -48,12 +48,11 @@ from that text with tests.
    not built; (c) the general partners' share of line 3a follows box 1 (the instruction says to
    allocate it like page 1 line 23), which differs only when box 1 carries special allocations.
 3. **Form 1065 page 1 line 4 (ordinary income from other partnerships, estates and trusts).**
-   Rule read 2026-12-14 (2025 i1065 p. 19): line 4 takes only the ordinary amount from the other
-   entity's K-1, with a statement of each entity's name, address and EIN; PTP ordinary income goes
-   to Schedule K line 11 and K-1 box 11 code ZZ; portfolio amounts go to Schedules K and K-1; rental
-   real estate goes to Form 8825 line 22a. `taxora/form1065_other_pass_through.py` already follows
-   this for line 4 itself. Still open: the PTP, portfolio and rental amounts are refused rather than
-   routed to those lines; routing them closes this.
+   CLOSED 2026-12-17: `taxora/form1065_other_pass_through.py` routes PTP ordinary income to
+   Schedule K line 11 code ZZ, rental real estate to Form 8825 line 22a, other rental to Schedule K
+   line 3a and portfolio amounts by Schedule K line (2025 i1065 p. 19). The return set can't tell
+   which part of an entered Schedule K line came from a lower-tier entity, so it lists each route
+   for review and flags a missing code ZZ or a Form 8825 pass-through row that doesn't match.
 4. **K-1 box 19 code D on Schedule K.** CLOSED 2026-12-14: 2025 i1065 p. 50 says Schedule K line
    19a combines codes A, D and F, so line 19a now includes code D. The 2026 draft K-1 instructions
    rework box 19 into codes A-F, so the 2026 year still needs its own pass.
@@ -70,10 +69,12 @@ from that text with tests.
    AN, BD-BG; box 17 D, E; box 20 F, G, BA-BD).
 
 8. **Schedule K line 20a and 20b (investment income and expenses).** CLOSED 2026-12-14 for the
-    return path: 2025 i1065 p. 51 says line 20a is the investment income included on Schedule K
-    lines 5, 6a, 7 and 11, and line 20b is investment expenses other than interest. In the path line
-    11 and line 13e must be zero, so code A is each partner's share of lines 5, 6a and 7 and code B
-    is zero. Reopens when line 11 or 13e is built (their investment part must then be split out).
+    return path, updated 2026-12-17: 2025 i1065 p. 51 says line 20a is the investment income
+    included on Schedule K lines 5, 6a, 7 and 11, and line 20b is investment expenses other than
+    interest. Code A is capped at each partner's share of lines 5, 6a and 7 plus their share of a
+    positive line 11 code A; code B is each partner's share of the entered line 20b. Still a
+    reviewed entry: which part of line 11 codes other than A, or of line 13e, is investment income
+    or expense.
 9. **Schedule K line 17a (post-1986 depreciation adjustment).** AMT depreciation is not
     computed. When page 1 line 16a is not zero the return stays open until the preparer enters
     the reviewed K-1 box 17 code A per partner, zero if none (`amt_depreciation`). Depreciation
@@ -363,3 +364,65 @@ bounded versions the Form 1120-H path uses (direct sales, capital gain distribut
 equipment sales, GDS equipment); capital loss carryovers and other supporting forms are refused.
 How to fix: wire Form 8990 with tentative taxable income from page 1, build Form 1125-E and Form
 4626, and widen the Schedule D/4797/4562 inputs.
+47. **Form 7203 gaps (S corp and partnership track).** `taxora/form7203.py` builds Parts I-III
+    from a K-1 with several loans. Not built: the Regulations 1.1367-1(g) election (refused),
+    two forms for a partial sale or redemption of stock during the year, and turning open-account
+    debt over $25,000 into a formal note (the caller enters each loan's kind). My readings to
+    check: boxes 7 and 8a go to line 3g or line 38 each on its own (not netted), and each box 10
+    code is placed on its own; when the net increase can't fully restore several repaid loans, it
+    is split by each loan's reduction (the regulation says only "in proportion" for the second
+    step). Fix: confirm these readings against Regs. 1.1367-2(c)(2) and the next Form 7203
+    revision.
+
+48. **Form 1065 core (checklist 5.1-5.3): what the core run left out.** Alex asked on 2026-12-17
+    for core code only, so 5.1-5.3 are DONE for the core and these stay open:
+    (a) page 1 lines 24-27 and 29 (Form 8697/8866 look-back interest, BBA AAR imputed underpayment,
+    other taxes, the AAR payment) are refused when nonzero until those forms are joined;
+    (b) Schedule K line 15 credits, line 16 and the K-2/K-3 international items beyond the
+    domestic filing exception, line 20c statement codes other than Z, and the 704(c) statement;
+    (c) the grouped K-1 codes in item 7 above;
+    (d) 704(c) with varying interests together with special allocations, extraordinary items or
+    interim closing, and 743(b) recovery for property the transferee has no interest in;
+    (e) coded_lines can't be shared out under the interim closing method;
+    (f) the 734(b) effect of a 732(d) election;
+    (g) partner-level limits (basis for lower-tier losses, at-risk, passive) are reviewed entries;
+    (h) coded_lines shares every coded amount by the partners' overall allocation fractions, so an
+    item the agreement allocates specially can't be entered there yet.
+    Printing, the official-form PDF and screens are UI-LATER (checklist sections 14-15).
+    *Closes when:* each is built from its 2025 text with hand-checked tests.
+
+## Form 1040 personal-return track (entries P1 onward, kept apart so parallel tracks merge cleanly)
+
+P1. **EIC eligibility is attested, not figured.** `taxora/eic_2025.py` computes line 27a from the
+    2025 EIC Table and Worksheets A/B, but Schedule EIC (qualifying-child relationship, age,
+    residency and tie-breaker tests), the no-child age 25-64 test, valid-SSN timing, the MFS
+    separated-spouse rule and Form 8862 are reviewed yes/no inputs. Worksheet B line 4b's
+    "SE tax not paid" reduction and the nontaxable combat pay election are not figured.
+    The worksheet result now feeds Form 1040 line 27a through `form1040_chain.chain(eic=...)`,
+    which checks its AGI against line 11. *Closes when:* Schedule EIC tests are built from
+    i1040gi 2025 Steps 1-6, with tests, and `form1040_return.py` passes the EIC result to the chain
+    in place of the reviewed line 27a figure.
+
+P2. **Capital gain leaf forms are entered, not figured.** `taxora/schedule_d_1040.py` takes
+    Form 4797 (lines 7 and 8), Form 6252, Forms 4684, 6781 and 8824, and Schedule K-1 /
+    Form 1099-DIV / Form 2439 amounts (Schedule D lines 4, 5, 11, 12, 13 and the worksheet
+    inputs) as reviewed caller inputs. Form 8949 column (f) codes are checked only for the
+    column (g) rule, not against the full 2025 code list (B, C, D, E, H, L, M, N, O, P, Q, R,
+    S, T, U, V, W, X, Y, Z). *How to fix:* build Form 4797 and Form 6252 from their 2025
+    instructions and feed their outputs here; add a code table check from i8949 2025.
+
+P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
+    (a) Schedule 1 Part I and Part II amounts from other forms (Schedules C, E and F, Forms 4797,
+    8889, 2555, 6198 and the like) are reviewed entries; Form 8889 (HSA) is not built.
+    (b) Refused, with the reason given: self-employed health insurance needing Form 7206; IRA cases
+    that send you to Pub 590-A (including joint earned income below the spousal minimums); student
+    loan interest for MFS, a dependent, or foreign/territory exclusions (Pub 970).
+    (c) Form 8582 prior-year CRD is applied in Parts I-III but not allocated across activities in
+    Parts VI-VIII; the allocation module refuses a nonzero CRD.
+    (d) Form 8582 Part IX puts the last-cent remainder on the last form with a loss. The 2025
+    instructions give no rounding rule; this is my reading.
+    (e) `form1040_return.py` still feeds the chain from the reviewed settlement route; Schedule 1,
+    Schedule 3 and the EIC result are wired into `form1040_chain.chain` but not yet into that route.
+    *How to fix:* build Form 8889 and Form 7206 from their 2025 instructions; add the Pub 590-A and
+    Pub 970 worksheets; give the allocation module a CRD input and spread it by the Part VII ratios;
+    pass the schedule results from `form1040_return.build` into the chain.
