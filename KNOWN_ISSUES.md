@@ -549,3 +549,17 @@ P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
     January 1, 2007 is not under 19. Confirm against Pub 596 (2025).
     *How to fix:* each item names its source; build or confirm in that order when the niche work
     starts.
+
+## Form 990 family, 706 and 709 track (entries E-1 onward, kept apart so parallel tracks merge cleanly)
+
+Work in progress, saved on 2026-12-17 when Alex paused all work. Checklist items 8.2 and 8.3 stay TODO until the pieces below are finished and audited.
+
+- E-1. Form 990-T: for a trust, the contribution limit base (line 3 less line 6) is the reading taken from the 2025 instructions; check it against a worked IRS example when one is found. A trust's Schedule D tax is entered (`trust_schedule_d_tax`), not figured here.
+- E-2. Form 990-T: the proxy tax and the Schedule A Parts VI-IX amounts are entered by the caller.
+- E-3. Form 990: Parts I and VIII-XI are built; Parts II-VII, XII and the Schedules other than Schedule A are not.
+- E-4. Form 990 Schedule A: the support tests (Parts II and III) are built; Parts I and IV-VI are not. The caller groups related donors before the 2% limit.
+- E-5. Form 990-EZ: Parts I-III are built; Parts IV-VI are not.
+- E-6. Form 709: Schedules A-D and Part II are built in taxora/form709_return.py (14 hand-checked tests), but the code has not had its final audit yet.
+- E-7. Form 709 rules left to the caller: valuation, whether a trust gift is a present interest or qualifies for the GST annual exclusion, QTIP and section 2632(c) elections, indirect skips and ETIPs (the automatic allocation to Schedule A Part 3 is an entered amount), Notices of Allocation, and the per-donee split of marital and non-marital gifts (refused when mixed).
+- E-8. Form 706: not started this round beyond the earlier drafts (form706_tax.py, form706_schedules.py, form706_part5_part6.py). Still to do: tie Part 2 to the Part 5 recapitulation and Schedules A-I and M.
+- E-9. Not done for this track yet: the full-suite run, the code audit, the PROGRESS.md entry and the checklist update.

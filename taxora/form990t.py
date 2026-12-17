@@ -1,0 +1,278 @@
+"""Form 990-T (2025) and Schedule A (Form 990-T): unrelated business taxable income and tax.
+
+Sources: f990t--2025.pdf (Parts I-III), f990tsa--2025.pdf (Schedule A Parts I-V),
+i990t--2025.pdf:
+- Part I line 1: the sum of the positive Schedule A Part II line 18 amounts; a loss on one
+  Schedule A can't offset another (section 512(a)(6)).
+- Line 6: the smaller of pre-2018 NOLs or line 1. Schedule A line 17: post-2017 NOL carryover
+  of that trade, no more than line 16, limited to 80% of taxable income (section 172(a)(2)).
+- Line 8: one $1,000 specific deduction; a diocese, province or convention gets one per local
+  unit, each the smaller of $1,000 or that unit's gross unrelated business income.
+- Line 11: line 7 less line 10, not below zero.
+- Appendix B: a corporation's contributions are limited to 10% of UBTI figured without the
+  contributions deduction, after any NOL deduction; the excess carries over 5 years. A trust's
+  contributions to section 170(b)(1)(A) organizations are limited to 50% of UBTI figured without
+  the deduction, and to other organizations to the smaller of 30% of that UBTI or 50% of it less
+  the (b)(1)(A) amount allowed. For a trust the same base as a corporation's is used (Part I
+  line 3 less the pre-2018 NOL on line 6); the appendix doesn't say how a trust's NOL enters
+  the base, so that choice is noted in KNOWN_ISSUES. The section 170(b)(1)(G) cash limit is
+  not built.
+- Part II line 1: 21% for corporations; line 2: the 2025 Tax Rate Schedule for Trusts.
+- Schedule A Part V line 6: average acquisition debt / average adjusted basis, at most 100%.
+- Schedule A line 4c (capital loss deduction for trusts) is refused on a corporation's return.
+Refused or entered (KNOWN_ISSUES): trust Schedule D tax, the proxy tax figure (entered on
+Part II line 3) and the Part VI-IX computations (their results are entered on Part I lines
+8-11).
+"""
+from __future__ import annotations
+
+from decimal import Decimal, ROUND_HALF_UP
+
+from taxora.form1041_chain import rate_tax
+from taxora.money import money
+
+ZERO = Decimal("0.00")
+CENT = Decimal("0.01")
+CORPORATE_RATE = Decimal("0.21")
+SPECIFIC_DEDUCTION = Decimal("1000.00")
+NOL_LIMIT = Decimal("0.80")
+CONTRIBUTION_LIMIT = Decimal("0.10")
+TRUST_LIMIT_50 = Decimal("0.50")
+TRUST_LIMIT_30 = Decimal("0.30")
+PART1_A_ONLY = ("4a", "4b", "4c", "5", "12")
+PART1_AB = ("8", "9", "10", "11")
+PART2 = ("1", "2", "3", "4", "5", "6", "7", "8a", "9", "10", "11", "12", "13", "14")
+PART3_CREDITS = ("1a", "1b", "1c", "1d")
+PART3_DUE = ("3a", "3b", "3c", "3d", "3e")
+PAYMENTS = ("6a", "6b", "6c", "6d", "6e", "6f", "6g", "6h", "6i", "6j", "6k")
+TAX_OTHER = ("3", "4a", "4b", "5", "6")
+
+
+def _amt(label, value, *, signed=False):
+    if value is None:
+        raise ValueError(f"Missing Form 990-T input: {label}.")
+    v = money(str(value))
+    if v < 0 and not signed:
+        raise ValueError(f"Form 990-T {label} can't be negative.")
+    return v
+
+
+def _round(value):
+    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _get(entries, key, label, *, signed=False):
+    return _amt(label, (entries or {}).get(key, "0"), signed=signed)
+
+
+def _known(entries, allowed, label):
+    extra = set(entries or {}) - set(allowed)
+    if extra:
+        raise ValueError(f"Unknown {label} lines: {sorted(extra)}.")
+
+
+def cost_of_goods_sold(entries):
+    """Schedule A Part III lines 1-8."""
+    _known(entries, ("1", "2", "3", "4", "5", "7"), "Schedule A Part III")
+    v = {k: _get(entries, k, f"Part III line {k}") for k in ("1", "2", "3", "4", "5", "7")}
+    v["6"] = v["1"] + v["2"] + v["3"] + v["4"] + v["5"]
+    if v["7"] > v["6"]:
+        raise ValueError("Ending inventory can't be more than Part III line 6.")
+    v["8"] = v["6"] - v["7"]
+    return v
+
+
+def rent_income(properties):
+    """Schedule A Part IV lines 2-5 (A-D)."""
+    if len(properties) > 4:
+        raise ValueError("Schedule A Part IV has columns A-D; attach another Schedule A.")
+    rows = []
+    for i, p in enumerate(properties):
+        _known(p, ("2a", "2b", "4"), "Schedule A Part IV")
+        r = {k: _get(p, k, f"Part IV property {i + 1} line {k}") for k in ("2a", "2b", "4")}
+        r["2c"] = r["2a"] + r["2b"]
+        rows.append(r)
+    return {"rows": rows, "3": sum((r["2c"] for r in rows), ZERO),
+            "5": sum((r["4"] for r in rows), ZERO)}
+
+
+def debt_financed_income(properties):
+    """Schedule A Part V lines 2-10 (A-D)."""
+    if len(properties) > 4:
+        raise ValueError("Schedule A Part V has columns A-D; attach another Schedule A.")
+    rows = []
+    for i, p in enumerate(properties):
+        _known(p, ("2", "3a", "3b", "4", "5"), "Schedule A Part V")
+        r = {k: _get(p, k, f"Part V property {i + 1} line {k}") for k in ("2", "3a", "3b", "4", "5")}
+        if r["5"] <= 0:
+            raise ValueError("Part V line 5 average adjusted basis must be more than zero.")
+        r["3c"] = r["3a"] + r["3b"]
+        r["6"] = min(r["4"] / r["5"], Decimal("1"))  # can't be more than 100%
+        r["7"] = _round(r["2"] * r["6"])
+        r["9"] = _round(r["3c"] * r["6"])
+        rows.append(r)
+    return {"rows": rows, "8": sum((r["7"] for r in rows), ZERO),
+            "10": sum((r["9"] for r in rows), ZERO)}
+
+
+def schedule_a(*, part1=None, cogs=None, rents=None, debt_financed=None, part2=None,
+               nol_carryover="0.00"):
+    """One Schedule A (Form 990-T), Parts I-V.
+
+    part1: 1a, 1b; 4a-4c, 5, 12 (column (A)); 8-11 as {"A": ..., "B": ...}.
+    cogs: Part III entries; rents: Part IV properties; debt_financed: Part V properties.
+    part2: deductions 1-14 (7 depreciation, 8a depreciation claimed elsewhere).
+    nol_carryover: post-2017 NOL carryover attributable to this trade or business.
+    """
+    p1 = dict(part1 or {})
+    _known(p1, ("1a", "1b") + PART1_A_ONLY + PART1_AB, "Schedule A Part I")
+    out = {"1a": _get(p1, "1a", "line 1a"), "1b": _get(p1, "1b", "line 1b")}
+    out["1c"] = out["1a"] - out["1b"]
+    cg = cost_of_goods_sold(cogs) if cogs is not None else None
+    out["2"] = cg["8"] if cg else ZERO
+    out["3"] = out["1c"] - out["2"]
+    lines = {"3": {"A": out["3"], "B": ZERO}}
+    for k in PART1_A_ONLY:
+        lines[k] = {"A": _get(p1, k, f"line {k}", signed=k != "4c"), "B": ZERO}
+    lines["4c"]["A"] = -lines["4c"]["A"]  # the trust capital loss deduction reduces income
+    rent = rent_income(rents) if rents else None
+    lines["6"] = {"A": rent["3"] if rent else ZERO, "B": rent["5"] if rent else ZERO}
+    debt = debt_financed_income(debt_financed) if debt_financed else None
+    lines["7"] = {"A": debt["8"] if debt else ZERO, "B": debt["10"] if debt else ZERO}
+    for k in PART1_AB:
+        e = p1.get(k) or {}
+        lines[k] = {"A": _amt(f"line {k} (A)", e.get("A", "0"), signed=True),
+                    "B": _amt(f"line {k} (B)", e.get("B", "0"))}
+    for k, v in lines.items():
+        v["C"] = v["A"] - v["B"]
+    out["part1"] = lines
+    out["13"] = {c: sum((v[c] for v in lines.values()), ZERO) for c in ("A", "B", "C")}
+
+    p2 = dict(part2 or {})
+    _known(p2, PART2, "Schedule A Part II")
+    d = {k: _get(p2, k, f"Part II line {k}") for k in PART2}
+    if d["8a"] > d["7"]:
+        raise ValueError("Part II line 8a can't be more than line 7 depreciation.")
+    d["8b"] = d["7"] - d["8a"]
+    d["15"] = sum((d[k] for k in PART2 if k not in ("7", "8a")), ZERO) + d["8b"]
+    out["part2"] = d
+    out["16"] = out["13"]["C"] - d["15"]
+    carry = _amt("NOL carryover", nol_carryover)
+    limit = max(_round(out["16"] * NOL_LIMIT), ZERO)
+    out["17"] = min(carry, limit)
+    out["18"] = out["16"] - out["17"]
+    out["nol_carryover_left"] = carry - out["17"]
+    out["cogs"], out["rents"], out["debt_financed"] = cg, rent, debt
+    return out
+
+
+def specific_deduction(local_unit_gross_income=None):
+    """Part I line 8: $1,000, or one per local unit of a diocese, province or convention."""
+    if local_unit_gross_income is None:
+        return SPECIFIC_DEDUCTION
+    total = ZERO
+    for i, g in enumerate(local_unit_gross_income):
+        total += min(SPECIFIC_DEDUCTION, _amt(f"local unit {i + 1} gross income", g))
+    return total
+
+
+def form990t(*, entity, schedules, contributions="0.00", pre2018_nol="0.00",
+             trust_contributions_50="0.00", trust_contributions_other="0.00",
+             local_unit_gross_income=None, section199a="0.00", part2=None, part3=None,
+             payments=None, penalty="0.00", line5a="0.00", line5b="0.00",
+             credited_to_next_year="0.00", trust_schedule_d_tax=None):
+    """Form 990-T Parts I-III from Schedule A results.
+
+    entity: "corporation" or "trust". part2: lines 3, 4a, 4b, 5, 6. part3: 1a-1d, 3a-3e.
+    payments: 6a-6k. contributions (corporations) and trust_contributions_50 /
+    trust_contributions_other (trusts) include carryovers from earlier years.
+    """
+    if entity not in ("corporation", "trust"):
+        raise ValueError("Form 990-T entity must be 'corporation' or 'trust'.")
+    if not schedules:
+        raise ValueError("Form 990-T needs at least one Schedule A.")
+    out = {"J": len(schedules)}
+    out["1"] = sum((max(s["18"], ZERO) for s in schedules), ZERO)
+    out["3"] = out["1"]
+    out["6"] = min(_amt("pre-2018 NOL", pre2018_nol), out["1"])
+    gifts = _amt("contributions", contributions)
+    t50 = _amt("trust contributions to 170(b)(1)(A) organizations", trust_contributions_50)
+    tother = _amt("trust contributions to other organizations", trust_contributions_other)
+    base = max(out["3"] - out["6"], ZERO)
+    if entity == "trust":
+        if gifts:
+            raise ValueError("A trust enters contributions by kind of organization "
+                             "(trust_contributions_50 / trust_contributions_other).")
+        allowed_50 = min(t50, _round(base * TRUST_LIMIT_50))
+        allowed_other = min(tother, _round(base * TRUST_LIMIT_30),
+                            max(_round(base * TRUST_LIMIT_50) - allowed_50, ZERO))
+        out["4"] = allowed_50 + allowed_other
+        out["contributions_carryover"] = (t50 - allowed_50) + (tother - allowed_other)
+        out["trust_contributions"] = {"50_allowed": allowed_50, "other_allowed": allowed_other}
+    else:
+        if t50 or tother:
+            raise ValueError("Trust contribution inputs are for trusts only.")
+        if any(s["part1"]["4c"]["A"] for s in schedules):
+            raise ValueError("Schedule A line 4c (capital loss deduction) is for trusts only.")
+        out["4"] = min(gifts, _round(base * CONTRIBUTION_LIMIT))
+        out["contributions_carryover"] = gifts - out["4"]
+    out["5"] = out["3"] - out["4"]
+    out["7"] = out["5"] - out["6"]
+    out["8"] = specific_deduction(local_unit_gross_income)
+    q = _amt("section 199A deduction", section199a)
+    if entity == "corporation" and q:
+        raise ValueError("Line 9 (section 199A) is for trusts only.")
+    if q > max(out["7"] - out["8"], ZERO):
+        raise ValueError("Line 9 can't be more than line 7 less line 8 (taxable income "
+                         "before the section 199A deduction).")
+    out["9"] = q
+    out["10"] = out["8"] + out["9"]
+    out["11"] = max(out["7"] - out["10"], ZERO)
+
+    p2 = dict(part2 or {})
+    _known(p2, TAX_OTHER, "Part II")
+    tax = {}
+    if entity == "corporation":
+        if trust_schedule_d_tax is not None:
+            raise ValueError("Schedule D (Form 1041) tax is for trusts only.")
+        tax["1"] = _round(out["11"] * CORPORATE_RATE)
+        tax["2"] = ZERO
+    else:
+        tax["1"] = ZERO
+        if trust_schedule_d_tax is None:
+            tax["2"] = _round(rate_tax(out["11"]))
+            tax["2_method"] = "tax rate schedule"
+        else:
+            tax["2"] = _amt("tax from Schedule D (Form 1041)", trust_schedule_d_tax)
+            tax["2_method"] = "Schedule D (Form 1041), reviewed entry"
+    for k in TAX_OTHER:
+        tax[k] = _get(p2, k, f"Part II line {k}")
+    tax["7"] = tax["1"] + tax["2"] + sum((tax[k] for k in TAX_OTHER), ZERO)
+    out["part2"] = tax
+
+    p3 = dict(part3 or {})
+    _known(p3, PART3_CREDITS + PART3_DUE, "Part III")
+    t3 = {k: _get(p3, k, f"Part III line {k}") for k in PART3_CREDITS + PART3_DUE}
+    t3["1e"] = sum((t3[k] for k in PART3_CREDITS), ZERO)
+    if t3["1e"] > tax["7"]:
+        raise ValueError("Part III credits can't be more than Part II line 7.")
+    t3["2"] = tax["7"] - t3["1e"]
+    t3["3f"] = sum((t3[k] for k in PART3_DUE), ZERO)
+    t3["4"] = t3["2"] + t3["3f"]
+    t3["5a"] = _amt("line 5a", line5a)
+    t3["5b"] = _amt("line 5b", line5b)
+    pay = dict(payments or {})
+    _known(pay, PAYMENTS, "Part III payments")
+    for k in PAYMENTS:
+        t3[k] = _get(pay, k, f"Part III line {k}")
+    t3["7"] = sum((t3[k] for k in PAYMENTS), ZERO)
+    t3["8"] = _amt("estimated tax penalty", penalty)
+    owed = t3["4"] + t3["5a"] + t3["5b"] + t3["8"]
+    t3["9"] = max(owed - t3["7"], ZERO)
+    t3["10"] = max(t3["7"] - owed, ZERO)
+    credited = _amt("credited to 2026", credited_to_next_year)
+    if credited > t3["10"]:
+        raise ValueError("Line 11 credited amount can't be more than line 10.")
+    t3["11_credited"], t3["11_refunded"] = credited, t3["10"] - credited
+    out["part3"] = t3
+    return out
