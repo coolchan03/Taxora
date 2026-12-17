@@ -338,19 +338,25 @@ C-1. **Form 2220 (corporate estimated tax penalty) limits.** `taxora/form2220.py
     Regs. 1.6655-5; quick refund from i2220 line 11 and Form 4466 instructions.
 
 C-2. **Form 1120 credit limits: what is still entered by hand.** `taxora/form1120_credits.py`
-figures Schedule J line 5c (Form 3800 Part II) and line 5d (Form 8827), but these stay reviewed
-entries: Form 1118 foreign tax credit on line 5a (checklist 7.1b; the Form 1118 Schedule A/B/H/K
-modules exist for the HOA review but aren't wired to Form 1120); Form 3800 Part I line 6 and
-Part II lines 25, 30, 33, 34 and 35, which come from the Part III/IV credit detail (the Form 1120-H
-path in `taxora/hoa_3800.py` builds that detail; the Form 1120 path doesn't yet); Form 4626 Part II
-line 9 tentative minimum tax for Form 8827 line 9; and section 383/384 cases, which both forms
-refuse because they need an attached computation. A controlled group member must enter its
-reviewed share of the $25,000 (section 38(c)(6)(B)). Form 8827 line 4 uses Schedule J line 2 less
-lines 1c, 1e and 1f, the corporate regular tax that the Form 3800 instructions define; if a
+figures Schedule J line 5c (Form 3800 Part II) and line 5d (Form 8827). Form 3800 Part I lines 1-6
+and the credit use (carryforwards earliest first, then the 2025 credit; 2025 credit left unused;
+2026 carryforwards; a 2005 credit left after its 20th year as a 2026 section 196 deduction) are
+figured in `taxora/form1120_gbc.py` when `form_3800` gives `credits` (nonpassive Part III lines
+1a-1zz and 2005-2024 carryforwards). Form 8827 line 9 is zero when `applicable_corporation` is
+false (i4626 2025 "Calculating CAMT"). Still reviewed or refused: Form 1118 foreign tax credit on
+line 5a (checklist 7.1b; the Form 1118 Schedule A/B/H/K modules exist for the HOA review but aren't
+wired to Form 1120); Form 3800 lines 25 and 30-35 (eligible small business and specified credits)
+and passive credits (closely held and personal service corporations); the 1-year carryback of the
+unused 2025 credit (amended 2024 return or Form 1139), carrybacks from 2026, changed or recaptured
+carryforwards, transfer and elective payment elections, and marginal well or section 6417(b)
+credits; Form 4626 Part II line 9 for an applicable corporation; and section 383/384 cases, which
+both forms refuse because they need an attached computation. A controlled group member must enter
+its reviewed share of the $25,000 (section 38(c)(6)(B)). Form 8827 line 4 uses Schedule J line 2
+less lines 1c, 1e and 1f, the corporate regular tax that the Form 3800 instructions define; if a
 section 26(b) item lands elsewhere (for example line 1g or 1z), check it by hand. Historical NOL
 carryback review and multi-year carryover approval in the return file remain workflow items.
-How to fix: wire the Form 1118 modules into Schedule J line 5a, reuse the 1120-H Part III/IV
-builder for Form 1120, and add Form 4626 Part II for the tentative minimum tax.
+How to fix: wire the Form 1118 modules into Schedule J line 5a, take specified and passive credits
+through `taxora/form1120_gbc.py` by class (as `taxora/hoa_3800.py` does), and add Form 4626 Part II.
 
 C-3. **Form 1120 page 1 lines still entered by hand.** `taxora/form1120_sources.py` figures lines
 2, 8, 9, 12, 19 and 20 from Form 1125-A, Schedule D, Form 4797, Form 1125-E, the charitable limit
@@ -362,7 +368,10 @@ comes from Form 8611). Line 19 is refused with a line 29a NOL deduction, because
 limit and the 10% charitable limit depend on each other; enter line 19 reviewed then. Form 8990
 here keeps all business interest on line 18 (no proportional split across farming or rental
 lines), refuses pass-through and S corporation lines 12, 14, 15 and 19, and refuses a binding limit
-with a Form 8993 section 250 deduction; the section 162(m), 280G and TARP pay limits are applied
+with Schedule C or Form 8993 special deductions (their taxable income limits change with line 6;
+on the line 6 page line 29b stays as entered); a figured line 29a is refused with a Schedule C or
+Form 8993 workpaper (the NOL base leaves out the section 250 deduction that Form 8993 figures
+later); the section 162(m), 280G and TARP pay limits are applied
 before Form 1125-E column (f). Schedule D, Form 4797 and Form 4562 are the bounded versions the Form
 1120-H path uses (direct sales, capital gain distributions, up to four equipment sales, GDS
 equipment); capital loss carryovers and other supporting forms are refused.
@@ -370,8 +379,28 @@ equipment); capital loss carryovers and other supporting forms are refused.
 expects 312,400 (was 320,400): i1120 2025 line 30 puts the 80% base after the line 29b special
 deductions other than section 250, and line 29a can't exceed taxable income after special
 deductions; the old test treated all of line 29b as section 250 with no Form 8993.
+Form 2220 short and 52-53 week years and the Form 4466 quick refund (C-1), CAMT (Form 4626, which
+applies only to corporations with over $1 billion of average financial statement income) and the
+Schedule J other taxes 9a and 9c-9z (recapture and section 1291 items) are left as niche for now.
 How to fix: build Form 4626, split Form 8990 interest across return lines, and widen the Schedule
 D/4797/4562 inputs.
+
+C-4. **2025 individual NOL (Schedule 1 line 8a) bounds.** `taxora/individual_nol_2025.py` and
+`chain(..., nol=...)` in `taxora/form1040_chain.py` figure line 8a from pre-2018 and post-2017
+carryovers (i172 Rev. 12-2024 "NOL deduction limitation"; base = line 11 before the NOL less lines
+12e and 13b). Refused: deductions that change with AGI (`deductions_fixed` must be true), a line
+13a QBI deduction and Schedule 1 lines 20-21 (they depend on income after the NOL), and pre-2018
+NOLs larger than the base (they need the Form 172 Part II modified taxable income worksheet).
+Farming and insurance rules, carrybacks and status changes are not built. How to fix: refigure
+QBI after line 8a and add the Form 172 Part II worksheet.
+
+C-5. **Form 1120-H general business credit (checklist 3.5 core).** `figure_credit_use` in
+`taxora/hoa_3800.py` fills Form 3800 column (i) and line 21 for current credits after the
+carryforwards (classes on Part II lines 17, 26 and 37; credits in the i3800 "Order in which credits
+are used"). Section 48, 48C and 48E elections keep a reviewed column (i), because the net elective
+payment depends on it. Left as niche: Form 1118 into line 21, the carryback of the unused 2025
+credit, recapture amounts on line 22 (still reviewed entries tied to their forms), and transfer
+elections.
 47. **Form 7203 gaps (S corp and partnership track).** `taxora/form7203.py` builds Parts I-III
     from a K-1 with several loans. Not built: the Regulations 1.1367-1(g) election (refused),
     two forms for a partial sale or redemption of stock during the year, and turning open-account
