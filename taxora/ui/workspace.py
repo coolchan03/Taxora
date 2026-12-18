@@ -346,7 +346,7 @@ class WorkspaceApp:
         self.preparer_var = tk.StringVar(value=self.ws.preparer)
         self.tpl_var = tk.StringVar(value=str(self.ws.template_dir or ""))
         for r, (label, var) in enumerate((("Preparer name (recorded in the audit log)", self.preparer_var),
-                                          ("Folder with the official 2025 IRS PDFs", self.tpl_var))):
+                                          ("Other folder for the blank PDFs (optional; leave empty to use the Form Library below)", self.tpl_var))):
             ttk.Label(f, text=label).grid(row=r, column=0, sticky="w", pady=4)
             ttk.Entry(f, textvariable=var, width=60).grid(row=r, column=1, padx=6)
         ttk.Button(f, text="Browse...", command=lambda: self.tpl_var.set(filedialog.askdirectory() or self.tpl_var.get())).grid(row=1, column=2)

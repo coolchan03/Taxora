@@ -87,6 +87,13 @@ class FormScreenTests(unittest.TestCase):
                 }
         self.assertEqual(files, set(TITLES))
 
+    def test_hand_written_captions_replace_machine_read_ones(self):
+        fields = {f.name: f for sec in sections_for("1040") for f in sec.fields}
+        self.assertEqual(fields["1040:p1:w14"].caption, "Your first name and middle initial")
+        self.assertEqual(fields["1040:p1:w16"].caption, "Your social security number")
+        self.assertEqual(fields["1040:p1:cb10"].caption, "Filing status: Married filing jointly")
+        self.assertEqual(fields["1040:p1:w31"].caption, "Dependent 1: first name")
+
 
 if __name__ == "__main__":
     unittest.main()

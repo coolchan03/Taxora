@@ -112,7 +112,11 @@ def _map(form):
 
 def _captions(form):
     path = _CAPTIONS / f"{form}-{YEAR}.captions.json"
-    return json.loads(path.read_text(encoding="utf-8")).get("captions", {}) if path.is_file() else {}
+    caps = json.loads(path.read_text(encoding="utf-8")).get("captions", {}) if path.is_file() else {}
+    over = _CAPTIONS / f"{form}-{YEAR}.overrides.json"      # hand-written captions win over the machine-read ones
+    if over.is_file():
+        caps = {**caps, **json.loads(over.read_text(encoding="utf-8")).get("captions", {})}
+    return caps
 
 
 def _line_key(line):
