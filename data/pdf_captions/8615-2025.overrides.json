@@ -1,0 +1,19 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form.",
+ "captions": {
+  "p1:w1": "Child's name shown on return",
+  "p1:w2": "Child's social security number",
+  "p1:w3": "Line A: Parent's name (first, initial, and last)",
+  "p1:w4": "Line B: Parent's social security number",
+  "p1:cb1": "Line C: Parent's filing status - Single",
+  "p1:cb2": "Line C: Parent's filing status - Married filing jointly",
+  "p1:cb3": "Line C: Parent's filing status - Married filing separately",
+  "p1:cb4": "Line C: Parent's filing status - Head of household",
+  "p1:cb5": "Line C: Parent's filing status - Qualifying surviving spouse",
+  "p1:cb6": "Line 9: Check here if the Qualified Dividends and Capital Gain Tax Worksheet, Schedule D Tax Worksheet, or Schedule J was used to figure the tax",
+  "p1:cb7": "Line 10: Check here if the Qualified Dividends and Capital Gain Tax Worksheet, Schedule D Tax Worksheet, or Schedule J was used to figure the tax",
+  "p1:w6": "Line 12b: Decimal - digits after the decimal point",
+  "p1:cb8": "Line 15: Check here if the Qualified Dividends and Capital Gain Tax Worksheet, Schedule D Tax Worksheet, or Schedule J was used (child's filing status)",
+  "p1:cb9": "Line 17: Check here if the Qualified Dividends and Capital Gain Tax Worksheet, Schedule D Tax Worksheet, or Schedule J was used (child's filing status)"
+ }
+}

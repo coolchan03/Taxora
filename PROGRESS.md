@@ -1708,3 +1708,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: hand-written captions for Forms 8995-A, 2441, 1120-H, 1120 Schedule D, 1065 Schedule D; 0 positional left on each; suite 0 new failures vs baseline.
 - 2026-12-18: hand-written captions for Forms 8919, 8824, 4137, 7004, 6252, 8864; 0 positional left on each; suite 0 new failures vs baseline.
 - 2026-12-18: hand-written captions for Forms 8995, 4868, 8606, 8829, 8888 and the rest of 1040 page 1; CORRECTED mislabelled 1040 dependents table captions (V1-CAPFIX-1040DEP); suite 0 new failures vs baseline.
+- 2026-12-18: hand-written captions for 8615, 8880, 8814, Schedule 8812, 8396, 8941, 6251, 8949, 8960, 4952, 8801, 8911, 8936, 8959 and the K-1 date boxes; only 3800 and 1040-ES left positional; suite 0 new failures vs baseline.

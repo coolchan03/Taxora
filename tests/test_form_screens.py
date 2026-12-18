@@ -342,5 +342,23 @@ class CaptionsFourthBatch(unittest.TestCase):
             self.assertEqual(bad, [])
 
 
+class CaptionsFifthBatch(unittest.TestCase):
+    def test_hand_written(self):
+        def cap(form, name):
+            return next(f.caption for s in sections_for(form) for f in s.fields if f.name == name)
+        self.assertIn("Married filing separately", cap("8615", "8615:p1:cb3"))
+        self.assertIn("Your spouse", cap("8880", "8880:p1:w8"))
+        self.assertIn("Line 15", cap("8814", "8814:p1:cb3"))
+        self.assertIn("Line 19", cap("1040s8", "1040s8:p2:cb2"))
+        self.assertIn("Credit Limit Worksheet line 3", cap("8396", "8396:p2:w3"))
+        self.assertIn("Line B", cap("8941", "8941:p1:w4"))
+        self.assertIn("Tax year ending - year", cap("1065sk1", "1065sk1:p1:w5"))
+        self.assertIn("shaded", cap("8949", "8949:p1:w1"))
+        for form in ("8615", "8880", "8814", "1040s8", "8396", "8941", "6251", "8949", "8960", "4952", "8801", "8911", "8936", "8959", "1065sk1", "1120ssk"):
+            bad = [f.name for s in sections_for(form) for f in s.fields
+                   if (":w" in f.name or ":cb" in f.name) and ("field" in f.caption or "Check box" in f.caption)]
+            self.assertEqual(bad, [], form)
+
+
 if __name__ == "__main__":
     unittest.main()

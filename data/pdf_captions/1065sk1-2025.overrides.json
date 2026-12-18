@@ -1,0 +1,10 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form.",
+ "captions": {
+  "p1:w1": "Tax year beginning - month",
+  "p1:w2": "Tax year beginning - day",
+  "p1:w3": "Tax year ending - month",
+  "p1:w4": "Tax year ending - day",
+  "p1:w5": "Tax year ending - year"
+ }
+}
