@@ -1660,3 +1660,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18 V1-BACKUP2: backup_store/restore_store end to end with validation and restore audit entry (4 tests).
 - 2026-12-18 V1-DIAG: diagnostic_adapter turns module refusals into panel diagnostics with jump targets (6 tests).
 - 2026-12-18 V1-BONUS-ELIG: special depreciation eligibility and category rates (3 tests).
+- 2026-12-18 V1-SCREENS/V1-PRINTSET: entry screens for all 17+ checked forms from printed captions; print set assembler in IRS sequence order.

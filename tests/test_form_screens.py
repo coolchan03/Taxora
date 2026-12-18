@@ -1,0 +1,56 @@
+import unittest
+
+from taxora.field_map_generated import field_for
+from taxora.form_screens import TITLES, available_forms, print_values, sections_for
+from taxora.return_entry_screen import build_entry_screen
+
+
+class FormScreenTests(unittest.TestCase):
+    def test_every_checked_map_has_a_screen(self):
+        forms = available_forms()
+        self.assertGreaterEqual(len(forms), 17)
+        for form in forms:
+            s = sections_for(form)
+            self.assertTrue(s)
+            for section in s:
+                for f in section.fields:
+                    page, line = int(f.name.split(":")[1][1:]), f.line
+                    field_for(form, 2025, page, line)  # every screen line maps to a reviewed PDF field
+
+    def test_schedule_c_screen(self):
+        s = sections_for("1040sc")
+        self.assertEqual([x.title for x in s], ["Schedule C (Form 1040) page 1", "Schedule C (Form 1040) page 2"])
+        lines = [f.line for f in s[0].fields]
+        self.assertEqual(lines[:3], ["1", "2", "3"])
+        self.assertLess(lines.index("16a"), lines.index("16b"))
+        self.assertLess(lines.index("9"), lines.index("10"))
+        caps = {f.line: f.caption for f in s[0].fields}
+        self.assertEqual(caps["8"], "Advertising")
+        self.assertTrue(all(c.startswith("Line ") or len(c) > 3 for c in caps.values()))  # unreadable captions fall back to "Line N"
+        self.assertTrue(all(c for c in caps.values()))
+
+    def test_unchecked_map_has_no_screen(self):
+        with self.assertRaises(ValueError):
+            sections_for("1120sd")
+        with self.assertRaises(ValueError):
+            sections_for("9999")
+
+    def test_values_flow_to_print_values(self):
+        s = sections_for("1040sc")
+        model = build_entry_screen({"1040sc:p1:8": "1200.5", "1040sc:p1:7": "9000"}, tax_year=2025, sections=s)
+        self.assertTrue(model.ready)
+        vals = print_values("1040sc", {"1040sc:p1:8": "1200.5", "1040sc:p1:7": "9000", "1040sc:p1:9": ""})
+        self.assertEqual(vals, {(1, "8"): "1200.50", (1, "7"): "9000.00"})
+        for bad in ({"1040sc:p1:8": "12.345"}, {"1040sc:p1:8": "abc"}, {"1040sd:p1:8": "1"}):
+            with self.assertRaises(ValueError):
+                print_values("1040sc", bad)
+
+    def test_titles_cover_every_map_file(self):
+        import glob, os
+        files = {os.path.basename(f)[:-10] for f in glob.glob("data/pdf_field_maps/*-2025.json")
+                 if "captions" not in f and "attachment" not in f}
+        self.assertEqual(files, set(TITLES))
+
+
+if __name__ == "__main__":
+    unittest.main()

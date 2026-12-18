@@ -1,0 +1,13 @@
+{
+ "form": "1065sd",
+ "year": 2025,
+ "sha256": "381ff90a24436b6661d2d26a73eaf26afc59e5a37735aa88edfb6a6b339dcedc",
+ "method": "words on the widget row left of the line-number box",
+ "captions": {
+  "p1:11": "Long-term capital gain from installment sales from Form 6252, line 26 or 37",
+  "p1:12": "Long-term capital gain or (loss) from like-kind exchanges from Form 8824",
+  "p1:14": "Capital gain distributions (see instructions)",
+  "p1:4": "Short-term capital gain from installment sales from Form 6252, line 26 or 37",
+  "p1:5": "Short-term capital gain or (loss) from like-kind exchanges from Form 8824"
+ }
+}

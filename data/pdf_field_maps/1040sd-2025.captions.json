@@ -1,0 +1,15 @@
+{
+ "form": "1040sd",
+ "year": 2025,
+ "sha256": "90564c8b7e49280363612639b804d113ebedb516c2e87c70649f29c844da1d2e",
+ "method": "words on the widget row left of the line-number box",
+ "captions": {
+  "p1:12": "Net long-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1",
+  "p1:13": "Capital gain distributions. See the instructions",
+  "p1:14": "Carryover Worksheet in the instructions",
+  "p1:4": "Short-term gain from Form 6252 and short-term gain or (loss) from Forms 4684, 6781, and 8824",
+  "p1:5": "Net short-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1",
+  "p1:6": "Carryover Worksheet in the instructions",
+  "p2:16": "Combine lines 7 and 15 and enter the result"
+ }
+}

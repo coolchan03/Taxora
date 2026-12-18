@@ -1,0 +1,30 @@
+{
+ "form": "8995a",
+ "year": 2025,
+ "sha256": "3362db81b8ef60cfaa93354858c6c92bac16e63984be0805c6479d272a6ec9aa",
+ "method": "words on the widget row left of the line-number box",
+ "captions": {
+  "p1:10": "Enter the greater of line 5 or line 9",
+  "p1:12": "Phased-in reduction. Enter the amount from line 26, if any",
+  "p1:13": "Enter the greater of line 11 or line 12",
+  "p1:15": "Qualified business income component. Subtract line 14 from line 13",
+  "p1:2": "See instructions",
+  "p1:5": "Multiply line 4 by 50% (0.50)",
+  "p1:6": "Multiply line 4 by 25% (0.25)",
+  "p1:8": "Multiply line 7 by 2.5% (0.025)",
+  "p1:9": "Add lines 6 and 8",
+  "p2:17": "Enter the amounts from line 3",
+  "p2:18": "Enter the amounts from line 10",
+  "p2:19": "Subtract line 18 from line 17",
+  "p2:22": "Subtract line 21 from line 20",
+  "p2:24": "Phase-in percentage. Divide line 22 by line 23",
+  "p2:25": "Total phase-in reduction. Multiply line 19 by line 24",
+  "p2:29": "Qualified REIT dividends and PTP (loss) carryforward from prior years",
+  "p2:31": "REIT and PTP component. Multiply line 30 by 20% (0.20)",
+  "p2:32": "Qualified business income deduction before the income limitation. Add lines 27 and 31",
+  "p2:33": "Taxable income before qualified business income deduction",
+  "p2:35": "Subtract line 34 from line 33. If zero or less, enter -0-",
+  "p2:36": "Income limitation. Multiply line 35 by 20% (0.20)",
+  "p2:39": "Total qualified business income deduction. Add lines 37 and 38"
+ }
+}

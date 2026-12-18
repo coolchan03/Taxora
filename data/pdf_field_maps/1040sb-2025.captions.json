@@ -1,0 +1,11 @@
+{
+ "form": "1040sb",
+ "year": 2025,
+ "sha256": "dd1ec3719954532bd219343d81385a2ada3c8e9573fc755a3893f1fbbecc63e2",
+ "method": "words on the widget row left of the line-number box",
+ "captions": {
+  "p1:2": "Add the amounts on line 1",
+  "p1:3": "Attach Form 8815",
+  "p1:4": "Subtract line 3 from line 2. Enter the result here and on Form 1040 or 1040-SR, line 2b"
+ }
+}

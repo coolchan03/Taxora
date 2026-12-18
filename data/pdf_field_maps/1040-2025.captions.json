@@ -1,0 +1,32 @@
+{
+ "form": "1040",
+ "year": 2025,
+ "sha256": "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982",
+ "method": "words on the widget row left of the line-number box",
+ "captions": {
+  "p1:10": "Adjustments to income from Schedule 1, line 26",
+  "p1:2b": "b Taxable interest",
+  "p1:4a": "IRA distributions",
+  "p1:4b": "b Taxable amount",
+  "p1:5a": "Pensions and annuities",
+  "p1:5b": "b Taxable amount",
+  "p1:6a": "Social security benefits",
+  "p1:6b": "b Taxable amount",
+  "p1:7a": "Capital gain or (loss). Attach Schedule D if required",
+  "p1:8": "Additional income from Schedule 1, line 10",
+  "p1:9": "Add lines 1z, 2b, 3b, 4b, 5b, 6b, 7a, and 8. This is your total income",
+  "p2:11b": "Tax and 11b Amount from line 11a (adjusted gross income)",
+  "p2:23": "Other taxes, including self-employment tax, from Schedule 2, line 21",
+  "p2:24": "Add lines 22 and 23. This is your total tax",
+  "p2:26": "2025 estimated tax payments and amount applied from 2024 return",
+  "p2:27a": "If you have a enter their SSN (see instructions): you may need to 27a Earned income credit (EIC)",
+  "p2:29": "American opportunity credit from Form 8863, line 8",
+  "p2:30": "Refundable adoption credit from Form 8839, line 13",
+  "p2:31": "Amount from Schedule 3, line 15",
+  "p2:32": "Add lines 27a, 28, 29, 30, and 31. These are your total other payments and refundable credits",
+  "p2:33": "Add lines 25d, 26, and 32. These are your total payments",
+  "p2:36": "Amount of line 34 you want applied to your 2026 estimated tax",
+  "p2:37": "You Owe For details on how to pay, go to www.irs.gov/Payments or see instructions",
+  "p2:38": "Estimated tax penalty (see instructions)"
+ }
+}

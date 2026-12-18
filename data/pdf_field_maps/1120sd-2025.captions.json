@@ -1,0 +1,19 @@
+{
+ "form": "1120sd",
+ "year": 2025,
+ "sha256": "e17c883580a6a5fb501744c3b2433a1b068bd882c2e1587dd633bf0947758fc1",
+ "method": "words on the widget row left of the line-number box",
+ "captions": {
+  "p1:11": "Enter gain from Form 4797, line 7 or 9",
+  "p1:12": "Long-term capital gain from installment sales from Form 6252, line 26 or 37",
+  "p1:13": "Long-term capital gain or (loss) from like-kind exchanges from Form 8824",
+  "p1:14": "Capital gain distributions (see instructions)",
+  "p1:15": "Net long-term capital gain or (loss). Combine lines 8a through 14 in column h",
+  "p1:16": "Enter excess of net short-term capital gain (line 7) over net long-term capital loss (line 15)",
+  "p1:17": "Net capital gain. Enter excess of net long-term capital gain (line 15) over net short-term capital loss (line 7)",
+  "p1:18": "Add lines 16 and 17. Enter here and on Form 1120, page 1, line 8, or the applicable line on other returns",
+  "p1:4": "Short-term capital gain from installment sales from Form 6252, line 26 or 37",
+  "p1:5": "Short-term capital gain or (loss) from like-kind exchanges from Form 8824",
+  "p1:7": "Net short-term capital gain or (loss). Combine lines 1a through 6 in column h"
+ }
+}
