@@ -119,6 +119,17 @@ class FormScreenTests(unittest.TestCase):
         self.assertNotIn("leave blank", fields["1040se:p2:w36"].caption)
         self.assertEqual(fields["1040se:p2:w69"].caption, "Line 38: (e) income from Schedules Q, line 3b")
 
+    def test_schedules_se_1_2_3_a_hand_written_captions(self):
+        def cap(form, key):
+            return {f.name: f for sec in sections_for(form) for f in sec.fields}[f"{form}:{key}"].caption
+        self.assertIn("not a fillable amount", cap("1040sse", "p1:w3"))
+        self.assertEqual(cap("1040s3", "p1:w4"), "Line 13z: other refundable credits, list type")
+        self.assertIn("Line 18", cap("1040sa", "p1:cb3"))
+        self.assertEqual(cap("1040s1", "p1:cb2"), "Line 4: other gains or losses include Form 4684")
+        self.assertEqual(cap("1040s1", "p2:w1"), "Line 19b: alimony recipient's SSN")
+        self.assertEqual(cap("1040s2", "p1:cb7"), "Line 1f: 20% EP (iii) Line 1d")
+        self.assertEqual(cap("1040s2", "p2:w2"), "Line 17z: any other taxes, list type")
+
 
 if __name__ == "__main__":
     unittest.main()

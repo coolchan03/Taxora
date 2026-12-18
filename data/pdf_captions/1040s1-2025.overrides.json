@@ -1,0 +1,19 @@
+{
+ "note": "Hand-written from the rendered 2025 form; see 1040-2025.overrides.json.",
+ "captions": {
+  "p1:w1": "Name(s) shown on Form 1040, 1040-SR or 1040-NR",
+  "p1:w2": "Your social security number",
+  "p1:w3": "Amount reported on Form(s) 1099-K included in error or for personal items sold at a loss",
+  "p1:w4": "Line 2b: date of original divorce or separation agreement",
+  "p1:w5": "Line 7: amount of 2025 unemployment overpayment repaid",
+  "p1:cb1": "Line 4: other gains or losses include Form 4797",
+  "p1:cb2": "Line 4: other gains or losses include Form 4684",
+  "p1:cb3": "Line 7: you repaid a 2025 overpayment of unemployment compensation",
+  "p1:w7": "Line 8z: other income, list type",
+  "p2:cb1": "Line 14: moving expenses for Armed Forces members, claiming only storage fees",
+  "p2:cb2": "Line 20: IRA deduction, married filing separately and lived apart from spouse all year",
+  "p2:w1": "Line 19b: alimony recipient's SSN",
+  "p2:w2": "Line 19c: date of original divorce or separation agreement",
+  "p2:w3": "Line 24z: other adjustments, list type"
+ }
+}

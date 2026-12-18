@@ -1,0 +1,9 @@
+{
+ "note": "Hand-written from the rendered 2025 form; see 1040-2025.overrides.json.",
+ "captions": {
+  "p1:w1": "Name(s) shown on Form 1040, 1040-SR or 1040-NR",
+  "p1:w2": "Your social security number",
+  "p1:w3": "Line 6z: other nonrefundable credits, list type",
+  "p1:w4": "Line 13z: other refundable credits, list type"
+ }
+}
