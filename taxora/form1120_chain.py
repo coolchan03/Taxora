@@ -182,7 +182,7 @@ OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
                other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
                payment_lines=None, tax_lines=None, camt="0.00", lifo_recapture_amount="0.00",
-               whole_dollars=False, form_3800=None, form_8827=None) -> dict:
+               whole_dollars=False, form_3800=None, form_8827=None, form_1118=None) -> dict:
     """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
@@ -195,6 +195,8 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
       is then Form 3800 Part II line 38 and may not also be entered in credit_lines.
     form_8827: reviewed Form 8827 amounts (taxora.form1120_credits.form8827); line 5d is then
       Form 8827 line 11 and may not also be entered in credit_lines.
+    form_1118: reviewed Form 1118 input set (taxora.form1118.compute); line 5a is then Part III line 10
+      and may not also be entered in credit_lines. Its U.S. tax liability may not exceed line 4.
     phc_tax: Schedule J line 8 (Schedule PH); other_tax_lines: lines 9a-9z (line 10 = sum).
     deferred_11b: line 11b deferred QEF tax (Form 8621 Part III), entered.
     lifo_recapture_amount: the LIFO recapture amount included in line 30 (i1120 2025 line 10
@@ -235,6 +237,14 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
         if key not in CREDIT_LINES:
             raise ValueError(f"Schedule J line {key} is not a credit line 5a-5f.")
     figured = {}
+    if form_1118 is not None:
+        from . import form1118 as _f1118
+        if "5a" in credit_lines:
+            raise ValueError("Schedule J line 5a is figured from Form 1118; don't enter it too.")
+        figured["form_1118"] = _f1118.compute(form_1118)
+        if _req("Form 1118 U.S. tax liability", form_1118["us_tax_liability"]) > l4:
+            raise ValueError("Form 1118 U.S. tax liability cannot exceed Schedule J line 4.")
+        credit_lines["5a"] = f"{figured['form_1118']['part_iii_line10']:.2f}"
     if form_3800 is not None or form_8827 is not None:
         base = {k: _req(f"Schedule J line {k}", credit_lines.get(k, "0.00")) for k in CREDIT_LINES}
         if any(v < 0 for v in base.values()):
