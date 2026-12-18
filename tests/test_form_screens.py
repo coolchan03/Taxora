@@ -97,6 +97,17 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(fields["1040:p2:cb18"].caption, "Third party designee: Yes")
         self.assertEqual(fields["1040:p1:cb52"].caption, "Line 7b: Schedule D not required")
 
+    def test_schedule_b_hand_written_captions(self):
+        fields = {f.name: f for sec in sections_for("1040sb") for f in sec.fields}
+        self.assertEqual(fields["1040sb:p1:w2"].caption, "Your social security number")
+        self.assertEqual(fields["1040sb:p1:w4"].caption, "Part I, line 1, row 1: interest amount")
+        self.assertEqual(fields["1040sb:p1:w63"].caption, "Part II, line 5, row 8: ordinary dividend amount")
+        self.assertEqual(fields["1040sb:p1:cb6"].caption,
+                         "Line 8: foreign trust distribution, grantor or transferor - No")
+        for name, f in fields.items():
+            if ":w" in name or ":cb" in name:
+                self.assertNotIn("field", f.caption.lower().split(":")[0], name)
+
 
 if __name__ == "__main__":
     unittest.main()
