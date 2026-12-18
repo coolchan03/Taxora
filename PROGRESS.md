@@ -1680,3 +1680,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: 34 more forms mapped (all pages inspected); every text box on the 28 earlier forms keyed; calculation results flow to entry screens and the print set (print_from_calc, Workspace.apply_calculation, print instances).
 
 - 2026-12-18: Form 4562 Part V passenger-automobile limit now cuts back column (h) after elected section 179 and the allowance (2 tests); 179 plus allowance over the limit is still refused (instructions do not say which gives way).
+- 2026-12-18: Form 4797 lines 3 (Form 4684 line 39 gain) and 5 (Form 8824 section 1231 gain or loss) now enter line 7 (3 tests); the matching calculation modules for Forms 4684 Section B and 8824 are not built, so both are entered.
