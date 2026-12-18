@@ -43,6 +43,16 @@ class FormScreenTests(unittest.TestCase):
         kinds = {f.line: f.kind for sec in sections_for("1065sk1") for f in sec.fields}
         self.assertEqual((kinds["14.1.code"], kinds["14.1.amount"], kinds["A"]), ("text", "money", "text"))
 
+    def test_schedule_l_and_m_keys(self):
+        from taxora.form_screens import is_text_line, print_values
+        self.assertTrue(is_text_line("1120s", "m1_3"))
+        self.assertFalse(is_text_line("1120s", "L1.b"))
+        self.assertEqual(print_values("1120s", {"1120s:p4:L1.b": "5000", "1120s:p5:m1_1": "12,000"}),
+                         {(4, "L1.b"): "5000.00", (5, "m1_1"): "12,000"})
+        names = {f.line for sec in sections_for("1120s") for f in sec.fields}
+        self.assertIn("L27.d", names)
+        self.assertIn("m2_32", names)
+
     def test_check_boxes(self):
         from taxora.form_screens import is_check_line, print_values
         self.assertTrue(is_check_line("8949", "box.A"))

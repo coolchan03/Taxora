@@ -1672,3 +1672,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: Check boxes print (pdf_fill X strokes; 8949 and both K-1s mapped); Form 8949 continuation sheets and repeated forms in the print set.
 
 - 2026-12-18: All 313 check boxes on the checked pages mapped (cb keys, radio groups by on-state); screens show them as X choices.
+
+- 2026-12-18: Schedule L, M-1, M-2 maps for 1065, 1120, 1120-S (visually checked); Analysis line 2 on 1065.
