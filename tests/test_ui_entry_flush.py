@@ -30,6 +30,35 @@ class EntryFlushTests(unittest.TestCase):
         finally:
             root.destroy()
 
+    def test_entry_boxes_stay_inside_the_window(self):
+        from tkinter import ttk
+        from taxora.ui.workspace import WorkspaceApp
+        from taxora.workspace import Workspace
+        ws = Workspace(tempfile.mkdtemp())
+        ws.create_client(number="1", code="T", name="Test, T", entity="1040")
+        root = tk.Tk()
+        try:
+            root.geometry("1100x760")
+            app = WorkspaceApp(root, ws)
+            ws.open_client(ws.clients()[0][0]["path"])
+            app.show("Forms")
+            app.pick_form("1040")
+            root.update()
+            root.update()
+            right = root.winfo_rootx() + root.winfo_width()
+            entries = []
+
+            def walk(widget):
+                for child in widget.winfo_children():
+                    if isinstance(child, ttk.Entry):
+                        entries.append(child)
+                    walk(child)
+            walk(app.form_host)
+            self.assertTrue(entries)
+            self.assertTrue(all(e.winfo_rootx() + e.winfo_width() <= right for e in entries[:20]))
+        finally:
+            root.destroy()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -32,7 +32,12 @@ class ReturnEntryScreen(ttk.Frame):
             frame = ttk.LabelFrame(self, text=section.title)
             frame.grid(row=row, column=0, sticky="ew", padx=8, pady=4)
             for index, field in enumerate(section.fields, start=1):
-                ttk.Label(frame, text=f"{field.caption} ({field.form} line {field.line})").grid(
+                caption = field.caption
+                if caption.strip().lower().startswith(f"line {field.line}".lower()):
+                    text = caption                          # the caption already names the line; do not repeat it
+                else:
+                    text = f"{caption} ({field.form} line {field.line})"
+                ttk.Label(frame, text=text, wraplength=420, justify="left").grid(
                     row=index, column=0, sticky="w", padx=4, pady=2)
                 var = tk.StringVar(value=str(values.get(field.name, "") or ""))
                 self._vars[field.name] = var
@@ -41,12 +46,12 @@ class ReturnEntryScreen(ttk.Frame):
                                          state="readonly", width=18)
                 else:
                     entry = ttk.Entry(frame, textvariable=var, width=20)
-                entry.grid(row=index, column=1, sticky="w", padx=4, pady=2)
+                entry.grid(row=index, column=1, sticky="e", padx=4, pady=2)
                 self._entries[field.name] = entry
                 self._order.append(field.name)
                 entry.bind("<Return>", lambda _event, name=field.name: self._advance(name))
                 entry.bind("<Control-r>", lambda _event: self.refresh())
-            frame.columnconfigure(1, weight=1)
+            frame.columnconfigure(0, weight=1)
 
     def _build_guidance(self):
         frame = ttk.LabelFrame(self, text="Errors and guidance (Enter or double-click to focus)")

@@ -30,7 +30,9 @@ class _Scrolled(ttk.Frame):
         bar = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.canvas.yview)
         self.inner = ttk.Frame(self.canvas)
         self.inner.bind("<Configure>", lambda _e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        # The inner frame follows the visible width, so wide captions wrap instead of pushing the entry boxes off screen.
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(window, width=e.width))
         self.canvas.configure(yscrollcommand=bar.set)
         self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         bar.pack(side=tk.RIGHT, fill=tk.Y)
