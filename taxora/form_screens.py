@@ -53,7 +53,7 @@ def is_text_line(form, line):
     """True when the printed box holds text (name, date, code, percentage) instead of a money amount."""
     if line.endswith(".code") or line in _TEXT_EXACT.get(form, ()):
         return True
-    if re.fullmatch(r"(m[12]_|an2_)\d{1,2}", line):     # Schedule M-1/M-2 and Analysis boxes: amounts or itemization text on one line
+    if re.fullmatch(r"(m[12]_|an2_|w)\d{1,4}", line):     # Schedule M-1/M-2 and Analysis boxes: amounts or itemization text on one line
         return True
     if form == "1065sk1" and line.startswith("J."):
         return True

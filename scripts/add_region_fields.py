@@ -43,7 +43,8 @@ for n, (t, x0, x1, b, name) in enumerate(region, 1):
     text = " ".join(text.replace(". .", "").replace(" .", "").split()).strip(" .")
     key = f"p{page}:{prefix}{n}"
     d["mapped"][key] = name
-    caps["captions"][key] = f"{prefix.upper().rstrip('_')} item {n}: {text}" if text else f"{prefix.upper().rstrip('_')} item {n}: itemize or amount"
+    label = {"w": f"Page {page} field {n}"}.get(prefix, f"{prefix.upper().rstrip('_')} item {n}")
+    caps["captions"][key] = f"{label}: {text}" if text else (f"{label}: itemize or amount" if prefix != "w" else f"{label} (see the printed form)")
 d["refused"] = [r for r in d.get("refused", []) if r.get("field") not in {w[4] for w in region}]
 json.dump(d, open(out, "w"), indent=2, sort_keys=True)
 json.dump(caps, open(capfile, "w"), indent=2, sort_keys=True)

@@ -1674,3 +1674,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: All 313 check boxes on the checked pages mapped (cb keys, radio groups by on-state); screens show them as X choices.
 
 - 2026-12-18: Schedule L, M-1, M-2 maps for 1065, 1120, 1120-S (visually checked); Analysis line 2 on 1065.
+
+- 2026-12-18: Remaining pages of 1065, 1120, 1120-S, 3800, 8825, 8990 mapped (positional keys + check boxes).
