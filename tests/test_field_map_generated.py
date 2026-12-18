@@ -78,7 +78,7 @@ class AllGeneratedMapsTests(unittest.TestCase):
             self.assertTrue(set(fields) <= inventory, path.name)
             self.assertEqual(len(fields), len(set(fields)), f"{path.name} maps two lines to one field")
             for key in data["mapped"]:
-                self.assertRegex(key, r"^p\d+:\d{1,2}[a-z]{0,2}$")
+                self.assertRegex(key, r"^p\d+:(\d{1,2}[a-z]{0,2}|[A-N][0-9]?)(\.[a-z0-9_]+){0,2}$")  # K-1 boxes add .row.code/.amount
 
     def test_geometry_only_maps_refused_by_default(self):
         with self.assertRaises(FieldMapError):

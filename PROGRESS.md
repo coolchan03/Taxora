@@ -1662,3 +1662,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18 V1-BONUS-ELIG: special depreciation eligibility and category rates (3 tests).
 - 2026-12-18 V1-SCREENS/V1-PRINTSET: entry screens for all 17+ checked forms from printed captions; print set assembler in IRS sequence order.
 - 2026-12-18 V1-WSVIEW: preparer workspace window (7 screens) over a tested controller; view not run in real Tk.
+
+- 2026-12-18: Schedule K-1 (Form 1065) field map built and visually checked (88 fields, tests/test_k1_map.py).
