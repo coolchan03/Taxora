@@ -132,6 +132,28 @@ class Workspace:
             self.set_value(form, name, text)
         return unmapped
 
+    def import_8949_csv(self, text, name, ssn, *, reviewed):
+        """Form 8949 transactions from CSV text (columns: box, description, acquired, sold, proceeds, cost, adjustment, code).
+
+        The preparer must confirm review (reviewed=True); rows are never marked reviewed on their own.
+        Returns the number of sheet pages created.
+        """
+        import csv
+        import io
+        from .form8949_print import sheets
+        if reviewed is not True:
+            raise ValueError("Confirm that every Form 8949 row has been reviewed before importing.")
+        reader = csv.DictReader(io.StringIO(text))
+        need = ["box", "description", "acquired", "sold", "proceeds", "cost", "adjustment", "code"]
+        if reader.fieldnames is None or [c.strip() for c in reader.fieldnames] != need:
+            raise ValueError("The CSV header must be exactly: " + ", ".join(need))
+        rows = [{**{k.strip(): (v or "").strip() for k, v in r.items()}, "reviewed": True} for r in reader]
+        for r in rows:
+            r["adjustment"] = r["adjustment"] or "0.00"
+        pages = sheets(rows, name, ssn)
+        self.set_print_instances("8949", pages)
+        return len(pages)
+
     def set_print_instances(self, form, instances):
         """Forms printed more than once (Form 8949 continuation sheets, one Schedule K-1 per partner): a list of {(page, line): text}.
 

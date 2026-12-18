@@ -119,6 +119,16 @@ class WorkspaceCalcTests(unittest.TestCase):
         self.w.set_print_instances("8949", [])
         self.assertEqual(self.w.print_instances("8949"), [])
 
+    def test_8949_csv_import_needs_review_confirmation(self):
+        csv_text = ("box,description,acquired,sold,proceeds,cost,adjustment,code\n"
+                    "B,100 sh XYZ,01/02/2024,03/04/2025,100.00,60.00,,\n")
+        with self.assertRaises(ValueError):
+            self.w.import_8949_csv(csv_text, "Smith, J", "000-00-0000", reviewed=False)
+        with self.assertRaises(ValueError):
+            self.w.import_8949_csv("a,b\n1,2\n", "Smith, J", "000-00-0000", reviewed=True)
+        self.assertEqual(self.w.import_8949_csv(csv_text, "Smith, J", "000-00-0000", reviewed=True), 1)
+        self.assertEqual(len(self.w.print_instances("8949")), 1)
+
 
 class ChainPrint(unittest.TestCase):
     def test_1120s_chain_prints_page1_and_refuses_ambiguous_page(self):

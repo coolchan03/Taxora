@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from taxora import form_screens
 from taxora.storage import VersionConflict
@@ -251,6 +251,7 @@ class WorkspaceApp:
         ttk.Label(row, text="Copy").pack(side=tk.LEFT)
         for c in ("government", "client", "preparer"):
             ttk.Radiobutton(row, text=c.capitalize(), value=c, variable=self.copy).pack(side=tk.LEFT, padx=6)
+        ttk.Button(f, text="Load Form 8949 transactions (CSV)...", command=self.load_8949).pack(anchor="w", pady=2)
         ttk.Button(f, text="Create PDF...", command=self.make_pdf).pack(anchor="w", pady=6)
         self.print_note = ttk.Label(f, text="", wraplength=900, justify="left")
         self.print_note.pack(anchor="w")
@@ -267,6 +268,22 @@ class WorkspaceApp:
                 ttk.Checkbutton(self.print_frame, text=f"{item['title']}  ({item['entered']} lines)", variable=v).pack(anchor="w")
         if not self.print_checks:
             ttk.Label(self.print_frame, text="No values entered yet. Enter lines on the Forms screen.").pack(anchor="w")
+
+    def load_8949(self):
+        path = filedialog.askopenfilename(filetypes=[("CSV", "*.csv")])
+        if not path:
+            return
+        if not messagebox.askyesno("Form 8949", "Have you reviewed every row in this file? Unreviewed rows must not be printed."):
+            return
+        name = simpledialog.askstring("Form 8949", "Name as shown on the return:")
+        ssn = simpledialog.askstring("Form 8949", "Taxpayer identification number:")
+        if not name or not ssn:
+            return
+        text = Path(path).read_text(encoding="utf-8")
+        n = self._guard(lambda: self.ws.import_8949_csv(text, name, ssn, reviewed=True))
+        if n:
+            self.say(f"Loaded {n} Form 8949 pages.")
+            self.refresh_print()
 
     def make_pdf(self):
         self._flush_entry()
