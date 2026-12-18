@@ -21,11 +21,20 @@ def _json_file(path):
         return json.load(stream, parse_float=no_float, parse_constant=no_float,
                          object_pairs_hook=no_duplicate)
 
+def _default_workspace():
+    """Client folder when none is given. A frozen app's own folder is temporary, so it must not hold client files."""
+    if sys.platform == "win32":
+        return Path("P:/Taxora")                      # workspaces must remain on P: (project rule)
+    if getattr(sys, "frozen", False):
+        return Path.home() / "Taxora"
+    return Path(__file__).resolve().parent.parent / ".artifacts" / "clients"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Taxora professional preparation foundation")
     parser.add_argument("--version", action="version", version=f"Taxora {__version__} foundation")
-    parser.add_argument("--workspace", type=Path,
-        default=Path(__file__).resolve().parent.parent / ".artifacts" / "clients")
+    parser.add_argument("--workspace", type=Path, default=_default_workspace(),
+        help="Folder that holds the client files (default: P:\\Taxora on Windows, ~/Taxora in an installed app).")
     parser.add_argument("--demo", action="store_true", help="Open a clearly synthetic development client.")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--hoa-pdf", nargs=2, type=Path, metavar=("INPUT_JSON", "OUTPUT_PDF"),
@@ -514,8 +523,12 @@ def main(argv=None):
             from .ui.workspace import main as preparer_main
             preparer_main(str(workspace), os.environ.get("TAXORA_FORMS_DIR"))
             return 0
-        from .ui import launch
-        launch(workspace, demo=args.demo)
+        if args.demo:
+            from .ui import launch
+            launch(workspace, demo=True)
+            return 0
+        from .ui.workspace import main as preparer_main     # no flags: the preparer workspace is the application
+        preparer_main(str(workspace), os.environ.get("TAXORA_FORMS_DIR"))
         return 0
     except (ValueError, OSError) as exc:
         print("Taxora: " + str(exc), file=sys.stderr)
