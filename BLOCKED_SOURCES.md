@@ -27,3 +27,10 @@ Each item lists what is missing, why nothing was built, and what unblocks it. No
 
 ## Judgment calls that need a check before real client use
 See `KNOWN_ISSUES.md` entries V1-MS84401 (carryover reading), V1-VA760 (tax table versus schedule), V1-TNFAE170 ("major fraction"), V1-6765 (Dec 2024 revision used).
+
+## Added 2026-12-18 (v1.0 federal forms)
+- **Form 8992 (GILTI, now NCTI):** only the Rev. December 2026 form is served; no 2025 revision. Not built. Needs the 2025 form and instructions.
+- **Form 8991 (BEAT):** the form is Rev. December 2024 but the instructions are Rev. December 2025 and describe final regulations published December 18, 2025
+  and the 2025 law change to the BEAT rate. The pair does not match, and the form only applies to corporations with $500 million or more of gross receipts. Not built.
+- **Form 8869 (QSub election, Rev. Dec 2020) and Form 8918 (material advisor disclosure, Rev. Nov 2021):** available, but they are information-only filings with no
+  calculation. They need data capture and PDF mapping, not a module; not built. The Form 2553, 8832, 851, 1122 and 1120-W entries above are the same kind.
