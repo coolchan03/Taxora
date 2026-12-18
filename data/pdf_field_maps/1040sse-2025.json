@@ -158,9 +158,13 @@
     "p1:8d": "topmostSubform[0].Page1[0].f1_17[0]",
     "p1:9": "topmostSubform[0].Page1[0].f1_18[0]",
     "p1:cb1": "topmostSubform[0].Page1[0].c1_1[0]",
+    "p1:w1": "topmostSubform[0].Page1[0].f1_2[0]",
+    "p1:w2": "topmostSubform[0].Page1[0].f1_1[0]",
+    "p1:w3": "topmostSubform[0].Page1[0].f1_13[0]",
     "p2:15": "topmostSubform[0].Page2[0].f2_2[0]",
     "p2:16": "topmostSubform[0].Page2[0].f2_3[0]",
-    "p2:17": "topmostSubform[0].Page2[0].f2_4[0]"
+    "p2:17": "topmostSubform[0].Page2[0].f2_4[0]",
+    "p2:w1": "topmostSubform[0].Page2[0].f2_1[0]"
   },
   "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
   "refused": [

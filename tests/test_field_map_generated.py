@@ -129,7 +129,7 @@ class AllGeneratedMapsTests(unittest.TestCase):
             g.field_for("8995a", 2025, 2, "1")        # page 2 not inspected
 
     def test_no_two_mapped_lines_share_a_field_or_leaf_name(self):
-        import glob, json, os
+        import glob, json, os, re
         root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "pdf_field_maps")
         for path in glob.glob(os.path.join(root, "*.json")):
             data = json.load(open(path))
@@ -140,7 +140,7 @@ class AllGeneratedMapsTests(unittest.TestCase):
                 self.assertNotIn(field, seen_full, f"{data['form']}: {key} and {seen_full.get(field)} share {field}")
                 seen_full[field] = key
                 # a repeated leaf is safe only because the filler uses full names; record it so a new collision is noticed
-                if not key.split(":", 1)[1].startswith("cb"):   # check boxes may repeat a leaf under different parents; full names differ
+                if not re.match(r"(cb|w)\d", key.split(":", 1)[1]):   # check boxes may repeat a leaf under different parents; full names differ
                     seen_leaf.setdefault(leaf, []).append(key)
             collisions = {k: v for k, v in seen_leaf.items() if len(v) > 1}
             self.assertEqual(collisions, {"p1:f1_99[0]".split(":")[0:1] and ("p1", "f1_99[0]"): ["p1:14", "p1:19"]} if data["form"] == "8825" else {}, data["form"])

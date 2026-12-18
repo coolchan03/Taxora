@@ -681,7 +681,12 @@
     "p1:I.begin": "topmostSubform[0].Page1[0].LeftCol[0].f1_19[0]",
     "p1:I.end": "topmostSubform[0].Page1[0].LeftCol[0].f1_20[0]",
     "p1:amended": "topmostSubform[0].Page1[0].c1_02[0]",
-    "p1:final": "topmostSubform[0].Page1[0].c1_01[0]"
+    "p1:final": "topmostSubform[0].Page1[0].c1_01[0]",
+    "p1:w1": "topmostSubform[0].Page1[0].Header[0].ForCalendarYear[0].f1_01[0]",
+    "p1:w2": "topmostSubform[0].Page1[0].Header[0].ForCalendarYear[0].f1_02[0]",
+    "p1:w3": "topmostSubform[0].Page1[0].Header[0].ForCalendarYear[0].f1_03[0]",
+    "p1:w4": "topmostSubform[0].Page1[0].Header[0].ForCalendarYear[0].f1_04[0]",
+    "p1:w5": "topmostSubform[0].Page1[0].Header[0].ForCalendarYear[0].f1_05[0]"
   },
   "method": "scripts/build_k1_1120s_map.py (box layout from widget rectangles)",
   "refused": [

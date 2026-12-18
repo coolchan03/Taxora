@@ -1676,3 +1676,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: Schedule L, M-1, M-2 maps for 1065, 1120, 1120-S (visually checked); Analysis line 2 on 1065.
 
 - 2026-12-18: Remaining pages of 1065, 1120, 1120-S, 3800, 8825, 8990 mapped (positional keys + check boxes).
+
+- 2026-12-18: 34 more forms mapped (all pages inspected); every text box on the 28 earlier forms keyed; calculation results flow to entry screens and the print set (print_from_calc, Workspace.apply_calculation, print instances).

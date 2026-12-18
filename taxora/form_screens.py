@@ -26,6 +26,41 @@ TITLES = {
     "1120": "Form 1120", "1120s": "Form 1120-S", "1120sd": "Schedule D (Form 1120)", "1120ssk": "Schedule K (Form 1120-S)",
     "3800": "Form 3800", "4562": "Form 4562", "4797": "Form 4797", "6251": "Form 6251", "8825": "Form 8825", "8949": "Form 8949",
     "8960": "Form 8960", "8990": "Form 8990", "8995": "Form 8995", "8995a": "Form 8995-A",
+    "1040es": "Form 1040-ES",
+    "1040s8": "Schedule 8812 (Form 1040)",
+    "1116": "Form 1116",
+    "1120h": "Form 1120-H",
+    "2210": "Form 2210",
+    "2441": "Form 2441",
+    "4137": "Form 4137",
+    "4684": "Form 4684",
+    "4868": "Form 4868",
+    "4952": "Form 4952",
+    "5695": "Form 5695",
+    "6252": "Form 6252",
+    "7004": "Form 7004",
+    "8283": "Form 8283",
+    "8396": "Form 8396",
+    "8582": "Form 8582",
+    "8606": "Form 8606",
+    "8615": "Form 8615",
+    "8801": "Form 8801",
+    "8814": "Form 8814",
+    "8824": "Form 8824",
+    "8829": "Form 8829",
+    "8839": "Form 8839",
+    "8863": "Form 8863",
+    "8864": "Form 8864",
+    "8880": "Form 8880",
+    "8888": "Form 8888",
+    "8908": "Form 8908",
+    "8911": "Form 8911",
+    "8919": "Form 8919",
+    "8933": "Form 8933",
+    "8936": "Form 8936",
+    "8941": "Form 8941",
+    "8959": "Form 8959",
+    "8962": "Form 8962",
 }
 _LINE_PART = re.compile(r"(\d+)")
 # Lines that carry text (names, dates, codes, percentages, share counts) rather than a money amount.
@@ -34,6 +69,14 @@ _TEXT_EXACT = {
     "1120ssk": {"A", "B", "C", "E", "F1", "F2.tin", "F2.name", "F3", "G", "D.begin", "D.end", "H.begin", "H.end"},
     "8949": {"name", "ssn"},
 }
+
+
+# Printed boxes that hold a percentage or decimal ratio (more than two decimals), so they are text on screens and print as given.
+RATIO_LINES = {"8829": {"3", "7", "41"}}
+
+
+def is_ratio_line(form, line):
+    return line in RATIO_LINES.get(form, ())
 
 
 def is_check_line(form, line):
@@ -51,7 +94,7 @@ def is_check_line(form, line):
 
 def is_text_line(form, line):
     """True when the printed box holds text (name, date, code, percentage) instead of a money amount."""
-    if line.endswith(".code") or line in _TEXT_EXACT.get(form, ()):
+    if line.endswith(".code") or line in _TEXT_EXACT.get(form, ()) or is_ratio_line(form, line):
         return True
     if re.fullmatch(r"(m[12]_|an2_|w)\d{1,4}", line):     # Schedule M-1/M-2 and Analysis boxes: amounts or itemization text on one line
         return True

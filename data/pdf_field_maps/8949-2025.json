@@ -1113,6 +1113,7 @@
     "p1:r9.g": "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row9[0].f1_73[0]",
     "p1:r9.h": "topmostSubform[0].Page1[0].Table_Line1_Part1[0].Row9[0].f1_74[0]",
     "p1:ssn": "topmostSubform[0].Page1[0].f1_02[0]",
+    "p1:w1": "topmostSubform[0].Page1[0].f1_93[0]",
     "p2:2.d": "topmostSubform[0].Page2[0].f2_91[0]",
     "p2:2.e": "topmostSubform[0].Page2[0].f2_92[0]",
     "p2:2.g": "topmostSubform[0].Page2[0].f2_94[0]",
@@ -1212,7 +1213,8 @@
     "p2:r9.f": "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row9[0].f2_72[0]",
     "p2:r9.g": "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row9[0].f2_73[0]",
     "p2:r9.h": "topmostSubform[0].Page2[0].Table_Line1_Part2[0].Row9[0].f2_74[0]",
-    "p2:ssn": "topmostSubform[0].Page2[0].f2_02[0]"
+    "p2:ssn": "topmostSubform[0].Page2[0].f2_02[0]",
+    "p2:w1": "topmostSubform[0].Page2[0].f2_93[0]"
   },
   "method": "scripts/build_8949_map.py (row grid from widget rectangles)",
   "refused": [

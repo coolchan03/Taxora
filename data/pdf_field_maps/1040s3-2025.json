@@ -220,7 +220,11 @@
     "p1:6z": "topmostSubform[0].Page1[0].f1_23[0]",
     "p1:7": "topmostSubform[0].Page1[0].f1_24[0]",
     "p1:8": "topmostSubform[0].Page1[0].f1_25[0]",
-    "p1:9": "topmostSubform[0].Page1[0].f1_26[0]"
+    "p1:9": "topmostSubform[0].Page1[0].f1_26[0]",
+    "p1:w1": "topmostSubform[0].Page1[0].f1_01[0]",
+    "p1:w2": "topmostSubform[0].Page1[0].f1_02[0]",
+    "p1:w3": "topmostSubform[0].Page1[0].Line6z_ReadOrder[0].f2_22[0]",
+    "p1:w4": "topmostSubform[0].Page1[0].Line13z_ReadOrder[0].f1_34[0]"
   },
   "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
   "refused": [

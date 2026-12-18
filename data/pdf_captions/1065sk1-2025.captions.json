@@ -1,5 +1,11 @@
 {
-  "captions": {},
+  "captions": {
+    "p1:w1": "Page 1 field 1: beginning",
+    "p1:w2": "Page 1 field 2: /",
+    "p1:w3": "Page 1 field 3: / 2025 ending",
+    "p1:w4": "Page 1 field 4: /",
+    "p1:w5": "Page 1 field 5: /"
+  },
   "form": "1065sk1",
   "method": "words on the widget row left of the line-number box",
   "sha256": "66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547",

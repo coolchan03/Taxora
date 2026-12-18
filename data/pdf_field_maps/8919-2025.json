@@ -1,0 +1,259 @@
+{
+  "form": "8919",
+  "inventory": [
+    {
+      "field": "topmostSubform[0].Page1[0].f1_1[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_2[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_3[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_4[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_5[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_6[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].c1_1[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_7[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_8[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_9[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_10[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_11[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].c1_2[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_12[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_13[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_14[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_15[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_16[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].c1_3[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_17[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_18[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_19[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_20[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_21[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].c1_4[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_22[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_23[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_24[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_25[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_26[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].c1_5[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_27[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_28[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_29[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_30[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_31[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_32[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_33[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_34[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_35[0]",
+      "page": 1,
+      "type": "/Tx"
+    }
+  ],
+  "mapped": {
+    "p1:10": "topmostSubform[0].Page1[0].f1_32[0]",
+    "p1:11": "topmostSubform[0].Page1[0].f1_33[0]",
+    "p1:12": "topmostSubform[0].Page1[0].f1_34[0]",
+    "p1:13": "topmostSubform[0].Page1[0].f1_35[0]",
+    "p1:6": "topmostSubform[0].Page1[0].f1_28[0]",
+    "p1:8": "topmostSubform[0].Page1[0].f1_30[0]",
+    "p1:9": "topmostSubform[0].Page1[0].f1_31[0]",
+    "p1:cb1": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].c1_1[0]",
+    "p1:cb2": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].c1_2[0]",
+    "p1:cb3": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].c1_3[0]",
+    "p1:cb4": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].c1_4[0]",
+    "p1:cb5": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].c1_5[0]",
+    "p1:w1": "topmostSubform[0].Page1[0].f1_1[0]",
+    "p1:w10": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_10[0]",
+    "p1:w11": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_11[0]",
+    "p1:w12": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_12[0]",
+    "p1:w13": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_13[0]",
+    "p1:w14": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_14[0]",
+    "p1:w15": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_15[0]",
+    "p1:w16": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_16[0]",
+    "p1:w17": "topmostSubform[0].Page1[0].Pg1Table[0].Row3[0].f1_17[0]",
+    "p1:w18": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_18[0]",
+    "p1:w19": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_19[0]",
+    "p1:w2": "topmostSubform[0].Page1[0].f1_2[0]",
+    "p1:w20": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_20[0]",
+    "p1:w21": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_21[0]",
+    "p1:w22": "topmostSubform[0].Page1[0].Pg1Table[0].Row4[0].f1_22[0]",
+    "p1:w23": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_23[0]",
+    "p1:w24": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_24[0]",
+    "p1:w25": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_25[0]",
+    "p1:w26": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_26[0]",
+    "p1:w27": "topmostSubform[0].Page1[0].Pg1Table[0].Row5[0].f1_27[0]",
+    "p1:w28": "topmostSubform[0].Page1[0].f1_29[0]",
+    "p1:w3": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_3[0]",
+    "p1:w4": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_4[0]",
+    "p1:w5": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_5[0]",
+    "p1:w6": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_6[0]",
+    "p1:w7": "topmostSubform[0].Page1[0].Pg1Table[0].Row1[0].f1_7[0]",
+    "p1:w8": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_8[0]",
+    "p1:w9": "topmostSubform[0].Page1[0].Pg1Table[0].Row2[0].f1_9[0]"
+  },
+  "refused": [],
+  "review": {
+    "note": "Printed line numbers mapped by geometry (scripts/build_field_maps.py); every other text widget keyed p<page>:w<n> in reading order with a printed-word caption, every check box p<page>:cb<n> (scripts/onboard_form.sh). All pages rendered with each key label and inspected by eye (2026-12-18). Captions are advisory.",
+    "pages": [
+      1,
+      2
+    ],
+    "status": "visually_checked"
+  },
+  "sha256": "84102b12172602529533516ffe3b557794fb1b7453e97f9427a4d3e557f4003e",
+  "source": "https://www.irs.gov/pub/irs-prior/f8919--2025.pdf",
+  "year": 2025
+}

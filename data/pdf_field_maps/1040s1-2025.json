@@ -388,6 +388,7 @@
     "p1:8j": "topmostSubform[0].Page1[0].f1_22[0]",
     "p1:8k": "topmostSubform[0].Page1[0].f1_23[0]",
     "p1:8l": "topmostSubform[0].Page1[0].f1_24[0]",
+    "p1:8m": "topmostSubform[0].Page1[0].f1_25[0]",
     "p1:8n": "topmostSubform[0].Page1[0].f1_26[0]",
     "p1:8o": "topmostSubform[0].Page1[0].f1_27[0]",
     "p1:8p": "topmostSubform[0].Page1[0].f1_28[0]",
@@ -402,6 +403,12 @@
     "p1:cb1": "topmostSubform[0].Page1[0].c1_1[0]",
     "p1:cb2": "topmostSubform[0].Page1[0].c1_2[0]",
     "p1:cb3": "topmostSubform[0].Page1[0].Line7_ReadOrder[0].c1_3[0]",
+    "p1:w1": "topmostSubform[0].Page1[0].f1_01[0]",
+    "p1:w2": "topmostSubform[0].Page1[0].f1_02[0]",
+    "p1:w3": "topmostSubform[0].Page1[0].f1_03[0]",
+    "p1:w4": "topmostSubform[0].Page1[0].f1_06[0]",
+    "p1:w5": "topmostSubform[0].Page1[0].Line7_ReadOrder[0].f1_11[0]",
+    "p1:w7": "topmostSubform[0].Page1[0].Line8z_ReadOrder[0].f1_35[0]",
     "p2:11": "topmostSubform[0].Page2[0].f2_01[0]",
     "p2:12": "topmostSubform[0].Page2[0].f2_02[0]",
     "p2:13": "topmostSubform[0].Page2[0].f2_03[0]",
@@ -430,7 +437,10 @@
     "p2:25": "topmostSubform[0].Page2[0].f2_29[0]",
     "p2:26": "topmostSubform[0].Page2[0].f2_30[0]",
     "p2:cb1": "topmostSubform[0].Page2[0].c2_1[0]",
-    "p2:cb2": "topmostSubform[0].Page2[0].c2_2[0]"
+    "p2:cb2": "topmostSubform[0].Page2[0].c2_2[0]",
+    "p2:w1": "topmostSubform[0].Page2[0].Line19b_CombField[0].f2_10[0]",
+    "p2:w2": "topmostSubform[0].Page2[0].f2_11[0]",
+    "p2:w3": "topmostSubform[0].Page2[0].Line24z_ReadOrder[0].f2_27[0]"
   },
   "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
   "refused": [

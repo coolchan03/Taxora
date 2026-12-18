@@ -1,0 +1,21 @@
+{
+  "captions": {
+    "p1:w1": "Page 1 field 1 (see the printed form)",
+    "p1:w10": "Page 1 field 10 (see the printed form)",
+    "p1:w2": "Page 1 field 2 (see the printed form)",
+    "p1:w3": "Page 1 field 3: Fill in Your Address",
+    "p1:w4": "Page 1 field 4 (see the printed form)",
+    "p1:w5": "Page 1 field 5 (see the printed form)",
+    "p1:w6": "Page 1 field 6 (see the printed form)",
+    "p1:w7": "Page 1 field 7 (see the printed form)",
+    "p1:w8": "Page 1 field 8 (see the printed form)",
+    "p1:w9": "Page 1 field 9: 10 \u00d7",
+    "p2:cb1": "Check box 1: Paid Print/Type preparer\u2019s name Preparer\u2019s signature Date Check - if PTIN",
+    "p2:w1": "Page 2 field 1 (see the printed form)",
+    "p2:w2": "Page 2 field 2: self-employed",
+    "p2:w3": "Page 2 field 3: Firm\u2019s name",
+    "p2:w4": "Page 2 field 4: Firm\u2019s EIN",
+    "p2:w5": "Page 2 field 5: Firm\u2019s address",
+    "p2:w6": "Page 2 field 6: Phone no"
+  }
+}

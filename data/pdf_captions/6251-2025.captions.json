@@ -11,6 +11,8 @@
     "p1:7": "16 of Schedule D (Form 1040) (as refigured for the AMT, if necessary), complete Part III on the",
     "p1:8": "Alternative minimum tax foreign tax credit (see instructions)",
     "p1:9": "Tentative minimum tax. Subtract line 8 from line 7",
+    "p1:w1": "Page 1 field 1: information. Name(s) shown on Form 1040, 1040-SR, or 1040-NR",
+    "p1:w2": "Page 1 field 2: information. 32 Sequence No. Your social security number",
     "p2:13": "Form 2555, see instructions for the amount to enter",
     "p2:16": "Enter the smaller of line 12 or line 15",
     "p2:17": "Subtract line 16 from line 12",

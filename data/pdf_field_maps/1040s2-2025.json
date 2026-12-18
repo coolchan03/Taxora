@@ -352,6 +352,11 @@
     "p1:cb7": "form1[0].Page1[0].Line1f_ReadOrder[0].c1_2[2]",
     "p1:cb8": "form1[0].Page1[0].Line1f_ReadOrder[0].c1_2[3]",
     "p1:cb9": "form1[0].Page1[0].Line4_ReadOrder[0].c1_3[0]",
+    "p1:w1": "form1[0].Page1[0].f1_01[0]",
+    "p1:w2": "form1[0].Page1[0].f1_02[0]",
+    "p1:w3": "form1[0].Page1[0].f1_09[0]",
+    "p1:w4": "form1[0].Page1[0].f1_13[0]",
+    "p1:w5": "form1[0].Page1[0].Line4_ReadOrder[0].f1_14[0]",
     "p2:17a": "form1[0].Page2[0].Line17a_ReadOrder[0].f2_02[0]",
     "p2:17b": "form1[0].Page2[0].f2_03[0]",
     "p2:17c": "form1[0].Page2[0].f2_04[0]",
@@ -373,7 +378,9 @@
     "p2:18": "form1[0].Page2[0].f2_21[0]",
     "p2:19": "form1[0].Page2[0].f2_22[0]",
     "p2:20": "form1[0].Page2[0].f2_23[0]",
-    "p2:21": "form1[0].Page2[0].f2_24[0]"
+    "p2:21": "form1[0].Page2[0].f2_24[0]",
+    "p2:w1": "form1[0].Page2[0].Line17a_ReadOrder[0].Line17_ReadOrder[0].f2_01[0]",
+    "p2:w2": "form1[0].Page2[0].Line17z_ReadOrder[0].f2_19[0]"
   },
   "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
   "refused": [

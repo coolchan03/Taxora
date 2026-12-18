@@ -31,6 +31,11 @@
     "p1:cb7": "Check box 7: (iii) - Line 1d (iv)",
     "p1:cb8": "Check box 8: Line 2a 1f",
     "p1:cb9": "Check box 9: 1 - 4361 2",
+    "p1:w1": "Page 1 field 1: Service Name(s) shown on Form 1040, 1040-SR, or 1040-NR",
+    "p1:w2": "Page 1 field 2: information. 02 Sequence No. Your social security number",
+    "p1:w3": "Page 1 field 3: y Other additions to tax (see instructions):",
+    "p1:w4": "Page 1 field 4: 17 3",
+    "p1:w5": "Page 1 field 5: 1 4361 2 4029 3",
     "p2:17b": "b Recapture of federal mortgage subsidy. If you sold your home, see instructions",
     "p2:17c": "c Additional tax on HSA distributions. Attach Form 8889",
     "p2:17d": "Attach Form 8889",
@@ -49,7 +54,9 @@
     "p2:17q": "q Any interest from Form 8621, line 24",
     "p2:18": "Total additional taxes. Add lines 17a through 17z",
     "p2:19": "Recapture of net EPE from Form 4255, line 1d, column (l)",
-    "p2:20": "Section 965 net tax liability installment from Form 965-A"
+    "p2:20": "Section 965 net tax liability installment from Form 965-A",
+    "p2:w1": "Page 2 field 1: of other credits. List type, form number, and amount:",
+    "p2:w2": "Page 2 field 2: Any other taxes. List type and amount:"
   },
   "form": "1040s2",
   "method": "words on the widget row left of the line-number box",

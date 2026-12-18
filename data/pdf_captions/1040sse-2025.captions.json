@@ -12,7 +12,11 @@
     "p1:8b": "b Unreported tips subject to social security tax from Form 4137, line 10",
     "p1:9": "Subtract line 8d from line 7. If zero or less, enter -0- here and on line 10 and go to line 11",
     "p1:cb1": "Check box 1: I",
-    "p2:16": "Subtract line 15 from line 14"
+    "p1:w1": "Page 1 field 1: with self-employment income",
+    "p1:w2": "Page 1 field 2: (as shown on Form 1040, 1040-SR, 1040-SS, or 1040-NR)",
+    "p1:w3": "Page 1 field 3 (see the printed form)",
+    "p2:16": "Subtract line 15 from line 14",
+    "p2:w1": "Page 2 field 1 (see the printed form)"
   },
   "form": "1040sse",
   "method": "words on the widget row left of the line-number box",

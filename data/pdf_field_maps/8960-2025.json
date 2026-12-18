@@ -228,7 +228,9 @@
     "p1:9d": "topmostSubform[0].Page1[0].f1_19[0]",
     "p1:cb1": "topmostSubform[0].Page1[0].PartI[0].c1_1[0]",
     "p1:cb2": "topmostSubform[0].Page1[0].PartI[0].c1_2[0]",
-    "p1:cb3": "topmostSubform[0].Page1[0].PartI[0].c1_3[0]"
+    "p1:cb3": "topmostSubform[0].Page1[0].PartI[0].c1_3[0]",
+    "p1:w1": "topmostSubform[0].Page1[0].f1_1[0]",
+    "p1:w2": "topmostSubform[0].Page1[0].f1_2[0]"
   },
   "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
   "refused": [

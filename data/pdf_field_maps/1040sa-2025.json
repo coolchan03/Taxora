@@ -195,7 +195,12 @@
     "p1:9": "form1[0].Page1[0].f1_21[0]",
     "p1:cb1": "form1[0].Page1[0].c1_1[0]",
     "p1:cb2": "form1[0].Page1[0].Line8_ReadOrder[0].c1_2[0]",
-    "p1:cb3": "form1[0].Page1[0].Line18_ReadOrder[0].c1_3[0]"
+    "p1:cb3": "form1[0].Page1[0].Line18_ReadOrder[0].c1_3[0]",
+    "p1:w1": "form1[0].Page1[0].f1_1[0]",
+    "p1:w2": "form1[0].Page1[0].f1_2[0]",
+    "p1:w3": "form1[0].Page1[0].f1_12[0]",
+    "p1:w4": "form1[0].Page1[0].Line8b_ReadOrder[0].f1_16[0]",
+    "p1:w5": "form1[0].Page1[0].f1_28[0]"
   },
   "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
   "refused": [

@@ -15,7 +15,11 @@
     "p1:6a": "a General business credit. Attach Form 3800",
     "p1:7": "Total other nonrefundable credits. Add lines 6a through 6z",
     "p1:8": "Add lines 1 through 4, 5a, 5b, and 7. Enter here and on Form 1040, 1040-SR, or 1040-NR, line 20",
-    "p1:9": "Net premium tax credit. Attach Form 8962"
+    "p1:9": "Net premium tax credit. Attach Form 8962",
+    "p1:w1": "Page 1 field 1: Service Name(s) shown on Form 1040, 1040-SR, or 1040-NR",
+    "p1:w2": "Page 1 field 2: 03 Sequence No. Your social security number",
+    "p1:w3": "Page 1 field 3: Other nonrefundable credits. List type and amount:",
+    "p1:w4": "Page 1 field 4: Other refundable credits (see instructions):"
   },
   "form": "1040s3",
   "method": "words on the widget row left of the line-number box",

@@ -1,0 +1,12 @@
+{
+  "captions": {
+    "p1:cb1": "Check box 1: Yes. Enter Marketplace Identifier (if any):",
+    "p1:cb2": "Check box 2: No. Stop. Do not file Form 8941. See instructions for an exception",
+    "p1:cb3": "Check box 3: Yes. Stop. Do not file Form 8941. See instructions for an exception",
+    "p1:cb4": "Check box 4: No. Go to line 1.",
+    "p1:w1": "Page 1 field 1 (see the printed form)",
+    "p1:w2": "Page 1 field 2 (see the printed form)",
+    "p1:w3": "Page 1 field 3: Yes. Enter Marketplace Identifier (if any):",
+    "p1:w4": "Page 1 field 4: different from the identifying number listed above:"
+  }
+}

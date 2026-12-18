@@ -1,0 +1,15 @@
+{
+  "captions": {
+    "p1:cb1": "Check box 1: ",
+    "p1:cb2": "Check box 2: No. Enter $135 here and see the Note below. }",
+    "p1:cb3": "Check box 3: Yes. Multiply line 14 by 10% (0.10). Enter the result here and see the",
+    "p1:w1": "Page 1 field 1 (see the printed form)",
+    "p1:w2": "Page 1 field 2 (see the printed form)",
+    "p1:w3": "Page 1 field 3 (see the printed form)",
+    "p1:w4": "Page 1 field 4 (see the printed form)",
+    "p1:w5": "Page 1 field 5 (see the printed form)",
+    "p1:w6": "Page 1 field 6 (see the printed form)",
+    "p1:w7": "Page 1 field 7 (see the printed form)",
+    "p1:w8": "Page 1 field 8 (see the printed form)"
+  }
+}

@@ -22,7 +22,7 @@ h = float(pg.mediabox.height)
 used = {v.split("#")[0] for v in d["mapped"].values()}
 ws = words(pdf, page)
 wid = []
-for a in pg["/Annots"]:
+for a in pg.get("/Annots", []):
     a = a.get_object()
     if a.get("/Subtype") != "/Widget" or a.get("/FT") != "/Tx":
         continue
@@ -35,10 +35,15 @@ for a in pg["/Annots"]:
         node = node.get("/Parent")
     wid.append((h - y1, x0, x1, h - y0, ".".join(reversed(parts))))
 region = sorted((w for w in wid if top <= w[0] <= bottom and w[4] not in used), key=lambda w: (round(w[0] / 6), w[1]))
-for n, (t, x0, x1, b, name) in enumerate(region, 1):
+import re as _re
+start = 1 + max([int(k.split(":w")[1]) for k in d["mapped"] if _re.fullmatch(rf"p{page}:w\d+", k)] or [0]) if prefix == "w" else 1
+for n, (t, x0, x1, b, name) in enumerate(region, start):
     mid = (t + b) / 2
     left = max([w[2] for w in wid if w[2] <= x0 + 1 and abs((w[0] + w[3]) / 2 - mid) < 5] or [0])
     row = [w for w in sorted(ws, key=lambda w: w[1]) if abs((w[2] + w[4]) / 2 - mid) < 5 and left - 1 <= w[1] and w[3] <= x0 + 2]
+    if not row:      # nothing to the left: the label printed just above the box (names, addresses, SSNs)
+        above = [w for w in sorted(ws, key=lambda w: (round(w[2] / 3), w[1])) if t - 16 <= w[4] <= t + 1 and w[3] >= x0 - 4 and w[1] <= x1]
+        row = above[-9:]
     text = " ".join(w[0] for w in row[-9:])
     text = " ".join(text.replace(". .", "").replace(" .", "").split()).strip(" .")
     key = f"p{page}:{prefix}{n}"

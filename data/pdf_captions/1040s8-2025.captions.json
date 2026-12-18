@@ -1,0 +1,13 @@
+{
+  "captions": {
+    "p1:cb1": "Check box 1: No. Stop here. You cannot take the child tax credit, credit for other dependents,",
+    "p1:cb2": "Check box 2: Yes. Subtract line 11 from line 8. Enter the result.",
+    "p1:w1": "Page 1 field 1 (see the printed form)",
+    "p1:w2": "Page 1 field 2 (see the printed form)",
+    "p2:cb1": "Check box 1: No. Leave line 19 blank and enter -0- on line 20.",
+    "p2:cb2": "Check box 2: Yes. Subtract $2,500 from the amount on line 18a. Enter the result",
+    "p2:cb3": "Check box 3: No. If you are a bona fide resident of Puerto Rico, go to line",
+    "p2:cb4": "Check box 4: Yes. If line 20 is equal to or more than line 17, skip Part",
+    "p2:w1": "Page 2 field 1: under age 17 with the required social security number:"
+  }
+}

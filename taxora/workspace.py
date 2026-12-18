@@ -15,7 +15,7 @@ import hashlib
 from pathlib import Path
 
 from taxora import backup as backup_mod
-from taxora import form_screens
+from taxora import form_screens, print_from_calc
 from taxora.diagnostics import Target, make
 from taxora.print_set import build_print_set
 from taxora.return_entry_screen import build_entry_screen
@@ -121,6 +121,40 @@ class Workspace:
             screens.pop(name, None)
         self.dirty = True
 
+    def apply_calculation(self, form, result, *, page=None):
+        """Put a calculation module's result on the form's entry screen (taxora.print_from_calc); returns the result keys that were not printed.
+
+        Existing values on the lines the result covers are replaced; lines it does not cover keep what the preparer typed.
+        """
+        self._need_store()
+        values, unmapped = print_from_calc.entry_values(form, result, page=page)
+        for name, text in values.items():
+            self.set_value(form, name, text)
+        return unmapped
+
+    def set_print_instances(self, form, instances):
+        """Forms printed more than once (Form 8949 continuation sheets, one Schedule K-1 per partner): a list of {(page, line): text}.
+
+        Used instead of the screen values when the form is printed. Passing [] removes them.
+        """
+        self._need_store()
+        if form not in form_screens.TITLES:
+            raise ValueError(f"Unknown form {form!r}.")
+        stored = [{f"{page}:{line}": text for (page, line), text in inst.items()} for inst in instances]
+        bucket = self._draft.setdefault("instances", {})
+        if stored:
+            bucket[form] = stored
+        else:
+            bucket.pop(form, None)
+        self.dirty = True
+
+    def print_instances(self, form):
+        self._need_store()
+        out = []
+        for inst in self._draft.get("instances", {}).get(form, []):
+            out.append({(int(k.split(":", 1)[0]), k.split(":", 1)[1]): v for k, v in inst.items()})
+        return out
+
     def save(self):
         store = self._need_store()
         if not self.dirty:
@@ -166,6 +200,9 @@ class Workspace:
         primary = self.primary_form()
         chosen = {}
         for form in forms:
+            if self.print_instances(form):
+                chosen[form] = self.print_instances(form)
+                continue
             vals = form_screens.print_values(form, self.values(form))
             if vals:
                 chosen[form] = vals

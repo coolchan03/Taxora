@@ -1,0 +1,21 @@
+{
+  "captions": {
+    "p1:cb1": "Check box 1: ",
+    "p1:cb2": "Check box 2: employee subject to U.S. income tax withholding",
+    "p1:w1": "Page 1 field 1: For calendar year 2025, or other tax year beginning",
+    "p1:w10": "Page 1 field 10 (see the printed form)",
+    "p1:w11": "Page 1 field 11 (see the printed form)",
+    "p1:w12": "Page 1 field 12 (see the printed form)",
+    "p1:w13": "Page 1 field 13 (see the printed form)",
+    "p1:w14": "Page 1 field 14 (see the printed form)",
+    "p1:w2": "Page 1 field 2: , 2025, and ending",
+    "p1:w3": "Page 1 field 3: , 20",
+    "p1:w4": "Page 1 field 4: total tax liability for 2025 $",
+    "p1:w5": "Page 1 field 5 (see the printed form)",
+    "p1:w6": "Page 1 field 6: 2025 payments",
+    "p1:w7": "Page 1 field 7 (see the printed form)",
+    "p1:w8": "Page 1 field 8 (see the printed form)",
+    "p1:w9": "Page 1 field 9: 7 Amount you\u2019re paying (see instructions)",
+    "p3:w1": "Page 3 field 1: your IRS online account; or Enter confirmation number here:"
+  }
+}
