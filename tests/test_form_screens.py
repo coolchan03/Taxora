@@ -144,6 +144,20 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(cap("1040sf", "p1:cb9"), "Line 6c: election to defer to 2026 is attached")
         self.assertEqual(cap("1040sf", "p1:w11"), "Line 32f: other expenses, specify")
 
+    def test_form_1120_hand_written_captions(self):
+        def cap(key):
+            return {f.name: f for sec in sections_for("1120") for f in sec.fields}[f"1120:{key}"].caption
+        self.assertEqual(cap("p1:w4"), "Name of corporation")
+        self.assertEqual(cap("p1:cb10"), "Line 34: Form 2220 is attached")
+        self.assertEqual(cap("p2:w77"), "Schedule C line 1: (c) special deductions")
+        self.assertEqual(cap("p2:w2"), "Schedule C line 1: (a) dividends and inclusions")
+        self.assertIn("not a fillable amount", cap("p2:w1"))
+        self.assertIn("leave blank", cap("p2:w44"))
+        self.assertEqual(cap("p2:w76"), "Schedule C line 24 (total special deductions): (c) special deductions")
+        self.assertEqual(cap("p4:w9"), "Question 5a, row 1: (iv) percentage owned in voting stock")
+        self.assertEqual(cap("p5:cb2"), "Question 13: total receipts and assets less than $250,000 - No")
+        self.assertEqual(cap("p5:cb50"), "Question 32: reserved for future use - No")
+
 
 if __name__ == "__main__":
     unittest.main()

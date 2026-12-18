@@ -1695,3 +1695,4 @@ PDF field mapping; storage; UI; installer.
 - Session: hand-written captions for Schedule E (1040se), both pages: 146 boxes; 29a/29b and 34a/34b shaded cells marked; full suite 0 new failures vs baseline.
 - Session: hand-written captions for Schedules SE, 1, 2, 3 and A; full suite 0 new failures vs baseline.
 - Session: hand-written captions for Schedules C, D and F (Schedule D shaded adjustment cells marked); full suite 0 new failures vs baseline.
+- Session: hand-written captions for Form 1120 (pages 1, 2, 4, 5: 223 boxes; Schedule C columns assigned by box position and checked against the render); full suite 0 new failures vs baseline.
