@@ -93,6 +93,9 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(fields["1040:p1:w16"].caption, "Your social security number")
         self.assertEqual(fields["1040:p1:cb10"].caption, "Filing status: Married filing jointly")
         self.assertEqual(fields["1040:p1:w31"].caption, "Dependent 1: first name")
+        self.assertEqual(fields["1040:p2:w3"].caption, "Line 35b: routing number")
+        self.assertEqual(fields["1040:p2:cb18"].caption, "Third party designee: Yes")
+        self.assertEqual(fields["1040:p1:cb52"].caption, "Line 7b: Schedule D not required")
 
 
 if __name__ == "__main__":

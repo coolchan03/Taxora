@@ -1690,3 +1690,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: App now opens the preparer workspace by default; default client folder P:\Taxora (Windows) or ~/Taxora (installed).
 - 2026-12-18: PR #8 description and checklist statuses refreshed; entry-screen layout fixed so input boxes are visible.
 - 2026-12-18: Hand-written captions for the Form 1040 page 1 header and dependents; problems screen verified with a real bad entry.
+- 2026-12-18: Hand-written captions for all 1040 page 2 positional fields and the page 1 line-item check boxes (all but p1:cb20 and p1:w50).
