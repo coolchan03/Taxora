@@ -118,3 +118,53 @@ def restore_backup(archive_path, dest_path, key: bytes, overwrite: bool = False)
             os.unlink(tmp_name)
         raise
     return manifest
+
+
+def backup_store(store, archive_path, key: bytes) -> dict:
+    """Encrypted backup of an open ClientStore using SQLite's online copy (safe while the store is open)."""
+    _check_key(key)
+    archive = Path(archive_path)
+    with tempfile.TemporaryDirectory(prefix="taxora-backup-") as tmp:
+        snapshot = Path(tmp) / (Path(store.path).name)
+        store.backup(snapshot)
+        manifest = create_backup(snapshot, archive, key)
+    return manifest
+
+
+def restore_store(archive_path, dest_path, key: bytes, *, actor: str, overwrite: bool = False) -> dict:
+    """Restore into dest_path only if the decrypted file opens as a valid .taxora store.
+
+    The restored file gets an audit entry naming who restored it. Nothing is left at dest_path on failure.
+    """
+    from taxora.storage import ClientStore, StorageError  # local import: backup stays usable without storage
+
+    dest = Path(dest_path)
+    if dest.exists() and not overwrite:
+        raise FileExistsError(f"{dest} exists; pass overwrite=True to replace it")
+    if not actor or not str(actor).strip():
+        raise BackupError("a restore needs the name of the person restoring")
+    with tempfile.TemporaryDirectory(prefix="taxora-restore-") as tmp:
+        staged = Path(tmp) / dest.name
+        manifest = restore_backup(archive_path, staged, key)
+        try:
+            with ClientStore(staged) as store:
+                store.record_audit(str(actor).strip(), "restore_backup", f"from {Path(archive_path).name}")
+        except (StorageError, ValueError, OSError) as exc:
+            raise BackupError(f"restored file is not a valid client store: {exc}") from None
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(staged, dest) if staged.stat().st_dev == dest.parent.stat().st_dev else _copy_over(staged, dest)
+    return manifest
+
+
+def _copy_over(source: Path, dest: Path) -> None:
+    fd, tmp_name = tempfile.mkstemp(dir=dest.parent, prefix=dest.name + ".", suffix=".restore")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(source.read_bytes())
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, dest)
+    except BaseException:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
