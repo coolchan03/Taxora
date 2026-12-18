@@ -1699,3 +1699,4 @@ PDF field mapping; storage; UI; installer.
 - Session: hand-written captions for Form 1065 (204 boxes) and Form 1120-S (138 boxes); question rows assigned by box position and checked against renders; full suite 0 new failures vs baseline.
 - Session: hand-written captions for Form 4562 (pages 1-3, 254 boxes); preprinted one-point fields and shaded cells marked; full suite 0 new failures vs baseline.
 - Session: per-partner Schedule K-1 (1065) printing from an allocation workpaper (k1_print, Workspace.set_k1_from_allocation, Print screen button); Workspace.forms() now lists instance-only forms; full suite 0 new failures vs baseline.
+- Session: hand-written captions for Forms 8582 (189 boxes) and 4797 (136 boxes); full suite 0 new failures vs baseline.

@@ -191,6 +191,20 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(cap("p2:w77"), "Line 33, vehicle 6: total miles driven (add lines 30 through 32)")
         self.assertEqual(cap("p3:w12"), "Line 42, row 2: (f) amortization for this year")
 
+    def test_forms_8582_and_4797_hand_written_captions(self):
+        def cap(form, key):
+            return {f.name: f for sec in sections_for(form) for f in sec.fields}[f"{form}:{key}"].caption
+        self.assertEqual(cap("8582", "p1:w4"), "Part IV, row 1: name of activity")
+        self.assertIn("leave blank", cap("8582", "p1:w38"))
+        self.assertNotIn("leave blank", cap("8582", "p1:w36"))
+        self.assertEqual(cap("8582", "p2:w125"), "Part VIII, total: (c) allowed loss")
+        self.assertIn("not fillable", cap("8582", "p2:w67"))
+        self.assertEqual(cap("8582", "p3:w7"), "Part IX, activity 1, line 1c: (d) unallowed loss")
+        self.assertEqual(cap("4797", "p1:w9"), "Line 2, row 1: (g) gain or (loss): subtract (f) from the sum of (d) and (e)")
+        self.assertEqual(cap("4797", "p1:w58"), "Line 10, row 4: (g) gain or (loss): subtract (f) from the sum of (d) and (e)")
+        self.assertEqual(cap("4797", "p2:w13"), "Line 20 gross sales price: property B")
+        self.assertEqual(cap("4797", "p2:w75"), "Line 29b the smaller of line 24 or 29a: property D")
+
 
 if __name__ == "__main__":
     unittest.main()
