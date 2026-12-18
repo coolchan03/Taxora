@@ -1,6 +1,6 @@
 """Extract the printed caption beside each mapped line of a pinned IRS PDF.
 
-Usage: python3 -I scripts/build_captions.py <pdf> <map.json> > <captions.json>
+Usage: python3 -I scripts/build_captions.py <pdf> <map.json> > <data/pdf_captions/FORM-2025.captions.json>
 
 For each "p<page>:<line>" in the map: find the widget's row, take the words printed to the left of the line-number box on that row,
 starting after the nearest other widget to the left (two-column schedules), drop dot leaders and the caption's own leading line number.

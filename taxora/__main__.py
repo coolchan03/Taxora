@@ -1,6 +1,7 @@
 """Taxora native preparation client and inspectable foundation commands."""
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -31,6 +32,8 @@ def main(argv=None):
                          help="Export a 2025 HOA review draft on the official form.")
     actions.add_argument("--form1065-pdf", nargs=2, type=Path, metavar=("INPUT_JSON", "OUTPUT_PDF"),
                          help="Fill a reviewed 2025 Form 1065 return on the official forms (draft, not for filing).")
+    actions.add_argument("--preparer-window", action="store_true",
+                         help="Open the preparer workspace: clients, every form's entry screen, problems, print, backup, audit.")
     actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
     actions.add_argument("--hoa-return", type=Path, metavar="INPUT_JSON",
                          help="Check a 2025 HOA return and print a text review copy with filing gates.")
@@ -507,6 +510,10 @@ def main(argv=None):
         workspace = args.workspace.resolve()
         if sys.platform == "win32" and workspace.drive.upper() != "P:":
             raise ValueError("Taxora client workspaces must remain on P: for this project.")
+        if args.preparer_window:
+            from .ui.workspace import main as preparer_main
+            preparer_main(str(workspace), os.environ.get("TAXORA_FORMS_DIR"))
+            return 0
         from .ui import launch
         launch(workspace, demo=args.demo)
         return 0

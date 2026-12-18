@@ -48,7 +48,7 @@ class FormScreenTests(unittest.TestCase):
     def test_titles_cover_every_map_file(self):
         import glob, os
         files = {os.path.basename(f)[:-10] for f in glob.glob("data/pdf_field_maps/*-2025.json")
-                 if "captions" not in f and "attachment" not in f}
+                }
         self.assertEqual(files, set(TITLES))
 
 

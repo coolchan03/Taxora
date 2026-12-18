@@ -1,0 +1,118 @@
+"""Wiring smoke test for taxora/ui/workspace.py without Tk.
+
+Tk is replaced by MagicMock modules and the two heavy widgets by small fakes, so this proves the view calls real
+Workspace methods with the right arguments (no typos, no missing methods). It cannot show layout or appearance.
+"""
+import sys
+import tempfile
+import types
+import unittest
+from unittest import mock
+
+from taxora.workspace import Workspace
+
+
+class FakeEntry:
+    def __init__(self, master, *, tax_year, sections, values=None):
+        self.sections, self.vals, self.focused = sections, dict(values or {}), None
+
+    def pack(self, **k):
+        pass
+
+    def values(self):
+        names = [f.name for s in self.sections for f in s.fields]
+        return {n: self.vals.get(n, "") for n in names}
+
+    def focus_field(self, name):
+        self.focused = name
+
+
+class FakeScrolled:
+    def __init__(self, master):
+        self.inner = mock.MagicMock()
+
+    def pack(self, **k):
+        pass
+
+
+class FakePanel:
+    def __init__(self, master, navigate, diagnostics=()):
+        self.navigate, self.rows = navigate, []
+
+    def pack(self, **k):
+        pass
+
+    def set_diagnostics(self, rows):
+        self.rows = list(rows)
+
+
+def load_view():
+    tk = mock.MagicMock(name="tkinter")
+    for name in ("tkinter", "tkinter.ttk", "tkinter.filedialog", "tkinter.messagebox"):
+        sys.modules[name] = tk if name == "tkinter" else getattr(tk, name.split(".")[1])
+    tk.ttk = sys.modules["tkinter.ttk"]
+    ent = types.ModuleType("taxora.ui.return_entry_screen")
+    ent.ReturnEntryScreen = FakeEntry
+    pan = types.ModuleType("taxora.ui.diagnostics_panel")
+    pan.DiagnosticsPanel = FakePanel
+    theme = types.ModuleType("taxora.ui_theme")
+    theme.apply_theme = lambda *a, **k: None
+    sys.modules.update({"taxora.ui.return_entry_screen": ent, "taxora.ui.diagnostics_panel": pan, "taxora.ui_theme": theme})
+    sys.modules.pop("taxora.ui.workspace", None)
+    import importlib
+    return importlib.import_module("taxora.ui.workspace"), tk
+
+
+class WiringTests(unittest.TestCase):
+    def setUp(self):
+        self.saved = {k: sys.modules.get(k) for k in ("tkinter", "tkinter.ttk", "tkinter.filedialog", "tkinter.messagebox",
+                                                      "taxora.ui.return_entry_screen", "taxora.ui.diagnostics_panel", "taxora.ui_theme", "taxora.ui.workspace")}
+        self.view, self.tk = load_view()
+        self.view._Scrolled = FakeScrolled
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = Workspace(self.tmp.name, preparer="AB")
+        self.path = self.ws.create_client(number="7", code="T", name="Test", entity="1040")
+        self.app = self.view.WorkspaceApp(mock.MagicMock(), self.ws)
+
+    def tearDown(self):
+        self.ws.close()
+        self.tmp.cleanup()
+        for k, v in self.saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+    def test_every_screen_builds_and_client_opens(self):
+        self.assertEqual(set(self.app.frames), set(self.view.SCREENS))
+        self.app.client_paths = {"0": self.path}
+        self.app.client_tree.selection.return_value = ("0",)
+        self.app.open_selected()
+        self.assertIsNotNone(self.ws.store)
+
+    def test_form_entry_save_problems_and_jump(self):
+        self.ws.open_client(self.path)
+        self.app.refresh_forms()
+        self.assertIn("1040sc", self.app.form_keys)
+        self.app.pick_form("1040sc")
+        self.app.entry.vals["1040sc:p1:8"] = "12.345"
+        self.app.save()
+        self.assertEqual(self.ws.values("1040sc"), {"1040sc:p1:8": "12.345"})
+        self.app.refresh_problems()
+        row = self.app.panel.rows[0]
+        self.app.jump(row.target.screen, row.target.field)
+        self.assertEqual((self.app.entry_form, self.app.entry.focused), ("1040sc", "1040sc:p1:8"))
+        self.app.entry.vals["1040sc:p1:8"] = "12.34"
+        self.app.save()
+        self.app.refresh_problems()
+        self.assertEqual(self.app.panel.rows, [])
+
+    def test_audit_and_print_refresh_run(self):
+        self.ws.open_client(self.path)
+        self.app.refresh_audit()
+        self.app.refresh_print()
+        self.app.apply_settings()
+
+
+if __name__ == "__main__":
+    unittest.main()

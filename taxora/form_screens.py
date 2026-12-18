@@ -1,7 +1,7 @@
 """Entry screens and print values for every form that has a visually checked 2025 field map.
 
 A screen has one section per visually checked page and one field per mapped line, in printed order. Captions come from
-data/pdf_field_maps/<form>-2025.captions.json (words printed on the line's row, see scripts/build_captions.py); a line whose caption could not be
+data/pdf_captions/<form>-2025.captions.json (words printed on the line's row, see scripts/build_captions.py); a line whose caption could not be
 read cleanly shows only "Line N". Captions are a reading aid: the line number and the official PDF are what govern.
 These screens only collect and format the text that goes into the official PDF fields; they compute nothing. The calculation modules
 (Schedule C, Form 4562, ...) produce the numbers, and print_values() turns a screen's values into the {(page, line): text} that
@@ -16,6 +16,7 @@ from pathlib import Path
 from taxora.return_entry_screen import EntryField, EntrySection
 
 _DIR = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps"
+_CAPTIONS = Path(__file__).resolve().parent.parent / "data" / "pdf_captions"
 YEAR = 2025
 TITLES = {
     "1040": "Form 1040", "1040s1": "Schedule 1 (Form 1040)", "1040s2": "Schedule 2 (Form 1040)", "1040s3": "Schedule 3 (Form 1040)",
@@ -37,7 +38,7 @@ def _map(form):
 
 
 def _captions(form):
-    path = _DIR / f"{form}-{YEAR}.captions.json"
+    path = _CAPTIONS / f"{form}-{YEAR}.captions.json"
     return json.loads(path.read_text(encoding="utf-8")).get("captions", {}) if path.is_file() else {}
 
 

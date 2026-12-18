@@ -2,7 +2,7 @@
 
 Each form is filled by taxora.pdf_fill from the official 2025 PDF (SHA-256 checked) using only visually reviewed field-map pages.
 Order: the primary return (1040, 1065, 1120 or 1120s), then attachments by the Attachment Sequence No. printed in each form's header
-(data/pdf_field_maps/attachment_sequences-2025.json), ties broken by form key. Forms with no printed sequence number (1065 Schedule D and K-1,
+(data/pdf_print/attachment_sequences-2025.json), ties broken by form key. Forms with no printed sequence number (1065 Schedule D and K-1,
 1120 Schedule D, 1120-S Schedule K, Form 8825) follow the numbered forms in key order; the IRS prints no number to order them by.
 Copies: "government", "client" and "preparer" use the same pages. A copy label is carried in the manifest, not stamped on the forms,
 because stamping would alter the official page.
@@ -20,7 +20,7 @@ from pypdf import PdfReader, PdfWriter
 from taxora.individual_payroll import WorkpaperError
 from taxora.pdf_fill import fill_form
 
-_DATA = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps" / "attachment_sequences-2025.json"
+_DATA = Path(__file__).resolve().parent.parent / "data" / "pdf_print" / "attachment_sequences-2025.json"
 COPIES = ("government", "client", "preparer")
 
 
