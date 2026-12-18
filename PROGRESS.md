@@ -1706,3 +1706,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: hand-written captions for Forms 8933 (all 4 pages) and 8990 (3 pages incl. Schedules A and B tables); 0 positional left; suite 0 new failures vs baseline.
 - 2026-12-18: hand-written captions for Forms 1116, 8839, 8863; 0 positional left on each; suite 0 new failures vs baseline.
 - 2026-12-18: hand-written captions for Forms 8995-A, 2441, 1120-H, 1120 Schedule D, 1065 Schedule D; 0 positional left on each; suite 0 new failures vs baseline.
+- 2026-12-18: hand-written captions for Forms 8919, 8824, 4137, 7004, 6252, 8864; 0 positional left on each; suite 0 new failures vs baseline.

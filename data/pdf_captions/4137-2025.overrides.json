@@ -1,0 +1,28 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form; table cells assigned by box position.",
+ "captions": {
+  "p1:w1": "Name of person who received tips",
+  "p1:w2": "Social security number",
+  "p1:w23": "Line 7: Maximum amount of wages subject to social security tax (preprinted; not fillable)",
+  "p1:w3": "Line 1 row A: (a) Name of employer to whom you were required to but did not report all your tips",
+  "p1:w4": "Line 1 row A: (b) Employer identification number",
+  "p1:w5": "Line 1 row A: (c) Total cash and charge tips you received (including unreported tips)",
+  "p1:w6": "Line 1 row A: (d) Total cash and charge tips you reported to your employer",
+  "p1:w7": "Line 1 row B: (a) Name of employer to whom you were required to but did not report all your tips",
+  "p1:w8": "Line 1 row B: (b) Employer identification number",
+  "p1:w9": "Line 1 row B: (c) Total cash and charge tips you received (including unreported tips)",
+  "p1:w10": "Line 1 row B: (d) Total cash and charge tips you reported to your employer",
+  "p1:w11": "Line 1 row C: (a) Name of employer to whom you were required to but did not report all your tips",
+  "p1:w12": "Line 1 row C: (b) Employer identification number",
+  "p1:w13": "Line 1 row C: (c) Total cash and charge tips you received (including unreported tips)",
+  "p1:w14": "Line 1 row C: (d) Total cash and charge tips you reported to your employer",
+  "p1:w15": "Line 1 row D: (a) Name of employer to whom you were required to but did not report all your tips",
+  "p1:w16": "Line 1 row D: (b) Employer identification number",
+  "p1:w17": "Line 1 row D: (c) Total cash and charge tips you received (including unreported tips)",
+  "p1:w18": "Line 1 row D: (d) Total cash and charge tips you reported to your employer",
+  "p1:w19": "Line 1 row E: (a) Name of employer to whom you were required to but did not report all your tips",
+  "p1:w20": "Line 1 row E: (b) Employer identification number",
+  "p1:w21": "Line 1 row E: (c) Total cash and charge tips you received (including unreported tips)",
+  "p1:w22": "Line 1 row E: (d) Total cash and charge tips you reported to your employer"
+ }
+}

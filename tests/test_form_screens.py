@@ -303,5 +303,22 @@ class CaptionsSecondBatch(unittest.TestCase):
             self.assertEqual(bad, [])
 
 
+class CaptionsThirdBatch(unittest.TestCase):
+    def test_hand_written(self):
+        def cap(form, name):
+            return next(f.caption for s in sections_for(form) for f in s.fields if f.name == name)
+        self.assertIn("Line 1 row 5: (f)", cap("8919", "8919:p1:w27"))
+        self.assertIn("Part II line 8", cap("8824", "8824:p1:w8"))
+        self.assertIn("Line 26", cap("8824", "8824:p2:w9"))
+        self.assertIn("row E: (d)", cap("4137", "4137:p1:w22"))
+        self.assertIn("Line 5b", cap("7004", "7004:p1:cb8"))
+        self.assertIn("Line 29e", cap("6252", "6252:p1:cb11"))
+        self.assertIn("preprinted", cap("8864", "8864:p1:w16"))
+        for form in ("8919", "8824", "4137", "7004", "6252", "8864"):
+            bad = [f.name for s in sections_for(form) for f in s.fields
+                   if (":w" in f.name or ":cb" in f.name) and ("field" in f.caption or "Check box" in f.caption)]
+            self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main()
