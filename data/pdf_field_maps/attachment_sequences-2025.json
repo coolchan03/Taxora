@@ -1,0 +1,10 @@
+{
+  "note": "Attachment Sequence No. printed in the header of each pinned 2025 IRS form (pdftotext of page 1). Primary returns carry none. Source PDFs are pinned in data/pdf_field_maps/<form>-2025.json.",
+  "sequence": {
+    "1040s1": 1, "1040s2": 2, "1040s3": 3, "1040sa": 7, "1040sb": 8, "1040sc": 9, "1040sd": 12, "1040se": 13,
+    "1040sf": 14, "1040sse": 17, "3800": 22, "4797": 27, "6251": 32, "8949": 12, "8995": 55, "8995a": 55,
+    "8960": 72, "4562": 179, "8990": 990
+  },
+  "primary": ["1040", "1065", "1120", "1120s"],
+  "no_printed_sequence": ["1065sd", "1065sk1", "1120sd", "1120ssk", "8825"]
+}

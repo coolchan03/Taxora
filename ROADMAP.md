@@ -51,3 +51,8 @@ Each line needs: a module and tests, a 2025 pin, an entry in the coverage regist
 5. Storage.
 6. UI.
 Tracks 4-6 do not depend on tracks 2-3 finishing.
+
+## Moved out of v1.0 (owner decision 2026-12-18)
+State part-year and nonresident returns, state additions and subtractions schedules, state credits, and state pass-through and corporate returns
+(except what is already built) move after v1.0. Kentucky, Oklahoma and Georgia 600S/600 stay waiting on source PDFs (BLOCKED_SOURCES.md).
+v1.0 printing and the UI covering every screen a user needs are the focus.
