@@ -403,5 +403,15 @@ class CaptionsScorpK1(unittest.TestCase):
         self.assertFalse([k for k, v in caps.items() if v.startswith("Line ")])
 
 
+class Captions1065K1(unittest.TestCase):
+    def test_k1_boxes_have_names(self):
+        caps = {f.name: f.caption for s in sections_for("1065sk1") for f in s.fields}
+        self.assertEqual(caps["1065sk1:p1:4c"], "Box 4c: Total guaranteed payments")
+        self.assertEqual(caps["1065sk1:p1:13.2.amount"], "Box 13: Other deductions, row 2: amount")
+        self.assertIn("Item L: Ending capital account", caps["1065sk1:p1:L.ending"])
+        self.assertIn("Box 16", caps["1065sk1:p1:16"])
+        self.assertFalse([k for k, v in caps.items() if v.startswith("Line ")])
+
+
 if __name__ == "__main__":
     unittest.main()
