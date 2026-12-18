@@ -130,6 +130,20 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(cap("1040s2", "p1:cb7"), "Line 1f: 20% EP (iii) Line 1d")
         self.assertEqual(cap("1040s2", "p2:w2"), "Line 17z: any other taxes, list type")
 
+    def test_schedules_c_d_f_hand_written_captions(self):
+        def cap(form, key):
+            return {f.name: f for sec in sections_for(form) for f in sec.fields}[f"{form}:{key}"].caption
+        self.assertEqual(cap("1040sc", "p1:cb11"), "Line 1: income was reported on Form W-2 and Statutory employee box was checked")
+        self.assertEqual(cap("1040sc", "p1:cb13"), "Line 32b: some investment is not at risk")
+        self.assertEqual(cap("1040sc", "p2:cb12"), "Line 47b: is the evidence written? - Yes")
+        self.assertEqual(cap("1040sc", "p2:w25"), "Part V, row 1: other business expense (amount)")
+        self.assertEqual(cap("1040sd", "p1:w6"), "Part I, line 1a (Form 1099-B/1099-DA, basis reported, no adjustments): (h) gain or (loss)")
+        self.assertIn("leave blank", cap("1040sd", "p1:w5"))
+        self.assertNotIn("leave blank", cap("1040sd", "p1:w9"))
+        self.assertEqual(cap("1040sd", "p2:cb6"), "Line 22: qualified dividends on Form 1040 line 3a? - No")
+        self.assertEqual(cap("1040sf", "p1:cb9"), "Line 6c: election to defer to 2026 is attached")
+        self.assertEqual(cap("1040sf", "p1:w11"), "Line 32f: other expenses, specify")
+
 
 if __name__ == "__main__":
     unittest.main()

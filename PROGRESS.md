@@ -1694,3 +1694,4 @@ PDF field mapping; storage; UI; installer.
 - Session: hand-written captions for Schedule B (1040sb): payer and amount rows, 7b countries, Yes/No boxes; full suite 0 new failures vs baseline.
 - Session: hand-written captions for Schedule E (1040se), both pages: 146 boxes; 29a/29b and 34a/34b shaded cells marked; full suite 0 new failures vs baseline.
 - Session: hand-written captions for Schedules SE, 1, 2, 3 and A; full suite 0 new failures vs baseline.
+- Session: hand-written captions for Schedules C, D and F (Schedule D shaded adjustment cells marked); full suite 0 new failures vs baseline.
