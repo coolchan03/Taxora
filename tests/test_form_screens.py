@@ -205,6 +205,18 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(cap("4797", "p2:w13"), "Line 20 gross sales price: property B")
         self.assertEqual(cap("4797", "p2:w75"), "Line 29b the smaller of line 24 or 29a: property D")
 
+    def test_forms_2210_and_8962_hand_written_captions(self):
+        def cap(form, key):
+            return {f.name: f for sec in sections_for(form) for f in sec.fields}[f"{form}:{key}"].caption
+        self.assertEqual(cap("2210", "p1:cb7"), "Part II, box E: filed or are filing a joint return for 2024 or 2025, but not both years")
+        self.assertEqual(cap("2210", "p2:w1"), "Part III line 10 required installments: (b) 6/15/25")
+        self.assertIn("leave blank", cap("2210", "p2:w21"))
+        self.assertEqual(cap("2210", "p3:w8"), "Schedule AI line 3 annualized income (line 1 times line 2): (b) 1/1/25-5/31/25")
+        self.assertIn("preprinted", cap("2210", "p3:w4"))
+        self.assertEqual(cap("8962", "p1:w81"), "Line 23 December: monthly (f) advance payment of PTC (Form(s) 1095-A)")
+        self.assertEqual(cap("8962", "p2:w22"), "Line 33, allocation 4: (a) policy number (Form 1095-A, line 2)")
+        self.assertEqual(cap("8962", "p2:w36"), "Line 36, alternative entries for your spouse's SSN: (b) alternative monthly contribution amount")
+
 
 if __name__ == "__main__":
     unittest.main()
