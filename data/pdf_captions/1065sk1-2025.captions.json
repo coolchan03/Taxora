@@ -1,7 +1,7 @@
 {
- "form": "1065sk1",
- "year": 2025,
- "sha256": "66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547",
- "method": "words on the widget row left of the line-number box",
- "captions": {}
+  "captions": {},
+  "form": "1065sk1",
+  "method": "words on the widget row left of the line-number box",
+  "sha256": "66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547",
+  "year": 2025
 }

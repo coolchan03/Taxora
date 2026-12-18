@@ -90,8 +90,10 @@ def _draw_checks(writer, page, names):
     found = set()
     for annot in page.get("/Annots", []):
         widget = annot.get_object()
-        name = _qualified(widget)
-        if name in names:
+        base = _qualified(widget)
+        states = [k[1:] for k in (widget.get("/AP", {}).get("/N", {}) or {}) if k != "/Off"]
+        name = next((n for n in names if n == base or (n.startswith(base + "#") and n.split("#", 1)[1] in states)), None)
+        if name is not None:
             x0, y0, x1, y1 = (float(v) for v in widget["/Rect"])
             x0, x1 = sorted((x0, x1))
             y0, y1 = sorted((y0, y1))

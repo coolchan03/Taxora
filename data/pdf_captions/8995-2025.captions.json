@@ -1,17 +1,17 @@
 {
- "form": "8995",
- "year": 2025,
- "sha256": "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde",
- "method": "words on the widget row left of the line-number box",
- "captions": {
-  "p1:10": "Qualified business income deduction before the income limitation. Add lines 5 and 9",
-  "p1:11": "Taxable income before qualified business income deduction (see instructions)",
-  "p1:13": "Subtract line 12 from line 11. If zero or less, enter -0-",
-  "p1:14": "Income limitation. Multiply line 13 by 20% (0.20)",
-  "p1:16": "Total qualified business (loss) carryforward. Combine lines 2 and 3. If greater than zero, enter -0-",
-  "p1:3": "Qualified business net (loss) carryforward from the prior year",
-  "p1:4": "Total qualified business income. Combine lines 2 and 3. If zero or less, enter -0-",
-  "p1:5": "Qualified business income component. Multiply line 4 by 20% (0.20)",
-  "p1:9": "REIT and PTP component. Multiply line 8 by 20% (0.20)"
- }
+  "captions": {
+    "p1:10": "Qualified business income deduction before the income limitation. Add lines 5 and 9",
+    "p1:11": "Taxable income before qualified business income deduction (see instructions)",
+    "p1:13": "Subtract line 12 from line 11. If zero or less, enter -0-",
+    "p1:14": "Income limitation. Multiply line 13 by 20% (0.20)",
+    "p1:16": "Total qualified business (loss) carryforward. Combine lines 2 and 3. If greater than zero, enter -0-",
+    "p1:3": "Qualified business net (loss) carryforward from the prior year",
+    "p1:4": "Total qualified business income. Combine lines 2 and 3. If zero or less, enter -0-",
+    "p1:5": "Qualified business income component. Multiply line 4 by 20% (0.20)",
+    "p1:9": "REIT and PTP component. Multiply line 8 by 20% (0.20)"
+  },
+  "form": "8995",
+  "method": "words on the widget row left of the line-number box",
+  "sha256": "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde",
+  "year": 2025
 }

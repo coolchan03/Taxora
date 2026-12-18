@@ -1,22 +1,25 @@
 {
- "form": "1040sa",
- "year": 2025,
- "sha256": "c14acf3478f4c33f27ac6e8ecd9f94b6fb25b16745b341728bd27847d2ef56bb",
- "method": "words on the widget row left of the line-number box",
- "captions": {
-  "p1:1": "Medical Caution: Do not include expenses reimbursed or paid by others and 1 Medical and dental expenses (see instructions)",
-  "p1:10": "Add lines 8e and 9",
-  "p1:11": "Charity see instructions",
-  "p1:14": "Add lines 11 through 13",
-  "p1:15": "Losses instructions",
-  "p1:16": "Deductions",
-  "p1:17": "Itemized on Form 1040 or 1040-SR, line 12e",
-  "p1:2": "Expenses line 11b",
-  "p1:3": "Multiply line 2 by 7.5% (0.075)",
-  "p1:4": "Subtract line 3 from line 1. If line 3 is more than line 1, enter -0-",
-  "p1:5e": "Form 4563, or excluded income from Puerto Rico, see instructions",
-  "p1:7": "Add lines 5e and 6",
-  "p1:8c": "c Points not reported to you on Form 1098. See instructions for special rules",
-  "p1:9": "Investment interest. Attach Form 4952 if required. See instructions"
- }
+  "captions": {
+    "p1:1": "Medical Caution: Do not include expenses reimbursed or paid by others and 1 Medical and dental expenses (see instructions)",
+    "p1:10": "Add lines 8e and 9",
+    "p1:11": "Charity see instructions",
+    "p1:14": "Add lines 11 through 13",
+    "p1:15": "Losses instructions",
+    "p1:16": "Deductions",
+    "p1:17": "Itemized on Form 1040 or 1040-SR, line 12e",
+    "p1:2": "Expenses line 11b",
+    "p1:3": "Multiply line 2 by 7.5% (0.075)",
+    "p1:4": "Subtract line 3 from line 1. If line 3 is more than line 1, enter -0-",
+    "p1:5e": "Form 4563, or excluded income from Puerto Rico, see instructions",
+    "p1:7": "Add lines 5e and 6",
+    "p1:8c": "c Points not reported to you on Form 1098. See instructions for special rules",
+    "p1:9": "Investment interest. Attach Form 4952 if required. See instructions",
+    "p1:cb1": "Check box 1: box - 5a",
+    "p1:cb2": "Check box 2: ",
+    "p1:cb3": "Check box 3: "
+  },
+  "form": "1040sa",
+  "method": "words on the widget row left of the line-number box",
+  "sha256": "c14acf3478f4c33f27ac6e8ecd9f94b6fb25b16745b341728bd27847d2ef56bb",
+  "year": 2025
 }

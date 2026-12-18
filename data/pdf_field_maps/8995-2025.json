@@ -1,269 +1,269 @@
 {
- "form": "8995",
- "inventory": [
-  {
-   "field": "topmostSubform[0].Page1[0].f1_01[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_02[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1i[0].f1_03[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1i[0].f1_04[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1i[0].f1_05[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1ii[0].f1_06[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1ii[0].f1_07[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1ii[0].f1_08[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1iii[0].f1_09[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1iii[0].f1_10[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1iii[0].f1_11[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1iv[0].f1_12[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1iv[0].f1_13[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1iv[0].f1_14[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1v[0].f1_15[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1v[0].f1_16[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Table[0].Row1v[0].f1_17[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Line2_ReadOrder[0].f1_18[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_19[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_20[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_21[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].Line6_ReadOrder[0].f1_22[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_23[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_24[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_25[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_26[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_27[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_28[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_29[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_30[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_31[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_32[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "topmostSubform[0].Page1[0].f1_33[0]",
-   "page": 1,
-   "type": "/Tx"
-  }
- ],
- "mapped": {
-  "p1:10": "topmostSubform[0].Page1[0].f1_26[0]",
-  "p1:11": "topmostSubform[0].Page1[0].f1_27[0]",
-  "p1:12": "topmostSubform[0].Page1[0].f1_28[0]",
-  "p1:13": "topmostSubform[0].Page1[0].f1_29[0]",
-  "p1:14": "topmostSubform[0].Page1[0].f1_30[0]",
-  "p1:15": "topmostSubform[0].Page1[0].f1_31[0]",
-  "p1:16": "topmostSubform[0].Page1[0].f1_32[0]",
-  "p1:17": "topmostSubform[0].Page1[0].f1_33[0]",
-  "p1:2": "topmostSubform[0].Page1[0].Line2_ReadOrder[0].f1_18[0]",
-  "p1:3": "topmostSubform[0].Page1[0].f1_19[0]",
-  "p1:4": "topmostSubform[0].Page1[0].f1_20[0]",
-  "p1:5": "topmostSubform[0].Page1[0].f1_21[0]",
-  "p1:6": "topmostSubform[0].Page1[0].Line6_ReadOrder[0].f1_22[0]",
-  "p1:7": "topmostSubform[0].Page1[0].f1_23[0]",
-  "p1:8": "topmostSubform[0].Page1[0].f1_24[0]",
-  "p1:9": "topmostSubform[0].Page1[0].f1_25[0]"
- },
- "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
- "refused": [
-  {
-   "line": "p1:f1_01[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_02[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_03[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_04[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_05[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_06[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_07[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_08[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_09[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_10[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_11[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_12[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_13[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_14[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_15[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_16[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_17[0]",
-   "reason": "no adjacent line label"
-  }
- ],
- "review": {
-  "note": "labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (lines 2-17; the line 1 business table rows are not mapped). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
-  "pages": [
-   1
+  "form": "8995",
+  "inventory": [
+    {
+      "field": "topmostSubform[0].Page1[0].f1_01[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_02[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1i[0].f1_03[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1i[0].f1_04[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1i[0].f1_05[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1ii[0].f1_06[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1ii[0].f1_07[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1ii[0].f1_08[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1iii[0].f1_09[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1iii[0].f1_10[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1iii[0].f1_11[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1iv[0].f1_12[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1iv[0].f1_13[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1iv[0].f1_14[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1v[0].f1_15[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1v[0].f1_16[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Table[0].Row1v[0].f1_17[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Line2_ReadOrder[0].f1_18[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_19[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_20[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_21[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].Line6_ReadOrder[0].f1_22[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_23[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_24[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_25[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_26[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_27[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_28[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_29[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_30[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_31[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_32[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "topmostSubform[0].Page1[0].f1_33[0]",
+      "page": 1,
+      "type": "/Tx"
+    }
   ],
-  "status": "visually_checked"
- },
- "sha256": "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde",
- "source": "https://www.irs.gov/pub/irs-prior/f8995--2025.pdf",
- "year": 2025
+  "mapped": {
+    "p1:10": "topmostSubform[0].Page1[0].f1_26[0]",
+    "p1:11": "topmostSubform[0].Page1[0].f1_27[0]",
+    "p1:12": "topmostSubform[0].Page1[0].f1_28[0]",
+    "p1:13": "topmostSubform[0].Page1[0].f1_29[0]",
+    "p1:14": "topmostSubform[0].Page1[0].f1_30[0]",
+    "p1:15": "topmostSubform[0].Page1[0].f1_31[0]",
+    "p1:16": "topmostSubform[0].Page1[0].f1_32[0]",
+    "p1:17": "topmostSubform[0].Page1[0].f1_33[0]",
+    "p1:2": "topmostSubform[0].Page1[0].Line2_ReadOrder[0].f1_18[0]",
+    "p1:3": "topmostSubform[0].Page1[0].f1_19[0]",
+    "p1:4": "topmostSubform[0].Page1[0].f1_20[0]",
+    "p1:5": "topmostSubform[0].Page1[0].f1_21[0]",
+    "p1:6": "topmostSubform[0].Page1[0].Line6_ReadOrder[0].f1_22[0]",
+    "p1:7": "topmostSubform[0].Page1[0].f1_23[0]",
+    "p1:8": "topmostSubform[0].Page1[0].f1_24[0]",
+    "p1:9": "topmostSubform[0].Page1[0].f1_25[0]"
+  },
+  "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
+  "refused": [
+    {
+      "line": "p1:f1_01[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_02[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_03[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_04[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_05[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_06[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_07[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_08[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_09[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_10[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_11[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_12[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_13[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_14[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_15[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_16[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_17[0]",
+      "reason": "no adjacent line label"
+    }
+  ],
+  "review": {
+    "note": "labels filled into fields and rendered at 60 dpi; each landed in its own printed line box (lines 2-17; the line 1 business table rows are not mapped). Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+    "pages": [
+      1
+    ],
+    "status": "visually_checked"
+  },
+  "sha256": "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde",
+  "source": "https://www.irs.gov/pub/irs-prior/f8995--2025.pdf",
+  "year": 2025
 }

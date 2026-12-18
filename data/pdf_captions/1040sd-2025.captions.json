@@ -1,15 +1,23 @@
 {
- "form": "1040sd",
- "year": 2025,
- "sha256": "90564c8b7e49280363612639b804d113ebedb516c2e87c70649f29c844da1d2e",
- "method": "words on the widget row left of the line-number box",
- "captions": {
-  "p1:12": "Net long-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1",
-  "p1:13": "Capital gain distributions. See the instructions",
-  "p1:14": "Carryover Worksheet in the instructions",
-  "p1:4": "Short-term gain from Form 6252 and short-term gain or (loss) from Forms 4684, 6781, and 8824",
-  "p1:5": "Net short-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1",
-  "p1:6": "Carryover Worksheet in the instructions",
-  "p2:16": "Combine lines 7 and 15 and enter the result"
- }
+  "captions": {
+    "p1:12": "Net long-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1",
+    "p1:13": "Capital gain distributions. See the instructions",
+    "p1:14": "Carryover Worksheet in the instructions",
+    "p1:4": "Short-term gain from Form 6252 and short-term gain or (loss) from Forms 4684, 6781, and 8824",
+    "p1:5": "Net short-term gain or (loss) from partnerships, S corporations, estates, and trusts from Schedule(s) K-1",
+    "p1:6": "Carryover Worksheet in the instructions",
+    "p1:cb1": "Check box 1: tax year? - Yes",
+    "p1:cb2": "Check box 2: year? Yes - No",
+    "p2:16": "Combine lines 7 and 15 and enter the result",
+    "p2:cb1": "Check box 1: Yes. Go to line 18.",
+    "p2:cb2": "Check box 2: No. Skip lines 18 through 21, and go to line 22.",
+    "p2:cb3": "Check box 3: Yes. Complete the Qualified Dividends and Capital Gain Tax",
+    "p2:cb4": "Check box 4: No. Complete the Schedule D Tax Worksheet in the instructions.",
+    "p2:cb5": "Check box 5: Yes. Complete the Qualified Dividends and Capital Gain Tax",
+    "p2:cb6": "Check box 6: No. Complete the rest of Form 1040, 1040-SR, or 1040-NR."
+  },
+  "form": "1040sd",
+  "method": "words on the widget row left of the line-number box",
+  "sha256": "90564c8b7e49280363612639b804d113ebedb516c2e87c70649f29c844da1d2e",
+  "year": 2025
 }

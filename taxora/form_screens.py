@@ -39,6 +39,8 @@ _TEXT_EXACT = {
 def is_check_line(form, line):
     """True when the printed box is a check box (value "X" to check it)."""
     last = line.rsplit(".", 1)
+    if re.fullmatch(r"cb\d{1,3}", line):          # generic check box key from scripts/add_all_checkboxes.py
+        return True
     if form == "8949":
         return line.startswith("box.")
     if form == "1065sk1":

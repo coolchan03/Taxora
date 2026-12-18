@@ -37,7 +37,7 @@ def field_for(form, year, page, line, *, allow_unreviewed=False):
     name = data["mapped"].get(key)
     if name is None:
         raise FieldMapError(f"line {line!r} on page {page} of form {form} year {year} has no verified field")
-    if name not in {i["field"] for i in data["inventory"]}:
+    if name.split("#")[0] not in {i["field"] for i in data["inventory"]}:
         raise FieldMapError(f"field {name!r} is not in the official inventory")
     return name
 
@@ -51,8 +51,8 @@ def mapped_lines(form, year):
 
 
 def field_type(form, year, field):
-    """PDF field type of a mapped field: "/Tx" (text) or "/Btn" (check box)."""
+    """PDF field type of a mapped field: "/Tx" (text) or "/Btn" (check box). "name#state" addresses one button of a radio group."""
     for item in _load(form, year)["inventory"]:
-        if item["field"] == field:
+        if item["field"] == field.split("#")[0]:
             return item.get("type", "/Tx")
     raise FieldMapError(f"field {field!r} is not in the official inventory")

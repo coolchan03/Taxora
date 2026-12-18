@@ -1,230 +1,233 @@
 {
- "form": "1040sa",
- "inventory": [
-  {
-   "field": "form1[0].Page1[0].f1_1[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_2[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_3[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].Line2_ReadOrder[0].f1_4[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_5[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_6[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].c1_1[0]",
-   "page": 1,
-   "type": "/Btn"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_7[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_8[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_9[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_10[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_11[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_12[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_13[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_14[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].Line8_ReadOrder[0].c1_2[0]",
-   "page": 1,
-   "type": "/Btn"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_15[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].Line8b_ReadOrder[0].f1_16[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_17[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_18[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_19[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_20[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_21[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_22[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_23[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_24[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_25[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_26[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_27[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_28[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_29[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].f1_30[0]",
-   "page": 1,
-   "type": "/Tx"
-  },
-  {
-   "field": "form1[0].Page1[0].Line18_ReadOrder[0].c1_3[0]",
-   "page": 1,
-   "type": "/Btn"
-  }
- ],
- "mapped": {
-  "p1:1": "form1[0].Page1[0].f1_3[0]",
-  "p1:10": "form1[0].Page1[0].f1_22[0]",
-  "p1:11": "form1[0].Page1[0].f1_23[0]",
-  "p1:12": "form1[0].Page1[0].f1_24[0]",
-  "p1:13": "form1[0].Page1[0].f1_25[0]",
-  "p1:14": "form1[0].Page1[0].f1_26[0]",
-  "p1:15": "form1[0].Page1[0].f1_27[0]",
-  "p1:16": "form1[0].Page1[0].f1_29[0]",
-  "p1:17": "form1[0].Page1[0].f1_30[0]",
-  "p1:2": "form1[0].Page1[0].Line2_ReadOrder[0].f1_4[0]",
-  "p1:3": "form1[0].Page1[0].f1_5[0]",
-  "p1:4": "form1[0].Page1[0].f1_6[0]",
-  "p1:5a": "form1[0].Page1[0].f1_7[0]",
-  "p1:5b": "form1[0].Page1[0].f1_8[0]",
-  "p1:5c": "form1[0].Page1[0].f1_9[0]",
-  "p1:5d": "form1[0].Page1[0].f1_10[0]",
-  "p1:5e": "form1[0].Page1[0].f1_11[0]",
-  "p1:6": "form1[0].Page1[0].f1_13[0]",
-  "p1:7": "form1[0].Page1[0].f1_14[0]",
-  "p1:8a": "form1[0].Page1[0].f1_15[0]",
-  "p1:8b": "form1[0].Page1[0].f1_17[0]",
-  "p1:8c": "form1[0].Page1[0].f1_18[0]",
-  "p1:8d": "form1[0].Page1[0].f1_19[0]",
-  "p1:8e": "form1[0].Page1[0].f1_20[0]",
-  "p1:9": "form1[0].Page1[0].f1_21[0]"
- },
- "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
- "refused": [
-  {
-   "line": "p1:f1_12[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_16[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_1[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_28[0]",
-   "reason": "no adjacent line label"
-  },
-  {
-   "line": "p1:f1_2[0]",
-   "reason": "no adjacent line label"
-  }
- ],
- "review": {
-  "note": "mapped labels filled into fields and rendered at 60 dpi; each landed in its own printed line box. Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
-  "pages": [
-   1
+  "form": "1040sa",
+  "inventory": [
+    {
+      "field": "form1[0].Page1[0].f1_1[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_2[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_3[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].Line2_ReadOrder[0].f1_4[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_5[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_6[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].c1_1[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_7[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_8[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_9[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_10[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_11[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_12[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_13[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_14[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].Line8_ReadOrder[0].c1_2[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_15[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].Line8b_ReadOrder[0].f1_16[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_17[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_18[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_19[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_20[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_21[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_22[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_23[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_24[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_25[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_26[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_27[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_28[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_29[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].f1_30[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "form1[0].Page1[0].Line18_ReadOrder[0].c1_3[0]",
+      "page": 1,
+      "type": "/Btn"
+    }
   ],
-  "status": "visually_checked"
- },
- "sha256": "c14acf3478f4c33f27ac6e8ecd9f94b6fb25b16745b341728bd27847d2ef56bb",
- "source": "https://www.irs.gov/pub/irs-prior/f1040sa--2025.pdf",
- "year": 2025
+  "mapped": {
+    "p1:1": "form1[0].Page1[0].f1_3[0]",
+    "p1:10": "form1[0].Page1[0].f1_22[0]",
+    "p1:11": "form1[0].Page1[0].f1_23[0]",
+    "p1:12": "form1[0].Page1[0].f1_24[0]",
+    "p1:13": "form1[0].Page1[0].f1_25[0]",
+    "p1:14": "form1[0].Page1[0].f1_26[0]",
+    "p1:15": "form1[0].Page1[0].f1_27[0]",
+    "p1:16": "form1[0].Page1[0].f1_29[0]",
+    "p1:17": "form1[0].Page1[0].f1_30[0]",
+    "p1:2": "form1[0].Page1[0].Line2_ReadOrder[0].f1_4[0]",
+    "p1:3": "form1[0].Page1[0].f1_5[0]",
+    "p1:4": "form1[0].Page1[0].f1_6[0]",
+    "p1:5a": "form1[0].Page1[0].f1_7[0]",
+    "p1:5b": "form1[0].Page1[0].f1_8[0]",
+    "p1:5c": "form1[0].Page1[0].f1_9[0]",
+    "p1:5d": "form1[0].Page1[0].f1_10[0]",
+    "p1:5e": "form1[0].Page1[0].f1_11[0]",
+    "p1:6": "form1[0].Page1[0].f1_13[0]",
+    "p1:7": "form1[0].Page1[0].f1_14[0]",
+    "p1:8a": "form1[0].Page1[0].f1_15[0]",
+    "p1:8b": "form1[0].Page1[0].f1_17[0]",
+    "p1:8c": "form1[0].Page1[0].f1_18[0]",
+    "p1:8d": "form1[0].Page1[0].f1_19[0]",
+    "p1:8e": "form1[0].Page1[0].f1_20[0]",
+    "p1:9": "form1[0].Page1[0].f1_21[0]",
+    "p1:cb1": "form1[0].Page1[0].c1_1[0]",
+    "p1:cb2": "form1[0].Page1[0].Line8_ReadOrder[0].c1_2[0]",
+    "p1:cb3": "form1[0].Page1[0].Line18_ReadOrder[0].c1_3[0]"
+  },
+  "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
+  "refused": [
+    {
+      "line": "p1:f1_12[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_16[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_1[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_28[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_2[0]",
+      "reason": "no adjacent line label"
+    }
+  ],
+  "review": {
+    "note": "mapped labels filled into fields and rendered at 60 dpi; each landed in its own printed line box. Fields printed \"Reserved for future use\" are mapped like any other and must not be filled.",
+    "pages": [
+      1
+    ],
+    "status": "visually_checked"
+  },
+  "sha256": "c14acf3478f4c33f27ac6e8ecd9f94b6fb25b16745b341728bd27847d2ef56bb",
+  "source": "https://www.irs.gov/pub/irs-prior/f1040sa--2025.pdf",
+  "year": 2025
 }

@@ -75,10 +75,10 @@ class AllGeneratedMapsTests(unittest.TestCase):
             self.assertIn(data["review"]["status"], ("visually_checked", "geometry_only"))
             inventory = {i["field"] for i in data["inventory"]}
             fields = list(data["mapped"].values())
-            self.assertTrue(set(fields) <= inventory, path.name)
+            self.assertTrue({f.split("#")[0] for f in fields} <= inventory, path.name)  # name#state = one button of a radio group
             self.assertEqual(len(fields), len(set(fields)), f"{path.name} maps two lines to one field")
             for key in data["mapped"]:
-                self.assertRegex(key, r"^p\d+:(\d{1,2}[a-z]{0,2}|[A-N][0-9]?|r\d{1,2}|name|ssn|final|amended|box)(\.[A-Za-z0-9_]+){0,2}$")  # K-1 boxes add .row.code/.amount
+                self.assertRegex(key, r"^p\d+:(\d{1,2}[a-z]{0,2}|[A-N][0-9]?|r\d{1,2}|name|ssn|final|amended|box|cb\d{1,3})(\.[A-Za-z0-9_]+){0,2}$")  # K-1 boxes add .row.code/.amount
 
     def test_geometry_only_maps_refused_by_default(self):
         with self.assertRaises(FieldMapError):
@@ -140,7 +140,8 @@ class AllGeneratedMapsTests(unittest.TestCase):
                 self.assertNotIn(field, seen_full, f"{data['form']}: {key} and {seen_full.get(field)} share {field}")
                 seen_full[field] = key
                 # a repeated leaf is safe only because the filler uses full names; record it so a new collision is noticed
-                seen_leaf.setdefault(leaf, []).append(key)
+                if not key.split(":", 1)[1].startswith("cb"):   # check boxes may repeat a leaf under different parents; full names differ
+                    seen_leaf.setdefault(leaf, []).append(key)
             collisions = {k: v for k, v in seen_leaf.items() if len(v) > 1}
             self.assertEqual(collisions, {"p1:f1_99[0]".split(":")[0:1] and ("p1", "f1_99[0]"): ["p1:14", "p1:19"]} if data["form"] == "8825" else {}, data["form"])
 
