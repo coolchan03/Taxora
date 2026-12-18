@@ -360,5 +360,20 @@ class CaptionsFifthBatch(unittest.TestCase):
             self.assertEqual(bad, [], form)
 
 
+class Captions1040es(unittest.TestCase):
+    def test_hand_written(self):
+        def cap(form, name):
+            return next(f.caption for s in sections_for(form) for f in s.fields if f.name == name)
+        self.assertIn("Line 14b", cap("1040es", "1040es:p8:cb4"))
+        self.assertIn("payment 4: (f)", cap("1040es", "1040es:p9:w28"))
+        self.assertIn("preprinted", cap("1040es", "1040es:p9:w1"))
+        self.assertEqual(cap("1040es", "1040es:p10:w4"), "Payment voucher 4: Your social security number")
+        self.assertEqual(cap("1040es", "1040es:p11:w1"), "Payment voucher 3: Amount of estimated tax you are paying by check or money order")
+        self.assertEqual(cap("1040es", "1040es:p11:w42"), "Payment voucher 1: Foreign postal code")
+        bad = [f.name for s in sections_for("1040es") for f in s.fields
+               if (":w" in f.name or ":cb" in f.name) and ("field" in f.caption or "Check box" in f.caption)]
+        self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main()
