@@ -54,8 +54,8 @@ class EntryValuesTests(unittest.TestCase):
     def test_unchecked_or_unknown_form_is_refused(self):
         with self.assertRaises(ValueError):
             entry_values("9999", {"line1": "1"})
-        with self.assertRaises(ValueError):
-            entry_values("1040es", {"line1": "1"})     # 1040-ES map is not visually checked
+        vals, _ = entry_values("1040es", {"line1": "1"}, page=8)   # 1040-ES pages 8-11 are now visually checked
+        self.assertEqual(vals, {"1040es:p8:1": "1.00"})
 
     def test_bare_line_keys_from_the_1040_chain(self):
         from taxora.form1040_chain import chain

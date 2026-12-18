@@ -61,9 +61,9 @@ def fill_form(form, year, template, values, *, allow_unreviewed=False):
         if page_no < 1 or page_no > len(writer.pages):
             raise WorkpaperError(f"Page {page_no} is not in {path.name}.")
         page = writer.pages[page_no - 1]
+        _draw_checks(writer, page, boxes.get(page_no, ()))
         writer.update_page_form_field_values(page, {k: v for k, v in fields.items() if v != ""},
                                              auto_regenerate=False, flatten=True)
-        _draw_checks(writer, page, boxes.get(page_no, ()))
         page[NameObject("/Annots")] = ArrayObject(
             a for a in page.get("/Annots", []) if a.get_object().get("/Subtype") != "/Widget")
     out = BytesIO()
