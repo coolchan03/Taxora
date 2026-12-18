@@ -1,0 +1,20 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form; table cells assigned by box position.",
+ "captions": {
+  "p1:w1": "Name(s) of proprietor(s)",
+  "p1:w2": "Your social security number",
+  "p1:w3": "Line 6: Decimal - digits after the decimal point",
+  "p1:w4": "Line 9: Casualty losses - column (b) Indirect expenses",
+  "p1:w5": "Line 10: Deductible mortgage interest - column (b) Indirect expenses",
+  "p1:w6": "Line 11: Real estate taxes - column (b) Indirect expenses",
+  "p1:w7": "Line 12: Add lines 9, 10, and 11 - column (b) Indirect expenses",
+  "p1:w8": "Line 16: Excess mortgage interest - column (b) Indirect expenses",
+  "p1:w9": "Line 17: Excess real estate taxes - column (b) Indirect expenses",
+  "p1:w10": "Line 18: Insurance - column (b) Indirect expenses",
+  "p1:w11": "Line 19: Rent - column (b) Indirect expenses",
+  "p1:w12": "Line 20: Repairs and maintenance - column (b) Indirect expenses",
+  "p1:w13": "Line 21: Utilities - column (b) Indirect expenses",
+  "p1:w14": "Line 22: Other expenses - column (b) Indirect expenses",
+  "p1:w15": "Line 23: Add lines 16 through 22 - column (b) Indirect expenses"
+ }
+}

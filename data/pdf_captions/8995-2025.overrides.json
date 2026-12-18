@@ -1,0 +1,22 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form; table cells assigned by box position.",
+ "captions": {
+  "p1:w1": "Name(s) shown on return",
+  "p1:w2": "Your taxpayer identification number",
+  "p1:w3": "Line 1 row i: (a) Trade, business, or aggregation name",
+  "p1:w4": "Line 1 row i: (b) Taxpayer identification number",
+  "p1:w5": "Line 1 row i: (c) Qualified business income or (loss)",
+  "p1:w6": "Line 1 row ii: (a) Trade, business, or aggregation name",
+  "p1:w7": "Line 1 row ii: (b) Taxpayer identification number",
+  "p1:w8": "Line 1 row ii: (c) Qualified business income or (loss)",
+  "p1:w9": "Line 1 row iii: (a) Trade, business, or aggregation name",
+  "p1:w10": "Line 1 row iii: (b) Taxpayer identification number",
+  "p1:w11": "Line 1 row iii: (c) Qualified business income or (loss)",
+  "p1:w12": "Line 1 row iv: (a) Trade, business, or aggregation name",
+  "p1:w13": "Line 1 row iv: (b) Taxpayer identification number",
+  "p1:w14": "Line 1 row iv: (c) Qualified business income or (loss)",
+  "p1:w15": "Line 1 row v: (a) Trade, business, or aggregation name",
+  "p1:w16": "Line 1 row v: (b) Taxpayer identification number",
+  "p1:w17": "Line 1 row v: (c) Qualified business income or (loss)"
+ }
+}

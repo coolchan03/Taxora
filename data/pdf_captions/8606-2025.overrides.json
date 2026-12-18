@@ -1,0 +1,22 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form; table cells assigned by box position.",
+ "captions": {
+  "p1:w1": "Name (if married, file a separate form for each spouse)",
+  "p1:w2": "Your social security number",
+  "p1:w3": "Home address (number and street, or P.O. box if mail is not delivered to your home)",
+  "p1:w4": "Apt. no.",
+  "p1:w5": "City, town or post office, state, and ZIP code",
+  "p1:w6": "Foreign country name",
+  "p1:w7": "Foreign province/state/county",
+  "p1:w8": "Foreign postal code",
+  "p1:w9": "Line 10: Decimal - whole part (before the decimal point)",
+  "p1:w10": "Line 10: Decimal - digits after the decimal point",
+  "p2:cb1": "Paid Preparer: Check if self-employed",
+  "p2:w1": "Paid Preparer: Print/Type preparer's name",
+  "p2:w2": "Paid Preparer: PTIN",
+  "p2:w3": "Paid Preparer: Firm's name",
+  "p2:w4": "Paid Preparer: Firm's EIN",
+  "p2:w5": "Paid Preparer: Firm's address",
+  "p2:w6": "Paid Preparer: Phone no."
+ }
+}

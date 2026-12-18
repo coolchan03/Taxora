@@ -320,5 +320,27 @@ class CaptionsThirdBatch(unittest.TestCase):
             self.assertEqual(bad, [])
 
 
+class CaptionsFourthBatch(unittest.TestCase):
+    def test_hand_written(self):
+        def cap(form, name):
+            return next(f.caption for s in sections_for(form) for f in s.fields if f.name == name)
+        # 1040 dependents table: rows are first name, last name, SSN, relationship; columns are dependents 1-4
+        self.assertEqual(cap("1040", "1040:p1:w31"), "Dependent 1: first name")
+        self.assertEqual(cap("1040", "1040:p1:w35"), "Dependent 1: last name")
+        self.assertEqual(cap("1040", "1040:p1:w39"), "Dependent 1: SSN")
+        self.assertEqual(cap("1040", "1040:p1:w43"), "Dependent 1: relationship to you")
+        self.assertEqual(cap("1040", "1040:p1:w46"), "Dependent 4: relationship to you")
+        self.assertIn("Dependent 4: credit for other dependents", cap("1040", "1040:p1:cb40"))
+        self.assertIn("column (b)", cap("8829", "8829:p1:w15"))
+        self.assertIn("Line 3c", cap("8888", "8888:p1:cb6"))
+        self.assertIn("Line 1 row v", cap("8995", "8995:p1:w17"))
+        self.assertIn("line 7", cap("4868", "4868:p1:w9"))
+        self.assertIn("Line 10: Decimal", cap("8606", "8606:p1:w10"))
+        for form in ("1040", "8995", "4868", "8606", "8829", "8888"):
+            bad = [f.name for s in sections_for(form) for f in s.fields
+                   if (":w" in f.name or ":cb" in f.name) and ("field" in f.caption or "Check box" in f.caption)]
+            self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main()

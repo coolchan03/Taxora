@@ -1,0 +1,22 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form; table cells assigned by box position.",
+ "captions": {
+  "p1:w1": "For calendar year 2025, or other tax year beginning (month and day)",
+  "p1:w2": "Tax year ending (month and day)",
+  "p1:w3": "Tax year ending - 20__ (2-digit year)",
+  "p1:w5": "Part I line 1: Your name(s)",
+  "p1:w7": "Part I: Address",
+  "p1:w10": "Part I: City, town or post office",
+  "p1:w11": "Part I: State",
+  "p1:w12": "Part I: ZIP code",
+  "p1:w13": "Part I line 2: Your social security number",
+  "p1:w14": "Part I line 3: Spouse's social security number",
+  "p1:w4": "Part II line 4: Estimate of total tax liability for 2025",
+  "p1:w6": "Part II line 5: Total 2025 payments",
+  "p1:w8": "Part II line 6: Balance due (subtract line 5 from line 4)",
+  "p1:w9": "Part II line 7: Amount you're paying",
+  "p1:cb1": "Part II line 8: Check here if you are \"out of the country\" and a U.S. citizen or resident",
+  "p1:cb2": "Part II line 9: Check here if you file Form 1040-NR and didn't receive wages subject to U.S. income tax withholding",
+  "p3:w1": "How To Make a Payment: Confirmation number (from the electronic payment)"
+ }
+}
