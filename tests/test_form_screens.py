@@ -375,5 +375,24 @@ class Captions1040es(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class Captions3800(unittest.TestCase):
+    def test_hand_written(self):
+        names = {f.name: f.caption for s in sections_for("3800") for f in s.fields}
+        # Part III row 1a (Form 3468, Part II): column (a) open, column (b) shaded
+        row1a = sorted(k for k, v in names.items() if "Part III, line 1a (Form 3468, Part II)" in v)
+        self.assertEqual(len(row1a), 10)
+        shaded = [k for k in row1a if "shaded" in names[k]]
+        self.assertEqual(len(shaded), 4)
+        # Reserved rows are shaded end to end
+        for k, v in names.items():
+            if "(Reserved)" in v:
+                self.assertIn("shaded", v)
+        self.assertEqual(sum("Part V upper table" in v for v in names.values()), 150)
+        self.assertEqual(sum("Part V lower table" in v for v in names.values()), 120)
+        self.assertEqual(sum(v.startswith("Part VI, line") for v in names.values()), 315)
+        bad = [k for k, v in names.items() if (":w" in k or ":cb" in k) and ("field" in v or "Check box" in v)]
+        self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main()

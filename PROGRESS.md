@@ -1710,3 +1710,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: hand-written captions for Forms 8995, 4868, 8606, 8829, 8888 and the rest of 1040 page 1; CORRECTED mislabelled 1040 dependents table captions (V1-CAPFIX-1040DEP); suite 0 new failures vs baseline.
 - 2026-12-18: hand-written captions for 8615, 8880, 8814, Schedule 8812, 8396, 8941, 6251, 8949, 8960, 4952, 8801, 8911, 8936, 8959 and the K-1 date boxes; only 3800 and 1040-ES left positional; suite 0 new failures vs baseline.
 - 2026-12-18: hand-written captions for Form 1040-ES (worksheet, payment record, four vouchers); only Form 3800 left positional; suite 0 new failures vs baseline.
+- 2026-12-18: Form 3800 captions (1,872 table boxes generated from geometry, labels and shading; visually spot-checked) plus its header; ZERO positional captions remain on any form; suite 0 new failures vs baseline.
