@@ -74,5 +74,69 @@ class K1PrintTests(unittest.TestCase):
         self.assertTrue(pdf.startswith(b"%PDF"))
 
 
+def scorp_result(**over):
+    r = {"schema": "taxora/scorp-allocation-workpaper/1", "component_reconciled": True, "unhandled_items": [], "owners": {
+        "S1": {"box_candidates": {"1": "6000.00", "2": "0.00", "4": "100.50", "5a": "40.00", "5b": "30.00", "11": "500.00",
+                                  "16a": "25.00", "16b": "0.00", "16c": "75.25", "16d": "2000.00", "16e": "0.00"}},
+        "S2": {"box_candidates": {"1": "-4000.00"}}}}
+    r.update(over)
+    return r
+
+
+class ScorpK1PrintTests(unittest.TestCase):
+    def test_boxes_and_box_16_rows(self):
+        from taxora.k1_print import scorp_k1_instances
+        a, b = scorp_k1_instances(scorp_result())
+        self.assertEqual((a[(1, "1")], a[(1, "4")], a[(1, "5a")], a[(1, "5b")], a[(1, "11")]), ("6000.00", "100.50", "40.00", "30.00", "500.00"))
+        self.assertNotIn((1, "2"), a)  # zero amounts print nothing
+        self.assertEqual([(a[(1, f"16.{n}.code")], a[(1, f"16.{n}.amount")]) for n in (1, 2, 3)],
+                         [("A", "25.00"), ("C", "75.25"), ("D", "2000.00")])
+        self.assertNotIn((1, "16.4.code"), a)
+        self.assertEqual(b, {(1, "1"): "-4000.00"})
+
+    def test_headers_choice_and_refusals(self):
+        from taxora.k1_print import scorp_k1_instances
+        (only,) = scorp_k1_instances(scorp_result(), ["S2"], {"S2": {"A": "00-0000000", "F1": "Sam Two", "G": "40.0000", "I.begin": "1000", "final": True, "14": True}})
+        self.assertEqual((only[(1, "F1")], only[(1, "G")], only[(1, "I.begin")], only[(1, "final")], only[(1, "14")]),
+                         ("Sam Two", "40.0000", "1000.00", "X", "X"))
+        for bad in (scorp_result(component_reconciled=False), scorp_result(unhandled_items=[{"item_id": "x", "source_id": "y"}]),
+                    {"schema": "other", "owners": {}}):
+            with self.assertRaises(ValueError):
+                scorp_k1_instances(bad)
+        with self.assertRaises(ValueError):
+            scorp_k1_instances(scorp_result(), ["nobody"])
+        with self.assertRaises(ValueError):  # an amount cannot be typed through a header
+            scorp_k1_instances(scorp_result(), ["S1"], {"S1": {"1": "999.00"}})
+        with self.assertRaises(ValueError):
+            scorp_k1_instances(scorp_result(), ["S1"], {"S1": {"16.1.amount": "9.00"}})
+        bad = scorp_result()
+        bad["owners"]["S1"]["box_candidates"]["13A"] = "1.00"  # coded boxes are not allocated here
+        with self.assertRaises(ValueError):
+            scorp_k1_instances(bad)
+
+    def test_workspace_loader_requires_review_and_lists_the_form(self):
+        tmp = tempfile.mkdtemp()
+        ws = Workspace(tmp, preparer="AB", backup_key=bytes(range(32)))
+        try:
+            ws.create_client(number="3003", code="SCORP", name="Example S Corp", entity="1120-S")
+            ws.open_client(ws.clients()[0][0]["path"])
+            with self.assertRaises(ValueError):
+                ws.set_scorp_k1_from_allocation(scorp_result(), reviewed=False)
+            self.assertEqual(ws.set_scorp_k1_from_allocation(scorp_result(), reviewed=True), 2)
+            self.assertEqual(len(ws.print_instances("1120ssk")), 2)
+            self.assertGreater(next(f["entered"] for f in ws.forms() if f["form"] == "1120ssk"), 0)
+        finally:
+            ws.close()
+
+    @unittest.skipUnless((FM / "f1120ssk--2025.pdf").exists(), "needs the pinned blank 1120-S K-1")
+    def test_values_land_in_their_boxes_on_the_blank_form(self):
+        from taxora import pdf_fill
+        from taxora.k1_print import scorp_k1_instances
+        (a, _) = scorp_k1_instances(scorp_result(), headers={"S1": {"E": "000-00-0001", "F1": "Pat One"}})
+        out = pdf_fill.fill_form("1120ssk", 2025, str(FM / "f1120ssk--2025.pdf"), a, allow_unreviewed=True)
+        data = out if isinstance(out, (bytes, bytearray)) else bytes(out)
+        self.assertTrue(data.startswith(b"%PDF"))
+
+
 if __name__ == "__main__":
     unittest.main()

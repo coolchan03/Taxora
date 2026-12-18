@@ -10,6 +10,16 @@ or check line on the K-1 map (so an amount cannot be typed through a header); a 
 (11: 2, 13: 3, 14: 2, 15: 2, 17: 3, 18: 3, 19: 2, 20: 4); a box that form1065_schedules does not build (including 20Z statement-only
 entries, which the caller must attach as a statement). Item L, when given, must reconcile exactly as build_k1_print requires.
 Not built: boxes 16, 22 and 23 and Items D, G, H, J, K, M and N (enter those on the K-1 screen).
+
+scorp_k1_instances(result, shareholders=None, headers=None) does the same for Schedule K-1 (Form 1120-S) from a reviewed S-corporation
+allocation workpaper (taxora/scorp-allocation-workpaper/1, scorp_allocation.py). Boxes 1-4, 5a, 5b, 6, 7, 8a, 9 and 11 print on their own
+line; Schedule K lines 16a-16e print as box 16 code rows A-E (tax-exempt interest income, other tax-exempt income, nondeductible expenses,
+distributions, repayment of loans from shareholders), skipping zero amounts, in code order. Refused (ValueError): a result that is not an
+S-corporation allocation workpaper; one whose controls did not reconcile (component_reconciled is not True) or that lists unhandled
+Schedule K items (those need separate treatment, so a K-1 built without them would mislead); an unknown shareholder; a header line that is
+not a mapped text, check or loan-amount line on the 1120-S K-1 map; a line outside the supported set; more than five box 16 rows.
+Not built for the 1120-S K-1: boxes 8b, 8c, 10, 12, 13, 15 and 17 (the allocation workpaper does not allocate them; enter on the K-1 screen),
+and Items G, H and I are taken from the headers you pass, not computed.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -26,20 +36,23 @@ def _text(amount):
     return format(Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), ".2f")
 
 
-def _header_lines(headers):
-    mapped = {k.split(":", 1)[1] for k in form_screens._map("1065sk1")["mapped"]}
+def _header_lines(headers, form="1065sk1", amount_lines=()):
+    label = "Schedule K-1 (Form 1065)" if form == "1065sk1" else "Schedule K-1 (Form 1120-S)"
+    mapped = {k.split(":", 1)[1] for k in form_screens._map(form)["mapped"]}
     out = {}
     for line, value in (headers or {}).items():
         if line not in mapped or line.endswith((".amount", ".code")) or line.startswith(("L.", "N.", "K1.")):
-            raise ValueError(f"Header line {line!r} is not a text or check box on Schedule K-1 (Form 1065).")
-        if form_screens.is_check_line("1065sk1", line):
+            raise ValueError(f"Header line {line!r} is not a text or check box on {label}.")
+        if line in amount_lines:
+            out[(1, line)] = _text(value)
+        elif form_screens.is_check_line(form, line):
             if value not in (True, "X"):
                 raise ValueError(f"Header check box {line!r} takes True or 'X'.")
             out[(1, line)] = "X"
-        elif form_screens.is_text_line("1065sk1", line):
+        elif form_screens.is_text_line(form, line):
             out[(1, line)] = str(value)
         else:
-            raise ValueError(f"Header line {line!r} is not a text or check box on Schedule K-1 (Form 1065).")
+            raise ValueError(f"Header line {line!r} is not a text or check box on {label}.")
     return out
 
 
@@ -74,3 +87,47 @@ def k1_instances(result, partners=None, headers=None, item_l=None):
         raise ValueError("Partner not in this allocation workpaper: " + ", ".join(map(str, unknown)))
     headers, item_l = headers or {}, item_l or {}
     return [k1_instance(owners[p]["box_candidates"], header=headers.get(p), item_l=item_l.get(p)) for p in chosen]
+
+
+SCORP_PLAIN = ("1", "2", "3", "4", "5a", "5b", "6", "7", "8a", "9", "11")
+SCORP_BOX16 = (("16a", "A"), ("16b", "B"), ("16c", "C"), ("16d", "D"), ("16e", "E"))
+SCORP_LOAN_LINES = ("I.begin", "I.end")
+
+
+def scorp_k1_instance(amounts, *, header=None):
+    unknown = sorted(set(amounts) - set(SCORP_PLAIN) - {line for line, _ in SCORP_BOX16})
+    if unknown:
+        raise ValueError("Schedule K-1 (Form 1120-S) does not build these lines: " + ", ".join(unknown))
+    out = _header_lines(header, "1120ssk", SCORP_LOAN_LINES)
+    for line in SCORP_PLAIN:
+        value = Decimal(str(amounts.get(line, "0")))
+        if value:
+            out[(1, line)] = _text(value)
+    row = 0
+    for line, code in SCORP_BOX16:
+        value = Decimal(str(amounts.get(line, "0")))
+        if value:
+            row += 1
+            if row > 5:
+                raise ValueError("Schedule K-1 box 16 holds 5 code rows.")
+            out[(1, f"16.{row}.code")] = code
+            out[(1, f"16.{row}.amount")] = _text(value)
+    return out
+
+
+def scorp_k1_instances(result, shareholders=None, headers=None):
+    if not isinstance(result, dict) or not str(result.get("schema", "")).startswith("taxora/scorp-allocation"):
+        raise ValueError("1120-S K-1 printing needs an S-corporation allocation workpaper result.")
+    if result.get("component_reconciled") is not True:
+        raise ValueError("The S-corporation allocation controls did not reconcile; resolve the differences before printing K-1s.")
+    if result.get("unhandled_items"):
+        raise ValueError("The allocation workpaper lists Schedule K items that are not allocated; a K-1 built without them would mislead.")
+    owners = result.get("owners")
+    if not isinstance(owners, dict) or not owners:
+        raise ValueError("The allocation workpaper has no shareholders.")
+    chosen = list(shareholders) if shareholders is not None else sorted(owners)
+    unknown = [o for o in chosen if o not in owners]
+    if unknown:
+        raise ValueError("Shareholder not in this allocation workpaper: " + ", ".join(map(str, unknown)))
+    headers = headers or {}
+    return [scorp_k1_instance(owners[o]["box_candidates"], header=headers.get(o)) for o in chosen]

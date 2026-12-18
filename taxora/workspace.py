@@ -184,6 +184,18 @@ class Workspace:
         self.set_print_instances("1065sk1", instances)
         return len(instances)
 
+    def set_scorp_k1_from_allocation(self, result, *, reviewed, shareholders=None, headers=None):
+        """One Schedule K-1 (Form 1120-S) per shareholder from a reviewed S-corporation allocation workpaper; returns how many.
+
+        Refused unless reviewed=True. See taxora.k1_print.scorp_k1_instances for the boxes built and the refusals.
+        """
+        if reviewed is not True:
+            raise ValueError("Review every shareholder's K-1 amounts before loading them for printing.")
+        from taxora.k1_print import scorp_k1_instances
+        instances = scorp_k1_instances(result, shareholders, headers)
+        self.set_print_instances("1120ssk", instances)
+        return len(instances)
+
     def print_instances(self, form):
         self._need_store()
         out = []

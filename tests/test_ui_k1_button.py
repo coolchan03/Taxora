@@ -44,6 +44,34 @@ class K1ButtonTests(unittest.TestCase):
             root.destroy()
             ws.close()
 
+    def test_loader_handles_an_s_corporation_allocation(self):
+        from taxora.ui import workspace as ui
+        from taxora.workspace import Workspace
+        tmp = tempfile.mkdtemp()
+        res = {"schema": "taxora/scorp-allocation-workpaper/1", "component_reconciled": True, "unhandled_items": [], "owners": {
+            "S1": {"box_candidates": {"1": "6000.00", "16d": "500.00"}}, "S2": {"box_candidates": {"1": "4000.00"}}}}
+        f = Path(tmp) / "alloc.json"
+        f.write_text(json.dumps(res), encoding="utf-8")
+        ws = Workspace(tmp, preparer="AB", backup_key=bytes(range(32)))
+        ws.create_client(number="3002", code="SCORP", name="Example S Corp", entity="1120-S")
+        ws.open_client(ws.clients()[0][0]["path"])
+        root = tk.Tk()
+        try:
+            app = ui.WorkspaceApp(root, ws)
+            answers = iter(["00-0000000", "Example S Corp", "000-00-0001", "Pat One", "000-00-0002", "Sam Two"])
+            with mock.patch.object(ui.filedialog, "askopenfilename", return_value=str(f)), \
+                 mock.patch.object(ui.messagebox, "askyesno", return_value=True), \
+                 mock.patch.object(ui.simpledialog, "askstring", side_effect=lambda *a, **k: next(answers)):
+                app.load_k1s()
+            inst = ws.print_instances("1120ssk")
+            self.assertEqual(len(inst), 2)
+            self.assertEqual(inst[1][(1, "F1")], "Sam Two")
+            self.assertEqual((inst[0][(1, "16.1.code")], inst[0][(1, "16.1.amount")]), ("D", "500.00"))
+            self.assertIn("1120ssk", app.print_checks)
+        finally:
+            root.destroy()
+            ws.close()
+
 
 if __name__ == "__main__":
     unittest.main()

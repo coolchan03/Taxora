@@ -262,7 +262,7 @@ class WorkspaceApp:
         for c in ("government", "client", "preparer"):
             ttk.Radiobutton(row, text=c.capitalize(), value=c, variable=self.copy).pack(side=tk.LEFT, padx=6)
         ttk.Button(f, text="Load Form 8949 transactions (CSV)...", command=self.load_8949).pack(anchor="w", pady=2)
-        ttk.Button(f, text="Load partner K-1s (allocation workpaper JSON)...", command=self.load_k1s).pack(anchor="w", pady=2)
+        ttk.Button(f, text="Load K-1s (partnership or S-corporation allocation workpaper JSON)...", command=self.load_k1s).pack(anchor="w", pady=2)
         ttk.Button(f, text="Create PDF...", command=self.make_pdf).pack(anchor="w", pady=6)
         self.print_note = ttk.Label(f, text="", wraplength=900, justify="left")
         self.print_note.pack(anchor="w")
@@ -303,25 +303,33 @@ class WorkspaceApp:
         try:
             result = json.loads(Path(path).read_text(encoding="utf-8"))
             partners = sorted(result.get("owners", {}))
+            scorp = str(result.get("schema", "")).startswith("taxora/scorp-allocation")
         except (ValueError, AttributeError, OSError):
-            messagebox.showerror("Schedule K-1", "That file is not a partnership allocation workpaper.")
+            messagebox.showerror("Schedule K-1", "That file is not a partnership or S-corporation allocation workpaper.")
             return
-        if not messagebox.askyesno("Schedule K-1", f"Have you reviewed the K-1 amounts for all {len(partners)} partners? Unreviewed amounts must not be printed."):
+        who = "shareholders" if scorp else "partners"
+        if not messagebox.askyesno("Schedule K-1", f"Have you reviewed the K-1 amounts for all {len(partners)} {who}? Unreviewed amounts must not be printed."):
             return
-        ein = simpledialog.askstring("Schedule K-1", "Partnership employer identification number (item A):")
-        pname = simpledialog.askstring("Schedule K-1", "Partnership name, address, city, state and ZIP code (item B):")
+        entity = "Corporation" if scorp else "Partnership"
+        ein = simpledialog.askstring("Schedule K-1", f"{entity} employer identification number (item A):")
+        pname = simpledialog.askstring("Schedule K-1", f"{entity} name, address, city, state and ZIP code (item B):")
         if not ein or not pname:
             return
         headers = {}
+        who1 = "Shareholder" if scorp else "Partner"
+        name_line = "F1" if scorp else "F"
         for p in partners:
-            tin = simpledialog.askstring("Schedule K-1", f"Partner {p}: SSN or TIN (item E):")
-            pn = simpledialog.askstring("Schedule K-1", f"Partner {p}: name, address, city, state and ZIP code (item F):")
+            tin = simpledialog.askstring("Schedule K-1", f"{who1} {p}: SSN or TIN (item E):")
+            pn = simpledialog.askstring("Schedule K-1", f"{who1} {p}: name, address, city, state and ZIP code (item F):")
             if not tin or not pn:
                 return
-            headers[p] = {"A": ein, "B": pname, "E": tin, "F": pn}
-        n = self._guard(lambda: self.ws.set_k1_from_allocation(result, reviewed=True, headers=headers))
+            headers[p] = {"A": ein, "B": pname, "E": tin, name_line: pn}
+        if scorp:
+            n = self._guard(lambda: self.ws.set_scorp_k1_from_allocation(result, reviewed=True, headers=headers))
+        else:
+            n = self._guard(lambda: self.ws.set_k1_from_allocation(result, reviewed=True, headers=headers))
         if n:
-            self.say(f"Loaded {n} partner K-1s.")
+            self.say(f"Loaded {n} {who1.lower()} K-1s.")
             self.refresh_print()
 
     def make_pdf(self):

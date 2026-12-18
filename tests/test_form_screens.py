@@ -394,5 +394,14 @@ class Captions3800(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class CaptionsScorpK1(unittest.TestCase):
+    def test_k1_boxes_have_names(self):
+        caps = {f.name: f.caption for s in sections_for("1120ssk") for f in s.fields}
+        self.assertEqual(caps["1120ssk:p1:1"], "Box 1: Ordinary business income (loss)")
+        self.assertEqual(caps["1120ssk:p1:16.1.code"], "Box 16: Items affecting shareholder basis, row 1: code")
+        self.assertIn("Item F1", caps["1120ssk:p1:F1"])
+        self.assertFalse([k for k, v in caps.items() if v.startswith("Line ")])
+
+
 if __name__ == "__main__":
     unittest.main()
