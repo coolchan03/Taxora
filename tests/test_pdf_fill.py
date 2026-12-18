@@ -79,5 +79,18 @@ class PdfFillTests(unittest.TestCase):
         self.assertEqual(text.count("999"), 1)
 
 
+class CheckBoxTests(unittest.TestCase):
+    def test_check_box_values(self):
+        from pathlib import Path as P
+        import os
+        pdf = P(os.environ.get("TAXORA_FM_DIR", "/home/user/src-2025/fm")) / "f8949--2025.pdf"
+        if not pdf.exists():
+            self.skipTest("pinned 8949 PDF not present")
+        out = fill_form("8949", 2025, pdf, {(1, "box.A"): "X", (1, "box.B"): "", (1, "r1.d"): "10.00"})
+        self.assertTrue(out.startswith(b"%PDF"))
+        with self.assertRaises(WorkpaperError):
+            fill_form("8949", 2025, pdf, {(1, "box.A"): "yes"})
+
+
 if __name__ == "__main__":
     unittest.main()

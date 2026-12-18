@@ -48,3 +48,11 @@ def pdf_sha256(form, year):
 
 def mapped_lines(form, year):
     return sorted(_load(form, year)["mapped"])
+
+
+def field_type(form, year, field):
+    """PDF field type of a mapped field: "/Tx" (text) or "/Btn" (check box)."""
+    for item in _load(form, year)["inventory"]:
+        if item["field"] == field:
+            return item.get("type", "/Tx")
+    raise FieldMapError(f"field {field!r} is not in the official inventory")

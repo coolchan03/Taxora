@@ -1668,3 +1668,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: Schedule K-1 (Form 1120-S) field map built and visually checked (104 fields).
 
 - 2026-12-18: Form 8949 field map built and visually checked (188 fields); entry screens support text fields; K-1/8949 screens available.
+
+- 2026-12-18: Check boxes print (pdf_fill X strokes; 8949 and both K-1s mapped); Form 8949 continuation sheets and repeated forms in the print set.

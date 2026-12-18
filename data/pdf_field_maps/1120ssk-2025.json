@@ -611,6 +611,7 @@
     "p1:13.4.code": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].f1_66[0]",
     "p1:13.5.amount": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].f1_69[0]",
     "p1:13.5.code": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].f1_68[0]",
+    "p1:14": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].c1_03[0]",
     "p1:15.1.amount": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].f1_71[0]",
     "p1:15.1.code": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].f1_70[0]",
     "p1:15.2.amount": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].f1_73[0]",
@@ -651,6 +652,8 @@
     "p1:17.8.code": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].f1_104[0]",
     "p1:17.9.amount": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].f1_107[0]",
     "p1:17.9.code": "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0].f1_106[0]",
+    "p1:18": "topmostSubform[0].Page1[0].RightCol[0].c1_04[0]",
+    "p1:19": "topmostSubform[0].Page1[0].RightCol[0].c1_05[0]",
     "p1:2": "topmostSubform[0].Page1[0].RightCol[0].Lines1-12[0].f1_22[0]",
     "p1:3": "topmostSubform[0].Page1[0].RightCol[0].Lines1-12[0].f1_23[0]",
     "p1:4": "topmostSubform[0].Page1[0].RightCol[0].Lines1-12[0].f1_24[0]",
@@ -676,7 +679,9 @@
     "p1:H.begin": "topmostSubform[0].Page1[0].LeftCol[0].f1_17[0]",
     "p1:H.end": "topmostSubform[0].Page1[0].LeftCol[0].f1_18[0]",
     "p1:I.begin": "topmostSubform[0].Page1[0].LeftCol[0].f1_19[0]",
-    "p1:I.end": "topmostSubform[0].Page1[0].LeftCol[0].f1_20[0]"
+    "p1:I.end": "topmostSubform[0].Page1[0].LeftCol[0].f1_20[0]",
+    "p1:amended": "topmostSubform[0].Page1[0].c1_02[0]",
+    "p1:final": "topmostSubform[0].Page1[0].c1_01[0]"
   },
   "method": "scripts/build_k1_1120s_map.py (box layout from widget rectangles)",
   "refused": [
@@ -1118,7 +1123,7 @@
     }
   ],
   "review": {
-    "note": "scripts/build_k1_1120s_map.py; every mapped box label filled and rendered at 110 dpi; each landed in its own printed box (2026-12-18). Single amounts for boxes 1-9 and 11, code/amount rows for boxes 10 and 12-17, and the Part I/II header, G, H, I fields are mapped. Check boxes are not mapped.",
+    "note": "scripts/build_k1_1120s_map.py; every mapped box label filled and rendered at 110 dpi; each landed in its own printed box (2026-12-18). Single amounts for boxes 1-9 and 11, code/amount rows for boxes 10 and 12-17, and the Part I/II header, G, H, I fields are mapped. Check boxes (final, amended, 14, 18, 19) are mapped and drawn as an X; checked by rendering.",
     "pages": [
       1
     ],

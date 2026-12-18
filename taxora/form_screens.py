@@ -36,6 +36,17 @@ _TEXT_EXACT = {
 }
 
 
+def is_check_line(form, line):
+    """True when the printed box is a check box (value "X" to check it)."""
+    last = line.rsplit(".", 1)
+    if form == "8949":
+        return line.startswith("box.")
+    if form == "1065sk1":
+        return line in {"final", "amended", "16", "22", "23", "I2", "K2", "K3"} or last[-1] in {
+            "ptp", "general", "limited", "domestic", "foreign", "de", "sale", "exchange", "yes", "no"}
+    return form == "1120ssk" and line in {"final", "amended", "14", "18", "19"}
+
+
 def is_text_line(form, line):
     """True when the printed box holds text (name, date, code, percentage) instead of a money amount."""
     if line.endswith(".code") or line in _TEXT_EXACT.get(form, ()):
@@ -90,7 +101,8 @@ def sections_for(form):
     for page in review["pages"]:
         lines = sorted((k.split(":", 1)[1] for k in data["mapped"] if k.startswith(f"p{page}:")), key=_line_key)
         fields = tuple(EntryField(field_name(form, page, line), caps.get(f"p{page}:{line}", f"Line {line}"), TITLES[form], line,
-                                  kind="text" if is_text_line(form, line) else "money",
+                                  kind="choice" if is_check_line(form, line) else "text" if is_text_line(form, line) else "money",
+                                  choices=("X",) if is_check_line(form, line) else (),
                                   required=False, allow_negative=True) for line in lines)
         if fields:
             sections.append(EntrySection(f"{form}-p{page}", f"{TITLES[form]} page {page}", fields))
@@ -110,6 +122,11 @@ def print_values(form, values):
         if not text:
             continue
         _, page, line = name.split(":", 2)
+        if is_check_line(form, line):
+            if text != "X":
+                raise ValueError(f"{name}: a check box takes X or nothing.")
+            out[(int(page[1:]), line)] = "X"
+            continue
         if is_text_line(form, line):
             if len(text) > 120 or any(ord(c) < 32 for c in text):
                 raise ValueError(f"{name}: text must be one line of at most 120 characters.")

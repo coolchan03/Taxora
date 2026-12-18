@@ -8,7 +8,9 @@ Copies: "government", "client" and "preparer" use the same pages. A copy label i
 because stamping would alter the official page.
 Refused (PrintSetError): an unknown or missing primary form, a form with no field map or template, a copy name that is not one of the three,
 an empty value set for an attached form, any pdf_fill refusal (hash mismatch, unmapped or unreviewed line).
-Not built: duplex ordering, Form 8949 continuation sheets, page numbering across the set.
+A form's value is one {(page, line): text} dictionary, or a list of such dictionaries when the form is printed more than once (Form 8949
+continuation sheets from taxora.form8949_print.sheets, one Schedule K-1 per partner); each copy is one manifest entry with an "instance" number.
+Not built: duplex ordering, page numbering across the set.
 """
 import json
 from hashlib import sha256
@@ -56,7 +58,11 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
         raise PrintSetError("Only the 2025 print set is built.")
     if primary not in values_by_form:
         raise PrintSetError(f"The primary form {primary!r} has no values to print.")
+    values_by_form = {f: (v if isinstance(v, list) else [v]) for f, v in values_by_form.items()}
     attached = [f for f in values_by_form if f != primary]
+    for f in values_by_form:
+        if not values_by_form[f] or not all(values_by_form[f]):
+            raise PrintSetError(f"Form {f} has no values; remove it from the set or enter its lines.")
     for f in attached:
         if not values_by_form[f]:
             raise PrintSetError(f"Attached form {f} has no values; remove it from the set or enter its lines.")
@@ -65,15 +71,16 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
     base = Path(template_dir)
     for form in order_forms(primary, attached):
         template = base / f"f{form}--{year}.pdf"
-        try:
-            filled = fill_form(form, year, template, values_by_form[form])
-        except WorkpaperError as exc:
-            raise PrintSetError(f"{form}: {exc}") from None
-        reader = PdfReader(BytesIO(filled))
-        first = len(writer.pages) + 1
-        writer.append(reader)
-        manifest["forms"].append({"form": form, "first_page": first, "last_page": len(writer.pages),
-                                  "template_sha256": sha256(template.read_bytes()).hexdigest()})
+        for number, values in enumerate(values_by_form[form], 1):
+            try:
+                filled = fill_form(form, year, template, values)
+            except WorkpaperError as exc:
+                raise PrintSetError(f"{form}: {exc}") from None
+            reader = PdfReader(BytesIO(filled))
+            first = len(writer.pages) + 1
+            writer.append(reader)
+            manifest["forms"].append({"form": form, "instance": number, "first_page": first, "last_page": len(writer.pages),
+                                      "template_sha256": sha256(template.read_bytes()).hexdigest()})
     out = BytesIO()
     writer.write(out)
     manifest["pages"] = len(writer.pages)

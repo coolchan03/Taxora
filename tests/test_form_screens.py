@@ -43,6 +43,20 @@ class FormScreenTests(unittest.TestCase):
         kinds = {f.line: f.kind for sec in sections_for("1065sk1") for f in sec.fields}
         self.assertEqual((kinds["14.1.code"], kinds["14.1.amount"], kinds["A"]), ("text", "money", "text"))
 
+    def test_check_boxes(self):
+        from taxora.form_screens import is_check_line, print_values
+        self.assertTrue(is_check_line("8949", "box.A"))
+        self.assertTrue(is_check_line("1065sk1", "G.limited"))
+        self.assertTrue(is_check_line("1065sk1", "16"))
+        self.assertFalse(is_check_line("1065sk1", "1"))
+        self.assertTrue(is_check_line("1120ssk", "14"))
+        self.assertFalse(is_check_line("1120ssk", "1"))
+        self.assertEqual(print_values("8949", {"8949:p1:box.B": "X"}), {(1, "box.B"): "X"})
+        with self.assertRaises(ValueError):
+            print_values("8949", {"8949:p1:box.B": "yes"})
+        kinds = {f.line: (f.kind, f.choices) for sec in sections_for("8949") for f in sec.fields}
+        self.assertEqual(kinds["box.A"], ("choice", ("X",)))
+
     def test_unchecked_map_has_no_screen(self):
         with self.assertRaises(ValueError):
             sections_for("9999")
