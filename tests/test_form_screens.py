@@ -286,5 +286,22 @@ class Captions1116And8839And8863(unittest.TestCase):
             self.assertEqual(bad, [])
 
 
+class CaptionsSecondBatch(unittest.TestCase):
+    def test_hand_written(self):
+        def cap(form, name):
+            return next(f.caption for s in sections_for(form) for f in s.fields if f.name == name)
+        self.assertIn("column C", cap("8995a", "8995a:p1:w10"))
+        self.assertIn("shaded", cap("8995a", "8995a:p1:w37"))
+        self.assertIn("Part II line 2 person 3: (d)", cap("2441", "2441:p1:w26"))
+        self.assertIn("Line 8: Decimal", cap("2441", "2441:p1:w27"))
+        self.assertIn("Line 26d", cap("1120h", "1120h:p1:cb9"))
+        self.assertIn("shaded", cap("1120sd", "1120sd:p1:w3"))
+        self.assertIn("Line 10", cap("1065sd", "1065sd:p1:w34"))
+        for form in ("8995a", "2441", "1120h", "1120sd", "1065sd"):
+            bad = [f.name for s in sections_for(form) for f in s.fields
+                   if (":w" in f.name or ":cb" in f.name) and ("field" in f.caption or "Check box" in f.caption)]
+            self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main()
