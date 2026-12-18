@@ -4,9 +4,6 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot ".."))
-if ($Root.Drive.Name -ne "D") {
-    throw "Taxora source and workspaces must remain on D:."
-}
 $Version = (& python -B -c "from taxora.__version__ import __version__; print(__version__)").Trim()
 if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
     throw "Taxora version is not a release version: $Version"

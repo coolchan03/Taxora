@@ -1,3 +1,4 @@
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -11,9 +12,12 @@ class DefaultLaunchTests(unittest.TestCase):
         with mock.patch.object(sys, "platform", "linux"), mock.patch.object(sys, "frozen", True, create=True):
             self.assertEqual(entry._default_workspace(), Path.home() / "Taxora")
 
-    def test_windows_default_is_the_p_drive(self):
-        with mock.patch.object(sys, "platform", "win32"):
-            self.assertEqual(entry._default_workspace(), Path("P:/Taxora"))
+    def test_windows_default_is_the_users_home_and_can_be_overridden(self):
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("TAXORA_WORKSPACE", None)
+            self.assertEqual(entry._default_workspace(), Path.home() / "Taxora")
+            os.environ["TAXORA_WORKSPACE"] = "E:/Clients"
+            self.assertEqual(entry._default_workspace(), Path("E:/Clients"))
 
     def test_no_flags_opens_the_preparer_workspace(self):
         import types

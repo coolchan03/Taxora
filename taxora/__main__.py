@@ -23,9 +23,9 @@ def _json_file(path):
 
 def _default_workspace():
     """Client folder when none is given. A frozen app's own folder is temporary, so it must not hold client files."""
-    if sys.platform == "win32":
-        return Path("P:/Taxora")                      # workspaces must remain on P: (project rule)
-    if getattr(sys, "frozen", False):
+    if os.environ.get("TAXORA_WORKSPACE"):
+        return Path(os.environ["TAXORA_WORKSPACE"])   # any drive or folder the user chooses
+    if sys.platform == "win32" or getattr(sys, "frozen", False):
         return Path.home() / "Taxora"
     return Path(__file__).resolve().parent.parent / ".artifacts" / "clients"
 
@@ -517,8 +517,6 @@ def main(argv=None):
             print(json.dumps(result, indent=2))
             return 0
         workspace = args.workspace.resolve()
-        if sys.platform == "win32" and workspace.drive.upper() != "P:":
-            raise ValueError("Taxora client workspaces must remain on P: for this project.")
         if args.preparer_window:
             from .ui.workspace import main as preparer_main
             preparer_main(str(workspace), os.environ.get("TAXORA_FORMS_DIR"))
