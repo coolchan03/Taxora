@@ -158,6 +158,26 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(cap("p5:cb2"), "Question 13: total receipts and assets less than $250,000 - No")
         self.assertEqual(cap("p5:cb50"), "Question 32: reserved for future use - No")
 
+    def test_form_1065_hand_written_captions(self):
+        def cap(key):
+            return {f.name: f for sec in sections_for("1065") for f in sec.fields}[f"1065:{key}"].caption
+        self.assertEqual(cap("p1:w5"), "Name of partnership")
+        self.assertEqual(cap("p1:cb11"), "Item K (2): grouped activities for section 469 passive activity purposes")
+        self.assertEqual(cap("p2:cb5"), "Question 1e: entity type - Foreign partnership")
+        self.assertEqual(cap("p2:w26"), "Question 3b, row 1: (v) maximum percentage owned in profit, loss or capital")
+        self.assertEqual(cap("p3:w5"), "Question 14: number of Forms 8805 filed")
+        self.assertEqual(cap("p4:w17"), "Designation of designated individual: U.S. phone number")
+        self.assertEqual(cap("p5:w3"), "Line 13d(2): section 59(e)(2) expenditures, amount")
+
+    def test_form_1120s_hand_written_captions(self):
+        def cap(key):
+            return {f.name: f for sec in sections_for("1120s") for f in sec.fields}[f"1120s:{key}"].caption
+        self.assertEqual(cap("p1:w4"), "Item A: S election effective date")
+        self.assertEqual(cap("p1:cb8"), "Item H (5): S election termination or revocation")
+        self.assertEqual(cap("p2:w8"), "Question 4a, row 1: (v) date a Qualified Subchapter S Subsidiary election was made (if 100% owned)")
+        self.assertEqual(cap("p2:cb22"), "Question 11: total receipts and total assets both less than $250,000? - No")
+        self.assertEqual(cap("p3:w8"), "Schedule K line 13g: other credits, type")
+
 
 if __name__ == "__main__":
     unittest.main()
