@@ -120,5 +120,39 @@ class WorkspaceCalcTests(unittest.TestCase):
         self.assertEqual(self.w.print_instances("8949"), [])
 
 
+class ChainPrint(unittest.TestCase):
+    def test_1120s_chain_prints_page1_and_refuses_ambiguous_page(self):
+        from tests.test_form1120s_chain import BASE
+        from taxora.form1120s_chain import compute
+        res = compute(**BASE)
+        vals, unmapped = entry_values("1120s", res, page=1)
+        self.assertEqual(unmapped, [])
+        self.assertEqual(len(vals), len(res))
+        for line, amount in res.items():
+            self.assertEqual(vals[f"1120s:p1:{line}"], f"{amount:.2f}")
+        with self.assertRaises(ValueError):
+            entry_values("1120s", res)          # line 6 sits on pages 1 and 3
+
+    def test_1065_chain_prints_page1(self):
+        from tests.test_form1065_chain import BASE
+        from taxora.form1065_chain import compute
+        res = compute(**BASE)
+        vals, unmapped = entry_values("1065", res, page=1)
+        self.assertEqual(unmapped, [])
+        for line, amount in res.items():
+            self.assertEqual(vals[f"1065:p1:{line}"], f"{amount:.2f}")
+        with self.assertRaises(ValueError):
+            entry_values("1065", res)           # line 10 sits on pages 1 and 5
+
+    def test_nested_schedule_prints_on_its_own_page(self):
+        from tests.test_form1120_chain import BASE
+        from taxora.form1120_chain import compute
+        res = compute(**BASE)
+        vals, unmapped = entry_values("1120", res, page=1, nested={"schedule_j": 3})
+        self.assertTrue(any(k.startswith("1120:p3:") for k in vals))
+        self.assertTrue(any(k.startswith("1120:p1:") for k in vals))
+        self.assertIn("payments", unmapped)
+
+
 if __name__ == "__main__":
     unittest.main()

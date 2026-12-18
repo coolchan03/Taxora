@@ -63,12 +63,22 @@ def _money(name, value, ratio):
     return f"{number:.2f}"
 
 
-def entry_values(form, result, *, page=None):
-    """({field name: text}, unmapped keys) for the form's entry screen."""
+def entry_values(form, result, *, page=None, nested=None):
+    """({field name: text}, unmapped keys) for the form's entry screen.
+
+    nested={"schedule_j": 3} prints the dictionary under that result key on page 3 of the same form (chain results carry a schedule
+    inside the return); such keys are not reported as unmapped.
+    """
     if form not in form_screens.available_forms():
         raise ValueError(f"{form} has no visually checked field map.")
-    lines, unmapped = _lines_of(result)
+    nested = nested or {}
+    lines, unmapped = _lines_of({k: v for k, v in result.items() if k not in nested})
     out = {}
+    for key, where in nested.items():
+        if isinstance(result.get(key), dict):
+            sub, sub_unmapped = entry_values(form, result[key], page=where)
+            out.update(sub)
+            unmapped += [f"{key}.{u}" for u in sub_unmapped]
     for line, value in sorted(lines.items()):
         if value is None or isinstance(value, bool):
             unmapped.append(f"line{line}")

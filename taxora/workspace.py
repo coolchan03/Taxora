@@ -121,13 +121,13 @@ class Workspace:
             screens.pop(name, None)
         self.dirty = True
 
-    def apply_calculation(self, form, result, *, page=None):
+    def apply_calculation(self, form, result, *, page=None, nested=None):
         """Put a calculation module's result on the form's entry screen (taxora.print_from_calc); returns the result keys that were not printed.
 
         Existing values on the lines the result covers are replaced; lines it does not cover keep what the preparer typed.
         """
         self._need_store()
-        values, unmapped = print_from_calc.entry_values(form, result, page=page)
+        values, unmapped = print_from_calc.entry_values(form, result, page=page, nested=nested)
         for name, text in values.items():
             self.set_value(form, name, text)
         return unmapped
