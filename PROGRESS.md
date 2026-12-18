@@ -1652,3 +1652,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: fixed leaf-name collision bug in pdf_fill (Form 8825); 4797, 8995, 8995-A, 8825 field maps visually checked (KNOWN_ISSUES V1-PDFFILL-BUG, V1-FIELDMAP-6).
 
 - 2026-12-17: scanned 31 official PDFs for repeated leaf field names; 1120-H and 1118 templates still unchecked (KNOWN_ISSUES V1-PDFFILL-BUG-SCAN).
+- 2026-12-18 V1-8829: Form 8829 home office lines 1-44 built (6 tests); 2025 source pins for 8839, 4137, 8919 recorded.
