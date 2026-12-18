@@ -1659,3 +1659,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18 V1-STORAGE2: storage schema v2 (persisted audit log, real-data acknowledgement, v1 migration), 5 tests.
 - 2026-12-18 V1-BACKUP2: backup_store/restore_store end to end with validation and restore audit entry (4 tests).
 - 2026-12-18 V1-DIAG: diagnostic_adapter turns module refusals into panel diagnostics with jump targets (6 tests).
+- 2026-12-18 V1-BONUS-ELIG: special depreciation eligibility and category rates (3 tests).
