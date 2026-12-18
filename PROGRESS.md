@@ -1713,3 +1713,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: Form 3800 captions (1,872 table boxes generated from geometry, labels and shading; visually spot-checked) plus its header; ZERO positional captions remain on any form; suite 0 new failures vs baseline.
 - 2026-12-18: 1120-S K-1 loader (k1_print.scorp_k1_instances, Workspace.set_scorp_k1_from_allocation, Print screen button handles both allocation types), 1120-S K-1 box/item captions; visually checked on a filled K-1; suite 0 new failures vs baseline.
 - 2026-12-18: 1065 K-1 box and item captions (no bare 'Line X' left on either K-1); automated column-consistency scan of table captions (4797, 8825, 4684, 8839, 1040 dependents) found no mislabelled columns; suite 0 new failures vs baseline.
+- 2026-12-18: Form 4562 Part V later recovery years (section_a_later, 2004-2024 placed in service); 7 hand-checked tests; suite 0 new failures vs baseline.

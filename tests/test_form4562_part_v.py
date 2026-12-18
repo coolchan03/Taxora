@@ -106,5 +106,62 @@ class SectionATests(unittest.TestCase):
                 section_a([self.asset(**kw)])
 
 
+def later(**over):
+    row = {"description": "Sedan", "placed_in_service": "2023-03-10", "business_investment_pct": "100", "original_business_pct": "100",
+           "qualified_business_pct": "100", "cost": "30000.00", "depreciable_basis": "30000.00", "prior_allowed": "15600.00",
+           "passenger_automobile": True, "truck_or_van": False, "recovery_years": 5, "convention": "half_year", "method": "MACRS"}
+    row.update(over)
+    return row
+
+
+class LaterYearsTests(unittest.TestCase):
+    def h(self, **over):
+        from taxora.form4562_listed_property import section_a_later
+        r = section_a_later([later(**over)])
+        return (r["line26"] or r["line27"])[0]["h"]
+
+    def test_table_rate_below_the_limit(self):
+        # 2023 car, third recovery year 19.2% x $30,000 = $5,760.00; limit $11,700 does not bind
+        self.assertEqual(self.h(), "5760.00")
+
+    def test_limit_binds(self):
+        # 2022 car, fourth year 11.52% x $60,000 = $6,912 cut to the $6,460 limit
+        self.assertEqual(self.h(placed_in_service="2022-06-01", cost="60000.00", depreciable_basis="60000.00",
+                                prior_allowed="20000.00"), "6460.00")
+
+    def test_after_recovery_period_unrecovered_basis_runs_at_the_limit(self):
+        base = dict(placed_in_service="2018-05-01", cost="50000.00", depreciable_basis="50000.00")
+        self.assertEqual(self.h(prior_allowed="30000.00", **base), "5760.00")   # unrecovered 20,000 > limit 5,760
+        self.assertEqual(self.h(prior_allowed="47000.00", **base), "3000.00")   # unrecovered 3,000 < limit
+
+    def test_partial_business_use(self):
+        # 60% use: column (e) 18,000 x 19.2% = 3,456; limit 11,700 x 60% = 7,020 does not bind
+        self.assertEqual(self.h(business_investment_pct="60", original_business_pct="60", qualified_business_pct="60",
+                                depreciable_basis="18000.00", prior_allowed="9000.00"), "3456.00")
+
+    def test_ads_straight_line(self):
+        # 40% use, 2022 car, ADS 5 yrs half-year, fourth year: 8,000 / 5 = 1,600; limit 6,460 x 40% = 2,584
+        from taxora.form4562_listed_property import section_a_later
+        r = section_a_later([later(placed_in_service="2022-02-02", cost="20000.00", depreciable_basis="8000.00",
+                                   prior_allowed="3000.00", business_investment_pct="40", original_business_pct="40",
+                                   qualified_business_pct="40", method="ADS")])
+        self.assertEqual(r["line27"][0]["h"], "1600.00")
+        self.assertEqual(r["line26"], [])
+
+    def test_old_truck_table_4_and_no_limit_for_non_auto(self):
+        self.assertEqual(self.h(placed_in_service="2016-07-01", truck_or_van=True, cost="40000.00",
+                                depreciable_basis="40000.00", prior_allowed="39000.00"), "1000.00")
+        self.assertEqual(self.h(passenger_automobile=False, placed_in_service="2022-06-01", cost="60000.00",
+                                depreciable_basis="60000.00", prior_allowed="20000.00"), "6912.00")
+
+    def test_refusals(self):
+        from taxora.form4562_listed_property import section_a_later
+        for bad in (later(placed_in_service="2025-01-05"), later(placed_in_service="2003-05-01"),
+                    later(business_investment_pct="80", qualified_business_pct="80"),
+                    later(qualified_business_pct="40"), later(prior_allowed="31000.00"), later(method="other")):
+            with self.assertRaises(DiagnosticError):
+                section_a_later([bad])
+
+
 if __name__ == "__main__":
     unittest.main()

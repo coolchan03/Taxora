@@ -6,9 +6,11 @@ https://www.irs.gov/pub/irs-prior/f4562--2025.pdf (sha256 c05f9d1f5e26b1b21e18b0
 extracted with pdftotext. Exact decimal arithmetic. Review-only.
 
 section_a() figures Section A columns (c)-(i) and lines 25-29 for listed property placed in
-service in 2025 (see the notes above it). Not built: later recovery years, the passenger
-automobile limit when section 179 or the special allowance is claimed and the limit binds,
-Section C employer exceptions, and the Part VI amortization. Refuses rather than guesses.
+service in 2025 (see the notes above it). section_a_later() figures column (h) for listed property
+placed in service in 2004-2024 from the 2025 Instructions for Form 4562, Part V, column (h) and Tables 2-4
+(read from the rendered pages 15-16 of i4562--2025.pdf, sha256 below). Not built: the passenger
+automobile limit when section 179 and the special allowance already exceed it, Section C employer
+exceptions, and the Part VI amortization. Refuses rather than guesses.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -191,3 +193,115 @@ def section_a(assets) -> dict:
     line28 = line25 + sum(Decimal(r["h"]) for r in rows26 + rows27)
     return {"line25": f"{line25:.2f}", "line26": rows26, "line27": rows27, "line28": f"{line28:.2f}",
             "line29": f"{line29:.2f}", "source": "Instructions for Form 4562 (2025) Part V; Rev. Proc. 2025-16"}
+
+
+# ---- later recovery years: listed property placed in service before 2025 ----
+# Limit on depreciation (and section 179) for a passenger automobile in the 2025 tax year, by the year it was placed in service.
+# Instructions for Form 4562 (2025), p.15-16, Tables 1-4, "4 or more" tax years in service unless noted. Read from the rendered pages
+# (i4562--2025.pdf), not from the interleaved text extraction.
+LIMIT_2025_TABLE2 = {2018: Decimal("5760"), 2019: Decimal("5760"), 2020: Decimal("5760"), 2021: Decimal("5860"),
+                     2022: Decimal("6460"),
+                     2023: Decimal("11700"),   # third tax year in service in 2025 (Table 2, "3")
+                     2024: Decimal("19800")}   # second tax year in service in 2025 (Table 2, "2")
+LIMIT_2025_TABLE3 = {**{y: Decimal("1675") for y in (2004, 2005)}, **{y: Decimal("1775") for y in range(2006, 2012)},
+                     **{y: Decimal("1875") for y in range(2012, 2018)}}            # autos placed in service 2004-2017
+LIMIT_2025_TABLE4 = {**{y: Decimal("1875") for y in (2004, 2005, 2006, 2007, 2008)}, 2009: Decimal("1775"),
+                     **{y: Decimal("1875") for y in (2010, 2011, 2012)}, **{y: Decimal("1975") for y in (2013, 2014, 2015)},
+                     2016: Decimal("2075"), 2017: Decimal("2075")}                   # trucks and vans placed in service 2004-2017
+SECTION_A_LATER = ("description", "placed_in_service", "business_investment_pct", "original_business_pct",
+                   "qualified_business_pct", "cost", "depreciable_basis", "prior_allowed", "passenger_automobile",
+                   "truck_or_van", "recovery_years", "convention", "method")
+
+
+def passenger_limit_2025(placed_year, truck_or_van):
+    """The 2025 limit (100% business use) for a passenger automobile placed in service in 2004-2024."""
+    if placed_year >= 2018:
+        table = LIMIT_2025_TABLE2
+    elif truck_or_van:
+        table = LIMIT_2025_TABLE4
+    else:
+        table = LIMIT_2025_TABLE3
+    if placed_year not in table:
+        raise refuse(FORM, "Part V column (h)", f"No 2025 passenger automobile limit is built for property placed in service in {placed_year}.",
+                     "Use the Table 1-4 limits in the instructions and Publication 463 by hand.")
+    return table[placed_year]
+
+
+def section_a_later(assets) -> dict:
+    """Lines 26-29 column (h) for listed property placed in service in 2004-2024 (second or later recovery year)."""
+    from taxora import macrs
+
+    if type(assets) is not list or not assets:
+        raise refuse(FORM, "Part V Section A", "No listed property was given.", "List each item of listed property.")
+    rows26, rows27 = [], []
+    for a in assets:
+        if type(a) is not dict or set(a) != set(SECTION_A_LATER):
+            raise refuse(FORM, "Part V Section A", "A listed property row has missing or unknown fields.",
+                         "Give exactly the later-year Section A fields.")
+        date = a["placed_in_service"]
+        if type(date) is not str or len(date) != 10 or not date[:4].isdigit() or not 2004 <= int(date[:4]) <= 2024:
+            raise refuse(FORM, "Part V column (b)", "Only property placed in service from 2004 through 2024 is built here.",
+                         "Use section_a for 2025 property; figure older property by hand.")
+        year = int(date[:4])
+        n = 2025 - year + 1
+        bi = _dec(a["business_investment_pct"], "Part V column (c)")
+        orig = _dec(a["original_business_pct"], "Original business/investment use")
+        q = _dec(a["qualified_business_pct"], "Part V qualified business use")
+        if bi > 100 or q > bi:
+            raise refuse(FORM, "Part V column (c)", "Use percentages are out of range.",
+                         "Qualified business use is part of business/investment use, at most 100%.")
+        if bi != orig:
+            raise refuse(FORM, "Part V column (c)", "The business/investment use percentage changed since the year placed in service.",
+                         "Figure the changed-use deduction by hand (Publication 946).")
+        if type(a["passenger_automobile"]) is not bool or type(a["truck_or_van"]) is not bool:
+            raise refuse(FORM, "Part V column (a)", "Say whether this is a passenger automobile and whether it is a truck or van.",
+                         "Answer true or false.")
+        method = a["method"]
+        if method not in ("MACRS", "ADS"):
+            raise refuse(FORM, "Part V column (g)", "Method must be MACRS (used more than 50% in a qualified business use in the "
+                         "first year) or ADS (50% or less).", "Use the method from the year placed in service.")
+        if method == "MACRS" and q <= 50:
+            raise refuse(FORM, "Part V line 27", "Qualified business use fell to 50% or less after accelerated depreciation.",
+                         "Recapture the excess depreciation (Form 4797) and recompute under ADS by hand.")
+        conv, period = a["convention"], a["recovery_years"]
+        if conv not in ADS_FRACTION or type(period) is not int:
+            raise refuse(FORM, "Part V column (g)", "Convention must be half_year or mid_quarter_q1-q4, with a whole recovery period.",
+                         "Use the line 19 convention that applied in the year placed in service.")
+        cost = _dec(a["cost"], "Part V column (d)")
+        base = (cost * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
+        e = _dec(a["depreciable_basis"], "Part V column (e)")
+        prior = _dec(a["prior_allowed"], "Depreciation allowed or allowable in earlier years")
+        if e > base or prior > base:
+            raise refuse(FORM, "Part V column (e)", "Basis or earlier depreciation exceeds the business/investment basis.",
+                         "Check column (e) and the earlier years' deductions.")
+        unrecovered = base - prior
+        if method == "MACRS":
+            try:
+                table = macrs.rates(period, conv)
+            except macrs.MacrsError:
+                raise refuse(FORM, "Part V column (f)", "Unsupported recovery period.", "Use 3, 5, 7, 10, 15 or 20 years.") from None
+            rate = table[n - 1] if n <= len(table) else Decimal(0)
+            label = "200 DB" if period <= 10 else "150 DB"
+        else:
+            first = ADS_FRACTION[conv]
+            parts = [first] + [Decimal(1)] * (period - 1) + [Decimal(1) - first]
+            rate = (parts[n - 1] / period) if n <= len(parts) else Decimal(0)
+            label = "S/L"
+        h = (e * rate).quantize(CENTS, rounding=ROUND_HALF_UP)
+        if a["passenger_automobile"]:
+            cap = (passenger_limit_2025(year, a["truck_or_van"]) * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
+            if rate == 0:                        # recovery period over: unrecovered basis continues at the limit
+                h = min(unrecovered, cap)
+            else:
+                h = min(h, cap)
+        h = min(h, unrecovered)
+        row = {"a": a["description"], "b": date, "c": f"{bi:.2f}%", "d": f"{cost:.2f}", "e": f"{e:.2f}",
+               "f": f"{period} yrs", "g": f"{label}-{'HY' if conv == 'half_year' else 'MQ'}", "h": f"{h:.2f}"}
+        if q > 50:
+            row["i"] = "0.00"
+            rows26.append(row)
+        else:
+            rows27.append(row)
+    line28 = sum(Decimal(r["h"]) for r in rows26 + rows27)
+    return {"line25": "0.00", "line26": rows26, "line27": rows27, "line28": f"{line28:.2f}", "line29": "0.00",
+            "source": "Instructions for Form 4562 (2025) Part V column (h) and Tables 2-4 (pages 15-16)"}
