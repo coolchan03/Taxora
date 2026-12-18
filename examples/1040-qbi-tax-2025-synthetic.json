@@ -1,0 +1,69 @@
+{
+  "schema": "taxora/individual-workpaper-request/1",
+  "tax_year": 2025,
+  "workpaper": "regular-tax",
+  "records": {
+    "tax": {
+      "schema": "taxora/reviewed-regular-tax/1",
+      "tax_year": 2025,
+      "client_id": "demo",
+      "revision_id": "r1",
+      "filing_status": "single",
+      "source_document_id": "tax:review",
+      "prior_revision_id": "r0",
+      "agi": "100000",
+      "selected_deduction": "15750",
+      "schedule1a": "0",
+      "capital": {
+        "mode": "schedule_d",
+        "source_document_id": "capital:review",
+        "ordinary_dividends": "2000",
+        "qualified_dividends": "2000",
+        "schedule_d_7": "-5000",
+        "schedule_d_15": "20000",
+        "schedule_d_16": "15000",
+        "1040_7a": "15000",
+        "schedule_d_18": "0",
+        "schedule_d_19": "0",
+        "reviewed": true
+      },
+      "qbi_items": [
+        {
+          "item_id": "business",
+          "source_document_id": "source:business",
+          "category": "business",
+          "qualified_amount": "50000",
+          "reviewed": true
+        }
+      ],
+      "scope_reviewed": true,
+      "ordinary_tax_method_reviewed": true,
+      "qbi_complete_reviewed": true,
+      "controls": {
+        "source_document_id": "tax:control",
+        "business_total": "50000.00",
+        "reit_ptp_total": "0.00",
+        "income_before_qbi": "84250.00",
+        "reviewed": true,
+        "13a": "10000",
+        "15": "74250",
+        "16": "10065"
+      }
+    },
+    "qbi_prior": {
+      "schema": "taxora/reviewed-qbi-opening/1",
+      "tax_year": 2024,
+      "client_id": "demo",
+      "revision_id": "r0",
+      "filing_status": "single",
+      "source_document_id": "qbi:opening",
+      "business_loss": "0",
+      "reit_ptp_loss": "0",
+      "reviewed": true
+    }
+  },
+  "trusted": {
+    "tax": "2f660f258fcbad52a437941dcc0d66531b84fcb8a44b2e48f66816e4d4b6b98a",
+    "qbi_prior": "a039419626d8e79b4b0c1b1c97938b9d9b827548f538e17e8423a4e2d7bd5592"
+  }
+}

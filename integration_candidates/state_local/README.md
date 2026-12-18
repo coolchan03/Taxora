@@ -1,0 +1,31 @@
+# State/local scoped workpaper candidate (2026-12-01)
+
+Target: `coolchan03/Taxora`. The private repository metadata request returned GitHub HTTP 404; no production commit, source tree, manifests or concurrent changes could be read. This is independently authored Python 3.10+ standard-library code in a new candidate directory, not a modification to a verified Taxora file. Previous patches were inspected for path overlap. No external packages, AI, UI, transmission, taxpayer data or live repository writes are used. No upstream code is copied; retain upstream licensing if separately integrating their code.
+
+## Exact coverage and authority
+
+* Texas ordinary standalone taxable entities, **report years** 2024/2025 ($2.47m) and 2026/2027 ($2.65m): compares a reviewed annualized total revenue amount against the applicable inclusive no-tax-due threshold; selects PIR 05-102 or OIR 05-167 by reviewed legal form. At/below threshold no separate No Tax Due report is required, but the information report remains required in this limited scope. Above threshold returns a missing calculation, not a liability estimate. See [rates](https://comptroller.texas.gov/taxes/franchise/), [report requirements](https://comptroller.texas.gov/taxes/franchise/filing-requirements.php), [entity classification FAQ](https://comptroller.texas.gov/taxes/franchise/faq/reports-payments.php). Excludes combined groups, exemptions, passive entities, veteran-owned entities, special reporting scenarios, annualization, nexus determination, credits, and all margin/long-form/EZ calculations. The report year must be supplied explicitly, not inferred from the federal tax year or today's date.
+* Mississippi **calendar year 2025** ordinary standalone C corporation: gross corporate income tax on independently reviewed Mississippi taxable income. First $5,000 zero, next $5,000 at 4%, excess at 5%. See [DOR business FAQ](https://www.dor.ms.gov/business/business-tax-frequently-asked-questions) and [2025 instructions index](https://www.dor.ms.gov/node/6383). No minimum corporate income tax. Not the individual income tax rate. No fiscal/short-year proration, franchise tax, combined returns, credits, apportionment or taxable-base calculation.
+* Louisiana C corporation income tax for periods **beginning** in 2025 or 2026: gross workpaper tax at 5.5% of reviewed Louisiana taxable income. Separate Louisiana franchise tax repeal result for periods beginning in 2026; it is not a release from earlier obligations. See [LDR corporate income tax](https://revenue.louisiana.gov/businesses/widely-used-tax-types/corporate-income-franchise-tax). No prior-year bracket implementation, S corporation or PTE treatment, credits, minimums, apportionment or final return calculation.
+
+Authority consulted 2026-12-01. Rules are intentionally finite despite more years potentially sharing a rate; extend coverage only after review. Local identifiers must be explicit and all local tax calculation requests currently fail closed. Do not substitute the state rule for a municipal or parish rule. Unavailable years from 2010 onward remain unsupported. The public upstream design reference is PolicyEngine US's date-indexed parameter schema ([documentation](https://policyengine.github.io/policyengine-us/usage/parameter-discovery.html)) and inspected [Mississippi personal-income parameter source](https://github.com/PolicyEngine/policyengine-us/blob/main/policyengine_us/parameters/gov/states/ms/tax/income/rate.yaml), blob SHA `6906d0f2248348972925095f3ed4f90d860ef7fe` retrieved through GitHub. Its personal rates are **not** used for corporate computations. Private upstream pins were unavailable.
+
+## Integration contract
+
+Map exact jurisdiction, tax type, year basis and year to `Scope`; `resolve` raises `UnsupportedScope` for any unknown combination. `coverage_manifest()` returns partial coverage only. Connect to the production rule registry instead of introducing another authoritative engine; these functions are candidate pure workpaper calculations. Bind `ReviewedAmount` and context confirmations to authenticated preparer approvals and persistent source provenance; the booleans alone are not authentication. Validate jurisdiction and nexus, independently calculate state taxable income and annualized revenue, and verify currency is USD before invoking. Evidence IDs are opaque references, not personal identifiers. Context must be explicitly re-reviewed on tax year, entity or input changes. Freeze the exact source and calculation revision in each reviewed workpaper. The source URLs are evidence pointers, not immutable legal snapshots; archive official materials and check for later changes before use.
+
+All money is nonnegative integer cents; reviewed negative tax bases must be resolved upstream. Corporate gross workpaper tax rounds once, half-up to cents, not to an official return's reporting units. Form-level rounding, deductions, credits, payments, penalties and reconciliation are separate; no output authorizes filing. TX above threshold intentionally returns `None` rather than zero. The repeal result also uses `None` because it is an applicability determination. Production adapters must translate missing coverage and invalid input to blocking diagnostics and not swallow exceptions or default to zero. No UI work; UI UX Pro Max is not applicable.
+
+## Safe application
+
+No dependency on the previous eight patches. Inspect the current Taxora tree and chosen production language, check this namespace for conflicts, and apply only to a temporary integration branch/worktree. From its repository root:
+
+```sh
+git apply --check /path/to/Taxora_20261201_0600_state_local.patch
+git apply /path/to/Taxora_20261201_0600_state_local.patch
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=integration_candidates/state_local python -m unittest discover -s integration_candidates/state_local/tests -v
+git add -N integration_candidates/state_local
+git diff --check
+```
+
+On PowerShell use `$env:PYTHONPATH='integration_candidates/state_local'; $env:PYTHONDONTWRITEBYTECODE='1'` before the Python command. Run full production integration tests and review statutory scope/rounding before merging; do not treat successful synthetic tests as filing certification.

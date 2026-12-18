@@ -1,0 +1,770 @@
+{
+  "schema": "taxora/child-credits-and-settlement-workpaper/1",
+  "tax_year": 2025,
+  "client_id": "demo",
+  "revision_id": "r1",
+  "input_digests": {
+    "credits": "e24bf2584f86ba515533854e8f976dda3cba2ae60bb35ffd37c38cdaa97ad645",
+    "tax_settlement": "276d46ebfe0315c7879037a72afb23c8f7135b656a49027a15616131d312a667"
+  },
+  "credits": {
+    "schema": "taxora/child-credits-workpaper/1",
+    "tax_year": 2025,
+    "version": "2025.US.8812.reviewed.1",
+    "client_id": "demo",
+    "revision_id": "r1",
+    "filing_status": "hoh",
+    "input_digest": "e24bf2584f86ba515533854e8f976dda3cba2ae60bb35ffd37c38cdaa97ad645",
+    "sources": {
+      "form": "https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf",
+      "instructions": "https://www.irs.gov/instructions/i1040s8"
+    },
+    "line_candidates": {
+      "1": "30000.00",
+      "2a": "0.00",
+      "2b": "0.00",
+      "2c": "0.00",
+      "2d": "0.00",
+      "3": "30000.00",
+      "5": "2200.00",
+      "7": "0.00",
+      "9": "200000.00",
+      "8": "2200.00",
+      "10": "0.00",
+      "11": "0.00",
+      "12": "2200.00",
+      "13": "638.00",
+      "14": "638.00",
+      "16a": "1562.00",
+      "16b": "1700.00",
+      "17": "1562.00",
+      "18a": "30000.00",
+      "18b": "0.00",
+      "19": "27500.00",
+      "20": "4125.00",
+      "27": "1562.00",
+      "4": 1,
+      "6": 0
+    },
+    "skip_line_candidates": [
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26"
+    ],
+    "part_ii_b_used": false,
+    "credit_limit_worksheet_a": {
+      "1": "638.00",
+      "2": "0.00",
+      "3": "638.00",
+      "4": "0.00",
+      "5": "638.00"
+    },
+    "dependent_trace": [
+      {
+        "dependent_id": "child",
+        "source_document_id": "dep:child",
+        "claim": "ctc"
+      }
+    ],
+    "return_line_candidates": {
+      "1040.19": "638.00",
+      "1040.28": "1562.00"
+    },
+    "diagnostics": [
+      {
+        "code": "CHILD_CREDITS.PARTIAL",
+        "severity": "error",
+        "message": "Reviewed ordinary Schedule 8812 calculation only; eligibility and filing require separate review."
+      }
+    ],
+    "can_finalize": false,
+    "can_file": false,
+    "can_efile": false
+  },
+  "tax_settlement": {
+    "schema": "taxora/individual-tax-and-settlement-workpaper/1",
+    "tax_year": 2025,
+    "client_id": "demo",
+    "revision_id": "r1",
+    "input_digests": {
+      "income_chain": "9a5f79bb98edb216d515b8111f8838d5ae95a79b13caf0f654dc7dcf43b056f1",
+      "tax": "5e32f0a74b611a2085bcee8ac81d145162fcb34836c0ee98ac8c44a72b989af3",
+      "qbi_prior": "41f55415bbeb08141f904f93f4394a4224b26a25eac31cfffd01890b944b8d83",
+      "settlement_current": "b2380d25526dba91651597fbd2fe68a2ae4638951aed7eba7fa0045d77c546fa",
+      "settlement_inventory": "099d98865cb6e46ebaa3cdf7ce75195ed54bf8e92d4f1b8035a6e8bb248035e4"
+    },
+    "income_chain": {
+      "schema": "taxora/income-and-deductions-workpaper/1",
+      "tax_year": 2025,
+      "client_id": "demo",
+      "revision_id": "r1",
+      "input_digests": {
+        "income": "61f5b38a327d5fed39e7a2cf4ae975360d84457177d87732f36f7cc1d2215a6c",
+        "retirement": "db1f71aebcf090ca1d87ddb8304d5ef0472a9ee4ba4e9f1bc6473f36293864e4",
+        "retirement_prior": "1ae59c61dcb7bf9982320aa03c7bce891cec37663070040c4eb47d531c469506",
+        "payroll": "ea30b31c3cdbe872dd0f331d304b6f5344dc51533cd2af41cdf9eec2f4a8c5c5",
+        "deductions": "872d57e2670fd35872b62811811dc0e3b2632fe6f789f78cbe545aa955e21444"
+      },
+      "income": {
+        "schema": "taxora/income-workpaper/1",
+        "version": "2025.US.1040.income.1",
+        "tax_year": 2025,
+        "client_id": "demo",
+        "revision_id": "r1",
+        "filing_status": "hoh",
+        "input_digests": {
+          "income": "61f5b38a327d5fed39e7a2cf4ae975360d84457177d87732f36f7cc1d2215a6c",
+          "retirement": "db1f71aebcf090ca1d87ddb8304d5ef0472a9ee4ba4e9f1bc6473f36293864e4",
+          "retirement_prior": "1ae59c61dcb7bf9982320aa03c7bce891cec37663070040c4eb47d531c469506",
+          "payroll": "ea30b31c3cdbe872dd0f331d304b6f5344dc51533cd2af41cdf9eec2f4a8c5c5"
+        },
+        "sources": {
+          "1040": "https://www.irs.gov/instructions/i1040gi",
+          "schedule1": "https://www.irs.gov/pub/irs-prior/f1040s1--2025.pdf",
+          "915": "https://www.irs.gov/publications/p915"
+        },
+        "1040_line_candidates": {
+          "1z": "30000.00",
+          "2a": "0.00",
+          "2b": "0.00",
+          "3a": "0.00",
+          "3b": "0.00",
+          "7a": "0.00",
+          "8": "0.00",
+          "4a": "0.00",
+          "4b": "0.00",
+          "5a": "0.00",
+          "5b": "0.00",
+          "6a": "0.00",
+          "6b": "0.00",
+          "9": "30000.00",
+          "10": "0.00",
+          "11a": "30000.00",
+          "11b": "30000.00"
+        },
+        "schedule1_adjustment_candidates": {
+          "11": "0.00",
+          "12": "0.00",
+          "13": "0.00",
+          "14": "0.00",
+          "16": "0.00",
+          "17": "0.00",
+          "18": "0.00",
+          "19a": "0.00",
+          "20": "0.00",
+          "21": "0.00",
+          "23": "0.00",
+          "25": "0.00",
+          "15": "0.00",
+          "26": "0.00"
+        },
+        "social_security": {
+          "line_candidates": {
+            "1": "0.00",
+            "2": "0.00",
+            "3": "30000.00",
+            "4": "0.00",
+            "5": "30000.00",
+            "6": "0.00",
+            "7": "30000.00",
+            "8": "25000.00",
+            "9": "5000.00",
+            "10": "9000.00",
+            "11": "0.00",
+            "12": "5000.00",
+            "13": "2500.00",
+            "14": "0.00",
+            "15": "0.00",
+            "16": "0.00",
+            "17": "0.00",
+            "18": "0.00"
+          },
+          "taxable_benefits": "0.00",
+          "nontaxable_benefits": "0.00",
+          "provisional_income_unfloored": "30000.00",
+          "stopped_before_line18": false,
+          "line6d_apart_candidate": false
+        },
+        "retirement": {
+          "schema": "taxora/retirement-workpaper/1",
+          "version": "2025.US.1040.retirement.1",
+          "tax_year": 2025,
+          "client_id": "demo",
+          "revision_id": "r1",
+          "filing_status": "hoh",
+          "input_digests": {
+            "current": "db1f71aebcf090ca1d87ddb8304d5ef0472a9ee4ba4e9f1bc6473f36293864e4",
+            "prior": "1ae59c61dcb7bf9982320aa03c7bce891cec37663070040c4eb47d531c469506"
+          },
+          "people": {
+            "p1": "taxpayer"
+          },
+          "sources": {
+            "8606": "https://www.irs.gov/pub/irs-prior/f8606--2025.pdf",
+            "instructions_8606": "https://www.irs.gov/instructions/i8606",
+            "1040": "https://www.irs.gov/instructions/i1040gi",
+            "590b": "https://www.irs.gov/publications/p590b",
+            "575": "https://www.irs.gov/publications/p575"
+          },
+          "ira_by_person": {
+            "p1": {
+              "part_i_required_candidate": false,
+              "part_ii_required_candidate": false,
+              "line_candidates": {},
+              "opening_basis": "0.00",
+              "nondeductible_current": "0.00",
+              "basis_available_for_2025_distributions": "0.00",
+              "basis_recovered": "0.00",
+              "taxable_cash": "0.00",
+              "taxable_conversion": "0.00",
+              "ending_basis": "0.00",
+              "next_year_candidate": {
+                "tax_year": 2026,
+                "basis": "0.00",
+                "reviewed": false
+              },
+              "owner_id": "p1",
+              "source_totals": {
+                "traditional_cash": "0.00",
+                "traditional_conversion": "0.00",
+                "traditional_rollover": "0.00",
+                "roth_qualified": "0.00",
+                "pension_fully_taxable": "0.00",
+                "pension_rollover": "0.00",
+                "pension_simplified_gross": "0.00",
+                "federal_withholding": "0.00",
+                "year_end_value": "0.00",
+                "nondeductible_paid_2025": "0.00",
+                "nondeductible_paid_2026": "0.00",
+                "opening_basis": "0.00"
+              }
+            }
+          },
+          "pensions": {},
+          "return_line_candidates": {
+            "1040.4a": "0.00",
+            "1040.4b": "0.00",
+            "1040.5a": "0.00",
+            "1040.5b": "0.00",
+            "1040.25b.retirement_component": "0.00"
+          },
+          "presentation": {
+            "4a_blank_if_fully_taxable": false,
+            "5a_blank_if_fully_taxable": false,
+            "4c_rollover": false,
+            "5c_rollover": false
+          },
+          "source_trace": [
+            {
+              "owner_id": "p1",
+              "source_document_id": "opening:p1"
+            },
+            {
+              "owner_id": "p1",
+              "source_document_id": "retcontrol:p1"
+            }
+          ],
+          "diagnostics": [
+            {
+              "code": "RETIREMENT.PARTIAL",
+              "severity": "error",
+              "message": "Review retirement classification, QCD and distribution/additional-tax applicability separately; not a return."
+            }
+          ],
+          "can_finalize": false,
+          "can_file": false,
+          "can_efile": false
+        },
+        "payroll": {
+          "schedule1.15": "0.00",
+          "schedule2.4": "0.00",
+          "schedule2.11": "0.00",
+          "1040.25c.additional_medicare_component": "0.00",
+          "schedule3.11": "0.00"
+        },
+        "withholding_candidates": {
+          "1040.25b.retirement_and_ss_component": "0.00"
+        },
+        "source_trace": [
+          {
+            "line": "1z",
+            "source_document_id": "income:1z",
+            "amount": "30000.00"
+          },
+          {
+            "line": "2a",
+            "source_document_id": "income:2a",
+            "amount": "0.00"
+          },
+          {
+            "line": "2b",
+            "source_document_id": "income:2b",
+            "amount": "0.00"
+          },
+          {
+            "line": "3a",
+            "source_document_id": "income:3a",
+            "amount": "0.00"
+          },
+          {
+            "line": "3b",
+            "source_document_id": "income:3b",
+            "amount": "0.00"
+          },
+          {
+            "line": "7a",
+            "source_document_id": "income:7a",
+            "amount": "0.00"
+          },
+          {
+            "line": "8",
+            "source_document_id": "income:8",
+            "amount": "0.00"
+          },
+          {
+            "line": "11",
+            "source_document_id": "adjust:11",
+            "amount": "0.00"
+          },
+          {
+            "line": "12",
+            "source_document_id": "adjust:12",
+            "amount": "0.00"
+          },
+          {
+            "line": "13",
+            "source_document_id": "adjust:13",
+            "amount": "0.00"
+          },
+          {
+            "line": "14",
+            "source_document_id": "adjust:14",
+            "amount": "0.00"
+          },
+          {
+            "line": "16",
+            "source_document_id": "adjust:16",
+            "amount": "0.00"
+          },
+          {
+            "line": "17",
+            "source_document_id": "adjust:17",
+            "amount": "0.00"
+          },
+          {
+            "line": "18",
+            "source_document_id": "adjust:18",
+            "amount": "0.00"
+          },
+          {
+            "line": "19a",
+            "source_document_id": "adjust:19a",
+            "amount": "0.00"
+          },
+          {
+            "line": "20",
+            "source_document_id": "adjust:20",
+            "amount": "0.00"
+          },
+          {
+            "line": "21",
+            "source_document_id": "adjust:21",
+            "amount": "0.00"
+          },
+          {
+            "line": "23",
+            "source_document_id": "adjust:23",
+            "amount": "0.00"
+          },
+          {
+            "line": "25",
+            "source_document_id": "adjust:25",
+            "amount": "0.00"
+          }
+        ],
+        "control_source_document_id": "income-control",
+        "diagnostics": [
+          {
+            "code": "INCOME.PARTIAL",
+            "severity": "error",
+            "message": "Reviewed income and AGI candidates only; no final return or eligibility admission."
+          }
+        ],
+        "can_finalize": false,
+        "can_file": false,
+        "can_efile": false
+      },
+      "deductions": {
+        "schema": "taxora/1040-deductions-workpaper/1",
+        "version": "2025.US.1040.deductions.1",
+        "tax_year": 2025,
+        "client_id": "demo",
+        "revision_id": "r1",
+        "input_digest": "872d57e2670fd35872b62811811dc0e3b2632fe6f789f78cbe545aa955e21444",
+        "sources": [
+          "https://www.irs.gov/instructions/i1040gi#en_US_2025_publink1000256286",
+          "https://www.irs.gov/pub/irs-prior/f1040s1a--2025.pdf"
+        ],
+        "standard": {
+          "regular": "23625.00",
+          "basic_after_dependent_limit": "23625.00",
+          "additional_box_count": 0,
+          "additional": "0.00",
+          "standard_allowed": "23625.00",
+          "itemized_allowed": "0.00",
+          "selected_method": "standard",
+          "selected": "23625.00"
+        },
+        "schedule1a": {
+          "line_candidates": {
+            "1": "30000.00",
+            "2a": "0.00",
+            "2b": "0.00",
+            "2c": "0.00",
+            "2d": "0.00",
+            "2e": "0.00",
+            "3": "30000.00",
+            "4a": "0.00",
+            "4b": "0.00",
+            "4c": "0.00",
+            "5": "0.00",
+            "6": "0.00",
+            "7": "0.00",
+            "8": "30000.00",
+            "9": "150000.00",
+            "10": "-120000.00",
+            "12": "0.00",
+            "13": "0.00",
+            "14a": "0.00",
+            "14b": "0.00",
+            "14c": "0.00",
+            "15": "0.00",
+            "16": "30000.00",
+            "17": "150000.00",
+            "18": "-120000.00",
+            "20": "0.00",
+            "21": "0.00",
+            "23": "0.00",
+            "24": "0.00",
+            "25": "30000.00",
+            "26": "100000.00",
+            "27": "-70000.00",
+            "29": "0.00",
+            "30": "0.00",
+            "31": "30000.00",
+            "32": "75000.00",
+            "33": "-45000.00",
+            "34": "0.00",
+            "35": "6000.00",
+            "36a": "0.00",
+            "36b": "0.00",
+            "37": "0.00",
+            "38": "0.00",
+            "11": 0,
+            "19": 0,
+            "28": 0
+          },
+          "vehicles": [],
+          "source_records": [],
+          "part_applicability": {
+            "II": false,
+            "III": false,
+            "IV": false,
+            "V": false
+          }
+        },
+        "return_line_candidates": {
+          "1040.12e": "23625.00",
+          "1040.13b": "0.00"
+        },
+        "income_before_qbi_unfloored": "6375.00",
+        "diagnostics": [
+          {
+            "code": "DEDUCTIONS.PARTIAL",
+            "severity": "error",
+            "message": "Reviewed standard and Schedule 1-A arithmetic only; Schedule A, QBI, AGI, source eligibility and filing require separate workpapers."
+          }
+        ],
+        "can_finalize": false,
+        "can_file": false,
+        "can_efile": false
+      },
+      "return_line_candidates": {
+        "1040.12e": "23625.00",
+        "1040.13b": "0.00"
+      },
+      "income_before_qbi_unfloored": "6375.00",
+      "can_finalize": false,
+      "can_file": false,
+      "can_efile": false
+    },
+    "regular_tax": {
+      "schema": "taxora/regular-tax-workpaper/1",
+      "tax_year": 2025,
+      "version": "2025.US.1040.regular-tax.1",
+      "client_id": "demo",
+      "revision_id": "r1",
+      "filing_status": "hoh",
+      "input_digests": {
+        "tax": "5e32f0a74b611a2085bcee8ac81d145162fcb34836c0ee98ac8c44a72b989af3",
+        "qbi_prior": "41f55415bbeb08141f904f93f4394a4224b26a25eac31cfffd01890b944b8d83"
+      },
+      "sources": {
+        "tax_table": "https://www.irs.gov/publications/p1040",
+        "1040": "https://www.irs.gov/instructions/i1040gi",
+        "qbi": "https://www.irs.gov/instructions/i8995",
+        "8995": "https://www.irs.gov/pub/irs-prior/f8995--2025.pdf"
+      },
+      "table_sha256": "b25902514e7325d4c5e9f317aad4aaba75e086257576bc1f426894048abdb602",
+      "table_source_html_sha256": "f0a57a236a3abbec9913faa90a32886f9c5197af132d8387d7d4c4980af833b3",
+      "qbi": {
+        "version": "2025.US.8995.reviewed.1",
+        "required_candidate": false,
+        "threshold": "197300.00",
+        "line_candidates": {},
+        "deduction": "0.00",
+        "business_loss_carryout": "0.00",
+        "reit_ptp_loss_carryout": "0.00",
+        "next_year_candidate": {
+          "tax_year": 2026,
+          "business_loss": "0.00",
+          "reit_ptp_loss": "0.00",
+          "reviewed": false
+        }
+      },
+      "qbi_items": [],
+      "tax_worksheet": {
+        "method": "irs_tax_table",
+        "ordinary_tax": "638.00",
+        "ordinary_trace": {
+          "method": "irs_tax_table",
+          "lower": "6350.00",
+          "upper_exclusive": "6400.00",
+          "column": "hoh"
+        },
+        "line_candidates": {},
+        "rate_buckets": {
+          "zero": "0.00",
+          "fifteen": "0.00",
+          "twenty": "0.00"
+        }
+      },
+      "capital": {
+        "ordinary_dividends": "0.00",
+        "qualified_dividends": "0.00",
+        "form1040_7a": "0.00",
+        "net_capital_gain": "0.00",
+        "mode": "none"
+      },
+      "income_before_qbi_unfloored": "6375.00",
+      "1040_line_candidates": {
+        "11a": "30000.00",
+        "12e": "23625.00",
+        "13a": "0.00",
+        "13b": "0.00",
+        "14": "23625.00",
+        "15": "6375.00",
+        "16": "638.00"
+      },
+      "diagnostics": [
+        {
+          "code": "REGULAR_TAX.PARTIAL",
+          "severity": "error",
+          "message": "Ordinary line 16 and simplified QBI only. Other taxes, credits and special computation methods require separate review."
+        }
+      ],
+      "can_finalize": false,
+      "can_file": false,
+      "can_efile": false
+    },
+    "1040_line_candidates": {
+      "1z": "30000.00",
+      "2a": "0.00",
+      "2b": "0.00",
+      "3a": "0.00",
+      "3b": "0.00",
+      "7a": "0.00",
+      "8": "0.00",
+      "4a": "0.00",
+      "4b": "0.00",
+      "5a": "0.00",
+      "5b": "0.00",
+      "6a": "0.00",
+      "6b": "0.00",
+      "9": "30000.00",
+      "10": "0.00",
+      "11a": "30000.00",
+      "11b": "30000.00",
+      "12e": "23625.00",
+      "13a": "0.00",
+      "13b": "0.00",
+      "14": "23625.00",
+      "15": "6375.00",
+      "16": "638.00",
+      "17": "0.00",
+      "19": "638.00",
+      "20": "0.00",
+      "25a": "1000.00",
+      "25b": "0.00",
+      "27a": "0.00",
+      "28": "1562.00",
+      "29": "0.00",
+      "30": "0.00",
+      "18": "638.00",
+      "21": "638.00",
+      "22": "0.00",
+      "23": "0.00",
+      "24": "0.00",
+      "25c": "0.00",
+      "25d": "1000.00",
+      "26": "0.00",
+      "31": "0.00",
+      "32": "1562.00",
+      "33": "2562.00",
+      "34": "2562.00",
+      "35a": "2562.00",
+      "36": "0.00",
+      "37": "0.00",
+      "38": "0.00"
+    },
+    "can_finalize": false,
+    "can_file": false,
+    "can_efile": false,
+    "settlement": {
+      "schema": "taxora/1040-settlement-workpaper/1",
+      "version": "2025.US.1040.settlement.1",
+      "tax_year": 2025,
+      "client_id": "demo",
+      "revision_id": "r1",
+      "filing_status": "hoh",
+      "line_candidates": {
+        "16": "638.00",
+        "17": "0.00",
+        "19": "638.00",
+        "20": "0.00",
+        "25a": "1000.00",
+        "25b": "0.00",
+        "27a": "0.00",
+        "28": "1562.00",
+        "29": "0.00",
+        "30": "0.00",
+        "18": "638.00",
+        "21": "638.00",
+        "22": "0.00",
+        "23": "0.00",
+        "24": "0.00",
+        "25c": "0.00",
+        "25d": "1000.00",
+        "26": "0.00",
+        "31": "0.00",
+        "32": "1562.00",
+        "33": "2562.00",
+        "34": "2562.00",
+        "35a": "2562.00",
+        "36": "0.00",
+        "37": "0.00",
+        "38": "0.00"
+      },
+      "sources": {
+        "form": "https://www.irs.gov/pub/irs-prior/f1040--2025.pdf",
+        "instructions": "https://www.irs.gov/instructions/i1040gi"
+      },
+      "trusted_receipts": {
+        "current": "b2380d25526dba91651597fbd2fe68a2ae4638951aed7eba7fa0045d77c546fa",
+        "inventory": "099d98865cb6e46ebaa3cdf7ce75195ed54bf8e92d4f1b8035a6e8bb248035e4",
+        "payroll": "ea30b31c3cdbe872dd0f331d304b6f5344dc51533cd2af41cdf9eec2f4a8c5c5"
+      },
+      "employment_tax": {
+        "schedule1.15": "0.00",
+        "schedule2.4": "0.00",
+        "schedule2.11": "0.00",
+        "1040.25c.additional_medicare_component": "0.00",
+        "schedule3.11": "0.00"
+      },
+      "source_item_ids_by_category": {
+        "16": [
+          "item:16"
+        ],
+        "19": [
+          "item:19"
+        ],
+        "25a": [
+          "item:25a"
+        ],
+        "28": [
+          "item:28"
+        ]
+      },
+      "tax_balance_before_penalty": "0.00",
+      "penalty_absorbed_by_overpayment": "0.00",
+      "penalty_mode": "reviewed_calculation",
+      "irs_penalty_unresolved": false,
+      "diagnostics": [
+        {
+          "code": "SETTLEMENT.PARTIAL",
+          "severity": "error",
+          "message": "Reviewed page 2 calculation only; verify complete return, refund allocation, penalties and filing."
+        }
+      ],
+      "can_finalize": false,
+      "can_file": false,
+      "can_efile": false
+    }
+  },
+  "1040_line_candidates": {
+    "1z": "30000.00",
+    "2a": "0.00",
+    "2b": "0.00",
+    "3a": "0.00",
+    "3b": "0.00",
+    "7a": "0.00",
+    "8": "0.00",
+    "4a": "0.00",
+    "4b": "0.00",
+    "5a": "0.00",
+    "5b": "0.00",
+    "6a": "0.00",
+    "6b": "0.00",
+    "9": "30000.00",
+    "10": "0.00",
+    "11a": "30000.00",
+    "11b": "30000.00",
+    "12e": "23625.00",
+    "13a": "0.00",
+    "13b": "0.00",
+    "14": "23625.00",
+    "15": "6375.00",
+    "16": "638.00",
+    "17": "0.00",
+    "19": "638.00",
+    "20": "0.00",
+    "25a": "1000.00",
+    "25b": "0.00",
+    "27a": "0.00",
+    "28": "1562.00",
+    "29": "0.00",
+    "30": "0.00",
+    "18": "638.00",
+    "21": "638.00",
+    "22": "0.00",
+    "23": "0.00",
+    "24": "0.00",
+    "25c": "0.00",
+    "25d": "1000.00",
+    "26": "0.00",
+    "31": "0.00",
+    "32": "1562.00",
+    "33": "2562.00",
+    "34": "2562.00",
+    "35a": "2562.00",
+    "36": "0.00",
+    "37": "0.00",
+    "38": "0.00"
+  },
+  "can_finalize": false,
+  "can_file": false,
+  "can_efile": false
+}

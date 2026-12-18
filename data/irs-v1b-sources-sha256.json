@@ -1,0 +1,187 @@
+{
+  "note": "IRS PDFs for v1.0 forms fetched 2026-12-17 from irs-prior (2025-named). Hash = SHA-256 of the file bytes.",
+  "files": [
+    {
+      "file": "f1040es.pdf",
+      "name": "f1040es",
+      "revision_seen": "2025",
+      "bytes": 303413,
+      "sha256": "a6e94741c8fc559a668e3d73c5b2680132ad1f54d233782e2af7f2325905cfb7"
+    },
+    {
+      "file": "f1040x.pdf",
+      "name": "f1040x",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 164571,
+      "sha256": "e4d8d7df37209218d0d63d06e988004306365354873481726e93916accf3013e"
+    },
+    {
+      "file": "f1045.pdf",
+      "name": "f1045",
+      "revision_seen": "2025",
+      "bytes": 122084,
+      "sha256": "13c697f0107ff6132288333f2d6a9e8ee4110ddbaa654428ed9107629b5c851f"
+    },
+    {
+      "file": "f1116.pdf",
+      "name": "f1116",
+      "revision_seen": "2025",
+      "bytes": 120869,
+      "sha256": "2575162f86c37297265c28d3d23ff1d99e06b2b1aeeadf396f5d6e798a8cffc5"
+    },
+    {
+      "file": "f1120x.pdf",
+      "name": "f1120x",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 86052,
+      "sha256": "0439bd07d1dc3fa29b7b2995ef62d3967b9b79660ad0c52a5be4a08eb86d16b9"
+    },
+    {
+      "file": "f2441.pdf",
+      "name": "f2441",
+      "revision_seen": "2025",
+      "bytes": 121040,
+      "sha256": "6c3c2d19163fa4c4de829abf9a89b43f08b4f4f3cb169740fc7da43e914269ce"
+    },
+    {
+      "file": "f4868.pdf",
+      "name": "f4868",
+      "revision_seen": "2025",
+      "bytes": 529415,
+      "sha256": "36c7607db08ff469ed4e5df89e27ca90f29023c7cd6ca77c69343045e8f33d29"
+    },
+    {
+      "file": "f4972.pdf",
+      "name": "f4972",
+      "revision_seen": "2025",
+      "bytes": 148078,
+      "sha256": "d3e05491dca9f7783b31e26148f9da02502ddc895e9ec80e4849e2b9796404ab"
+    },
+    {
+      "file": "f6252.pdf",
+      "name": "f6252",
+      "revision_seen": "2025",
+      "bytes": 124606,
+      "sha256": "b2d42f3194dc715cc6c3e6ee3d168b5b8fb5cff6afd169940cf93d34a17e6a77"
+    },
+    {
+      "file": "f7004.pdf",
+      "name": "f7004",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 76923,
+      "sha256": "9fc3dbf661741266974b29444c5649993d0105531b56fe34b5dc14c37a89f932"
+    },
+    {
+      "file": "f8396.pdf",
+      "name": "f8396",
+      "revision_seen": "2025",
+      "bytes": 86825,
+      "sha256": "5c035af748405ec42ef6da99efc4315ca6e666d5ba0fcdd82fc05808803dee0d"
+    },
+    {
+      "file": "f8582.pdf",
+      "name": "f8582",
+      "revision_seen": "2025",
+      "bytes": 126437,
+      "sha256": "d929884fe07b58aca9561aefbfe9fe2196d9e8526b4726e49460589501080537"
+    },
+    {
+      "file": "f8859.pdf",
+      "name": "f8859",
+      "revision_seen": "2025",
+      "bytes": 65232,
+      "sha256": "7d97367bf8948c9c6d02042c216f3298b42e39ce8b735d017bc46b5ec32fa04f"
+    },
+    {
+      "file": "f8864.pdf",
+      "name": "f8864",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 67023,
+      "sha256": "1196e40fe4a450c30a0a30b12699f6d976a48bf94e14f233f7ac3c0a45890966"
+    },
+    {
+      "file": "f8908.pdf",
+      "name": "f8908",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 141324,
+      "sha256": "5b94f5ad83d3aca3fa608c2aac4f420f26dbce137aececd30190febb3ce856b3"
+    },
+    {
+      "file": "f8911.pdf",
+      "name": "f8911",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 62710,
+      "sha256": "0960be0efb864a6bbaf62565908cbf4bfa4af00f3574eb592a76af39c5c1aeda"
+    },
+    {
+      "file": "f8933.pdf",
+      "name": "f8933",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 184281,
+      "sha256": "385dbc4289027714e8d09440bd418950f05d37f20da8c6f85ee4f03ce0474b12"
+    },
+    {
+      "file": "f8936.pdf",
+      "name": "f8936",
+      "revision_seen": "2025",
+      "bytes": 75930,
+      "sha256": "de9c6988fbe34811716a7c0ad10c918bf35d4a4869758e93cfa59cacfd354710"
+    },
+    {
+      "file": "f8995.pdf",
+      "name": "f8995",
+      "revision_seen": "2025",
+      "bytes": 72273,
+      "sha256": "55380ad230303e1586ce97f0f224265b8337ad18c9204f0fb7325e95a76b5cde"
+    },
+    {
+      "file": "i1040x.pdf",
+      "name": "i1040x",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 276775,
+      "sha256": "eed8685fbdbfe362d2a25f3b1992aea1cef0aa12141c1caf1c0e47997e3474a6"
+    },
+    {
+      "file": "i1116.pdf",
+      "name": "i1116",
+      "revision_seen": "2025",
+      "bytes": 364870,
+      "sha256": "6998cf8cd04b659b60ccf0b3a3ffaa507cc1dbdb31da40850f38a599dc39e0b1"
+    },
+    {
+      "file": "i1120x.pdf",
+      "name": "i1120x",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 138221,
+      "sha256": "93335e24e2dea59ac81732b0bcb6b246332a2202be770f7f247fb0344cafea74"
+    },
+    {
+      "file": "i2441.pdf",
+      "name": "i2441",
+      "revision_seen": "2025",
+      "bytes": 200749,
+      "sha256": "86f0669e78b1dc00bfb99e956673d4fccee9e40d6c44d53623dd08e62567fd39"
+    },
+    {
+      "file": "i7004.pdf",
+      "name": "i7004",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 150920,
+      "sha256": "7107e67347415075beebd6710518ad1ea1df779d83583ac8d4c56604f354dcc0"
+    },
+    {
+      "file": "i8582.pdf",
+      "name": "i8582",
+      "revision_seen": "2025",
+      "bytes": 253960,
+      "sha256": "76787e11a385d1205faf70a07924cdec4efd5e66628e6f47e5316d29e6035f71"
+    },
+    {
+      "file": "i8864.pdf",
+      "name": "i8864",
+      "revision_seen": "Rev. December 2025",
+      "bytes": 135796,
+      "sha256": "c0a05fc0b99b0c16d3f2421ce77df4b252169878173a4fba7d070a1c36df31a9"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+ "note": "Hand-written from the rendered 2025 form; see 1040-2025.overrides.json.",
+ "captions": {
+  "p1:cb1": "Line A: minister, member of a religious order or Christian Science practitioner with a Form 4361 exemption",
+  "p1:w1": "Social security number of person with self-employment income",
+  "p1:w2": "Name of person with self-employment income",
+  "p1:w3": "Line 7: preprinted 2025 limit ($176,100); not a fillable amount",
+  "p2:w1": "Line 14: preprinted maximum income for optional methods ($7,240); not a fillable amount"
+ }
+}

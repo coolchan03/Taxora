@@ -1,0 +1,795 @@
+"""One path from entered data to an assembled 2025 Form 1065 return set (text preview).
+
+Joins the pieces Taxora already builds, in order:
+
+1. Page 1 lines 1a-23 from taxora.form1065_chain.compute, and lines 24-32a from
+   taxora.form1065_chain_print.tax_and_payment.
+2. The reviewed partner allocation workpaper (taxora.partnership_workpapers.allocate),
+   which must use the same page 1 line 23 and list the same partners as header item I.
+3. Schedule K from the allocation's Schedule K figures, moved to the printed line numbers
+   (K-1 box 13 codes A and B are both cash contributions, line 13a; code H is investment
+   interest expense, line 13c; box 18 codes A-C are lines 18a-18c; box 19 codes A and D
+   are line 19a). Lines the allocation does not carry come from `schedule_k_other_lines`.
+   In this path each of them must be zero, except lines 3a and 3b, which must add to 3c.
+4. One Schedule K-1 per partner from the allocation. A K-1 box whose Schedule K lines are
+   all zero is entered as 0.00 or, for a coded or checkbox box, as reviewed "none".
+5. With `k1_parts`, each K-1's Parts I and II (taxora.k1_parts_1_2) and items M and N;
+   item A must be the header's EIN, item K1 must equal the allocation's liability shares
+   and the ending capital used for item J must be item L's.
+6. With `section_199a`, each K-1's box 20 code Z statement from
+   taxora.partnership_199a_statement (box 20 prints STMT and the statements follow).
+7. With `k2k3_exception`, the Schedules K-2/K-3 domestic filing exception
+   (taxora.k2k3_filing_exception); when met, Schedule K line 16b is checked and K-1 box 16
+   is "none"; otherwise K-2/K-3 stay open.
+8. Schedule B, the Analysis of Net Income (Loss), Schedules L, M-1 and M-2, and the
+   package checks in taxora.form1065_package, with optional Form 8825, Schedule D (Form
+   1065) and Schedules B-1 and B-2 (the package ties them to Schedule K and Schedule B).
+
+Nothing is inferred beyond those steps. What this path cannot finish yet is returned in
+`open_items` and keeps `ready_for_review` False. The result is never a filing
+authorization: `can_file` stays False until a fileable copy and e-file path exist.
+"""
+from decimal import Decimal
+
+from .form1065_chain import compute as compute_page1
+from .form1065_chain_print import build_k1_print, build_page1_print
+from .form1065_header import header as build_header
+from .form1065_package import assemble
+from .form1065_preparer import preparer as check_preparer
+from .form1065_schedule_b import partnership_representative, schedule_b as build_schedule_b
+from .form1065_schedule_b10 import question_10
+from .form1065_schedule_k_print import CAPTIONS as K_CAPTIONS, analysis, schedule_k
+from .form1065_schedule_print import schedule_l_print, schedule_m1_print, schedule_m2_print
+from .individual_payroll import WorkpaperError
+from .money import money
+from .partnership_workpapers import allocate
+from . import partnership_199a_statement as qbi_statement
+from . import k1_parts_1_2
+from .k2k3_filing_exception import domestic_filing_exception
+from . import k2_part2, k2_part3_taxes
+from . import form8825 as form8825_module
+from . import form1065_schedule_d as schedule_d_module
+from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
+from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
+from . import form1065_other_deductions
+from . import corporate_4562
+from .form4797 import form4797
+from . import partnership_self_employment
+
+ZERO = Decimal("0.00")
+ROOT = {"header", "page1", "tax_payment", "schedule_b", "allocation", "schedule_k_other_lines", "net_income_analysis"}
+OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachments", "section_199a",
+            "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
+            "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
+            "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2"}
+GAIN_DETAIL = ("9b", "9c")
+INVESTMENT = {"20A": "20a", "20B": "20b"}
+# Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
+PORTFOLIO_LINES = ("5", "6a", "7")
+SE_CODES = {"A": "14a", "B": "14b", "C": "14c"}
+LIABILITY_KEYS = {"nonrecourse": "nonrecourse", "qualified_nonrecourse": "qualified_nonrecourse_financing",
+                  "recourse": "recourse"}
+ITEM_M = "Did the partner contribute property with a built-in gain (loss)?"
+ITEM_N = "Partner's Share of Net Unrecognized Section 704(c) Gain or (Loss)"
+
+# Allocation key -> Schedule K printed line. 13A and 13B both feed 13a.
+DIRECT = {"1": "1", "2": "2", "3": "3c", "4a": "4a", "4b": "4b", "4c": "4c", "5": "5", "6a": "6a",
+          "6b": "6b", "6c": "6c", "7": "7", "8": "8", "9a": "9a", "10": "10", "12": "12",
+          "13A": "13a", "13B": "13a", "13H": "13c", "18A": "18a", "18B": "18b", "18C": "18c",
+          "19A": "19a", "19D": "19a"}
+# 2025 i1065 p. 50: Schedule K line 19a combines K-1 box 19 codes A, D and F.
+NOT_ON_K = set()
+FROM_ALLOCATION = set(DIRECT.values())
+OTHER_LINES = tuple(k for k in K_CAPTIONS if k not in FROM_ALLOCATION)
+
+# K-1 boxes filled in this path when their Schedule K lines are all zero.
+K1_ZERO_AMOUNT = {"9b": ("9b",), "9c": ("9c",)}
+K1_NONE = {"11": ("11",), "15": ("15a", "15b", "15c", "15d", "15e", "15f"),
+           "17": ("17a", "17b", "17c", "17d", "17e", "17f"), "21": ("21",),
+           "22": (), "23": ()}
+SE_LINES = ("14a", "14b", "14c")
+INFO_LINES = ("20a", "20b", "20c")
+
+
+def _dec(value):
+    return value if isinstance(value, Decimal) else money(value)
+
+
+def _need(q, key, kind):
+    if key not in q or type(q[key]) is not kind:
+        raise WorkpaperError(f"The Form 1065 return input needs {key}.")
+    return q[key]
+
+
+def _k1_parts(q, head, result, item_l, open_items):
+    """K-1 Parts I and II (taxora.k1_parts_1_2) and items M and N, tied to the allocation."""
+    if "k1_parts" not in q:
+        open_items.append("Schedule K-1 Parts I and II (partnership and partner details, items A-N) are not given.")
+        return None
+    given = q["k1_parts"]
+    if type(given) is not dict or set(given) != {"partnership", "partners", "items_m_n"}:
+        raise WorkpaperError("k1_parts needs partnership, partners and items_m_n.")
+    model = k1_parts_1_2.parts_1_2(partnership=given["partnership"], partners=given["partners"])
+    if model["part_i"]["A"] != head["items"]["D"]:
+        raise WorkpaperError("Schedule K-1 item A must be the EIN in Form 1065 item D.")
+    owners = result["owners"]
+    rows = {r["partner_id"]: r for r in model["part_ii"]}
+    if set(rows) != set(owners):
+        raise WorkpaperError("Schedule K-1 Part II must list the allocation's partners.")
+    ending_capital = {r["partner_id"]: r["item_l_ending_capital"] for r in given["partners"]}
+    for pid, row in rows.items():
+        shares = owners[pid]["liability_shares"]
+        for column, period in (("beginning", "opening"), ("ending", "closing")):
+            for src, dst in LIABILITY_KEYS.items():
+                if money(row["K1"][column][dst]) != money(shares[period][src]):
+                    raise WorkpaperError(f"Schedule K-1 item K1 {column} {dst} for {pid} does not match the "
+                                         "allocation's liability share.")
+        if pid in item_l and money(item_l[pid]["ending"]) != money(ending_capital[pid]):
+            raise WorkpaperError(f"item_l_ending_capital for {pid} must equal the K-1 item L ending capital.")
+    m_n = given["items_m_n"]
+    if type(m_n) is not dict or set(m_n) != set(owners):
+        raise WorkpaperError("items_m_n is keyed by partner.")
+    out = {}
+    for pid, v in m_n.items():
+        if type(v) is not dict or set(v) != {"M", "N"} or type(v["M"]) is not bool or \
+                type(v["N"]) is not dict or set(v["N"]) != {"beginning", "ending"}:
+            raise WorkpaperError("Items M and N need M (true or false) and N beginning and ending.")
+        n = {c: money(v["N"][c]) for c in ("beginning", "ending")}
+        if v["M"]:
+            open_items.append(f"Item M is Yes for {pid}; the built-in gain (loss) statement is not built.")
+        if any(n.values()):
+            open_items.append(f"Item N is not zero for {pid}; section 704(c) property is outside this path.")
+        out[pid] = {"M": v["M"], "N": {c: f"{n[c]:.2f}" for c in n}}
+    if any(r["K3"] for r in model["part_ii"]):
+        open_items.append("Item K3 is checked; box 20 code X is not built in the return path.")
+    return {"model": model, "items_m_n": out}
+
+
+def _self_employment(q, partners):
+    """Optional reviewed, preparer-entered box 14 codes A-C per partner (not computed here)."""
+    if "self_employment" not in q:
+        return None
+    given = q["self_employment"]
+    if type(given) is not dict or set(given) != {"entered_by", "partners"} or given["entered_by"] != "preparer" \
+            or type(given["partners"]) is not dict or set(given["partners"]) != partners:
+        raise WorkpaperError("self_employment needs entered_by \"preparer\" and box 14 codes A-C for each "
+                             "of the allocation's partners.")
+    out = {}
+    for pid, row in given["partners"].items():
+        if type(row) is not dict or set(row) != set(SE_CODES):
+            raise WorkpaperError(f"self_employment for {pid} needs box 14 codes A, B and C.")
+        out[pid] = {code: money(row[code]) for code in SE_CODES}
+        if out[pid]["B"] < ZERO or out[pid]["C"] < ZERO:
+            raise WorkpaperError("Gross farming or fishing income and gross nonfarm income cannot be negative.")
+    return out
+
+
+def _se_worksheet(q, result, page1_values):
+    """Schedule K line 14a from the 2025 i1065 self-employment worksheet (see the module)."""
+    given = q["self_employment_worksheet"]
+    if type(given) is not dict or set(given) != {"line1b", "gp_from_trade_or_business", "codes_b_c"}:
+        raise WorkpaperError("self_employment_worksheet needs line1b, gp_from_trade_or_business and codes_b_c.")
+    if "k1_parts" not in q:
+        raise WorkpaperError("self_employment_worksheet needs k1_parts for each partner's type and item G.")
+    rows = {p["partner_id"]: p for p in q["k1_parts"]["partners"]}
+    if set(rows) != set(result["owners"]):
+        raise WorkpaperError("Schedule K-1 Part II must list the allocation's partners.")
+    cand = result["schedule_k_candidates"]
+    k_values = {"1": cand.get("1", "0"), "2": cand.get("2", "0"), "3c": cand.get("3", "0"),
+                "4c": cand.get("4c", "0")}
+    partners = {}
+    for pid, owner in result["owners"].items():
+        boxes, row = owner["box_candidates"], rows[pid]
+        individual = (type(row["entity_type"]) is str and row["entity_type"].strip().lower() == "individual"
+                      and row["retirement_plan"] is False and not row["disregarded_entity"])
+        partners[pid] = {"individual": individual, "general": row["general_partner"] is True,
+                         "box1": boxes.get("1", "0"), "box4a": boxes.get("4a", "0"), "box4b": boxes.get("4b", "0")}
+    return partnership_self_employment.worksheet(
+        k_values=k_values, page1_line6=page1_values["6"], partners=partners, line1b=given["line1b"],
+        gp_from_trade_or_business=given["gp_from_trade_or_business"], codes_b_c=given["codes_b_c"])
+
+
+def _page1_support(q, values):
+    """Line 21 statement and line 16a Form 4562. Returns (statement texts, open items)."""
+    texts, open_items, support = [], [], {}
+    if "other_deductions" in q:
+        result = form1065_other_deductions.compute_line21(q["other_deductions"])
+        if result["line21"] != values["21"]:
+            raise WorkpaperError("Form 1065 line 21 does not equal its other deductions statement.")
+        texts.append(form1065_other_deductions.render_text(result))
+        support["line21_statement"] = result["statement"]
+    elif values["21"] != ZERO:
+        open_items.append("Page 1 line 21 (other deductions) needs its itemized statement.")
+    if "depreciation" in q:
+        given = q["depreciation"]
+        if given == {"form4562_required": False}:
+            pass  # reviewed: Form 4562 is not required this year (line 16a reads "if required")
+        elif type(given) is dict and set(given) == {"form4562_required", "form4562"} \
+                and given["form4562_required"] is True:
+            fields, total = corporate_4562.compute(given["form4562"])
+            # i4562 (2025), line 22: "A partnership or S corporation does not include any section 179
+            # expense deduction (line 12) on this line"; it passes through on the K-1s instead.
+            # Line 11 for partnerships is the smaller of line 5 or the partnership's active trade or
+            # business section 702(a) items, entered as section179.active_income.
+            sec179 = _dec(fields.get(20, ZERO)) if "section179" in given["form4562"] else ZERO
+            line22 = _dec(total) - sec179
+            if line22 != values["16a"]:
+                raise WorkpaperError("Form 1065 line 16a does not equal Form 4562 line 22.")
+            texts.append(f"Form 4562 (2025) line 22, total depreciation: {line22:.2f} (equals page 1 line 16a)")
+            if "section179" in given["form4562"]:
+                texts.append(f"Form 4562 (2025) line 12, section 179 expense deduction: {sec179:.2f} "
+                             "(Schedule K line 12; not on line 22)")
+                support["section179"] = sec179
+        else:
+            raise WorkpaperError("depreciation needs form4562_required, and form4562 when it is required.")
+    elif values["16a"] != ZERO:
+        open_items.append("Page 1 line 16a (depreciation): give the Form 4562 workpaper, or say it is not required.")
+    return texts, open_items, support
+
+
+def _reviewed(q, key, module):
+    given = q[key]
+    if type(given) is not dict or set(given) != {"workpaper", "digest"}:
+        raise WorkpaperError(f"{key} needs the reviewed workpaper and its digest.")
+    return module.calculate(given["workpaper"], given["digest"])
+
+
+def _attachments(q, sched_b):
+    """Optional Form 8825, Schedule D (Form 1065) and Schedules B-1 and B-2; the package ties them."""
+    out = {}
+    if "form8825" in q:
+        out["form8825"] = _reviewed(q, "form8825", form8825_module)
+    if "schedule_d" in q:
+        out["schedule_d"] = _reviewed(q, "schedule_d", schedule_d_module)
+    if "schedule_b1" in q:
+        given = q["schedule_b1"]
+        if type(given) is not dict or set(given) != {"entities", "individuals_or_estates"}:
+            raise WorkpaperError("schedule_b1 needs entities and individuals_or_estates.")
+        out["schedule_b1"] = build_schedule_b1(schedule_b=sched_b, **given)
+    if "schedule_b2" in q:
+        given = q["schedule_b2"]
+        if type(given) is not dict or set(given) != {"partners", "s_corporation_shareholders", "return_filed_on"}:
+            raise WorkpaperError("schedule_b2 needs partners, s_corporation_shareholders and return_filed_on.")
+        out["schedule_b2"] = build_schedule_b2(schedule_b=sched_b, **given)
+    return out
+
+
+def _entered(q, key, partners, lines, signed=False):
+    """Optional reviewed, preparer-entered nonnegative K-1 amounts per partner (not computed here)."""
+    if key not in q:
+        return None
+    given = q[key]
+    if type(given) is not dict or set(given) != {"entered_by", "partners"} or given["entered_by"] != "preparer" \
+            or type(given["partners"]) is not dict or set(given["partners"]) != partners:
+        raise WorkpaperError(f"{key} needs entered_by \"preparer\" and boxes {', '.join(lines)} for each of "
+                             "the allocation's partners.")
+    out = {}
+    for pid, row in given["partners"].items():
+        if type(row) is not dict or set(row) != set(lines):
+            raise WorkpaperError(f"{key} for {pid} needs boxes {', '.join(lines)}.")
+        out[pid] = {line: money(row[line]) for line in lines}
+        if not signed and any(v < ZERO for v in out[pid].values()):
+            raise WorkpaperError(f"{key} amounts cannot be negative.")
+    return out
+
+
+AMT_ITEMS = {"17B": "17b", "17C": "17c", "17D": "17d", "17E": "17e", "17F": "17f"}
+
+# Schedule K lines the allocation doesn't carry that this path shares out by each partner's
+# allocation fraction, with the K-1 box codes each line takes (2025 i1065 Schedule K
+# instructions: line 11 codes; line 13b codes C-G, line 13d code J, line 13e codes I, L-S, W-Z,
+# AA-AE and ZZ (code K, EBIE, and code V, section 743(b) adjustments, come from their own
+# workpapers); line 20b is box 20 code B; line 21 is box 21 with no code).
+SPREAD_CODES = {
+    "11": ("A", "B", "C", "D", "E", "F", "I", "J", "K", "M", "O", "P", "Q", "R", "S", "ZZ"),
+    "13b": ("C", "D", "E", "F", "G"),
+    "13d": ("J",),
+    "13e": ("I", "L", "M", "N", "O", "P", "R", "S", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "ZZ"),
+    "20b": ("B",),
+    "21": ("",),
+}
+SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "21": "21"}
+
+
+def _k2k3_parts(q, partners):
+    """Schedule K-2 Part II and Part III Section 4, with each partner's Schedule K-3 shares."""
+    k2 = q["k2"]
+    if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
+            or set(k2) - {"shares", "part2", "part3_section4"}:
+        raise WorkpaperError("k2 needs shares and part2 and/or part3_section4.")
+    if set(k2["shares"]) != set(partners):
+        raise WorkpaperError("k2 shares must list the allocation's partners.")
+    out = {}
+    if "part2" in k2:
+        p2 = k2["part2"]
+        if type(p2) is not dict or "items" not in p2 or set(p2) - {"items", "category_code", "special"}:
+            raise WorkpaperError("k2 part2 needs items (and may give category_code and special).")
+        out["part2"] = k2_part2.schedules_k3(p2["items"], k2["shares"], category_code=p2.get("category_code"),
+                                             special=p2.get("special"))
+    if "part3_section4" in k2:
+        p3 = k2["part3_section4"]
+        if type(p3) is not dict or "taxes" not in p3 or set(p3) - {"taxes", "category_code"}:
+            raise WorkpaperError("k2 part3_section4 needs taxes (and may give category_code).")
+        out["part3_section4"] = k2_part3_taxes.schedules_k3(p3["taxes"], k2["shares"],
+                                                            category_code=p3.get("category_code"))
+    return out
+
+
+def _share(total, fractions):
+    """Split total (cents, signed) by the partners' allocation fractions, exact to the cent: each
+    share is rounded toward zero and the leftover cents go to the largest remainders."""
+    from fractions import Fraction
+    sign = -1 if total < ZERO else 1
+    cents = int(abs(total) * 100)
+    exact = {p: Fraction(cents) * f for p, f in fractions.items()}
+    floor = {p: int(v) for p, v in exact.items()}
+    order = sorted(fractions, key=lambda p: (-(exact[p] - floor[p]), p))
+    for p in order[:cents - sum(floor.values())]:
+        floor[p] += 1
+    return {p: Decimal(sign * floor[p]) / 100 for p in fractions}
+
+
+def _property_distributions(q, result, partners):
+    """Schedule K line 19b and K-1 box 19 code C from the allocation's property distributions.
+
+    2025 i1065 line 19b: distributions of property not on line 19a, codes B, C and G, at "the
+    adjusted basis of the property to the partnership immediately before the distribution,
+    taking into account any adjustments under section 732(d), 734(b), or 743(b)". The allocation
+    scope already rules out section 737 property (code B), so every row is code C once the
+    preparer confirms none went to a partner for services (code G) and each row's
+    partnership_basis includes those adjustments."""
+    rows = {p: result["owners"][p].get("property_distributions") for p in partners}
+    if all(r is None for r in rows.values()):
+        if "property_distributions_codes" in q:
+            raise WorkpaperError("property_distributions_codes is only for an allocation with property distributions.")
+        return None
+    given = q.get("property_distributions_codes")
+    if given != {"code": "C", "no_services_code_g": True, "basis_includes_732d_734b_743b": True}:
+        raise WorkpaperError("Property distributions need property_distributions_codes: code \"C\", "
+                             "no_services_code_g true and basis_includes_732d_734b_743b true.")
+    return {p: sum((money(row["partnership_basis"]) for row in (rows[p] or [])), ZERO) for p in partners}
+
+
+def _line_types(coded):
+    """The type printed beside Schedule K lines 11 and 13e: the K-1 code's caption for one code,
+    else "See statement" (2025 i1065: identify the type, attach a statement for more than one)."""
+    from .form1065_k1_codes import caption
+    out = {}
+    for line in ("11", "13e"):
+        codes = [c for c, v in coded.get(line, {}).items() if money(str(v)) != ZERO]
+        if len(codes) == 1:
+            out[line] = caption(SPREAD_BOX[line] + codes[0])
+        elif codes:
+            out[line] = "See statement"
+    return out
+
+
+def _coded_lines(q, result, partners):
+    """Optional coded_lines: Schedule K lines 11, 13b, 13d, 13e, 20b and 21 by K-1 code, shared
+    out by each partner's allocation fraction (the same ratio the allocation uses for the
+    boxes it carries). Returns (Schedule K totals, per-partner K-1 amounts by box key)."""
+    if "coded_lines" not in q:
+        return {}, {p: {} for p in partners}
+    given = q["coded_lines"]
+    if type(given) is not dict or set(given) - set(SPREAD_CODES):
+        raise WorkpaperError("coded_lines takes Schedule K lines " + ", ".join(SPREAD_CODES) + ".")
+    if "segments" in result:
+        raise WorkpaperError("coded_lines can't be shared out under the interim closing method; each "
+                             "segment's items follow its own books.")
+    fractions = {}
+    from fractions import Fraction
+    for pid, owner in result["owners"].items():
+        f = owner["allocation_fraction"]
+        fractions[pid] = Fraction(f["numerator"], f["denominator"])
+    if sum(fractions.values()) != 1 or set(fractions) != set(partners):
+        raise WorkpaperError("coded_lines needs the partners' allocation fractions to add up to 1.")
+    totals, per_partner = {}, {p: {} for p in partners}
+    for line, codes in given.items():
+        if type(codes) is not dict or not codes or set(codes) - set(SPREAD_CODES[line]):
+            raise WorkpaperError(f"coded_lines line {line} takes codes "
+                                 + ", ".join(c or "(none)" for c in SPREAD_CODES[line]) + ".")
+        total = ZERO
+        for code, value in codes.items():
+            amount = money(str(value))
+            if line != "11" and amount < ZERO:
+                raise WorkpaperError(f"Schedule K line {line} code {code or '(none)'} can't be negative.")
+            total += amount
+            for pid, part in _share(amount, fractions).items():
+                if part != ZERO:
+                    key = SPREAD_BOX[line] + code
+                    per_partner[pid][key] = per_partner[pid].get(key, ZERO) + part
+        totals[line] = total
+    return totals, per_partner
+
+
+def _amt_items(q, partners):
+    """Optional reviewed K-1 box 17 codes B-F per partner (2025 i1065, lines 17b-17f).
+
+    Taxora does not compute AMT gain, depletion or oil and gas items yet, so the preparer enters
+    each partner's share. Lines 17d and 17e must be zero here (their oil and gas / geothermal
+    statement is not built); 17b, 17c and 17f are adjustments and can be negative. Line 17f needs a statement that shows the type of item
+    ("other_items_type"), and the K-1 shows code F with an asterisk.
+    """
+    if "amt_items" not in q:
+        return None, None
+    given = q["amt_items"]
+    if type(given) is not dict or set(given) != {"entered_by", "partners", "other_items_type"}:
+        raise WorkpaperError("amt_items needs entered_by, partners and other_items_type.")
+    rows = _entered({"amt_items": {k: given[k] for k in ("entered_by", "partners")}}, "amt_items", partners,
+                    tuple(AMT_ITEMS), signed=True)
+    for pid, row in rows.items():
+        if row["17D"] != ZERO or row["17E"] != ZERO:
+            # i1065 lines 17d-17e: each partner gets a statement splitting oil and gas properties
+            # from geothermal deposits; that statement is not built (KNOWN_ISSUES 31).
+            raise WorkpaperError("Oil, gas and geothermal AMT amounts (17d, 17e) need the oil and gas / geothermal "
+                                 "statement, which is not built yet; they must be zero.")
+    kind = given["other_items_type"]
+    has_f = any(row["17F"] != ZERO for row in rows.values())
+    if has_f and (type(kind) is not str or not kind.strip()):
+        raise WorkpaperError("Line 17f needs other_items_type: the type of other AMT item for its statement.")
+    if not has_f and kind is not None:
+        raise WorkpaperError("other_items_type is only for a nonzero line 17f; give null.")
+    return rows, (kind.strip() if has_f else None)
+
+
+def _investment_income(q, result, partners, coded_k1=None):
+    """K-1 box 20 codes A and B per partner (2025 i1065 p. 51, lines 20a and 20b).
+
+    Line 20a is "the investment income included on Schedule K, lines 5, 6a, 7, and 11"; line 20b
+    is investment expenses other than interest. Code B is each partner's share of line 20b from
+    coded_lines (zero without it). Code A defaults to each partner's share of lines 5, 6a and 7
+    plus a positive share of line 11 code A (other portfolio income). Not all of that need be investment income ("Generally, investment income and
+    investment expenses don't include any income or expenses from a passive activity"), so an
+    entered investment_income may give less, from zero up to that share (IRS ATS scenario 3 reports
+    6,401 of 14,225 interest).
+    """
+    out = {}
+    for pid in partners:
+        boxes = result["owners"][pid]["box_candidates"]
+        coded = (coded_k1 or {}).get(pid, {})
+        share = sum((money(str(boxes.get(k, "0"))) for k in PORTFOLIO_LINES), ZERO)
+        share += max(ZERO, coded.get("11A", ZERO))
+        if share < ZERO:
+            raise WorkpaperError(f"Partner {pid}'s share of Schedule K lines 5, 6a and 7 is negative.")
+        out[pid] = {"20A": share, "20B": coded.get("20B", ZERO)}
+    given = _entered(q, "investment_income", partners, tuple(INVESTMENT))
+    if given is not None:
+        for pid, row in given.items():
+            if row["20B"] != out[pid]["20B"] or not ZERO <= row["20A"] <= out[pid]["20A"]:
+                raise WorkpaperError("investment_income code A must be from zero up to each partner's share of "
+                                     "Schedule K lines 5, 6a, 7 and line 11 code A, and code B must be the "
+                                     "partner's share of line 20b.")
+        out = given
+    return out
+
+
+def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=None, types=None):
+    """Return (Schedule K model, review notes) from an allocation result.
+
+    entered adds reviewed amounts the allocation does not carry (Schedule K lines 14a-14c
+    from the self_employment input); those lines must then be zero in other_lines.
+    """
+    candidates = result["schedule_k_candidates"]
+    unknown = set(candidates) - set(DIRECT) - NOT_ON_K
+    if unknown:
+        raise WorkpaperError(f"Allocation Schedule K item {sorted(unknown)[0]} has no Schedule K line in this path.")
+    if type(other_lines) is not dict or set(other_lines) != set(OTHER_LINES):
+        raise WorkpaperError("schedule_k_other_lines needs exactly these lines: " + ", ".join(OTHER_LINES) + ".")
+    amounts = {}
+    for key, line in DIRECT.items():
+        if key in candidates:
+            amounts[line] = amounts.get(line, ZERO) + money(candidates[key])
+    for line, value in other_lines.items():
+        amount = money(value)
+        if line not in ("3a", "3b") and amount != ZERO:
+            raise WorkpaperError(f"Schedule K line {line} is not built in the return path yet; it must be zero.")
+        amounts[line] = amount
+    for line, amount in (entered or {}).items():
+        if amounts.get(line, ZERO) != ZERO:
+            raise WorkpaperError(f"Schedule K line {line} is given twice.")
+        amounts[line] = amount
+    notes = []
+    model = schedule_k({k: f"{v:.2f}" for k, v in amounts.items()}, types=types, checkboxes=checkboxes)
+    return model, notes
+
+
+def _dollars(amount):
+    return f"${amount:,.2f}" if amount >= ZERO else f"-${-amount:,.2f}"
+
+
+def _line4_routing(q, page1_inputs):
+    """Checks for the page 1 line 4 amounts that go elsewhere (2025 i1065, line 4).
+
+    A PTP's ordinary income (loss) goes "separately on Schedule K, line 11, and in box 11 of
+    Schedule K-1 using code ZZ"; rental real estate income (loss) goes on "Form 8825, line 22a";
+    other rental activity and portfolio income (loss) go on Schedules K and K-1. Taxora can't tell
+    which part of an entered Schedule K line came from a lower-tier entity, so a route it can't
+    match is listed for review rather than refused."""
+    given = page1_inputs.get("other_pass_through_inputs")
+    if not given:
+        return []
+    from .form1065_other_pass_through import compute_line4
+    routed = compute_line4(**given)["routed"]
+    items = []
+    ptp = sum((r["amount"] for r in routed["schedule_k_11_zz"]), ZERO)
+    if ptp != ZERO:
+        zz = (q.get("coded_lines") or {}).get("11", {}).get("ZZ")
+        if zz is None:
+            items.append(f"Page 1 line 4 sources include {_dollars(ptp)} of PTP ordinary income (loss), which goes on "
+                         "Schedule K line 11 code ZZ; coded_lines has no line 11 code ZZ amount.")
+        else:
+            items.append(f"Check that Schedule K line 11 code ZZ ({_dollars(money(str(zz)))}) includes the "
+                         f"{_dollars(ptp)} of PTP ordinary income (loss) from the page 1 line 4 sources.")
+    given8825 = q.get("form8825") or {}
+    listed = {}
+    for row in given8825.get("pass_through_items", []) if type(given8825) is dict else []:
+        if type(row) is dict and type(row.get("ein")) is str:
+            listed[row["ein"]] = listed.get(row["ein"], ZERO) + money(str(row.get("amount", "0")))
+    for r in routed["form8825_22a"]:
+        if listed.get(r["ein"]) != r["amount"]:
+            items.append(f"Rental real estate income (loss) of {_dollars(r['amount'])} from {r['name']} goes on Form 8825 "
+                         "line 22a; the Form 8825 pass-through items don't show that amount for its EIN.")
+    for r in routed["schedule_k_3a"]:
+        items.append(f"Check that Schedule K line 3a includes the {_dollars(r['amount'])} of other rental income (loss) "
+                     f"from {r['name']}.")
+    for r in routed["schedule_k_portfolio"]:
+        items.append(f"Check that Schedule K line {r['line']} includes the {_dollars(r['amount'])} of portfolio income "
+                     f"(loss) from {r['name']}.")
+    return items
+
+
+def build(q):
+    """Return the assembled return set and its gates."""
+    if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
+        raise WorkpaperError("The Form 1065 return input has missing or unknown parts.")
+    page1_inputs = _need(q, "page1", dict)
+    page1_values = compute_page1(**page1_inputs)
+    page1 = build_page1_print(page1_inputs, q.get("page1_attachments"), _need(q, "tax_payment", dict))
+
+    page1_text, page1_open, page1_support = _page1_support(q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}))
+
+    alloc = _need(q, "allocation", dict)
+    if set(alloc) != {"workpaper", "digest"}:
+        raise WorkpaperError("allocation needs the reviewed workpaper and its digest.")
+    workpaper = alloc["workpaper"]
+    result = allocate(workpaper, alloc["digest"])
+    if money(workpaper["page1_line23"]["amount"]) != page1_values["23"]:
+        raise WorkpaperError("The allocation's page 1 line 23 does not equal the computed page 1 line 23.")
+
+    head = build_header(_need(q, "header", dict))
+    partners = set(result["owners"])
+    if set(head["partners"]) != partners:
+        raise WorkpaperError("Header item I partners must be the allocation's partners.")
+
+    b = _need(q, "schedule_b", dict)
+    if not {"answers", "question_10"} <= set(b) or set(b) - {"answers", "question_10", "partnership_representative"} \
+            or type(b["question_10"]) is not dict:
+        raise WorkpaperError("schedule_b needs answers and question_10 (and may give partnership_representative).")
+    sched_b = build_schedule_b(b["answers"], question_10(**b["question_10"]))
+    sched_b["partnership_representative"] = partnership_representative(b.get("partnership_representative"), sched_b)
+
+    k2k3 = None
+    k2k3_notes = []
+    if "k2k3_exception" in q:
+        k2k3 = domestic_filing_exception(q["k2k3_exception"])
+        if {p["partner_id"] for p in q["k2k3_exception"]["partners"]} != partners:
+            raise WorkpaperError("The K-2/K-3 domestic filing exception must list the allocation's partners.")
+        if not k2k3["exception_met"] and "k2" not in q:
+            k2k3_notes.append("Schedules K-2 and K-3 must be filed (the domestic filing exception is not met); "
+                              "their parts aren't given (k2).")
+        elif k2k3["schedule_k3_due"]:
+            k2k3_notes.append("A partner asked for Schedule K-3 after the 1-month date; it is due to them "
+                              "separately and is not built here.")
+    else:
+        k2k3_notes.append("Whether Schedules K-2 and K-3 are required (domestic filing exception) is not given.")
+    met = k2k3 is not None and k2k3["exception_met"]
+    k2k3_parts = _k2k3_parts(q, partners) if "k2" in q else None
+    if k2k3_parts is not None:
+        k2k3_notes.append("Schedules K-2 and K-3 Parts II and III Section 4 are figured; the other parts "
+                          "(I, III Sections 1-3 and 5, IV-XIII) are entered or not built.")
+    se_given = _self_employment(q, partners)
+    se_sheet = _se_worksheet(q, result, page1_values) if "self_employment_worksheet" in q else None
+    if se_sheet is not None:
+        if se_given is not None:
+            raise WorkpaperError("Give self_employment or self_employment_worksheet, not both.")
+        se_given = {p: se_sheet["partners"].get(p, {c: ZERO for c in SE_CODES}) for p in partners}
+    se_totals = {line: sum((se_given[p][code] for p in se_given), ZERO)
+                 for code, line in SE_CODES.items()} if se_given else {}
+    gain_given = _entered(q, "capital_gain_detail", partners, GAIN_DETAIL)
+    if gain_given:
+        se_totals.update({line: sum((gain_given[p][line] for p in gain_given), ZERO) for line in GAIN_DETAIL})
+    coded_totals, coded_k1 = _coded_lines(q, result, partners)
+    invest_given = _investment_income(q, result, partners, coded_k1)
+    amt_given = _entered(q, "amt_depreciation", partners, ("17A",), signed=True)
+    if amt_given:
+        se_totals["17a"] = sum((amt_given[p]["17A"] for p in amt_given), ZERO)
+    amt_items, amt_type = _amt_items(q, partners)
+    if amt_items:
+        se_totals.update({line: sum((amt_items[p][code] for p in amt_items), ZERO)
+                          for code, line in AMT_ITEMS.items()})
+    if any(v != ZERO for row in invest_given.values() for v in row.values()):
+        se_totals.update({line: sum((invest_given[p][code] for p in invest_given), ZERO)
+                          for code, line in INVESTMENT.items()})
+    prop_given = _property_distributions(q, result, partners)
+    if prop_given is not None:
+        se_totals["19b"] = sum(prop_given.values(), ZERO)
+    for line, total in coded_totals.items():
+        if line == "20b" and se_totals.get("20b") == total:
+            continue  # carried through investment_income code B
+        if line in se_totals:
+            raise WorkpaperError(f"Schedule K line {line} is given twice.")
+        se_totals[line] = total
+    k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
+                                                {"16b": True} if met else None, se_totals,
+                                                _line_types(q.get("coded_lines", {})))
+    notes = notes + k2k3_notes
+    k_values = k_model["values"]
+    net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
+
+    open_items = list(notes) + page1_open + _line4_routing(q, page1_inputs)
+    prep = check_preparer(q["preparer"]) if "preparer" in q else None
+    whole = q.get("whole_dollars", False)
+    if type(whole) is not bool:
+        raise WorkpaperError("whole_dollars must be true or false.")
+    if prep is None:
+        open_items.append("Say who prepared the return: the paid preparer's details and whether the IRS may "
+                          "discuss the return with them, or none (preparer.paid_preparer null).")
+    if sched_b["partnership_representative_required"] and sched_b["partnership_representative"] is None:
+        open_items.append("Schedule B question 33 is No, so the Designation of Partnership Representative "
+                          "(page 4) is needed: give schedule_b.partnership_representative.")
+    if "section179" in page1_support:
+        if page1_support["section179"] != k_values["12"]:
+            raise WorkpaperError("Schedule K line 12 does not equal the Form 4562 line 12 section 179 deduction.")
+    elif k_values["12"] != ZERO:
+        open_items.append("Schedule K line 12 (section 179 deduction) needs the Form 4562 that elects it.")
+    # Form 4797 (2025) line 7: "Partnerships and S corporations. Report the gain or (loss) following
+    # the instructions for Form 1065, Schedule K, line 10".
+    if page1_inputs.get("form4797_inputs") is not None:
+        line7 = money(form4797(**page1_inputs["form4797_inputs"], pass_through=True)["lines"]["7"])
+        if line7 != k_values["10"]:
+            raise WorkpaperError("Schedule K line 10 does not equal Form 4797 line 7.")
+    elif k_values["10"] != ZERO:
+        open_items.append("Schedule K line 10 (net section 1231 gain or loss) needs the Form 4797 that reports it.")
+    general_individuals = sum((_dec(net_income["line2"]["general"][c])
+                               for c in ("individual_active", "individual_passive")), ZERO)
+    # Guaranteed payments can be self-employment earnings for any partner, so they also leave it open.
+    se_open = se_given is None and (general_individuals != ZERO or k_values["4c"] != ZERO)
+    if se_sheet is not None and se_sheet["lines"]["5"] != k_values["14a"]:
+        raise WorkpaperError("Schedule K line 14a does not equal worksheet line 5.")
+    if se_open:
+        open_items.append("Self-employment earnings (Schedule K line 14a, K-1 box 14) need the worksheet "
+                          "inputs (self_employment_worksheet) or the reviewed amounts (self_employment).")
+    qbi = None
+    if "section_199a" in q:
+        s199a = q["section_199a"]
+        if type(s199a) is not dict or set(s199a) != {"workpaper", "digest"}:
+            raise WorkpaperError("section_199a needs the reviewed workpaper and its digest.")
+        qbi = qbi_statement.calculate(s199a["workpaper"], s199a["digest"])
+        if set(qbi["statements"]) != partners:
+            raise WorkpaperError("The Section 199A statement must cover the allocation's partners.")
+        if k_values["20c"] != ZERO:
+            raise WorkpaperError("Schedule K line 20c is not built in the return path yet.")
+    qbi_open = qbi is None and k_values["1"] != ZERO
+    if amt_given is None and money(page1_inputs["depreciation_16a"]) != ZERO:
+        open_items.append("Schedule K line 17a (post-1986 depreciation adjustment, K-1 box 17 code A) is not "
+                          "computed yet; enter the reviewed amounts, zero if none, as amt_depreciation.")
+    if qbi_open:
+        open_items.append("Section 199A information for the K-1s (box 20, code Z statement) is not wired "
+                          "into the return path yet.")
+
+    item_l = q.get("item_l", {})
+    if type(item_l) is not dict or set(item_l) - partners:
+        raise WorkpaperError("item_l is keyed by partner.")
+    k1s = {}
+    for partner, owner in result["owners"].items():
+        amounts = dict(owner["box_candidates"])
+        for code, value in (se_given or {}).get(partner, {}).items():
+            if value != ZERO:
+                amounts["14" + code] = f"{value:.2f}"
+        for line, value in (gain_given or {}).get(partner, {}).items():
+            amounts[line] = f"{value:.2f}"
+        if prop_given and prop_given[partner] != ZERO:
+            amounts["19C"] = f"{prop_given[partner]:.2f}"
+        for code, value in {**{k: v for k, v in coded_k1[partner].items() if k != "20B"},
+                            **(invest_given or {}).get(partner, {}),
+                            **(amt_given or {}).get(partner, {}),
+                            **(amt_items or {}).get(partner, {})}.items():
+            if value != ZERO:
+                amounts[code] = f"{value:.2f}"
+        for box, lines in K1_ZERO_AMOUNT.items():
+            if all(k_values[k] == ZERO for k in lines):
+                amounts[box] = "0.00"
+        none = [box for box, lines in K1_NONE.items() if all(k_values[k] == ZERO for k in lines)]
+        if met:
+            none.append("16")  # no Schedule K-3 attached under the domestic filing exception
+        if not se_open and not any(k.startswith("14") and k[2:].isalpha() for k in amounts):
+            none.append("14")
+        if qbi is None and not qbi_open and all(k_values[k] == ZERO for k in INFO_LINES):
+            none.append("20")
+        k1s[partner] = build_k1_print(amounts, item_l=item_l.get(partner), none_reported=none,
+                                      statements=("20Z",) if qbi is not None else ())
+
+    parts = _k1_parts(q, head, result, item_l, open_items)
+
+    sched_l = schedule_l_print(**q["schedule_l"]) if "schedule_l" in q else None
+    sched_m1 = schedule_m1_print(**q["schedule_m1"]) if "schedule_m1" in q else None
+    sched_m2 = schedule_m2_print(**q["schedule_m2"]) if "schedule_m2" in q else None
+    if sched_l is not None and sched_m2 is not None:
+        capital = next(r for r in sched_l["rows"] if r["line"] == "21")
+        if _dec(capital["b"] or ZERO) != sched_m2["lines"]["1"]:
+            open_items.append("Schedule M-2 line 1 does not equal Schedule L line 21, column (b).")
+        if _dec(capital["d"] or ZERO) != sched_m2["lines"]["9"]:
+            open_items.append("Schedule M-2 line 9 does not equal Schedule L line 21, column (d).")
+
+    # Ties. Item F is "total assets at the end of the tax year, as determined by the accounting
+    # method regularly used in keeping the partnership's books" (2025 i1065, item F), which is
+    # Schedule L line 14 column (d). Schedule M-2 line 3 equals Schedule M-1 line 9, and line 9
+    # equals the total of the partners' item L ending capital (2025 i1065, Schedule M-2, as kept in
+    # taxora/form1065_schedules.py). M-1 line 9 to the Analysis line 1 is checked by the package.
+    if sched_l is not None:
+        assets = next(r for r in sched_l["rows"] if r["line"] == "14")
+        if assets["d"] is not None and _dec(head["items"]["F"]) != _dec(assets["d"]):
+            open_items.append("Item F (total assets) does not equal Schedule L line 14, column (d).")
+    if sched_m1 is not None and sched_m2 is not None and sched_m1["lines"]["9"] != sched_m2["lines"]["3"]:
+        open_items.append("Schedule M-2 line 3 does not equal Schedule M-1 line 9.")
+    if sched_m2 is not None and set(item_l) == partners:
+        ending = sum((money(item_l[p]["ending"]) for p in partners), ZERO)
+        if ending != sched_m2["lines"]["9"]:
+            open_items.append("Schedule M-2 line 9 does not equal the total of the partners' item L ending capital.")
+    for p in sorted(partners - set(item_l)):
+        if parts is not None:
+            open_items.append(f"Item L (capital account) for {p} is not given, so item J and the ending "
+                              "capital in K-1 Parts I and II are not checked against it.")
+
+    attachments = _attachments(q, sched_b)
+    package = assemble(header=head, page1=page1, schedule_b=sched_b, k1s=k1s, schedule_k=k_model,
+                       net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
+                       schedule_m2=sched_m2, **attachments)
+    text = package["text"] + "".join("\n" + t for t in page1_text)
+    if se_sheet is not None:
+        text += "\n" + partnership_self_employment.render_text(se_sheet)
+    if parts is not None:
+        for p in sorted(partners):
+            m_n = parts["items_m_n"][p]
+            text += (f"\nSchedule K-1 Parts I and II for partner {p}\n"
+                     + k1_parts_1_2.render_text(parts["model"], p)
+                     + f"\nM  {ITEM_M}  {'Yes' if m_n['M'] else 'No'}"
+                     + f"\nN  {ITEM_N}  Beginning ${m_n['N']['beginning']} | Ending ${m_n['N']['ending']}")
+    if qbi is not None:
+        text += "\n" + "\n".join(qbi_statement.render_text(qbi, p) for p in sorted(partners))
+    if open_items:
+        text += "\nNot finished in this return path:\n" + "\n".join("- " + item for item in open_items)
+    return {"schema": "taxora/form1065-return-preview/1", "text": text,
+            "complete": package["complete"], "open_parts": package["open_parts"],
+            "open_items": open_items, "attachments": package["attachments"],
+            "ready_for_review": package["complete"] and not open_items,
+            "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
+            "forms": {"header": head, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
+                      "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
+                      "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
+                      "k2_k3": k2k3_parts,
+                      "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,
+                      "qbi_statements": None if qbi is None else {
+                          pid: qbi_statement.render_text(qbi, pid) for pid in sorted(partners)}},
+            "allocation_diagnostics": result["diagnostics"],
+            "review_notes": (k2k3["review"] if k2k3 else []) + [
+                n for part in (k2k3_parts or {}).values() for n in part["k2"]["review"]] + (
+                ["Self-employment amounts (Schedule K lines 14a-14c, K-1 box 14) were entered by the "
+                 "preparer, not figured from the line 14a worksheet."] if se_given and se_sheet is None else []) + (
+                ["Schedule K line 14a comes from the 2025 Form 1065 self-employment worksheet; codes B and C "
+                 "(gross farming or fishing, gross nonfarm income) were entered by the preparer."]
+                if se_sheet is not None else []) + (
+                ["Collectibles (28%) gain and unrecaptured section 1250 gain (Schedule K lines 9b and 9c) "
+                 "were entered by the preparer; Taxora does not compute them yet."] if gain_given else []) + (
+                [("Investment income (Schedule K line 20a) was entered by the preparer, up to the partners' "
+                  "shares of lines 5, 6a and 7 and line 11 code A; " if "investment_income" in q else
+                  "Investment income (Schedule K line 20a) is the partners' shares of lines 5, 6a and 7 and "
+                  "line 11 code A; ") +
+                 "line 20b is the investment expenses entered on coded_lines (zero without it). A partner's "
+                 "own section 163(d)(4)(B) elections are made on the partner's Form 4952."]
+                if any(row["20A"] != ZERO for row in invest_given.values()) else []) + (
+                ["The post-1986 depreciation adjustment (Schedule K line 17a) was entered by the preparer; "
+                 "Taxora does not compute AMT depreciation yet."] if amt_given else []) + (
+                ["AMT items on Schedule K lines 17b-17f were entered by the preparer; Taxora does not compute "
+                 "them yet."] if amt_items else [])}

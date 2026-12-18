@@ -1,0 +1,35 @@
+{
+  "note": "IRS PDFs read 2026-12-17 from https://www.irs.gov/pub/irs-pdf/. No --2025 file exists; these are the revisions in force for 2025. f8985 and f8980 are XFA forms with no extractable text; i8980 was not found.",
+  "files": [
+    {
+      "file": "f8985.pdf",
+      "revision": "form",
+      "bytes": 88040,
+      "sha256": "fa772c628ab2d5cd856aff361fdccb9a11015d27b4560a8113803dd8ada9c446"
+    },
+    {
+      "file": "i8985.pdf",
+      "revision": "Rev. 12-2024",
+      "bytes": 210606,
+      "sha256": "eee9ff3b674b97451b0de4dd82dca4fc09c46849379a718377c7cb633e06279a"
+    },
+    {
+      "file": "f8979.pdf",
+      "revision": "Rev. 9-2025",
+      "bytes": 68956,
+      "sha256": "3028646b7ad55e99a5d92cb5175f1bde43212e201be25ce59b0d431b60b82fb1"
+    },
+    {
+      "file": "i8979.pdf",
+      "revision": "Rev. 9-2025",
+      "bytes": 148468,
+      "sha256": "f2222626e601e262c604cdb776f651f21e7a71c57bb5cc1b5a0104891269e13f"
+    },
+    {
+      "file": "f8980.pdf",
+      "revision": "form (XFA)",
+      "bytes": 243380,
+      "sha256": "2022113704c728bb0f02a478f2c2c1b56b5af819241276d173e38c3e5dab9b6e"
+    }
+  ]
+}

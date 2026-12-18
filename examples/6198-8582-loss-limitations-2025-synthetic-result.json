@@ -1,0 +1,370 @@
+{
+  "activities": {
+    "A": {
+      "at_risk_carryin": "3000.00",
+      "at_risk_source_id": "A-risk-review",
+      "at_risk_suspended": "10000.00",
+      "basis_suspended": "5000.00",
+      "class": "active_rental",
+      "classification_source_id": "A-classification",
+      "form6198": {
+        "10a": "18000.00",
+        "10b": "18000.00",
+        "20": "18000.00",
+        "21": "-18000.00",
+        "5": "-28000.00",
+        "6": "18000.00",
+        "7": "100.00",
+        "8": "18100.00",
+        "9": "100.00"
+      },
+      "issuer_id": "entity-A",
+      "loss_allowed_after_passive": "19000.00",
+      "net_after_at_risk": "-18000.00",
+      "net_after_basis": "-25000.00",
+      "net_before_basis": "-30000.00",
+      "net_reportable_candidate": "-19000.00",
+      "passive_carryin": "2000.00",
+      "passive_suspended": "1000.00",
+      "reporting": "schedule_e_k1_rental",
+      "reviewed_class": "active_rental",
+      "source_ids": {
+        "at_risk_carryin": "A-ar-carryin",
+        "basis_suspended": "A-basis-carryout",
+        "net_after_basis_control": "A-after-control",
+        "net_before_basis": "A-before",
+        "passive_carryin": "A-pal-carryin"
+      },
+      "special_allowance_allocated": "15000.00"
+    },
+    "B": {
+      "at_risk_carryin": "0.00",
+      "at_risk_source_id": "B-risk-review",
+      "at_risk_suspended": "2000.00",
+      "basis_suspended": "0.00",
+      "class": "other_passive",
+      "classification_source_id": "B-classification",
+      "form6198": {
+        "10a": "8000.00",
+        "10b": "8000.00",
+        "20": "8000.00",
+        "21": "-8000.00",
+        "5": "-10000.00",
+        "6": "8000.00",
+        "7": "100.00",
+        "8": "8100.00",
+        "9": "100.00"
+      },
+      "issuer_id": "entity-B",
+      "loss_allowed_after_passive": "8000.00",
+      "net_after_at_risk": "-8000.00",
+      "net_after_basis": "-10000.00",
+      "net_before_basis": "-10000.00",
+      "net_reportable_candidate": "-8000.00",
+      "passive_carryin": "2000.00",
+      "passive_suspended": "2000.00",
+      "reporting": "schedule_e_k1_ordinary",
+      "reviewed_class": "other_passive",
+      "source_ids": {
+        "at_risk_carryin": "B-ar-carryin",
+        "basis_suspended": "B-basis-carryout",
+        "net_after_basis_control": "B-after-control",
+        "net_before_basis": "B-before",
+        "passive_carryin": "B-pal-carryin"
+      },
+      "special_allowance_allocated": "0.00"
+    },
+    "C": {
+      "at_risk_carryin": "0.00",
+      "at_risk_source_id": "C-risk-review",
+      "at_risk_suspended": "0.00",
+      "basis_suspended": "0.00",
+      "class": "other_passive",
+      "classification_source_id": "C-classification",
+      "form6198": null,
+      "issuer_id": "entity-C",
+      "loss_allowed_after_passive": "3000.00",
+      "net_after_at_risk": "12000.00",
+      "net_after_basis": "12000.00",
+      "net_before_basis": "12000.00",
+      "net_reportable_candidate": "9000.00",
+      "passive_carryin": "3000.00",
+      "passive_suspended": "0.00",
+      "reporting": "schedule_e_k1_ordinary",
+      "reviewed_class": "other_passive",
+      "source_ids": {
+        "at_risk_carryin": "C-ar-carryin",
+        "basis_suspended": "C-basis-carryout",
+        "net_after_basis_control": "C-after-control",
+        "net_before_basis": "C-before",
+        "passive_carryin": "C-pal-carryin"
+      },
+      "special_allowance_allocated": "0.00"
+    },
+    "D": {
+      "at_risk_carryin": "0.00",
+      "at_risk_source_id": "D-risk-review",
+      "at_risk_suspended": "1000.00",
+      "basis_suspended": "1000.00",
+      "class": "nonpassive",
+      "classification_source_id": "D-classification",
+      "form6198": {
+        "10a": "2000.00",
+        "10b": "2000.00",
+        "20": "2000.00",
+        "21": "-2000.00",
+        "5": "-3000.00",
+        "6": "2000.00",
+        "7": "100.00",
+        "8": "2100.00",
+        "9": "100.00"
+      },
+      "issuer_id": "entity-D",
+      "loss_allowed_after_passive": "2000.00",
+      "net_after_at_risk": "-2000.00",
+      "net_after_basis": "-3000.00",
+      "net_before_basis": "-4000.00",
+      "net_reportable_candidate": "-2000.00",
+      "passive_carryin": "0.00",
+      "passive_suspended": "0.00",
+      "reporting": "schedule_c",
+      "reviewed_class": "nonpassive",
+      "source_ids": {
+        "at_risk_carryin": "D-ar-carryin",
+        "basis_suspended": "D-basis-carryout",
+        "net_after_basis_control": "D-after-control",
+        "net_before_basis": "D-before",
+        "passive_carryin": "D-pal-carryin"
+      },
+      "special_allowance_allocated": "0.00"
+    },
+    "E": {
+      "at_risk_carryin": "0.00",
+      "at_risk_source_id": "E-risk-review",
+      "at_risk_suspended": "0.00",
+      "basis_suspended": "0.00",
+      "class": "active_rental",
+      "classification_source_id": "E-classification",
+      "form6198": null,
+      "issuer_id": "entity-E",
+      "loss_allowed_after_passive": "0.00",
+      "net_after_at_risk": "3000.00",
+      "net_after_basis": "3000.00",
+      "net_before_basis": "3000.00",
+      "net_reportable_candidate": "3000.00",
+      "passive_carryin": "0.00",
+      "passive_suspended": "0.00",
+      "reporting": "schedule_e_rental",
+      "reviewed_class": "active_rental",
+      "source_ids": {
+        "at_risk_carryin": "E-ar-carryin",
+        "basis_suspended": "E-basis-carryout",
+        "net_after_basis_control": "E-after-control",
+        "net_before_basis": "E-before",
+        "passive_carryin": "E-pal-carryin"
+      },
+      "special_allowance_allocated": "0.00"
+    }
+  },
+  "can_efile": false,
+  "can_file": false,
+  "can_finalize": false,
+  "client_id": "taxpayer",
+  "component_reconciled": true,
+  "controls": {
+    "A.6198.10a": {
+      "calculated": "18000.00",
+      "difference": "0.00",
+      "reviewed": "18000.00",
+      "source_id": "A-risk-control"
+    },
+    "A.net_after_basis": {
+      "calculated": "-25000.00",
+      "difference": "0.00",
+      "reviewed": "-25000.00",
+      "source_id": "A-after-control"
+    },
+    "B.6198.10a": {
+      "calculated": "8000.00",
+      "difference": "0.00",
+      "reviewed": "8000.00",
+      "source_id": "B-risk-control"
+    },
+    "B.net_after_basis": {
+      "calculated": "-10000.00",
+      "difference": "0.00",
+      "reviewed": "-10000.00",
+      "source_id": "B-after-control"
+    },
+    "C.net_after_basis": {
+      "calculated": "12000.00",
+      "difference": "0.00",
+      "reviewed": "12000.00",
+      "source_id": "C-after-control"
+    },
+    "D.6198.10a": {
+      "calculated": "2000.00",
+      "difference": "0.00",
+      "reviewed": "2000.00",
+      "source_id": "D-risk-control"
+    },
+    "D.net_after_basis": {
+      "calculated": "-3000.00",
+      "difference": "0.00",
+      "reviewed": "-3000.00",
+      "source_id": "D-after-control"
+    },
+    "E.net_after_basis": {
+      "calculated": "3000.00",
+      "difference": "0.00",
+      "reviewed": "3000.00",
+      "source_id": "E-after-control"
+    },
+    "total.at_risk_carryin": {
+      "calculated": "3000.00",
+      "difference": "0.00",
+      "reviewed": "3000.00",
+      "source_id": "control-at_risk_carryin"
+    },
+    "total.basis_suspended": {
+      "calculated": "6000.00",
+      "difference": "0.00",
+      "reviewed": "6000.00",
+      "source_id": "control-basis_suspended"
+    },
+    "total.net_after_basis": {
+      "calculated": "-23000.00",
+      "difference": "0.00",
+      "reviewed": "-23000.00",
+      "source_id": "control-net_after_basis"
+    },
+    "total.net_before_basis": {
+      "calculated": "-29000.00",
+      "difference": "0.00",
+      "reviewed": "-29000.00",
+      "source_id": "control-net_before_basis"
+    },
+    "total.passive_carryin": {
+      "calculated": "7000.00",
+      "difference": "0.00",
+      "reviewed": "7000.00",
+      "source_id": "control-passive_carryin"
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "LOSS.FURTHER_LIMITATIONS",
+      "message": "Review excess business loss and other item-specific limitations before any return posting.",
+      "severity": "critical"
+    },
+    {
+      "code": "LOSS.REVIEW_ONLY",
+      "message": "Reviewed ordinary activities only; no final forms, automatic K-1 admission, or filing.",
+      "severity": "critical"
+    }
+  ],
+  "form8582": {
+    "line_candidates": {
+      "10": "15000.00",
+      "11": "30000.00",
+      "1a": "3000.00",
+      "1b": "-18000.00",
+      "1c": "-2000.00",
+      "1d": "-17000.00",
+      "2a": "12000.00",
+      "2b": "-8000.00",
+      "2c": "-5000.00",
+      "2d": "-1000.00",
+      "3": "-18000.00",
+      "4": "17000.00",
+      "5": "150000.00",
+      "6": "120000.00",
+      "7": "30000.00",
+      "8": "15000.00",
+      "9": "15000.00"
+    },
+    "part_iv": {
+      "A": {
+        "a": "0.00",
+        "b": "-18000.00",
+        "c": "-2000.00",
+        "d": "0.00",
+        "e": "-20000.00"
+      },
+      "E": {
+        "a": "3000.00",
+        "b": "0.00",
+        "c": "0.00",
+        "d": "3000.00",
+        "e": "0.00"
+      }
+    },
+    "part_v": {
+      "B": {
+        "a": "0.00",
+        "b": "-8000.00",
+        "c": "-2000.00",
+        "d": "0.00",
+        "e": "-10000.00"
+      },
+      "C": {
+        "a": "12000.00",
+        "b": "0.00",
+        "c": "-3000.00",
+        "d": "9000.00",
+        "e": "0.00"
+      }
+    },
+    "part_vi": {
+      "A": {
+        "overall_loss": "20000.00",
+        "remaining": "5000.00",
+        "special_allowance": "15000.00"
+      }
+    },
+    "part_vii": {
+      "A": {
+        "remaining_loss": "5000.00",
+        "suspended": "1000.00"
+      },
+      "B": {
+        "remaining_loss": "10000.00",
+        "suspended": "2000.00"
+      }
+    },
+    "part_viii": {
+      "A": {
+        "allowed": "19000.00",
+        "claimed": "20000.00",
+        "suspended": "1000.00"
+      },
+      "B": {
+        "allowed": "8000.00",
+        "claimed": "10000.00",
+        "suspended": "2000.00"
+      }
+    },
+    "passive_activity_present": true
+  },
+  "input_digest": "69393fcfbf18d7ca242617e670b7713a0d644151f73ce35af118b2b3546a5d48",
+  "return_id": "1040-2025",
+  "revision_id": "revision-1",
+  "rounding_policy": "Exact conserved internal cents; half-cent special allowance rounded down; government rounding not implemented.",
+  "schema": "taxora/ordinary-loss-limitations-workpaper/1",
+  "sources": {
+    "6198": "https://www.irs.gov/instructions/i6198",
+    "8582": "https://www.irs.gov/instructions/i8582",
+    "925": "https://www.irs.gov/publications/p925"
+  },
+  "summary": {
+    "at_risk_suspended": "13000.00",
+    "basis_suspended": "6000.00",
+    "net_reportable_candidate": "-17000.00",
+    "passive_losses_allowed": "30000.00",
+    "passive_net_loss_before_special": "18000.00",
+    "passive_suspended": "3000.00",
+    "special_rental_allowance": "15000.00"
+  },
+  "tax_year": 2025,
+  "version": "2025.US.ordinary-loss-limitations.1"
+}

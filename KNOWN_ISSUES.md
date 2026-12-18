@@ -1,0 +1,824 @@
+# Known issues
+
+One running list of what is open, refused, entered by hand or untested, so it can be dealt
+with later. Each entry says what it is, why it is open and what would close it. Add to it
+whenever work leaves something open; take an entry out only when the fix is pushed with tests.
+`CORE_GAPS.md` keeps the ordered core gap list; this file keeps everything.
+
+Last updated 2026-12-17.
+
+## Neither return can be filed yet
+
+1. **No fileable Form 1065 or Form 1120-H.** The partnership return path
+   (`taxora/form1065_return.py`, `--form1065-return`) and the HOA text return
+   (`taxora/hoa_pdf.review_text`, `--hoa-return`) are review copies; `can_file` is always False.
+   *Why:* the Form 1065 official-form output (`taxora/form1065_pdf.py`) is a review draft that
+   leaves the signature and preparer block and some statements unfilled (see 2a);
+   there is no electronic filing
+   (MeF schemas, transmitter setup, IRS acceptance testing), no signature step, and the open
+   items below. The HOA PDF (`review_pdf`) fills the official form but is a review draft with
+   signatures left blank. *Closes when:* an official-form or e-file output exists, the open items
+   that touch a return are closed, and a filing gate is designed and reviewed by Alex.
+
+2a. **Form 1065 PDF pages not filled yet.** `taxora/form1065_pdf.py` fills every page of Form
+   1065 (page 1, Schedule B with the partnership representative, Schedule K and the Analysis,
+   Schedules L, M-1 and M-2) and the K-1s, then adds statement pages for page 1 line 21, Schedule
+   B question 3a/3b rows past the fifth, and per-partner K-1 statements. Still not
+   done: item G boxes other than those the header gives, the general partner's signature and date
+   (left for the signer; the paid preparer's name, PTIN, firm, EIN, address, phone and the
+   may-the-IRS-discuss box are filled from `preparer`, but the preparer's signature and date are not),
+   fiscal-year dates, and other attachments the instructions call for (for example Form 4562
+   itself, Schedule B-1/B-2 pages, and the 199A statement's aggregation and other details beyond
+   QBI, W-2 wages and UBIA). Each partner's box 20 code Z statement and coded-box overflow now
+   print right after that partner's K-1. Zero amounts and counts are left blank. *Closes when:*
+   those are added with read-back tests.
+
+## Rules left open because the IRS text was not readable here
+
+Until 2026-12-14 the cloud copy could read only the first 120,000 characters of the 2025
+Instructions for Form 1065. Alex then allowed www.irs.gov, so the full PDFs now download into the
+gitignored `references/federal/irs/2025/` folder. Each item below closes when its rule is built
+from that text with tests.
+
+2. **Self-employment earnings (Schedule K line 14a worksheet, K-1 box 14).** PARTLY CLOSED
+   2026-12-14: `taxora/partnership_self_employment.py` computes the 2025 worksheet (i1065 pages
+   44-45) from `self_employment_worksheet`. Still open: (a) codes B and C (gross farming and
+   nonfarm income) are entered per partner, not figured; (b) line 4a "other items" beyond
+   guaranteed payments, the section 1402(i) dealer adjustment and group investment programs are
+   not built; (c) the general partners' share of line 3a follows box 1 (the instruction says to
+   allocate it like page 1 line 23), which differs only when box 1 carries special allocations.
+3. **Form 1065 page 1 line 4 (ordinary income from other partnerships, estates and trusts).**
+   CLOSED 2026-12-17: `taxora/form1065_other_pass_through.py` routes PTP ordinary income to
+   Schedule K line 11 code ZZ, rental real estate to Form 8825 line 22a, other rental to Schedule K
+   line 3a and portfolio amounts by Schedule K line (2025 i1065 p. 19). The return set can't tell
+   which part of an entered Schedule K line came from a lower-tier entity, so it lists each route
+   for review and flags a missing code ZZ or a Form 8825 pass-through row that doesn't match.
+4. **K-1 box 19 code D on Schedule K.** CLOSED 2026-12-14: 2025 i1065 p. 50 says Schedule K line
+   19a combines codes A, D and F, so line 19a now includes code D. The 2026 draft K-1 instructions
+   rework box 19 into codes A-F, so the 2026 year still needs its own pass.
+5. **Schedule K line 6c (dividend equivalents) in the Analysis of Net Income (Loss).** Text read
+   2026-12-14: Form 1065 page 5 says analysis line 1 combines "Schedule K, lines 1 through 11",
+   while Schedule M-1 line 2 lists lines 1, 2, 3c, 5, 6a, 7, 8, 9a, 10 and 11 (no 6c), and the
+   line 6c instruction (i1065 p. 37) treats it as information for section 871(m). Leaving 6c out
+   is the likely reading but no sentence says so, so a nonzero line 6c is still refused. Closes
+   with a reviewed source (for example a later IRS e-file test return with line 6c).
+6. **Schedule B question 10 netting.** The 743(b)/734(b) netting follows the printed words only;
+   the instructions' netting text was not readable, so netting is flagged for review.
+7. **K-1 codes without a read heading are refused, not guessed:** box 11 G, H, T-X; box 13 Q, T,
+   U, AF-AJ; box 19 E-G; and codes that share a heading without their own caption (box 15 C, D, P,
+   AN, BD-BG; box 17 D, E; box 20 F, G, BA-BD).
+
+8. **Schedule K line 20a and 20b (investment income and expenses).** CLOSED 2026-12-14 for the
+    return path, updated 2026-12-17: 2025 i1065 p. 51 says line 20a is the investment income
+    included on Schedule K lines 5, 6a, 7 and 11, and line 20b is investment expenses other than
+    interest. Code A is capped at each partner's share of lines 5, 6a and 7 plus their share of a
+    positive line 11 code A; code B is each partner's share of the entered line 20b. Still a
+    reviewed entry: which part of line 11 codes other than A, or of line 13e, is investment income
+    or expense.
+9. **Schedule K line 17a (post-1986 depreciation adjustment).** AMT depreciation is not
+    computed. When page 1 line 16a is not zero the return stays open until the preparer enters
+    the reviewed K-1 box 17 code A per partner, zero if none (`amt_depreciation`). Depreciation
+    on Form 8825 or Form 1125-A does not raise this flag yet. Closes when AMT depreciation is
+    computed from the Form 4562 assets.
+10. **Schedule M-2 line 9 equals the partners' item L ending capital.** CLOSED 2026-12-14: the
+    2025 i1065 p. 63 says line 9 "should equal the total of the amounts reported as the partners'
+    ending capital accounts in item L" (tax-basis capital). It says "should", so a difference stays
+    an open item rather than an error.
+
+## Entered by hand or inferred, for review
+
+11. **Self-employment amounts** (entry 2): codes B and C are preparer-entered; the older
+   `self_employment` input (all codes entered by hand) is still accepted with a review note.
+12. **Item F (total assets) tie.** The return flags item F when it differs from Schedule L line 14
+   column (d). The item F instruction ("total assets at the end of the tax year, as determined by
+   the accounting method regularly used in keeping the partnership's books") was read; treating
+   that as Schedule L line 14 column (d) is an inference, so it is an open item, not an error.
+13. **CLOSED: HOA text copy, lines 23a-23f.** The text copy now prints the captions from the
+    2025 Form 1120-H (f1120h--2025.pdf), and the HOA lines were checked against IRS ATS scenario 10
+    (`tests/test_form1120h_ats.py`): lines 8 through 25 match. That scenario leaves items B to D
+    blank, so the review path refuses it on the 60% gross income test, as it should.
+14. **Form 1065 line 21 (other deductions) statement.** Items are the preparer's reviewed
+    list (`taxora/form1065_other_deductions.py`); the 2025 instruction list for line 21 was not
+    read here, so nothing checks that each item belongs on line 21 beyond the reviewed answers.
+15. **"Form 4562 not required" for line 16a** is the preparer's reviewed answer; the 2025
+    Form 4562 "who must file" test is not checked by the return path.
+
+## Refused instead of computed
+
+16. **Partnership Form 4562 covers GDS equipment only.** Section 179 now stays off line 22 and
+    must equal Schedule K line 12 (2025 i4562, line 22). Listed property (Part V), ADS,
+    amortization (Part VI) and more than two section 179 elections are not built. *Closes when:*
+    those parts of Form 4562 are built with tests.
+17. **Two or more curative section 704(c) properties in one workpaper.** Refused: each would
+    draw on the full box 1 income, so a partner could give up more income than it has. *Closes
+    when:* curative income is shared across properties under Treas. Reg. 1.704-3(c), with tests.
+18. **Form 1065 page 1 lines 24-27 and 29** (look-back interest, BBA imputed underpayment, other
+    taxes, elective payment) must be zero in the return path until their forms are joined.
+19. **Schedule K lines not built in the return path** must be zero there (everything except
+    the lines the allocation carries, 3a/3b, 9b/9c from `capital_gain_detail`, 14a-14c from
+    `self_employment`, 17a from `amt_depreciation`, 17b-17f from `amt_items`, and 20a/20b from lines 5, 6a and 7 or the entered `investment_income`); line 20c is also refused when a
+    section 199A statement is given.
+20. **Schedule K lines 9b and 9c (collectibles (28%) gain, unrecaptured section 1250 gain).**
+    Not computed: neither the partner allocation nor Schedule D (Form 1065) carries them. The
+    preparer can enter reviewed per-partner amounts (`capital_gain_detail`), and the return notes
+    that they were entered by hand; nothing checks them against line 9a or Schedule D. *Closes
+    when:* the rules for both are read and built into Schedule D and the allocation, with tests.
+21. **K-1 item M Yes, item N not zero, and item K3 checked** leave the return open: the
+    built-in gain statement, section 704(c) reporting in the return path and box 20 code X are
+    not wired in.
+22. **Schedules K-2 and K-3** are not built; when the domestic filing exception is not met, or
+    not given, the return stays open.
+23. **HOA attachments in the text copy are summaries.** The line 7 and line 15 statements print
+    in full, but Schedule D, Form 4562 and Form 4797 print one line each (the amount that carries
+    to Form 1120-H). Only the PDF fills those forms line by line, and it needs the IRS PDFs on
+    Alex's D: drive. Closes when a fileable copy is built (entry 1).
+
+## Tests
+
+24. **6 tests fail in this Linux checkout, all for want of tkinter** (the desktop UI). Down
+    from 40 on 2026-12-14: reference PDFs are now found through `taxora/reference_files.py`
+    (TAXORA_REFERENCES, then Alex's D: drive copy, then the gitignored `references/` in the
+    checkout), and the IRS PDFs the tests pin were downloaded from irs.gov into that folder; every
+    one matches its SHA-256 pin. The `.artifacts` scratch folder must exist. Mississippi and
+    Louisiana state PDFs still come only from the D: drive here. *Closes when:* run where tkinter
+    is installed (Alex's computer, or `apt install python3-tk`).
+25. **19 test modules are not collected here** (tkinter UI screens and integration tests that
+    open the UI or the local library): `test_business_workpapers`, `test_client_list_ui`,
+    `test_corporate_chain_viewer`, `test_corporate_viewer`, `test_form461_integration`,
+    `test_hoa_screen_ui`, `test_linked_basis_integration`, `test_linked_income_integration`,
+    `test_linked_k1_integration`, `test_linked_k1_loss_integration`,
+    `test_linked_k1_nol_integration`, `test_linked_tax_and_return_binding_integration`,
+    `test_loss_integration`, `test_nol_integration`, `test_partnership_integration`,
+    `test_regular_tax_cli`, `test_reviewed_package`, `test_ui_personal_return_screen`,
+    `test_workpaper_viewer`. *Closes when:* run on Alex's computer.
+26. **Three hoa-2025 tests were changed in the merge with the codex branch** (merge commit
+    dc54e80): where codex rewrote Form 8990 Schedule A and the carryforward rolls and the Form
+    3800 vintage roll, the codex version was kept and three hoa-2025 tests now use its inputs (in
+    `tests/test_business_interest_8990_part2.py`, `tests/test_business_interest_8990_schedules.py`
+    and `tests/test_form3800_part3_carryforward.py`). *Why open:* Alex has not reviewed which
+    version of those functions should stand. *Closes when:* Alex confirms, or the old cases are
+    restored as extra tests against the kept code.
+27. **IRS test returns: scenarios 2 and 3 checked, the others not yet.** IRS publishes 2025 Form
+    1065 e-file test scenarios (ATS 1-4, A and B, irs.gov/pub/irs-wi); `tests/test_form1065_ats.py`
+    runs scenarios 2 and 3 through the core path.
+    - Scenario 2 (Jennings Boats LLC, three general partners, ordinary income and distributions):
+      page 1, Schedule K lines 1 and 19a, the Analysis, Schedule M-1 and each K-1's box 1, 19A and
+      item L ending match. Its own Schedule M-2 does not tie to Schedule L, item L or M-1; the test
+      uses the item L totals and checks that the gates flag the rest.
+    - Scenario 3 (Eastland Quarries): page 1 with Form 1125-A, Form 4797 and the line 7 and line
+      21 statements, Schedule K lines 1, 5, 8, 9a, 10, 13a, 14a, 14c, 17a-17c, 17f, 18c, 19a, 20a,
+      the Analysis,
+      and the K-1 amounts match (whole dollars; on box 10 partners 2 and 3 tie at -12,712.50 and
+      the scenario gives the extra dollar to the other partner). It found a bug, now fixed: line
+      20a was forced to equal the partners' whole share of lines 5, 6a and 7, but the instructions
+      allow less (6,401 of 14,225 here). Not covered: the mid-year sale of partner 2's interest to
+      partner 3 is modeled as whole-year units 110/45/45, which gives the same shares here but not
+      in general; Schedule K lines 17a-17f (AMT items) are entered as reviewed amounts
+      (`amt_depreciation`, `amt_items`), not computed; partner 1's box 14A (739,523) is entered
+      as given because the scenario doesn't show how it differs from box 1 (735,064); the K-1 box
+      19A amounts in the scenario do not add up to Schedule K line 19a, so box 19A isn't checked;
+      Schedules L and M-3 are not checked.
+    *Still open:* scenarios 1, 4, A and B (Schedule M-3, Forms 8825, 4562, 8882, K-2/K-3, 5471,
+    8865 and many K-1s). *Closes when:* each scenario has a test like scenario 2's.
+28. **Whole dollars: printed return done, e-file and one statement open.** Setting
+    `"whole_dollars": true` on the return input prints every amount on the Form 1065 PDF and K-1s
+    in whole dollars, rounded half up from the cents total as i1065 "Rounding Off to Whole
+    Dollars" says, and spreads each K-1 line's rounding so the partners still add up (scenario 2
+    box 1 now prints 114,953,351 / 153,271,134 / 114,953,351 as the IRS copy does). Still open:
+    the Section 199A statement text keeps cents in that mode, Schedules L, M-1 and M-2 can be a
+    dollar off their own footing after rounding (the instructions accept this), and MeF amount
+    fields are believed to be whole dollars only (to confirm against the MeF schema).
+    *Closes when:* the 199A statement follows the flag and the e-file output is checked against
+    the MeF schema.
+29. **Self-employment worksheet: a partner that is itself a partnership.** The worksheet (i1065
+    pp. 44-45) leaves only "limited partners, estates, trusts, corporations, exempt organizations,
+    and IRAs" out of line 3c, and the K-1 note says not to complete box 14 for "an estate, a trust,
+    a corporation, an exempt organization, or an IRA", but the box 14 sentence speaks of "each
+    individual general partner". `taxora/partnership_self_employment.py` treats any non-individual
+    partner, a partnership included, as outside lines 3c and 4c. *Why open:* the IRS text doesn't
+    settle a general partner that is a partnership (found in the 2026-12-14 audit). *Closes when:*
+    a reviewer decides from the instructions, Schedule SE guidance or the regulations whether a
+    partnership partner gets box 14 code A, and the code follows.
+30. **Schedule B question 13b was read from a draft.** The Schedule B wording came from the IRS
+    ATS copy, which asks 13b for Form 8964 counts; the final 2025 form and instructions (page 28)
+    reserve 13b. CLOSED 2026-12-14: 13b is no longer asked, the rest of the wording was compared
+    with the final form and matches, and the source now names the final form.
+31. **Schedule K lines 17d and 17e (oil, gas and geothermal AMT items) are refused.** i1065 lines
+    17d-17e: each partner needs a statement with the amounts figured separately for oil and gas
+    properties and for geothermal deposits, and items passed through in other boxes stay out of
+    17d/17e. That statement isn't built, so nonzero 17d or 17e is refused. *Closes when:* the
+    statement is built from separate oil-and-gas and geothermal inputs.
+32. **Item L after whole-dollar rounding.** Each item L line is rounded across partners so the
+    lines still add up, but within one partner beginning + changes can then differ from ending
+    by a dollar. *Closes when:* ending is derived from the rounded lines or the difference is
+    put on "other increase (decrease)", after checking which IRS expects.
+33. **No e-file output, and it needs Alex.** MeF schemas and business rules are given only to
+    registered software developers (IRS e-Services, an e-file application with an EFIN/ETIN),
+    and filing also needs ATS testing with the IRS. *How Alex can fix it:* apply for e-Services
+    and a software developer role (ETIN), then the schemas can be downloaded and the XML output
+    built and tested against the ATS scenarios already in `tests/test_form1065_ats.py` and
+    `tests/test_form1120h_ats.py`.
+34. **IRS manifest leaves out five PDFs the code reads.** `data/irs-2025-pdf-sha256.json` lists
+    272 files, but the Form 8810, 8993 and Publication 510 code reads `f8810--2025.pdf`,
+    `i8810--2025.pdf`, `f8993--2025.pdf`, `i8993--2025.pdf` and `p510--2025.pdf` from the same
+    folder, so `tests/test_irs_manifest.py` reports them as unmanifested once they are present
+    (and the 8810/8993 tests fail when they are absent). Their pins are in
+    `taxora/source_registry.py` and `tests/test_source_pins_business.py`. Some code also reads
+    revision-named copies (`f1118sk--2018.pdf`, `i1118sk--2018.pdf`, `f8611--2021-12.pdf`) of
+    files the registry pins under their irs-pdf names. *How Alex can fix it:* add those five
+    entries to the manifest (or move them to their own pinned list), and pick one file name
+    per source so a fresh checkout can fetch every PDF from one list.
+35. **Desktop (tkinter) tests can't run on Linux CI without Tk.** Six tests import the desktop
+    UI and fail with "No module named tkinter" where Tk isn't installed. *How Alex can fix
+    it:* install python3-tk on CI, or skip those tests when tkinter is missing.
+36. **IRS ATS 1120-S scenario 5 Schedule M-2 line 3 doesn't match its Schedule K.** Its line 3
+    statement lists net rental real estate income of 3,625 while its own Schedule K line 2 (and
+    the K-1 box 2 amounts) show 3,575, so its M-2 lines 3, 6 and 8 are 50 higher than the
+    derivation from Schedule K. `tests/test_form1120s_m2_derive.py` checks the derived figures
+    and the lines that do agree. Nothing for Alex to do unless the IRS reissues the scenario.
+37. **Form 1120-S return set: what it doesn't do yet.** `taxora/form1120s_return.py` builds a
+    review draft only. K-1 Parts I-II (items D, F2, F3, G, H, I), page 1 items F and I, Schedule B
+    and the Schedules K-2/K-3 filing exceptions were built on 2026-12-17 (see S-1). Open: the
+    statements some K-1 codes need (type of income or credit for ZZ*, property details for noncash
+    contributions, box 12 code G, which is refused) and official PDF output (UI-LATER).
+    *Closes when:* each piece is built and checked against the IRS 1120-S ATS scenarios 5-8.
+
+38. **IRS ATS 1120-S scenario 6 doesn't follow the 2025 K-1 code list, so it isn't used as a check.**
+    Scenario 6 (WorkNAllDay, ty25-f1120s-ats-scenario06) puts "Expenses under Section 212" on
+    Schedule K line 12d (the form's caption is "Section 59(e)(2) expenditures") and prints it in
+    K-1 box 12 with code A (cash contributions 60%). The 2025 Instructions for Form 1120-S put
+    section 212 expenses on line 12e with code Z. It also prints the Form 8941 credit in box 13 with
+    code P, where the 2025 list has code BA for that credit, and its Schedule M-2 line 5 statement
+    lists a section 179 deduction of 11,463 while Schedule K line 11 is 62,935. These are e-file
+    test data, not worked examples. *How to fix:* nothing in Taxora; use scenario 6 only for
+    e-file schema tests once e-file exists. Scenario 5 stays the end-to-end check.
+
+39. **IRS ATS Form 1120 scenario 1's Schedule M-2 doesn't add up.** Line 1 is 1,300,720,012, line 2
+    67,250,945, line 4 1,804,817,786, line 5a 1,204,763,902, line 6 882,718,261 and line 7
+    2,087,482,163, but line 8 is printed as 1,085,306,580 (line 4 less line 7 would be
+    -282,664,377). Line 8 does match Schedule L line 25, so the test keeps lines 1-4 and sets line 7
+    to 719,511,206 to tie; the builder refuses the printed figures. Everything else checked
+    (page 1, Schedule J, Schedule L, item D) matches. *How to fix:* nothing in Taxora.
+
+
+40. **Consolidated Form 1120 returns aren't built.** The Form 1120 return set covers one
+    non-consolidated corporation. Schedule M-3 Part I lines 5a-8 (nonincludible and other
+    includible entities) are entered and combined but nothing checks their attached statements,
+    and Part II lines 29b/29c (mixed 1120/L/PC groups) are refused. *How to fix:* decide whether
+    Taxora should prepare consolidated returns (Form 851, consolidating schedules, M-3 Part II per
+    member); if yes, that is its own checklist item.
+
+41. **Form 1041 ESBT tax and ESBT NIIT aren't built.** PARTLY CLOSED 2026-12-17: the ESBT Tax
+    Worksheet lines 1-17 for ordinary S-portion income are built (`taxora/form1041_esbt_s_portion.py`,
+    37% of S-portion taxable income, 15 tests), feeding Schedule G line 4. Still open: S-portion
+    qualified dividends and capital gain (maximum tax, refused), S-portion Schedule I line 14b
+    (entered), S-portion credit limits (refused above line 14c), and the ESBT NIIT rules (refused).
+    Original note follows. Schedule G line 4 (ESBT Tax Worksheet,
+    i1041 2025) and the ESBT Form 8960 rules (separate S and non-S portion NII, combined AGI,
+    i8960 2025 "Special computational rules for ESBTs") are refused in
+    `taxora/form1041_schedule_g.py`. Form 8960 line 19a (AGI) is entered, not worked out from
+    page 1, and the Form 8978 "treat as positive on line 2e" entry isn't modeled. *How to fix:*
+    build the ESBT Tax Worksheet from i1041 2025 with an ESBT hand case, then the ESBT NIIT
+    worksheet; no data is missing, it's queued work.
+
+42. **Schedule D (Form 1041) gaps.** PARTLY CLOSED 2026-12-17: the Unrecaptured Section 1250 worksheet (line 18b, 18 lines) and the 28% Rate Gain worksheet (line 18c, lines 1-7) are built in `taxora/form1041_rate_gain_worksheets.py` (11 tests), verified against i1041sd 2025. Still open: Form 6252 and partnership line 10 / K-1 line 11 amounts are entered, not recomputed; the section 1202 exclusion inputs are entered; the Schedule D Tax Worksheet exception case stays refused. Original note follows. `taxora/form1041_schedule_d.py` takes Part I/II rows as
+    column totals; it doesn't build Form 8949 line by line, the Unrecaptured Section 1250 Gain
+    Worksheet or the 28% Rate Gain Worksheet (lines 18b/18c are entered), the section 1202 QSB
+    exclusion, or the section 691(c) reduction of Part V line 22 for income in respect of a
+    decedent. The Schedule D Tax Worksheet exception case (line 18b/18c gains with line 18a or
+    19 column (2) zero or less) is refused. *How to fix:* build those worksheets from
+    i1041sd 2025 next to Schedule D; no data is missing.
+
+43. **Schedule K-1 (Form 1041) gaps.** PARTLY CLOSED 2026-12-17: boxes 9 (directly apportioned deductions, single amount per beneficiary), 10 (estate tax deduction) and 11 codes A-F (final year, item E) are allocated by beneficiary with exact ties in `taxora/form1041_k1_direct_boxes.py` (8 tests), verified against f1041sk1 and i1041sk1 2025. Still open: box 9 code detail, the separate share rule, box 11 carryover amounts per the instructions, boxes 12, 13 (other than A) and 14 (other than A), and the charitable deduction in DNI. Original note follows. `taxora/form1041_k1.py` shares DNI by class but doesn't
+    build: box 9 directly apportioned depreciation, depletion and amortization; box 10; final-
+    year box 11 items (excess deductions, capital loss and NOL carryovers); boxes 12, 13 (other
+    than code A) and 14 (other than code A); the separate share rule; a charitable deduction in
+    DNI (tier 1 figured without it); capital gains allocated to one beneficiary by the governing
+    instrument instead of pro rata. Classes are entered net of deductions, as the preparer
+    allocates them. *How to fix:* add these from i1041 2025 Schedule K-1 box instructions, one
+    box at a time; no data is missing.
+
+44. **Schedule I (Form 1041) gaps.** `taxora/form1041_schedule_i.py` takes the Part I
+    adjustments (lines 2-21) as entered differences; it doesn't refigure them (AMT Form 4952,
+    depreciation, depletion, ISO). Not built: ESBT S-portion Schedule I; the AMT foreign tax
+    credit (line 51 is entered); ATNOLs from disaster losses that escape the 90% limit; AMT
+    refigured Schedule D amounts for Part IV (regular-tax Part V amounts are used). Line 28's
+    "smaller of those losses" is read as the loss nearer zero. *How to fix:* confirm the line 28
+    reading with Alex or an IRS example; the rest is queued work from i1041si 2025.
+
+45. **Form 1041 return set and the IRS ATS scenarios.** `taxora/form1041_return.py` composes
+    page 1, Schedules B, D, G and I, Form 8960 and K-1 shares, but three things are open.
+    (a) Schedule B line 1's "smaller of those losses" is read as the loss nearer zero, as on
+    Schedule I line 28. (b) Page 1 line 23 is floored at zero for tax (`loss_see_instructions`
+    flags a loss); the form prints the loss itself, and the NOL that follows isn't carried.
+    (c) The IRS Form 1041 ATS 2025 scenario 1 (Pearl Purple Trust) can't be used as a math
+    check: it marks a simple trust but uses the $100 exemption and a charitable deduction,
+    prints Schedule B line 1 as 20,199 against line 17 of 21,049 with no corpus-dividend
+    statement, and its Form 8453-FE shows line 23 as -5,250 where page 1 shows -4,250. ATS
+    scenarios test e-file schemas, not arithmetic. *How to fix:* confirm the line 1 reading
+    with Alex or an IRS example; build the line 23 loss and NOL carryover from i1041 2025
+    (line 23 and Schedule B instructions); use ATS scenarios only for field mapping once
+    e-file work starts.
+
+46. **Form 1040-NR gaps.** `taxora/form1040nr_return.py` covers Schedule NEC and lines
+    11b-37 for individuals filing single, MFS or QSS. Schedule A (Form 1040-NR) lines 1a-8 are
+    built in `taxora/form1040nr_schedule_a.py` (13 tests) and joined to line 12 of the return
+    through `tax_lines(schedule_a=...)` (line 12 entered by hand is refused with it). Refused: the line 1b phase-down above $500,000 of line 11b (formula not in the pinned
+    2025 text). Not built: the India student standard deduction, Schedule OI (residency and
+    treaty facts), Schedule P (partnership interest transfers), treaty claims (line 1k and
+    reduced NEC rates are entered, not checked against a treaty), estates and trusts
+    (Schedule W tax and the line 13b exemption are refused), dual-status returns, Form 1040-C
+    credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
+    rounded to cents; the form gives no rule). *How to fix:* queued work from i1040nr 2025;
+    treaty rates need a reviewed treaty table before they can be checked.
+
+C-1. **Form 2220 (corporate estimated tax penalty) limits.** `taxora/form2220.py` figures
+    Parts I-IV and Schedule A for a Form 1120 corporation with a 12-month tax year beginning
+    in 2025 and feeds Form 1120 line 34 through `form_2220` in `taxora/form1120_return.py`.
+    Not built: short and 52-53 week years, S corporations and other filers (Forms 1120-S,
+    990-PF, 990-T), a Form 4466 quick refund (Schedule J line 15) with Form 2220, underpayment
+    periods past March 15, 2027 (the form's last line), and disaster-relief due dates. The
+    adjusted seasonal method's 70% base period test is a reviewed answer (it needs monthly
+    figures the form doesn't carry); the large corporation test ($1 million of taxable income
+    in a prior 3 years) is a reviewed input. Each 25% installment and each penalty
+    computation is rounded to the cent; the form gives no rule. *How to fix:* short years from
+    Regs. 1.6655-5; quick refund from i2220 line 11 and Form 4466 instructions.
+
+C-2. **Form 1120 credit limits: what is still entered by hand.** `taxora/form1120_credits.py`
+figures Schedule J line 5c (Form 3800 Part II) and line 5d (Form 8827). Form 3800 Part I lines 1-6
+and the credit use (carryforwards earliest first, then the 2025 credit; 2025 credit left unused;
+2026 carryforwards; a 2005 credit left after its 20th year as a 2026 section 196 deduction) are
+figured in `taxora/form1120_gbc.py` when `form_3800` gives `credits` (nonpassive Part III lines
+1a-1zz and 2005-2024 carryforwards). Form 8827 line 9 is zero when `applicable_corporation` is
+false (i4626 2025 "Calculating CAMT"). Still reviewed or refused: Form 1118 foreign tax credit on
+line 5a (checklist 7.1b; the Form 1118 Schedule A/B/H/K modules exist for the HOA review but aren't
+wired to Form 1120); Form 3800 lines 25 and 30-35 (eligible small business and specified credits)
+and passive credits (closely held and personal service corporations); the 1-year carryback of the
+unused 2025 credit (amended 2024 return or Form 1139), carrybacks from 2026, changed or recaptured
+carryforwards, transfer and elective payment elections, and marginal well or section 6417(b)
+credits; Form 4626 Part II line 9 for an applicable corporation; and section 383/384 cases, which
+both forms refuse because they need an attached computation. A controlled group member must enter
+its reviewed share of the $25,000 (section 38(c)(6)(B)). Form 8827 line 4 uses Schedule J line 2
+less lines 1c, 1e and 1f, the corporate regular tax that the Form 3800 instructions define; if a
+section 26(b) item lands elsewhere (for example line 1g or 1z), check it by hand. Historical NOL
+carryback review and multi-year carryover approval in the return file remain workflow items.
+How to fix: wire the Form 1118 modules into Schedule J line 5a, take specified and passive credits
+through `taxora/form1120_gbc.py` by class (as `taxora/hoa_3800.py` does), and add Form 4626 Part II.
+
+C-3. **Form 1120 page 1 lines still entered by hand.** `taxora/form1120_sources.py` figures lines
+2, 8, 9, 12, 19 and 20 from Form 1125-A, Schedule D, Form 4797, Form 1125-E, the charitable limit
+and Form 4562; `taxora/form1120_interest.py` figures line 18 from Form 8990 (two page passes:
+line 6 with all business interest allowed, then line 30 as the deduction); line 29a is figured
+from the pre-2018 and post-2017 carryovers when it's left out. Still reviewed entries: Schedule J
+line 3 CAMT (Form 4626, applicable corporations only) and Schedule J other taxes 9a and 9c-9z (9b
+comes from Form 8611). Line 19 is refused with a line 29a NOL deduction, because the 80% NOL
+limit and the 10% charitable limit depend on each other; enter line 19 reviewed then. Form 8990
+here keeps all business interest on line 18 (no proportional split across farming or rental
+lines), refuses pass-through and S corporation lines 12, 14, 15 and 19, and refuses a binding limit
+with Schedule C or Form 8993 special deductions (their taxable income limits change with line 6;
+on the line 6 page line 29b stays as entered); a figured line 29a is refused with a Schedule C or
+Form 8993 workpaper (the NOL base leaves out the section 250 deduction that Form 8993 figures
+later); the section 162(m), 280G and TARP pay limits are applied
+before Form 1125-E column (f). Schedule D, Form 4797 and Form 4562 are the bounded versions the Form
+1120-H path uses (direct sales, capital gain distributions, up to four equipment sales, GDS
+equipment); capital loss carryovers and other supporting forms are refused.
+*Changed test:* `tests/test_form1120_chain.py` test_special_deductions_reduce_nol_base now
+expects 312,400 (was 320,400): i1120 2025 line 30 puts the 80% base after the line 29b special
+deductions other than section 250, and line 29a can't exceed taxable income after special
+deductions; the old test treated all of line 29b as section 250 with no Form 8993.
+Form 2220 short and 52-53 week years and the Form 4466 quick refund (C-1), CAMT (Form 4626, which
+applies only to corporations with over $1 billion of average financial statement income) and the
+Schedule J other taxes 9a and 9c-9z (recapture and section 1291 items) are left as niche for now.
+How to fix: build Form 4626, split Form 8990 interest across return lines, and widen the Schedule
+D/4797/4562 inputs.
+
+C-4. **2025 individual NOL (Schedule 1 line 8a) bounds.** `taxora/individual_nol_2025.py` and
+`chain(..., nol=...)` in `taxora/form1040_chain.py` figure line 8a from pre-2018 and post-2017
+carryovers (i172 Rev. 12-2024 "NOL deduction limitation"; base = line 11 before the NOL less lines
+12e and 13b). Refused: deductions that change with AGI (`deductions_fixed` must be true), a line
+13a QBI deduction and Schedule 1 lines 20-21 (they depend on income after the NOL), and pre-2018
+NOLs larger than the base (they need the Form 172 Part II modified taxable income worksheet).
+Farming and insurance rules, carrybacks and status changes are not built. How to fix: refigure
+QBI after line 8a and add the Form 172 Part II worksheet.
+
+C-5. **Form 1120-H general business credit (checklist 3.5 core).** `figure_credit_use` in
+`taxora/hoa_3800.py` fills Form 3800 column (i) and line 21 for current credits after the
+carryforwards (classes on Part II lines 17, 26 and 37; credits in the i3800 "Order in which credits
+are used"). Section 48, 48C and 48E elections keep a reviewed column (i), because the net elective
+payment depends on it. Left as niche: Form 1118 into line 21, the carryback of the unused 2025
+credit, recapture amounts on line 22 (still reviewed entries tied to their forms), and transfer
+elections.
+47. **Form 7203 gaps (S corp and partnership track).** `taxora/form7203.py` builds Parts I-III
+    from a K-1 with several loans. Not built: the Regulations 1.1367-1(g) election (refused),
+    two forms for a partial sale or redemption of stock during the year. Open-account debt over
+    $25,000 is now listed for formal-note tracking next year (2026-12-17); its repayment gain stays
+    ordinary, as the instructions' line 34 says, though their line 17 caution reads the other way
+    for gain, so a reviewer should confirm. My readings to
+    check: boxes 7 and 8a go to line 3g or line 38 each on its own (not netted), and each box 10
+    code is placed on its own; when the net increase can't fully restore several repaid loans, it
+    is split by each loan's reduction (the regulation says only "in proportion" for the second
+    step). Fix: confirm these readings against Regs. 1.1367-2(c)(2) and the next Form 7203
+    revision.
+
+48. **Form 1065 core (checklist 5.1-5.3): what the core run left out.** Alex asked on 2026-12-17
+    for core code only, so 5.1-5.3 are DONE for the core and these stay open:
+    (a) page 1 lines 24-27 and 29 (Form 8697/8866 look-back interest, BBA AAR imputed underpayment,
+    other taxes, the AAR payment) are refused when nonzero until those forms are joined;
+    (b) Schedule K line 15 credits, line 16 and the K-2/K-3 international items beyond the
+    domestic filing exception, line 20c statement codes other than Z, and the 704(c) statement;
+    (c) the grouped K-1 codes in item 7 above;
+    (d) 704(c) with varying interests together with special allocations, extraordinary items or
+    interim closing, and 743(b) recovery for property the transferee has no interest in;
+    (e) coded_lines can't be shared out under the interim closing method;
+    (f) the 734(b) effect of a 732(d) election;
+    (g) partner-level limits (basis for lower-tier losses, at-risk, passive) are reviewed entries;
+    (h) coded_lines shares every coded amount by the partners' overall allocation fractions, so an
+    item the agreement allocates specially can't be entered there yet.
+    Printing, the official-form PDF and screens are UI-LATER (checklist sections 14-15).
+    *Closes when:* each is built from its 2025 text with hand-checked tests.
+
+S-1. **Form 1120-S core (checklist 6.1, 6.2, 6.3, 6.5): what the core run left out.** Alex asked
+    on 2026-12-17 to finish the core code, so these items are DONE for the core and these stay open:
+    (a) page 1 line 13 interest isn't limited by Form 8990 yet; Schedule B question 10 makes a Yes
+    an open item, and the partnership 8990 engine isn't joined to Form 1120-S;
+    (b) page 1 lines 8-12 and 15-19 are entered amounts (no payroll, Form 8825 or depletion
+    workpaper joined); Form 8825 income isn't joined to the $500,000 Form 1125-E receipts test, so
+    a nonzero Schedule K line 2 gives an open item instead;
+    (c) Form 4562 listed property and its Part V aren't representable, so IRS ATS scenario 5's own
+    Form 4562 can't be fed through `sources` (its line 14 is entered);
+    (d) Schedule B-1 (question 3 Yes), Form 8990 (question 10 Yes) and Form 8996 (question 15) are
+    open items, not built;
+    (e) Schedules L and M-1 are still required input when Schedule B question 11 is Yes;
+    (f) header items A, B, C, E, G, H and J are identification entries with nothing to figure; they
+    wait for the form output (UI-LATER) and aren't taken in `header` yet;
+    (g) Schedules K-2 and K-3 themselves aren't built; when neither filing exception holds, the
+    return lists that as an open item;
+    (h) PTEP/AE&P distribution order (M-2 columns (b) and (c)) and the Regulations 1.1367-1(g)
+    election stay refused.
+    *Fix:* build each from its 2025 text with hand-checked tests; for (a), join
+    `taxora/business_interest_8990*.py` to page 1 line 13 the way the Form 1120 track joined it.
+
+S-2. **Partnership niche items (checklist 5.4, 5.6, 5.7): stopped partway on 2026-12-17.** Alex
+    asked to merge the personal work and do the niche items, then asked to save everything and stop.
+    Built and pushed: Schedule K-2/K-3 Part II (foreign tax credit limitation, lines 1-55 by line,
+    country and column, with lines 24, 54 and 55) in `taxora/k2_part2.py`, and Part III Section 4
+    (foreign taxes) in `taxora/k2_part3_taxes.py`, each with every partner's Schedule K-3 share,
+    joined to the Form 1065 return as the optional `k2` input (2025 i1065s23 Examples 9, 10 and 12
+    reproduced). Still open, so 5.4 stays PARTIAL:
+    (a) K-2/K-3 Part III Sections 1-3 and 5 (R&E, interest and FDII apportionment factors, section
+    743(b) adjustments) and Parts IV-XIII aren't built;
+    (b) Schedule K-3 Part II takes the partners' shares from `k2.shares` (plus per-line special
+    allocations); it isn't tied to the allocation engine's own fractions yet;
+    (c) the Schedule K-2/K-3 printed output waits for the UI work.
+    5.6 (adjusted seasonal method, extraordinary items and addition to tax for Form 8813, Form 8805
+    December 2026 captions) and 5.7 (Form 8985 batching, pass-through partner payment, Form 8980,
+    the partner's additional reporting year tax and interest, penalties) weren't started.
+    *Fix:* resume from the checklist entries for 5.4, 5.6 and 5.7 when Alex says to.
+
+## Form 1040 personal-return track (entries P1 onward, kept apart so parallel tracks merge cleanly)
+
+P1. **EIC eligibility: the tests are built; a few facts stay entered.** `taxora/schedule_eic_2025.py`
+    (16 tests) applies i1040gi 2025 Steps 1, 3 and 4 and the Definitions and Special Rules: the
+    qualifying-child relationship, age, joint-return, residency (with the born/died/placed
+    exception) and married-child tests, the qualifying-child-of-more-than-one-person tie-breakers,
+    the separated-spouse rule, and the no-child age 25-64, main-home and dependent tests. It feeds
+    `eic_2025.earned_income_credit` through `eic_with_schedule`. Still entered: the facts themselves
+    (days lived together, SSN validity, whether someone else could claim the child or the filer),
+    and Form 8862. Still open: a qualifying child without a valid SSN is refused (Pub 596 rule not
+    built); Worksheet B line 4b's "SE tax not paid" reduction and the combat pay election; the
+    child age cut-offs use the day-before-birthday convention (see P4 g). Line 27a now comes from
+    `eic_with_schedule` in `taxora/form1040_from_data.py` (2026-12-17); the EIC worksheets' earned
+    and investment income are still entered there. *How to fix:* add the Pub 596 no-SSN rule and
+    figure Step 5 earned income from line 1z, Schedule SE and the exclusions.
+
+P2. **Capital gain leaf forms: Forms 6252 and 4797 now feed Schedule D.** `taxora/form6252.py`
+    (Parts I-III from the 2025 form and its own instructions, line 19 to four places) and
+    `taxora/capital_leaves_1040.py` route Form 6252 line 26/37 to Form 4797 line 4 or 10 or to
+    Schedule D line 4 or 11, line 25 to Form 4797 line 15, Form 4797 line 9 to Schedule D line 11
+    and line 18b to Schedule 1 line 4 (6 tests). Form 4797 gained its line 4 input. Still entered:
+    Forms 2439, 4684, 6781 and 8824, Schedule K-1 and Form 1099-DIV amounts; the unrecaptured
+    section 1250 part of a Form 6252 gain (worksheet line 4); recapture on Form 6252 lines 12, 25
+    and 36 (from Form 4797 Part III). Form 8949 column (f) codes are checked only for the column (g)
+    rule, not against the full 2025 code list. *How to fix:* build Forms 4684, 6781 and 8824 and the
+    i8949 code table check; split the Form 6252 section 1250 gain per the Schedule D instructions.
+
+P3. **Schedule 1, Schedule SE and Form 8582: what the core run left out.**
+    (a) Schedule 1 Part I and Part II amounts from other forms (Schedules C, E and F, Forms 2555,
+    6198 and the like) are reviewed entries. Form 8889 (HSA) is now built (`taxora/form8889.py`,
+    13 tests; its line 13, 16, 17b, 20 and 21 amounts are returned for Schedule 1 lines 13 and 8f and
+    Schedule 2 lines 17c and 17d) and Form 4797 line 18b comes from `capital_leaves_1040`; both are
+    wired into Schedules 1 and 2 by `taxora/form1040_from_data.py` (2026-12-17).
+    (b) Refused, with the reason given: self-employed health insurance needing Form 7206; IRA cases
+    that send you to Pub 590-A (including joint earned income below the spousal minimums); student
+    loan interest for MFS, a dependent, or foreign/territory exclusions (Pub 970).
+    (c) Form 8582 prior-year CRD is applied in Parts I-III but not allocated across activities in
+    Parts VI-VIII; the allocation module refuses a nonzero CRD.
+    (d) Form 8582 Part IX puts the last-cent remainder on the last form with a loss. The 2025
+    instructions give no rounding rule; this is my reading.
+    (e) Done 2026-12-17: `taxora/form1040_from_data.py` builds Form 1040 from entered data
+    (Forms 6252/4797, Schedule D, Form 8889, Schedule 1, Form 8995 or 8995-A, line 16 by the right
+    worksheet, Form 6251 with Part III, Schedule 2, Form 8863, EIC, Schedule 8812, Schedule 3) and
+    checks every step against `form1040_chain.chain` (12 tests, three hand-checked returns). The older
+    `form1040_return.py` reviewed settlement route is left as it was and still takes the
+    hand-entered workpaper figures; the new path keeps hand entry for lines 13a, 16, 19, 27a, 28 and
+    29 as overrides that are reported next to the figured amount. Not wired, refused: Form 4952
+    election, Forms 8615/8814, Schedule J, Form 4972, Form 2555, AMT foreign tax credit, NOL figured
+    inside the new path (enter Schedule 1 line 8a, or use `chain(nol=...)`), Schedule SE (enter
+    Schedule 1 line 15 and Schedule 2 line 4), and QBI trade amounts (entered as Form 8995 line 1c).
+    *How to fix:* build Form 7206 from its 2025 instructions; add the Pub 590-A and
+    Pub 970 worksheets; give the allocation module a CRD input and spread it by the Part VII ratios;
+    point `form1040_return.build` at `form1040_from_data` once the settlement route is retired.
+
+P4. **Personal core finished on 2026-12-17: what it still leaves to review.**
+    (a) Form 6251: line 8 (AMT foreign tax credit) is not built and is zero; Form 2555 filers are
+    refused; lines 2c-2t and 3 are entered differences, not figured from their own worksheets.
+    (b) Schedule 8812 (`taxora/schedule8812_limits.py`): MAGI lines 2a-2c (Form 2555, 4563, Puerto
+    Rico) are refused, as are the Additional Medicare Tax / RRTA path and Puerto Rico residents.
+    Credit Limit Worksheet A line 5 is floored at zero (my reading). Lines 1-27 are now figured by
+    `schedule8812` with the worksheets and the dependent counts (`dependent_counts`, filer valid-SSN
+    rule from the 2025 instructions), and `form1040_from_data` uses them. The older
+    `individual_credits.calculate` (reviewed route) still takes Worksheet A line 2 as one total and
+    refuses Worksheet B; it can be retired with that route.
+    (c) Form 8863: adjusted qualified education expenses (lines 27 and 31) and the Part III
+    eligibility answers are entered; MAGI other than Form 1040 line 11b (Pub 970) is refused; MFS
+    is refused as the instructions require.
+    (d) Form 8995-A: PTP SSTB income (Schedule A Part II) and aggregation (Schedule B) are refused;
+    Schedule C puts the last-cent remainder of a netted loss on the last positive trade (my
+    reading; the instructions give no rounding rule).
+    (e) Form 8889: married filers 55 or older with both self-only and family months are refused
+    (the $1,000 split is unclear in the 2025 instructions), as is the line 6 Steps 1-4 refigure for
+    spouses not family-covered every month. Part III lines 18 and 19 (testing-period failures from
+    earlier years) are entered. A dependent gets no line 13 deduction and the whole line 2 shows as
+    excess; confirm against Pub 969.
+    (f) Form 6252: line 19 uses exactly four decimals (the form says "at least 4").
+    (g) Schedule EIC: "under age 19 (24) at the end of 2025" is read with the day-before-birthday
+    convention the instructions use for age 25 ("before January 2, 2001"), so a child born
+    January 1, 2007 is not under 19. Confirm against Pub 596 (2025).
+    *How to fix:* each item names its source; build or confirm in that order when the niche work
+    starts.
+
+## Estate and gift track (2026-12-17)
+E-1. **Form 709 Schedule A Part 4 (gifts to non-spouse donees) is built** in `taxora/form709_schedule_a_part4.py` (lines 1-3, 8-11; 7 tests), feeding Part II (`taxora/form709_tax.py`). Verified against f709--2025 and i709--2025 (annual exclusion $19,000; credit 5,541,800; exclusion 13,990,000; Table for Computing Gift Tax matches the printed table). Open: marital deduction (lines 4-6, unlimited spouse rules), charitable deduction (line 7), split gifts, QTIP, GST tax (Schedule D; line 10 must be 0), Schedule B prior periods, Schedule C/D, and the printed form.
+E-2. **Form 706 is partly built and not yet connected.** Built: Part 2 tax lines 1-12 (`form706_tax.py`), Schedules J, K, L, O totals (`form706_schedules.py`), Part V items 11-24 and Part VI DSUE (`form706_part5_part6.py`). Not built: Part 3 gross estate (Schedules A-I), Schedule M (marital), Schedules P, Q, R, U, the Part 2 credit lines beyond line 12, the state death tax credit and GST tax (Schedule T), and any return assembly. Rate table and exclusion amounts were checked against the 2025 Table A.
+F990-1. **Form 990 core tie-outs are built** in `taxora/form990_core.py` (11 tests): Part I lines 8-22 (line 12 and 18 must tie to Part VIII and IX), Part X balance sheet in both columns (10c, 16 = 33, 26, 32 on the ASC 958 or other path), Part XI lines 1-10 (10 must tie to Part X line 32 column B). Verified against f990--2025 line structure. Open: Parts II (signature), III (program service narrative), IV (checklist of required schedules, about 40 questions), V, VI (governance, about 30 questions), VII (officer and employee compensation), VIII and IX detail (revenue and functional expense lines are entered as totals), XII (financial statements), and all Schedules A through R that Part IV requires.
+S-3. **K-2/K-3 Part III Sections 2 and 3 arithmetic is built** in `taxora/k2k3_part3_factors.py` (8 tests), verified against f1065sk3--2025: Section 2 line 6a = 1 + 2 - (3+4+5), with 6b-6d not above 6a, and column totals; Section 3 category entries with totals. Still open: Section 1 (R&E gross receipts by SIC code and R&E expenses), Section 5 (section 743(b) adjustments), Parts IV-XIII (Section 250 FDII, distributions from foreign corporations, 951/951A inclusions, PFIC, and the rest of Schedule K-3).
+F990-2. **Form 990 Part IV checklist is built** in `taxora/form990_part4.py` (12 tests), verified against f990--2025 Part IV lines 1-38: schedule requirements from explicit answers, with lines 9, 11a-11e, 15-19, 21, 22 and 26 derived from Part VIII, IX and X amounts using the printed thresholds, sub-questions (20b, 24b-d, 35b) asked only when the parent is Yes, and Schedule O always listed. Open: the Schedule B test (line 2) is an answer, Parts V-VII, XII, and the schedules themselves.
+F990-3. **Form 990 Part VII compensation is built** in `taxora/form990_part7.py` (12 tests), verified against f990--2025 Part VII: Section A subtotals 1b-1d, line 2 count, line 3 (former person listed), line 4 (D+E+F above $150,000), line 5 and the Part IV line 23 result; listing thresholds ($100,000 for current highest compensated and former officers, key employees and highest compensated; $10,000 for former directors and trustees; at most five highest compensated employees and five contractors); Section B contractors above $100,000. Open: the key employee and officer definitions, listing order, hours, Schedule J.
+F990-4. **Form 990 Parts V and VI are built** in `taxora/form990_part5_part6.py` (14 tests), verified against f990--2025: required answers and printed sub-question dependencies, the derived Part V line 3a (unrelated business gross income of $1,000 or more), 1b not above 1a, Part I lines 3-5 values, and the Schedule O explanations triggered (Yes on Part VI lines 2-7b, No on 8a, 8b, 10b, Part V 3b and 14b, plus lines 11b and 19). Open: the organization-type-specific Part V lines 8-13 and 17, and Part VI line 18 and 20 content beyond presence checks.
+F990-5. **Form 990 Part VIII is built** (`taxora/form990_part8.py`): net lines 6c/6d, 7c/7d, 8c, 9c, 10c, totals 1h/2g/11e/12 per column (A)-(D), Part I lines 8-11 derivation and line 7a (column C). Column (B)-(D) classification (related, unrelated, 512-514) is entered, not decided. Business codes and the line 8a memo are not built.
+F990-6. **Form 990 Part IX is built** (`taxora/form990_part9.py`): line 25 per column, (A)=(B)+(C)+(D) tie for 501(c)(3)/(4), Part I lines 13-17 and 16b, Schedule O flags for lines 11g/24e over 10%. Part IV link checks and the line 26 joint-cost allocation are not built.
+E-3. **Form 706 gross estate Schedules A-I totals are built** (`taxora/form706_gross_estate.py`, 5 tests): line 4 totals into Part V items 1-9 (Schedule E Part I at 50%, rounded half-up to the cent; Schedule G line 4 gift tax within 3 years), with the all-or-nothing alternate valuation columns. Not built: the section 2032(c) alternate-valuation eligibility test, Schedule A-1 special-use value, item-level description validation, Part V item 10.
+E-4. **Form 706 Schedule M is built** (`taxora/form706_schedule_m.py`, 5 tests): lines 5-14 into Part V item 21. A non-citizen spouse is refused (QDOT, section 2056A, not built); terminable-interest tests are not built.
+E-5. **Form 706 Part II lines 13-23a are built** (`taxora/form706_part2_credits.py`, 5 tests): total credits (17), net estate tax (18), total transfer taxes (20), tax due (22) and overpayment (23a). Lines 13 (Schedule P), 14 (Schedule Q), 19 (Schedule R) are entered because their schedules aren't built. Note: `estate_tax` returns line 12 with 4 decimals; the new module rounds to cents.
+E-6. **Form 706 Schedule Q (credit for tax on prior transfers) is built** (`taxora/form706_schedule_q.py`, 4 tests): worksheet lines 1-35, Schedule Q Part II lines 1-6 into Part II line 14, percent allowed by dates of death. Refused: the section 2013(f) adjustment, negative reduced estate or net tax (instructions silent). Worksheet line 21 and the transferor's Form 706 tax lines are entered.
+E-7. **Form 706 Schedule U (qualified conservation easement exclusion) is built** (`taxora/form706_schedule_u.py`, 5 tests): lines 4-20 into Part V item 12, $500,000 limit, line 12 rounded up to the next hundredth. Not built: the date-of-contribution worksheet and the recapture rules.
+E-8. **Form 706 Schedule R (GST tax) is built** (`taxora/form706_schedule_r.py`, 4 tests): Part I lines 1-11, Part II (tax-inclusive, / 3.5) and Part III (40%), Part II line 11 into Form 706 Part II line 19. Not built: skip-person and trust classification, Schedule R-1, the inclusion ratio.
+E-9. **Form 709 Schedule A Part 4 marital and charitable deductions are built** (`taxora/form709_schedule_a_deductions.py`, 5 tests): lines 1-11 for non-spouse, U.S. citizen spouse (nonterminable, QTIP, life estate with power of appointment) and charitable donees. Refused: noncitizen spouse, other terminable interests, mixed kinds per donee, split gifts, GST tax. Open: Schedule B/C/D, the line 12 annuity election, the special QTIP column.
+E-10. **Form 709 Schedules B and C are built** (`taxora/form709_schedules_b_c.py`, 5 tests): Schedule B lines 1-3 into Part II line 2; Schedule C lines 1-5 into Part II line 7. Prior-period recalculation, the restored exclusion amount and the DSUE application order are entered. Open: Schedule D (GST), the line 12 annuity election.
+E-11. **Form 709 Schedule D (GST tax) is built** (`taxora/form709_schedule_d.py`, 5 tests): Part 1 column (e), Part 2 lines 1-8, Part 3 columns (d)-(g) to three decimals (column d rounded half-up, an assumption: the form says only to carry three decimals), totals into Schedule A Part 4 line 10 and Part II line 16. Not built: ETIP rules, the Part 3 automatic allocation computation, the election-out statement.
+S-4. **K-3 Part III Sections 1 and 5 are built** (`taxora/k2k3_part3_sections_1_5.py`, 4 tests): Section 1 by-SIC receipts and R&E with the Part II line 32 tie; Section 5 (743(b)) lines 1-2 with the (h) total, entered as magnitudes. SIC classification and the partner's Form 1118 Schedule H are not built. Still open: Parts IV-XIII.
+S-5. **K-3 Part IV line 14F, Part IX line 19 (column c) and Part X lines 21, 24, 25 are built** (`taxora/k3_parts_4_9_10.py`, 6 tests). Part X column (a) is not tied to the other columns (the form doesn't say (b) is part of (a)). Not built: Parts V, VI, VII, VIII, XI, XII, XIII (information reporting; Part VII PFIC, Part VIII section 960 detail depend on foreign corporation data), Part IV Section 2 FDDEI.
+S-6. **K-3 Part VI line 1 totals are built** (`taxora/k3_part6.py`, 2 tests): up to 11 CFCs, columns (d)-(n) summed; loss columns are entered as magnitudes. The inclusion amounts themselves aren't computed. Still open: Parts V, VII, VIII, XI, XII, XIII.
+F990-7. **Schedule A (Form 990) Part II is built** (`taxora/form990_sched_a_part2.py`, 7 tests): Sections A-C, the 2% donor limit (checked against the instructions' $127,000 example), line 14 rounded to hundredths, the 33 1/3% / 10% tests in form order. Donors are entered already aggregated; Part III, Part I status and Parts IV-V are not built.
+F990-8. **Schedule A (Form 990) Part III (509(a)(2)) is built** (`taxora/form990_sched_a_part3.py`, 6 tests): Sections A-D, line 7b from the payor list (greater of $5,000 or 1% of that year's line 13), line 15 to hundredths and line 17 to whole percent, the 33 1/3% tests. Line 7a (disqualified persons) is entered per year.
+F990-9. **Form 990-T Parts I-III are built** (`taxora/form990t_core.py`, 6 tests): UBTI to line 11 ($1,000 specific deduction), corporation tax at 21% or the trust rate schedule printed in i990t, credits, payments, tax due or overpayment. The line 4 charitable limit and line 6 NOL limits are stated as applied, not computed. Not built: Schedules A-N, Schedule D trust rates, Form 8995 (199A), the proxy tax, AMT, Form 990-PF.
+F990-10. **Form 990-PF Parts V, IX, X, XI are built** (`taxora/form990pf_core.py`, 10 tests): excise tax at 1.39% of Part I line 27b (4% for exempt foreign organizations), minimum investment return (1.5% cash, 5%), distributable amount, qualifying distributions. Not built: Part I (line 27b is entered), Part IV, VI, VII, VIII, XII, XIII, XIV, the section 4940(e) 1% rate and Form 4720.
+N-1. **Schedule P (Form 1040-NR) Part II is built** (`taxora/form1040nr_schedule_p.py`, 7 tests): lines 1-18 per transferred interest (up to four), lines 8-9 "smaller of" by magnitude with zero on opposite signs, lines 10-17 look-through, line 18 for a K-3 Part XIII line 7 amount, and the Part I totals. A pair of losses enters the smaller magnitude (the instructions state no sign rule for two losses). Not built: Form 8949, Form 4797 and Schedule D reporting, Part I's name, EIN and date columns, treaty exceptions.
+N-2. **Schedule OI (Form 1040-NR) is built** (`taxora/form1040nr_schedule_oi.py`, 4 tests): all questions required, follow-up dependencies, entry and departure dates, days present, and the item L1(e) treaty total. The return still refuses treaty-exempt income on line 1k (no reviewed treaty table), so the total isn't passed on. Not built: the substantial presence test, closer connection, treaty article checks.
+F990-11. **Schedule M (Form 990) is built** (`taxora/form990_schedule_m.py`, 4 tests): Part I rows, the column (c) total tie to Part VIII line 1g, and lines 29-33 with the Part II description rules. Part II narrative and Form 8283 matching are not built.
+
+
+BBA-1. **Form 8985 pass-through partner payment is built** (`taxora/bba_pass_through_payment.py`): IU = adjustments x highest rate, penalty, and interest compounded daily at (short-term rate + 5 points audit / + 3 points AAR) / 365, reproducing the Form 8985 instructions' $11,408 example. Sources pinned in `data/irs-bba-pdf-sha256.json` (no 2025-named files exist; current IRS revisions are the ones in force). Rates and dates are reviewed inputs. Still open: Form 8980 (XFA form, no readable instructions found), Form 8985 batching, push-out, Form 8986 Part V penalties by type. Foreign partner withholding (5.6) Forms 8805/8813: only the Rev. Dec 2026 files are served, so the 2025 text is not verified.
+
+E-12. **Form 706 Schedules T and W are built** (`taxora/form706_schedule_t.py`, 5 tests; `taxora/form706_schedule_w.py`, 2 tests). Schedule T: Part II column totals, the 2025 special-use ceiling of 1,420,000 (full value less qualified-use value on line 9), and the 50% and 25% adjusted-value tests; protective elections compute nothing, and ownership/material-participation tests and GST tax savings are not built. Schedule W: the Total line only. **Schedule P (credit for foreign death taxes) is NOT built**: no Schedule P form PDF is served by the IRS (f706sp returns 404 at irs-pdf and irs-prior), and the Instructions for Form 706 give lines 6-9 but not the limitation arithmetic on the later lines, so the credit is refused rather than reconstructed from memory.
+
+K-4. **K-3 Part V and Parts XI-XIII are built** (`taxora/k3_part5.py`, 4 tests; `taxora/k3_parts_11_12_13.py`, 5 tests). Part V: columns (h) and (i) at the entered spot rate, with the qualified/ordinary dividend split (PFIC-as-to-partner overrides column (j)). Part XI line 3(e), Part XII column (c), and Part XIII section 864(c)(8) lower-of comparison (same-sign amounts only). Entered, not computed: spot rates, the partner's outside gain or loss, section 986(c) PTEP gain or loss. Still open: Parts VII and VIII (information columns only in the pinned form; the section 960 deemed-paid credit worksheet is in the partner instructions), and Part XIII mixed-sign cases.
+
+K-5. **K-3 Part VIII deemed paid (section 960(a), subpart F groups) is built** (`taxora/k3_part8_deemed_paid.py`, 4 tests): column 9 = 8(a)/6, column 10 = column 7 x column 9, reproducing the K-3 Example 7 and Form 1118 Example 1 figures. The pinned instructions give no rounding rule for column 9, so a ratio that isn't exact at three decimals is refused unless the column 9 figure is entered. Not built: tested income group (section 960(d)), qualified deficit, PTEP, section 962.
+
+F990-12. **Form 990 Part XII and Schedule C Part II-A are built** (`taxora/form990_part12.py`, 3 tests; `taxora/form990_schedule_c_part2a.py`, 5 tests). Part XII: answers, dependent sub-questions and the Schedule O explanations. Schedule C Part II-A: lines 1a-1i using the form's printed nontaxable-amount table (boundaries checked: 500,000 -> 100,000; 1,000,000 -> 175,000; 1,500,000 -> 225,000; 17,000,000 -> 1,000,000) and the 4-year averaging lines 2a-2f with the 150% ceilings. Still open on Schedule C: Parts I-A to I-C, II-B, III, IV; the affiliated-group limited-control apportionment; the exceptions that skip lines 2a-2f. Also still open: Schedules H, N, R and the other Part IV-triggered schedules.
+
+F990-13. **Form 990 Schedule N and Schedule H Parts I-III are built** (`taxora/form990_schedule_n.py`, 4 tests; `taxora/form990_schedule_h_parts1_3.py`, 4 tests). Schedule N: answers, dependent sub-questions, Part III explanations and the Part X zero-balance tie-out when all assets were distributed. Schedule H: Part I line 7 columns (e) and (f) with the floor-at-zero rule and the 7d/7j/7k totals, Part II lines 1-10, and Part III line 7 surplus or shortfall. Column (f) decimals aren't stated in the pinned text, so the percent is returned to two decimals half-up (reporting only). Still open: Schedule H Parts III lines 1-4 and 8-9, IV, V (facility information), VI; Schedule R; Schedules D, F, G, I, J, K, L, O and the rest of the Part IV-triggered set.
+
+W-1. **Section 1446 adjusted seasonal amount is built** (`taxora/form1446_adjusted_seasonal.py`, 4 tests) from 26 CFR 1.1446-3(b)(1) and 26 U.S.C. 6655(e)(3)(B)-(D) (Cornell LII, read 2026-12-17): the 70% six-month test, the four-step amount applied kind by kind, and the excess over prior installments. Base period percentages are entered (the statute text leaves the 3-year pooling open), and the choice against the annualized amount and the addition to tax are not built. Foreign partner withholding is otherwise unchanged: Forms 8805 and 8813 exist on irs.gov only as the Rev. December 2026 files, and the 2025 i8804/i8805/i8813 instructions return placeholder pages, so 2025 Form 8813 and extraordinary-item rules stay unbuilt.
+F990-14. **Schedule R (Form 990) is not built**: the 2025-named files are IRS placeholder pages; the Rev. December 2024 form and instructions are served at irs-pdf/f990sr.pdf and i990sr.pdf, but whether that revision governs 2025 returns isn't confirmed, so it was not used.
+
+N-3. **Section 7701(b) residency (substantial presence) is built** (`taxora/substantial_presence_test.py`, 5 tests) from 26 U.S.C. 7701(b)(1)(A), (3) (Cornell LII, read 2026-12-17): the 31-day minimum, the exact 6c + 2p1 + p2 >= 1,098 test, the closer-connection exception below 183 days (defeated by adjustment-of-status steps), green-card residents, and the first-year election as an input. Day counts net of exempt-individual and medical-condition days are entered. Not built: dual-status starting and ending dates, treaty tie-breakers, Form 8840/8833 contents, the first-year election's own conditions (7701(b)(4)), and wiring into the 1040-NR return.
+
+E-13. **Form 709 split gifts are built** (`taxora/form709_split_gifts.py`, 5 tests) from i709--2025 (eligibility facts, column (g) full value, column (h) one-half, the "gifts made by spouse" rule): every third-party gift either spouse made is halved, then Schedule A Part 4 lines 1-3 and 8-11 are figured on the halves with the $19,000 per-donee exclusion. Not built: the Notice of Consent, the exceptions where only one spouse files, QTP five-year election with splitting, GST on split gifts, and gifts to the spouse.
+
+DEFERRED-1. **Deferred by the owner to a later session (probably on Codex):** Form 8980 (BBA partner's reporting-year computation; needs a readable form and its instructions) and Form 706 Schedule P (credit for foreign death taxes; needs the Schedule P PDF). Do not build either from memory. Sources to obtain first: the Form 8980 instructions and a text-extractable Form 8980, and the 2025 Schedule P (Form 706) PDF with its limitation lines.
+
+F990-15. **Schedule D (Form 990) Parts V, VI, XI, XII are built** (`taxora/form990_schedule_d.py`, 4 tests) from the Rev. 12-2024 form and instructions (no 2025-named file is posted for Schedule D, so this is the latest posting and must be confirmed against the 2025 revision; hashes in `data/irs-990-schedules-pdf-sha256.json`). Endowment roll-forward, Part VI column totals tied to Form 990 Part X lines 10a-10c, and the revenue and expense reconciliations tied to Part I lines 12 and 18. Parts I-IV, VII-X and XIII (information and listing parts) are not built.
+
+F990-16. **Schedules G (Parts II, III), K (Parts II, III) and I (Parts II, III) are built** (`taxora/form990_schedule_g.py`, `form990_schedule_k.py`, `form990_schedule_i.py`; 4, 3 and 3 tests) from the Rev. 12-2024 forms and instructions (latest posting, to be confirmed against 2025 versions; hashes in `data/irs-990-schedules-pdf-sha256.json`). Schedule G: fundraising event and gaming net income. Schedule K: proceeds amounts (no forced tie, per the instructions) and the private business use line 6 total. Schedule I: the over-$5,000 recipient rule, lines 2-3 counts, and ties to Form 990 Part IX lines 1 and 2. Schedules J and L are served only as Rev. December 2026 and are not used. Not built: the narrative, Yes/No and listing parts of these schedules, Schedules E, F, O.
+
+V1-8962. **Form 8962 (2025) built** (`taxora/form8962_ptc.py`, `taxora/ptc_table_2025.py`, generated by
+`scripts/build_ptc_table_2025.py` from the pinned i8962). Lines 1-8b, Part II annual/monthly, lines 24-29. Refused: Part IV
+allocation, Part V alternative marriage, Pub. 974 cases (not lawfully present, self-employed health insurance deduction),
+MFS without the exception. Modified AGI (lines 2a/2b) is entered, not computed from Worksheets 1-1/1-2.
+
+V1-8941. **Form 8941 (2025) built** (`taxora/form8941_small_employer_health.py`): lines 1-16, 20, Worksheets 2, 3, 5, 6. The
+instructions print $33,000 (form line 9 test) and $33,300 (Worksheet 6 lines 4-5); both are used as printed, to be confirmed
+by the owner. Worksheet 4 average-premium lookup, line 17/18 allocations and the Form 3800 transfer are not built.
+
+V1-8814. **Form 8814 (2025) built** (`taxora/form8814_child_income.py`) for one child, lines 1a-15. Refused: line 4 of $13,500
+or more, line C (multiple forms), 2b above 2a. Not built: nominee adjustments, the Form 1040 line 16 box handling.
+
+V1-8801. **Form 8801 (2025) Parts I-II built** (`taxora/form8801_prior_year_minimum_tax.py`). Part III (lines 27-55, the maximum
+capital gains computation), 1040-NR line 10 special rule and the MFS-above-$875,950 rule are refused. Lines 1, 2, 3, 12, 14, 16,
+19, 20, 22, 23 are entered from the 2024 Form 6251/8801 and the 2025 computation.
+
+V1-5695. **Form 5695 (2025) built** (`taxora/form5695_residential_energy.py`): Part I lines 1-16 and Part II lines 17-32. The two
+Credit Limit Worksheets (lines 14 and 31) are entered; special rules for joint occupants and condominiums are refused.
+
+V1-4684A. **Form 4684 Section A (2025) built** (`taxora/form4684_section_a.py`): per-event lines 2-12 and cross-event lines 13-18 with
+Worksheet 1-1 and the $500 qualified disaster rule. Sections B and C (business property, Ponzi-type losses), estates and trusts,
+the later-year reimbursement rules and the Form 6251 interplay are not built.
+
+V1-8615. **Form 8615 (2025) built** (`taxora/form8615_kiddie_tax.py`), lines 1-18, taxes taken from the reviewed 2025 tax table via
+`individual_regular_tax.ordinary_tax`. The QDCGT / Schedule D Tax Worksheet / Schedule J routes, itemizing children, Form 2555 and
+the line 1 unearned income worksheet are refused or entered.
+
+V1-2210. **Form 2210 (2025) built** (`taxora/form2210_underpayment.py`): Part I lines 1-9, Part III Section A lines 10-18 and the Section B
+penalty worksheet at 7% (all four 2025 rate periods), reproducing the instructions' Example 3 underpayments. Refused: Part II boxes B, C
+(Schedule AI) and D (actual-date withholding), fiscal-year filers and Form 1041. Line 8 (prior-year safe harbor) is entered. Box E is
+carried as a flag only.
+
+V1-8283. **Form 8283 (Rev. 12-2025) routing built** (`taxora/form8283_noncash.py`): $500 attach threshold, Section A/B routing, appraisal and
+vehicle checks. Section B donee/appraiser declarations, Part II partial interests, Section C and conservation relevant-basis detail
+are not built. Form 6765 and the Form 8832/2553 PDFs in the batch are older revisions (Dec 2024, Dec 2013, Dec 2017); their 2025
+applicability is unconfirmed and they are queued for owner confirmation.
+
+V1-8606P3. **Form 8606 Part III (2025) built** (`taxora/form8606_part3_roth.py`), lines 19-25c. The Form 5329 additional tax, multi-Roth
+ordering worksheets and the Form 8915-F split are entered or not built.
+
+V1-6781. **Form 6781 (2025) built** (`taxora/form6781_section1256.py`): Part I 60/40, Part II straddle losses and gains, Part III memo total.
+Mixed straddle elections (boxes A-C) with straddle rows are refused. The cent-rounding of the 40/60 split is a judgment call (line 9 =
+line 7 - line 8).
+
+V1-2441. **Form 2441 (2025) built** (`taxora/form2441_dependent_care.py`): Part II credit lines 2-11 and Part III lines 12-31. Sources pinned in
+`data/irs-v1b-sources-sha256.json` (26 more 2025-revision PDFs: 1040-ES, 4868, 1040-X, 1120-X, 7004, 1116, 2441, 8582, 6252, 8995, 8936,
+and others). The Form 4972 Tax Rate Schedule (lines 24 and 27) is in the instructions, which the IRS no longer serves at either path, so
+Form 4972 is blocked (BLOCKED-4972). MFS rules for lines 19-21, Part I provider data and Worksheet A are not built.
+
+V1-4868-1040X. **Form 4868 (2025)** (`taxora/form4868_extension.py`: lines 4-9, extended due dates) and **Form 1040-X (Rev. 12-2025)**
+(`taxora/form1040x_amended.py`: lines 1-23, columns A/B/C) built. 1040-X Part I dependents, Part II explanation, NOL/GBC carryback
+boxes and a negative line 19 are not built or refused. Form 1040-ES is a 2025 estimated-payment voucher set and is not needed for 2025
+returns (it matters for 2026, v1.1).
+
+V1-1120X-7004. **Form 1120-X (Rev. 12-2025)** (`taxora/form1120x_amended.py`) and **Form 7004** (`taxora/form7004_extension.py`: due dates for
+1065, 1120-S, 1120 and 1041 plus Part II lines 6-8) built. 7004 handles weekend roll-forward only (no federal holiday table); foreign
+corporation and June 30 Form 1120 year-end rules are refused. 1120-X elections (A, B), Part II text and the carryback box are not built.
+
+V1-1116. **Form 1116 (2025) Parts III-IV built** (`taxora/form1116_foreign_tax_credit.py`). Part I/II source allocation, Schedule B carryovers, the
+QDCGT adjustments for lines 18 and 20, lump-sum category, sanctioned-country taxes and the de minimis exemption are entered or refused.
+
+V1-AL40. **Alabama Form 40 (2025), lines 10-17 built** (`taxora/state_al_form40.py`; tables generated by `scripts/build_al_tables_2025.py` from the pinned
+booklet `data/al-2025-sources-sha256.json`). The generated tax table was verified against the statutory 2%/4%/5% computation at every row
+midpoint (the first two rows print 0 and 1). Not built: credits (Schedules OC and CR), line 18 onward, part-year residents, NOL, Form 40NR,
+Form 40A, Schedule A, Schedule B, Schedule W-2 and the other Alabama schedules, Forms 65, 20C, 20S. The booklet prints one joint standard
+deduction row with a typo (25,500 for 26,500); the generator corrects it and tests record that. The list of "other southern states" is still
+the owner's to confirm.
+
+V1-AL20S. **Alabama Form 20S (2025) page 1 and Schedule A built** (`taxora/state_al_form20s.py`). Schedules B, C (apportionment), PC (credits), PAB, composite
+and nonresident withholding, Form 2220AL are not built; the apportionment factor and the special taxes on line 32 are entered. Alabama
+Form 65 (partnership) is pinned (25f65.pdf) but not yet built; Form 20C (corporate) and the Business Privilege Tax forms were not found at
+the guessed URLs and need the owner's or a later session's help locating them.
+
+V1-AL65. **Alabama Form 65 (2025) lines 1-32 built** (`taxora/state_al_form65.py`). Lines 33 onward, Schedules A, B, C, K-1, composite and nonresident
+partner withholding are not built.
+
+V1-8936. **Form 8936 (2025) main form built** (`taxora/form8936_clean_vehicle.py`): Part I MAGI test and Parts II-V. Schedule A (Form 8936), the per-vehicle credit
+with VIN, MSRP, battery and acquisition-date rules, is not built; its credit totals are entered.
+
+V1-8396. **Form 8396 built** (`form8396_mortgage_interest_credit`): lines 1-17. Refused: credit rate above 20%, reissued certificates (instructions not pinned). Line 8 (Credit Limit Worksheet) entered.
+V1-8859. **Form 8859 built** (`form8859_dc_homebuyer`): carryforward lines 1-4 plus the Tax Liability Limit Worksheet; worksheet line 2 credit total entered.
+
+V1-8911. **Form 8911 built** (`form8911_refueling_property`): Part I lines 1-3 and Part II lines 4-10 from the Rev. 12-2025 form. Refused when the line 9 limit binds (carryforward text not pinned). Schedule A (Form 8911) credit figuring not built.
+V1-8908. **Form 8908 built** (`form8908_energy_efficient_home`): questions A-E and lines 1a-8 per-home amounts (Rev. 12-2025). Part II certifier table not built beyond the line E tie-out.
+
+V1-8864. **Form 8864 built** (`form8864_biodiesel_credit`): lines 7-13 (Rev. 12-2025; lines 1-6 reserved). Registration/eligibility rules not built.
+V1-6252-AUDIT. **Form 6252 already built** (`form6252`, audited against f6252--2025 this session): no change needed.
+V1-8582-AUDIT. **Form 8582 already built** (`form8582`, `form8582_allocation`; sources cited are the 2025 form and i8582--2025): no change needed.
+V1-1045. **Form 1045 not built.** It recomputes prior-year tax before and after the carryback, which needs the prior-year engine (v1.4/v1.5 years) and the Form 1045 instructions (not pinned). Revisit with the NOL/carryback work.
+
+V1-8594. **Form 8594 built** (`form8594_asset_acquisition`): Part II residual-method allocation by class (I-VI, VII residual) and Part III supplemental redetermination, from f8594/i8594 (Rev. 11-2021, latest posted). Per-asset allocation within a class not built.
+
+V1-3115. **Form 3115 section 481(a) built** (`form3115_section_481a`): net adjustment and ratable spread (1 year negative, 4 years positive, 2 under exam). Rest of Form 3115 not built; exam special categories and section 985 refused.
+
+V1-FIELDMAP. **Generated official-PDF field maps** (`scripts/build_field_maps.py`, `taxora/field_map_generated.py`, `data/pdf_field_maps/`). The mapper attaches a printed line to a field only when its box label sits immediately left of exactly one text field at least 40pt wide, in a label column with 3+ matches. Form 1040 (2025, 56 lines) reproduces the three hand-verified lines in `field_map.py` and was visually checked by filling every field with its label and rendering both pages. Maps default to refused unless the review status is "visually_checked". Header, address, dependent and check-box fields are not mapped (no line label, or not a text field).
+
+V1-FIELDMAP-2. **27 more generated field maps for 2025** in `data/pdf_field_maps/`: 1040 Schedules 1, 2, 3, A, B, C, D, E, F, SE; Forms 1065, 1065 Sch D and K-1, 1120, 1120-S, 1120 Sch D and K-1 (1120-S), 3800, 4562, 4797, 6251, 8825, 8949, 8960, 8990, 8995, 8995-A. Schedules 1, 2, A and SE are visually checked (60 dpi render); the rest are geometry-only and refused by default. Coverage is partial by design: single-column forms map 80-95% of text fields; table forms (K-1, 8949, 3800, Schedules B and E, Schedule L) map little because their line labels are not adjacent to one field. Fields printed "Reserved for future use" are mapped like any other and must not be filled. Not yet downloadable at irs-prior: 1125-A, 1125-E, 1120 Schedule C.
+
+V1-PDFFILL. **Generic official-PDF filler** (`taxora/pdf_fill.py`, 5 tests): fills reviewed lines of any form that has a generated map, refusing a template whose SHA-256 differs from the map pin, unmapped or unreviewed lines, non-text values and duplicates. Tests skip when the official PDF is not in the reference folder. Not yet wired into the per-form print models; the existing hand-mapped fillers (1065, 1120, 1120-S, 1040, 5329, 8805, 709, 1118, HOA) are unchanged.
+
+V1-MS84105. **Mississippi Form 84-105 built** (`state_ms_pte_return`, lines 1-22; 5 tests): S corporation franchise tax (reuses the Form 83-105 bands), composite/electing income tax, payments, balance due/overpayment, all rounded to the nearest dollar. Sources pinned in `data/ms-2025-sources-sha256.json` (84-105 form, 84-110 form, 84-100 instructions Rev. 01/26). Refused: fee-in-lieu, fiscal years spanning rate years, late charges alongside an overpayment. Not built: Forms 84-110, 84-122, 84-401, 84-161, 83-305, 80-320, the K-1 and composite schedules, and Mississippi nonresident individual forms.
+
+V1-MS84110-122. **Mississippi Form 84-110 and Form 84-122 built.** `state_ms_s_franchise_schedule` (84-110 lines 1-18; reuses `compute_83_110` because a caption comparison of the two 2025 PDFs showed identical line structure) feeds 84-105 line 1; `state_ms_pte_income_schedule` (84-122 lines 1-35, 6 tests) feeds 84-105 line 5 for composite and electing pass-through filers. Refused: multistate direct accounting (needs 84-124), NOL above the income it offsets. Pinned: 84-122, 84-401 and 84-161 forms in `data/ms-2025-sources-sha256.json`; 84-401 (credits) and 84-161 (credit for tax paid by an electing PTE) are pinned but not built.
+
+V1-6765. **Form 6765 built** (`form6765_research_credit`, 7 tests) from the Rev. December 2024 form, as approved by the owner: Sections A, B, C, D and F (lines 1-48). The Dec 2025 instructions (`i6765`) were not used for rule changes, so any 2025 rule change they carry is unverified. Refused: fixed-base percentage above 16%, payroll election above $500,000 or by a non-qualified entity, controlled groups. Not built: Sections E and G, fixed-base percentage computation.
+V1-ELECTIONS. **Forms 2553, 8832, 851, 1122, 1120-W:** election and statement forms with no calculation (2553, 8832, 851, 1122) or no pinned source (1120-W). They need data capture and PDF mapping, not arithmetic; not built as calculation modules.
+
+V1-GA500. **Georgia Form 500 built** for full-year residents (`state_ga_form500`, lines 7c-31, 7 tests) from the 2025 IT-511 booklet (pinned in `data/ga-2025-sources-sha256.json`): 5.19% rate, $24,000/$12,000 standard deduction, $4,000 dependent exemption (including unborn), 80% NOL limit, Low Income Credit table (read from the rendered page 35), eligible itemizer credit cap. Refused: part-year and nonresident (Schedule 3), line 12b above 12a, credits above tax. Entered: federal AGI, Schedule 1 net adjustment, other-state credit (worksheet on page 34 not pinned), IND-CR and Schedule 2 credits, payments. Not built: Schedule 1 additions and subtractions, Schedule 3, Form 500 UET, Forms 600S, 700 and 600. Georgia has not adopted the federal OBBBA changes per the booklet, so Schedule 1 must carry the differences when built.
+
+V1-GA-NWT. **Georgia net worth tax built** (`state_ga_net_worth_tax`, 7 tests; Forms 600 and 600S): full 2025 table (read from the rendered booklet page 16), domestic versus foreign (Georgia-employed) base, deficit net worth, short-period proration and the booklet's $500 x 3/12 = $125 example, initial return under six months at 50%, month-end normalization. Not built: Schedule 2 ratio, the income tax side of Forms 600 and 600S (5.19% entity-level rate is confirmed in the booklet, but Schedules 1, 5, 6, 7 and 8 line rules are not built), Form 600S-CA, composite and nonresident shareholder tax.
+
+V1-FL1120. **Florida F-1120 built** (`state_fl_f1120`, lines 1-17, 6 tests) from the F-1120 instructions (R. 01/26, tax years beginning on or after Jan 1, 2025) and the current F-1120 form (prints "Tax due: 5.5% of Line 10"); sources pinned in `data/fl-2025-sources-sha256.json`. $50,000 exemption with short-year proration (days/365), whole-dollar rounding. Refused: controlled groups, credits above tax. Not built: Schedules I-V, NOL deduction (100%/80% limits), apportionment, F-1120X, F-2220, F-7004. Florida has no individual income tax.
+
+V1-TNFAE170. **Tennessee FAE 170 built** (`state_tn_fae170`, 7 tests): Schedule F1 lines 3/5, Schedule A franchise tax ($0.25 per $100 or major fraction, $100 minimum; "major fraction" read as a remainder above $50), Schedule B excise (6.5%), Schedule C lines 8-16, delinquent penalty (5% per 30 days, 25% cap, $15 minimum). Source pinned in `data/tn-2025-sources-sha256.json`. Refused: short-period proration, Schedule F2 consolidated net worth. Not built: Schedules D, E, G, J, T, industrial machinery credit. The "major fraction" reading and the 2025 FAE 170 form line numbers (only the instructions were read) need a check against the printed form.
+
+V1-NCD400. **North Carolina D-400 built** (`state_nc_d400`, 7 tests, full-year residents, lines 6-19): rate 4.25% for 2025 (the booklet and printed form both say so; I had expected a lower rate from memory and the source overrode it), NC standard deduction chart, child deduction table, whole-dollar rounding. Sources pinned in `data/nc-2025-sources-sha256.json`. Refused: part-year/nonresident (Schedule PN). Not built: Schedules S, A, PN, AM, D-400TC credits, NC-478, penalties and interest, and the pass-through and corporate returns (CD-401S, D-403, CD-405).
+
+V1-SC1040. **South Carolina SC1040 built** (`state_sc_sc1040`, 7 tests, full-year residents, lines 1-15): the tax comes from the SC1040TT. All 1,070 printed table rows (stored in `data/sc-2025-tax-table.json`) are tested against a 3% bracket above $3,560 to $17,830 and 6% minus $642 above, and the $100,000+ schedule. Child care credit (line 11) and two wage earner credit (line 12) built. Sources pinned in `data/sc-2025-sources-sha256.json`. Refused: part-year/nonresident (Schedule NR). Not built: the additions (a-e) and subtractions (f-w) worksheets, I-335 3% business rate, SC1040TC credits, payments and refund lines 16+, pass-through and corporate returns.
+V1-KY-BLOCKED. **Kentucky not built**: every revenue.ky.gov PDF (Form 740 packet instructions, Schedule A, 740-NP) returned HTTP 403 from this environment. Search results report a flat 4% rate and a $3,270 standard deduction for 2025, but that is a search summary, not a pinned source, so nothing was built from it. Needs the 2025 740 packet placed in the reference folder.
+
+V1-VA760. **Virginia Form 760 built** (`state_va_form760`, 7 tests, resident, lines 3-18): rate schedule (2%/3%/5%/5.75%, booklet example $90,000 -> $4,918 reproduced), standard deduction ($8,750 / $17,500 for 2025 and 2026), exemptions ($930 + $800 per 65/blind box). Sources pinned in `data/va-2025-sources-sha256.json`. Known gap: the form says to use the Tax Table below the table's ceiling and the schedule above it; I used the schedule throughout, which gives a whole-dollar result but may differ from the printed table by a few dollars on some rows. Do not rely on it for table-range returns until the Tax Table rows are checked. Not built: part-year (760PY), Schedules ADJ, A, CR, OSC, the STA worksheet, age deduction worksheet, lines 19+, pass-through and corporate returns.
+
+V1-WVIT140. **West Virginia IT-140 built** (`state_wv_it140`, 7 tests, full-year residents, lines 1-10): Rate Schedules I and II and the Tax Table. All 1,702 printed table rows ($25 to $100,000, stored in `data/wv-2025-tax-table.json`) are tested, and each equals Schedule I at the row midpoint; both booklet examples reproduced. Sources pinned in `data/wv-2025-sources-sha256.json`. Refused: part-year/nonresident, taxable income $1-$24 (table silent). Not built: Schedule M, low-income exclusion worksheet, SCTC-A, Tax Credit Recap, penalties, lines 11+, pass-through and corporate returns.
+
+V1-AR1000F. **Arkansas AR1000F built** (`state_ar_ar1000f`, 6 tests, full-year residents, lines 25-30): the Regular Income Tax Table is used as printed (950 rows, $0-$100,001, stored in `data/ar-2025-regular-tax-table.json`; contiguity and monotonicity tested, every row looked up). Above $100,001 the printed note applies: $3,809 + 3.9% of the excess. The table includes a recapture zone near $94,600-$100,000 that a flat formula would miss, so no formula is used. Standard deduction $2,470 / $4,940 (joint). Sources pinned in `data/ar-2025-sources-sha256.json`. Refused: Low Income Tax Table, statuses 4 and 5, AR1000NR, dependents. Not built: Low Income table, MFS proration, credits, lines 31+, AR1000NR, pass-through and corporate returns. Note: the table was parsed from the PDF text layer; row values near the recapture zone were spot-checked against the rendered page 30 and match.
+
+V1-OK-BLOCKED. **Oklahoma Form 511 not built**: every oklahoma.gov URL for the 2025 resident packet (Dev511-Pkt-25.pdf, 511-Pkt, 511-Pkt-25, Dev511-25Grid, Dev511-NR-25NoGrid) returned HTTP 404 from this environment, and the only reachable developer index (DeveloperDraftsFinals.pdf) lists 2021-era drafts. Search summaries report a 4.75% top rate and standard deductions of $6,350 single/MFS, $12,700 joint, $9,350 head of household, but those are not pinned sources, so nothing was built. Needs the 2025 511 packet (with its income tax tables) placed in the reference folder.
+
+V1-GASCH1. **Georgia Schedule 1 built** (`state_ga_schedule1`, 6 tests): additions and subtractions totals (lines 1-14), the page 2 retirement income exclusion ($35,000 / $65,000 maximum, $5,000 earned-income cap) and the page 3 military retirement exclusion ($17,500, plus the additional up to $35,000 with Georgia earned income above $17,500). Line 14 feeds Form 500 line 9 (tested end to end: AGI 90,000 with -45,650 gives tax $1,679). Refused: part-year/nonresident prorated exclusions. Not built: the disallowed-state-tax formula for donation credits, pass-through entity-tax adjustments (PTEADD/PTEDED), the other-state credit worksheet.
+
+V1-GA600S-BLOCKED. **Georgia Form 600S (S corporation) not built**: the 2025 IT-611S booklet holds instructions only, not the printed form's line numbers, and the 2025 Form 600S is served only as an online fillable app (apps.dor.ga.gov FillableForms), with no downloadable PDF at any dor.georgia.gov URL I could find. The booklet describes the single gross-receipts apportionment factor and the 80% NOL limit but does not state ratio rounding, so I did not build a partial ratio calculator. Needs the printed 2025 Form 600S (and 600) PDF placed in the reference folder.
+
+V1-MS84401. **Mississippi 84-401 Tax Credit Summary built** (`state_ms_credit_summary`, 3 tests): row arithmetic (G = B + C + D - E - F), Part I franchise credits (codes 16, 19, 50, 60) and Part II income credits, totals for lines 1-4 that feed Form 84-105 lines 3 and 7. Credit used above what is available is refused, as are repeated codes and more than three Part II rows. Judgment call: the form marks codes 11, 12, 41, 44 and 50 "carryover not available"; I read that as meaning column D must be zero and any unused balance must be shown as expired in column F (a non-zero column G is refused). That reading is not stated in so many words, so it needs a check against the Form 84-100 instructions before a client relies on it. Not built: the per-credit limits, percentages and expiry rules (about 40 credits, each described separately in the instructions); they are entered as the caller supplies them.
+
+V1-MS84161. **Mississippi 84-161 built** (`state_ms_pte_credit`, 3 tests): entity rows (up to ten on page 1, more on additional pages), totals for lines 1-3, credit limited to net income tax due (line 5 = lesser of 3D and line 4), excess credit (line 6). Source pinned in `data/ms-2025-sources-sha256.json`. Not built: matching the Mississippi K-1s and the carryover of excess credit to a later year.
+
+V1-8990-AUDIT. **Form 8990 audited against the pinned sources (2026-12-17), no change needed.** Re-downloaded `f8990--2025.pdf` and `i8990--122025.pdf`; both SHA-256 values match the pins cited in `business_interest_8990.py`. Checked: Part I lines 1-31 structure (5 = 1-4; 16 = 7-15; 21 = 17-20; 22 = 6 + 16 + 21; 26 = 30% of 22; 29 = 26 + 27 + 28; 30 = the smaller of 5 and 29; 31 = 5 - 29, floored at zero), floor plan financing interest included on line 20 and line 28, adjusted taxable income floored at zero (the CFC-group exception is outside the module), the $31 million small business gross receipts limit, and the 2025 depreciation/amortization/depletion add-back on line 11 (the instructions say ATI is computed with those deductions only through 2024). Not re-audited: Part II partnership pass-through lines 32-44 and Schedules A/B (covered by the existing `_part2` and `_schedules` modules and their tests); CFC group and applicable CFC rules remain out of scope.
+
+V1-FIELDMAP-3. **Four more generated field maps visually checked (2026-12-17):** Schedule 3 (page 1), Schedule F (pages 1-2), Form 6251 (pages 1-2) and Form 8960 (page 1). Each map's labels were filled into the fields, rendered, and inspected by eye; every label landed in its own printed line box. Line 6e of Schedule 3 is printed "Reserved for future use" and is mapped but must not be filled. `tests/test_field_map_generated.py` now serves these forms and still refuses unreviewed pages; the two tests that used Schedule 3 as their "unreviewed" example now use Form 4797. Still geometry-only (refused by default): Forms 3800, 4562, 4797, 8825, 8949, 8990, 8995, 8995-A, 1065 Schedule D and K-1, 1120 Schedule D, 1120-S Schedule K, Schedules B, C (checked page list incomplete), D and E on the 1040 side where the page list does not yet cover every page. Table-style forms still need hand mapping.
+
+V1-FIELDMAP-4. **Schedule C, Form 4562 and Form 8990 field maps visually checked (2026-12-17):** Schedule C pages 1-2 (lines 1-32b, 35-42, 48), Form 4562 pages 1-3 (only the single-amount lines: 1-5, 7-17, 21-23b, 25, 28, 29; its table rows and lines 43-44 are unmapped and refused), Form 8990 pages 1-2 (lines 1-42; page 3, Schedules A and B, was not inspected so it stays refused). Still geometry-only: Forms 3800, 4797, 8825, 8949, 8995, 8995-A, Schedules B, D and E (1040), 1065 Schedule D and K-1, 1120 Schedule D, 1120-S Schedule K.
+
+V1-FIELDMAP-5. **Schedules B, D and E field maps visually checked (2026-12-17).** Schedule B: lines 2, 3, 4 and 6 only. Lines 1 and 5 are payer lists, and their mapped field was only the first row's amount, so I moved them to `refused` rather than serve a total in a row field. Schedule D pages 1-2: lines 4-7, 11-16, 18, 19, 21 (the table lines 1a-3 and 8a-10 are unmapped). Schedule E pages 1-2: total lines only; lines 3-20 map to the property A column, so a return with properties B or C cannot use this map for those columns yet. Still geometry-only: Forms 3800, 4797, 8825, 8949, 8995, 8995-A, 1065 Schedule D and K-1, 1120 Schedule D, 1120-S Schedule K.
+
+V1-PDFFILL-BUG. **Fixed a real bug in the PDF filler (2026-12-17).** `taxora/pdf_fill.py` (and `scripts/fill_check.py`) addressed fields by leaf name (`f1_99[0]`). Some IRS PDFs repeat leaf names under different parents; Form 8825 has `Line14[0].f1_99[0]` and `Line19[0].f1_99[0]`, so a line 19 amount was also written into line 14's box. Found when a check render showed "19" in the line 14 row. Both now use the fully qualified name. Regression test: `test_duplicate_leaf_names_are_filled_independently` fills lines 14 and 19 of Form 8825 with different values; I confirmed it fails under the old leaf-name code (999 in both boxes, 111 missing) and passes now. A new test also asserts that no two mapped lines on a page share a field, and that Form 8825 is the only map with a repeated leaf name. Exposure before the fix: I scanned every generated map and every PDF field inventory; only Form 8825 had a collision, and it was geometry-only (refused by default), so no visually checked form could have printed a wrong box. Anything filled through the older hand-written fillers (`form1065_pdf`, `hoa_pdf`, `form1118_*_pdf`, `form709_field_map`) was not part of this scan and has not been checked for leaf-name collisions.
+V1-FIELDMAP-6. **Forms 4797, 8995, 8995-A and 8825 field maps visually checked (2026-12-17).** 4797 pages 1-2 (page 2 lines 20-35 map to the first column only), 8995 page 1 (lines 2-17), 8995-A page 1 (lines 2-16, first column only; page 2 not inspected), 8825 page 1 (lines 2a-23, property A column only; lines 15 and 16 are printed "Reserved for future use" and must not be filled; page 2 not inspected). Still geometry-only: Forms 3800 and 8949, 1065 Schedule D and K-1, 1120 Schedule D, 1120-S Schedule K. Form 8949's render showed no mapped lines on page 1 (a table form), so it needs hand mapping.
+
+V1-PDFFILL-BUG-SCAN. **Follow-up scan of repeated leaf field names in the official 2025 PDFs (2026-12-17).** Scanned all 31 PDFs I have. Repeats within a page exist only in: Form 8825 (`f1_99[0]`, mapped lines 14 and 19; fixed by full-name addressing), Form 1040 page 1 (checkbox leaf names `c1_8[0]` and `c1_8[1]`; not in the text-field map, but any future checkbox filling must use full names), and Form 1120-S Schedule K-2 page 7 (`f7_121[0]`; not mapped). Form 1065 has none, so `form1065_pdf` (which matches widgets by `/T`) is not exposed. NOT checked: the Form 1120-H template behind `hoa_pdf` and the Form 1118 templates behind `form1118_*_pdf` and `form709_field_map`; those PDFs are not in the working folder, and those fillers match by leaf name. Before relying on them, scan their templates for repeated leaf names or move them to full-name addressing.
+
+V1-8829. **Form 8829 built** (`form8829_home_office`, 6 tests; f8829--2025 and i8829--2025 pinned in `data/irs-v1c-sources-sha256.json`). Lines 1-44 for one home and one business. Judgment calls: line 3 rounded to 0.01% and line 6 to three decimals (the instructions print no rule). Lines 8, 10, 11, 16, 17 are entered (Schedule C line 29 adjustments and the Line 11 Worksheet SALT iteration). Not built: daycare areas used only partly for business, the simplified method, Form 4562 line 19j additions, Form 4684 casualty math.
+
+V1-8839. **Form 8839 built** (`form8839_adoption`, 8 tests; f8839--2025 and i8839--2025 pinned). Part II (refundable $5,000 per child, phase-out, Credit Limit Worksheet, carryforward worksheet with the 2020 bucket expiring) and Part III. Refused: foreign child not final, foreign child final in 2025 with employer benefits, more than three children. MAGI worksheets are entered.
+
+V1-4137-8919. **Forms 4137 and 8919 built** (`form4137_unreported_tips`, `form8919_uncollected`, 7 tests; 2025 PDFs pinned). Wage base $176,100, 6.2% and 1.45%. 4137 line 8 and line 5 are entered; 8919 line 8 takes Form 4137 line 10. Not built: the 50% unreported-tip penalty, Form SS-8, Form 8959 Additional Medicare Tax.
+
+V1-1118-WIRE. **Form 1118 now feeds Form 1120 Schedule J line 5a** (`schedule_j(form_1118=...)`): line 5a = Part III line 10, double entry refused, U.S. tax above line 4 refused. UNVERIFIED HERE: the two computing tests skip without the gitignored references PDFs (the same environment gap as the 161 baseline errors). Run `tests.test_form1120_form1118_wiring` on the machine that has references/ before relying on it.
+
+V1-STORAGE2. **Storage schema v2** (`storage.py`): audit log persisted and chained inside the .taxora file; `create(synthetic=False, acknowledge_unencrypted=True)` now allowed because the owner decided v1 may hold real data without encryption (encryption is v1.1); v1 files migrate on first open (rename-copy-drop of the client table, audit_log added, one migrate_schema entry). A broken audit chain makes the file refuse to open. Full suite: 4,137 tests, 0 new failures vs the 161 baseline.
+
+V1-BONUS-ELIG. **Bonus depreciation eligibility** (`bonus_depreciation.special_allowance_rate`, 3 tests): qualified kinds, recovery period over 20 years, ADS, same-year disposal/conversion, election out, listed property at 50% or less, reuse and recycling 50%, specified plants (100%, 40% by election). Qualified production property (section 168(n)) is NOT built - the instructions list it without a rate. The module is not yet called by the Form 4562 chain; wiring it into the asset input is open.
+
+V1-SCREENS. **Entry screens for every checked form** (`form_screens`, 5 tests): one section per visually checked page, one field per mapped line in printed order, 641 captions read from the pinned PDFs (`scripts/build_captions.py`, `data/pdf_captions/*.captions.json`). Captions are a reading aid: about 60% of mapped lines have a clean caption; the rest show 'Line N'. Two-column schedules (Schedule C expenses) lose captions rather than show a neighbour's. `print_values` turns screen values into the print set input. **Print set** (`print_set`, 4 tests): primary form then attachments in printed Attachment Sequence order. Forms with no printed sequence number sort after the numbered ones; the IRS gives no order for them.
+
+V1-WSVIEW. **Preparer workspace window** (`taxora/ui/workspace.py` over `taxora/workspace.py`; open with `python -m taxora --preparer-window`, set TAXORA_FORMS_DIR to the folder of official PDFs or use Settings). Screens: Clients, Forms (every checked form, scrolling entry screen, Ctrl+S), Problems (jump to the field), Print (forms, government/client/preparer copy, PDF), Backup (encrypted backup and restore with a key file), Audit, Settings. The controller is tested headless (7 tests) and the view is wiring-tested against it with Tk stubbed (3 tests). **NOT verified: how it looks or behaves in a real Tk window** - this container has no Tk, so there are no screenshots. Run it on Windows before judging the UI.
+
+V1-K1MAP. **Schedule K-1 (Form 1065) field map built and visually checked** (`scripts/build_k1_map.py`, 88 fields). Boxes 1-10, 12 and 21 are single amounts (`p1:<box>`); boxes 11, 13-15 and 17-20 are code/amount rows (`p1:<box>.<row>.code|amount`); Part I/II header, J, K1, L and N fields use their printed letter. Not mapped: check boxes (text fields only). Form 1120-S K-1 (`1120ssk1`) and Form 8949 maps are still unbuilt.
+
+V1-K1SMAP. **Schedule K-1 (Form 1120-S) field map built and visually checked** (`scripts/build_k1_1120s_map.py`, 104 fields): boxes 1-9 and 11 single amounts, boxes 10 and 12-17 code/amount rows, Part I/II header and G/H/I fields. Check boxes are not mapped. Form 8949 map is still unbuilt.
+
+V1-8949MAP. **Form 8949 field map built and visually checked** (`scripts/build_8949_map.py`, 188 fields, both pages): eleven rows with columns (a)-(h) per page (`p<page>:r<row>.<col>`), line 2 totals for (d), (e), (g), (h), and name/SSN. Not mapped: check boxes A-I/J-L and the shaded column (f) total. All three K-1 and 8949 maps are now visually checked, so no geometry-only map remains. Entry screens gained a `text` field kind (names, dates, codes, percentages, share counts; one line, 120 characters) and `form_screens.is_text_line` decides which printed boxes are text. Note: entering more than 11 transactions needs more than one 8949 page; the print set does not yet repeat the page for overflow rows.
+
+V1-CHECKBOX. **Check boxes print.** `pdf_fill.fill_form` now fills mapped check boxes: value "X" draws two crossing strokes inside the widget rectangle (no font), "" leaves it clear, anything else is refused. Mapped and rendered for Form 8949 (A-L), Schedule K-1 (1065: final, amended, D, G, H1, H2, I2, J, K2, K3, M, 16, 22, 23) and K-1 (1120-S: final, amended, 14, 18, 19). Check boxes on the other 25 forms (1040 filing status, Schedule C accounting method, Form 1065/1120/1120-S page 1 and Schedule B, and so on) are still unmapped; `scripts/add_checkbox_keys.py` shows the pattern.
+V1-8949PRINT. **Form 8949 continuation sheets** (`form8949_print.sheets`): rows grouped by box, 11 per page, per-page line 2 totals, short-term page paired with long-term page; `print_set` takes a list of value dicts for a repeated form and records an `instance` number per copy. Not built: aggregate reporting (Schedule D 1a/8a), wash-sale code lookup, wiring the sheets into the workspace Print screen.
+
+V1-CHECKBOX-ALL. **Every check box on the 28 visually checked pages is now mapped** (`scripts/add_all_checkboxes.py`, 313 boxes): key `p<page>:cb<n>` counts the unmapped buttons of the page in reading order; the caption ("Check box n: <printed words on the row>") is machine-read and advisory, and a bare Yes/No gets the question text from the left of the same row. Radio groups whose buttons share one field name are keyed `name#on-state`, so each button prints on its own (checked on the 1040 filing status). Visually confirmed: all boxes on 1040 page 1, Schedule C page 1 and Form 8949/K-1 renders. Not hand-verified: the meaning of each machine-read caption on the other pages (the box lands in its printed box by construction; the caption text may be a fragment). Review captions before relying on them.
+
+V1-SCHL. **Schedule L, M-1 and M-2 field maps** for Forms 1065 (page 6), 1120 (page 6) and 1120-S (pages 4-5), plus the 1065 Analysis of Net Income line 2: Schedule L by grid key `L<line>.<a-d>` (`scripts/build_grid_map.py`), M-1/M-2 and the Analysis by reading-order keys `m1_<n>`, `m2_<n>`, `an2_<n>` with printed-word captions (`scripts/add_region_fields.py`). Every key was rendered into its printed box and inspected. Screens treat the positional keys as one-line text (a dashed line may hold an itemization or an amount), so the entry screen does not validate them as money. Shaded Schedule L cells are still fillable widgets (the IRS shades cells that normally stay blank, e.g. columns (a)/(c) on lines without sub-lines); callers should leave them empty. 1120 Schedule C, K and other pages of 1120/1065 are still unmapped.
+
+V1-PAGEFIELDS. **All remaining pages of the 28 mapped forms now have a map**: 1065 pages 2-4 (Schedule B), 1120 pages 2, 4, 5 (Schedules C, K), 1120-S page 2 (Schedule B), Form 3800 pages 3-9, 8825 page 2, 8990 page 3. Text fields keyed `p<page>:w<n>` in reading order with printed-word captions (`scripts/add_page_fields.sh`); their check boxes (Yes/No answers, 163 added) use the `cb<n>` keys. The positional keys are text on screens. Visually inspected by rendering each key label; captions are advisory. Form 8995-A page 2 stays unreviewed on purpose (a test uses it as the unreviewed example). Pages of unmapped forms (everything outside the 28) have no map.
+
+V1-NEWFORMS. **34 more forms mapped for printing and screens** (`scripts/onboard_form.sh`): Schedule 8812, 1116, 1120-H, 2210, 2441, 4137, 4684, 4868, 4952, 5695, 6252, 7004, 8283, 8396, 8582, 8606, 8615, 8801, 8814, 8824, 8829, 8839, 8863, 8864, 8880, 8888, 8908, 8911, 8919, 8933, 8936, 8941, 8959, 8962. Printed line numbers by geometry, every other text box `p<page>:w<n>`, every check box `p<page>:cb<n>`; every page rendered and inspected. 1040-ES stays geometry-only (its render fails on a button without an appearance stream; not inspected). Attachment sequence numbers read from each form's header and added to the print order.
+V1-ALLWIDGETS. **Every text box on the checked pages of the 28 earlier forms is now keyed** (`scripts/add_missing_fields.py`): names, SSNs, addresses, dates and code boxes as `p<page>:w<n>` with a caption from the printed words beside or above the box. Line keys promoted from w keys only where one widget carried a bare line number (1040 line 11a, Schedule 1 line 8m, 4562 43/44, 4684 38a/38b/47/50/51, 8615 12a, 8933 3g, 6251 2m, 2210 19); table forms (3800, 8919, 8990 tables) and payer lists were left as w keys on purpose.
+V1-CALCPRINT. **Calculation results print** (`print_from_calc.entry_values`, `Workspace.apply_calculation`): any module result with line keys ("line6a", "6a" or a nested "lines") lands on the matching printed line of a checked page; keys that did not print (memo amounts, flags, lines with no box such as 8829 lines 12a/12b/23a/23b) are returned, not dropped. Ratio lines (8829 3, 7, 41) print as given; any other value with more than two decimals is refused. `Workspace.set_print_instances` carries Form 8949 sheets and per-partner K-1s. Not wired: per-student/per-property tables, composite decimal boxes (a ratio split across two widgets), and Form 1065/1120/1120-S/990 returns that still use their own older print models (`form1065_print`, `form1120_print`, `form1120s_print`).
+
+V1-4562-LATER. Form 4562 Part V for listed property placed in service before 2025 (later recovery years) is not built. It needs prior-year depreciation history as input (basis after earlier deductions, the MACRS year, and the Table 1-4 limit for the year placed in service); the Table 2 text in the 2025 instructions extracts as interleaved columns, so the limits must be read from a render before they are pinned. Section C (employer exceptions) is yes/no data capture only. Next loop item.
+
+V1-FORMLIB. **Form library** (`taxora/form_library.py`, 7 tests + workspace test): blank official PDFs are found, verified and, if missing, fetched one way. Each field map pins the template SHA-256 and IRS URL; a template is used only if its hash matches. Sources: bundled (installer copies verified PDFs on first run, `scripts/fetch_form_library.py` builds the bundle and fails the build on any missing or mismatched form), import (Settings, any folder, files matched by hash and renamed), download (pinned IRS https URL, kept only on a hash match). The library folder defaults to `<workspace>/Form Library`; print refuses with a message naming the missing forms. A mismatch on download means the IRS posted a new revision at the same URL and the pin must be reviewed. 63 of 63 pinned templates verified against the pins here. State forms and the Dec 2024/2026 revisions that are not pinned are not in the library. The PDFs are not committed to Git (`/data/form_library/` is ignored); the installer build must run the fetch script first (not yet added to `packaging/build_windows.ps1`).
+
+V1-UIDRIVE. The Tk workspace was run for the first time under a virtual display (Python 3.12 with python3-tk and Xvfb, scripted: create client, open via the client tree, forms screen, enter value, save, print, import library, all screens render). Found and fixed: switching screens wrote every widget back and overwrote values that arrived another way (a calculation result, an import) while the screen was open; it now writes back only fields the preparer changed (`tests/test_ui_entry_flush.py`, needs Tk). Fixed 2026-12-18: the entry boxes were laid out beyond the right edge of the window (x=1344 in a 1240-pixel window) so a preparer could not see where to type; the scroll area now follows the visible width and captions wrap, and a caption that already names its line is no longer repeated (`tests/test_ui_entry_flush.py::test_entry_boxes_stay_inside_the_window`). Still unreviewed by eye: overall layout and polish (many captions are plain `Line 1a` because they are machine-read; some start with a stray letter, e.g. `b Taxable interest`); the owner will give UI instructions. Not run on Windows.
+
+V1-CHECKFIX. **Printing bug fixed:** on a page that had both text values and several check boxes, only the first X was drawn (the later check boxes were lost when the text fields were flattened after the X strokes were added). `pdf_fill.fill_form` now draws the check boxes first. Regression test `tests/test_pdf_fill_checks_with_text.py` renders Form 1040-ES page 8 and counts dark pixels in each box; it fails without the fix. Earlier visual checks filled check boxes without text on the same page, so they did not catch this; any printed set made before this fix may have missing check marks and should be reprinted. Form 1040-ES pages 8-11 are now visually checked (the pay-online LinkActivator buttons are deliberately not mapped); pages 1-7 and 12 are instructions with no fields.
+
+V1-INSTALLER. The installer spec had `datas=[]` and entered through `taxora/__main__.py` as a script. A Linux PyInstaller build of the spec (Python 3.12 venv with Tk; the real build is Windows) showed two release blockers, both fixed: (1) the frozen app crashed with "attempted relative import with no known parent package", so `packaging/taxora_launcher.py` is now the entry point; (2) no run-time data was bundled, so printing and the entry screens would have had no field maps, captions or attachment sequences. The spec now bundles `data/pdf_field_maps`, `pdf_captions`, `pdf_print`, `form_library` and the three state tax tables, and lists the tkinter modules as hidden imports. `build_windows.ps1` runs `scripts/fetch_form_library.py` first and stops if any form is missing or its hash differs (run live against the IRS here: 63 of 63 downloaded and hash-verified). Verified on Linux: the frozen `--preparer-window` ran under Xvfb with no traceback and copied all 63 verified PDFs into the new workspace's Form Library on first run. NOT verified: the Windows build itself (D: drive rule, pyinstaller on Windows, the .exe), the P: workspace rule on Windows, antivirus or signing, and a real print from the frozen app. Also fixed: with no flags the app opened the older 1120-H window and kept client files in `.artifacts/clients` (a frozen app's temporary folder); it now opens the preparer workspace by default (`--demo` still opens the old window), and the default client folder is `P:\Taxora` on Windows or `~/Taxora` in an installed app (`tests/test_default_launch.py`).
+V1-CHECKSCAN. `tests/test_pdf_fill_all_checkboxes.py` renders every page that has check boxes on all 63 mapped forms with text and X marks together and confirms every X appears (783 boxes, 35 s; 707 failed before the draw-order fix, 0 now).
+
+V1-CAPTIONS1040. Form 1040 page 1 header lines (names, SSNs, address, filing status, digital assets, dependents 1-4 with their check boxes) now have hand-written captions from the rendered form (`data/pdf_captions/1040-2025.overrides.json`, merged over the machine-read captions by `form_screens._captions`; `build_captions.py` does not overwrite it). Before, a preparer saw "Page 1 field 14" and "Check box 8". Other forms and 1040 pages 2+ still use machine-read captions, and the dependent table's left-hand box (cb20) and the lower page 1 check boxes keep theirs. The Settings screen's PDF folder field is now labelled optional (the Form Library is the default).
+
+V1-K1PRINT. **Per-partner Schedule K-1 printing built** (`k1_print`, `Workspace.set_k1_from_allocation`, Print screen button "Load partner K-1s"). Boxes come only from a reviewed partnership allocation workpaper; plain boxes and coded rows (11, 13-15, 17-20) print, with Item L reconciled. Not built: boxes 16, 22, 23 and Items D, G, H, J, K, M, N (enter on the K-1 screen); 20Z statement-only entries; the 1120-S K-1 has no loader yet. `Workspace.forms()` now counts print-instance lines, so Form 8949 sheets and K-1s appear on the Print screen's list (before this, a form with only instances was not listed). The older `form1065_print`/`form1120_print`/`form1120s_print` models stay as text previews; PDFs go through `print_from_calc` and the field maps. The Print screen loader has been driven only under Xvfb with the dialogs patched, not by a person in a real window.
+
+V1-CAPFIX-1040DEP. Found while captioning the rest of Form 1040 page 1: the earlier hand-written captions for the dependents table labelled w35, w39 and w43 as "Dependent 2/3/4: first name". On the printed form those boxes are Dependent 1's last name, SSN and relationship (rows are first name, last name, SSN, relationship; columns are dependents 1-4). Corrected, and a regression test pins all four rows. Printed values were never affected (they go by the map key, not the caption), but a preparer reading the old labels would have typed into the wrong box. Other hand-written caption files were assigned from renders and box positions the same way; spot-check any table-style form against its render before client use. 1040 line 7b has one entry box at the end of the line whose purpose is not stated by the form text I read; its caption says so.
+
+V1-CAP3800. Form 3800 pages 3-9 (1,872 table boxes) were captioned by a generator, not by hand: each box's row and column were read from its position against the printed row labels and column headings, and the "shaded on the form; leave blank" flag was read from the blank form's pixels. Checked visually: three test values (Part III line 1d column (e), line 1zz column (g), line 2 column (j)) landed in the matching printed cells, every "Reserved" row came out fully shaded, and the row counts match the printed rows on every page. Not checked cell by cell: Part V's lower table column names ((f)(2) through (k)) were read from the printed headings but not individually filled and viewed. Page 8 column names for the credit-transfer columns should be confirmed against the Form 3800 instructions before relying on them for a transfer election.
+
+V1-SCORPK1. Schedule K-1 (Form 1120-S) printing (taxora/k1_print.py scorp_k1_instances, Workspace.set_scorp_k1_from_allocation, and the Print screen's "Load K-1s" button, which now takes either allocation type). Built from the reviewed S-corporation allocation workpaper: boxes 1-4, 5a, 5b, 6, 7, 8a, 9 and 11, and Schedule K lines 16a-16e as box 16 rows A-E (zero amounts skipped). Refused: a workpaper whose controls did not reconcile, one that lists unhandled Schedule K items, an unknown shareholder, or a header line that is not a mapped text, check or loan-amount line. Checked by filling a synthetic K-1 and viewing it: boxes 1, 4, 5a, 5b, 11, box 16 rows A/C/D, items A, B, E, F1, G and the Final box all landed in their printed boxes. Not built: boxes 8b, 8c, 10, 12, 13, 15 and 17 (the allocation workpaper does not allocate them, so enter those on the K-1 screen), items D, H and I are taken from the headers you pass (G too), and the Tk button has not been clicked in a real window. The box 16 code letters follow the Schedule K line letters as printed in the 2025 Form 1120-S and as already used in form1120s_print.py; the K-1 instructions PDF was not in this session's reference set, so the code list was not re-read from it.
+
+V1-4562-LATER (updated). section_a_later() now figures Part V column (h) for listed property placed in service 2004-2024 (MACRS or ADS,
+passenger automobile limits from Tables 2-4 of the 2025 instructions, read from the rendered pages 15-16). Still refused: changed business-use
+percentage, MACRS property whose qualified use fell to 50% or less (recapture), property placed in service before 2004, and a limit that is
+already used up by section 179 plus the special allowance. The Table 2-4 amounts were read from images; re-check them against the PDF before client use.

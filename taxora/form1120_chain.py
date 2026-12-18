@@ -1,0 +1,344 @@
+"""Form 1120 page 1 income, deductions, Schedule J tax and payment chain.
+
+Printed lines: 1c = 1a - 1b; 3 = 1c - 2; 11 = 3 through 10; 27 = 12 through 26;
+28 = 11 - 27; 29c = 29a + 29b; 30 = 28 - 29c; 31 = tax on line 30; 32 = Form 1062 line 15;
+35 owed and 36 overpayment against lines 31 + 32 (f1120--2025).
+Scope: page 1 with one flat 21% rate and Schedule J lines 1a-12. Schedule J credit limits,
+alternative minimum tax, deferred tax lines and Schedule J payments remain refused/explicit inputs.
+Form 1120 line 29a uses the 2025 pre-2018/post-2017 NOL split; its 80% base is line 28 less the
+line 29b special deductions other than section 250, and it can't exceed line 28 less line 29b. Vintage eligibility and historical usage remain caller-reviewed.
+RATE: 21% flat under IRC 11(b), verified in the 2025 Instructions for Form 1120.
+Exact Decimal money. Blank input is refused. Negative taxable income yields zero tax.
+"""
+from decimal import Decimal, ROUND_HALF_UP
+
+from taxora.money import money
+from taxora.engine import evaluate
+from taxora.generated_2025 import FORM_1120
+from taxora.corporate_nol_roll import nol_deduction_2025
+from taxora.hoa_form8611 import compute as compute_form8611
+from taxora.form1120_schedule_c import compute as compute_schedule_c
+from taxora.form8993 import compute as compute_form8993
+from taxora.form1120_credits import form3800_corporate, form8827
+
+CORPORATE_RATE = Decimal("0.21")
+CENT = Decimal("0.01")
+
+INCOME_FIELDS = ("dividends", "interest", "gross_rents", "gross_royalties",
+                 "capital_gain_net_income", "gain_4797", "other_income")
+DEDUCTION_FIELDS = ("officer_compensation", "salaries", "repairs", "bad_debts", "rents",
+                    "taxes_licenses", "interest_expense", "charitable_contributions",
+                    "depreciation", "depletion", "advertising", "pension_plans",
+                    "employee_benefits", "energy_efficient_buildings", "other_deductions")
+PAGE_ROWS = dict(enumerate(INCOME_FIELDS, 4)) | dict(enumerate(DEDUCTION_FIELDS, 12))
+LEGACY_ROWS = {4, 5, 10, 13, 17, 20, 22, 26}
+
+
+def _req(name, value):
+    if value is None:
+        raise ValueError(f"Missing Form 1120 input: {name}.")
+    return money(value)
+
+
+def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
+            nol_deduction=None, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
+            form8993_inputs=None, section1062_installment="0.00",
+            **amounts) -> dict:
+    gross = _req("line 1a gross receipts", gross_receipts)
+    returns = _req("line 1b returns and allowances", returns_allowances)
+    cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
+    paid = _req("line 33 total payments", payments)
+    special = _req("line 29b special deductions", special_deductions)
+    # Line 29a may be left out (None) when both carryover vintages are given: it is then figured
+    # from line 28 (i1120 2025, line 29a and line 30 "Net operating loss (NOL)").
+    figure_nol = nol_deduction is None
+    if figure_nol and not ("pre2018_nol_carryover" in amounts and "post2017_nol_carryover" in amounts):
+        raise ValueError("Missing Form 1120 input: line 29a net operating loss deduction "
+                         "(or give pre2018_nol_carryover and post2017_nol_carryover to figure it).")
+    nol = Decimal("0.00") if figure_nol else _req("line 29a net operating loss deduction", nol_deduction)
+    if figure_nol and (schedule_c_inputs is not None or form8993_inputs is not None):
+        # The NOL base leaves out the section 250 deduction, which Form 8993 figures after line 29a.
+        raise ValueError("Figuring line 29a with a Schedule C or Form 8993 workpaper isn't built; "
+                         "enter line 29a reviewed.")
+
+    page = {"1a": gross, "1b": returns, "2": cogs, "29a": nol, "29b": special}
+    # Older records omit the entire expansion. Never accept a partially entered set.
+    expanded = any(name in amounts for n, name in PAGE_ROWS.items() if n not in LEGACY_ROWS)
+    for n, name in PAGE_ROWS.items():
+        default = None if expanded or n in LEGACY_ROWS else 0
+        page[str(n)] = _req(name, amounts.get(name, default))
+    result = evaluate(FORM_1120, {n: str(value) for n, value in page.items()})
+    if len(result.lines) != len(FORM_1120.rules):
+        raise ValueError("Incomplete Form 1120 page 1 arithmetic.")
+    calculated = {n: Decimal(value) for n, value in result.lines.items()}
+    l28 = calculated["28"]
+    if figure_nol:
+        # Line 28 comes before line 29a, so the first pass gives the NOL base; special deductions
+        # are an input here (no Schedule C or Form 8993 workpaper, so no section 250 amount).
+        nol = _corporate_nol(l28, special, Decimal("0.00"), amounts)["deduction"]
+        page["29a"] = nol
+        result = evaluate(FORM_1120, {n: str(value) for n, value in page.items()})
+        calculated = {n: Decimal(value) for n, value in result.lines.items()}
+    schedule_c = None
+    form8993 = None
+    if schedule_c_inputs is not None:
+        schedule_c = compute_schedule_c(workpaper=schedule_c_inputs, line28=f"{l28:.2f}",
+                                        line4_dividends=f"{page['4']:.2f}",
+                                        nol_deduction=f"{nol:.2f}")
+        if form8993_inputs is not None:
+            required_8993 = {"workpaper", "taxable_income_without_section250"}
+            if type(form8993_inputs) is not dict or set(form8993_inputs) != required_8993:
+                raise ValueError("Form 8993 inputs require its reviewed workpaper and line 24 taxable income.")
+            taxable_without_250 = _req("Form 8993 line 24 taxable income without section 250",
+                                        form8993_inputs["taxable_income_without_section250"])
+            expected_without_250 = l28 - nol - schedule_c["line24"]
+            if taxable_without_250 != expected_without_250:
+                raise ValueError("Form 8993 line 24 must equal Form 1120 line 28 less line 29a and non-section-250 special deductions.")
+            form8993 = compute_form8993(workpaper=form8993_inputs["workpaper"],
+                                        form1120_line11=f"{calculated['11']:.2f}",
+                                        taxable_income_without_section250=f"{taxable_without_250:.2f}")
+            schedule_c = compute_schedule_c(workpaper=schedule_c_inputs, line28=f"{l28:.2f}",
+                                            line4_dividends=f"{page['4']:.2f}",
+                                            nol_deduction=f"{nol:.2f}",
+                                            section250_deduction=f"{form8993['section250_deduction']:.2f}")
+        elif schedule_c["line22"]:
+            raise ValueError("Form 1120 Schedule C line 22 requires a computed Form 8993 workpaper.")
+        if schedule_c["line24"] != special:
+            raise ValueError("Form 1120 line 29b special deductions must match Schedule C line 24.")
+        if form8993 is not None and calculated["30"] + schedule_c["line22"] != form8993["lines"][24]:
+            raise ValueError("Form 8993 line 24 must reconcile to Form 1120 line 30 plus Schedule C line 22.")
+    elif form8993_inputs is not None:
+        raise ValueError("Form 8993 calculation requires the Form 1120 Schedule C workpaper.")
+    nol_detail = _corporate_nol(l28, special, schedule_c["line22"] if schedule_c else Decimal("0.00"),
+                                amounts, nol_given=nol)
+    if nol != nol_detail["deduction"]:
+        raise ValueError("Reported line 29a NOL deduction does not match the reviewed vintage computation.")
+    l30 = calculated["30"]
+    if schedule_j_inputs is None:
+        schedule_j_inputs = {}
+    if type(schedule_j_inputs) is not dict:
+        raise ValueError("Reviewed Schedule J inputs must be an object.")
+    j = schedule_j(taxable_income=f"{l30:.2f}", **schedule_j_inputs)
+    lihtc_8611 = j.pop("form_8611", [])
+    if "23" in j and j["23"] != paid:
+        raise ValueError("Form 1120 line 33 payments do not reconcile to Schedule J line 23.")
+    l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
+    # Line 32: first installment of section 1062 applicable net tax liability (Form 1062
+    # line 15). 2025 lines 35/36 measure line 33 against lines 31 and 32 (and 34, added by
+    # form1120_return when a penalty is entered).
+    l32 = _req("line 32 first installment of section 1062 net tax liability", section1062_installment)
+    if l32 < 0:
+        raise ValueError("Form 1120 line 32 cannot be negative.")
+    l35 = max(l31 + l32 - paid, Decimal("0.00"))
+    l36 = max(paid - l31 - l32, Decimal("0.00"))
+    page1_inputs = {"1a": gross, "1b": returns, "2": cogs,
+                    **{str(line): page[str(line)] for line in PAGE_ROWS}}
+    return {**page1_inputs, **calculated, "29a": nol, "29b": special,
+            "31": l31, "32": l32, "35": l35, "36": l36,
+            "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
+            "schedule_c": schedule_c, "form_8993": form8993, "nol": nol_detail}
+
+
+def _corporate_nol(l28, special, section250, amounts, nol_given=None):
+    """Line 29a with the 2025 pre-2018 / post-2017 split and the carryover to 2026.
+
+    i1120 2025, line 29a: enter the NOL carryovers "but do not enter more than the corporation's
+    taxable income (after special deductions)"; line 30: the 2025 deduction can't exceed pre-2018
+    NOLs plus the lesser of post-2017 NOLs or 80% of taxable income figured without the section
+    172, 199A and 250 deductions (so after the other line 29b special deductions). A line 30 of
+    zero or less is this year's NOL, a post-2017 loss carried forward (farming and insurance
+    carrybacks are not built). Without carryover inputs, line 29a is the entered amount and
+    both carryovers are taken as that amount, as before.
+    """
+    has_pre = "pre2018_nol_carryover" in amounts
+    has_post = "post2017_nol_carryover" in amounts
+    if has_pre != has_post:
+        raise ValueError("Both pre2018_nol_carryover and post2017_nol_carryover are required together.")
+    pre = _req("pre-2018 NOL carryover", amounts["pre2018_nol_carryover"] if has_pre else "0.00")
+    post = _req("post-2017 NOL carryover",
+                amounts["post2017_nol_carryover"] if has_post else f"{nol_given:.2f}")
+    base = l28 - (special - section250)
+    limit = nol_deduction_2025(taxable_income_without_nol_199a_250=f"{base:.2f}",
+                               pre2018_carryover=f"{pre:.2f}", post2017_carryover=f"{post:.2f}")
+    pre_used, post_used = limit["pre2018_used"], limit["post2017_used"]
+    room = max(l28 - special, Decimal("0.00"))
+    if pre_used + post_used > room:
+        post_used = max(room - pre_used, Decimal("0.00"))
+        pre_used = min(pre_used, room)
+    deduction = pre_used + post_used
+    generated = max(-(l28 - special), Decimal("0.00")) if deduction == 0 else Decimal("0.00")
+    return {"base_80pct": base, "limit_80pct": limit["limit_80pct"], "pre2018_used": pre_used,
+            "post2017_used": post_used, "deduction": deduction, "generated_2025": generated,
+            "pre2018_carryover_out": pre - pre_used,
+            "post2017_carryover_out": post - post_used + generated}
+
+
+TAX_LINES = ("1b", "1c", "1d", "1e", "1f", "1g", "1z")  # Schedule J chapter 1 taxes (printed 2025)
+CREDIT_LINES = ("5a", "5b", "5c", "5d", "5e", "5f")  # Schedule J credits (printed 2025)
+DEFERRED_LIFO_SHARE = Decimal("0.75")  # i1120 2025, line 11c Step 4
+OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J other taxes
+
+
+def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
+               other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
+               payment_lines=None, tax_lines=None, camt="0.00", lifo_recapture_amount="0.00",
+               whole_dollars=False, form_3800=None, form_8827=None, form_1118=None) -> dict:
+    """Schedule J lines 1a through 12.
+
+    1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
+    tax_lines: reviewed Schedule J lines 1b-1z (Form 1120-L, 8621, 8978 increase, 197(f),
+      8991, 4255 column (q), other chapter 1 tax); line 2 = 1a through 1z.
+    camt: line 3, Form 4626 Part II line 13; line 4 = 2 + 3.
+    credit_lines: dict of Schedule J lines 5a-5f (line 6 = their sum; line 7 = 4 - 6).
+      Refused if line 6 exceeds line 4.
+    form_3800: reviewed Form 3800 amounts (taxora.form1120_credits.form3800_corporate); line 5c
+      is then Form 3800 Part II line 38 and may not also be entered in credit_lines.
+    form_8827: reviewed Form 8827 amounts (taxora.form1120_credits.form8827); line 5d is then
+      Form 8827 line 11 and may not also be entered in credit_lines.
+    form_1118: reviewed Form 1118 input set (taxora.form1118.compute); line 5a is then Part III line 10
+      and may not also be entered in credit_lines. Its U.S. tax liability may not exceed line 4.
+    phc_tax: Schedule J line 8 (Schedule PH); other_tax_lines: lines 9a-9z (line 10 = sum).
+    deferred_11b: line 11b deferred QEF tax (Form 8621 Part III), entered.
+    lifo_recapture_amount: the LIFO recapture amount included in line 30 (i1120 2025 line 10
+      and line 11c). Line 11c follows the four steps: Step 1 is this Schedule J (lines 7 + 8
+      + 10); Step 2 completes Schedule J again with line 30 less the LIFO recapture amount and
+      the same other entries; Step 3 is the difference (the LIFO recapture tax); Step 4,
+      line 11c = 75% of Step 3. Entering line 11c directly (deferred_11c) is refused.
+      Line 12 = 11a - (11b + 11c).
+    whole_dollars: the corporation rounds every amount to whole dollars (i1120 2025 "Rounding
+      Off to Whole Dollars": drop under 50 cents, raise 50-99 cents); the computed lines 1a and
+      11c are then rounded to the dollar. Entered amounts with cents are left for the caller to
+      refuse.
+    payment_lines: line 15 (Form 4466 refund) is printed in parentheses and subtracted in
+      line 19 ("Combine lines 13 through 18"). The legacy `credits` string
+      argument is still refused when nonzero.
+    """
+    l30 = _req("page 1 line 30 taxable income", taxable_income)
+    if money(credits) != 0:
+        raise ValueError("Use credit_lines for Schedule J credits 5a-5f.")
+    if type(whole_dollars) is not bool:
+        raise ValueError("whole_dollars must be true or false.")
+    unit = Decimal("1") if whole_dollars else CENT
+    l1a = (max(l30, Decimal("0.00")) * CORPORATE_RATE).quantize(unit, rounding=ROUND_HALF_UP)
+    tax_lines = dict(tax_lines or {})
+    for key in tax_lines:
+        if key not in TAX_LINES:
+            raise ValueError(f"Schedule J line {key} is not a chapter 1 tax line 1b-1z.")
+    taxes = {k: _req(f"Schedule J line {k}", tax_lines.get(k, "0.00")) for k in TAX_LINES}
+    if any(v < 0 for v in taxes.values()):
+        raise ValueError("Schedule J lines 1b-1z cannot be negative (a Form 8978 decrease goes on line 5f).")
+    l2 = l1a + sum(taxes.values(), Decimal("0.00"))
+    l3 = _req("Schedule J line 3 corporate alternative minimum tax", camt)
+    if l3 < 0:
+        raise ValueError("Schedule J line 3 corporate alternative minimum tax cannot be negative.")
+    l4 = l2 + l3
+    credit_lines = dict(credit_lines or {})
+    for key in credit_lines:
+        if key not in CREDIT_LINES:
+            raise ValueError(f"Schedule J line {key} is not a credit line 5a-5f.")
+    figured = {}
+    if form_1118 is not None:
+        from . import form1118 as _f1118
+        if "5a" in credit_lines:
+            raise ValueError("Schedule J line 5a is figured from Form 1118; don't enter it too.")
+        figured["form_1118"] = _f1118.compute(form_1118)
+        if _req("Form 1118 U.S. tax liability", form_1118["us_tax_liability"]) > l4:
+            raise ValueError("Form 1118 U.S. tax liability cannot exceed Schedule J line 4.")
+        credit_lines["5a"] = f"{figured['form_1118']['part_iii_line10']:.2f}"
+    if form_3800 is not None or form_8827 is not None:
+        base = {k: _req(f"Schedule J line {k}", credit_lines.get(k, "0.00")) for k in CREDIT_LINES}
+        if any(v < 0 for v in base.values()):
+            raise ValueError("Schedule J credits cannot be negative.")
+        base.update({"1c": taxes["1c"], "1e": taxes["1e"], "1f": taxes["1f"], "2": l2, "3": l3})
+        if form_3800 is not None:
+            if "5c" in credit_lines:
+                raise ValueError("Schedule J line 5c is figured from Form 3800; don't enter it too.")
+            figured["form_3800"] = form3800_corporate(base, form_3800, unit=unit)
+            base["5c"] = figured["form_3800"]["38"]
+            credit_lines["5c"] = f"{base['5c']:.2f}"
+        if form_8827 is not None:
+            if "5d" in credit_lines:
+                raise ValueError("Schedule J line 5d is figured from Form 8827; don't enter it too.")
+            figured["form_8827"] = form8827(base, form_8827)
+            credit_lines["5d"] = f"{figured['form_8827']['11']:.2f}"
+    l6 = sum((_req(f"Schedule J line {k}", credit_lines.get(k, "0.00")) for k in CREDIT_LINES),
+             Decimal("0.00"))
+    if l6 < 0:
+        raise ValueError("Schedule J credits cannot be negative.")
+    if l6 > l4:
+        raise ValueError("Schedule J line 6 credits exceed line 4 tax; check the entered credits.")
+    l7 = l4 - l6
+    l8 = _req("Schedule J line 8 personal holding company tax", phc_tax)
+    other_tax_lines = dict(other_tax_lines or {})
+    lihtc_8611 = []
+    if form_8611 is not None:
+        if type(form_8611) is not list or not form_8611:
+            raise ValueError("Form 8611 requires a nonempty list of reviewed building workpapers.")
+        seen_buildings = set()
+        for workpaper in form_8611:
+            result = compute_form8611(workpaper)
+            if result["building_id"] in seen_buildings:
+                raise ValueError("Each Form 8611 workpaper must identify a different building.")
+            seen_buildings.add(result["building_id"])
+            lihtc_8611.append(result)
+        computed_recapture = sum((form["lines"][14] for form in lihtc_8611), Decimal("0.00"))
+        if "9b" in other_tax_lines:
+            raise ValueError("Do not duplicate computed Form 8611 recapture in Schedule J line 9b.")
+        other_tax_lines["9b"] = f"{computed_recapture:.2f}"
+    for key in other_tax_lines:
+        if key not in OTHER_TAX_LINES:
+            raise ValueError(f"Schedule J line {key} is not an other-tax line 9a-9z.")
+    l10 = sum((_req(f"Schedule J line {k}", other_tax_lines.get(k, "0.00")) for k in OTHER_TAX_LINES),
+              Decimal("0.00"))
+    if _req("Schedule J line 11c", deferred_11c) != 0:
+        raise ValueError("Enter the LIFO recapture amount (lifo_recapture_amount); line 11c is computed from it.")
+    l11b = _req("Schedule J line 11b", deferred_11b)
+    lifo_amount = _req("LIFO recapture amount", lifo_recapture_amount)
+    if l11b < 0 or lifo_amount < 0:
+        raise ValueError("Schedule J deferred taxes and the LIFO recapture amount cannot be negative.")
+    l11a = l7 + l8 + l10
+    lifo_tax = Decimal("0.00")
+    if lifo_amount:
+        if lifo_amount > l30:
+            raise ValueError("The LIFO recapture amount cannot exceed page 1 line 30.")
+        entered = {k: v for k, v in credit_lines.items()
+                   if not (k == "5c" and form_3800 is not None)
+                   and not (k == "5d" and form_8827 is not None)}
+        step2 = schedule_j(taxable_income=f"{l30 - lifo_amount:.2f}", credit_lines=entered,
+                           phc_tax=phc_tax, other_tax_lines=other_tax_lines, tax_lines=tax_lines,
+                           camt=camt, whole_dollars=whole_dollars, form_3800=form_3800,
+                           form_8827=form_8827)
+        lifo_tax = l11a - step2["11a"]  # Step 3 (Step 1 is this computation)
+    l11c = (lifo_tax * DEFERRED_LIFO_SHARE).quantize(unit, rounding=ROUND_HALF_UP)  # Step 4
+    l12 = l11a - l11b - l11c
+    if l12 < 0:
+        raise ValueError("Schedule J line 12 cannot be negative: lines 11b and 11c exceed line 11a.")
+    result = {"1a": l1a, **taxes, "2": l2, "3": l3, "4": l4, "6": l6, "7": l7, "8": l8,
+              **{line: _req(f"Schedule J line {line}", credit_lines.get(line, "0.00"))
+                 for line in CREDIT_LINES},
+              **{line: _req(f"Schedule J line {line}", other_tax_lines.get(line, "0.00"))
+                 for line in OTHER_TAX_LINES},
+              "10": l10, "11a": l11a, "11b": l11b, "11c": l11c, "12": l12}
+    if lifo_amount:
+        result["lifo_recapture_tax"] = lifo_tax
+    result.update(figured)
+    if lihtc_8611:
+        result["form_8611"] = lihtc_8611
+    if payment_lines is not None:
+        required = {"13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b"}
+        if type(payment_lines) is not dict or set(payment_lines) != required:
+            raise ValueError("Schedule J payment lines require explicit reviewed amounts for lines 13-18, 20a-20z, and 22a-22b.")
+        payments = {line: _req(f"Schedule J line {line}", value)
+                    for line, value in payment_lines.items()}
+        if any(value < 0 for value in payments.values()):
+            raise ValueError("Schedule J payments and refundable credits cannot be negative.")
+        if payments["16"] != 0:
+            raise ValueError("Schedule J line 16 is reserved and must be zero.")
+        # Line 15 is printed in parentheses: "Combine lines 13 through 18" subtracts it.
+        l19 = sum((payments[str(line)] for line in (13, 14, 17, 18)), Decimal("0.00")) - payments["15"]
+        if l19 < 0:
+            raise ValueError("Schedule J line 15 Form 4466 refund cannot exceed lines 13, 14, 17 and 18.")
+        l21 = sum((payments[key] for key in ("20a", "20b", "20c", "20z")), Decimal("0.00"))
+        l23 = l19 + l21 + payments["22a"] + payments["22b"]
+        result.update({**payments, "19": l19, "21": l21, "23": l23})
+    return result

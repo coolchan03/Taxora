@@ -1,0 +1,33 @@
+{
+  "note": "Alabama Department of Revenue 2025 individual income tax sources fetched 2026-12-17.",
+  "files": [
+    {
+      "file": "25f40.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f40.pdf",
+      "description": "2025 Alabama Form 40 (residents and part-year residents)",
+      "bytes": 2280968,
+      "sha256": "ffea0ca6b0f313ecd42981f9b4e8f6b73d4b80128bb61f6ee51509f9f56fad31"
+    },
+    {
+      "file": "25f40bk.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f40bk.pdf",
+      "description": "2025 Form 40 instruction booklet (standard deduction charts, tax table)",
+      "bytes": 2892056,
+      "sha256": "7871a80bd580dff9bbfe0fd8252664bfd2394d3c51bd98199cdd5162a4b46699"
+    },
+    {
+      "file": "25f20s.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2025/12/25f20s.pdf",
+      "description": "2025 Alabama Form 20S (S corporation)",
+      "bytes": 175442,
+      "sha256": "c685bb6f40499948cc3994db4d318ae9e4e9ff58d10956573dba075baa9d0ad5"
+    },
+    {
+      "file": "25f65.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2025/12/25f65.pdf",
+      "description": "2025 Alabama Form 65 (partnership)",
+      "bytes": 220418,
+      "sha256": "762854feccad4064b77532c11e207b16d745610fda96df12b2a9ae78cec4b11e"
+    }
+  ]
+}

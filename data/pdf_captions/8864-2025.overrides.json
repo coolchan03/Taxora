@@ -1,0 +1,24 @@
+{
+ "note": "Hand-written from renders of the pinned form; table cells assigned by box position.",
+ "captions": {
+  "p1:w1": "Name(s) shown on return",
+  "p1:w2": "Identifying number",
+  "p1:w3": "Line A: IRS-issued registration number (if making a transfer election)",
+  "p1:w5": "Line 1: Reserved for future use - column (c) (shaded on the form; leave blank)",
+  "p1:w7": "Line 2: Reserved for future use - column (c) (shaded on the form; leave blank)",
+  "p1:w9": "Line 3: Reserved for future use - column (c) (shaded on the form; leave blank)",
+  "p1:w11": "Line 4: Reserved for future use - column (c) (shaded on the form; leave blank)",
+  "p1:w13": "Line 5: Reserved for future use - column (c) (shaded on the form; leave blank)",
+  "p1:w15": "Line 6: Reserved for future use - column (c) (shaded on the form; leave blank)",
+  "p1:w4": "Lines 1-6: Rate column (b) (shaded and preprinted; not fillable)",
+  "p1:w6": "Lines 1-6: Rate column (b) (shaded and preprinted; not fillable)",
+  "p1:w8": "Lines 1-6: Rate column (b) (shaded and preprinted; not fillable)",
+  "p1:w10": "Lines 1-6: Rate column (b) (shaded and preprinted; not fillable)",
+  "p1:w12": "Lines 1-6: Rate column (b) (shaded and preprinted; not fillable)",
+  "p1:w14": "Lines 1-6: Rate column (b) (shaded and preprinted; not fillable)",
+  "p1:w16": "Line 7: Rate column (b) $.10 (preprinted; not fillable)",
+  "p1:w17": "Line 7: Qualified agri-biodiesel production before July 1, 2025 - column (c) (column (a) x column (b))",
+  "p1:w18": "Line 8: Rate column (b) $.20 (preprinted; not fillable)",
+  "p1:w19": "Line 8: Qualified agri-biodiesel production after June 30, 2025 but before Jan 1, 2027 - column (c) (column (a) x column (b))"
+ }
+}

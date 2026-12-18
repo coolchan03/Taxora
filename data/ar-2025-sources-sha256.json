@@ -1,0 +1,13 @@
+{
+ "note": "Arkansas DFA 2025 AR1000F sources (https://www.dfa.arkansas.gov/wp-content/uploads/)",
+ "files": [
+  {
+   "file": "2025_TaxTables.pdf",
+   "sha256": "4fcca7d4cc483781067dbef7059a04dc05a8e5c2f1eea622825de7a42dcb9b42"
+  },
+  {
+   "file": "2025_AR1000F_and_AR1000NR_Instructions.pdf",
+   "sha256": "9f24e23cfcfcc35633b288253f6d7e89ec7384f836010619798c105fddbf4857"
+  }
+ ]
+}

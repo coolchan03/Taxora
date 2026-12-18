@@ -1,0 +1,107 @@
+{
+  "note": "IRS Form 990 schedule PDFs read 2026-12-17 from https://www.irs.gov/pub/irs-pdf/. No 2025-named files exist at irs-prior for these schedules; these are the latest postings (Rev. December 2024, except J and L which are Rev. December 2026 and are NOT used). Use is flagged in each module: confirm against the 2025 revision when posted.",
+  "files": [
+    {
+      "file": "f990sd.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 181580,
+      "sha256": "d48f6c3265202d05b445d70cdcf28ce3d5a8a05c78759f3a10c1df6c3771073b"
+    },
+    {
+      "file": "f990se.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 97935,
+      "sha256": "ecf4bf4e323cd11959f203312fcabdba8b1d98024a1580f485de2204d1088347"
+    },
+    {
+      "file": "f990sf.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 173112,
+      "sha256": "39f26696262cdb1a2ab9a54fbfaec8a451ad0bd0acb9c49349ce0d1724a5e584"
+    },
+    {
+      "file": "f990sg.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 154958,
+      "sha256": "277cf0cd550ac5afc218c4803b277d9040abac8319e35e97307d934a6e0c4b05"
+    },
+    {
+      "file": "f990si.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 91054,
+      "sha256": "d7e13dab2644a2d570111ea4e705fce19c40501d119e5520bddbe49c361fe7bf"
+    },
+    {
+      "file": "f990sj.pdf",
+      "revision": "Rev. December 2026",
+      "bytes": 152573,
+      "sha256": "a98520289c38568e2a60fa70f532c0928705c7a90db606aceb6f14f913ee5ba9"
+    },
+    {
+      "file": "f990sk.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 342275,
+      "sha256": "fbe8c326d31dcdf203f55803a6c425a10fb51e0b82a23a6b2af50d065b2df087"
+    },
+    {
+      "file": "f990sl.pdf",
+      "revision": "Rev. December 2026",
+      "bytes": 190158,
+      "sha256": "93f617f12454f7079df818dbc3fedd956f2158e74c97ab217fcc4d3954cba8be"
+    },
+    {
+      "file": "f990so.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 45745,
+      "sha256": "79e6455fa2e3fc384fd0b7bdd215938fcb67534c9d5118c6d513ad422cbeb3f5"
+    },
+    {
+      "file": "i990sd.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 174252,
+      "sha256": "ca12604aea0682438665f07e9d7624801ed5860078539f06587d23432d0552ed"
+    },
+    {
+      "file": "i990sf.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 169386,
+      "sha256": "0a966b67bd8b8bd2d6e1e22e22eada569e88d61016b7f2b952b8fe9aff2eaef5"
+    },
+    {
+      "file": "i990sg.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 149636,
+      "sha256": "119b11809361444500a9cfa8aff7ddecb8cd7edd587aaf07138e1e3bac061ea4"
+    },
+    {
+      "file": "i990si.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 136266,
+      "sha256": "5afc76fc88e5798b9c19be4e1862a3ece3d60b23d873d39e11398adaa60a05b6"
+    },
+    {
+      "file": "i990sj.pdf",
+      "revision": "Rev. December 2026",
+      "bytes": 178251,
+      "sha256": "80e2ea51baf6051692faf045a389fa01d498bb9f7b0a1082179cbea3eae83476"
+    },
+    {
+      "file": "i990sk.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 162772,
+      "sha256": "7ea29a961003c63d547d8152382a363e6edebca554fb1b928def595fcffbbdd7"
+    },
+    {
+      "file": "i990sl.pdf",
+      "revision": "Rev. December 2026",
+      "bytes": 167512,
+      "sha256": "0236c755c27f0342c306024046f6a80edddc66fb3d35e89ad3d3a5352fd2485d"
+    },
+    {
+      "file": "i990so.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 134220,
+      "sha256": "a83e69c94e5b454202cfd2c8c5d153dfe36e9c32084e7290cc4d0c48e271d3a6"
+    }
+  ]
+}

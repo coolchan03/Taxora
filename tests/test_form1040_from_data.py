@@ -1,0 +1,203 @@
+"""Form 1040 (2025) built from entered data, hand-checked end to end. Synthetic figures only.
+
+Return A (married filing jointly): wages $120,000, interest $500, dividends $3,000 ($2,000
+qualified), a Schedule C profit of $10,000 with $1,412.96 self-employment tax, an installment sale of
+land, an HSA, one college student and two children under 17.
+- Form 6252: selling price $100,000, basis $60,000, $20,000 received in 2025. Gross profit $40,000,
+  contract price $100,000, gross profit percentage 0.4000, installment sale income $8,000 to
+  Schedule D line 11. A $1,000 short-term K-1 loss on line 5: lines 7 -$1,000, 15 $8,000, 16 $7,000;
+  both gains, lines 18 and 19 zero; Form 1040 line 7a $7,000; net capital gain $7,000.
+- Form 8889: family coverage all year, $6,000 contributed, $1,000 spent on medical care: line 13
+  $6,000 to Schedule 1 line 13; no additional tax.
+- Schedule 1: line 3 $10,000 (line 10); line 15 $706.48 and line 13 $6,000 (line 26 $6,706.48).
+  Line 9 = 120,000 + 500 + 3,000 + 7,000 + 10,000 = 140,500; AGI 133,793.52.
+- Form 8995: QBI 10,000 - 706.48 = 9,293.52; line 5 = 20% = 1,858.70 (cents dropped); line 11 =
+  133,793.52 - 31,500 = 102,293.52; line 12 = 2,000 + 7,000; line 14 = 18,658.70; line 15 1,858.70.
+- Line 15 = 133,793.52 - 31,500 - 1,858.70 = 100,434.82. QDCGT worksheet: line 5 91,434.82; line 9
+  (0%) 5,265.18; line 17 3,734.82 at 15% = 560.22; line 22 Tax Table at $91,400-91,450 MFJ = 10,494;
+  line 23 11,054.22; line 24 Tax Computation Worksheet 100,434.82 x 22% - 10,172 = 11,923.66; line 16
+  = 11,054.22.
+- Form 6251: line 4 = 100,434.82 + 31,500 = 131,934.82, under the $137,000 exemption: no AMT.
+- Form 8863: $4,000 of expenses: AOC 2,000 + 25% x 2,000 = 2,500; MAGI under $160,000 so no
+  reduction; refundable 40% = 1,000 (line 29); nonrefundable 1,500 (Schedule 3 line 3).
+- Schedule 8812: 2 x 2,200 = 4,400; no phase-out; Credit Limit Worksheet A 11,054.22 - 1,500 =
+  9,554.22; line 14 = 4,400 (line 19); line 16a zero, no ACTC.
+- Line 22 = 11,054.22 - 5,900 = 5,154.22; line 24 = + 1,412.96 = 6,567.18; payments 11,000 + 1,000;
+  overpaid 5,432.82.
+
+Return B (head of household): wages $25,000, one child age 10. Line 15 = 25,000 - 23,625 = 1,375; Tax
+Table $1,375-1,400 = 139; Schedule 8812 line 14 = 139, line 16a 2,061, 16b 1,700, earned income
+25,000 - 2,500 at 15% = 3,375, ACTC 1,700; EIC Table $25,000-25,050, one child, HOH column = 4,060.
+Refund = 1,000 + 4,060 + 1,700 = 6,760.
+
+Return C (single): wages $200,000, $20,000 qualified dividends, $150,000 incentive stock option
+adjustment. Line 15 = 204,250. QDCGT: line 22 = 184,250 x 24% - 7,153 = 37,067; line 18 = 3,000; line
+16 = 40,067. Form 6251: line 4 = 204,250 + 15,750 + 150,000 = 370,000; exemption 88,100; line 6
+281,900. Part III: line 13 = 20,000 (QDCGT line 4), line 17 261,900 x 28% - 4,782 = 68,550, lines 20
+and 27 = 184,250 (QDCGT line 5), line 23 0, line 30 20,000 at 15% = 3,000, line 38 71,550, line 39
+74,150, line 7 = 71,550. AMT = 71,550 - 40,067 = 31,483 (Schedule 2 line 2, Form 1040 line 17).
+Line 24 = 71,550; withheld 60,000; owed 11,550.
+
+Sources: 2025 Forms 1040, 6252, 8889, 8995, 6251, 8863 and Schedule 8812 and their instructions
+(irs.gov/pub/irs-prior, files listed in each module's header), Rev. Proc. 2024-40 as amended by
+P.L. 119-21 for the standard deductions ($31,500 MFJ, $23,625 HOH, $15,750 single).
+"""
+import unittest
+
+from taxora.form1040_from_data import FromDataError, form1040_from_data
+from taxora.form8995a import form8995a
+
+ZERO = {k: "0" for k in ("2b", "3a", "3b", "4b", "5b", "6b", "13b", "26", "30")}
+FILER = {"birth_date": "1990-06-01", "valid_ssn_by_due_date": True, "nonresident_alien_part_of_2025": False,
+         "files_form_2555": False, "main_home_in_us_over_half_2025": True,
+         "could_be_qualifying_child_of_another": False, "can_be_claimed_as_dependent": False}
+CHILD = {"age_at_year_end": 10, "qualifying_child": True, "us_citizen_national_or_resident": True,
+         "tin": "valid_ssn"}
+STUDENT = {"credit": "aoc", "expenses": "4000",
+           "answers": {"line23_aoc_claimed_4_prior_years": False, "line24_half_time_degree_program": True,
+                       "line25_completed_first_4_years": False, "line26_drug_felony": False}}
+
+
+def return_a(**changes):
+    data = dict(
+        filing_status="mfj", itemized=False,
+        lines=dict(ZERO, **{"1z": "120000", "2b": "500", "3a": "2000", "3b": "3000", "12e": "31500",
+                            "25d": "11000"}),
+        schedule1={"part1": {"3": "10000"}, "options": {"se_line13": "706.48"}},
+        schedule2={"4": "1412.96"},
+        capital={"form6252": [{"kind": "capital_long", "year_of_sale": True, "line5": "100000",
+                               "line8": "60000", "line21": "20000"}],
+                 "schedule_d": {"line5": "-1000"}},
+        hsa=[{"months": ["family"] * 12, "married": True, "line2": "6000", "line14a": "1000", "line15": "1000"}],
+        qbi={"trades": [{"qbi": "9293.52", "w2": "0", "ubia": "0", "sstb": False}]},
+        education={"students": [STUDENT]},
+        child_credits={"filer_tins": ["valid_ssn", "valid_ssn"], "dependents": [CHILD, dict(CHILD, age_at_year_end=4)],
+                       "business_profit": "10000"})
+    data.update(changes)
+    return form1040_from_data(**data)
+
+
+class ReturnA(unittest.TestCase):
+    def test_lines(self):
+        r = return_a()
+        f = r["form1040"]
+        expected = {"7a": "7000.00", "8": "10000.00", "9": "140500.00", "10": "6706.48", "11a": "133793.52",
+                    "13a": "1858.70", "14": "33358.70", "15": "100434.82", "16": "11054.22", "17": "0.00",
+                    "18": "11054.22", "19": "4400.00", "20": "1500.00", "21": "5900.00", "22": "5154.22",
+                    "23": "1412.96", "24": "6567.18", "27a": "0.00", "28": "0.00", "29": "1000.00",
+                    "32": "1000.00", "33": "12000.00", "34": "5432.82", "37": "0.00"}
+        self.assertEqual({k: f[k] for k in expected}, expected)
+
+    def test_feeding_forms(self):
+        t = return_a()["trace"]
+        self.assertEqual(t["form6252"][0]["lines"]["19"], "0.4000")
+        self.assertEqual(t["form6252"][0]["route"]["schedule_d_line11"], "8000.00")
+        sd = t["schedule_d"]["lines"]
+        self.assertEqual((sd["7"], sd["15"], sd["16"], sd["18"], sd["19"]),
+                         ("-1000.00", "8000.00", "7000.00", "0.00", "0.00"))
+        self.assertEqual(t["form8889"][0]["schedule1"], {"8f": "0.00", "13": "6000.00"})
+        self.assertEqual((t["qbi"]["form"], t["qbi"]["deduction"]), ("8995", "1858.70"))
+        q = t["qdcgt"]["line_candidates"]
+        self.assertEqual((q["9"], q["18"], q["22"], q["24"]), ("5265.18", "560.22", "10494.00", "11923.66"))
+        self.assertEqual((t["form6251"]["line4"], t["form6251"]["line11"]), ("131934.82", "0.00"))
+        self.assertEqual(t["form8863"]["line_candidates"], {"1040.29": "1000.00", "schedule3.3": "1500.00"})
+        s = t["schedule8812"]
+        self.assertEqual((s["lines"]["4"], s["lines"]["13"], s["lines"]["14"]), (2, "9554.22", "4400.00"))
+
+    def test_overrides_replace_and_are_reported(self):
+        r = return_a(overrides={"16": "11000"})
+        self.assertEqual(r["form1040"]["16"], "11000.00")
+        self.assertEqual(r["overrides"], {"16": {"figured": "11054.22", "entered": "11000.00"}})
+        # Credits that use line 18 follow the entered tax.
+        self.assertEqual(r["trace"]["schedule8812"]["lines"]["13"], "9500.00")
+
+    def test_refusals(self):
+        with self.assertRaises(FromDataError):         # line 7a comes from Schedule D
+            return_a(lines=dict(ZERO, **{"1z": "120000", "12e": "31500", "25d": "0", "7a": "7000"}))
+        with self.assertRaises(FromDataError):         # Schedule 2 line 17c comes from Form 8889
+            return_a(schedule2={"17c": "10"})
+        with self.assertRaises(FromDataError):         # Schedule 3 line 3 comes from Form 8863
+            return_a(schedule3={"3": "10"})
+        with self.assertRaises(FromDataError):         # itemizing needs Schedule A line 7
+            return_a(itemized=True)
+        with self.assertRaises(FromDataError):         # line 13a is figured; enter it only as an override
+            return_a(lines=dict(ZERO, **{"1z": "120000", "12e": "31500", "25d": "0", "13a": "5"}))
+
+
+class ReturnB(unittest.TestCase):
+    def test_eic_and_actc(self):
+        kid = {"relationship": "son", "birth_date": "2015-05-01", "days_lived_with_you_in_us": 365,
+               "valid_ssn": True}
+        r = form1040_from_data(
+            filing_status="hoh", itemized=False,
+            lines=dict(ZERO, **{"1z": "25000", "12e": "23625", "25d": "1000"}),
+            eic={"filer": FILER, "children": [kid], "earned_income": "25000", "investment_income": "0",
+                 "no_disallowance_requiring_8862": True},
+            child_credits={"filer_tins": ["valid_ssn"], "dependents": [CHILD]})
+        f = r["form1040"]
+        expected = {"11a": "25000.00", "15": "1375.00", "16": "139.00", "19": "139.00", "22": "0.00",
+                    "27a": "4060.00", "28": "1700.00", "32": "5760.00", "33": "6760.00", "34": "6760.00"}
+        self.assertEqual({k: f[k] for k in expected}, expected)
+        s = r["trace"]["schedule8812"]["lines"]
+        self.assertEqual((s["16a"], s["16b"], s["20"], s["27"]), ("2061.00", "1700.00", "3375.00", "1700.00"))
+
+
+class ReturnC(unittest.TestCase):
+    def test_amt_part3_from_the_regular_tax_worksheet(self):
+        r = form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "200000", "3a": "20000", "3b": "20000", "12e": "15750", "25d": "60000"}),
+            amt={"other_adjustments": {"2i": "150000"}})
+        a = r["trace"]["form6251"]
+        self.assertEqual((a["line4"], a["line5"], a["line6"], a["line7"], a["line11"]),
+                         ("370000.00", "88100.00", "281900.00", "71550.00", "31483.00"))
+        p = a["part3"]["lines"]
+        self.assertEqual((p["13"], p["18"], p["20"], p["27"], p["31"], p["38"], p["39"]),
+                         ("20000.00", "68550.00", "184250.00", "184250.00", "3000.00", "71550.00", "74150.00"))
+        f = r["form1040"]
+        expected = {"15": "204250.00", "16": "40067.00", "17": "31483.00", "18": "71550.00", "24": "71550.00",
+                    "33": "60000.00", "37": "11550.00"}
+        self.assertEqual({k: f[k] for k in expected}, expected)
+
+
+class ScheduleDTaxWorksheetIntoAmt(unittest.TestCase):
+    def test_zero_taxable_income_still_sets_part3(self):
+        # Long-term gain $5,000 with $1,000 unrecaptured section 1250 gain; no wages. Line 15 is zero,
+        # so no worksheet is completed for line 16, but Form 6251 Part III takes Schedule D Tax
+        # Worksheet lines 10 and 13 (5,000 and 5,000 - 1,000 = 4,000), line 14 = 1,000 and lines 20
+        # and 27 = line 15 = 0. AMTI = 5,000 - 15,750 + 15,750 + 400,000 = 405,000 - 88,100 = 316,900.
+        r = form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "0", "12e": "15750", "25d": "0"}),
+            capital={"line11_other": "5000", "schedule_d": {"section_1250": {"reported_other": "1000"}}},
+            amt={"other_adjustments": {"2i": "400000"}})
+        p = r["trace"]["form6251"]["part3"]["lines"]
+        self.assertEqual((r["form1040"]["15"], r["form1040"]["16"]), ("0.00", "0.00"))
+        self.assertEqual((p["12"], p["13"], p["14"], p["15"], p["20"], p["27"]),
+                         ("316900.00", "4000.00", "1000.00", "5000.00", "0.00", "0.00"))
+
+
+class Routing(unittest.TestCase):
+    def test_above_threshold_uses_form_8995a(self):
+        trade = {"qbi": "300000", "w2": "100000", "ubia": "0", "sstb": False}
+        r = form1040_from_data(
+            filing_status="single", itemized=False,
+            lines=dict(ZERO, **{"1z": "0", "12e": "15750", "25d": "0"}),
+            schedule1={"part1": {"3": "300000"}}, qbi={"trades": [trade]})
+        direct = form8995a(trades=[trade], taxable_income="284250.00", filing_status="single", reit_ptp="0",
+                           reit_ptp_carryforward="0.00", net_capital_gain_and_qualified_dividends="0.00",
+                           dpad="0")
+        self.assertEqual(r["trace"]["qbi"]["form"], "8995-A")
+        self.assertEqual(r["form1040"]["13a"], direct["lines"]["39"])
+
+    def test_no_capital_data_takes_distributions_on_7a(self):
+        r = form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "50000", "7a": "1000", "12e": "15750", "25d": "0"}))
+        self.assertEqual(r["trace"]["line16_method"], "qualified_dividends_capital_gain_tax_worksheet")
+        with self.assertRaises(FromDataError):
+            form1040_from_data(filing_status="single", itemized=False,
+                               lines=dict(ZERO, **{"1z": "50000", "7a": "-1000", "12e": "15750", "25d": "0"}))
+
+
+if __name__ == "__main__":
+    unittest.main()

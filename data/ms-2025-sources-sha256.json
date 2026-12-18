@@ -1,0 +1,45 @@
+{
+ "note": "Mississippi DOR 2025 pass-through sources, fetched from dor.ms.gov",
+ "files": [
+  {
+   "file": "84105258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/84105258.pdf",
+   "sha256": "b2a98d29bf91cfbce95ec2442d08edb8e22dc2c2266cf3d3facb7cfa8bca9d33"
+  },
+  {
+   "file": "84110258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/84110258.pdf",
+   "sha256": "91f4afd146a81ff5c8dad42ffb59f244b48f416ad8b55ed96dc83fb954b81d3d"
+  },
+  {
+   "file": "84100i.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/2025%20PTE%20INSTRUCTIONS%2084-100%20-%20Final%20%2001.14.2026.pdf",
+   "sha256": "0f5c7a7d29dbf0ae95ba546c73f8d000246d476f03b928b84d6d5c16b965d7a4"
+  },
+  {
+   "file": "84122258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/84122258.pdf",
+   "sha256": "42a3eb35d7c89f092c858cfdf4024fc7c601751a82d56f6df2bf397cd281b8f2"
+  },
+  {
+   "file": "84401258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/84401258.pdf",
+   "sha256": "4287ff92551c5bd8c5e2c22a53e7acc03f4482bd6f0292d6e566b7900f3e27f9"
+  },
+  {
+   "file": "84161258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/84161258.pdf",
+   "sha256": "75531c966f1772856f1db9406d5255ff5f608cb89c761710af81eb3bbcd53479"
+  },
+  {
+   "file": "83110258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/83110258.pdf",
+   "sha256": "89e53e2a57d5c459d1069c413d2550dd8e7c70732aa158413516e4219b528664"
+  },
+  {
+   "file": "83122258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/83122258.pdf",
+   "sha256": "aed8d98264c0acea35b6753e28af541350690f16b388cbc398da50346319e374"
+  }
+ ]
+}

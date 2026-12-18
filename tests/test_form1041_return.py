@@ -1,0 +1,178 @@
+"""Form 1041 (2025) return set (taxora/form1041_return.py), hand-checked.
+
+Sources: i1041--2025.pdf (Schedule B line 1; page 1 lines 17-30; Schedule G),
+i1041sd--2025.pdf (Part V), i1041si--2025.pdf (line 1, line 54), i8960--2025.pdf
+(estates and trusts, lines 18-21), i1041sk1--2025.pdf.
+"""
+
+import unittest
+from decimal import Decimal as D
+
+from taxora.form1041_chain import compute_page1, schedule_b_line1
+from taxora.form1041_return import build
+
+ZEROS = dict(business_income="0", rents_royalties="0", farm_income="0", ordinary_gain="0",
+             other_income="0", interest_expense="0", charitable="0",
+             attorney_accountant_fees="0", other_deductions="0", nol_deduction="0",
+             estate_tax_deduction="0", qbi_deduction="0", inversion_gain="0",
+             excess_inclusions="0", other_schedule_g_taxes="0")
+PART2 = {"10": "8000", "11": "0", "13": "0", "14": "0", "15": "0", "16": "0", "17": "0",
+         "18a": "0", "18b": "0", "18c": "0"}
+
+
+def complex_trust():
+    """Complex trust: interest 5,000, dividends 20,000 (12,000 qualified), long-term gain
+    30,000 allocated to corpus, taxes 1,000, fiduciary fees 4,000, a 10,000 discretionary
+    distribution, 8,000 estimated tax paid."""
+    page1 = dict(ZEROS, entity_type="other_trust", interest="5000",
+                 ordinary_dividends="20000", capital_gain="30000", taxes="1000",
+                 fiduciary_fees="4000", qualified_dividends_beneficiaries="4800",
+                 qualified_dividends_estate="7200",
+                 schedule_b=dict(tax_exempt_interest="0", net_gain_schedule_d="0",
+                                 schedule_a_line4="0", schedule_a_line5="0",
+                                 page1_line4_gain="30000", accounting_income="20000",
+                                 required_current="0", other_distributions="10000",
+                                 tax_exempt_in_distributions="0"))
+    return {
+        "page1": page1,
+        "schedule_d": {"long_rows": {"9": {"d": "50000", "e": "20000", "g": "0"}}},
+        "schedule_i": {"capital_gain_rates": "from_part_v"},
+        "schedule_g": {"part1": {"1b": "0", "1d": "0", "2a": "0", "2b": "0", "2c": "0",
+                                 "2d": "0", "6a": "0", "6b": "0", "6c": "0", "7": "0",
+                                 "8": "0"},
+                       "part2": PART2},
+        "form8960": {"nii": "50000", "deductions_18b": "10000", "agi": "39900"},
+        "k1": {"classes": {"interest": "4000", "ordinary_dividends": "16000",
+                           "qualified_dividends": "9600"},
+               "beneficiaries": [{"name": "B", "required_current": "0",
+                                  "other_amounts": "10000"}]},
+    }
+
+
+class ComplexTrust(unittest.TestCase):
+    def test_return_set(self):
+        r = build(complex_trust())
+        p = r["page1"]
+        # Line 9 = 5,000 + 20,000 + 30,000; line 16 = 1,000 + 4,000.
+        self.assertEqual((p["9"], p["16"], p["17"]), (D("55000.00"), D("5000.00"),
+                                                    D("50000.00")))
+        # Schedule B: line 1 50,000, line 6 -30,000, DNI 20,000; line 15 = 10,000.
+        sb = p["schedule_b"]
+        self.assertEqual((sb["1"], sb["6"], sb["7"], sb["15"]),
+                         (D("50000.00"), D("-30000.00"), D("20000.00"), D("10000.00")))
+        # Line 23 = 50,000 - 10,000 - 100.
+        self.assertEqual(p["23"], D("39900.00"))
+        # Part V: 0% on 550, 15% on 12,650 (1,897.50), 20% on 24,000 (4,800),
+        # rate schedule on 2,700 (270): 6,967.50, less than 12,749.50 on 39,900.
+        self.assertEqual(p["schedule_g_1a_method"], "Schedule D Part V")
+        g = r["schedule_g"]
+        self.assertEqual(g["1a"], D("6967.50"))
+        # Schedule I: line 1 = page 1 line 17; deduction 10,000; line 27 40,000;
+        # exemption 30,700 (no phase-out); line 49 9,300; at capital gain rates the
+        # tentative tax is below line 53 (6,967.50), so line 54 and Schedule G 1c are 0.
+        si = r["schedule_i"]
+        self.assertEqual((si["part_i"]["1"], si["24"], si["27"], si["49"], si["54"]),
+                         (D("50000.00"), D("10000.00"), D("40000.00"), D("9300.00"),
+                          D("0.00")))
+        # Part IV: 0% on 3,250 - 2,700 = 550, 15% on 8,750 = 1,312.50 (line 50).
+        self.assertEqual(si["50"], D("1312.50"))
+        self.assertEqual(g["1c"], D("0.00"))
+        # Form 8960: 18c 40,000; 19c 39,900 - 15,650 = 24,250; 3.8% = 921.50.
+        self.assertEqual(g["5"], D("921.50"))
+        self.assertEqual(g["9"], D("7889.00"))
+        self.assertEqual((p["24"], p["26"], p["28"], p["29"], p["30b"]),
+                         (D("7889.00"), D("8000.00"), D("0.00"), D("111.00"), D("111.00")))
+        k = r["k1"]["k1"][0]
+        self.assertEqual((k["1"], k["2a"], k["2b"]),
+                         (D("2000.00"), D("8000.00"), D("4800.00")))
+
+    def test_line_2b1_must_match_k1_box_2b(self):
+        q = complex_trust()
+        q["page1"] = dict(q["page1"], qualified_dividends_beneficiaries="5000",
+                          qualified_dividends_estate="7000")
+        with self.assertRaisesRegex(ValueError, "box 2b"):
+            build(q)
+
+    def test_k1_tier1_must_match_schedule_b_line9(self):
+        q = complex_trust()
+        q["k1"] = dict(q["k1"], beneficiaries=[{"name": "B", "required_current": "10000",
+                                                "other_amounts": "0"}])
+        with self.assertRaisesRegex(ValueError, "line 9"):
+            build(q)
+
+    def test_gain_rates_need_part_iv_inputs(self):
+        q = complex_trust()
+        q["schedule_i"] = {}
+        with self.assertRaisesRegex(ValueError, "Part IV"):
+            build(q)
+
+    def test_carried_lines_are_not_entered(self):
+        for bad in ({"schedule_g": {"part1": {"1c": "5"}, "part2": PART2}},
+                    {"schedule_i": {"part_i": {"line1": "1"}}},
+                    {"schedule_i": {"part_ii": {"page1_line4": "1"}}},
+                    {"bogus": 1}):
+            q = complex_trust()
+            q.update(bad)
+            with self.assertRaises(ValueError):
+                build(q)
+
+
+class ScheduleBLine1(unittest.TestCase):
+    def test_general_rule(self):
+        self.assertEqual(schedule_b_line1(line17="21049", line4="7000",
+                                          entity_type="other_trust"), D("21049.00"))
+
+    def test_both_losses_take_the_smaller_loss(self):
+        self.assertEqual(schedule_b_line1(line17="-5000", line4="-3000",
+                                          entity_type="other_trust"), D("-3000.00"))
+        self.assertEqual(schedule_b_line1(line17="-2000", line4="-3000",
+                                          entity_type="other_trust"), D("-2000.00"))
+
+    def test_line17_loss_with_line4_gain_or_zero_is_zero(self):
+        for line4 in ("0", "4000"):
+            self.assertEqual(schedule_b_line1(line17="-5000", line4=line4,
+                                              entity_type="other_trust"), D("0.00"))
+
+    def test_simple_trust_corpus_dividends(self):
+        self.assertEqual(schedule_b_line1(line17="15000", line4="0",
+                                          entity_type="simple_trust",
+                                          ordinary_dividends="5000",
+                                          corpus_dividends="2000"), D("13000.00"))
+        with self.assertRaisesRegex(ValueError, "simple trust only"):
+            schedule_b_line1(line17="15000", line4="0", entity_type="other_trust",
+                             ordinary_dividends="5000", corpus_dividends="2000")
+        with self.assertRaisesRegex(ValueError, "line 2a"):
+            schedule_b_line1(line17="15000", line4="0", entity_type="simple_trust",
+                             ordinary_dividends="1000", corpus_dividends="2000")
+
+    def test_simple_trust_through_page1(self):
+        # Interest 10,000 + dividends 5,000 (2,000 extraordinary, to corpus): line 17 15,000,
+        # Schedule B line 1 13,000 = DNI = line 15; line 23 = 15,000 - 13,000 - 300 = 1,700;
+        # tax 10% = 170.
+        p = compute_page1(**dict(
+            ZEROS, entity_type="simple_trust", interest="10000", ordinary_dividends="5000",
+            capital_gain="0", taxes="0", fiduciary_fees="0",
+            qualified_dividends_beneficiaries="0", qualified_dividends_estate="0",
+            schedule_b=dict(corpus_dividends="2000", tax_exempt_interest="0",
+                            net_gain_schedule_d="0", schedule_a_line4="0",
+                            schedule_a_line5="0", page1_line4_gain="0",
+                            accounting_income="13000", required_current="13000",
+                            other_distributions="0", tax_exempt_in_distributions="0")))
+        self.assertEqual((p["schedule_b"]["1"], p["18"], p["23"], p["24"]),
+                         (D("13000.00"), D("13000.00"), D("1700.00"), D("170.00")))
+
+    def test_entered_line1_must_agree(self):
+        with self.assertRaisesRegex(ValueError, "Schedule B line 1 must be"):
+            compute_page1(**dict(
+                ZEROS, entity_type="other_trust", interest="10000", ordinary_dividends="0",
+                capital_gain="0", taxes="0", fiduciary_fees="0",
+                qualified_dividends_beneficiaries="0", qualified_dividends_estate="0",
+                schedule_b=dict(adjusted_total_income="9000", tax_exempt_interest="0",
+                                net_gain_schedule_d="0", schedule_a_line4="0",
+                                schedule_a_line5="0", page1_line4_gain="0",
+                                accounting_income="10000", required_current="0",
+                                other_distributions="0", tax_exempt_in_distributions="0")))
+
+
+if __name__ == "__main__":
+    unittest.main()

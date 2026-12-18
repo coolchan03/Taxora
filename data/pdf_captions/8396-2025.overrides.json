@@ -1,0 +1,14 @@
+{
+ "note": "Hand-written from renders of the pinned 2025 form.",
+ "captions": {
+  "p1:w1": "Name(s) shown on return",
+  "p1:w2": "Your social security number",
+  "p1:w3": "Address of your main home to which the qualified mortgage certificate relates (if different from the address on your return)",
+  "p1:w4": "Name of issuer of Mortgage Credit Certificate",
+  "p1:w5": "Mortgage Credit Certificate number",
+  "p1:w6": "Issue date",
+  "p2:w4": "Line 8 Credit Limit Worksheet line 1: Amount from Form 1040, 1040-SR, or 1040-NR, line 18",
+  "p2:w2": "Line 8 Credit Limit Worksheet line 2: Total of the credits listed for line 2",
+  "p2:w3": "Line 8 Credit Limit Worksheet line 3: Subtract line 2 from line 1 (enter on Form 8396, line 8)"
+ }
+}

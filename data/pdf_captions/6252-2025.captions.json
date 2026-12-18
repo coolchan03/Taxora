@@ -1,0 +1,23 @@
+{
+  "captions": {
+    "p1:cb1": "Check box 1: the tax year - Yes",
+    "p1:cb10": "Check box 10: The second disposition occurred after the death of the original seller or",
+    "p1:cb11": "Check box 11: It can be established to the satisfaction of the IRS that tax avoidance",
+    "p1:cb2": "Check box 2: tax year Yes - No",
+    "p1:cb3": "Check box 3: tax year in which such sale or other disposition occurs? - Yes",
+    "p1:cb4": "Check box 4: year in which such sale or other disposition occurs? Yes - No",
+    "p1:cb5": "Check box 5: disposition\u201d) during this tax year? - Yes",
+    "p1:cb6": "Check box 6: during this tax year? Yes - No",
+    "p1:cb7": "Check box 7: The second disposition was more than 2 years after the first disposition",
+    "p1:cb8": "Check box 8: The first disposition was a sale or exchange of stock to the issuing",
+    "p1:cb9": "Check box 9: The second disposition was an involuntary conversion and the threat of",
+    "p1:w1": "Page 1 field 1 (see the printed form)",
+    "p1:w2": "Page 1 field 2 (see the printed form)",
+    "p1:w3": "Page 1 field 3: 1 Description of property",
+    "p1:w4": "Page 1 field 4: 2 a Date acquired (mm/dd/yyyy)",
+    "p1:w5": "Page 1 field 5: b Date sold (mm/dd/yyyy)",
+    "p1:w6": "Page 1 field 6: Name, address, and taxpayer identifying number of related party",
+    "p1:w7": "Page 1 field 7 (see the printed form)",
+    "p1:w8": "Page 1 field 8 (see the printed form)"
+  }
+}

@@ -1,0 +1,165 @@
+"""Form 6251 (Alternative Minimum Tax), 2025. Lines and amounts from the printed 2025 Form 6251
+(https://www.irs.gov/pub/irs-prior/f6251--2025.pdf, sha256 6995bfd29c6fe1b80fdc396c9c4796c7cef58a966070db0346721eae815fea3f):
+exemptions $88,100 single/HOH, $137,000 MFJ, $68,500 MFS, with thresholds $626,350 / $1,252,700 / $626,350;
+rates 26% and 28% with the $239,100 / $119,550 bracket and $4,782 / $2,391 subtraction.
+Line 5 exemption phase-out follows the Exemption Worksheet in the printed 2025 Instructions for Form 6251
+(https://www.irs.gov/pub/irs-prior/i6251--2025.pdf, sha256 b130e873...). Lines 2c-2t and 3 are
+reviewed differences entered by the caller; line 8 (AMT foreign tax credit) is not built and is zero.
+
+Part III (lines 12-40, Tax Computation Using Maximum Capital Gains Rates) is figured by `part3` from the
+printed 2025 Form 6251 page 2: line 19 $96,700 MFJ/QSS, $48,350 single/MFS, $64,750 HOH; line 25
+$533,400 single, $300,000 MFS, $600,050 MFJ/QSS, $566,700 HOH. Line 13, 14, 20 and 27 come from the regular
+tax Qualified Dividends and Capital Gain Tax Worksheet or Schedule D Tax Worksheet (lines 13 and 14 as
+refigured for the AMT, which the caller must supply). Married filing separately line 4 above $900,350
+includes the additional amount from the line 4 instructions (25% of the excess, at most $68,500).
+Form 2555 cases are refused. Products are rounded half up to the cent.
+"""
+from decimal import Decimal, ROUND_HALF_UP
+from taxora.money import money
+
+
+class AmtError(ValueError):
+    pass
+
+
+EXEMPTION = {"single": (Decimal("88100"), Decimal("626350")), "hoh": (Decimal("88100"), Decimal("626350")),
+             "mfj": (Decimal("137000"), Decimal("1252700")), "qss": (Decimal("137000"), Decimal("1252700")),
+             "mfs": (Decimal("68500"), Decimal("626350"))}
+BRACKET = {"single": Decimal("239100"), "hoh": Decimal("239100"), "mfj": Decimal("239100"),
+           "qss": Decimal("239100"), "mfs": Decimal("119550")}
+SUBTRACT = {"single": Decimal("4782"), "hoh": Decimal("4782"), "mfj": Decimal("4782"), "qss": Decimal("4782"),
+            "mfs": Decimal("2391")}
+ZERO_RATE_TOP = {"single": Decimal("48350"), "mfs": Decimal("48350"), "hoh": Decimal("64750"),
+                 "mfj": Decimal("96700"), "qss": Decimal("96700")}           # Part III line 19
+FIFTEEN_TOP = {"single": Decimal("533400"), "mfs": Decimal("300000"), "hoh": Decimal("566700"),
+               "mfj": Decimal("600050"), "qss": Decimal("600050")}         # Part III line 25
+MFS_EXTRA_START, MFS_EXTRA_CAP = Decimal("900350"), Decimal("68500")
+# Lines 2c-2t and 3 are reviewed differences the caller figures from the 2025 instructions (each is a
+# regular-tax vs AMT difference or a preference). Lines 2f and 2s print in parentheses: enter them as
+# positive amounts and they are subtracted. Lines 2g, 2h and 2t are preferences and can't be negative.
+ADJ_LINES = ("2c", "2d", "2f", "2g", "2h", "2i", "2j", "2k", "2l", "2m", "2n", "2o", "2p", "2q", "2r",
+             "2s", "2t", "3")
+ADJ_SUBTRACT = ("2f", "2s")
+ADJ_NONNEG = ("2f", "2s", "2g", "2h", "2t")
+
+
+def _q(x):
+    return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _tmt(amount, filing_status):
+    """Line 7 'all others', line 18 and line 39: 26% up to the bracket, else 28% less the subtraction."""
+    if amount <= BRACKET[filing_status]:
+        return _q(amount * Decimal("0.26"))
+    return _q(amount * Decimal("0.28") - SUBTRACT[filing_status])
+
+
+def _nonneg(name, value):
+    v = value if isinstance(value, Decimal) else money(value)
+    if v < 0:
+        raise AmtError(f"Form 6251 Part III {name} cannot be negative.")
+    return v
+
+
+def part3(filing_status, *, line12, line13, line14, line20, line27, sdtw_line10=None):
+    """Form 6251 Part III, lines 12-40 (2025). `line13` is QDCGT Worksheet line 4 or Schedule D Tax
+    Worksheet line 13 (as refigured for the AMT); `line14` is Schedule D line 19 (as refigured);
+    `sdtw_line10` is Schedule D Tax Worksheet line 10 (as refigured), None when no Schedule D Tax
+    Worksheet was completed; `line20` / `line27` are the regular-tax worksheet line 5 / line 14 and
+    line 5 / line 21 (or Form 1040 line 15 when neither worksheet was used, floored at zero)."""
+    if filing_status not in EXEMPTION:
+        raise AmtError("Unsupported filing status for Form 6251 in this package.")
+    l = {12: _nonneg("line 12", line12), 13: _nonneg("line 13", line13), 14: _nonneg("line 14", line14),
+         20: _nonneg("line 20", line20), 27: _nonneg("line 27", line27)}
+    if sdtw_line10 is None:
+        if l[14]:
+            raise AmtError("Line 14 (unrecaptured section 1250 gain) needs the Schedule D Tax Worksheet line 10.")
+        l[15] = l[13]
+    else:
+        l[15] = min(l[13] + l[14], _nonneg("Schedule D Tax Worksheet line 10", sdtw_line10))
+    l[16] = min(l[12], l[15])
+    l[17] = l[12] - l[16]
+    l[18] = _tmt(l[17], filing_status)
+    l[19] = ZERO_RATE_TOP[filing_status]
+    l[21] = max(Decimal("0"), l[19] - l[20])
+    l[22] = min(l[12], l[13])
+    l[23] = min(l[21], l[22])
+    l[24] = l[22] - l[23]
+    l[25] = FIFTEEN_TOP[filing_status]
+    l[26] = l[21]
+    l[28] = l[26] + l[27]
+    l[29] = max(Decimal("0"), l[25] - l[28])
+    l[30] = min(l[24], l[29])
+    l[31] = _q(l[30] * Decimal("0.15"))
+    l[32] = l[23] + l[30]
+    l[33] = l[34] = l[35] = l[36] = l[37] = Decimal("0")
+    skipped = []
+    if l[32] == l[12]:
+        skipped = list(range(33, 38))
+    else:
+        l[33] = l[22] - l[32]
+        l[34] = _q(l[33] * Decimal("0.20"))
+        if l[14] == 0:
+            skipped = [35, 36, 37]
+        else:
+            l[35] = l[17] + l[32] + l[33]
+            l[36] = l[12] - l[35]
+            l[37] = _q(l[36] * Decimal("0.25"))
+    l[38] = l[18] + l[31] + l[34] + l[37]
+    l[39] = _tmt(l[12], filing_status)
+    l[40] = min(l[38], l[39])
+    return {"lines": {str(k): f"{v:.2f}" for k, v in sorted(l.items())}, "skipped_lines": [str(k) for k in skipped],
+            "line7": f"{l[40]:.2f}"}
+
+
+def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
+             regular_tax, other_adjustments, net_capital_gain, qualified_dividends, part3_inputs=None,
+             form2555=False) -> dict:
+    """Form 6251 lines 1-11. When Part III is required (qualified dividends, capital gain distributions
+    on line 7, or gains on both Schedule D lines 15 and 16), pass `part3_inputs` (the `part3` keyword
+    arguments other than line12) and line 7 is Part III line 40."""
+    if filing_status not in EXEMPTION:
+        raise AmtError("Unsupported filing status for Form 6251 in this package.")
+    adj = {}
+    for k, raw in other_adjustments.items():
+        if k not in ADJ_LINES:
+            raise AmtError(f"Form 6251 line {k} is not an other-adjustment line (2a, 2b and 2e have their own inputs).")
+        adj[k] = money(raw)
+        if k in ADJ_NONNEG and adj[k] < 0:
+            raise AmtError(f"Form 6251 line {k} is entered as a positive amount.")
+    other = sum((-v if k in ADJ_SUBTRACT else v) for k, v in adj.items())
+    if form2555:
+        raise AmtError("Form 2555 filers need the Foreign Earned Income Tax Worksheet for line 7; not built.")
+    needs_part3 = money(net_capital_gain) != 0 or money(qualified_dividends) != 0
+    if needs_part3 and part3_inputs is None:
+        raise AmtError("Qualified dividends or capital gain need Form 6251 Part III; give part3_inputs.")
+    line1a = money(line14) - money(sch1a37)
+    line1b = money(agi) - line1a
+    line2a = money(salt_addback)
+    line2b = -abs(money(refund))
+    line2e = money(nol)
+    line4 = line1b + line2a + line2b + line2e + other
+    base, phase_start = EXEMPTION[filing_status]
+    if filing_status == "mfs" and line4 > MFS_EXTRA_START:
+        # Instructions for Form 6251 (2025), line 4: add 25% of the excess over $900,350, at most $68,500.
+        line4 += min(MFS_EXTRA_CAP, _q((line4 - MFS_EXTRA_START) * Decimal("0.25")))
+    # Exemption Worksheet for line 5 (Instructions for Form 6251, 2025): 25% phase-out of excess over phase_start.
+    line5 = max(Decimal("0"), base - _q(max(Decimal("0"), line4 - phase_start) * Decimal("0.25")))
+    line6 = max(Decimal("0"), line4 - line5)
+    p3 = None
+    if line6 <= 0:
+        tmt = Decimal("0")
+    elif part3_inputs is not None:
+        if not needs_part3:
+            raise AmtError("Part III is used only with qualified dividends or capital gain.")
+        p3 = part3(filing_status, line12=line6, **part3_inputs)
+        tmt = money(p3["line7"])
+    else:
+        tmt = _tmt(line6, filing_status)
+    line11 = max(Decimal("0"), tmt - money(regular_tax))
+    f = lambda d: f"{d:.2f}"
+    out = {"line4": f(line4), "line5": f(line5), "line6": f(line6), "line7": f(tmt), "line9": f(tmt),
+           "line11": f(line11), "schedule2.2": f(line11)}
+    if p3 is not None:
+        out["part3"] = p3
+    return out

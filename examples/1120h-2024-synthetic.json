@@ -1,0 +1,36 @@
+{
+  "tax_year": 2024,
+  "jurisdiction": "US",
+  "form": "1120-H",
+  "inputs": {
+    "dividends": "0.00",
+    "interest": "1000.10",
+    "rents": "0.00",
+    "royalties": "0.00",
+    "capital_gain": "0.00",
+    "gain_4797": "0.00",
+    "other_income": "0.00",
+    "wages": "0.00",
+    "repairs": "90.25",
+    "rent_expense": "0.00",
+    "taxes": "0.00",
+    "interest_expense": "0.00",
+    "depreciation": "0.00",
+    "other_deductions": "0.00",
+    "tax_credits": "0.00",
+    "credit_recapture": "0.00",
+    "prior_overpayment": "0.00",
+    "estimated_payments": "200.00",
+    "extension_payment": "0.00",
+    "capital_gain_credit": "0.00",
+    "fuel_credit": "0.00",
+    "elective_payment": "0.00",
+    "backup_withholding": "0.00",
+    "association_type": "residential"
+  },
+  "input_sources": {
+    "interest": "synthetic:interest-workpaper:line1",
+    "repairs": "synthetic:repairs-workpaper:line2",
+    "estimated_payments": "synthetic:payment-record:line1"
+  }
+}

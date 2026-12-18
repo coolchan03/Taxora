@@ -1,0 +1,10 @@
+{
+  "captions": {
+    "p1:w1": "Page 1 field 1 (see the printed form)",
+    "p2:w1": "Page 2 field 1 (see the printed form)"
+  },
+  "form": "8949",
+  "method": "words on the widget row left of the line-number box",
+  "sha256": "274513891e4e281d11e14286f14b9df724c24b6030fca0f0681da64fb2e7f525",
+  "year": 2025
+}

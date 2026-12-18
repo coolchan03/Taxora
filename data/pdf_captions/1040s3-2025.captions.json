@@ -1,0 +1,28 @@
+{
+  "captions": {
+    "p1:1": "Foreign tax credit. Attach Form 1116 if required",
+    "p1:10": "Amount paid with request for extension to file (see instructions)",
+    "p1:12": "Credit for federal tax on fuels. Attach Form 4136",
+    "p1:13a": "a Form 2439",
+    "p1:13b": "b Section 1341 credit for repayment of amounts included in income from earlier years",
+    "p1:14": "Total other payments or refundable credits. Add lines 13a through 13z",
+    "p1:15": "Add lines 9 through 12 and 14. Enter here and on Form 1040, 1040-SR, or 1040-NR, line 31",
+    "p1:2": "Credit for child and dependent care expenses from Form 2441, line 11. Attach Form 2441",
+    "p1:3": "Education credits from Form 8863, line 19",
+    "p1:4": "Retirement savings contributions credit. Attach Form 8880",
+    "p1:5a": "Residential clean energy credit from Form 5695, line 15",
+    "p1:5b": "b Energy efficient home improvement credit from Form 5695, line 32",
+    "p1:6a": "a General business credit. Attach Form 3800",
+    "p1:7": "Total other nonrefundable credits. Add lines 6a through 6z",
+    "p1:8": "Add lines 1 through 4, 5a, 5b, and 7. Enter here and on Form 1040, 1040-SR, or 1040-NR, line 20",
+    "p1:9": "Net premium tax credit. Attach Form 8962",
+    "p1:w1": "Page 1 field 1: Service Name(s) shown on Form 1040, 1040-SR, or 1040-NR",
+    "p1:w2": "Page 1 field 2: 03 Sequence No. Your social security number",
+    "p1:w3": "Page 1 field 3: Other nonrefundable credits. List type and amount:",
+    "p1:w4": "Page 1 field 4: Other refundable credits (see instructions):"
+  },
+  "form": "1040s3",
+  "method": "words on the widget row left of the line-number box",
+  "sha256": "008cfd3fe3ebd0860452069b90fd0a3d53dda6dd8a5d870278370aa899a63f82",
+  "year": 2025
+}

@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "record_type": "storage_verification",
+  "status": "focused_harness_correction_verified_and_promoted",
+  "scope": "Synthetic development data in real SQLite files. This record separates the two failed historical full runs from the passing corrected concurrency case.",
+  "source_artifacts": {
+    "current_24_raw_test": {
+      "repository_path": "tests/test_storage.py",
+      "bytes": 20764,
+      "sha256": "2aaf85110c7bb10f93ff29294f958f4d3788b8c9c780ef71f2813bc04526c70f",
+      "retained_archive": ".artifacts/storage-concurrency-candidate/original-test_storage.py",
+      "applies_to": "Current 24-case run before harness promotion; do not assign this fingerprint to the earlier loaded 23-case version."
+    },
+    "executed_candidate": {
+      "retained_path": ".artifacts/storage-concurrency-candidate/test_storage.py",
+      "promoted_repository_path": "tests/test_storage.py",
+      "bytes": 28487,
+      "sha256": "c7e1f58b43273a8a94a1e2fd695469be13002b7f96b6e785b488ec1dd74415c7",
+      "hash_definition": "Exact executed and promoted raw bytes, including CRLF line endings."
+    },
+    "unchanged_runtime": {
+      "repository_path": "taxora/storage.py",
+      "bytes": 21536,
+      "sha256": "9581de8e2ee20d0c412ad1223751b1ae79dba47fba3ad23402b65e8e658352be",
+      "hash_definition": "Exact current runtime bytes verified before and after the focused run."
+    },
+    "focused_report": {
+      "retained_path": ".artifacts/storage-concurrency-candidate/focused-result.json",
+      "bytes": 6374,
+      "sha256": "03a916d17ebac61b4fb6c90c571b575b4ef67311b97129a01c5fefe4b2586c8d",
+      "published": false
+    },
+    "promotion_record": {
+      "retained_path": ".artifacts/storage-concurrency-candidate/promotion-20261201T065041155323Z.json",
+      "bytes": 1036,
+      "sha256": "a9a60a1c08573444ac4111b9730ab4f0752e9d87809aee2e2cc0a8e44da0dcca",
+      "published": false
+    }
+  },
+  "runs": [
+    {
+      "id": "original_full_23",
+      "process_id": 6332,
+      "tests_run": 23,
+      "unittest_duration_seconds": 10943.858,
+      "exit_code": 1,
+      "result": "failed",
+      "failure_count": 1,
+      "error_count": 1,
+      "affected_test": "ClientStoreTests.test_simultaneous_writers_do_not_lose_updates",
+      "source_scope": "Earlier loaded 23-case test/runtime version; this record does not claim that the current raw source hashes identify that historical loaded version.",
+      "failure": {
+        "repository_path": "tests/test_storage.py",
+        "line": 207,
+        "assertion": "self.assertFalse(thread.is_alive())",
+        "message": "True is not false"
+      },
+      "cleanup_error": {
+        "type": "PermissionError",
+        "windows_error": 32,
+        "phase": "TemporaryDirectory cleanup while a worker still held the synthetic SQLite file"
+      },
+      "semantic_winner_conflict_and_history_assertions_reached": false
+    },
+    {
+      "id": "current_full_24_before_promotion",
+      "process_id": 24948,
+      "tests_run": 24,
+      "unittest_duration_seconds": 9834.926,
+      "exit_code": 1,
+      "result": "failed",
+      "failure_count": 1,
+      "error_count": 1,
+      "other_cases_passed": 23,
+      "affected_test": "ClientStoreTests.test_simultaneous_writers_do_not_lose_updates",
+      "raw_test_sha256": "2aaf85110c7bb10f93ff29294f958f4d3788b8c9c780ef71f2813bc04526c70f",
+      "runtime_sha256": "9581de8e2ee20d0c412ad1223751b1ae79dba47fba3ad23402b65e8e658352be",
+      "failure": {
+        "repository_path": "tests/test_storage.py",
+        "line": 207,
+        "assertion": "self.assertFalse(thread.is_alive())",
+        "message": "True is not false"
+      },
+      "cleanup_error": {
+        "type": "PermissionError",
+        "windows_error": 32,
+        "phase": "TemporaryDirectory cleanup while a worker still held the synthetic SQLite file"
+      },
+      "semantic_winner_conflict_and_history_assertions_reached": false
+    },
+    {
+      "id": "focused_concurrency_candidate",
+      "process_id": 4032,
+      "tests_run": 1,
+      "unittest_duration_seconds": 529.131,
+      "exit_code": 0,
+      "result": "passed",
+      "failures": [],
+      "errors": [],
+      "selected_test": "ClientStoreTests.test_simultaneous_writers_do_not_lose_updates",
+      "started_at": "2026-12-01T06:37:07.240691+00:00",
+      "finished_at": "2026-12-01T06:45:57.057338+00:00",
+      "raw_test_sha256": "c7e1f58b43273a8a94a1e2fd695469be13002b7f96b6e785b488ec1dd74415c7",
+      "runtime_sha256": "9581de8e2ee20d0c412ad1223751b1ae79dba47fba3ad23402b65e8e658352be",
+      "conflict_path": "retried_after_busy",
+      "initial_attempts": [
+        {
+          "worker": "A",
+          "status": "saved",
+          "expected_revision": 1,
+          "saved_revision": 2
+        },
+        {
+          "worker": "B",
+          "status": "busy",
+          "expected_revision": 1,
+          "payload": {
+            "winner": "B"
+          },
+          "sqlite_errorcode": 5,
+          "sqlite_errorname": "SQLITE_BUSY",
+          "phase": "BEGIN IMMEDIATE"
+        }
+      ],
+      "both_worker_connections_closed_before_stale_retry": true,
+      "stale_retry": {
+        "worker": "B",
+        "payload": {
+          "winner": "B"
+        },
+        "expected_revision": 1,
+        "exception_type": "VersionConflict",
+        "actual_revision": 2,
+        "tax_year": 2024
+      },
+      "persisted_snapshot": {
+        "tax_year": 2024,
+        "revision": 2,
+        "data": {
+          "winner": "A"
+        },
+        "digest": "ea059ecc6057876d30e6103cf11c557a676c9ee10010cdc737c59ac54220be41",
+        "saved_at": "2026-12-01T06:42:44.712715Z"
+      },
+      "history": [
+        {
+          "tax_year": 2024,
+          "revision": 1,
+          "data": {
+            "winner": "initial"
+          },
+          "digest": "d6b8147092053882dfd51ac7adac39ef185c128fbbbede81818f23715f84f359",
+          "saved_at": "2026-12-01T06:41:15.970223Z"
+        },
+        {
+          "tax_year": 2024,
+          "revision": 2,
+          "data": {
+            "winner": "A"
+          },
+          "digest": "ea059ecc6057876d30e6103cf11c557a676c9ee10010cdc737c59ac54220be41",
+          "saved_at": "2026-12-01T06:42:44.712715Z"
+        }
+      ],
+      "assertions": {
+        "one_saved_winner_and_one_actual_version_conflict": true,
+        "busy_alone_was_not_accepted_as_success": true,
+        "persisted_snapshot_exactly_matches_winner": true,
+        "history_revisions_exactly": [
+          1,
+          2
+        ],
+        "history_exactly_matches_initial_then_winner": true,
+        "worker_lifetime_owned_through_cleanup": true
+      },
+      "hash_guards": {
+        "original_test_before": "2aaf85110c7bb10f93ff29294f958f4d3788b8c9c780ef71f2813bc04526c70f",
+        "original_test_after": "2aaf85110c7bb10f93ff29294f958f4d3788b8c9c780ef71f2813bc04526c70f",
+        "runtime_before": "9581de8e2ee20d0c412ad1223751b1ae79dba47fba3ad23402b65e8e658352be",
+        "runtime_after": "9581de8e2ee20d0c412ad1223751b1ae79dba47fba3ad23402b65e8e658352be",
+        "candidate_before": "c7e1f58b43273a8a94a1e2fd695469be13002b7f96b6e785b488ec1dd74415c7",
+        "candidate_after": "c7e1f58b43273a8a94a1e2fd695469be13002b7f96b6e785b488ec1dd74415c7"
+      }
+    }
+  ],
+  "diagnosis": {
+    "confirmed_cause": "The old harness treated a 20-second thread-join deadline as test completion and proceeded to fixture cleanup while a started worker remained alive.",
+    "correction": "The replacement owns every submitted worker through ThreadPoolExecutor completion, records readiness or explicit failure, and releases waiters in a coordinator finally block.",
+    "polling": "Thirty-second readiness/completion polls report progress; they are not completion deadlines or pass criteria.",
+    "busy_handling": "Only a genuine save-phase SQLITE_BUSY or SQLITE_LOCKED result is eligible for a same-payload, same-revision retry after the winning worker closes. An actual VersionConflict and exact persisted history are still required.",
+    "runtime_changed_for_this_correction": false,
+    "production_data_loss_established": false
+  },
+  "independent_review": {
+    "kind": "Code-only review by a separate concurrency-test reviewer",
+    "reviewed_scope": "Replacement method, added imports, and focused runner with source/hash/exit guards.",
+    "result": "Accepted with no material blocker.",
+    "independent_test_rerun": false
+  },
+  "promotion": {
+    "record_filename": "promotion-20261201T065041155323Z.json",
+    "timestamp_utc": "2026-12-01T06:50:41.155267+00:00",
+    "destination_repository_path": "tests/test_storage.py",
+    "destination_worktrees": [
+      "client-storage",
+      "foundation"
+    ],
+    "raw_promoted_sha256": "c7e1f58b43273a8a94a1e2fd695469be13002b7f96b6e785b488ec1dd74415c7",
+    "raw_promoted_bytes": 28487,
+    "archived_original_sha256": "2aaf85110c7bb10f93ff29294f958f4d3788b8c9c780ef71f2813bc04526c70f",
+    "archived_original_bytes": 20764,
+    "occurred_after_both_existing_full_runs_finished": true,
+    "remaining_23_test_methods_unchanged_by_ast": true,
+    "runtime_unchanged": true,
+    "verification": "Root independently verified exact promoted bytes in both worktrees and AST equality of the other 23 test methods.",
+    "record_sha256": "a9a60a1c08573444ac4111b9730ab4f0752e9d87809aee2e2cc0a8e44da0dcca",
+    "record_bytes": 1036
+  },
+  "evidence_retention": {
+    "raw_tracebacks_and_logs": "Retained outside published source; this record contains summaries and hashes only.",
+    "private_host_account_paths_in_published_record": false,
+    "git_text_normalization": "Git publication may normalize text to LF with one final newline after AST-equivalence verification. These hashes identify executed raw bytes, not an assumed normalized Git blob."
+  },
+  "limitations": [
+    "No clean full storage-suite rerun with the promoted harness is claimed.",
+    "The 23 other cases passed in the earlier current-runtime full run; the corrected case passed separately.",
+    "The focused run exercised retried_after_busy, not a direct simultaneous VersionConflict path.",
+    "No production-runtime change, new schema migration, or performance guarantee is established by this test-harness correction."
+  ],
+  "reproduction": {
+    "commands_are_instructions_not_additional_observed_runs": true,
+    "prerequisites": "Run from the repository root with Python 3.13 or later. Keep the checkout and temporary directories on the authorized project volume. The storage tests create synthetic fixtures.",
+    "focused_concurrency": "python -B -m unittest discover -s tests -p test_storage.py -k test_simultaneous_writers_do_not_lose_updates -v",
+    "full_storage_suite": "python -B -m unittest discover -s tests -p test_storage.py -v"
+  }
+}

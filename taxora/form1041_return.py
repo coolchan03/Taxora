@@ -1,0 +1,144 @@
+"""Form 1041 (2025) return set: page 1, Schedules B, D, G and I, Form 8960 and K-1 shares.
+
+One calculation path ties the parts together so that each figure is carried, not re-entered:
+- page 1 lines 1-23 (taxora.form1041_chain.compute_page1), with Schedule B line 1 per the
+  i1041 2025 Schedule B line 1 rules and Schedule D Part III feeding line 4;
+- Schedule G line 1a from Part V, the Schedule D Tax Worksheet or the 2025 Tax Rate Schedule;
+- Schedule I line 1 = page 1 line 17 (i1041si 2025, line 1), line 54 = Schedule G line 1c;
+- Schedule G Part I line 5 = Form 8960 line 21; Part II line 19 = page 1 line 26;
+- page 1 lines 24-30 from Schedule G (i1041 2025, lines 24-30);
+- K-1 boxes from Schedule B (taxora.form1041_k1), with box 13A tied to Schedule G line 11.
+
+Sources: f1041--2025.pdf, i1041--2025.pdf, f1041sd/i1041sd--2025.pdf,
+f1041si/i1041si--2025.pdf, f1041sk1/i1041sk1--2025.pdf, f8960/i8960--2025.pdf.
+Screens and printing belong to the UI work; this module returns figures only.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from taxora.form1041_chain import compute_page1
+from taxora.form1041_k1 import beneficiary_shares
+from taxora.form1041_schedule_d import schedule_d
+from taxora.form1041_schedule_g import page1_lines_24_30, schedule_g
+from taxora.form1041_schedule_i import part_i, part_ii, part_iv_inputs_from_part_v, schedule_i
+from taxora.money import money
+
+ZERO = Decimal("0.00")
+KNOWN = {"page1", "schedule_d", "schedule_i", "schedule_g", "form8960", "k1", "page1_24_30"}
+
+
+def _amt(label, value):
+    if value is None:
+        raise ValueError(f"Missing Form 1041 input: {label}.")
+    return money(str(value))
+
+
+def build(q):
+    """Compute the return set from one dict of entries.
+
+    q["page1"]: compute_page1 keyword arguments (schedule_b support included); leave out
+        schedule_d and keep other_schedule_g_taxes zero (Schedule G line 8 goes in
+        q["schedule_g"]["part1"]).
+    q["schedule_d"]: optional schedule_d keyword arguments.
+    q["schedule_i"]: optional {"part_i": {...}, "part_ii": {...}, "schedule_i": {...},
+        "capital_gain_rates": dict or "from_part_v"}. Required when the return has
+        Schedule I figures; Schedule G line 1c is never entered by hand.
+    q["schedule_g"]: {"part1": {...}, "part2": {...}} without lines 1a and 1c.
+    q["form8960"]: optional niit_trust keyword arguments.
+    q["k1"]: optional {"classes": {...}, "beneficiaries": [...]}.
+    q["page1_24_30"]: optional line25a, line25b, penalty, credited_to_next_year.
+    """
+    extra = set(q) - KNOWN
+    if extra:
+        raise ValueError(f"Unknown Form 1041 return inputs: {sorted(extra)}.")
+    page1 = dict(q["page1"])
+    if "schedule_d" in page1:
+        raise ValueError("Give Schedule D entries as q['schedule_d']; it's computed here.")
+    if _amt("other_schedule_g_taxes", page1.get("other_schedule_g_taxes", "0")) != 0:
+        raise ValueError("Enter Schedule G line 8 in q['schedule_g']['part1'].")
+    page1["other_schedule_g_taxes"] = "0.00"
+    sd = None
+    if q.get("schedule_d") is not None:
+        sd = schedule_d(**q["schedule_d"])
+        page1["schedule_d"] = sd
+    p = compute_page1(**page1)
+
+    g_in = q.get("schedule_g") or {}
+    part1 = dict(g_in.get("part1") or {})
+    part2 = dict(g_in.get("part2") or {})
+    for line in ("1a", "1c"):
+        if line in part1:
+            raise ValueError(f"Schedule G line {line} is computed; don't enter it.")
+    part1["1a"] = p["24"]
+
+    si = None
+    if q.get("schedule_i") is not None:
+        qi = dict(q["schedule_i"])
+        bad = set(qi) - {"part_i", "part_ii", "schedule_i", "capital_gain_rates"}
+        if bad:
+            raise ValueError(f"Unknown Schedule I inputs: {sorted(bad)}.")
+        pi_kw = dict(qi.get("part_i") or {})
+        if "line1" in pi_kw:
+            raise ValueError("Schedule I line 1 is page 1 line 17; don't enter it.")
+        pi = part_i(line1=p["17"], **pi_kw)
+        pii_kw = dict(qi.get("part_ii") or {})
+        for key in ("page1_line4", "schedule_d_19_col1", "required_current", "other_amounts"):
+            if key in pii_kw:
+                raise ValueError(f"Schedule I Part II {key} is carried from the return; "
+                                 "don't enter it.")
+        sb_in = page1.get("schedule_b")
+        pii = part_ii(part_i_result=pi, page1_line4=page1["capital_gain"],
+                      schedule_d_19_col1=sd["part3"]["19"]["1"] if sd else "0.00",
+                      required_current=(sb_in or {}).get("required_current", "0.00"),
+                      other_amounts=(sb_in or {}).get("other_distributions", "0.00"),
+                      **pii_kw)
+        rates = qi.get("capital_gain_rates")
+        method = p.get("schedule_g_1a_method")
+        gain_rates_apply = (method not in (None, "tax rate schedule")
+                            or _amt("line 2b(2)", page1["qualified_dividends_estate"]) > 0
+                            or _amt("line 4", page1["capital_gain"]) > 0)
+        if rates == "from_part_v":
+            if p.get("schedule_d_part_v") is None:
+                raise ValueError("capital_gain_rates 'from_part_v' needs Schedule D Part V.")
+            rates = part_iv_inputs_from_part_v(p["schedule_d_part_v"])
+        elif gain_rates_apply and rates is None:
+            raise ValueError("Schedule I Part IV inputs are required when the trust has "
+                             "qualified dividends or capital gain taxed at lower rates; "
+                             "refused.")
+        si_kw = dict(qi.get("schedule_i") or {})
+        for key in ("schedule_g_1a", "schedule_g_2a", "estate_tax_deduction"):
+            if key in si_kw:
+                raise ValueError(f"Schedule I {key} is carried from the return; don't enter it.")
+        si = schedule_i(part_i_result=pi, part_ii_result=pii,
+                        estate_tax_deduction=page1["estate_tax_deduction"],
+                        schedule_g_1a=p["24"], schedule_g_2a=part1.get("2a", "0.00"),
+                        capital_gain_rates=rates, **si_kw)
+        si = {"part_i": pi, "part_ii": pii, **si}
+        part1["1c"] = si["54"]
+    else:
+        part1["1c"] = "0.00"
+
+    g = schedule_g(part1=part1, part2=part2, form8960=q.get("form8960"))
+    lines = page1_lines_24_30(schedule_g_result=g, **(q.get("page1_24_30") or {}))
+
+    k1 = None
+    if q.get("k1") is not None:
+        if p["schedule_b"] is None:
+            raise ValueError("Schedules K-1 need Schedule B; refused.")
+        k_in = q["k1"]
+        tier1 = sum((_amt("required_current", b.get("required_current", "0"))
+                     for b in k_in["beneficiaries"]), ZERO)
+        if tier1 != _amt("Schedule B line 9", page1["schedule_b"]["required_current"]):
+            raise ValueError("K-1 income required to be distributed currently must add up to "
+                             "Schedule B line 9; refused.")
+        k1 = beneficiary_shares(schedule_b_result=p["schedule_b"], classes=k_in["classes"],
+                                beneficiaries=k_in["beneficiaries"],
+                                schedule_g_line11=g["11"])
+        box2b = sum((k["2b"] for k in k1["k1"]), ZERO)
+        if box2b != _amt("line 2b(1)", page1["qualified_dividends_beneficiaries"]):
+            raise ValueError(f"K-1 box 2b adds up to {box2b}, but page 1 line 2b(1) "
+                             "(qualified dividends allocable to beneficiaries) differs; refused.")
+    return {"page1": {**p, **lines}, "schedule_d": sd, "schedule_i": si, "schedule_g": g,
+            "k1": k1}

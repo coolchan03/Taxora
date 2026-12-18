@@ -1,0 +1,448 @@
+{
+  "form": "1120sd",
+  "inventory": [
+    {
+      "field": "Return[0].Page1[0].f1_1[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_2[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].c1_1[0]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "Return[0].Page1[0].c1_1[1]",
+      "page": 1,
+      "type": "/Btn"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line1a[0].f1_3[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line1a[0].f1_4[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line1a[0].ShadeBox[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line1a[0].f1_5[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line1b[0].f1_6[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line1b[0].f1_7[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line1b[0].f1_8[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line1b[0].f1_9[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line2[0].f1_10[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line2[0].f1_11[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line2[0].f1_12[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line2[0].f1_13[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line3[0].f1_14[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line3[0].f1_15[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line3[0].f1_16[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table1[0].Line3[0].f1_17[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_18[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_19[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_20[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_21[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow1[0].f1_22[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow1[0].f1_23[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow1[0].R1[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow1[0].f1_24[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow2[0].f1_25[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow2[0].f1_26[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow2[0].f1_27[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow2[0].f1_28[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow3[0].f1_29[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow3[0].f1_30[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow3[0].f1_31[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow3[0].f1_32[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow4[0].f1_33[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow4[0].f1_34[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow4[0].f1_35[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].Table2[0].BodyRow4[0].f1_36[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_37[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_38[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_39[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_40[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_41[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_42[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_43[0]",
+      "page": 1,
+      "type": "/Tx"
+    },
+    {
+      "field": "Return[0].Page1[0].f1_44[0]",
+      "page": 1,
+      "type": "/Tx"
+    }
+  ],
+  "mapped": {
+    "p1:11": "Return[0].Page1[0].f1_37[0]",
+    "p1:12": "Return[0].Page1[0].f1_38[0]",
+    "p1:13": "Return[0].Page1[0].f1_39[0]",
+    "p1:14": "Return[0].Page1[0].f1_40[0]",
+    "p1:15": "Return[0].Page1[0].f1_41[0]",
+    "p1:16": "Return[0].Page1[0].f1_42[0]",
+    "p1:17": "Return[0].Page1[0].f1_43[0]",
+    "p1:18": "Return[0].Page1[0].f1_44[0]",
+    "p1:4": "Return[0].Page1[0].f1_18[0]",
+    "p1:5": "Return[0].Page1[0].f1_19[0]",
+    "p1:7": "Return[0].Page1[0].f1_21[0]",
+    "p1:cb1": "Return[0].Page1[0].c1_1[0]",
+    "p1:cb2": "Return[0].Page1[0].c1_1[1]",
+    "p1:w1": "Return[0].Page1[0].f1_1[0]",
+    "p1:w10": "Return[0].Page1[0].Table1[0].Line1b[0].f1_9[0]",
+    "p1:w11": "Return[0].Page1[0].Table1[0].Line2[0].f1_10[0]",
+    "p1:w12": "Return[0].Page1[0].Table1[0].Line2[0].f1_11[0]",
+    "p1:w13": "Return[0].Page1[0].Table1[0].Line2[0].f1_12[0]",
+    "p1:w14": "Return[0].Page1[0].Table1[0].Line2[0].f1_13[0]",
+    "p1:w15": "Return[0].Page1[0].Table1[0].Line3[0].f1_14[0]",
+    "p1:w16": "Return[0].Page1[0].Table1[0].Line3[0].f1_15[0]",
+    "p1:w17": "Return[0].Page1[0].Table1[0].Line3[0].f1_16[0]",
+    "p1:w18": "Return[0].Page1[0].Table1[0].Line3[0].f1_17[0]",
+    "p1:w19": "Return[0].Page1[0].f1_20[0]",
+    "p1:w2": "Return[0].Page1[0].f1_2[0]",
+    "p1:w20": "Return[0].Page1[0].Table2[0].BodyRow1[0].R1[0]",
+    "p1:w21": "Return[0].Page1[0].Table2[0].BodyRow1[0].f1_22[0]",
+    "p1:w22": "Return[0].Page1[0].Table2[0].BodyRow1[0].f1_23[0]",
+    "p1:w23": "Return[0].Page1[0].Table2[0].BodyRow1[0].f1_24[0]",
+    "p1:w24": "Return[0].Page1[0].Table2[0].BodyRow2[0].f1_25[0]",
+    "p1:w25": "Return[0].Page1[0].Table2[0].BodyRow2[0].f1_26[0]",
+    "p1:w26": "Return[0].Page1[0].Table2[0].BodyRow2[0].f1_27[0]",
+    "p1:w27": "Return[0].Page1[0].Table2[0].BodyRow2[0].f1_28[0]",
+    "p1:w28": "Return[0].Page1[0].Table2[0].BodyRow3[0].f1_29[0]",
+    "p1:w29": "Return[0].Page1[0].Table2[0].BodyRow3[0].f1_30[0]",
+    "p1:w3": "Return[0].Page1[0].Table1[0].Line1a[0].ShadeBox[0]",
+    "p1:w30": "Return[0].Page1[0].Table2[0].BodyRow3[0].f1_31[0]",
+    "p1:w31": "Return[0].Page1[0].Table2[0].BodyRow3[0].f1_32[0]",
+    "p1:w32": "Return[0].Page1[0].Table2[0].BodyRow4[0].f1_33[0]",
+    "p1:w33": "Return[0].Page1[0].Table2[0].BodyRow4[0].f1_34[0]",
+    "p1:w34": "Return[0].Page1[0].Table2[0].BodyRow4[0].f1_35[0]",
+    "p1:w35": "Return[0].Page1[0].Table2[0].BodyRow4[0].f1_36[0]",
+    "p1:w4": "Return[0].Page1[0].Table1[0].Line1a[0].f1_3[0]",
+    "p1:w5": "Return[0].Page1[0].Table1[0].Line1a[0].f1_4[0]",
+    "p1:w6": "Return[0].Page1[0].Table1[0].Line1a[0].f1_5[0]",
+    "p1:w7": "Return[0].Page1[0].Table1[0].Line1b[0].f1_6[0]",
+    "p1:w8": "Return[0].Page1[0].Table1[0].Line1b[0].f1_7[0]",
+    "p1:w9": "Return[0].Page1[0].Table1[0].Line1b[0].f1_8[0]"
+  },
+  "method": "scripts/build_field_maps.py (adjacent box label geometry; width>=40pt; label column>=3)",
+  "refused": [
+    {
+      "line": "p1:6",
+      "reason": "label column has fewer than 3 matches on the page"
+    },
+    {
+      "line": "p1:R1[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:ShadeBox[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_10[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_11[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_12[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_13[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_14[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_15[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_16[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_17[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_1[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_22[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_23[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_24[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_25[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_26[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_27[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_28[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_29[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_2[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_30[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_31[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_32[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_33[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_34[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_35[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_36[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_3[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_4[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_5[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_6[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_7[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_8[0]",
+      "reason": "no adjacent line label"
+    },
+    {
+      "line": "p1:f1_9[0]",
+      "reason": "no adjacent line label"
+    }
+  ],
+  "review": {
+    "note": "mapped labels filled into fields and rendered at 70 dpi; each landed in its own printed line box (2026-12-18): page 1 checked by rendering: lines 4-7, 11-15 and 16-18 land in their boxes (column (h) for Parts I and II). The four-column rows 1a-3 and 8a-10 are not mapped.",
+    "pages": [
+      1
+    ],
+    "status": "visually_checked"
+  },
+  "sha256": "e17c883580a6a5fb501744c3b2433a1b068bd882c2e1587dd633bf0947758fc1",
+  "source": "https://www.irs.gov/pub/irs-prior/f1120sd--2025.pdf",
+  "year": 2025
+}

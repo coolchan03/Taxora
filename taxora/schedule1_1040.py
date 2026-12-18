@@ -1,0 +1,227 @@
+"""Schedule 1 (Form 1040), Additional Income and Adjustments to Income, 2025.
+
+Sources:
+- printed 2025 Schedule 1, f1040s1--2025.pdf
+  (sha256 8dafec719f6a4716c259a2bdaca546d9bb9e262d1eabef885fe116a7327458fa): Part I lines 1-10
+  (8a net operating loss, 8d Form 2555 exclusion and 8s Medicaid waiver payments are
+  subtractions, printed in parentheses) and Part II lines 11-26 (line 22 is reserved).
+- 2025 Instructions for Form 1040, i1040gi--2025.pdf
+  (sha256 482e9c487c608f1bbeaceef35bc3c0933e8b35443cfff447e4279d590468364a):
+  line 11 educator expenses ($300 per eligible educator), the Self-Employed Health Insurance
+  Deduction Worksheet (line 17), the IRA Deduction Worksheet (line 20) and the Student Loan
+  Interest Deduction Worksheet (line 21).
+
+Leaf amounts from other forms (Schedules C, E, F, Forms 4797, 8889, 2555 and so on) are
+reviewed caller inputs. When a worksheet's inputs are given, its line is figured here and
+must not also be entered. The cases the instructions send to another publication or form
+(Form 7206, Pub. 590-A, Pub. 970) are refused with the place to go. Money is int cents,
+rounded half up to the cent wherever a product is taken.
+"""
+from taxora.individual_payroll import WorkpaperError, cents, rate, usd
+
+STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
+PART1 = ("1", "2a", "3", "4", "5", "6", "7", "8a", "8b", "8c", "8d", "8e", "8f", "8g", "8h",
+         "8i", "8j", "8k", "8l", "8m", "8n", "8o", "8p", "8q", "8r", "8s", "8t", "8u", "8v", "8z")
+SIGNED1 = ("3", "4", "5", "6", "8p")         # business, gains, Schedule E, farm, section 461(l)
+SUBTRACT1 = ("8a", "8d", "8s")               # printed in parentheses on the form
+PART2 = ("11", "12", "13", "14", "15", "16", "17", "18", "19a", "20", "21", "23",
+         "24a", "24b", "24c", "24d", "24e", "24f", "24g", "24h", "24i", "24j", "24k", "24z")
+EDUCATOR_CAP = 30_000
+SLI_CAP = 250_000
+SLI_START = {"single": 8_500_000, "hoh": 8_500_000, "qss": 8_500_000, "mfj": 17_000_000}
+SLI_RANGE = {"single": 1_500_000, "hoh": 1_500_000, "qss": 1_500_000, "mfj": 3_000_000}
+
+
+def _need(ok, message):
+    if not ok:
+        raise WorkpaperError(message)
+
+
+def _leaves(raw, allowed, signed=()):
+    _need(type(raw) is dict, "Schedule 1 lines must be a mapping of line to amount.")
+    out = {}
+    for key, value in raw.items():
+        _need(key in allowed, f"Unknown or computed Schedule 1 line {key}.")
+        out[key] = cents(value, key in signed)
+    return out
+
+
+def educator_expenses(amounts, filing_status):
+    """Line 11: up to $300 for each eligible educator, two only on a joint return."""
+    _need(type(amounts) in (list, tuple) and 1 <= len(amounts) <= (2 if filing_status == "mfj" else 1),
+          "List one eligible educator's expenses (two on a joint return).")
+    return sum(min(cents(a), EDUCATOR_CAP) for a in amounts)
+
+
+def se_health_insurance(premiums, business_earned_income, *, form7206_case=False):
+    """Self-Employed Health Insurance Deduction Worksheet, line 3 = smaller of lines 1 and 2.
+    Line 2 is the business's net profit and other earned income less Schedule 1 lines 15
+    and 16 (signed; a loss gives zero)."""
+    _need(not form7206_case, "This case needs Form 7206 (more than one source of SE income, "
+          "Form 2555, long-term care premiums, or Marketplace coverage with the premium tax credit).")
+    return max(0, min(cents(premiums), cents(business_earned_income, True)))
+
+
+def _ceil10(n):
+    return -(-n // 1000) * 1000
+
+
+def ira_deduction(filing_status, line3_total_income, line4_adjustments, you, spouse=None, *,
+                  earned_wages, earned_self_employment, mfs_lived_apart=False,
+                  pub590a_case=False):
+    """IRA Deduction Worksheet (Schedule 1, line 20), 2025.
+
+    `you`/`spouse`: dict(covered=bool, age_50=bool, contribution=str). A spouse column only on
+    a joint return. For married filing separately, `you["spouse_covered"]` says whether the
+    spouse was covered; if so, you are treated as covered unless you lived apart all year.
+    Line 4 is Schedule 1 lines 11 through 19a plus 23 and 25. Line 9 may be negative (enters 0).
+    """
+    _need(filing_status in STATUSES, "Unsupported filing status.")
+    _need((spouse is not None) == (filing_status == "mfj"), "A spouse column is used only on a joint return.")
+    _need(not mfs_lived_apart or filing_status == "mfs", "Lived-apart applies only to separate returns.")
+    people = [("a", you)] + ([("b", spouse)] if spouse is not None else [])
+    for _, p in people:
+        _need(type(p) is dict and type(p.get("covered")) is bool and type(p.get("age_50")) is bool,
+              "Each IRA column needs covered and age_50 as yes/no facts.")
+    covered = {k: p["covered"] for k, p in people}
+    if filing_status == "mfs" and not mfs_lived_apart and you.get("spouse_covered") is True:
+        covered["a"] = True     # i1040gi 2025: considered covered unless lived apart all year
+    _need(not (pub590a_case and any(covered.values())),
+          "Covered by a plan with Form 2555, Form 8815 or excluded adoption benefits: use Pub. 590-A.")
+    limit = {k: (800_000 if p["age_50"] else 700_000) for k, p in people}
+    w = {"1a": covered["a"]}
+    if "b" in covered:
+        w["1b"] = covered["b"]
+    l7 = {}
+    if not any(covered.values()):
+        l7 = dict(limit)                                  # skip lines 2-6
+    else:
+        joint = filing_status in ("mfj", "qss")
+        l3 = cents(line3_total_income, True)
+        l4 = cents(line4_adjustments)
+        l5 = l3 - l4
+        w.update({"3": usd(l3), "4": usd(l4), "5": usd(l5)})
+        for k, _ in people:
+            if filing_status in ("single", "hoh") or (filing_status == "mfs" and mfs_lived_apart):
+                l2 = 8_900_000
+            elif filing_status == "mfs":
+                l2 = 1_000_000
+            elif filing_status == "qss":
+                l2 = 14_600_000
+            else:
+                l2 = 14_600_000 if covered[k] else 24_600_000
+            w["2" + k] = usd(l2)
+            if l5 >= l2:
+                l6 = 0
+                l7[k] = 0                                 # none deductible in this column
+                w["6" + k] = usd(0)
+                continue
+            l6 = l2 - l5
+            w["6" + k] = usd(l6)
+            full_at = 2_000_000 if joint and covered[k] else 1_000_000
+            if l6 >= full_at:
+                l7[k] = limit[k]
+                continue
+            age50 = dict(people)[k]["age_50"]
+            if joint and covered[k]:
+                pct = 40 if age50 else 35
+            else:
+                pct = 80 if age50 else 70
+            l7[k] = max(20_000, _ceil10(rate(l6, pct, 100)))
+    for k in l7:
+        w["7" + k] = usd(l7[k])
+    l8 = cents(earned_wages)
+    l9 = max(0, cents(earned_self_employment, True))
+    l10 = l8 + l9
+    if filing_status == "mfj":
+        floor = 1_400_000 + 100_000 * sum(p["age_50"] for _, p in people)
+        _need(l10 >= floor, "Joint earned income is under the worksheet's floor: use Pub. 590-A.")
+    w.update({"8": usd(l8), "9": usd(l9), "10": usd(l10)})
+    total = 0
+    for k, p in people:
+        l11 = cents(p.get("contribution", "0"))
+        l12 = min(l7[k], l10, l11)
+        w["11" + k], w["12" + k] = usd(l11), usd(l12)
+        total += l12
+    return total, w
+
+
+def student_loan_interest(filing_status, interest_paid, line2_total_income, line3_adjustments, *,
+                          claimed_as_dependent=False, foreign_or_puerto_rico_exclusion=False):
+    """Student Loan Interest Deduction Worksheet (Schedule 1, line 21), 2025.
+    Line 3 is Schedule 1 lines 11 through 20 plus 23 and 25. Line 7 is rounded to three
+    places, half up ("at least three places" in the instructions)."""
+    _need(filing_status != "mfs", "Married filing separately can't take the student loan interest deduction.")
+    _need(not claimed_as_dependent, "Someone claimed as a dependent can't take this deduction.")
+    _need(not foreign_or_puerto_rico_exclusion, "With Form 2555, Form 4563 or excluded Puerto Rico "
+          "income, figure this deduction with Pub. 970.")
+    l1 = min(cents(interest_paid), SLI_CAP)
+    l2 = cents(line2_total_income, True)
+    l3 = cents(line3_adjustments)
+    l4 = l2 - l3
+    l5 = SLI_START[filing_status]
+    w = {"1": usd(l1), "2": usd(l2), "3": usd(l3), "4": usd(l4), "5": usd(l5)}
+    if l4 > l5:
+        l6 = l4 - l5
+        l7_thousandths = min(1000, rate(l6, 1000, SLI_RANGE[filing_status]))
+        l8 = rate(l1 * l7_thousandths, 1, 1000)
+        w.update({"6": usd(l6), "7": f"{l7_thousandths // 1000}.{l7_thousandths % 1000:03d}"})
+    else:
+        l8 = 0
+    w.update({"8": usd(l8), "9": usd(l1 - l8)})
+    return l1 - l8, w
+
+
+def schedule1(filing_status, part1, part2, *, form1040_other_income="0", se_line13=None,
+              educators=None, se_health=None, ira=None, student_loan=None):
+    """Schedule 1 lines 1-26 and the Form 1040 lines 8 and 10 candidates.
+
+    `form1040_other_income` is Form 1040 lines 1z, 2b, 3b, 4b, 5b, 6b and 7a added together; with
+    Schedule 1 line 10 it makes Form 1040 line 9, which the IRA and student loan worksheets use.
+    Optional worksheet inputs (each replaces the leaf for its line):
+      se_line13 -> line 15; educators -> line 11; se_health=dict(premiums, business_earned_income,
+      form7206_case) -> line 17; ira=dict(you, spouse, earned_wages, earned_self_employment,
+      mfs_lived_apart, pub590a_case) -> line 20; student_loan=dict(interest_paid,
+      claimed_as_dependent, foreign_or_puerto_rico_exclusion) -> line 21.
+    """
+    _need(filing_status in STATUSES, "Unsupported filing status.")
+    p1 = _leaves(part1, PART1, SIGNED1)
+    p2 = _leaves(part2, PART2)
+    figured = {"11": educators, "15": se_line13, "17": se_health, "20": ira, "21": student_loan}
+    for line, given in figured.items():
+        _need(given is None or line not in p2, f"Schedule 1 line {line} is figured here; don't enter it too.")
+    l = {k: 0 for k in PART1 + PART2}
+    l.update(p1)
+    l.update(p2)
+    l["9"] = sum(-l[k] if k in SUBTRACT1 else l[k] for k in PART1 if k.startswith("8"))
+    l["10"] = sum(l[k] for k in ("1", "2a", "3", "4", "5", "6", "7")) + l["9"]
+    line9_1040 = cents(form1040_other_income, True) + l["10"]
+    worksheets = {}
+    if educators is not None:
+        l["11"] = educator_expenses(educators, filing_status)
+    if se_line13 is not None:
+        l["15"] = cents(se_line13)
+    if se_health is not None:
+        _need(type(se_health) is dict, "se_health must be a mapping.")
+        l["17"] = se_health_insurance(se_health["premiums"], se_health["business_earned_income"],
+                                      form7206_case=se_health.get("form7206_case", False))
+    l["25"] = sum(l[k] for k in PART2 if k.startswith("24"))
+    if ira is not None:
+        _need(type(ira) is dict, "ira must be a mapping.")
+        line4 = sum(l[k] for k in ("11", "12", "13", "14", "15", "16", "17", "18", "19a", "23", "25"))
+        l["20"], worksheets["ira"] = ira_deduction(
+            filing_status, usd(line9_1040), usd(line4), ira["you"], ira.get("spouse"),
+            earned_wages=ira["earned_wages"], earned_self_employment=ira["earned_self_employment"],
+            mfs_lived_apart=ira.get("mfs_lived_apart", False), pub590a_case=ira.get("pub590a_case", False))
+    if student_loan is not None:
+        _need(type(student_loan) is dict, "student_loan must be a mapping.")
+        line3 = sum(l[k] for k in ("11", "12", "13", "14", "15", "16", "17", "18", "19a", "20", "23", "25"))
+        l["21"], worksheets["student_loan"] = student_loan_interest(
+            filing_status, student_loan["interest_paid"], usd(line9_1040), usd(line3),
+            claimed_as_dependent=student_loan.get("claimed_as_dependent", False),
+            foreign_or_puerto_rico_exclusion=student_loan.get("foreign_or_puerto_rico_exclusion", False))
+    _need(filing_status != "mfs" or not l["21"], "Married filing separately can't deduct student loan interest.")
+    l["26"] = sum(l[k] for k in ("11", "12", "13", "14", "15", "16", "17", "18", "19a", "20", "21", "23")) + l["25"]
+    return {"lines": {k: usd(v) for k, v in l.items()},
+            "worksheets": worksheets,
+            "1040_line_candidates": {"8": usd(l["10"]), "9": usd(line9_1040), "10": usd(l["26"])}}

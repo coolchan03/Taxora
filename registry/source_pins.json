@@ -1,0 +1,30 @@
+{
+  "schema": "taxora.source-pins.v1",
+  "package": "2024.US.1120-H.0.1.0",
+  "retrieval_utc": "2026-12-01T04:08:57Z",
+  "sources": [
+    {
+      "id": "irs-1120h-2024-form",
+      "tax_year": 2024,
+      "jurisdiction": "US",
+      "title": "2024 Form 1120-H",
+      "url": "https://www.irs.gov/pub/irs-prior/f1120h--2024.pdf",
+      "sha256": "9d78b08c745e6f50c4797a77add349d8cb56af5e478e34022ff38d763da9c3ea",
+      "bytes": 85764,
+      "local_reference": "references/federal/irs/2024/f1120h--2024.pdf",
+      "locator": "Page 1, lines 1-25"
+    },
+    {
+      "id": "irs-1120h-2024-instructions",
+      "tax_year": 2024,
+      "jurisdiction": "US",
+      "title": "2024 Instructions for Form 1120-H",
+      "url": "https://www.irs.gov/pub/irs-prior/i1120h--2024.pdf",
+      "sha256": "724848a5d49161c4d324b8f88df1b1900e6cdc54bc86dc17bf0956a704eb9850",
+      "bytes": 176621,
+      "local_reference": "references/federal/irs/2024/i1120h--2024.pdf",
+      "locator": "Tax rate; taxable income; lines 20-23g and recapture instructions"
+    }
+  ],
+  "verification": "Original acquisition and independent fresh official retrieval produced matching SHA-256 values; retained local copies were rehashed and matched. PDF binaries remain outside published source control."
+}

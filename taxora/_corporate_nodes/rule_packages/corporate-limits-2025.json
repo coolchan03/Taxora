@@ -1,0 +1,24 @@
+{
+  "schema": "taxora/corporate-limits/1",
+  "tax_year": 2025,
+  "interest": {
+    "gross_receipts_threshold": "31000000.00",
+    "ati_rate": "0.30",
+    "depreciation_addback": true,
+    "earliest_carry_origin": 2018
+  },
+  "charity": {
+    "rate": "0.10",
+    "carry_years": 5,
+    "current_year_first": true
+  },
+  "sources": {
+    "form8990": "https://www.irs.gov/pub/irs-pdf/f8990.pdf",
+    "interest": "https://www.irs.gov/instructions/i8990",
+    "interest_order": "https://www.law.cornell.edu/cfr/text/26/1.163%28j%29-5",
+    "corporate": "https://www.irs.gov/instructions/i1120",
+    "form1120": "https://www.irs.gov/pub/irs-prior/f1120--2025.pdf",
+    "charity_order": "https://www.law.cornell.edu/cfr/text/26/1.170A-11"
+  },
+  "scope": "Calendar-year 2025 standalone domestic ordinary C corporations; reviewed three complete preceding years. No old-section-163(j) legacy balances, ownership limitations, consolidated groups, pass-throughs, excepted activities, capitalized interest or special rules. Cash charity only, ordinary 10-percent limit; prior NOL interaction outside automatic scope. The historical regulation's obsolete 5-percent rate is not used."
+}

@@ -1,0 +1,78 @@
+"""Florida 2025 Form F-1120 Corporate Income/Franchise Tax Return, Schedule I and II result lines 1-17 (tax computation and balance due).
+
+Sources (pinned): Instructions for Form F-1120 (F-1120N, R. 01/26, for taxable years beginning on or after January 1, 2025) and the current F-1120 form,
+SHA-256 in data/fl-2025-sources-sha256.json. The printed form line 11 reads "Tax due: 5.5% of Line 10".
+  line 4 = 1 + 2 + 3; line 6 = 4 - 5; line 7 = line 6 for a corporation doing business only in Florida (otherwise Schedule IV line 9, entered);
+  line 9 exemption = the lesser of $50,000 or (line 7 + line 8), not below zero; a short year prorates the $50,000 by days / 365;
+  line 10 = line 7 + line 8 - line 9, not below zero; line 11 = 5.5% of line 10; line 12 credits may not exceed line 11 and cannot create a refund;
+  line 13 = line 11 - line 12; line 15 = 13 + 14; line 17 = line 15 - line 16 when positive.
+  Whole-dollar rounding: amounts under 50 cents drop, 50 to 99 cents round up, applied here to every entered amount and to the tax.
+Refused (ValueError): controlled groups (the one $50,000 exemption must be split among members listed on Question G-1); credits above tax; negative amounts
+where a positive is required; days outside 1-365 (366 for a leap-year period is accepted as 365 per the instruction); an unreviewed input.
+Entered, not computed: federal taxable income, state income taxes deducted, Schedule I additions, Schedule II subtractions including the NOL deduction
+(its 100%/80% limits depend on the tentative apportioned income and are not built), Schedule IV apportioned income, nonbusiness income, credits (Schedule V),
+penalty and interest (line 14), estimated payments and extension payment (line 16).
+Not built: Schedules I-V, Schedule R, apportionment, F-1120X, F-2220, F-7004.
+"""
+from decimal import Decimal, ROUND_HALF_UP
+
+from taxora.money import money
+
+ZERO = Decimal("0")
+DOLLAR = Decimal("1")
+RATE = Decimal("0.055")
+EXEMPTION = Decimal("50000")
+
+
+def _s(label, v):
+    return money(v if isinstance(v, str) else str(v)).quantize(DOLLAR, rounding=ROUND_HALF_UP)
+
+
+def _p(label, v):
+    m = _s(label, v)
+    if m < 0:
+        raise ValueError(f"Florida F-1120 {label} cannot be negative.")
+    return m
+
+
+def compute_f1120(*, federal_taxable_income, state_income_taxes_deducted="0", additions="0", subtractions="0",
+                  business_only_in_florida=True, apportioned_income=None, nonbusiness_income_allocated="0",
+                  days_in_tax_year=365, credits="0", penalty_and_interest="0", payments="0", controlled_group=False,
+                  reviewed=False):
+    if not reviewed:
+        raise ValueError("Florida F-1120 input must be reviewed.")
+    if controlled_group:
+        raise ValueError("Florida F-1120 controlled groups share one $50,000 exemption; the member allocation is not supported.")
+    if isinstance(days_in_tax_year, bool) or not isinstance(days_in_tax_year, int) or not 1 <= days_in_tax_year <= 366:
+        raise ValueError("Florida F-1120 days in the tax year must be a whole number from 1 through 366.")
+    l1 = _s("line 1", federal_taxable_income)
+    l2, l3 = _p("line 2", state_income_taxes_deducted), _p("line 3", additions)
+    l4 = l1 + l2 + l3
+    l5 = _p("line 5", subtractions)
+    l6 = l4 - l5
+    if business_only_in_florida:
+        if apportioned_income is not None:
+            raise ValueError("Florida F-1120 a Florida-only corporation enters line 6 on line 7; do not give apportioned income.")
+        l7 = l6
+        l8 = ZERO
+        if _s("line 8", nonbusiness_income_allocated) != 0:
+            raise ValueError("Florida F-1120 line 8 is zero for a Florida-only corporation.")
+    else:
+        if apportioned_income is None:
+            raise ValueError("Florida F-1120 line 7 needs Schedule IV line 9 for a multistate corporation.")
+        l7 = _s("line 7", apportioned_income)
+        l8 = _s("line 8", nonbusiness_income_allocated)
+    ceiling = EXEMPTION if days_in_tax_year >= 365 else (EXEMPTION * days_in_tax_year / Decimal(365)).quantize(DOLLAR, rounding=ROUND_HALF_UP)
+    base = l7 + l8
+    l9 = max(ZERO, min(ceiling, base))
+    l10 = max(ZERO, base - l9)
+    l11 = (l10 * RATE).quantize(DOLLAR, rounding=ROUND_HALF_UP)
+    l12 = _p("line 12", credits)
+    if l12 > l11:
+        raise ValueError("Florida F-1120 credits against the tax (line 12) cannot exceed line 11.")
+    l13 = l11 - l12
+    l14 = _p("line 14", penalty_and_interest)
+    l15 = l13 + l14
+    l16 = _p("line 16", payments)
+    return {"line4": l4, "line6": l6, "line7": l7, "line8": l8, "line9": l9, "line10": l10, "line11": l11, "line12": l12,
+            "line13": l13, "line15": l15, "line16": l16, "line17": max(ZERO, l15 - l16), "overpayment": max(ZERO, l16 - l15)}

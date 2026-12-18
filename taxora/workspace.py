@@ -1,0 +1,314 @@
+"""Headless controller behind the Taxora workspace window: clients, forms, entry values, diagnostics, printing, backup and audit.
+
+Every action the window offers is a method here, so the whole workflow is testable without Tk. The Tk view (taxora/ui/workspace.py)
+only renders these results and calls these methods.
+
+Data: a client is one .taxora file in the workspace folder. Entry-screen values for a tax year are kept in the draft under "screens":
+{form_key: {field_name: text}}; other keys in the draft are left as they are. Saving uses the draft revision, so a stale window
+gets a VersionConflict instead of overwriting newer work.
+Print: build_print_set from the checked forms' values and the official PDFs in the template folder; each print is recorded in the
+client's audit log (who, which forms, which copy, template hashes).
+Refused (ValueError): a client number already in use, a form with no entry screen, a year before 2025 (v1.0 covers 2025 only), printing
+with no values, a template folder that is not set.
+"""
+import hashlib
+from pathlib import Path
+
+from taxora import backup as backup_mod
+from taxora import form_library, form_screens, print_from_calc
+from taxora.diagnostics import Target, make
+from taxora.print_set import build_print_set
+from taxora.return_entry_screen import build_entry_screen
+from taxora.storage import ClientStore, InvalidStoreError, VersionConflict
+
+SUPPORTED_YEAR = 2025
+PRIMARY_FOR_ENTITY = {"1040": "1040", "1065": "1065", "1120": "1120", "1120-S": "1120s", "1120S": "1120s"}
+ENTITY_TYPES = ("1040", "1065", "1120", "1120-S")
+
+
+def _filename(number):
+    return "client-" + hashlib.sha256(number.strip().casefold().encode("utf-8")).hexdigest()[:24] + ".taxora"
+
+
+class Workspace:
+    def __init__(self, folder, *, template_dir=None, preparer="", backup_key=None):
+        self.folder = Path(folder)
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.template_dir = Path(template_dir) if template_dir else None   # None: the workspace's own Form Library folder
+        self.preparer = preparer.strip()
+        self.backup_key = backup_key
+        self.store = None
+        self.year = SUPPORTED_YEAR
+        self._draft = None
+        self._revision = 0
+        self.dirty = False
+        if self.template_dir is None and not (self.folder / "Form Library").exists():
+            form_library.ensure_from_bundle(self.folder / "Form Library", form_library.BUNDLED)   # first run: the installer's PDFs
+
+    # ---- clients ----
+    def clients(self):
+        rows, problems = [], []
+        for path in sorted(self.folder.glob("*.taxora")):
+            try:
+                with ClientStore(path) as s:
+                    c = s.client
+                    rows.append({"path": str(path), "number": c["client_number"], "code": c["client_code"], "name": c["display_name"],
+                                 "entity": c["entity_type"], "years": s.list_years(), "real_data": not c["synthetic"]})
+            except (InvalidStoreError, OSError) as exc:
+                problems.append({"path": str(path), "problem": str(exc)})
+        rows.sort(key=lambda r: r["number"].casefold())
+        return rows, problems
+
+    def create_client(self, *, number, code, name, entity, real_data=False):
+        if entity not in ENTITY_TYPES:
+            raise ValueError(f"Entity must be one of {ENTITY_TYPES}.")
+        path = self.folder / _filename(number)
+        if path.exists():
+            raise ValueError(f"Client number {number!r} is already in use.")
+        ClientStore.create(path, client_number=number, client_code=code, display_name=name, entity_type=entity,
+                           synthetic=not real_data, acknowledge_unencrypted=bool(real_data)).close()
+        if self.preparer:
+            with ClientStore(path) as s:
+                s.update_client(preparer=self.preparer)
+        return str(path)
+
+    def open_client(self, path):
+        self.close()
+        self.store = ClientStore(path)
+        self._load_year(self.year)
+        return self.store.client
+
+    def close(self):
+        if self.store is not None:
+            self.store.close()
+        self.store, self._draft, self._revision, self.dirty = None, None, 0, False
+
+    def _need_store(self):
+        if self.store is None:
+            raise ValueError("Open a client first.")
+        return self.store
+
+    # ---- year and draft ----
+    def set_year(self, year):
+        if year != SUPPORTED_YEAR:
+            raise ValueError(f"Version 1.0 covers tax year {SUPPORTED_YEAR} only.")
+        self.year = year
+        if self.store is not None:
+            self._load_year(year)
+
+    def _load_year(self, year):
+        snap = self._need_store().get_draft(year)
+        if snap is None:
+            self._draft, self._revision = {}, 0
+        else:
+            self._draft, self._revision = dict(snap["data"]), snap["revision"]
+        self._draft.setdefault("screens", {})
+        self.dirty = False
+
+    def values(self, form):
+        self._need_store()
+        return dict(self._draft["screens"].get(form, {}))
+
+    def set_value(self, form, name, text):
+        self._need_store()
+        if form not in form_screens.available_forms():
+            raise ValueError(f"{form} has no entry screen.")
+        if not name.startswith(f"{form}:p"):
+            raise ValueError(f"{name!r} is not a field of {form}.")
+        screens = self._draft["screens"].setdefault(form, {})
+        text = (text or "").strip()
+        if text:
+            screens[name] = text
+        else:
+            screens.pop(name, None)
+        self.dirty = True
+
+    def apply_calculation(self, form, result, *, page=None, nested=None):
+        """Put a calculation module's result on the form's entry screen (taxora.print_from_calc); returns the result keys that were not printed.
+
+        Existing values on the lines the result covers are replaced; lines it does not cover keep what the preparer typed.
+        """
+        self._need_store()
+        values, unmapped = print_from_calc.entry_values(form, result, page=page, nested=nested)
+        for name, text in values.items():
+            self.set_value(form, name, text)
+        return unmapped
+
+    def import_8949_csv(self, text, name, ssn, *, reviewed):
+        """Form 8949 transactions from CSV text (columns: box, description, acquired, sold, proceeds, cost, adjustment, code).
+
+        The preparer must confirm review (reviewed=True); rows are never marked reviewed on their own.
+        Returns the number of sheet pages created.
+        """
+        import csv
+        import io
+        from .form8949_print import sheets
+        if reviewed is not True:
+            raise ValueError("Confirm that every Form 8949 row has been reviewed before importing.")
+        reader = csv.DictReader(io.StringIO(text))
+        need = ["box", "description", "acquired", "sold", "proceeds", "cost", "adjustment", "code"]
+        if reader.fieldnames is None or [c.strip() for c in reader.fieldnames] != need:
+            raise ValueError("The CSV header must be exactly: " + ", ".join(need))
+        rows = [{**{k.strip(): (v or "").strip() for k, v in r.items()}, "reviewed": True} for r in reader]
+        for r in rows:
+            r["adjustment"] = r["adjustment"] or "0.00"
+        pages = sheets(rows, name, ssn)
+        self.set_print_instances("8949", pages)
+        return len(pages)
+
+    def set_print_instances(self, form, instances):
+        """Forms printed more than once (Form 8949 continuation sheets, one Schedule K-1 per partner): a list of {(page, line): text}.
+
+        Used instead of the screen values when the form is printed. Passing [] removes them.
+        """
+        self._need_store()
+        if form not in form_screens.TITLES:
+            raise ValueError(f"Unknown form {form!r}.")
+        stored = [{f"{page}:{line}": text for (page, line), text in inst.items()} for inst in instances]
+        bucket = self._draft.setdefault("instances", {})
+        if stored:
+            bucket[form] = stored
+        else:
+            bucket.pop(form, None)
+        self.dirty = True
+
+    def set_k1_from_allocation(self, result, *, reviewed, partners=None, headers=None, item_l=None):
+        """One Schedule K-1 (Form 1065) per partner from a reviewed partnership allocation workpaper; returns how many.
+
+        Refused unless reviewed=True (the preparer has checked each partner's boxes). See taxora.k1_print for the boxes built and the refusals.
+        """
+        if reviewed is not True:
+            raise ValueError("Review every partner's K-1 amounts before loading them for printing.")
+        from taxora.k1_print import k1_instances
+        instances = k1_instances(result, partners, headers, item_l)
+        self.set_print_instances("1065sk1", instances)
+        return len(instances)
+
+    def set_scorp_k1_from_allocation(self, result, *, reviewed, shareholders=None, headers=None):
+        """One Schedule K-1 (Form 1120-S) per shareholder from a reviewed S-corporation allocation workpaper; returns how many.
+
+        Refused unless reviewed=True. See taxora.k1_print.scorp_k1_instances for the boxes built and the refusals.
+        """
+        if reviewed is not True:
+            raise ValueError("Review every shareholder's K-1 amounts before loading them for printing.")
+        from taxora.k1_print import scorp_k1_instances
+        instances = scorp_k1_instances(result, shareholders, headers)
+        self.set_print_instances("1120ssk", instances)
+        return len(instances)
+
+    def print_instances(self, form):
+        self._need_store()
+        out = []
+        for inst in self._draft.get("instances", {}).get(form, []):
+            out.append({(int(k.split(":", 1)[0]), k.split(":", 1)[1]): v for k, v in inst.items()})
+        return out
+
+    def save(self):
+        store = self._need_store()
+        if not self.dirty:
+            return self._revision
+        try:
+            snap = store.save_draft(self.year, self._draft, expected_revision=self._revision)
+        except VersionConflict:
+            raise
+        self._revision, self.dirty = snap["revision"], False
+        return self._revision
+
+    # ---- forms and screens ----
+    def forms(self):
+        self._need_store()
+        out = []
+        for key in form_screens.available_forms():
+            entered = len(self._draft["screens"].get(key, {}))
+            entered += sum(len(inst) for inst in self._draft.get("instances", {}).get(key, []))
+            out.append({"form": key, "title": form_screens.TITLES[key], "entered": entered})
+        return out
+
+    def screen(self, form):
+        self._need_store()
+        return build_entry_screen(self.values(form), tax_year=self.year, sections=form_screens.sections_for(form))
+
+    # ---- diagnostics ----
+    def diagnostics(self):
+        """Entry problems for every form with values, as panel diagnostics that jump to the field."""
+        self._need_store()
+        found = []
+        for form in self._draft["screens"]:
+            for d in self.screen(form).diagnostics:
+                found.append(make("blocker", d.form, d.line, d.message, d.fix, Target(form, d.field)))
+        return found
+
+    # ---- printing ----
+    def primary_form(self):
+        return PRIMARY_FOR_ENTITY[self._need_store().client["entity_type"]]
+
+    # ---- form library (blank official PDFs) ----
+    @property
+    def library_dir(self):
+        return self.template_dir if self.template_dir is not None else self.folder / "Form Library"
+
+    def library_status(self):
+        return form_library.status(self.library_dir, self.year)
+
+    def import_library(self, paths):
+        return form_library.import_files(paths, self.library_dir, self.year)
+
+    def download_library(self):
+        return form_library.download_missing(self.library_dir, self.year)
+
+    def print_set(self, forms, *, copy="client", output=None):
+        store = self._need_store()
+        primary = self.primary_form()
+        chosen = {}
+        for form in forms:
+            if self.print_instances(form):
+                chosen[form] = self.print_instances(form)
+                continue
+            vals = form_screens.print_values(form, self.values(form))
+            if vals:
+                chosen[form] = vals
+        if not chosen:
+            raise ValueError("Nothing to print: no values are entered on the chosen forms.")
+        if primary not in chosen:
+            raise ValueError(f"Enter values on the primary return ({form_screens.TITLES[primary]}) before printing.")
+        absent = [f for f in chosen if form_library.status(self.library_dir, self.year).get(f) not in (None, "ok")]
+        if absent:
+            raise ValueError("The blank official PDF is missing or is a different revision for: " + ", ".join(sorted(absent)) +
+                             ". Open Settings and import or download the form library.")
+        problems = self.diagnostics()
+        if problems:
+            raise ValueError(f"Fix {len(problems)} entry problem(s) first; the first is {problems[0].text()}")
+        pdf, manifest = build_print_set(primary, chosen, self.library_dir, copy=copy, year=self.year)
+        if output is not None:
+            Path(output).write_bytes(pdf)
+        store.record_audit(store.client["preparer"] or self.preparer or "unknown", "print",
+                           f"{copy} copy of {','.join(f['form'] for f in manifest['forms'])}, {manifest['pages']} pages")
+        return pdf, manifest
+
+    # ---- backup, restore and audit ----
+    def backup(self, destination):
+        store = self._need_store()
+        if self.backup_key is None:
+            raise ValueError("Set a backup key before making a backup.")
+        manifest = backup_mod.backup_store(store, destination, self.backup_key)
+        store.record_audit(store.client["preparer"] or self.preparer or "unknown", "backup", Path(destination).name)
+        return manifest
+
+    def restore(self, archive, *, overwrite=False):
+        if self.backup_key is None:
+            raise ValueError("Set the backup key before restoring.")
+        actor = self.preparer or "unknown"
+        # restore into a new client file named from the archived client number
+        staged = self.folder / ("restore-" + hashlib.sha256(Path(archive).read_bytes()).hexdigest()[:12] + ".taxora")
+        backup_mod.restore_store(archive, staged, self.backup_key, actor=actor)
+        with ClientStore(staged) as s:
+            number = s.client["client_number"]
+        final = self.folder / _filename(number)
+        if final.exists() and not overwrite:
+            staged.unlink()
+            raise ValueError(f"Client {number!r} already exists; restore again with overwrite to replace it.")
+        staged.replace(final)
+        return str(final)
+
+    def audit(self):
+        return self._need_store().audit_entries()

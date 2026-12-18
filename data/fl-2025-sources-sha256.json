@@ -1,0 +1,15 @@
+{
+ "note": "Florida DOR corporate income tax sources (instructions R. 01/26 for tax years beginning on or after Jan 1, 2025; current F-1120 form)",
+ "files": [
+  {
+   "file": "f1120n.pdf",
+   "url": "https://floridarevenue.com/Forms_library/current/f1120n.pdf",
+   "sha256": "d7b28fd015a896f9b56d72adf2c58545bfd6355c7a1ae5a04989acacd778a2c8"
+  },
+  {
+   "file": "f1120.pdf",
+   "url": "https://floridarevenue.com/Forms_library/current/f1120.pdf",
+   "sha256": "05f72e7d56949e1b0e2403a64941df5e95a32e538b917b7664dc08fd8d778ce6"
+  }
+ ]
+}

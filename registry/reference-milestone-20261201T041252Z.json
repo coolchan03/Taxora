@@ -1,0 +1,567 @@
+{
+  "schema_version": 1,
+  "snapshot_kind": "complete_ledger_lines_progress",
+  "captured_at": "2026-12-01T04:09:18.017275+00:00",
+  "capture_completed_at": "2026-12-01T04:12:52.633077+00:00",
+  "collections": {
+    "excel1040": {
+      "manifest_present": true,
+      "complete_lines": 23,
+      "invalid_complete_lines": 0,
+      "incomplete_tail_bytes": 0,
+      "latest_records": 23,
+      "status_counts": {
+        "downloaded": 22,
+        "failed": 1
+      },
+      "successful_download_records": 22,
+      "unique_recorded_paths": 22,
+      "unique_recorded_hashes": 22,
+      "recorded_unique_file_bytes": 44994112,
+      "reference_years": [
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025,
+        2026
+      ],
+      "tax_year_unknown": 0,
+      "planned_sources": 23,
+      "planned_sources_without_attempt": 0,
+      "records_outside_current_plan": 0,
+      "pre_2010_declared_year_records": 0,
+      "by_jurisdiction": {
+        "unspecified": 22
+      }
+    },
+    "irs": {
+      "manifest_present": true,
+      "complete_lines": 108,
+      "invalid_complete_lines": 0,
+      "incomplete_tail_bytes": 0,
+      "latest_records": 108,
+      "status_counts": {
+        "downloaded": 108
+      },
+      "successful_download_records": 108,
+      "unique_recorded_paths": 108,
+      "unique_recorded_hashes": 108,
+      "recorded_unique_file_bytes": 64182284,
+      "reference_years": [
+        2022,
+        2023,
+        2024,
+        2025,
+        2026
+      ],
+      "tax_year_unknown": 6,
+      "planned_sources": 3369,
+      "planned_sources_without_attempt": 3261,
+      "records_outside_current_plan": 0,
+      "pre_2010_declared_year_records": 0,
+      "by_jurisdiction": {
+        "US": 108
+      }
+    },
+    "state-local": {
+      "manifest_present": true,
+      "complete_lines": 68,
+      "invalid_complete_lines": 0,
+      "incomplete_tail_bytes": 0,
+      "latest_records": 68,
+      "status_counts": {
+        "downloaded": 68
+      },
+      "successful_download_records": 68,
+      "unique_recorded_paths": 68,
+      "unique_recorded_hashes": 68,
+      "recorded_unique_file_bytes": 26902511,
+      "reference_years": [
+        2010,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025,
+        2026
+      ],
+      "tax_year_unknown": 5,
+      "planned_sources": 821,
+      "planned_sources_without_attempt": 753,
+      "records_outside_current_plan": 0,
+      "pre_2010_declared_year_records": 0,
+      "by_jurisdiction": {
+        "US-LA": 61,
+        "US-MS": 7
+      }
+    },
+    "package-bindings": {
+      "manifest_present": false,
+      "complete_lines": 0,
+      "invalid_complete_lines": 0,
+      "incomplete_tail_bytes": 0,
+      "latest_records": 0,
+      "status_counts": {},
+      "successful_download_records": 0,
+      "unique_recorded_paths": 0,
+      "unique_recorded_hashes": 0,
+      "recorded_unique_file_bytes": 0,
+      "reference_years": [],
+      "tax_year_unknown": 0,
+      "planned_sources": null,
+      "planned_sources_without_attempt": null,
+      "records_outside_current_plan": null,
+      "pre_2010_declared_year_records": 0,
+      "by_jurisdiction": {}
+    }
+  },
+  "excel1040_coverage": {
+    "author_labeled_main_years_without_detected_filename_conflict": [
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "main_years_without_confirmed_record_2010_2025": [],
+    "successful_variants": {
+      "main": 17,
+      "forecast": 1,
+      "lite": 3,
+      "schedules": 1
+    },
+    "label_filename_conflicts": [],
+    "successful_filenames_without_extractable_year": 0
+  },
+  "workbook_source_records": [
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_ak1LUGxFTVJzOU0",
+      "status": "downloaded",
+      "declared_year": 2010,
+      "effective_tax_year": 2010,
+      "variant": "main",
+      "source_filename": "10_1040.xls",
+      "filename_years": [
+        2010
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "412089bb07a98a7f24e35fe7ca1ae27b494974d1e1440749a4e06ef2930a46e0",
+      "error": null,
+      "local_reference_path": "excel1040\\2010\\10_1040.xls"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_RnROZzJFU3ZKUmc",
+      "status": "downloaded",
+      "declared_year": 2010,
+      "effective_tax_year": 2010,
+      "variant": "schedules",
+      "source_filename": "10_1040_Schedules_D1_&_E.xls",
+      "filename_years": [
+        2010
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "33ad25bbae8a9f30add8d9d1ffb9c25b83767df15fb39312b1b693f34e910559",
+      "error": null,
+      "local_reference_path": "excel1040\\2010\\10_1040_Schedules_D1_&_E.xls"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_NUpSWGdUak1wMkk",
+      "status": "downloaded",
+      "declared_year": 2011,
+      "effective_tax_year": 2011,
+      "variant": "lite",
+      "source_filename": "11_1040 (Lite).xls",
+      "filename_years": [
+        2011
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "e339ddf033ca6c00ee1cd4da6c967b51305c147e4c8d70e486f480d1ac801b58",
+      "error": null,
+      "local_reference_path": "excel1040\\2011\\11_1040 (Lite).xls"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_N3Nrcm5jQWxic28",
+      "status": "downloaded",
+      "declared_year": 2011,
+      "effective_tax_year": 2011,
+      "variant": "main",
+      "source_filename": "11_1040.xlsx",
+      "filename_years": [
+        2011
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "83a724b664e77541d8e2cc235ab0b67f35c37247c3bea2a32ce13b1fa5898465",
+      "error": null,
+      "local_reference_path": "excel1040\\2011\\11_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_QXV0Q19NcUIxZkE",
+      "status": "downloaded",
+      "declared_year": 2012,
+      "effective_tax_year": 2012,
+      "variant": "lite",
+      "source_filename": "12_1040 (Lite).xls",
+      "filename_years": [
+        2012
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "bd48bc961260116301f35301f7c09505c9ee7991e69b9334002148836f376e28",
+      "error": null,
+      "local_reference_path": "excel1040\\2012\\12_1040 (Lite).xls"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_bjlhdHIwaTJFWWs",
+      "status": "downloaded",
+      "declared_year": 2012,
+      "effective_tax_year": 2012,
+      "variant": "main",
+      "source_filename": "12_1040.xlsx",
+      "filename_years": [
+        2012
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "9d17b1345111f7923c049a4d16d2c55a9630fc2a234d8d828b45ca6201475124",
+      "error": null,
+      "local_reference_path": "excel1040\\2012\\12_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_b3hNcGk3dWZFUFU",
+      "status": "downloaded",
+      "declared_year": 2013,
+      "effective_tax_year": 2013,
+      "variant": "lite",
+      "source_filename": "13_1040 (Lite).xls",
+      "filename_years": [
+        2013
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "ce5975438c3dc94018c42bc58fbe07558c9750f54ee771c97abd5204b6b5c46a",
+      "error": null,
+      "local_reference_path": "excel1040\\2013\\13_1040 (Lite).xls"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_eXplbzRhLTVLVDQ",
+      "status": "downloaded",
+      "declared_year": 2013,
+      "effective_tax_year": 2013,
+      "variant": "main",
+      "source_filename": "13_1040.xlsx",
+      "filename_years": [
+        2013
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "1c3f8f6ecb16c4c95dcbfc2adff4561973a6d2c347b3c2ad22f0d8ead59958d3",
+      "error": null,
+      "local_reference_path": "excel1040\\2013\\13_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_UmV6WG54QVBDVzQ",
+      "status": "failed",
+      "declared_year": 2014,
+      "effective_tax_year": 2014,
+      "variant": "lite",
+      "source_filename": "",
+      "filename_years": [],
+      "label_matches_filename_year": null,
+      "sha256": null,
+      "local_path": null,
+      "error": "ValueError: Response is not an XLS/OLE or ZIP workbook"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1_aGe4UidnznbK7Yli3UzMiyWoFYWb0kf",
+      "status": "downloaded",
+      "declared_year": 2014,
+      "effective_tax_year": 2014,
+      "variant": "main",
+      "source_filename": "14_1040.xlsx",
+      "filename_years": [
+        2014
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "57ca2196109a716918a90f174ce9c266817786af9625f701a2e2ddc4b18b07b0",
+      "error": null,
+      "local_reference_path": "excel1040\\2014\\14_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1WW6Nmnd8vQL_Z0Ld89BanOT4-hvpeNNk",
+      "status": "downloaded",
+      "declared_year": 2015,
+      "effective_tax_year": 2015,
+      "variant": "main",
+      "source_filename": "15_1040.xlsx",
+      "filename_years": [
+        2015
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "552aa7bab73de2e6435a02992cc17564fdc0ffb09ee438ac861be82d1206d4fe",
+      "error": null,
+      "local_reference_path": "excel1040\\2015\\15_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1LwQdqUc38qk_jI1gAQflJB60jzpHdvIJ",
+      "status": "downloaded",
+      "declared_year": 2016,
+      "effective_tax_year": 2016,
+      "variant": "main",
+      "source_filename": "16_1040.xlsx",
+      "filename_years": [
+        2016
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "07ccd4b5165ad17d914d111e8d330a007d293d1c647d368552fc081ae3556061",
+      "error": null,
+      "local_reference_path": "excel1040\\2016\\16_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1oKylZaMv7po2hnNvsppD5R3xwFouBKK_",
+      "status": "downloaded",
+      "declared_year": 2017,
+      "effective_tax_year": 2017,
+      "variant": "main",
+      "source_filename": "17_1040.xlsx",
+      "filename_years": [
+        2017
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "2ce8f6803c4601fcb7816bc5c5322c41f91ce1373ea3e3089d2f991d7fcd7b53",
+      "error": null,
+      "local_reference_path": "excel1040\\2017\\17_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1fXi9XyQEgfOo9RbCZ83iF7ViUS3DmiaT",
+      "status": "downloaded",
+      "declared_year": 2018,
+      "effective_tax_year": 2018,
+      "variant": "main",
+      "source_filename": "18_1040.xlsx",
+      "filename_years": [
+        2018
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "063f1fc38f90bcf84da850886ad120bc919fbf57d7403d70d60e69363fc07e2a",
+      "error": null,
+      "local_reference_path": "excel1040\\2018\\18_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1p8kXw4tTEz4e3p96hrRrQuY11ualMiFp",
+      "status": "downloaded",
+      "declared_year": 2019,
+      "effective_tax_year": 2019,
+      "variant": "main",
+      "source_filename": "19_1040.xlsx",
+      "filename_years": [
+        2019
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "f465051ce3c2a78ac838d16bfad0c3bfdc8a1b3bb49b2de2dfbea300de6f1774",
+      "error": null,
+      "local_reference_path": "excel1040\\2019\\19_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1Jc6ciO4AZbIG8m9K0ehoRkXI2sjetmqC",
+      "status": "downloaded",
+      "declared_year": 2020,
+      "effective_tax_year": 2020,
+      "variant": "main",
+      "source_filename": "20_1040.xlsx",
+      "filename_years": [
+        2020
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "7ff6c1e61989e0d977f36d6b183bab04a4f531a176da76b128e5d84b65f880c7",
+      "error": null,
+      "local_reference_path": "excel1040\\2020\\20_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1H7vgbZLff0tqnaT8M2yfS7PPZ9dJQKLL",
+      "status": "downloaded",
+      "declared_year": 2021,
+      "effective_tax_year": 2021,
+      "variant": "main",
+      "source_filename": "21_1040.xlsx",
+      "filename_years": [
+        2021
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "3180818489742dd6c46ee1a6e9a79ae2225526e2c35132e78e949081e3b72b37",
+      "error": null,
+      "local_reference_path": "excel1040\\2021\\21_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=12Lcj5oaflAldgzq2JPT7Z7-YN2fym2CC",
+      "status": "downloaded",
+      "declared_year": 2022,
+      "effective_tax_year": 2022,
+      "variant": "main",
+      "source_filename": "22_1040.xlsx",
+      "filename_years": [
+        2022
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "2ade46ef93ef57d241a5e25dd539ed937a3ea7d86438ab6cd9329a01a13c63a9",
+      "error": null,
+      "local_reference_path": "excel1040\\2022\\22_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1QWanHFczVyqbCE2_oU106pRLHwUw6MgE",
+      "status": "downloaded",
+      "declared_year": 2023,
+      "effective_tax_year": 2023,
+      "variant": "main",
+      "source_filename": "23_1040.xlsx",
+      "filename_years": [
+        2023
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "5ed999284b62d782226607998bbd938d2af4c17383c0d04cf9b8716648767834",
+      "error": null,
+      "local_reference_path": "excel1040\\2023\\23_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1kPpjmnYr_Hwtvb7z38CmPM5zfsJDqwXH",
+      "status": "downloaded",
+      "declared_year": 2023,
+      "effective_tax_year": 2023,
+      "variant": "main",
+      "source_filename": "23_1040 (Rev. 0).xlsx",
+      "filename_years": [
+        2023
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "6eaef83726fdf895d96332770f08bdf3f493a3fc58b5825069701f8527995a0c",
+      "error": null,
+      "local_reference_path": "excel1040\\2023\\23_1040 (Rev. 0).xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1sz2mQnbL2C7aPnO6OoGp5erqVnBvjPhQ",
+      "status": "downloaded",
+      "declared_year": 2024,
+      "effective_tax_year": 2024,
+      "variant": "main",
+      "source_filename": "24_1040.xlsx",
+      "filename_years": [
+        2024
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "66a40365b58ab28518a151a4558bc37b3d951b8c80be29b1f7f8210f51fd3286",
+      "error": null,
+      "local_reference_path": "excel1040\\2024\\24_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=18vodbzSkOLNQzgZQ-G_31J9aI-DcSIMK",
+      "status": "downloaded",
+      "declared_year": 2025,
+      "effective_tax_year": 2025,
+      "variant": "main",
+      "source_filename": "25_1040.xlsx",
+      "filename_years": [
+        2025
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "0fd7acc730a71773ccc0ab6ee8be06eb312b753658678450439ffd00272f6c74",
+      "error": null,
+      "local_reference_path": "excel1040\\2025\\25_1040.xlsx"
+    },
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=1gjrbgzDgPwy74DV_BcTFYL5Hah6CAQfl",
+      "status": "downloaded",
+      "declared_year": 2026,
+      "effective_tax_year": 2026,
+      "variant": "forecast",
+      "source_filename": "26_1040 Forecast.xlsx",
+      "filename_years": [
+        2026
+      ],
+      "label_matches_filename_year": true,
+      "sha256": "305ad0d2c9f24d8297f837df2cc78cbd89dd0f840df3ae374d215d9e834442e9",
+      "error": null,
+      "local_reference_path": "excel1040\\2026\\26_1040 Forecast.xlsx"
+    }
+  ],
+  "agency_discovery": {
+    "manifest_present": true,
+    "complete_lines": 51,
+    "invalid_complete_lines": 0,
+    "incomplete_tail_bytes": 0,
+    "expected_jurisdictions": 51,
+    "recorded_jurisdictions": 51,
+    "jurisdictions_with_taxation_links": 51,
+    "status_counts": {
+      "authority_link_discovered": 51
+    },
+    "recorded_jurisdictions_without_taxation_links": []
+  },
+  "verified_1120h_2024": [
+    {
+      "source_url": "https://www.irs.gov/pub/irs-prior/f1120h--2024.pdf",
+      "sha256": "9d78b08c745e6f50c4797a77add349d8cb56af5e478e34022ff38d763da9c3ea",
+      "bytes": 85764,
+      "content_type": "application/pdf",
+      "last_modified": "Tue, 24 Dec 2024 03:10:40 GMT",
+      "retrieved_at": "2026-12-01T04:08:57.634436+00:00",
+      "retrieval_verified": true,
+      "local_copy_verified": true,
+      "local_verification_evidence": "parent collected BINDING_LOCAL_COPY_VERIFIED output from managed REPL 17024",
+      "local_reference_path": "package-bindings\\US\\2024\\1120H\\priority_20261201T040857_6df7a032\\f1120h--2024.pdf"
+    },
+    {
+      "source_url": "https://www.irs.gov/pub/irs-prior/i1120h--2024.pdf",
+      "sha256": "724848a5d49161c4d324b8f88df1b1900e6cdc54bc86dc17bf0956a704eb9850",
+      "bytes": 176621,
+      "content_type": "application/pdf",
+      "last_modified": "Fri, 17 Jan 2025 03:10:32 GMT",
+      "retrieved_at": "2026-12-01T04:08:57.404019+00:00",
+      "retrieval_verified": true,
+      "local_copy_verified": true,
+      "local_verification_evidence": "parent collected BINDING_LOCAL_COPY_VERIFIED output from managed REPL 17024",
+      "local_reference_path": "package-bindings\\US\\2024\\1120H\\priority_20261201T040857_6df7a032\\i1120h--2024.pdf"
+    }
+  ],
+  "access_observations": [
+    {
+      "source_url": "https://drive.google.com/uc?export=download&id=0B52Hd3dE4TJ_UmV6WG54QVBDVzQ",
+      "reference_year": 2014,
+      "variant": "lite",
+      "anonymous_retrieval_result": "redirected to Google account sign-in; HTML instead of workbook",
+      "final_host": "accounts.google.com",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "workbook_acquired": false,
+      "protected_access_attempted": false
+    }
+  ],
+  "scope_limits": [
+    "Bulk IRS and state/local acquisitions continue; planned sources are not completed downloads.",
+    "Authority-source discovery does not establish endpoint availability or tax-rule coverage.",
+    "The full stored-file audit/export process was still running at the last inspection.",
+    "This milestone does not claim all stored files were freshly rehashed; the two 2024 1120-H PDFs and their retained copies were independently verified.",
+    "Raw reference binaries are excluded from published Git.",
+    "No workbook macros or formulas were executed; derivative/redistribution permission remains unresolved."
+  ],
+  "source_only": true
+}

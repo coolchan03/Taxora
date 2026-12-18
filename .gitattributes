@@ -1,0 +1,2 @@
+# JSON rule packages and synthetic examples are pinned by SHA-256; keep their bytes exact (no CRLF conversion).
+*.json -text

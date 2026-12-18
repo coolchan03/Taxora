@@ -1,0 +1,29 @@
+"""Form 1120 line 19 charitable contributions: 10% limit with 5-year carryover (review-only).
+
+Printed rule, 2025 Instructions for Form 1120, "Line 19. Charitable Contributions"
+(https://www.irs.gov/pub/irs-prior/i1120--2025.pdf, sha256 49476a6f69a38a0fdb96fea1d66ddc936404e9b2eebb249da8e20830b0743358):
+the limit is 10% of taxable income computed without regard to contributions, line 29b special
+deductions, section 249 and NOL carrybacks; where an NOL carryover applies, the 10% limit is applied
+to taxable income after the NOL deduction. Excess carries over 5 tax years.
+Not tracked here: which carryover year each dollar came from (the 5-year expiry). Pass the
+carryover that is still available. Exact cents.
+"""
+from decimal import Decimal, ROUND_HALF_UP
+from taxora.money import money
+
+TEN_PERCENT = Decimal("0.10")
+
+
+def charitable_limit(*, taxable_before_contributions, nol_carryover, contributions, carryforward_in) -> dict:
+    base_raw = money(taxable_before_contributions)
+    nol = money(nol_carryover)
+    c = money(contributions)
+    cf = money(carryforward_in)
+    if c < 0 or cf < 0 or nol < 0:
+        raise ValueError("Contributions, carryover and NOL amounts cannot be negative.")
+    base = max(Decimal("0.00"), base_raw - nol)
+    limit = (base * TEN_PERCENT).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    available = c + cf
+    deductible = min(available, limit)
+    carry_out = available - deductible
+    return {"limit": limit, "deductible": deductible, "carryforward_out": carry_out}
