@@ -9,12 +9,18 @@ VERSION = re.search(r'^__version__\s*=\s*"([^"]+)"',
                     (ROOT / "taxora" / "__version__.py").read_text(encoding="utf-8"),
                     re.MULTILINE).group(1)
 
+# Run-time data the app reads relative to the package (see taxora/field_map_generated.py, form_screens.py, print_set.py, the
+# state tax tables and taxora/form_library.py). data/form_library holds the blank IRS PDFs fetched by
+# scripts/fetch_form_library.py (build_windows.ps1 runs it first and stops if any form is missing or its hash differs).
+DATAS = [(str(ROOT / "data" / d), f"data/{d}") for d in ("pdf_field_maps", "pdf_captions", "pdf_print", "form_library")]
+DATAS += [(str(ROOT / "data" / f), "data") for f in ("wv-2025-tax-table.json", "sc-2025-tax-table.json", "ar-2025-regular-tax-table.json")]
+
 a = Analysis(
-    [str(ROOT / "taxora" / "__main__.py")],
+    [str(ROOT / "packaging" / "taxora_launcher.py")],
     pathex=[str(ROOT)],
     binaries=[],
-    datas=[],
-    hiddenimports=[],
+    datas=DATAS,
+    hiddenimports=["tkinter", "tkinter.ttk", "tkinter.filedialog", "tkinter.messagebox", "tkinter.simpledialog"],
     excludes=[],
     noarchive=False,
 )

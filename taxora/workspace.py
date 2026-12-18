@@ -42,6 +42,8 @@ class Workspace:
         self._draft = None
         self._revision = 0
         self.dirty = False
+        if self.template_dir is None and not (self.folder / "Form Library").exists():
+            form_library.ensure_from_bundle(self.folder / "Form Library", form_library.BUNDLED)   # first run: the installer's PDFs
 
     # ---- clients ----
     def clients(self):

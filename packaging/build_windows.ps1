@@ -20,6 +20,8 @@ $Spec = Join-Path $Root ("packaging\taxora-{0}.spec" -f $Version)
 if (-not (Test-Path -LiteralPath $Spec -PathType Leaf)) {
     throw "Versioned PyInstaller spec was not found: $Spec"
 }
+& python -B (Join-Path $Root "scripts\fetch_form_library.py") (Join-Path $Root "data\form_library")
+if ($LASTEXITCODE -ne 0) { throw "The form library is incomplete or a form does not match its pinned SHA-256; fix the pins before building." }
 & pyinstaller --noconfirm --clean --distpath $OutputDirectory --workpath (Join-Path $Root ".artifacts\pyinstaller") $Spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE." }
 $Artifact = Join-Path $OutputDirectory "Taxora-$Version.exe"

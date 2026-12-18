@@ -19,6 +19,7 @@ import urllib.request
 from pathlib import Path
 
 MAPS = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps"
+BUNDLED = Path(__file__).resolve().parent.parent / "data" / "form_library"   # shipped inside the installer
 
 
 def _sha(path) -> str:

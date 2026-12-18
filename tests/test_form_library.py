@@ -68,8 +68,10 @@ class FormLibraryTests(unittest.TestCase):
         self.assertEqual(fl.missing(self.lib, req=self.req), [])
 
     def test_workspace_library_defaults_and_print_refuses_with_a_clear_message(self):
+        from unittest import mock
         from taxora.workspace import Workspace
-        ws = Workspace(tempfile.mkdtemp())
+        with mock.patch.object(fl, "BUNDLED", Path(tempfile.mkdtemp())):     # no bundled PDFs, whatever is built locally
+            ws = Workspace(tempfile.mkdtemp())
         self.assertEqual(ws.library_dir, ws.folder / "Form Library")
         ws.create_client(number="1", code="T", name="Test, T", entity="1040")
         ws.open_client(ws.clients()[0][0]["path"])
@@ -78,6 +80,19 @@ class FormLibraryTests(unittest.TestCase):
             ws.print_set(["1040"])
         self.assertIn("import or download the form library", str(cm.exception))
         self.assertEqual(set(ws.library_status().values()), {"missing"})
+
+    def test_workspace_copies_the_bundled_forms_on_first_run(self):
+        from unittest import mock
+        from taxora.workspace import Workspace
+        bundle = Path(tempfile.mkdtemp())
+        real = fl.required(2025)
+        form = "1040"
+        fake = {"1040": real["1040"]}
+        (bundle / real[form]["file"]).write_bytes(b"not the real pdf")           # wrong hash: must not be kept
+        with mock.patch.object(fl, "BUNDLED", bundle):
+            ws = Workspace(tempfile.mkdtemp())
+        self.assertFalse((ws.library_dir / real[form]["file"]).exists())
+        self.assertEqual(fl.status(ws.library_dir, req=fake)["1040"], "missing")
 
 
 if __name__ == "__main__":
