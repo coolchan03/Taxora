@@ -6,6 +6,7 @@ Keyboard: Ctrl+1..7 switch screens, Ctrl+S saves the open form, Enter in a field
 """
 from __future__ import annotations
 
+import json
 import os
 import tkinter as tk
 from pathlib import Path
@@ -261,6 +262,7 @@ class WorkspaceApp:
         for c in ("government", "client", "preparer"):
             ttk.Radiobutton(row, text=c.capitalize(), value=c, variable=self.copy).pack(side=tk.LEFT, padx=6)
         ttk.Button(f, text="Load Form 8949 transactions (CSV)...", command=self.load_8949).pack(anchor="w", pady=2)
+        ttk.Button(f, text="Load partner K-1s (allocation workpaper JSON)...", command=self.load_k1s).pack(anchor="w", pady=2)
         ttk.Button(f, text="Create PDF...", command=self.make_pdf).pack(anchor="w", pady=6)
         self.print_note = ttk.Label(f, text="", wraplength=900, justify="left")
         self.print_note.pack(anchor="w")
@@ -292,6 +294,34 @@ class WorkspaceApp:
         n = self._guard(lambda: self.ws.import_8949_csv(text, name, ssn, reviewed=True))
         if n:
             self.say(f"Loaded {n} Form 8949 pages.")
+            self.refresh_print()
+
+    def load_k1s(self):
+        path = filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
+        if not path:
+            return
+        try:
+            result = json.loads(Path(path).read_text(encoding="utf-8"))
+            partners = sorted(result.get("owners", {}))
+        except (ValueError, AttributeError, OSError):
+            messagebox.showerror("Schedule K-1", "That file is not a partnership allocation workpaper.")
+            return
+        if not messagebox.askyesno("Schedule K-1", f"Have you reviewed the K-1 amounts for all {len(partners)} partners? Unreviewed amounts must not be printed."):
+            return
+        ein = simpledialog.askstring("Schedule K-1", "Partnership employer identification number (item A):")
+        pname = simpledialog.askstring("Schedule K-1", "Partnership name, address, city, state and ZIP code (item B):")
+        if not ein or not pname:
+            return
+        headers = {}
+        for p in partners:
+            tin = simpledialog.askstring("Schedule K-1", f"Partner {p}: SSN or TIN (item E):")
+            pn = simpledialog.askstring("Schedule K-1", f"Partner {p}: name, address, city, state and ZIP code (item F):")
+            if not tin or not pn:
+                return
+            headers[p] = {"A": ein, "B": pname, "E": tin, "F": pn}
+        n = self._guard(lambda: self.ws.set_k1_from_allocation(result, reviewed=True, headers=headers))
+        if n:
+            self.say(f"Loaded {n} partner K-1s.")
             self.refresh_print()
 
     def make_pdf(self):

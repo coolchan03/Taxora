@@ -172,6 +172,18 @@ class Workspace:
             bucket.pop(form, None)
         self.dirty = True
 
+    def set_k1_from_allocation(self, result, *, reviewed, partners=None, headers=None, item_l=None):
+        """One Schedule K-1 (Form 1065) per partner from a reviewed partnership allocation workpaper; returns how many.
+
+        Refused unless reviewed=True (the preparer has checked each partner's boxes). See taxora.k1_print for the boxes built and the refusals.
+        """
+        if reviewed is not True:
+            raise ValueError("Review every partner's K-1 amounts before loading them for printing.")
+        from taxora.k1_print import k1_instances
+        instances = k1_instances(result, partners, headers, item_l)
+        self.set_print_instances("1065sk1", instances)
+        return len(instances)
+
     def print_instances(self, form):
         self._need_store()
         out = []
@@ -196,6 +208,7 @@ class Workspace:
         out = []
         for key in form_screens.available_forms():
             entered = len(self._draft["screens"].get(key, {}))
+            entered += sum(len(inst) for inst in self._draft.get("instances", {}).get(key, []))
             out.append({"form": key, "title": form_screens.TITLES[key], "entered": entered})
         return out
 
