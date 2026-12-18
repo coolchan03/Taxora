@@ -1664,3 +1664,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18 V1-WSVIEW: preparer workspace window (7 screens) over a tested controller; view not run in real Tk.
 
 - 2026-12-18: Schedule K-1 (Form 1065) field map built and visually checked (88 fields, tests/test_k1_map.py).
+
+- 2026-12-18: Schedule K-1 (Form 1120-S) field map built and visually checked (104 fields).

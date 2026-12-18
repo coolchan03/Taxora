@@ -16,6 +16,13 @@ class K1MapTests(unittest.TestCase):
         self.assertEqual(len(set(g.field_for("1065sk1", 2025, 1, k.split(":", 1)[1]) for k in g.mapped_lines("1065sk1", 2025))),
                          len(g.mapped_lines("1065sk1", 2025)))
 
+    def test_1120s_box_keys(self):
+        self.assertTrue(g.field_for("1120ssk", 2025, 1, "1").endswith("f1_21[0]"))
+        self.assertTrue(g.field_for("1120ssk", 2025, 1, "17.10.amount").endswith("f1_109[0]"))
+        self.assertTrue(g.field_for("1120ssk", 2025, 1, "12.1.code").endswith("f1_44[0]"))
+        keys = g.mapped_lines("1120ssk", 2025)
+        self.assertEqual(len({g.field_for("1120ssk", 2025, 1, k.split(":", 1)[1]) for k in keys}), len(keys))
+
     def test_unmapped_refused(self):
         with self.assertRaises(FieldMapError):
             g.field_for("1065sk1", 2025, 1, "99")
