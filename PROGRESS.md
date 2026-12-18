@@ -1656,3 +1656,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18 V1-8839: Form 8839 adoption credit and employer benefits built (8 tests).
 - 2026-12-18 V1-4137-8919: Forms 4137 and 8919 built (7 tests).
 - 2026-12-18 V1-1118-WIRE: Form 1118 wired to Schedule J line 5a; computing tests need references/.
+- 2026-12-18 V1-STORAGE2: storage schema v2 (persisted audit log, real-data acknowledgement, v1 migration), 5 tests.

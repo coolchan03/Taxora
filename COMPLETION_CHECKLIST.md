@@ -112,7 +112,7 @@ Updated by the loop after each verified change.
 - 12.4 PARTIAL  End-to-end synthetic workflow test: simple two-partner Form 1065 from entered data to the assembled set (`taxora/form1065_return.py`, `tests/test_form1065_return.py`); open items in `CORE_GAPS.md`
 
 ## 13. Storage, backup and security
-- 13.1 PARTIAL  Single .taxora file per client, revisions, autosave
+- 13.1 PARTIAL  Single .taxora file per client, revisions, autosave. Schema v2 (2026-12-18, `taxora/storage.py`, `tests/test_storage_v2.py`, 5 tests): hash-chained audit log persisted in the file (create, update, save, record_audit), real-data clients allowed unencrypted with `acknowledge_unencrypted=True` (owner decision for v1), v1 files migrate on open. Autosave is a UI concern and not built
 - 13.2 PARTIAL  Encryption at rest: `taxora/encrypted_storage.py` (AES-GCM adapter over the SQLite store, tests in `tests/test_encrypted_storage.py`). The owner moved encryption to v1.1, so default-on is not decided here
 - 13.3 PARTIAL  Encrypted backups: `taxora/backup.py` create/restore with AES-GCM (`tests/test_backup.py`); restore into a live store end to end not verified
 - 13.4 DONE  Audit history of changes (taxora/audit_history.py: append-only SHA-256 hash chain, detects edit and removal; 4 tests in tests/test_audit_history.py; not yet persisted to the .taxora store)
