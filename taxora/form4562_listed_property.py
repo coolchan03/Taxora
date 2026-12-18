@@ -89,9 +89,9 @@ def part_v_totals(rows, line25="0") -> dict:
 # the total of columns (h) and (i) on line 26 or 27 plus line 25 for the same automobile cannot
 # exceed the limit times the column (c) percentage. Rev. Proc. 2025-16 Tables 1 and 2: first-
 # year limit $20,200 with the section 168(k) allowance and $12,200 without (2nd year $19,600,
-# 3rd $11,800, later $7,060). Which of section 179, the allowance and regular depreciation
-# gives way when the limit binds was not in the text read, so that case is refused unless
-# only regular depreciation is involved.
+# 3rd $11,800, later $7,060). Elected section 179 and the allowance are taken as entered; regular
+# depreciation (column (h)) is cut back to what the limit leaves. If 179 plus the allowance alone
+# exceed the limit, which of them gives way is not stated in the text read, so that is refused.
 CAP_2025 = {True: Decimal("20200"), False: Decimal("12200")}
 ADS_FRACTION = {"half_year": Decimal("0.5"), "mid_quarter_q1": Decimal("0.875"), "mid_quarter_q2": Decimal("0.625"),
                 "mid_quarter_q3": Decimal("0.375"), "mid_quarter_q4": Decimal("0.125")}
@@ -172,12 +172,12 @@ def section_a(assets) -> dict:
             method = "S/L"
         if a["passenger_automobile"]:
             cap = (CAP_2025[bonus > 0] * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
+            if s179 + bonus > cap:
+                raise refuse(FORM, "Part V line 26", "Section 179 plus the special allowance already exceed the passenger "
+                             "automobile limit; which of them gives way is not stated in the instructions read.",
+                             "Reduce the elected section 179 cost or the allowance by hand (Publication 946, chapter 5).")
             if s179 + bonus + h > cap:
-                if s179 or bonus:
-                    raise refuse(FORM, "Part V line 26", "The passenger automobile limit binds with section 179 or "
-                                 "the special allowance claimed; how the limit is shared among them is not built.",
-                                 "Work the limit by hand from Publication 946, chapter 5.")
-                h = cap
+                h = cap - s179 - bonus   # column (h) plus column (i) plus line 25 cannot exceed the limit (Part V instructions)
         row = {"a": a["description"], "b": a["placed_in_service"], "c": f"{bi:.2f}%", "d": f"{cost:.2f}",
                "e": f"{e:.2f}", "f": f"{a['recovery_years']} yrs", "g": f"{method}-{'HY' if conv == 'half_year' else 'MQ'}",
                "h": f"{h:.2f}"}

@@ -81,6 +81,20 @@ class SectionATests(unittest.TestCase):
                          ("12000.00", "18000.00", "3600.00", "2000.00"))
         self.assertEqual(r["line28"], "15600.00")
 
+    def test_limit_cuts_back_regular_depreciation_after_section_179(self):
+        from taxora.form4562_listed_property import section_a
+        # 100% business, $30,000: 179 of 10,000 leaves 20,000 x 20% = 4,000 regular; the 12,200 limit leaves 2,200.
+        r = section_a([self.asset(cost="30000", business_investment_pct="100", qualified_business_pct="100",
+                                  section_179="10000")])
+        self.assertEqual((r["line26"][0]["h"], r["line26"][0]["i"], r["line28"], r["line29"]),
+                         ("2200.00", "10000.00", "2200.00", "10000.00"))
+
+    def test_179_plus_allowance_over_the_limit_is_refused(self):
+        from taxora.form4562_listed_property import section_a
+        with self.assertRaises(DiagnosticError):
+            section_a([self.asset(cost="30000", business_investment_pct="100", qualified_business_pct="100",
+                                  section_179="13000")])
+
     def test_refusals(self):
         from taxora.form4562_listed_property import section_a
         allow = dict(acquired_after_jan19_2025=True, long_production_or_aircraft=False, elect_transitional=False)
