@@ -1701,3 +1701,4 @@ PDF field mapping; storage; UI; installer.
 - Session: per-partner Schedule K-1 (1065) printing from an allocation workpaper (k1_print, Workspace.set_k1_from_allocation, Print screen button); Workspace.forms() now lists instance-only forms; full suite 0 new failures vs baseline.
 - Session: hand-written captions for Forms 8582 (189 boxes) and 4797 (136 boxes); full suite 0 new failures vs baseline.
 - Session: hand-written captions for Forms 2210 (152 boxes) and 8962 (127 boxes); full suite 0 new failures vs baseline.
+- Session: hand-written captions for Forms 8825 (176), 8908 (225) and 4684 (114); full suite 0 new failures vs baseline.

@@ -217,6 +217,30 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(cap("8962", "p2:w22"), "Line 33, allocation 4: (a) policy number (Form 1095-A, line 2)")
         self.assertEqual(cap("8962", "p2:w36"), "Line 36, alternative entries for your spouse's SSN: (b) alternative monthly contribution amount")
 
+    def test_forms_8825_and_8908_hand_written_captions(self):
+        def cap(form, key):
+            return {f.name: f for sec in sections_for(form) for f in sec.fields}[f"{form}:{key}"].caption
+        self.assertEqual(cap("8825", "p1:w3"), "Line 1, property A: (a) physical address of each property (street, city, state, ZIP code)")
+        self.assertEqual(cap("8825", "p1:w23"), "Line 2a gross rents: property B")
+        self.assertIn("leave blank", cap("8825", "p1:w70"))
+        self.assertEqual(cap("8825", "p1:w88"), "Line 22b, row 3: (2) employer identification number")
+        self.assertEqual(cap("8825", "p2:w29"), "Page 2 line 2a gross rents: property F")
+        self.assertEqual(cap("8825", "p2:w88"), "Page 2 line 19 income or (loss) from each rental real estate property: property H")
+        self.assertEqual(cap("8908", "p1:cb4"), "Question B: had a basis in a qualified new energy efficient home before it was acquired as a residence? - No")
+        self.assertEqual(cap("8908", "p2:w3"), "Part II, row 1: (b) state where certifier is located")
+        self.assertEqual(cap("8908", "p2:w32"), "Part II, row 8: (a) name of issuing certifier")
+        self.assertIn("leave blank", cap("8908", "p2:w156"))
+        self.assertEqual(cap("8908", "p3:w60"), "Part III, row 20: (d) ZIP code")
+
+    def test_form_4684_hand_written_captions(self):
+        def cap(key):
+            return {f.name: f for sec in sections_for("4684") for f in sec.fields}[f"4684:{key}"].caption
+        self.assertEqual(cap("p1:w4"), "Section A: FEMA disaster declaration number, EM-")
+        self.assertEqual(cap("p1:w44"), "Section A line 9 subtract line 3 from line 8 (if zero or less, enter -0-): property D")
+        self.assertEqual(cap("p2:w28"), "Section B Part I line 27 subtract line 21 from line 26 (if zero or less, enter -0-): property B")
+        self.assertEqual(cap("p2:w49"), "Line 35 totals: (b)(ii) losses - income-producing property")
+        self.assertEqual(cap("p4:w13"), "Section D Part II line 57: repayment arrangements or evidence (continued)")
+
 
 if __name__ == "__main__":
     unittest.main()
