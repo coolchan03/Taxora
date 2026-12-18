@@ -178,6 +178,19 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(cap("p2:cb22"), "Question 11: total receipts and total assets both less than $250,000? - No")
         self.assertEqual(cap("p3:w8"), "Schedule K line 13g: other credits, type")
 
+    def test_form_4562_hand_written_captions(self):
+        def cap(key):
+            return {f.name: f for sec in sections_for("4562") for f in sec.fields}[f"4562:{key}"].caption
+        self.assertEqual(cap("p1:cb1"), "Line 18: electing to group assets placed in service this year into one or more general asset accounts")
+        self.assertIn("leave blank", cap("p1:w10"))
+        self.assertNotIn("leave blank", cap("p1:w52"))
+        self.assertIn("not fillable", cap("p1:w50"))
+        self.assertEqual(cap("p1:w49"), "Line 19g 25-year property: (e) convention")
+        self.assertEqual(cap("p2:w10"), "Line 26, row 1: (h) depreciation deduction")
+        self.assertEqual(cap("p2:cb19"), "Line 34, vehicle 6: was the vehicle available for personal use during off-duty hours? - No")
+        self.assertEqual(cap("p2:w77"), "Line 33, vehicle 6: total miles driven (add lines 30 through 32)")
+        self.assertEqual(cap("p3:w12"), "Line 42, row 2: (f) amortization for this year")
+
 
 if __name__ == "__main__":
     unittest.main()
