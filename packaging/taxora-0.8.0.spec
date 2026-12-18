@@ -1,4 +1,4 @@
-# PyInstaller spec for the Taxora Windows installer build. Version 0.1.0 is taken from taxora/__version__.py.
+# PyInstaller spec for the Taxora Windows installer build. The version is taken from taxora/__version__.py.
 # Not run as part of item 16.2; build only when the release is approved.
 # -*- mode: python ; coding: utf-8 -*-
 import re
