@@ -36,14 +36,32 @@ def _text(amount):
     return format(Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), ".2f")
 
 
+def _percent(value, line):
+    try:
+        d = Decimal(str(value).rstrip("%").strip())
+    except Exception:
+        raise ValueError(f"Item J {line!r} must be a percentage from 0 to 100.") from None
+    if not d.is_finite() or d < 0 or d > 100:
+        raise ValueError(f"Item J {line!r} must be a percentage from 0 to 100.")
+    return format(d.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP), "f")
+
+
+# Partner-level amounts entered on the K-1 header (not allocated from the workpaper): Item K liabilities, Item N.
+PARTNER_AMOUNT_LINES = ("K1.nonrecourse.begin", "K1.nonrecourse.end", "K1.qualified.begin", "K1.qualified.end",
+                        "K1.recourse.begin", "K1.recourse.end", "N.beginning", "N.ending")
+
+
 def _header_lines(headers, form="1065sk1", amount_lines=()):
     label = "Schedule K-1 (Form 1065)" if form == "1065sk1" else "Schedule K-1 (Form 1120-S)"
     mapped = {k.split(":", 1)[1] for k in form_screens._map(form)["mapped"]}
     out = {}
     for line, value in (headers or {}).items():
-        if line not in mapped or line.endswith((".amount", ".code")) or line.startswith(("L.", "N.", "K1.")):
+        if line not in mapped or line.endswith((".amount", ".code")) or line.startswith("L.") or (
+                line.startswith(("N.", "K1.")) and line not in amount_lines):
             raise ValueError(f"Header line {line!r} is not a text or check box on {label}.")
-        if line in amount_lines:
+        if line.startswith("J.") and line.rsplit(".", 1)[-1] in ("begin", "end"):
+            out[(1, line)] = _percent(value, line)
+        elif line in amount_lines:
             out[(1, line)] = _text(value)
         elif form_screens.is_check_line(form, line):
             if value not in (True, "X"):
@@ -58,7 +76,7 @@ def _header_lines(headers, form="1065sk1", amount_lines=()):
 
 def k1_instance(amounts, *, header=None, item_l=None):
     rows = validate_k1(dict(amounts), item_l=item_l).rows
-    out = _header_lines(header)
+    out = _header_lines(header, amount_lines=PARTNER_AMOUNT_LINES)
     used = {}
     for row in rows:
         if row.box.startswith("L."):

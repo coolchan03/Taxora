@@ -138,5 +138,34 @@ class ScorpK1PrintTests(unittest.TestCase):
         self.assertTrue(data.startswith(b"%PDF"))
 
 
+class PartnerHeaderItemsTests(unittest.TestCase):
+    def test_items_j_k_n_and_boxes_16_22_23(self):
+        from taxora.k1_print import k1_instance
+        out = k1_instance({"1": "100.00"}, header={
+            "J.profit.begin": "25", "J.profit.end": "33.3333333", "J.loss.end": "10%", "J.capital.end": "0",
+            "K1.nonrecourse.end": "12000", "K1.recourse.begin": "-5.5", "N.ending": "-1234.567", "16": True, "22": "X", "23": True,
+            "D.ptp": True, "G.general": True, "H1.domestic": True, "M.no": True})
+        self.assertEqual(out[(1, "J.profit.begin")], "25.000000")
+        self.assertEqual(out[(1, "J.profit.end")], "33.333333")
+        self.assertEqual(out[(1, "J.loss.end")], "10.000000")
+        self.assertEqual(out[(1, "K1.nonrecourse.end")], "12000.00")
+        self.assertEqual(out[(1, "K1.recourse.begin")], "-5.50")
+        self.assertEqual(out[(1, "N.ending")], "-1234.57")
+        for line in ("16", "22", "23", "D.ptp", "G.general", "H1.domestic", "M.no"):
+            self.assertEqual(out[(1, line)], "X")
+
+    def test_refusals(self):
+        from taxora.k1_print import k1_instance
+        for bad in ({"J.profit.end": "101"}, {"J.profit.end": "abc"}, {"J.profit.end": "-1"}, {"K1.nonrecourse.end": "x"},
+                    {"16": "yes"}, {"L.ending": "5"}, {"11.1.amount": "5"}):
+            with self.assertRaises(Exception):
+                k1_instance({"1": "100.00"}, header=bad)
+
+    def test_item_k_does_not_print_on_the_s_corp_k1(self):
+        from taxora.k1_print import _header_lines
+        with self.assertRaises(ValueError):
+            _header_lines({"K1.recourse.end": "5"}, form="1120ssk")
+
+
 if __name__ == "__main__":
     unittest.main()
