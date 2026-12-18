@@ -3726,9 +3726,10 @@
   }
  ],
  "review": {
-  "note": "page 1 only: mapped labels filled into fields and rendered at 75 dpi; each landed in its own printed line box. Other pages are not reviewed and are refused. Fields printed \"Reserved for future use\" must not be filled.",
+  "note": "page 1 only: mapped labels filled into fields and rendered at 75 dpi; each landed in its own printed line box. Other pages are not reviewed and are refused. Fields printed \"Reserved for future use\" must not be filled. 2026-12-18: page 3 (Schedule J, lines 1a-23) checked by rendering; pages 2, 4, 5 and 6 (Schedule C, K, L, M-1, M-2) have no mapped lines.",
   "pages": [
-   1
+   1,
+   3
   ],
   "status": "visually_checked"
  },

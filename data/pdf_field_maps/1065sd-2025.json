@@ -378,8 +378,11 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "status": "visually_checked",
+  "pages": [
+   1
+  ],
+  "note": "mapped labels filled into fields and rendered at 70 dpi; each landed in its own printed line box (2026-12-18): page 1 checked by rendering: the single-column lines 4-7 and 11-15 land in column (h). The four-column rows 1a-3 and 8a-10 (proceeds, cost, adjustments, gain) are not mapped."
  },
  "sha256": "381ff90a24436b6661d2d26a73eaf26afc59e5a37735aa88edfb6a6b339dcedc",
  "source": "https://www.irs.gov/pub/irs-prior/f1065sd--2025.pdf",

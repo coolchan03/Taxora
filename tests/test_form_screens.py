@@ -31,7 +31,7 @@ class FormScreenTests(unittest.TestCase):
 
     def test_unchecked_map_has_no_screen(self):
         with self.assertRaises(ValueError):
-            sections_for("1120sd")
+            sections_for("8949")
         with self.assertRaises(ValueError):
             sections_for("9999")
 

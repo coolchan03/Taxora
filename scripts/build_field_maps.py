@@ -1,6 +1,6 @@
 """Geometry-based line-to-AcroForm-field mapper for official IRS PDFs.
 
-Usage: python3 -I scripts/build_field_maps.py <pdf> <form-id> <year> [--expect pinned.sha256]
+Usage: python3 -I scripts/build_field_maps.py <pdf> <form-id> <year> [--expect pinned.sha256] [--wide]
 
 A printed line number (such as "1a", "9", "24z") maps to a text field only when exactly one
 text widget sits in that line number's row (vertical overlap) to its right, with no other
@@ -38,7 +38,7 @@ def words(pdf, page):
     return out
 
 
-def build(pdf, form, year):
+def build(pdf, form, year, wide=False):
     digest = hashlib.sha256(open(pdf, "rb").read()).hexdigest()
     reader = pypdf.PdfReader(pdf)
     inventory, mapped, refused = [], {}, []
@@ -66,6 +66,7 @@ def build(pdf, form, year):
         labels = [(t, xmin, xmax, (ymin + ymax) / 2) for t, xmin, ymin, xmax, ymax in ws
                   if LINE_RE.match(t) and (ymax - ymin) < 14]
         by_label = {}
+        unmatched = []
         for wd in widgets:
             cy = (wd["top"] + wd["bot"]) / 2
             near = [l for l in labels if abs(l[3] - cy) <= ROW_TOL and 0 <= wd["x0"] - l[2] <= ADJ_GAP]
@@ -76,6 +77,7 @@ def build(pdf, form, year):
             elif near:
                 refused.append({"line": f"p{pi + 1}:{'/'.join(sorted(n[0] for n in near))}", "reason": "several labels adjacent"})
             else:
+                unmatched.append(wd)
                 refused.append({"line": f"p{pi + 1}:{wd['field'].rsplit('.', 1)[-1]}", "reason": "no adjacent line label"})
         col_count = {}
         for label, fl in by_label.items():
@@ -91,13 +93,58 @@ def build(pdf, form, year):
                 mapped[key] = fields[0]
             else:
                 refused.append({"line": key, "reason": f"{len(fields)} widgets claim this label"})
+        if wide:
+            _wide_rows(pi + 1, widgets, unmatched, ws, mapped, refused)
     return {"form": form, "year": year, "sha256": digest, "inventory": inventory, "mapped": mapped,
             "refused": sorted({r['line']: r for r in refused}.values(), key=lambda r: r['line'])}
 
 
+WIDE_MARGIN = 90.0  # points: a table's line number must sit within this distance of the leftmost word on its row
+
+
+def _wide_rows(page, widgets, unmatched, ws, mapped, refused):
+    """Second pass for tables whose line number is far left of a single amount box (Schedule K, M-1, M-2 ...).
+
+    A widget qualifies only when it is the only wide text widget in its row, the leftmost word of the row is a line number,
+    and at least MIN_COLUMN rows of the page share that line-number column. Rows with several boxes (multi-column schedules
+    such as Schedule L) are left unmapped and listed as refused, because one line number would need one key per column.
+    """
+    labels = [(t, xmin, xmax, (ymin + ymax) / 2) for t, xmin, ymin, xmax, ymax in ws if LINE_RE.match(t) and (ymax - ymin) < 14]
+    cands = []
+    for wd in unmatched:
+        cy = (wd["top"] + wd["bot"]) / 2
+        row_widgets = [o for o in widgets if abs((o["top"] + o["bot"]) / 2 - cy) <= ROW_TOL and o["x1"] - o["x0"] >= MIN_WIDTH]
+        if len(row_widgets) != 1:
+            refused.append({"line": f"p{page}:{wd['field'].rsplit('.', 1)[-1]}", "reason": "several boxes on this row (multi-column)"})
+            continue
+        row_words = [w for w in ws if abs((w[2] + w[4]) / 2 - cy) <= ROW_TOL and w[3] <= wd["x0"]]
+        if not row_words:
+            continue
+        first = min(row_words, key=lambda w: w[1])
+        if LINE_RE.match(first[0]) and (first[4] - first[2]) < 14 and first[1] <= WIDE_MARGIN + min(w[1] for w in labels or [first]):
+            cands.append((first[0], round(first[1]), wd["field"]))
+    cols = {}
+    for label, x, field in cands:
+        cols[x // 4] = cols.get(x // 4, 0) + 1
+    by = {}
+    for label, x, field in cands:
+        if cols[x // 4] >= MIN_COLUMN:
+            by.setdefault(label, []).append(field)
+        else:
+            refused.append({"line": f"p{page}:{label}", "reason": "wide-row label column has fewer than 3 matches on the page"})
+    for label, fields in by.items():
+        key = f"p{page}:{label}"
+        if key in mapped:
+            refused.append({"line": key, "reason": "label already mapped on this page"})
+        elif len(fields) == 1:
+            mapped[key] = fields[0]
+        else:
+            refused.append({"line": key, "reason": f"{len(fields)} wide rows claim this label"})
+
+
 if __name__ == "__main__":
     pdf, form, year = sys.argv[1], sys.argv[2], int(sys.argv[3])
-    result = build(pdf, form, year)
+    result = build(pdf, form, year, wide="--wide" in sys.argv)
     if "--expect" in sys.argv:
         want = open(sys.argv[sys.argv.index("--expect") + 1]).read().split()[0]
         if want != result["sha256"]:

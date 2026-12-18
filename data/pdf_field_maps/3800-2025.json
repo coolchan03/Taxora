@@ -17093,8 +17093,12 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "status": "visually_checked",
+  "pages": [
+   1,
+   2
+  ],
+  "note": "mapped labels filled into fields and rendered at 70 dpi; each landed in its own printed line box (2026-12-18): pages 1 and 2 (Part I, Part II sections A-D, lines 1-38) checked by rendering each label into its box. Part III and IV (pages 3-9, tables with columns) are not mapped."
  },
  "sha256": "cdfb169a69206370955214883611058e5d31ec89542e14cb7dccebdb7feef555",
  "source": "https://www.irs.gov/pub/irs-prior/f3800--2025.pdf",

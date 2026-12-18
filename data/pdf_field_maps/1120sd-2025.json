@@ -399,8 +399,11 @@
   }
  ],
  "review": {
-  "note": "not yet visually inspected",
-  "status": "geometry_only"
+  "status": "visually_checked",
+  "pages": [
+   1
+  ],
+  "note": "mapped labels filled into fields and rendered at 70 dpi; each landed in its own printed line box (2026-12-18): page 1 checked by rendering: lines 4-7, 11-15 and 16-18 land in their boxes (column (h) for Parts I and II). The four-column rows 1a-3 and 8a-10 are not mapped."
  },
  "sha256": "e17c883580a6a5fb501744c3b2433a1b068bd882c2e1587dd633bf0947758fc1",
  "source": "https://www.irs.gov/pub/irs-prior/f1120sd--2025.pdf",

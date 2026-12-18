@@ -82,9 +82,9 @@ class AllGeneratedMapsTests(unittest.TestCase):
 
     def test_geometry_only_maps_refused_by_default(self):
         with self.assertRaises(FieldMapError):
-            g.field_for("1120sd", 2025, 1, "11")
+            g.field_for("8995a", 2025, 2, "17")  # page 2 was not visually checked
         # allowed only when the caller opts in
-        self.assertTrue(g.mapped_lines("1120sd", 2025))
+        self.assertTrue(g.field_for("8995a", 2025, 2, "17", allow_unreviewed=True))
 
     def test_schedule_3_and_f_are_served_after_visual_review(self):
         self.assertTrue(g.field_for("1040s3", 2025, 1, "1").startswith("topmostSubform[0].Page1"))
