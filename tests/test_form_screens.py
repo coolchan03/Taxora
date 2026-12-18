@@ -241,6 +241,17 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(cap("p2:w49"), "Line 35 totals: (b)(ii) losses - income-producing property")
         self.assertEqual(cap("p4:w13"), "Section D Part II line 57: repayment arrangements or evidence (continued)")
 
+    def test_forms_5695_and_8283_hand_written_captions(self):
+        def cap(form, key):
+            return {f.name: f for sec in sections_for(form) for f in sec.fields}[f"{form}:{key}"].caption
+        self.assertEqual(cap("5695", "p1:w7"), "Part I home address: ZIP code")
+        self.assertEqual(cap("5695", "p2:w12"), "Line 19d(i): Qualified Manufacturer Identification Number of the door (second part)")
+        self.assertEqual(cap("5695", "p3:w39"), "Line 25d(ii): Qualified Manufacturer Identification Number of the enabling property")
+        self.assertEqual(cap("5695", "p4:cb4"), "Line 32b: condominium or cooperative with a fractional share of the improvements or expenditures")
+        self.assertEqual(cap("8283", "p1:cb12"), "Section B Part I line 2: type of property donated - b(1) Certified historic structure")
+        self.assertEqual(cap("8283", "p1:w68"), "Section B line 3, property C: (i) amount claimed as a deduction")
+        self.assertEqual(cap("8283", "p2:cb8"), "Part V: does the organization intend to use the property for an unrelated use? - No")
+
 
 if __name__ == "__main__":
     unittest.main()
