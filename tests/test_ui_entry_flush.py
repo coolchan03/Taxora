@@ -1,0 +1,35 @@
+"""The workspace window writes back only fields the preparer changed (needs Tk and a display; skipped otherwise)."""
+import tempfile
+import unittest
+
+try:
+    import tkinter as tk
+    root = tk.Tk()
+    root.destroy()
+    HAVE_TK = True
+except Exception:  # no tkinter or no display
+    HAVE_TK = False
+
+
+@unittest.skipUnless(HAVE_TK, "needs Tk and a display")
+class EntryFlushTests(unittest.TestCase):
+    def test_values_set_outside_the_screen_survive_screen_switches(self):
+        from taxora.ui.workspace import WorkspaceApp
+        from taxora.workspace import Workspace
+        ws = Workspace(tempfile.mkdtemp())
+        ws.create_client(number="1", code="T", name="Test, T", entity="1040")
+        path = ws.clients()[0][0]["path"]
+        root = tk.Tk()
+        try:
+            app = WorkspaceApp(root, ws)
+            ws.open_client(path)
+            app.pick_form("1040")
+            ws.set_value("1040", "1040:p1:1a", "50000")      # e.g. a calculation result arriving while the screen is open
+            app.pick_form("1040sc")
+            self.assertEqual(ws.values("1040").get("1040:p1:1a"), "50000")
+        finally:
+            root.destroy()
+
+
+if __name__ == "__main__":
+    unittest.main()

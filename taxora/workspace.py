@@ -15,7 +15,7 @@ import hashlib
 from pathlib import Path
 
 from taxora import backup as backup_mod
-from taxora import form_screens, print_from_calc
+from taxora import form_library, form_screens, print_from_calc
 from taxora.diagnostics import Target, make
 from taxora.print_set import build_print_set
 from taxora.return_entry_screen import build_entry_screen
@@ -34,7 +34,7 @@ class Workspace:
     def __init__(self, folder, *, template_dir=None, preparer="", backup_key=None):
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.template_dir = Path(template_dir) if template_dir else None
+        self.template_dir = Path(template_dir) if template_dir else None   # None: the workspace's own Form Library folder
         self.preparer = preparer.strip()
         self.backup_key = backup_key
         self.store = None
@@ -215,10 +215,22 @@ class Workspace:
     def primary_form(self):
         return PRIMARY_FOR_ENTITY[self._need_store().client["entity_type"]]
 
+    # ---- form library (blank official PDFs) ----
+    @property
+    def library_dir(self):
+        return self.template_dir if self.template_dir is not None else self.folder / "Form Library"
+
+    def library_status(self):
+        return form_library.status(self.library_dir, self.year)
+
+    def import_library(self, paths):
+        return form_library.import_files(paths, self.library_dir, self.year)
+
+    def download_library(self):
+        return form_library.download_missing(self.library_dir, self.year)
+
     def print_set(self, forms, *, copy="client", output=None):
         store = self._need_store()
-        if self.template_dir is None:
-            raise ValueError("Set the folder that holds the official 2025 IRS PDFs before printing.")
         primary = self.primary_form()
         chosen = {}
         for form in forms:
@@ -232,10 +244,14 @@ class Workspace:
             raise ValueError("Nothing to print: no values are entered on the chosen forms.")
         if primary not in chosen:
             raise ValueError(f"Enter values on the primary return ({form_screens.TITLES[primary]}) before printing.")
+        absent = [f for f in chosen if form_library.status(self.library_dir, self.year).get(f) not in (None, "ok")]
+        if absent:
+            raise ValueError("The blank official PDF is missing or is a different revision for: " + ", ".join(sorted(absent)) +
+                             ". Open Settings and import or download the form library.")
         problems = self.diagnostics()
         if problems:
             raise ValueError(f"Fix {len(problems)} entry problem(s) first; the first is {problems[0].text()}")
-        pdf, manifest = build_print_set(primary, chosen, self.template_dir, copy=copy, year=self.year)
+        pdf, manifest = build_print_set(primary, chosen, self.library_dir, copy=copy, year=self.year)
         if output is not None:
             Path(output).write_bytes(pdf)
         store.record_audit(store.client["preparer"] or self.preparer or "unknown", "print",

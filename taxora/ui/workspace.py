@@ -196,6 +196,7 @@ class WorkspaceApp:
         self.entry = ReturnEntryScreen(scroll.inner, tax_year=self.ws.year, sections=form_screens.sections_for(form), values=self.ws.values(form))
         self.entry.pack(fill=tk.BOTH, expand=True)
         self.entry_form = form
+        self.entry_baseline = dict(self.entry.values())
         if form in self.form_keys:
             self.form_list.selection_clear(0, tk.END)
             self.form_list.selection_set(self.form_keys.index(form))
@@ -203,9 +204,15 @@ class WorkspaceApp:
             self.entry.focus_field(focus)
 
     def _flush_entry(self):
+        # Write back only what the preparer changed on this screen. Writing every widget would overwrite values that
+        # reached the workspace another way (a calculation result, an import) while this screen was open.
         if self.entry is not None and self.entry_form:
+            base = getattr(self, "entry_baseline", {})
             for name, value in self.entry.values().items():
-                self.ws.set_value(self.entry_form, name, value)
+                if base.get(name) != value:
+                    self.ws.set_value(self.entry_form, name, value)
+                    base[name] = value
+            self.entry_baseline = base
 
     def _confirm_leave(self):
         self._flush_entry()
@@ -347,6 +354,33 @@ class WorkspaceApp:
         ttk.Button(f, text="Create a new backup key file...", command=self.make_key).grid(row=4, column=1, sticky="w")
         self.key_label = ttk.Label(f, text="No backup key chosen.")
         self.key_label.grid(row=5, column=0, columnspan=3, sticky="w", pady=4)
+        ttk.Separator(f).grid(row=6, column=0, columnspan=3, sticky="ew", pady=8)
+        ttk.Label(f, text="Form library (blank official PDFs, checked against pinned revisions)").grid(row=7, column=0, columnspan=3, sticky="w")
+        self.lib_label = ttk.Label(f, text="", wraplength=900, justify="left")
+        self.lib_label.grid(row=8, column=0, columnspan=3, sticky="w", pady=4)
+        ttk.Button(f, text="Import PDFs from a folder...", command=self.import_library).grid(row=9, column=0, sticky="w")
+        ttk.Button(f, text="Download missing forms", command=self.download_library).grid(row=9, column=1, sticky="w")
+        self.refresh_library()
+
+    def refresh_library(self):
+        st = self.ws.library_status()
+        bad = sorted(k for k, v in st.items() if v != "ok")
+        self.lib_label.configure(text=f"{len(st) - len(bad)} of {len(st)} forms ready in {self.ws.library_dir}." +
+                                 (f" Missing or wrong revision: {', '.join(bad)}." if bad else " All forms are ready to print."))
+
+    def import_library(self):
+        folder = filedialog.askdirectory(title="Folder with the IRS PDFs")
+        if folder:
+            res = self._guard(lambda: self.ws.import_library([folder]))
+            if res:
+                self.say(f"Imported {len(res['imported'])} forms; {len(res['rejected'])} files did not match a pinned revision.")
+            self.refresh_library()
+
+    def download_library(self):
+        res = self._guard(self.ws.download_library)
+        if res:
+            self.say(f"Downloaded {len(res['downloaded'])} forms; {len(res['failed'])} could not be fetched or did not match the pinned revision.")
+        self.refresh_library()
 
     def apply_settings(self):
         self.ws.preparer = self.preparer_var.get().strip()
