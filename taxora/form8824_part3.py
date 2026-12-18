@@ -1,0 +1,68 @@
+"""Form 8824 (2025), Like-Kind Exchanges, Part III lines 12-25 for a real property exchange.
+
+Sources: f8824--2025.pdf (sha256 0d61359b...) and the 2025 Instructions for Form 8824
+(https://www.irs.gov/pub/irs-prior/i8824--2025.pdf, sha256 a7a45184...), lines 15, 18, 20, 21 and the
+Taylor/Finley example.
+
+Built: lines 12-14 (other property given up, reported as a sale), 15 (cash + FMV of other property + net
+liabilities assumed by the other party, less exchange expenses, not below zero), 16-20, line 21 for section 1245
+real property (smaller of the recapture amount or line 20 plus the FMV of non-1245 like-kind property received),
+lines 22-25 and the Form 8824 routing of lines 21 and 22.
+Refused: section 1250/1252/1254/1255 recapture, the installment method, section 121 property used as a home,
+related-party deferred gain, and a line 22 gain of a character other than section 1231 or capital.
+Entered, not computed: the section 1245(a)(1) recapture amount, from Form 4797 Part III.
+Lines 25a-25c (basis allocation) are not built.
+"""
+from taxora.individual_payroll import WorkpaperError, cents, usd
+
+FORM = "Form 8824"
+
+
+def _n(v):
+    n = cents(v, True)
+    if n < 0:
+        raise WorkpaperError("Enter this amount as a positive value.")
+    return n
+
+
+def part3(*, fmv_other_given="0.00", basis_other_given="0.00", cash_received="0.00", fmv_other_received="0.00",
+          liabilities_assumed_by_other="0.00", liabilities_assumed_by_you="0.00", cash_paid="0.00",
+          exchange_expenses="0.00", basis_like_kind_given, fmv_like_kind_received,
+          section_1245_recapture="0.00", fmv_non_1245_like_kind_received="0.00", line22_character,
+          other_recapture_property=False, installment_method=False, used_as_home=False, related_party=False,
+          reviewed=False) -> dict:
+    if reviewed is not True:
+        raise WorkpaperError("Form 8824 must be reviewed before it is used.")
+    if other_recapture_property or installment_method or used_as_home or related_party:
+        raise WorkpaperError("Section 1250/1252/1254/1255 recapture, the installment method, property used as a home "
+                             "and related-party exchanges are not built; work them by hand from the instructions.")
+    if line22_character not in ("1231", "capital"):
+        raise WorkpaperError("Say whether the line 22 gain is section 1231 or capital.")
+    l12, l13 = _n(fmv_other_given), _n(basis_other_given)
+    l14 = l12 - l13
+    other_assumed, you_assumed = _n(liabilities_assumed_by_other), _n(liabilities_assumed_by_you)
+    expenses = _n(exchange_expenses)
+    net_liab_received = max(0, other_assumed - you_assumed)
+    l15 = max(0, _n(cash_received) + _n(fmv_other_received) + net_liab_received - expenses)
+    l16 = _n(fmv_like_kind_received)
+    l17 = l15 + l16
+    expenses_not_used = max(0, expenses - (_n(cash_received) + _n(fmv_other_received) + net_liab_received))
+    net_paid = max(0, you_assumed + _n(cash_paid) + l12 - other_assumed)
+    l18 = _n(basis_like_kind_given) + net_paid + expenses_not_used
+    l19 = l17 - l18
+    l20 = max(0, min(l15, l19))
+    recapture = _n(section_1245_recapture)
+    l21 = min(recapture, l20 + _n(fmv_non_1245_like_kind_received)) if recapture else 0
+    l22 = max(0, l20 - l21)
+    l23 = l21 + l22
+    l24 = l19 - l23
+    l25 = l18 + l23 - l15
+    return {
+        "lines": {"12": usd(l12), "13": usd(l13), "14": usd(l14), "15": usd(l15), "16": usd(l16), "17": usd(l17),
+                  "18": usd(l18), "19": usd(l19), "20": usd(l20), "21": usd(l21), "22": usd(l22), "23": usd(l23),
+                  "24": usd(l24), "25": usd(l25)},
+        "to_form_4797_line_16": usd(l21),
+        "to_form_4797_line_5" if line22_character == "1231" else "to_schedule_d": usd(l22),
+        "line_14_reported_as_sale": usd(l14),
+        "source": "2025 Instructions for Form 8824, lines 15-25",
+    }
