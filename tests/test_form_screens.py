@@ -253,5 +253,21 @@ class FormScreenTests(unittest.TestCase):
         self.assertEqual(cap("8283", "p2:cb8"), "Part V: does the organization intend to use the property for an unrelated use? - No")
 
 
+class Captions8933And8990(unittest.TestCase):
+    def test_hand_written(self):
+        def cap(form, name):
+            return next(f.caption for s in sections_for(form) for f in s.fields if f.name == name)
+        self.assertIn("Line 4c(i): Latitude - sign", cap("8933", "8933:p1:w11"))
+        self.assertIn("Line 33", cap("8933", "8933:p2:cb29"))
+        self.assertIn("Yes", cap("8933", "8933:p2:cb29"))
+        self.assertIn("Line 7c: (iv)", cap("8933", "8933:p4:w14"))
+        self.assertIn("Schedule A line 43 row 6: (b) EIN", cap("8990", "8990:p3:w47"))
+        self.assertIn("Schedule B line 46 total: (d)", cap("8990", "8990:p3:w79"))
+        for form in ("8933", "8990"):
+            bad = [f.name for s in sections_for(form) for f in s.fields
+                   if (":w" in f.name or ":cb" in f.name) and ("field" in f.caption or "Check box" in f.caption)]
+            self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main()

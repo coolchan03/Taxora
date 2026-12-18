@@ -1703,3 +1703,4 @@ PDF field mapping; storage; UI; installer.
 - Session: hand-written captions for Forms 2210 (152 boxes) and 8962 (127 boxes); full suite 0 new failures vs baseline.
 - Session: hand-written captions for Forms 8825 (176), 8908 (225) and 4684 (114); full suite 0 new failures vs baseline.
 - Session: hand-written captions for Forms 5695 (109 boxes, pages 1-4) and 8283 (117 boxes); full suite 0 new failures vs baseline.
+- 2026-12-18: hand-written captions for Forms 8933 (all 4 pages) and 8990 (3 pages incl. Schedules A and B tables); 0 positional left; suite 0 new failures vs baseline.
