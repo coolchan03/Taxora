@@ -1654,3 +1654,4 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-17: scanned 31 official PDFs for repeated leaf field names; 1120-H and 1118 templates still unchecked (KNOWN_ISSUES V1-PDFFILL-BUG-SCAN).
 - 2026-12-18 V1-8829: Form 8829 home office lines 1-44 built (6 tests); 2025 source pins for 8839, 4137, 8919 recorded.
 - 2026-12-18 V1-8839: Form 8839 adoption credit and employer benefits built (8 tests).
+- 2026-12-18 V1-4137-8919: Forms 4137 and 8919 built (7 tests).
