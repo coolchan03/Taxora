@@ -6,7 +6,7 @@ read cleanly shows only "Line N". Captions are a reading aid: the line number an
 These screens only collect and format the text that goes into the official PDF fields; they compute nothing. The calculation modules
 (Schedule C, Form 4562, ...) produce the numbers, and print_values() turns a screen's values into the {(page, line): text} that
 taxora.print_set.build_print_set prints.
-Refused (ValueError): a form with no visually checked map; a value that is not a money amount with at most two decimals.
+Refused (ValueError): a form with no visually checked map; a money value that is not an amount with at most two decimals; a text value over 120 characters or with a line break.
 """
 import json
 import re
@@ -28,6 +28,21 @@ TITLES = {
     "8960": "Form 8960", "8990": "Form 8990", "8995": "Form 8995", "8995a": "Form 8995-A",
 }
 _LINE_PART = re.compile(r"(\d+)")
+# Lines that carry text (names, dates, codes, percentages, share counts) rather than a money amount.
+_TEXT_EXACT = {
+    "1065sk1": {"A", "B", "C", "E", "F", "I1", "H2.tin", "H2.name"},
+    "1120ssk": {"A", "B", "C", "E", "F1", "F2.tin", "F2.name", "F3", "G", "D.begin", "D.end", "H.begin", "H.end"},
+    "8949": {"name", "ssn"},
+}
+
+
+def is_text_line(form, line):
+    """True when the printed box holds text (name, date, code, percentage) instead of a money amount."""
+    if line.endswith(".code") or line in _TEXT_EXACT.get(form, ()):
+        return True
+    if form == "1065sk1" and line.startswith("J."):
+        return True
+    return form == "8949" and line.startswith("r") and line.rsplit(".", 1)[-1] in ("a", "b", "c", "f")
 
 
 def _map(form):
@@ -75,6 +90,7 @@ def sections_for(form):
     for page in review["pages"]:
         lines = sorted((k.split(":", 1)[1] for k in data["mapped"] if k.startswith(f"p{page}:")), key=_line_key)
         fields = tuple(EntryField(field_name(form, page, line), caps.get(f"p{page}:{line}", f"Line {line}"), TITLES[form], line,
+                                  kind="text" if is_text_line(form, line) else "money",
                                   required=False, allow_negative=True) for line in lines)
         if fields:
             sections.append(EntrySection(f"{form}-p{page}", f"{TITLES[form]} page {page}", fields))
@@ -93,12 +109,17 @@ def print_values(form, values):
         text = ("" if raw is None else str(raw)).strip()
         if not text:
             continue
+        _, page, line = name.split(":", 2)
+        if is_text_line(form, line):
+            if len(text) > 120 or any(ord(c) < 32 for c in text):
+                raise ValueError(f"{name}: text must be one line of at most 120 characters.")
+            out[(int(page[1:]), line)] = text
+            continue
         try:
             amount = Decimal(text)
         except InvalidOperation:
             raise ValueError(f"{name}: {text!r} is not an amount.") from None
         if amount.as_tuple().exponent < -2:
             raise ValueError(f"{name}: {text!r} has more than two decimals.")
-        _, page, line = name.split(":", 2)
         out[(int(page[1:]), line)] = f"{amount:.2f}"
     return out

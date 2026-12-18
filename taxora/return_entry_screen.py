@@ -83,8 +83,8 @@ def _validate_specs(sections):
             if (not isinstance(field, EntryField) or not field.name or field.name in names
                     or not field.caption or not field.form or not field.line):
                 raise ValueError("Entry fields require unique names and verified captions.")
-            if field.kind not in ("money", "choice"):
-                raise ValueError("Entry field kind must be money or choice.")
+            if field.kind not in ("money", "choice", "text"):
+                raise ValueError("Entry field kind must be money, choice or text.")
             if field.kind == "choice" and (not field.choices or any(not isinstance(x, str) for x in field.choices)):
                 raise ValueError("Choice fields require non-empty string choices.")
             names.add(field.name)
@@ -114,6 +114,10 @@ def build_entry_screen(source: Mapping, *, tax_year: int, sections) -> EntryScre
             diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,
                 f"{field.caption} must be a non-negative amount with up to two decimals.",
                 f"Re-enter {field.caption.lower()} as digits such as 1200.50.", field.name))
+        elif field.kind == "text" and (len(value) > 120 or any(ord(c) < 32 for c in value)):
+            diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,
+                f"{field.caption} must be one line of at most 120 characters.",
+                f"Shorten {field.caption.lower()} and remove line breaks.", field.name))
         elif field.kind == "choice" and value not in field.choices:
             diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,
                 f"{field.caption} must be one of: {', '.join(field.choices)}.",

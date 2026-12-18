@@ -1666,3 +1666,5 @@ PDF field mapping; storage; UI; installer.
 - 2026-12-18: Schedule K-1 (Form 1065) field map built and visually checked (88 fields, tests/test_k1_map.py).
 
 - 2026-12-18: Schedule K-1 (Form 1120-S) field map built and visually checked (104 fields).
+
+- 2026-12-18: Form 8949 field map built and visually checked (188 fields); entry screens support text fields; K-1/8949 screens available.

@@ -29,9 +29,21 @@ class FormScreenTests(unittest.TestCase):
         self.assertTrue(all(c.startswith("Line ") or len(c) > 3 for c in caps.values()))  # unreadable captions fall back to "Line N"
         self.assertTrue(all(c for c in caps.values()))
 
-    def test_unchecked_map_has_no_screen(self):
+    def test_k1_and_8949_text_lines(self):
+        from taxora.form_screens import is_text_line, print_values
+        self.assertTrue(is_text_line("1065sk1", "14.1.code"))
+        self.assertTrue(is_text_line("1065sk1", "J.profit.begin"))
+        self.assertFalse(is_text_line("1065sk1", "14.1.amount"))
+        self.assertTrue(is_text_line("8949", "r3.f"))
+        self.assertFalse(is_text_line("8949", "r3.d"))
+        out = print_values("8949", {"8949:p1:name": "Pat Example", "8949:p1:r1.d": "100", "8949:p1:r1.c": "01/02/2025"})
+        self.assertEqual(out, {(1, "name"): "Pat Example", (1, "r1.d"): "100.00", (1, "r1.c"): "01/02/2025"})
         with self.assertRaises(ValueError):
-            sections_for("8949")
+            print_values("8949", {"8949:p1:r1.d": "abc"})
+        kinds = {f.line: f.kind for sec in sections_for("1065sk1") for f in sec.fields}
+        self.assertEqual((kinds["14.1.code"], kinds["14.1.amount"], kinds["A"]), ("text", "money", "text"))
+
+    def test_unchecked_map_has_no_screen(self):
         with self.assertRaises(ValueError):
             sections_for("9999")
 
