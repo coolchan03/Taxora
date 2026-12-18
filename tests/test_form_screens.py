@@ -108,6 +108,17 @@ class FormScreenTests(unittest.TestCase):
             if ":w" in name or ":cb" in name:
                 self.assertNotIn("field", f.caption.lower().split(":")[0], name)
 
+    def test_schedule_e_hand_written_captions(self):
+        fields = {f.name: f for sec in sections_for("1040se") for f in sec.fields}
+        self.assertEqual(fields["1040se:p1:cb7"].caption, "Line 2: qualified joint venture (QJV), property C")
+        self.assertEqual(fields["1040se:p1:w22"].caption, "Line 6: Auto and travel, property B")
+        self.assertEqual(fields["1040se:p1:w50"].caption, "Line 19: Other expenses, property C")
+        self.assertEqual(fields["1040se:p2:cb14"].caption, "Line 28, row D: (f) any amount is not at risk")
+        self.assertIn("(h) passive income", fields["1040se:p2:w36"].caption)
+        self.assertIn("leave blank", fields["1040se:p2:w35"].caption)
+        self.assertNotIn("leave blank", fields["1040se:p2:w36"].caption)
+        self.assertEqual(fields["1040se:p2:w69"].caption, "Line 38: (e) income from Schedules Q, line 3b")
+
 
 if __name__ == "__main__":
     unittest.main()
