@@ -834,3 +834,7 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 - Printing: `form1120s_pdf.py` and `form1120_pdf.py` official PDF sets plus `print_set.build_return_set` required-attachment checks. 1120-S/1120 M-1/M-2 and 1120 Schedule C/M-3 placement remain open.
 - Autosave/revisions: storage API added; Tk UI wiring not verified. Version is 1.0.0 and the installer spec is `packaging/taxora-1.0.0.spec`.
 - Diagnostics/captions: headless error-to-screen target resolution is complete for mapped forms; rendered caption checks are in `tests/test_render_caption_checks.py`; visual readability and HOA screen remain open.
+
+## 2026-12-19 state and local update
+- Alabama Form 40 lines 18-35, North Carolina D-400 lines 20-34, West Virginia IT-140 lines 11-28, South Carolina SC1040 lines 16-34, Mississippi Form 80-105 page 2 lines 38-66, Georgia Form 500 lines 32-46 and Florida F-1120 lines 14(a)-(d)/16(a)-(b)/18-19 are built with focused tests.
+- Still open: Alabama Form 40 income lines 1-9 and schedule calculations; NC schedules and credits; WV Schedule M/IT-210/Schedule UT; SC Schedule NR/credits; Mississippi source schedules; GA Schedule 1/3, UET and corporate 600; FL Schedules I-V/R/apportionment. Kentucky 740, Oklahoma 511, Georgia 600/600S and Alabama 20C/BPT sources remain unobtainable (HTTP 403/404 or no printed PDF).

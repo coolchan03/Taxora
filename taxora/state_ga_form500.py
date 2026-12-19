@@ -7,7 +7,10 @@ Sources (pinned): 2025 IT-511 Individual Income Tax Instruction Booklet (`it511.
   line 10 = line 8 + line 9; line 13 = line 10 - line 11 (or line 12c = 12a - 12b when itemizing); line 15a = 13 - 14 (not below zero);
   line 15b Georgia NOL: pre-2018 carryforwards up to line 15a, plus 2018-and-later carryforwards limited to 80% of line 15a, with the total not above
   line 15a; line 15c = 15a - 15b; line 22 = lines 17 through 21 and may not exceed line 16; line 23 = line 16 - line 22; line 28 = lines 24-27;
-  line 29 = line 23 - line 28 when positive; line 30 = line 28 - line 23 when positive; line 31 is the part of line 30 credited to next year.
+  line 29 = line 23 - line 28 when positive; line 30 = line 28 - line 23 when positive; line 31 is the part of line 30 credited to next year;
+  lines 32-41 are ten charity donations (whole dollars, each zero or at least $1); line 42 estimated tax penalty (Form 500 UET), line 43 late
+  payment/filing penalty, line 44 interest; line 45 = line 29 + lines 32 through 44 (amount due); line 46 = line 30 - lines 31 through 44
+  (refund), refused when lines 31 through 44 exceed the line 30 overpayment.
   Low Income Credit (line 17): federal AGI under $20,000, not claimed as a dependent, not an inmate; line 4 = exemptions (self, spouse, natural or
   adopted children; no unborn) + 1 if one spouse is 65 or older (2 if both are); credit per exemption by federal AGI: under $6,000 $26,
   $6,000-$7,999 $20, $8,000-$9,999 $14, $10,000-$14,999 $8, $15,000-$19,999 $5; line 17c = line 4 x credit.
@@ -16,7 +19,7 @@ Refused (ValueError): part-year residents and nonresidents (Schedule 3 prorating
 spouse who itemizes when this return takes the standard deduction; credits above line 16; line 31 above line 30; negative amounts; an unreviewed input.
 Entered, not computed: federal AGI (8), Schedule 1 net adjustment (9), itemized deductions and the line 12b adjustment, NOL carryforwards, the other-state
 credit (18, worksheet on page 34, not pinned), IND-CR credits (20), Schedule 2 credits (21), withholding (24-25), estimates (26), refundable credits (27).
-Not built: Schedule 1 additions and subtractions, Schedule 3, Form 500 UET (line 42), donations (32-41), the other-state credit worksheet.
+Not built: Schedule 1 additions and subtractions, Schedule 3, Form 500 UET penalty calculation (line 42 is a reviewed entry), the other-state credit worksheet.
 Rounding: line 16 is rounded as printed. The pinned text does not state rounding for other lines, so amounts are kept to the cent.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -38,6 +41,13 @@ def _a(label, v, signed=False):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0 and not signed:
         raise ValueError(f"Georgia Form 500 {label} cannot be negative.")
+    return m
+
+
+def _donation(label, v):
+    m = money(v if isinstance(v, str) else str(v))
+    if m < 0 or m != m.to_integral_value():
+        raise ValueError(f"Georgia Form 500 {label} must be a whole dollar amount, zero or at least $1.")
     return m
 
 
@@ -64,7 +74,8 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", qualified_depe
             nol_before_2018="0", nol_2018_and_later="0", low_income_exemptions=None, age_65_count=0,
             claimed_as_dependent=False, inmate=False, other_state_credit="0", eligible_itemizer_credit="0",
             ind_cr_credits="0", schedule2_credits="0", withholding_w2_1099="0", withholding_g2="0",
-            estimated_payments="0", refundable_credits="0", credited_to_next_year="0", part_year_or_nonresident=False,
+            estimated_payments="0", refundable_credits="0", credited_to_next_year="0", donations=("0",) * 10,
+            estimated_tax_penalty="0", late_penalty="0", interest="0", part_year_or_nonresident=False,
             reviewed=False):
     if not reviewed:
         raise ValueError("Georgia Form 500 input must be reviewed.")
@@ -127,4 +138,18 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", qualified_depe
         raise ValueError("Georgia Form 500 line 31 cannot exceed line 30.")
     out.update({"line18": l18, "line19": l19, "line20": l20, "line21": l21, "line22": l22, "line23": l23, "line28": l28,
                 "line29": l29, "line30": l30, "line31": l31})
+    if len(donations) != 10:
+        raise ValueError("Georgia Form 500 lines 32 through 41 need ten donation amounts.")
+    don = tuple(_donation(f"line {32 + i}", v) for i, v in enumerate(donations))
+    l42, l43, l44 = _a("line 42", estimated_tax_penalty), _a("line 43", late_penalty), _a("line 44", interest)
+    extras = sum(don, ZERO) + l42 + l43 + l44
+    if l30 > 0:
+        if l31 + extras > l30:
+            raise ValueError("Georgia Form 500 lines 31 through 44 cannot exceed the line 30 overpayment.")
+        l45, l46 = ZERO, l30 - l31 - extras
+    else:
+        l45, l46 = l29 + extras, ZERO
+    for i, value in enumerate(don):
+        out[f"line{32 + i}"] = value
+    out.update({"line42": l42, "line43": l43, "line44": l44, "line45": l45, "line46": l46})
     return out

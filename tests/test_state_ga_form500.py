@@ -68,6 +68,31 @@ class GaForm500Tests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=str(kw)):
                 run(**kw)
 
+    def test_donations_penalties_and_refund_lines(self):
+        r = run(credited_to_next_year="0", donations=("40",) + ("0",) * 9,
+                estimated_tax_penalty="25", late_penalty="10", interest="5")
+        self.assertEqual(r["line30"], D("164.00"))
+        self.assertEqual(r["line32"], D("40"))
+        self.assertEqual((r["line33"], r["line41"]), (D("0"), D("0")))
+        self.assertEqual((r["line42"], r["line43"], r["line44"]), (D("25.00"), D("10.00"), D("5.00")))
+        self.assertEqual(r["line45"], D("0"))
+        self.assertEqual(r["line46"], D("84.00"))      # 164 - (40 + 25 + 10 + 5)
+
+    def test_balance_due_adds_donations_penalties_and_interest(self):
+        r = run(withholding_w2_1099="0", credited_to_next_year="0", donations=("25",) + ("0",) * 9,
+                estimated_tax_penalty="15", late_penalty="10", interest="5")
+        self.assertEqual(r["line29"], D("2336.00"))
+        self.assertEqual(r["line30"], D("0"))
+        self.assertEqual(r["line45"], D("2391.00"))   # 2,336 + 25 + 15 + 10 + 5
+        self.assertEqual(r["line46"], D("0"))
+
+    def test_donation_and_refund_refusals(self):
+        for kw in (dict(donations=("1",) * 9), dict(donations=("1.50",) + ("0",) * 9),
+                   dict(donations=("-1",) + ("0",) * 9), dict(donations=("200",) + ("0",) * 9),
+                   dict(estimated_tax_penalty="-1"), dict(interest="abc")):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                run(**kw)
+
     def test_itemizer_credit_cap_per_taxpayer(self):
         ok = dict(itemized_deductions_12a="30000", eligible_itemizer_credit="600")
         self.assertEqual(run(**ok)["line19"], D("600.00"))

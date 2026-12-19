@@ -1,4 +1,4 @@
-"""North Carolina 2025 Form D-400 (full-year resident): lines 6-19.
+"""North Carolina 2025 Form D-400 (full-year resident): lines 6-34.
 
 Sources (pinned in data/nc-2025-sources-sha256.json): 2025 D-400 instruction booklet and the printed 2025 D-400.
   Line 8 = 6 + 7. Line 12a = lines 9 + 10b + 11; line 12b = line 8 - line 12a. Line 14 = line 12b (full-year resident).
@@ -9,8 +9,16 @@ Sources (pinned in data/nc-2025-sources-sha256.json): 2025 D-400 instruction boo
   Amounts are rounded to the nearest whole dollar (50 cents rounds up).
 Refused (ValueError): part-year and nonresident filers (Schedule PN taxable percentage), a missing filing status, an unknown filing status, negative inputs
 where the form requires non-negative, credits above tax, an unreviewed input.
-Entered, not computed: Schedule S additions (line 7) and deductions (line 9), Schedule A itemized deductions, credits (Form D-400TC), withholding and payments.
-Not built: Schedules S, A, PN, AM, the D-400TC credits, part-year/nonresident returns, penalties and interest.
+Lines 20-34 (2025 D-400 instructions pp. 14-16): 20a NC withholding, 20b spouse withholding (joint only), 21a estimated tax,
+21b paid with extension, 21c partnership payment, 21d S corporation payment, 22 additional payments (amended only),
+23 = 20a + 20b + 21a + 21b + 21c + 21d + 22, 24 previous refunds (amended only), 25 = 23 - 24,
+26a tax due = max(19 - 25, 0), 26b penalties, 26c interest, 26d = 26b + 26c, 26e underpayment interest,
+27 = 26a + 26d + 26e, 28 overpayment = 25 - 19 - 26e when 25 > 19, 29 amount applied to 2026 estimated tax,
+30 Nongame and Endangered Wildlife Fund, 31 Education Endowment Fund, 32 Breast and Cervical Cancer Control Program,
+33 = 29 + 30 + 31 + 32, 34 refund = 28 - 33. Lines 29-32 cannot exceed the line 28 overpayment; a negative line 28
+from line 26e is refused for review rather than treated as a refund or balance due.
+Entered, not computed: Schedule S additions (line 7) and deductions (line 9), Schedule A itemized deductions, credits (Form D-400TC), penalties and interest.
+Not built: Schedules S, A, PN, AM, the D-400TC credits, part-year/nonresident returns, penalty/interest calculation, direct deposit fields.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -43,7 +51,12 @@ def child_deduction_per_child(filing_status, federal_agi):
 
 def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", qualifying_children=0,
                  itemized_deductions=None, spouse_itemizes=False, eligible_for_federal_standard=True,
-                 credits="0", consumer_use_tax="0", part_year_or_nonresident=False, reviewed=False):
+                 credits="0", consumer_use_tax="0", part_year_or_nonresident=False, reviewed=False,
+                 nc_withholding="0", spouse_withholding="0", estimated_tax="0", paid_with_extension="0",
+                 partnership_payment="0", scorp_payment="0", additional_payments="0", previous_refunds="0",
+                 amended=False, penalties="0", interest="0", underpayment_interest="0",
+                 apply_to_2026="0", nongame_contribution="0", education_contribution="0",
+                 breast_cancer_contribution="0"):
     if not reviewed:
         raise ValueError("North Carolina D-400 input must be reviewed.")
     if part_year_or_nonresident:
@@ -77,6 +90,47 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
         raise ValueError("North Carolina D-400 credits cannot exceed line 15 tax.")
     l17 = l15 - cr
     l19 = l17 + _whole(use)
+    names = ("nc_withholding", "spouse_withholding", "estimated_tax", "paid_with_extension", "partnership_payment",
+             "scorp_payment", "additional_payments", "previous_refunds", "penalties", "interest", "underpayment_interest",
+             "apply_to_2026", "nongame_contribution", "education_contribution", "breast_cancer_contribution")
+    vals = {k: _whole(money(v)) for k, v in zip(names, (nc_withholding, spouse_withholding, estimated_tax,
+            paid_with_extension, partnership_payment, scorp_payment, additional_payments, previous_refunds, penalties,
+            interest, underpayment_interest, apply_to_2026, nongame_contribution, education_contribution,
+            breast_cancer_contribution))}
+    if min(vals.values()) < 0:
+        raise ValueError("North Carolina D-400 payments, penalties, interest and contributions cannot be negative.")
+    if type(amended) is not bool:
+        raise ValueError("North Carolina D-400 amended flag must be true or false.")
+    if vals["spouse_withholding"] and filing_status != "mfj":
+        raise ValueError("North Carolina D-400 spouse withholding (line 20b) is allowed only on a joint return.")
+    if not amended and (vals["additional_payments"] or vals["previous_refunds"]):
+        raise ValueError("North Carolina D-400 lines 22 and 24 are for amended returns only.")
+    l20a = vals["nc_withholding"]
+    l20b = vals["spouse_withholding"]
+    l21a, l21b = vals["estimated_tax"], vals["paid_with_extension"]
+    l21c, l21d = vals["partnership_payment"], vals["scorp_payment"]
+    l22 = vals["additional_payments"]
+    l23 = l20a + l20b + l21a + l21b + l21c + l21d + l22
+    l24 = vals["previous_refunds"]
+    l25 = l23 - l24
+    l26a = max(ZERO, l19 - l25)
+    l26b, l26c = vals["penalties"], vals["interest"]
+    l26d = l26b + l26c
+    l26e = vals["underpayment_interest"]
+    l27 = l26a + l26d + l26e
+    l28 = l25 - l19 - l26e if l25 > l19 else ZERO
+    if l28 < 0:
+        raise ValueError("North Carolina D-400 underpayment interest on line 26e exceeds the overpayment; review lines 26e and 28.")
+    l29, l30 = vals["apply_to_2026"], vals["nongame_contribution"]
+    l31, l32 = vals["education_contribution"], vals["breast_cancer_contribution"]
+    l33 = l29 + l30 + l31 + l32
+    if l33 > l28:
+        raise ValueError("North Carolina D-400 lines 29 through 32 cannot exceed the line 28 overpayment.")
+    l34 = l28 - l33
     return {"line8": _whole(l8), "line10b": _whole(l10b), "line11": _whole(l11), "line11_method": method,
             "line12a": _whole(l12a), "line12b": _whole(l12b), "line14": _whole(l14), "line15": l15,
-            "line17": l17, "line19": l19}
+            "line17": l17, "line19": l19, "line20a": l20a, "line20b": l20b, "line21a": l21a,
+            "line21b": l21b, "line21c": l21c, "line21d": l21d, "line22": l22, "line23": l23,
+            "line24": l24, "line25": l25, "line26a": l26a, "line26b": l26b, "line26c": l26c,
+            "line26d": l26d, "line26e": l26e, "line27": l27, "line28": l28, "line29": l29,
+            "line30": l30, "line31": l31, "line32": l32, "line33": l33, "line34": l34}

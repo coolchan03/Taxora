@@ -5,13 +5,16 @@ SHA-256 in data/fl-2025-sources-sha256.json. The printed form line 11 reads "Tax
   line 4 = 1 + 2 + 3; line 6 = 4 - 5; line 7 = line 6 for a corporation doing business only in Florida (otherwise Schedule IV line 9, entered);
   line 9 exemption = the lesser of $50,000 or (line 7 + line 8), not below zero; a short year prorates the $50,000 by days / 365;
   line 10 = line 7 + line 8 - line 9, not below zero; line 11 = 5.5% of line 10; line 12 credits may not exceed line 11 and cannot create a refund;
-  line 13 = line 11 - line 12; line 15 = 13 + 14; line 17 = line 15 - line 16 when positive.
+  line 13 = line 11 - line 12; line 14 = 14(a) F-2220 penalty + 14(b) other penalty + 14(c) F-2220 interest + 14(d) other interest
+  (or the legacy combined `penalty_and_interest` amount); line 15 = 13 + 14; line 16 = 16(a) estimated payments + 16(b) tentative tax paid
+  (or the legacy combined `payments` amount); line 17 = line 15 - line 16 when positive; line 18 credits part of the overpayment to 2026
+  (not above the overpayment, irrevocable per Rule 12C-1.034(8)); line 19 = overpayment - line 18 refund.
   Whole-dollar rounding: amounts under 50 cents drop, 50 to 99 cents round up, applied here to every entered amount and to the tax.
 Refused (ValueError): controlled groups (the one $50,000 exemption must be split among members listed on Question G-1); credits above tax; negative amounts
 where a positive is required; days outside 1-365 (366 for a leap-year period is accepted as 365 per the instruction); an unreviewed input.
 Entered, not computed: federal taxable income, state income taxes deducted, Schedule I additions, Schedule II subtractions including the NOL deduction
 (its 100%/80% limits depend on the tentative apportioned income and are not built), Schedule IV apportioned income, nonbusiness income, credits (Schedule V),
-penalty and interest (line 14), estimated payments and extension payment (line 16).
+penalty and interest line 14(a)-(d) amounts (Form F-2220 and other amounts are reviewed entries), estimated payments and extension payment line 16(a)/(b).
 Not built: Schedules I-V, Schedule R, apportionment, F-1120X, F-2220, F-7004.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -38,6 +41,8 @@ def _p(label, v):
 def compute_f1120(*, federal_taxable_income, state_income_taxes_deducted="0", additions="0", subtractions="0",
                   business_only_in_florida=True, apportioned_income=None, nonbusiness_income_allocated="0",
                   days_in_tax_year=365, credits="0", penalty_and_interest="0", payments="0", controlled_group=False,
+                  penalty_f2220="0", penalty_other="0", interest_f2220="0", interest_other="0",
+                  estimated_tax_payments="0", tentative_tax_payment="0", credit_to_next_year="0",
                   reviewed=False):
     if not reviewed:
         raise ValueError("Florida F-1120 input must be reviewed.")
@@ -71,8 +76,24 @@ def compute_f1120(*, federal_taxable_income, state_income_taxes_deducted="0", ad
     if l12 > l11:
         raise ValueError("Florida F-1120 credits against the tax (line 12) cannot exceed line 11.")
     l13 = l11 - l12
-    l14 = _p("line 14", penalty_and_interest)
+    p14 = (_p("line 14(a)", penalty_f2220), _p("line 14(b)", penalty_other),
+           _p("line 14(c)", interest_f2220), _p("line 14(d)", interest_other))
+    legacy14 = _p("line 14", penalty_and_interest)
+    if legacy14 and any(p14):
+        raise ValueError("Florida F-1120 give either penalty_and_interest or the line 14(a)-(d) parts, not both.")
+    l14 = legacy14 if legacy14 else sum(p14, ZERO)
     l15 = l13 + l14
-    l16 = _p("line 16", payments)
+    p16 = (_p("line 16(a)", estimated_tax_payments), _p("line 16(b)", tentative_tax_payment))
+    legacy16 = _p("line 16", payments)
+    if legacy16 and any(p16):
+        raise ValueError("Florida F-1120 give either payments or the line 16(a)/(b) parts, not both.")
+    l16 = legacy16 if legacy16 else sum(p16, ZERO)
+    overpayment = max(ZERO, l16 - l15)
+    l18 = _p("line 18", credit_to_next_year)
+    if l18 > overpayment:
+        raise ValueError("Florida F-1120 line 18 credit cannot exceed the overpayment (line 16 less line 15).")
+    l19 = overpayment - l18
     return {"line4": l4, "line6": l6, "line7": l7, "line8": l8, "line9": l9, "line10": l10, "line11": l11, "line12": l12,
-            "line13": l13, "line15": l15, "line16": l16, "line17": max(ZERO, l15 - l16), "overpayment": max(ZERO, l16 - l15)}
+            "line13": l13, "line14a": p14[0], "line14b": p14[1], "line14c": p14[2], "line14d": p14[3], "line14": l14,
+            "line15": l15, "line16a": p16[0], "line16b": p16[1], "line16": l16,
+            "line17": max(ZERO, l15 - l16), "overpayment": overpayment, "line18": l18, "line19": l19}

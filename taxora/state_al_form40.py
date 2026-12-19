@@ -10,11 +10,21 @@ Sources (pinned): Alabama Department of Revenue 2025 Form 40 booklet 25f40bk.pdf
   line 15 = 11 + 12 + 13 + 14; line 16 = 10 - 15, not below zero; line 17 = Tax Table at line 16 (under $100,000) or $4,958 + 5% of the excess
   over $100,000 ($4,918 for married filing jointly); the table equals the statutory 2%/4%/5% computation at each row midpoint (verified by the
   generator), and the first two rows (0-50 and 50-100) print 0 and 1.
+  lines 18-35 (added 2026-12-19 from 25f40.pdf page 1 and 25f40bk.pdf): line 18 = Schedule OC net tax when the box is checked, otherwise
+  line 17; line 19 = Schedule ATP Part I line 3; lines 20a/20b = Election Campaign Fund contributions (each at most $2 on a joint return or $1
+  otherwise); line 21 = 18 + 19 + 20a + 20b; line 22 = Alabama withholding from line 5a; line 23 = estimated/extension payments;
+  line 24 = previous payments (amended returns only); line 25 = refundable credits (Schedule OC section F line F6);
+  line 26 = payments from Schedule CP section B line 1; line 27 = 22 + 23 + 24 + 25 + 26; line 28 = previous refund (amended returns only);
+  line 29 = 27 - 28; line 30 = 21 - 29 + 31 when line 21 is larger, otherwise zero; line 31 = Schedule ATP Part II line 3;
+  line 32 = 29 - 21 when line 29 is larger, otherwise zero; line 33 = amount applied to 2026 estimated tax; line 34 = Schedule DC line 2;
+  line 35 = line 32 less lines 31, 33 and 34 when line 32 is zero or more (not below zero).
 Refused (ValueError): part-year residents (itemized deductions actually paid in the resident period only); a net operating loss carryback or
 carryforward (Form NOL-85A); married filing separately where the spouses claim different deduction types without the lived-apart flag;
-filing status other than single, mfj, mfs, hof; negative amounts; an unreviewed input.
-Entered, not computed: lines 8 and 9, Schedule A line 27, the federal return lines of the line 12 worksheet.
-Not built: credits (Schedules OC, CR), line 18 onward, the nonresident return (Form 40NR), the short form 40A.
+filing status other than single, mfj, mfs, hof; negative amounts; campaign contributions above the $1/$2 limit; lines 24 or 28 nonzero on a
+return not marked amended; line 28 above line 27; reductions above the line 32 overpayment; an unreviewed input.
+Entered, not computed: lines 8 and 9, Schedule A line 27, the federal return lines of the line 12 worksheet, and the Schedule OC/ATP/CP/DC
+amounts (including withholding on line 5a).
+Not built: credits computed on Schedules OC and CR, the nonresident return (Form 40NR), the short form 40A, and the Form 40V payment voucher.
 Judgment call: the 2025 booklet prints one joint standard deduction row as "$25,500 - $26,999 $8,150", which the generator reads as the
 typo it is for $26,500 - $26,999.
 """
@@ -68,7 +78,11 @@ def federal_tax_deduction(*, federal_tax_line22, niit_form8960, eic, additional_
 
 
 def form40(*, status, agi, itemized_deductions=None, federal_tax_deduction_line12="0", dependents=0, part_year=False,
-           nol_carryback_or_carryforward=False, mfs_different_deductions=False, lived_apart_all_year=False, reviewed):
+           nol_carryback_or_carryforward=False, mfs_different_deductions=False, lived_apart_all_year=False,
+           schedule_oc_net_tax=None, additional_taxes="0", campaign_democratic="0", campaign_republican="0",
+           alabama_withholding="0", estimated_payments="0", prior_payments="0", refundable_credits="0",
+           schedule_cp_payments="0", prior_refund="0", penalties="0", apply_to_2026="0", donations="0",
+           amended=False, reviewed):
     if reviewed is not True:
         raise ValueError("Alabama Form 40 requires an explicitly reviewed input set.")
     if status not in STATUSES:
@@ -93,5 +107,37 @@ def form40(*, status, agi, itemized_deductions=None, federal_tax_deduction_line1
     l14 = dependent_amount(l10) * dependents
     l15 = l11 + l12 + l13 + l14
     l16 = max(ZERO, l10 - l15)
+    l17 = tax_on(l16, status)
+    l18 = l17 if schedule_oc_net_tax is None else _a("Schedule OC net tax (line 18)", schedule_oc_net_tax)
+    l19 = _a("line 19 additional taxes", additional_taxes)
+    campaign_cap = Decimal(2) if status == "mfj" else Decimal(1)
+    l20a = _a("line 20a campaign contribution", campaign_democratic)
+    l20b = _a("line 20b campaign contribution", campaign_republican)
+    if l20a > campaign_cap or l20b > campaign_cap:
+        raise ValueError("Alabama Form 40 campaign contributions are at most $2 on a joint return and $1 on other returns.")
+    l21 = l18 + l19 + l20a + l20b
+    l22 = _a("line 22 Alabama withholding", alabama_withholding)
+    l23 = _a("line 23 estimated/extension payments", estimated_payments)
+    l24 = _a("line 24 previous payments", prior_payments)
+    l25 = _a("line 25 refundable credits", refundable_credits)
+    l26 = _a("line 26 Schedule CP payments", schedule_cp_payments)
+    l28 = _a("line 28 previous refund", prior_refund)
+    if (l24 or l28) and amended is not True:
+        raise ValueError("Alabama Form 40 lines 24 and 28 are for amended returns only; mark the return amended.")
+    l27 = l22 + l23 + l24 + l25 + l26
+    if l28 > l27:
+        raise ValueError("Alabama Form 40 line 28 previous refund cannot exceed line 27 total payments.")
+    l29 = l27 - l28
+    l31 = _a("line 31 penalties", penalties)
+    l30 = l21 - l29 + l31 if l21 > l29 else ZERO
+    l32 = l29 - l21 if l29 > l21 else ZERO
+    l33 = _a("line 33 applied to 2026 estimated tax", apply_to_2026)
+    l34 = _a("line 34 donations", donations)
+    if l32 and l31 + l33 + l34 > l32:
+        raise ValueError("Alabama Form 40 lines 31, 33 and 34 cannot exceed the line 32 overpayment.")
+    l35 = max(ZERO, l32 - l31 - l33 - l34) if l32 > 0 else ZERO
     return {"line10": l10, "line11": l11, "deduction_method": method, "line12": l12, "line13": l13, "line14": l14, "line15": l15,
-            "line16": l16, "line17": tax_on(l16, status)}
+            "line16": l16, "line17": l17, "line18": l18, "line19": l19, "line20a": l20a, "line20b": l20b, "line21": l21,
+            "line22": l22, "line23": l23, "line24": l24, "line25": l25, "line26": l26, "line27": l27, "line28": l28,
+            "line29": l29, "line30": l30, "line31": l31, "line32": l32, "line33": l33, "line34": l34, "line35": l35,
+            "amount_you_owe": l30, "amount_overpaid": l32, "refunded_to_you": l35}

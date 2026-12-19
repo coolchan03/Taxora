@@ -50,6 +50,30 @@ class FlF1120Tests(unittest.TestCase):
         self.assertEqual(r["line10"], D("151000"))   # 201,000 - 50,000
         self.assertEqual(r["line11"], D("8305"))     # 151,000 x 5.5% = 8,305
 
+    def test_line14_16_parts_and_overpayment_credit(self):
+        r = run(penalty_and_interest="0", payments="0", penalty_f2220="50", penalty_other="20",
+                interest_f2220="20", interest_other="10", estimated_tax_payments="18200",
+                tentative_tax_payment="0", credit_to_next_year="100")
+        self.assertEqual(r["line14"], D("100"))
+        self.assertEqual((r["line14a"], r["line14b"], r["line14c"], r["line14d"]), (D("50"), D("20"), D("20"), D("10")))
+        self.assertEqual((r["line15"], r["line16"], r["line16a"], r["line16b"]), (D("18100"), D("18200"), D("18200"), D("0")))
+        self.assertEqual((r["line17"], r["overpayment"]), (D("0"), D("100")))
+        self.assertEqual((r["line18"], r["line19"]), (D("100"), D("0")))
+
+    def test_overpayment_split_between_credit_and_refund(self):
+        r = run(penalty_and_interest="0", payments="0", estimated_tax_payments="18500",
+                credit_to_next_year="150")
+        self.assertEqual(r["overpayment"], D("500"))    # 18,500 - 18,000
+        self.assertEqual((r["line17"], r["line18"], r["line19"]), (D("0"), D("150"), D("350")))
+
+    def test_line14_16_18_refusals(self):
+        cases = (dict(credit_to_next_year="101"), dict(penalty_and_interest="10", penalty_f2220="5"),
+                 dict(payments="10", tentative_tax_payment="5"), dict(estimated_tax_payments="-1"),
+                 dict(credit_to_next_year="-1"))
+        for kw in cases:
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                run(**kw)
+
     def test_refusals(self):
         cases = (dict(controlled_group=True), dict(credits="999999"), dict(days_in_tax_year=0), dict(days_in_tax_year=400),
                  dict(apportioned_income="1"), dict(business_only_in_florida=False), dict(additions="-1"),
