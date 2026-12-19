@@ -156,8 +156,8 @@ def _form_2220(raw, result):
         raise ReturnError(str(exc)) from None
 
 
-def build(q):
-    out = _build(q)
+def build(q, *, tax_year=2025):
+    out = _build(q, tax_year=tax_year)
     out["schedule_k"] = _schedule_k(q, out) if "schedule_k" in q else None
     if q.get("whole_dollars") is True:
         _check_whole(out)
@@ -181,11 +181,23 @@ def _schedule_k(q, out):
         raise ReturnError(f"Schedule K: {exc}") from None
 
 
-def _build(q):
+def _build(q, *, tax_year=2025):
     """Build a Form 1120 review set from entered data. See the module docstring for the gates."""
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise ReturnError("Form 1120 return set supports tax years 2024 and 2025.")
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise ReturnError(f"The Form 1120 return input needs exactly: {', '.join(sorted(ROOT))} "
                           f"(and may give {', '.join(sorted(OPTIONAL))}).")
+    if tax_year == 2024:
+        for key, label in (("form_8990", "Form 8990 business interest limit"),
+                           ("form_2220", "Form 2220 estimated tax penalty worksheet"),
+                           ("schedule_m3", "Schedule M-3")):
+            if key in q:
+                raise ReturnError(f"{label} is not verified for tax year 2024.")
+        if "sources" in q:
+            if type(q["sources"]) is not dict or set(q["sources"]) - {"form_1125a", "form_1125e"}:
+                raise ReturnError("Only Form 1125-A and Form 1125-E sources are verified for tax year 2024 "
+                                  "(Form 4797, Schedule D, Form 4562 and the charitable limit are 2025-only).")
     head = q["header"]
     if type(head) is not dict or set(head) != {"name", "ein"} or \
             any(type(head[k]) is not str or not head[k].strip() for k in head):
@@ -210,7 +222,7 @@ def _build(q):
             page_in, found = form1120_sources.apply(page_in, q["sources"])
         if not schedule_j:
             page_in = {k: v for k, v in page_in.items() if k != "schedule_j_inputs"}
-        figured = compute_page1(**page_in)
+        figured = compute_page1(tax_year=tax_year, **page_in)
         if found is not None:
             form1120_sources.check(figured, found)
         return figured, found
@@ -265,6 +277,7 @@ def _build(q):
                               f"total assets ({item_d}) must both be less than $250,000 to answer "
                               f"Schedule K question 13 \"Yes\".")
         return {"page1": _page1(result), "form_2220": form2220, "form_8990": form8990, "sources": sources, "schedule_j": result["schedule_j"],
+                "form_1118": result.get("form_1118"),
                 "schedule_c": result["schedule_c"], "schedule_l": None, "schedule_m1": None,
                 "schedule_m2": None, "item_d": item_d, "schedule_m3_required": False, "schedule_m3": None,
                 "schedule_k_13": {"total_receipts": total_receipts, "total_assets_end": item_d,
@@ -281,6 +294,9 @@ def _build(q):
     item_d = sched_l["ending"]["15"]
     open_items = []
     m3_required = item_d >= M3_THRESHOLD
+    if tax_year == 2024 and m3_required:
+        raise ReturnError("Total assets are $10 million or more: 2024 Schedule M-3 is not built, so the "
+                          "2024 return is refused rather than leaving Schedule M-1 in its place.")
     m1_raw = q["schedule_m1"]
     m3_raw = q.get("schedule_m3")
     if m3_required or m3_raw is not None:
@@ -323,7 +339,8 @@ def _build(q):
            "distributions": (money(m2_in["cash_distributions"]) + money(m2_in["property_distributions"]))
            if small_yes else None}
     return {"page1": _page1(result), "form_2220": form2220, "form_8990": form8990, "sources": sources,
-            "schedule_j": result["schedule_j"], "schedule_c": result["schedule_c"],
+            "schedule_j": result["schedule_j"], "form_1118": result.get("form_1118"),
+            "schedule_c": result["schedule_c"],
             "schedule_l": sched_l, "schedule_m1": m1, "schedule_m2": m2, "item_d": item_d,
             "schedule_m3_required": m3_required, "schedule_m3": m3, "schedule_k_13": k13,
             "open_items": open_items,
@@ -378,7 +395,7 @@ def _schedule_m3(raw, line28):
 
 def _page1(result):
     return {k: v for k, v in result.items()
-            if k not in ("schedule_j", "schedule_c", "form_8993", "form_8611", "payments")}
+            if k not in ("schedule_j", "schedule_c", "form_8993", "form_8611", "form_1118", "payments")}
 
 
 def _check_whole(out):

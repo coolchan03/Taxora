@@ -1,4 +1,4 @@
-"""West Virginia 2025 Form IT-140 (full-year resident): lines 1-10.
+"""West Virginia 2025 Form IT-140 (full-year resident): lines 1-28.
 
 Sources (pinned in data/wv-2025-sources-sha256.json): the 2025 Personal Income Tax booklet (IT-140 and instructions), the 2025 Tax Rate Schedules and the 2025 Tax Table.
   Line 4 = 1 + 2 - 3; line 6 = total exemptions x $2,000, or $500 when box (e) is zero; line 7 = line 4 - lines 5 and 6, not below zero;
@@ -7,10 +7,14 @@ Sources (pinned in data/wv-2025-sources-sha256.json): the 2025 Personal Income T
   Rate Schedule I: 2.22% under $10,000; $222.00 + 2.96% over $10,000 to $25,000; $666.00 + 3.33% over $25,000 to $40,000; $1,165.50 + 4.44% over $40,000 to $60,000;
   $2,053.50 + 4.82% over $60,000. Rate Schedule II is the same rates on half-size brackets (5,000 / 12,500 / 20,000 / 30,000; $111.00, $333, $582.75, $1,026.75).
   The Tax Table has 1,702 contiguous rows from $25 to $100,000 (data/wv-2025-tax-table.json); each row's tax equals Rate Schedule I at the row midpoint, rounded half up.
+  Lines 11-28 (printed 2025 IT-140 pages 1-2 and line instructions): 14 = 10 + 11 + 12 penalty IT-210 + 13 use tax;
+  23 = 15 withholding + 16 estimated/extended payments + 17 adoption credit + 18 senior credit + 19 homestead credit + 20 Build WV credit +
+  21 property tax adjustment credits + 22 paid with original; 24 = 14 - 23 when positive (balance due); 25 = 23 - 14 when positive (overpayment);
+  28 refund = 25 - 26 donations - 27 credit to 2026 estimated tax. Lines 11 and 22 are amended-return entries only.
 Refused (ValueError): part-year/nonresident (nonresident calculation schedule), taxable income from $1 to $24 (the table starts at $25), filing status outside 1-5,
-negative inputs, credits above tax, an unreviewed input.
-Entered, not computed: Schedule M additions (line 2) and subtractions (line 3), the low-income earned income exclusion (line 5), credits (Tax Credit Recap).
-Not built: Schedule M, the exclusion worksheet, Schedule SCTC-A, credits, penalties (IT-210), use tax and lines 11-30.
+negative inputs, credits above tax, lines 11 or 22 on an original return, refundable credits/donations that exceed the overpayment, an unreviewed input.
+Entered, not computed: Schedule M additions (line 2) and subtractions (line 3), the low-income earned income exclusion (line 5), credits (Tax Credit Recap, SCTC-A, NFA-1, HEPTC-1, PVA-2, property tax credits), the IT-210 penalty and Schedule UT use tax.
+Not built: Schedule M, the exclusion worksheet, Schedule SCTC-A, credits, the IT-210 and Schedule UT calculations, direct deposit fields.
 """
 import json
 from decimal import Decimal, ROUND_HALF_UP
@@ -68,7 +72,11 @@ def _a(label, v):
 
 
 def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0", low_income_exclusion="0",
-                  total_exemptions=0, credits="0", part_year_or_nonresident=False, reviewed=False):
+                  total_exemptions=0, credits="0", prior_overpayment="0", penalty_it210="0", use_tax="0",
+                  withholding="0", estimated_payments="0", adoption_credit="0", senior_credit="0",
+                  homestead_credit="0", build_wv_credit="0", property_tax_credits="0", paid_original="0",
+                  donations="0", credit_next_year="0", amended_return=False, part_year_or_nonresident=False,
+                  reviewed=False):
     if not reviewed:
         raise ValueError("West Virginia IT-140 input must be reviewed.")
     if part_year_or_nonresident:
@@ -88,5 +96,32 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
         l8 = tax_table_tax(l7)
     if cr > l8:
         raise ValueError("West Virginia IT-140 credits (line 9) cannot exceed line 8.")
+    l10 = l8 - cr
+    l11 = _a("line 11", prior_overpayment)
+    l12 = _a("line 12", penalty_it210)
+    l13 = _a("line 13", use_tax)
+    l15 = _a("line 15", withholding)
+    l16 = _a("line 16", estimated_payments)
+    l17 = _a("line 17", adoption_credit)
+    l18 = _a("line 18", senior_credit)
+    l19 = _a("line 19", homestead_credit)
+    l20 = _a("line 20", build_wv_credit)
+    l21 = _a("line 21", property_tax_credits)
+    l22 = _a("line 22", paid_original)
+    if (l11 or l22) and not amended_return:
+        raise ValueError("West Virginia IT-140 lines 11 and 22 (amended return entries) are only allowed on an amended return.")
+    l14 = l10 + l11 + l12 + l13
+    l23 = l15 + l16 + l17 + l18 + l19 + l20 + l21 + l22
+    l24 = max(Decimal(0), l14 - l23)
+    l25 = max(Decimal(0), l23 - l14)
+    l26 = _a("line 26", donations)
+    l27 = _a("line 27", credit_next_year)
+    if l26 + l27 > l25:
+        raise ValueError("West Virginia IT-140 donations (line 26) and credit to 2026 (line 27) cannot exceed the line 25 overpayment.")
+    l28 = l25 - l26 - l27
     f = lambda d: Decimal(d).quantize(Decimal("0.00"))
-    return {"line4": f(l4), "line6": f(l6), "line7": f(l7), "line8": f(l8), "line9": f(cr), "line10": f(l8 - cr)}
+    return {"line4": f(l4), "line6": f(l6), "line7": f(l7), "line8": f(l8), "line9": f(cr), "line10": f(l10),
+            "line11": f(l11), "line12": f(l12), "line13": f(l13), "line14": f(l14), "line15": f(l15),
+            "line16": f(l16), "line17": f(l17), "line18": f(l18), "line19": f(l19), "line20": f(l20),
+            "line21": f(l21), "line22": f(l22), "line23": f(l23), "line24": f(l24), "line25": f(l25),
+            "line26": f(l26), "line27": f(l27), "line28": f(l28)}

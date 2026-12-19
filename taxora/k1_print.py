@@ -7,8 +7,13 @@ headers maps a partner id to the Part I/II text boxes and check boxes to print (
 IRS center "C", partner TIN "E", partner name and address "F", "I1" entity type, and the check boxes such as "final" or "amended").
 Refused (ValueError): a result that is not a partnership allocation workpaper; an unknown partner; a header key that is not a mapped text
 or check line on the K-1 map (so an amount cannot be typed through a header); a coded box with more entries than the printed rows hold
-(11: 2, 13: 3, 14: 2, 15: 2, 17: 3, 18: 3, 19: 2, 20: 4); a box that form1065_schedules does not build (including 20Z statement-only
-entries, which the caller must attach as a statement). Item L, when given, must reconcile exactly as build_k1_print requires.
+(11: 2, 13: 3, 14: 2, 15: 2, 17: 3, 18: 3, 19: 2, 20: 4); a box that form1065_schedules does not build.
+Statement-only code 20Z (Section 199A information per the 2025 Partner's Instructions for Schedule K-1, Box 20,
+Code Z) is entered through `statements=("20Z",)` or a header entry `"20Z": True`; it fills the next box 20 code row
+with code Z and amount "STMT" and counts toward the four printed box 20 code rows. An amount keyed 20Z is refused
+because the code carries information on an attached statement, not a dollar amount. The statement page itself is
+not printed by this module (the official K-1 only shows STMT); the caller renders the Section 199A statement text.
+Item L, when given, must reconcile exactly as build_k1_print requires.
 Not built: boxes 16, 22 and 23 and Items D, G, H, J, K, M and N (enter those on the K-1 screen).
 
 scorp_k1_instances(result, shareholders=None, headers=None) does the same for Schedule K-1 (Form 1120-S) from a reviewed S-corporation
@@ -28,6 +33,9 @@ from taxora import form1065_k1_codes as codes
 from taxora.form1065_schedules import build_k1_print as validate_k1
 
 SLOTS = {"11": 2, "13": 3, "14": 2, "15": 2, "17": 3, "18": 3, "19": 2, "20": 4}
+# Schedule K-1 codes reported only on an attached statement (2025 i1065sk1, Box 20, Code Z).
+STATEMENT_CODES = ("20Z",)
+STATEMENT_MARK = "STMT"
 ITEM_L = {"beginning": "L.beginning", "contributions": "L.contributed", "current_year_income_loss": "L.net_income",
           "other_increase_decrease": "L.other", "withdrawals_distributions": "L.withdrawals", "ending": "L.ending"}
 
@@ -74,26 +82,60 @@ def _header_lines(headers, form="1065sk1", amount_lines=()):
     return out
 
 
-def k1_instance(amounts, *, header=None, item_l=None):
+def _statement_keys(statements):
+    """Validate a statement-only code collection such as ("20Z",)."""
+    if statements is None:
+        return ()
+    if isinstance(statements, str):
+        raise ValueError("Schedule K-1 statements must be a collection of codes such as ('20Z',), not text.")
+    try:
+        keys = tuple(statements)
+    except TypeError:
+        raise ValueError("Schedule K-1 statements must be a collection of codes such as ('20Z',).") from None
+    if len(set(keys)) != len(keys):
+        raise ValueError("Schedule K-1 statement codes must not repeat.")
+    for key in keys:
+        if key not in STATEMENT_CODES:
+            raise ValueError(f"Schedule K-1 {key} is not a supported statement-only code.")
+    return keys
+
+
+def k1_instance(amounts, *, header=None, item_l=None, statements=()):
+    head = dict(header or {})
+    keys = list(_statement_keys(statements))
+    if "20Z" in head:
+        flag = head.pop("20Z")
+        if flag not in (True, "X"):
+            raise ValueError("K-1 statement flag 20Z takes True or 'X'.")
+        if "20Z" not in keys:
+            keys.append("20Z")
+    if isinstance(amounts, dict):
+        for key in STATEMENT_CODES:
+            if key in amounts:
+                raise ValueError(f"Schedule K-1 {key} is statement-only; list it in statements and attach the statement.")
     rows = validate_k1(dict(amounts), item_l=item_l).rows
-    out = _header_lines(header, amount_lines=PARTNER_AMOUNT_LINES)
-    used = {}
+    out = _header_lines(head, amount_lines=PARTNER_AMOUNT_LINES)
+    coded = []
     for row in rows:
         if row.box.startswith("L."):
             out[(1, ITEM_L[row.box[2:]])] = _text(row.amount)
         elif codes.is_coded(row.box):
-            box, code = codes.split_key(row.box)
-            used[box] = used.get(box, 0) + 1
-            if used[box] > SLOTS[box]:
-                raise ValueError(f"Schedule K-1 box {box} holds {SLOTS[box]} code rows; attach a statement for the rest.")
-            out[(1, f"{box}.{used[box]}.code")] = code
-            out[(1, f"{box}.{used[box]}.amount")] = _text(row.amount)
+            coded.append((row.box, _text(row.amount)))
         else:
             out[(1, row.box)] = _text(row.amount)
+    coded.extend((key, STATEMENT_MARK) for key in keys)
+    used = {}
+    for key, amount_text in sorted(coded, key=lambda item: codes.order_key(item[0])):
+        box, code = codes.split_key(key)
+        used[box] = used.get(box, 0) + 1
+        if used[box] > SLOTS[box]:
+            raise ValueError(f"Schedule K-1 box {box} holds {SLOTS[box]} code rows; attach a statement for the rest.")
+        out[(1, f"{box}.{used[box]}.code")] = code
+        out[(1, f"{box}.{used[box]}.amount")] = amount_text
     return out
 
 
-def k1_instances(result, partners=None, headers=None, item_l=None):
+def k1_instances(result, partners=None, headers=None, item_l=None, statements=None):
     if not isinstance(result, dict) or not str(result.get("schema", "")).startswith("taxora/partnership-allocation"):
         raise ValueError("K-1 printing needs a partnership allocation workpaper result.")
     owners = result.get("owners")
@@ -104,7 +146,18 @@ def k1_instances(result, partners=None, headers=None, item_l=None):
     if unknown:
         raise ValueError("Partner not in this allocation workpaper: " + ", ".join(map(str, unknown)))
     headers, item_l = headers or {}, item_l or {}
-    return [k1_instance(owners[p]["box_candidates"], header=headers.get(p), item_l=item_l.get(p)) for p in chosen]
+    statement_map = statements or {}
+    if not isinstance(statement_map, dict):
+        raise ValueError("Schedule K-1 statements must map a partner id to statement codes such as ('20Z',).")
+    unknown_statements = [p for p in statement_map if p not in owners]
+    if unknown_statements:
+        raise ValueError("Statement entries given for a partner not in this allocation workpaper: "
+                         + ", ".join(map(str, unknown_statements)))
+    unselected = [p for p in statement_map if p not in chosen]
+    if unselected:
+        raise ValueError("Statement entries given for a partner not selected: " + ", ".join(map(str, unselected)))
+    return [k1_instance(owners[p]["box_candidates"], header=headers.get(p), item_l=item_l.get(p),
+                        statements=statement_map.get(p, ())) for p in chosen]
 
 
 SCORP_PLAIN = ("1", "2", "3", "4", "5a", "5b", "6", "7", "8a", "9", "11")

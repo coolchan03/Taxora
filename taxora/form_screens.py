@@ -11,6 +11,7 @@ Refused (ValueError): a form with no visually checked map; a money value that is
 import json
 import re
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 from pathlib import Path
 
 from taxora.return_entry_screen import EntryField, EntrySection
@@ -24,6 +25,7 @@ TITLES = {
     "1040sd": "Schedule D (Form 1040)", "1040se": "Schedule E (Form 1040)", "1040sf": "Schedule F (Form 1040)",
     "1040sse": "Schedule SE (Form 1040)", "1065": "Form 1065", "1065sd": "Schedule D (Form 1065)", "1065sk1": "Schedule K-1 (Form 1065)",
     "1120": "Form 1120", "1120s": "Form 1120-S", "1120sd": "Schedule D (Form 1120)", "1120ssk": "Schedule K (Form 1120-S)",
+    "1125a": "Form 1125-A", "1125e": "Form 1125-E",
     "3800": "Form 3800", "4562": "Form 4562", "4797": "Form 4797", "6251": "Form 6251", "8825": "Form 8825", "8949": "Form 8949",
     "8960": "Form 8960", "8990": "Form 8990", "8995": "Form 8995", "8995a": "Form 8995-A",
     "1040es": "Form 1040-ES",
@@ -38,6 +40,7 @@ TITLES = {
     "4952": "Form 4952",
     "5695": "Form 5695",
     "6252": "Form 6252",
+    "6765": "Form 6765",
     "7004": "Form 7004",
     "8283": "Form 8283",
     "8396": "Form 8396",
@@ -72,7 +75,7 @@ _TEXT_EXACT = {
 
 
 # Printed boxes that hold a percentage or decimal ratio (more than two decimals), so they are text on screens and print as given.
-RATIO_LINES = {"8829": {"3", "7", "41"}}
+RATIO_LINES = {"8829": {"3", "7", "41"}, "6765": {"6"}}
 
 
 def is_ratio_line(form, line):
@@ -103,6 +106,7 @@ def is_text_line(form, line):
     return form == "8949" and line.startswith("r") and line.rsplit(".", 1)[-1] in ("a", "b", "c", "f")
 
 
+@lru_cache(maxsize=None)
 def _map(form):
     path = _DIR / f"{form}-{YEAR}.json"
     if not path.is_file():
@@ -110,6 +114,7 @@ def _map(form):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@lru_cache(maxsize=None)
 def _captions(form):
     path = _CAPTIONS / f"{form}-{YEAR}.captions.json"
     caps = json.loads(path.read_text(encoding="utf-8")).get("captions", {}) if path.is_file() else {}
@@ -123,6 +128,7 @@ def _line_key(line):
     return tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in _LINE_PART.split(line) if p)
 
 
+@lru_cache(maxsize=None)
 def available_forms():
     """Form keys that have a visually checked map with at least one mapped line."""
     out = []
@@ -133,13 +139,78 @@ def available_forms():
             continue
         if (data.get("review") or {}).get("status") == "visually_checked" and data.get("mapped"):
             out.append(key)
-    return out
+    return tuple(out)
+
+
+def _norm_label(label):
+    return re.sub(r"\s+", " ", str(label).strip().lower().replace("\u2013", "-"))
+
+
+_TITLE_TO_KEY = {_norm_label(title): key for key, title in TITLES.items()}
+# Common short names used in diagnostic messages ("Schedule C", "Form 1120S").  Only
+# unambiguous names are added; a bare "Schedule K-1" stays unmapped because it can be a
+# 1065 or 1120-S form.
+_ALIASES = {
+    "form 1120s": "1120s", "form 1120-s": "1120s", "form 1040es": "1040es", "form 1040-es": "1040es",
+    "schedule 1": "1040s1", "schedule 2": "1040s2", "schedule 3": "1040s3",
+    "schedule a": "1040sa", "schedule b": "1040sb", "schedule c": "1040sc", "schedule d": "1040sd",
+    "schedule e": "1040se", "schedule f": "1040sf", "schedule se": "1040sse", "schedule 8812": "1040s8",
+    "schedule k-1 (form 1065)": "1065sk1", "form 1065 schedule k-1": "1065sk1",
+    "schedule k (form 1120-s)": "1120ssk", "schedule k-1 (form 1120-s)": "1120ssk",
+    "form 1120-s schedule k-1": "1120ssk",
+}
+
+
+def screen_key(label):
+    """Return the form-screen key for a printed form/schedule label, or None if no screen matches."""
+    if not isinstance(label, str):
+        return None
+    norm = _norm_label(label)
+    if not norm:
+        return None
+    if norm in TITLES:
+        return norm
+    if norm in _TITLE_TO_KEY:
+        return _TITLE_TO_KEY[norm]
+    return _ALIASES.get(norm)
+
+
+def resolve_target(form_label, line):
+    """Map a diagnostic form label and line (or field name) to (screen key, field name or None).
+
+    Returns None when the form has no visually checked entry screen (fail closed).  When the form
+    screen exists but the line is not mapped, returns (key, None) so the caller opens that form
+    screen without focusing a wrong field.
+    """
+    key = screen_key(form_label)
+    if key is None:
+        return None
+    try:
+        if key not in available_forms():
+            return None
+        sections = sections_for(key)
+    except ValueError:
+        return None
+    raw = "" if line is None else str(line).strip()
+    if not raw or raw.lower() in ("n/a", "form"):
+        return key, None
+    for section in sections:
+        for field in section.fields:
+            if field.name == raw:
+                return key, field.name
+    candidate = re.sub(r"^line\s+", "", raw, flags=re.IGNORECASE)
+    for section in sections:
+        for field in section.fields:
+            if field.line.strip().lower() == candidate.lower():
+                return key, field.name
+    return key, None
 
 
 def field_name(form, page, line):
     return f"{form}:p{page}:{line}"
 
 
+@lru_cache(maxsize=None)
 def sections_for(form):
     if form not in TITLES:
         raise ValueError(f"Unknown form {form!r}.")

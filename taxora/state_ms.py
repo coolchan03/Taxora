@@ -8,10 +8,12 @@ Sources, locally inspected 2025 MDoR documents:
   `f0d2eb70d26f0934db9a7d7dbceb21ee519d038061210f703c084cfcc85f85824`.
 
 This module calculates the resident exemption/deduction/tax/payment lines from
-reviewed upstream line 13 AGI. It does not calculate income or adjustment
-schedules or credits. Nonresident/part-year returns, itemized deductions,
-credits, use tax, catastrophe tax, and interest or penalties fail closed. It
-does not authorize filing.
+reviewed upstream line 13 AGI, and the page 2 income lines 38-49 and adjustment
+lines 50-66 from reviewed per-taxpayer source amounts. It does not calculate
+source schedules (Form 80-107/80-108), credits, itemized deductions, use tax,
+catastrophe tax, or interest/penalties. Nonresident/part-year returns, itemized
+deductions, credits, use tax, catastrophe tax, and interest or penalties fail
+closed. It does not authorize filing.
 """
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
@@ -117,16 +119,126 @@ def individual_income_tax(tax_year: int, taxable_income, pins=None) -> dict:
             "can_file": False}
 
 
-def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
+INCOME_LINES = tuple(str(n) for n in range(38, 49))
+ADJUSTMENT_LINES = tuple(str(n) for n in range(50, 65))
+SIGNED_INCOME = {"39", "40", "41", "42", "48"}
+MACS_JOINT_CAP = Decimal("20000")
+MACS_OTHER_CAP = Decimal("10000")
+GUARD_PAY_CAP = Decimal("15000")
+JOINT_STATUSES = {"married_joint", "married_combined", "spouse_died"}
+
+
+def _column(value, label, *, signed=False):
+    """Read one line as a single taxpayer column or a {taxpayer, spouse} pair."""
+    if isinstance(value, dict):
+        if set(value) != {"taxpayer", "spouse"}:
+            raise MSRefused(f"{label} must have exactly taxpayer and spouse columns.")
+        return (_money(value["taxpayer"], label + " taxpayer", signed=signed),
+                _money(value["spouse"], label + " spouse", signed=signed))
+    return _money(value, label, signed=signed), ZERO
+
+
+def resident_income_schedules_2025(*, filing_status, income=None, adjustments=None,
+                                   catastrophe_savings_limit=None, pins=None):
+    """Form 80-105 page 2 (2025): income lines 38-49, adjustments 50-65 and AGI 66.
+
+    Every income line 38-48 must be supplied (or zero); lines 39-42 and 48 accept
+    losses, all other income lines and all adjustments are non-negative. Column B
+    is allowed only for married-joint, married-combined or spouse-died filing.
+    Line 55 is limited to $15,000 per taxpayer column; line 57 to $20,000 on a
+    joint/combined return and $10,000 otherwise; line 60 requires and is capped by
+    the reviewed catastrophe-savings limit (Form 80-100 instructions, pp. 12-13).
+    Line 65 = lines 50-64; line 66 = line 49 - line 65 for each column, and the
+    combined line 66 is the total of columns A and B.
+    """
+    if pins is not None:
+        if (type(pins) is not dict or pins.get("tax_year") != YEAR
+                or pins.get("form_sha256") != FORM_SHA256
+                or pins.get("instructions_sha256") != INSTRUCTIONS_SHA256):
+            raise MSRefused("Mississippi source package does not match pinned 2025 documents.")
+    if filing_status not in STATUS:
+        raise MSRefused("Unsupported Mississippi filing status.")
+    income = {} if income is None else income
+    adjustments = {} if adjustments is None else adjustments
+    if type(income) is not dict or type(adjustments) is not dict:
+        raise MSRefused("Income and adjustment lines must be keyed by printed line number.")
+    if set(income) - set(INCOME_LINES):
+        raise MSRefused("Unknown Mississippi income line: " + ", ".join(sorted(set(income) - set(INCOME_LINES))))
+    if set(adjustments) - set(ADJUSTMENT_LINES):
+        raise MSRefused("Unknown Mississippi adjustment line: " + ", ".join(sorted(set(adjustments) - set(ADJUSTMENT_LINES))))
+    joint = filing_status in JOINT_STATUSES
+    inc_a, inc_b = {}, {}
+    for line in INCOME_LINES:
+        value = income.get(line, ZERO)
+        a, b = _column(value, f"line {line}", signed=line in SIGNED_INCOME)
+        if not joint and b != ZERO:
+            raise MSRefused("A spouse income column is allowed only on a joint, combined or spouse-died return.")
+        inc_a[line], inc_b[line] = a, b
+    line49_a = sum(inc_a.values(), ZERO)
+    line49_b = sum(inc_b.values(), ZERO)
+    adj_a, adj_b = {}, {}
+    for line in ADJUSTMENT_LINES:
+        value = adjustments.get(line, ZERO)
+        a, b = _column(value, f"line {line}")
+        if not joint and b != ZERO:
+            raise MSRefused("A spouse adjustment column is allowed only on a joint, combined or spouse-died return.")
+        adj_a[line], adj_b[line] = a, b
+    # Line 55 National Guard/Reserve pay: lesser of pay or $15,000 per taxpayer.
+    adj_a["55"], adj_b["55"] = min(adj_a["55"], GUARD_PAY_CAP), min(adj_b["55"], GUARD_PAY_CAP)
+    # Line 57 MACS: annual cap is per return ($20,000 joint/combined, $10,000 other).
+    cap57 = MACS_JOINT_CAP if joint else MACS_OTHER_CAP
+    total57 = adj_a["57"] + adj_b["57"]
+    if total57 > cap57:
+        if adj_a["57"] and adj_b["57"]:
+            raise MSRefused("Combined MACS contributions exceed the annual cap; split the deductible amount before entry.")
+        if adj_b["57"]:
+            adj_b["57"] = cap57
+        else:
+            adj_a["57"] = cap57
+    # Line 60 catastrophe savings: no limit is guessed; a reviewed limit is required.
+    if adj_a["60"] or adj_b["60"]:
+        if catastrophe_savings_limit is None:
+            raise MSRefused("Catastrophe savings deduction on line 60 requires the reviewed contribution limit.")
+        limit = _money(catastrophe_savings_limit, "Catastrophe savings limit")
+        total60 = adj_a["60"] + adj_b["60"]
+        if total60 > limit:
+            if adj_a["60"] and adj_b["60"]:
+                raise MSRefused("Combined catastrophe savings contributions exceed the reviewed limit; split the deductible amount before entry.")
+            if adj_b["60"]:
+                adj_b["60"] = limit
+            else:
+                adj_a["60"] = limit
+    line65_a = sum(adj_a.values(), ZERO)
+    line65_b = sum(adj_b.values(), ZERO)
+    line66_a = line49_a - line65_a
+    line66_b = line49_b - line65_b
+    lines = {}
+    for line in INCOME_LINES:
+        lines[line + "A"], lines[line + "B"] = f"{inc_a[line]:.2f}", f"{inc_b[line]:.2f}"
+    lines["49A"], lines["49B"] = f"{line49_a:.2f}", f"{line49_b:.2f}"
+    for line in ADJUSTMENT_LINES:
+        lines[line + "A"], lines[line + "B"] = f"{adj_a[line]:.2f}", f"{adj_b[line]:.2f}"
+    lines["65A"], lines["65B"] = f"{line65_a:.2f}", f"{line65_b:.2f}"
+    lines["66A"], lines["66B"] = f"{line66_a:.2f}", f"{line66_b:.2f}"
+    return {
+        "form": FORM, "tax_year": YEAR, "filing_status": filing_status, "lines": lines,
+        "line49_total": f"{line49_a + line49_b:.2f}", "line65_total": f"{line65_a + line65_b:.2f}",
+        "line66_total": f"{line66_a + line66_b:.2f}",
+        "sources": dict(SOURCES), "can_file": False,
+    }
+
+
+def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependents,
                           taxpayer_age65_or_blind=0, spouse_age65_or_blind=0,
                           withholding=ZERO, estimated_payments=ZERO,
-                          extension_payment=ZERO, pins=None):
+                          extension_payment=ZERO, income_schedules=None, pins=None):
     """Compute supported 80-105 resident lines; require unsupported items absent/zero.
 
-    `adjusted_gross_income` is reviewed line 13. The line 49 income and line 65
-    adjustment calculations must be prepared independently; this bounded
-    composition computes form lines 10-17, 19-20, 24-29,
-    31-32, 34-35 and 37. Line 14 uses the official standard deduction only.
+    `adjusted_gross_income` is line 13. Pass either the reviewed amount or the
+    result of `resident_income_schedules_2025` (which computes page 2 lines
+    38-66); if both are given they must agree. The bounded composition computes
+    form lines 10-17, 19-20, 24-29, 31-32, 34-35 and 37. Line 14 uses the
+    official standard deduction only.
     """
     if YEAR not in (pins or {YEAR: True}):
         raise MSRefused("Unsupported Mississippi tax year.")
@@ -138,7 +250,26 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
         raise MSRefused("Mississippi source package does not match pinned 2025 documents.")
     if filing_status in {"married_combined", "married_separate"}:
         raise MSRefused("Combined or separate spouse exemptions and deduction allocations need reviewed person-level inputs.")
-    agi = _money(adjusted_gross_income, "Form 80-105 line 13", signed=True)
+    schedule_lines = None
+    if income_schedules is not None:
+        if type(income_schedules) is not dict or income_schedules.get("filing_status") != filing_status:
+            raise MSRefused("Income schedules must match the return filing status.")
+        if type(income_schedules.get("lines")) is not dict or "line66_total" not in income_schedules:
+            raise MSRefused("Income schedules must be the result of resident_income_schedules_2025.")
+        try:
+            from_schedules = _money(Decimal(str(income_schedules["line66_total"])), "Form 80-105 line 66", signed=True)
+        except Exception as exc:
+            raise MSRefused("Income schedule line 66 is not a valid amount.") from exc
+        if adjusted_gross_income is not None:
+            stated = _money(adjusted_gross_income, "Form 80-105 line 13", signed=True)
+            if stated != from_schedules:
+                raise MSRefused("Form 80-105 line 13 must equal page 2 line 66 when income schedules are supplied.")
+        agi = from_schedules
+        schedule_lines = dict(income_schedules["lines"])
+    elif adjusted_gross_income is not None:
+        agi = _money(adjusted_gross_income, "Form 80-105 line 13", signed=True)
+    else:
+        raise MSRefused("Form 80-105 line 13 or income schedules are required.")
     if type(dependents) is not int or not 0 <= dependents <= 100:
         raise MSRefused("Dependent count must be an explicit whole number from 0 through 100.")
     if filing_status == "head_of_family" and dependents < 1:
@@ -177,13 +308,18 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income, dependents,
         "33": ZERO, "34": overpayment, "35": balance, "36": ZERO,
         "37": balance,
     }
+    out_lines = {k: (v if k == "9" else f"{v:.2f}") for k, v in lines.items()}
+    if schedule_lines is not None:
+        out_lines.update({k: str(v) for k, v in schedule_lines.items()})
+        out_lines["13"] = f"{agi:.2f}"
     return {
         "form": FORM, "tax_year": YEAR, "filing_status": filing_status,
-        "lines": {k: (v if k == "9" else f"{v:.2f}") for k, v in lines.items()},
+        "lines": out_lines,
+        "income_schedules": income_schedules if schedule_lines is not None else None,
         "reviewed_line13_adjusted_gross_income": f"{agi:.2f}",
         "sources": dict(SOURCES), "diagnostics": [
-            "Income lines 38-49 and adjustments 50-65 remain independently prepared source inputs.",
-            "Income lines 38-49, adjustments 50-65, itemized deduction, all credits, nonresident, consumer use tax, catastrophe tax, penalties, and filing are unsupported.",
+            "Income lines 38-49 and adjustments 50-65 are computed when resident_income_schedules_2025 is supplied; source Form 80-107/80-108 detail remains independently reviewed.",
+            "Itemized deduction, all credits, nonresident/part-year, consumer use tax, catastrophe tax, penalties, and filing are unsupported.",
         ], "can_finalize": False, "can_file": False, "can_efile": False,
     }
 

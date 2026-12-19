@@ -21,12 +21,20 @@ class Part3Section2Tests(unittest.TestCase):
         r = section2(columns=s2(a={"1": "1000.00", "2": "200.00", "3": "300.00", "4": "100.00",
                                    "5": "50.00", "6b": "400.00"}), reviewed=True)
         self.assertEqual(r["columns"]["a"]["6a"], D("750.00"))
+        self.assertEqual(r["columns"]["g"]["6a"], D("750.00"))
         self.assertEqual(r["total"]["6a"], D("750.00"))
 
     def test_totals_add_across_columns(self):
         r = section2(columns=s2(a={"1": "1000.00"}, b={"1": "500.00"}), reviewed=True)
         self.assertEqual(r["total"]["1"], D("1500.00"))
+        self.assertEqual(r["columns"]["g"]["1"], D("1500.00"))
         self.assertEqual(r["total"]["6a"], D("1500.00"))
+
+    def test_refuses_wrong_column_set(self):
+        cols = s2()
+        del cols["f"]
+        with self.assertRaisesRegex(ValueError, "columns"):
+            section2(columns=cols, reviewed=True)
 
     def test_refuses_6b_above_6a(self):
         with self.assertRaisesRegex(ValueError, "6b"):
@@ -54,6 +62,12 @@ class Part3Section3Tests(unittest.TestCase):
         cols["c"]["1"] = "250.00"
         r = section3(columns=cols, reviewed=True)
         self.assertEqual(r["total"]["1"], D("1250.00"))
+        self.assertEqual(r["columns"]["f"]["1"], D("1250.00"))
+
+    def test_refuses_wrong_column_set(self):
+        cols = {c: {"1": "0", "2": "0", "3": "0", "4": "0"} for c in "abcd"}
+        with self.assertRaisesRegex(ValueError, "columns"):
+            section3(columns=cols, reviewed=True)
 
     def test_refuses_negative(self):
         cols = {c: {"1": "0", "2": "0", "3": "0", "4": "0"} for c in "abcde"}

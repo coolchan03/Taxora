@@ -187,7 +187,8 @@ class OwnershipChange(unittest.TestCase):
         q["shareholders"] = {p: {"name": f"Shareholder {p}", "tin": f"000-00-000{i}"}
                              for i, p in enumerate("ABC", 1)}
         q["k2k3"]["notified"] = dict.fromkeys("ABC", True)
-        q["schedule_k_other_lines"].update({"15a": "365", "17a": "730"})
+        w["schedule_k"]["15a"]["amount"] = "365"
+        w["schedule_k"]["17a"]["amount"] = "730"
         self.q = q
 
     def test_daily_weights_for_spread_lines(self):
@@ -197,8 +198,21 @@ class OwnershipChange(unittest.TestCase):
         self.assertEqual([r["k1s"][p]["17A"] for p in "ABC"], [D("217.20"), D("292.00"), D("220.80")])
         self.assertEqual(sum(r["k1s"][p]["1"] for p in "ABC"), D("87920"))
 
+    def test_other_boxes_come_from_the_allocation_workpaper(self):
+        w = self.q["allocation"]["workpaper"]
+        w["schedule_k"]["8b"]["amount"] = "-365.00"
+        w["schedule_k"]["8c"]["amount"] = "730.00"
+        w["schedule_k"]["10"]["amount"] = "0.00"
+        w["schedule_k"]["16f"]["amount"] = "182.50"
+        self.q["schedule_m1"]["deductions_k_not_books"] = "13032.50"
+        r = rebuild(self.q)
+        self.assertEqual([r["k1s"][p]["8b"] for p in "ABC"], [D("-108.60"), D("-146.00"), D("-110.40")])
+        self.assertEqual([r["k1s"][p]["8c"] for p in "ABC"], [D("217.20"), D("292.00"), D("220.80")])
+        self.assertEqual([r["k1s"][p]["16F"] for p in "ABC"], [D("54.30"), D("73.00"), D("55.20")])
+        self.assertEqual(sum(r["k1s"][p]["16F"] for p in "ABC"), D("182.50"))
+
     def test_coded_lines_are_open_items(self):
-        self.q["schedule_k_other_lines"]["12a"] = "1000"
+        self.q["allocation"]["workpaper"]["schedule_k"]["12a"]["amount"] = "1000"
         self.q["schedule_m1"]["deductions_k_not_books"] = "13850"
         r = rebuild(self.q)
         self.assertTrue(any("line 12a" in item for item in r["open_items"]))
@@ -234,6 +248,9 @@ class Gates(unittest.TestCase):
     def test_shareholders_must_match(self):
         self.check(lambda q: q["shareholders"].pop("SH5"), "shareholders")
 
+    def test_other_lines_only_manual_ones(self):
+        self.check(lambda q: q["schedule_k_other_lines"].update({"15a": "1"}), "schedule_k_other_lines")
+
     def test_line9_must_equal_form4797_line7(self):
         def change(q):
             w = q["allocation"]["workpaper"]
@@ -261,7 +278,8 @@ class WholeDollars(unittest.TestCase):
     def test_cents_on_schedule_k_refused(self):
         q = ats5()
         q["whole_dollars"] = True
-        q["schedule_k_other_lines"]["17a"] = "10.25"
+        q["allocation"]["workpaper"]["schedule_k"]["17a"]["amount"] = "10.25"
+        q["allocation"]["digest"] = digest(q["allocation"]["workpaper"])
         with self.assertRaisesRegex(WorkpaperError, "whole dollars"):
             build(q)
 
@@ -284,7 +302,8 @@ class CodedBoxes(unittest.TestCase):
         oc = OwnershipChange()
         oc.setUp()
         self.q = oc.q
-        self.q["schedule_k_other_lines"].update({"12a": "1000", "13g": "365"})
+        self.q["allocation"]["workpaper"]["schedule_k"]["12a"]["amount"] = "1000"
+        self.q["allocation"]["workpaper"]["schedule_k"]["13g"]["amount"] = "365"
         self.q["schedule_m1"]["deductions_k_not_books"] = "13850"
         self.q["coded_items"] = {"12a": {"A": "700", "B": "300"}, "13g": {"ZZ": "365"}}
 
@@ -314,7 +333,6 @@ class CodedBoxes(unittest.TestCase):
             rebuild(self.q)
 
     def test_code_g_conservation_refused(self):
-        self.q["schedule_k_other_lines"]["12b"] = "0"
         self.q["coded_items"]["12b"] = {"G": "0"}
         with self.assertRaisesRegex(WorkpaperError, "code G"):
             rebuild(self.q)

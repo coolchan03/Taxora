@@ -6,6 +6,8 @@ interest, domestic ordinary AGI. No automatic eligibility classification, no
 posting/filing. Cash-basis annual expense records are reviewed for timing,
 deductibility, reimbursement, and no duplicated business or above-line deductions.
 """
+from decimal import Decimal
+
 from .individual_payroll import WorkpaperError,cents,usd,rate,digest,ident,reviewed,shape,rows
 from .individual_deductions import calculate as deductions
 
@@ -134,7 +136,7 @@ def charity_calculation(current,prior,agi,itemize):
         "carryout_admission":"requires_review" if itemize else "unsupported_standard_deduction_continuity",
         "continuity_requires_separate_review":True}
 
-def calculate(current,prior,trusted):
+def calculate(current,prior,trusted,*,casualty_loss=None):
     """Reviewed domestic 2025 Schedule A, ordinary cash 60% gifts only.
 
     `magi` is SALT worksheet line 4: AGI (line 2) plus line 3e, the excluded Puerto Rico
@@ -143,8 +145,10 @@ def calculate(current,prior,trusted):
     Scope excludes negative AGI, NOL
     effects, noncash or other-limit donations, standard-deduction-year
     continuity, changed filing status/spouse, casualty/disaster adjustments,
-    other taxes or line 16 deductions, mixed-use/refinance exceptions,
-    unreviewed mortgage points, mortgage credit and seller-financed loans.
+    other taxes or line 16 deductions other than the reviewed Form 4684 Section B
+    income-producing casualty loss passed as `casualty_loss` (the result of
+    taxora.form4684_section_b.part2), mixed-use/refinance exceptions, unreviewed
+    mortgage points, mortgage credit and seller-financed loans.
     Investment-interest amount must already be reviewed after Form 4952 or
     its filing exception; no separate calculation or source admission here.
     Expense amounts are eligible gross amounts before recorded offsets.
@@ -156,6 +160,20 @@ def calculate(current,prior,trusted):
     receipt(prior,PRIOR,"taxora/reviewed-charity-opening/1",2024,trusted["prior"],"reviewed")
     need(current["client_id"]==prior["client_id"] and current["filing_status"]==prior["filing_status"]
         and ident(current["prior_revision_id"])==prior["revision_id"],"Charity opening identity or revision mismatch.")
+    casualty=0
+    if casualty_loss is not None:
+        need(type(casualty_loss) is dict and "to_schedule_a_line_16" in casualty_loss,
+             "Casualty loss input must be the Form 4684 Section B Part II result.")
+        raw=casualty_loss["to_schedule_a_line_16"]
+        need(not isinstance(raw,bool) and isinstance(raw,(Decimal,int,str)),
+             "Form 4684 Section B line 16 must be an exact dollar amount.")
+        try:
+            d=raw if isinstance(raw,Decimal) else Decimal(str(raw))
+        except Exception:
+            raise WorkpaperError("Form 4684 Section B line 16 must be an exact dollar amount.") from None
+        need(d.is_finite() and d>=0 and d==d.quantize(Decimal("0.01")),
+             "Form 4684 Section B line 16 must be a non-negative amount with at most two decimals.")
+        casualty=int(d*100)
     status=current["filing_status"];agi=cents(current["agi"]);magi=cents(current["magi"])
     need(magi>=agi,"SALT worksheet line 4 (AGI plus line 3e exclusions) cannot be below AGI.")
     itemize=current["itemize"];need(type(itemize) is bool,"Explicit itemization decision required.")
@@ -201,7 +219,7 @@ def calculate(current,prior,trusted):
         "5a":amounts[election],"5b":amounts["real_estate"],"5c":amounts["personal_property"]}
     l["5d"]=l["5a"]+l["5b"]+l["5c"];l["5e"]=min(limit,l["5d"]);l["6"]=0;l["7"]=l["5e"]
     l.update(mortgage);l["9"]=amounts["investment_interest_allowed"];l["10"]=l["8e"]+l["9"]
-    l.update({"11":c11,"12":0,"13":c13,"14":c11+c13,"15":0,"16":0})
+    l.update({"11":c11,"12":0,"13":c13,"14":c11+c13,"15":0,"16":casualty})
     l["17"]=sum(l[k] for k in ("4","7","10","14","15","16"))
     return {"schema":"taxora/schedule-a-workpaper/1","version":VERSION,"tax_year":2025,
         "client_id":current["client_id"],"revision_id":current["revision_id"],"filing_status":status,
@@ -209,18 +227,19 @@ def calculate(current,prior,trusted):
         "line_candidates":money_map(l),"sales_tax_election":election!="state_income",
         "tax_election":election,"alternative_tax_totals":{k:usd(amounts[k]) for k in CATEGORIES[1:4]},
         "salt":salt,"mortgage":mortgage_trace,"charity":charity,"itemize":itemize,
+        "casualty_loss_line16":usd(casualty),
         "expense_trace":sorted(trace,key=lambda x:x["item_id"]),"control_source_document_id":control_id,
         "return_line_candidate_if_itemized":usd(l["17"]),
         "diagnostics":[{"code":"SCHEDULE_A.PARTIAL","severity":"error","message":"Reviewed Schedule A arithmetic only; classification and filing require review."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
 
-def calculate_with_deductions(current,prior,deduction_request,trusted):
+def calculate_with_deductions(current,prior,deduction_request,trusted,*,casualty_loss=None):
     """Bind Schedule A to the existing standard/Schedule 1-A workpaper.
     An independently reviewed deduction election is required; never
     automatically choose the larger number (state effects may differ).
     """
     shape(trusted,("current","prior","deductions"))
-    a=calculate(current,prior,{k:trusted[k] for k in ("current","prior")})
+    a=calculate(current,prior,{k:trusted[k] for k in ("current","prior")},casualty_loss=casualty_loss)
     d=deductions(deduction_request,trusted["deductions"])
     need(all(current[k]==deduction_request[k] for k in ("client_id","revision_id","filing_status","tax_year")),
          "Deduction workpaper identity mismatch.")

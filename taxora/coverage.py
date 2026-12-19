@@ -43,6 +43,18 @@ WORKSHEETS = ("depreciation", "basis", "carryforwards", "book-to-tax",
 def coverage(tax_year, jurisdiction, form, *, item_type="form"):
     validate_year(tax_year)
     packages = {(2024, "US", "1120-H", "form"): "2024.US.1120-H.0.1.0",
+        # 2024 individual items genuinely built and tested (year_rules.py 2024 sources):
+        (2024, "US", "individual-deductions", "worksheet"): "2024.US.1040.deductions.1",
+        (2024, "US", "regular-income-tax", "worksheet"): "2024.US.1040.regular-tax.1",
+        (2024, "US", "qualified-dividends-capital-gain-tax", "worksheet"): "2024.US.1040.regular-tax.1",
+        (2024, "US", "individual-tax-chain", "worksheet"): "2024.US.1040.regular-tax.1",
+        (2024, "US", "8995", "schedule"): "2024.US.8995.reviewed.1",
+        # 2026 individual items genuinely built and tested (see YEAR_2026_STATUS.md):
+        (2026, "US", "individual-deductions", "worksheet"): "2026.US.1040.deductions.1",
+        (2026, "US", "regular-income-tax", "worksheet"): "2026.US.1040.regular-tax.1",
+        (2026, "US", "qualified-dividends-capital-gain-tax", "worksheet"): "2026.US.1040.regular-tax.1",
+        (2026, "US", "individual-tax-chain", "worksheet"): "2026.US.1040.regular-tax.1",
+        (2026, "US", "8995", "schedule"): "2026.US.8995.reviewed.1",
         (2025, "US", "1120-H", "form"): "2025.US.1120-H.0.1.0",
         (2025, "US", "Schedule-SE", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "8959", "schedule"): EMPLOYMENT_TAX_VERSION,

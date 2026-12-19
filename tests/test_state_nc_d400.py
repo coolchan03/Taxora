@@ -51,9 +51,41 @@ class NcD400Tests(unittest.TestCase):
         self.assertEqual(r["line17"], D("1508.00"))
         self.assertEqual(r["line19"], D("1538.00"))
 
+    def test_refund_with_withholding_and_contributions(self):
+        # MFJ tax 1,466 (34,500 x 4.25%); withholding 2,500; overpayment 1,034; apply 200 and give 100 to Education Fund.
+        r = run(filing_status="mfj", nc_withholding="2000", spouse_withholding="500", apply_to_2026="200",
+                education_contribution="100")
+        self.assertEqual((r["line20a"], r["line20b"], r["line23"], r["line25"]),
+                         (D("2000.00"), D("500.00"), D("2500.00"), D("2500.00")))
+        self.assertEqual((r["line26a"], r["line27"], r["line28"]), (D("0.00"), D("0.00"), D("1034.00")))
+        self.assertEqual((r["line33"], r["line34"]), (D("300.00"), D("734.00")))
+
+    def test_balance_due_with_estimated_payments_penalty_and_interest(self):
+        # Tax 2,008; withholding 1,000 + estimated 500; balance 508; penalties 25, interest 10, underpayment 5.
+        r = run(nc_withholding="1000", estimated_tax="500", penalties="25", interest="10", underpayment_interest="5")
+        self.assertEqual((r["line21a"], r["line23"], r["line25"]), (D("500.00"), D("1500.00"), D("1500.00")))
+        self.assertEqual((r["line26a"], r["line26d"], r["line27"]), (D("508.00"), D("35.00"), D("548.00")))
+        self.assertEqual((r["line28"], r["line34"]), (D("0.00"), D("0.00")))
+
+    def test_all_other_payments_and_amended_lines(self):
+        r = run(nc_withholding="1000", paid_with_extension="100", partnership_payment="50", scorp_payment="50",
+                additional_payments="200", previous_refunds="100", amended=True)
+        self.assertEqual((r["line21b"], r["line21c"], r["line21d"]), (D("100.00"), D("50.00"), D("50.00")))
+        self.assertEqual((r["line23"], r["line24"], r["line25"]), (D("1400.00"), D("100.00"), D("1300.00")))
+        self.assertEqual((r["line26a"], r["line27"]), (D("708.00"), D("708.00")))
+
+    def test_underpayment_interest_reduces_overpayment(self):
+        r = run(nc_withholding="2500", underpayment_interest="100")
+        self.assertEqual((r["line26e"], r["line28"]), (D("100.00"), D("392.00")))
+        with self.assertRaises(ValueError):
+            run(nc_withholding="2100", underpayment_interest="100")  # 2,100 - 2,008 - 100 = -8
+
     def test_refusals(self):
         for kw in (dict(part_year_or_nonresident=True), dict(filing_status="bogus"), dict(credits="999999"),
-                   dict(additions="-1"), dict(qualifying_children=-1), dict(reviewed=False)):
+                   dict(additions="-1"), dict(qualifying_children=-1), dict(reviewed=False),
+                   dict(spouse_withholding="100"), dict(additional_payments="100"),
+                   dict(previous_refunds="100"), dict(nc_withholding="2500", apply_to_2026="600"),
+                   dict(nc_withholding="2100", underpayment_interest="100"), dict(penalties="-1")):
             with self.assertRaises(ValueError, msg=str(kw)):
                 run(**kw)
 

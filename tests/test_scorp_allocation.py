@@ -133,6 +133,20 @@ class SCorpAllocationTests(unittest.TestCase):
         q=fixture();q["page1_line22"]["amount"]="364999.99"
         r=run(q);self.assertFalse(r["component_reconciled"])
         self.assertEqual(r["controls"]["1120-S.22/K.1"]["difference"],"0.01")
+    def test_new_schedule_k_lines_allocate_by_ownership(self):
+        q = fixture()
+        for line, value in (("8b", "-365.00"), ("8c", "730.00"), ("15a", "1095.00"), ("17a", "400.00")):
+            q["schedule_k"][line]["amount"] = value
+        r = run(q)
+        o = r["owners"]
+        self.assertEqual([o[x]["box_candidates"]["8b"] for x in ("A", "B", "C")],
+                         ["-108.60", "-146.00", "-110.40"])
+        self.assertEqual([o[x]["box_candidates"]["17a"] for x in ("A", "B", "C")],
+                         ["119.01", "160.00", "120.99"])
+        for line in ("8b", "8c", "15a", "17a"):
+            self.assertEqual(sum(cents(x["box_candidates"][line], signed=True) for x in o.values()),
+                             cents(q["schedule_k"][line]["amount"], signed=True), line)
+
     def test_actual_payment_mismatch(self):
         q=fixture();q["actual_payments"].pop()
         r=run(q);self.assertFalse(r["component_reconciled"])

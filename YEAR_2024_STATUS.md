@@ -1,0 +1,89 @@
+# Tax year 2024 status (2026-12-19)
+
+This page lists what tax year 2024 can and cannot do. "Done" means built from
+official 2024 IRS sources, hash-pinned, and covered by tests. Existing 2025 work
+is unchanged. No e-filing.
+
+## Done for 2024
+
+### Sources
+- `scripts/acquire_2024_references.py` downloaded 198 official 2024 IRS PDFs into
+  the gitignored `references/federal/irs/2024/`; hashes are pinned in
+  `data/irs-2024-pdf-sha256.json`. 77 files returned HTTP 404 and are listed in
+  the manifest `failed` array, not pinned. `tests/test_source_pins_2024.py`.
+
+### Individual (Form 1040)
+- `taxora/year_rules.py`: 2024 and 2025 per-year values with citations.
+- Generated 2024 tax table (`tax_table_2024.py`, 2,062 rows) and 2024 EIC table
+  (`eic_table_2024.py`, 1,337 rows) from the pinned `i1040gi--2024.pdf`;
+  `eic_2024.py`; build scripts.
+- Regular tax, preferential rates, QBI threshold, AMT (`amt_2024`), standard
+  deduction (no 2024 Schedule 1-A; refused), Schedule SE wage base $168,600,
+  NIIT threshold: year=2024 paths with 2025 default unchanged.
+- Credits/limits: Form 8863, Schedule 8812 limits and reviewed CTC ($2,000 for
+  2024), EIC; Section 179 2024 limits, 60% bonus depreciation, listed property
+  2024 auto limits, Form 4562 Part VI/Section C and Form 4797 Part III/IV.
+- `form1040_from_data(..., tax_year=2024)`: 2024 table/brackets, AMT 2024, QBI
+  2024, 8863 2024, 8812 2024, EIC 2024. Refused for 2024 on purpose: Schedule A
+  workpaper, capital/Schedule D path, Form 8889, Form 8995-A, most Schedule 1
+  worksheets, Schedule EIC filer/child tests, 2025-only items.
+- 2024 maps and fill for Form 1040 and Schedules 1, 2, 3, A, B, D, SE, 8
+  (`data/pdf_field_maps/*-2024.json`), plus 2024 maps for Schedules C, E,
+  Forms 8949, 6251, 8960, 8863, 8995, 8995-A, 4562, 4797 and captions.
+  `form1040_print_2024.py`; `form1040_pdf.build_1040_pdf(..., year=2024)`.
+
+### Business
+- Form 1120: `form1120_chain.compute(tax_year=2024)` and
+  `form1120_return.build(..., tax_year=2024)` (21% rate, 80% NOL rule, 2024
+  Schedule J line 22 shape, 2024 absent lines refused). 2024 field map
+  `1120-2024.json` and `form1120_pdf.build_1120_pdf(..., tax_year=2024)`.
+  Refused for 2024: 2025-only workpapers (8990, 2220, M-3, 1118, 3800, 8827,
+  8611, 4797/Schedule D/4562/charitable sources, 2025-only lines).
+- Form 1120-S: page 1 chain `tax_year=2024`; assembled return set
+  `form1120s_return.build(..., tax_year=2024)` (leap-year 366-day per-share
+  allocation, 2024 Schedule K/L/M-1/M-2/K-1/Schedule B text, line 14 checkbox,
+  no question 17); 2024 maps `1120s-2024.json`, `1120ssk-2024.json` and
+  `form1120s_pdf.build_1120s_pdf(..., tax_year=2024)`.
+- Form 1065: page 1 chain `tax_year=2024`; assembled return set
+  `form1065_return.build(..., tax_year=2024)` (page 1 line 32 single overpayment,
+  2024 Schedule K/L/M-1/M-2/K-1/Schedule B text); 2024 maps `1065-2024.json`,
+  `1065sk1-2024.json` and `form1065_pdf.build_1065_pdf(..., tax_year=2024)`.
+  Schedule B pages 2-4 of Form 1065 and page 2 of Form 1120-S are not mapped.
+- Form 1125-A / 1125-E: 2024 maps (same PDF bytes as pinned) attached to 1120
+  and 1120-S sets.
+- Form 1120-H: 2024 calculation package was already present (`taxora/rules.py`).
+- Coverage registry: 2024 entries added only for the calculators listed above.
+
+## Not done for 2024 (refused or untouched)
+
+- State and local returns: all 2024 state work is open (state modules are 2025).
+- Federal niche returns: 1041, 990 family, 706/709, 1040-NR, 8804/8805, BBA
+  forms, K-2/K-3, Form 1118 and other international forms.
+- Form 1040: Schedule A workpaper, Schedule D/capital leaves path, Form 8889,
+  Form 8995-A above threshold, full Schedule 1 worksheets, 2024 Schedule EIC
+  filer/child tests, 2024 Schedule D Tax Worksheet, 2024 PDF maps for the
+  remaining forms (e.g. 8889, Schedule F, Form 1040-NR).
+- Business: Form 1120-S/1065 workpapers refused for 2024 (varying-interest and
+  interim-closing partnership allocations, special allocations, section 704(c),
+  property distributions, K-2/K-3, Form 8825, Schedule D for 1065, Form 4562,
+  self-employment worksheet); 1065 Schedule B pages and 1120-S page 2 maps;
+  1065/1120-S review (text) PDFs stay 2025-only.
+- Printing: some 2024 forms have no field map yet; check boxes and header name
+  fields on many 2024 maps are incomplete; rendered caption checks are 2025.
+- Year-versioned rule packages (checklist 1.2) and historical years before 2024
+  stay open.
+- UI, Tk screens and release checks were not re-verified for 2024 (no tkinter or
+  display here).
+
+## Verification
+- New 2024 tests: `tests/test_source_pins_2024.py`,
+  `tests/test_year_2024_individual.py`, `test_year_2024_credits.py`,
+  `test_year_2024_depreciation.py`, `test_year_2024_form1040_pdf.py`,
+  `test_year_2024_from_data.py`, `test_year_2024_business.py`,
+  `test_year_2024_form1120_pdf.py`, `test_year_2024_pass_through_pdf.py`,
+  `test_year_2024_pass_through_return.py`.
+- 2024 field maps: 26 files in `data/pdf_field_maps/*-2024.json`; 198 pinned 2024
+  source PDFs in `data/irs-2024-pdf-sha256.json`.
+- Focused run across these plus the touched 2024/2025 suites: 341 tests OK,
+  2 skipped.
+- Full-suite result is recorded in `PROGRESS.md`.

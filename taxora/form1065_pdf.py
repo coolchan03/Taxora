@@ -19,6 +19,12 @@ dollars and each K-1 line is spread so the partners still add up (whole_dollar_k
 
 Field names were matched to printed line numbers by their position on the 2025 forms;
 tests/test_form1065_pdf.py reads the printed text back from the filled pages.
+
+``build_1065_pdf`` builds the mapped official PDF set through ``taxora.print_set`` and
+``taxora.pdf_fill``: Form 1065 pages 1-6, one Schedule K-1 per partner, and the required
+attachments (Form 4562, Form 4797, Form 8825, Schedule D (Form 1065)) in IRS attachment
+sequence order. Statement pages and attachments without a mapped template (Schedules B-1
+and B-2, Schedules K-2/K-3) are listed in the manifest instead of being silently dropped.
 """
 from contextvars import ContextVar
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
@@ -26,12 +32,15 @@ import logging
 from types import SimpleNamespace
 from hashlib import sha256
 from io import BytesIO
+from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject
 from textwrap import wrap
 
+from .field_map_generated import field_for, mapped_lines
 from .individual_payroll import WorkpaperError
+from .print_set import PrintSetError, build_return_set
 from .reference_files import reference_path
 
 FORM = reference_path("federal", "irs", "2025", "f1065--2025.pdf")
@@ -498,3 +507,325 @@ def return_pdf(q):
     name, _, address = (parts["partnership"]["name_address"] if parts else "").partition(",")
     return result, review_pdf(result["forms"], name=name.strip(), address=address.strip(),
                               whole_dollars=result["forms"].get("whole_dollars", False))
+
+
+# Official PDF forms the mapped print set can hold besides the primary Form 1065.
+SET_FORMS = ("1065sk1", "1065sd", "4562", "4797", "8825")
+# Return attachments whose official 2025 form has no mapped print template in this build.
+UNMAPPED_ATTACHMENTS = {"schedule_b1": "Schedule B-1",
+                        "schedule_b2": "Schedule B-2"}
+
+
+def _leaf(name):
+    """Short widget name from a fully qualified field name (c1_11[0] from ...Page1[0].c1_11[0])."""
+    return name.split(".")[-1].split("#")[0]
+
+
+def _field_index(form_key, year=2025):
+    """Map (page, short widget name) to the verified map line, or None when more than one fits."""
+    index = {}
+    for key in mapped_lines(form_key, year):
+        page_text, _, line = key.partition(":")
+        page = int(page_text[1:])
+        leaf = _leaf(field_for(form_key, year, page, line))
+        slot = index.setdefault((page, leaf), line)
+        if slot != line:
+            index[(page, leaf)] = None   # a repeated leaf name is ambiguous by role
+    return index
+
+
+def _to_map(form_key, pages, year=2025):
+    """Convert {page: {short field: value}} from the hand-verified filler to {(page, line): text}.
+
+    Only fields whose short name has one mapped line on that page are kept.  Radio states
+    (/1, /2) become the mapped check box value "X".  Nothing is guessed.
+    """
+    index = _field_index(form_key, year)
+    out = {}
+    for page, fields in sorted(pages.items()):
+        for field, value in fields.items():
+            leaf = _leaf(field)
+            if (page, leaf) not in index:
+                raise PrintSetError(f"Form {form_key} page {page} field {field} is not in the {year} field map.")
+            line = index[(page, leaf)]
+            if line is None:
+                raise PrintSetError(f"Form {form_key} page {page} field {field} matches more than one map line.")
+            if value in (None, ""):
+                continue
+            text = str(value)
+            if text.startswith("/"):
+                # The hand-verified filler names one button widget per choice and gives its export
+                # state (/1, /2, /3 ...); the generated map draws the button as a check mark.
+                if not text[1:].isdigit():
+                    raise PrintSetError(f"Form {form_key} page {page} line {line} has an unsupported field state {text!r}.")
+                text = "X"
+            if (page, line) in out:
+                raise PrintSetError(f"Form {form_key} page {page} line {line} was given twice.")
+            out[(page, line)] = text
+    return out
+
+
+def form_values(result, q):
+    """Map of form key -> print values for the mapped Form 1065 set (one K-1 instance per partner).
+
+    With whole_dollars the amounts print in whole dollars and the K-1s are rounded by
+    whole_dollar_k1s so each line still adds up across partners, as in review_pdf.
+    """
+    forms = result["forms"]
+    parts = q.get("k1_parts")
+    name, _, address = (parts["partnership"]["name_address"] if parts else "").partition(",")
+    token = _WHOLE.set(bool(forms.get("whole_dollars", False)))
+    try:
+        if _WHOLE.get():
+            forms = {**forms, "k1s": whole_dollar_k1s(forms["k1s"])}
+        sched_b = schedule_b_fields(forms)   # keyed by 0-based page index: 1 -> printed page 2
+        pages = {1: page1_fields(forms, name.strip(), address.strip()),
+                 2: sched_b[1], 3: sched_b[2], 4: sched_b[3],
+                 5: schedule_k_fields(forms), 6: page6_fields(forms)}
+        values = {"1065": _to_map("1065", pages), "1065sk1": []}
+        for partner in sorted(forms["k1s"]):
+            overflow = k1_statements(forms["k1s"][partner])
+            if overflow:
+                raise PrintSetError(
+                    f"Schedule K-1 for partner {partner} box {overflow[0][0]} has more codes than printed slots; "
+                    "the mapped PDF set does not print statement pages (use the review PDF for those statements)."
+                )
+            values["1065sk1"].append(_to_map("1065sk1", {
+                1: k1_fields(forms["k1s"][partner], forms.get("k1_parts"), partner)}))
+        return values
+    finally:
+        _WHOLE.reset(token)
+
+
+# Form 1065 (2024) analysis grid and M-1/M-2 reading-order keys.
+# The 2024 page 6 printed layout and widget positions equal the 2025 page 6; the
+# verified map keys are translated by rectangle in scripts/build_2024_business_maps.py.
+_PARTNER_COLS = ("corporate", "individual_active", "individual_passive", "partnership",
+                 "exempt_organization", "nominee_other")
+_AN2_KEYS = tuple(f"an2_{i}" for i in range(1, 13))
+_M1_LINE_KEY_2024 = {"1": "m1_1", "2": "m1_4", "3": "m1_7", "4a": "m1_11", "4b": "m1_13",
+                     "4": "m1_14", "5": "m1_15", "6a": "m1_2", "6": "m1_6", "7a": "m1_8",
+                     "7": "m1_10", "8": "m1_12", "9": "m1_16"}
+_M2_LINE_KEY_2024 = {"1": "m2_1", "2a": "m2_3", "2b": "m2_5", "3": "m2_7", "4": "m2_11",
+                     "5": "m2_13", "6a": "m2_2", "6b": "m2_4", "7": "m2_9", "8": "m2_12",
+                     "9": "m2_14"}
+
+
+def _put_2024(out, form_key, page, line, value):
+    """Record a 2024 print value only when the 2024 map has that line."""
+    if value in (None, ""):
+        return
+    key = f"p{page}:{line}"
+    if key not in set(mapped_lines(form_key, 2024)):
+        text = str(value)
+        try:
+            if Decimal(text) == 0:
+                return
+        except Exception:
+            pass
+        raise PrintSetError(f"Form {form_key} line {line!r} on page {page} is not printed on the 2024 "
+                            f"form with this box; refusing to drop {text!r}.")
+    out[(page, line)] = value
+
+
+def form_values_2024(result, q):
+    """Map of form key -> 2024 print values for the mapped Form 1065 set.
+
+    Every page except Schedule B (printed pages 2-4) comes from the built return:
+    page 1 lines/header/preparer, Schedule K (page 5), analysis, Schedule L,
+    Schedules M-1 and M-2 (page 6), and one Schedule K-1 per partner.  Schedule B
+    answers are not mapped on the 2024 form and are reported in the manifest.
+    """
+    forms = result["forms"]
+    parts = q.get("k1_parts")
+    name, _, address = (parts["partnership"]["name_address"] if parts else "").partition(",")
+    name, address = name.strip(), address.strip()
+    token = _WHOLE.set(bool(forms.get("whole_dollars", False)))
+    try:
+        if _WHOLE.get():
+            forms = {**forms, "k1s": whole_dollar_k1s(forms["k1s"])}
+        p1 = {}
+        p1["name"] = f"{DRAFT} - {name}" if name else DRAFT
+        if address:
+            p1["name.street"] = address
+        head = forms["header"]["items"]
+        for item in ("A", "B", "C", "D", "E"):
+            if head.get(item) not in (None, ""):
+                p1[item] = str(head[item])
+        if head.get("F") not in (None, ""):
+            p1["F"] = _text(head["F"])
+        for box in head.get("G") or []:
+            p1[f"G{box}"] = "X"
+        if head.get("H"):
+            p1[f"H{head['H']}"] = "X"
+        if head.get("H_other"):
+            p1["w7"] = head["H_other"]
+        if head.get("I") is not None:
+            p1["I"] = str(head["I"])
+        if head.get("J"):
+            p1["J"] = "X"
+        prep = forms.get("preparer")
+        if prep and prep.get("paid_preparer"):
+            p = prep["paid_preparer"]
+            for key, value in (("w1", p["name"]), ("w2", p["ptin"]), ("w3", p["firm_name"]),
+                               ("w4", p["firm_address"]), ("w5", p["firm_ein"] or ""), ("w6", p["phone"])):
+                if value:
+                    p1[key] = value
+            if p["self_employed"]:
+                p1["cb1"] = "X"
+            p1["cb2" if prep["irs_may_discuss"] else "cb3"] = "X"
+        for row in forms["page1"].rows:
+            amount = _amount(row.amount)
+            if amount:
+                _put_2024(p1, "1065", 1, row.line, amount)
+        p5 = {}
+        k = forms["schedule_k"]
+        for line, value in k["values"].items():
+            if value is None:
+                continue
+            _put_2024(p5, "1065", 5, line, _amount(value))
+        checkboxes = k.get("checkboxes") or {}
+        if checkboxes.get("16b"):
+            raise PrintSetError("Schedule K line 16b (domestic filing exception box) does not exist on the "
+                                "2024 Form 1065; the 2024 form has one line 16 Schedule K-2 checkbox.")
+        if checkboxes.get("16a"):
+            p5["16"] = "X"
+        p6 = {}
+        analysis = forms["analysis"]
+        _put_2024(p6, "1065", 6, "1", _amount(analysis["line1"]))
+        row_keys = {"general": _AN2_KEYS[:6], "limited": _AN2_KEYS[6:]}
+        for row, keys in row_keys.items():
+            for col, key in zip(_PARTNER_COLS, keys):
+                _put_2024(p6, "1065", 6, key, _amount(analysis["line2"][row][col]))
+        if forms.get("schedule_l") is not None:
+            for row in forms["schedule_l"]["rows"]:
+                for col in "abcd":
+                    _put_2024(p6, "1065", 6, f"L{row['line']}.{col}", _amount(row[col]))
+        for form_key, table in (("schedule_m1", _M1_LINE_KEY_2024), ("schedule_m2", _M2_LINE_KEY_2024)):
+            if forms.get(form_key) is not None:
+                lines = forms[form_key]["lines"]
+                for line, key in table.items():
+                    if line in lines:
+                        _put_2024(p6, "1065", 6, key, _amount(lines[line]))
+        form_map = {}
+        for block, page in ((p1, 1), (p5, 5), (p6, 6)):
+            for key, value in block.items():
+                form_map[key if isinstance(key, tuple) else (page, key)] = value
+        values = {"1065": form_map, "1065sk1": []}
+        for partner in sorted(forms["k1s"]):
+            overflow = k1_statements(forms["k1s"][partner])
+            if overflow:
+                raise PrintSetError(
+                    f"Schedule K-1 for partner {partner} box {overflow[0][0]} has more codes than printed slots; "
+                    "the mapped PDF set does not print statement pages (use the review PDF for those statements)."
+                )
+            values["1065sk1"].append(_to_map("1065sk1", {
+                1: k1_fields(forms["k1s"][partner], forms.get("k1_parts"), partner)}, 2024))
+        return values
+    finally:
+        _WHOLE.reset(token)
+
+
+def required_from_inputs(q, result, tax_year=2025):
+    """Attachments the entered return calls for among forms with a mapped PDF template."""
+    required = {"1065sk1"}   # one Schedule K-1 per partner listed on the return
+    if "form8825" in q:
+        if tax_year == 2024:
+            raise PrintSetError("2024 Form 8825 official PDF printing is not verified: no 2024 field map is installed.")
+        required.add("8825")
+    if "schedule_d" in q:
+        if tax_year == 2024:
+            raise PrintSetError("2024 Schedule D (Form 1065) official PDF printing is not verified: no 2024 field map.")
+        required.add("1065sd")
+    depreciation = q.get("depreciation")
+    if isinstance(depreciation, dict) and depreciation.get("form4562_required") is True:
+        required.add("4562")
+    page1 = q.get("page1")
+    if isinstance(page1, dict) and page1.get("form4797_inputs") is not None:
+        required.add("4797")
+    return required
+
+
+def _unprinted(result):
+    """Return attachments and statements the return calls for that the mapped set does not print."""
+    entries = [str(entry) for entry in (result.get("attachments") or [])]
+    unattached = sorted(key for key, marker in UNMAPPED_ATTACHMENTS.items()
+                        if any(marker in entry for entry in entries))
+    if (result["forms"].get("k2_k3")) is not None:
+        unattached.append("k2_k3")
+    statement_titles = [title for title, _ in statements(result["forms"])]
+    return unattached, statement_titles
+
+
+# Forms whose verified 2024 PDF maps are installed for the 2024 Form 1065 print set.
+SET_FORMS_2024 = ("1065sk1", "4562", "4797")
+
+
+def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=(), copy="client",
+                   tax_year=2025, result=None):
+    """Return (result, pdf_bytes, manifest) for the mapped Form 1065 official PDF set.
+
+    Tax years 2024 and 2025 are supported.  For 2024 the verified 2024 maps
+    (``1065-2024.json``, ``1065sk1-2024.json``) and the 2024 attachment sequence
+    table are used: Form 1065 pages 1, 5 and 6 and the K-1s are printed; Schedule B
+    (printed pages 2-4) is not mapped for 2024 and is reported in
+    ``manifest["unprinted_pages"]``.  The 2024 attachment set is limited to the maps
+    installed for 2024 (Form 4562 and Form 4797); Form 8825 and Schedule D (Form
+    1065) attachments are refused.  A verified 2024 result dictionary may be passed
+    as ``result=``; otherwise ``form1065_return.build(q, tax_year=tax_year)`` is
+    called and its own refusal (if the assembled 2024 return set is not verified
+    yet) is propagated unchanged.
+
+    Form 1065 pages 1-6 and one Schedule K-1 per partner come from the built return.
+    Attachments derived from the entered inputs (Form 4562 when the depreciation workpaper
+    requires it, Form 4797 when page 1 line 6 uses it, Form 8825, Schedule D (Form 1065))
+    are required and refused when absent or empty.  ``attachments`` supplies their print
+    values keyed by form key; every form is filled through the pinned field maps by
+    ``build_return_set`` in IRS attachment-sequence order.  Statement pages are not part
+    of this set and are listed in ``manifest["unprinted_statements"]``.  Attachments that
+    have no mapped official template here are listed in ``manifest["unprinted_attachments"]``.
+    """
+    if tax_year not in (2024, 2025):
+        raise PrintSetError(f"Form 1065 PDF set supports tax years 2024 and 2025, not {tax_year!r}.")
+    base = Path(template_dir) if isinstance(template_dir, (str, Path)) else None
+    if base is None or not (base / f"f1065--{tax_year}.pdf").is_file() or \
+            not (base / f"f1065sk1--{tax_year}.pdf").is_file():
+        raise PrintSetError(f"{tax_year} Form 1065 official PDF set needs a template folder with "
+                            f"f1065--{tax_year}.pdf and f1065sk1--{tax_year}.pdf.")
+    if result is None:
+        from .form1065_return import build
+        result = build(q, tax_year=tax_year)
+    values = form_values_2024(result, q) if tax_year == 2024 else form_values(result, q)
+    if attachments is not None and not isinstance(attachments, dict):
+        raise PrintSetError("attachments must be a mapping of form keys to print values.")
+    if not isinstance(required_attachments, (tuple, list, set, frozenset)):
+        raise PrintSetError("required_attachments must be a collection of form keys.")
+    if any(type(key) is not str for key in required_attachments):
+        raise PrintSetError("required_attachments entries must be form keys.")
+    allowed = SET_FORMS_2024 if tax_year == 2024 else SET_FORMS
+    for form, form_map in (attachments or {}).items():
+        if form in values:
+            raise PrintSetError(f"Attachment {form!r} is already part of the 1065 set.")
+        if form not in allowed:
+            raise PrintSetError(f"Form {form!r} has no mapped part in the {tax_year} 1065 print set.")
+        values[form] = form_map
+    required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
+    pdf, manifest = build_return_set("1065", values, template_dir, required=sorted(required), copy=copy,
+                                     year=tax_year)
+    unattached, statement_titles = _unprinted(result)
+    if unattached:
+        manifest["unprinted_attachments"] = unattached
+    if statement_titles:
+        manifest["unprinted_statements"] = statement_titles
+    if tax_year == 2024:
+        manifest["unprinted_pages"] = ["Form 1065 Schedule B (printed pages 2-4) is not mapped for 2024"]
+    return result, pdf, manifest
+
+
+def default_template_dir(root=None, year=2025):
+    """Return the first pinned template folder that holds the Form 1065 and K-1 PDFs for the year."""
+    base = Path(root) if root is not None else Path(__file__).resolve().parent.parent
+    for folder in (base / "data" / "form_library", base / "references" / "federal" / "irs" / str(year)):
+        if (folder / f"f1065--{year}.pdf").is_file() and (folder / f"f1065sk1--{year}.pdf").is_file():
+            return folder
+    return None

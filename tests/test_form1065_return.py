@@ -502,6 +502,67 @@ class Section199AInTheReturn(unittest.TestCase):
         with self.assertRaisesRegex(WorkpaperError, "allocation's partners"):
             build(q)
 
+    def test_k2_parts_5_and_6_figured_in_the_return(self):
+        q = return_input()
+        q["section_199a"] = qbi_workpaper()
+        q["k1_parts"] = k1_parts()
+        q["k2k3_exception"] = k2k3([{"partner_id": "A", "request_date": "2026-02-01",
+                                     "source_id": "req", "reviewed": True}])
+        half = {"numerator": 1, "denominator": 2}
+        q["k2"] = {"shares": {"A": half, "B": half},
+                   "part5": {"reviewed": True, "pfic_as_to_partner": {"A": False, "B": False},
+                             "rows": [{"name": "Foreign Co", "id": "98-1234567", "date": "20250630",
+                                       "currency": "EUR", "e": "1000.00", "f": "800.00", "g": "1.25",
+                                       "j_qualified": True}]},
+                   "part6": {"reviewed": True, "separate_category": "GENERAL", "us_source": False,
+                             "cfcs": [{"name": "CFC One", "id": "98-0000001", "tax_year_end": "20251231",
+                                        "columns": {"d": "0.00", "e": "100.00", "f": "0.00", "g": "400.00",
+                                                    "h": "0.00", "i": "0.00", "j": "0.00", "k": "0.00",
+                                                    "l": "0.00", "m": "0.00", "n": "0.00"}}]}}
+        out = build(q)
+        parts = out["forms"]["k2_k3"]
+        self.assertEqual((parts["part5"]["k2"]["total_h"], parts["part5"]["k2"]["total_i"]),
+                         (Decimal("1250.00"), Decimal("1000.00")))
+        self.assertEqual([parts["part5"]["k3"][p]["qualified_dividends"] for p in "AB"],
+                         [Decimal("500.00"), Decimal("500.00")])
+        self.assertEqual(parts["part6"]["k2"]["line1_total"]["g"], Decimal("400.00"))
+        self.assertEqual([parts["part6"]["k3"][p]["line1_total"]["e"] for p in "AB"],
+                         [Decimal("50.00"), Decimal("50.00")])
+
+    def test_k2_part3_factors_figured_in_the_return(self):
+        q = return_input()
+        q["section_199a"] = qbi_workpaper()
+        q["k1_parts"] = k1_parts()
+        q["k2k3_exception"] = k2k3([{"partner_id": "A", "request_date": "2026-02-01",
+                                     "source_id": "req", "reviewed": True}])
+        half = {"numerator": 1, "denominator": 2}
+        cols = {c: "0.00" for c in "abcdef"}
+        q["k2"] = {"shares": {"A": half, "B": half},
+                   "part2": {"items": [{"line": "32", "column": "a", "amount": "40.00",
+                                       "sic": "3571"}]},
+                   "part3_factors": {
+                       "reviewed": True,
+                       "gross_receipts": [{"sic": "3571", "columns": {**cols, "a": "100.00"}}],
+                       "rd_us": [{"sic": "3571", "columns": {**cols, "a": "40.00"}}],
+                       "rd_foreign": [], "part2_line32_total": "40.00",
+                       "section2": {c: {k: ("100.00" if c == "a" and k == "1" else "0.00")
+                                        for k in ("1", "2", "3", "4", "5", "6b", "6c", "6d", "7", "8")}
+                                    for c in "abcdef"},
+                       "section3": {c: {k: ("10.00" if c == "a" and k == "1" else "0.00")
+                                        for k in ("1", "2", "3", "4")} for c in "abcde"},
+                       "section5": {"positive": {c: ("5.00" if c == "a" else "0.00") for c in "abcdefg"},
+                                    "negative": {c: "0.00" for c in "abcdefg"}}}}
+        out = build(q)
+        factors = out["forms"]["k2_k3"]["part3_factors"]
+        self.assertEqual(factors["k2"]["section1"]["line2_total"], Decimal("40.00"))
+        self.assertEqual(factors["k2"]["section2"]["total"]["6a"], Decimal("100.00"))
+        self.assertEqual(factors["k2"]["section5"]["1"]["h"], Decimal("5.00"))
+        self.assertEqual(factors["k3"]["A"]["section2"]["total"]["6a"], Decimal("50.00"))
+        self.assertEqual(factors["k3"]["B"]["section5"]["1"]["h"], Decimal("2.50"))
+        q["k2"]["part3_factors"]["part2_line32_total"] = "41.00"
+        with self.assertRaisesRegex(WorkpaperError, "line 32"):
+            build(q)
+
     def test_parts_must_tie(self):
         for change in ("ein", "liability", "capital", "partner"):
             q = return_input()

@@ -174,5 +174,100 @@ class ScheduleBLine1(unittest.TestCase):
                                 other_distributions="0", tax_exempt_in_distributions="0")))
 
 
+class EsbtTrustReturn(unittest.TestCase):
+    def test_esbt_niit_and_schedule_g_line5(self):
+        import copy
+        q = complex_trust()
+        q.pop("form8960")
+        q["form8960_esbt"] = dict(non_s_line8="50000", s_portion_nii="5000",
+                                  deductions_line11="0", non_s_agi="39900",
+                                  s_portion_net_income="10000", deductions_18b="10000",
+                                  reviewed=True)
+        r = build(q)
+        g = r["schedule_g"]
+        # 18a = 55,000; 18c = 45,000; 19a = 49,900; 19c = 34,250; 3.8% = 1,301.50.
+        self.assertEqual((g["form8960"]["18a"], g["form8960"]["18c"],
+                          g["form8960"]["19a"], g["form8960"]["19c"]),
+                         (D("55000.00"), D("45000.00"), D("49900.00"), D("34250.00")))
+        self.assertEqual((g["5"], g["1a"], r["page1"]["24"]),
+                         (D("1301.50"), D("6967.50"), D("8269.00")))
+        with self.assertRaisesRegex(ValueError, "not both"):
+            q2 = copy.deepcopy(q)
+            q2["form8960"] = {"nii": "50000", "deductions_18b": "10000", "agi": "39900"}
+            build(q2)
+
+
+    def test_coded_boxes_attach_to_k1_and_need_activity_statement(self):
+        q = complex_trust()
+        rows = [{"activity": "Rental 1", "code": "A", "beneficiary": "B", "amount": "100.00"}]
+        q["k1"]["coded_boxes"] = {
+            "totals": {"9": {"A": "100.00"}, "12": {"B": "0.00"}, "14": {"A": "50.00"}},
+            "by_beneficiary": {"9": {"A": {"B": "100.00"}}, "12": {"B": {"B": "0.00"}},
+                               "14": {"A": {"B": "50.00"}}},
+            "box9_activity_statement": rows,
+            "reviewed": True,
+        }
+        r = build(q)
+        k = r["k1"]["k1"][0]
+        self.assertEqual(k["coded"]["9"]["A"], D("100.00"))
+        self.assertEqual(k["coded"]["12"]["B"], D("0.00"))
+        self.assertEqual(k["coded"]["14"]["A"], D("50.00"))
+        q = complex_trust()
+        q["k1"]["coded_boxes"] = dict(
+            totals={"9": {"A": "100.00"}}, by_beneficiary={"9": {"A": {"B": "100.00"}}},
+            reviewed=True)
+        with self.assertRaisesRegex(ValueError, "activity statement"):
+            build(q)
+
+    def test_coded_boxes_must_match_k1_beneficiaries_and_review(self):
+        q = complex_trust()
+        q["k1"]["coded_boxes"] = {
+            "totals": {"14": {"A": "5.00"}}, "by_beneficiary": {"14": {"A": {"Other": "5.00"}}},
+            "reviewed": True}
+        with self.assertRaisesRegex(ValueError, "same beneficiaries as the K-1s"):
+            build(q)
+        q = complex_trust()
+        q["k1"]["coded_boxes"] = {
+            "totals": {"14": {"A": "5.00"}}, "by_beneficiary": {"14": {"A": {"B": "5.00"}}}}
+        with self.assertRaisesRegex(ValueError, "reviewed"):
+            build(q)
+
+    def test_direct_boxes_attach_to_k1_and_tie_box_13a(self):
+        q = complex_trust()
+        rows = [{"activity": "Rental 1", "code": "A", "beneficiary": "B", "amount": "100.00"}]
+        q["k1"]["direct_boxes"] = {
+            "box10_total": "0.00", "box10_by_beneficiary": {"B": "0.00"},
+            "final_year": False, "reviewed": True,
+            "coded_totals": {"9": {"A": "100.00"}, "13": {"A": "0.00"}},
+            "coded_by_beneficiary": {"9": {"A": {"B": "100.00"}}, "13": {"A": {"B": "0.00"}}},
+            "box9_activity_statement": rows,
+        }
+        r = build(q)
+        k = r["k1"]["k1"][0]
+        self.assertEqual(k["9"], D("100.00"))          # sum of box 9 code detail
+        self.assertEqual(k["10"], D("0.00"))
+        self.assertEqual(k["13A"], D("0.00"))
+        self.assertEqual(k["coded"]["9"]["A"], D("100.00"))
+
+    def test_direct_box_13a_must_match_entered_estimated_credit(self):
+        q = complex_trust()
+        q["k1"]["beneficiaries"][0]["estimated_tax_credit"] = "5.00"
+        q["k1"]["direct_boxes"] = {
+            "box9_total": "0.00", "box9_by_beneficiary": {"B": "0.00"},
+            "box10_total": "0.00", "box10_by_beneficiary": {"B": "0.00"},
+            "final_year": False, "reviewed": True,
+            "coded_totals": {"13": {"A": "0.00"}},
+            "coded_by_beneficiary": {"13": {"A": {"B": "0.00"}}},
+        }
+        with self.assertRaisesRegex(ValueError, "differs"):
+            build(q)
+
+    def test_coded_and_direct_boxes_cannot_be_combined(self):
+        q = complex_trust()
+        q["k1"]["coded_boxes"] = {"totals": {}, "by_beneficiary": {}, "reviewed": True}
+        q["k1"]["direct_boxes"] = {}
+        with self.assertRaisesRegex(ValueError, "not both"):
+            build(q)
+
 if __name__ == "__main__":
     unittest.main()

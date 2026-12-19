@@ -45,13 +45,14 @@ class FormScreenTests(unittest.TestCase):
 
     def test_schedule_l_and_m_keys(self):
         from taxora.form_screens import is_text_line, print_values
-        self.assertTrue(is_text_line("1120s", "m1_3"))
+        self.assertFalse(is_text_line("1120s", "M1.3"))
         self.assertFalse(is_text_line("1120s", "L1.b"))
-        self.assertEqual(print_values("1120s", {"1120s:p4:L1.b": "5000", "1120s:p5:m1_1": "12,000"}),
-                         {(4, "L1.b"): "5000.00", (5, "m1_1"): "12,000"})
+        self.assertEqual(print_values("1120s", {"1120s:p4:L1.b": "5000", "1120s:p5:M1.1": "12000"}),
+                         {(4, "L1.b"): "5000.00", (5, "M1.1"): "12000.00"})
         names = {f.line for sec in sections_for("1120s") for f in sec.fields}
         self.assertIn("L27.d", names)
-        self.assertIn("m2_32", names)
+        self.assertIn("M2.d.8", names)
+        self.assertIn("M1.8", names)
 
     def test_check_boxes(self):
         from taxora.form_screens import is_check_line, print_values
@@ -66,6 +67,22 @@ class FormScreenTests(unittest.TestCase):
             print_values("8949", {"8949:p1:box.B": "yes"})
         kinds = {f.line: (f.kind, f.choices) for sec in sections_for("8949") for f in sec.fields}
         self.assertEqual(kinds["box.A"], ("choice", ("X",)))
+
+    def test_6765_screen_and_check_boxes(self):
+        from taxora.form_screens import is_text_line, print_values
+        s = sections_for("6765")
+        self.assertEqual([x.title for x in s], ["Form 6765 page 1", "Form 6765 page 2"])
+        fields = {f.name: f for sec in s for f in sec.fields}
+        self.assertEqual(fields["6765:p1:1"].caption, "Certain amounts paid or incurred to energy consortia (see instructions)")
+        self.assertEqual(fields["6765:p1:cb1"].kind, "choice")
+        self.assertEqual(fields["6765:p1:cb1"].caption, "A - Electing the reduced credit under section 280C - Yes")
+        self.assertEqual(fields["6765:p1:cb2"].caption, "A - Electing the reduced credit under section 280C - No")
+        self.assertEqual(fields["6765:p2:cb1"].caption, "33a - Qualified small business electing the payroll tax credit")
+        self.assertTrue(is_text_line("6765", "6"))
+        self.assertFalse(is_text_line("6765", "13"))
+        self.assertEqual(print_values("6765", {"6765:p1:6": "0.1234", "6765:p1:13": "1200",
+                                               "6765:p2:cb1": "X"}),
+                         {(1, "6"): "0.1234", (1, "13"): "1200.00", (2, "cb1"): "X"})
 
     def test_unchecked_map_has_no_screen(self):
         with self.assertRaises(ValueError):

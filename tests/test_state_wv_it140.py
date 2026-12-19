@@ -52,8 +52,30 @@ class Wv140Tests(unittest.TestCase):
         self.assertEqual(r["line7"], D("20000.00"))
         self.assertEqual(r["line8"], D("583.00"))                            # 582.75 rounds to 583
 
+    def test_payments_overpayment_donations_and_next_year_credit(self):
+        # MFS $22,000 AGI: line 7 $20,000, line 8/10 $583; withholding $700 + estimated $100 = $800.
+        r = run(filing_status=4, federal_agi="22000", withholding="700", estimated_payments="100",
+                donations="17", credit_next_year="100")
+        self.assertEqual((r["line10"], r["line14"], r["line23"], r["line24"], r["line25"]),
+                         (D("583.00"), D("583.00"), D("800.00"), D("0.00"), D("217.00")))
+        self.assertEqual((r["line26"], r["line27"], r["line28"]), (D("17.00"), D("100.00"), D("100.00")))
+
+    def test_balance_due_adds_penalty_and_use_tax(self):
+        base = run()
+        r = run(penalty_it210="25", use_tax="10", withholding="100")
+        self.assertEqual((r["line14"], r["line23"], r["line24"], r["line25"], r["line28"]),
+                         (base["line10"] + D("35"), D("100.00"), base["line10"] - D("65"), D("0.00"), D("0.00")))
+
+    def test_amended_return_entries(self):
+        base = run()
+        r = run(prior_overpayment="50", paid_original="25", amended_return=True)
+        self.assertEqual((r["line14"], r["line23"], r["line24"]),
+                         (base["line10"] + D("50"), D("25.00"), base["line10"] + D("25")))
+
     def test_refusals(self):
         for kw in (dict(part_year_or_nonresident=True), dict(filing_status=6), dict(credits="999999"),
+                   dict(prior_overpayment="50"), dict(paid_original="50"), dict(amended_return=True, donations="999999"),
+                   dict(withholding="-1"), dict(use_tax="-1"),
                    dict(federal_agi="2010"), dict(additions="-1"), dict(total_exemptions=-1), dict(reviewed=False)):
             with self.assertRaises(ValueError, msg=str(kw)):
                 run(**kw)

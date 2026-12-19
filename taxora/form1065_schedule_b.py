@@ -136,8 +136,28 @@ def _only_if(flag, value, label):
         raise WorkpaperError(f"Schedule B {label} is required after a Yes.")
 
 
-def schedule_b(answers, question_10):
-    """Validate the answers and return the Schedule B model with its required attachments."""
+def _text_for(tax_year):
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise WorkpaperError("Form 1065 Schedule B supports tax years 2024 and 2025.")
+    if tax_year == 2025:
+        return TEXT
+    out = dict(TEXT)
+    out["8"] = out["8"].replace("calendar year 2025", "calendar year 2024")
+    out["16a"] = out["16a"].replace("in 2025", "in 2024")
+    out["24b"] = out["24b"].replace("more than $31 million", "more than $30 million")
+    out["25"] = "Is the partnership attaching Form 8996 to certify as a Qualified Opportunity Fund?"
+    return out
+
+
+def schedule_b(answers, question_10, tax_year=2025):
+    """Validate the answers and return the Schedule B model with its required attachments.
+
+    The 2024 Form 1065 Schedule B (f1065--2024.pdf pages 2-4) has the same
+    question numbers 1-33 as 2025. Questions 24b, 25, 8 and 16a differ only in
+    the printed text (2024: $30 million, attaching Form 8996, calendar year 2024,
+    payments in 2024); the Yes/No rules and required entries are the same.
+    """
+    _text_for(tax_year)
     if type(answers) is not dict or set(answers) != set(KEYS):
         raise WorkpaperError("Schedule B needs every question's answer field.")
     if type(question_10) is not dict or not {"10a", "10b", "10c", "10d"} <= set(question_10):
@@ -211,16 +231,19 @@ def schedule_b(answers, question_10):
     for k in ("10b", "10c", "10d"):
         if question_10[k]["answer"]:
             attach.append(f"Statement for question {k}: computation and allocation of each basis adjustment")
+    source = (SOURCE if tax_year == 2025 else
+              "Form 1065 (2024) Schedule B, irs.gov/pub/irs-prior/f1065--2024.pdf pages 2-4")
     return {"answers": out, "attachments": attach,
-            "partnership_representative_required": not out["33"], "source": SOURCE}
+            "partnership_representative_required": not out["33"], "source": source}
 
 
-def render_text(model):
+def render_text(model, tax_year=2025):
     """Plain-text preview of Schedule B in printed order."""
+    text = _text_for(tax_year)
     a = model["answers"]
     yn = lambda v: "Yes" if v else "No"
-    lines = ["Schedule B  Other Information (Form 1065, 2025) - preview, not a filing copy",
-             f"1  {TEXT['1']}  {a['1']}. {ENTITY_TYPES[a['1']]}" + (f": {a['1_other']}" if a.get("1_other") else "")]
+    lines = [f"Schedule B  Other Information (Form 1065, {tax_year}) - preview, not a filing copy",
+             f"1  {text['1']}  {a['1']}. {ENTITY_TYPES[a['1']]}" + (f": {a['1_other']}" if a.get("1_other") else "")]
     order = ["2a", "2b", "3a", "3b", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13a", "13b", "14", "15", "16a",
              "16b", "17", "18", "19", "20", "21", "22", "23", "24a", "24b", "24c", "25", "26", "27", "28", "29a", "29b",
              "30", "31", "32", "33"]
@@ -248,7 +271,7 @@ def render_text(model):
                  "25": a["25_amount"] and f"${a['25_amount']}",
                  "28": a["28_percent"] and f"vote {a['28_percent']['by_vote']}%, value {a['28_percent']['by_value']}%",
                  "33": a["33_schedule_b2_total"]}.get(k)
-        lines.append(f"{k}  {TEXT[k]}  {shown}" + (f"  {extra}" if extra not in (None, "") else ""))
+        lines.append(f"{k}  {text[k]}  {shown}" + (f"  {extra}" if extra not in (None, "") else ""))
         for r in a.get(f"{k}_rows", []) if k in ("3a", "3b") else []:
             lines.append("     " + " | ".join("" if v is None else str(v) for v in r.values()))
     if model["attachments"]:

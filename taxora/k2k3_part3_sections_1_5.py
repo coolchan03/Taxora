@@ -6,10 +6,12 @@ and 5; i1065sk3--2025.pdf (Section 1: "Exclusive apportionment with respect to t
 on Part II, line 32"; line 1 gross receipts by SIC code and line 2 R&E by SIC code are reported by the
 partner on Form 1118, Schedule H; Section 5 reports section 743(b) income adjustments by source, separate
 category and class of gross income, already reflected in other parts of Schedule K-3).
-  Section 1: columns (a) U.S. source, (b) foreign branch, (c) passive, (d) general, (e) other, (f)
-    sourced by partner. Line 1 gross receipts by SIC code A-F; line 2A R&E for activity performed in the
-    United States and line 2B outside the United States, each by up to three SIC codes. The R&E expenses
-    in line 2 (A and B, every SIC code and column) must add up to the Part II line 32 total (entered).
+    Section 1: columns (a) U.S. source, (b) foreign branch, (c) passive, (d) general, (e) other, (f)
+    sourced by partner, and (g) total. Columns (a)-(f) are entered per cell; the printed total column
+    (g) is the sum of columns (a) through (f). Line 1 gross receipts by SIC code A-F; line 2A R&E
+    for activity performed in the United States and line 2B outside the United States, each by up to
+    three SIC codes. The R&E expenses in line 2 (A and B, every SIC code and column) must add up to
+    the Part II line 32 total (entered).
   Section 5: lines 1 (positive) and 2 (negative) with columns (a) U.S. source, (b) section 951A
     category, (c) foreign branch, (d) passive, (e) general, (f) other, (g) sourced by partner; (h) total =
     (a) + ... + (g) for each line.
@@ -28,6 +30,7 @@ from taxora.money import money
 
 ZERO = Decimal("0.00")
 S1_COLUMNS = ("a", "b", "c", "d", "e", "f")
+S1_TOTAL_COLUMN = "g"
 S5_COLUMNS = ("a", "b", "c", "d", "e", "f", "g")
 SIC = re.compile(r"\d{4}\Z")
 
@@ -56,13 +59,16 @@ def _rows(label, rows, max_rows):
         cols = r.get("columns") or {}
         if set(cols) != set(S1_COLUMNS):
             raise ValueError(f"K-3 Part III Section 1 {label} {sic}: enter columns (a) through (f).")
-        out.append({"sic": sic, "columns": {c: _amt(f"{label} {sic} ({c})", cols[c])
-                                           for c in S1_COLUMNS}})
+        vals = {c: _amt(f"{label} {sic} ({c})", cols[c]) for c in S1_COLUMNS}
+        vals[S1_TOTAL_COLUMN] = sum((vals[c] for c in S1_COLUMNS), ZERO)
+        out.append({"sic": sic, "columns": vals})
     return out
 
 
 def _total(rows):
-    return {c: sum((r["columns"][c] for r in rows), ZERO) for c in S1_COLUMNS}
+    vals = {c: sum((r["columns"][c] for r in rows), ZERO) for c in S1_COLUMNS}
+    vals[S1_TOTAL_COLUMN] = sum((vals[c] for c in S1_COLUMNS), ZERO)
+    return vals
 
 
 def section1(*, gross_receipts, rd_us, rd_foreign, part2_line32_total, reviewed):
@@ -73,11 +79,12 @@ def section1(*, gross_receipts, rd_us, rd_foreign, part2_line32_total, reviewed)
     a = _rows("line 2A", rd_us, 3)
     b = _rows("line 2B", rd_foreign, 3)
     ta, tb = _total(a), _total(b)
-    line2_total = sum(ta.values(), ZERO) + sum(tb.values(), ZERO)
+    line2_total = ta[S1_TOTAL_COLUMN] + tb[S1_TOTAL_COLUMN]
     if line2_total != _amt("Part II line 32 total", part2_line32_total):
         raise ValueError("K-3 Part III Section 1 line 2 (A and B) must add up to the Part II line 32 "
                          "total.")
-    return {"line1_by_column": _total(l1), "line2A_by_column": ta, "line2B_by_column": tb,
+    return {"line1_rows": l1, "line2A_rows": a, "line2B_rows": b,
+            "line1_by_column": _total(l1), "line2A_by_column": ta, "line2B_by_column": tb,
             "line2_total": line2_total}
 
 

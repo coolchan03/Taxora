@@ -1,8 +1,8 @@
 # Taxora
 
-Taxora is a professional tax-preparation application under active development. The current foundation provides a deterministic calculation core, a multi-year client-container design, explicit coverage diagnostics, and a draft Aera import-review boundary.
+Taxora is a professional tax-preparation application under active development. Version 1.0.0 provides a deterministic calculation core for tax year 2025 federal forms 1040, 1065, 1120 and 1120-S (plus selected state and supporting forms), a multi-year client-container design, a Tk preparer workspace, official-form PDF printing, and explicit coverage diagnostics. Partial 2024 support and a first-pass 2026 individual path are included and fail closed on unbuilt items.
 
-**Current development data is synthetic only. No complete return is ready for filing.**
+**No complete return is ready for filing. Every figure must be reviewed by a preparer. Synthetic test data is used in this repository.**
 
 ## Project locations
 
@@ -15,9 +15,9 @@ Project source, references, workspaces and retained build artifacts are stored o
 
 ## Current calculation coverage
 
-The implemented package is **2024 / US / 1120-H / version 0.1.0**, with partial arithmetic coverage. It calculates nonexempt income and directly connected deduction totals, the specific deduction, income tax using the selected association type, entered credits and recapture, payments, amount owed, and overpayment.
+`taxora/coverage.py` reports exact registered support per year and form; unsupported forms and years never reuse another year's rules. The 2025 federal return chains, schedules, printing, storage, diagnostics and workspace are the main v1.0 scope. The original 2024 / US / 1120-H package remains available with partial arithmetic coverage.
 
-It does not establish section 528 eligibility, all deduction or credit limitations, supporting-form completion, state/local obligations, official government output, or filing authorization. Those gaps remain blocking diagnostics. Unsupported forms and years never reuse another year's rules.
+No calculation establishes all eligibility rules, limitations, supporting-form completion, state/local obligations, or filing authorization. Remaining gaps stay as blocking diagnostics and are listed in `REMAINING_WORK.md`, `KNOWN_ISSUES.md` and `COMPLETION_CHECKLIST.md`.
 
 `registry/coverage.json` records target coverage for 2010 onward. State/local family rows are development targets, not assertions that each tax exists or a complete inventory of all jurisdictional forms. Reference acquisition and tax-calculation coverage are separate.
 
@@ -51,7 +51,7 @@ The storage module uses one SQLite-backed `.taxora` file for one permanent clien
 
 An opt-in schema-v2 provider now adds independently versioned return instances within that same permanent client identity, explicit period/filing relationships, immutable histories and lossless v1 migration into a separate review candidate. The native application continues to use v1. See [storage-v2.md](docs/storage-v2.md) for the API, migration command and point-in-time source reconciliation; [verification evidence](docs/storage-v2-verification.md) records exact results and limits.
 
-The native client is integrated. Run `Launch_Taxora.cmd --demo` from the source directory to open a clearly synthetic preparation workspace. It includes client/year navigation, dense entry, live calculations, source details, diagnostics, coalesced autosave, revision history, identity transfer, and backups. The form display is a preparation worksheet, not an official government-form PDF.
+The native client is integrated. Run `Launch_Taxora.cmd` (or `python -B -m taxora`) from the source directory to open the preparer workspace; `Launch_Taxora.cmd --demo` opens a clearly synthetic development client. It includes client/year navigation, a searchable form list, dense entry screens, live calculations, source details, diagnostics, autosave with a close guard, revision restore, Light/Dark themes, keyboard shortcuts, identity transfer, backups, and printing. The workspace is a preparation tool, not a filing authorization.
 
 The integrated core/session checks passed 42 and 36 tests respectively. The final native-window verification passed 131 visual-only checks in light, dark and compact views. Both historical real-file storage runs failed the old concurrency harness; the current run's other 23 cases passed, and the corrected concurrency case passed separately. No clean post-promotion full storage-suite rerun is claimed. See `docs/client-preparation-foundation.md`, `docs/storage-verification.md` and their machine-readable records for the exact scope.
 

@@ -178,6 +178,18 @@ class ScheduleDTaxWorksheetIntoAmt(unittest.TestCase):
 
 
 class Routing(unittest.TestCase):
+    def test_qss_uses_the_single_qbi_threshold(self):
+        # 2025 Form 8995 line 11: $394,600 MFJ only; QSS uses $197,300. Before QBI = 300,000 - 31,500.
+        trade = {"qbi": "300000", "w2": "100000", "ubia": "0", "sstb": False}
+        r = return_a(filing_status="qss", lines=dict(ZERO, **{"1z": "300000", "12e": "31500", "25d": "0"}),
+                     schedule1=None, schedule2=None, capital=None, hsa=(), qbi={"trades": [trade]},
+                     education=None, child_credits=None)
+        direct = form8995a(trades=[trade], taxable_income="268500.00", filing_status="qss", reit_ptp="0",
+                           reit_ptp_carryforward=0, net_capital_gain_and_qualified_dividends=0, dpad="0",
+                           qbi_loss_carryforward="0")
+        self.assertEqual(r["trace"]["qbi"]["form"], "8995-A")
+        self.assertEqual(r["trace"]["qbi"]["lines"]["39"], direct["lines"]["39"])
+
     def test_above_threshold_uses_form_8995a(self):
         trade = {"qbi": "300000", "w2": "100000", "ubia": "0", "sstb": False}
         r = form1040_from_data(
@@ -197,6 +209,66 @@ class Routing(unittest.TestCase):
         with self.assertRaises(FromDataError):
             form1040_from_data(filing_status="single", itemized=False,
                                lines=dict(ZERO, **{"1z": "50000", "7a": "-1000", "12e": "15750", "25d": "0"}))
+
+
+class CapitalLeavesAndScheduleA(unittest.TestCase):
+    def _casualty(self):
+        from taxora.form4684_section_b import casualty, part2
+        loss = casualty([dict(basis="2000", totally_destroyed=True, held="short", kind="income_producing",
+                              reimbursement="0", fmv_before="0", fmv_after="0", reviewed=True)])
+        return part2([loss])
+
+    def _schedule_a(self, casualty_b, with_casualty=True):
+        from test_individual_schedule_a import calculate, expense, fixture, pins
+        a, p = fixture("100000", expenses=[expense("state_income", "5000")])
+        return calculate(a, p, pins(a, p), casualty_loss=casualty_b if with_casualty else None)
+
+    def test_8824_4684_and_schedule_a_line16_feed_form1040(self):
+        from taxora.form8824_part3 import part3
+        ex = part3(section_1245_recapture="35000", basis_like_kind_given="100000", fmv_like_kind_received="250000",
+                   cash_received="40000", liabilities_assumed_by_other="80000", liabilities_assumed_by_you="150000",
+                   fmv_non_1245_like_kind_received="250000", line22_character="1231", reviewed=True)
+        b = self._casualty()
+        sched = self._schedule_a(b)
+        self.assertEqual((sched["line_candidates"]["16"], sched["line_candidates"]["17"]), ("2000.00", "7000.00"))
+        r = form1040_from_data(
+            filing_status="single", itemized=True, schedule_a=sched,
+            lines=dict(ZERO, **{"1z": "100000", "25d": "10000"}),
+            capital={"form8824": [ex], "form4684_b": b, "schedule_d": {}})
+        f = r["form1040"]
+        self.assertEqual((f["7a"], f["8"], f["9"], f["11a"], f["12e"]),
+                         ("5000.00", "35000.00", "140000.00", "140000.00", "7000.00"))
+        self.assertEqual(r["schedule_a_line16"], "2000.00")
+        t = r["trace"]
+        self.assertEqual(t["schedule_a_line16"], "2000.00")
+        self.assertEqual(t["form4684_b"]["to_schedule_a_line_16"].__str__(), "2000.00")
+        self.assertEqual(t["form8824"][0]["to_form_4797_line_16"], "35000.00")
+        self.assertEqual(t["schedule_a"]["line_candidates"]["16"], "2000.00")
+        # Line 12e may also be entered if it agrees to the cent.
+        r2 = form1040_from_data(
+            filing_status="single", itemized=True, schedule_a=sched,
+            lines=dict(ZERO, **{"1z": "100000", "12e": "7000", "25d": "10000"}),
+            capital={"form8824": [ex], "form4684_b": b, "schedule_d": {}})
+        self.assertEqual(r2["form1040"]["12e"], "7000.00")
+
+    def test_schedule_a_and_line16_mismatches_are_refused(self):
+        from taxora.form8824_part3 import part3
+        b = self._casualty()
+        sched = self._schedule_a(b)
+        base = dict(filing_status="single", itemized=True, schedule_a=sched,
+                    lines=dict(ZERO, **{"1z": "100000", "25d": "10000"}), capital={"form4684_b": b, "schedule_d": {}})
+        with self.assertRaises(FromDataError):                      # 12e disagrees with Schedule A line 17
+            form1040_from_data(**dict(base, lines=dict(ZERO, **{"1z": "100000", "12e": "1", "25d": "10000"})))
+        with self.assertRaises(FromDataError):                      # schedule_a without itemizing
+            form1040_from_data(**dict(base, itemized=False, schedule_a_line7="0"))
+        with self.assertRaises(FromDataError):                      # both line 7 sources
+            form1040_from_data(**dict(base, schedule_a_line7="5000"))
+        no_casualty = self._schedule_a(b, with_casualty=False)
+        with self.assertRaises(FromDataError):                      # Schedule A line 16 not wired to 4684
+            form1040_from_data(**dict(base, schedule_a=no_casualty))
+        ex = part3(basis_like_kind_given="1", fmv_like_kind_received="2", line22_character="capital", reviewed=True)
+        with self.assertRaises(ValueError):                         # capital 8824 gain needs manual routing
+            form1040_from_data(**dict(base, schedule_a=self._schedule_a(b), capital={"form8824": [ex], "schedule_d": {}}))
 
 
 if __name__ == "__main__":

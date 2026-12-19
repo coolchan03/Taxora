@@ -5,7 +5,11 @@ with later. Each entry says what it is, why it is open and what would close it. 
 whenever work leaves something open; take an entry out only when the fix is pushed with tests.
 `CORE_GAPS.md` keeps the ordered core gap list; this file keeps everything.
 
-Last updated 2026-12-17.
+Last updated 2026-12-19.
+
+## Tax year 2026 is only started
+
+1. **2026 is not a full year yet.** Only the individual core listed in `YEAR_2026_STATUS.md` is built: 2026 standard deduction (no Schedule 1-A), generated 2026 tax table and EIC table from Publication 1040 (2026), regular tax/QDCGT/simplified QBI, Schedule SE, NIIT, Form 8863, Section 179, Schedule 8812/CTC and a limited `form1040_from_data(tax_year=2026)` path. *Why open:* 2026 AMT uses new 50% phase-out and exemption rules and the final 2026 Form 6251 instructions were not posted; Schedule 1-A, Schedule A, Schedule D/capital, Schedule D Tax Worksheet, Form 8889, Form 8995-A, 2026 bonus/listed-property limits, all business chains/PDFs, niche returns, states, 2026 field maps/printing and UI checks are not built. Form 1120, Form 4562, Form 4797, Form 8949 and i1040gi are still 2025 revisions on irs.gov. *Closes when:* each missing 2026 source is pinned as final and the matching calculator/PDF set is built and tested.
 
 ## Neither return can be filed yet
 
@@ -822,3 +826,39 @@ V1-4562-LATER (updated). section_a_later() now figures Part V column (h) for lis
 passenger automobile limits from Tables 2-4 of the 2025 instructions, read from the rendered pages 15-16). Still refused: changed business-use
 percentage, MACRS property whose qualified use fell to 50% or less (recapture), property placed in service before 2004, and a limit that is
 already used up by section 179 plus the special allowance. The Table 2-4 amounts were read from images; re-check them against the PDF before client use.
+
+## 2026-12-19 update (remaining-work pass)
+- K-2: added Part III Sections 1, 2, 3 and 5 (`taxora/k2_part3_factors.py`), Part V (`k2_part5.py`) and Part VI (`k2_part6.py`), with partner K-3 splits that tie to K-2 and Form 1065 return wiring. K-3 Part III column assumptions corrected to the printed 2025 form. Still open: K-2 Parts IV and VII-XIII, Part III Section 4 other detail, K-3 Parts VII/VIII remaining lines, tested-income/section 960(d), printed K-2/K-3.
+- 1041: ESBT NIIT (Form 8960 lines 18a-21) in `form1041_schedule_g.niit_esbt`; K-1 coded boxes 9, 12, 13, 14 allocated and integrated into `form1041_k1_direct_boxes` and `form1041_return`. Still open: ESBT S-portion qualified dividends/capital gain maximum tax, Schedule I line 14b, separate-share rule, carryovers, PDF printing.
+- 990: `form990_schedule_o.py` explanation builder added (not yet integrated into a return/PDF path). Schedules J and L and full return assembly remain open.
+- 706/709: `form706_return.py` and `form709_return.py` assemblers added; Schedule P still has no 2025 source; printed PDF output remains open.
+- 1040-NR / 8804: line 1k ties to Schedule OI item L; India student line 12 deduction; Form 8804 Schedule A Part IV adjusted seasonal method (`form8804_schedule_a_part4.py`). Form 8813 remains unbuilt because the 2025 form/instructions are not served (404); Schedule P wiring and Schedule A line 1b phase-down remain open.
+- 1120 foreign tax: reviewed Form 1118 result wired to Schedule J line 5a and print citation (`tests/test_form1120_form1118_wiring.py`). Full A/B/H/K workpaper path, Schedule C line 3 and other dividend classes, corporate 8611 recapture computation and Form 4626 Part II line 9 remain open.
+- States: Virginia Form 760 lines 19-36 added. State PDFs locally cover AL, FL, GA, MS, NC and VA; KY 740, OK 511, GA 600/600S and AL 20C/BPT remain unobtainable.
+- Printing: `form1120s_pdf.py` and `form1120_pdf.py` official PDF sets plus `print_set.build_return_set` required-attachment checks. 1120-S/1120 M-1/M-2 and 1120 Schedule C/M-3 placement remain open.
+- Autosave/revisions: storage API added; Tk UI wiring not verified. Version is 1.0.0 and the installer spec is `packaging/taxora-1.0.0.spec`.
+- Diagnostics/captions: headless error-to-screen target resolution is complete for mapped forms; rendered caption checks are in `tests/test_render_caption_checks.py`; visual readability and HOA screen remain open.
+
+## 2026-12-19 state and local update
+- Alabama Form 40 lines 18-35, North Carolina D-400 lines 20-34, West Virginia IT-140 lines 11-28, South Carolina SC1040 lines 16-34, Mississippi Form 80-105 page 2 lines 38-66, Georgia Form 500 lines 32-46 and Florida F-1120 lines 14(a)-(d)/16(a)-(b)/18-19 are built with focused tests.
+- Still open: Alabama Form 40 income lines 1-9 and schedule calculations; NC schedules and credits; WV Schedule M/IT-210/Schedule UT; SC Schedule NR/credits; Mississippi source schedules; GA Schedule 1/3, UET and corporate 600; FL Schedules I-V/R/apportionment. Kentucky 740, Oklahoma 511, Georgia 600/600S and Alabama 20C/BPT sources remain unobtainable (HTTP 403/404 or no printed PDF).
+
+## 2026-12-19 UI/UX, printing, import, review, security, distribution and practice update
+- UI/UX Pro Max: pinned MIT skill is in `.claude/skills/ui-ux-pro-max`; the existing project design system is `design-system/taxora/MASTER.md` with `pages/preparation.md`. The review workspace (`return_review.review_workspace_model`) and practice view model follow it. The skill's archive wrapper could not be rerun because the pinned ZIP is not in this workspace.
+- Printing: `form1040_pdf.py` official PDF set added; 1065 official PDF exists but cross-form assembly into `build_return_set` remains open; 1120-S/1120 M-1/M-2 placement and 1040 visual render review remain open.
+- Import: `prior_year_rollover.py` and `data_import.py` added (W-2, 1099-INT, 1099-DIV, trial balance; review proposal boundary). No Tk wiring, no `.taxora` direct read, no PDF/XLSX extraction.
+- Review gate: `filing_readiness.py` and `return_review.py` added; not yet wired into package assembly, print sets or Tk.
+- Security/firm use: `firm_access.py` and `autosave.py` added; no persistent user database or Tk wiring; encryption remains v1.1 and not default-on.
+- Distribution: support bundle, update manifest verifier and release check added; Windows build/signing and installed update flow not run here.
+- Practice management: `practice.py` headless model added; no persistence or Tk wiring.
+
+
+## 2026-12-19 missing-feature research pass
+- Closed: Form 1125-A/1125-E maps and PDF fill attached to the 1120 and 1120-S sets (`data/pdf_field_maps/1125a-2025.json`, `1125e-2025.json`, `form1125a_pdf.py`, `form1125e_pdf.py`); Form 1120-S page-5 Schedule M-1/M-2 verified map keys and printing (`form1120s_pdf.py`); Form 1120 Schedule M-1/M-2 printing (`form1120_pdf.py`); Form 1065 official PDF set assembly (`form1065_pdf.build_1065_pdf`); Alabama Form 40 income lines 5a-10; Georgia other-state tax credit worksheet (`state_ga_other_state_credit.py`, not yet wired to Form 500 line 18); `.taxora` read-only open plus prior-year extraction (`ClientStore.open_readonly`, `data_import`); Form 1040-NR Schedule A validation into line 12; persistent firm directory (`firm_directory.py`) and practice desk store (`practice_store.py`).
+- Still open: 1120 Schedule C/K/M-3 PDF maps (M-3 has no map); Form 1065 statement pages and attachment value builders; no document table in `.taxora` (PDF/XLSX extraction remains out); filing readiness not wired into print sets or Tk; no authentication/password hashing; firm/practice files not encrypted and no Tk screens; Georgia other-state worksheet not yet wired into Form 500; all items listed in `docs/missing-features-research.md`.
+- Verification: new and updated focused suites passed (print/map/screen 95 OK, 2 skipped; state 320 OK, 1 skipped; import/NR/storage 54+58 OK; firm/practice 64 OK). Full-suite result: see PROGRESS.md 2026-12-19 third pass entry.
+
+
+## 2026-12-19 tax year 2024 update
+- Added: official 2024 source pins (198 PDFs, `data/irs-2024-pdf-sha256.json`), 2024 year rules and generated 2024 tax table/EIC table, 2024 paths in regular tax, AMT, standard deduction, Schedule SE, NIIT, Form 8863, Schedule 8812, EIC, Section 179, bonus depreciation, listed property, Form 4562 Part VI/Section C, Form 4797 Part III/IV, `form1040_from_data(tax_year=2024)`, 26 2024 field maps, and 2024 Form 1040 / 1120 / 1120-S / 1065 chains, return sets and official PDF sets.
+- Still open for 2024: every state return; niche federal returns (1041, 990 family, 706/709, 1040-NR, 8804/8805, BBA, K-2/K-3, 1118); 1040 Schedule A and Schedule D/capital paths, Form 8889, Form 8995-A above threshold, 2024 Schedule D Tax Worksheet, Schedule EIC 2024 filer/child tests; 2024 varying-interest and interim-closing partnership allocations, special allocations, section 704(c), property distributions, Form 8825, Schedule D for 1065 and Form 4562 for 1120-S; 1065 Schedule B pages 2-4 and 1120-S page 2 maps; review (text) PDFs for 1065/1120-S (still 2025); 2024 check boxes/headers incomplete on several maps; historical years before 2024. Full list: `YEAR_2024_STATUS.md`.

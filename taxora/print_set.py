@@ -30,13 +30,20 @@ class PrintSetError(ValueError):
     pass
 
 
-def _sequences():
-    return json.loads(_DATA.read_text(encoding="utf-8"))
+def _sequences(year=2025):
+    if year == 2025:
+        return json.loads(_DATA.read_text(encoding="utf-8"))
+    if year == 2024:
+        path = _DATA.with_name("attachment_sequences-2024.json")
+        if not path.is_file():
+            raise PrintSetError("The 2024 attachment sequence table is not installed.")
+        return json.loads(path.read_text(encoding="utf-8"))
+    raise PrintSetError("Only the 2024 and 2025 print sets are built.")
 
 
-def order_forms(primary, attached):
+def order_forms(primary, attached, year=2025):
     """Primary first, then numbered attachments by sequence, then unnumbered ones, each tied by key."""
-    seq = _sequences()
+    seq = _sequences(year)
     if primary not in seq["primary"]:
         raise PrintSetError(f"Primary form must be one of {seq['primary']}; not {primary!r}.")
     unknown = [f for f in attached if f not in seq["sequence"] and f not in seq["no_printed_sequence"]]
@@ -47,6 +54,28 @@ def order_forms(primary, attached):
     return [primary, *numbered, *unnumbered]
 
 
+def build_return_set(primary, values_by_form, template_dir, *, required=(), copy="client", year=2025):
+    """Build a full return set and refuse when a required attachment is absent.
+
+    ``required`` names attached forms the return must include (for example a Form 4797
+    when page 1 reports a section 1231 gain).  The primary form is always required.  The
+    manifest keeps the ordered forms and adds ``required_forms`` so callers can audit it.
+    """
+    if not isinstance(required, (tuple, list, set, frozenset)):
+        raise PrintSetError("required must be a collection of form keys.")
+    if any(type(f) is not str for f in required):
+        raise PrintSetError("required form keys must be strings.")
+    required_set = set(required)
+    if primary in required_set:
+        required_set.discard(primary)
+    missing = sorted(f for f in required_set if not values_by_form.get(f))
+    if missing:
+        raise PrintSetError(f"Required attachment(s) are missing or empty: {', '.join(missing)}.")
+    pdf, manifest = build_print_set(primary, values_by_form, template_dir, copy=copy, year=year)
+    manifest["required_forms"] = sorted(required_set)
+    return pdf, manifest
+
+
 def build_print_set(primary, values_by_form, template_dir, *, copy="client", year=2025):
     """values_by_form: {form_key: {(page, line): text}}; template_dir holds f<form>--2025.pdf files.
 
@@ -54,8 +83,8 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
     """
     if copy not in COPIES:
         raise PrintSetError(f"Copy must be one of {COPIES}.")
-    if year != 2025:
-        raise PrintSetError("Only the 2025 print set is built.")
+    if year not in (2024, 2025):
+        raise PrintSetError("Only the 2024 and 2025 print sets are built.")
     if primary not in values_by_form:
         raise PrintSetError(f"The primary form {primary!r} has no values to print.")
     values_by_form = {f: (v if isinstance(v, list) else [v]) for f, v in values_by_form.items()}
@@ -69,7 +98,7 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
     writer = PdfWriter()
     manifest = {"copy": copy, "year": year, "forms": []}
     base = Path(template_dir)
-    for form in order_forms(primary, attached):
+    for form in order_forms(primary, attached, year=year):
         template = base / f"f{form}--{year}.pdf"
         for number, values in enumerate(values_by_form[form], 1):
             try:

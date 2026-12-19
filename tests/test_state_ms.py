@@ -7,6 +7,7 @@ import hashlib
 from taxora.state_ms import (
     FORM_SHA256, INSTRUCTIONS_SHA256, MSRefused, corporate_status,
     individual_income_tax, individual_status, prepare_resident_2025,
+    resident_income_schedules_2025,
 )
 from taxora.reference_files import reference_path
 
@@ -164,6 +165,68 @@ class MississippiResidentFormTests(unittest.TestCase):
             with self.subTest(pins=pins), self.assertRaises(MSRefused):
                 prepare_resident_2025(filing_status="single",
                     adjusted_gross_income=Decimal("20000"), dependents=0, pins=pins)
+
+
+class MississippiIncomeScheduleTests(unittest.TestCase):
+    def test_page_2_income_and_adjustment_lines_hand_case(self):
+        # Wages 40,000 + interest 100 + capital loss -500 + other income 200 = 39,800;
+        # adjustments: IRA 2,000 + National Guard 20,000 capped to 15,000 + SE tax 1,500 = 18,500;
+        # line 66 = 39,800 - 18,500 = 21,300 (Form 80-100 2025 pp. 10-14).
+        out = resident_income_schedules_2025(
+            filing_status="single",
+            income={"38": Decimal("40000"), "40": Decimal("-500"), "43": Decimal("100"), "48": Decimal("200")},
+            adjustments={"50": Decimal("2000"), "55": Decimal("20000"), "61": Decimal("1500")},
+        )
+        lines = out["lines"]
+        self.assertEqual(lines["38A"], "40000.00")
+        self.assertEqual(lines["49A"], "39800.00")
+        self.assertEqual(lines["55A"], "15000.00")
+        self.assertEqual(lines["65A"], "18500.00")
+        self.assertEqual(lines["66A"], "21300.00")
+        self.assertEqual(out["line66_total"], "21300.00")
+
+    def test_joint_columns_macs_cap_and_prepare_integration(self):
+        out = resident_income_schedules_2025(
+            filing_status="married_joint",
+            income={"38": {"taxpayer": Decimal("30000"), "spouse": Decimal("15000")}},
+            adjustments={"57": {"taxpayer": Decimal("15000"), "spouse": Decimal("4000")}},
+        )
+        self.assertEqual(out["lines"]["38B"], "15000.00")
+        self.assertEqual(out["lines"]["57A"], "15000.00")
+        self.assertEqual(out["lines"]["57B"], "4000.00")  # 19,000 total is under the 20,000 joint cap
+        self.assertEqual(out["line66_total"], "26000.00")
+        # Spouse-died uses the same joint exemption; single column includes both.
+        single = resident_income_schedules_2025(
+            filing_status="single",
+            income={"38": Decimal("30000")},
+            adjustments={"57": Decimal("15000")},
+        )
+        self.assertEqual(single["lines"]["57A"], "10000.00")
+        self.assertEqual(single["line66_total"], "20000.00")
+        prepared = prepare_resident_2025(filing_status="single", dependents=0, income_schedules=single)
+        self.assertEqual(prepared["lines"]["13"], "20000.00")
+        self.assertEqual(prepared["lines"]["17"], "75.00")  # (20,000 - 2,300 - 6,000 - 10,000) x 4.4% = 74.80 -> $75
+
+    def test_line_13_must_match_line_66_and_catastrophe_limit_required(self):
+        with self.assertRaisesRegex(MSRefused, "line 60 requires"):
+            resident_income_schedules_2025(filing_status="single",
+                income={"38": Decimal("30000")}, adjustments={"60": Decimal("1000")})
+        out = resident_income_schedules_2025(filing_status="single",
+            income={"38": Decimal("30000")}, adjustments={"60": Decimal("5000")},
+            catastrophe_savings_limit=Decimal("2000"))
+        self.assertEqual(out["lines"]["60A"], "2000.00")
+        with self.assertRaisesRegex(MSRefused, "must equal page 2 line 66"):
+            prepare_resident_2025(filing_status="single", adjusted_gross_income=Decimal("29999"),
+                                  dependents=0, income_schedules=out)
+
+    def test_spouse_column_and_negative_lines_refused(self):
+        with self.assertRaisesRegex(MSRefused, "joint, combined or spouse-died"):
+            resident_income_schedules_2025(filing_status="single",
+                income={"38": {"taxpayer": Decimal("1"), "spouse": Decimal("1")}})
+        with self.assertRaises(MSRefused):
+            resident_income_schedules_2025(filing_status="single", income={"38": Decimal("-1")})
+        with self.assertRaisesRegex(MSRefused, "Unknown"):
+            resident_income_schedules_2025(filing_status="single", income={"67": Decimal("1")})
 
 
 if __name__ == "__main__":

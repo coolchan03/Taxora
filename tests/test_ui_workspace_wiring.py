@@ -13,7 +13,7 @@ from taxora.workspace import Workspace
 
 
 class FakeEntry:
-    def __init__(self, master, *, tax_year, sections, values=None):
+    def __init__(self, master, *, tax_year, sections, values=None, palette=None, on_change=None):
         self.sections, self.vals, self.focused = sections, dict(values or {}), None
 
     def pack(self, **k):

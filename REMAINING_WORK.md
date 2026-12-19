@@ -1,6 +1,6 @@
-# Taxora: everything left to do (as of version 0.8.0, 2026-12-18)
+# Taxora: everything left to do (as of version 1.0.0, 2026-12-19)
 
-Version 0.8.0 is the work merged to `main` from the niche-backend branch. It is a draft for review, not filing-ready.
+Version 1.0.0 includes the 0.8.0 draft work, the 2026-12-19 pass and a UI/UX and packaging audit. It is a draft for review, not filing-ready.
 Each item says what is left and what is needed to finish it. "Needs you" means only the owner can do it.
 
 ## A. Before v1.0 can ship (2025, 1040/1065/1120/1120-S, federal, printing, storage, UI, installer)
@@ -20,21 +20,30 @@ Each item says what is left and what is needed to finish it. "Needs you" means o
 ### A2. Code I can do (no new sources needed)
 | Item | What is left |
 |---|---|
-| Calculation wiring | Feed Form 8824 Part III and Form 4684 Section B results into `form1040_from_data` directly; Schedule A line 16 wiring. |
-| K-1 Load button | Prompt for items J, K, N, D, G, H, M and boxes 16, 22, 23 (printing already supports them); 20Z statement entries. (B for 1065/1120-S.) |
-| 1120-S K-1 | Boxes 8b, 8c, 10, 12, 13, 15, 17 from the allocation workpaper. (B) |
-| Form 4562 | Passenger-auto limit when section 179 plus the special allowance already exceed it (instructions silent; needs a source); Section C employer exceptions; Part VI amortization. |
-| Form 4797 / depreciation (9.4-9.6) | Remaining partial pieces listed in `COMPLETION_CHECKLIST.md`. |
-| Caption checks | Re-check by render: Form 4562 pages, Schedule C p1, Schedule E p2, 8582 p2-3, 8962 p2, 2210 p2+. Form 3800 lower-table column names (generated, not hand-checked). Unknown boxes: 1040 line 7b `p1:w50`, 8824 p2 `w7`, 4684 line 46 decimal box. |
-| Form 6765 | No PDF field map yet. |
-| Diagnostics (2.1-2.3) | Every diagnostic should open the input screen that fixes it (backend target resolution done; UI jump partial). |
-| Storage (13.1) | Autosave and revision history finishing touches. Encryption (13.2, 13.3) is v1.1. |
-| Printing (15.1-15.4) | Older 1065/1120/1120-S print models are text previews; PDFs go through the new route. Assembly order check for every form set. |
+| Calculation wiring | DONE 2026-12-18: `form1040_from_data` accepts `capital.form8824` and `capital.form4684_b` directly, returns `schedule_a_line16`, and accepts an itemized `schedule_a` result whose line 16 casualty loss must match Form 4684. `individual_schedule_a.calculate` (and `calculate_with_deductions`) takes the reviewed Form 4684 Section B Part II result as `casualty_loss` and adds it to Schedule A line 16 and line 17. |
+| K-1 Load button | DONE for items J, K, N, D, G, H, M and boxes 16, 22, 23: the Print screen prompts once per partner with `key=value` pairs and validates through `taxora/k1_prompt.py` and `k1_print`. S-corporation explicit header fields are also accepted. DONE 2026-12-19: box 20 code Z statement entries (`20Z=yes` in the prompt, `STMT` marker in the K-1 box 20 rows, numeric 20Z refused). Still open: appending the Section 199A statement pages to the PDF print set. |
+| 1120-S K-1 | DONE 2026-12-18 for boxes 8b, 8c, 10, 12a-12e, 13a-13g, 15a-15f, 16f, 17a and 17b: `taxora/scorp_allocation.py` now carries those Schedule K lines in the reviewed per-share-per-day allocation workpaper, and `form1120s_return` takes every K-1 box from the allocation result (lines 3a, 3b and 17c stay manual entries; 17c is refused when nonzero). Coded boxes 10/12/13 still split by `coded_items`. |
+| Form 4562 | DONE 2026-12-18: Part VI amortization lines 42-44 and Part V Section C employer exceptions lines 37-41 are in `taxora/form4562_amortization.py` with tests. Also DONE 2026-12-18: passenger-auto limit order from Publication 946 (2025) chapter 5 worksheet (`taxora/form4562_listed_property.py` `section_a`): section 179 is capped at line 9 and refused if claimed above it; the special allowance is limited to line 9 minus section 179; regular depreciation gets what is left. Still open: wiring Part VI/Section C into the form-level return paths. |
+| Form 4797 / depreciation (9.4-9.6) | S corporation section 291 amount (line 26f) now computed when the optional reviewed flag `s_corp_c_corp_3_years` is true. Remaining partial pieces listed in `COMPLETION_CHECKLIST.md`. |
+| Caption checks | DONE 2026-12-19: rendered checks in `tests/test_render_caption_checks.py` for Form 4562 pages, Schedule C p1, Schedule E p2, 8582 p2-3, 8962 p2, 2210 p2+, Form 3800 lower-table names, and the unknown boxes 1040 line 7b, 8824 p2 w7, 4684 line 46 decimal box (all checked against rendered pinned PDFs; fixed Schedule C `p1:w5` caption). Still open: 117 numbered fields show fallback "Line N" captions; visual readability is not reviewed. |
+| Form 6765 | DONE 2026-12-18: `data/pdf_field_maps/6765-2025.json` maps Form 6765 (Rev. December 2024) pages 1-2 lines 1-48 (except checkbox-only 33a/33b and 39/40) and all check boxes, rendered and checked; entry screen in `form_screens`, attachment sequence 676. Pages 3-4 (Section G business component tables) are not mapped. |
+| Diagnostics (2.1-2.3) | DONE 2026-12-19 at headless level: `form_screens.screen_key/resolve_target` and `diagnostics_panel_model.resolve_target` map form/line targets to real screen keys and fields for every mapped form; `ui/workspace.jump()` reports a missing screen instead of crashing. Still open: no HOA entry screen for HOA targets, and Tk UI cannot be run here. |
+| Storage (13.1) | DONE 2026-12-19 at API level: `autosave_draft`, `get_revision`, `restore_revision`, `revision_history` in `taxora/storage.py` (stale autosave refused, restore creates a new revision, rollback on failure; 5 tests in `tests/test_autosave_revisions.py`). Still open: Tk UI autosave wiring not verified. Encryption (13.2, 13.3) is v1.1. |
+| Printing (15.1-15.4) | DONE 2026-12-19: `build_return_set` in `taxora/print_set.py` refuses missing required attachments; `form1120s_pdf.py` fills page 1, Schedule K, Schedule L and K-1s; `form1120_pdf.py` fills page 1, Schedule J and Schedule L; tests in `test_form1120s_pdf.py` (7) and `test_form1120_pdf.py` (4). Updated 2026-12-19: 1125-A/1125-E maps and fill attached; 1120-S and 1120 Schedule M-1/M-2 printed; Form 1065 official PDF set assembled with `build_1065_pdf`. Still open: 1120 Schedule C/K/M-3 PDF placement (M-3 has no map) and Form 1065 statement pages. |
 | UI (14.1-14.6) | HOA editor and personal return screen moved to the UI section; finish once you give UI direction. |
-| End-to-end test (12.4) | A full synthetic return per entity from entry to printed set. |
-| Installer version | 0.8.0 now; set 1.0.0 when v1.0 ships (`taxora/__version__.py` and rename `packaging/taxora-<version>.spec`). |
+| End-to-end test (12.4) | DONE 2026-12-18 for one entity: `tests/test_e2e_print_set.py` builds a synthetic 1120-S return and a Form 6765 credit from entered data and fills one client PDF set with both pinned forms (skipped when the pinned templates are not present). The earlier 1040 chain remains in `tests/test_e2e_synthetic_workflow.py`. |
+| Installer version | DONE 2026-12-19: `taxora/__version__.py` is 1.0.0 and `packaging/taxora-1.0.0.spec` is the spec; build script and workflow read the version. Windows build is run by GitHub Actions. |
 
-### A3. Blocked on sources (I cannot reach them)
+#### A4. Tool gaps found in this session (2026-12-18)
+- The `references/` folder is gitignored and was empty here. Downloaded 375+ IRS/state PDFs from the IRS and state sites into `references/` and checked every one against its SHA-256 pin from `data/*-sources-sha256.json` and the tests; several files had newer URLs (`f8993--2025.pdf` is under irs-prior; Mississippi 80-105/80-100 have ` 1`/` 2` in their names). These downloads do not go into Git.
+- No `pdftotext`/poppler and no root to install it; built the 6765 map with PyMuPDF word boxes instead. `scripts/build_field_maps.py` itself still calls `pdftotext`.
+- No `tkinter` in this container: the Tk UI tests cannot run. No display.
+- Not installed in the repo environment: `pypdf`, `cryptography`, `pytest`, `pymupdf`. Installed them locally with pip; they are not part of the project.
+- Cannot build or run the Windows exe, sign it, or test on Windows here (see A1).
+- 2026-12-19: 2025 Form 8813 and Form 8804/8805 instructions are not served on IRS.gov (404); the current `f8813.pdf` is Rev. December 2026. Form 8813 stays unbuilt.
+- 2026-12-19: state PDFs available locally covered AL, FL, GA, MS, NC and VA; Kentucky 740, Oklahoma 511, Georgia 600/600S and Alabama 20C/BPT PDFs remain unobtainable (HTTP 403/404 or no printed PDF).
+
+## A3. Blocked on sources (I cannot reach them)
 - Form 8992 (2025 revision), Form 8991 (rule conflict between form and instructions).
 - Election forms 2553, 8832, 851, 1122, 1120-W: data capture and PDF mapping only.
 
@@ -57,3 +66,10 @@ Each item says what is left and what is needed to finish it. "Needs you" means o
 ## C. Housekeeping
 - Source pinning for every form (1.3) and versioned rule packages (1.2) are partial.
 - `PROGRESS.md`, `KNOWN_ISSUES.md`, `BLOCKED_SOURCES.md` and `COMPLETION_CHECKLIST.md` hold the detail behind each line above.
+
+## Tax year 2024 (2026-12-19)
+- See `YEAR_2024_STATUS.md` for what 2024 now supports and what remains open. The 2024 pass adds sources, year rules, generated tables, core 1040/business calculations, 26 field maps and 2024 PDF sets; state returns, niche federal returns and several 1040/partnership workpapers remain open for 2024.
+
+## Tax year 2026 (2026-12-19)
+- See `YEAR_2026_STATUS.md`. The first 2026 pass adds 101 pinned 2026 IRS documents, 2026 year rules, generated 2026 tax/EIC tables from Publication 1040 (2026), core individual paths (regular tax/QDCGT/QBI, standard deduction only, Schedule SE, NIIT, 8863, Section 179, Schedule 8812/CTC) and a limited `form1040_from_data(tax_year=2026)` path.
+- Still open for 2026: AMT/Form 6251, Schedule 1-A, Schedule A, Schedule D/capital, Schedule D Tax Worksheet, Form 8889, Form 8995-A, Schedule EIC tests, 2026 bonus and listed-property limits, all 2026 business chains/PDFs, niche federal returns, all states, 2026 field maps/captions/print sets, and UI checks. Form 1120, Form 4562, Form 4797, Form 8949 and the 2026 Form 1040 instructions are not yet 2026 revisions on irs.gov.

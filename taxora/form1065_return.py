@@ -46,7 +46,7 @@ from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
 from .k2k3_filing_exception import domestic_filing_exception
-from . import k2_part2, k2_part3_taxes
+from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part5, k2_part6
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
@@ -190,14 +190,14 @@ def _se_worksheet(q, result, page1_values):
         gp_from_trade_or_business=given["gp_from_trade_or_business"], codes_b_c=given["codes_b_c"])
 
 
-def _page1_support(q, values):
+def _page1_support(q, values, tax_year=2025):
     """Line 21 statement and line 16a Form 4562. Returns (statement texts, open items)."""
     texts, open_items, support = [], [], {}
     if "other_deductions" in q:
-        result = form1065_other_deductions.compute_line21(q["other_deductions"])
+        result = form1065_other_deductions.compute_line21(items=q["other_deductions"], tax_year=tax_year)
         if result["line21"] != values["21"]:
             raise WorkpaperError("Form 1065 line 21 does not equal its other deductions statement.")
-        texts.append(form1065_other_deductions.render_text(result))
+        texts.append(form1065_other_deductions.render_text(result, tax_year))
         support["line21_statement"] = result["statement"]
     elif values["21"] != ZERO:
         open_items.append("Page 1 line 21 (other deductions) needs its itemized statement.")
@@ -293,11 +293,11 @@ SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "2
 
 
 def _k2k3_parts(q, partners):
-    """Schedule K-2 Part II and Part III Section 4, with each partner's Schedule K-3 shares."""
+    """Schedule K-2 Parts II, III (Sections 1-5), V and VI, with each partner's K-3 shares."""
     k2 = q["k2"]
     if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
-            or set(k2) - {"shares", "part2", "part3_section4"}:
-        raise WorkpaperError("k2 needs shares and part2 and/or part3_section4.")
+            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part5", "part6"}:
+        raise WorkpaperError("k2 needs shares and part2, part3_section4, part3_factors, part5 and/or part6.")
     if set(k2["shares"]) != set(partners):
         raise WorkpaperError("k2 shares must list the allocation's partners.")
     out = {}
@@ -313,6 +313,30 @@ def _k2k3_parts(q, partners):
             raise WorkpaperError("k2 part3_section4 needs taxes (and may give category_code).")
         out["part3_section4"] = k2_part3_taxes.schedules_k3(p3["taxes"], k2["shares"],
                                                             category_code=p3.get("category_code"))
+    if "part3_factors" in k2:
+        factors = k2["part3_factors"]
+        if type(factors) is not dict:
+            raise WorkpaperError("k2 part3_factors must be a dict of reviewed Part III inputs.")
+        if "part2" in k2 and "part2_line32_total" in factors and "32" in out["part2"]["k2"]["lines"]:
+            p2_line32 = out["part2"]["k2"]["lines"]["32"]["total"]["g"]
+            if k2_part2._amount(factors["part2_line32_total"], "Part II line 32 R&E expenses total") \
+                    != p2_line32:
+                raise WorkpaperError("Part III Section 1 part2_line32_total must equal the Part II line 32 "
+                                     "R&E expenses total.")
+        out["part3_factors"] = k2_part3_factors.schedules_k3(factors, k2["shares"])
+    if "part5" in k2:
+        p5 = k2["part5"]
+        if type(p5) is not dict or set(p5) != {"rows", "reviewed", "pfic_as_to_partner"}:
+            raise WorkpaperError("k2 part5 needs rows, reviewed and pfic_as_to_partner.")
+        out["part5"] = k2_part5.schedules_k3(p5["rows"], k2["shares"], reviewed=p5["reviewed"],
+                                             pfic_as_to_partner=p5["pfic_as_to_partner"])
+    if "part6" in k2:
+        p6 = k2["part6"]
+        if type(p6) is not dict or set(p6) != {"separate_category", "us_source", "cfcs", "reviewed"}:
+            raise WorkpaperError("k2 part6 needs separate_category, us_source, cfcs and reviewed.")
+        out["part6"] = k2_part6.schedules_k3(separate_category=p6["separate_category"],
+                                             us_source=p6["us_source"], cfcs=p6["cfcs"],
+                                             shares=k2["shares"], reviewed=p6["reviewed"])
     return out
 
 
@@ -464,7 +488,7 @@ def _investment_income(q, result, partners, coded_k1=None):
     return out
 
 
-def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=None, types=None):
+def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=None, types=None, tax_year=2025):
     """Return (Schedule K model, review notes) from an allocation result.
 
     entered adds reviewed amounts the allocation does not carry (Schedule K lines 14a-14c
@@ -490,7 +514,8 @@ def schedule_k_from_allocation(result, other_lines, checkboxes=None, entered=Non
             raise WorkpaperError(f"Schedule K line {line} is given twice.")
         amounts[line] = amount
     notes = []
-    model = schedule_k({k: f"{v:.2f}" for k, v in amounts.items()}, types=types, checkboxes=checkboxes)
+    model = schedule_k({k: f"{v:.2f}" for k, v in amounts.items()}, types=types, checkboxes=checkboxes,
+                       tax_year=tax_year)
     return model, notes
 
 
@@ -539,15 +564,35 @@ def _line4_routing(q, page1_inputs):
     return items
 
 
-def build(q):
-    """Return the assembled return set and its gates."""
+def build(q, *, tax_year=2025):
+    """Return the assembled return set and its gates (tax year 2025 by default).
+
+    The 2024 Form 1065 return set uses the verified 2024 printed forms: page 1
+    lines 1a-32 (2024 line 32 is the single overpayment line), Schedule K (same
+    amount lines; line 16 is one checkbox), Schedule K-1 (same boxes), Schedule B
+    (same questions 1-33; 24b $30 million and 25/8/16a 2024 wording), and
+    Schedules L, M-1 and M-2.  The fixed unchanged-roster allocation is supported
+    for 2024; varying interests, Form 8825, Schedule D, the Form 4562 workpaper,
+    self-employment worksheet, K-2/K-3 and the domestic filing exception are
+    refused for 2024 because their workpapers pin 2025 sources.
+    """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise WorkpaperError("Form 1065 return set supports tax years 2024 and 2025.")
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise WorkpaperError("The Form 1065 return input has missing or unknown parts.")
+    if tax_year == 2024:
+        blocked = sorted(set(q) & {"k2k3_exception", "k2", "self_employment_worksheet",
+                                   "form8825", "schedule_d", "depreciation"})
+        if blocked:
+            raise WorkpaperError("Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
+                                 + ". Leave them out of a 2024 return.")
     page1_inputs = _need(q, "page1", dict)
-    page1_values = compute_page1(**page1_inputs)
-    page1 = build_page1_print(page1_inputs, q.get("page1_attachments"), _need(q, "tax_payment", dict))
+    page1_values = compute_page1(tax_year=tax_year, **page1_inputs)
+    page1 = build_page1_print(page1_inputs, q.get("page1_attachments"), _need(q, "tax_payment", dict),
+                              tax_year=tax_year)
 
-    page1_text, page1_open, page1_support = _page1_support(q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}))
+    page1_text, page1_open, page1_support = _page1_support(q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}),
+                                                           tax_year=tax_year)
 
     alloc = _need(q, "allocation", dict)
     if set(alloc) != {"workpaper", "digest"}:
@@ -557,7 +602,7 @@ def build(q):
     if money(workpaper["page1_line23"]["amount"]) != page1_values["23"]:
         raise WorkpaperError("The allocation's page 1 line 23 does not equal the computed page 1 line 23.")
 
-    head = build_header(_need(q, "header", dict))
+    head = build_header(_need(q, "header", dict), tax_year=tax_year)
     partners = set(result["owners"])
     if set(head["partners"]) != partners:
         raise WorkpaperError("Header item I partners must be the allocation's partners.")
@@ -566,7 +611,7 @@ def build(q):
     if not {"answers", "question_10"} <= set(b) or set(b) - {"answers", "question_10", "partnership_representative"} \
             or type(b["question_10"]) is not dict:
         raise WorkpaperError("schedule_b needs answers and question_10 (and may give partnership_representative).")
-    sched_b = build_schedule_b(b["answers"], question_10(**b["question_10"]))
+    sched_b = build_schedule_b(b["answers"], question_10(**b["question_10"]), tax_year=tax_year)
     sched_b["partnership_representative"] = partnership_representative(b.get("partnership_representative"), sched_b)
 
     k2k3 = None
@@ -586,8 +631,8 @@ def build(q):
     met = k2k3 is not None and k2k3["exception_met"]
     k2k3_parts = _k2k3_parts(q, partners) if "k2" in q else None
     if k2k3_parts is not None:
-        k2k3_notes.append("Schedules K-2 and K-3 Parts II and III Section 4 are figured; the other parts "
-                          "(I, III Sections 1-3 and 5, IV-XIII) are entered or not built.")
+        k2k3_notes.append("Schedules K-2 and K-3 Parts II, III, V and VI are figured where given; the "
+                          "other parts (I, IV and VII-XIII) are entered or not built.")
     se_given = _self_employment(q, partners)
     se_sheet = _se_worksheet(q, result, page1_values) if "self_employment_worksheet" in q else None
     if se_sheet is not None:
@@ -622,7 +667,7 @@ def build(q):
         se_totals[line] = total
     k_model, notes = schedule_k_from_allocation(result, _need(q, "schedule_k_other_lines", dict),
                                                 {"16b": True} if met else None, se_totals,
-                                                _line_types(q.get("coded_lines", {})))
+                                                _line_types(q.get("coded_lines", {})), tax_year=tax_year)
     notes = notes + k2k3_notes
     k_values = k_model["values"]
     net_income = analysis(k_model, _need(q, "net_income_analysis", dict))
@@ -712,9 +757,9 @@ def build(q):
 
     parts = _k1_parts(q, head, result, item_l, open_items)
 
-    sched_l = schedule_l_print(**q["schedule_l"]) if "schedule_l" in q else None
-    sched_m1 = schedule_m1_print(**q["schedule_m1"]) if "schedule_m1" in q else None
-    sched_m2 = schedule_m2_print(**q["schedule_m2"]) if "schedule_m2" in q else None
+    sched_l = schedule_l_print(**q["schedule_l"], tax_year=tax_year) if "schedule_l" in q else None
+    sched_m1 = schedule_m1_print(**q["schedule_m1"], tax_year=tax_year) if "schedule_m1" in q else None
+    sched_m2 = schedule_m2_print(**q["schedule_m2"], tax_year=tax_year) if "schedule_m2" in q else None
     if sched_l is not None and sched_m2 is not None:
         capital = next(r for r in sched_l["rows"] if r["line"] == "21")
         if _dec(capital["b"] or ZERO) != sched_m2["lines"]["1"]:
@@ -745,7 +790,7 @@ def build(q):
     attachments = _attachments(q, sched_b)
     package = assemble(header=head, page1=page1, schedule_b=sched_b, k1s=k1s, schedule_k=k_model,
                        net_income_analysis=net_income, schedule_l=sched_l, schedule_m1=sched_m1,
-                       schedule_m2=sched_m2, **attachments)
+                       schedule_m2=sched_m2, tax_year=tax_year, **attachments)
     text = package["text"] + "".join("\n" + t for t in page1_text)
     if se_sheet is not None:
         text += "\n" + partnership_self_employment.render_text(se_sheet)

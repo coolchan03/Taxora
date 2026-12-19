@@ -83,12 +83,20 @@ def _rows(answers, key, fields):
     return out
 
 
-def compute(answers, *, shareholder_kinds, total_receipts, total_assets, end_shares):
+def compute(answers, *, shareholder_kinds, total_receipts, total_assets, end_shares, tax_year=2025):
     """Return the Schedule B model and its open items.
 
     shareholder_kinds: K-1 item F3 for each shareholder; total_receipts: the question 11 total;
     total_assets: item F (Schedule L line 15, column (d)); end_shares: K-1 item D at year end.
+
+    Tax year 2024 uses the printed 2024 Form 1120-S Schedule B (pages 2-3): the
+    questions and arithmetic are the same as 2025, except question 15 reads
+    "Is the corporation attaching Form 8996 to certify as a Qualified Opportunity
+    Fund?" and there is no reserved question 17. Both read "Yes" when the
+    corporation attaches Form 8996 with the amount from line 15.
     """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise WorkpaperError("Form 1120-S Schedule B supports tax years 2024 and 2025.")
     if type(answers) is not dict or set(answers) != KEYS:
         raise WorkpaperError(f"schedule_b needs exactly questions {', '.join(sorted(KEYS, key=_order))}.")
     out, open_items = {}, []

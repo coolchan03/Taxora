@@ -1,10 +1,20 @@
-"""Reviewed 2025 Form 1040 standard deduction and Schedule 1-A workpaper.
+"""Reviewed Form 1040 standard deduction and Schedule 1-A workpaper (2024, 2025 and 2026).
+
+2025: standard deduction plus the 2025 Schedule 1-A deductions (tips, overtime,
+car loan interest and the senior deduction).
+2024: standard deduction only, from the 2024 Instructions for Form 1040 p. 34
+and Rev. Proc. 2023-34 section 3.15. Schedule 1-A is a 2025-only form; any
+2025-only entry on a 2024 request is refused.
+2026: standard deduction only, from Rev. Proc. 2025-32 section 4.14 and the 2026
+Form 1040. The 2026 Schedule 1-A deductions are not built yet; any Schedule 1-A
+entry on a 2026 request is refused.
 
 No eligibility inference from raw W-2s, VINs, identity numbers or job titles.
 Only reviewed qualifying amounts enter; no automatic election, posting or filing.
 Ordinary full-year resident cases, both spouses alive at year end where applicable.
 """
 from datetime import date
+from . import year_rules
 from .individual_payroll import WorkpaperError, cents, usd, digest
 
 VERSION = "2025.US.1040.deductions.1"
@@ -47,14 +57,14 @@ def cash(v, signed=False):
     need(abs(n) <= 10**14,"amount outside supported range")
     return n
 
-def age65(v):
+def age65(v, cutoff=date(1961,1,2), latest=date(2025,12,31)):
     need(type(v) is str and len(v)==10,"reviewed ISO birth date required")
     try:
         d=date.fromisoformat(v)
     except ValueError as e:
         raise WorkpaperError("invalid birth date") from e
-    need(d.isoformat()==v and date(1900,1,1)<=d<=date(2025,12,31),"birth date outside supported scope")
-    return d < date(1961,1,2)
+    need(d.isoformat()==v and date(1900,1,1)<=d<=latest,"birth date outside supported scope")
+    return d < cutoff
 
 def rows(value, fields, owners, maximum):
     need(type(value) is list and len(value)<=maximum,"record list exceeds reviewed scope")
@@ -70,8 +80,10 @@ def rows(value, fields, owners, maximum):
 def calculate(request, expected_digest):
     obj(request,FIELDS)
     need(type(expected_digest) is str and digest(request)==expected_digest,"request digest mismatch")
-    need(request["schema"]=="taxora/reviewed-1040-deductions/1" and type(request["tax_year"]) is int
-         and request["tax_year"]==2025,"only reviewed 2025 requests supported")
+    year=request["tax_year"]
+    need(request["schema"]=="taxora/reviewed-1040-deductions/1" and type(year) is int
+         and year in year_rules.SUPPORTED_YEARS,"only reviewed 2024, 2025 and 2026 requests supported")
+    rules=year_rules.rules_for(year)
     review(request["scope_reviewed"])
     for k in ("client_id","revision_id","source_document_id"):
         ident(request[k])
@@ -89,7 +101,7 @@ def calculate(request, expected_digest):
         need(type(role) is str and role in (("taxpayer","spouse") if joint else ("taxpayer",))
              and role not in roles and owner not in owners,"invalid or duplicate return person")
         roles.add(role)
-        owners[owner]={"role":role,"senior":age65(person["birth_date"]),
+        owners[owner]={"role":role,"senior":age65(person["birth_date"],rules["age_blind_birth_before"],date(year,12,31)),
                        "blind":flag(person["blind_qualified"]),"dependent":flag(person["can_be_claimed"]),
                        "ssn":flag(person["valid_ssn"])}
     need("taxpayer" in roles,"taxpayer missing")
@@ -106,12 +118,39 @@ def calculate(request, expected_digest):
     need(not spouse_boxes or spouse_review,"MFS spouse additional amount requires reviewed eligibility")
     dependent=any(x["dependent"] for x in owners.values())
     need(not (dependent and status=="qss"),"dependent surviving spouse requires separate review")
-    regular=BASE[status]
-    basic=min(regular,max(135000,earned+45000)) if dependent else regular
+    regular=int(rules["standard_deduction"][status]*100)
+    floor=int(rules["dependent_floor"]*100)
+    earned_add=int(rules["dependent_earned_add"]*100)
+    basic=min(regular,max(floor,earned+earned_add)) if dependent else regular
     count=sum(int(x["senior"])+int(x["blind"]) for x in owners.values())+spouse_boxes
-    extra=count*(200000 if status in ("single","hoh") else 160000)
+    extra=count*int(rules["additional_age_blind"][status]*100)
     std=0 if spouse_item else basic+extra
     selected=std if method=="standard" else itemized
+
+    if year in (2024, 2026):
+        if (request["employee_tips"] or request["business_tips"] or request["overtime"]
+                or request["vehicles"]):
+            if year==2024:
+                raise WorkpaperError("Schedule 1-A deductions are 2025-only; a 2024 return cannot use them.")
+            raise WorkpaperError("Schedule 1-A deductions for 2026 are not built; leave them out for a 2026 return.")
+        if year==2024:
+            srcs=[year_rules.sources_for(2024)["instructions"],year_rules.sources_for(2024)["form_1040"]]
+            message="2024 standard deduction only; Schedule 1-A is 2025-only and the 2024 Schedule A, QBI, AGI, source eligibility and filing require separate workpapers."
+        else:
+            srcs=[year_rules.sources_for(2026)["rev_proc"],year_rules.sources_for(2026)["form_1040"]]
+            message="2026 standard deduction only; the 2026 Schedule 1-A deductions are not built yet and the 2026 Schedule A, QBI, AGI, source eligibility and filing require separate workpapers."
+        return {"schema":"taxora/1040-deductions-workpaper/1","version":f"{year}.US.1040.deductions.1",
+                "tax_year":year,"client_id":request["client_id"],"revision_id":request["revision_id"],
+                "input_digest":expected_digest,"sources":srcs,
+                "standard":{"regular":usd(regular),"basic_after_dependent_limit":usd(basic),
+                "additional_box_count":count,"additional":usd(extra),"standard_allowed":usd(std),
+                "itemized_allowed":usd(itemized),"selected_method":method,"selected":usd(selected)},
+                "schedule1a":{"applicable":False,"line_candidates":{}},
+                "return_line_candidates":{"1040.12e":usd(selected),"1040.13b":usd(0)},
+                "income_before_qbi_unfloored":usd(agi-selected),
+                "diagnostics":[{"code":f"DEDUCTIONS.{year}_STANDARD_ONLY","severity":"error",
+                    "message":message}],
+                "can_finalize":False,"can_file":False,"can_efile":False}
 
     ea=eb=bt=ow=on=0
     source_records=[]
@@ -168,7 +207,7 @@ def calculate(request, expected_digest):
     l["37"]=l["36a"]+l["36b"]; l["38"]=sum(l[k] for k in ("13","21","30","37"))
     lines={k:usd(v) for k,v in l.items()}
     lines.update({"11":tipsteps,"19":otsteps,"28":carsteps})
-    return {"schema":"taxora/1040-deductions-workpaper/1","version":VERSION,"tax_year":2025,
+    return {"schema":"taxora/1040-deductions-workpaper/1","version":VERSION,"tax_year":year,
             "client_id":request["client_id"],"revision_id":request["revision_id"],"input_digest":expected_digest,
             "sources":list(SOURCES),"standard":{"regular":usd(regular),"basic_after_dependent_limit":usd(basic),
             "additional_box_count":count,"additional":usd(extra),"standard_allowed":usd(std),

@@ -15,6 +15,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 from taxora.engine import evaluate
 from taxora.generated_2025 import FORM_1120
+from taxora.model import Package, Source
+from taxora.form1120_year_sources import business_source, form_facts, validate_business_year
 from taxora.corporate_nol_roll import nol_deduction_2025
 from taxora.hoa_form8611 import compute as compute_form8611
 from taxora.form1120_schedule_c import compute as compute_schedule_c
@@ -23,6 +25,16 @@ from taxora.form1120_credits import form3800_corporate, form8827
 
 CORPORATE_RATE = Decimal("0.21")
 CENT = Decimal("0.01")
+
+
+def _package(tax_year):
+    """Form 1120 page 1 package for the requested year (2024 or 2025 only)."""
+    validate_business_year(tax_year)
+    if tax_year == 2025:
+        return FORM_1120
+    source = business_source("f1120", 2024)
+    return Package(2024, "federal", "1120", "2024-p1-v1", FORM_1120.inputs, FORM_1120.rules,
+                   (Source("1120", "2024 Form 1120", source["url"], 2024, "Page 1", source["sha256"]),))
 
 INCOME_FIELDS = ("dividends", "interest", "gross_rents", "gross_royalties",
                  "capital_gain_net_income", "gain_4797", "other_income")
@@ -42,8 +54,14 @@ def _req(name, value):
 
 def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
             nol_deduction=None, special_deductions, schedule_j_inputs=None, schedule_c_inputs=None,
-            form8993_inputs=None, section1062_installment="0.00",
+            form8993_inputs=None, section1062_installment="0.00", tax_year=2025,
             **amounts) -> dict:
+    validate_business_year(tax_year)
+    facts = form_facts(tax_year)
+    if tax_year == 2024 and (schedule_c_inputs is not None or form8993_inputs is not None):
+        raise ValueError("Form 1120 Schedule C and Form 8993 workpapers are not verified for 2024; "
+                         "enter lines 4 and 29b as reviewed amounts.")
+    package = _package(tax_year)
     gross = _req("line 1a gross receipts", gross_receipts)
     returns = _req("line 1b returns and allowances", returns_allowances)
     cogs = _req("line 2 cost of goods sold", cost_of_goods_sold)
@@ -67,8 +85,8 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     for n, name in PAGE_ROWS.items():
         default = None if expanded or n in LEGACY_ROWS else 0
         page[str(n)] = _req(name, amounts.get(name, default))
-    result = evaluate(FORM_1120, {n: str(value) for n, value in page.items()})
-    if len(result.lines) != len(FORM_1120.rules):
+    result = evaluate(package, {n: str(value) for n, value in page.items()})
+    if len(result.lines) != len(package.rules):
         raise ValueError("Incomplete Form 1120 page 1 arithmetic.")
     calculated = {n: Decimal(value) for n, value in result.lines.items()}
     l28 = calculated["28"]
@@ -77,7 +95,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         # are an input here (no Schedule C or Form 8993 workpaper, so no section 250 amount).
         nol = _corporate_nol(l28, special, Decimal("0.00"), amounts)["deduction"]
         page["29a"] = nol
-        result = evaluate(FORM_1120, {n: str(value) for n, value in page.items()})
+        result = evaluate(package, {n: str(value) for n, value in page.items()})
         calculated = {n: Decimal(value) for n, value in result.lines.items()}
     schedule_c = None
     form8993 = None
@@ -118,25 +136,34 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         schedule_j_inputs = {}
     if type(schedule_j_inputs) is not dict:
         raise ValueError("Reviewed Schedule J inputs must be an object.")
-    j = schedule_j(taxable_income=f"{l30:.2f}", **schedule_j_inputs)
+    j = schedule_j(taxable_income=f"{l30:.2f}", tax_year=tax_year, **schedule_j_inputs)
     lihtc_8611 = j.pop("form_8611", [])
+    form_1118 = j.pop("form_1118", None)
     if "23" in j and j["23"] != paid:
         raise ValueError("Form 1120 line 33 payments do not reconcile to Schedule J line 23.")
     l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
     # Line 32: first installment of section 1062 applicable net tax liability (Form 1062
     # line 15). 2025 lines 35/36 measure line 33 against lines 31 and 32 (and 34, added by
     # form1120_return when a penalty is entered).
-    l32 = _req("line 32 first installment of section 1062 net tax liability", section1062_installment)
+    if not facts["section_1062_on_1120_page1"]:
+        if _req("line 32 first installment of section 1062 net tax liability", section1062_installment) != 0:
+            raise ValueError("Form 1120 line 32 is reserved for future use on the 2024 form and must be zero.")
+        l32 = Decimal("0.00")
+    else:
+        l32 = _req("line 32 first installment of section 1062 net tax liability", section1062_installment)
     if l32 < 0:
         raise ValueError("Form 1120 line 32 cannot be negative.")
     l35 = max(l31 + l32 - paid, Decimal("0.00"))
     l36 = max(paid - l31 - l32, Decimal("0.00"))
     page1_inputs = {"1a": gross, "1b": returns, "2": cogs,
                     **{str(line): page[str(line)] for line in PAGE_ROWS}}
-    return {**page1_inputs, **calculated, "29a": nol, "29b": special,
-            "31": l31, "32": l32, "35": l35, "36": l36,
-            "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
-            "schedule_c": schedule_c, "form_8993": form8993, "nol": nol_detail}
+    result = {**page1_inputs, **calculated, "29a": nol, "29b": special,
+              "31": l31, "32": l32, "35": l35, "36": l36,
+              "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
+              "schedule_c": schedule_c, "form_8993": form8993, "nol": nol_detail}
+    if form_1118 is not None:
+        result["form_1118"] = form_1118
+    return result
 
 
 def _corporate_nol(l28, special, section250, amounts, nol_given=None):
@@ -182,7 +209,8 @@ OTHER_TAX_LINES = ("9a", "9b", "9c", "9d", "9e", "9f", "9g", "9z")  # Schedule J
 def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.00",
                other_tax_lines=None, form_8611=None, deferred_11b="0.00", deferred_11c="0.00",
                payment_lines=None, tax_lines=None, camt="0.00", lifo_recapture_amount="0.00",
-               whole_dollars=False, form_3800=None, form_8827=None, form_1118=None) -> dict:
+               whole_dollars=False, form_3800=None, form_8827=None, form_1118=None,
+               tax_year=2025) -> dict:
     """Schedule J lines 1a through 12.
 
     1a = page 1 line 30 x 21% (printed 2025 Instructions for Form 1120, line 1a).
@@ -213,6 +241,11 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
       line 19 ("Combine lines 13 through 18"). The legacy `credits` string
       argument is still refused when nonzero.
     """
+    validate_business_year(tax_year)
+    facts = form_facts(tax_year)
+    if tax_year == 2024 and any(x is not None for x in (form_8611, form_3800, form_8827, form_1118)):
+        raise ValueError("Form 1118, Form 3800, Form 8827 and Form 8611 are not verified for tax year 2024; "
+                         "enter the reviewed Schedule J credit lines directly.")
     l30 = _req("page 1 line 30 taxable income", taxable_income)
     if money(credits) != 0:
         raise ValueError("Use credit_lines for Schedule J credits 5a-5f.")
@@ -307,7 +340,7 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
         step2 = schedule_j(taxable_income=f"{l30 - lifo_amount:.2f}", credit_lines=entered,
                            phc_tax=phc_tax, other_tax_lines=other_tax_lines, tax_lines=tax_lines,
                            camt=camt, whole_dollars=whole_dollars, form_3800=form_3800,
-                           form_8827=form_8827)
+                           form_8827=form_8827, tax_year=tax_year)
         lifo_tax = l11a - step2["11a"]  # Step 3 (Step 1 is this computation)
     l11c = (lifo_tax * DEFERRED_LIFO_SHARE).quantize(unit, rounding=ROUND_HALF_UP)  # Step 4
     l12 = l11a - l11b - l11c
@@ -325,9 +358,10 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
     if lihtc_8611:
         result["form_8611"] = lihtc_8611
     if payment_lines is not None:
-        required = {"13", "14", "15", "16", "17", "18", "20a", "20b", "20c", "20z", "22a", "22b"}
+        required = set(facts["schedule_j_payment_lines"])
         if type(payment_lines) is not dict or set(payment_lines) != required:
-            raise ValueError("Schedule J payment lines require explicit reviewed amounts for lines 13-18, 20a-20z, and 22a-22b.")
+            listed = ", ".join(facts["schedule_j_payment_lines"])
+            raise ValueError(f"Schedule J payment lines require explicit reviewed amounts for {tax_year}: {listed}.")
         payments = {line: _req(f"Schedule J line {line}", value)
                     for line, value in payment_lines.items()}
         if any(value < 0 for value in payments.values()):
@@ -339,6 +373,7 @@ def schedule_j(*, taxable_income, credits="0.00", credit_lines=None, phc_tax="0.
         if l19 < 0:
             raise ValueError("Schedule J line 15 Form 4466 refund cannot exceed lines 13, 14, 17 and 18.")
         l21 = sum((payments[key] for key in ("20a", "20b", "20c", "20z")), Decimal("0.00"))
-        l23 = l19 + l21 + payments["22a"] + payments["22b"]
+        elective = payments[facts["schedule_j_elective_payment_line"]]
+        l23 = l19 + l21 + elective + payments.get("22b", Decimal("0.00"))
         result.update({**payments, "19": l19, "21": l21, "23": l23})
     return result

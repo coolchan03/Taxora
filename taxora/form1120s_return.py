@@ -3,9 +3,9 @@
 One builder ties the existing pieces together and checks them against each other:
   - page 1 lines 1a-27 from `taxora/form1120s_chain.py` (f1120s--2025.pdf page 1);
   - each shareholder's pro rata share by the per-share, per-day method of IRC 1377(a)(1)
-    from the reviewed allocation workpaper (`taxora/scorp_allocation.py`); Schedule K lines the
-    workpaper doesn't cover (8b, 8c, 15a-15f, 16f, 17a, 17b) are spread with the same daily
-    weights, since section 1377(a)(1) applies to every item of income, loss, deduction and credit;
+    from the reviewed allocation workpaper (`taxora/scorp_allocation.py`), which now covers
+    Schedule K lines 8b, 8c, 10, 12a-12e, 13a-13g, 15a-15f, 16f, 17a and 17b as well as the
+    lines it already carried; only lines 3a, 3b and 17c stay manual (17c is refused when nonzero);
   - Schedule K line 1 must equal page 1 line 22, and line 3c must equal 3a less 3b;
   - Schedule K line 18 (lines 1-10 less 11-12e and 16f) must equal Schedule M-1 line 8;
   - Schedule L lines 15 and 27 must agree at both dates;
@@ -38,20 +38,16 @@ ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
 OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3"}
-OTHER_LINES = ("3a", "3b", "8b", "8c", "10", "12a", "12b", "12c", "12d", "12e",
-               "13a", "13b", "13c", "13d", "13e", "13f", "13g",
-               "15a", "15b", "15c", "15d", "15e", "15f", "16f", "17a", "17b", "17c")
-SIGNED_OTHER = {"3a", "8b", "8c", "10", "15a", "15b", "15c", "15d", "15e", "15f"}
-# Lines spread by the daily weights and the K-1 box each prints in.
-SPREAD = {"8b": "8b", "8c": "8c", "15a": "15A", "15b": "15B", "15c": "15C", "15d": "15D",
-          "15e": "15E", "15f": "15F", "16f": "16F", "17a": "17A", "17b": "17B"}
-# Allocation workpaper line -> Schedule K line, and -> K-1 box.
-FROM_ALLOCATION = {"1": "1", "2": "2", "3": "3c", "4": "4", "5a": "5a", "5b": "5b", "6": "6",
-                   "7": "7", "8a": "8a", "9": "9", "11": "11", "16a": "16a", "16b": "16b",
-                   "16c": "16c", "16d": "16d", "16e": "16e"}
+OTHER_LINES = ("3a", "3b", "17c")
+SIGNED_OTHER = {"3a"}
+# Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
+# (8b, 8c, 10, 12a-12e, 13a-13g, 15a-15f, 16f, 17a, 17b) comes from the reviewed allocation workpaper.
+FROM_ALLOCATION = {line: ("3c" if line == "3" else line) for line in ALLOCATED}
 K1_BOX = {"1": "1", "2": "2", "3": "3", "4": "4", "5a": "5a", "5b": "5b", "6": "6", "7": "7",
-          "8a": "8a", "9": "9", "11": "11", "16a": "16A", "16b": "16B", "16c": "16C",
-          "16d": "16D", "16e": "16E"}
+          "8a": "8a", "8b": "8b", "8c": "8c", "9": "9", "11": "11",
+          "15a": "15A", "15b": "15B", "15c": "15C", "15d": "15D", "15e": "15E", "15f": "15F",
+          "16a": "16A", "16b": "16B", "16c": "16C", "16d": "16D", "16e": "16E", "16f": "16F",
+          "17a": "17A", "17b": "17B"}
 CODED_OPEN = {"10": "box 10 (other income (loss)) needs its code and type statement",
               "13a": "box 13 credits need their codes", "13b": "box 13 credits need their codes",
               "13c": "box 13 credits need their codes", "13d": "box 13 credits need their codes",
@@ -97,8 +93,20 @@ def _cents(amount):
     return int(amount * 100)
 
 
-def build(q):
-    """Return the assembled Form 1120-S return set, its K-1s, open items and printed text."""
+def build(q, *, tax_year=2025):
+    """Return the assembled Form 1120-S return set, its K-1s, open items and printed text.
+
+    ``tax_year`` is 2025 by default.  The 2024 printed Form 1120-S page 1
+    lines 1a-27, Schedule K (except the 2024 single line 14 checkbox vs 2025
+    14a/14b), Schedule K-1, Schedule L, M-1 and M-2 match 2025 (f1120s--2024.pdf);
+    Schedule B is the 2024 wording (no question 17).  The 2024 K-2/K-3 filing
+    exception (`k2k3`) is not verified and is refused.
+    """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise WorkpaperError("Form 1120-S return set supports tax years 2024 and 2025.")
+    if type(q) is dict and tax_year == 2024 and "k2k3" in q:
+        raise WorkpaperError("The 2024 Schedules K-2 and K-3 filing exception rules are not verified in this "
+                             "return path; leave k2k3 out for tax year 2024.")
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise WorkpaperError(f"The Form 1120-S return input needs exactly: {', '.join(sorted(ROOT))} "
                              f"(and may give {', '.join(sorted(OPTIONAL))}).")
@@ -118,7 +126,7 @@ def build(q):
         except (TypeError, ValueError) as exc:
             raise WorkpaperError(f"Form 1120-S supporting forms: {exc}") from None
     try:
-        page1 = compute_page1(**page1_inputs)
+        page1 = compute_page1(tax_year=tax_year, **page1_inputs)
     except (TypeError, ValueError) as exc:
         raise WorkpaperError(f"Form 1120-S page 1: {exc}") from None
 
@@ -145,7 +153,8 @@ def build(q):
 
     other_raw = _part(q, "schedule_k_other_lines")
     if set(other_raw) != set(OTHER_LINES):
-        raise WorkpaperError(f"schedule_k_other_lines needs lines {', '.join(OTHER_LINES)}.")
+        raise WorkpaperError(f"schedule_k_other_lines needs exactly lines {', '.join(OTHER_LINES)}; "
+                             "the other Schedule K lines come from the allocation workpaper.")
     other = {line: _money(f"Schedule K line {line}", other_raw[line], line in SIGNED_OTHER)
              for line in OTHER_LINES}
     if other["17c"] != ZERO:
@@ -183,7 +192,7 @@ def build(q):
         raise WorkpaperError("schedule_m2 needs scope, beginning, tax_exempt_related_expenses and other_adjustments.")
     try:
         m2 = derive_m2(dict(m2_in, schedule_k={line: format(k[line], ".2f") for line in M2_K_LINES},
-                            page1_line23c=format(page1["23c"], ".2f")))
+                            page1_line23c=format(page1["23c"], ".2f")), tax_year=tax_year)
     except ValueError as exc:
         raise WorkpaperError(str(exc)) from None
 
@@ -215,7 +224,7 @@ def build(q):
         open_items.append(f"Allocation lists an item it doesn't handle: {item['item_id']}.")
 
     # K-1 boxes: the allocation's lines, plus the other spread lines by the same daily weights.
-    _, weights, first, last, evidence = _weights(workpaper)
+    _, weights, first, last, evidence = _weights(workpaper, tax_year)
     header_items, k1_parts, parts_open = form1120s_k1_parts.build(
         owners=owners, weights=weights, holders=holders, schedule_l=sched_l,
         periods=[{"outstanding_shares": evidence[0]["outstanding_shares"], "holdings": first},
@@ -225,7 +234,7 @@ def build(q):
         sched_b, b_open = form1120s_schedule_b.compute(
             q["schedule_b"], shareholder_kinds=[k1_parts[pid]["F3"] for pid in owners],
             total_receipts=receipts, total_assets=header_items["F"],
-            end_shares=next(iter(k1_parts.values()))["D"]["ending"])
+            end_shares=next(iter(k1_parts.values()))["D"]["ending"], tax_year=tax_year)
         open_items.extend(b_open)
         if sched_b["11"] and k["2"] != ZERO:
             open_items.append("Schedule B question 11 is Yes without the Form 8825 lines 2, 21 and 22a income, "
@@ -249,10 +258,6 @@ def build(q):
         boxes = result["owners"][pid]["box_candidates"]
         for line, box in K1_BOX.items():
             k1[pid][box] = _money(f"K-1 box {box}", boxes[line])
-    for line, box in SPREAD.items():
-        shares = _allocate(_cents(k[line]), weights)
-        for pid in owners:
-            k1[pid][box] = _money(f"K-1 box {box}", usd(shares[pid]))
     for line, amounts in coded.items():
         for code, amount in amounts.items():
             key = codes.box_of(line) + code
@@ -261,15 +266,15 @@ def build(q):
                 k1[pid][key] = _money(f"K-1 box {key}", usd(shares[pid]), line == "10")
             if sum((k1[pid][key] for pid in owners), ZERO) != amount:
                 raise AssertionError(f"K-1 box {key} does not add up to its Schedule K amount.")
-    for box in set(K1_BOX.values()) | set(SPREAD.values()):
-        line = next(l for l, b in list(K1_BOX.items()) + list(SPREAD.items()) if b == box)
-        k_line = FROM_ALLOCATION.get(line, line)
+    for line, box in K1_BOX.items():
+        k_line = FROM_ALLOCATION[line]
         if sum((k1[pid][box] for pid in owners), ZERO) != k[k_line]:
             raise AssertionError(f"K-1 box {box} does not add up to Schedule K line {k_line}.")
 
     if whole:
         k1 = _whole_dollar_k1s(k, page1, k1, owners, coded)
-    text = _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded)
+    text = _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded,
+                  tax_year=tax_year)
     return {
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
@@ -340,15 +345,15 @@ def _whole_dollar_k1s(k, page1, k1, owners, coded):
     return out
 
 
-def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded):
+def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded, tax_year=2025):
     coded_captions = {codes.box_of(line) + code: codes.caption(line, code)
                       for line, amounts in coded.items() for code in amounts}
     parts = ["DRAFT - NOT FOR FILING. Form 1120-S review set.\n"]
-    parts.append(render_chain_page1(page1_inputs, entity_name=name, ein=ein))
+    parts.append(render_chain_page1(page1_inputs, entity_name=name, ein=ein, tax_year=tax_year))
     k_items = {line: format(k[line], ".2f") for line in
                ("1", "2", "3a", "3b", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10",
                 "11", "12a", "12b", "12c", "12d", "12e", "16f")}
-    parts.append(render_schedule_k_1120s(k_items, tax_year=2025, entity_name=name, ein=ein))
+    parts.append(render_schedule_k_1120s(k_items, tax_year=tax_year, entity_name=name, ein=ein))
     later = ["Schedule K (Form 1120-S) lines 13-17"]
     later += [f"{line:>4}  {caption:<70} {k[line]:>12}" for line, caption in K_LATER]
     parts.append("\n".join(later) + "\n")
@@ -357,10 +362,10 @@ def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open
         lines.append(f"{line:>4}  {caption:<42} {sched_l['beginning'][line]:>14} {sched_l['ending'][line]:>14}")
     parts.append("\n".join(lines) + "\n")
     if "depreciation_books_not_k" in m1_inputs:
-        parts.append(render_schedule_m1_1120s(m1_inputs, tax_year=2025, entity_name=name, ein=ein))
+        parts.append(render_schedule_m1_1120s(m1_inputs, tax_year=tax_year, entity_name=name, ein=ein))
     accounts = {col: {line: format(m2["lines"][col][line], ".2f") for line in ("1", "2", "3", "4", "5", "7")}
                 for col in "abcd"}
-    parts.append(render_schedule_m2_1120s(accounts, tax_year=2025, entity_name=name, ein=ein))
+    parts.append(render_schedule_m2_1120s(accounts, tax_year=tax_year, entity_name=name, ein=ein))
     stmt = []
     for key, title in (("a3", "Schedule M-2 line 3, column (a) - other additions"),
                        ("a5", "Schedule M-2 line 5, column (a) - other reductions"),
@@ -382,7 +387,7 @@ def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open
             elif box in shown:
                 ordered[box] = caps[box]
         parts.append(render_k1(shown, shareholder=f"{holders[pid]['name']} ({holders[pid]['tin']})",
-                               tax_year=2025, entity_name=name, ein=ein, captions=ordered))
+                               tax_year=tax_year, entity_name=name, ein=ein, captions=ordered))
     if open_items:
         parts.append("Open items\n" + "\n".join(f"  - {item}" for item in open_items) + "\n")
     return "\n".join(parts)

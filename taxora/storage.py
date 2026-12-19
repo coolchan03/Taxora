@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 from uuid import UUID, uuid4
 
@@ -219,6 +220,20 @@ def _connection(path: Path) -> sqlite3.Connection:
         raise
 
 
+def _connection_readonly(path: Path) -> sqlite3.Connection:
+    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=5.0,
+                         isolation_level=None,
+                         autocommit=sqlite3.LEGACY_TRANSACTION_CONTROL)
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+    except BaseException:
+        db.close()
+        raise
+
+
 def _configure(db: sqlite3.Connection) -> None:
     mode = db.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
     if mode.lower() != "delete":
@@ -327,6 +342,34 @@ class ClientStore:
             _configure(self._db)
         except BaseException as exc:
             self.close()
+            corrupt = isinstance(exc, sqlite3.DatabaseError) and (
+                getattr(exc, "sqlite_errorcode", 0) & 0xFF
+            ) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+            if corrupt or isinstance(exc, (ValueError, TypeError)):
+                raise InvalidStoreError("Unsupported or malformed .taxora client file.") from exc
+            raise
+
+    @classmethod
+    def open_readonly(cls, path):
+        """Open a .taxora client file for reading only. Never migrates or writes."""
+        store = cls.__new__(cls)
+        store.path = _path(path)
+        store._db = None
+        if not store.path.is_file():
+            raise FileNotFoundError(store.path)
+        try:
+            store._db = _connection_readonly(store.path)
+            version = store._db.execute("PRAGMA user_version").fetchone()[0]
+            if version != SCHEMA_VERSION:
+                raise InvalidStoreError(
+                    "The client schema version is not supported for read-only import.")
+            with store._transaction(write=False):
+                store._validate()
+            return store
+        except BaseException as exc:
+            store.close()
+            if isinstance(exc, InvalidStoreError):
+                raise
             corrupt = isinstance(exc, sqlite3.DatabaseError) and (
                 getattr(exc, "sqlite_errorcode", 0) & 0xFF
             ) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
@@ -460,6 +503,7 @@ class ClientStore:
         return result
 
     def update_client(self, **changes) -> dict:
+        actor = changes.pop("_actor", None)
         if not set(changes) <= _EDITABLE:
             raise ValueError("Only client_code, display_name, preparer, and reviewer may be updated.")
         for field, value in changes.items():
@@ -471,8 +515,9 @@ class ClientStore:
             assignments = ",".join(f"{column}=?" for column in columns)
             db.execute(f"UPDATE client SET {assignments},updated_at=? WHERE singleton=1",
                        (*[changes[column] for column in columns], _now()))
-            _append_audit(db, db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown",
-                          "update_client", ",".join(columns))
+            who = _text(actor, "actor").strip() if actor is not None else (
+                db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown")
+            _append_audit(db, who, "update_client", ",".join(columns))
             return self.client
 
     def _get(self, tax_year):
@@ -507,7 +552,8 @@ class ClientStore:
             "SELECT * FROM draft_history WHERE tax_year=? ORDER BY revision", (year,)
         )]
 
-    def _save(self, tax_year, encoded, digest, expected_revision):
+    def _save(self, tax_year, encoded, digest, expected_revision, *,
+              action="save_draft", note="", actor=None):
         db = self._ensure_open()
         row = db.execute("SELECT revision FROM drafts WHERE tax_year=?", (tax_year,)).fetchone()
         actual = row[0] if row is not None else 0
@@ -526,16 +572,81 @@ class ClientStore:
             "INSERT INTO draft_history (tax_year,revision,data_json,digest,saved_at) "
             "VALUES (?,?,?,?,?)", values,
         )
-        who = db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown"
-        _append_audit(db, who, "save_draft", f"year {tax_year} revision {revision} digest {digest}")
+        who = _text(actor, "actor").strip() if actor is not None else (
+            db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown")
+        detail = f"year {tax_year} revision {revision} digest {digest}" + note
+        _append_audit(db, who, action, detail)
         return {"tax_year": tax_year, "revision": revision, "data": json.loads(encoded),
                 "digest": digest, "saved_at": stamp}
 
-    def save_draft(self, tax_year: int, data: dict, *, expected_revision: int) -> dict:
+    def save_draft(self, tax_year: int, data: dict, *, expected_revision: int, actor=None) -> dict:
         year, revision = _year(tax_year), _revision(expected_revision)
+        if actor is not None:
+            _text(actor, "actor")
         encoded, digest = _canonical(data)
         with self._transaction():
-            return self._save(year, encoded, digest, revision)
+            return self._save(year, encoded, digest, revision, actor=actor)
+
+    def autosave_draft(self, tax_year: int, data: dict, *, expected_revision: int, actor=None) -> dict:
+        """Save a draft snapshot flagged as an autosave.
+
+        Autosave uses the same revision check as an explicit save: a stale
+        expected_revision raises VersionConflict and never overwrites a newer
+        edit. All-or-nothing history and audit entries roll back on failure.
+        """
+        year, revision = _year(tax_year), _revision(expected_revision)
+        if actor is not None:
+            _text(actor, "actor")
+        encoded, digest = _canonical(data)
+        with self._transaction():
+            return self._save(year, encoded, digest, revision, action="autosave_draft", actor=actor)
+
+    def get_revision(self, tax_year: int, revision: int) -> dict:
+        """Return the recorded snapshot for one historical revision."""
+        year, number = _year(tax_year), _revision(revision)
+        if number < 1:
+            raise ValueError("Revision numbers start at one.")
+        row = self._ensure_open().execute(
+            "SELECT * FROM draft_history WHERE tax_year=? AND revision=?", (year, number)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"Tax year {year} has no revision {number}.")
+        return _snapshot(row)
+
+    def restore_revision(self, tax_year: int, revision: int, *, expected_revision: int, actor=None) -> dict:
+        """Restore an older revision as a new revision; no history is removed."""
+        year = _year(tax_year)
+        expected = _revision(expected_revision)
+        if actor is not None:
+            _text(actor, "actor")
+        old = self.get_revision(year, revision)
+        encoded, digest = _canonical(old["data"])
+        with self._transaction():
+            return self._save(
+                year, encoded, digest, expected, action="restore_revision",
+                note=f" restored_from {old['revision']}", actor=actor,
+            )
+
+    def revision_history(self, tax_year: int) -> list[dict]:
+        """List revision metadata (no data payload) with the audit action."""
+        year = _year(tax_year)
+        db = self._ensure_open()
+        actions = {}
+        pattern = re.compile(r"^year (\d+) revision (\d+) digest ([0-9a-f]{64})(?: |$)")
+        for row in db.execute(
+                "SELECT action, detail FROM audit_log "
+                "WHERE action IN ('save_draft','autosave_draft','restore_revision') ORDER BY sequence"):
+            match = pattern.match(row["detail"])
+            if match is not None:
+                actions[(int(match.group(1)), int(match.group(2)), match.group(3))] = row["action"]
+        rows = db.execute(
+            "SELECT tax_year, revision, digest, saved_at FROM draft_history "
+            "WHERE tax_year=? ORDER BY revision", (year,)
+        ).fetchall()
+        return [{"tax_year": row["tax_year"], "revision": row["revision"],
+                 "digest": row["digest"], "saved_at": row["saved_at"],
+                 "action": actions.get((row["tax_year"], row["revision"], row["digest"]), "saved")}
+                for row in rows]
 
     def transfer_identity(self, source_year: int, target_year: int,
                           *, expected_revision: int = 0) -> dict:

@@ -10,11 +10,30 @@ Sources (pinned): Alabama Department of Revenue 2025 Form 40 booklet 25f40bk.pdf
   line 15 = 11 + 12 + 13 + 14; line 16 = 10 - 15, not below zero; line 17 = Tax Table at line 16 (under $100,000) or $4,958 + 5% of the excess
   over $100,000 ($4,918 for married filing jointly); the table equals the statutory 2%/4%/5% computation at each row midpoint (verified by the
   generator), and the first two rows (0-50 and 50-100) print 0 and 1.
+  lines 18-35 (added 2026-12-19 from 25f40.pdf page 1 and 25f40bk.pdf): line 18 = Schedule OC net tax when the box is checked, otherwise
+  line 17; line 19 = Schedule ATP Part I line 3; lines 20a/20b = Election Campaign Fund contributions (each at most $2 on a joint return or $1
+  otherwise); line 21 = 18 + 19 + 20a + 20b; line 22 = Alabama withholding from line 5a; line 23 = estimated/extension payments;
+  line 24 = previous payments (amended returns only); line 25 = refundable credits (Schedule OC section F line F6);
+  line 26 = payments from Schedule CP section B line 1; line 27 = 22 + 23 + 24 + 25 + 26; line 28 = previous refund (amended returns only);
+  line 29 = 27 - 28; line 30 = 21 - 29 + 31 when line 21 is larger, otherwise zero; line 31 = Schedule ATP Part II line 3;
+  line 32 = 29 - 21 when line 29 is larger, otherwise zero; line 33 = amount applied to 2026 estimated tax; line 34 = Schedule DC line 2;
+  line 35 = line 32 less lines 31, 33 and 34 when line 32 is zero or more (not below zero).
 Refused (ValueError): part-year residents (itemized deductions actually paid in the resident period only); a net operating loss carryback or
 carryforward (Form NOL-85A); married filing separately where the spouses claim different deduction types without the lived-apart flag;
-filing status other than single, mfj, mfs, hof; negative amounts; an unreviewed input.
-Entered, not computed: lines 8 and 9, Schedule A line 27, the federal return lines of the line 12 worksheet.
-Not built: credits (Schedules OC, CR), line 18 onward, the nonresident return (Form 40NR), the short form 40A.
+filing status other than single, mfj, mfs, hof; negative amounts; campaign contributions above the $1/$2 limit; lines 24 or 28 nonzero on a
+return not marked amended; line 28 above line 27; reductions above the line 32 overpayment; an unreviewed input.
+  Income lines (added 2026-12-19 from 25f40.pdf pages 1-2): line 5a Alabama income tax withheld; line 5b wages, salaries, tips; line 6 interest
+  and dividend income; line 7 other income = page 2, Part I, line 8, adding lines 1-7 (alimony received; business income; gain from sale of real
+  estate, stocks and bonds; retirement income; rents, royalties, partnerships, estates and trusts; farm income; other income). Line 8 = 5b + 6 + 7;
+  line 9 = page 2, Part II, line 16, adding adjustment lines 1a-15 (1a your IRA; 1b spouse's IRA; 2 Keogh/SEP; 3 early-withdrawal penalty;
+  4 alimony paid; 5 adoption expenses; 6 moving expenses; 7 self-employed health insurance; 8 Alabama College Counts 529/PACT; 9 small-employer
+  health insurance; 10 wind/flood retrofit; 11 catastrophe savings; 12 HSA; 13 first-time and second-chance home buyer savings; 14 firefighter's
+  insurance premium; 15 ABLE savings); line 10 = line 8 - line 9. Line 5a feeds line 22 unless line 22 is entered separately. Other-income lines
+  2, 3, 5, 6 and 7 accept a loss (negative); alimony received, retirement income and every adjustment cannot be negative. A negative line 10 is
+  refused because the standard deduction chart starts at zero.
+Entered, not computed: Schedule A line 27, the federal return lines of the line 12 worksheet, and the Schedule OC/ATP/CP/DC
+amounts (line 5a is optional; other income and adjustments are itemized amounts entered on the printed lines and added here).
+Not built: credits computed on Schedules OC and CR, the nonresident return (Form 40NR), the short form 40A, and the Form 40V payment voucher.
 Judgment call: the 2025 booklet prints one joint standard deduction row as "$25,500 - $26,999 $8,150", which the generator reads as the
 typo it is for $26,500 - $26,999.
 """
@@ -67,8 +86,93 @@ def federal_tax_deduction(*, federal_tax_line22, niit_form8960, eic, additional_
     return max(ZERO, total - credits)
 
 
-def form40(*, status, agi, itemized_deductions=None, federal_tax_deduction_line12="0", dependents=0, part_year=False,
-           nol_carryback_or_carryforward=False, mfs_different_deductions=False, lived_apart_all_year=False, reviewed):
+OTHER_INCOME_LINES = (
+    ("alimony_received", "1", False), ("business_income", "2", True), ("capital_gain", "3", True),
+    ("retirement_income", "4", False), ("rental_royalty_partnership", "5", True), ("farm_income", "6", True),
+    ("other_income", "7", True),
+)
+ADJUSTMENT_LINES = (
+    ("your_ira", "1a"), ("spouse_ira", "1b"), ("keogh_sep", "2"), ("early_withdrawal_penalty", "3"),
+    ("alimony_paid", "4"), ("adoption_expenses", "5"), ("moving_expenses", "6"),
+    ("self_employed_health_insurance", "7"), ("college_529_pact", "8"), ("small_employer_health_insurance", "9"),
+    ("wind_flood_retrofit", "10"), ("catastrophe_savings", "11"), ("hsa_contributions", "12"),
+    ("first_time_home_buyer_savings", "13"), ("firefighter_insurance", "14"), ("able_contributions", "15"),
+)
+
+
+def _s(label, v):
+    return money(v if isinstance(v, str) else str(v))
+
+
+def income_lines(*, wages="0", withholding_line5a="0", interest_and_dividends="0", other_income=None, line7_total=None,
+                 adjustments=None, line9_total=None):
+    """Alabama Form 40 page 1 lines 5a-10 from entered income and adjustment items."""
+    l5a = _a("line 5a withholding", withholding_line5a)
+    l5b = _a("line 5b wages", wages)
+    l6 = _a("line 6 interest and dividends", interest_and_dividends)
+    detail = {key: ZERO for key, _line, _signed in OTHER_INCOME_LINES}
+    if other_income is not None:
+        if not isinstance(other_income, dict):
+            raise ValueError("Alabama Form 40 other income must be a mapping by printed line key.")
+        known = {key: (line, signed) for key, line, signed in OTHER_INCOME_LINES}
+        for key, value in other_income.items():
+            if key not in known:
+                raise ValueError(f"Alabama Form 40 other income line '{key}' is not a printed Part I line.")
+            line, signed = known[key]
+            detail[key] = _s(f"Part I line {line}", value) if signed else _a(f"Part I line {line}", value)
+    l7_from_detail = sum(detail.values(), ZERO)
+    if line7_total is not None:
+        total = _s("line 7 other income", line7_total)
+        if other_income is not None and total != l7_from_detail:
+            raise ValueError("Alabama Form 40 line 7 must equal page 2 Part I line 8 (the sum of lines 1 through 7).")
+        l7 = total
+        if other_income is None:
+            detail = None
+    else:
+        l7 = l7_from_detail
+        if other_income is None:
+            detail = None
+    l8 = l5b + l6 + l7
+    adj: dict[str, Decimal] = {}
+    adj_sum = ZERO
+    if adjustments is not None:
+        if not isinstance(adjustments, dict):
+            raise ValueError("Alabama Form 40 adjustments must be a mapping by printed line key.")
+        known_adj = {key: line for key, line in ADJUSTMENT_LINES}
+        for key, value in adjustments.items():
+            if key not in known_adj:
+                raise ValueError(f"Alabama Form 40 adjustment '{key}' is not a printed Part II line.")
+            adj[key] = _a(f"Part II line {known_adj[key]}", value)
+        adj_sum = sum(adj.values(), ZERO)
+    if line9_total is not None:
+        total = _a("line 9 adjustments", line9_total)
+        if adjustments is not None and total != adj_sum:
+            raise ValueError("Alabama Form 40 line 9 must equal page 2 Part II line 16 (the sum of lines 1 through 15).")
+        l9 = total
+        if adjustments is None:
+            adj = None
+    else:
+        l9 = adj_sum
+        if adjustments is None:
+            adj = None
+    l10 = l8 - l9
+    if l10 < 0:
+        raise ValueError("Alabama Form 40 line 10 adjusted gross income cannot be negative.")
+    out = {"line5a": l5a, "line5b": l5b, "line6": l6, "line7": l7, "line8": l8, "line9": l9, "line10": l10}
+    if detail is not None:
+        out["other_income_detail"] = detail
+    if adj is not None:
+        out["adjustments_detail"] = adj
+    return out
+
+
+def form40(*, status, agi=None, itemized_deductions=None, federal_tax_deduction_line12="0", dependents=0, part_year=False,
+           nol_carryback_or_carryforward=False, mfs_different_deductions=False, lived_apart_all_year=False,
+           schedule_oc_net_tax=None, additional_taxes="0", campaign_democratic="0", campaign_republican="0",
+           alabama_withholding="0", estimated_payments="0", prior_payments="0", refundable_credits="0",
+           schedule_cp_payments="0", prior_refund="0", penalties="0", apply_to_2026="0", donations="0",
+           amended=False, wages=None, withholding_line5a=None, interest_and_dividends=None, other_income=None,
+           adjustments=None, line7_total=None, line9_total=None, reviewed):
     if reviewed is not True:
         raise ValueError("Alabama Form 40 requires an explicitly reviewed input set.")
     if status not in STATUSES:
@@ -81,7 +185,21 @@ def form40(*, status, agi, itemized_deductions=None, federal_tax_deduction_line1
         raise ValueError("Alabama Form 40 married filing separately spouses must claim the same deduction type unless they lived apart all year.")
     if isinstance(dependents, bool) or not isinstance(dependents, int) or dependents < 0:
         raise ValueError("Alabama Form 40 dependents must be a whole number of zero or more.")
-    l10 = _a("line 10", agi)
+    has_income = any(x is not None for x in (wages, withholding_line5a, interest_and_dividends, other_income,
+                                             adjustments, line7_total, line9_total))
+    inc = None
+    if has_income:
+        inc = income_lines(wages=_s("line 5b wages", wages) if wages is not None else "0",
+                           withholding_line5a=_s("line 5a withholding", withholding_line5a) if withholding_line5a is not None else "0",
+                           interest_and_dividends=_s("line 6 interest and dividends", interest_and_dividends) if interest_and_dividends is not None else "0",
+                           other_income=other_income, line7_total=line7_total, adjustments=adjustments, line9_total=line9_total)
+        if agi is not None and _a("line 10", agi) != inc["line10"]:
+            raise ValueError("Alabama Form 40 line 10 AGI differs from the computed lines 5b-9 total.")
+        l10 = inc["line10"]
+    elif agi is not None:
+        l10 = _a("line 10", agi)
+    else:
+        raise ValueError("Alabama Form 40 needs either AGI (line 10) or the income lines 5b-9.")
     if itemized_deductions is None:
         l11 = standard_deduction(status, l10)
         method = "standard"
@@ -93,5 +211,48 @@ def form40(*, status, agi, itemized_deductions=None, federal_tax_deduction_line1
     l14 = dependent_amount(l10) * dependents
     l15 = l11 + l12 + l13 + l14
     l16 = max(ZERO, l10 - l15)
-    return {"line10": l10, "line11": l11, "deduction_method": method, "line12": l12, "line13": l13, "line14": l14, "line15": l15,
-            "line16": l16, "line17": tax_on(l16, status)}
+    l17 = tax_on(l16, status)
+    l18 = l17 if schedule_oc_net_tax is None else _a("Schedule OC net tax (line 18)", schedule_oc_net_tax)
+    l19 = _a("line 19 additional taxes", additional_taxes)
+    campaign_cap = Decimal(2) if status == "mfj" else Decimal(1)
+    l20a = _a("line 20a campaign contribution", campaign_democratic)
+    l20b = _a("line 20b campaign contribution", campaign_republican)
+    if l20a > campaign_cap or l20b > campaign_cap:
+        raise ValueError("Alabama Form 40 campaign contributions are at most $2 on a joint return and $1 on other returns.")
+    l21 = l18 + l19 + l20a + l20b
+    l22 = _a("line 22 Alabama withholding", alabama_withholding)
+    if inc is not None and inc["line5a"] and l22 and inc["line5a"] != l22:
+        raise ValueError("Alabama Form 40 line 22 must equal line 5a Alabama income tax withheld.")
+    if inc is not None and l22 == 0:
+        l22 = inc["line5a"]
+    l23 = _a("line 23 estimated/extension payments", estimated_payments)
+    l24 = _a("line 24 previous payments", prior_payments)
+    l25 = _a("line 25 refundable credits", refundable_credits)
+    l26 = _a("line 26 Schedule CP payments", schedule_cp_payments)
+    l28 = _a("line 28 previous refund", prior_refund)
+    if (l24 or l28) and amended is not True:
+        raise ValueError("Alabama Form 40 lines 24 and 28 are for amended returns only; mark the return amended.")
+    l27 = l22 + l23 + l24 + l25 + l26
+    if l28 > l27:
+        raise ValueError("Alabama Form 40 line 28 previous refund cannot exceed line 27 total payments.")
+    l29 = l27 - l28
+    l31 = _a("line 31 penalties", penalties)
+    l30 = l21 - l29 + l31 if l21 > l29 else ZERO
+    l32 = l29 - l21 if l29 > l21 else ZERO
+    l33 = _a("line 33 applied to 2026 estimated tax", apply_to_2026)
+    l34 = _a("line 34 donations", donations)
+    if l32 and l31 + l33 + l34 > l32:
+        raise ValueError("Alabama Form 40 lines 31, 33 and 34 cannot exceed the line 32 overpayment.")
+    l35 = max(ZERO, l32 - l31 - l33 - l34) if l32 > 0 else ZERO
+    out = {"line10": l10, "line11": l11, "deduction_method": method, "line12": l12, "line13": l13, "line14": l14, "line15": l15,
+            "line16": l16, "line17": l17, "line18": l18, "line19": l19, "line20a": l20a, "line20b": l20b, "line21": l21,
+            "line22": l22, "line23": l23, "line24": l24, "line25": l25, "line26": l26, "line27": l27, "line28": l28,
+            "line29": l29, "line30": l30, "line31": l31, "line32": l32, "line33": l33, "line34": l34, "line35": l35,
+            "amount_you_owe": l30, "amount_overpaid": l32, "refunded_to_you": l35}
+    if inc is not None:
+        out.update({k: v for k, v in inc.items() if k in ("line5a", "line5b", "line6", "line7", "line8", "line9", "line10")})
+        if "other_income_detail" in inc:
+            out["other_income_detail"] = inc["other_income_detail"]
+        if "adjustments_detail" in inc:
+            out["adjustments_detail"] = inc["adjustments_detail"]
+    return out

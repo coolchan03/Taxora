@@ -1,13 +1,22 @@
-"""Section 179 expense limits and phase-out, tax year 2025 only.
+"""Section 179 expense limits and phase-out, tax years 2024, 2025 and 2026.
 
-Source: Instructions for Form 4562 (2025), "What's New" > "Section 179 deduction dollar
-limits" (https://www.irs.gov/instructions/i4562):
-  * For tax years beginning in 2025, the maximum section 179 expense deduction is $2,500,000.
-  * The limit is reduced by the amount by which the cost of section 179 property placed in
-    service during the tax year exceeds $4,000,000.
-  * Sport utility vehicles placed in service in 2025: no more than $31,300 may be elected.
+Sources:
+  * 2025: Instructions for Form 4562 (2025), "What's New" > "Section 179 deduction dollar
+    limits" (https://www.irs.gov/instructions/i4562): maximum $2,500,000; reduced by the cost
+    of section 179 property placed in service over $4,000,000; SUV cap $31,300;
+    https://www.irs.gov/pub/irs-prior/i4562--2025.pdf sha256 5c1c95b7...
+  * 2024: Instructions for Form 4562 (2024), "What's New" > "Section 179 deduction dollar
+    limits" (https://www.irs.gov/pub/irs-prior/i4562--2024.pdf, sha256
+    481c54f34347261dc50346c53cb0a6638344743f1c89bfd2d9212b30e9045529): for tax years
+    beginning in 2024, maximum $1,220,000; reduced by the cost placed in service over
+    $3,050,000; SUV cap $30,500.
 
-Only 2025 is pinned. Any other year raises, so no other year's limit is ever assumed.
+  * 2026: Rev. Proc. 2025-32 section 4.24 (rp-25-32.pdf, sha256 e9ada115...):
+    maximum $2,560,000; reduced by the cost placed in service over $4,090,000;
+    SUV cap $32,000.
+
+The 2025 constants stay exported for existing callers. Any year other than 2024,
+2025 or 2026 raises, so no other year's limit is ever assumed.
 """
 from decimal import Decimal
 
@@ -18,27 +27,35 @@ MAXIMUM = Decimal("2500000.00")
 PHASE_OUT_THRESHOLD = Decimal("4000000.00")
 SUV_LIMIT = Decimal("31300.00")
 SOURCE = "irs-4562-instructions-2025"
+LIMITS = {
+    2024: (Decimal("1220000.00"), Decimal("3050000.00"), Decimal("30500.00"),
+           "irs-4562-instructions-2024"),
+    2025: (MAXIMUM, PHASE_OUT_THRESHOLD, SUV_LIMIT, SOURCE),
+    2026: (Decimal("2560000.00"), Decimal("4090000.00"), Decimal("32000.00"),
+           "irs-rev-proc-2025-32"),
+}
 
 
-def _year(tax_year: int) -> None:
-    if tax_year != TAX_YEAR:
-        raise ValueError(f"Section 179 limits are pinned for {TAX_YEAR} only; not {tax_year}.")
+def _year(tax_year: int) -> tuple:
+    if type(tax_year) is not int or tax_year not in LIMITS:
+        raise ValueError(f"Section 179 limits are pinned for 2024, 2025 and 2026 only; not {tax_year}.")
+    return LIMITS[tax_year]
 
 
 def limit(tax_year: int, placed_in_service_cost) -> Decimal:
     """Maximum section 179 deduction after the phase-out. Cost is a money string or int."""
-    _year(tax_year)
+    maximum, threshold, _suv, _source = _year(tax_year)
     cost = money(placed_in_service_cost)
     if cost < 0:
         raise ValueError("Cost placed in service cannot be negative.")
-    excess = max(Decimal("0.00"), cost - PHASE_OUT_THRESHOLD)
-    return max(Decimal("0.00"), MAXIMUM - excess)
+    excess = max(Decimal("0.00"), cost - threshold)
+    return max(Decimal("0.00"), maximum - excess)
 
 
 def suv_cap(tax_year: int, elected) -> Decimal:
-    """The section 179 election for an SUV is capped at $31,300."""
-    _year(tax_year)
+    """The section 179 election for an SUV is capped at the year's limit ($30,500 for 2024, $31,300 for 2025, $32,000 for 2026)."""
+    _maximum, _threshold, suv, _source = _year(tax_year)
     amount = money(elected)
     if amount < 0:
         raise ValueError("Elected amount cannot be negative.")
-    return min(amount, SUV_LIMIT)
+    return min(amount, suv)

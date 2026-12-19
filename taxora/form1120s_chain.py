@@ -81,11 +81,20 @@ def _req(label, value):
 def compute(*, estimated_penalty, excess_net_passive_inputs,
             schedule_d_builtin_gains_inputs=None, form4797_inputs=None,
             other_income_inputs=None, other_deductions_inputs=None,
-            **amounts) -> dict:
-    """Return page 1 lines computed from the printed Form 1120-S (2025) chain.
+            tax_year=2025, **amounts) -> dict:
+    """Return page 1 lines computed from the printed Form 1120-S chain (2024 or 2025).
 
     Keyword amounts are the field names above; `estimated_penalty` is line 25.
     """
+    from taxora.form1120_year_sources import business_source, validate_business_year
+    validate_business_year(tax_year)
+    business_source("f1120s", tax_year)
+    business_source("i1120s", tax_year)
+    if tax_year == 2024:
+        for value, label in ((schedule_d_builtin_gains_inputs, "Schedule D built-in gains"),
+                             (form4797_inputs, "Form 4797")):
+            if value is not None:
+                raise ValueError(f"Form 1120-S {label} inputs are not verified for tax year 2024.")
     unknown = set(amounts) - ALLOWED_AMOUNT_FIELDS
     if unknown:
         raise ValueError(f"Unknown Form 1120-S input field(s): {', '.join(sorted(unknown))}.")
@@ -100,7 +109,7 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
             raise ValueError("Form 1120-S line 20 statement inputs must be an object.")
         from taxora.form1120s_other_deductions import compute_line20
         try:
-            line20_result = compute_line20(**other_deductions_inputs)
+            line20_result = compute_line20(tax_year=tax_year, **other_deductions_inputs)
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Invalid source statement for Form 1120-S line 20: {exc}") from None
         if values["other_deductions"] != line20_result["line20"]:
@@ -113,7 +122,7 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
             raise ValueError("Form 1120-S line 5 statement inputs must be an object.")
         from taxora.form1120s_other_income import compute_line5
         try:
-            line5_result = compute_line5(**other_income_inputs)
+            line5_result = compute_line5(tax_year=tax_year, **other_income_inputs)
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Invalid source statement for Form 1120-S line 5: {exc}") from None
         if values["other_income"] != line5_result["line5"]:
@@ -146,7 +155,7 @@ def compute(*, estimated_penalty, excess_net_passive_inputs,
         raise ValueError("Explicit excess net passive income worksheet inputs are required.")
     from taxora.form1120s_excess_net_passive import calculate as calculate_passive_tax
     try:
-        line23a = calculate_passive_tax(**excess_net_passive_inputs)["line23a"]
+        line23a = calculate_passive_tax(tax_year=tax_year, **excess_net_passive_inputs)["line23a"]
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f"Invalid excess net passive income worksheet inputs: {exc}") from None
     legacy_schedule_d_tax = _req("line 23b Schedule D (Form 1120-S) tax", amounts.get("schedule_d_tax"))

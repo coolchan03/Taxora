@@ -22,9 +22,22 @@ def _amount(label, value):
 
 def calculate(*, accumulated_e_and_p_at_year_end, gross_receipts,
               passive_investment_income, directly_connected_deductions,
-              taxable_income):
+              taxable_income, tax_year=2025):
     """Compute worksheet lines 1-11; return line 11 for Form 1120-S line 23a."""
-    instruction_source = require_verified("i1120s", 2025)
+    if tax_year == 2024:
+        from taxora.form1120_year_sources import business_source
+        instruction_source = business_source("i1120s", 2024)
+        if instruction_source["sha256"] != "9de86b9c588f868cf202515f1674723667dae0db25a28590a3896eb4e343e989":
+            raise ValueError("Unexpected 2024 Form 1120-S instructions source.")
+        # Business-source dict mimics the attributes read below.
+        class _S:
+            url = instruction_source["url"]
+            sha256 = instruction_source["sha256"]
+        instruction_source = _S()
+    elif tax_year == 2025:
+        instruction_source = require_verified("i1120s", 2025)
+    else:
+        raise ValueError("Excess net passive income worksheet supports tax years 2024 and 2025.")
     if type(accumulated_e_and_p_at_year_end) is not bool:
         raise ValueError("Year-end accumulated E&P status must be explicitly reviewed as True or False.")
     line1 = _amount("line 1 gross receipts", gross_receipts)
@@ -44,7 +57,7 @@ def calculate(*, accumulated_e_and_p_at_year_end, gross_receipts,
         line4 = line8 = line10 = line11 = ZERO
     return {"1": line1, "2": line2, "3": line3, "4": line4, "5": line5,
             "6": line6, "7": line7, "8": line8, "9": line9, "10": line10,
-            "11": line11, "line23a": line11, "tax_year": 2025,
+            "11": line11, "line23a": line11, "tax_year": tax_year,
             "triggered": accumulated_e_and_p_at_year_end and line2 > line3,
             "sources": {"instructions": instruction_source.url,
                         "instructions_sha256": instruction_source.sha256}}

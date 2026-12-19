@@ -1,11 +1,17 @@
-"""Special (bonus) depreciation allowance rates, tax year 2025 only.
+"""Special (bonus) depreciation allowance rates, tax years 2024 and 2025.
 
-Source: Instructions for Form 4562 (2025), "What's New" (https://www.irs.gov/instructions/i4562):
-  * Property acquired and placed in service after January 19, 2025: 100% allowance (P.L. 119-21).
-    A taxpayer may instead elect a 40% allowance (60% for long production period property and
-    certain aircraft) for the first tax year ending after January 19, 2025.
-  * Qualified property acquired before January 20, 2025 and placed in service in 2025: 40%
-    (60% for long production period property and certain aircraft).
+Sources: Instructions for Form 4562:
+  * 2025 (https://www.irs.gov/instructions/i4562, i4562--2025.pdf sha256 5c1c95b7...):
+    property acquired and placed in service after January 19, 2025: 100% allowance (P.L. 119-21);
+    a taxpayer may instead elect 40% (60% for long production period property and certain
+    aircraft) for the first tax year ending after January 19, 2025; qualified property
+    acquired before January 20, 2025 and placed in service in 2025: 40% (60% long production
+    or aircraft).
+  * 2024 (https://www.irs.gov/pub/irs-prior/i4562--2024.pdf, sha256
+    481c54f34347261dc50346c53cb0a6638344743f1c89bfd2d9212b30e9045529, "What's New"):
+    qualified property placed in service after December 31, 2023 and before January 1, 2025
+    gets a 60% allowance; property with a long production period and certain aircraft gets
+    80%. No 100% allowance applies to 2024 placements.
 
 Election-out statement text: election_out_statement, from the printed 2025 Form 4562 instructions
 (https://www.irs.gov/pub/irs-prior/i4562--2025.pdf, sha256 5c1c95b7...). Acquisition-date edge cases
@@ -19,21 +25,33 @@ from taxora.money import money
 TAX_YEAR = 2025
 SOURCE = "irs-4562-instructions-2025"
 RATE_100 = Decimal("1.00")
+RATE_80 = Decimal("0.80")
 RATE_60 = Decimal("0.60")
 RATE_40 = Decimal("0.40")
 
 
 def _year(tax_year: int) -> None:
-    if tax_year != TAX_YEAR:
-        raise ValueError(f"Bonus depreciation rates are pinned for {TAX_YEAR} only; not {tax_year}.")
+    if tax_year not in (2024, 2025) or type(tax_year) is not int:
+        raise ValueError(f"Bonus depreciation rates are pinned for 2024 and 2025 only; not {tax_year}.")
 
 
 def rate(tax_year: int, *, acquired_after_jan19_2025: bool, long_production_or_aircraft: bool,
          elect_transitional: bool = False) -> Decimal:
-    """Special depreciation allowance rate for property placed in service in 2025."""
+    """Special depreciation allowance rate for property placed in service in tax_year.
+
+    For 2024, property is placed in service after December 31, 2023 and before January 1,
+    2025.  The 2025 January 19/20 acquisition categories and the transitional 40% election
+    do not exist for 2024, so passing them for 2024 is refused.
+    """
     _year(tax_year)
     if not isinstance(acquired_after_jan19_2025, bool) or not isinstance(long_production_or_aircraft, bool):
         raise ValueError("Acquisition date and property class flags must be booleans.")
+    if not isinstance(elect_transitional, bool):
+        raise ValueError("The transitional election flag must be a boolean.")
+    if tax_year == 2024:
+        if acquired_after_jan19_2025 or elect_transitional:
+            raise ValueError("The January 19, 2025 acquisition categories and transitional election apply only to 2025.")
+        return RATE_80 if long_production_or_aircraft else RATE_60
     if acquired_after_jan19_2025 and not elect_transitional:
         return RATE_100
     return RATE_60 if long_production_or_aircraft else RATE_40
@@ -51,9 +69,10 @@ def allowance(tax_year: int, depreciable_basis, **kwargs) -> Decimal:
 def election_out_statement(tax_year: int, property_class: str) -> str:
     """Statement text for the Form 4562 Part II line 14 election out (per class of property).
 
-    Wording from the printed 2025 Instructions for Form 4562, "Election out" (sha256 5c1c95b7...),
-    which requires the statement to name the class of property and say that no special
-    depreciation allowance is claimed for that class.
+    Wording from the printed Instructions for Form 4562, "Election out" (2025 sha256
+    5c1c95b7...; the 2024 instructions use the same words, sha256 481c54f3...), which requires
+    the statement to name the class of property and say that no special depreciation
+    allowance is claimed for that class.
     """
     _year(tax_year)
     if not isinstance(property_class, str) or not property_class.strip():

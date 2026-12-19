@@ -138,6 +138,62 @@ class ScorpK1PrintTests(unittest.TestCase):
         self.assertTrue(data.startswith(b"%PDF"))
 
 
+class Statement20ZTests(unittest.TestCase):
+    def test_20z_prints_code_z_and_stmt_in_the_next_box_20_row(self):
+        out = k1_instance({"1": "100.00", "20AA": "300.00"}, statements=("20Z",))
+        self.assertEqual((out[(1, "20.1.code")], out[(1, "20.1.amount")]), ("Z", "STMT"))
+        self.assertEqual((out[(1, "20.2.code")], out[(1, "20.2.amount")]), ("AA", "300.00"))
+
+    def test_20z_header_flag_and_statement_mapping(self):
+        out = k1_instance({"1": "100.00"}, header={"E": "000-00-0001", "F": "Pat Example", "20Z": True})
+        self.assertEqual((out[(1, "20.1.code")], out[(1, "20.1.amount")]), ("Z", "STMT"))
+        a, b = k1_instances(result(), statements={"P1": ("20Z",)})
+        self.assertEqual(a[(1, "20.1.amount")], "STMT")
+        self.assertNotIn((1, "20.1.amount"), b)
+        (only,) = k1_instances(result(), ["P2"], {"P2": {"E": "000-00-0001", "F": "Pat Example", "20Z": True}})
+        self.assertEqual((only[(1, "20.1.code")], only[(1, "20.1.amount")]), ("Z", "STMT"))
+
+    def test_20z_four_printed_rows_include_the_statement(self):
+        amounts = {"20A": "1.00", "20B": "2.00", "20C": "3.00", "20D": "4.00"}
+        self.assertEqual(k1_instance(amounts)[(1, "20.4.code")], "D")
+        with self.assertRaisesRegex(ValueError, "box 20 holds 4 code rows"):
+            k1_instance(amounts, statements=("20Z",))
+
+    def test_20z_refusals(self):
+        with self.assertRaisesRegex(ValueError, "statement-only"):
+            k1_instance({"20Z": "100.00"})
+        with self.assertRaisesRegex(ValueError, "not a supported statement-only"):
+            k1_instance({}, statements=("20A",))
+        with self.assertRaisesRegex(ValueError, "not text"):
+            k1_instance({}, statements="20Z")
+        with self.assertRaisesRegex(ValueError, "must not repeat"):
+            k1_instance({}, statements=("20Z", "20Z"))
+        with self.assertRaisesRegex(ValueError, "takes True"):
+            k1_instance({}, header={"20Z": "yes"})
+        with self.assertRaisesRegex(ValueError, "not in this allocation"):
+            k1_instances(result(), statements={"nobody": ("20Z",)})
+        with self.assertRaisesRegex(ValueError, "not selected"):
+            k1_instances(result(), ["P2"], statements={"P1": ("20Z",)})
+        with self.assertRaisesRegex(ValueError, "must map a partner"):
+            k1_instances(result(), statements=["20Z"])
+
+    def test_workspace_loader_keeps_the_statement_marker(self):
+        tmp = tempfile.mkdtemp()
+        ws = Workspace(tmp, preparer="AB", backup_key=bytes(range(32)))
+        try:
+            ws.create_client(number="3004", code="K1STMT", name="Example Partnership", entity="1065")
+            ws.open_client(ws.clients()[0][0]["path"])
+            n = ws.set_k1_from_allocation(result(), reviewed=True,
+                                         headers={"P1": {"E": "000-00-0001", "F": "Pat One", "20Z": True}})
+            self.assertEqual(n, 2)
+            instances = ws.print_instances("1065sk1")
+            self.assertIn((1, "20.1.amount"), instances[0])
+            self.assertEqual(instances[0][(1, "20.1.amount")], "STMT")
+            self.assertNotIn((1, "20.1.amount"), instances[1])
+        finally:
+            ws.close()
+
+
 class PartnerHeaderItemsTests(unittest.TestCase):
     def test_items_j_k_n_and_boxes_16_22_23(self):
         from taxora.k1_print import k1_instance

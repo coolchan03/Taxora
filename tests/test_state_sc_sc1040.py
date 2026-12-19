@@ -50,8 +50,26 @@ class Sc1040Tests(unittest.TestCase):
         self.assertEqual(run(filing_status="mfj", child_care_expense="9000", qualifying_children=2)["line11"], D("420.00"))
         self.assertEqual(run(filing_status="mfj", lower_earner_qualified_income="10000")["line12"], D("70.00"))
 
+    def test_payments_refund_and_reductions(self):
+        # $50,000 income: line 15 tax is $2,361; 2,000 withholding + 500 estimated + 100 tuition + 50 parental = 2,650.
+        r = run(sc_withholding="2000", estimated_payments="500", tuition_credit="100", parental_credit="50",
+                anhydrous_credit="0", use_tax="50", credit_to_next_year="100", contributions="20")
+        self.assertEqual((r["line22"], r["line23"], r["line24"], r["line25"]), (D("50.00"), D("2650.00"), D("289.00"), D("0.00")))
+        self.assertEqual((r["line29"], r["line30"], r["line31"], r["line34"]), (D("170.00"), D("119.00"), D("0.00"), D("0.00")))
+
+    def test_balance_due_penalties_and_interest(self):
+        r = run(sc_withholding="1000", penalties="50", interest="20", underpayment_penalty="10")
+        self.assertEqual((r["line15"], r["line25"], r["line30"]), (D("2361.00"), D("1361.00"), D("0.00")))
+        self.assertEqual((r["line31"], r["line32"], r["line34"]), (D("1361.00"), D("70.00"), D("1441.00")))
+
+    def test_reductions_above_overpayment_become_tax_due(self):
+        r = run(federal_taxable_income="1000", sc_withholding="100", use_tax="150")
+        self.assertEqual((r["line24"], r["line30"], r["line31"], r["line34"]),
+                         (D("100.00"), D("0.00"), D("50.00"), D("50.00")))
+
     def test_refusals(self):
         for kw in (dict(part_year_or_nonresident=True), dict(filing_status="x"), dict(federal_taxable_income="-1"),
+                   dict(use_tax="-1"), dict(sc_withholding="-1"), dict(underpayment_penalty="-1"),
                    dict(filing_status="mfs", child_care_expense="100"), dict(lower_earner_qualified_income="1000"),
                    dict(subtractions="-1"), dict(reviewed=False)):
             with self.assertRaises(ValueError, msg=str(kw)):

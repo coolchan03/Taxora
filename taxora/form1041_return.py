@@ -20,13 +20,16 @@ from decimal import Decimal
 
 from taxora.form1041_chain import compute_page1
 from taxora.form1041_k1 import beneficiary_shares
+from taxora.form1041_k1_coded_boxes import coded_boxes
+from taxora.form1041_k1_direct_boxes import direct_boxes
 from taxora.form1041_schedule_d import schedule_d
 from taxora.form1041_schedule_g import page1_lines_24_30, schedule_g
 from taxora.form1041_schedule_i import part_i, part_ii, part_iv_inputs_from_part_v, schedule_i
 from taxora.money import money
 
 ZERO = Decimal("0.00")
-KNOWN = {"page1", "schedule_d", "schedule_i", "schedule_g", "form8960", "k1", "page1_24_30"}
+KNOWN = {"page1", "schedule_d", "schedule_i", "schedule_g", "form8960", "form8960_esbt", "k1",
+         "page1_24_30"}
 
 
 def _amt(label, value):
@@ -47,7 +50,14 @@ def build(q):
         Schedule I figures; Schedule G line 1c is never entered by hand.
     q["schedule_g"]: {"part1": {...}, "part2": {...}} without lines 1a and 1c.
     q["form8960"]: optional niit_trust keyword arguments.
-    q["k1"]: optional {"classes": {...}, "beneficiaries": [...]}.
+    q["form8960_esbt"]: optional niit_esbt keyword arguments for an ESBT (give at most
+        one of form8960 and form8960_esbt).
+    q["k1"]: optional {"classes": {...}, "beneficiaries": [...]} plus at most one of
+        "coded_boxes" (totals, by_beneficiary, reviewed, box9_activity_statement; see
+        form1041_k1_coded_boxes.coded_boxes) and "direct_boxes" (box 9, 10 and 11 inputs plus
+        optional coded box inputs; see form1041_k1_direct_boxes.direct_boxes). The coded
+        allocations are attached to each returned K-1 under "coded"; direct boxes add boxes
+        9, 10 and 11. Box 13 code A is tied to Schedule G line 11.
     q["page1_24_30"]: optional line25a, line25b, penalty, credited_to_next_year.
     """
     extra = set(q) - KNOWN
@@ -120,7 +130,8 @@ def build(q):
     else:
         part1["1c"] = "0.00"
 
-    g = schedule_g(part1=part1, part2=part2, form8960=q.get("form8960"))
+    g = schedule_g(part1=part1, part2=part2, form8960=q.get("form8960"),
+                   form8960_esbt=q.get("form8960_esbt"))
     lines = page1_lines_24_30(schedule_g_result=g, **(q.get("page1_24_30") or {}))
 
     k1 = None
@@ -128,17 +139,73 @@ def build(q):
         if p["schedule_b"] is None:
             raise ValueError("Schedules K-1 need Schedule B; refused.")
         k_in = q["k1"]
+        extra_k1 = set(k_in) - {"classes", "beneficiaries", "coded_boxes", "direct_boxes"}
+        if extra_k1:
+            raise ValueError(f"Unknown Form 1041 K-1 inputs: {sorted(extra_k1)}.")
+        coded_cfg = k_in.get("coded_boxes")
+        direct_cfg = k_in.get("direct_boxes")
+        if coded_cfg is not None and direct_cfg is not None:
+            raise ValueError("Give either k1.coded_boxes or k1.direct_boxes, not both; refused.")
+        beneficiaries = [dict(b) for b in k_in["beneficiaries"]]
+        names = [b.get("name") for b in beneficiaries]
+        if (coded_cfg is not None or direct_cfg is not None) and (
+                any(not isinstance(n, str) or not n for n in names) or len(set(names)) != len(names)):
+            raise ValueError("Coded or direct K-1 boxes need one unique non-empty name per beneficiary.")
+        k1_coded = k1_direct = None
+        if coded_cfg is not None:
+            if not isinstance(coded_cfg, dict) or set(coded_cfg) - {
+                    "totals", "by_beneficiary", "reviewed", "box9_activity_statement"}:
+                raise ValueError("k1.coded_boxes must have totals, by_beneficiary, reviewed and "
+                                 "optional box9_activity_statement only.")
+            cfg = dict(coded_cfg)
+            cfg.setdefault("reviewed", False)
+            k1_coded = coded_boxes(**cfg)
+            if set(k1_coded) != set(names):
+                raise ValueError("Coded K-1 boxes must list the same beneficiaries as the K-1s.")
+        if direct_cfg is not None:
+            allowed = {"box9_total", "box9_by_beneficiary", "box10_total", "box10_by_beneficiary",
+                       "final_year", "box11_totals", "box11_by_beneficiary", "reviewed",
+                       "coded_totals", "coded_by_beneficiary", "box9_activity_statement"}
+            if not isinstance(direct_cfg, dict) or set(direct_cfg) - allowed:
+                raise ValueError("k1.direct_boxes has an unknown input key.")
+            cfg = dict(direct_cfg)
+            cfg.setdefault("reviewed", False)
+            k1_direct = direct_boxes(**cfg)
+            if set(k1_direct) != set(names):
+                raise ValueError("Direct K-1 boxes must list the same beneficiaries as the K-1s.")
+        if k1_coded is not None or k1_direct is not None:
+            for b in beneficiaries:
+                bname = b["name"]
+                boxes = (k1_direct[bname].get("coded", {}) if k1_direct is not None
+                         else k1_coded[bname])
+                code13a = boxes.get("13", {}).get("A")
+                if code13a is None:
+                    continue
+                existing = b.get("estimated_tax_credit")
+                if existing is not None and _amt(f"{b['name']} box 13 code A", existing) != code13a:
+                    raise ValueError(f"Beneficiary {b['name']!r} box 13 code A differs from the "
+                                     "estimated tax credit; refused.")
+                b["estimated_tax_credit"] = str(code13a)
         tier1 = sum((_amt("required_current", b.get("required_current", "0"))
-                     for b in k_in["beneficiaries"]), ZERO)
+                     for b in beneficiaries), ZERO)
         if tier1 != _amt("Schedule B line 9", page1["schedule_b"]["required_current"]):
             raise ValueError("K-1 income required to be distributed currently must add up to "
                              "Schedule B line 9; refused.")
         k1 = beneficiary_shares(schedule_b_result=p["schedule_b"], classes=k_in["classes"],
-                                beneficiaries=k_in["beneficiaries"],
+                                beneficiaries=beneficiaries,
                                 schedule_g_line11=g["11"])
         box2b = sum((k["2b"] for k in k1["k1"]), ZERO)
         if box2b != _amt("line 2b(1)", page1["qualified_dividends_beneficiaries"]):
             raise ValueError(f"K-1 box 2b adds up to {box2b}, but page 1 line 2b(1) "
                              "(qualified dividends allocable to beneficiaries) differs; refused.")
+        if k1_coded is not None or k1_direct is not None:
+            for k in k1["k1"]:
+                if k1_coded is not None:
+                    k["coded"] = k1_coded[k["name"]]
+                else:
+                    d = k1_direct[k["name"]]
+                    k["9"], k["10"], k["11"] = d["9"], d["10"], d["11"]
+                    if "coded" in d:
+                        k["coded"] = d["coded"]
     return {"page1": {**p, **lines}, "schedule_d": sd, "schedule_i": si, "schedule_g": g,
             "k1": k1}
