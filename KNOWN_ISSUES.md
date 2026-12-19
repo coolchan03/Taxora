@@ -838,3 +838,12 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 ## 2026-12-19 state and local update
 - Alabama Form 40 lines 18-35, North Carolina D-400 lines 20-34, West Virginia IT-140 lines 11-28, South Carolina SC1040 lines 16-34, Mississippi Form 80-105 page 2 lines 38-66, Georgia Form 500 lines 32-46 and Florida F-1120 lines 14(a)-(d)/16(a)-(b)/18-19 are built with focused tests.
 - Still open: Alabama Form 40 income lines 1-9 and schedule calculations; NC schedules and credits; WV Schedule M/IT-210/Schedule UT; SC Schedule NR/credits; Mississippi source schedules; GA Schedule 1/3, UET and corporate 600; FL Schedules I-V/R/apportionment. Kentucky 740, Oklahoma 511, Georgia 600/600S and Alabama 20C/BPT sources remain unobtainable (HTTP 403/404 or no printed PDF).
+
+## 2026-12-19 UI/UX, printing, import, review, security, distribution and practice update
+- UI/UX Pro Max: pinned MIT skill is in `.claude/skills/ui-ux-pro-max`; the existing project design system is `design-system/taxora/MASTER.md` with `pages/preparation.md`. The review workspace (`return_review.review_workspace_model`) and practice view model follow it. The skill's archive wrapper could not be rerun because the pinned ZIP is not in this workspace.
+- Printing: `form1040_pdf.py` official PDF set added; 1065 official PDF exists but cross-form assembly into `build_return_set` remains open; 1120-S/1120 M-1/M-2 placement and 1040 visual render review remain open.
+- Import: `prior_year_rollover.py` and `data_import.py` added (W-2, 1099-INT, 1099-DIV, trial balance; review proposal boundary). No Tk wiring, no `.taxora` direct read, no PDF/XLSX extraction.
+- Review gate: `filing_readiness.py` and `return_review.py` added; not yet wired into package assembly, print sets or Tk.
+- Security/firm use: `firm_access.py` and `autosave.py` added; no persistent user database or Tk wiring; encryption remains v1.1 and not default-on.
+- Distribution: support bundle, update manifest verifier and release check added; Windows build/signing and installed update flow not run here.
+- Practice management: `practice.py` headless model added; no persistence or Tk wiring.

@@ -461,6 +461,7 @@ class ClientStore:
         return result
 
     def update_client(self, **changes) -> dict:
+        actor = changes.pop("_actor", None)
         if not set(changes) <= _EDITABLE:
             raise ValueError("Only client_code, display_name, preparer, and reviewer may be updated.")
         for field, value in changes.items():
@@ -472,8 +473,9 @@ class ClientStore:
             assignments = ",".join(f"{column}=?" for column in columns)
             db.execute(f"UPDATE client SET {assignments},updated_at=? WHERE singleton=1",
                        (*[changes[column] for column in columns], _now()))
-            _append_audit(db, db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown",
-                          "update_client", ",".join(columns))
+            who = _text(actor, "actor").strip() if actor is not None else (
+                db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown")
+            _append_audit(db, who, "update_client", ",".join(columns))
             return self.client
 
     def _get(self, tax_year):
@@ -509,7 +511,7 @@ class ClientStore:
         )]
 
     def _save(self, tax_year, encoded, digest, expected_revision, *,
-              action="save_draft", note=""):
+              action="save_draft", note="", actor=None):
         db = self._ensure_open()
         row = db.execute("SELECT revision FROM drafts WHERE tax_year=?", (tax_year,)).fetchone()
         actual = row[0] if row is not None else 0
@@ -528,19 +530,22 @@ class ClientStore:
             "INSERT INTO draft_history (tax_year,revision,data_json,digest,saved_at) "
             "VALUES (?,?,?,?,?)", values,
         )
-        who = db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown"
+        who = _text(actor, "actor").strip() if actor is not None else (
+            db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown")
         detail = f"year {tax_year} revision {revision} digest {digest}" + note
         _append_audit(db, who, action, detail)
         return {"tax_year": tax_year, "revision": revision, "data": json.loads(encoded),
                 "digest": digest, "saved_at": stamp}
 
-    def save_draft(self, tax_year: int, data: dict, *, expected_revision: int) -> dict:
+    def save_draft(self, tax_year: int, data: dict, *, expected_revision: int, actor=None) -> dict:
         year, revision = _year(tax_year), _revision(expected_revision)
+        if actor is not None:
+            _text(actor, "actor")
         encoded, digest = _canonical(data)
         with self._transaction():
-            return self._save(year, encoded, digest, revision)
+            return self._save(year, encoded, digest, revision, actor=actor)
 
-    def autosave_draft(self, tax_year: int, data: dict, *, expected_revision: int) -> dict:
+    def autosave_draft(self, tax_year: int, data: dict, *, expected_revision: int, actor=None) -> dict:
         """Save a draft snapshot flagged as an autosave.
 
         Autosave uses the same revision check as an explicit save: a stale
@@ -548,9 +553,11 @@ class ClientStore:
         edit. All-or-nothing history and audit entries roll back on failure.
         """
         year, revision = _year(tax_year), _revision(expected_revision)
+        if actor is not None:
+            _text(actor, "actor")
         encoded, digest = _canonical(data)
         with self._transaction():
-            return self._save(year, encoded, digest, revision, action="autosave_draft")
+            return self._save(year, encoded, digest, revision, action="autosave_draft", actor=actor)
 
     def get_revision(self, tax_year: int, revision: int) -> dict:
         """Return the recorded snapshot for one historical revision."""
@@ -564,16 +571,18 @@ class ClientStore:
             raise ValueError(f"Tax year {year} has no revision {number}.")
         return _snapshot(row)
 
-    def restore_revision(self, tax_year: int, revision: int, *, expected_revision: int) -> dict:
+    def restore_revision(self, tax_year: int, revision: int, *, expected_revision: int, actor=None) -> dict:
         """Restore an older revision as a new revision; no history is removed."""
         year = _year(tax_year)
         expected = _revision(expected_revision)
+        if actor is not None:
+            _text(actor, "actor")
         old = self.get_revision(year, revision)
         encoded, digest = _canonical(old["data"])
         with self._transaction():
             return self._save(
                 year, encoded, digest, expected, action="restore_revision",
-                note=f" restored_from {old['revision']}",
+                note=f" restored_from {old['revision']}", actor=actor,
             )
 
     def revision_history(self, tax_year: int) -> list[dict]:
