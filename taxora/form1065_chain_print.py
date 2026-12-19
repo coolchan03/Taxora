@@ -63,6 +63,12 @@ PAGE1_CAPTIONS = {
 }
 
 
+# 2024 Form 1065 page 1 has a single line 32 "Overpayment" (no 32a-32d direct
+# deposit lines); lines 1a-31 captions are the same as 2025.
+PAGE1_LINE_ORDER_2024 = tuple("32" if line == "32a" else line for line in PAGE1_LINE_ORDER)
+PAGE1_CAPTIONS_2024 = {("32" if key == "32a" else key): ("Overpayment" if key == "32a" else value)
+                       for key, value in PAGE1_CAPTIONS.items()}
+
 TAX_PAYMENT_INPUTS = ("24", "25", "26", "27", "29", "30")
 # Lines whose nonzero amounts need a form Taxora does not join to page 1 yet.
 TAX_PAYMENT_NOT_BUILT = {"24": "Form 8697", "25": "Form 8866", "26": "the BBA administrative adjustment request",
@@ -93,14 +99,17 @@ def tax_and_payment(entries):
     return v
 
 
-def build_page1_print(inputs, attachments=None, tax_payment=None):
+def build_page1_print(inputs, attachments=None, tax_payment=None, tax_year=2025):
     """Recompute the page-1 chain and build its income/deduction preview.
 
-    Lines 24-32a print MISSING unless `tax_payment` (see tax_and_payment) is given.
+    Lines 24-32 (2024) or 24-32a (2025) print MISSING unless `tax_payment` (see
+    tax_and_payment) is given.
     """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise ValueError("Form 1065 page 1 printing supports tax years 2024 and 2025.")
     if type(inputs) is not dict:
         raise ValueError("Form 1065 page-1 inputs must be an object.")
-    result = compute(**inputs)
+    result = compute(tax_year=tax_year, **inputs)
     values = {
         "1a": inputs["gross_receipts"], "1b": inputs["returns_allowances"],
         "1c": result["1c"], "2": result["2"], "3": result["3"],
@@ -113,12 +122,17 @@ def build_page1_print(inputs, attachments=None, tax_payment=None):
         "22": result["22"], "23": result["23"],
     }
     if tax_payment is not None:
-        values.update(tax_and_payment(tax_payment))
-    values.update({line: None for line in PAGE1_LINE_ORDER if line not in values})
-    return build_page_print("Form 1065 page 1", PAGE1_LINE_ORDER,
+        paid = tax_and_payment(tax_payment)
+        if tax_year == 2024:
+            paid["32"] = paid.pop("32a")
+        values.update(paid)
+    order, captions = ((PAGE1_LINE_ORDER, PAGE1_CAPTIONS) if tax_year == 2025
+                       else (PAGE1_LINE_ORDER_2024, PAGE1_CAPTIONS_2024))
+    values.update({line: None for line in order if line not in values})
+    return build_page_print("Form 1065 page 1", order,
                             {key: None if value is None else _print_amount(value)
                              for key, value in values.items()},
-                            PAGE1_CAPTIONS, attachments=attachments)
+                            captions, attachments=attachments)
 
 
 from taxora.k1_print import STATEMENT_CODES

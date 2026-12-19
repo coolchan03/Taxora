@@ -30,13 +30,20 @@ class PrintSetError(ValueError):
     pass
 
 
-def _sequences():
-    return json.loads(_DATA.read_text(encoding="utf-8"))
+def _sequences(year=2025):
+    if year == 2025:
+        return json.loads(_DATA.read_text(encoding="utf-8"))
+    if year == 2024:
+        path = _DATA.with_name("attachment_sequences-2024.json")
+        if not path.is_file():
+            raise PrintSetError("The 2024 attachment sequence table is not installed.")
+        return json.loads(path.read_text(encoding="utf-8"))
+    raise PrintSetError("Only the 2024 and 2025 print sets are built.")
 
 
-def order_forms(primary, attached):
+def order_forms(primary, attached, year=2025):
     """Primary first, then numbered attachments by sequence, then unnumbered ones, each tied by key."""
-    seq = _sequences()
+    seq = _sequences(year)
     if primary not in seq["primary"]:
         raise PrintSetError(f"Primary form must be one of {seq['primary']}; not {primary!r}.")
     unknown = [f for f in attached if f not in seq["sequence"] and f not in seq["no_printed_sequence"]]
@@ -76,8 +83,8 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
     """
     if copy not in COPIES:
         raise PrintSetError(f"Copy must be one of {COPIES}.")
-    if year != 2025:
-        raise PrintSetError("Only the 2025 print set is built.")
+    if year not in (2024, 2025):
+        raise PrintSetError("Only the 2024 and 2025 print sets are built.")
     if primary not in values_by_form:
         raise PrintSetError(f"The primary form {primary!r} has no values to print.")
     values_by_form = {f: (v if isinstance(v, list) else [v]) for f, v in values_by_form.items()}
@@ -91,7 +98,7 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
     writer = PdfWriter()
     manifest = {"copy": copy, "year": year, "forms": []}
     base = Path(template_dir)
-    for form in order_forms(primary, attached):
+    for form in order_forms(primary, attached, year=year):
         template = base / f"f{form}--{year}.pdf"
         for number, values in enumerate(values_by_form[form], 1):
             try:

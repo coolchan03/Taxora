@@ -178,6 +178,18 @@ class ScheduleDTaxWorksheetIntoAmt(unittest.TestCase):
 
 
 class Routing(unittest.TestCase):
+    def test_qss_uses_the_single_qbi_threshold(self):
+        # 2025 Form 8995 line 11: $394,600 MFJ only; QSS uses $197,300. Before QBI = 300,000 - 31,500.
+        trade = {"qbi": "300000", "w2": "100000", "ubia": "0", "sstb": False}
+        r = return_a(filing_status="qss", lines=dict(ZERO, **{"1z": "300000", "12e": "31500", "25d": "0"}),
+                     schedule1=None, schedule2=None, capital=None, hsa=(), qbi={"trades": [trade]},
+                     education=None, child_credits=None)
+        direct = form8995a(trades=[trade], taxable_income="268500.00", filing_status="qss", reit_ptp="0",
+                           reit_ptp_carryforward=0, net_capital_gain_and_qualified_dividends=0, dpad="0",
+                           qbi_loss_carryforward="0")
+        self.assertEqual(r["trace"]["qbi"]["form"], "8995-A")
+        self.assertEqual(r["trace"]["qbi"]["lines"]["39"], direct["lines"]["39"])
+
     def test_above_threshold_uses_form_8995a(self):
         trade = {"qbi": "300000", "w2": "100000", "ubia": "0", "sstb": False}
         r = form1040_from_data(

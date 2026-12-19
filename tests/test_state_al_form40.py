@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal as D
 
-from taxora.state_al_form40 import dependent_amount, federal_tax_deduction, form40, standard_deduction, tax_on
+from taxora.state_al_form40 import dependent_amount, federal_tax_deduction, form40, income_lines, standard_deduction, tax_on
 
 
 def run(**kw):
@@ -97,6 +97,53 @@ class AlabamaForm40Tests(unittest.TestCase):
                    dict(campaign_republican="2"), dict(prior_payments="10"), dict(amended=True, prior_payments="10", prior_refund="60"), dict(alabama_withholding="5000", apply_to_2026="5000")):
             with self.assertRaises(ValueError):
                 run(**kw)
+
+    def test_income_lines_page1_and_page2_details(self):
+        # Page 1 line 5b 70,000 + line 6 1,500 + line 7 (page 2 Part I line 8) -2,500 = 69,000; adjustments 3,000 + 500 = 3,500 -> AGI 65,500.
+        r = income_lines(wages="70000", interest_and_dividends="1500",
+                         other_income={"business_income": "-2500"},
+                         adjustments={"your_ira": "3000", "hsa_contributions": "500"})
+        self.assertEqual((r["line5b"], r["line6"], r["line7"], r["line8"], r["line9"], r["line10"]),
+                         (D("70000.00"), D("1500.00"), D("-2500.00"), D("69000.00"), D("3500.00"), D("65500.00")))
+        self.assertEqual(r["other_income_detail"]["business_income"], D("-2500.00"))
+        self.assertEqual(r["adjustments_detail"]["your_ira"], D("3000.00"))
+
+    def test_income_lines_all_part_i_and_part_ii_items(self):
+        from taxora.state_al_form40 import ADJUSTMENT_LINES, OTHER_INCOME_LINES
+        other = {key: "100" for key, _line, _signed in OTHER_INCOME_LINES}
+        adj = {key: "10" for key, _line in ADJUSTMENT_LINES}
+        r = income_lines(wages="1000", interest_and_dividends="200", other_income=other, adjustments=adj)
+        self.assertEqual(r["line7"], D("700.00"))
+        self.assertEqual(r["line8"], D("1900.00"))
+        self.assertEqual(r["line9"], D("160.00"))
+        self.assertEqual(r["line10"], D("1740.00"))
+        self.assertEqual(len(OTHER_INCOME_LINES), 7)
+        self.assertEqual(len(ADJUSTMENT_LINES), 16)
+
+    def test_form40_from_income_lines_and_line5a_withholding(self):
+        # AGI 65,500 single: standard 2,500; federal tax deduction 5,000; personal 1,500; no dependents -> taxable 56,500; row 56,500-56,600 midpoint 56,550: 110 + 5% x 53,550 = 2,787.50 -> 2,788.
+        r = run(agi=None, wages="70000", withholding_line5a="1200", interest_and_dividends="1500",
+                other_income={"business_income": "-2500"}, adjustments={"your_ira": "3000", "hsa_contributions": "500"},
+                federal_tax_deduction_line12="5000")
+        self.assertEqual(r["line10"], D("65500.00"))
+        self.assertEqual(r["line22"], D("1200.00"))
+        self.assertEqual(r["line17"], D(2788))
+        self.assertEqual(r["line30"], D("1588.00"))
+
+    def test_income_line_refusals(self):
+        for kw in (dict(other_income={"unknown": "1"}), dict(other_income={"alimony_received": "-1"}),
+                   dict(other_income={"retirement_income": "-1"}), dict(other_income={"other_income": "100"}, line7_total="50"),
+                   dict(adjustments={"unknown": "1"}), dict(adjustments={"your_ira": "-1"}),
+                   dict(adjustments={"your_ira": "100"}, line9_total="50"), dict(wages="100", interest_and_dividends="-5"),
+                   dict(wages="0", adjustments={"your_ira": "100"})):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                income_lines(**kw)
+        with self.assertRaises(ValueError):
+            run(agi=None, wages="100", withholding_line5a="50", alabama_withholding="60")
+        with self.assertRaises(ValueError):
+            run(agi="65500.00", wages="70000")
+        with self.assertRaises(ValueError):
+            run(agi=None)
 
 
 if __name__ == "__main__":

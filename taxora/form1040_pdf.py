@@ -1,4 +1,4 @@
-"""Fill the pinned 2025 Form 1040 official PDF set from reviewed line values.
+"""Fill the pinned 2025 or 2024 Form 1040 official PDF set from reviewed line values.
 
 Only visually checked fields in ``data/pdf_field_maps`` are filled, through
 ``taxora.print_set.build_return_set`` and ``taxora.pdf_fill``.  The primary Form
@@ -18,11 +18,20 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 
-from taxora import form1040_print
+from taxora import form1040_print, form1040_print_2024
 from taxora.field_map_generated import mapped_lines
 from taxora.print_set import PrintSetError, build_return_set
 
 YEAR = 2025
+YEARS = (2024, 2025)
+
+
+def _print_module(year):
+    if year == 2024:
+        return form1040_print_2024
+    if year == 2025:
+        return form1040_print
+    raise PrintSetError(f"Form 1040 printing supports 2024 and 2025, not {year!r}.")
 
 # Printed attachment names in the reviewed Form 1040 catalog mapped to form keys.
 ATTACHMENT_KEYS = {
@@ -43,11 +52,13 @@ ATTACHMENT_KEYS = {
     "Form 8995-A": "8995a",
 }
 KEY_TO_NAME = {value: key for key, value in ATTACHMENT_KEYS.items()}
+# 2024 has no Schedule 1-A (added for 2025).
+ATTACHMENT_KEYS_2024 = {name: key for name, key in ATTACHMENT_KEYS.items() if name != "Schedule 1-A"}
 
 
-def _line_pages(form):
+def _line_pages(form, year=YEAR):
     pages = {}
-    for key in mapped_lines(form, YEAR):
+    for key in mapped_lines(form, year):
         page_text, _, line = key.partition(":")
         page = int(page_text[1:])
         if line in pages and pages[line] != page:
@@ -67,11 +78,11 @@ def _text(value, form, line):
     return str(value)
 
 
-def _convert(form, values):
+def _convert(form, values, year=YEAR):
     """Convert string or tuple keys to {(page, line): text} using the verified map."""
     if not isinstance(values, dict) or not values:
         raise PrintSetError(f"Form {form} needs a non-empty mapping of line values.")
-    pages = _line_pages(form)
+    pages = _line_pages(form, year)
     out = {}
     for key, value in values.items():
         if isinstance(key, tuple) and len(key) == 2:
@@ -80,7 +91,7 @@ def _convert(form, values):
                 raise PrintSetError(f"Form {form} has an invalid print key {key!r}.")
         elif isinstance(key, str):
             if key not in pages:
-                raise PrintSetError(f"Form {form} line {key!r} is not mapped in the 2025 field map.")
+                raise PrintSetError(f"Form {form} line {key!r} is not mapped in the {year} field map.")
             if pages[key] is None:
                 raise PrintSetError(f"Form {form} line {key!r} is ambiguous across pages; use a (page, line) key.")
             page, line = pages[key], key
@@ -92,12 +103,14 @@ def _convert(form, values):
     return out
 
 
-def required_from_1040(values, extra=()):
+def required_from_1040(values, extra=(), year=YEAR):
     """Return required attachment form keys for the reviewed Form 1040 line values."""
-    names = form1040_print.required_attachments(values, extra=extra)
+    module = _print_module(year)
+    catalog = ATTACHMENT_KEYS_2024 if year == 2024 else ATTACHMENT_KEYS
+    names = module.required_attachments(values, extra=extra)
     keys = []
     for name in names:
-        if name not in ATTACHMENT_KEYS:
+        if name not in catalog:
             raise PrintSetError(
                 f"Attachment {name!r} is required but has no official PDF map installed in this build."
             )
@@ -106,8 +119,8 @@ def required_from_1040(values, extra=()):
 
 
 def build_1040_pdf(values, template_dir, *, schedules=None, extra_attachments=(),
-                   required_attachments=(), copy="client"):
-    """Return (pdf_bytes, manifest) for the 2025 Form 1040 official PDF set.
+                   required_attachments=(), copy="client", year=YEAR):
+    """Return (pdf_bytes, manifest) for the 2025 or 2024 Form 1040 official PDF set.
 
     ``values`` maps printed Form 1040 line ids to amounts/text.  ``schedules``
     maps a form key (or schedule name) to its line values.  ``required_attachments``
@@ -115,9 +128,11 @@ def build_1040_pdf(values, template_dir, *, schedules=None, extra_attachments=()
     attachments from the Form 1040 catalog are added automatically and refused
     when missing or empty.
     """
+    module = _print_module(year)
+    catalog = ATTACHMENT_KEYS_2024 if year == 2024 else ATTACHMENT_KEYS
     # Validate captions, line ids and print reconciliations before touching PDFs.
-    form1040_print.render_lines(values)
-    required = set(required_from_1040(values, extra=extra_attachments))
+    module.render_lines(values)
+    required = set(required_from_1040(values, extra=extra_attachments, year=year))
     if schedules is not None and not isinstance(schedules, dict):
         raise PrintSetError("schedules must be a mapping of form keys or schedule names to values.")
     for key in required_attachments:
@@ -125,24 +140,28 @@ def build_1040_pdf(values, template_dir, *, schedules=None, extra_attachments=()
             raise PrintSetError("required_attachments entries must be form keys.")
         if key == "1040":
             continue   # the primary form is always required
-        required.add(ATTACHMENT_KEYS.get(key, key))
+        if key == "Schedule 1-A" and year == 2024:
+            raise PrintSetError("Schedule 1-A is a 2025-only attachment and is not part of the 2024 Form 1040 set.")
+        required.add(catalog.get(key, key))
     all_values = {}
-    primary = _convert("1040", values)
+    primary = _convert("1040", values, year)
     all_values["1040"] = primary
     for name_or_key, schedule in (schedules or {}).items():
-        key = ATTACHMENT_KEYS.get(name_or_key, name_or_key)
+        if name_or_key == "Schedule 1-A" and year == 2024:
+            raise PrintSetError("Schedule 1-A is a 2025-only attachment and is not part of the 2024 Form 1040 set.")
+        key = catalog.get(name_or_key, name_or_key)
         if key == "1040":
             raise PrintSetError("Do not pass Form 1040 a second time in schedules.")
         if key in all_values:
             raise PrintSetError(f"Attachment {key!r} was supplied more than once.")
-        all_values[key] = _convert(key, schedule)
-    return build_return_set("1040", all_values, template_dir, required=sorted(required), copy=copy)
+        all_values[key] = _convert(key, schedule, year)
+    return build_return_set("1040", all_values, template_dir, required=sorted(required), copy=copy, year=year)
 
 
-def default_template_dir(root=None):
-    """Return the first pinned template folder that holds the Form 1040 PDF."""
+def default_template_dir(root=None, year=YEAR):
+    """Return the first pinned template folder that holds the Form 1040 PDF for the year."""
     base = Path(root) if root is not None else Path(__file__).resolve().parent.parent
-    for folder in (base / "data" / "form_library", base / "references" / "federal" / "irs" / "2025"):
-        if (folder / "f1040--2025.pdf").is_file():
+    for folder in (base / "data" / "form_library", base / "references" / "federal" / "irs" / str(year)):
+        if (folder / f"f1040--{year}.pdf").is_file():
             return folder
     return base / "data" / "form_library"

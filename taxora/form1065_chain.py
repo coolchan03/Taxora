@@ -72,11 +72,28 @@ def _req(key, value):
 
 def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=None,
             form4797_inputs=None, schedule_f_inputs=None, other_pass_through_inputs=None,
-            other_income_inputs=None,
+            other_income_inputs=None, tax_year=2025,
             **amounts) -> dict:
-    """Return lines 1c through 23 as exact Decimal values keyed by printed line number."""
-    require_verified("f1065", 2025)
-    require_verified("i1065", 2025)
+    """Return lines 1c through 23 as exact Decimal values keyed by printed line number.
+
+    ``tax_year`` is 2025 by default.  For 2024 the printed page 1 lines 1a-23 are the
+    same; supporting inputs whose workpapers pin 2025 sources are refused for 2024.
+    """
+    from taxora.form1120_year_sources import business_source, validate_business_year
+    validate_business_year(tax_year)
+    if tax_year == 2024:
+        business_source("f1065", 2024)
+        business_source("i1065", 2024)
+        for value, label in ((form7205_buildings, "Form 7205 building workpapers"),
+                             (form4797_inputs, "Form 4797 inputs"),
+                             (schedule_f_inputs, "Schedule F inputs"),
+                             (other_pass_through_inputs, "line 4 other pass-through statement"),
+                             (other_income_inputs, "line 7 other-income statement")):
+            if value is not None:
+                raise ValueError(f"Form 1065 {label} are not verified for tax year 2024.")
+    else:
+        require_verified("f1065", 2025)
+        require_verified("i1065", 2025)
     unknown = set(amounts) - set(REQUIRED_INPUTS)
     if unknown:
         raise ValueError(f"Unknown Form 1065 input(s): {', '.join(sorted(unknown))}.")
@@ -124,7 +141,7 @@ def compute(*, k2_k3_required=False, form7205_buildings=None, form1125a_inputs=N
         if type(form1125a_inputs) is not dict:
             raise ValueError("Form 1065 Form 1125-A inputs must be an object.")
         from taxora.form1125a import cost_of_goods_sold
-        require_verified("f1125a", 2025)
+        business_source("f1125a", tax_year)
         try:
             calculated_cogs = cost_of_goods_sold(**form1125a_inputs)["8"]
         except (KeyError, TypeError, ValueError) as exc:

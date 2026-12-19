@@ -84,4 +84,5 @@ def schedule_a(*, filing_status, line11b, entries, other_items=(), reviewed):
     l8 = l1b + l5 + v["6"] + l7_total
     return {"1a": v["1a"], "1b": l1b, "2": v["2"], "3": v["3"], "4": v["4"], "5": l5,
             "6": v["6"], "7_items": items, "7": l7_total,
-            "8": l8.quantize(CENT, rounding=ROUND_HALF_UP)}
+            "8": l8.quantize(CENT, rounding=ROUND_HALF_UP),
+            "filing_status": filing_status, "line11b": l11b}

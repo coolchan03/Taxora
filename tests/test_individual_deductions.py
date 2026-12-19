@@ -121,7 +121,7 @@ class NewDeductionTests(unittest.TestCase):
 
 class ValidationTests(unittest.TestCase):
     def test_wrong_year(self):
-        r=req();r["tax_year"]=2024
+        r=req();r["tax_year"]=2027
         with self.assertRaises(WorkpaperError):result(r)
     def test_stale_digest(self):
         r=req();h=digest(r);r["agi"]="1"

@@ -1,6 +1,6 @@
-# Taxora: everything left to do (as of version 0.8.0, 2026-12-18)
+# Taxora: everything left to do (as of version 1.0.0, 2026-12-19)
 
-Version 0.8.0 is the work merged to `main` from the niche-backend branch. It is a draft for review, not filing-ready.
+Version 1.0.0 includes the 0.8.0 draft work, the 2026-12-19 pass and a UI/UX and packaging audit. It is a draft for review, not filing-ready.
 Each item says what is left and what is needed to finish it. "Needs you" means only the owner can do it.
 
 ## A. Before v1.0 can ship (2025, 1040/1065/1120/1120-S, federal, printing, storage, UI, installer)
@@ -29,7 +29,7 @@ Each item says what is left and what is needed to finish it. "Needs you" means o
 | Form 6765 | DONE 2026-12-18: `data/pdf_field_maps/6765-2025.json` maps Form 6765 (Rev. December 2024) pages 1-2 lines 1-48 (except checkbox-only 33a/33b and 39/40) and all check boxes, rendered and checked; entry screen in `form_screens`, attachment sequence 676. Pages 3-4 (Section G business component tables) are not mapped. |
 | Diagnostics (2.1-2.3) | DONE 2026-12-19 at headless level: `form_screens.screen_key/resolve_target` and `diagnostics_panel_model.resolve_target` map form/line targets to real screen keys and fields for every mapped form; `ui/workspace.jump()` reports a missing screen instead of crashing. Still open: no HOA entry screen for HOA targets, and Tk UI cannot be run here. |
 | Storage (13.1) | DONE 2026-12-19 at API level: `autosave_draft`, `get_revision`, `restore_revision`, `revision_history` in `taxora/storage.py` (stale autosave refused, restore creates a new revision, rollback on failure; 5 tests in `tests/test_autosave_revisions.py`). Still open: Tk UI autosave wiring not verified. Encryption (13.2, 13.3) is v1.1. |
-| Printing (15.1-15.4) | DONE 2026-12-19: `build_return_set` in `taxora/print_set.py` refuses missing required attachments; `form1120s_pdf.py` fills page 1, Schedule K, Schedule L and K-1s; `form1120_pdf.py` fills page 1, Schedule J and Schedule L; tests in `test_form1120s_pdf.py` (7) and `test_form1120_pdf.py` (4). Still open: 1120-S/1120 Schedule M-1/M-2 and 1120 Schedule C/M-3 PDF placement, 1125-A/1125-E/1120 Schedule C maps, and 1065 cross-form attachment assembly. |
+| Printing (15.1-15.4) | DONE 2026-12-19: `build_return_set` in `taxora/print_set.py` refuses missing required attachments; `form1120s_pdf.py` fills page 1, Schedule K, Schedule L and K-1s; `form1120_pdf.py` fills page 1, Schedule J and Schedule L; tests in `test_form1120s_pdf.py` (7) and `test_form1120_pdf.py` (4). Updated 2026-12-19: 1125-A/1125-E maps and fill attached; 1120-S and 1120 Schedule M-1/M-2 printed; Form 1065 official PDF set assembled with `build_1065_pdf`. Still open: 1120 Schedule C/K/M-3 PDF placement (M-3 has no map) and Form 1065 statement pages. |
 | UI (14.1-14.6) | HOA editor and personal return screen moved to the UI section; finish once you give UI direction. |
 | End-to-end test (12.4) | DONE 2026-12-18 for one entity: `tests/test_e2e_print_set.py` builds a synthetic 1120-S return and a Form 6765 credit from entered data and fills one client PDF set with both pinned forms (skipped when the pinned templates are not present). The earlier 1040 chain remains in `tests/test_e2e_synthetic_workflow.py`. |
 | Installer version | DONE 2026-12-19: `taxora/__version__.py` is 1.0.0 and `packaging/taxora-1.0.0.spec` is the spec; build script and workflow read the version. Windows build is run by GitHub Actions. |
@@ -66,3 +66,10 @@ Each item says what is left and what is needed to finish it. "Needs you" means o
 ## C. Housekeeping
 - Source pinning for every form (1.3) and versioned rule packages (1.2) are partial.
 - `PROGRESS.md`, `KNOWN_ISSUES.md`, `BLOCKED_SOURCES.md` and `COMPLETION_CHECKLIST.md` hold the detail behind each line above.
+
+## Tax year 2024 (2026-12-19)
+- See `YEAR_2024_STATUS.md` for what 2024 now supports and what remains open. The 2024 pass adds sources, year rules, generated tables, core 1040/business calculations, 26 field maps and 2024 PDF sets; state returns, niche federal returns and several 1040/partnership workpapers remain open for 2024.
+
+## Tax year 2026 (2026-12-19)
+- See `YEAR_2026_STATUS.md`. The first 2026 pass adds 101 pinned 2026 IRS documents, 2026 year rules, generated 2026 tax/EIC tables from Publication 1040 (2026), core individual paths (regular tax/QDCGT/QBI, standard deduction only, Schedule SE, NIIT, 8863, Section 179, Schedule 8812/CTC) and a limited `form1040_from_data(tax_year=2026)` path.
+- Still open for 2026: AMT/Form 6251, Schedule 1-A, Schedule A, Schedule D/capital, Schedule D Tax Worksheet, Form 8889, Form 8995-A, Schedule EIC tests, 2026 bonus and listed-property limits, all 2026 business chains/PDFs, niche federal returns, all states, 2026 field maps/captions/print sets, and UI checks. Form 1120, Form 4562, Form 4797, Form 8949 and the 2026 Form 1040 instructions are not yet 2026 revisions on irs.gov.

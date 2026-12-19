@@ -15,6 +15,10 @@ pinned sources and passes hand-checked tests (see COMPLETION_CHECKLIST.md). Scre
 Cancelled until far in the future: **e-filing** and **Aera integration**. (Checklist items 12.x are parked; printing is not
 e-file.)
 
+Status note (2026-12-19): version 1.0.0 adds audit fixes and a Windows build workflow. Partial 2024 support and a
+first-pass 2026 individual path are already in the tree ahead of the roadmap; 2026 is not complete and fails closed on
+unbuilt items (see `YEAR_2026_STATUS.md`).
+
 ## Working rules
 - Source batch: every form and instruction set is pinned by SHA-256 before it is used. `data/irs-2025-pdf-sha256.json`
   (272 files), `data/irs-bba-pdf-sha256.json`, `data/irs-990-schedules-pdf-sha256.json` and

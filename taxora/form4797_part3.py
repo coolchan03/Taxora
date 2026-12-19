@@ -1,7 +1,10 @@
-"""2025 Form 4797 Part III (sections 1245, 1250, 1252, 1254 and 1255) and Part IV (sections 179 and 280F(b)(2)).
+"""Form 4797 Part III (sections 1245, 1250, 1252, 1254 and 1255) and Part IV (sections 179 and 280F(b)(2)), 2024 and 2025.
 
 Captions read from the printed 2025 Form 4797 (https://www.irs.gov/pub/irs-prior/f4797--2025.pdf, created
-4/16/25; the same file pinned by SHA-256 in taxora/form4797.py) on 2026-12-14. Rules from the 2025
+4/16/25; the same file pinned by SHA-256 in taxora/form4797.py) on 2026-12-14.  The 2024 printed Form 4797
+(https://www.irs.gov/pub/irs-prior/f4797--2024.pdf, sha256 713742c771b87bfa0d0b5fea12db14fbe75197d6a600bdd198836dfb69f595e0)
+has the same Part III and Part IV line captions and wording (word-for-word comparison, year strings aside), so
+the same rules are used for 2024. Rules from the 2025
 Instructions for Form 4797 (irs.gov, read 2026-12-14):
 - line 26b uses 100% generally, or the percentage section 1250(a)(1)(B)(i)-(iv) gives for low-income
   rental housing (a reviewed entry here);
@@ -92,8 +95,9 @@ def calculate(q, expected_digest):
         raise WorkpaperError("Missing or unknown reviewed workpaper fields.")
     reviewed(q["reviewed"])
     ident(q["source_id"])
-    if q["tax_year"] != 2025:
-        raise WorkpaperError("These Form 4797 Part III captions are for 2025.")
+    if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
+        raise WorkpaperError("These Form 4797 Part III captions are for 2024 and 2025 only.")
+    tax_year = q["tax_year"]
     filer = q["filer"]
     if filer not in FILERS:
         raise WorkpaperError("Say who files the Form 4797.")
@@ -113,8 +117,8 @@ def calculate(q, expected_digest):
         if type(p["description"]) is not str or not 0 < len(p["description"].strip()) <= 120:
             raise WorkpaperError("Describe each property in 120 characters or fewer.")
         acquired, sold = _date(p["date_acquired"], "Date acquired"), _date(p["date_sold"], "Date sold")
-        if sold.year != 2025:
-            raise WorkpaperError(f"{pid} was not sold in 2025.")
+        if sold.year != tax_year:
+            raise WorkpaperError(f"{pid} was not sold in {tax_year}.")
         if _year_of_disposition(acquired, sold) < 2 or (sold - acquired).days <= 365:
             raise WorkpaperError(f"{pid} was not held more than 1 year; it belongs in Part II.")
         if type(p["casualty_or_theft"]) is not bool:
@@ -155,7 +159,7 @@ def calculate(q, expected_digest):
             e = 0 if skip else min(c, dd)
             f = 0
             if filer == "corporation" or (filer == "s_corporation" and s_corp_c_history):
-                # Section 291 (i4797 2025 line 26f): 20% of the excess of the section 1245
+                # Section 291 (i4797 line 26f): 20% of the excess of the section 1245
                 # ordinary amount (depreciation, limited to the gain) over the section 1250 amount.
                 f = _pct(max(0, min(l24, l22) - (b + e)), 20)
             elif filer == "s_corporation":
@@ -201,15 +205,16 @@ def calculate(q, expected_digest):
     if not props and not part_iv:
         raise WorkpaperError("Enter at least one Part III property or Part IV row.")
     pages = [[x["property_id"] for x in props[i:i + 4]] for i in range(0, len(props), 4)]
-    return {"properties": props, "pages": pages, "part_iv": part_iv,
+    return {"tax_year": tax_year, "properties": props, "pages": pages, "part_iv": part_iv,
             "summary": {"30": usd(total["30"]), "31": usd(total["31"]),
                         "32": usd(total["30"] - total["31"])},
             "form_4797_line_13": usd(total["31"]), "form_4797_line_6": usd(total["6"]),
-            "form_4684_line_33": usd(total["4684_33"]), "captions": CAPTIONS, "review": review, "source": SOURCE}
+            "form_4684_line_33": usd(total["4684_33"]), "captions": CAPTIONS, "review": review,
+            "source": SOURCE if tax_year == 2025 else f"{tax_year} Form 4797 Part III and Part IV; {tax_year} Instructions for Form 4797"}
 
 
 def render_text(result):
-    out = ["Form 4797 (2025) Part III and Part IV (review copy, not for filing)"]
+    out = [f"Form 4797 ({result['tax_year']}) Part III and Part IV (review copy, not for filing)"]
     for n, page in enumerate(result["pages"], 1):
         out.append(f"Page {n}: properties " + ", ".join(f"{chr(65 + i)} = {pid}" for i, pid in enumerate(page)))
     for p in result["properties"]:

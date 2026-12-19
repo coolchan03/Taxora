@@ -45,13 +45,14 @@ class FormScreenTests(unittest.TestCase):
 
     def test_schedule_l_and_m_keys(self):
         from taxora.form_screens import is_text_line, print_values
-        self.assertTrue(is_text_line("1120s", "m1_3"))
+        self.assertFalse(is_text_line("1120s", "M1.3"))
         self.assertFalse(is_text_line("1120s", "L1.b"))
-        self.assertEqual(print_values("1120s", {"1120s:p4:L1.b": "5000", "1120s:p5:m1_1": "12,000"}),
-                         {(4, "L1.b"): "5000.00", (5, "m1_1"): "12,000"})
+        self.assertEqual(print_values("1120s", {"1120s:p4:L1.b": "5000", "1120s:p5:M1.1": "12000"}),
+                         {(4, "L1.b"): "5000.00", (5, "M1.1"): "12000.00"})
         names = {f.line for sec in sections_for("1120s") for f in sec.fields}
         self.assertIn("L27.d", names)
-        self.assertIn("m2_32", names)
+        self.assertIn("M2.d.8", names)
+        self.assertIn("M1.8", names)
 
     def test_check_boxes(self):
         from taxora.form_screens import is_check_line, print_values

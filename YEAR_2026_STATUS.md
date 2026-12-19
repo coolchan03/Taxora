@@ -1,0 +1,119 @@
+# Tax year 2026 status (2026-12-19)
+
+This page lists the 2026 sources found on irs.gov and the first 2026 build.
+Existing 2024 and 2025 work is unchanged. No e-filing.
+
+## 2026 sources available now
+
+`scripts/acquire_2026_references.py` checked the current-year PDFs at
+`https://www.irs.gov/pub/irs-pdf/` for the 2025 file list plus extra 2026
+sources. It reads the printed revision of each PDF and pins only files whose
+revision year is 2026 in `data/irs-2026-pdf-sha256.json` (101 files pinned,
+saved under the gitignored `references/federal/irs/2026/`).
+
+Finished 2026 forms/instructions now pinned include:
+- Form 1040 and Schedules 1, 1-A, 2, 3, 8 (Schedule 8812), B, C, D, E, SE,
+  F, H, J, R, SS, 1040-SR, 1040-SS, 1040-X, 1040-NR,
+  1040-NR schedules, 1116, 1118, 1120-H, 1120-S, 1120-S K-1, 1065, 1065 K-1,
+  K-2/K-3, 1120-F/H/FI/FM3/FP/POL, 1041, 1041 K-1, 2441, 3468, 3800, 461,
+  4835, 4952, 4970, 5329, 5471, 6251, 8582, 8829, 8839, 8863, 8865, 8889,
+  8959, 8960, 8962, 990 schedules, 706-GSD/GST/SJ, 709.
+- Instructions: 2026 i1040s8 (Schedule 8812), i1040sb, i1040sc, i1040se,
+  i1040sf, i1040sh, i1040sj, i1040sr, i1040sse, i1041si, i1041sk1,
+  i1120pol, i2441, i4562, i709, i8582, i8839, i8863, i8865, i8865k23, i8995.
+- Publication 1040 (2026), Tax and Earned Income Credit Tables, and
+  Publication 915 (2026).
+- Rev. Proc. 2025-32 (2026 inflation adjustments).
+
+Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
+- Forms: 1040-ES/ESN, 1040 Schedule A, 1120 and most 1120 series, 4562,
+  4797, 8949, 8995, 8995-A, 8995-AA, 8825, 8990, 990 family, 706 and
+  schedules, 4136, 4868, 7004, 709-NA.
+- Instructions: i1040gi (2026 Form 1040 instructions), i1040nr, i1040sca,
+  i1040sd, i1040x, i1040c, i1120 series, i6251 is still 2025 (IRS posted a
+  2026 draft at `irs-dft/i6251--dft.pdf`), i8960
+  is still 2025 (the 2026 Form 8960 itself is final).
+- 38 more downloads returned a PDF but the printed revision year could not
+  be read by the script; they are listed in the manifest `failed` array with
+  status 200 and are not pinned.
+
+2026 law changes that affect this build (P.L. 119-21 / Rev. Proc. 2025-32):
+- Standard deduction $32,200 MFJ/QSS, $24,150 HOH, $16,100 single/MFS;
+  additional age/blind $1,650 married, $2,050 unmarried (birth before
+  1962-01-02); dependent floor $1,350 + $450 earned.
+- 2026 tax rate brackets and 0% / 15% capital-gain tops; 0% to $98,900 MFJ,
+  $49,450 single/MFS, $66,200 HOH; 15% to $613,700 MFJ, $545,500 single,
+  $306,850 MFS, $579,600 HOH.
+- CTC $2,200 per child; ACTC $1,700. EIC maximum $8,231; investment income
+  limit $12,200.
+- Section 179 $2,560,000 / $4,090,000 phase-out, SUV cap $32,000.
+- QBI threshold $403,500 MFJ, $201,775 MFS, $201,750 all other returns.
+- Schedule SE wage base $184,500; optional method maximum $7,560; farm test
+  $11,340 / $8,186.
+- AMT exemption $90,100 single/HOH, $140,200 MFJ/QSS, $70,100 MFS; phase-out
+  now 50%, thresholds $500,000 / $1,000,000 / $500,000; 26% bracket
+  $244,500 ($122,250 MFS). This is NOT built yet.
+
+## Done for 2026 (first pass)
+
+- `taxora/year_rules.py`: 2026 sources and per-year values with citations;
+  `SUPPORTED_YEARS = (2024, 2025, 2026)`.
+- Generated 2026 tax table (`taxora/tax_table_2026.py`, 2,062 rows) and 2026
+  EIC table (`taxora/eic_table_2026.py`, 1,405 rows, 8 footnotes) from the
+  pinned Publication 1040 (2026) pages 2-13 and 16-27; build scripts
+  `scripts/build_tax_table_2026.py`, `scripts/build_eic_table_2026.py`.
+- `taxora/eic_2026.py`: EIC Worksheet A/B for 2026 with the 2026 table.
+- `individual_regular_tax.py`: 2026 Tax Table / Tax Computation Worksheet,
+  QDCGT worksheet and simplified Form 8995 QBI; Schedule D Tax Worksheet for
+  2026 is refused (not built).
+- `individual_deductions.py`: 2026 standard deduction only; 2026 Schedule 1-A
+  entries are refused (not built yet).
+- `schedule_se.py`, `niit_8960.py`, `form8863.py`, `section179.py`,
+  `schedule8812_limits.py` and `individual_credits.py`: 2026 paths with 2026
+  values (EIC/CTC/ACTC from 2026 forms and Rev. Proc. 2025-32).
+- `form1040_from_data(..., tax_year=2026)`: limited path with 2026 table,
+  QDCGT, simplified QBI, Form 8863, EIC (direct inputs), Schedule 8812
+  (direct inputs) and standard deduction. It refuses for 2026: Schedule A
+  workpaper, capital/Schedule D, Form 8889, Form 8995-A, Schedule 1
+  worksheets, 2026 Schedule EIC filer/child tests, Form 6251/AMT and
+  user-entered Schedule 2/3 lines.
+- 2026 tests: `tests/test_source_pins_2026.py`,
+  `tests/test_year_2026_individual.py`, `tests/test_year_2026_from_data.py`.
+  Stale 2024/2025 tests that expected 2026 to be rejected now use 2027.
+- `taxora/coverage.py` now lists the five 2026 partial packages: individual
+  deductions, regular income tax, qualified dividends/capital gain tax,
+  individual tax chain and simplified Form 8995.
+
+## Not done for 2026 (open)
+
+- AMT (Form 6251): the 2026 exemption, 50% phase-out, 26/28 bracket and
+  Part III need the final 2026 instructions; not built. Also Form 6251
+  printed form is pinned 2026.
+- Form 1040: Schedule A workpaper, Schedule D/capital leaves, 2026 Schedule D
+  Tax Worksheet, Form 8889, Form 8995-A (with the 2026 minimum $400
+  deduction and wider phase-in ranges), full Schedule 1 worksheets, 2026
+  Schedule 1-A (tips, overtime, car loan interest, senior deduction), 2026
+  Schedule EIC filer/child tests, Form 1040 instructions/tax table
+  cross-checks (i1040gi 2026 not out).
+- Depreciation: 2026 bonus depreciation rate (OBBBA 100% for property
+  acquired after January 19, 2025) and 2026 listed-property/auto limits are
+  not added; Form 4562 2026 is still 2025 and Form 4797 2026 is still 2025.
+- Business 2026: no 2026 calculation chains, return sets, review PDFs or
+  field maps. Forms 1065, 1120-S, 1120-H, their K-1s and some 1120 series
+  forms are final 2026, but Form 1120 itself is still 2025. Form 1120-S/1065
+  page 2 and Schedule B maps, 1125-A/E maps and all 2026 PDF fills are open.
+- Niche federal returns (1041, 990 family, 706/709, 1040-NR, 8804/8805,
+  BBA, K-2/K-3, 1118) and all state returns: 2025-only.
+- 2026 PDF field maps, captions, attachment sequences and print sets are
+  not built. `print_set.py`, `form1040_pdf.py` and business PDF builders
+  still accept 2024/2025 only.
+- 2026-specific UI screens and print workflows are not built; the shared
+  entry screens and print paths remain 2024/2025-only.
+
+## Verification
+
+- Focused run of 22 modules: 348 tests, 4 errors (all `No module named
+  'tkinter'`), 0 failures.
+- Full suite: 4,745 tests, 25 errors (all `No module named 'tkinter'`),
+  25 skipped, 0 failures. `git diff --check` is clean and the release check
+  passed inside the suite.

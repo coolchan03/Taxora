@@ -4,7 +4,7 @@ import unittest
 
 from pypdf import PdfReader
 
-from test_form1120_return import scenario1
+from test_form1120_return import scenario1, tiny
 from taxora.form1120_pdf import build_1120_pdf, default_template_dir, form_values
 from taxora.form1120_return import build
 from taxora.print_set import PrintSetError
@@ -22,6 +22,39 @@ class ValueTests(unittest.TestCase):
         self.assertEqual(p1[(1, "31")], f"{result['page1']['31']:.2f}")
         self.assertEqual(p1[(3, "12")], f"{result['schedule_j']['12']:.2f}")
         self.assertIn((6, "L15.d"), p1)
+
+    def test_schedule_m1_and_m2_totals_page6(self):
+        q = tiny()
+        result = build(q)
+        p6 = form_values(result, q)["1120"]
+        # M-1: 15,800 + 4,200 = 20,000 line 6 and line 10 (page 1 line 28).
+        self.assertEqual(p6[(6, "m1_1")], "15800.00")
+        self.assertEqual(p6[(6, "m1_2")], "4200.00")
+        self.assertEqual(p6[(6, "m1_20")], "0.00")
+        self.assertEqual(p6[(6, "m1_22")], "20000.00")
+        self.assertEqual(p6[(6, "m1_8")], "0.00")
+        self.assertEqual(p6[(6, "m1_18")], "0.00")
+        self.assertEqual(p6[(6, "m1_23")], "20000.00")
+        # M-2: 20,000 + 15,800 - 5,000 - 2,000 = 28,800 line 8.
+        self.assertEqual(p6[(6, "m2_1")], "20000.00")
+        self.assertEqual(p6[(6, "m2_2")], "5000.00")
+        self.assertEqual(p6[(6, "m2_4")], "0.00")
+        self.assertEqual(p6[(6, "m2_6")], "2000.00")
+        self.assertEqual(p6[(6, "m2_12")], "7000.00")
+        self.assertEqual(p6[(6, "m2_14")], "28800.00")
+
+    def test_m3_scenario1_leaves_m1_blank_and_fills_m2(self):
+        q = scenario1()
+        p6 = form_values(build(q), q)["1120"]
+        self.assertFalse(any(k[0] == 6 and k[1].startswith("m1_") for k in p6))
+        self.assertEqual(p6[(6, "m2_14")], f"{build(q)['schedule_m2']['8']:.2f}")
+
+    def test_small_corporation_without_schedules_has_no_m1_m2(self):
+        q = tiny()
+        q.update(schedule_l=None, schedule_m1=None, schedule_m2=None,
+                 small_corporation={"total_assets_end": "38800", "distributions": "7000"})
+        p6 = form_values(build(q), q)["1120"]
+        self.assertFalse(any(k[0] == 6 and (k[1].startswith("m1_") or k[1].startswith("m2_")) for k in p6))
 
     def test_unknown_attachment_conflicts_with_primary(self):
         with self.assertRaises(PrintSetError):

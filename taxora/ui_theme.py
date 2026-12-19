@@ -52,25 +52,45 @@ def apply_theme(root, mode="Light", accent="Green"):
                     foreground=p.text, bordercolor=p.border, focuscolor=p.focus)
     style.configure("TFrame", background=p.background)
     style.configure("Surface.TFrame", background=p.surface)
+    style.configure("Header.TFrame", background=p.surface)
+    style.configure("Sidebar.TFrame", background=p.surface)
+    style.configure("Status.TFrame", background=p.surface)
     style.configure("TLabel", background=p.background, foreground=p.text)
     style.configure("Surface.TLabel", background=p.surface, foreground=p.text)
     style.configure("Muted.TLabel", foreground=p.muted)
     style.configure("SurfaceMuted.TLabel", background=p.surface, foreground=p.muted)
     style.configure("Title.TLabel", font=("Segoe UI Semibold", 16))
+    style.configure("Brand.TLabel", background=p.surface, foreground=p.text, font=("Segoe UI Semibold", 16))
     style.configure("Heading.TLabel", font=("Segoe UI Semibold", 11))
+    style.configure("HeaderMuted.TLabel", background=p.surface, foreground=p.muted, font=("Segoe UI", 9))
+    style.configure("Status.TLabel", background=p.surface, foreground=p.muted, font=("Segoe UI", 9))
+    style.configure("StatusError.TLabel", background=p.surface, foreground=p.danger, font=("Segoe UI", 9))
     style.configure("Error.TLabel", foreground=p.danger)
     style.configure("Warning.TLabel", foreground=p.warning)
     style.configure("TButton", background=p.surface, foreground=p.text,
-                    borderwidth=1, padding=(9, 5), focusthickness=2,
+                    borderwidth=1, padding=(10, 6), focusthickness=2,
                     focuscolor=p.focus, bordercolor=p.border)
     style.map("TButton", background=[("active", p.background), ("pressed", p.border)],
               foreground=[("disabled", p.muted)], bordercolor=[("focus", p.focus)])
-    style.configure("Primary.TButton", background=p.primary, foreground=p.primary_text)
+    style.configure("Primary.TButton", background=p.primary, foreground=p.primary_text,
+                    padding=(12, 6))
     style.map("Primary.TButton",
               background=[("pressed", p.primary), ("active", p.primary)],
               foreground=[("disabled", p.muted), ("!disabled", p.primary_text)])
+    style.configure("Nav.TButton", background=p.surface, foreground=p.text,
+                    borderwidth=0, padding=(12, 8), anchor="w")
+    style.map("Nav.TButton",
+              background=[("active", p.background), ("pressed", p.border)],
+              foreground=[("active", p.text), ("disabled", p.muted)],
+              bordercolor=[("focus", p.focus)])
+    style.configure("NavActive.TButton", background=p.primary, foreground=p.primary_text,
+                    borderwidth=0, padding=(12, 8), anchor="w")
+    style.map("NavActive.TButton",
+              background=[("active", p.primary), ("pressed", p.primary)],
+              foreground=[("active", p.primary_text), ("disabled", p.muted)])
     style.configure("TEntry", fieldbackground=p.field, foreground=p.text,
-                    insertcolor=p.text, borderwidth=1, padding=5)
+                    insertcolor=p.text, borderwidth=1, padding=5,
+                    selectbackground=p.selection, selectforeground=p.selection_text)
     style.map("TEntry", bordercolor=[("focus", p.focus)],
               lightcolor=[("focus", p.focus)], darkcolor=[("focus", p.focus)])
     style.configure("TCombobox", fieldbackground=p.field, foreground=p.text,
@@ -79,22 +99,30 @@ def apply_theme(root, mode="Light", accent="Green"):
               foreground=[("readonly", p.text)], bordercolor=[("focus", p.focus)],
               selectbackground=[("readonly", p.field)],
               selectforeground=[("readonly", p.text)])
+    style.configure("TCheckbutton", background=p.background, foreground=p.text, focuscolor=p.focus)
+    style.map("TCheckbutton", background=[("active", p.background)],
+              foreground=[("disabled", p.muted)])
+    style.configure("TRadiobutton", background=p.background, foreground=p.text, focuscolor=p.focus)
+    style.map("TRadiobutton", background=[("active", p.background)],
+              foreground=[("disabled", p.muted)])
     style.configure("TNotebook", background=p.background, borderwidth=0)
     style.configure("TNotebook.Tab", background=p.background, padding=(12, 7))
     style.map("TNotebook.Tab", background=[("selected", p.surface)],
               foreground=[("selected", p.text)],
               bordercolor=[("focus", p.focus)])
     style.configure("Treeview", background=p.surface, fieldbackground=p.surface,
-                    foreground=p.text, rowheight=27, borderwidth=1)
+                    foreground=p.text, rowheight=28, borderwidth=1)
     style.map("Treeview", background=[("selected", p.selection)],
               foreground=[("selected", p.selection_text)])
     style.configure("Treeview.Heading", background=p.background,
-                    foreground=p.text, font=("Segoe UI Semibold", 10), padding=(6, 5))
-    style.configure("TLabelframe", background=p.background, bordercolor=p.border)
-    style.configure("TLabelframe.Label", font=("Segoe UI Semibold", 10))
+                    foreground=p.text, font=("Segoe UI Semibold", 10), padding=(6, 6))
+    style.configure("TLabelframe", background=p.background, bordercolor=p.border, padding=6)
+    style.configure("TLabelframe.Label", background=p.background, foreground=p.text,
+                    font=("Segoe UI Semibold", 10))
     style.configure("TSeparator", background=p.border)
     style.configure("Vertical.TScrollbar", background=p.background,
                     troughcolor=p.surface, arrowcolor=p.muted, bordercolor=p.border)
     style.configure("Horizontal.TScrollbar", background=p.background,
                     troughcolor=p.surface, arrowcolor=p.muted, bordercolor=p.border)
+    style.configure("TScale", background=p.background, troughcolor=p.border)
     return p

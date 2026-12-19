@@ -123,5 +123,51 @@ class Lines11bTo37(unittest.TestCase):
                 tax_lines(**args)
 
 
+
+class ScheduleAValidationTests(unittest.TestCase):
+    def _sa(self, **kw):
+        from taxora.form1040nr_schedule_a import schedule_a
+        args = {"filing_status": "single", "line11b": "60000.00",
+                "entries": {"1a": "1000.00", "2": "0", "3": "0", "4": "0", "6": "0"},
+                "reviewed": True}
+        args.update(kw)
+        return schedule_a(**args)
+
+    def test_schedule_a_result_records_status_and_line11b(self):
+        sa = self._sa()
+        self.assertEqual((sa["filing_status"], sa["line11b"]), ("single", D("60000.00")))
+
+    def test_valid_schedule_a_sets_line_12(self):
+        sa = self._sa()
+        lines = {k: "0" for k in ZERO_LINES if k != "12"}
+        r = tax_lines(income=income("60000"), filing_status="single", lines=lines, schedule_a=sa)
+        self.assertEqual((r["12"], r["14"], r["15"]), (D("1000.00"), D("1000.00"), D("59000.00")))
+
+    def test_refuses_mismatched_filing_status(self):
+        sa = self._sa()
+        lines = {k: "0" for k in ZERO_LINES if k != "12"}
+        with self.assertRaisesRegex(ValueError, "filing status"):
+            tax_lines(income=income("60000"), filing_status="mfs", lines=lines, schedule_a=sa)
+
+    def test_refuses_mismatched_line_11b(self):
+        sa = self._sa()
+        lines = {k: "0" for k in ZERO_LINES if k != "12"}
+        with self.assertRaisesRegex(ValueError, "line 11b"):
+            tax_lines(income=income("61000"), filing_status="single", lines=lines, schedule_a=sa)
+
+    def test_refuses_incomplete_or_tampered_schedule_a(self):
+        sa = self._sa()
+        lines = {k: "0" for k in ZERO_LINES if k != "12"}
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            tax_lines(income=income("60000"), filing_status="single", lines=lines,
+                      schedule_a={"8": "1000.00"})
+        bad = dict(sa, **{"8": "9999.00"})
+        with self.assertRaisesRegex(ValueError, "does not equal"):
+            tax_lines(income=income("60000"), filing_status="single", lines=lines, schedule_a=bad)
+        with self.assertRaises(ValueError):
+            tax_lines(income=income("60000"), filing_status="single", lines=lines,
+                      schedule_a="not a result")
+
+
 if __name__ == "__main__":
     unittest.main()

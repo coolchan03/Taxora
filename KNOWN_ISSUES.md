@@ -5,7 +5,11 @@ with later. Each entry says what it is, why it is open and what would close it. 
 whenever work leaves something open; take an entry out only when the fix is pushed with tests.
 `CORE_GAPS.md` keeps the ordered core gap list; this file keeps everything.
 
-Last updated 2026-12-17.
+Last updated 2026-12-19.
+
+## Tax year 2026 is only started
+
+1. **2026 is not a full year yet.** Only the individual core listed in `YEAR_2026_STATUS.md` is built: 2026 standard deduction (no Schedule 1-A), generated 2026 tax table and EIC table from Publication 1040 (2026), regular tax/QDCGT/simplified QBI, Schedule SE, NIIT, Form 8863, Section 179, Schedule 8812/CTC and a limited `form1040_from_data(tax_year=2026)` path. *Why open:* 2026 AMT uses new 50% phase-out and exemption rules and the final 2026 Form 6251 instructions were not posted; Schedule 1-A, Schedule A, Schedule D/capital, Schedule D Tax Worksheet, Form 8889, Form 8995-A, 2026 bonus/listed-property limits, all business chains/PDFs, niche returns, states, 2026 field maps/printing and UI checks are not built. Form 1120, Form 4562, Form 4797, Form 8949 and i1040gi are still 2025 revisions on irs.gov. *Closes when:* each missing 2026 source is pinned as final and the matching calculator/PDF set is built and tested.
 
 ## Neither return can be filed yet
 
@@ -847,3 +851,14 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 - Security/firm use: `firm_access.py` and `autosave.py` added; no persistent user database or Tk wiring; encryption remains v1.1 and not default-on.
 - Distribution: support bundle, update manifest verifier and release check added; Windows build/signing and installed update flow not run here.
 - Practice management: `practice.py` headless model added; no persistence or Tk wiring.
+
+
+## 2026-12-19 missing-feature research pass
+- Closed: Form 1125-A/1125-E maps and PDF fill attached to the 1120 and 1120-S sets (`data/pdf_field_maps/1125a-2025.json`, `1125e-2025.json`, `form1125a_pdf.py`, `form1125e_pdf.py`); Form 1120-S page-5 Schedule M-1/M-2 verified map keys and printing (`form1120s_pdf.py`); Form 1120 Schedule M-1/M-2 printing (`form1120_pdf.py`); Form 1065 official PDF set assembly (`form1065_pdf.build_1065_pdf`); Alabama Form 40 income lines 5a-10; Georgia other-state tax credit worksheet (`state_ga_other_state_credit.py`, not yet wired to Form 500 line 18); `.taxora` read-only open plus prior-year extraction (`ClientStore.open_readonly`, `data_import`); Form 1040-NR Schedule A validation into line 12; persistent firm directory (`firm_directory.py`) and practice desk store (`practice_store.py`).
+- Still open: 1120 Schedule C/K/M-3 PDF maps (M-3 has no map); Form 1065 statement pages and attachment value builders; no document table in `.taxora` (PDF/XLSX extraction remains out); filing readiness not wired into print sets or Tk; no authentication/password hashing; firm/practice files not encrypted and no Tk screens; Georgia other-state worksheet not yet wired into Form 500; all items listed in `docs/missing-features-research.md`.
+- Verification: new and updated focused suites passed (print/map/screen 95 OK, 2 skipped; state 320 OK, 1 skipped; import/NR/storage 54+58 OK; firm/practice 64 OK). Full-suite result: see PROGRESS.md 2026-12-19 third pass entry.
+
+
+## 2026-12-19 tax year 2024 update
+- Added: official 2024 source pins (198 PDFs, `data/irs-2024-pdf-sha256.json`), 2024 year rules and generated 2024 tax table/EIC table, 2024 paths in regular tax, AMT, standard deduction, Schedule SE, NIIT, Form 8863, Schedule 8812, EIC, Section 179, bonus depreciation, listed property, Form 4562 Part VI/Section C, Form 4797 Part III/IV, `form1040_from_data(tax_year=2024)`, 26 2024 field maps, and 2024 Form 1040 / 1120 / 1120-S / 1065 chains, return sets and official PDF sets.
+- Still open for 2024: every state return; niche federal returns (1041, 990 family, 706/709, 1040-NR, 8804/8805, BBA, K-2/K-3, 1118); 1040 Schedule A and Schedule D/capital paths, Form 8889, Form 8995-A above threshold, 2024 Schedule D Tax Worksheet, Schedule EIC 2024 filer/child tests; 2024 varying-interest and interim-closing partnership allocations, special allocations, section 704(c), property distributions, Form 8825, Schedule D for 1065 and Form 4562 for 1120-S; 1065 Schedule B pages 2-4 and 1120-S page 2 maps; review (text) PDFs for 1065/1120-S (still 2025); 2024 check boxes/headers incomplete on several maps; historical years before 2024. Full list: `YEAR_2024_STATUS.md`.

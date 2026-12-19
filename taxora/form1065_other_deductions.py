@@ -14,8 +14,10 @@ ZERO = Decimal("0.00")
 FIELDS = {"description", "source_reference", "amount", "allowable_trade_or_business", "reported_elsewhere"}
 
 
-def compute_line21(items):
+def compute_line21(items, tax_year=2025):
     """Return {"line21", "statement"} from the reviewed items."""
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise ValueError("Form 1065 line 21 statement supports tax years 2024 and 2025.")
     if type(items) is not list or not items:
         raise ValueError("Form 1065 line 21 statement needs a list of items.")
     total = ZERO
@@ -44,11 +46,13 @@ def compute_line21(items):
         total += amount
         statement.append({"description": row["description"].strip(), "source_reference": reference,
                           "amount": amount})
-    return {"line21": total, "statement": statement}
+    return {"line21": total, "statement": statement, "tax_year": tax_year}
 
 
-def render_text(result):
-    out = ["Statement for Form 1065 (2025), page 1, line 21 - Other deductions"]
+def render_text(result, tax_year=2025):
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise ValueError("Form 1065 line 21 statement supports tax years 2024 and 2025.")
+    out = [f"Statement for Form 1065 ({tax_year}), page 1, line 21 - Other deductions"]
     for row in result["statement"]:
         out.append(f"  {row['description']:<50} {row['amount']:>12.2f}  ({row['source_reference']})")
     out.append(f"  {'Total (line 21)':<50} {result['line21']:>12.2f}")

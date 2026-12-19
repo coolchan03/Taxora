@@ -178,8 +178,8 @@ def _scope(v,keys):
 
 def _validate(q,schema,fields,h):
     shape(q,fields)
-    if q["schema"]!=schema or type(q["tax_year"]) is not int or q["tax_year"]!=2025:
-        raise WorkpaperError("Only the reviewed 2025 partnership scope is supported.")
+    if q["schema"]!=schema or type(q["tax_year"]) is not int or q["tax_year"] not in (2024,2025):
+        raise WorkpaperError("Only the reviewed 2024 and 2025 partnership scope is supported.")
     if type(h) is not str or digest(q)!=h:
         raise WorkpaperError("Reviewed partnership input digest mismatch.")
     for k in ("client_id","return_id","revision_id"):ident(q[k])
@@ -193,7 +193,7 @@ def _control(controls,diagnostics,key,actual,record,signed=False):
         "field":key,"difference":usd(diff),"message":"Resolve independent reviewed source mismatch."})
 
 def _base(q,h,version,schema,controls,diags,matched):
-    return {"schema":schema,"version":version,"tax_year":2025,
+    return {"schema":schema,"version":version,"tax_year":q["tax_year"],
             **{k:q[k] for k in ("client_id","return_id","revision_id")},
             "input_digest":h,"controls":controls,"diagnostics":diags,
             "component_reconciled":matched,"sources":dict(SOURCES),
@@ -582,6 +582,16 @@ def _property_distributions(q,owners):
     return out
 
 def allocate(q,h):
+    if type(q) is not dict:
+        raise WorkpaperError("Partnership allocation input must be an object.")
+    tax_year=q.get("tax_year")
+    if type(tax_year) is not int or tax_year not in (2024,2025):
+        raise WorkpaperError("Only the reviewed 2024 and 2025 partnership scope is supported.")
+    if tax_year==2024 and (q.get("schema") in (VARYING_SCHEMA,INTERIM_SCHEMA)
+                           or any(k in q for k in ("special_allocations","section_704c_properties","property_distributions"))):
+        raise WorkpaperError("The 2024 Form 1065 allocation supports only the fixed unchanged-roster schema; "
+                             "varying interests, interim closing, special allocations, section 704(c) properties "
+                             "and property distributions are not verified for 2024.")
     prop=type(q) is dict and "property_distributions" in q
     pkey=("property_distributions",) if prop else ()
     varying=type(q) is dict and q.get("schema")==VARYING_SCHEMA
@@ -616,7 +626,7 @@ def allocate(q,h):
     k=_money_map(q["schedule_k"],K_LINES,SIGNED)
     values=_money_map(q["ordinary"],ORDINARY_FIELDS)
     try:
-        ordinary=ordinary_income(2025,"1065",{n:usd(v) for n,v in values.items()} |
+        ordinary=ordinary_income(tax_year,"1065",{n:usd(v) for n,v in values.items()} |
                                 {"classified_and_reviewed":True})
     except InputError:
         raise WorkpaperError("Unsupported or conflicting ordinary partnership income classification.") from None
@@ -676,7 +686,7 @@ def allocate(q,h):
     for p in rows(q["payments"],10000):
         shape(p,PAYMENT);reviewed(p["reviewed"])
         item,source,o=(ident(p[n]) for n in ("allocation_id","source_id","owner_id"))
-        line=p["line"];_date(p["date"])
+        line=p["line"];_date(p["date"],tax_year)
         if o not in owners or type(line) is not str or line not in PAYMENTS:
             raise WorkpaperError("Unknown partner or payment category.")
         if item in seen_ids or source in seen_sources:raise WorkpaperError("Duplicate payment evidence.")
@@ -725,8 +735,12 @@ def allocate(q,h):
         "message":"Additional source items require review before linked basis computation."})
     diags.append({"code":"1065.RETURN_INCOMPLETE","severity":"critical",
         "message":"Partial K-1 allocation; ownership eligibility, SE, QBI, credits, activity and filing decisions remain."})
-    result=_base(q,h,INTERIM_VERSION if interim else VARYING_VERSION if varying else ALLOCATION_VERSION,
-                 ALLOCATION_RESULT,controls,diags,matched)
+    version=(INTERIM_VERSION if interim else VARYING_VERSION if varying else ALLOCATION_VERSION)
+    if tax_year==2024:
+        version="2024.US.1065.fixed-allocation.1"
+    result=_base(q,h,version,ALLOCATION_RESULT,controls,diags,matched)
+    if tax_year==2024:
+        result["sources"]["i1065-2024"]="https://www.irs.gov/pub/irs-prior/i1065--2024.pdf"
     if prop:
         diags.append({"code":"1065.PROPERTY_DISTRIBUTIONS_K19B","severity":"critical",
             "message":"Property distributions are listed per partner with the partnership's basis and value; "

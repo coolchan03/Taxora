@@ -1,7 +1,7 @@
 # Taxora 1.0.0 release notes
 
 ## 1.0.0 (2026-12-19)
-Version 1.0.0 carries the 0.8.0 draft work plus the 2026-12-19 remaining-work pass (Form 6765 map, Form 4562 Part VI and Section C, full 1120-S K-1 allocation, Form 4797 section 291, autosave and revision restore, and print/state updates). The Windows installer build is run by GitHub Actions; it is not built or run in this environment.
+Version 1.0.0 carries the 0.8.0 draft work plus the 2026-12-19 remaining-work pass (Form 6765 map, Form 4562 Part VI and Section C, full 1120-S K-1 allocation, Form 4797 section 291, autosave and revision restore, and print/state updates). It also includes the UI/UX and release audit fixes: QSS QBI thresholds for 2024/2025, the 2026 coverage registry entries, the workspace theme/shortcut/search/autosave/close-guard polish, and refreshed synthetic K-1 fixtures. The Windows installer build is run by GitHub Actions; it is not built or run in this environment.
 
 ## 0.8.0 (2026-12-18)
 Draft for review, not filing-ready. Merges the 2025 v1 work to `main`: 1040, 1065, 1120 and 1120-S calculation chains and

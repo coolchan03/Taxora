@@ -32,8 +32,14 @@ CAUTION = ("Caution: Include only trade or business income and expenses on lines
 KEYS = ("A", "B", "C", "D", "E", "F", "G", "H", "H_other", "partners_during_year", "J")
 
 
-def header(entries):
-    """Validate items A-J and return the header model."""
+def header(entries, tax_year=2025):
+    """Validate items A-J and return the header model.
+
+    Items A-J and the item G/H boxes are printed the same on the 2024 and 2025
+    forms; only the tax-year check for item E follows the return year.
+    """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise WorkpaperError("Form 1065 header supports tax years 2024 and 2025.")
     if type(entries) is not dict or set(entries) != set(KEYS):
         raise WorkpaperError("The Form 1065 header needs items A through J.")
     out = {}
@@ -52,7 +58,7 @@ def header(entries):
         started = date.fromisoformat(entries["E"]) if type(entries["E"]) is str else None
     except ValueError:
         started = None
-    if started is None or started.isoformat() != entries["E"] or started > date(2025, 12, 31):
+    if started is None or started.isoformat() != entries["E"] or started > date(tax_year, 12, 31):
         raise WorkpaperError("Form 1065 item E needs the date the business started (YYYY-MM-DD).")
     out["E"] = entries["E"]
     out["F"] = usd(cents(entries["F"]))
@@ -77,7 +83,9 @@ def header(entries):
     if type(entries["J"]) is not bool:
         raise WorkpaperError("Form 1065 item J is a checkbox.")
     out["J"] = entries["J"]
-    return {"items": out, "partners": list(partners), "caution": CAUTION, "source": SOURCE}
+    source = (SOURCE if tax_year == 2025 else
+              "Form 1065 (2024) page 1 header, printed f1065--2024.pdf")
+    return {"items": out, "partners": list(partners), "caution": CAUTION, "source": source}
 
 
 def render_text(model):

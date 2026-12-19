@@ -14,6 +14,7 @@ VERSION = re.search(r'^__version__\s*=\s*"([^"]+)"',
 # scripts/fetch_form_library.py (build_windows.ps1 runs it first and stops if any form is missing or its hash differs).
 DATAS = [(str(ROOT / "data" / d), f"data/{d}") for d in ("pdf_field_maps", "pdf_captions", "pdf_print", "form_library")]
 DATAS += [(str(ROOT / "data" / f), "data") for f in ("wv-2025-tax-table.json", "sc-2025-tax-table.json", "ar-2025-regular-tax-table.json")]
+DATAS += [(str(ROOT / "taxora" / "_corporate_nodes" / "rule_packages"), "taxora/_corporate_nodes/rule_packages")]
 
 a = Analysis(
     [str(ROOT / "packaging" / "taxora_launcher.py")],
@@ -32,6 +33,7 @@ exe = EXE(
     a.datas,
     [],
     name=f"Taxora-{VERSION}",
-    console=True,
+    console=False,
+    icon=str(ROOT / "packaging" / "taxora.ico"),
     upx=False,
 )

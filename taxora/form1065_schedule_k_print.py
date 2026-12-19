@@ -95,8 +95,15 @@ def _amt(label, v):
         raise ValueError(f"Schedule K line {label} needs a dollar amount.") from None
 
 
-def schedule_k(amounts, *, types=None, checkboxes=None):
-    """Return the Schedule K print model, refusing printed subtotals that don't add up."""
+def schedule_k(amounts, *, types=None, checkboxes=None, tax_year=2025):
+    """Return the Schedule K print model, refusing printed subtotals that don't add up.
+
+    The 2024 printed Schedule K (f1065--2024.pdf page 5) has the same amount
+    lines, captions and line numbers as 2025; its line 16 is one checkbox
+    ("Attach Schedule K-2... check this box...") with no 16b exception box.
+    """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise ValueError("Form 1065 Schedule K supports tax years 2024 and 2025.")
     if type(amounts) is not dict or set(amounts) - set(CAPTIONS):
         raise ValueError("Schedule K amounts use the printed line numbers only.")
     values = {k: _amt(k, amounts.get(k)) for k in CAPTIONS}
@@ -119,11 +126,15 @@ def schedule_k(amounts, *, types=None, checkboxes=None):
         raise ValueError("Schedule K checkboxes are 16a and 16b.")
     if checkboxes.get("16a") and checkboxes.get("16b"):
         raise ValueError("Schedule K lines 16a and 16b are not both checked.")
+    if tax_year == 2024 and checkboxes.get("16b"):
+        raise ValueError("2024 Form 1065 Schedule K has no line 16b exception checkbox.")
     captions = {k: c + (f" Type: {types[k]}" if k in types else "") for k, c in CAPTIONS.items()}
-    model = build_page_print("Form 1065 (2025) Schedule K", tuple(CAPTIONS),
+    model = build_page_print(f"Form 1065 ({tax_year}) Schedule K", tuple(CAPTIONS),
                              {k: None if v is None else f"{v:.2f}" for k, v in values.items()}, captions)
+    source = (SOURCE if tax_year == 2025 else
+              "Form 1065 (2024) Schedule K and Analysis of Net Income (Loss), printed f1065--2024.pdf")
     return {"print": model, "values": values, "checkboxes": {k: checkboxes.get(k, False) for k in CHECKBOXES},
-            "source": SOURCE}
+            "source": source}
 
 
 def analysis(schedule_k_model, by_partner_type):

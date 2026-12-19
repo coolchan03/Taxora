@@ -52,7 +52,7 @@ class Credits(unittest.TestCase):
 class Guards(unittest.TestCase):
     def reject(self,q):
         with self.assertRaises(WorkpaperError):calc(q)
-    def test_wrong_year(self):q=fixture();q["tax_year"]=2026;self.reject(q)
+    def test_wrong_year(self):q=fixture();q["tax_year"]=2027;self.reject(q)
     def test_no_ssn(self):self.reject(fixture([dep()],tin="itin"))
     def test_missing_child_ssn(self):self.reject(fixture([dep(tin="itin")]))
     def test_age17(self):self.reject(fixture([dep(age=17)]))

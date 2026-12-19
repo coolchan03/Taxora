@@ -1,6 +1,14 @@
-"""Form 8863, Education Credits (American Opportunity and Lifetime Learning Credits), 2025.
+"""Form 8863, Education Credits (American Opportunity and Lifetime Learning Credits), 2024, 2025 and 2026.
 
-Sources:
+The 2024 printed form and instructions (f8863--2024.pdf, sha256
+71644cc3a12e89dec7f52d6fe89093cb1b4f77cb83c5c692241d3183ed3a4998, and i8863--2024.pdf,
+sha256 8b0e0fa846888e3d8482d2501ca4504b9aaa176881a06a8beabd8a6d370b0be7) use the same
+limits and worksheet lines as 2025 ($180,000 / $90,000 phase-out ends, $20,000 / $10,000
+ranges, $4,000 AOC cap with 100% of the first $2,000 and 25% of the next $2,000, LLC 20% of
+up to $10,000, 40% refundable AOC, Schedule 3 lines 1, 2, 6d and 6l on the Credit Limit
+Worksheet).
+
+2025 sources:
 - printed 2025 Form 8863, f8863--2025.pdf (irs.gov/pub/irs-prior): Part I lines 1-8, Part II lines
   9-19, Part III lines 23-31 ($180,000 / $90,000 phase-out ends, $20,000 / $10,000 ranges, AOC
   $4,000 cap with 100% of the first $2,000 and 25% of the next $2,000, LLC 20% of up to $10,000,
@@ -53,10 +61,12 @@ def _student(s):
 
 
 def form8863(filing_status, *, magi, students, form1040_line18, schedule3_priority="0",
-             no_refundable_aoc=False, magi_adjusted=False):
-    """Form 8863 (2025). `magi` is Form 1040 line 11b; `schedule3_priority` is Schedule 3 lines 1, 2,
+             no_refundable_aoc=False, magi_adjusted=False, tax_year=2025):
+    """Form 8863 (2024, 2025 or 2026). `magi` is Form 1040 line 11b; `schedule3_priority` is Schedule 3 lines 1, 2,
     6d and 6l added together (Credit Limit Worksheet line 5); `no_refundable_aoc` is the line 7 box
     (under age 24 and meeting the instructions' conditions)."""
+    _need(type(tax_year) is int and tax_year in (2024, 2025, 2026),
+          "Form 8863 rules are built for 2024, 2025 and 2026 only.")
     _need(filing_status != "mfs", "Married filing separately can't claim an education credit.")
     _need(filing_status in LIMIT, "Unsupported filing status.")
     _need(not magi_adjusted, "With Form 2555, Form 4563 or excluded Puerto Rico income, figure MAGI with Pub. 970.")
@@ -104,6 +114,6 @@ def form8863(filing_status, *, magi, students, form1040_line18, schedule3_priori
     w["7"] = min(w["3"], w["6"])
     l["19"] = w["7"]
     fmt = {k: (f"{v // 1000}.{v % 1000:03d}" if k in ("6", "17") else usd(v)) for k, v in l.items()}
-    return {"lines": fmt, "students": per, "skipped_lines": skipped,
+    return {"tax_year": tax_year, "lines": fmt, "students": per, "skipped_lines": skipped,
             "credit_limit_worksheet": {k: usd(v) for k, v in w.items()},
             "line_candidates": {"1040.29": usd(l["8"]), "schedule3.3": usd(l["19"])}}

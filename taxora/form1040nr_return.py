@@ -130,7 +130,25 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     if schedule_a is not None:
         if "12" in lines:
             raise ValueError("Give either Schedule A (Form 1040-NR) or line 12, not both.")
-        lines = {**lines, "12": schedule_a["8"]}
+        if not isinstance(schedule_a, dict):
+            raise ValueError("schedule_a must be a Schedule A (Form 1040-NR) result.")
+        needed = ("1b", "5", "6", "7", "8", "filing_status", "line11b")
+        if any(key not in schedule_a for key in needed):
+            raise ValueError("schedule_a is an incomplete Schedule A (Form 1040-NR) result; "
+                             "re-run taxora.form1040nr_schedule_a.schedule_a.")
+        if schedule_a["filing_status"] != filing_status:
+            raise ValueError("Schedule A (Form 1040-NR) filing status does not match this return.")
+        line_11b = _amt("Schedule A line 11b", schedule_a["line11b"])
+        if line_11b != _amt("Form 1040-NR line 11b", income["11a"]):
+            raise ValueError("Schedule A (Form 1040-NR) line 11b must equal Form 1040-NR line 11b.")
+        rebuilt = (_amt("Schedule A line 1b", schedule_a["1b"])
+                   + _amt("Schedule A line 5", schedule_a["5"])
+                   + _amt("Schedule A line 6", schedule_a["6"])
+                   + _amt("Schedule A line 7", schedule_a["7"]))
+        line_8 = _amt("Schedule A line 8", schedule_a["8"])
+        if line_8 != rebuilt:
+            raise ValueError("Schedule A (Form 1040-NR) line 8 does not equal lines 1b + 5 + 6 + 7.")
+        lines = {**lines, "12": line_8}
     v = {k: _amt(f"line {k}", lines.get(k)) for k in INPUTS}
     out = {"11b": income["11a"]}
     out["14"] = v["12"] + v["13a"] + v["13c"]

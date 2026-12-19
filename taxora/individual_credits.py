@@ -1,4 +1,10 @@
-"""2025 Schedule 8812 review-only CTC, ODC and ACTC.
+"""Schedule 8812 review-only CTC, ODC and ACTC for tax years 2024 and 2025.
+
+2024 Schedule 8812 (f1040s8--2024.pdf, sha256 8b5143ca127b754b2e65904f6be14712b5be612056989bdf06e096ecc500f977)
+uses the same line structure and phase-out as 2025 but line 5 multiplies qualifying children by
+$2,000 (not $2,200). Line 7 is $500 per other dependent, the additional child tax credit is
+$1,700 per child, and the $200,000 / $400,000 thresholds and $2,500 earned-income floor are
+unchanged.
 
 Domestic ordinary resident individual cases only. Explicit reviewed
 dependency, citizenship, TIN timing, claim and no prior disallowance.
@@ -8,8 +14,12 @@ are priority amounts under worksheet A. No raw identity numbers stored.
 from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
 
 VERSION="2025.US.8812.reviewed.1"
+CTC_PER_CHILD={2024:200000,2025:220000,2026:220000}  # $2,000 for 2024, $2,200 for 2025 and 2026
 SOURCES={"form":"https://www.irs.gov/pub/irs-prior/f1040s8--2025.pdf",
- "instructions":"https://www.irs.gov/instructions/i1040s8"}
+ "instructions":"https://www.irs.gov/instructions/i1040s8",
+ "2024":"https://www.irs.gov/pub/irs-prior/f1040s8--2024.pdf",
+ "2026":"https://www.irs.gov/pub/irs-pdf/f1040s8.pdf",
+ "2026_rev_proc":"https://www.irs.gov/pub/irs-drop/rp-25-32.pdf"}
 STATUS=("single","mfj","mfs","hoh","qss")
 ROOT=("schema","tax_year","client_id","revision_id","source_document_id","filing_status",
  "scope_reviewed","ordinary_earned_income_reviewed","no_worksheet_b_or_disallowance_reviewed",
@@ -32,8 +42,9 @@ def money(x):return {str(k):usd(v) for k,v in x.items()}
 
 def calculate(q,pin):
     shape(q,ROOT)
-    need(q["schema"]=="taxora/reviewed-child-credits/1" and type(q["tax_year"]) is int and q["tax_year"]==2025,
+    need(q["schema"]=="taxora/reviewed-child-credits/1" and type(q["tax_year"]) is int and q["tax_year"] in CTC_PER_CHILD,
          "Unsupported dependent-credit year or schema.")
+    year=q["tax_year"]
     need(type(pin) is str and digest(q)==pin,"Reviewed child-credit source digest mismatch.")
     for k in ("client_id","revision_id","source_document_id"):ident(q[k])
     for k in ("scope_reviewed","ordinary_earned_income_reviewed","no_worksheet_b_or_disallowance_reviewed"):reviewed(q[k])
@@ -70,7 +81,7 @@ def calculate(q,pin):
     need(prior<=tax,"Priority credit amount exceeds reviewed tax liability.")
     earned=cents(q["earned_income"]);withheld=cents(q["social_medicare_withheld"])
     half=cents(q["half_se_tax"]);eitc=cents(q["eitc"]);excess=cents(q["excess_ss_credit"])
-    l={"1":agi,"2a":0,"2b":0,"2c":0,"2d":0,"3":magi,"5":ctc*220000,"7":odc*50000,
+    l={"1":agi,"2a":0,"2b":0,"2c":0,"2d":0,"3":magi,"5":ctc*CTC_PER_CHILD[year],"7":odc*50000,
        "9":40000000 if status=="mfj" else 20000000}
     l["8"]=l["5"]+l["7"];l["10"]=((max(0,magi-l["9"])+99999)//100000)*100000
     l["11"]=l["10"]//20;l["12"]=max(0,l["8"]-l["11"]);l["13"]=tax-prior
@@ -92,7 +103,7 @@ def calculate(q,pin):
     if not l["16a"] or not l["16b"]:skip.extend(("16b","17","18a","18b","19","20"))
     elif not l["19"]:skip.append("19")
     if not part_b:skip.extend(map(str,range(21,27)))
-    return {"schema":"taxora/child-credits-workpaper/1","tax_year":2025,"version":VERSION,"client_id":q["client_id"],
+    return {"schema":"taxora/child-credits-workpaper/1","tax_year":year,"version":VERSION,"client_id":q["client_id"],
         "revision_id":q["revision_id"],"filing_status":status,"input_digest":pin,"sources":dict(SOURCES),
         "line_candidates":out,"skip_line_candidates":sorted(set(skip)),"part_ii_b_used":part_b,
         "credit_limit_worksheet_a":money({"1":tax,"2":prior,"3":tax-prior,"4":0,"5":tax-prior}),
@@ -132,6 +143,6 @@ def bind_settlement(q,pin,envelope,expected_digest):
     if c["part_ii_b_used"]:
         need(not cents(pl["schedule2.11"]) and not cents(pl["1040.25c.additional_medicare_component"]),
              "Part II-B with Additional Medicare Tax requires special worksheet review.")
-    return {"schema":"taxora/child-credits-and-settlement-workpaper/1","tax_year":2025,
+    return {"schema":"taxora/child-credits-and-settlement-workpaper/1","tax_year":q["tax_year"],
         "client_id":q["client_id"],"revision_id":q["revision_id"],"input_digests":{"credits":pin,"tax_settlement":expected_digest},
         "credits":c,"tax_settlement":out,"1040_line_candidates":dict(l),"can_finalize":False,"can_file":False,"can_efile":False}

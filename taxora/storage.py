@@ -220,6 +220,20 @@ def _connection(path: Path) -> sqlite3.Connection:
         raise
 
 
+def _connection_readonly(path: Path) -> sqlite3.Connection:
+    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=5.0,
+                         isolation_level=None,
+                         autocommit=sqlite3.LEGACY_TRANSACTION_CONTROL)
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+    except BaseException:
+        db.close()
+        raise
+
+
 def _configure(db: sqlite3.Connection) -> None:
     mode = db.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
     if mode.lower() != "delete":
@@ -328,6 +342,34 @@ class ClientStore:
             _configure(self._db)
         except BaseException as exc:
             self.close()
+            corrupt = isinstance(exc, sqlite3.DatabaseError) and (
+                getattr(exc, "sqlite_errorcode", 0) & 0xFF
+            ) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+            if corrupt or isinstance(exc, (ValueError, TypeError)):
+                raise InvalidStoreError("Unsupported or malformed .taxora client file.") from exc
+            raise
+
+    @classmethod
+    def open_readonly(cls, path):
+        """Open a .taxora client file for reading only. Never migrates or writes."""
+        store = cls.__new__(cls)
+        store.path = _path(path)
+        store._db = None
+        if not store.path.is_file():
+            raise FileNotFoundError(store.path)
+        try:
+            store._db = _connection_readonly(store.path)
+            version = store._db.execute("PRAGMA user_version").fetchone()[0]
+            if version != SCHEMA_VERSION:
+                raise InvalidStoreError(
+                    "The client schema version is not supported for read-only import.")
+            with store._transaction(write=False):
+                store._validate()
+            return store
+        except BaseException as exc:
+            store.close()
+            if isinstance(exc, InvalidStoreError):
+                raise
             corrupt = isinstance(exc, sqlite3.DatabaseError) and (
                 getattr(exc, "sqlite_errorcode", 0) & 0xFF
             ) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)

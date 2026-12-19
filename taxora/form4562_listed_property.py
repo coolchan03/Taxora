@@ -1,4 +1,4 @@
-"""2025 Form 4562 Part V listed property: vehicle mileage (Section B lines 30-33) and
+"""Form 4562 Part V listed property (2024 and 2025): vehicle mileage (Section B lines 30-33) and
 Section A lines 25-29 routing (review-only).
 
 Transcribed from the printed 2025 Form 4562,
@@ -96,6 +96,11 @@ def part_v_totals(rows, line25="0") -> dict:
 # exceed line 9 (refused here if it does); the allowance is limited to line 9 minus section 179
 # (lines 10-11 and 16), and regular depreciation is cut back to what the limit still leaves.
 CAP_2025 = {True: Decimal("20200"), False: Decimal("12200")}
+# 2024 first-year limit for a passenger automobile (Rev. Proc. 2024-13 Tables 1 and 2; also
+# Instructions for Form 4562 (2024), Table 2 note): $20,400 with the special allowance,
+# $12,400 without.
+CAP_2024 = {True: Decimal("20400"), False: Decimal("12400")}
+CAPS = {2024: CAP_2024, 2025: CAP_2025}
 ADS_FRACTION = {"half_year": Decimal("0.5"), "mid_quarter_q1": Decimal("0.875"), "mid_quarter_q2": Decimal("0.625"),
                 "mid_quarter_q3": Decimal("0.375"), "mid_quarter_q4": Decimal("0.125")}
 SECTION_A = ("description", "placed_in_service", "business_investment_pct", "qualified_business_pct", "cost",
@@ -114,10 +119,17 @@ def _dec(v, label):
     return d
 
 
-def section_a(assets) -> dict:
-    """Lines 25-29 for listed property placed in service in 2025 (first recovery year)."""
+def section_a(assets, *, tax_year=2025) -> dict:
+    """Lines 25-29 for listed property placed in service in tax_year (first recovery year).
+
+    Supports 2024 and 2025.  The 2024 passenger automobile second-year limit is handled by
+    ``section_a_later`` and the 2024 rules match the pinned 2024 Form 4562 instructions.
+    """
     from taxora import bonus_depreciation, macrs
 
+    if type(tax_year) is not int or tax_year not in CAPS:
+        raise refuse(FORM, "Part V Section A", "Listed property first-year rules are built for 2024 and 2025 only.",
+                     "Use the Form 4562 instructions for the other year.")
     if type(assets) is not list or not assets:
         raise refuse(FORM, "Part V Section A", "No listed property was given.", "List each item of listed property.")
     line25 = line29 = Decimal(0)
@@ -126,9 +138,9 @@ def section_a(assets) -> dict:
         if type(a) is not dict or set(a) != set(SECTION_A):
             raise refuse(FORM, "Part V Section A", "A listed property row has missing or unknown fields.",
                          "Give exactly the Section A fields.")
-        if type(a["placed_in_service"]) is not str or not a["placed_in_service"].startswith("2025-"):
-            raise refuse(FORM, "Part V column (b)", "Only property placed in service in 2025 is built.",
-                         "Figure later recovery years from the earlier return.")
+        if type(a["placed_in_service"]) is not str or not a["placed_in_service"].startswith(f"{tax_year}-"):
+            raise refuse(FORM, "Part V column (b)", f"Only property placed in service in {tax_year} is built for this row.",
+                         "Use section_a_later for earlier years, or the matching tax year.")
         bi = _dec(a["business_investment_pct"], "Part V column (c)")
         q = _dec(a["qualified_business_pct"], "Part V qualified business use")
         if bi > 100 or q > bi:
@@ -155,9 +167,9 @@ def section_a(assets) -> dict:
                 if type(allowance) is not dict or set(allowance) != set(ALLOWANCE):
                     raise refuse(FORM, "Part V line 25", "Special allowance facts are incomplete.",
                                  "Give the acquisition date, property class and transitional election flags.")
-                bonus = bonus_depreciation.allowance(2025, str(base - s179), **allowance)
+                bonus = bonus_depreciation.allowance(tax_year, str(base - s179), **allowance)
             if a["passenger_automobile"]:
-                cap = (CAP_2025[bonus > 0] * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
+                cap = (CAPS[tax_year][bonus > 0] * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
                 if s179 > cap:
                     raise refuse(FORM, "Part V column (i)", "Section 179 exceeds the passenger automobile limit for the year.",
                                  f"Limit the section 179 deduction to {cap:.2f} (Publication 946, chapter 5, line 9).")
@@ -195,7 +207,9 @@ def section_a(assets) -> dict:
             rows27.append(row)
     line28 = line25 + sum(Decimal(r["h"]) for r in rows26 + rows27)
     return {"line25": f"{line25:.2f}", "line26": rows26, "line27": rows27, "line28": f"{line28:.2f}",
-            "line29": f"{line29:.2f}", "source": "Instructions for Form 4562 (2025) Part V; Rev. Proc. 2025-16"}
+            "line29": f"{line29:.2f}",
+            "source": (f"Instructions for Form 4562 ({tax_year}) Part V; Rev. Proc. 2025-16" if tax_year == 2025
+                       else "Instructions for Form 4562 (2024) Part V; Rev. Proc. 2024-13")}
 
 
 # ---- later recovery years: listed property placed in service before 2025 ----
@@ -206,6 +220,11 @@ LIMIT_2025_TABLE2 = {2018: Decimal("5760"), 2019: Decimal("5760"), 2020: Decimal
                      2022: Decimal("6460"),
                      2023: Decimal("11700"),   # third tax year in service in 2025 (Table 2, "3")
                      2024: Decimal("19800")}   # second tax year in service in 2025 (Table 2, "2")
+# 2024 tax year, passenger automobiles placed in service 2018-2023 (Instructions for Form 4562
+# (2024), Table 2, read from i4562--2024.pdf page 14): second-or-later year limits by the year
+# placed in service.  2023-placed autos are in their second tax year in 2024 ($19,500).
+LIMIT_2024_TABLE2 = {2018: Decimal("5760"), 2019: Decimal("5760"), 2020: Decimal("5760"), 2021: Decimal("5860"),
+                     2022: Decimal("6460"), 2023: Decimal("19500")}
 LIMIT_2025_TABLE3 = {**{y: Decimal("1675") for y in (2004, 2005)}, **{y: Decimal("1775") for y in range(2006, 2012)},
                      **{y: Decimal("1875") for y in range(2012, 2018)}}            # autos placed in service 2004-2017
 LIMIT_2025_TABLE4 = {**{y: Decimal("1875") for y in (2004, 2005, 2006, 2007, 2008)}, 2009: Decimal("1775"),
@@ -216,24 +235,40 @@ SECTION_A_LATER = ("description", "placed_in_service", "business_investment_pct"
                    "truck_or_van", "recovery_years", "convention", "method")
 
 
-def passenger_limit_2025(placed_year, truck_or_van):
-    """The 2025 limit (100% business use) for a passenger automobile placed in service in 2004-2024."""
+def passenger_limit(tax_year, placed_year, truck_or_van):
+    """The tax_year limit (100% business use) for a passenger automobile placed in service earlier.
+
+    Table 3 and Table 4 limits are the same in the 2024 and 2025 instructions; Table 2 changes
+    each year because it lists the limit for the number of years in service.
+    """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise refuse(FORM, "Part V column (h)", "Passenger automobile limits are built for 2024 and 2025 only.",
+                     "Use the Form 4562 instructions for the other year.")
     if placed_year >= 2018:
-        table = LIMIT_2025_TABLE2
+        table = LIMIT_2025_TABLE2 if tax_year == 2025 else LIMIT_2024_TABLE2
     elif truck_or_van:
         table = LIMIT_2025_TABLE4
     else:
         table = LIMIT_2025_TABLE3
     if placed_year not in table:
-        raise refuse(FORM, "Part V column (h)", f"No 2025 passenger automobile limit is built for property placed in service in {placed_year}.",
+        raise refuse(FORM, "Part V column (h)", f"No {tax_year} passenger automobile limit is built for property placed in service in {placed_year}.",
                      "Use the Table 1-4 limits in the instructions and Publication 463 by hand.")
     return table[placed_year]
 
 
-def section_a_later(assets) -> dict:
-    """Lines 26-29 column (h) for listed property placed in service in 2004-2024 (second or later recovery year)."""
+def passenger_limit_2025(placed_year, truck_or_van):
+    """The 2025 limit (100% business use) for a passenger automobile placed in service in 2004-2024."""
+    return passenger_limit(2025, placed_year, truck_or_van)
+
+
+def section_a_later(assets, *, tax_year=2025) -> dict:
+    """Lines 26-29 column (h) for listed property placed in service in 2004 through tax_year-1
+    (second or later recovery year).  Supports 2024 and 2025."""
     from taxora import macrs
 
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise refuse(FORM, "Part V Section A", "Listed property later-year rules are built for 2024 and 2025 only.",
+                     "Use the Form 4562 instructions for the other year.")
     if type(assets) is not list or not assets:
         raise refuse(FORM, "Part V Section A", "No listed property was given.", "List each item of listed property.")
     rows26, rows27 = [], []
@@ -242,11 +277,11 @@ def section_a_later(assets) -> dict:
             raise refuse(FORM, "Part V Section A", "A listed property row has missing or unknown fields.",
                          "Give exactly the later-year Section A fields.")
         date = a["placed_in_service"]
-        if type(date) is not str or len(date) != 10 or not date[:4].isdigit() or not 2004 <= int(date[:4]) <= 2024:
-            raise refuse(FORM, "Part V column (b)", "Only property placed in service from 2004 through 2024 is built here.",
-                         "Use section_a for 2025 property; figure older property by hand.")
+        if type(date) is not str or len(date) != 10 or not date[:4].isdigit() or not 2004 <= int(date[:4]) <= tax_year - 1:
+            raise refuse(FORM, "Part V column (b)", f"Only property placed in service from 2004 through {tax_year - 1} is built here.",
+                         f"Use section_a for {tax_year} property; figure older property by hand.")
         year = int(date[:4])
-        n = 2025 - year + 1
+        n = tax_year - year + 1
         bi = _dec(a["business_investment_pct"], "Part V column (c)")
         orig = _dec(a["original_business_pct"], "Original business/investment use")
         q = _dec(a["qualified_business_pct"], "Part V qualified business use")
@@ -292,7 +327,7 @@ def section_a_later(assets) -> dict:
             label = "S/L"
         h = (e * rate).quantize(CENTS, rounding=ROUND_HALF_UP)
         if a["passenger_automobile"]:
-            cap = (passenger_limit_2025(year, a["truck_or_van"]) * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
+            cap = (passenger_limit(tax_year, year, a["truck_or_van"]) * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
             if rate == 0:                        # recovery period over: unrecovered basis continues at the limit
                 h = min(unrecovered, cap)
             else:
@@ -307,4 +342,5 @@ def section_a_later(assets) -> dict:
             rows27.append(row)
     line28 = sum(Decimal(r["h"]) for r in rows26 + rows27)
     return {"line25": "0.00", "line26": rows26, "line27": rows27, "line28": f"{line28:.2f}", "line29": "0.00",
-            "source": "Instructions for Form 4562 (2025) Part V column (h) and Tables 2-4 (pages 15-16)"}
+            "source": (f"Instructions for Form 4562 ({tax_year}) Part V column (h) and Tables 1-4"
+                       + (" (pages 15-16)" if tax_year == 2025 else " (page 14)"))}

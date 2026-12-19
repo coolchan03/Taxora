@@ -42,7 +42,7 @@ class GeneratedFieldMapTests(unittest.TestCase):
                 g.field_for("1040", 2025, page, line)
 
     def test_unknown_form_or_year_refused(self):
-        for form, year in (("1040", 2024), ("9999", 2025)):
+        for form, year in (("1040", 2023), ("9999", 2025)):
             with self.assertRaises(FieldMapError):
                 g.field_for(form, year, 1, "1a")
 
@@ -78,7 +78,7 @@ class AllGeneratedMapsTests(unittest.TestCase):
             self.assertTrue({f.split("#")[0] for f in fields} <= inventory, path.name)  # name#state = one button of a radio group
             self.assertEqual(len(fields), len(set(fields)), f"{path.name} maps two lines to one field")
             for key in data["mapped"]:
-                self.assertRegex(key, r"^p\d+:(\d{1,2}[a-z]{0,2}|[A-N][0-9]?|r\d{1,2}|name|ssn|final|amended|box|cb\d{1,3}|L\d{1,2}[a-e]?|m[12]_\d{1,2}|an2_\d{1,2}|w\d{1,4})(\.[A-Za-z0-9_]+){0,2}$")  # K-1 boxes add .row.code/.amount
+                self.assertRegex(key, r"^p\d+:(\d{1,2}[a-z]{0,2}(?:_[a-z]+)?|[A-N][0-9]?|r\d{1,2}(?:\.[a-f])?|name|ein|ssn|final|amended|box|cb\d{1,3}|L\d{1,2}[a-e]?|m[12]_\d{1,2}|M1\.\d[a-z]?|M2\.[a-d]\.\d|an2_\d{1,2}|w\d{1,4})(\.[A-Za-z0-9_]+){0,2}$")  # K-1 boxes add .row.code/.amount; 1120-S page 5 M1/M2 verified keys
 
     def test_geometry_only_maps_refused_by_default(self):
         with self.assertRaises(FieldMapError):

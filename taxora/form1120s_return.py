@@ -93,8 +93,20 @@ def _cents(amount):
     return int(amount * 100)
 
 
-def build(q):
-    """Return the assembled Form 1120-S return set, its K-1s, open items and printed text."""
+def build(q, *, tax_year=2025):
+    """Return the assembled Form 1120-S return set, its K-1s, open items and printed text.
+
+    ``tax_year`` is 2025 by default.  The 2024 printed Form 1120-S page 1
+    lines 1a-27, Schedule K (except the 2024 single line 14 checkbox vs 2025
+    14a/14b), Schedule K-1, Schedule L, M-1 and M-2 match 2025 (f1120s--2024.pdf);
+    Schedule B is the 2024 wording (no question 17).  The 2024 K-2/K-3 filing
+    exception (`k2k3`) is not verified and is refused.
+    """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise WorkpaperError("Form 1120-S return set supports tax years 2024 and 2025.")
+    if type(q) is dict and tax_year == 2024 and "k2k3" in q:
+        raise WorkpaperError("The 2024 Schedules K-2 and K-3 filing exception rules are not verified in this "
+                             "return path; leave k2k3 out for tax year 2024.")
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
         raise WorkpaperError(f"The Form 1120-S return input needs exactly: {', '.join(sorted(ROOT))} "
                              f"(and may give {', '.join(sorted(OPTIONAL))}).")
@@ -114,7 +126,7 @@ def build(q):
         except (TypeError, ValueError) as exc:
             raise WorkpaperError(f"Form 1120-S supporting forms: {exc}") from None
     try:
-        page1 = compute_page1(**page1_inputs)
+        page1 = compute_page1(tax_year=tax_year, **page1_inputs)
     except (TypeError, ValueError) as exc:
         raise WorkpaperError(f"Form 1120-S page 1: {exc}") from None
 
@@ -180,7 +192,7 @@ def build(q):
         raise WorkpaperError("schedule_m2 needs scope, beginning, tax_exempt_related_expenses and other_adjustments.")
     try:
         m2 = derive_m2(dict(m2_in, schedule_k={line: format(k[line], ".2f") for line in M2_K_LINES},
-                            page1_line23c=format(page1["23c"], ".2f")))
+                            page1_line23c=format(page1["23c"], ".2f")), tax_year=tax_year)
     except ValueError as exc:
         raise WorkpaperError(str(exc)) from None
 
@@ -212,7 +224,7 @@ def build(q):
         open_items.append(f"Allocation lists an item it doesn't handle: {item['item_id']}.")
 
     # K-1 boxes: the allocation's lines, plus the other spread lines by the same daily weights.
-    _, weights, first, last, evidence = _weights(workpaper)
+    _, weights, first, last, evidence = _weights(workpaper, tax_year)
     header_items, k1_parts, parts_open = form1120s_k1_parts.build(
         owners=owners, weights=weights, holders=holders, schedule_l=sched_l,
         periods=[{"outstanding_shares": evidence[0]["outstanding_shares"], "holdings": first},
@@ -222,7 +234,7 @@ def build(q):
         sched_b, b_open = form1120s_schedule_b.compute(
             q["schedule_b"], shareholder_kinds=[k1_parts[pid]["F3"] for pid in owners],
             total_receipts=receipts, total_assets=header_items["F"],
-            end_shares=next(iter(k1_parts.values()))["D"]["ending"])
+            end_shares=next(iter(k1_parts.values()))["D"]["ending"], tax_year=tax_year)
         open_items.extend(b_open)
         if sched_b["11"] and k["2"] != ZERO:
             open_items.append("Schedule B question 11 is Yes without the Form 8825 lines 2, 21 and 22a income, "
@@ -261,7 +273,8 @@ def build(q):
 
     if whole:
         k1 = _whole_dollar_k1s(k, page1, k1, owners, coded)
-    text = _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded)
+    text = _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded,
+                  tax_year=tax_year)
     return {
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
@@ -332,15 +345,15 @@ def _whole_dollar_k1s(k, page1, k1, owners, coded):
     return out
 
 
-def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded):
+def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded, tax_year=2025):
     coded_captions = {codes.box_of(line) + code: codes.caption(line, code)
                       for line, amounts in coded.items() for code in amounts}
     parts = ["DRAFT - NOT FOR FILING. Form 1120-S review set.\n"]
-    parts.append(render_chain_page1(page1_inputs, entity_name=name, ein=ein))
+    parts.append(render_chain_page1(page1_inputs, entity_name=name, ein=ein, tax_year=tax_year))
     k_items = {line: format(k[line], ".2f") for line in
                ("1", "2", "3a", "3b", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10",
                 "11", "12a", "12b", "12c", "12d", "12e", "16f")}
-    parts.append(render_schedule_k_1120s(k_items, tax_year=2025, entity_name=name, ein=ein))
+    parts.append(render_schedule_k_1120s(k_items, tax_year=tax_year, entity_name=name, ein=ein))
     later = ["Schedule K (Form 1120-S) lines 13-17"]
     later += [f"{line:>4}  {caption:<70} {k[line]:>12}" for line, caption in K_LATER]
     parts.append("\n".join(later) + "\n")
@@ -349,10 +362,10 @@ def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open
         lines.append(f"{line:>4}  {caption:<42} {sched_l['beginning'][line]:>14} {sched_l['ending'][line]:>14}")
     parts.append("\n".join(lines) + "\n")
     if "depreciation_books_not_k" in m1_inputs:
-        parts.append(render_schedule_m1_1120s(m1_inputs, tax_year=2025, entity_name=name, ein=ein))
+        parts.append(render_schedule_m1_1120s(m1_inputs, tax_year=tax_year, entity_name=name, ein=ein))
     accounts = {col: {line: format(m2["lines"][col][line], ".2f") for line in ("1", "2", "3", "4", "5", "7")}
                 for col in "abcd"}
-    parts.append(render_schedule_m2_1120s(accounts, tax_year=2025, entity_name=name, ein=ein))
+    parts.append(render_schedule_m2_1120s(accounts, tax_year=tax_year, entity_name=name, ein=ein))
     stmt = []
     for key, title in (("a3", "Schedule M-2 line 3, column (a) - other additions"),
                        ("a5", "Schedule M-2 line 5, column (a) - other reductions"),
@@ -374,7 +387,7 @@ def _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open
             elif box in shown:
                 ordered[box] = caps[box]
         parts.append(render_k1(shown, shareholder=f"{holders[pid]['name']} ({holders[pid]['tin']})",
-                               tax_year=2025, entity_name=name, ein=ein, captions=ordered))
+                               tax_year=tax_year, entity_name=name, ein=ein, captions=ordered))
     if open_items:
         parts.append("Open items\n" + "\n".join(f"  - {item}" for item in open_items) + "\n")
     return "\n".join(parts)

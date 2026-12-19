@@ -60,7 +60,7 @@ class CreditRoutes(unittest.TestCase):
             r=coverage(2025,"US",name,item_type=kind)
             self.assertEqual(r["package"],VERSION);self.assertFalse(r["return_complete"])
             self.assertEqual(coverage(2026,"US",name,item_type=kind)["calculation"],"unsupported")
-        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),56)
+        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),66)  # 56 for 2025 plus 5 tax year 2024 and 5 tax year 2026 packages
     def test_viewer_credit(self):
         from taxora.workpaper_viewer import build_display
         d=build_display(run(child_refund_example()));m=dict(d.summary)

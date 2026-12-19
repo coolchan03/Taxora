@@ -32,8 +32,10 @@ from .form1065_schedule_print import render_schedule_l, render_schedule_m1, rend
 
 def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_analysis=None,
              schedule_l=None, schedule_m1=None, schedule_m2=None, schedule_b1=None,
-             schedule_b2=None, form8825=None, schedule_d=None):
+             schedule_b2=None, form8825=None, schedule_d=None, tax_year=2025):
     """Return {"text", "complete", "open_parts"} for the return set."""
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise ValueError("Form 1065 return set assembly supports tax years 2024 and 2025.")
     if type(header) is not dict or "items" not in header:
         raise ValueError("The return set needs the page 1 header model.")
     if not isinstance(page1, PrintSet):
@@ -88,8 +90,8 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
         open_parts.append("Schedule D (Form 1065) (Capital Gains and Losses)")
     if not small:
         open_parts += [name for name, model in parts.items() if model is None]
-    text = ["Form 1065 (2025) return set - text preview, not a fileable government copy", "=" * 78,
-            render_header(header), render_printset(page1), render_schedule_b(schedule_b)]
+    text = [f"Form 1065 ({tax_year}) return set - text preview, not a fileable government copy", "=" * 78,
+            render_header(header), render_printset(page1), render_schedule_b(schedule_b, tax_year)]
     if schedule_b1 is not None:
         text.append(render_schedule_b1(schedule_b1))
     if schedule_b2 is not None:
@@ -100,16 +102,20 @@ def assemble(*, header, page1, schedule_b, k1s, schedule_k=None, net_income_anal
         text.append(render_schedule_d(schedule_d))
     if schedule_k is not None:
         text.append(render_printset(schedule_k["print"]))
-        for box, caption in CHECKBOXES.items():
-            text.append(f"{box} {'[X]' if schedule_k['checkboxes'][box] else '[ ]'} {caption}")
+        if tax_year == 2024:
+            # f1065--2024.pdf page 5 has one line 16 checkbox; 16b is 2025-only.
+            text.append(f"16 {'[X]' if schedule_k['checkboxes'].get('16a') else '[ ]'} {CHECKBOXES['16a']}")
+        else:
+            for box, caption in CHECKBOXES.items():
+                text.append(f"{box} {'[X]' if schedule_k['checkboxes'][box] else '[ ]'} {caption}")
     if net_income_analysis is not None:
         text.append(render_analysis(net_income_analysis))
     if schedule_l is not None:
-        text.append(render_schedule_l(schedule_l))
+        text.append(render_schedule_l(schedule_l, tax_year))
     if schedule_m1 is not None:
-        text.append(render_schedule_m1(schedule_m1))
+        text.append(render_schedule_m1(schedule_m1, tax_year))
     if schedule_m2 is not None:
-        text.append(render_schedule_m2(schedule_m2))
+        text.append(render_schedule_m2(schedule_m2, tax_year))
     for partner in sorted(k1s):
         text.append(f"Schedule K-1 for partner {partner}")
         text.append(render_printset(k1s[partner]))

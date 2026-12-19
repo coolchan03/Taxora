@@ -1,4 +1,5 @@
 """Synthetic tests for document CSV/JSON import mapping and evidence."""
+import os
 import unittest
 
 from taxora.data_import import (
@@ -166,6 +167,119 @@ class TrialBalanceImportTests(unittest.TestCase):
         with self.assertRaises(DataImportError):
             import_trial_balance_csv(base, document_id="doc-tb-1", taxpayer_id="other",
                                      expected_taxpayer_id=TAXPAYER, expected_tax_year=YEAR)
+
+
+class TaxoraStoreImportTests(unittest.TestCase):
+    """Read-only .taxora client file access: no writes, fail closed."""
+
+    def setUp(self):
+        import tempfile
+        from taxora.storage import ClientStore
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.path = os.path.join(self.dir, "client.taxora")
+        store = ClientStore.create(self.path, client_number="C-1001", client_code="SYN1",
+                                   display_name="Synthetic Client", entity_type="individual")
+        with store:
+            self.client_id = store.client["client_id"]
+            self.prior = {
+                "schema": "taxora/prior-year-return/1",
+                "client_id": self.client_id,
+                "tax_year": 2024,
+                "source": {"return_id": "return-0001", "revision_id": "rev-0001",
+                           "source_kind": "taxora-draft", "prepared_by": "synthetic"},
+                "carryforwards": [{"kind": "capital_loss", "jurisdiction": "US",
+                                   "origin_year": 2023, "key": "", "amount": "1500.00"}],
+                "dependents": [{"name": "Synthetic Child"}],
+                "owners": [{"owner_id": "owner-1", "ownership_pct": "100"}],
+                "prior_year_amounts": {"1040": {"11": "50000.00"}},
+            }
+            store.save_draft(2024, self.prior, expected_revision=0)
+            store.save_draft(2025, {"income": "60000.00"}, expected_revision=0)
+        with open(self.path, "rb") as handle:
+            self.before = handle.read()
+        self.before_listing = sorted(os.listdir(self.dir))
+
+    def assert_unchanged(self):
+        with open(self.path, "rb") as handle:
+            self.assertEqual(handle.read(), self.before)
+        self.assertEqual(sorted(os.listdir(self.dir)), self.before_listing)
+
+    def test_client_review_summary_is_read_only(self):
+        from taxora.data_import import read_taxora_client
+        summary = read_taxora_client(self.path)
+        self.assertEqual(summary["schema"], "taxora/store-import-review/1")
+        self.assertTrue(summary["read_only"])
+        self.assertFalse(summary["posted"])
+        self.assertEqual(summary["client"]["client_id"], self.client_id)
+        self.assertEqual(summary["client"]["display_name"], "Synthetic Client")
+        self.assertEqual([d["tax_year"] for d in summary["drafts"]], [2024, 2025])
+        self.assertEqual([d["revision"] for d in summary["drafts"]], [1, 1])
+        self.assertEqual(summary["document_types_supported"], [])
+        self.assertEqual(summary["diagnostics"][0]["code"], "STORE_DOCUMENT_EXTRACTION_UNSUPPORTED")
+        self.assert_unchanged()
+
+    def test_extract_prior_year_rolls_forward_without_writing(self):
+        from taxora.data_import import extract_prior_year_from_taxora
+        from taxora.prior_year_rollover import roll_forward
+        expected = roll_forward(self.prior, expected_client_id=self.client_id,
+                                expected_prior_year=2024)
+        opening = extract_prior_year_from_taxora(self.path, expected_client_id=self.client_id,
+                                                 expected_prior_year=2024)
+        self.assertEqual(opening, expected)
+        self.assertEqual(opening["tax_year"], 2025)
+        self.assertFalse(opening["posted"])
+        self.assert_unchanged()
+
+    def test_extract_prior_year_refusals(self):
+        from taxora.data_import import extract_prior_year_from_taxora
+        with self.assertRaisesRegex(DataImportError, "another client"):
+            extract_prior_year_from_taxora(self.path, expected_client_id="other-client",
+                                           expected_prior_year=2024)
+        with self.assertRaisesRegex(DataImportError, "whole tax year"):
+            extract_prior_year_from_taxora(self.path, expected_client_id=self.client_id,
+                                           expected_prior_year="2024")
+        with self.assertRaisesRegex(DataImportError, "no saved draft"):
+            extract_prior_year_from_taxora(self.path, expected_client_id=self.client_id,
+                                           expected_prior_year=2023)
+        # The 2025 draft is a plain dict, not a prior-year package.
+        with self.assertRaisesRegex(DataImportError, "cannot be rolled forward"):
+            extract_prior_year_from_taxora(self.path, expected_client_id=self.client_id,
+                                           expected_prior_year=2025)
+        self.assert_unchanged()
+
+    def test_read_documents_refuses_clearly_and_reads_only(self):
+        from taxora.data_import import read_documents_from_taxora
+        with self.assertRaisesRegex(DataImportError, "no document storage"):
+            read_documents_from_taxora(self.path)
+        self.assert_unchanged()
+
+    def test_corrupt_missing_and_wrong_extension_refused(self):
+        from taxora.data_import import read_taxora_client
+        bad = os.path.join(self.dir, "bad.taxora")
+        with open(bad, "wb") as handle:
+            handle.write(b"not a sqlite store")
+        with self.assertRaisesRegex(DataImportError, "cannot be read safely"):
+            read_taxora_client(bad)
+        with self.assertRaisesRegex(DataImportError, "does not exist"):
+            read_taxora_client(os.path.join(self.dir, "missing.taxora"))
+        with self.assertRaisesRegex(DataImportError, "cannot be read safely"):
+            read_taxora_client(os.path.join(self.dir, "client.txt"))
+        os.unlink(bad)
+        self.assert_unchanged()
+
+    def test_real_data_store_identity_is_preserved(self):
+        from taxora.data_import import read_taxora_client
+        from taxora.storage import ClientStore
+        real_path = os.path.join(self.dir, "real.taxora")
+        store = ClientStore.create(real_path, client_number="C-2002", client_code="REAL1",
+                                   display_name="Unencrypted Client", entity_type="individual",
+                                   synthetic=False, acknowledge_unencrypted=True)
+        store.close()
+        summary = read_taxora_client(real_path)
+        self.assertFalse(summary["client"]["synthetic"])
+        self.assertEqual(summary["drafts"], [])
 
 
 if __name__ == "__main__":

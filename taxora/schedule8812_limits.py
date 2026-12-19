@@ -1,8 +1,12 @@
-"""Schedule 8812 (Form 1040) helper worksheets, 2025: Credit Limit Worksheet A (line 13), Credit
-Limit Worksheet B and the Earned Income Worksheet (line 18a and Worksheet B line 3).
+"""Schedule 8812 (Form 1040) helper worksheets, 2024 and 2025: Credit Limit Worksheet A
+(line 13), Credit Limit Worksheet B and the Earned Income Worksheet (line 18a and Worksheet B line 3).
 
-Source: 2025 Instructions for Schedule 8812 (Form 1040), i1040s8--2025.pdf, irs.gov/pub/irs-prior,
-sha256 bb9788cdf068... (dated Jan 23, 2026), pages 3-7.
+Sources: 2025 Instructions for Schedule 8812 (Form 1040), i1040s8--2025.pdf, irs.gov/pub/irs-prior,
+sha256 bb9788cdf068... (dated Jan 23, 2026), pages 3-7.  The 2024 instructions
+(i1040s8--2024.pdf, sha256 90a5507b485f6e8c5ebb7aaaca0d9f999a0ad709269ac22c48320992d25f8d60)
+have the same Worksheet A and B lines, the same $1,700 ACTC per child, the same $2,500 earned
+income floor and the same $5,100 three-child threshold.  The 2024 Schedule 8812 line 5 is
+$2,000 per qualifying child (f1040s8--2024.pdf) instead of $2,200 for 2025.
 
 - Worksheet A: line 1 is Form 1040 line 18; line 2 adds Schedule 3 lines 1, 2, 3, 4, 5b, 6d, 6f, 6l
   and 6m; line 4 is Worksheet B's last line (zero when Worksheet B isn't used); line 5 = 3 - 4.
@@ -109,7 +113,8 @@ def credit_limit_worksheet_a(*, form1040_line18, schedule3=None, worksheet_b_lin
     return l["5"], {k: usd(v) for k, v in l.items()}
 
 
-CTC_PER_CHILD = 220_000             # $2,200 (Schedule 8812 line 5)
+CTC_PER_CHILD = 220_000             # $2,200 (2025 and 2026 Schedule 8812 line 5; 2026 Form 1040 instructions not posted)
+CTC_PER_CHILD_BY_YEAR = {2024: 200_000, 2025: 220_000, 2026: 220_000}   # $2,000 for 2024, $2,200 for 2025 and 2026
 ODC_PER_DEPENDENT = 50_000          # $500 (line 7)
 FILER_TINS = ("valid_ssn", "other_ssn", "itin")
 DEPENDENT_TINS = ("valid_ssn", "other_ssn", "itin", "atin", "none")
@@ -148,14 +153,16 @@ def dependent_counts(*, filer_tins, dependents):
     return ctc, odc, trace
 
 
-def lines_1_to_11(*, filing_status, form1040_line11, ctc_children, other_dependents):
-    """Schedule 8812 lines 1-11 (int cents). Line 12 is line 8 minus line 11 when line 8 is more."""
+def lines_1_to_11(*, filing_status, form1040_line11, ctc_children, other_dependents, tax_year=2025):
+    """Schedule 8812 lines 1-11 (int cents) for 2024, 2025 or 2026. Line 12 is line 8 minus line 11 when line 8 is more."""
+    _need(type(tax_year) is int and tax_year in CTC_PER_CHILD_BY_YEAR,
+          "Schedule 8812 rules are built for 2024, 2025 and 2026 only.")
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     for n in (ctc_children, other_dependents):
         _need(type(n) is int and n >= 0, "Dependent counts must be whole numbers.")
     l = {"1": cents(form1040_line11, True)}
     l["3"] = l["1"]
-    l["5"] = ctc_children * CTC_PER_CHILD
+    l["5"] = ctc_children * CTC_PER_CHILD_BY_YEAR[tax_year]
     l["7"] = other_dependents * ODC_PER_DEPENDENT
     l["8"] = l["5"] + l["7"]
     l["9"] = 40_000_000 if filing_status == "mfj" else 20_000_000   # $400,000 MFJ, $200,000 others
@@ -168,11 +175,13 @@ def lines_1_to_11(*, filing_status, form1040_line11, ctc_children, other_depende
 def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependents, line13,
                  earned_income, nontaxable_combat_pay="0", ss_medicare_withheld="0", schedule1_line15="0",
                  schedule2_5="0", schedule2_6="0", schedule2_13="0", form1040_27a="0", schedule3_11="0",
-                 additional_medicare_or_rrta=False, puerto_rico_resident=False, form2555=False):
-    """Schedule 8812 (2025) lines 1-27. Lines 2a-2d (excluded Puerto Rico, Form 2555 and Form 4563
+                 additional_medicare_or_rrta=False, puerto_rico_resident=False, form2555=False, tax_year=2025):
+    """Schedule 8812 (2024, 2025 or 2026) lines 1-27. Lines 2a-2d (excluded Puerto Rico, Form 2555 and Form 4563
     income) are refused, so line 3 is line 1. `line13` is Credit Limit Worksheet A line 5 and
     `earned_income` the Earned Income Worksheet line 7 (int cents). Returns the lines and the Form 1040
     line 19 and 28 amounts. Line 10 rounds up to the next $1,000; the 15% product rounds half up."""
+    _need(type(tax_year) is int and tax_year in CTC_PER_CHILD_BY_YEAR,
+          "Schedule 8812 rules are built for 2024, 2025 and 2026 only.")
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     _need(not puerto_rico_resident and not form2555,
           "Excluded Puerto Rico income and Form 2555 (lines 2a-2d, Part II-B for Puerto Rico) are not built.")
@@ -181,7 +190,7 @@ def schedule8812(*, filing_status, form1040_line11, ctc_children, other_dependen
     _need(type(line13) is int and line13 >= 0, "Line 13 must be Credit Limit Worksheet A line 5 in cents.")
     _need(type(earned_income) is int and earned_income >= 0, "Earned income must be int cents.")
     l = lines_1_to_11(filing_status=filing_status, form1040_line11=form1040_line11,
-                      ctc_children=ctc_children, other_dependents=other_dependents)
+                      ctc_children=ctc_children, other_dependents=other_dependents, tax_year=tax_year)
     skipped = []
     if l["8"] <= l["11"]:
         l["12"] = l["13"] = l["14"] = 0

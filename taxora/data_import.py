@@ -31,6 +31,7 @@ __all__ = [
     "import_w2_csv", "import_1099_int_csv", "import_1099_div_csv",
     "import_w2_json", "import_1099_int_json", "import_1099_div_json",
     "import_trial_balance_csv",
+    "read_taxora_client", "extract_prior_year_from_taxora", "read_documents_from_taxora",
 ]
 
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}\Z")
@@ -454,3 +455,121 @@ def import_trial_balance_csv(text, *, document_id, taxpayer_id, expected_taxpaye
         "diagnostics": [{"code": "IMPORT_REVIEW_REQUIRED", "severity": "review",
                          "message": "Review trial balance accounts, mappings, and source evidence before accepting."}],
     }
+
+
+# ---------------------------------------------------------------------------
+# Read-only .taxora client file access (schema version 2)
+#
+# The storage schema keeps the client identity, draft snapshots per tax year,
+# draft history and the audit log.  It has NO table for W-2, 1099 or trial
+# balance documents, so a .taxora file cannot supply document proposals.  What
+# it can supply safely is the client identity, the draft snapshot summary, and
+# a prior-year draft that already carries the ``taxora/prior-year-return/1``
+# package consumed by ``taxora.prior_year_rollover.roll_forward``.
+#
+# All reads use ``ClientStore.open_readonly`` (SQLite mode=ro).  Nothing is
+# migrated, created, updated or audited.
+# ---------------------------------------------------------------------------
+
+_STORE_CLIENT_FIELDS = ("client_id", "client_number", "client_code", "display_name",
+                        "entity_type", "synthetic", "preparer", "reviewer",
+                        "created_at", "updated_at")
+
+
+def _readonly_store(path):
+    from taxora.storage import ClientStore, StorageError
+    try:
+        return ClientStore.open_readonly(path)
+    except FileNotFoundError:
+        raise DataImportError("The .taxora client file does not exist.") from None
+    except (StorageError, ValueError, OSError) as exc:
+        raise DataImportError("The .taxora client file cannot be read safely: " + str(exc)) from None
+
+
+def read_taxora_client(path):
+    """Return a read-only review summary of a .taxora client file.
+
+    The summary holds the client identity and one row per saved draft (year,
+    revision, digest, saved_at).  Draft contents are not returned here.  The
+    storage schema has no document table, so no W-2 or 1099 proposals are
+    produced; the result carries an explicit review diagnostic that says so.
+    """
+    from taxora.storage import StorageError
+    store = _readonly_store(path)
+    try:
+        client = store.client
+        drafts = []
+        for year in store.list_years():
+            snapshot = store.get_draft(year)
+            drafts.append({"tax_year": year, "revision": snapshot["revision"],
+                           "digest": snapshot["digest"], "saved_at": snapshot["saved_at"]})
+    except (StorageError, ValueError, OSError) as exc:
+        raise DataImportError("The .taxora client file cannot be read safely: " + str(exc)) from None
+    finally:
+        store.close()
+    return {
+        "schema": "taxora/store-import-review/1",
+        "status": "review_required",
+        "posted": False,
+        "read_only": True,
+        "client": {key: client[key] for key in _STORE_CLIENT_FIELDS if key in client},
+        "drafts": drafts,
+        "document_types_supported": [],
+        "diagnostics": [{"code": "STORE_DOCUMENT_EXTRACTION_UNSUPPORTED", "severity": "review",
+                         "message": "A .taxora client file stores no W-2, 1099 or trial balance "
+                                    "documents; import those from CSV or JSON source files."}],
+    }
+
+
+def extract_prior_year_from_taxora(path, *, expected_client_id, expected_prior_year):
+    """Read a prior-year draft from a .taxora file and return the opening package.
+
+    The saved draft for ``expected_prior_year`` must already be the strict
+    ``taxora/prior-year-return/1`` package.  The file is opened read-only and
+    is never changed.  Any missing draft, client mismatch, wrong schema,
+    malformed data or corrupt file is refused with ``DataImportError``.
+    """
+    from taxora.prior_year_rollover import RolloverError, roll_forward
+    from taxora.storage import StorageError
+    if type(expected_prior_year) is not int:
+        raise DataImportError("Expected prior tax year must be a whole tax year.")
+    store = _readonly_store(path)
+    try:
+        client = store.client
+        if client["client_id"] != expected_client_id:
+            raise DataImportError("The .taxora client file belongs to another client.")
+        try:
+            snapshot = store.get_draft(expected_prior_year)
+        except ValueError as exc:
+            raise DataImportError("Expected prior tax year is not supported: " + str(exc)) from None
+    except StorageError as exc:
+        raise DataImportError("The .taxora client file cannot be read safely: " + str(exc)) from None
+    finally:
+        store.close()
+    if snapshot is None:
+        raise DataImportError("The .taxora client file has no saved draft for prior tax year "
+                              + str(expected_prior_year) + ".")
+    try:
+        return roll_forward(snapshot["data"], expected_client_id=expected_client_id,
+                            expected_prior_year=expected_prior_year)
+    except RolloverError as exc:
+        raise DataImportError("The prior-year draft cannot be rolled forward: " + str(exc)) from None
+
+
+def read_documents_from_taxora(path):
+    """Refuse: the .taxora storage schema has no document store.
+
+    The file is still opened read-only first so a missing, corrupt or
+    unsupported file is reported as such.  A valid store then raises a clear
+    refusal because W-2/1099/trial-balance documents must come from CSV or JSON.
+    """
+    store = _readonly_store(path)
+    try:
+        store.client
+        store.list_years()
+    finally:
+        store.close()
+    raise DataImportError(
+        "The .taxora client file has no document storage for W-2, 1099 or trial balance "
+        "records; import those from CSV or JSON, or use extract_prior_year_from_taxora "
+        "for a saved prior-year draft.")

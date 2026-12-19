@@ -80,9 +80,19 @@ def tie_schedule_l_1065(assets: dict, liabilities: dict, capital: dict):
     return False, [diag]
 
 
-def schedule_l_1065(*, assets: dict, liabilities_capital: dict) -> dict:
-    """Compute printed 2025 Schedule L lines 1-22 and return the balance tie."""
-    require_verified("f1065", 2025)
+def schedule_l_1065(*, assets: dict, liabilities_capital: dict, tax_year: int = 2025) -> dict:
+    """Compute printed 2024 or 2025 Schedule L lines 1-22 and return the balance tie.
+
+    The printed Schedule L pages of f1065--2024.pdf and f1065--2025.pdf differ
+    only in the tax year.
+    """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise ValueError("Form 1065 Schedule L supports tax years 2024 and 2025.")
+    if tax_year == 2025:
+        require_verified("f1065", 2025)
+    else:
+        from taxora.form1120_year_sources import business_source
+        business_source("f1065", 2024)
     if type(assets) is not dict or set(assets) != set(SCHEDULE_L_ASSET_LINES):
         raise ValueError("Schedule L assets require every printed input line 1-13, including contra lines.")
     if type(liabilities_capital) is not dict or set(liabilities_capital) != set(SCHEDULE_L_LIABILITY_LINES):

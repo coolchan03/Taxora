@@ -92,10 +92,18 @@ def _nonnegative(label, value):
     return amount
 
 
-def derive(q):
+def derive(q, *, tax_year=2025):
     """Return Schedule M-2 lines 1-8 for all four columns and the line 3/5 statements."""
-    require_verified("i1120s", 2025)
-    require_verified("f1120s", 2025)
+    if tax_year == 2024:
+        from taxora.form1120_year_sources import business_source, validate_business_year
+        validate_business_year(tax_year)
+        business_source("i1120s", 2024)
+        business_source("f1120s", 2024)
+    elif tax_year == 2025:
+        require_verified("i1120s", 2025)
+        require_verified("f1120s", 2025)
+    else:
+        raise ValueError("Form 1120-S Schedule M-2 derivation supports tax years 2024 and 2025.")
     if type(q) is not dict or set(q) != ROOT:
         raise ValueError(f"{FORM} derivation needs exactly: {', '.join(sorted(ROOT))}.")
     scope = q["scope"]

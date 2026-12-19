@@ -71,7 +71,7 @@ def _percentage(value, line):
     return pct
 
 
-def _rows(raw, line, *, in_2025):
+def _rows(raw, line, *, in_current_year, tax_year):
     if type(raw) is not list:
         raise refuse(FORM, f"Part VI line {line}", "Amortization rows must be a list.", f"List each cost on line {line}, or use an empty list.")
     out = []
@@ -84,12 +84,12 @@ def _rows(raw, line, *, in_2025):
         if type(text) is not str or not text.strip() or len(text.strip()) > 120:
             raise refuse(FORM, label, "Describe the cost in 1 to 120 characters.", "In the column (a) description.")
         start = _date(row["date_amortization_begins"], label)
-        if in_2025 and not (start.year == 2025):
-            raise refuse(FORM, label, "Line 42 is only for costs whose amortization period begins in 2025.",
-                         "Put a period that began before 2025 on line 43.")
-        if not in_2025 and start >= date(2025, 1, 1):
-            raise refuse(FORM, label, "Line 43 is only for costs whose amortization period began before 2025.",
-                         "Put a period that begins in 2025 on line 42.")
+        if in_current_year and not (start.year == tax_year):
+            raise refuse(FORM, label, f"Line 42 is only for costs whose amortization period begins in {tax_year}.",
+                         f"Put a period that began before {tax_year} on line 43.")
+        if not in_current_year and start >= date(tax_year, 1, 1):
+            raise refuse(FORM, label, f"Line 43 is only for costs whose amortization period began before {tax_year}.",
+                         f"Put a period that begins in {tax_year} on line 42.")
         amount = _amount(row["amortizable_amount"], label)
         code = row["code_section"]
         if type(code) not in (str, int) or not str(code).strip() or len(str(code).strip()) > 20:
@@ -102,13 +102,13 @@ def _rows(raw, line, *, in_2025):
             if isinstance(months, bool) or type(months) is not int or not 1 <= months <= 600:
                 raise refuse(FORM, label, "The amortization period must be a whole number of months from 1 to 600.",
                              "Enter the months over which the cost is amortized.")
-            if start.year == 2025:
+            if start.year == tax_year:
                 included = 13 - start.month
             else:
-                jan2025 = 2025 * 12
-                elapsed = jan2025 - (start.year * 12 + start.month - 1)
+                jan_tax = tax_year * 12
+                elapsed = jan_tax - (start.year * 12 + start.month - 1)
                 if elapsed >= months:
-                    raise refuse(FORM, label, "The amortization period ended before 2025, so nothing is left to amortize on line 43.",
+                    raise refuse(FORM, label, f"The amortization period ended before {tax_year}, so nothing is left to amortize on line 43.",
                                  "Remove the fully amortized cost.")
                 included = min(12, months - elapsed)
             deduction = (amount / Decimal(months) * Decimal(included)).quantize(CENTS, rounding=ROUND_HALF_UP)
@@ -121,16 +121,23 @@ def _rows(raw, line, *, in_2025):
     return out
 
 
-def part_vi(*, current_year=None, prior_year=None) -> dict:
-    """Figure Form 4562 Part VI lines 42-44 from reviewed amortization rows."""
-    rows_42 = _rows([] if current_year is None else current_year, 42, in_2025=True)
-    rows_43 = _rows([] if prior_year is None else prior_year, 43, in_2025=False)
+def part_vi(*, current_year=None, prior_year=None, tax_year=2025) -> dict:
+    """Figure Form 4562 Part VI lines 42-44 from reviewed amortization rows.
+
+    Supports tax_year 2024 and 2025.  The line 42/43 split and column (f) rules are the same in
+    the pinned 2024 instructions (i4562--2024.pdf, "Line 42" and "Line 43").
+    """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise refuse(FORM, "Part VI line 42", "Amortization rules are built for 2024 and 2025 only.",
+                     "Use the Form 4562 instructions for the other year.")
+    rows_42 = _rows([] if current_year is None else current_year, 42, in_current_year=True, tax_year=tax_year)
+    rows_43 = _rows([] if prior_year is None else prior_year, 43, in_current_year=False, tax_year=tax_year)
     total = sum((Decimal(r["f"]) for r in rows_42 + rows_43), Decimal("0.00"))
     return {"line42": rows_42, "line43": rows_43, "line44": f"{total:.2f}",
-            "source": "Instructions for Form 4562 (2025), Part VI lines 42-44"}
+            "source": f"Instructions for Form 4562 ({tax_year}), Part VI lines 42-44"}
 
 
-def section_c(answers, *, officer_or_owner_commuter=False) -> dict:
+def section_c(answers, *, officer_or_owner_commuter=False, tax_year=2025) -> dict:
     """Form 4562 Part V Section C lines 37-41 employer vehicle questions.
 
     answers: {"37": "Yes"|"No", ... "41": "Yes"|"No"}. Returns the exception lines answered
@@ -138,6 +145,9 @@ def section_c(answers, *, officer_or_owner_commuter=False) -> dict:
     commuting exception is unavailable because the commuting employee is an officer, director
     or 1% or more owner.
     """
+    if type(tax_year) is not int or tax_year not in (2024, 2025):
+        raise refuse(FORM, "Part V Section C", "Employer exception rules are built for 2024 and 2025 only.",
+                     "Use the Form 4562 instructions for the other year.")
     if type(answers) is not dict or set(answers) != set(C_QUESTIONS):
         raise refuse(FORM, "Part V Section C", "Section C needs answers to lines 37, 38, 39, 40 and 41.",
                      "Answer each question Yes or No.")
@@ -151,4 +161,4 @@ def section_c(answers, *, officer_or_owner_commuter=False) -> dict:
     officer_block = bool(answers["38"] == "Yes" and officer_or_owner_commuter)
     return {"exceptions": exceptions, "skip_section_b_for_covered_vehicles": bool(exceptions),
             "section_b_required_for_officer_commuter": officer_block,
-            "source": "Instructions for Form 4562 (2025), Part V Section C lines 37-41"}
+            "source": f"Instructions for Form 4562 ({tax_year}), Part V Section C lines 37-41"}
