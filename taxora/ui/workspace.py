@@ -13,6 +13,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from taxora import form_screens
+from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import VersionConflict
 from taxora.ui.diagnostics_panel import DiagnosticsPanel
 from taxora.ui.return_entry_screen import ReturnEntryScreen
@@ -246,8 +247,15 @@ class WorkspaceApp:
         self.panel.set_diagnostics(self.ws.diagnostics())
 
     def jump(self, screen, field):
+        key = form_screens.screen_key(screen)
+        if key is None:
+            self.say(f"No entry screen is installed for {screen}.", error=True)
+            return
         self.show("Forms")
-        self.pick_form(screen, focus=field)
+        if key in self.form_keys:
+            self.pick_form(key, focus=field)
+        else:
+            self.say(f"No entry screen is installed for {screen}.", error=True)
 
     # ---- Print ----
     def _build_print(self, f):
@@ -318,12 +326,24 @@ class WorkspaceApp:
         headers = {}
         who1 = "Shareholder" if scorp else "Partner"
         name_line = "F1" if scorp else "F"
+        k1_form = "1120ssk" if scorp else "1065sk1"
         for p in partners:
             tin = simpledialog.askstring("Schedule K-1", f"{who1} {p}: SSN or TIN (item E):")
             pn = simpledialog.askstring("Schedule K-1", f"{who1} {p}: name, address, city, state and ZIP code (item F):")
             if not tin or not pn:
                 return
-            headers[p] = {"A": ein, "B": pname, "E": tin, name_line: pn}
+            extra_text = simpledialog.askstring(
+                "Schedule K-1",
+                f"{who1} {p}: optional item values, or leave blank. Use key=value pairs separated by commas.\n"
+                f"Examples: {prompt_help(k1_form)}")
+            if extra_text is None:
+                return
+            try:
+                extra = parse_header_answers(extra_text, k1_form)
+            except ValueError as exc:
+                messagebox.showerror("Schedule K-1", str(exc))
+                return
+            headers[p] = {"A": ein, "B": pname, "E": tin, name_line: pn, **extra}
         if scorp:
             n = self._guard(lambda: self.ws.set_scorp_k1_from_allocation(result, reviewed=True, headers=headers))
         else:

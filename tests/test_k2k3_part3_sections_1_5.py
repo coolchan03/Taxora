@@ -25,7 +25,10 @@ class Section1Tests(unittest.TestCase):
                      rd_foreign=[row("3571", b="5000.00")], part2_line32_total="55000.00",
                      reviewed=True)
         self.assertEqual(r["line1_by_column"]["a"], D("550000.00"))
+        self.assertEqual(r["line1_by_column"]["g"], D("650000.00"))
         self.assertEqual(r["line2A_by_column"]["d"], D("10000.00"))
+        self.assertEqual(r["line2A_by_column"]["g"], D("50000.00"))
+        self.assertEqual(r["line2B_by_column"]["g"], D("5000.00"))
         self.assertEqual(r["line2_total"], D("55000.00"))
 
     def test_refusals(self):

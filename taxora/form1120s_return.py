@@ -3,9 +3,9 @@
 One builder ties the existing pieces together and checks them against each other:
   - page 1 lines 1a-27 from `taxora/form1120s_chain.py` (f1120s--2025.pdf page 1);
   - each shareholder's pro rata share by the per-share, per-day method of IRC 1377(a)(1)
-    from the reviewed allocation workpaper (`taxora/scorp_allocation.py`); Schedule K lines the
-    workpaper doesn't cover (8b, 8c, 15a-15f, 16f, 17a, 17b) are spread with the same daily
-    weights, since section 1377(a)(1) applies to every item of income, loss, deduction and credit;
+    from the reviewed allocation workpaper (`taxora/scorp_allocation.py`), which now covers
+    Schedule K lines 8b, 8c, 10, 12a-12e, 13a-13g, 15a-15f, 16f, 17a and 17b as well as the
+    lines it already carried; only lines 3a, 3b and 17c stay manual (17c is refused when nonzero);
   - Schedule K line 1 must equal page 1 line 22, and line 3c must equal 3a less 3b;
   - Schedule K line 18 (lines 1-10 less 11-12e and 16f) must equal Schedule M-1 line 8;
   - Schedule L lines 15 and 27 must agree at both dates;
@@ -38,20 +38,16 @@ ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
 OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3"}
-OTHER_LINES = ("3a", "3b", "8b", "8c", "10", "12a", "12b", "12c", "12d", "12e",
-               "13a", "13b", "13c", "13d", "13e", "13f", "13g",
-               "15a", "15b", "15c", "15d", "15e", "15f", "16f", "17a", "17b", "17c")
-SIGNED_OTHER = {"3a", "8b", "8c", "10", "15a", "15b", "15c", "15d", "15e", "15f"}
-# Lines spread by the daily weights and the K-1 box each prints in.
-SPREAD = {"8b": "8b", "8c": "8c", "15a": "15A", "15b": "15B", "15c": "15C", "15d": "15D",
-          "15e": "15E", "15f": "15F", "16f": "16F", "17a": "17A", "17b": "17B"}
-# Allocation workpaper line -> Schedule K line, and -> K-1 box.
-FROM_ALLOCATION = {"1": "1", "2": "2", "3": "3c", "4": "4", "5a": "5a", "5b": "5b", "6": "6",
-                   "7": "7", "8a": "8a", "9": "9", "11": "11", "16a": "16a", "16b": "16b",
-                   "16c": "16c", "16d": "16d", "16e": "16e"}
+OTHER_LINES = ("3a", "3b", "17c")
+SIGNED_OTHER = {"3a"}
+# Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
+# (8b, 8c, 10, 12a-12e, 13a-13g, 15a-15f, 16f, 17a, 17b) comes from the reviewed allocation workpaper.
+FROM_ALLOCATION = {line: ("3c" if line == "3" else line) for line in ALLOCATED}
 K1_BOX = {"1": "1", "2": "2", "3": "3", "4": "4", "5a": "5a", "5b": "5b", "6": "6", "7": "7",
-          "8a": "8a", "9": "9", "11": "11", "16a": "16A", "16b": "16B", "16c": "16C",
-          "16d": "16D", "16e": "16E"}
+          "8a": "8a", "8b": "8b", "8c": "8c", "9": "9", "11": "11",
+          "15a": "15A", "15b": "15B", "15c": "15C", "15d": "15D", "15e": "15E", "15f": "15F",
+          "16a": "16A", "16b": "16B", "16c": "16C", "16d": "16D", "16e": "16E", "16f": "16F",
+          "17a": "17A", "17b": "17B"}
 CODED_OPEN = {"10": "box 10 (other income (loss)) needs its code and type statement",
               "13a": "box 13 credits need their codes", "13b": "box 13 credits need their codes",
               "13c": "box 13 credits need their codes", "13d": "box 13 credits need their codes",
@@ -145,7 +141,8 @@ def build(q):
 
     other_raw = _part(q, "schedule_k_other_lines")
     if set(other_raw) != set(OTHER_LINES):
-        raise WorkpaperError(f"schedule_k_other_lines needs lines {', '.join(OTHER_LINES)}.")
+        raise WorkpaperError(f"schedule_k_other_lines needs exactly lines {', '.join(OTHER_LINES)}; "
+                             "the other Schedule K lines come from the allocation workpaper.")
     other = {line: _money(f"Schedule K line {line}", other_raw[line], line in SIGNED_OTHER)
              for line in OTHER_LINES}
     if other["17c"] != ZERO:
@@ -249,10 +246,6 @@ def build(q):
         boxes = result["owners"][pid]["box_candidates"]
         for line, box in K1_BOX.items():
             k1[pid][box] = _money(f"K-1 box {box}", boxes[line])
-    for line, box in SPREAD.items():
-        shares = _allocate(_cents(k[line]), weights)
-        for pid in owners:
-            k1[pid][box] = _money(f"K-1 box {box}", usd(shares[pid]))
     for line, amounts in coded.items():
         for code, amount in amounts.items():
             key = codes.box_of(line) + code
@@ -261,9 +254,8 @@ def build(q):
                 k1[pid][key] = _money(f"K-1 box {key}", usd(shares[pid]), line == "10")
             if sum((k1[pid][key] for pid in owners), ZERO) != amount:
                 raise AssertionError(f"K-1 box {key} does not add up to its Schedule K amount.")
-    for box in set(K1_BOX.values()) | set(SPREAD.values()):
-        line = next(l for l, b in list(K1_BOX.items()) + list(SPREAD.items()) if b == box)
-        k_line = FROM_ALLOCATION.get(line, line)
+    for line, box in K1_BOX.items():
+        k_line = FROM_ALLOCATION[line]
         if sum((k1[pid][box] for pid in owners), ZERO) != k[k_line]:
             raise AssertionError(f"K-1 box {box} does not add up to Schedule K line {k_line}.")
 

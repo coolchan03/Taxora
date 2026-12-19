@@ -30,7 +30,9 @@ class K1ButtonTests(unittest.TestCase):
         root = tk.Tk()
         try:
             app = ui.WorkspaceApp(root, ws)
-            answers = iter(["00-0000000", "Example Partnership", "000-00-0001", "Pat One", "000-00-0002", "Sam Two"])
+            answers = iter(["00-0000000", "Example Partnership", "000-00-0001", "Pat One",
+                            "J.profit=25/25, D=yes, 16=yes, 22=yes, 23=yes",
+                            "000-00-0002", "Sam Two", ""])
             with mock.patch.object(ui.filedialog, "askopenfilename", return_value=str(f)), \
                  mock.patch.object(ui.messagebox, "askyesno", return_value=True), \
                  mock.patch.object(ui.simpledialog, "askstring", side_effect=lambda *a, **k: next(answers)):
@@ -39,6 +41,9 @@ class K1ButtonTests(unittest.TestCase):
             self.assertEqual(len(inst), 2)
             self.assertEqual(inst[1][(1, "F")], "Sam Two")
             self.assertEqual(inst[0][(1, "1")], "6000.00")
+            self.assertEqual(inst[0][(1, "J.profit.begin")], "25.000000")
+            for line in ("D.ptp", "16", "22", "23"):
+                self.assertEqual(inst[0][(1, line)], "X")
             self.assertIn("1065sk1", app.print_checks)
         finally:
             root.destroy()
@@ -58,7 +63,7 @@ class K1ButtonTests(unittest.TestCase):
         root = tk.Tk()
         try:
             app = ui.WorkspaceApp(root, ws)
-            answers = iter(["00-0000000", "Example S Corp", "000-00-0001", "Pat One", "000-00-0002", "Sam Two"])
+            answers = iter(["00-0000000", "Example S Corp", "000-00-0001", "Pat One", "", "000-00-0002", "Sam Two", ""])
             with mock.patch.object(ui.filedialog, "askopenfilename", return_value=str(f)), \
                  mock.patch.object(ui.messagebox, "askyesno", return_value=True), \
                  mock.patch.object(ui.simpledialog, "askstring", side_effect=lambda *a, **k: next(answers)):

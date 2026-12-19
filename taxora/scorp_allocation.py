@@ -20,9 +20,12 @@ SOURCES = {
 START, END = date(2025, 1, 1), date(2025, 12, 31)
 DAY = timedelta(days=1)
 DAYS = 365
-PRO_RATA = ("1", "2", "3", "4", "5a", "5b", "6", "7", "8a", "9", "11", "16a", "16b", "16c")
+PRO_RATA = ("1", "2", "3", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10", "11",
+            "12a", "12b", "12c", "12d", "12e", "13a", "13b", "13c", "13d", "13e", "13f", "13g",
+            "15a", "15b", "15c", "15d", "15e", "15f", "16a", "16b", "16c", "16f", "17a", "17b")
 ACTUAL = ("16d", "16e")
-SIGNED = frozenset(("1", "2", "3", "7", "8a", "9"))
+SIGNED = frozenset(("1", "2", "3", "7", "8a", "8b", "8c", "9", "10",
+                    "15a", "15b", "15c", "15d", "15e", "15f"))
 ALL_LINES = PRO_RATA + ACTUAL
 SCOPE = ("s_status_all_year_reviewed", "eligible_roster_reviewed",
          "single_class_reviewed", "ordinary_allocation_no_elections",

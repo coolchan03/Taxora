@@ -145,6 +145,17 @@ class AllGeneratedMapsTests(unittest.TestCase):
             collisions = {k: v for k, v in seen_leaf.items() if len(v) > 1}
             self.assertEqual(collisions, {"p1:f1_99[0]".split(":")[0:1] and ("p1", "f1_99[0]"): ["p1:14", "p1:19"]} if data["form"] == "8825" else {}, data["form"])
 
+    def test_6765_pages_1_and_2_are_served(self):
+        self.assertEqual(g.field_for("6765", 2025, 1, "1"), "topmostSubform[0].Page1[0].f1_03[0]")
+        self.assertEqual(g.field_for("6765", 2025, 1, "13"), "topmostSubform[0].Page1[0].f1_15[0]")
+        self.assertEqual(g.field_for("6765", 2025, 2, "48"), "topmostSubform[0].Page2[0].f2_19[0]")
+        self.assertEqual(g.field_for("6765", 2025, 2, "cb1"), "topmostSubform[0].Page2[0].c2_1[0]")
+        self.assertEqual(g.field_for("6765", 2025, 2, "cb4"), "topmostSubform[0].Page2[0].c2_3[1]")
+        with self.assertRaises(FieldMapError):
+            g.field_for("6765", 2025, 3, "49a")      # Section G business component pages not mapped
+        with self.assertRaises(FieldMapError):
+            g.field_for("6765", 2025, 1, "99")
+
     def test_only_reviewed_pages_are_served(self):
         self.assertTrue(g.field_for("1065", 2025, 1, "9").startswith("topmostSubform[0].Page1"))
         with self.assertRaises(FieldMapError):

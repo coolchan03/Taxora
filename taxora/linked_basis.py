@@ -36,8 +36,14 @@ def _stock_controls(request,source,entry):
     boxes={v["box"]:cents(v["amount"],signed=True) for v in entry["lines"]}
     expected={"1","2","3","4","5a","5b","6","7","8a","9","11",
               "16:A","16:B","16:C","16:D","16:E"}
-    if set(boxes)!=expected:
+    if not expected <= set(boxes):
         raise WorkpaperError("Unsupported or incomplete shareholder basis source boxes.")
+    # The reviewed allocation now carries the other Schedule K-1 boxes too (8b, 8c, 10,
+    # 12a-12e, 13a-13g, 15a-15f, 16F, 17a, 17b). They are outside this stock-basis bridge;
+    # a zero amount is accepted, a nonzero one is refused rather than silently ignored.
+    extra=sorted(k for k,v in boxes.items() if k not in expected and v)
+    if extra:
+        raise WorkpaperError("Unsupported shareholder basis source box with a nonzero amount: " + ", ".join(extra) + ".")
     # Mixed capital signs require character-specific handling outside the
     # recovered single-normalized-net-category workpaper.
     if boxes["7"]*boxes["8a"]<0:

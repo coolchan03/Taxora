@@ -6,7 +6,9 @@ Instructions for Form 4797 (irs.gov, read 2026-12-14):
 - line 26b uses 100% generally, or the percentage section 1250(a)(1)(B)(i)-(iv) gives for low-income
   rental housing (a reviewed entry here);
 - line 26f, for corporations only: 20% of the excess of the amount that would be ordinary income if the
-  property were section 1245 property over the section 1250 amount (line 26g before 26f);
+  property were section 1245 property over the section 1250 amount (line 26g before 26f); an S
+  corporation that was a C corporation in any of the 3 prior years figures it too (section 1363(b)(4))
+  when the optional reviewed flag s_corp_c_corp_3_years is true;
 - line 27b: 100% of line 27a, or 80%, 60%, 40% or 20% for a disposition in the 6th, 7th, 8th or 9th year
   after acquisition, nothing in the 10th year or later; partnerships skip line 27 (their partners figure it);
 - line 31 goes on line 13; line 32 goes on Form 4684 line 33 for the casualty or theft part and on Form
@@ -51,6 +53,7 @@ CAPTIONS = {
     "35": "Recapture amount. Subtract line 34 from line 33. See the instructions for where to report",
 }
 ROOT = ("tax_year", "filer", "properties", "part_iv", "source_id", "reviewed")
+OPTIONAL = ("s_corp_c_corp_3_years",)
 PROPERTY = ("property_id", "description", "date_acquired", "date_sold", "section", "casualty_or_theft",
             "line_20", "line_21", "line_22", "detail")
 DETAIL = {
@@ -85,7 +88,8 @@ def calculate(q, expected_digest):
     """Return Part III lines per property, the summary lines 30-32 and Part IV lines 33-35."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
         raise WorkpaperError("Form 4797 Part III input changed after review.")
-    shape(q, ROOT)
+    if type(q) is not dict or not set(ROOT) <= set(q) or set(q) - set(ROOT) - set(OPTIONAL):
+        raise WorkpaperError("Missing or unknown reviewed workpaper fields.")
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
@@ -93,6 +97,11 @@ def calculate(q, expected_digest):
     filer = q["filer"]
     if filer not in FILERS:
         raise WorkpaperError("Say who files the Form 4797.")
+    s_corp_c_history = q.get("s_corp_c_corp_3_years", False)
+    if type(s_corp_c_history) is not bool:
+        raise WorkpaperError("s_corp_c_corp_3_years must be true or false.")
+    if s_corp_c_history and filer != "s_corporation":
+        raise WorkpaperError("s_corp_c_corp_3_years applies only to an S corporation.")
     props, ids, review = [], set(), []
     total = {"30": 0, "31": 0, "6": 0, "4684_33": 0}
     for p in rows(q["properties"], 400):
@@ -145,11 +154,14 @@ def calculate(q, expected_digest):
             skip = d["residential_rental"] or l24 <= a
             e = 0 if skip else min(c, dd)
             f = 0
-            if filer == "s_corporation":
-                review.append(f"{pid}: an S corporation that was a C corporation in any of the 3 prior years "
-                              "figures a section 291 amount (section 1363(b)(4)); not computed here.")
-            if filer == "corporation":
+            if filer == "corporation" or (filer == "s_corporation" and s_corp_c_history):
+                # Section 291 (i4797 2025 line 26f): 20% of the excess of the section 1245
+                # ordinary amount (depreciation, limited to the gain) over the section 1250 amount.
                 f = _pct(max(0, min(l24, l22) - (b + e)), 20)
+            elif filer == "s_corporation":
+                review.append(f"{pid}: an S corporation that was a C corporation in any of the 3 prior years "
+                              "figures a section 291 amount (section 1363(b)(4)); set s_corp_c_corp_3_years "
+                              "to true if that applies.")
             lines.update({"26a": a, "26b": b, "26c": c, "26d": None if skip else dd, "26e": None if skip else e,
                           "26f": f, "26g": b + e + f})
             recap = b + e + f

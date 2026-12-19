@@ -99,13 +99,17 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
 
 
 def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends="0.00",
-              eci_net_capital_gain="0.00", line35a="0.00", line36="0.00", schedule_a=None):
+              eci_net_capital_gain="0.00", line35a="0.00", line36="0.00", schedule_a=None,
+              india_student=False):
     """Lines 11b-37 for an individual.
 
     income: a taxora.form1040nr_chain.compute_income result (line 11a).
     lines: entries for 12, 13a, 13c, 17, 19, 20, 23b, 23c, 25a-25c, 25e-25g, 26, 28-31.
     nec: a schedule_nec result; its line 15 goes on line 23a.
     schedule_a: a form1040nr_schedule_a.schedule_a result; its line 8 goes on line 12.
+    india_student: True for an eligible student or business apprentice under Article 21(2) of the
+        U.S.-India treaty; line 12 is the 2025 Form 1040 standard deduction for the filing status
+        (i1040nr 2025, Line 12). Cannot be combined with Schedule A or an entered line 12.
     """
     if filing_status not in STATUSES:
         raise ValueError("Form 1040-NR individuals file as single, mfs or qss here; estates and "
@@ -115,6 +119,14 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     extra = set(lines) - set(INPUTS) - {"13b"}
     if extra:
         raise ValueError(f"Unknown Form 1040-NR lines: {sorted(extra)}.")
+    if type(india_student) is not bool:
+        raise ValueError("india_student must be True or False.")
+    if india_student:
+        if schedule_a is not None or "12" in lines:
+            raise ValueError("Give India student standard deduction, Schedule A (Form 1040-NR) or line "
+                             "12, not more than one.")
+        from taxora.individual_deductions import BASE as STANDARD_BASE
+        lines = {**lines, "12": f"{Decimal(STANDARD_BASE[filing_status]) / 100:.2f}"}
     if schedule_a is not None:
         if "12" in lines:
             raise ValueError("Give either Schedule A (Form 1040-NR) or line 12, not both.")

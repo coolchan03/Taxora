@@ -8,9 +8,9 @@ extracted with pdftotext. Exact decimal arithmetic. Review-only.
 section_a() figures Section A columns (c)-(i) and lines 25-29 for listed property placed in
 service in 2025 (see the notes above it). section_a_later() figures column (h) for listed property
 placed in service in 2004-2024 from the 2025 Instructions for Form 4562, Part V, column (h) and Tables 2-4
-(read from the rendered pages 15-16 of i4562--2025.pdf, sha256 below). Not built: the passenger
-automobile limit when section 179 and the special allowance already exceed it, Section C employer
-exceptions, and the Part VI amortization. Refuses rather than guesses.
+(read from the rendered pages 15-16 of i4562--2025.pdf, sha256 below). Not built here: the passenger
+automobile limit when section 179 and the special allowance already exceed it. Section C employer
+exceptions and Part VI amortization are in `taxora/form4562_amortization.py`. Refuses rather than guesses.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -91,9 +91,10 @@ def part_v_totals(rows, line25="0") -> dict:
 # the total of columns (h) and (i) on line 26 or 27 plus line 25 for the same automobile cannot
 # exceed the limit times the column (c) percentage. Rev. Proc. 2025-16 Tables 1 and 2: first-
 # year limit $20,200 with the section 168(k) allowance and $12,200 without (2nd year $19,600,
-# 3rd $11,800, later $7,060). Elected section 179 and the allowance are taken as entered; regular
-# depreciation (column (h)) is cut back to what the limit leaves. If 179 plus the allowance alone
-# exceed the limit, which of them gives way is not stated in the text read, so that is refused.
+# 3rd $11,800, later $7,060). Pub 946 (2025) chapter 5, Depreciation Worksheet for Passenger
+# Automobiles: adjusted maximum = limit x business use (line 9); section 179 claimed cannot
+# exceed line 9 (refused here if it does); the allowance is limited to line 9 minus section 179
+# (lines 10-11 and 16), and regular depreciation is cut back to what the limit still leaves.
 CAP_2025 = {True: Decimal("20200"), False: Decimal("12200")}
 ADS_FRACTION = {"half_year": Decimal("0.5"), "mid_quarter_q1": Decimal("0.875"), "mid_quarter_q2": Decimal("0.625"),
                 "mid_quarter_q3": Decimal("0.375"), "mid_quarter_q4": Decimal("0.125")}
@@ -144,6 +145,7 @@ def section_a(assets) -> dict:
             raise refuse(FORM, "Part V column (g)", "Convention must be half_year or mid_quarter_q1-q4.",
                          "Use the line 19 convention that applies.")
         bonus = Decimal(0)
+        cap = None
         if q > 50:
             if s179 > base:
                 raise refuse(FORM, "Part V column (i)", "Section 179 exceeds the business/investment basis.",
@@ -154,6 +156,12 @@ def section_a(assets) -> dict:
                     raise refuse(FORM, "Part V line 25", "Special allowance facts are incomplete.",
                                  "Give the acquisition date, property class and transitional election flags.")
                 bonus = bonus_depreciation.allowance(2025, str(base - s179), **allowance)
+            if a["passenger_automobile"]:
+                cap = (CAP_2025[bonus > 0] * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
+                if s179 > cap:
+                    raise refuse(FORM, "Part V column (i)", "Section 179 exceeds the passenger automobile limit for the year.",
+                                 f"Limit the section 179 deduction to {cap:.2f} (Publication 946, chapter 5, line 9).")
+                bonus = min(bonus, cap - s179)   # Publication 946 lines 10-11 and 16
             e = base - s179 - bonus
             try:
                 first = macrs.rates(a["recovery_years"], conv)[0]
@@ -172,12 +180,7 @@ def section_a(assets) -> dict:
             e = base
             h = (e / a["recovery_years"] * ADS_FRACTION[conv]).quantize(CENTS, rounding=ROUND_HALF_UP)
             method = "S/L"
-        if a["passenger_automobile"]:
-            cap = (CAP_2025[bonus > 0] * bi / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
-            if s179 + bonus > cap:
-                raise refuse(FORM, "Part V line 26", "Section 179 plus the special allowance already exceed the passenger "
-                             "automobile limit; which of them gives way is not stated in the instructions read.",
-                             "Reduce the elected section 179 cost or the allowance by hand (Publication 946, chapter 5).")
+        if a["passenger_automobile"] and cap is not None:
             if s179 + bonus + h > cap:
                 h = cap - s179 - bonus   # column (h) plus column (i) plus line 25 cannot exceed the limit (Part V instructions)
         row = {"a": a["description"], "b": a["placed_in_service"], "c": f"{bi:.2f}%", "d": f"{cost:.2f}",

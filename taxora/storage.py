@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 from uuid import UUID, uuid4
 
@@ -507,7 +508,8 @@ class ClientStore:
             "SELECT * FROM draft_history WHERE tax_year=? ORDER BY revision", (year,)
         )]
 
-    def _save(self, tax_year, encoded, digest, expected_revision):
+    def _save(self, tax_year, encoded, digest, expected_revision, *,
+              action="save_draft", note=""):
         db = self._ensure_open()
         row = db.execute("SELECT revision FROM drafts WHERE tax_year=?", (tax_year,)).fetchone()
         actual = row[0] if row is not None else 0
@@ -527,7 +529,8 @@ class ClientStore:
             "VALUES (?,?,?,?,?)", values,
         )
         who = db.execute("SELECT preparer FROM client").fetchone()[0] or "unknown"
-        _append_audit(db, who, "save_draft", f"year {tax_year} revision {revision} digest {digest}")
+        detail = f"year {tax_year} revision {revision} digest {digest}" + note
+        _append_audit(db, who, action, detail)
         return {"tax_year": tax_year, "revision": revision, "data": json.loads(encoded),
                 "digest": digest, "saved_at": stamp}
 
@@ -536,6 +539,63 @@ class ClientStore:
         encoded, digest = _canonical(data)
         with self._transaction():
             return self._save(year, encoded, digest, revision)
+
+    def autosave_draft(self, tax_year: int, data: dict, *, expected_revision: int) -> dict:
+        """Save a draft snapshot flagged as an autosave.
+
+        Autosave uses the same revision check as an explicit save: a stale
+        expected_revision raises VersionConflict and never overwrites a newer
+        edit. All-or-nothing history and audit entries roll back on failure.
+        """
+        year, revision = _year(tax_year), _revision(expected_revision)
+        encoded, digest = _canonical(data)
+        with self._transaction():
+            return self._save(year, encoded, digest, revision, action="autosave_draft")
+
+    def get_revision(self, tax_year: int, revision: int) -> dict:
+        """Return the recorded snapshot for one historical revision."""
+        year, number = _year(tax_year), _revision(revision)
+        if number < 1:
+            raise ValueError("Revision numbers start at one.")
+        row = self._ensure_open().execute(
+            "SELECT * FROM draft_history WHERE tax_year=? AND revision=?", (year, number)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"Tax year {year} has no revision {number}.")
+        return _snapshot(row)
+
+    def restore_revision(self, tax_year: int, revision: int, *, expected_revision: int) -> dict:
+        """Restore an older revision as a new revision; no history is removed."""
+        year = _year(tax_year)
+        expected = _revision(expected_revision)
+        old = self.get_revision(year, revision)
+        encoded, digest = _canonical(old["data"])
+        with self._transaction():
+            return self._save(
+                year, encoded, digest, expected, action="restore_revision",
+                note=f" restored_from {old['revision']}",
+            )
+
+    def revision_history(self, tax_year: int) -> list[dict]:
+        """List revision metadata (no data payload) with the audit action."""
+        year = _year(tax_year)
+        db = self._ensure_open()
+        actions = {}
+        pattern = re.compile(r"^year (\d+) revision (\d+) digest ([0-9a-f]{64})(?: |$)")
+        for row in db.execute(
+                "SELECT action, detail FROM audit_log "
+                "WHERE action IN ('save_draft','autosave_draft','restore_revision') ORDER BY sequence"):
+            match = pattern.match(row["detail"])
+            if match is not None:
+                actions[(int(match.group(1)), int(match.group(2)), match.group(3))] = row["action"]
+        rows = db.execute(
+            "SELECT tax_year, revision, digest, saved_at FROM draft_history "
+            "WHERE tax_year=? ORDER BY revision", (year,)
+        ).fetchall()
+        return [{"tax_year": row["tax_year"], "revision": row["revision"],
+                 "digest": row["digest"], "saved_at": row["saved_at"],
+                 "action": actions.get((row["tax_year"], row["revision"], row["digest"]), "saved")}
+                for row in rows]
 
     def transfer_identity(self, source_year: int, target_year: int,
                           *, expected_revision: int = 0) -> dict:

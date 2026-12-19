@@ -50,6 +50,33 @@ class K1DirectBoxesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "same beneficiaries"):
             run(box10_by_beneficiary={"B1": "200.00"}, box10_total="200.00")
 
+    def test_coded_boxes_attach_and_can_supply_box_9_single_amount(self):
+        rows = [{"activity": "Rental 1", "code": "A", "beneficiary": "B1", "amount": "600.00"},
+                {"activity": "Rental 1", "code": "A", "beneficiary": "B2", "amount": "400.00"}]
+        r = run(box9_total=None, box9_by_beneficiary=None,
+                coded_totals={"9": {"A": "1000.00"}, "12": {"B": "0.00"}},
+                coded_by_beneficiary={"9": {"A": {"B1": "600.00", "B2": "400.00"}},
+                                      "12": {"B": {"B1": "0.00", "B2": "0.00"}}},
+                box9_activity_statement=rows)
+        self.assertEqual(r["B1"]["9"], D("600.00"))
+        self.assertEqual(r["B1"]["coded"]["9"]["A"], D("600.00"))
+        self.assertEqual(r["B2"]["coded"]["12"]["B"], D("0.00"))
+
+    def test_coded_box_9_detail_must_match_box_9_single_amounts(self):
+        rows = [{"activity": "Rental 1", "code": "A", "beneficiary": "B1", "amount": "600.00"},
+                {"activity": "Rental 1", "code": "A", "beneficiary": "B2", "amount": "300.00"}]
+        with self.assertRaisesRegex(ValueError, "must equal the sum"):
+            run(coded_totals={"9": {"A": "900.00"}},
+                coded_by_beneficiary={"9": {"A": {"B1": "600.00", "B2": "300.00"}}},
+                box9_activity_statement=rows)
+
+    def test_coded_boxes_need_matching_beneficiaries(self):
+        rows = [{"activity": "Rental 1", "code": "A", "beneficiary": "B1", "amount": "100.00"}]
+        with self.assertRaisesRegex(ValueError, "same beneficiaries as boxes 9 and 10"):
+            run(coded_totals={"9": {"A": "100.00"}},
+                coded_by_beneficiary={"9": {"A": {"B1": "100.00"}}},
+                box9_activity_statement=rows)
+
 
 if __name__ == "__main__":
     unittest.main()

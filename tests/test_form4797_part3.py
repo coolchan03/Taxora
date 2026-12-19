@@ -55,6 +55,21 @@ class Part3(unittest.TestCase):
         res = dict(B1250, residential_rental=True, line_26d="500.00")
         self.assertIsNone(run(q([prop("APT", "1250", res)]))["properties"][0]["lines"]["26e"])
 
+    def test_s_corp_section_291_with_c_corp_history(self):
+        x = q([prop("BLDG", "1250", B1250)], filer="s_corporation")
+        m = run(x)
+        self.assertEqual(m["properties"][0]["lines"]["26f"], "0.00")
+        self.assertTrue(any("section 291" in r for r in m["review"]))
+        x["s_corp_c_corp_3_years"] = True
+        m = run(x)
+        self.assertEqual(m["properties"][0]["lines"]["26f"], "400.00")   # same 20% of (3,000 - 1,000)
+        self.assertEqual(m["form_4797_line_13"], "1400.00")
+        self.assertFalse(any("section 291" in r for r in m["review"]))
+        with self.assertRaises(WorkpaperError):
+            run(dict(q([prop("BLDG", "1250", B1250)], filer="individual"), s_corp_c_corp_3_years=True))
+        with self.assertRaises(WorkpaperError):
+            run(dict(x, s_corp_c_corp_3_years="yes"))
+
     def test_1252_years_and_part_iv(self):
         m = run(q([prop("FARM", "1252", {"line_27a": "1000.00"}, date_acquired="2019-07-01")], filer="individual"))
         self.assertEqual(m["properties"][0]["lines"]["27b"], "800.00")  # sold in the 6th year after acquisition: 80%

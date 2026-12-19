@@ -89,16 +89,40 @@ class SectionATests(unittest.TestCase):
         self.assertEqual((r["line26"][0]["h"], r["line26"][0]["i"], r["line28"], r["line29"]),
                          ("2200.00", "10000.00", "2200.00", "10000.00"))
 
-    def test_179_plus_allowance_over_the_limit_is_refused(self):
+    def test_section_179_over_the_limit_is_refused(self):
         from taxora.form4562_listed_property import section_a
+        # No allowance: the $12,200 limit applies, so a claimed section 179 of $13,000 is over line 9.
         with self.assertRaises(DiagnosticError):
             section_a([self.asset(cost="30000", business_investment_pct="100", qualified_business_pct="100",
                                   section_179="13000")])
+        with self.assertRaises(DiagnosticError):
+            section_a([self.asset(cost="30000", business_investment_pct="100", qualified_business_pct="100",
+                                  section_179="20300", special_allowance=dict(acquired_after_jan19_2025=False,
+                                  long_production_or_aircraft=False, elect_transitional=False))])
+
+    def test_allowance_is_limited_to_what_section_179_leaves(self):
+        from taxora.form4562_listed_property import section_a
+        # Pub 946 (2025) worksheet: 100% business, $60,000, 179 $15,000, 40% allowance would be $18,000;
+        # line 9 is $20,200, line 11 leaves $5,200 for the allowance, no regular depreciation.
+        allow = dict(acquired_after_jan19_2025=False, long_production_or_aircraft=False, elect_transitional=False)
+        r = section_a([self.asset(cost="60000", business_investment_pct="100", qualified_business_pct="100",
+                                  section_179="15000", special_allowance=allow)])
+        self.assertEqual((r["line25"], r["line26"][0]["e"], r["line26"][0]["h"], r["line26"][0]["i"]),
+                         ("5200.00", "39800.00", "0.00", "15000.00"))
+        self.assertEqual((r["line28"], r["line29"]), ("5200.00", "15000.00"))
+
+    def test_full_allowance_is_limited_to_the_passenger_automobile_cap(self):
+        from taxora.form4562_listed_property import section_a
+        # 100% allowance ($32,000) on an 80% business car is limited to $20,200 x 80% = $16,160.
+        allow = dict(acquired_after_jan19_2025=True, long_production_or_aircraft=False, elect_transitional=False)
+        r = section_a([self.asset(special_allowance=allow)])
+        self.assertEqual((r["line25"], r["line26"][0]["e"], r["line26"][0]["h"]),
+                         ("16160.00", "15840.00", "0.00"))
+        self.assertEqual(r["line28"], "16160.00")
 
     def test_refusals(self):
         from taxora.form4562_listed_property import section_a
-        allow = dict(acquired_after_jan19_2025=True, long_production_or_aircraft=False, elect_transitional=False)
-        for kw in (dict(special_allowance=allow), dict(placed_in_service="2024-05-01"),
+        for kw in (dict(placed_in_service="2024-05-01"),
                    dict(qualified_business_pct="40", business_investment_pct="40", section_179="10"),
                    dict(qualified_business_pct="90"), dict(convention="mid_month"),
                    dict(section_179="40000"), dict(recovery_years=4)):

@@ -47,6 +47,28 @@ def order_forms(primary, attached):
     return [primary, *numbered, *unnumbered]
 
 
+def build_return_set(primary, values_by_form, template_dir, *, required=(), copy="client", year=2025):
+    """Build a full return set and refuse when a required attachment is absent.
+
+    ``required`` names attached forms the return must include (for example a Form 4797
+    when page 1 reports a section 1231 gain).  The primary form is always required.  The
+    manifest keeps the ordered forms and adds ``required_forms`` so callers can audit it.
+    """
+    if not isinstance(required, (tuple, list, set, frozenset)):
+        raise PrintSetError("required must be a collection of form keys.")
+    if any(type(f) is not str for f in required):
+        raise PrintSetError("required form keys must be strings.")
+    required_set = set(required)
+    if primary in required_set:
+        required_set.discard(primary)
+    missing = sorted(f for f in required_set if not values_by_form.get(f))
+    if missing:
+        raise PrintSetError(f"Required attachment(s) are missing or empty: {', '.join(missing)}.")
+    pdf, manifest = build_print_set(primary, values_by_form, template_dir, copy=copy, year=year)
+    manifest["required_forms"] = sorted(required_set)
+    return pdf, manifest
+
+
 def build_print_set(primary, values_by_form, template_dir, *, copy="client", year=2025):
     """values_by_form: {form_key: {(page, line): text}}; template_dir holds f<form>--2025.pdf files.
 

@@ -18,7 +18,7 @@ Release candidate for v1.0. **Not filing-ready and not a signed installer.** Eve
 ## Not verified
 
 - **The Tk UI has never been run in a real window.** It was built and tested headlessly only.
-- **No installer was built.** The Windows build and startup test (checklist 16.1, 16.2) have not been done. The package version is 0.8.0.
+- **No installer was built.** The Windows build and startup test (checklist 16.1, 16.2) have not been done. The package version is 1.0.0.
 - Field-map captions on entry screens are machine-read from printed words and are advisory. Pages not visually inspected are refused for printing; Form 1040-ES could not be rendered.
 - Several judgment calls need a check before client use: Mississippi 84-401 carryover reading, Virginia 760 table-versus-schedule, Tennessee FAE 170, Form 6765 (built from the Dec 2024 revision), Form 8829 rounding.
 

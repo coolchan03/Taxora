@@ -29,6 +29,14 @@ Order (each step feeds the next, as the 2025 forms and instructions route them):
     Income Worksheet for line 18a -> lines 19 and 28.
 11. Schedule 3 -> lines 20 and 31; form1040_chain.chain -> lines 9-37, checked against steps 3-7.
 
+Form 8824 Part III (`capital.form8824`, a list of part3() results) and Form 4684 Section B
+(`capital.form4684_b`, a part2() result) are passed to capital_leaves with the other capital
+leaves; the Schedule A line 16 amount is returned and kept in the trace. When `itemized` is true,
+an itemized Schedule A workpaper result (`schedule_a`, from individual_schedule_a.calculate, with
+any casualty loss already passed to it through casualty_loss) supplies Form 1040 line 12e from
+Schedule A line 17 and line 7 from Schedule A line 7. If both schedule_a and a 4684 Section B
+result are given, the Schedule A casualty amount must match.
+
 Each `qbi` trade's "qbi" is its Form 8995 line 1c / Form 8995-A line 2 amount (already reduced by
 the deductible part of self-employment tax, self-employed health insurance and retirement plan
 contributions that belong to it). EIC earned and investment income are the EIC worksheets' inputs.
@@ -86,19 +94,38 @@ def _keys(name, given, allowed):
     return dict(given or {})
 
 
-def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule1=None,
+def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
-    _need((schedule_a_line7 is not None) == itemized,
-          "Give Schedule A line 7 (state and local taxes) exactly when the return itemizes.")
+    sched_total, sched_line7 = None, None
+    if schedule_a is not None:
+        _need(type(schedule_a) is dict, "schedule_a must be a Schedule A workpaper result.")
+        _need(itemized, "schedule_a can only be used when the return itemizes.")
+        _need(schedule_a_line7 is None, "Give the Schedule A line 7 amount inside schedule_a; don't pass schedule_a_line7 too.")
+        _need(schedule_a.get("itemize") is True, "schedule_a must be a reviewed Schedule A workpaper that itemizes.")
+        sc = schedule_a.get("line_candidates")
+        _need(type(sc) is dict and "7" in sc and "17" in sc,
+              "schedule_a needs line_candidates 7 (state and local taxes) and 17 (itemized deductions).")
+        sched_line7, sched_total = _c(sc["7"]), _c(sc["17"])
+    else:
+        _need((schedule_a_line7 is not None) == itemized,
+              "Give Schedule A line 7 (state and local taxes) exactly when the return itemizes.")
+        if itemized:
+            sched_line7 = _c(schedule_a_line7)
     figured_here = sorted(set(lines or {}) & set(FIGURED))
     _need(not figured_here, f"Form 1040 lines {figured_here} are figured here; to replace lines 13a, 16, 19, "
           "27a, 28 or 29 with an amount of your own, use overrides.")
     entered = _keys("lines", lines, ENTERED + OPTIONAL)
-    missing = [k for k in ENTERED if k not in entered]
+    required = ENTERED if sched_total is None else tuple(k for k in ENTERED if k != "12e")
+    missing = [k for k in required if k not in entered]
     _need(not missing, f"Form 1040 lines {missing} are required; enter zero explicitly.")
+    if sched_total is not None:
+        if "12e" in entered:
+            _need(_c(entered["12e"]) == sched_total,
+                  "Form 1040 line 12e must equal Schedule A line 17 when schedule_a is given.")
+        entered["12e"] = usd(sched_total)
     ov = _keys("overrides", overrides, OVERRIDABLE)
     trace, used_overrides = {}, {}
 
@@ -116,27 +143,47 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     part1 = dict(s1in.get("part1") or {})
     part2 = dict(s1in.get("part2") or {})
     sd = None
+    leaves = None
+    schedule_a_line16 = 0
     if capital is not None:
-        cap = _keys("capital", capital, ("form4797_part1", "form6252", "form4797_inputs", "line4_other",
-                                         "line11_other", "schedule_d"))
+        cap = _keys("capital", capital, ("form4797_part1", "form6252", "form4797_inputs", "form8824",
+                                         "form4684_b", "line4_other", "line11_other", "schedule_d"))
         _need("7a" not in entered, "Line 7a comes from Schedule D; don't enter it too.")
         _need("schedule_d" in cap, "capital needs schedule_d (the Schedule D entries).")
+        _need(cap.get("form8824") is None or type(cap.get("form8824")) in (list, tuple),
+              "capital.form8824 must be a list of Form 8824 Part III results.")
+        _need(cap.get("form4684_b") is None or type(cap.get("form4684_b")) is dict,
+              "capital.form4684_b must be a Form 4684 Section B Part II result.")
         sd_in = _keys("capital.schedule_d", cap["schedule_d"],
                       ("rows", "line1a", "line5", "line8a", "line12", "line13", "carryover", "prior_year",
                        "rate_28", "section_1250"))
-        leaves = None
-        if cap.get("form4797_part1") or cap.get("form6252") or cap.get("form4797_inputs"):
+        want_leaves = (any(cap.get(k) for k in ("form4797_part1", "form6252", "form4797_inputs", "form8824"))
+                       or cap.get("form4684_b") is not None)
+        if want_leaves:
             sales = [form6252(**k) for k in (cap.get("form6252") or ())]
+            exchanges = list(cap.get("form8824") or ())
+            casualty_b = cap.get("form4684_b")
             leaves = capital_leaves(part1=cap.get("form4797_part1") or (), form6252=sales,
                                     form4797_inputs=cap.get("form4797_inputs"),
                                     line4_other=cap.get("line4_other", "0"),
-                                    line11_other=cap.get("line11_other", "0"))
+                                    line11_other=cap.get("line11_other", "0"),
+                                    form8824=exchanges, form4684_b=casualty_b)
             _need("4" not in part1, "Schedule 1 line 4 comes from Form 4797 line 18b; don't enter it too.")
             part1["4"] = leaves["schedule1"]["4"]
             line4, line11 = leaves["schedule_d"]["line4"], leaves["schedule_d"]["line11"]
+            schedule_a_line16 = _c(leaves["schedule_a_line16"])
             trace["form4797"], trace["form6252"] = leaves["form4797"], sales
+            trace["form8824"] = exchanges
+            if casualty_b is not None:
+                trace["form4684_b"] = casualty_b
+            trace["schedule_a_line16"] = usd(schedule_a_line16)
         else:
             line4, line11 = cap.get("line4_other", "0"), cap.get("line11_other", "0")
+        if sched_total is not None and cap.get("form4684_b") is not None:
+            shown = schedule_a.get("casualty_loss_line16", "0")
+            _need(_c(shown) == schedule_a_line16,
+                  "Schedule A casualty loss (line 16) must equal the Form 4684 Section B result; "
+                  "build schedule_a with casualty_loss=capital['form4684_b']." )
         base = dict(filing_status=filing_status, line4=line4, line11=line11, qualified_dividends=entered["3a"],
                     **{k: v for k, v in sd_in.items() if k not in ("rate_28", "section_1250")})
         sd = schedule_d(**base)
@@ -261,7 +308,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             part3 = {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
     s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
     line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
-    salt = schedule_a_line7 if itemized else entered["12e"]
+    salt = sched_line7 if itemized else entered["12e"]
     refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
     figured_amt = amt_2025(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
                            sch1a37=a.get("schedule1a_line37", "0"), salt_addback=salt, refund=refund,
@@ -367,8 +414,11 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     form = dict(chain_lines, **result, **{"8": s1["lines"]["10"], "10": s1["lines"]["26"], "17": s2["3"],
                                          "20": s3["8"], "23": s2["21"], "27a": usd(line27a), "31": s3["15"],
                                          "3a": entered["3a"]})
+    if schedule_a is not None:
+        trace["schedule_a"] = schedule_a
     return {"form1040": dict(sorted(form.items(), key=lambda kv: _order(kv[0]))),
             "schedule1": s1["lines"], "schedule2": s2, "schedule3": s3,
+            "schedule_a_line16": usd(schedule_a_line16),
             "overrides": used_overrides, "trace": trace,
             "can_file": False}
 

@@ -265,6 +265,7 @@ def _build(q):
                               f"total assets ({item_d}) must both be less than $250,000 to answer "
                               f"Schedule K question 13 \"Yes\".")
         return {"page1": _page1(result), "form_2220": form2220, "form_8990": form8990, "sources": sources, "schedule_j": result["schedule_j"],
+                "form_1118": result.get("form_1118"),
                 "schedule_c": result["schedule_c"], "schedule_l": None, "schedule_m1": None,
                 "schedule_m2": None, "item_d": item_d, "schedule_m3_required": False, "schedule_m3": None,
                 "schedule_k_13": {"total_receipts": total_receipts, "total_assets_end": item_d,
@@ -323,7 +324,8 @@ def _build(q):
            "distributions": (money(m2_in["cash_distributions"]) + money(m2_in["property_distributions"]))
            if small_yes else None}
     return {"page1": _page1(result), "form_2220": form2220, "form_8990": form8990, "sources": sources,
-            "schedule_j": result["schedule_j"], "schedule_c": result["schedule_c"],
+            "schedule_j": result["schedule_j"], "form_1118": result.get("form_1118"),
+            "schedule_c": result["schedule_c"],
             "schedule_l": sched_l, "schedule_m1": m1, "schedule_m2": m2, "item_d": item_d,
             "schedule_m3_required": m3_required, "schedule_m3": m3, "schedule_k_13": k13,
             "open_items": open_items,
@@ -378,7 +380,7 @@ def _schedule_m3(raw, line28):
 
 def _page1(result):
     return {k: v for k, v in result.items()
-            if k not in ("schedule_j", "schedule_c", "form_8993", "form_8611", "payments")}
+            if k not in ("schedule_j", "schedule_c", "form_8993", "form_8611", "form_1118", "payments")}
 
 
 def _check_whole(out):

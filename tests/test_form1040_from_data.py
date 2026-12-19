@@ -199,5 +199,65 @@ class Routing(unittest.TestCase):
                                lines=dict(ZERO, **{"1z": "50000", "7a": "-1000", "12e": "15750", "25d": "0"}))
 
 
+class CapitalLeavesAndScheduleA(unittest.TestCase):
+    def _casualty(self):
+        from taxora.form4684_section_b import casualty, part2
+        loss = casualty([dict(basis="2000", totally_destroyed=True, held="short", kind="income_producing",
+                              reimbursement="0", fmv_before="0", fmv_after="0", reviewed=True)])
+        return part2([loss])
+
+    def _schedule_a(self, casualty_b, with_casualty=True):
+        from test_individual_schedule_a import calculate, expense, fixture, pins
+        a, p = fixture("100000", expenses=[expense("state_income", "5000")])
+        return calculate(a, p, pins(a, p), casualty_loss=casualty_b if with_casualty else None)
+
+    def test_8824_4684_and_schedule_a_line16_feed_form1040(self):
+        from taxora.form8824_part3 import part3
+        ex = part3(section_1245_recapture="35000", basis_like_kind_given="100000", fmv_like_kind_received="250000",
+                   cash_received="40000", liabilities_assumed_by_other="80000", liabilities_assumed_by_you="150000",
+                   fmv_non_1245_like_kind_received="250000", line22_character="1231", reviewed=True)
+        b = self._casualty()
+        sched = self._schedule_a(b)
+        self.assertEqual((sched["line_candidates"]["16"], sched["line_candidates"]["17"]), ("2000.00", "7000.00"))
+        r = form1040_from_data(
+            filing_status="single", itemized=True, schedule_a=sched,
+            lines=dict(ZERO, **{"1z": "100000", "25d": "10000"}),
+            capital={"form8824": [ex], "form4684_b": b, "schedule_d": {}})
+        f = r["form1040"]
+        self.assertEqual((f["7a"], f["8"], f["9"], f["11a"], f["12e"]),
+                         ("5000.00", "35000.00", "140000.00", "140000.00", "7000.00"))
+        self.assertEqual(r["schedule_a_line16"], "2000.00")
+        t = r["trace"]
+        self.assertEqual(t["schedule_a_line16"], "2000.00")
+        self.assertEqual(t["form4684_b"]["to_schedule_a_line_16"].__str__(), "2000.00")
+        self.assertEqual(t["form8824"][0]["to_form_4797_line_16"], "35000.00")
+        self.assertEqual(t["schedule_a"]["line_candidates"]["16"], "2000.00")
+        # Line 12e may also be entered if it agrees to the cent.
+        r2 = form1040_from_data(
+            filing_status="single", itemized=True, schedule_a=sched,
+            lines=dict(ZERO, **{"1z": "100000", "12e": "7000", "25d": "10000"}),
+            capital={"form8824": [ex], "form4684_b": b, "schedule_d": {}})
+        self.assertEqual(r2["form1040"]["12e"], "7000.00")
+
+    def test_schedule_a_and_line16_mismatches_are_refused(self):
+        from taxora.form8824_part3 import part3
+        b = self._casualty()
+        sched = self._schedule_a(b)
+        base = dict(filing_status="single", itemized=True, schedule_a=sched,
+                    lines=dict(ZERO, **{"1z": "100000", "25d": "10000"}), capital={"form4684_b": b, "schedule_d": {}})
+        with self.assertRaises(FromDataError):                      # 12e disagrees with Schedule A line 17
+            form1040_from_data(**dict(base, lines=dict(ZERO, **{"1z": "100000", "12e": "1", "25d": "10000"})))
+        with self.assertRaises(FromDataError):                      # schedule_a without itemizing
+            form1040_from_data(**dict(base, itemized=False, schedule_a_line7="0"))
+        with self.assertRaises(FromDataError):                      # both line 7 sources
+            form1040_from_data(**dict(base, schedule_a_line7="5000"))
+        no_casualty = self._schedule_a(b, with_casualty=False)
+        with self.assertRaises(FromDataError):                      # Schedule A line 16 not wired to 4684
+            form1040_from_data(**dict(base, schedule_a=no_casualty))
+        ex = part3(basis_like_kind_given="1", fmv_like_kind_received="2", line22_character="capital", reviewed=True)
+        with self.assertRaises(ValueError):                         # capital 8824 gain needs manual routing
+            form1040_from_data(**dict(base, schedule_a=self._schedule_a(b), capital={"form8824": [ex], "schedule_d": {}}))
+
+
 if __name__ == "__main__":
     unittest.main()

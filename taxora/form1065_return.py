@@ -46,7 +46,7 @@ from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
 from .k2k3_filing_exception import domestic_filing_exception
-from . import k2_part2, k2_part3_taxes
+from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part5, k2_part6
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
@@ -293,11 +293,11 @@ SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "2
 
 
 def _k2k3_parts(q, partners):
-    """Schedule K-2 Part II and Part III Section 4, with each partner's Schedule K-3 shares."""
+    """Schedule K-2 Parts II, III (Sections 1-5), V and VI, with each partner's K-3 shares."""
     k2 = q["k2"]
     if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
-            or set(k2) - {"shares", "part2", "part3_section4"}:
-        raise WorkpaperError("k2 needs shares and part2 and/or part3_section4.")
+            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part5", "part6"}:
+        raise WorkpaperError("k2 needs shares and part2, part3_section4, part3_factors, part5 and/or part6.")
     if set(k2["shares"]) != set(partners):
         raise WorkpaperError("k2 shares must list the allocation's partners.")
     out = {}
@@ -313,6 +313,30 @@ def _k2k3_parts(q, partners):
             raise WorkpaperError("k2 part3_section4 needs taxes (and may give category_code).")
         out["part3_section4"] = k2_part3_taxes.schedules_k3(p3["taxes"], k2["shares"],
                                                             category_code=p3.get("category_code"))
+    if "part3_factors" in k2:
+        factors = k2["part3_factors"]
+        if type(factors) is not dict:
+            raise WorkpaperError("k2 part3_factors must be a dict of reviewed Part III inputs.")
+        if "part2" in k2 and "part2_line32_total" in factors and "32" in out["part2"]["k2"]["lines"]:
+            p2_line32 = out["part2"]["k2"]["lines"]["32"]["total"]["g"]
+            if k2_part2._amount(factors["part2_line32_total"], "Part II line 32 R&E expenses total") \
+                    != p2_line32:
+                raise WorkpaperError("Part III Section 1 part2_line32_total must equal the Part II line 32 "
+                                     "R&E expenses total.")
+        out["part3_factors"] = k2_part3_factors.schedules_k3(factors, k2["shares"])
+    if "part5" in k2:
+        p5 = k2["part5"]
+        if type(p5) is not dict or set(p5) != {"rows", "reviewed", "pfic_as_to_partner"}:
+            raise WorkpaperError("k2 part5 needs rows, reviewed and pfic_as_to_partner.")
+        out["part5"] = k2_part5.schedules_k3(p5["rows"], k2["shares"], reviewed=p5["reviewed"],
+                                             pfic_as_to_partner=p5["pfic_as_to_partner"])
+    if "part6" in k2:
+        p6 = k2["part6"]
+        if type(p6) is not dict or set(p6) != {"separate_category", "us_source", "cfcs", "reviewed"}:
+            raise WorkpaperError("k2 part6 needs separate_category, us_source, cfcs and reviewed.")
+        out["part6"] = k2_part6.schedules_k3(separate_category=p6["separate_category"],
+                                             us_source=p6["us_source"], cfcs=p6["cfcs"],
+                                             shares=k2["shares"], reviewed=p6["reviewed"])
     return out
 
 
@@ -586,8 +610,8 @@ def build(q):
     met = k2k3 is not None and k2k3["exception_met"]
     k2k3_parts = _k2k3_parts(q, partners) if "k2" in q else None
     if k2k3_parts is not None:
-        k2k3_notes.append("Schedules K-2 and K-3 Parts II and III Section 4 are figured; the other parts "
-                          "(I, III Sections 1-3 and 5, IV-XIII) are entered or not built.")
+        k2k3_notes.append("Schedules K-2 and K-3 Parts II, III, V and VI are figured where given; the "
+                          "other parts (I, IV and VII-XIII) are entered or not built.")
     se_given = _self_employment(q, partners)
     se_sheet = _se_worksheet(q, result, page1_values) if "self_employment_worksheet" in q else None
     if se_sheet is not None:

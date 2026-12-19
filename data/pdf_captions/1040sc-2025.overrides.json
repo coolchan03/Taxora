@@ -5,7 +5,7 @@
   "p1:w2": "Social security number (SSN)",
   "p1:w3": "Line A: principal business or profession, including product or service",
   "p1:w4": "Line B: enter code from instructions",
-  "p1:w5": "Line C: business name (leave blank if none)",
+  "p1:w5": "Line C: Business name. If no separate business name, leave blank",
   "p1:w6": "Line D: employer ID number (EIN), if any",
   "p1:w7": "Line E: business address (including suite or room no.)",
   "p1:w8": "Line E: city, town or post office, state and ZIP code",

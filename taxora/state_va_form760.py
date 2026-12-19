@@ -1,4 +1,4 @@
-"""Virginia 2025 Form 760 (resident): lines 3-18.
+"""Virginia 2025 Form 760 (resident): lines 3-36.
 
 Sources (pinned in data/va-2025-sources-sha256.json): the 2025 Form 760 resident instructions and the printed 2025 Form 760.
   Line 3 = 1 + 2; line 8 = 4 + 5 + 6 + 7; line 9 (VAGI) = 3 - 8; line 14 = 10 + 11 + 12 + 13; line 15 = 9 - 14; line 18 = 16 - 17.
@@ -10,7 +10,13 @@ Refused (ValueError): part-year/nonresident, a dependent filer's earned-income l
 65/blind exemptions where the Low-Income credit is claimed, a filer below the filing threshold (the form says to enter $0 tax; enter it as `below_filing_threshold`),
 negative inputs, an unreviewed input.
 Entered, not computed: the age deduction (line 4), Schedule ADJ additions and subtractions, itemized deductions from Schedule A, the spouse tax adjustment (line 17).
-Not built: the Tax Table lookup (the schedule is used, which the form allows only for income not covered by the table: see KNOWN_ISSUES), Schedules ADJ, A, CR, OSC, STA worksheet, lines 19+.
+  Lines 19-36 (payments, credits, refund or amount owed): line 26 = lines 19a through 25;
+  line 27 = 18 - 26 when 26 < 18, else 0; line 28 = 26 - 18 when 18 < 26, else 0;
+  line 34 = lines 29 through 33; line 35 amount owed and line 36 refund follow the printed
+  if/or wording: when line 27 is positive, 35 = 27 + 34; otherwise when 28 > 34, 36 = 28 - 34,
+  else 35 = 34 - 28. Line 29, 30 and 31 are paid out of line 28, so together they cannot exceed 28.
+  Line 19b is refused unless filing status is 2 (joint). Line 32 is the entered Schedule ADJ line 21.
+Not built: the Tax Table lookup (the schedule is used, which the form allows only for income not covered by the table: see KNOWN_ISSUES), Schedules ADJ, A, CR, OSC, STA and VAC, the age deduction worksheet, the spouse tax adjustment worksheet, direct deposit fields.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -52,6 +58,11 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
                 state_refund_subtraction="0", schedule_adj_subtractions="0", itemized_deductions=None,
                 schedule_adj_deductions="0", personal_exemptions=1, age_blind_boxes=0, low_income_credit_claimed=False,
                 spouse_tax_adjustment="0", dependent_filer=False, below_filing_threshold=False,
+                line19a_va_withholding="0", line19b_spouse_va_withholding="0", line20_estimated_payments="0",
+                line21_prior_year_overpayment="0", line22_extension_payments="0", line23_low_income_or_eic_credit="0",
+                line24_other_state_credit="0", line25_schedule_cr_credit="0", line29_credit_next_year="0",
+                line30_commonwealth_savers_contribution="0", line31_other_voluntary_contribution="0",
+                line32_penalty_interest="0", line33_consumer_use_tax="0",
                 part_year_or_nonresident=False, reviewed=False):
     if not reviewed:
         raise ValueError("Virginia Form 760 input must be reviewed.")
@@ -84,6 +95,39 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
     if l17 > l16:
         raise ValueError("Virginia Form 760 spouse tax adjustment cannot exceed line 16.")
     l18 = l16 - l17
+    l19a = _a("line 19a Virginia withholding", line19a_va_withholding)
+    l19b = _a("line 19b spouse's Virginia withholding", line19b_spouse_va_withholding)
+    if l19b and filing_status != 2:
+        raise ValueError("Virginia Form 760 line 19b spouse's withholding is allowed only for filing status 2 (joint).")
+    l20 = _a("line 20 estimated payments", line20_estimated_payments)
+    l21 = _a("line 21 prior-year overpayment applied", line21_prior_year_overpayment)
+    l22 = _a("line 22 extension payments", line22_extension_payments)
+    l23 = _a("line 23 low-income or EIC credit", line23_low_income_or_eic_credit)
+    l24 = _a("line 24 credit for tax paid to another state", line24_other_state_credit)
+    l25 = _a("line 25 Schedule CR credit", line25_schedule_cr_credit)
+    l26 = l19a + l19b + l20 + l21 + l22 + l23 + l24 + l25
+    l27 = l18 - l26 if l26 < l18 else ZERO
+    l28 = l26 - l18 if l18 < l26 else ZERO
+    l29 = _a("line 29 credit to next year's estimated tax", line29_credit_next_year)
+    l30 = _a("line 30 Commonwealth Savers contribution", line30_commonwealth_savers_contribution)
+    l31 = _a("line 31 other voluntary contribution", line31_other_voluntary_contribution)
+    if l29 + l30 + l31 > l28:
+        raise ValueError("Virginia Form 760 lines 29-31 paid out of the overpayment cannot exceed line 28.")
+    l32 = _a("line 32 penalty and interest", line32_penalty_interest)
+    l33 = _a("line 33 consumer's use tax", line33_consumer_use_tax)
+    l34 = l29 + l30 + l31 + l32 + l33
+    l35 = ZERO
+    l36 = ZERO
+    if l27 > 0:
+        l35 = l27 + l34
+    elif l28 > l34:
+        l36 = l28 - l34
+    else:
+        l35 = l34 - l28
     f = lambda d: Decimal(d).quantize(Decimal("0.00"))
     return {"line3": f(l3), "line8": f(l8), "line9": f(l9), "line11": f(l11), "line12": f(l12), "line14": f(l14),
-            "line15": f(l15), "line16": f(l16), "line18": f(l18)}
+            "line15": f(l15), "line16": f(l16), "line18": f(l18), "line19a": f(l19a), "line19b": f(l19b),
+            "line20": f(l20), "line21": f(l21), "line22": f(l22), "line23": f(l23), "line24": f(l24),
+            "line25": f(l25), "line26": f(l26), "line27": f(l27), "line28": f(l28), "line29": f(l29),
+            "line30": f(l30), "line31": f(l31), "line32": f(l32), "line33": f(l33), "line34": f(l34),
+            "line35": f(l35), "line36": f(l36)}

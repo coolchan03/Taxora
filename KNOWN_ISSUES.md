@@ -822,3 +822,15 @@ V1-4562-LATER (updated). section_a_later() now figures Part V column (h) for lis
 passenger automobile limits from Tables 2-4 of the 2025 instructions, read from the rendered pages 15-16). Still refused: changed business-use
 percentage, MACRS property whose qualified use fell to 50% or less (recapture), property placed in service before 2004, and a limit that is
 already used up by section 179 plus the special allowance. The Table 2-4 amounts were read from images; re-check them against the PDF before client use.
+
+## 2026-12-19 update (remaining-work pass)
+- K-2: added Part III Sections 1, 2, 3 and 5 (`taxora/k2_part3_factors.py`), Part V (`k2_part5.py`) and Part VI (`k2_part6.py`), with partner K-3 splits that tie to K-2 and Form 1065 return wiring. K-3 Part III column assumptions corrected to the printed 2025 form. Still open: K-2 Parts IV and VII-XIII, Part III Section 4 other detail, K-3 Parts VII/VIII remaining lines, tested-income/section 960(d), printed K-2/K-3.
+- 1041: ESBT NIIT (Form 8960 lines 18a-21) in `form1041_schedule_g.niit_esbt`; K-1 coded boxes 9, 12, 13, 14 allocated and integrated into `form1041_k1_direct_boxes` and `form1041_return`. Still open: ESBT S-portion qualified dividends/capital gain maximum tax, Schedule I line 14b, separate-share rule, carryovers, PDF printing.
+- 990: `form990_schedule_o.py` explanation builder added (not yet integrated into a return/PDF path). Schedules J and L and full return assembly remain open.
+- 706/709: `form706_return.py` and `form709_return.py` assemblers added; Schedule P still has no 2025 source; printed PDF output remains open.
+- 1040-NR / 8804: line 1k ties to Schedule OI item L; India student line 12 deduction; Form 8804 Schedule A Part IV adjusted seasonal method (`form8804_schedule_a_part4.py`). Form 8813 remains unbuilt because the 2025 form/instructions are not served (404); Schedule P wiring and Schedule A line 1b phase-down remain open.
+- 1120 foreign tax: reviewed Form 1118 result wired to Schedule J line 5a and print citation (`tests/test_form1120_form1118_wiring.py`). Full A/B/H/K workpaper path, Schedule C line 3 and other dividend classes, corporate 8611 recapture computation and Form 4626 Part II line 9 remain open.
+- States: Virginia Form 760 lines 19-36 added. State PDFs locally cover AL, FL, GA, MS, NC and VA; KY 740, OK 511, GA 600/600S and AL 20C/BPT remain unobtainable.
+- Printing: `form1120s_pdf.py` and `form1120_pdf.py` official PDF sets plus `print_set.build_return_set` required-attachment checks. 1120-S/1120 M-1/M-2 and 1120 Schedule C/M-3 placement remain open.
+- Autosave/revisions: storage API added; Tk UI wiring not verified. Version is 1.0.0 and the installer spec is `packaging/taxora-1.0.0.spec`.
+- Diagnostics/captions: headless error-to-screen target resolution is complete for mapped forms; rendered caption checks are in `tests/test_render_caption_checks.py`; visual readability and HOA screen remain open.

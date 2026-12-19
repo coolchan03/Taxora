@@ -91,6 +91,27 @@ class Lines11bTo37(unittest.TestCase):
                          (D("20000.00"), D("1565.00"),
                           "qualified_dividends_capital_gain_tax_worksheet"))
 
+    def test_india_student_standard_deduction(self):
+        # i1040nr 2025 p. 20, Line 12: an eligible India student/apprentice enters the Form 1040
+        # standard deduction for the filing status on line 12 instead of Schedule A.
+        no12 = {k: "0" for k in ZERO_LINES if k != "12"}
+        r = tax_lines(income=income("60000"), filing_status="single", lines=no12, india_student=True)
+        self.assertEqual((r["12"], r["14"], r["15"]), (D("15750.00"), D("15750.00"), D("44250.00")))
+        r = tax_lines(income=income("60000"), filing_status="qss", lines=no12, india_student=True)
+        self.assertEqual(r["12"], D("31500.00"))
+        r = tax_lines(income=income("60000"), filing_status="mfs", lines=no12, india_student=True)
+        self.assertEqual(r["12"], D("15750.00"))
+        with self.assertRaisesRegex(ValueError, "not more than one"):
+            tax_lines(income=income("60000"), filing_status="single", lines=ZERO_LINES,
+                      india_student=True)
+        with self.assertRaisesRegex(ValueError, "not more than one"):
+            from taxora.form1040nr_schedule_a import schedule_a
+            sa = schedule_a(filing_status="single", line11b="60000.00",
+                            entries={"1a": "0", "2": "0", "3": "0", "4": "0", "6": "0"},
+                            reviewed=True)
+            tax_lines(income=income("60000"), filing_status="single", lines=no12, schedule_a=sa,
+                      india_student=True)
+
     def test_refusals(self):
         for kw in (dict(filing_status="mfj"),
                    dict(lines=dict(ZERO_LINES, **{"13b": "600"})),

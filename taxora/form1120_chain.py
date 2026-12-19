@@ -120,6 +120,7 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
         raise ValueError("Reviewed Schedule J inputs must be an object.")
     j = schedule_j(taxable_income=f"{l30:.2f}", **schedule_j_inputs)
     lihtc_8611 = j.pop("form_8611", [])
+    form_1118 = j.pop("form_1118", None)
     if "23" in j and j["23"] != paid:
         raise ValueError("Form 1120 line 33 payments do not reconcile to Schedule J line 23.")
     l31 = j["12"]  # Form 1120 page 1 line 31 = Schedule J line 12.
@@ -133,10 +134,13 @@ def compute(*, gross_receipts, returns_allowances, cost_of_goods_sold, payments,
     l36 = max(paid - l31 - l32, Decimal("0.00"))
     page1_inputs = {"1a": gross, "1b": returns, "2": cogs,
                     **{str(line): page[str(line)] for line in PAGE_ROWS}}
-    return {**page1_inputs, **calculated, "29a": nol, "29b": special,
-            "31": l31, "32": l32, "35": l35, "36": l36,
-            "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
-            "schedule_c": schedule_c, "form_8993": form8993, "nol": nol_detail}
+    result = {**page1_inputs, **calculated, "29a": nol, "29b": special,
+              "31": l31, "32": l32, "35": l35, "36": l36,
+              "schedule_j": j, "payments": paid, "form_8611": lihtc_8611,
+              "schedule_c": schedule_c, "form_8993": form8993, "nol": nol_detail}
+    if form_1118 is not None:
+        result["form_1118"] = form_1118
+    return result
 
 
 def _corporate_nol(l28, special, section250, amounts, nol_given=None):

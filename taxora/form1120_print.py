@@ -282,10 +282,15 @@ def build_calculated_form1120(result, *, schedule_l, m1, m2, attachments,
     page1 = {key: result.get(key) for key, _ in PAGE1_LINES}
     page1["33"] = result.get("payments")
     page1 = {key: None if value is None else f"{value:.2f}" for key, value in page1.items()}
-    schedule_j = {key: f"{value:.2f}" for key, value in schedule_j.items()}
+    # Computed workpapers (Form 1118, 3800, 8827) travel inside schedule_j; only printed lines here.
+    schedule_j_keys = {key for key, _ in SCHEDULE_J_LINES}
+    form_1118 = result.get("form_1118") or schedule_j.get("form_1118")
+    schedule_j = {key: f"{value:.2f}" for key, value in schedule_j.items() if key in schedule_j_keys}
     attachments = list(attachments)
     if result.get("form_8611"):
         attachments.append(("Form 8611", "9b"))
+    if form_1118:
+        attachments.append(("Form 1118", "5a"))
     if result.get("form_8993"):
         attachments.append(("Form 8993", "22"))
     schedule_c = None

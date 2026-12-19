@@ -121,7 +121,7 @@ def build_page1_print(inputs, attachments=None, tax_payment=None):
                             PAGE1_CAPTIONS, attachments=attachments)
 
 
-STATEMENT_CODES = ("20Z",)
+from taxora.k1_print import STATEMENT_CODES
 
 
 def build_k1_print(amounts, attachments=None, *, item_l=None, none_reported=(), statements=()):
@@ -133,9 +133,14 @@ def build_k1_print(amounts, attachments=None, *, item_l=None, none_reported=(), 
     Section 199A information); they print "STMT".
     """
     from taxora import form1065_k1_codes as codes
+    for key in STATEMENT_CODES:
+        if key in amounts:
+            raise ValueError(f"Schedule K-1 {key} is statement-only; use statements=({key!r},) and attach the statement.")
     statements = tuple(statements)
+    if len(set(statements)) != len(statements):
+        raise ValueError("Schedule K-1 statement codes must not repeat.")
     for key in statements:
-        if key not in STATEMENT_CODES or key in amounts:
+        if key not in STATEMENT_CODES:
             raise ValueError(f"Schedule K-1 {key} is not a statement-only entry here.")
     validated = validate_k1(amounts, item_l=item_l)
     values = {row.box: str(row.amount) for row in validated.rows}
@@ -165,7 +170,7 @@ def build_k1_print(amounts, attachments=None, *, item_l=None, none_reported=(), 
     return build_k1_model(order, values, captions, attachments=attachments)
 
 
-def build_k1_print_from_allocation(result, partner, attachments=None, *, item_l=None):
+def build_k1_print_from_allocation(result, partner, attachments=None, *, item_l=None, statements=()):
     """Preview one partner's K-1 from a reviewed partnership allocation workpaper.
 
     The allocation's normalized box candidates (including coded keys such as
@@ -176,7 +181,7 @@ def build_k1_print_from_allocation(result, partner, attachments=None, *, item_l=
     owners = result.get("owners")
     if not isinstance(owners, dict) or partner not in owners:
         raise ValueError("Partner is not in this allocation workpaper.")
-    return build_k1_print(dict(owners[partner]["box_candidates"]), attachments, item_l=item_l)
+    return build_k1_print(dict(owners[partner]["box_candidates"]), attachments, item_l=item_l, statements=statements)
 
 
 def _print_amount(value):

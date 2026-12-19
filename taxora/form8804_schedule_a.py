@@ -20,8 +20,9 @@ Sources (read 2026-12-14):
   each (shown here as segments). `annualized` figures Part V (lines 30-37, the printed 21/37/
   28/25/20% rates and 25/50/75/100% applicable percentages) and Part VI (lines 38-43, line 40
   being 25% of line 1 as printed); extraordinary items and section 481(a) adjustments are
-  refused. The adjusted seasonal method (Part IV) is not built; its line 43 is a reviewed
-  entry. Part I's boxes are reported.
+  refused in Part V. The adjusted seasonal method (Part IV) is in
+  `taxora/form8804_schedule_a_part4.py`; its line 43 installments feed the same reviewed entry.
+  Part I's boxes are reported.
 
 Scope: a 12-month tax year beginning in 2025. Amounts in cents; each Part VII line is
 rounded half up to the cent before lines 64-65 add them.
