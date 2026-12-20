@@ -1,6 +1,10 @@
 # Taxora progress
 
 ## 2026-12-20 verification baseline (cloud session)
+- Environment fixed: Python 3.13 with tkinter from uv (`uv python install 3.13`), run under `xvfb-run`. Tk modules now load.
+- Federal references fetched from the pins with `scripts/fetch_pinned_references.py`: 387 of 404 federal 2025 PDFs verified against their SHA-256 pins. 17 are not served at the pinned revision (listed in `docs/DECISIONS_V1.md`).
+- Suite after the fix: 4,852 passed, 52 failed, 44 skipped, 0 collection errors. Remaining failures are missing reference PDFs (Form 1118 and 1118 Schedule K, HOA 8611/2439/8826, Form 8993, 1125-A, 1120-S Schedule M-3, p510) plus a few migration and source-registry checks. Work split into tracks in `docs/PARALLEL_TRACKS.md`.
+- Scope decided by owner: federal v1.0 first as the test, then all states; PR #6 and PR #7 to be merged after rebase.
 - Ran the full suite on `claude/sharp-babbage-kiqacd` in a Linux container with Python 3.13: 4,557 passed, 145 failed, 88 skipped, 19 collection errors (`pytest --continue-on-collection-errors`).
 - The 19 collection errors are all `ModuleNotFoundError: No module named 'tkinter'` (Tk UI modules; no display or tkinter here). Not code defects.
 - Most of the 145 failures are `FileNotFoundError` for pinned IRS/state PDFs under `references/` (gitignored, absent in this container: for example `f1120h--2025.pdf`, `f1118--2025.pdf`, `f1065--2025.pdf`, `f8993--2025.pdf`). They need the local reference set and cannot pass here until it is restored.
