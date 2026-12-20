@@ -2,10 +2,11 @@
 that used to be hand-entered, then form1040_chain.chain adds up lines 9-37.
 
 2026 is a limited start: standard deduction only (no Schedule 1-A), simplified Form 8995 QBI,
-Tax Table / Tax Computation Worksheet, QDCGT worksheet, Form 8863, EIC (direct inputs) and
-Schedule 8812 direct inputs. Refused for 2026: Schedule A workpaper, Schedule D and capital leaf
-forms, Form 8889, Form 8995-A, other Schedule 1 worksheets, Schedule EIC filer/child tests,
-Form 6251/AMT and user-entered Schedule 2/3 lines.
+Tax Table / Tax Computation Worksheet, QDCGT worksheet, Form 8863, EIC (direct inputs or the
+Schedule EIC filer/child tests), Schedule 8812 direct inputs and Form 6251 AMT. Refused for
+2026: Schedule A workpaper, Schedule D and capital leaf forms, Form 8889, Form 8995-A, other
+Schedule 1 worksheets, Schedule 1-A amounts, MFS Form 6251 line 4 above $640,200 (the 2026
+instructions are not posted) and user-entered Schedule 2/3 lines.
 
 Order (each step feeds the next, as the 2025 forms and instructions route them):
 1. Forms 6252 and 4797 (capital_leaves_1040) -> Schedule D lines 4 and 11, Schedule 1 line 4;
@@ -20,7 +21,7 @@ Order (each step feeds the next, as the 2025 forms and instructions route them):
 5. Line 16: Schedule D Tax Worksheet when Schedule D line 18 or 19 has an amount, else the Qualified
    Dividends and Capital Gain Tax Worksheet when line 3a or net capital gain is more than zero, else
    the Tax Table or Tax Computation Worksheet.
-6. Form 6251 (amt_6251.amt_2025): line 2a is Schedule A line 7 when itemizing, else line 12e; 2b is the
+6. Form 6251 (amt_6251.amt_2024, amt_2025 or amt_2026): line 2a is Schedule A line 7 when itemizing, else line 12e; 2b is the
    refund on Schedule 1 line 1 (plus any on line 8z); 2e is Schedule 1 line 8a; line 10 is line 16 plus
    Schedule 2 line 1z less Schedule 3 line 1. Part III lines 13, 14, 20 and 27 come from the regular-tax
    worksheet (QDCGT lines 4 and 5, or Schedule D Tax Worksheet lines 13, 14 and 21, line 10 for line 15)
@@ -29,7 +30,7 @@ Order (each step feeds the next, as the 2025 forms and instructions route them):
 7. Schedule 2 -> Form 1040 lines 17 and 23; line 18 = 16 + 17.
 8. Form 8863 (its own Credit Limit Worksheet uses line 18 and Schedule 3 lines 1, 2, 6d and 6l) ->
    Schedule 3 line 3 and Form 1040 line 29.
-9. EIC (schedule_eic_2025.eic_with_schedule, AGI = line 11a) -> line 27a.
+9. EIC (schedule_eic_2025 or schedule_eic_2026 eic_with_schedule, or direct inputs for 2024/2026; AGI = line 11a) -> line 27a.
 10. Schedule 8812: lines 4 and 6 from the dependents, Credit Limit Worksheet A (line 18 and Schedule 3
     lines 1, 2, 3, 4, 5b, 6d, 6f, 6l and 6m, less Worksheet B when it applies) for line 13, the Earned
     Income Worksheet for line 18a -> lines 19 and 28.
@@ -63,11 +64,12 @@ from taxora.individual_schedules_2_3 import schedule2 as schedule2_total, schedu
 from taxora.individual_regular_tax import ordinary_tax, preferential_tax, qbi_workpaper
 from taxora.schedule_d_tax_worksheet import schedule_d_tax
 from taxora.form8995a import form8995a
-from taxora.amt_6251 import amt_2025, amt_2024
+from taxora.amt_6251 import amt_2025, amt_2024, amt_2026
 from taxora.form8863 import form8863
 from taxora.eic_2024 import ATTESTATIONS as EIC_2024_ATTESTATIONS, earned_income_credit as eic_2024_credit
 from taxora.eic_2026 import earned_income_credit as eic_2026_credit
 from taxora.schedule_eic_2025 import eic_with_schedule
+from taxora.schedule_eic_2026 import eic_with_schedule as eic_with_schedule_2026
 from taxora.schedule8812_limits import (credit_limit_worksheet_a, credit_limit_worksheet_b,
                                         dependent_counts, earned_income_worksheet, lines_1_to_11,
                                         schedule8812, LIMIT_A_LINES, LIMIT_B_LINES)
@@ -319,8 +321,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     s3_in = dict(schedule3 or {})
     _need("2" not in s2_in, "Schedule 2 line 2 is the AMT figured here; don't enter it.")
     if tax_year == 2026:
-        _need(amt is None, "Form 6251 for 2026 is not built; leave amt out for a 2026 return.")
-        _need(not s2_in, "Schedule 2 entries for 2026 are not built; leave schedule2 empty for a 2026 return.")
+        _need(not s2_in, "Schedule 2 entries for 2026 are not built; leave schedule2 empty for a 2026 return "
+              "(the AMT on line 2 is figured here).")
         _need(not s3_in, "Schedule 3 entries for 2026 are not built; leave schedule3 empty for a 2026 return.")
     amt_line11 = 0
     if tax_year == 2024:
@@ -359,9 +361,13 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
               "This return owes AMT and claims a foreign tax credit; the AMT foreign tax credit (Form 6251 "
               "line 8) is not built. Figure Form 6251 by hand.")
         trace["form6251"] = figured_amt
-    a = _keys("amt", amt, ("schedule1a_line37", "refund_in_line_8z", "other_adjustments", "part3_inputs")) if tax_year == 2025 else None
+    a = None
+    if tax_year == 2025:
+        a = _keys("amt", amt, ("schedule1a_line37", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
+    elif tax_year == 2026:
+        a = _keys("amt", amt, ("schedule1a_line43", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
     part3 = a.get("part3_inputs") if a is not None else None
-    if tax_year == 2025 and part3 is None and (qdiv or netcg):
+    if a is not None and part3 is None and (qdiv or netcg):
         if method == "schedule_d_tax_worksheet":
             if sdtw is not None:
                 sl = sdtw["line_candidates"]
@@ -392,6 +398,20 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
               "This return owes AMT and claims a foreign tax credit; the AMT foreign tax credit (Form 6251 "
               "line 8) is not built. Figure Form 6251 by hand.")
         trace["form6251"] = figured_amt
+    if tax_year == 2026:
+        _need(_c(a.get("schedule1a_line43", "0")) == 0,
+              "2026 Schedule 1-A is not built; leave amt['schedule1a_line43'] zero for a 2026 return.")
+        line10_6251 = max(0, line16)  # Schedule 2 line 1z and Schedule 3 line 1 are refused for 2026.
+        salt = sched_line7 if itemized else entered["12e"]
+        salt_text = salt if type(salt) is str else usd(salt)
+        refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
+        figured_amt = amt_2026(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
+                               sch1a43="0", salt_addback=salt_text, refund=refund,
+                               nol=s1["lines"].get("8a", "0.00"), regular_tax=usd(line10_6251),
+                               other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
+                               qualified_dividends=usd(qdiv), part3_inputs=part3)
+        amt_line11 = _c(figured_amt["line11"])
+        trace["form6251"] = figured_amt
 
     # 7. Schedule 2.
     for k in ("17c", "17d"):
@@ -421,18 +441,28 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     # 9. EIC.
     eic_result, line27a = None, 0
     if eic is not None:
-        if tax_year in (2024, 2026):
+        if tax_year == 2024:
             _need(type(eic) is dict and not (set(eic) & {"filer", "spouse", "children", "married",
                                                         "no_disallowance_requiring_8862"}),
-                  f"The {tax_year} Schedule EIC child and filer tests are not built; pass qualifying_children, "
+                  "The 2024 Schedule EIC child and filer tests are not built; pass qualifying_children, "
                   "earned_income, investment_income, attestations and age_25_to_64 directly.")
             ei = _keys("eic", eic, ("qualifying_children", "earned_income", "investment_income", "attestations",
                                     "worksheet", "age_25_to_64", "mfs_separated_rule_met"))
             _need("attestations" in ei and "earned_income" in ei and "qualifying_children" in ei
                   and "investment_income" in ei,
-                  f"{tax_year} eic needs qualifying_children, earned_income, investment_income and attestations.")
-            credit_fn = eic_2024_credit if tax_year == 2024 else eic_2026_credit
-            eic_result = credit_fn(filing_status=filing_status, agi=usd(agi), **ei)
+                  "2024 eic needs qualifying_children, earned_income, investment_income and attestations.")
+            eic_result = eic_2024_credit(filing_status=filing_status, agi=usd(agi), **ei)
+        elif tax_year == 2026 and not (set(eic) & {"filer", "spouse", "children", "married"}):
+            ei = _keys("eic", eic, ("qualifying_children", "earned_income", "investment_income", "attestations",
+                                    "worksheet", "age_25_to_64", "mfs_separated_rule_met"))
+            _need("attestations" in ei and "earned_income" in ei and "qualifying_children" in ei
+                  and "investment_income" in ei,
+                  "2026 eic needs qualifying_children, earned_income, investment_income and attestations.")
+            eic_result = eic_2026_credit(filing_status=filing_status, agi=usd(agi), **ei)
+        elif tax_year == 2026:
+            ei = _keys("eic", eic, ("filer", "spouse", "children", "married", "earned_income", "investment_income",
+                                    "no_disallowance_requiring_8862", "worksheet"))
+            eic_result = eic_with_schedule_2026(filing_status=filing_status, agi=usd(agi), **ei)
         else:
             ei = _keys("eic", eic, ("filer", "spouse", "children", "married", "earned_income", "investment_income",
                                     "no_disallowance_requiring_8862", "worksheet"))

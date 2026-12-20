@@ -1,4 +1,7 @@
-# Taxora 1.0.0 release notes
+# Taxora 1.0.1 release notes
+
+## 1.0.1 (2026-12-19)
+Version 1.0.1 adds 2026 Schedule EIC filer/child tests (`taxora/schedule_eic_2026.py`) and 2026 Form 6251 AMT (`amt_2026`, with 50% exemption phase-out, 2026 thresholds and Part III amounts) to `form1040_from_data(tax_year=2026)`, with the AMT routed to Schedule 2 line 2. MFS Form 6251 line 4 above $640,200 is refused until the 2026 instructions are posted. It also bumps the Windows build and installer spec to 1.0.1. The Windows installer build is run by GitHub Actions; it is not built or run in this environment.
 
 ## 1.0.0 (2026-12-19)
 Version 1.0.0 carries the 0.8.0 draft work plus the 2026-12-19 remaining-work pass (Form 6765 map, Form 4562 Part VI and Section C, full 1120-S K-1 allocation, Form 4797 section 291, autosave and revision restore, and print/state updates). It also includes the UI/UX and release audit fixes: QSS QBI thresholds for 2024/2025, the 2026 coverage registry entries, the workspace theme/shortcut/search/autosave/close-guard polish, and refreshed synthetic K-1 fixtures. The Windows installer build is run by GitHub Actions; it is not built or run in this environment.

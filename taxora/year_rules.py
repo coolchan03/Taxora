@@ -336,6 +336,25 @@ RULES = {
                           "hoh": D("201750"), "mfs": D("201775")},
         "mfs_capital_loss_limit": D("1500"),
         "capital_loss_limit": D("3000"),
+        # Form 6251 (f6251--2026.pdf; Rev. Proc. 2025-32). Exemptions $90,100 / $140,200 /
+        # $70,100; the 50% phase-out starts at $500,000 / $1,000,000 / $500,000. The 2026
+        # instructions (i6251--2026.pdf) were not posted as of December 2026; the MFS line 4
+        # additional amount above $640,200 is refused until they are.
+        "amt": {
+            "exemption": {"single": D("90100"), "hoh": D("90100"), "mfj": D("140200"),
+                          "qss": D("140200"), "mfs": D("70100")},
+            "phase_start": {"single": D("500000"), "hoh": D("500000"), "mfj": D("1000000"),
+                            "qss": D("1000000"), "mfs": D("500000")},
+            "bracket": {"single": D("244500"), "hoh": D("244500"), "mfj": D("244500"),
+                        "qss": D("244500"), "mfs": D("122250")},
+            "subtract": {"single": D("4890"), "hoh": D("4890"), "mfj": D("4890"),
+                         "qss": D("4890"), "mfs": D("2445")},
+            "zero_rate_top": {"single": D("49450"), "mfs": D("49450"), "hoh": D("66200"),
+                              "mfj": D("98900"), "qss": D("98900")},
+            "fifteen_rate_top": {"single": D("545500"), "mfs": D("306850"), "hoh": D("579600"),
+                                 "mfj": D("613700"), "qss": D("613700")},
+            "mfs_extra_start": D("640200"),
+        },
         # NIIT thresholds (unchanged by statute; 2026 Form 8960 line 14 table).
         "niit_threshold": {"mfj": D("250000"), "qss": D("250000"), "mfs": D("125000"),
                            "single": D("200000"), "hoh": D("200000")},
