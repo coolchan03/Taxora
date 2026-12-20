@@ -52,7 +52,8 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   $11,340 / $8,186.
 - AMT exemption $90,100 single/HOH, $140,200 MFJ/QSS, $70,100 MFS; phase-out
   now 50%, thresholds $500,000 / $1,000,000 / $500,000; 26% bracket
-  $244,500 ($122,250 MFS). This is NOT built yet.
+  $244,500 ($122,250 MFS). Form 6251 for 2026 is built (see below); MFS line 4
+  above $640,200 is refused because the 2026 instructions are not posted.
 
 ## Done for 2026 (first pass)
 
@@ -71,30 +72,42 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
 - `schedule_se.py`, `niit_8960.py`, `form8863.py`, `section179.py`,
   `schedule8812_limits.py` and `individual_credits.py`: 2026 paths with 2026
   values (EIC/CTC/ACTC from 2026 forms and Rev. Proc. 2025-32).
+- `taxora/schedule_eic_2026.py`: 2026 Schedule EIC qualifying-child tests and
+  EIC Steps 1, 3 and 4, using 2026 dates and field names and `eic_2026`.
+- `taxora/amt_6251.py` and `taxora/year_rules.py`: 2026 Form 6251 lines 1-11
+  (exemptions $90,100 / $140,200 / $70,100; 50% phase-out over $500,000 /
+  $1,000,000 / $500,000; 26/28% bracket $244,500 / $122,250 with $4,890 /
+  $2,445 subtraction; Schedule 1-A line 43 in line 1a; line 2b refund from
+  Schedule 1 line 1 or 8z) and Part III line 19/25 amounts ($98,900 / $49,450
+  / $66,200 and $545,500 / $306,850 / $613,700 / $579,600). MFS line 4 above
+  $640,200 is refused until the 2026 instructions are posted. AMT flows to
+  Schedule 2 line 2.
 - `form1040_from_data(..., tax_year=2026)`: limited path with 2026 table,
-  QDCGT, simplified QBI, Form 8863, EIC (direct inputs), Schedule 8812
-  (direct inputs) and standard deduction. It refuses for 2026: Schedule A
-  workpaper, capital/Schedule D, Form 8889, Form 8995-A, Schedule 1
-  worksheets, 2026 Schedule EIC filer/child tests, Form 6251/AMT and
-  user-entered Schedule 2/3 lines.
+  QDCGT, simplified QBI, Form 8863, EIC (direct inputs or Schedule EIC
+  filer/child tests), Schedule 8812 (direct inputs), standard deduction and
+  Form 6251 AMT. It refuses for 2026: Schedule A workpaper, capital/Schedule
+  D, Form 8889, Form 8995-A, Schedule 1 worksheets, Schedule 1-A amounts,
+  MFS Form 6251 line 4 above $640,200 and user-entered Schedule 2/3 lines.
 - 2026 tests: `tests/test_source_pins_2026.py`,
-  `tests/test_year_2026_individual.py`, `tests/test_year_2026_from_data.py`.
-  Stale 2024/2025 tests that expected 2026 to be rejected now use 2027.
+  `tests/test_year_2026_individual.py`, `tests/test_year_2026_from_data.py`,
+  `tests/test_schedule_eic_2026.py` and 2026 cases in
+  `tests/test_amt_6251.py`. Stale 2024/2025 tests that expected 2026 to be
+  rejected now use 2027.
 - `taxora/coverage.py` now lists the five 2026 partial packages: individual
   deductions, regular income tax, qualified dividends/capital gain tax,
   individual tax chain and simplified Form 8995.
 
 ## Not done for 2026 (open)
 
-- AMT (Form 6251): the 2026 exemption, 50% phase-out, 26/28 bracket and
-  Part III need the final 2026 instructions; not built. Also Form 6251
-  printed form is pinned 2026.
+- Form 6251: the final 2026 instructions (`i6251--2026.pdf`) are not posted;
+  the MFS line 4 additional amount above $640,200 is refused, and Part III
+  inputs that differ for the AMT (Schedule D as refigured) are still caller
+  inputs. Form 2555 and the AMT foreign tax credit (line 8) are not built.
 - Form 1040: Schedule A workpaper, Schedule D/capital leaves, 2026 Schedule D
   Tax Worksheet, Form 8889, Form 8995-A (with the 2026 minimum $400
   deduction and wider phase-in ranges), full Schedule 1 worksheets, 2026
-  Schedule 1-A (tips, overtime, car loan interest, senior deduction), 2026
-  Schedule EIC filer/child tests, Form 1040 instructions/tax table
-  cross-checks (i1040gi 2026 not out).
+  Schedule 1-A (tips, overtime, car loan interest, senior deduction), Form
+  1040 instructions/tax table cross-checks (i1040gi 2026 not out).
 - Depreciation: 2026 bonus depreciation rate (OBBBA 100% for property
   acquired after January 19, 2025) and 2026 listed-property/auto limits are
   not added; Form 4562 2026 is still 2025 and Form 4797 2026 is still 2025.

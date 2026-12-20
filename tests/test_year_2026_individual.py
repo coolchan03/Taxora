@@ -70,7 +70,19 @@ class Sources(unittest.TestCase):
                                                "hoh": 201750, "mfs": 201775})
         self.assertEqual(r["se"]["wage_base"], 184500)
         self.assertEqual(r["se"]["optional_max"], 7560)
-        self.assertNotIn("amt", r, "2026 AMT is not built; the 50% phaseout rules differ from 2025")
+        self.assertEqual([r["amt"]["exemption"][s] for s in ("single", "hoh", "mfj", "qss", "mfs")],
+                         [90100, 90100, 140200, 140200, 70100])
+        self.assertEqual([r["amt"]["phase_start"][s] for s in ("single", "hoh", "mfj", "qss", "mfs")],
+                         [500000, 500000, 1000000, 1000000, 500000])
+        self.assertEqual([r["amt"]["bracket"][s] for s in ("single", "hoh", "mfj", "qss", "mfs")],
+                         [244500, 244500, 244500, 244500, 122250])
+        self.assertEqual([r["amt"]["subtract"][s] for s in ("single", "hoh", "mfj", "qss", "mfs")],
+                         [4890, 4890, 4890, 4890, 2445])
+        self.assertEqual([r["amt"]["zero_rate_top"][s] for s in ("single", "hoh", "mfj", "qss", "mfs")],
+                         [49450, 66200, 98900, 98900, 49450])
+        self.assertEqual([r["amt"]["fifteen_rate_top"][s] for s in ("single", "hoh", "mfj", "qss", "mfs")],
+                         [545500, 579600, 613700, 613700, 306850])
+        self.assertEqual(r["amt"]["mfs_extra_start"], 640200)
 
 
 class TaxTable2026(unittest.TestCase):

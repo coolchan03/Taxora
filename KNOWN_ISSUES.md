@@ -9,7 +9,7 @@ Last updated 2026-12-19.
 
 ## Tax year 2026 is only started
 
-1. **2026 is not a full year yet.** Only the individual core listed in `YEAR_2026_STATUS.md` is built: 2026 standard deduction (no Schedule 1-A), generated 2026 tax table and EIC table from Publication 1040 (2026), regular tax/QDCGT/simplified QBI, Schedule SE, NIIT, Form 8863, Section 179, Schedule 8812/CTC and a limited `form1040_from_data(tax_year=2026)` path. *Why open:* 2026 AMT uses new 50% phase-out and exemption rules and the final 2026 Form 6251 instructions were not posted; Schedule 1-A, Schedule A, Schedule D/capital, Schedule D Tax Worksheet, Form 8889, Form 8995-A, 2026 bonus/listed-property limits, all business chains/PDFs, niche returns, states, 2026 field maps/printing and UI checks are not built. Form 1120, Form 4562, Form 4797, Form 8949 and i1040gi are still 2025 revisions on irs.gov. *Closes when:* each missing 2026 source is pinned as final and the matching calculator/PDF set is built and tested.
+1. **2026 is not a full year yet.** Only the individual core listed in `YEAR_2026_STATUS.md` is built: 2026 standard deduction (no Schedule 1-A), generated 2026 tax table and EIC table from Publication 1040 (2026), regular tax/QDCGT/simplified QBI, Schedule SE, NIIT, Form 8863, Section 179, Schedule 8812/CTC, Schedule EIC filer/child tests, Form 6251 AMT and a limited `form1040_from_data(tax_year=2026)` path. *Why open:* the final 2026 Form 6251 instructions were not posted, so MFS Form 6251 line 4 above $640,200 is refused; Schedule 1-A, Schedule A, Schedule D/capital, Schedule D Tax Worksheet, Form 8889, Form 8995-A, 2026 bonus/listed-property limits, all business chains/PDFs, niche returns, states, 2026 field maps/printing and UI checks are not built. Form 1120, Form 4562, Form 4797, Form 8949 and i1040gi are still 2025 revisions on irs.gov. *Closes when:* each missing 2026 source is pinned as final and the matching calculator/PDF set is built and tested.
 
 ## Neither return can be filed yet
 
@@ -836,7 +836,7 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 - 1120 foreign tax: reviewed Form 1118 result wired to Schedule J line 5a and print citation (`tests/test_form1120_form1118_wiring.py`). Full A/B/H/K workpaper path, Schedule C line 3 and other dividend classes, corporate 8611 recapture computation and Form 4626 Part II line 9 remain open.
 - States: Virginia Form 760 lines 19-36 added. State PDFs locally cover AL, FL, GA, MS, NC and VA; KY 740, OK 511, GA 600/600S and AL 20C/BPT remain unobtainable.
 - Printing: `form1120s_pdf.py` and `form1120_pdf.py` official PDF sets plus `print_set.build_return_set` required-attachment checks. 1120-S/1120 M-1/M-2 and 1120 Schedule C/M-3 placement remain open.
-- Autosave/revisions: storage API added; Tk UI wiring not verified. Version is 1.0.0 and the installer spec is `packaging/taxora-1.0.0.spec`.
+- Autosave/revisions: storage API added; Tk UI wiring not verified. Version is 1.0.1 and the installer spec is `packaging/taxora-1.0.1.spec`.
 - Diagnostics/captions: headless error-to-screen target resolution is complete for mapped forms; rendered caption checks are in `tests/test_render_caption_checks.py`; visual readability and HOA screen remain open.
 
 ## 2026-12-19 state and local update

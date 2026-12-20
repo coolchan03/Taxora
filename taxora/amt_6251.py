@@ -1,4 +1,4 @@
-"""Form 6251 (Alternative Minimum Tax), 2025. Lines and amounts from the printed 2025 Form 6251
+"""Form 6251 (Alternative Minimum Tax), 2024, 2025 and 2026. Lines and amounts from the printed 2025 Form 6251
 (https://www.irs.gov/pub/irs-prior/f6251--2025.pdf, sha256 6995bfd29c6fe1b80fdc396c9c4796c7cef58a966070db0346721eae815fea3f):
 exemptions $88,100 single/HOH, $137,000 MFJ, $68,500 MFS, with thresholds $626,350 / $1,252,700 / $626,350;
 rates 26% and 28% with the $239,100 / $119,550 bracket and $4,782 / $2,391 subtraction.
@@ -13,6 +13,15 @@ tax Qualified Dividends and Capital Gain Tax Worksheet or Schedule D Tax Workshe
 refigured for the AMT, which the caller must supply). Married filing separately line 4 above $900,350
 includes the additional amount from the line 4 instructions (25% of the excess, at most $68,500).
 Form 2555 cases are refused. Products are rounded half up to the cent.
+
+2026 (f6251--2026.pdf, sha256 e5fda128e9345ae30e3ac45d21abb093303018882e378b39b80303280d60d38c;
+Rev. Proc. 2025-32): exemptions $90,100 single/HOH, $140,200 MFJ/QSS, $70,100 MFS;
+line 5 phase-out 50% of the excess over $500,000 / $1,000,000 / $500,000; 28% rate
+threshold $244,500 / $122,250 with $4,890 / $2,445 subtraction; Part III line 19
+$98,900 / $49,450 / $66,200 and line 25 $545,500 / $306,850 / $613,700 / $579,600.
+Line 1a subtracts 2026 Schedule 1-A line 43 from Form 1040 line 14. The 2026
+instructions were not posted as of December 2026, so MFS line 4 above $640,200 is
+refused rather than guessing the line 4 additional amount.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from taxora import year_rules
@@ -49,8 +58,8 @@ def _q(x):
 
 
 def _amt_rules(year):
-    if type(year) is not int or year not in (2024, 2025):
-        raise AmtError("Only 2024 and 2025 Form 6251 are built.")
+    if type(year) is not int or year not in (2024, 2025, 2026):
+        raise AmtError("Only 2024, 2025 and 2026 Form 6251 are built.")
     return year_rules.rules_for(year)["amt"]
 
 
@@ -170,6 +179,69 @@ def amt_2025(*, filing_status, agi, line14, sch1a37, salt_addback, refund, nol,
     f = lambda d: f"{d:.2f}"
     out = {"line4": f(line4), "line5": f(line5), "line6": f(line6), "line7": f(tmt), "line9": f(tmt),
            "line11": f(line11), "schedule2.2": f(line11)}
+    if p3 is not None:
+        out["part3"] = p3
+    return out
+
+
+def amt_2026(*, filing_status, agi, line14, sch1a43, salt_addback, refund, nol,
+             regular_tax, other_adjustments, net_capital_gain, qualified_dividends, part3_inputs=None,
+             form2555=False) -> dict:
+    """Form 6251 (2026) lines 1-11.
+
+    Lines 1a/1b use Form 1040 line 14 minus Schedule 1-A line 43 (`sch1a43`). Line 2b is
+    the Schedule 1 line 1 or 8z refund (`refund`). Line 5 applies the 2026 50% exemption
+    phase-out. MFS line 4 above $640,200 is refused because the 2026 instructions are not
+    posted. Part III uses the 2026 line 19/25 amounts. Form 2555 is refused; line 8 is zero.
+    """
+    p = _amt_rules(2026)
+    if filing_status not in p["exemption"]:
+        raise AmtError("Unsupported filing status for Form 6251 in this package.")
+    adj = {}
+    for k, raw in other_adjustments.items():
+        if k not in ADJ_LINES:
+            raise AmtError(f"Form 6251 line {k} is not an other-adjustment line (2a, 2b and 2e have their own inputs).")
+        adj[k] = money(raw)
+        if k in ADJ_NONNEG and adj[k] < 0:
+            raise AmtError(f"Form 6251 line {k} is entered as a positive amount.")
+    other = sum((-v if k in ADJ_SUBTRACT else v) for k, v in adj.items())
+    if form2555:
+        raise AmtError("Form 2555 filers need the Foreign Earned Income Tax Worksheet for line 7; not built.")
+    needs_part3 = money(net_capital_gain) != 0 or money(qualified_dividends) != 0
+    if needs_part3 and part3_inputs is None:
+        raise AmtError("Qualified dividends or capital gain need Form 6251 Part III; give part3_inputs.")
+    line1a = money(line14) - money(sch1a43)
+    line1b = money(agi) - line1a
+    line2a = money(salt_addback)
+    line2b = -abs(money(refund))
+    line2e = money(nol)
+    line4 = line1b + line2a + line2b + line2e + other
+    if filing_status == "mfs" and line4 > p["mfs_extra_start"]:
+        raise AmtError("Form 6251 line 4 for married filing separately is over $640,200; the 2026 "
+                       "instructions for the additional amount are not posted. Figure Form 6251 by hand.")
+    # Form 6251 (2026) line 5 and Rev. Proc. 2025-32: 50% phase-out of the excess over phase_start.
+    line5 = max(Decimal("0"), p["exemption"][filing_status]
+                - _q(max(Decimal("0"), line4 - p["phase_start"][filing_status]) * Decimal("0.50")))
+    line6 = max(Decimal("0"), line4 - line5)
+    p3 = None
+    if line6 <= 0:
+        tmt = Decimal("0")
+    elif part3_inputs is not None:
+        if not needs_part3:
+            raise AmtError("Part III is used only with qualified dividends or capital gain.")
+        p3 = part3(filing_status, line12=line6, year=2026, **part3_inputs)
+        tmt = money(p3["line7"])
+    else:
+        tmt = _tmt(line6, filing_status, 2026)
+    line10 = money(regular_tax)
+    if line10 < 0:
+        raise AmtError("Form 6251 line 10 regular tax cannot be negative.")
+    line11 = max(Decimal("0"), tmt - line10)
+    f = lambda d: f"{d:.2f}"
+    out = {"line1a": f(line1a), "line1b": f(line1b), "line2a": f(line2a), "line2b": f(line2b),
+           "line2e": f(line2e), "line4": f(line4), "line5": f(line5), "line6": f(line6),
+           "line7": f(tmt), "line9": f(tmt), "line10": f(line10), "line11": f(line11),
+           "schedule2.2": f(line11)}
     if p3 is not None:
         out["part3"] = p3
     return out

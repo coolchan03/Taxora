@@ -19,6 +19,7 @@ Hand checks (all from the 2026 sources pinned by the 2026 pass):
 """
 import unittest
 
+from taxora.amt_6251 import AmtError
 from taxora.form1040_from_data import FromDataError, form1040_from_data
 
 ZERO = {k: "0" for k in ("2b", "3a", "3b", "4b", "5b", "6b", "13b", "26", "30")}
@@ -27,6 +28,9 @@ ATTEST = {"filer_valid_ssns": True, "us_resident_all_year": True,
           "no_disallowance_requiring_8862": True}
 CHILD = {"age_at_year_end": 10, "qualifying_child": True,
          "us_citizen_national_or_resident": True, "tin": "valid_ssn"}
+FILER = {"birth_date": "1990-06-01", "valid_ssn_by_due_date": True, "files_form_2555": False,
+         "could_be_qualifying_child_of_another": False, "can_be_claimed_as_dependent": False}
+CHILD_KID = {"relationship": "son", "days_lived_with_you_in_us": 365, "valid_ssn": True}
 STUDENT = {"credit": "aoc", "expenses": "4000",
            "answers": {"line23_aoc_claimed_4_prior_years": False, "line24_half_time_degree_program": True,
                        "line25_completed_first_4_years": False, "line26_drug_felony": False}}
@@ -135,13 +139,37 @@ class Refusals2026(unittest.TestCase):
             one(lines=dict(ZERO, **{"1z": "250000", "12e": "16100", "25d": "0"}),
                 qbi={"trades": [{"qbi": "10000", "w2": "0", "ubia": "0", "sstb": False}]})
 
-    def test_eic_schedule_inputs_refused(self):
-        with self.assertRaisesRegex(FromDataError, "2026 Schedule EIC child and filer tests are not built"):
-            one(eic={"filer": {}, "earned_income": "50000", "investment_income": "0", "children": []})
+    def test_eic_schedule_inputs_2026(self):
+        r = one(lines=dict(ZERO, **{"1z": "25000", "12e": "24150", "25d": "1000"}),
+                filing_status="hoh",
+                eic={"filer": dict(FILER, main_home_in_us_over_half_2026=True,
+                                   nonresident_alien_part_of_2026=False),
+                     "children": [dict(CHILD_KID, birth_date="2016-05-01")],
+                     "earned_income": "25000", "investment_income": "0",
+                     "no_disallowance_requiring_8862": True})
+        self.assertEqual(r["form1040"]["27a"], "4246.00")
+        self.assertEqual(r["trace"]["eic"]["schedule_eic"]["qualifying_children"], 1)
 
-    def test_amt_and_schedules_2_3_refused(self):
-        with self.assertRaisesRegex(FromDataError, "Form 6251 for 2026 is not built"):
-            one(amt={})
+    def test_amt_2026(self):
+        # Wages $50,000; standard deduction $16,100; regular tax $3,823. A $600,000 ISO
+        # adjustment makes Form 6251 line 4 $650,000: exemption $90,100 - 50% x $150,000 =
+        # $15,100; line 6 $634,900; tentative minimum tax 28% x $634,900 - $4,890 = $172,882;
+        # AMT = $172,882 - $3,823 = $169,059.
+        r = one(amt={"other_adjustments": {"2i": "600000"}})
+        f = r["form1040"]
+        self.assertEqual(r["trace"]["form6251"]["line4"], "650000.00")
+        self.assertEqual(r["trace"]["form6251"]["line5"], "15100.00")
+        self.assertEqual(r["trace"]["form6251"]["line7"], "172882.00")
+        self.assertEqual(f["17"], "169059.00")
+        self.assertEqual(f["18"], "172882.00")
+        self.assertEqual(r["schedule2"]["2"], "169059.00")
+
+    def test_amt_2026_mfs_over_640200_refused(self):
+        with self.assertRaisesRegex(AmtError, "640,200"):
+            one(filing_status="mfs", lines=dict(ZERO, **{"1z": "700000", "12e": "16100", "25d": "0"}),
+                amt={})
+
+    def test_schedules_2_3_refused(self):
         with self.assertRaisesRegex(FromDataError, "Schedule 2 entries for 2026 are not built"):
             one(schedule2={"5": "100"})
         with self.assertRaisesRegex(FromDataError, "Schedule 3 entries for 2026 are not built"):
