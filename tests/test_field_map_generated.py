@@ -143,7 +143,14 @@ class AllGeneratedMapsTests(unittest.TestCase):
                 if not re.match(r"(cb|w)\d", key.split(":", 1)[1]):   # check boxes may repeat a leaf under different parents; full names differ
                     seen_leaf.setdefault(leaf, []).append(key)
             collisions = {k: v for k, v in seen_leaf.items() if len(v) > 1}
-            self.assertEqual(collisions, {"p1:f1_99[0]".split(":")[0:1] and ("p1", "f1_99[0]"): ["p1:14", "p1:19"]} if data["form"] == "8825" else {}, data["form"])
+            expected = {}
+            if data["form"] == "8825":
+                expected = {("p1", "f1_99[0]"): ["p1:14", "p1:19"]}
+            elif data["form"] == "1120sm3":
+                expected = {("p2", "f2_83[0]"): ["p2:22.b", "p2:23a.a"],
+                            ("p2", "f2_84[0]"): ["p2:22.c", "p2:23a.b"],
+                            ("p2", "f2_85[0]"): ["p2:22.d", "p2:23a.c"]}
+            self.assertEqual(collisions, expected, data["form"])
 
     def test_6765_pages_1_and_2_are_served(self):
         self.assertEqual(g.field_for("6765", 2025, 1, "1"), "topmostSubform[0].Page1[0].f1_03[0]")

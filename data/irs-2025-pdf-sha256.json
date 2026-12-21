@@ -1679,6 +1679,12 @@
    "bytes": 137198,
    "sha256": "bc0c27359afcb799a67fb41241e2b64f0342d55afc04a07fb56d4ab212c30ba8",
    "url": "https://www.irs.gov/pub/irs-prior/i1118sk--2018.pdf"
+  },
+  {
+   "file": "f8824--2025.pdf",
+   "bytes": 102395,
+   "sha256": "0d61359bff5b313752fd3965ec9d7c5dd786a61a2914fe974f830fc8bd46741d",
+   "url": "https://www.irs.gov/pub/irs-prior/f8824--2025.pdf"
   }
  ]
 }

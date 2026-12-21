@@ -162,3 +162,36 @@ def section_c(answers, *, officer_or_owner_commuter=False, tax_year=2025) -> dic
     return {"exceptions": exceptions, "skip_section_b_for_covered_vehicles": bool(exceptions),
             "section_b_required_for_officer_commuter": officer_block,
             "source": f"Instructions for Form 4562 ({tax_year}), Part V Section C lines 37-41"}
+
+
+def return_wiring(data, *, tax_year=2025) -> dict:
+    """Form-level inputs for Form 4562 Part VI and Part V Section C.
+
+    data has either or both keys:
+    - ``part_vi``: current_year/prior_year lists for ``part_vi()``.  Line 44 goes on the
+      applicable Other Deductions or Other Expenses line of the return (2025 Instructions for
+      Form 4562, page 19: line 44).
+    - ``section_c``: ``answers`` for lines 37-41 and optional ``officer_or_owner_commuter``
+      for ``section_c()``.  Section C changes no money amount; it records whether Section B
+      can be skipped for covered employee vehicles.
+    """
+    if type(data) is not dict or not data or set(data) - {"part_vi", "section_c"}:
+        raise refuse(FORM, "Part VI line 42", "Form 4562 wiring needs part_vi and/or section_c.",
+                     "Give part_vi, section_c or both.")
+    out = {"line44": "0.00", "part_vi": None, "section_c": None}
+    if "part_vi" in data:
+        given = data["part_vi"]
+        if type(given) is not dict or set(given) - {"current_year", "prior_year"}:
+            raise refuse(FORM, "Part VI line 42", "part_vi takes current_year and/or prior_year lists.",
+                         "Give amortization rows by line 42 or line 43.")
+        out["part_vi"] = part_vi(tax_year=tax_year, **given)
+        out["line44"] = out["part_vi"]["line44"]
+    if "section_c" in data:
+        given = data["section_c"]
+        if type(given) is not dict or "answers" not in given or set(given) - {"answers", "officer_or_owner_commuter"}:
+            raise refuse(FORM, "Part V Section C", "section_c needs answers and may give officer_or_owner_commuter.",
+                         "Give answers to lines 37, 38, 39, 40 and 41.")
+        out["section_c"] = section_c(given["answers"],
+                                      officer_or_owner_commuter=given.get("officer_or_owner_commuter", False),
+                                      tax_year=tax_year)
+    return out

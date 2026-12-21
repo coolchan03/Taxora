@@ -113,6 +113,28 @@ class WiringTests(unittest.TestCase):
         self.app.refresh_print()
         self.app.apply_settings()
 
+    def test_autosave_records_an_autosave_draft_and_clears_dirty(self):
+        self.ws.open_client(self.path)
+        self.app.refresh_forms()
+        self.app.pick_form("1040")
+        self.app.entry.vals["1040:p1:1a"] = "50000"
+        self.app._entry_changed()
+        self.assertTrue(self.ws.dirty)
+        self.app._autosave()
+        self.assertFalse(self.ws.dirty)
+        self.assertEqual(self.ws.values("1040"), {"1040:p1:1a": "50000"})
+        self.assertEqual(self.ws.store.audit_entries()[-1]["action"], "autosave_draft")
+
+    def test_hoa_diagnostic_target_jumps_to_the_1120h_screen(self):
+        self.ws.open_client(self.path)
+        self.app.refresh_forms()
+        self.assertIn("1120h", self.app.form_keys)
+        self.app.pick_form("1120h")
+        self.app.entry.vals["1120h:p1:24"] = "123.45"
+        self.app.save()
+        self.app.jump("1120h", "1120h:p1:24")
+        self.assertEqual((self.app.entry_form, self.app.entry.focused), ("1120h", "1120h:p1:24"))
+
 
 if __name__ == "__main__":
     unittest.main()

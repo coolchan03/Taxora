@@ -100,6 +100,9 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
     base = Path(template_dir)
     for form in order_forms(primary, attached, year=year):
         template = base / f"f{form}--{year}.pdf"
+        if not template.is_file():
+            # Some pinned forms use one hyphen (for example f1120sm3-2025.pdf).
+            template = base / f"f{form}-{year}.pdf"
         for number, values in enumerate(values_by_form[form], 1):
             try:
                 filled = fill_form(form, year, template, values)

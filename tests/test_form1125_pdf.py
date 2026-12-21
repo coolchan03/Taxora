@@ -154,11 +154,12 @@ class PdfTests(unittest.TestCase):
         result, pdf, manifest = build_1120_pdf(q, TEMPLATES)
         self.assertEqual(result["page1"]["2"], Decimal("219245.00"))
         self.assertEqual(result["page1"]["12"], Decimal("1000000.00"))
-        self.assertEqual([entry["form"] for entry in manifest["forms"]], ["1120", "1125a", "1125e"])
-        self.assertEqual(manifest["required_forms"], ["1125a", "1125e"])
-        self.assertEqual(manifest["pages"], 6 + 3 + 1)
-        self.assertEqual(manifest["forms"][1]["template_sha256"], pdf_sha256("1125a", 2025))
-        self.assertEqual(manifest["forms"][2]["template_sha256"], pdf_sha256("1125e", 2025))
+        self.assertEqual([entry["form"] for entry in manifest["forms"]],
+                         ["1120", "1120sm3", "1125a", "1125e"])
+        self.assertEqual(manifest["required_forms"], ["1120sm3", "1125a", "1125e"])
+        self.assertEqual(manifest["pages"], 6 + 3 + 3 + 1)
+        self.assertEqual(manifest["forms"][2]["template_sha256"], pdf_sha256("1125a", 2025))
+        self.assertEqual(manifest["forms"][3]["template_sha256"], pdf_sha256("1125e", 2025))
         self.assertTrue(pdf.startswith(b"%PDF"))
 
     def test_1120s_pdf_set_prepares_and_attaches_1125a_and_1125e(self):

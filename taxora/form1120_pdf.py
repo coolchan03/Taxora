@@ -7,7 +7,8 @@ the widget rectangles and a filled rendered page) with
 ``taxora.print_set.build_return_set``.  Itemized detail lines on M-1 and M-2
 (lines 4/5/7/8 details and the extra itemize rows) have no entered values in the
 return inputs and stay blank.  Schedule C page 2 and Schedule K pages 4-5 are not
-line-mapped; the separate Schedule M-3 form has no field map.  Required
+line-mapped; Schedule M-3 (separate form) is placed after the Form 1120 when the return
+files it, using data/pdf_field_maps/1120sm3-2025.json.  Required
 attachments are refused when absent; attachments are ordered by IRS attachment
 sequence.
 """
@@ -112,6 +113,28 @@ def schedule_m2_values(result, q):
     return out
 
 
+def schedule_m3_values(result, q):
+    """Schedule M-3 page/line values for the separate official form; empty when not filed."""
+    m3 = result.get("schedule_m3")
+    if not m3:
+        return {}
+    out = {}
+    header = q.get("header") or {}
+    for page in (1, 2, 3):
+        _put(out, page, "name", header.get("name"))
+        _put(out, page, "ein", header.get("ein"))
+    raw_part1 = (q.get("schedule_m3") or {}).get("part1") or {}
+    for line, value in raw_part1.items():
+        _put(out, 1, line, value)
+    _put(out, 1, "11", m3["part1"]["11"])
+    for part, page in (("part2", 2), ("part3", 3)):
+        for line, cols in m3[part].items():
+            for col in "abcd":
+                if col in cols:
+                    _put(out, page, f"{line}.{col}", cols[col])
+    return out
+
+
 def required_from_inputs(q, result):
     required = set()
     if result.get("form_8990") is not None or "form_8990" in q:
@@ -121,6 +144,8 @@ def required_from_inputs(q, result):
         required.add("1125a")
     if "form_1125e" in sources:
         required.add("1125e")
+    if result.get("schedule_m3") is not None:
+        required.add("1120sm3")
     return required
 
 
@@ -138,6 +163,9 @@ def form_values(result, q):
     values["1120"].update(schedule_l_values(result))
     values["1120"].update(schedule_m1_values(result))
     values["1120"].update(schedule_m2_values(result, q))
+    m3 = schedule_m3_values(result, q)
+    if m3:
+        values["1120sm3"] = m3
     sources = result.get("sources") or {}
     raw_sources = q.get("sources") or {}
     if "form_1125a" in sources:

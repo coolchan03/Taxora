@@ -61,6 +61,20 @@
   "p2:w21": "Part V, row 8: other business expense (description)",
   "p2:w22": "Part V, row 8: other business expense (amount)",
   "p2:w23": "Part V, row 9: other business expense (description)",
-  "p2:w24": "Part V, row 9: other business expense (amount)"
+  "p2:w24": "Part V, row 9: other business expense (amount)",
+  "p1:1": "1 Gross receipts or sales. See instructions for line 1 and check the box if this income was reported to you on Form W-2 and the Statutory employee box on that form was checked",
+  "p1:13": "13 Depreciation and section 179 expense deduction (not included in Part III) (see instructions)",
+  "p1:14": "14 Employee benefit programs (other than on line 19)",
+  "p1:16b": "b Other",
+  "p1:19": "19 Pension and profit-sharing plans",
+  "p1:20b": "b Other business property",
+  "p1:22": "22 Supplies (not included in Part III)",
+  "p1:24a": "24a Travel",
+  "p1:24b": "b Deductible meals (see instructions)",
+  "p1:26": "26 Wages (less employment credits)",
+  "p1:27a": "27a Energy efficient commercial bldgs deduction (attach Form 7205)",
+  "p1:27b": "b Other expenses (from line 48)",
+  "p1:31": "31 Net profit or (loss). Subtract line 30 from line 29",
+  "p1:9": "9 Car and truck expenses (see instructions)"
  }
 }

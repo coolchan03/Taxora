@@ -54,3 +54,12 @@ Reference PDFs go in `references/` (gitignored). Fetch them with
 ## Order
 Track 1 and Track 7 start first (they unblock the others). Tracks 2, 3, 4, 5 and 6 run in parallel after that.
 States start only after the federal milestone passes.
+
+## Status 2026-12-21
+- Track 1: reference fetch improved and verified; federal 2025 manifest 327 PDFs. Blocked on f8979/i8979 and AR/SC/TN/WV state pins.
+- Track 2: Part VI/Section C wired into 1065 and 1120-S return paths; S corporation section 291 flag wired to Form 4797 Part III; focused tests pass.
+- Track 3: Form 1120 Schedule M-3 map and print placement; 2025 Form 1065 statement pages; 1125-A/1125-E print error resolved; focused tests pass.
+- Track 4: 118 fallback captions on the listed form pages replaced with captions verified against rendered PDFs; other 2025 forms remain open.
+- Track 5: Tk autosave uses autosave_draft; HOA diagnostics targets open the HOA screen; personal return screen tests pass; Windows visual review remains open.
+- Track 6: no federal code failures remain in the full suite; f8979/i8979 remain named PDF blockers.
+- Track 7: PR #6/#7 rebase not done in this session.

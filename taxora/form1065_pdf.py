@@ -779,11 +779,12 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
     Form 1065 pages 1-6 and one Schedule K-1 per partner come from the built return.
     Attachments derived from the entered inputs (Form 4562 when the depreciation workpaper
     requires it, Form 4797 when page 1 line 6 uses it, Form 8825, Schedule D (Form 1065))
-    are required and refused when absent or empty.  ``attachments`` supplies their print
+    are required and refused when absent or empty.      ``attachments`` supplies their print
     values keyed by form key; every form is filled through the pinned field maps by
-    ``build_return_set`` in IRS attachment-sequence order.  Statement pages are not part
-    of this set and are listed in ``manifest["unprinted_statements"]``.  Attachments that
-    have no mapped official template here are listed in ``manifest["unprinted_attachments"]``.
+    ``build_return_set`` in IRS attachment-sequence order.  For 2025 the statement pages the
+    filled forms point to follow the mapped pages; they are listed in
+    ``manifest["statement_titles"]``.  Attachments that have no mapped official template
+    here are listed in ``manifest["unprinted_attachments"]``.
     """
     if tax_year not in (2024, 2025):
         raise PrintSetError(f"Form 1065 PDF set supports tax years 2024 and 2025, not {tax_year!r}.")
@@ -815,7 +816,24 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
     unattached, statement_titles = _unprinted(result)
     if unattached:
         manifest["unprinted_attachments"] = unattached
-    if statement_titles:
+    if tax_year == 2025:
+        forms = result["forms"]
+        items = list(statements(forms))
+        for partner in sorted(forms["k1s"]):
+            items.extend(partner_statements(forms, partner))
+        if items:
+            parts = q.get("k1_parts")
+            name = (parts["partnership"]["name_address"] if parts else "").partition(",")[0].strip()
+            ein = forms["header"]["items"].get("D", "")
+            writer = PdfWriter()
+            writer.append(PdfReader(BytesIO(pdf)))
+            _append_statements(writer, f"{name or 'Partnership'}   EIN {ein}", items)
+            out = BytesIO()
+            writer.write(out)
+            pdf = out.getvalue()
+            manifest["pages"] = len(writer.pages)
+            manifest["statement_titles"] = [title for title, _ in items]
+    elif statement_titles:
         manifest["unprinted_statements"] = statement_titles
     if tax_year == 2024:
         manifest["unprinted_pages"] = ["Form 1065 Schedule B (printed pages 2-4) is not mapped for 2024"]

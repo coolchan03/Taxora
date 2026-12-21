@@ -29,6 +29,7 @@ from taxora.form1120s_print import (K1_LINES, render_chain_page1, render_k1, ren
 from taxora.form1120s_schedules import m1_reconcile, schedule_k_1120s, schedule_l_1120s
 from taxora.form4797 import form4797
 from taxora import form1120s_k1_parts, form1120s_k2k3_exception, form1120s_schedule_b, form1120s_sources
+from taxora import form4562_amortization, form4797_part3
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
 from taxora.individual_payroll import WorkpaperError, digest, usd
 from taxora.money import money
@@ -37,7 +38,8 @@ from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights,
 ZERO = Decimal("0.00")
 ROOT = {"header", "page1", "allocation", "schedule_k_other_lines", "schedule_l", "schedule_m1",
         "schedule_m2", "shareholders"}
-OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3"}
+OPTIONAL = {"whole_dollars", "coded_items", "sources", "schedule_b", "k2k3",
+            "form4562_amortization", "form4797_part3"}
 OTHER_LINES = ("3a", "3b", "17c")
 SIGNED_OTHER = {"3a"}
 # Allocation workpaper line -> Schedule K line, and -> K-1 box. Every other Schedule K line
@@ -118,7 +120,57 @@ def build(q, *, tax_year=2025):
         raise WorkpaperError("header needs the corporation's name and EIN.")
     name, ein = head["name"], head["ein"]
 
-    page1_inputs = _part(q, "page1")
+    page1_inputs = dict(_part(q, "page1"))
+    extras = None
+    if "form4562_amortization" in q:
+        extras = form4562_amortization.return_wiring(q["form4562_amortization"], tax_year=tax_year)
+        line44 = money(extras["line44"])
+        if line44 != ZERO:
+            existing = page1_inputs.get("other_deductions_inputs")
+            if existing is not None and type(existing) is not dict:
+                raise WorkpaperError("other_deductions_inputs must be an object.")
+            merged = dict(existing or {})
+            items = merged.get("items", [])
+            if type(items) is not list:
+                raise WorkpaperError("other_deductions_inputs items must be a list.")
+            items = list(items)
+            reference = f"Form 4562 ({tax_year}) Part VI line 44"
+            if any(isinstance(row, dict) and row.get("source_reference") == reference for row in items):
+                raise WorkpaperError("other_deductions_inputs already lists the Form 4562 Part VI line 44 amortization.")
+            items.append({"description": "Amortization from Form 4562 Part VI", "deduction_type": "amortization",
+                          "source_reference": reference, "amount": extras["line44"],
+                          "allowable_trade_or_business": True, "reported_elsewhere": False})
+            merged["items"] = items
+            page1_inputs["other_deductions_inputs"] = merged
+    part3_4797 = None
+    if "form4797_part3" in q:
+        given = q["form4797_part3"]
+        if type(given) is not dict or set(given) != {"workpaper", "digest"}:
+            raise WorkpaperError("form4797_part3 needs the reviewed workpaper and its digest.")
+        if type(given["workpaper"]) is not dict or given["workpaper"].get("filer") != "s_corporation":
+            raise WorkpaperError("Form 4797 Part III in the Form 1120-S return must have filer s_corporation.")
+        try:
+            part3_4797 = form4797_part3.calculate(given["workpaper"], given["digest"])
+        except (TypeError, ValueError) as exc:
+            raise WorkpaperError(f"Form 4797 Part III: {exc}") from None
+        if part3_4797["tax_year"] != tax_year:
+            raise WorkpaperError("Form 4797 Part III tax year must match the Form 1120-S return.")
+        if money(part3_4797.get("form_4684_line_33", "0.00")) != ZERO:
+            raise WorkpaperError("Form 4797 Part III casualty gains go to Form 4684 line 33, which this return "
+                                 "path does not join.")
+        raw_4797 = page1_inputs.get("form4797_inputs")
+        if type(raw_4797) is not dict:
+            raise WorkpaperError("Form 4797 Part III needs form4797_inputs for Parts I and II.")
+        merged_4797 = dict(raw_4797)
+        for key, source in (("line6", part3_4797["form_4797_line_6"]),
+                            ("line13", part3_4797["form_4797_line_13"])):
+            existing_value = merged_4797.get(key)
+            if existing_value is not None and money(existing_value) != ZERO \
+                    and money(existing_value) != money(source):
+                raise WorkpaperError(f"Form 4797 {key} comes from the Form 4797 Part III workpaper; "
+                                     "don't enter it too.")
+            merged_4797[key] = source
+        page1_inputs["form4797_inputs"] = merged_4797
     sources = {}
     if "sources" in q:
         try:
@@ -275,6 +327,16 @@ def build(q, *, tax_year=2025):
         k1 = _whole_dollar_k1s(k, page1, k1, owners, coded)
     text = _print(name, ein, page1_inputs, k, m1_inputs, m2, sched_l, k1, holders, open_items, coded,
                   tax_year=tax_year)
+    if extras is not None:
+        notes_4562 = []
+        if extras["part_vi"] is not None:
+            notes_4562.append(f"Form 4562 ({tax_year}) Part VI line 44, amortization: "
+                              f"{money(extras['line44']):.2f} (page 1 line 20 other deductions)")
+        if extras["section_c"] is not None:
+            sc = extras["section_c"]
+            notes_4562.append(f"Form 4562 ({tax_year}) Part V Section C exceptions: "
+                              f"{', '.join(sc['exceptions']) or 'none'}")
+        text += "\n" + "\n".join(notes_4562) + "\n"
     return {
         "page1": page1, "schedule_k": dict(k, **{"18": k18}), "schedule_m1": m1, "schedule_m2": m2,
         "schedule_l": sched_l, "k1s": k1, "open_items": open_items,
@@ -282,6 +344,7 @@ def build(q, *, tax_year=2025):
         "k1_parts": k1_parts, "schedule_b": sched_b, "k2k3": k2k3,
         "allocation_digest": digest(workpaper), "text": text, "sources": sources,
         "total_receipts": receipts,
+        "form4562_amortization": extras, "form4797_part3": part3_4797,
         "whole_dollars": whole, "can_file": False,
     }
 

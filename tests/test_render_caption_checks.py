@@ -41,16 +41,16 @@ LISTED = {
 # Recorded status: verified counts (mapped fields with a caption on the listed pages) and
 # fallback counts (fields that show "Line N" only).
 RECORDED = {
-    "4562": {"pages": (1, 2, 3), "verified": 271, "fallback": 6},
-    "1040sc": {"pages": (1,), "verified": 45, "fallback": 14},
-    "1040se": {"pages": (2,), "verified": 93, "fallback": 1},
+    "4562": {"pages": (1, 2, 3), "verified": 277, "fallback": 0},
+    "1040sc": {"pages": (1,), "verified": 59, "fallback": 0},
+    "1040se": {"pages": (2,), "verified": 94, "fallback": 0},
     "8582": {"pages": (2, 3), "verified": 151, "fallback": 0},
     "8962": {"pages": (2,), "verified": 38, "fallback": 0},
-    "2210": {"pages": (2, 3), "verified": 142, "fallback": 39},
-    "3800": {"pages": (2, 3, 4, 5, 6, 7, 8, 9), "verified": 1889, "fallback": 5},
-    "1040": {"pages": (1,), "verified": 114, "fallback": 14},
-    "8824": {"pages": (2,), "verified": 13, "fallback": 27},
-    "4684": {"pages": (3,), "verified": 7, "fallback": 12},
+    "2210": {"pages": (2, 3), "verified": 181, "fallback": 0},
+    "3800": {"pages": (2, 3, 4, 5, 6, 7, 8, 9), "verified": 1894, "fallback": 0},
+    "1040": {"pages": (1,), "verified": 128, "fallback": 0},
+    "8824": {"pages": (2,), "verified": 40, "fallback": 0},
+    "4684": {"pages": (3,), "verified": 19, "fallback": 0},
 }
 
 # Words that describe the entry box or the hand-written caption, not text printed on the form.
