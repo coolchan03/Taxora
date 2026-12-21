@@ -38,13 +38,38 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then
+            echo "Android SDK not found at $SDK" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          if [ -d "$SDK/cmdline-tools/latest/bin" ]; then
+            echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          fi
+          echo "SDK contents:"
+          ls "$SDK"
 
       - name: Install Android platform and build tools
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM="$(find "$SDK" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+            if [ -z "$SDKM" ]; then
+              echo "sdkmanager not found and platform 35/build-tools 35.0.0 are missing" >&2
+              exit 1
+            fi
+            yes | "$SDKM" --licenses >/dev/null || true
+            "$SDKM" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          fi
+          echo "Platforms:"
+          ls "$SDK/platforms"
+          echo "Build tools:"
+          ls "$SDK/build-tools"
 
       - name: Run calculator unit tests and build debug APK
         working-directory: android
