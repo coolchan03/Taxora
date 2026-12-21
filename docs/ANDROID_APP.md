@@ -33,6 +33,8 @@ Workflow: `.github/workflows/android-debug.yml`
 - Verifies the APK with `aapt dump badging`.
 - Uploads the artifact `Taxora-android-debug-apk` and publishes `Taxora-1.0.2-debug.apk` to the prerelease `android-debug-v1.0.2`.
 
+Latest verified build: workflow run `50842788661` on `main` (2026-12-21). Unit tests, `aapt` check, artifact upload and prerelease publish all passed. Download: https://github.com/coolchan03/Taxora/releases/tag/android-debug-v1.0.2
+
 Local build command (needs Android SDK 35 and Java 17):
 
 ```bash

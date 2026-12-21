@@ -4,7 +4,8 @@
 - Added a separate Jetpack Compose Android project in `android/` (package `com.taxora.mobile`, version `1.0.2-debug`, min SDK 26, target/compile SDK 35).
 - Ported the 2025 federal individual estimate from `taxora/individual_regular_tax.py` and `taxora/year_rules.py`: exact generated 2025 IRS tax table below $100,000 taxable income, 2025 rate schedule above it, qualified dividend/capital gain worksheet, standard deduction and capital loss limit. JUnit tests use expected values from the desktop engine.
 - Added local client list, form reference catalogue, settings and light/dark theme. Added UI/UX Pro Max design system at `design-system/taxora-android/` from `nicohodt/claude-code-ui-ux-skill` and mobile page override `pages/app.md`.
-- Added `.github/workflows/android-debug.yml`: runs `gradle testDebugUnitTest assembleDebug`, verifies the APK with `aapt`, uploads an artifact and publishes the APK to prerelease `android-debug-v1.0.2`. Build result pending CI.
+- Added `.github/workflows/android-debug.yml`: runs `gradle testDebugUnitTest assembleDebug`, verifies the APK with `aapt`, uploads an artifact and publishes the APK to prerelease `android-debug-v1.0.2`.
+- Android workflow run 50842788661 on `main` completed with success: calculator unit tests passed, `Taxora-1.0.2-debug.apk` was built, verified with `aapt`, uploaded as artifact and published to prerelease `android-debug-v1.0.2` (16,595,322 bytes).
 - Scope is a debug estimate companion only: no filing, no PDF filling, no encryption, unsigned APK. See `docs/ANDROID_APP.md`.
 - Earlier note in this file said Android was not built; this supersedes it.
 
