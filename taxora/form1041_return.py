@@ -22,6 +22,7 @@ from taxora.form1041_chain import compute_page1
 from taxora.form1041_k1 import beneficiary_shares
 from taxora.form1041_k1_coded_boxes import coded_boxes
 from taxora.form1041_k1_direct_boxes import direct_boxes
+from taxora.form1041_schedule_a import schedule_a
 from taxora.form1041_schedule_d import schedule_d
 from taxora.form1041_schedule_g import page1_lines_24_30, schedule_g
 from taxora.form1041_schedule_i import part_i, part_ii, part_iv_inputs_from_part_v, schedule_i
@@ -29,7 +30,7 @@ from taxora.money import money
 
 ZERO = Decimal("0.00")
 KNOWN = {"page1", "schedule_d", "schedule_i", "schedule_g", "form8960", "form8960_esbt", "k1",
-         "page1_24_30"}
+         "page1_24_30", "schedule_a"}
 
 
 def _amt(label, value):
@@ -44,6 +45,8 @@ def build(q):
     q["page1"]: compute_page1 keyword arguments (schedule_b support included); leave out
         schedule_d and keep other_schedule_g_taxes zero (Schedule G line 8 goes in
         q["schedule_g"]["part1"]).
+    q["schedule_a"]: optional schedule_a keyword arguments; page 1 line 13 is computed from
+        Schedule A line 7. Don't also enter page1["charitable"].
     q["schedule_d"]: optional schedule_d keyword arguments.
     q["schedule_i"]: optional {"part_i": {...}, "part_ii": {...}, "schedule_i": {...},
         "capital_gain_rates": dict or "from_part_v"}. Required when the return has
@@ -69,6 +72,12 @@ def build(q):
     if _amt("other_schedule_g_taxes", page1.get("other_schedule_g_taxes", "0")) != 0:
         raise ValueError("Enter Schedule G line 8 in q['schedule_g']['part1'].")
     page1["other_schedule_g_taxes"] = "0.00"
+    sa = None
+    if q.get("schedule_a") is not None:
+        if _amt("page1 charitable", page1.get("charitable", "0")) != 0:
+            raise ValueError("Give page 1 line 13 as q['schedule_a']; don't also enter charitable.")
+        sa = schedule_a(**q["schedule_a"])
+        page1["charitable"] = str(sa["7"])
     sd = None
     if q.get("schedule_d") is not None:
         sd = schedule_d(**q["schedule_d"])
@@ -207,5 +216,5 @@ def build(q):
                     k["9"], k["10"], k["11"] = d["9"], d["10"], d["11"]
                     if "coded" in d:
                         k["coded"] = d["coded"]
-    return {"page1": {**p, **lines}, "schedule_d": sd, "schedule_i": si, "schedule_g": g,
-            "k1": k1}
+    return {"page1": {**p, **lines}, "schedule_a": sa, "schedule_d": sd, "schedule_i": si,
+            "schedule_g": g, "k1": k1}

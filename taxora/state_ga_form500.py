@@ -18,13 +18,15 @@ Sources (pinned): 2025 IT-511 Individual Income Tax Instruction Booklet (`it511.
 Refused (ValueError): part-year residents and nonresidents (Schedule 3 prorating); itemizing with line 12b above line 12a; a married-filing-separate
 spouse who itemizes when this return takes the standard deduction; credits above line 16; line 31 above line 30; negative amounts; an unreviewed input.
 Entered, not computed: federal AGI (8), Schedule 1 net adjustment (9), itemized deductions and the line 12b adjustment, NOL carryforwards, the other-state
-credit (18, worksheet on page 34, not pinned), IND-CR credits (20), Schedule 2 credits (21), withholding (24-25), estimates (26), refundable credits (27).
-Not built: Schedule 1 additions and subtractions, Schedule 3, Form 500 UET penalty calculation (line 42 is a reviewed entry), the other-state credit worksheet.
+credit (18: enter it directly, or give the reviewed page 34 worksheet inputs as `other_state_credit_inputs` and line 18 is computed here), IND-CR credits (20),
+Schedule 2 credits (21), withholding (24-25), estimates (26), refundable credits (27).
+Not built: Schedule 1 additions and subtractions, Schedule 3, Form 500 UET penalty calculation (line 42 is a reviewed entry).
 Rounding: line 16 is rounded as printed. The pinned text does not state rounding for other lines, so amounts are kept to the cent.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.state_ga_other_state_credit import full_year_credit
 
 ZERO = Decimal("0.00")
 RATE = Decimal("0.0519")
@@ -72,7 +74,8 @@ def low_income_credit(federal_agi, exemptions, age_65_count, claimed_as_dependen
 def form500(*, status, federal_agi, schedule1_net_adjustment="0", qualified_dependents=0, unborn_dependents=0,
             itemized_deductions_12a=None, itemized_adjustment_12b="0", spouse_itemizes=False,
             nol_before_2018="0", nol_2018_and_later="0", low_income_exemptions=None, age_65_count=0,
-            claimed_as_dependent=False, inmate=False, other_state_credit="0", eligible_itemizer_credit="0",
+            claimed_as_dependent=False, inmate=False, other_state_credit="0", other_state_credit_inputs=None,
+            eligible_itemizer_credit="0",
             ind_cr_credits="0", schedule2_credits="0", withholding_w2_1099="0", withholding_g2="0",
             estimated_payments="0", refundable_credits="0", credited_to_next_year="0", donations=("0",) * 10,
             estimated_tax_penalty="0", late_penalty="0", interest="0", part_year_or_nonresident=False,
@@ -115,7 +118,12 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", qualified_depe
     ex = low_income_exemptions if low_income_exemptions is not None else 1
     lic = low_income_credit(l8, ex, age_65_count, claimed_as_dependent, inmate)
     out.update(lic)
-    l18 = _a("line 18", other_state_credit)
+    if other_state_credit_inputs is not None:
+        if _a("line 18", other_state_credit) != 0:
+            raise ValueError("Georgia Form 500 line 18: give other_state_credit or other_state_credit_inputs, not both.")
+        l18 = _a("line 18", full_year_credit(**other_state_credit_inputs)["form500_line18"])
+    else:
+        l18 = _a("line 18", other_state_credit)
     l19 = _a("line 19", eligible_itemizer_credit)
     if l19 > 0:
         taxpayers = 2 if status == "mfj" else 1

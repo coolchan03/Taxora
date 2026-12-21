@@ -50,6 +50,27 @@ def complex_trust():
 
 
 class ComplexTrust(unittest.TestCase):
+    def test_schedule_a_worksheet_sets_page1_line13(self):
+        q = complex_trust()
+        q.pop("k1")
+        q["schedule_a"] = {"entity_type": "complex_trust", "paid_or_set_aside": "4000",
+                           "tax_exempt_income": "0", "gross_income": "55000"}
+        q["page1"]["charitable"] = "0"
+        r = build(q)
+        direct = complex_trust()
+        direct.pop("k1")
+        direct["page1"]["charitable"] = "4000"
+        d = build(direct)
+        self.assertEqual(r["schedule_a"]["7"], D("4000.00"))
+        self.assertEqual(r["schedule_a"]["page1_line13"], D("4000.00"))
+        self.assertEqual(r["page1"]["16"], D("9000.00"))  # taxes 1,000 + fees 4,000 + charity 4,000
+        self.assertEqual(r["page1"], d["page1"])
+        both = complex_trust()
+        both["page1"]["charitable"] = "4000"
+        both["schedule_a"] = dict(q["schedule_a"])
+        with self.assertRaisesRegex(ValueError, "schedule_a"):
+            build(both)
+
     def test_return_set(self):
         r = build(complex_trust())
         p = r["page1"]

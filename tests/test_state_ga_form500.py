@@ -68,6 +68,24 @@ class GaForm500Tests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=str(kw)):
                 run(**kw)
 
+    def test_other_state_credit_worksheet_feeds_line_18(self):
+        ws = dict(other_state_income="30000", georgia_agi="100000", georgia_deductions="4000",
+                  georgia_dependent_credit="4000", other_state_tax="2000", reviewed=True)
+        r = run(other_state_credit_inputs=ws)
+        # Ratio 30,000 / 100,000 = 30%; (4,000 + 4,000) x 30% = 2,400; 27,600 x 5.19% = 1,432.44 -> 1,432.
+        self.assertEqual(r["line18"], D("1432"))
+        # line 16 2,336 - (1,432 + low income credit 0) = 904; withholding 2,500 -> refund 1,596.
+        self.assertEqual(r["line22"], D("1432"))
+        self.assertEqual(r["line23"], D("904"))
+        self.assertEqual(r["line30"], D("1596.00"))
+        with self.assertRaises(ValueError):
+            run(other_state_credit="5", other_state_credit_inputs=ws)
+        bad = dict(ws, georgia_agi="0")
+        with self.assertRaises(ValueError):
+            run(other_state_credit_inputs=bad)
+        with self.assertRaises(ValueError):
+            run(other_state_credit_inputs=dict(ws, reviewed=False))
+
     def test_donations_penalties_and_refund_lines(self):
         r = run(credited_to_next_year="0", donations=("40",) + ("0",) * 9,
                 estimated_tax_penalty="25", late_penalty="10", interest="5")

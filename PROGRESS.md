@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2026-12-21 future-work pass
+- Merged PR #6 and PR #7 after rebase (see the Track 7 entry below).
+- Wired the Georgia other-state credit worksheet into Form 500 line 18: `form500(other_state_credit_inputs=...)` computes the credit and refuses giving both the worksheet and a direct line 18 amount. Georgia focused tests pass.
+- Wired Form 1041 Schedule A into the return set: `form1041_return.build(q)` accepts `q["schedule_a"]` and sets page 1 line 13 from Schedule A line 7, refusing a duplicate page 1 charitable amount. Form 1041 focused tests pass.
+- Updated checklist 8.1 and 11.9 and KNOWN_ISSUES.
+
 ## 2026-12-21 Track 7 (PR #6 and PR #7 rebase and merge)
 - Rebased PR #6 (`claude/project-thread-g5b3yi`) onto `main` with no conflicts and merged it: Form 1041 Schedule A charitable deduction and K-1 charitable deduction (`taxora/form1041_schedule_a.py`, `taxora/form1041_k1.py`; `tests/test_form1041_k1.py` 7 passed).
 - Rebased PR #7 (`claude/project-thread-tffkoe`) onto `main`. Conflict in old Form 709 WIP files resolved in favour of the newer `main` versions already using the current Form 709 API; added the PR's new Form 990 family files (`taxora/form990.py`, `taxora/form990_schedule_a.py`, `taxora/form990ez_return.py`, `taxora/form990t.py` with their tests, 38 focused tests passed).
