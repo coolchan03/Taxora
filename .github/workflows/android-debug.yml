@@ -85,6 +85,16 @@ jobs:
           "$AAPT" dump badging "Taxora-1.0.2-debug.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity):"
           ls -lh "Taxora-1.0.2-debug.apk"
 
+      - name: Upload UI test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taxora-android-test-diagnostics
+          path: |
+            android/app/build/outputs/roborazzi/*.png
+            android/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+
       - name: Verify UI screenshots exist
         run: |
           ls -lh android/app/build/outputs/roborazzi/

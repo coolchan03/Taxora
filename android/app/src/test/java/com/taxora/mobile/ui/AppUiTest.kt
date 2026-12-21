@@ -101,8 +101,8 @@ class AppUiTest {
         shot("06-estimate-form-filled")
 
         composeRule.onNodeWithText("Calculate estimate").performScrollTo().performClick()
-        composeRule.onNode(hasText("\$5,075.00")).assertIsDisplayed()
         shot("07-estimate-result")
+        composeRule.onNode(hasText("\$5,075.00")).assertIsDisplayed()
 
         composeRule.onNodeWithText("Done").performScrollTo().performClick()
         composeRule.onNodeWithText("Jordan Avery").assertIsDisplayed()
