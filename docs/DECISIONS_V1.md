@@ -24,3 +24,51 @@ Status: decided by owner on 2026-12-20 (scope); judgment calls still open unless
 - Source PDFs still not served at the pinned hash as of 2026-12-21: `f8979.pdf` and `i8979.pdf` (Rev. 9-2025; irs.gov now serves a different hash). State pins still unresolved: AR (`2025_TaxTables.pdf`, `2025_AR1000F_and_AR1000NR_Instructions.pdf`), SC (`SC1040Instr_2025.pdf`, `SC1040TT_2025.pdf`, `IITPacket_2025.pdf`), TN (`fae170i.pdf`), WV (`it140.*` 2025 three files). See `BLOCKED_SOURCES.md`.
 - A Windows check for checklist 16.1, 16.2 and 14.1-14.6 (owner on Windows, or the GitHub Actions workflow "Build Windows exe").
 - The decision on each judgment call above, so the code can be marked final.
+
+## What the judgment calls mean in plain language
+
+These are places where the printed IRS or state form does not state the rule clearly enough. The code already has a working reading. You decide whether to keep each reading.
+
+1. **Mississippi Form 84-401, credits with "carryover not available" (codes 11, 12, 41, 44, 50).**
+   - What the form says: these credits have no carryover.
+   - What the code does now: it refuses a prior-year carryover in column D and refuses an unused balance left in column G. The unused part must go in column F as expired.
+   - What you decide: keep this reading, or allow an unused balance to stay in column G.
+   - Recommendation: keep the current reading, because the form says no carryover. Confirm it with the 84-100 instructions if you have them.
+
+2. **Virginia Form 760, Tax Table or rate schedule.**
+   - What the form says: use the Tax Table below its top income, and the rate schedule above it.
+   - What the code does now: it uses the rate schedule for every income. That can differ from the printed table by a few dollars in the table range.
+   - What you decide: (a) use the printed Tax Table below its top income (the exact method), or (b) accept the rate schedule everywhere as an estimate.
+   - Recommendation: choose (a) when the 760 Tax Table file is available. Until then, keep the warning and do not rely on table-range results for a client.
+
+3. **Tennessee FAE 170, "major fraction" for franchise tax.**
+   - What the form says: $0.25 per $100 or major fraction of net worth, minimum $100.
+   - What the code does now: a remainder above $50 counts as another $100; $50 or less does not.
+   - What you decide: confirm that "major fraction" means "more than half of $100", or give the rule you use. Also confirm the 2025 printed form line numbers; only the instructions were read.
+   - Recommendation: keep the current reading unless the printed form or Tennessee guidance says otherwise.
+
+4. **Form 6765 research credit, December 2024 form.**
+   - What the form says: the only posted form used for the build is the Rev. December 2024 form.
+   - What the code does now: Sections A-D and F follow that form. The December 2025 instructions were not used for rule changes.
+   - What you decide: accept the December 2024 revision for 2025, or ask for a re-check against the December 2025 instructions if a rule changed.
+   - Recommendation: accept it for v1.0, and list it as unverified in the release notes until the 2025 instructions are checked.
+
+5. **Form 8829 home office rounding.**
+   - What the form says: it prints no rounding rule for the business-use percentage or the business-use fraction.
+   - What the code does now: line 3 is rounded to 0.01% and line 6 to three decimals, then line 7 is rounded to the cent.
+   - What you decide: keep these roundings, or tell me another precision.
+   - Recommendation: keep them; they are small and documented.
+
+6. **Form 4562 Tables 2-4 passenger automobile limits.**
+   - What the form says: the 2025 limits for second and later years are printed in Tables 2-4 of the instructions.
+   - What the code does now: the numbers were read from the rendered instruction pages (images), not from a text layer.
+   - What you decide: confirm the numbers against the printed 2025 Instructions for Form 4562 pages 15-16, or tell me the correct numbers.
+   - Recommendation: check them once against the PDF before client use; the code refuses when no limit is available.
+
+7. **Form 6781 40/60 split cent rounding.**
+   - What the form says: 40% of the section 1256 gain or loss is short-term (line 8) and 60% is long-term (line 9).
+   - What the code does now: line 8 is 40% rounded half up to the cent, and line 9 is line 7 minus line 8, so the two parts always add back to line 7.
+   - What you decide: keep this, or round the 60% part instead.
+   - Recommendation: keep it; the printed form has line 9 = line 7 - line 8.
+
+You can answer in one line per number, for example: "1 keep, 2 use table, 3 keep, 4 accept, 5 keep, 6 checked, 7 keep."

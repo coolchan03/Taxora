@@ -1,4 +1,4 @@
-# Taxora: everything left to do (as of version 1.0.1, 2026-12-19)
+# Taxora: everything left to do (as of version 1.0.2, 2026-12-21)
 > **Single source of truth:** `COMPLETION_CHECKLIST.md` holds the status of each item. This file is a summary; decisions are in `docs/DECISIONS_V1.md` and the work split is in `docs/PARALLEL_TRACKS.md`.
 
 
@@ -34,7 +34,7 @@ Each item says what is left and what is needed to finish it. "Needs you" means o
 | Printing (15.1-15.4) | DONE 2026-12-19: `build_return_set` in `taxora/print_set.py` refuses missing required attachments; `form1120s_pdf.py` fills page 1, Schedule K, Schedule L and K-1s; `form1120_pdf.py` fills page 1, Schedule J and Schedule L; tests in `test_form1120s_pdf.py` (7) and `test_form1120_pdf.py` (4). Updated 2026-12-19: 1125-A/1125-E maps and fill attached; 1120-S and 1120 Schedule M-1/M-2 printed; Form 1065 official PDF set assembled with `build_1065_pdf`. Still open: 1120 Schedule C/K/M-3 PDF placement (M-3 has no map) and Form 1065 statement pages. |
 | UI (14.1-14.6) | HOA editor and personal return screen moved to the UI section; finish once you give UI direction. |
 | End-to-end test (12.4) | DONE 2026-12-18 for one entity: `tests/test_e2e_print_set.py` builds a synthetic 1120-S return and a Form 6765 credit from entered data and fills one client PDF set with both pinned forms (skipped when the pinned templates are not present). The earlier 1040 chain remains in `tests/test_e2e_synthetic_workflow.py`. |
-| Installer version | DONE 2026-12-19: `taxora/__version__.py` is 1.0.1 and `packaging/taxora-1.0.1.spec` is the spec; build script and workflow read the version. Windows build is run by GitHub Actions. |
+| Installer version | DONE 2026-12-19: `taxora/__version__.py` is 1.0.2 and `packaging/taxora-1.0.2.spec` is the spec; build script and workflow read the version. Windows build is run by GitHub Actions. |
 
 #### A4. Tool gaps found in this session (2026-12-18)
 - The `references/` folder is gitignored and was empty here. Downloaded 375+ IRS/state PDFs from the IRS and state sites into `references/` and checked every one against its SHA-256 pin from `data/*-sources-sha256.json` and the tests; several files had newer URLs (`f8993--2025.pdf` is under irs-prior; Mississippi 80-105/80-100 have ` 1`/` 2` in their names). These downloads do not go into Git.

@@ -1,69 +1,50 @@
 # Taxora integration overview (item 16.3)
 
-This document describes how the Taxora modules fit together. It is drawn from `ARCHITECTURE.md`, `INTEGRATION_SPEC.md`, and the module names in `taxora/`. It does not describe interfaces beyond what those files state. Where a module's exact contract is not described in those files, this document says so. Snapshot taken while other sessions were still building; see `docs/RELEASE_NOTES.md` for status and evidence.
+Updated 2026-12-21 for version 1.0.2. This document describes how the shipped modules fit together. `ARCHITECTURE.md` holds the long-form design; `PROGRESS.md` and `COMPLETION_CHECKLIST.md` hold the evidence.
 
 ## 1. Engine
 
-Source: `ARCHITECTURE.md`.
-
-- One Taxora-owned calculation engine decides every tax result. There is no second engine and no upstream engine in the calculation path.
-- `taxora/engine.py` is a declarative rule interpreter. `ARCHITECTURE.md` states it uses no dynamic code evaluation.
-- `taxora/money.py` provides exact Decimal arithmetic with explicit cent rounding and no binary floats.
-- Rule packages are immutable and versioned per year, jurisdiction and form (`taxora/rules.py`, `taxora/model.py`). Each source is pinned by SHA-256 in its metadata.
+- `taxora/engine.py` is the declarative rule interpreter. It uses no dynamic code evaluation.
+- `taxora/money.py` provides exact Decimal arithmetic with explicit cent rounding; tax code does not use binary floats.
+- Rule packages are immutable and versioned per year, jurisdiction and form (`taxora/rules.py`, `taxora/model.py`). Sources are pinned by SHA-256 in `data/*-sources-sha256.json`.
 - `taxora/coverage.py` and `registry/` decide which year and form pairs may be calculated. Unsupported years and forms are refused, never routed to another year.
-- Consequences stated in `ARCHITECTURE.md`:
-  - Missing or invalid inputs suppress dependent results. A missing amount is not treated as zero.
-  - Each calculated line keeps its input references and legal source IDs.
-  - The rule graph is validated (unknown dependency, cycle, duplicate identifiers) before any calculation. Tests: `tests/test_engine.py`.
-  - Any change to rule logic changes the package fingerprint.
-- Upstream candidate engines are independent references only. They are not merged (`docs/upstream-evaluation.md`).
+- Per-form modules (`taxora/form1040_from_data.py`, `form1065_return.py`, `form1120_return.py`, `form1120s_return.py`, state modules and the schedule modules) are workpapers that feed the engine and produce exact line results. Missing or invalid inputs suppress dependent results; a missing amount is not treated as zero.
+- Upstream engines are independent references only. They are not in the calculation path (`docs/upstream-evaluation.md`).
 
-Per-form modules (for example `taxora/hoa_*.py`, `taxora/schedule_*.py`, `taxora/form8949.py`, `taxora/form1120_chain.py`) are workpapers that feed the engine's rule model. Their individual status is in `docs/RELEASE_NOTES.md`.
+## 2. Printing
 
-## 2. Print models
+- `taxora/form_library.py` finds, hash-verifies and if needed downloads the blank official PDFs. A template is used only when its SHA-256 matches the map.
+- `taxora/field_map_generated.py` and `data/pdf_field_maps/` hold the generated field maps (67 maps, including 2024 maps and `1120sm3-2025.json`). Generated captions are merged with hand-checked overrides from `data/pdf_captions/`.
+- `taxora/pdf_fill.py` fills text fields and check boxes on the official forms.
+- Official set builders exist for Form 1040 (`form1040_pdf.py`), Form 1065 (`form1065_pdf.py`), Form 1120-S (`form1120s_pdf.py`) and Form 1120 (`form1120_pdf.py`, including Schedule C, Schedule J, Schedule K, Schedule L, M-1, M-2 and separate Schedule M-3 placement). Form 1125-A and 1125-E are attached where required.
+- `taxora/print_set.py` orders attachments by IRS sequence (`data/pdf_print/attachment_sequences-2025.json`) and refuses missing required attachments when called with `require=True`. `taxora/copies.py` and `package_assembly.py` produce government, client and preparer copies.
+- `taxora/print_preview.py` renders previews for mapped forms. Per-partner K-1 controls and the older 1065/1120/1120-S print models are not all routed through the preview yet.
 
-Sources: module names and `COMPLETION_CHECKLIST.md` items 3.6, 14.5 and 15.1-15.3.
+## 3. UI
 
-- `taxora/hoa_print.py` produces a printable line summary with form captions for Form 1120-H. Official layout is TODO (item 3.6).
-- `taxora/workpaper_viewer.py` and `taxora/return_evidence_viewer.py` exist as viewer modules. `ARCHITECTURE.md` and `INTEGRATION_SPEC.md` do not describe their interfaces.
-- Government PDF printing, field mapping to official PDF names, and IRS attachment ordering are all TODO (items 15.1-15.3). Print preview and print for every form is TODO (item 14.5).
-- There is no authorised output path to a filing. `PROGRESS.md` states no e-file transport or signature workflow is implemented.
-
-## 3. UI model
-
-Sources: module names and `PROGRESS.md`.
-
-- `taxora/ui_session.py` holds session behaviour. `PROGRESS.md` records tests for coalesced edits, matched save acknowledgements, failed and stale saves, conflict rebasing, source override history, explicit zeros versus blanks, and navigation guards.
-- `taxora/ui_theme.py` holds theme settings. Light and dark themes with optional accents are required by `AGENTS.md`.
-- `taxora/ui.py` is the native window. `PROGRESS.md` records a 131-check real-window report that preserved saved financial inputs, metadata and revision.
-- `scripts/verify_ui.py` is the verification helper named in `PROGRESS.md`.
-- Required by `AGENTS.md`: UI UX Pro Max design system before UI work, single unified navigation, keyboard-first, compact accessible tables. `design-system/taxora/MASTER.md` is the generated design system per `PROGRESS.md`.
-- The checklist marks the full UI (14.1-14.5) TODO. The native client preparation screen is the only UI recorded as verified.
+- `taxora/ui/workspace.py` is the Tk preparer workspace: client and year navigation, form search, dense entry, live calculation, autosave with close guard, revision restore, Light/Dark themes, keyboard shortcuts, diagnostics, print, backup and audit views.
+- `taxora/ui/return_entry_screen.py` and `taxora/form_screens.py` build entry screens for every mapped form. Captions are advisory machine-read text with hand-checked overrides on listed pages.
+- `taxora/ui/hoa_screen.py` is the Form 1120-H editor; `taxora/ui_personal_return_screen.py` is the personal return screen. `taxora/ui/diagnostics_panel.py` jumps to the input field for mapped targets.
+- UI behaviour is tested under a Linux virtual display. A real-window click-through on Windows remains open (checklist 14.1-14.6 and 16.1).
 
 ## 4. Store
 
-Sources: `ARCHITECTURE.md`, `INTEGRATION_SPEC.md`, `PROGRESS.md`, `docs/storage-design.md`, `docs/storage-v2.md`.
-
-- Storage v1 (`taxora/storage.py`): one versioned SQLite-backed `.taxora` file per client or entity, covering all supported years. Autosave, revisions and optimistic conflict detection are recorded. Real-file concurrency suites have mixed results (see `docs/RELEASE_NOTES.md`).
-- Audit history (`taxora/audit_history.py`) is a hash chain. It is not yet persisted to the `.taxora` store (item 13.4).
-- Storage v2 is an opt-in schema under the same permanent client identity:
-  - `taxora/return_identity.py`, `taxora/return_store.py`: separate return UUIDs, revision counters, immutable histories and heads.
-  - `taxora/return_migration.py`: lossless v1 migration into an exclusive review-candidate file. It does not switch the active application.
-  - `scripts/migrate_client.py` is the migration entry point named in `PROGRESS.md`.
-- The v1 runtime remains the active application path. Automatic migration cutover has not been done.
-- Encryption at rest is TODO (item 13.2). Data is synthetic only until it is complete.
+- `taxora/storage.py` stores one `.taxora` SQLite file per client or entity. It provides clients, drafts, autosave, revision history, restore, read-only open and an append-only SHA-256 audit chain (`taxora/audit_history.py`).
+- `taxora/backup.py` creates and restores AES-GCM encrypted backups (`taxora/encrypted_storage.py` is the encryption adapter). Encryption at rest is available but not default-on; the owner moved default-on to v1.1.
+- Storage v2 modules (`return_identity.py`, `return_store.py`, `return_migration.py`) are an opt-in schema. The v1 runtime remains the active application path.
+- `taxora/firm_directory.py`, `firm_access.py`, `practice.py` and `practice_store.py` add firm/practice models; they are not encrypted and do not have full Tk screens.
 
 ## 5. How the parts connect
 
-- The engine (section 1) computes results from pinned, versioned rule packages and validated inputs.
-- Workpapers and schedule modules feed the engine's inputs and carry their source references.
-- Diagnostics (`taxora/diagnostics.py`) are produced where inputs are missing or invalid. Their coverage across modules is partial (item 2.2).
-- Print models (section 2) render engine output. They do not change it.
-- The UI (section 3) edits inputs and displays results and diagnostics. It saves through the store (section 4).
-- Aera import (`taxora/tb_mapping.py`, `taxora/tax_adjustments.py`, `docs/aera-import-boundary.md`): `INTEGRATION_SPEC.md` states that `prepare_import` produces review proposals only and does not post to Taxora or Aera. Tax-only adjustments return a new tax view and never change book data (item 12.3). Aera exporter contract, durable acceptance ledger, period semantics and approved adjusting-entry roundtrip are open integration gates.
+- Input screens edit values and write through `storage.py`; `autosave_draft` saves and creates revisions.
+- Calculation modules compute exact line results. Results flow into entry screens, diagnostics and print-set builders.
+- Diagnostics name the missing or invalid input and can resolve the screen and field to jump to.
+- Import (`taxora/data_import.py`, `prior_year_rollover.py`) and Aera boundary modules (`tb_mapping.py`, `tax_adjustments.py`) produce review proposals only. They never post to Taxora or Aera automatically.
+- `taxora/filing_readiness.py` and `return_review.py` provide review gates; they are not wired into every print set or screen.
 
-## 6. Limits
+## 6. Limits and release gates
 
-- Coverage is partial: `PROGRESS.md` records 2024 federal Form 1120-H arithmetic as the only partial return, with filing blocked. The 2025 items are partial or done per form, as listed in `docs/RELEASE_NOTES.md`.
-- No real client data, government PDF output, e-file path, or production Aera posting is claimed.
-- Packaging and installer are not done (items 16.1 and 16.2).
+- No complete return is filing-ready. Every figure needs preparer review. No e-file transport or signature workflow exists.
+- Coverage is strongest for tax year 2025 federal forms 1040, 1065, 1120 and 1120-S. Partial 2024 and 2026 individual paths fail closed on unbuilt items. State returns cover resident individual returns and selected lines only.
+- Missing sources are listed in `BLOCKED_SOURCES.md`. Open judgment calls are explained in `docs/DECISIONS_V1.md`.
+- Release 1.0.2 is unsigned. The Windows workflow builds `Taxora-1.0.2.exe` on a Windows runner and attaches it to the GitHub release; code signing and a real-window Windows check remain open. Android is not built.

@@ -1,4 +1,8 @@
-# Taxora 1.0.1 release notes
+# Taxora 1.0.2 release notes
+
+## 1.0.2 (2026-12-21)
+Version 1.0.2 adds the Track 2-6 reference and print fixes, PR #6 (Form 1041 Schedule A and K-1 charitable deductions) and PR #7 (Form 990, 990-EZ and 990-T core) content, Form 1040-NR Schedule A line 1b phase-down, Georgia Form 500 other-state credit and Schedule 1 wiring, Form 1041 Schedule B derivation, and Form 1120 Schedule C/K printing. It bumps the version and installer spec to 1.0.2. Full suite: 4,988 passed, 0 failed, 19 skipped, 2,173 subtests. Judgment calls listed in `docs/DECISIONS_V1.md` remain unverified. The Windows exe is built by GitHub Actions; Android is not built or published.
+
 
 ## 1.0.1 (2026-12-19)
 Version 1.0.1 adds 2026 Schedule EIC filer/child tests (`taxora/schedule_eic_2026.py`) and 2026 Form 6251 AMT (`amt_2026`, with 50% exemption phase-out, 2026 thresholds and Part III amounts) to `form1040_from_data(tax_year=2026)`, with the AMT routed to Schedule 2 line 2. MFS Form 6251 line 4 above $640,200 is refused until the 2026 instructions are posted. It also bumps the Windows build and installer spec to 1.0.1. The Windows installer build is run by GitHub Actions; it is not built or run in this environment.
