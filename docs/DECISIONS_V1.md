@@ -21,6 +21,6 @@ Status: decided by owner on 2026-12-20 (scope); judgment calls still open unless
 | 7 | Cent rounding of the 40/60 split (mixed straddle elections) | KNOWN_ISSUES.md, line ~661 | open |
 
 ## Still needed from you (not judgment calls)
-- Source PDFs that are not served at the pinned hash: f1120sm3-2025, f7205-2025 (i7205-2025), f1040es, f1045, f1116,
-  f2441, f4972, f6252, f8396, f8582, f8859, f8908, f8979. See `BLOCKED_SOURCES.md`.
+- Source PDFs still not served at the pinned hash as of 2026-12-21: `f8979.pdf` and `i8979.pdf` (Rev. 9-2025; irs.gov now serves a different hash). State pins still unresolved: AR (`2025_TaxTables.pdf`, `2025_AR1000F_and_AR1000NR_Instructions.pdf`), SC (`SC1040Instr_2025.pdf`, `SC1040TT_2025.pdf`, `IITPacket_2025.pdf`), TN (`fae170i.pdf`), WV (`it140.*` 2025 three files). See `BLOCKED_SOURCES.md`.
+- A Windows check for checklist 16.1, 16.2 and 14.1-14.6 (owner on Windows, or the GitHub Actions workflow "Build Windows exe").
 - The decision on each judgment call above, so the code can be marked final.

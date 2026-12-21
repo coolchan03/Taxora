@@ -1,6 +1,10 @@
 # Blocked sources (needs a human or another session)
 
-Each item lists what is missing, why nothing was built, and what unblocks it. Nothing here was built from memory or search summaries. Last updated 2026-12-17.
+Each item lists what is missing, why nothing was built, and what unblocks it. Nothing here was built from memory or search summaries. Last updated 2026-12-21.
+
+## Added 2026-12-21 (v1.0 reference fetch pass)
+- Resolved on irs.gov under another revision name, or copied from an already verified file with the same SHA-256: `f1120sm3-2025.pdf`, `f7203--2025.pdf`, `f7205-2025.pdf`, `i7205-2025.pdf`, `f8995ad--2025.pdf`, `f172--2025.pdf`, `i172--2025.pdf`, `f1040es`, `f1045`, `f1116`, `f2441`, `f4972`, `f6252`, `f8396`, `f8582`, `f8859`, `f8908`, `i2441`, `i8582`, `f8993--2025.pdf`, `i8993--2025.pdf`, `f1118sk--2018.pdf`, `i1118sk--2018.pdf`, `p510--2025.pdf`, `f8611--2021-12.pdf`, `f2439--2021-11.pdf`, `f8826--2017-09.pdf`, `f1125a--2025.pdf`, `f1125e--2025.pdf`. See `scripts/fetch_pinned_references.py` and `data/irs-2025-pdf-sha256.json` (326 verified files).
+- Still blocked: **Forms 8979 and instructions** (`f8979.pdf`, `i8979.pdf`, Rev. 9-2025 pins): irs.gov serves a different hash now. The AR, SC, TN and WV state pin files also have named missing files (see below).
 
 ## Deferred by the owner
 - **Form 8980** (BBA partner's reporting-year computation): form is an interactive PDF with no text layer and no instructions reachable. Owner said to handle it later, probably in Codex.

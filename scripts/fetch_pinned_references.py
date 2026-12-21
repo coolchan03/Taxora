@@ -9,14 +9,35 @@ import hashlib, json, pathlib, sys, urllib.request
 UA = "Taxora-reference-fetch/1.0 (public IRS forms; no taxpayer data)"
 
 
+def name_variants(name):
+    """IRS file names differ by revision suffix (--2025, -2025, or none)."""
+    out = [name]
+    for suffix in ("--2025", "-2025"):
+        if name.endswith(suffix + ".pdf"):
+            base = name[: -len(suffix + ".pdf")]
+            out += [base + ".pdf", base + ("-2025" if suffix == "--2025" else "--2025") + ".pdf"]
+    return list(dict.fromkeys(out))
+
+
 def candidates(f):
     name = f["file"]
     urls = [f["url"]] if f.get("url") else []
-    urls += [f"https://www.irs.gov/pub/irs-prior/{name}", f"https://www.irs.gov/pub/irs-pdf/{name}"]
+    for variant in name_variants(name):
+        for folder in ("irs-prior", "irs-pdf"):
+            urls.append(f"https://www.irs.gov/pub/{folder}/{variant}")
     if ".cur." in name:
         base = name.replace(".cur", "")
         urls += [f"https://www.irs.gov/pub/irs-pdf/{base}"]
-    return urls
+    return list(dict.fromkeys(urls))
+
+
+def existing_by_hash(dest, sha256):
+    if not dest.exists():
+        return None
+    for path in sorted(dest.glob("*.pdf")):
+        if hashlib.sha256(path.read_bytes()).hexdigest() == sha256:
+            return path
+    return None
 
 
 def main(pin_file, dest_dir):
@@ -28,6 +49,12 @@ def main(pin_file, dest_dir):
             continue
         target = dest / f["file"]
         if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() == f["sha256"]:
+            ok.append(f["file"])
+            continue
+        same = existing_by_hash(dest, f["sha256"])
+        if same is not None:
+            dest.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(same.read_bytes())
             ok.append(f["file"])
             continue
         for url in candidates(f):

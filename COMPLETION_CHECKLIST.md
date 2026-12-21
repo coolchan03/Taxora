@@ -10,7 +10,7 @@ Updated by the loop after each verified change.
 ## 1. Engine and rules foundation
 - 1.1 DONE  Exact money (taxora/money.py) and deterministic Decimal calculations
 - 1.2 PARTIAL  Versioned rule packages per year and form (coverage registry exists; packages pinned for 1120-H 2025 only)
-- 1.3 TODO  Authoritative source pinning for every form and year (SHA-256 of each official PDF)
+- 1.3 PARTIAL  Updated 2026-12-21: federal 2025 pins verified with `scripts/fetch_pinned_references.py` (variant URLs and hash-matched aliases); `data/irs-2025-pdf-sha256.json` now lists 326 verified PDFs and `scripts/verify_irs_manifest.py` passes. Two BBA pins remain unobtainable at the pinned hash: `f8979.pdf`, `i8979.pdf`. State pin files still have named blockers in `BLOCKED_SOURCES.md` (AR, SC, TN, WV). Other years/forms are not all pinned in one manifest yet.
 - 1.4 DONE  Single authoritative engine decision recorded in ARCHITECTURE.md (root file, cites docs/architecture.md and docs/upstream-evaluation.md)
 - 1.5 DONE  Dependency graph with cycle and missing-input checks (taxora/engine.py _ordered_rules and MISSING_INPUT; tests/test_engine.py 19 tests OK)
 - 1.6 TODO  Historical rule years 2010-2024 each verified against its own official form and instructions
