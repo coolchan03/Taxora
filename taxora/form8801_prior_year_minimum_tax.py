@@ -16,10 +16,13 @@ Entered, not computed: lines 1, 2, 3, 12, 14, 16, 19, 20, 22 and 23 (from the 20
 2025 tax computation).
 Not built: Part III maximum capital gains rate computation, Form 1041 line 1 special rules, the 2024 foreign earned income path.
 """
+import re
 from decimal import Decimal
 
+from taxora.diagnostics import refuse
 from taxora.money import CENT, money
 
+FORM = "Form 8801"
 ZERO = Decimal("0.00")
 LINE5 = {"mfj": Decimal(133300), "qss": Decimal(133300), "single": Decimal(85700), "hoh": Decimal(85700),
          "mfs": Decimal(66650), "estate_trust": Decimal(29900)}
@@ -30,7 +33,10 @@ LINE6 = {"mfj": Decimal(1218700), "qss": Decimal(1218700), "single": Decimal(609
 def _m(label, v, signed=False):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0 and not signed:
-        raise ValueError(f"Form 8801 {label} cannot be negative.")
+        match = re.search(r"\bline\s+([0-9]+[A-Za-z]?)", label)
+        line = match.group(1) if match else "n/a"
+        raise refuse(FORM, line, f"Form 8801 {label} cannot be negative.",
+                     f"Enter Form 8801 {label} as zero or a positive amount.")
     return m
 
 
@@ -42,19 +48,24 @@ def credit(*, status_2024, line1, line2, line3, line12, line14, line16, line19, 
            part3_required=False, form_1040nr=False, reviewed):
     """line1 may be negative; lines 3 (the NOL deduction) is entered as a positive amount and subtracted."""
     if reviewed is not True:
-        raise ValueError("Form 8801 requires an explicitly reviewed input set.")
+        raise refuse(FORM, "n/a", "Form 8801 requires an explicitly reviewed input set.",
+                     "Review the 2024 Form 6251 and Form 8801 figures with the taxpayer, then mark the input set reviewed.")
     if status_2024 not in LINE5:
-        raise ValueError("Form 8801 2024 filing status must be one of " + ", ".join(sorted(LINE5)) + ".")
+        raise refuse(FORM, "n/a", "Form 8801 2024 filing status must be one of " + ", ".join(sorted(LINE5)) + ".",
+                     "Enter the 2024 filing status as mfj, qss, single, hoh, mfs or estate_trust.")
     if part3_required:
-        raise ValueError("Form 8801 Part III (maximum capital gains rates) is required and is not built.")
+        raise refuse(FORM, "Part III", "Form 8801 Part III (maximum capital gains rates) is required and is not built.",
+                     "Remove the Part III trigger (directly reported capital gain distributions or qualified dividends, or 2024 Schedule D gains) and review the 2024 figures.")
     if form_1040nr:
-        raise ValueError("Form 8801 line 10 special rule for Form 1040-NR filers is not built.")
+        raise refuse(FORM, "10", "Form 8801 line 10 special rule for Form 1040-NR filers is not built.",
+                     "Review the Form 1040-NR line 10 special rule by hand; this path is not built.")
     mfs = status_2024 == "mfs"
     l1, l2, l3 = _m("line 1", line1, True), _m("line 2", line2, True), _m("line 3", line3)
     l4 = l1 + l2 - l3
     r = {"line4": l4}
     if mfs and l4 > Decimal(875950):
-        raise ValueError("Form 8801 line 4: married filing separately above $875,950 needs the instructions' rule.")
+        raise refuse(FORM, "4", "Form 8801 line 4: married filing separately above $875,950 needs the instructions' rule.",
+                     "Use the instructions' worksheet for a married-filing-separately line 4 above $875,950, or correct line 4.")
     l15 = ZERO
     if l4 > 0:
         l5, l6 = LINE5[status_2024], LINE6[status_2024]
@@ -74,7 +85,8 @@ def credit(*, status_2024, line1, line2, line3, line12, line14, line16, line19, 
     l21 = l18 + _m("line 19", line19) + _m("line 20", line20)
     r.update(line17=l15, line18=l18, line21=l21)
     if l21 <= 0:
-        raise ValueError("Form 8801 line 21 is zero or less: stop; see the instructions (no credit figured here).")
+        raise refuse(FORM, "21", "Form 8801 line 21 is zero or less: stop; see the instructions (no credit figured here).",
+                     "Check lines 18, 19 and 20; the form figures no credit when line 21 is zero or less.")
     l24 = max(ZERO, _m("line 22", line22) - _m("line 23", line23))
     l25 = min(l21, l24)
     r.update(line24=l24, line25=l25, line26=l21 - l25)

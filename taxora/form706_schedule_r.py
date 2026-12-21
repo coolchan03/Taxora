@@ -17,22 +17,32 @@ missing or negative entries; unreviewed.
 Not built: skip-person, direct skip and trust classification; the Schedule R-1 computation (line 6 is
 entered from R-1); the Part I line 9 special QTIP election text; the inclusion-ratio column (E).
 """
+import re
 from decimal import ROUND_HALF_UP, Decimal
 
+from taxora.diagnostics import refuse
 from taxora.money import CENT, money
 
+FORM = "Form 706 Schedule R"
 ZERO = Decimal("0.00")
 GST_EXEMPTION_2025 = Decimal("13990000.00")
 RATE = Decimal("0.40")
 DIVISOR = Decimal("3.5")
 
 
+def _line(label):
+    match = re.search(r"\bline\s+([0-9]+[A-Za-z]?)", label)
+    return match.group(1) if match else "n/a"
+
+
 def _amt(label, value):
     if value is None:
-        raise ValueError(f"Missing Form 706 Schedule R {label}; enter 0 if none.")
+        raise refuse(FORM, _line(label), f"Missing Form 706 Schedule R {label}; enter 0 if none.",
+                     f"Enter Form 706 Schedule R {label}; enter 0 if none.")
     amount = money(value if isinstance(value, str) else str(value))
     if amount < 0:
-        raise ValueError(f"Form 706 Schedule R {label} can't be negative.")
+        raise refuse(FORM, _line(label), f"Form 706 Schedule R {label} can't be negative.",
+                     f"Enter Form 706 Schedule R {label} as zero or a positive amount.")
     return amount
 
 
@@ -46,11 +56,13 @@ def _part(label, p, *, tax_inclusive):
     l4 = _amt(f"{label} line 4", p["line4"])
     l5 = l3 + l4
     if l5 > l2:
-        raise ValueError(f"Form 706 Schedule R {label} line 5 can't be more than line 2.")
+        raise refuse(FORM, "5", f"Form 706 Schedule R {label} line 5 can't be more than line 2.",
+                     f"Check {label} lines 2, 3 and 4 so line 5 is not more than line 2.")
     l6 = l2 - l5
     l7 = _amt(f"{label} line 7", p["line7"])
     if l7 > l6:
-        raise ValueError(f"Form 706 Schedule R {label} line 7 can't be more than line 6.")
+        raise refuse(FORM, "7", f"Form 706 Schedule R {label} line 7 can't be more than line 6.",
+                     f"Reduce {label} line 7 so it is not more than line 6.")
     l8 = l6 - l7
     l9 = _cents(l8 / DIVISOR) if tax_inclusive else _cents(l8 * RATE)
     return {"2": l2, "5": l5, "6": l6, "7": l7, "8": l8, "9": l9}
@@ -60,22 +72,26 @@ def schedule_r(*, line1, line2, line3, line6, part2, part3, trust_allocations, r
     """part2/part3: {"items": [...], "line3", "line4", "line7"}; trust_allocations: Part I line 9
     column D amounts."""
     if reviewed is not True:
-        raise ValueError("Form 706 Schedule R requires an explicitly reviewed input set.")
+        raise refuse(FORM, "n/a", "Form 706 Schedule R requires an explicitly reviewed input set.",
+                     "Review the GST exemption, Part II and Part III amounts, then mark the input set reviewed.")
     l1 = _amt("Part I line 1", line1)
     if l1 > GST_EXEMPTION_2025:
-        raise ValueError("Form 706 Schedule R Part I line 1 can't be more than the 2025 GST "
-                         "exemption of $13,990,000.")
+        raise refuse(FORM, "1", "Form 706 Schedule R Part I line 1 can't be more than the 2025 GST "
+                     "exemption of $13,990,000.",
+                     "Reduce Part I line 1 to the 2025 GST exemption of $13,990,000 or less.")
     p2 = _part("Part II", part2, tax_inclusive=True)
     p3 = _part("Part III", part3, tax_inclusive=False)
     l7 = (_amt("Part I line 2", line2) + _amt("Part I line 3", line3) + p2["7"] + p3["7"]
           + _amt("Part I line 6", line6))
     if l7 > l1:
-        raise ValueError("Form 706 Schedule R: GST exemption allocated (Part I line 7) can't be "
-                         "more than line 1.")
+        raise refuse(FORM, "7", "Form 706 Schedule R: GST exemption allocated (Part I line 7) can't be "
+                     "more than line 1.",
+                     "Reduce the GST exemption allocations on Part I line 7 so they are not more than line 1.")
     l8 = l1 - l7
     l10 = sum((_amt("Part I line 9 column D", v) for v in trust_allocations), ZERO)
     if l10 > l8:
-        raise ValueError("Form 706 Schedule R Part I line 10 can't be more than line 8.")
+        raise refuse(FORM, "10", "Form 706 Schedule R Part I line 10 can't be more than line 8.",
+                     "Reduce the column D trust allocations on line 10 so they are not more than line 8.")
     l11_total = p2["9"] + p3["9"]
     return {"part1": {"4": p2["7"], "5": p3["7"], "7": l7, "8": l8, "10": l10, "11": l8 - l10},
             "part2": {**p2, "10": p3["9"], "11": l11_total},

@@ -2,7 +2,12 @@
 
 No state form is supported until a reviewed, year-specific rule package exists. The
 registry never falls back to another state or year. Unknown codes are refused.
+
+v1.0 is federal first: state packages stay registered and importable, but they are
+not active unless the owner sets TAXORA_STATES=1 (see taxora/release_scope.py).
 """
+from taxora.release_scope import STATES_ENV_VAR, states_active
+
 
 class StateRegistryError(ValueError):
     pass
@@ -14,12 +19,25 @@ STATE_CODES = (
 )
 PRIORITY = ("TX", "MS", "LA")  # MASTER_PLAN.md: prioritize TX/MS/LA, then nationwide.
 
+_ACTIVE_ALLOWED_STATUSES = ("partial",)
+
+
+def _activation(active_switch: bool, status: str) -> dict:
+    active = bool(active_switch and status in _ACTIVE_ALLOWED_STATUSES)
+    if active_switch:
+        note = ("State return packages are switched on "
+                f"({STATES_ENV_VAR} is set); only states with a reviewed package are active.")
+    else:
+        note = ("State code stays in the repository but is not active in Taxora v1.0 "
+                f"(federal first). Set {STATES_ENV_VAR}=1 to activate reviewed state packages.")
+    return {"active": active, "states_switch_on": bool(active_switch), "activation_note": note}
+
 
 def jurisdiction_status(code: str, year: int | None = None) -> dict:
     if code not in STATE_CODES:
         raise StateRegistryError(f"Unknown jurisdiction code {code!r}.")
     if code == "LA" and year == 2025:
-        return {
+        info = {
             "code": code, "year": year, "status": "partial",
             "priority": True,
             "package": "taxora/state_la.py",
@@ -33,9 +51,48 @@ def jurisdiction_status(code: str, year: int | None = None) -> dict:
             "reason": ("Partial 2025 Louisiana workpapers only; source schedules, full return "
                        "composition, desktop review, official print, and filing are incomplete."),
         }
-    return {
+        info.update(_activation(states_active(), info["status"]))
+        return info
+    info = {
         "code": code, "year": year,
         "status": "unsupported",
         "priority": code in PRIORITY,
         "reason": "No reviewed, year-specific rule package exists for this jurisdiction; no return is produced.",
     }
+    info.update(_activation(states_active(), info["status"]))
+    return info
+
+
+def require_jurisdiction(code: str, year: int | None = None) -> dict:
+    """Return the status for a state that may be used now; refuse otherwise.
+
+    Refuses an unknown code, a state whose package is unsupported, and every state
+    while the v1.0 federal-only switch (TAXORA_STATES) is off.
+    """
+    info = jurisdiction_status(code, year)
+    if not info["active"]:
+        if not states_active():
+            raise StateRegistryError(
+                f"{code} state return is not active. State returns are kept in the code base but are "
+                f"not active in Taxora v1.0 (federal first). Set {STATES_ENV_VAR}=1 to activate "
+                "reviewed state packages for testing."
+            )
+        raise StateRegistryError(
+            f"{code} {year if year is not None else ''} has {info['status']} status: {info['reason']}".strip()
+        )
+    return info
+
+
+def available_states(year: int | None = None) -> tuple:
+    """State codes whose reviewed packages are active for this run (empty when off)."""
+    if not states_active():
+        return ()
+    out = []
+    for code in STATE_CODES:
+        try:
+            info = jurisdiction_status(code, year)
+        except StateRegistryError:
+            continue
+        if info["active"]:
+            out.append(code)
+    return tuple(out)

@@ -16,17 +16,28 @@ more than three persons; a column (d) amount from prepayment (flag); a missing l
 Entered, not computed: earned income lines 4, 5, 18, 19 (including the student/disabled deemed income), line 10, line 9b.
 Not built: Part I provider identification (name, EIN/SSN), the over-three persons statement, grace period and carryover details.
 """
+import re
 from decimal import Decimal
 
+from taxora.diagnostics import refuse
 from taxora.money import CENT, money
 
+FORM = "Form 2441"
 ZERO = Decimal("0.00")
+
+
+def _line(label):
+    match = re.search(r"\bline\s+([0-9]+[A-Za-z]?)", label)
+    if match:
+        return match.group(1)
+    return {"plan maximum": "21", "column (d)": "3"}.get(label, "n/a")
 
 
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 2441 {label} cannot be negative.")
+        raise refuse(FORM, _line(label), f"Form 2441 {label} cannot be negative.",
+                     f"Enter Form 2441 {label} as zero or a positive amount.")
     return m
 
 
@@ -49,15 +60,19 @@ def benefits(*, received, carryover_used, forfeited_or_carried, qualified_expens
              plan_maximum, sole_prop_partnership_amount, qualifying_persons, married_filing_jointly, married_filing_separately=False,
              reviewed):
     if reviewed is not True:
-        raise ValueError("Form 2441 requires an explicitly reviewed input set.")
+        raise refuse(FORM, "n/a", "Form 2441 requires an explicitly reviewed input set.",
+                     "Review the dependent care expenses and earned income figures, then mark the input set reviewed.")
     if married_filing_separately:
-        raise ValueError("Form 2441 married filing separately rules for lines 19-21 are not built.")
+        raise refuse(FORM, "19-21", "Form 2441 married filing separately rules for lines 19-21 are not built.",
+                     "Review lines 19-21 by hand for married filing separately, or do not use this path.")
     if qualifying_persons < 1:
-        raise ValueError("Form 2441 needs at least one qualifying person.")
+        raise refuse(FORM, "2", "Form 2441 needs at least one qualifying person.",
+                     "Add at least one qualifying person with care expenses on line 2.")
     l12, l13, l14 = _a("line 12", received), _a("line 13", carryover_used), _a("line 14", forfeited_or_carried)
     l15 = l12 + l13 - l14
     if l15 < 0:
-        raise ValueError("Form 2441 line 15 can't be negative.")
+        raise refuse(FORM, "15", "Form 2441 line 15 can't be negative.",
+                     "Check lines 12, 13 and 14 so line 15 is zero or more.")
     l16 = _a("line 16", qualified_expenses)
     l17 = min(l15, l16)
     l18 = _a("line 18", earned_income)
@@ -80,9 +95,11 @@ def benefits(*, received, carryover_used, forfeited_or_carried, qualified_expens
 def credit(*, expenses_by_person, earned_income, spouse_earned_income, married_filing_jointly, agi, qualifying_persons,
            tax_liability_limit, worksheet_a_9b="0", line31=None, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 2441 requires an explicitly reviewed input set.")
+        raise refuse(FORM, "n/a", "Form 2441 requires an explicitly reviewed input set.",
+                     "Review the dependent care expenses and earned income figures, then mark the input set reviewed.")
     if not 1 <= qualifying_persons <= 3 or len(expenses_by_person) != qualifying_persons:
-        raise ValueError("Form 2441 line 2 needs one to three qualifying persons with matching expense entries.")
+        raise refuse(FORM, "2", "Form 2441 line 2 needs one to three qualifying persons with matching expense entries.",
+                     "Enter one to three qualifying persons, each with a matching expense entry.")
     cap = Decimal(6000) if qualifying_persons >= 2 else Decimal(3000)
     l3 = _a("line 31", line31) if line31 is not None else min(sum((_a("column (d)", e) for e in expenses_by_person), ZERO), cap)
     l4 = _a("line 4", earned_income)
@@ -92,6 +109,7 @@ def credit(*, expenses_by_person, earned_income, spouse_earned_income, married_f
     l9a = _c(l6 * l8)
     l9c = l9a + _a("line 9b", worksheet_a_9b)
     if tax_liability_limit is None:
-        raise ValueError("Form 2441 line 10 (Credit Limit Worksheet) is required.")
+        raise refuse(FORM, "10", "Form 2441 line 10 (Credit Limit Worksheet) is required.",
+                     "Enter the Credit Limit Worksheet amount on line 10.")
     l10 = _a("line 10", tax_liability_limit)
     return {"line3": l3, "line6": l6, "line8": l8, "line9a": l9a, "line9c": l9c, "line10": l10, "line11": min(l9c, l10)}

@@ -4,6 +4,7 @@ Status: decided by owner on 2026-12-20 (scope); judgment calls still open unless
 
 ## Scope (decided 2026-12-20)
 - **Federal first, as the test.** The first v1.0 milestone covers federal returns for tax year 2025 only.
+  - Activation (2026-12-21): state code stays in the repository but is not active in v1.0. The `TAXORA_STATES` environment variable turns reviewed state packages on for testing (`1`, `true`, `on`, `yes`); any other value keeps states off. Implemented in `taxora/release_scope.py` and `taxora/state_registry.py`.
 - **All states after that.** Every state, not only the southern list. Each state is a separate track and is not
   started until its federal test milestone passes.
 - **Merge everything.** PR #6 (Form 1041 Schedule A) and PR #7 (Forms 990, 990-T, 990-EZ, 709) are merged after rebasing

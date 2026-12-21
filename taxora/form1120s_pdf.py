@@ -6,8 +6,12 @@ Uses only the visually checked field-map lines of ``data/pdf_field_maps`` (throu
 per shareholder.  Schedule M-1 lines 1-8 (plus detail rows 3a/3b when the return
 was given the printed detail inputs) and Schedule M-2 lines 1-8 columns (a)-(d)
 are placed on page 5 through the verified map keys M1.* and M2.<col>.<line>
-(checked against the rendered page on 2026-12-19).  Page 2 (Schedule B) is not
-mapped line by line.
+(checked against the rendered page on 2026-12-19).  For 2025 the page 1 Name
+and EIN (map keys w5 and w6) come from the return header, and Schedule B is
+placed from the computed answers: page 2 questions 1-11 (keys cb1-cb22,
+w1-w48) and page 3 questions 12-16 (keys cb1-cb12, w1-w2), checked against
+the printed pages of f1120s--2025.pdf on 2026-12-21.  The 2024 maps have no
+Schedule B or header keys, so 2024 keeps those pages blank.
 
 Tax year 2024 uses the 2024 maps (``1120s-2024.json``, ``1120ssk-2024.json``;
 verified against the printed 2024 PDFs on 2026-12-19) and the 2024 attachment
@@ -110,6 +114,124 @@ def page1_values(result, inputs, year=2025):
         _put_year(out, "1120s", year, 1, "7", sources["form_1125e"].get("4"))
     elif "compensation_officers" in inputs:
         _put_year(out, "1120s", year, 1, "7", inputs["compensation_officers"])
+    return out
+
+
+# Verified 2025 page 1 identity keys: Name line (f1_4) and D Employer identification number (f1_13).
+# The 2024 map has no w keys, so nothing is added for 2024.
+_HEADER_KEYS = (("name", "w5"), ("ein", "w6"))
+
+
+def header_values(header, year=2025):
+    """Page 1 Name and EIN from the return header when the year's map has those keys."""
+    out = {}
+    if not isinstance(header, dict):
+        return out
+    present = set(mapped_lines("1120s", year))
+    for field, key in _HEADER_KEYS:
+        value = header.get(field)
+        if isinstance(value, str) and value.strip() and f"p1:{key}" in present:
+            out[(1, key)] = value.strip()
+    return out
+
+
+def _yes_no(out, page, yes_key, no_key, value):
+    if value is True:
+        out[(page, yes_key)] = "X"
+    elif value is False:
+        out[(page, no_key)] = "X"
+
+
+def _number_text(value):
+    """Plain decimal text for a percentage or share count (no exponent, no trailing zeros)."""
+    text = format(Decimal(value), "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
+
+
+def schedule_b_values(schedule_b, year=2025):
+    """Schedule B values from the computed model on the verified 2025 map keys.
+
+    Page 2 (questions 1-11): cb1-cb22 check boxes and w1-w48 text and table boxes.
+    Page 3 (questions 12-16): cb1-cb12 check boxes and w1-w2 amounts.  Page 3 keys
+    cb13/cb14 are the reserved question 17 boxes, and cb15/cb16 are the Schedule K
+    K-2/K-3 boxes, so they are not Schedule B output.  Question 4a/4b has four
+    printed rows; more rows are refused because this set has no statement page.
+    2024 maps have no Schedule B keys, so 2024 adds nothing.
+    """
+    out = {}
+    if not schedule_b or year != 2025:
+        return out
+
+    def text(page, key, value):
+        if value is None:
+            return
+        clean = str(value).strip()
+        if clean:
+            out[(page, key)] = clean
+
+    def amount(page, key, value):
+        if value is not None:
+            out[(page, key)] = _fmt(value)
+
+    def rows(page, yes_key, no_key, answer_key, rows_key, columns, start, label):
+        answered = schedule_b.get(answer_key)
+        _yes_no(out, page, yes_key, no_key, answered)
+        if not answered:
+            return
+        found = schedule_b.get(rows_key) or []
+        if len(found) > 4:
+            raise PrintSetError(f"Schedule B question {label} has {len(found)} rows; the 2025 form "
+                                "prints four. Attach a statement for the extra rows or use four or fewer.")
+        for index, row in enumerate(found):
+            for offset, column in enumerate(columns):
+                value = row.get(column)
+                if column in ("percent", "max_percent") and value is not None:
+                    value = _number_text(value)
+                text(page, f"w{start + index * len(columns) + offset}", value)
+
+    method = schedule_b.get("1")
+    if method == "cash":
+        out[(2, "cb1")] = "X"
+    elif method == "accrual":
+        out[(2, "cb2")] = "X"
+    elif isinstance(method, dict) and method.get("other"):
+        out[(2, "cb3")] = "X"
+        text(2, "w1", method.get("other"))
+    text(2, "w2", schedule_b.get("2a"))
+    text(2, "w3", schedule_b.get("2b"))
+    _yes_no(out, 2, "cb4", "cb5", schedule_b.get("3"))
+    rows(2, "cb6", "cb7", "4a", "4a_rows", ("name", "ein", "country", "percent", "qsub_date"), 4, "4a")
+    rows(2, "cb8", "cb9", "4b", "4b_rows", ("name", "ein", "entity_type", "country", "max_percent"), 24, "4b")
+    _yes_no(out, 2, "cb10", "cb11", schedule_b.get("5a"))
+    if schedule_b.get("5a"):
+        lines = schedule_b.get("5a_lines") or {}
+        text(2, "w44", lines.get("restricted"))
+        text(2, "w45", lines.get("non_restricted"))
+    _yes_no(out, 2, "cb12", "cb13", schedule_b.get("5b"))
+    if schedule_b.get("5b"):
+        lines = schedule_b.get("5b_lines") or {}
+        text(2, "w46", lines.get("outstanding"))
+        text(2, "w47", lines.get("if_executed"))
+    _yes_no(out, 2, "cb14", "cb15", schedule_b.get("6"))
+    if schedule_b.get("7") is True:
+        out[(2, "cb16")] = "X"
+    amount(2, "w48", schedule_b.get("8"))
+    _yes_no(out, 2, "cb17", "cb18", schedule_b.get("9"))
+    _yes_no(out, 2, "cb19", "cb20", schedule_b.get("10"))
+    _yes_no(out, 2, "cb21", "cb22", schedule_b.get("11"))
+    _yes_no(out, 3, "cb1", "cb2", schedule_b.get("12"))
+    if schedule_b.get("12"):
+        amount(3, "w1", schedule_b.get("12_amount"))
+    _yes_no(out, 3, "cb3", "cb4", schedule_b.get("13"))
+    _yes_no(out, 3, "cb5", "cb6", schedule_b.get("14a"))
+    if schedule_b.get("14a"):
+        _yes_no(out, 3, "cb7", "cb8", schedule_b.get("14b"))
+    _yes_no(out, 3, "cb9", "cb10", schedule_b.get("15"))
+    if schedule_b.get("15"):
+        amount(3, "w2", schedule_b.get("15_amount"))
+    _yes_no(out, 3, "cb11", "cb12", schedule_b.get("16"))
     return out
 
 
@@ -244,6 +366,8 @@ def form_values(result, q, year=2025):
         raise PrintSetError(f"Form 1120-S printing supports tax years 2024 and 2025, not {year!r}.")
     values = {"1120s": {}}
     values["1120s"].update(page1_values(result, q["page1"], year))
+    values["1120s"].update(header_values(q.get("header"), year))
+    values["1120s"].update(schedule_b_values(result.get("schedule_b"), year))
     values["1120s"].update(schedule_k_values(result, year))
     values["1120s"].update(schedule_l_values(result, year))
     values["1120s"].update(schedule_m1_values(result, q.get("schedule_m1"), year))

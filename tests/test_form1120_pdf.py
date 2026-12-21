@@ -5,7 +5,7 @@ import unittest
 from pypdf import PdfReader
 
 from test_form1120_return import scenario1, tiny
-from taxora.form1120_pdf import (build_1120_pdf, default_template_dir, form_values,
+from taxora.form1120_pdf import (build_1120_pdf, default_template_dir, form_values, header_values,
                                  schedule_c_values)
 from taxora.form1120_return import build
 from taxora.print_set import PrintSetError
@@ -36,6 +36,8 @@ class ValueTests(unittest.TestCase):
         values = form_values(result, scenario1())
         p1 = values["1120"]
         self.assertEqual(p1[(1, "1a")], "684525.00")
+        self.assertEqual(p1[(1, "w4")], "Help For All, Inc.")       # A Name line
+        self.assertEqual(p1[(1, "w5")], "00-0000001")              # B Employer identification number
         self.assertEqual(p1[(1, "31")], f"{result['page1']['31']:.2f}")
         self.assertEqual(p1[(3, "12")], f"{result['schedule_j']['12']:.2f}")
         self.assertIn((6, "L15.d"), p1)
@@ -217,6 +219,16 @@ class BuildTests(unittest.TestCase):
 
     def test_m3_template_present_in_reference_folder(self):
         self.assertTrue((TEMPLATES / "f1120sm3-2025.pdf").is_file())
+
+    def test_filled_1120_page1_carries_name_and_ein(self):
+        q = scenario1()
+        result, pdf, manifest = build_1120_pdf(q, TEMPLATES)
+        reader = PdfReader(io.BytesIO(pdf))
+        page1 = reader.pages[0].extract_text() or ""
+        self.assertIn("Help For All, Inc.", page1)
+        self.assertIn("00-0000001", page1)
+        self.assertEqual(header_values(q["header"], 2024), {})
+        self.assertEqual(header_values(None, 2025), {})
 
     def test_missing_required_attachment_refused(self):
         with self.assertRaises(PrintSetError):

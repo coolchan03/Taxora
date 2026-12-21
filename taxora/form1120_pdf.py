@@ -13,8 +13,10 @@ positional keys p2:w<n>, p4:cb<n>/p4:w<n> and p5:cb<n>/p5:w<n> recorded in
 data/pdf_field_maps/1120-2025.json with their printed-form captions; preprinted
 percentages and shaded/Reserved boxes stay blank.  Schedule M-3 (separate form)
 is placed after the Form 1120 when the return files it, using
-data/pdf_field_maps/1120sm3-2025.json.  Required attachments are refused when
-absent; attachments are ordered by IRS attachment sequence.
+data/pdf_field_maps/1120sm3-2025.json.  For 2025 the page 1 A Name line and B
+Employer identification number (map keys w4 and w5) come from the return header;
+the 2024 map has no w keys, so 2024 leaves them blank.  Required attachments are
+refused when absent; attachments are ordered by IRS attachment sequence.
 """
 from decimal import Decimal
 from pathlib import Path
@@ -63,6 +65,25 @@ def page1_values(result):
         if line in ("nol",):
             continue
         _put(out, 1, line, value)
+    return out
+
+
+# Verified 2025 page 1 identity keys: A Name line (f1_4) and B Employer identification number (f1_11).
+# The 2024 map has no w keys, so nothing is added for 2024.
+_HEADER_KEYS = (("name", "w4"), ("ein", "w5"))
+
+
+def header_values(header, year=2025):
+    """Page 1 Name and EIN from the return header when the year's map has those keys."""
+    out = {}
+    if not isinstance(header, dict):
+        return out
+    from taxora.field_map_generated import mapped_lines
+    present = set(mapped_lines("1120", year))
+    for field, key in _HEADER_KEYS:
+        value = header.get(field)
+        if isinstance(value, str) and value.strip() and f"p1:{key}" in present:
+            out[(1, key)] = value.strip()
     return out
 
 
@@ -328,9 +349,10 @@ def _header(q):
     return None
 
 
-def form_values(result, q):
+def form_values(result, q, year=2025):
     values = {"1120": {}}
     values["1120"].update(page1_values(result))
+    values["1120"].update(header_values(q.get("header"), year))
     values["1120"].update(schedule_j_values(result))
     values["1120"].update(schedule_c_values(result))
     values["1120"].update(schedule_k_values(result))
@@ -354,14 +376,15 @@ def build_1120_pdf(q, template_dir, *, attachments=None, required_attachments=()
     """Return (result, pdf_bytes, manifest) for the Form 1120 PDF set (2024 or 2025).
 
     Page 1, Schedule J (page 3) and Schedule L/M-1/M-2 (page 6) come from the year's
-    pinned field map (data/pdf_field_maps/1120-<year>.json). For 2025, Schedule C
-    (page 2) and Schedule K (pages 4-5) are filled from the calculated Schedule C
-    result and reviewed Schedule K answers; 2024 pages 2, 4 and 5 stay blank.
+    pinned field map (data/pdf_field_maps/1120-<year>.json). For 2025, the page 1
+    Name and EIN, Schedule C (page 2) and Schedule K (pages 4-5) are filled from the
+    return header, the calculated Schedule C result and reviewed Schedule K answers;
+    2024 pages 2, 4 and 5 and the 2024 Name/EIN stay blank.
     """
     if tax_year not in (2024, 2025):
         raise PrintSetError("Form 1120 PDF set supports tax years 2024 and 2025.")
     result = build(q, tax_year=tax_year)
-    values = form_values(result, q)
+    values = form_values(result, q, year=tax_year)
     if attachments:
         for form, form_values_map in attachments.items():
             if form in values:

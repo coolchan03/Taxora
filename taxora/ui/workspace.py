@@ -13,9 +13,10 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from taxora import form_screens, ui_theme
+from taxora import form_screens, release_scope, ui_theme
 from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import InvalidStoreError, VersionConflict
+from taxora.ui import icons as ui_icons
 from taxora.ui.diagnostics_panel import DiagnosticsPanel
 from taxora.ui.return_entry_screen import ReturnEntryScreen
 from taxora.workspace import ENTITY_TYPES, Workspace
@@ -84,6 +85,9 @@ class WorkspaceApp:
         self.entry_form: str | None = None
         self.entry_baseline: dict = {}
         self._autosave_job = None
+        self._save_pending = False
+        self._last_save = None
+        self._icon_canvases = []
         self._closing = False
         self.current_screen = None
         self.all_forms = []
@@ -108,9 +112,13 @@ class WorkspaceApp:
         ttk.Separator(root, orient=tk.HORIZONTAL).pack(side=tk.TOP, fill=tk.X)
         self.status_bar = ttk.Frame(root, style="Status.TFrame", padding=(10, 5))
         self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+        self.status_icon = tk.Canvas(self.status_bar, width=16, height=16, highlightthickness=0, bd=0,
+                                     background=self._icon_palette_color("surface", "#F8FAFC"))
+        self.status_icon.pack(side=tk.LEFT, padx=(0, 6))
+        self._icon_canvases.append((self.status_icon, "surface", 16))
         self.status_label = ttk.Label(self.status_bar, textvariable=self.status, style="Status.TLabel", anchor="w")
         self.status_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        ttk.Label(self.status_bar, text="Tax year 2025 · Federal and selected states", style="HeaderMuted.TLabel").pack(side=tk.RIGHT)
+        ttk.Label(self.status_bar, text=release_scope.scope_label(), style="HeaderMuted.TLabel").pack(side=tk.RIGHT)
         self.main = ttk.Frame(root)
         self.main.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
         side = ttk.Frame(self.main, style="Sidebar.TFrame", padding=(8, 10))
@@ -139,6 +147,7 @@ class WorkspaceApp:
         self.show("Clients")
         self.refresh_clients()
         self._update_title()
+        self._refresh_save_icon()
 
     # ---- settings, theme and shell ----
     def _load_settings(self):
@@ -203,6 +212,29 @@ class WorkspaceApp:
             maker = getattr(ui_theme, "palette", None)
             self.palette = maker(self.mode, self.accent) if maker is not None else None
         self._style_widgets()
+        self._refresh_save_icon()
+
+    def _icon_palette_color(self, attr, fallback):
+        color = getattr(self.palette, attr, None)
+        return color if isinstance(color, str) and color else fallback
+
+    def save_icon_state(self):
+        """Current save icon name from the dirty flag, pending autosave and last save."""
+        return ui_icons.save_icon_state(dirty=bool(self.ws.dirty), pending=self._save_pending,
+                                        last=self._last_save)
+
+    def _refresh_save_icon(self):
+        state = self.save_icon_state()
+        self._save_state = state
+        attr = {"saved": "accent", "autosaved": "accent", "unsaved": "warning"}.get(state, "muted")
+        color = self._icon_palette_color(attr, "#475569")
+        for canvas, background_attr, size in getattr(self, "_icon_canvases", ()):
+            background = self._icon_palette_color(background_attr, "#F8FAFC")
+            try:
+                canvas.configure(background=background)
+                ui_icons.draw_icon(canvas, state, size=size, color=color, background=background)
+            except (tk.TclError, AttributeError, TypeError):
+                pass
 
     def _update_title(self):
         client = self.ws.store.client if self.ws.store is not None else None
@@ -340,6 +372,8 @@ class WorkspaceApp:
         kind = "real data, file not encrypted" if not client["synthetic"] else "synthetic"
         self.header.configure(text=f"{client['client_number']}  {client['display_name']}  -  {client['entity_type']}  -  {self.ws.year}  ({kind})")
         self.say(f"Opened {client['display_name']}.")
+        self._last_save, self._save_pending = None, False
+        self._refresh_save_icon()
         self.show("Forms")
         primary = self.ws.primary_form()
         if primary in self.form_keys:
@@ -417,7 +451,8 @@ class WorkspaceApp:
         f.rowconfigure(0, weight=1)
         left = ttk.Frame(f)
         left.grid(row=0, column=0, sticky="ns", padx=(0, 10))
-        ttk.Label(left, text="Search forms", style="Muted.TLabel").pack(anchor="w", pady=(0, 3))
+        ttk.Label(left, text="Search forms or field names (wages, W-2, social security, retirement)",
+                  style="Muted.TLabel").pack(anchor="w", pady=(0, 3))
         self.form_filter = tk.StringVar(value="")
         self.form_filter_entry = ttk.Entry(left, textvariable=self.form_filter, width=40)
         self.form_filter_entry.pack(fill=tk.X, pady=(0, 5))
@@ -436,6 +471,11 @@ class WorkspaceApp:
         self.form_host.grid(row=0, column=1, sticky="nsew")
         bar = ttk.Frame(f)
         bar.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self.save_icon_canvas = tk.Canvas(bar, width=18, height=18, highlightthickness=0, bd=0,
+                                          background=self._icon_palette_color("background", "#F8FAFC"))
+        self.save_icon_canvas.pack(side=tk.LEFT, padx=(0, 4))
+        self._icon_canvases.append((self.save_icon_canvas, "background", 18))
+        self._refresh_save_icon()
         ttk.Button(bar, text="Save  (Ctrl+S)", style="Primary.TButton", command=self.save).pack(side=tk.LEFT)
         self.form_title = ttk.Label(bar, text="Select a form", style="Heading.TLabel", padding=(12, 0))
         self.form_title.pack(side=tk.LEFT)
@@ -449,10 +489,21 @@ class WorkspaceApp:
         needle = raw.strip().casefold() if isinstance(raw, str) else ""
         self.form_list.delete(0, tk.END)
         self.form_keys = []
+        self.form_matches = {}
+        if needle:
+            # Also match field names, source boxes and plain words: "wages" finds Form 1040 line 1a
+            # (W-2 box 1), "social security" finds line 6a, and so on.
+            for form_key, _title, field_name, field_label in form_screens.find_fields(raw, limit=60):
+                self.form_matches.setdefault(form_key, (field_name, field_label))
         for item in self.all_forms:
             label = f"{item['title']}   ({item['entered']})" if item["entered"] else item["title"]
-            if needle and needle not in label.casefold() and needle not in item["form"].casefold():
+            title_hit = not needle or needle in label.casefold() or needle in item["form"].casefold()
+            match = self.form_matches.get(item["form"])
+            if needle and not title_hit and match is None:
                 continue
+            if match is not None and needle:
+                hint = match[1] if len(match[1]) <= 80 else match[1][:77] + "..."
+                label = f"{label}  ·  {hint}"
             self.form_keys.append(item["form"])
             self.form_list.insert(tk.END, label)
         if self.entry_form in self.form_keys:
@@ -482,6 +533,11 @@ class WorkspaceApp:
         self.hoa = None
         self.entry_form = form
         self.entry_baseline = dict(self.entry.values())
+        if focus is None and hasattr(self, "form_filter"):
+            query = self.form_filter.get()
+            if isinstance(query, str) and query.strip():
+                match = getattr(self, "form_matches", {}).get(form)
+                focus = match[0] if match else None
         if form in self.form_keys:
             index = self.form_keys.index(form)
             self.form_list.selection_clear(0, tk.END)
@@ -531,13 +587,17 @@ class WorkspaceApp:
 
     def _entry_changed(self):
         self._flush_entry()
+        self._last_save = None
         self._schedule_autosave()
 
     def _schedule_autosave(self):
         if self.ws.store is None:
+            self._refresh_save_icon()
             return
         self._cancel_autosave()
         self._autosave_job = self.root.after(AUTOSAVE_MS, self._autosave)
+        self._save_pending = True
+        self._refresh_save_icon()
 
     def _cancel_autosave(self):
         if self._autosave_job is not None:
@@ -546,10 +606,15 @@ class WorkspaceApp:
             except tk.TclError:
                 pass
             self._autosave_job = None
+        self._save_pending = False
+        if hasattr(self, "_icon_canvases"):
+            self._refresh_save_icon()
 
     def _autosave(self):
         self._autosave_job = None
+        self._save_pending = False
         if self.ws.store is None or not self.ws.dirty:
+            self._refresh_save_icon()
             return
         self._flush_entry()
         try:
@@ -557,13 +622,17 @@ class WorkspaceApp:
                                                expected_revision=self.ws._revision)
         except VersionConflict:
             self.say("Autosave stopped: this client was saved in another window. Your edits stay on screen. Use Save to review.", error=True)
+            self._refresh_save_icon()
             return
         except Exception as exc:
             self.say(f"Autosave failed: {exc}", error=True)
+            self._refresh_save_icon()
             return
         self.ws._revision, self.ws.dirty = snap["revision"], False
+        self._last_save = "autosaved"
         revision = snap["revision"]
         self.say(f"Autosaved (revision {revision}).")
+        self._refresh_save_icon()
         self._update_title()
 
     def _confirm_leave(self):
@@ -583,9 +652,12 @@ class WorkspaceApp:
         self._cancel_autosave()
         revision = self._guard(self.ws.save)
         if revision is None:
+            self._refresh_save_icon()
             return False
+        self._last_save = "saved"
         if announce:
             self.say(f"Saved (revision {revision}).")
+        self._refresh_save_icon()
         self._update_title()
         return True
 

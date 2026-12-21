@@ -15,10 +15,13 @@ amount; line 5 or line 19 missing when needed; cooperative/estate/trust allocati
 Entered, not computed: line 1 (Worksheet 1), line 4 and 5 totals (Worksheet 4 incl. the average premium tables), line 10, line 15, line 19.
 Not built: Worksheet 4 average-premium lookup, Worksheet 7 (line 14 is informational), line 17/18 allocations, Form 3800 transfer.
 """
+import re
 from decimal import ROUND_FLOOR, Decimal
 
+from taxora.diagnostics import refuse
 from taxora.money import CENT, money
 
+FORM = "Form 8941"
 ZERO = Decimal("0.00")
 HOURS_PER_FTE = Decimal(2080)
 WAGE_HALF = Decimal(33000)
@@ -27,10 +30,16 @@ WAGE_CUTOFF = Decimal(67000)
 FRAC = Decimal("0.000001")
 
 
+def _line(label):
+    match = re.search(r"\bline\s+([0-9]+[A-Za-z]?)", label)
+    return match.group(1) if match else "n/a"
+
+
 def _a(label, v):
     m = money(v if isinstance(v, str) else str(v))
     if m < 0:
-        raise ValueError(f"Form 8941 {label} cannot be negative.")
+        raise refuse(FORM, _line(label), f"Form 8941 {label} cannot be negative.",
+                     f"Enter Form 8941 {label} as zero or a positive amount.")
     return m
 
 
@@ -41,15 +50,20 @@ def _c(x):
 def credit(*, shop_yes, prior_credit_year, employees, total_hours, total_wages, premiums_paid, premiums_average,
            tax_exempt, state_subsidies="0", other_entity_credit="0", payroll_taxes=None, allocation=False, reviewed):
     if reviewed is not True:
-        raise ValueError("Form 8941 requires an explicitly reviewed input set.")
+        raise refuse(FORM, "n/a", "Form 8941 requires an explicitly reviewed input set.",
+                     "Review the Worksheet 1 through Worksheet 6 figures, then mark the input set reviewed.")
     if shop_yes is not True:
-        raise ValueError("Form 8941 line A is not 'yes': do not file (see the instructions for an exception).")
+        raise refuse(FORM, "A", "Form 8941 line A is not 'yes': do not file (see the instructions for an exception).",
+                     "Do not file Form 8941 when line A is not 'yes'; read the instructions for an exception.")
     if prior_credit_year is not False:
-        raise ValueError("Form 8941 line C: the credit period limit applies or the answer is missing; not built.")
+        raise refuse(FORM, "C", "Form 8941 line C: the credit period limit applies or the answer is missing; not built.",
+                     "Check line C with the instructions before claiming the credit; this build does not figure the credit period limit.")
     if allocation:
-        raise ValueError("Form 8941 lines 17-18 (cooperative, estate or trust allocation) are not built.")
+        raise refuse(FORM, "17-18", "Form 8941 lines 17-18 (cooperative, estate or trust allocation) are not built.",
+                     "Remove the allocation input or prepare the lines 17-18 allocation by hand.")
     if isinstance(employees, bool) or not isinstance(employees, int) or employees < 1:
-        raise ValueError("Form 8941 line 1 needs at least one employee.")
+        raise refuse(FORM, "1", "Form 8941 line 1 needs at least one employee.",
+                     "Enter at least one employee on line 1.")
     hours = _a("total hours", total_hours)
     fte = int((hours / HOURS_PER_FTE).to_integral_value(rounding=ROUND_FLOOR))
     fte = max(fte, 1)
@@ -79,7 +93,8 @@ def credit(*, shop_yes, prior_credit_year, employees, total_hours, total_wages, 
 def _final(r, tax_exempt, payroll_taxes):
     if tax_exempt:
         if payroll_taxes is None:
-            raise ValueError("Form 8941 line 19 (payroll taxes) is required for a tax-exempt small employer.")
+            raise refuse(FORM, "19", "Form 8941 line 19 (payroll taxes) is required for a tax-exempt small employer.",
+                         "Enter the payroll taxes paid on line 19 for a tax-exempt small employer.")
         r["line19"] = _a("line 19", payroll_taxes)
         r["line20"] = min(r["line16"], r["line19"])
     return r

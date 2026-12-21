@@ -14,6 +14,7 @@ from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
 
+from taxora import field_sources
 from taxora.return_entry_screen import EntryField, EntrySection
 
 _DIR = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps"
@@ -223,7 +224,7 @@ def sections_for(form):
     sections = []
     for page in review["pages"]:
         lines = sorted((k.split(":", 1)[1] for k in data["mapped"] if k.startswith(f"p{page}:")), key=_line_key)
-        fields = tuple(EntryField(field_name(form, page, line), caps.get(f"p{page}:{line}", f"Line {line}"), TITLES[form], line,
+        fields = tuple(EntryField(field_name(form, page, line), _field_caption(form, page, line, caps), TITLES[form], line,
                                   kind="choice" if is_check_line(form, line) else "text" if is_text_line(form, line) else "money",
                                   choices=("X",) if is_check_line(form, line) else (),
                                   required=False, allow_negative=True) for line in lines)
@@ -232,6 +233,61 @@ def sections_for(form):
     if not sections:
         raise ValueError(f"No mapped lines on the checked pages of {TITLES[form]}.")
     return tuple(sections)
+
+
+def _field_caption(form, page, line, caps):
+    """Printed caption plus the reviewed plain name and source box, when one is mapped."""
+    printed = caps.get(f"p{page}:{line}", f"Line {line}")
+    return field_sources.display_label(form, line, printed)
+
+
+@lru_cache(maxsize=None)
+def _search_index():
+    rows = []
+    for form in available_forms():
+        title = TITLES[form]
+        try:
+            sections = sections_for(form)
+        except ValueError:
+            continue
+        for section in sections:
+            for field in section.fields:
+                entry = field_sources.source_for(form, field.line)
+                texts = [field.caption, title, field.line, field.name]
+                if entry is not None:
+                    texts.extend((entry.plain_name, entry.source, entry.box or "",
+                                  entry.source_text(), " ".join(entry.aliases)))
+                rows.append((form, title, field.name, field.caption, tuple(texts),
+                             entry.plain_name if entry is not None else "",
+                             tuple(field_sources._squash(a) for a in entry.aliases) if entry is not None else ()))
+    return tuple(rows)
+
+
+def find_fields(query, limit=40):
+    """Search the available entry screens by plain words, source box or printed caption.
+
+    Returns ``(form key, form title, field name, label)`` rows, best match first.  This lets
+    a caller find a line by what people call it: ``find_fields("social security")``,
+    ``find_fields("wages")``, ``find_fields("w-2")``, ``find_fields("retirement")``.  A blank
+    query or no match returns an empty tuple.
+    """
+    phrase = " ".join(field_sources.query_tokens(query))
+    if not phrase or limit <= 0:
+        return ()
+    ranked = []
+    for index, (form, title, name, label, texts, plain, aliases) in enumerate(_search_index()):
+        score = field_sources.score_texts(texts, query)
+        if score is None:
+            continue
+        if plain and field_sources._squash(plain) == phrase:
+            score += 40
+        elif phrase in aliases:
+            score += 30
+        elif plain and field_sources.token_phrase_match(plain, phrase):
+            score += 15
+        ranked.append((-score, index, (form, title, name, label)))
+    ranked.sort(key=lambda row: (row[0], row[1]))
+    return tuple(row[2] for row in ranked[:limit])
 
 
 def print_values(form, values):

@@ -1,5 +1,7 @@
 # Taxora: everything left to do (as of version 1.0.2, 2026-12-21)
 > **Single source of truth:** `COMPLETION_CHECKLIST.md` holds the status of each item. This file is a summary; decisions are in `docs/DECISIONS_V1.md` and the work split is in `docs/PARALLEL_TRACKS.md`.
+>
+> Updated 2026-12-21: v1.0 is tax year 2025, federal only. State code stays in the repo but is inactive unless `TAXORA_STATES` is on (`taxora/release_scope.py`). The owner's missing-forms and missing-source list is `docs/MISSING_FORMS.md`. Plain-error totals and next modules are in `docs/REFUSAL_AUDIT.md`. Part-year/nonresident allocation helpers exist in `taxora/state_residency.py` but are not wired into any state return yet.
 
 
 Version 1.0.1 includes the 0.8.0 draft work, the 2026-12-19 pass, 2026 Schedule EIC and Form 6251 AMT, and a UI/UX and packaging audit. It is a draft for review, not filing-ready.

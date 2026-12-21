@@ -6,7 +6,7 @@ must equal Form 1120 page 1 line 28. Exact Decimal money. Blank input is refused
 """
 from decimal import Decimal
 
-from taxora.diagnostics import make
+from taxora.diagnostics import make, refuse
 from taxora.money import money
 
 FORM = "Schedule M-3"
@@ -18,7 +18,8 @@ def part1_line11(lines: dict) -> Decimal:
     for key in PART1_LINES:
         value = lines.get(key)
         if value is None:
-            raise ValueError(f"Missing M-3 Part I line {key}; enter 0 if none.")
+            raise refuse(FORM, key, f"Missing M-3 Part I line {key}; enter 0 if none.",
+                         f"Enter Form 1120 Schedule M-3 Part I line {key}, or 0 if none.")
         total += money(value)
     return total
 

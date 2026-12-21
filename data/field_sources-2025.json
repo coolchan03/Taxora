@@ -1,0 +1,523 @@
+{
+  "schema": "taxora/field-sources-1",
+  "tax_year": 2025,
+  "notes": "Reviewed source labels for entry screens. Each entry says where a number usually comes from (the tax form or record and, when the pinned 2025 instructions state it, the box) and gives the plain name people use. 'box' is null when the pinned 2025 source names the form or record but no box number, so no box number is made up. source_note names the pinned file that was checked for that entry. Sources live in the gitignored references/ folder; data/irs-2025-pdf-sha256.json holds their SHA-256 pins.",
+  "entries": [
+    {
+      "form": "1040",
+      "line": "1a",
+      "plain_name": "Wages from your employer",
+      "source": "Form W-2",
+      "box": "box 1",
+      "aliases": ["wages", "salary", "salaries", "pay", "w-2", "w2", "employer wages", "regular wages"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf, Line 1a: Enter the total amount from Form(s) W-2, box 1; f1040--2025.pdf line 1a has the same wording."
+    },
+    {
+      "form": "1040",
+      "line": "1b",
+      "plain_name": "Wages as a household employee (not on a W-2)",
+      "source": "Household employer records",
+      "box": null,
+      "aliases": ["household wages", "nanny wages", "household employee"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 1b: household employee wages not reported on Form(s) W-2; no tax form box."
+    },
+    {
+      "form": "1040",
+      "line": "1c",
+      "plain_name": "Tips you did not report to your employer",
+      "source": "Your tip records",
+      "box": null,
+      "aliases": ["tips", "tip income", "unreported tips"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 1c: tip income not reported on line 1a; no tax form box."
+    },
+    {
+      "form": "1040",
+      "line": "1d",
+      "plain_name": "Medicaid waiver payments",
+      "source": "Form W-2",
+      "box": "box 12, code II",
+      "aliases": ["medicaid waiver", "code II", "w-2 box 12"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 1d: nontaxable Medicaid waiver payments may be reported on Form(s) W-2, box 12, with Code II (or on Form 1099-MISC or 1099-NEC)."
+    },
+    {
+      "form": "1040",
+      "line": "1e",
+      "plain_name": "Taxable dependent care benefits",
+      "source": "Form 2441",
+      "box": "line 26",
+      "aliases": ["dependent care", "child care benefits", "dependent care benefits", "2441"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 1e: taxable dependent care benefits from Form 2441, line 26."
+    },
+    {
+      "form": "1040",
+      "line": "1f",
+      "plain_name": "Employer-provided adoption benefits",
+      "source": "Form 8839",
+      "box": "line 31",
+      "aliases": ["adoption benefits", "employer adoption", "8839"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 1f: employer-provided adoption benefits from Form 8839, line 31."
+    },
+    {
+      "form": "1040",
+      "line": "1g",
+      "plain_name": "Wages reported on Form 8919",
+      "source": "Form 8919",
+      "box": "line 6",
+      "aliases": ["8919", "uncollected social security wages", "wages form 8919"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 1g: wages from Form 8919, line 6."
+    },
+    {
+      "form": "1040",
+      "line": "2a",
+      "plain_name": "Tax-exempt interest (for example from municipal bonds)",
+      "source": "Form 1099-INT",
+      "box": "box 8",
+      "aliases": ["tax-exempt interest", "tax exempt interest", "municipal bond interest", "muni interest"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 2a: tax-exempt stated interest is in box 8 of Form 1099-INT; tax-exempt OID is box 2 or 11 of Form 1099-OID; exempt-interest dividends are box 12 of Form 1099-DIV."
+    },
+    {
+      "form": "1040",
+      "line": "2b",
+      "plain_name": "Taxable interest you earned",
+      "source": "Form 1099-INT",
+      "box": null,
+      "aliases": ["interest", "bank interest", "taxable interest", "1099-int", "savings interest"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 2b names Form 1099-INT or Form 1099-OID; the pinned 2025 instructions do not state a box number for line 2b."
+    },
+    {
+      "form": "1040",
+      "line": "3a",
+      "plain_name": "Qualified dividends",
+      "source": "Form 1099-DIV",
+      "box": "box 1b",
+      "aliases": ["qualified dividends", "dividends", "1099-div"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 3a: qualified dividends are generally shown in box 1b of Form(s) 1099-DIV."
+    },
+    {
+      "form": "1040",
+      "line": "3b",
+      "plain_name": "Ordinary dividends",
+      "source": "Form 1099-DIV",
+      "box": "box 1a",
+      "aliases": ["ordinary dividends", "dividends", "1099-div"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 3b: ordinary dividends are shown in box 1a of Form(s) 1099-DIV."
+    },
+    {
+      "form": "1040",
+      "line": "4a",
+      "plain_name": "Withdrawals from a traditional IRA, SEP or SIMPLE plan",
+      "source": "Form 1099-R",
+      "box": "box 1",
+      "aliases": ["ira", "ira distribution", "ira withdrawal", "retirement", "401k", "sep", "simple"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf lines 4a and 4b: total distribution from a traditional IRA is in box 1 of Form 1099-R."
+    },
+    {
+      "form": "1040",
+      "line": "4b",
+      "plain_name": "Taxable part of your IRA withdrawals",
+      "source": "Form 1099-R",
+      "box": "box 2a",
+      "aliases": ["taxable ira", "taxable ira withdrawal", "ira taxable amount"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf lines 4a and 4b name Form 1099-R; the line 5b instructions confirm box 2a is the taxable amount."
+    },
+    {
+      "form": "1040",
+      "line": "5a",
+      "plain_name": "Pensions and annuity payments",
+      "source": "Form 1099-R",
+      "box": "box 1",
+      "aliases": ["pension", "pensions", "annuity", "annuities", "retirement", "retirement income", "401k", "1099-r"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf lines 5a and 5b: report total distributions on line 5a and the taxable amount on line 5b."
+    },
+    {
+      "form": "1040",
+      "line": "5b",
+      "plain_name": "Taxable part of your pensions and annuities",
+      "source": "Form 1099-R",
+      "box": "box 2a",
+      "aliases": ["taxable pension", "taxable annuity", "taxable retirement"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 5b: the taxable amount shown in box 2a of Form 1099-R."
+    },
+    {
+      "form": "1040",
+      "line": "6a",
+      "plain_name": "Social Security benefits",
+      "source": "Form SSA-1099",
+      "box": "box 5",
+      "aliases": ["social security", "social security benefits", "ssa-1099", "ss benefits"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Social Security Benefits Worksheet line 1: enter the total from box 5 of all Forms SSA-1099 and RRB-1099 and also enter it on Form 1040 line 6a."
+    },
+    {
+      "form": "1040",
+      "line": "6b",
+      "plain_name": "Taxable part of your Social Security benefits",
+      "source": "Form SSA-1099 (worksheet)",
+      "box": null,
+      "aliases": ["taxable social security"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf lines 6a and 6b: the taxable amount is figured on the Social Security Benefits Worksheet."
+    },
+    {
+      "form": "1040",
+      "line": "7a",
+      "plain_name": "Capital gains and losses from selling investments",
+      "source": "Form 1099-DIV",
+      "box": "box 2a",
+      "aliases": ["capital gain", "capital gains", "capital loss", "capital losses", "stocks", "investments", "1099-b", "1099-div", "schedule d"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 7a: capital gain distributions are in box 2a of Form(s) 1099-DIV; when Form 8949 or Schedule D is required, enter Schedule D line 16."
+    },
+    {
+      "form": "1040",
+      "line": "8",
+      "plain_name": "Additional income from Schedule 1",
+      "source": "Schedule 1 (Form 1040)",
+      "box": "line 10",
+      "aliases": ["additional income", "unemployment", "business income", "gambling income", "schedule 1"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 8: additional income from Schedule 1, line 10."
+    },
+    {
+      "form": "1040",
+      "line": "10",
+      "plain_name": "Adjustments to income from Schedule 1",
+      "source": "Schedule 1 (Form 1040)",
+      "box": "line 26",
+      "aliases": ["adjustments", "adjustments to income", "student loan interest", "educator expenses", "ira deduction", "schedule 1"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 10: adjustments to income from Schedule 1, line 26."
+    },
+    {
+      "form": "1040",
+      "line": "12e",
+      "plain_name": "Standard deduction or itemized deductions",
+      "source": "Schedule A (only if you itemize)",
+      "box": "line 17",
+      "aliases": ["standard deduction", "itemized deductions", "schedule a"],
+      "source_note": "references/federal/irs/2025/f1040sa--2025.pdf line 17: itemized deductions go on Form 1040 line 12e; the standard deduction comes from the tax table."
+    },
+    {
+      "form": "1040",
+      "line": "25a",
+      "plain_name": "Federal income tax withheld from your W-2 jobs",
+      "source": "Form W-2",
+      "box": "box 2",
+      "aliases": ["withholding", "federal withholding", "tax withheld", "w-2 box 2", "w2"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 25a: the amount withheld is shown in box 2 of Form W-2."
+    },
+    {
+      "form": "1040",
+      "line": "25b",
+      "plain_name": "Federal income tax withheld from your 1099 forms",
+      "source": "Form 1099-R",
+      "box": "box 4",
+      "aliases": ["withholding 1099", "tax withheld 1099", "1099 withholding"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 25b: federal income tax withheld is shown in box 4 of Form 1099 (including 1099-R), box 6 of Form SSA-1099 and box 10 of Form RRB-1099."
+    },
+    {
+      "form": "1040",
+      "line": "25c",
+      "plain_name": "Federal income tax withheld from other forms",
+      "source": "Form W-2G",
+      "box": "box 4",
+      "aliases": ["withholding other", "gambling withholding", "w-2g"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 25c: federal income tax withheld on Form(s) W-2G is shown in box 4; the instructions also list other forms for line 25c."
+    },
+    {
+      "form": "1040",
+      "line": "26",
+      "plain_name": "Estimated tax payments you made for 2025",
+      "source": "Form 1040-ES payment records",
+      "box": null,
+      "aliases": ["estimated payments", "estimated tax", "1040-es", "quarterly taxes", "estimated tax payments"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 26: 2025 estimated tax payments and amount applied from the 2024 return; no tax form box."
+    },
+    {
+      "form": "1040",
+      "line": "29",
+      "plain_name": "American opportunity credit (college tuition credit)",
+      "source": "Form 8863",
+      "box": "line 8",
+      "aliases": ["american opportunity", "college credit", "education credit", "tuition credit", "8863"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 29: American opportunity credit from Form 8863, line 8."
+    },
+    {
+      "form": "1040",
+      "line": "30",
+      "plain_name": "Refundable adoption credit",
+      "source": "Form 8839",
+      "box": "line 13",
+      "aliases": ["adoption credit"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 30: refundable adoption credit from Form 8839, line 13."
+    },
+    {
+      "form": "1040",
+      "line": "31",
+      "plain_name": "Other payments and refundable credits from Schedule 3",
+      "source": "Schedule 3 (Form 1040)",
+      "box": "line 15",
+      "aliases": ["schedule 3", "other credits", "refundable credits"],
+      "source_note": "references/federal/irs/2025/f1040--2025.pdf line 31: amount from Schedule 3, line 15."
+    },
+    {
+      "form": "1040",
+      "line": "38",
+      "plain_name": "Penalty for underpaying estimated tax",
+      "source": "Form 2210",
+      "box": null,
+      "aliases": ["underpayment penalty", "estimated tax penalty", "2210"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf line 38: use Form 2210 to figure the penalty and enter it on line 38."
+    },
+
+    {
+      "form": "1040s1",
+      "line": "1",
+      "plain_name": "Taxable state or local income tax refund",
+      "source": "Form 1099-G",
+      "box": null,
+      "aliases": ["state refund", "tax refund", "state tax refund", "1099-g"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Additional Income Line 1: report the income tax refund from Form(s) 1099-G or a similar statement; no box number is stated there."
+    },
+    {
+      "form": "1040s1",
+      "line": "3",
+      "plain_name": "Business income or loss",
+      "source": "Schedule C (Form 1040)",
+      "box": "line 31",
+      "aliases": ["business income", "schedule c", "self employment", "sole proprietor", "freelance"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 line 3 names Schedule C; f1040sc--2025.pdf line 31 is net profit or (loss)."
+    },
+    {
+      "form": "1040s1",
+      "line": "5",
+      "plain_name": "Rental income, royalties, partnerships, S corporations and trusts",
+      "source": "Schedule E (Form 1040)",
+      "box": null,
+      "aliases": ["rental", "rentals", "rental income", "royalties", "partnership", "s corporation", "k-1", "schedule e"],
+      "source_note": "references/federal/irs/2025/f1040s1--2025.pdf line 5 names Schedule E; the pinned 2025 instructions do not state a box number for this line."
+    },
+    {
+      "form": "1040s1",
+      "line": "7",
+      "plain_name": "Unemployment compensation",
+      "source": "Form 1099-G",
+      "box": "box 1",
+      "aliases": ["unemployment", "unemployment benefits", "unemployment compensation", "1099-g", "jobless"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 line 7: box 1 of Form 1099-G shows the total unemployment compensation paid to you in 2025."
+    },
+    {
+      "form": "1040s1",
+      "line": "11",
+      "plain_name": "Educator expenses you paid",
+      "source": "Your receipts",
+      "box": null,
+      "aliases": ["educator expenses", "teacher expenses", "school supplies"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 line 11 instructions; no tax form box."
+    },
+    {
+      "form": "1040s1",
+      "line": "13",
+      "plain_name": "Health savings account (HSA) deduction",
+      "source": "Form 8889",
+      "box": null,
+      "aliases": ["hsa", "health savings account", "8889"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 line 13 says See Form 8889; the pinned 2025 instructions do not state a line number for the deduction."
+    },
+    {
+      "form": "1040s1",
+      "line": "15",
+      "plain_name": "Deductible part of self-employment tax",
+      "source": "Schedule SE (Form 1040)",
+      "box": "line 13",
+      "aliases": ["self employment tax", "se tax", "schedule se"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 line 15: the deductible part of self-employment tax is on line 13 of Schedule SE."
+    },
+    {
+      "form": "1040s1",
+      "line": "16",
+      "plain_name": "Retirement contributions for the self-employed (SEP, SIMPLE, qualified plans)",
+      "source": "Plan contribution records",
+      "box": null,
+      "aliases": ["sep", "simple", "solo 401k", "self employed retirement", "retirement plan contributions"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 line 16 instructions; no tax form box."
+    },
+    {
+      "form": "1040s1",
+      "line": "17",
+      "plain_name": "Self-employed health insurance deduction",
+      "source": "Health insurance premium statements",
+      "box": null,
+      "aliases": ["self employed health insurance", "health insurance deduction"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 line 17 instructions; no tax form box."
+    },
+    {
+      "form": "1040s1",
+      "line": "18",
+      "plain_name": "Penalty on early withdrawal of savings",
+      "source": "Form 1099-INT",
+      "box": null,
+      "aliases": ["early withdrawal penalty", "cd penalty", "savings penalty"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 line 18: the Form 1099-INT or Form 1099-OID you received will show the penalty; no box number is stated there."
+    },
+    {
+      "form": "1040s1",
+      "line": "19a",
+      "plain_name": "Alimony or separate maintenance you paid",
+      "source": "Divorce or separation agreement",
+      "box": null,
+      "aliases": ["alimony", "alimony paid", "separate maintenance"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 lines 19a-19c: payments under a divorce or separation agreement; no tax form box."
+    },
+    {
+      "form": "1040s1",
+      "line": "21",
+      "plain_name": "Student loan interest deduction",
+      "source": "Student loan servicer statement",
+      "box": null,
+      "aliases": ["student loan interest", "student loans", "student loan"],
+      "source_note": "references/federal/irs/2025/i1040gi--2025.pdf Schedule 1 line 21 instructions; the pinned 2025 instructions do not state a form or box number."
+    },
+
+    {
+      "form": "1040sa",
+      "line": "1",
+      "plain_name": "Medical and dental expenses you paid",
+      "source": "Receipts and medical statements",
+      "box": null,
+      "aliases": ["medical expenses", "medical", "dental", "medical and dental"],
+      "source_note": "references/federal/irs/2025/i1040sca--2025.pdf Schedule A line 1; no tax form box."
+    },
+    {
+      "form": "1040sa",
+      "line": "5a",
+      "plain_name": "State and local income taxes (or general sales taxes)",
+      "source": "Form(s) W-2 (state and local income tax withheld)",
+      "box": null,
+      "aliases": ["state income tax", "state taxes", "salt", "sales tax", "general sales tax"],
+      "source_note": "references/federal/irs/2025/i1040sca--2025.pdf Schedule A line 5a: state and local income taxes withheld from your salary are shown on your Form(s) W-2; the pinned 2025 instructions do not state a box number."
+    },
+    {
+      "form": "1040sa",
+      "line": "5b",
+      "plain_name": "State and local real estate taxes",
+      "source": "Property tax bills",
+      "box": null,
+      "aliases": ["property tax", "property taxes", "real estate tax", "real estate taxes"],
+      "source_note": "references/federal/irs/2025/i1040sca--2025.pdf Schedule A line 5b; no tax form box."
+    },
+    {
+      "form": "1040sa",
+      "line": "5c",
+      "plain_name": "State and local personal property taxes",
+      "source": "Personal property tax bills",
+      "box": null,
+      "aliases": ["personal property tax", "personal property taxes", "car tax"],
+      "source_note": "references/federal/irs/2025/i1040sca--2025.pdf Schedule A line 5c; no tax form box."
+    },
+    {
+      "form": "1040sa",
+      "line": "8a",
+      "plain_name": "Mortgage interest and points reported on Form 1098",
+      "source": "Form 1098",
+      "box": null,
+      "aliases": ["mortgage interest", "home mortgage interest", "1098"],
+      "source_note": "references/federal/irs/2025/i1040sca--2025.pdf Schedule A line 8a: enter mortgage interest and points reported to you on Form 1098; the pinned 2025 instructions do not state a box number."
+    },
+    {
+      "form": "1040sa",
+      "line": "8c",
+      "plain_name": "Mortgage points not reported on Form 1098",
+      "source": "Mortgage settlement statement (Closing Disclosure)",
+      "box": null,
+      "aliases": ["points", "mortgage points", "closing costs"],
+      "source_note": "references/federal/irs/2025/i1040sca--2025.pdf Schedule A line 8c: points are shown on your settlement statement."
+    },
+    {
+      "form": "1040sa",
+      "line": "11",
+      "plain_name": "Gifts to charity by cash or check",
+      "source": "Written acknowledgments from the charity",
+      "box": null,
+      "aliases": ["charity", "charitable", "charitable gifts", "donations", "cash gifts"],
+      "source_note": "references/federal/irs/2025/f1040sa--2025.pdf line 11 and i1040sca--2025.pdf Schedule A line 11 instructions; no tax form box."
+    },
+    {
+      "form": "1040sa",
+      "line": "12",
+      "plain_name": "Gifts to charity other than by cash or check",
+      "source": "Charity receipts and Form 8283 for gifts over $500",
+      "box": null,
+      "aliases": ["charity", "donations", "stock donations", "8283"],
+      "source_note": "references/federal/irs/2025/f1040sa--2025.pdf line 12: attach Form 8283 if over $500; no tax form box for the gift amount."
+    },
+
+    {
+      "form": "1040sc",
+      "line": "1",
+      "plain_name": "Gross receipts or sales",
+      "source": "Form 1099-NEC",
+      "box": "box 1",
+      "aliases": ["gross receipts", "revenue", "sales", "1099-nec", "1099-k", "self employment income", "freelance income"],
+      "source_note": "references/federal/irs/2025/i1040sc--2025.pdf line 1: line 1 includes amounts properly shown on Forms 1099-NEC box 1; i1040gi--2025.pdf uses Form 1099-K box 1a and Form 1099-MISC box 3 for qualified tips."
+    },
+    {
+      "form": "1040sc",
+      "line": "2",
+      "plain_name": "Returns and allowances (refunds you gave customers)",
+      "source": "Sales records and credit notes",
+      "box": null,
+      "aliases": ["returns", "allowances", "refunds"],
+      "source_note": "references/federal/irs/2025/f1040sc--2025.pdf line 2; no tax form box."
+    },
+    {
+      "form": "1040sc",
+      "line": "4",
+      "plain_name": "Cost of goods sold",
+      "source": "Schedule C Part III",
+      "box": "line 42",
+      "aliases": ["cogs", "cost of goods sold", "inventory"],
+      "source_note": "references/federal/irs/2025/f1040sc--2025.pdf line 4: from line 42 (Part III)."
+    },
+    {
+      "form": "1040sc",
+      "line": "13",
+      "plain_name": "Depreciation and section 179 expense deduction",
+      "source": "Form 4562",
+      "box": null,
+      "aliases": ["depreciation", "section 179", "4562"],
+      "source_note": "references/federal/irs/2025/i1040sc--2025.pdf line 13 deduction and Form 4562; the pinned 2025 Schedule C instructions do not state a Form 4562 line number for Schedule C line 13."
+    },
+    {
+      "form": "1040sc",
+      "line": "16a",
+      "plain_name": "Mortgage interest on business property",
+      "source": "Form 1098 or lender statement",
+      "box": null,
+      "aliases": ["business mortgage interest", "mortgage interest"],
+      "source_note": "references/federal/irs/2025/i1040sc--2025.pdf Schedule C line 16a; no tax form box."
+    },
+    {
+      "form": "1040sc",
+      "line": "26",
+      "plain_name": "Wages you paid to employees",
+      "source": "Payroll records and Form(s) W-2",
+      "box": null,
+      "aliases": ["employee wages", "payroll", "wages paid"],
+      "source_note": "references/federal/irs/2025/i1040sc--2025.pdf line 26: total salaries and wages for the tax year reduced by the listed employment credits; no tax form box."
+    },
+    {
+      "form": "1040sc",
+      "line": "30",
+      "plain_name": "Business use of your home",
+      "source": "Form 8829",
+      "box": null,
+      "aliases": ["home office", "business use of home", "8829"],
+      "source_note": "references/federal/irs/2025/i1040sc--2025.pdf: Form 8829 figures the deduction and the amount is reported on Schedule C line 30; the pinned 2025 instructions do not state a Form 8829 line number."
+    },
+    {
+      "form": "1040sc",
+      "line": "31",
+      "plain_name": "Net profit or loss from your business",
+      "source": "Schedule 1 (Form 1040)",
+      "box": "line 3",
+      "aliases": ["net profit", "net loss", "business profit", "self employment income"],
+      "source_note": "references/federal/irs/2025/f1040sc--2025.pdf line 31 net profit or (loss); f1040s1--2025.pdf line 3 business income or (loss), and Schedule SE uses the same net profit."
+    }
+  ]
+}

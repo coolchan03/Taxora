@@ -13,8 +13,10 @@ Not built: elections (questions A and B), Part II explanation text, carryback cl
 """
 from decimal import Decimal
 
+from taxora.diagnostics import refuse
 from taxora.money import money
 
+FORM = "Form 1120-X"
 ZERO = Decimal("0.00")
 LINES = ("1", "2", "4", "5a", "5b", "5c", "5e", "5f", "5g")
 
@@ -26,34 +28,41 @@ def _s(v):
 def _col(d):
     for k in LINES:
         if k not in d:
-            raise ValueError(f"Form 1120-X needs line {k} in both column (a) and column (c) (use 0 for none).")
+            raise refuse(FORM, k, f"Form 1120-X needs line {k} in both column (a) and column (c) (use 0 for none).",
+                         f"Enter line {k} in column (a) (original) and column (c) (correct), using 0 for none.")
     v = {k: _s(d[k]) for k in LINES}
     for k in LINES[3:]:
         if v[k] < 0:
-            raise ValueError(f"Form 1120-X line {k} can't be negative.")
+            raise refuse(FORM, k, f"Form 1120-X line {k} can't be negative.",
+                         f"Enter Form 1120-X line {k} as zero or a positive amount.")
     return v
 
 
 def amend(*, original, corrected, paid_with_original_line6="0", prior_overpayment_line8="0", credited_to_estimated="0",
           refunded="0", reviewed):
     if reviewed is not True:
-        raise ValueError("Form 1120-X requires an explicitly reviewed input set.")
+        raise refuse(FORM, "n/a", "Form 1120-X requires an explicitly reviewed input set.",
+                     "Review every line with the preparer, then mark the input set reviewed.")
     a, c = _col(original), _col(corrected)
     l6, l8 = _s(paid_with_original_line6), _s(prior_overpayment_line8)
     if l6 < 0 or l8 < 0:
-        raise ValueError("Form 1120-X lines 6 and 8 can't be negative.")
+        raise refuse(FORM, "6", "Form 1120-X lines 6 and 8 can't be negative.",
+                     "Enter lines 6 and 8 as zero or positive amounts.")
     l5d = c["5a"] + c["5b"] - c["5c"]
     l7 = l5d + c["5e"] + c["5f"] + c["5g"] + l6
     l9 = l7 - l8
     if l9 < 0:
-        raise ValueError("Form 1120-X line 9 is less than zero; see the instructions.")
+        raise refuse(FORM, "9", "Form 1120-X line 9 is less than zero; see the instructions.",
+                     "Correct line 7 or line 8 so line 9 is zero or more; see the instructions if line 9 is below zero.")
     tax = c["4"]
     l10, l11 = max(ZERO, tax - l9), max(ZERO, l9 - tax)
     l12 = _s(credited_to_estimated) + _s(refunded)
     if l11 > 0 and l12 != l11:
-        raise ValueError("Form 1120-X line 12 (credited plus refunded) must equal line 11.")
+        raise refuse(FORM, "12", "Form 1120-X line 12 (credited plus refunded) must equal line 11.",
+                     "Correct line 12 (credited to estimated tax plus refunded) so it equals line 11.")
     if l11 == 0 and l12 != 0:
-        raise ValueError("Form 1120-X line 12 needs an overpayment on line 11.")
+        raise refuse(FORM, "11", "Form 1120-X line 12 needs an overpayment on line 11.",
+                     "Correct line 9 so line 11 shows an overpayment, or enter 0 on line 12.")
     cols = {k: {"a": a[k], "c": c[k], "b": c[k] - a[k]} for k in LINES}
     cols["3"] = {"a": a["1"] - a["2"], "c": c["1"] - c["2"]}
     cols["3"]["b"] = cols["3"]["c"] - cols["3"]["a"]
