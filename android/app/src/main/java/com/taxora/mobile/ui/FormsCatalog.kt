@@ -24,7 +24,7 @@ val TaxoraForms: List<TaxForm> = listOf(
         title = "U.S. Individual Income Tax Return",
         category = FormCategory.INDIVIDUAL,
         summary = "Main federal return for wages, interest, dividends, gains and deductions.",
-        details = "The Android estimate uses the same 2025 standard deductions, IRS tax table, rate schedule and qualified dividend/capital gain worksheet as taxora/individual_regular_tax.py. Full Form 1040 assembly, credits and PDF printing remain in the desktop app."
+        details = "The Android estimate uses the same 2025 standard deductions, IRS tax table, rate schedule and qualified dividend/capital gain worksheet as the desktop Taxora engine. Full Form 1040 assembly, credits and PDF printing remain in the desktop app."
     ),
     TaxForm(
         code = "Schedule 1",

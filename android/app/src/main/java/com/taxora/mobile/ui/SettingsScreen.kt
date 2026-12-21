@@ -88,7 +88,7 @@ fun SettingsScreen(
             InfoRow("Clients saved", clientCount.toString())
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "The estimate follows taxora/individual_regular_tax.py for the 2025 ordinary tax and qualified dividend/capital gain worksheet. The desktop engine remains the full calculation source of truth.",
+                text = "The estimate follows the desktop Taxora engine for the 2025 ordinary tax and qualified dividend/capital gain worksheet. The desktop app remains the full calculation source of truth.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

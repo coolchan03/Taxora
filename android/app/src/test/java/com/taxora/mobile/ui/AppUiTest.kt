@@ -6,8 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -102,7 +103,7 @@ class AppUiTest {
 
         composeRule.onNodeWithText("Calculate estimate").performScrollTo().performClick()
         shot("07-estimate-result")
-        composeRule.onNode(hasText("\$5,075.00")).assertIsDisplayed()
+        composeRule.onAllNodesWithText("\$5,075.00").onFirst().assertIsDisplayed()
 
         composeRule.onNodeWithText("Done").performScrollTo().performClick()
         composeRule.onNodeWithText("Jordan Avery").assertIsDisplayed()
