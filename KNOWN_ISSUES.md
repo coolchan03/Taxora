@@ -336,8 +336,7 @@ from that text with tests.
 46. **Form 1040-NR gaps.** `taxora/form1040nr_return.py` covers Schedule NEC and lines
     11b-37 for individuals filing single, MFS or QSS. Schedule A (Form 1040-NR) lines 1a-8 are
     built in `taxora/form1040nr_schedule_a.py` (13 tests) and joined to line 12 of the return
-    through `tax_lines(schedule_a=...)` (line 12 entered by hand is refused with it). Refused: the line 1b phase-down above $500,000 of line 11b (formula not in the pinned
-    2025 text). Not built: the India student standard deduction, Schedule OI (residency and
+    through `tax_lines(schedule_a=...)` (line 12 entered by hand is refused with it). The line 1b phase-down is built (2026-12-21): 30% of line 11b over $500,000 ($250,000 MFS), using the State and Local Tax Deduction Worksheet in i1040sca--2025.pdf for the rate and the 1040-NR instructions for the thresholds and floor; MFS halves the limit. Not built: Schedule OI (residency and
     treaty facts), Schedule P (partnership interest transfers), treaty claims (line 1k and
     reduced NEC rates are entered, not checked against a treaty), estates and trusts
     (Schedule W tax and the line 13b exemption are refused), dual-status returns, Form 1040-C
@@ -846,7 +845,7 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 - 1041: ESBT NIIT (Form 8960 lines 18a-21) in `form1041_schedule_g.niit_esbt`; K-1 coded boxes 9, 12, 13, 14 allocated and integrated into `form1041_k1_direct_boxes` and `form1041_return`. Still open: ESBT S-portion qualified dividends/capital gain maximum tax, Schedule I line 14b, separate-share rule, carryovers, PDF printing.
 - 990: `form990_schedule_o.py` explanation builder added (not yet integrated into a return/PDF path). Schedules J and L and full return assembly remain open.
 - 706/709: `form706_return.py` and `form709_return.py` assemblers added; Schedule P still has no 2025 source; printed PDF output remains open.
-- 1040-NR / 8804: line 1k ties to Schedule OI item L; India student line 12 deduction; Form 8804 Schedule A Part IV adjusted seasonal method (`form8804_schedule_a_part4.py`). Form 8813 remains unbuilt because the 2025 form/instructions are not served (404); Schedule P wiring and Schedule A line 1b phase-down remain open.
+- 1040-NR / 8804: line 1k ties to Schedule OI item L; India student line 12 deduction; Form 8804 Schedule A Part IV adjusted seasonal method (`form8804_schedule_a_part4.py`). Form 8813 remains unbuilt because the 2025 form/instructions are not served (404); Schedule P wiring remains open; Schedule A line 1b phase-down built 2026-12-21.
 - 1120 foreign tax: reviewed Form 1118 result wired to Schedule J line 5a and print citation (`tests/test_form1120_form1118_wiring.py`). Full A/B/H/K workpaper path, Schedule C line 3 and other dividend classes, corporate 8611 recapture computation and Form 4626 Part II line 9 remain open.
 - States: Virginia Form 760 lines 19-36 added. State PDFs locally cover AL, FL, GA, MS, NC and VA; KY 740, OK 511, GA 600/600S and AL 20C/BPT remain unobtainable.
 - Printing: `form1120s_pdf.py` and `form1120_pdf.py` official PDF sets plus `print_set.build_return_set` required-attachment checks. 1120-S/1120 M-1/M-2 and 1120 Schedule C/M-3 placement remain open.
@@ -880,3 +879,4 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 ## 2026-12-21 future-work pass
 - Georgia Form 500 line 18 can now be computed from the reviewed page 34 other-state credit worksheet (`other_state_credit_inputs`); giving both the worksheet and a direct line 18 amount is refused.
 - Form 1041 return set accepts `q["schedule_a"]` and sets page 1 line 13 from Schedule A line 7; Schedule B lines 4 and 5 still come from the caller's Schedule B inputs.
+- Form 1040-NR Schedule A line 1b phase-down is built using Form 1040-NR line 11b ($500,000 / $250,000 MFS; 30% over the threshold; $10,000 / $5,000 floor; MFS halves the worksheet limit).

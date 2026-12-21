@@ -8,13 +8,15 @@ Sources (pinned, verified against data/irs-2025-pdf-sha256.json):
     lines 2-4 (Pub. 526 limits: 30% / 20% of line 11b, gifts of $250+ need an acknowledgment);
     casualty and theft (line 6, Form 4684); line 7 "other" from the instruction list; only
     deductions properly allocated to effectively connected income, except the charitable and
-    casualty exceptions.
+    casualty exceptions; line 1b phase-down thresholds and floor ($500,000 / $250,000 MFS;
+    $10,000 / $5,000 MFS).
+  i1040sca--2025.pdf, State and Local Tax Deduction Worksheet (lines 1-10): the limit is reduced
+    by 30% of the excess over the threshold, not below the floor; for MFS the worksheet halves
+    the line 9 limit (so the cap is $20,000 less 15% of the excess over $250,000, floor $5,000).
+    The 1040-NR instructions give the thresholds and floor but not the percentage, so the same
+    section 164 limit worksheet supplies the 30% rate. Line 1b uses Form 1040-NR line 11b.
 
 Refused (ValueError), never estimated:
-  - line 1b phase-down: the instructions say the $40,000 limit is reduced when line 11b is more
-    than $500,000 ($250,000 if married filing separately), with a $10,000 ($5,000) floor, but the
-    reduction formula is not in the pinned 2025 Form 1040-NR text. Any line 11b above the
-    threshold is refused.
   - no reviewed flag. Lines 2-4 and 6 must already be limited under Pub. 526 and allocated to
     effectively connected income by the preparer; this module adds them up and does not check the
     percentage limits.
@@ -30,6 +32,9 @@ ZERO = Decimal("0.00")
 CAP = {"single": Decimal("40000.00"), "qss": Decimal("40000.00"), "mfs": Decimal("20000.00")}
 PHASE_DOWN_THRESHOLD = {"single": Decimal("500000.00"), "qss": Decimal("500000.00"),
                         "mfs": Decimal("250000.00")}
+PHASE_DOWN_RATE = Decimal("0.30")
+PHASE_DOWN_CEILING = Decimal("40000.00")
+PHASE_DOWN_FLOOR = Decimal("10000.00")
 REQUIRED = ("1a", "2", "3", "4", "6")
 
 
@@ -64,12 +69,15 @@ def schedule_a(*, filing_status, line11b, entries, other_items=(), reviewed):
         raise ValueError(f"Unknown Schedule A (Form 1040-NR) lines: {sorted(extra)}.")
 
     l11b = _amt("line 11b", line11b)
-    if l11b > PHASE_DOWN_THRESHOLD[filing_status]:
-        raise ValueError("Schedule A (Form 1040-NR) line 1b: line 11b is above the phase-down "
-                         "threshold; the reduction is not built, refused.")
     v = {k: _amt(f"line {k}", entries[k]) for k in REQUIRED}
 
-    l1b = min(v["1a"], CAP[filing_status])
+    threshold = PHASE_DOWN_THRESHOLD[filing_status]
+    excess = max(ZERO, l11b - threshold)
+    reduction = (excess * PHASE_DOWN_RATE).quantize(CENT, rounding=ROUND_HALF_UP)
+    line9 = max(PHASE_DOWN_CEILING - reduction, PHASE_DOWN_FLOOR)
+    allowed_cap = (line9 / 2) if filing_status == "mfs" else line9
+    allowed_cap = allowed_cap.quantize(CENT, rounding=ROUND_HALF_UP)
+    l1b = min(v["1a"], allowed_cap)
     l5 = v["2"] + v["3"] + v["4"]
 
     l7_total = ZERO
@@ -85,4 +93,6 @@ def schedule_a(*, filing_status, line11b, entries, other_items=(), reviewed):
     return {"1a": v["1a"], "1b": l1b, "2": v["2"], "3": v["3"], "4": v["4"], "5": l5,
             "6": v["6"], "7_items": items, "7": l7_total,
             "8": l8.quantize(CENT, rounding=ROUND_HALF_UP),
-            "filing_status": filing_status, "line11b": l11b}
+            "filing_status": filing_status, "line11b": l11b,
+            "line1b_phase_down": {"threshold": threshold, "excess": excess,
+                                  "reduction": reduction, "allowed_cap": allowed_cap}}

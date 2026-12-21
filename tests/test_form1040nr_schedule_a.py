@@ -49,9 +49,29 @@ class ScheduleA1040NRTests(unittest.TestCase):
         r = run(line11b="500000.00", entries={**BASE, "1a": "1000.00"})
         self.assertEqual(r["1b"], D("1000.00"))
 
-    def test_refuses_phase_down(self):
-        with self.assertRaisesRegex(ValueError, "phase-down"):
-            run(line11b="500000.01", entries={**BASE, "1a": "1000.00"})
+    def test_phase_down_above_500000(self):
+        # Excess 50,000 x 30% = 15,000; cap 40,000 - 15,000 = 25,000; 1a 30,000 -> 1b 25,000.
+        r = run(line11b="550000.00", entries={**BASE, "1a": "30000.00"})
+        self.assertEqual(r["1b"], D("25000.00"))
+        self.assertEqual(r["line1b_phase_down"]["reduction"], D("15000.00"))
+        self.assertEqual(r["8"], D("25000.00"))
+        # Excess 100,000 x 30% = 30,000; 40,000 - 30,000 = 10,000 floor.
+        r2 = run(line11b="600000.00", entries={**BASE, "1a": "30000.00"})
+        self.assertEqual(r2["1b"], D("10000.00"))
+        # Very large income stays at the floor.
+        self.assertEqual(run(line11b="900000.00", entries={**BASE, "1a": "30000.00"})["1b"],
+                         D("10000.00"))
+        # A small 1a under the reduced cap is entered in full.
+        self.assertEqual(run(line11b="550000.00", entries={**BASE, "1a": "8000.00"})["1b"],
+                         D("8000.00"))
+
+    def test_mfs_phase_down_halves_the_limit(self):
+        # MFS: excess 50,000 over 250,000 x 30% = 15,000; 40,000 - 15,000 = 25,000; half = 12,500.
+        r = run(filing_status="mfs", line11b="300000.00", entries={**BASE, "1a": "30000.00"})
+        self.assertEqual(r["1b"], D("12500.00"))
+        # MFS floor is 5,000 (half of the 10,000 worksheet floor).
+        r2 = run(filing_status="mfs", line11b="1000000.00", entries={**BASE, "1a": "30000.00"})
+        self.assertEqual(r2["1b"], D("5000.00"))
 
     def test_refuses_unreviewed(self):
         with self.assertRaises(ValueError):

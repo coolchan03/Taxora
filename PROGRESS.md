@@ -1,5 +1,8 @@
 # Taxora progress
 
+## 2026-12-21 future-work pass (continued)
+- Built Form 1040-NR Schedule A line 1b phase-down: 30% of line 11b over $500,000 ($250,000 MFS), floor $10,000 ($5,000 MFS), MFS halves the worksheet limit. Sources: i1040nr--2025.pdf (thresholds, floor) and i1040sca--2025.pdf State and Local Tax Deduction Worksheet (30% rate). `tests/test_form1040nr_schedule_a.py` 14 passed.
+
 ## 2026-12-21 future-work pass
 - Merged PR #6 and PR #7 after rebase (see the Track 7 entry below).
 - Wired the Georgia other-state credit worksheet into Form 500 line 18: `form500(other_state_credit_inputs=...)` computes the credit and refuses giving both the worksheet and a direct line 18 amount. Georgia focused tests pass.
