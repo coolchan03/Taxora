@@ -8,7 +8,7 @@ from pypdf import PdfReader
 
 from test_form1120s_return import ats5, schedule_b_no
 from taxora.form1120s_pdf import (build_1120s_pdf, default_template_dir, form_values, header_values,
-                                  required_from_inputs, schedule_b_values)
+                                  k2k3_values, required_from_inputs, schedule_b_values)
 from taxora.print_set import PrintSetError, build_return_set
 from taxora.field_map_generated import pdf_sha256
 
@@ -116,8 +116,72 @@ class HeaderAndScheduleBKeyTests(unittest.TestCase):
             schedule_b_values(model)
 
 
+class K2K3CheckBoxTests(unittest.TestCase):
+    """Schedule K lines 14a/14b check boxes (page 3 keys cb15/cb16) from the K-2/K-3 result."""
+
+    def test_verified_keys_point_to_printed_widgets(self):
+        from taxora import field_map_generated as maps
+        prefix = "topmostSubform[0].Page3[0]."
+        self.assertEqual(maps.field_for("1120s", 2025, 3, "cb15"), prefix + "c3_7[2]")
+        self.assertEqual(maps.field_for("1120s", 2025, 3, "cb16"), prefix + "c3_8[0]")
+
+    def test_values_follow_the_computed_exception_result(self):
+        from taxora.form1120s_return import build
+        result = build(ats5())
+        self.assertFalse(result["k2k3"]["file_k2_k3"])   # domestic filing exception met
+        self.assertEqual(k2k3_values(result), {(3, "cb16"): "X"})
+        self.assertEqual(k2k3_values(result, 2024), {})
+        q = copy.deepcopy(ats5())
+        q["k2k3"]["notified"]["SH1"] = False
+        result = build(q)
+        self.assertTrue(result["k2k3"]["file_k2_k3"])
+        self.assertEqual(k2k3_values(result), {(3, "cb15"): "X"})
+        q = copy.deepcopy(ats5())
+        del q["k2k3"]
+        result = build(q)
+        self.assertIsNone(result["k2k3"])
+        self.assertEqual(k2k3_values(result), {})
+        self.assertEqual(k2k3_values({"k2k3": None}), {})
+        self.assertEqual(k2k3_values({}), {})
+
+    def test_form_values_carries_one_box_only(self):
+        from taxora.form1120s_return import build
+        q = ats5()
+        values = form_values(build(q), q)["1120s"]
+        self.assertEqual(values.get((3, "cb16")), "X")
+        self.assertNotIn((3, "cb15"), values)
+        q["k2k3"]["notified"]["SH1"] = False
+        values = form_values(build(q), q)["1120s"]
+        self.assertEqual(values.get((3, "cb15")), "X")
+        self.assertNotIn((3, "cb16"), values)
+
+
 @unittest.skipUnless(TEMPLATES, "needs pinned 2025 1120-S and K-1 templates")
 class BuildTests(unittest.TestCase):
+    def test_filled_pdf_page3_checks_the_k2k3_box_from_the_exception_result(self):
+        try:
+            import pymupdf
+        except ImportError:
+            self.skipTest("needs pymupdf to measure the drawn check boxes")
+        # Printed page 3: line 14a box c3_7[2] (cb15) and line 14b box c3_8[0] (cb16).
+        rects = {"cb15": (460.0, 578.0, 468.0, 586.0), "cb16": (460.0, 590.0, 468.0, 598.0)}
+
+        def dark(pdf, rect, dpi=150):
+            doc = pymupdf.open(stream=pdf, filetype="pdf")
+            pix = doc[2].get_pixmap(dpi=dpi)
+            s = dpi / 72
+            x0, y0, x1, y1 = rect
+            return sum(1 for y in range(int(y0 * s), int(y1 * s)) for x in range(int(x0 * s), int(x1 * s))
+                       if pix.pixel(x, y)[0] < 100)
+
+        attachment = {"4562": {(1, "17"): "11463.00"}, "4797": {(1, "17"): "5179.00"}}
+        _, pdf, _ = build_1120s_pdf(ats5(), TEMPLATES, attachments=attachment)
+        self.assertGreater(dark(pdf, rects["cb16"]), 2 * dark(pdf, rects["cb15"]))   # 14b checked
+        q = copy.deepcopy(ats5())
+        q["k2k3"]["notified"]["SH1"] = False
+        _, pdf, _ = build_1120s_pdf(q, TEMPLATES, attachments=attachment)
+        self.assertGreater(dark(pdf, rects["cb15"]), 2 * dark(pdf, rects["cb16"]))   # 14a checked
+
     def test_full_1120s_set_fills_page1_k_k1_and_orders_attachments(self):
         result, pdf, manifest = build_1120s_pdf(
             ats5(), TEMPLATES,

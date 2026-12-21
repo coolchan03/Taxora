@@ -8,7 +8,7 @@ from pypdf import PdfReader
 
 from taxora.field_map_generated import pdf_sha256
 from taxora.form1065_pdf import (SET_FORMS, build_1065_pdf, default_template_dir,
-                                 form_values, required_from_inputs)
+                                 form_values, form_values_2024, required_from_inputs)
 from taxora.form1065_return import build
 from taxora.print_set import PrintSetError
 from tests.test_form1065_return import k1_parts, return_input
@@ -24,6 +24,15 @@ def q_with_parts():
     q = return_input()
     q["k1_parts"] = k1_parts()
     return q
+
+
+def header_print_inputs():
+    return {"tax_year_begin": "07-01", "tax_year_end": "06-30", "tax_year_end_year": "26",
+            "address": {"suite": "Suite 200", "city": "Springfield", "state": "IL", "country": "US",
+                        "zip": "62701"},
+            "item_k": ["1", "2"],
+            "direct_deposit": {"routing_number": "123456789", "account_number": "987654321",
+                               "account_type": "savings"}}
 
 
 class RequiredFromInputs(unittest.TestCase):
@@ -42,6 +51,10 @@ class RequiredFromInputs(unittest.TestCase):
 
     def test_mapped_form_keys(self):
         self.assertEqual(set(SET_FORMS), {"1065sk1", "1065sd", "4562", "4797", "8825"})
+
+    def test_2024_refuses_header_print(self):
+        with self.assertRaises(PrintSetError):
+            form_values_2024({}, {}, header_print=header_print_inputs())
 
 
 @unittest.skipUnless(TEMPLATES, "needs pinned 2025 Form 1065 and K-1 templates")
@@ -140,6 +153,50 @@ class BuildSet(unittest.TestCase):
         result, pdf, manifest = build_1065_pdf(q, TEMPLATES)
         self.assertEqual(manifest["unprinted_attachments"], ["schedule_b1", "schedule_b2"])
         self.assertNotIn("schedule_b1", [e["form"] for e in manifest["forms"]])
+
+    def test_header_print_inputs_are_carried_into_page_1(self):
+        q = q_with_parts()
+        values = form_values(build(q), q, header_print=header_print_inputs())["1065"]
+        expected = {(1, "w1"): "07-01", (1, "w2"): "06-30", (1, "w3"): "26",
+                    (1, "w8"): "1 Main St", (1, "w9"): "Suite 200", (1, "w12"): "Springfield",
+                    (1, "w13"): "IL", (1, "w14"): "US", (1, "w15"): "62701",
+                    (1, "cb10"): "X", (1, "cb11"): "X", (1, "w21"): "123456789",
+                    (1, "w22"): "987654321", (1, "cb13"): "X"}
+        for key, value in expected.items():
+            self.assertEqual(values.get(key), value, key)
+        self.assertNotIn((1, "cb12"), values)
+
+    def test_header_print_inputs_print_on_page_1_and_boxes_render(self):
+        q = q_with_parts()
+        hp = header_print_inputs()
+        hp["item_k"] = ["1"]
+        hp["direct_deposit"]["account_type"] = "checking"
+        _, pdf, _ = build_1065_pdf(q, TEMPLATES, header_print=hp)
+        raw = pages_text(pdf)[0]
+        digits = raw.replace(" ", "")
+        for value in ("07-01", "06-30", "Suite 200", "Springfield", "62701", "1 Main St"):
+            self.assertIn(value, raw)
+        for value in ("123456789", "987654321"):
+            self.assertIn(value, digits)
+        try:
+            import pymupdf
+        except ImportError:
+            self.skipTest("needs pymupdf to measure the drawn check boxes")
+        # Printed page 1 boxes: item K (1) c1_8[0] and (2) c1_9[0]; line 32c Checking c1_10[0],
+        # Savings c1_10[1] (widget rectangles of the pinned 2025 template).
+        rects = {"k1": (144.0, 211.7, 152.0, 219.7), "k2": (360.0, 211.7, 368.0, 219.7),
+                 "checking": (363.0, 632.5, 371.0, 640.5), "savings": (427.8, 632.5, 435.8, 640.5)}
+
+        def dark(rect, dpi=150):
+            doc = pymupdf.open(stream=pdf, filetype="pdf")
+            pix = doc[0].get_pixmap(dpi=dpi)
+            s = dpi / 72
+            x0, y0, x1, y1 = rect
+            return sum(1 for y in range(int(y0 * s), int(y1 * s)) for x in range(int(x0 * s), int(x1 * s))
+                       if pix.pixel(x, y)[0] < 100)
+
+        self.assertGreater(dark(rects["k1"]), 2 * dark(rects["k2"]))
+        self.assertGreater(dark(rects["checking"]), 2 * dark(rects["savings"]))
 
     def test_item_h_other_method_text_is_printed_on_page_1(self):
         # Printed page 1 item H: (3) Other (specify): ____  (map key p1:w17, widget f1_17[0]).

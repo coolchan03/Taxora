@@ -9,6 +9,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 
 from .hoa_income_classification import IncomeItem
+from .diagnostics import refuse
 from . import (form1118, form1118_schedule_k_pdf, form2439, form4136, form8826,
                hoa_3800, hoa_passive_8810, hoa_form8611)
 from .hoa_credit_support import CREDIT_FORMS, line21_credit_support, line22_recapture_support
@@ -53,7 +54,8 @@ def _print_withholding(page, amount):
     if not amount:
         return
     if len(str(amount)) > 14:
-        raise ValueError("Backup withholding exceeds printable space.")
+        raise refuse("Form 1120-H", "23g", "Backup withholding exceeds printable space.",
+                     "Check the backup withholding amount; the printed box holds up to 14 characters.")
     fonts = page["/Resources"]["/Font"]
     fonts[NameObject("/HoaNote")] = DictionaryObject({
         NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
@@ -88,30 +90,39 @@ def refund_fields(line25, direction):
     balance = money(line25)
     if not balance:
         if direction is not None:
-            raise ValueError("Line 26 requires an overpayment on line 25.")
+            raise refuse("Form 1120-H", "26", "Line 26 requires an overpayment on line 25.",
+                         "Enter line 26 credit, refund or deposit only when line 25 shows an overpayment.")
         return {}
     if not isinstance(direction, dict) or set(direction) not in (
             {"credit", "refund"}, {"credit", "refund", "deposit"}):
-        raise ValueError("Specify line 26 credit and refund amounts.")
+        raise refuse("Form 1120-H", "26", "Specify line 26 credit and refund amounts.",
+                     "Give an object with credit and refund amounts, plus optional deposit details.")
     credit, refund = money(direction["credit"]), money(direction["refund"])
     if min(credit, refund) < 0 or credit + refund != balance:
-        raise ValueError("Lines 26a and 26b must be nonnegative and total line 25.")
+        raise refuse("Form 1120-H", "26", "Lines 26a and 26b must be nonnegative and total line 25.",
+                     "Make line 26a and line 26b zero or positive and add them to line 25.")
     fields = {"f1_48[0]": str(credit), "f1_49[0]": str(refund)}
     if "deposit" not in direction:
         return fields
     bank = direction["deposit"]
     required = {"routing", "account", "kind", "domestic_institution", "ein_received"}
     if not refund or not isinstance(bank, dict) or set(bank) != required:
-        raise ValueError("Direct deposit requires a refund and complete bank details.")
+        raise refuse("Form 1120-H", "26", "Direct deposit requires a refund and complete bank details.",
+                     "Give a refund and routing, account, kind, domestic_institution and ein_received.")
     if bank["domestic_institution"] is not True or bank["ein_received"] is not True:
-        raise ValueError("Direct deposit requires a domestic financial institution and an issued EIN.")
+        raise refuse("Form 1120-H", "26",
+                     "Direct deposit requires a domestic financial institution and an issued EIN.",
+                     "Use a domestic bank and an EIN already issued to the association.")
     routing, account = bank["routing"], bank["account"]
     if not isinstance(routing, str) or not re.fullmatch(r"(?:0[1-9]|1[0-2]|2[1-9]|3[0-2])[0-9]{7}", routing):
-        raise ValueError("Invalid routing number on line 26c.")
+        raise refuse("Form 1120-H", "26c", "Invalid routing number on line 26c.",
+                     "Enter the 9-digit bank routing number.")
     if bank["kind"] not in ("checking", "savings"):
-        raise ValueError("Choose checking or savings on line 26d.")
+        raise refuse("Form 1120-H", "26d", "Choose checking or savings on line 26d.",
+                     "Set the account kind to checking or savings.")
     if not isinstance(account, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,17}", account) or not account.strip("-"):
-        raise ValueError("Invalid account number on line 26e.")
+        raise refuse("Form 1120-H", "26e", "Invalid account number on line 26e.",
+                     "Enter 1 to 17 letters, digits or dashes for the account number.")
     index = int(bank["kind"] == "savings")
     fields.update({"f1_51[0]": routing, f"c1_11[{index}]": f"/{index+1}", "f1_52[0]": account})
     return fields
@@ -132,11 +143,15 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     if (not isinstance(eligibility, dict) or eligibility.get("type_confirmed") != kind
             or kind not in TYPES or eligibility.get("no_private_profit") is not True
             or eligibility.get("elect_528") is not True):
-        raise ValueError("Confirm association eligibility, earnings restrictions and election intent.")
+        raise refuse("Form 1120-H", "eligibility",
+                     "Confirm association eligibility, earnings restrictions and election intent.",
+                     "Confirm the association type, that no private profit applies and the section 528 election.")
     classified = [IncomeItem(**row) for row in items]
     view = build_view(kind, classified, expenditures, qualifying_expenditures)
     if view.status != "qualifies":
-        raise ValueError("HOA qualification failed. Review income and expenditure tests.")
+        raise refuse("Form 1120-H", "Qualification",
+                     "HOA qualification failed. Review income and expenditure tests.",
+                     "Review the Qualification worksheet and correct the income or expenditure classification.")
     result = calculate(2025, "1120-H", inputs)
     lines = result.lines
     checked = reconcile(inputs, statements)
@@ -146,7 +161,8 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     if form_4136 is not None or money(inputs["fuel_credit"]):
         fuel = form4136.compute(form_4136)
         if fuel[0]["total"] != money(inputs["fuel_credit"]):
-            raise ValueError(f"Form 4136 line 17 ({fuel[0]['total']}) must match line 23e.")
+            raise refuse("Form 4136", "17", f"Form 4136 line 17 ({fuel[0]['total']}) must match line 23e.",
+                         "Match Form 4136 line 17 to Form 1120-H line 23e, or correct the fuel credit.")
         supported.add("fuel_credit")
         attachments["Form 4136"] = True
     foreign_credit = form1118.compute(form_1118) if form_1118 is not None else None
@@ -154,11 +170,14 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         if credit_rows is None:
             credit_rows = []
         elif type(credit_rows) is not list:
-            raise ValueError("Form 1120-H line 21 credit rows must be a list.")
+            raise refuse("Form 1120-H", "21", "Form 1120-H line 21 credit rows must be a list.",
+                         "Give credit_rows as a list of reviewed credit rows.")
         else:
             credit_rows = list(credit_rows)
         if any(type(row) is dict and row.get("form") == "1118" for row in credit_rows):
-            raise ValueError("Use the computed Form 1118 summary once; do not duplicate it in credit_rows.")
+            raise refuse("Form 1120-H", "21",
+                         "Use the computed Form 1118 summary once; do not duplicate it in credit_rows.",
+                         "Remove the Form 1118 row from credit_rows; the computed summary is added once.")
         credit_rows.append(dict(form="1118", amount=str(foreign_credit["part_iii_line10"]),
                                 source_id="form1118-2025-summary", reviewed=True))
     access = form8826.compute(form_8826) if form_8826 is not None else None
@@ -181,16 +200,22 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     lihtc_8611 = []
     if form_8611 is not None:
         if type(form_8611) is not list or not form_8611:
-            raise ValueError("Form 8611 requires a nonempty list of reviewed building workpapers.")
+            raise refuse("Form 8611", "workpapers",
+                         "Form 8611 requires a nonempty list of reviewed building workpapers.",
+                         "Give form_8611 as a list with at least one reviewed building workpaper.")
         seen_buildings = set()
         for workpaper in form_8611:
             computed = hoa_form8611.compute(workpaper)
             if computed["building_id"] in seen_buildings:
-                raise ValueError("Each Form 8611 workpaper must identify a different building.")
+                raise refuse("Form 8611", "building_id",
+                             "Each Form 8611 workpaper must identify a different building.",
+                             "Give each Form 8611 workpaper its own building_id.")
             seen_buildings.add(computed["building_id"])
             if any(row.get("kind") == "LIHTC" and row.get("support_form") == "8611"
                    for row in recapture_rows if type(row) is dict):
-                raise ValueError("Do not duplicate computed Form 8611 recapture in manual line 22 rows.")
+                raise refuse("Form 1120-H", "22",
+                             "Do not duplicate computed Form 8611 recapture in manual line 22 rows.",
+                             "Remove the manual Form 8611 recapture row; it is added from the workpaper.")
             amount = computed["lines"][14]
             if amount:
                 recapture_rows.append(dict(kind="LIHTC", support_form="8611", amount=str(amount),
@@ -200,7 +225,9 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     if lihtc_8611:
         attachments["Form 8611"] = True
     if credits["line21"] > money(lines["line20"]):
-        raise ValueError("Line 21 credits exceed line 20 tax. Review the allowable credits.")
+        raise refuse("Form 1120-H", "21",
+                     "Line 21 credits exceed line 20 tax. Review the allowable credits.",
+                     "Reduce line 21 credits to line 20 tax or correct the credit support.")
     supported.update(("tax_credits", "credit_recapture"))
     support = [f"{label} {amount:.2f}" for label, amount in credits["by_form"].items()]
     support.extend(recapture["notations"])
@@ -217,10 +244,13 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
                 or not required_8810 <= set(form_8810)
                 or set(form_8810) - required_8810 - optional_8810
                 or form_8810["reviewed"] is not True):
-            raise ValueError("Provide reviewed Form 8810 income, credit and activity detail.")
+            raise refuse("Form 8810", "workpaper",
+                         "Provide reviewed Form 8810 income, credit and activity detail.",
+                         "Give the required reviewed Form 8810 income, credit and activity fields.")
         passive_rows = form_8810["credits"]
         if type(passive_rows) is not list:
-            raise ValueError("Form 8810 credits must be reviewed activity rows.")
+            raise refuse("Form 8810", "credits", "Form 8810 credits must be reviewed activity rows.",
+                         "Give Form 8810 credits as a list of reviewed activity rows.")
         activity_inputs = form_8810["activities"]
         if "loss_carryforward_bundle" in form_8810:
             activity_inputs = hoa_passive_8810.apply_loss_carryforward_bundle(
@@ -266,9 +296,13 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             hoa_passive_8810.build_credit_carryforward_bundle(
                 passive_8810["allocation"], source_year=2025, basis_election=election))
         if form_3800 is None:
-            raise ValueError("Form 8810 passive credits require reviewed Form 3800 Part III detail.")
+            raise refuse("Form 8810", "Worksheet 6",
+                         "Form 8810 passive credits require reviewed Form 3800 Part III detail.",
+                         "Add the reviewed Form 3800 Part III credit rows.")
         if type(form_3800) is not list or any(type(row) is not dict for row in form_3800):
-            raise ValueError("Form 8810 requires reviewed Form 3800 Part III detail rows.")
+            raise refuse("Form 8810", "Worksheet 6",
+                         "Form 8810 requires reviewed Form 3800 Part III detail rows.",
+                         "Give Form 3800 Part III detail as a list of reviewed rows.")
         allowed_by_report = {"3": money(0), "24": money(0), "33": money(0)}
         for vintage in passive_8810["allocation"]["vintages"]:
             if vintage["origin_year"] == 2025:
@@ -277,13 +311,19 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         for row in form_3800:
             passive_fields = {"passive", "passive_allowed", "passive_report_line"}
             if set(row) & passive_fields and not passive_fields.issubset(row):
-                raise ValueError("Form 3800 passive credit needs its before-limit, allowed and destination amounts.")
+                raise refuse("Form 3800", "Part III",
+                             "Form 3800 passive credit needs its before-limit, allowed and destination amounts.",
+                             "Give passive, passive_allowed and passive_report_line together.")
             if passive_fields.issubset(row):
                 if row["passive_report_line"] not in supplied_by_report:
-                    raise ValueError("Form 3800 passive credit has an unsupported destination line.")
+                    raise refuse("Form 3800", "Part III",
+                                 "Form 3800 passive credit has an unsupported destination line.",
+                                 "Use destination line 3, 24 or 33.")
                 supplied_by_report[row["passive_report_line"]] += money(row["passive_allowed"])
         if allowed_by_report != supplied_by_report:
-            raise ValueError("Form 8810 Worksheet 6 allowed amounts must match Form 3800 passive destination lines.")
+            raise refuse("Form 8810", "Worksheet 6",
+                         "Form 8810 Worksheet 6 allowed amounts must match Form 3800 passive destination lines.",
+                         "Match the Form 3800 passive destination amounts to Worksheet 6.")
         for vintage in passive_8810["allocation"]["vintages"]:
             support.append(
                 f"Form 8810 Worksheet 6 {vintage['activity_id']} / Form 3800 line "
@@ -317,14 +357,18 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
             support.append(f"Review unused business credit for carryback or carryforward: {unused:.2f}")
     if access:
         if not access[8] or not business or business[2].get(45) != access[8]:
-            raise ValueError(f"Form 8826 line 8 ({access[8]:.2f}) must match a positive Form 3800 line 1e.")
+            raise refuse("Form 8826", "8",
+                         f"Form 8826 line 8 ({access[8]:.2f}) must match a positive Form 3800 line 1e.",
+                         "Match Form 8826 line 8 to Form 3800 line 1e, or correct the access credit.")
         missing.remove("Form 8826")
         support.append(f"Form 8826 attached. Exclude {access[6]:.2f} from deductions, basis and other credits.")
     depreciation = None
     if form_4562 is not None:
         depreciation = corporate_4562.prepare(form_4562)
         if depreciation[1] != money(inputs["depreciation"]):
-            raise ValueError(f"Form 4562 line 22 ({depreciation[1]}) must match Form 1120-H line 14.")
+            raise refuse("Form 4562", "22",
+                         f"Form 4562 line 22 ({depreciation[1]}) must match Form 1120-H line 14.",
+                         "Match Form 4562 line 22 to Form 1120-H line 14, or correct depreciation.")
         supported.add("depreciation")
     sales = None
     ordinary = transfer = losses = money(0)
@@ -332,43 +376,59 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
         sales = corporate_4797.compute(form_4797)
         ordinary, transfer, losses = sales.ordinary, sales.capital, sales.losses
         if ordinary != money(inputs["gain_4797"]):
-            raise ValueError("Form 4797 line 17 must match Form 1120-H line 6.")
+            raise refuse("Form 4797", "17",
+                         "Form 4797 line 17 must match Form 1120-H line 6.",
+                         "Match Form 4797 line 17 to Form 1120-H line 6, or correct the gain.")
         supported.add("gain_4797")
     gains = sum(money(item.amount) for item in classified if item.category == "equipment_gain")
     if gains != ordinary + transfer + losses:
-        raise ValueError("Classify Form 4797 equipment gains before losses in Qualification.")
+        raise refuse("Form 4797", "Qualification",
+                     "Classify Form 4797 equipment gains before losses in Qualification.",
+                     "Classify each Form 4797 equipment gain and loss in the Qualification worksheet.")
     capital = None
     fund_gain = money(0)
     if form_2439 is not None or money(inputs["capital_gain_credit"]):
         fund_gain, paid = form2439.compute(form_2439, identity.get("ein"))
         if paid != money(inputs["capital_gain_credit"]):
-            raise ValueError(f"Form 2439 box 2 total ({paid}) must match line 23d.")
+            raise refuse("Form 2439", "box 2",
+                         f"Form 2439 box 2 total ({paid}) must match line 23d.",
+                         "Match the Form 2439 box 2 total to Form 1120-H line 23d.")
         attachments["Form 2439"] = True
         supported.add("capital_gain_credit")
     if sum(money(item.amount) for item in classified if item.category == "fund_gain") != fund_gain:
-        raise ValueError("Classify the full Form 2439 box 1a total in Qualification.")
+        raise refuse("Form 2439", "box 1a",
+                     "Classify the full Form 2439 box 1a total in Qualification.",
+                     "Classify the entire Form 2439 box 1a gain as fund_gain in Qualification.")
     if schedule_d is not None or money(inputs["capital_gain"]) or transfer or fund_gain:
         capital = corporate_schedule_d.compute(schedule_d, equipment_gain=transfer, undistributed=fund_gain)
         if capital["18"] != money(inputs["capital_gain"]):
-            raise ValueError("Schedule D line 18 must match Form 1120-H line 5.")
+            raise refuse("Schedule D", "18",
+                         "Schedule D line 18 must match Form 1120-H line 5.",
+                         "Match Schedule D line 18 to Form 1120-H line 5, or correct the capital gain.")
         supported.add("capital_gain")
         # Schedule D losses can absorb some or all of the line 11 transfer.
         losses += max(money(0), transfer + fund_gain - capital["18"])
     if any(d.code not in {"QUALIFICATION_NOT_VALIDATED", "COVERAGE_PARTIAL", "FILING_UNAVAILABLE"}
            for d in result.diagnostics
            if not (d.code == "UNSUPPORTED_ATTACHMENT" and len(d.fields) == 1 and d.fields[0] in supported)):
-        raise ValueError("Resolve HOA calculation diagnostics before export.")
+        raise refuse("Form 1120-H", "export", "Resolve HOA calculation diagnostics before export.",
+                     "Open Problems and clear each blocker before exporting the review copy.")
     if money(view.nonexempt_income) != money(lines["line8"]) + losses:
-        raise ValueError("Classified nonexempt income must match line 8 before Form 4797 losses.")
+        raise refuse("Form 1120-H", "8",
+                     "Classified nonexempt income must match line 8 before Form 4797 losses.",
+                     "Classify every nonexempt income item so the total matches line 8 before Form 4797 losses.")
     settlement, findings = settle(
         line22=lines["line22"], line23a=inputs["prior_overpayment"], estimated=inputs["estimated_payments"],
         line23c=inputs["extension_payment"], form2439=inputs["capital_gain_credit"],
         fuel4136=inputs["fuel_credit"], elective3800=inputs["elective_payment"],
         backup=inputs["backup_withholding"], attachments=attachments)
     if findings or any(money(lines[k]) != money(v) for k, v in settlement.items()):
-        raise ValueError("Review HOA payment support and reconcile lines 23g through 25.")
+        raise refuse("Form 1120-H", "23g-25",
+                     "Review HOA payment support and reconcile lines 23g through 25.",
+                     "Reconcile lines 23g through 25 with the payment support workpaper.")
     if money(tax_exempt_interest) < 0:
-        raise ValueError("Item E cannot be negative.")
+        raise refuse("Form 1120-H", "Item E", "Item E cannot be negative.",
+                     "Enter the tax-exempt interest as zero or a positive amount.")
     def amounts(keys):
         return [inputs[key] for key in keys]
 
@@ -379,7 +439,9 @@ def prepare(*, inputs, items, expenditures, qualifying_expenditures, tax_exempt_
     keys = ("name", "street", "suite", "city", "state", "country", "zip", "ein", "formed")
     if set(identity) != set(keys) or any(type(identity[k]) is not str or
             (k != "suite" and not identity[k].strip()) for k in keys):
-        raise ValueError("Provide the association identity and address, including an optional blank suite.")
+        raise refuse("Form 1120-H", "Items A and B",
+                     "Provide the association identity and address, including an optional blank suite.",
+                     "Give name, street, optional suite, city, state, country, ZIP, EIN and date formed as text.")
     return {"kind": kind, "view": view, "lines": lines, "checked": checked, "capital": capital,
             "trace": result.trace, "sources": result.source_catalog,
             "credit_detail": support, "notations": recapture["notations"], "missing_forms": missing,
@@ -397,7 +459,8 @@ def review_pdf(*, template=FORM, **kwargs):
     """Fill items A-E and lines 1-26. Leave signatures blank."""
     source = Path(template).read_bytes()
     if sha256(source).hexdigest() != PIN:
-        raise ValueError("Unexpected 2025 Form 1120-H template.")
+        raise refuse("Form 1120-H", "template", "Unexpected 2025 Form 1120-H template.",
+                     "Use the pinned 2025 Form 1120-H PDF (f1120h--2025.pdf).")
     p = prepare(**kwargs)
     kind, lines, checked, values = p["kind"], p["lines"], p["checked"], p["values"]
     capital, sales, depreciation, identity = p["capital"], p["sales"], p["depreciation"], p["identity"]

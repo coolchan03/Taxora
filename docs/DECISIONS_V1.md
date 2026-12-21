@@ -20,6 +20,7 @@ Status: decided by owner on 2026-12-20 (scope); judgment calls still open unless
 | 5 | Form 8829 rounding (line 3 to 0.01%, line 6 to three decimals) | KNOWN_ISSUES.md, entry V1-8829 | open |
 | 6 | Form 4562 Tables 2-4 amounts read from images | KNOWN_ISSUES.md, Form 4562 entry (line ~828) | open |
 | 7 | Cent rounding of the 40/60 split (mixed straddle elections) | KNOWN_ISSUES.md, line ~661 | open |
+| 8 | Georgia Schedule 3 line 13 rounded to the whole dollar; line 9 ratio capped at 100% | KNOWN_ISSUES.md, entry V1-GASCH3 | open |
 
 ## Still needed from you (not judgment calls)
 - Source PDFs still not served at the pinned hash as of 2026-12-21: `f8979.pdf` and `i8979.pdf` (Rev. 9-2025; irs.gov now serves a different hash). State pins still unresolved: AR (`2025_TaxTables.pdf`, `2025_AR1000F_and_AR1000NR_Instructions.pdf`), SC (`SC1040Instr_2025.pdf`, `SC1040TT_2025.pdf`, `IITPacket_2025.pdf`), TN (`fae170i.pdf`), WV (`it140.*` 2025 three files). See `BLOCKED_SOURCES.md`.
@@ -72,4 +73,10 @@ These are places where the printed IRS or state form does not state the rule cle
    - What you decide: keep this, or round the 60% part instead.
    - Recommendation: keep it; the printed form has line 9 = line 7 - line 8.
 
-You can answer in one line per number, for example: "1 keep, 2 use table, 3 keep, 4 accept, 5 keep, 6 checked, 7 keep."
+8. **Georgia Schedule 3 (Form 500) part-year/nonresident, line 13 rounding.**
+   - What the form says: line 13 is line 12 times the line 9 ratio; the booklet's page 27 worked example prints 16,000 x 78.98% = 12,636.80 as 12,637, and the line 9 instructions say the ratio cannot exceed 100%.
+   - What the code does now: line 13 is rounded half up to the whole dollar; lines 1-12 and 14 keep cents; a line 9 ratio above 100% is capped at 100%.
+   - What you decide: keep this reading, or tell me another rounding.
+   - Recommendation: keep it; it matches the booklet example.
+
+You can answer in one line per number, for example: "1 keep, 2 use table, 3 keep, 4 accept, 5 keep, 6 checked, 7 keep, 8 keep."

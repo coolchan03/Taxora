@@ -12,7 +12,9 @@ from pypdf import PdfReader
 from decimal import Decimal
 from types import SimpleNamespace as NS
 
-from taxora.form1065_pdf import FORM, K1_FORM, k1_fields, return_pdf, review_pdf, whole_dollar_k1s
+from taxora.form1065_pdf import (FORM, K1_FORM, k1_fields, page1_fields, return_pdf, review_pdf,
+                                 whole_dollar_k1s)
+from taxora.form1065_return import build
 from taxora.individual_payroll import WorkpaperError, digest
 from tests.test_form1065_return import k1_parts, qbi_workpaper, return_input
 
@@ -21,6 +23,102 @@ HAVE_FORMS = FORM.is_file() and K1_FORM.is_file()
 
 def text(pdf):
     return [re.sub(r"\s+", " ", page.extract_text()) for page in PdfReader(io.BytesIO(pdf)).pages]
+
+
+def _fake_forms():
+    return {"header": {"items": {}}, "page1": NS(rows=[])}
+
+
+def header_print_inputs():
+    return {"tax_year_begin": "07-01", "tax_year_end": "06-30", "tax_year_end_year": "26",
+            "address": {"street": "10 Market St", "suite": "Suite 200", "city": "Springfield",
+                        "state": "IL", "country": "US", "zip": "62701"},
+            "item_k": ["1", "2"],
+            "direct_deposit": {"routing_number": "123456789", "account_number": "987654321",
+                               "account_type": "savings"}}
+
+
+class HeaderPrintInputs(unittest.TestCase):
+    """Optional reviewed page 1 header print inputs (2025 form; no PDF template needed)."""
+
+    def test_leaf_fields_from_reviewed_inputs(self):
+        fields = page1_fields(_fake_forms(), "Example Partners LLC", "", header_print=header_print_inputs())
+        for field, value in {"f1_01[0]": "07-01", "f1_02[0]": "06-30", "f1_03[0]": "26",
+                             "f1_05[0]": "10 Market St", "f1_06[0]": "Suite 200", "f1_07[0]": "Springfield",
+                             "f1_08[0]": "IL", "f1_09[0]": "US", "f1_10[0]": "62701",
+                             "c1_8[0]": "/1", "c1_9[0]": "/1", "f1_55[0]": "123456789",
+                             "f1_56[0]": "987654321", "c1_10[1]": "/1"}.items():
+            self.assertEqual(fields.get(field), value, field)
+        self.assertNotIn("c1_10[0]", fields)   # checking is not marked for a savings account
+        # Address parts alone leave the single-line address in the street box.
+        fields = page1_fields(_fake_forms(), "Example", "1 Main St",
+                              header_print={"address": {"city": "Springfield"}})
+        self.assertEqual(fields["f1_05[0]"], "1 Main St")
+        self.assertEqual(fields["f1_07[0]"], "Springfield")
+        # No header_print (or an empty mapping) leaves the header as it was.
+        self.assertEqual(page1_fields(_fake_forms(), "Example", "1 Main St"),
+                         page1_fields(_fake_forms(), "Example", "1 Main St", header_print={}))
+
+    def test_bad_header_print_inputs_are_refused(self):
+        bad = [
+            "x",
+            {"unknown": 1},
+            {"tax_year_begin": "07-01"},
+            {"tax_year_begin": "07-01", "tax_year_end": "06-30", "tax_year_end_year": "26", "extra": 1},
+            {"tax_year_begin": "7-1", "tax_year_end": "06-30", "tax_year_end_year": "26"},
+            {"tax_year_begin": "13-01", "tax_year_end": "06-30", "tax_year_end_year": "26"},
+            {"tax_year_begin": "02-29", "tax_year_end": "06-30", "tax_year_end_year": "26"},
+            {"tax_year_begin": "07-01", "tax_year_end": "06-30", "tax_year_end_year": 26},
+            {"tax_year_begin": "07-01", "tax_year_end": "06-30", "tax_year_end_year": "2026"},
+            {"tax_year_begin": "07-01", "tax_year_end": "06-30", "tax_year_end_year": "25"},
+            {"tax_year_begin": "07-01", "tax_year_end": "06-30", "tax_year_end_year": "27"},
+            {"address": []},
+            {"address": {"street": 1}},
+            {"address": {"street": "  "}},
+            {"address": {"street": "x" * 61}},
+            {"address": {"zip": "1\n2"}},
+            {"address": {"town": "Springfield"}},
+            {"item_k": "1"},
+            {"item_k": ["3"]},
+            {"item_k": ["1", "1"]},
+            {"item_k": [1]},
+            {"direct_deposit": {"routing_number": "123456789"}},
+            {"direct_deposit": {"routing_number": "12345678", "account_number": "1", "account_type": "checking"}},
+            {"direct_deposit": {"routing_number": "12345678a", "account_number": "1", "account_type": "checking"}},
+            {"direct_deposit": {"routing_number": "123456789", "account_number": "", "account_type": "checking"}},
+            {"direct_deposit": {"routing_number": "123456789", "account_number": "1" * 18,
+                                "account_type": "checking"}},
+            {"direct_deposit": {"routing_number": "123456789", "account_number": "12a", "account_type": "checking"}},
+            {"direct_deposit": {"routing_number": "123456789", "account_number": "1", "account_type": "ira"}},
+        ]
+        for value in bad:
+            with self.subTest(value=value):
+                with self.assertRaises(WorkpaperError):
+                    page1_fields(_fake_forms(), "Example", "", header_print=value)
+        with self.assertRaises(WorkpaperError):
+            page1_fields(_fake_forms(), "Example", "1 Main St",
+                         header_print={"address": {"street": "10 Market St"}})
+
+    def test_mapped_values_use_the_verified_header_keys(self):
+        from taxora.form1065_pdf import form_values
+        q = return_input()
+        q["k1_parts"] = k1_parts()
+        result = build(q)
+        hp = header_print_inputs()
+        hp["address"].pop("street")   # the single-line address from k1_parts fills w8
+        values = form_values(result, q, header_print=hp)["1065"]
+        expected = {(1, "w1"): "07-01", (1, "w2"): "06-30", (1, "w3"): "26",
+                    (1, "w8"): "1 Main St", (1, "w9"): "Suite 200", (1, "w12"): "Springfield",
+                    (1, "w13"): "IL", (1, "w14"): "US", (1, "w15"): "62701",
+                    (1, "cb10"): "X", (1, "cb11"): "X", (1, "w21"): "123456789",
+                    (1, "w22"): "987654321", (1, "cb13"): "X"}
+        for key, value in expected.items():
+            self.assertEqual(values.get(key), value, key)
+        self.assertNotIn((1, "cb12"), values)
+        plain = form_values(result, q)["1065"]
+        for key in ((1, "w1"), (1, "w2"), (1, "w3"), (1, "w9"), (1, "w12"), (1, "w13"), (1, "w14"),
+                    (1, "w15"), (1, "cb10"), (1, "cb11"), (1, "w21"), (1, "w22"), (1, "cb13")):
+            self.assertNotIn(key, plain)
 
 
 @unittest.skipUnless(HAVE_FORMS, "The official 2025 Form 1065 and Schedule K-1 PDFs are not in the reference folder.")
@@ -56,6 +154,19 @@ class FilledReturn(unittest.TestCase):
             self.assertIn(amount, page)
         for entry in ("Sam Preparer", "P00000001", "Example Tax Firm", "00-0000003", "555-555-0101"):
             self.assertIn(entry, page)
+
+    def test_header_print_inputs_print_on_page_1(self):
+        q = return_input()
+        q["k1_parts"] = k1_parts()
+        hp = header_print_inputs()
+        hp["address"].pop("street")
+        _, pdf = return_pdf(q, header_print=hp)
+        raw = re.sub(r"\s+", " ", PdfReader(io.BytesIO(pdf)).pages[0].extract_text())
+        digits = raw.replace(" ", "")
+        for value in ("07-01", "06-30", "Suite 200", "Springfield", "62701", "1 Main St"):
+            self.assertIn(value, raw)
+        for value in ("123456789", "987654321"):
+            self.assertIn(value, digits)
 
     def test_schedule_k_and_balance_sheet(self):
         self.assertRegex(self.pages[4], r"Ordinary business income \(loss\) \(page 1, line 23\).*80000\.00")

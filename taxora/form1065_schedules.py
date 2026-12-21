@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from taxora.balance_check import check_balance_sheet
-from taxora.diagnostics import make
+from taxora.diagnostics import make, refuse
 from taxora.money import money
 from taxora.source_registry import require_verified
 
@@ -50,16 +50,53 @@ SCHEDULE_L_ASSET_LINES = ("1", "2a", "2b", "3", "4", "5", "6", "7a", "7b",
 SCHEDULE_L_LIABILITY_LINES = ("15", "16", "17", "18", "19a", "19b", "20", "21")
 
 
+def _loc(caption):
+    """Return (form, line) read from an input caption for a refusal diagnostic."""
+    text = str(caption)
+    if "Schedule K-1" in text:
+        form = SCHEDULE_K1
+    elif "Schedule M-1" in text:
+        form = SCHEDULE_M1
+    elif "Schedule M-2" in text:
+        form = SCHEDULE_M2
+    elif "Schedule M-3" in text:
+        form = "Schedule M-3 (Form 1065)"
+    elif "Schedule L" in text:
+        form = SCHEDULE_L
+    elif "K-1" in text:
+        form = SCHEDULE_K1
+    elif "Schedule K" in text:
+        form = "Schedule K"
+    elif "Analysis of Net Income" in text:
+        form = "Analysis of Net Income"
+    else:
+        form = "Form 1065"
+    match = re.search(r"\b(?:line|box)\s+([0-9]+[A-Za-z]?(?:/[0-9A-Za-z]+)?)", text)
+    if match:
+        line = match.group(1)
+    elif "item L" in text:
+        line = "item L"
+    elif "item K" in text:
+        line = "item K"
+    else:
+        line = "n/a"
+    return form, line
+
+
 def _req(form_name, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing {form_name} input.")
+        form, line = _loc(form_name)
+        raise refuse(form, line, f"Missing {form_name} input.",
+                     f"Enter {form_name} on the return; enter 0 if none.")
     return money(value)
 
 
 def _non_negative(form_name, value) -> Decimal:
     amount = _req(form_name, value)
     if amount < 0:
-        raise ValueError(f"{form_name} cannot be negative; enter it as a positive amount.")
+        form, line = _loc(form_name)
+        raise refuse(form, line, f"{form_name} cannot be negative; enter it as a positive amount.",
+                     f"Enter {form_name} as zero or a positive amount.")
     return amount
 
 
@@ -87,23 +124,30 @@ def schedule_l_1065(*, assets: dict, liabilities_capital: dict, tax_year: int = 
     only in the tax year.
     """
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise ValueError("Form 1065 Schedule L supports tax years 2024 and 2025.")
+        raise refuse(SCHEDULE_L, "Year", "Form 1065 Schedule L supports tax years 2024 and 2025.",
+                     "Use tax_year 2024 or 2025.")
     if tax_year == 2025:
         require_verified("f1065", 2025)
     else:
         from taxora.form1120_year_sources import business_source
         business_source("f1065", 2024)
     if type(assets) is not dict or set(assets) != set(SCHEDULE_L_ASSET_LINES):
-        raise ValueError("Schedule L assets require every printed input line 1-13, including contra lines.")
+        raise refuse(SCHEDULE_L, "1-13",
+                     "Schedule L assets require every printed input line 1-13, including contra lines.",
+                     "Give every printed Schedule L asset line 1-13, including contra lines, as strings.")
     if type(liabilities_capital) is not dict or set(liabilities_capital) != set(SCHEDULE_L_LIABILITY_LINES):
-        raise ValueError("Schedule L liabilities and capital require every printed input line 15-21.")
+        raise refuse(SCHEDULE_L, "15-21",
+                     "Schedule L liabilities and capital require every printed input line 15-21.",
+                     "Give every printed Schedule L liability and capital line 15-21 as strings.")
     a = {line: _non_negative(f"Schedule L line {line}", assets[line])
          for line in SCHEDULE_L_ASSET_LINES}
     lc = {line: _non_negative(f"Schedule L line {line}", liabilities_capital[line])
           for line in SCHEDULE_L_LIABILITY_LINES}
     for gross, contra in (("2a", "2b"), ("9a", "9b"), ("10a", "10b"), ("12a", "12b")):
         if a[contra] > a[gross]:
-            raise ValueError(f"Schedule L contra-asset line {contra} cannot exceed line {gross}.")
+            raise refuse(SCHEDULE_L, contra,
+                         f"Schedule L contra-asset line {contra} cannot exceed line {gross}.",
+                         f"Reduce line {contra} to line {gross} or less.")
     lines = dict(a)
     lines["2"] = a["2a"] - a["2b"]
     lines["9"] = a["9a"] - a["9b"]
@@ -125,7 +169,9 @@ def total_receipts_1065(components: dict) -> Decimal:
     require_verified("f1065", 2025)
     require_verified("i1065", 2025)
     if type(components) is not dict or set(components) != set(TOTAL_RECEIPT_COMPONENTS_1065):
-        raise ValueError("Form 1065 total receipts require every listed line component.")
+        raise refuse("Form 1065", "total receipts",
+                     "Form 1065 total receipts require every listed line component.",
+                     "Give every printed total receipts component (question 4 line list).")
     return sum((_req(f"Form 1065 total receipts line {line}", components[line])
                 for line in TOTAL_RECEIPT_COMPONENTS_1065), ZERO)
 
@@ -139,7 +185,9 @@ def m3_required_1065(*, schedule_l_end_assets, adjusted_total_assets,
     adjusted = _non_negative("Schedule M-3 adjusted total assets", str(adjusted_total_assets))
     receipts = _req("Form 1065 total receipts", str(total_receipts))
     if type(reportable_entity_partner_50_percent) is not bool:
-        raise ValueError("Reportable-entity-partner 50% test must be explicitly true or false.")
+        raise refuse("Schedule M-3 (Form 1065)", "Part I",
+                     "Reportable-entity-partner 50% test must be explicitly true or false.",
+                     "Pass true or false for the reportable entity partner 50% test.")
     tests = {
         "schedule_l_assets": assets >= M3_TOTAL_ASSETS_THRESHOLD_2025,
         "adjusted_total_assets": adjusted >= M3_ADJUSTED_ASSETS_THRESHOLD_2025,
@@ -180,7 +228,9 @@ def small_partnership_exception_1065(*, total_assets_end, total_receipt_componen
                                     reportable_entity_partner_50_percent) -> dict:
     """Determine Schedule B question 4 eligibility; does not waive timely K-1 filing."""
     if type(schedules_k1_timely) is not bool:
-        raise ValueError("Schedule K-1 timely-filing condition must be explicitly true or false.")
+        raise refuse("Form 1065", "Schedule B",
+                     "Schedule K-1 timely-filing condition must be explicitly true or false.",
+                     "Pass true or false for schedules_k1_timely.")
     assets = _non_negative("Form 1065 total assets", total_assets_end)
     receipts = total_receipts_1065(total_receipt_components)
     adjusted = adjusted_total_assets_1065(
@@ -224,23 +274,31 @@ def m1_1065(net_income_per_books, income_on_k_not_books, guaranteed_payments,
     l3 = _req("Schedule M-1 line 3", guaranteed_payments)
     if expenses_on_books_not_on_k is not None:
         if depreciation_book_not_k is not None or travel_entertainment_book_not_k is not None:
-            raise ValueError("Provide Schedule M-1 line 4 as either the aggregate or printed detail, not both.")
+            raise refuse(SCHEDULE_M1, "4",
+                         "Provide Schedule M-1 line 4 as either the aggregate or printed detail, not both.",
+                         "Give either expenses_on_books_not_on_k or the line 4a/4b detail.")
         l4a = _req("Schedule M-1 line 4a", expenses_on_books_not_on_k)
         l4b = ZERO
     else:
         if depreciation_book_not_k is None or travel_entertainment_book_not_k is None:
-            raise ValueError("Schedule M-1 lines 4a and 4b are both required when using printed detail.")
+            raise refuse(SCHEDULE_M1, "4a/4b",
+                         "Schedule M-1 lines 4a and 4b are both required when using printed detail.",
+                         "Give both depreciation_book_not_k (4a) and travel_entertainment_book_not_k (4b).")
         l4a = _req("Schedule M-1 line 4a depreciation", depreciation_book_not_k)
         l4b = _req("Schedule M-1 line 4b travel and entertainment", travel_entertainment_book_not_k)
     l4 = l4a + l4b
     l6 = _non_negative("Schedule M-1 line 6a", tax_exempt_interest)
     if deductions_on_k_not_books is not None:
         if depreciation_k_not_book is not None:
-            raise ValueError("Provide Schedule M-1 line 7 as either the aggregate or printed detail, not both.")
+            raise refuse(SCHEDULE_M1, "7",
+                         "Provide Schedule M-1 line 7 as either the aggregate or printed detail, not both.",
+                         "Give either deductions_on_k_not_books or depreciation_k_not_book.")
         l7a = _non_negative("Schedule M-1 line 7a", deductions_on_k_not_books)
     else:
         if depreciation_k_not_book is None:
-            raise ValueError("Schedule M-1 line 7a depreciation is required when using printed detail.")
+            raise refuse(SCHEDULE_M1, "7a",
+                         "Schedule M-1 line 7a depreciation is required when using printed detail.",
+                         "Give depreciation_k_not_book for line 7a.")
         l7a = _non_negative("Schedule M-1 line 7a depreciation", depreciation_k_not_book)
     l7 = l7a
     l5 = l1 + l2 + l3 + l4
@@ -343,7 +401,9 @@ def schedule_k_1065(*, line23, box1_total, line10, not_line10_guaranteed_payment
     line23_amount = _req("Form 1065 page 1 line 23", line23)
     box1 = _req("Schedule K line 1 total", box1_total)
     if box1 != line23_amount:
-        raise ValueError(f"Schedule K line 1 {box1} does not match Form 1065 line 23 {line23_amount}.")
+        raise refuse("Schedule K", "1",
+                     f"Schedule K line 1 {box1} does not match Form 1065 line 23 {line23_amount}.",
+                     "Make Schedule K line 1 equal Form 1065 line 23 ordinary business income.")
     line10_amount = _non_negative("Form 1065 page 1 line 10", line10)
     not_line10 = _non_negative("guaranteed payments reported outside Form 1065 page 1 line 10",
                                not_line10_guaranteed_payments)
@@ -351,29 +411,44 @@ def schedule_k_1065(*, line23, box1_total, line10, not_line10_guaranteed_payment
     capital = _non_negative("Schedule K line 4b", guaranteed_capital)
     total_gp = services + capital
     if total_gp != line10_amount + not_line10:
-        raise ValueError("Schedule K line 4c does not match Form 1065 line 10 plus guaranteed payments reported elsewhere.")
+        raise refuse("Schedule K", "4c",
+                     "Schedule K line 4c does not match Form 1065 line 10 plus guaranteed payments reported elsewhere.",
+                     "Make Schedule K lines 4a plus 4b equal Form 1065 line 10 plus the other guaranteed payments.")
     if type(partner_k1_guaranteed_payments) is not list:
-        raise ValueError("Schedule K guaranteed payments require a list of partner K-1 boxes 4a and 4b.")
+        raise refuse("Schedule K", "4a/4b",
+                     "Schedule K guaranteed payments require a list of partner K-1 boxes 4a and 4b.",
+                     "Give partner_k1_guaranteed_payments as a list of partner_id, box4a and box4b rows.")
     partner_ids = set()
     k1_4a_total = ZERO
     k1_4b_total = ZERO
     for index, partner in enumerate(partner_k1_guaranteed_payments):
         if type(partner) is not dict or set(partner) != {"partner_id", "box4a", "box4b"}:
-            raise ValueError(f"Partner K-1 guaranteed payment row {index + 1} requires partner_id, box4a and box4b.")
+            raise refuse(SCHEDULE_K1, "4a/4b",
+                         f"Partner K-1 guaranteed payment row {index + 1} requires partner_id, box4a and box4b.",
+                         "Give each row exactly partner_id, box4a and box4b.")
         partner_id = partner["partner_id"]
         if type(partner_id) is not str or not partner_id.strip() or partner_id in partner_ids:
-            raise ValueError("Partner K-1 guaranteed payment IDs must be nonblank and unique.")
+            raise refuse(SCHEDULE_K1, "4a/4b",
+                         "Partner K-1 guaranteed payment IDs must be nonblank and unique.",
+                         "Give each partner a unique nonblank partner_id.")
         partner_ids.add(partner_id)
         k1_4a_total += _non_negative(f"Partner {partner_id} Schedule K-1 box 4a", partner["box4a"])
         k1_4b_total += _non_negative(f"Partner {partner_id} Schedule K-1 box 4b", partner["box4b"])
     if tie_k1_guaranteed_to_schedule_k(str(k1_4a_total), str(k1_4b_total), str(services), str(capital)):
-        raise ValueError("Schedule K line 4a/4b totals do not tie to partner Schedule K-1 boxes 4a/4b.")
+        raise refuse("Schedule K", "4a/4b",
+                     "Schedule K line 4a/4b totals do not tie to partner Schedule K-1 boxes 4a/4b.",
+                     "Make Schedule K lines 4a and 4b equal the partner K-1 box 4a/4b totals.")
     if type(supported_items) is not dict:
-        raise ValueError("Schedule K supported items must be an object keyed by printed line.")
+        raise refuse("Schedule K", "n/a",
+                     "Schedule K supported items must be an object keyed by printed line.",
+                     "Pass supported_items as an object keyed by printed Schedule K line.")
     allowed = {"2", "3c", "5", "6a", "6b", "6c", "7", "8", "9a", "9b", "9c", "10", "12"}
     unknown = set(supported_items) - allowed
     if unknown:
-        raise ValueError(f"Schedule K line {sorted(unknown)[0]} is not supported by the plain-amount workpaper.")
+        bad = str(sorted(unknown)[0]).strip() or "n/a"
+        raise refuse("Schedule K", bad,
+                     f"Schedule K line {sorted(unknown)[0]} is not supported by the plain-amount workpaper.",
+                     "Enter the amount on a supported plain-amount Schedule K line, or leave coded lines to the coded workpaper.")
     result = {"1": line23_amount, "4a": services, "4b": capital, "4c": total_gp,
               "line10_guaranteed_payments": line10_amount,
               "not_line10_guaranteed_payments": not_line10}
@@ -500,7 +575,8 @@ def build_k1_print(amounts: dict, *, item_l=None) -> K1Print:
     balance does not reconcile to the supplied capital activity.
     """
     if type(amounts) is not dict:
-        raise ValueError("Schedule K-1 amounts must be an object.")
+        raise refuse(SCHEDULE_K1, "Part III", "Schedule K-1 amounts must be an object.",
+                     "Pass amounts as an object keyed by box.")
     from taxora import form1065_k1_codes as codes
     coded = {}
     for box in amounts:
@@ -508,25 +584,38 @@ def build_k1_print(amounts: dict, *, item_l=None) -> K1Print:
             codes.split_key(box)
             amt = _req(f"Schedule K-1 {codes.caption(box)}", amounts[box])
             if amt < 0 and codes.must_be_nonnegative(box):
-                raise ValueError(f"Schedule K-1 {codes.caption(box)} cannot be negative.")
+                raise refuse(SCHEDULE_K1, str(box),
+                             f"Schedule K-1 {codes.caption(box)} cannot be negative.",
+                             "Enter zero or a positive amount for this coded box.")
             coded[box] = amt
             continue
         if box in ("11", "13", "14", "15", "17", "18", "19", "20"):
-            raise ValueError(f"Schedule K-1 box {box} is reported by code; enter it as, for example, '{box}A'.")
+            raise refuse(SCHEDULE_K1, str(box),
+                         f"Schedule K-1 box {box} is reported by code; enter it as, for example, '{box}A'.",
+                         f"Enter box {box} with its code letter, for example '{box}A'.")
         coded_other = re.match(r"^(\d+)([A-Z]{1,2})$", box) if type(box) is str else None
         if coded_other and coded_other.group(1) in K1_BOX_CAPTIONS:
-            raise ValueError(f"Schedule K-1 box {coded_other.group(1)} code {coded_other.group(2)} is not built; refuse rather than print it.")
+            raise refuse(SCHEDULE_K1, str(box),
+                         f"Schedule K-1 box {coded_other.group(1)} code {coded_other.group(2)} is not built; refuse rather than print it.",
+                         "Remove this coded box or leave it to its own workpaper.")
         if box not in K1_BOX_CAPTIONS:
-            raise ValueError(f"Schedule K-1 box {box} is not on the printed 2025 form.")
+            raise refuse(SCHEDULE_K1, str(box).strip() or "n/a",
+                         f"Schedule K-1 box {box} is not on the printed 2025 form.",
+                         "Use a box printed on the 2025 Schedule K-1.")
         if box not in K1_BUILT_BOXES:
-            raise ValueError(f"Schedule K-1 box {box} is not built; refuse rather than print it.")
+            raise refuse(SCHEDULE_K1, str(box),
+                         f"Schedule K-1 box {box} is not built; refuse rather than print it.",
+                         "Enter this amount on the K-1 screen or leave it out; the box workpaper is not built.")
     supplied = {k: v for k, v in amounts.items() if k not in coded}
     if "4c" in supplied and ("4a" not in supplied or "4b" not in supplied):
-        raise ValueError("Schedule K-1 box 4c requires boxes 4a and 4b to verify its total.")
+        raise refuse(SCHEDULE_K1, "4c",
+                     "Schedule K-1 box 4c requires boxes 4a and 4b to verify its total.",
+                     "Give boxes 4a and 4b as well, or leave 4c out.")
     if "4a" in supplied and "4b" in supplied:
         derived = k1_total_guaranteed_payments(supplied["4a"], supplied["4b"])
         if "4c" in supplied and _req("Schedule K-1 box 4c", supplied["4c"]) != derived:
-            raise ValueError("Schedule K-1 box 4c must equal boxes 4a plus 4b.")
+            raise refuse(SCHEDULE_K1, "4c", "Schedule K-1 box 4c must equal boxes 4a plus 4b.",
+                         "Set box 4c to box 4a plus box 4b or remove it.")
         supplied["4c"] = str(derived)
     rows = []
     for box in _ORDER:
@@ -537,20 +626,24 @@ def build_k1_print(amounts: dict, *, item_l=None) -> K1Print:
             rows.append(K1Row(key, codes.caption(key), coded[key]))
     if item_l is not None:
         if type(item_l) is not dict:
-            raise ValueError("Schedule K-1 Item L must be an object.")
+            raise refuse(SCHEDULE_K1, "item L", "Schedule K-1 Item L must be an object.",
+                         "Pass item_l as an object of the six Item L amounts.")
         expected = {"beginning", "contributions", "current_year_income_loss",
                     "other_increase_decrease", "withdrawals_distributions", "ending"}
         if set(item_l) != expected:
-            raise ValueError("Schedule K-1 Item L requires exactly the six printed capital analysis amounts.")
+            raise refuse(SCHEDULE_K1, "item L",
+                         "Schedule K-1 Item L requires exactly the six printed capital analysis amounts.",
+                         "Give beginning, contributions, current_year_income_loss, other_increase_decrease, "
+                         "withdrawals_distributions and ending.")
         reported_ending = _req("Schedule K-1 item L ending capital", item_l["ending"])
         calculation = k1_item_l_capital(
             **{key: item_l[key] for key in expected if key != "ending"}
         )
         if reported_ending != calculation["ending"]:
-            raise ValueError(
-                f"Schedule K-1 Item L reported ending capital {reported_ending} does not match "
-                f"the calculated amount {calculation['ending']}."
-            )
+            raise refuse(SCHEDULE_K1, "item L",
+                         f"Schedule K-1 Item L reported ending capital {reported_ending} does not match "
+                         f"the calculated amount {calculation['ending']}.",
+                         "Correct the ending capital or the Item L activity so both match.")
         for key in ("beginning", "contributions", "current_year_income_loss",
                     "other_increase_decrease", "withdrawals_distributions"):
             rows.append(K1Row(f"L.{key}", K1_ITEM_L_CAPTIONS[key], calculation[key]))

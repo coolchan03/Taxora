@@ -111,6 +111,24 @@ class ReturnA(unittest.TestCase):
         # Credits that use line 18 follow the entered tax.
         self.assertEqual(r["trace"]["schedule8812"]["lines"]["13"], "9500.00")
 
+    def test_schedule_c_and_schedule_se_replace_the_hand_entered_schedule_lines(self):
+        from taxora.schedule_c import schedule_c
+        from taxora.schedule_se import schedule_se
+        sc = schedule_c(gross_receipts="10700.00", returns="0.00", other_income="0.00", cogs="0.00",
+                        expenses={"8": "500.00", "18": "200.00"}, line27a="0.00", other_expenses=[],
+                        home_office="0.00")
+        self.assertEqual(sc["line31"], "10000.00")
+        se = schedule_se(line_1a="0", line_1b="0", line_2=sc["line31"], line_5a="0", line_8a="0",
+                         line_8b="0", line_8c="0", optional_method=False)
+        self.assertEqual((se["lines"]["12"], se["lines"]["13"]), ("1412.96", "706.48"))
+        r = return_a(schedule1=None, schedule2=None, schedule_c=sc, schedule_se=se)
+        hand = return_a()
+        self.assertEqual(r["form1040"], hand["form1040"])
+        self.assertEqual(r["schedule1"], hand["schedule1"])
+        self.assertEqual(r["schedule2"], hand["schedule2"])
+        self.assertEqual(r["trace"]["schedule_c"]["line31"], "10000.00")
+        self.assertEqual(r["trace"]["schedule_se"]["lines"]["12"], "1412.96")
+
     def test_refusals(self):
         with self.assertRaises(FromDataError):         # line 7a comes from Schedule D
             return_a(lines=dict(ZERO, **{"1z": "120000", "12e": "31500", "25d": "0", "7a": "7000"}))

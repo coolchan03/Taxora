@@ -15,13 +15,17 @@ percentages and shaded/Reserved boxes stay blank.  Schedule M-3 (separate form)
 is placed after the Form 1120 when the return files it, using
 data/pdf_field_maps/1120sm3-2025.json.  For 2025 the page 1 A Name line and B
 Employer identification number (map keys w4 and w5) come from the return header;
-the 2024 map has no w keys, so 2024 leaves them blank.  Required attachments are
-refused when absent; attachments are ordered by IRS attachment sequence.
+the 2024 map has no w keys, so 2024 leaves them blank.  When the return input has
+Form 4562 Part VI amortization or Part V Section C answers, the filled 2025 Form
+4562 (data/pdf_field_maps/4562-2025.json, taxora.form4562_pdf) is attached and
+required; 2024 has no Part VI/Section C map, so a 2024 Form 4562 attachment is
+refused.  Required attachments are refused when absent; attachments are ordered
+by IRS attachment sequence.
 """
 from decimal import Decimal
 from pathlib import Path
 
-from taxora import form1125a_pdf, form1125e_pdf
+from taxora import form1125a_pdf, form1125e_pdf, form4562_pdf
 from taxora.form1120_return import build
 from taxora.individual_payroll import WorkpaperError
 from taxora.money import amount
@@ -328,7 +332,17 @@ def schedule_m3_values(result, q):
     return out
 
 
-def required_from_inputs(q, result):
+def _form4562_values(result, year=2025):
+    """Form 4562 page-3 values from the return's Part VI/Section C wiring; empty when absent or 2024."""
+    if year != 2025:
+        return {}
+    extras = result.get("form4562_amortization")
+    if not extras:
+        return {}
+    return form4562_pdf.form_values(part_vi=extras.get("part_vi"), section_c=extras.get("section_c"))
+
+
+def required_from_inputs(q, result, year=2025):
     required = set()
     if result.get("form_8990") is not None or "form_8990" in q:
         required.add("8990")
@@ -339,6 +353,8 @@ def required_from_inputs(q, result):
         required.add("1125e")
     if result.get("schedule_m3") is not None:
         required.add("1120sm3")
+    if _form4562_values(result, year):
+        required.add("4562")
     return required
 
 
@@ -369,6 +385,9 @@ def form_values(result, q, year=2025):
             sources["form_1125a"], raw_sources.get("form_1125a"), header=_header(q))
     if "form_1125e" in sources:
         values["1125e"] = form1125e_pdf.form_values(sources["form_1125e"], header=_header(q))
+    f4562 = _form4562_values(result, year)
+    if f4562:
+        values["4562"] = f4562
     return values
 
 
@@ -383,6 +402,8 @@ def build_1120_pdf(q, template_dir, *, attachments=None, required_attachments=()
     """
     if tax_year not in (2024, 2025):
         raise PrintSetError("Form 1120 PDF set supports tax years 2024 and 2025.")
+    if tax_year != 2025 and attachments and "4562" in attachments:
+        raise PrintSetError("Form 4562 official PDF fill (Part VI and Section C) is built for tax year 2025 only.")
     result = build(q, tax_year=tax_year)
     values = form_values(result, q, year=tax_year)
     if attachments:
@@ -390,7 +411,7 @@ def build_1120_pdf(q, template_dir, *, attachments=None, required_attachments=()
             if form in values:
                 raise PrintSetError(f"Attachment {form!r} is already part of the 1120 set.")
             values[form] = form_values_map
-    required = set(required_attachments) | required_from_inputs(q, result)
+    required = set(required_attachments) | required_from_inputs(q, result, tax_year)
     pdf, manifest = build_return_set("1120", values, template_dir, required=sorted(required), copy=copy, year=tax_year)
     return result, pdf, manifest
 

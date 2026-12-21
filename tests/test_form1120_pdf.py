@@ -6,7 +6,7 @@ from pypdf import PdfReader
 
 from test_form1120_return import scenario1, tiny
 from taxora.form1120_pdf import (build_1120_pdf, default_template_dir, form_values, header_values,
-                                 schedule_c_values)
+                                 required_from_inputs, schedule_c_values)
 from taxora.form1120_return import build
 from taxora.print_set import PrintSetError
 from taxora.field_map_generated import pdf_sha256
@@ -183,6 +183,52 @@ class ValueTests(unittest.TestCase):
             build_1120_pdf(scenario1(), TEMPLATES or "/nonexistent", attachments={"1120": {(1, "1a"): "1.00"}})
 
 
+class Form4562AttachmentTests(unittest.TestCase):
+    """Form 4562 Part VI/Section C fills the attached 2025 Form 4562 in the 1120 set."""
+
+    def test_part_vi_amortization_adds_4562_values_and_requirement(self):
+        from test_form1120_return import amortization_row, without_schedules
+        q = without_schedules(tiny())
+        q["form4562_amortization"] = {"part_vi": {"current_year": [amortization_row()]}}
+        result = build(q)
+        values = form_values(result, q)
+        self.assertEqual(values["4562"], {
+            (3, "w1"): "Startup costs", (3, "w2"): "2025-07-01", (3, "w3"): "18000.00",
+            (3, "w4"): "195", (3, "w5"): "180 months", (3, "w6"): "600.00", (3, "44"): "600.00"})
+        self.assertIn("4562", required_from_inputs(q, result))
+        plain = tiny()
+        plain_result = build(plain)
+        self.assertNotIn("4562", form_values(plain_result, plain))
+        self.assertNotIn("4562", required_from_inputs(plain, plain_result))
+
+    def test_section_c_answers_add_check_boxes_to_the_set(self):
+        q = tiny()
+        q["form4562_amortization"] = {"section_c": {"answers": {
+            "37": "No", "38": "Yes", "39": "No", "40": "No", "41": "No"}}}
+        result = build(q)
+        self.assertEqual(form_values(result, q)["4562"], {
+            (3, "cb2"): "X", (3, "cb3"): "X", (3, "cb6"): "X", (3, "cb8"): "X", (3, "cb10"): "X"})
+        self.assertIn("4562", required_from_inputs(q, result))
+
+    def test_2024_result_has_no_form_4562_values(self):
+        q = tiny()
+        result = build(q, tax_year=2024)
+        self.assertIsNone(result.get("form4562_amortization"))
+        self.assertNotIn("4562", form_values(result, q, year=2024))
+        self.assertNotIn("4562", required_from_inputs(q, result, 2024))
+
+    def test_explicit_4562_attachment_conflicts_with_computed_values(self):
+        from test_form1120_return import amortization_row, without_schedules
+        q = without_schedules(tiny())
+        q["form4562_amortization"] = {"part_vi": {"current_year": [amortization_row()]}}
+        with self.assertRaisesRegex(PrintSetError, "already part of the 1120 set"):
+            build_1120_pdf(q, TEMPLATES or "/nonexistent", attachments={"4562": {(3, "44"): "600.00"}})
+
+    def test_2024_explicit_4562_attachment_is_refused(self):
+        with self.assertRaisesRegex(PrintSetError, "2025 only"):
+            build_1120_pdf(tiny(), "/nonexistent", tax_year=2024, attachments={"4562": {(3, "44"): "600.00"}})
+
+
 @unittest.skipUnless(TEMPLATES, "needs the pinned 2025 Form 1120 template")
 class BuildTests(unittest.TestCase):
     def test_1120_pdf_set_and_attachment_order(self):
@@ -233,6 +279,23 @@ class BuildTests(unittest.TestCase):
     def test_missing_required_attachment_refused(self):
         with self.assertRaises(PrintSetError):
             build_1120_pdf(scenario1(), TEMPLATES, required_attachments=["8990"])
+
+    @unittest.skipUnless((TEMPLATES / "f4562--2025.pdf").is_file(), "needs the pinned 2025 Form 4562 template")
+    def test_1120_pdf_set_attaches_filled_form_4562_after_the_return(self):
+        from test_form1120_return import amortization_row, without_schedules
+        q = without_schedules(tiny())
+        q["form4562_amortization"] = {"part_vi": {"current_year": [amortization_row()]}}
+        result, pdf, manifest = build_1120_pdf(q, TEMPLATES)
+        self.assertEqual([entry["form"] for entry in manifest["forms"]], ["1120", "4562"])
+        self.assertEqual(manifest["required_forms"], ["4562"])
+        self.assertEqual(manifest["pages"], 9)
+        self.assertEqual(manifest["forms"][1]["template_sha256"], pdf_sha256("4562", 2025))
+        self.assertEqual((manifest["forms"][1]["first_page"], manifest["forms"][1]["last_page"]), (7, 9))
+        reader = PdfReader(io.BytesIO(pdf))
+        self.assertEqual(len(reader.pages), 9)
+        page3 = reader.pages[8].extract_text() or ""
+        for expected in ("Startup costs", "2025-07-01", "18000.00", "180 months", "600.00"):
+            self.assertIn(expected, page3)
 
 
 if __name__ == "__main__":

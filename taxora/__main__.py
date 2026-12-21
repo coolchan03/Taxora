@@ -6,16 +6,20 @@ from pathlib import Path
 import sys
 
 from taxora.__version__ import __version__
+from taxora.diagnostics import refuse
 from taxora.release_scope import require_state_package
 
 def _json_file(path):
     def no_float(value):
-        raise ValueError("JSON monetary values must be decimal strings, not floating-point numbers.")
+        raise refuse("JSON input", "monetary values",
+                     "JSON monetary values must be decimal strings, not floating-point numbers.",
+                     'Write money amounts as decimal strings, such as "12.34".')
     def no_duplicate(pairs):
         result = {}
         for key, value in pairs:
             if key in result:
-                raise ValueError("Duplicate JSON key: " + key)
+                raise refuse("JSON input", "keys", "Duplicate JSON key: " + key,
+                             "Remove or rename the repeated JSON key.")
             result[key] = value
         return result
     with path.open("r", encoding="utf-8") as stream:
@@ -117,7 +121,8 @@ def main(argv=None):
             try:
                 pdf = review_pdf(**data, template=FORM)
             except (KeyError, TypeError) as exc:
-                raise ValueError(f"Invalid HOA review input: {exc}") from None
+                raise refuse("Form 1120-H", "review input", f"Invalid HOA review input: {exc}",
+                             "Check that the JSON has the keys and value types the Form 1120-H review input needs.") from None
             with destination.open("xb") as output:
                 output.write(pdf)
             return 0
@@ -127,7 +132,9 @@ def main(argv=None):
             source, destination = args.form1065_pdf
             data = _json_file(source)
             if not args.review_digest or digest(data) != args.review_digest:
-                raise ValueError("--review-digest must be the digest of the reviewed return input.")
+                raise refuse("Form 1065", "--review-digest",
+                             "--review-digest must be the digest of the reviewed return input.",
+                             "Pass the SHA-256 digest of the exact JSON input with --review-digest.")
             result, pdf = return_pdf(data)
             with destination.open("xb") as output:
                 output.write(pdf)
@@ -141,7 +148,8 @@ def main(argv=None):
             try:
                 result = review_text(**data)
             except (KeyError, TypeError) as exc:
-                raise ValueError(f"Invalid HOA review input: {exc}") from None
+                raise refuse("Form 1120-H", "review input", f"Invalid HOA review input: {exc}",
+                             "Check that the JSON has the keys and value types the Form 1120-H review input needs.") from None
             print(result["text"], end="")
             print("Gates:")
             print(f"  complete: {'yes' if result['complete'] else 'no'}")
@@ -157,7 +165,9 @@ def main(argv=None):
         if args.list_reviewed_returns:
             from .reviewed_return_binding import inspect_file
             if args.return_db is None or any(v is not None for v in (args.return_id,args.expected_revision,args.snapshot_digest,args.review_digest)):
-                raise ValueError("--list-reviewed-returns requires only --return-db.")
+                raise refuse("Taxora CLI", "--list-reviewed-returns",
+                             "--list-reviewed-returns requires only --return-db.",
+                             "Pass --return-db and no other return binding option.")
             print(json.dumps(inspect_file(args.return_db),indent=2,allow_nan=False))
             return 0
         if any(v is not None for v in (args.bind_reviewed_workpaper,args.attach_reviewed_workpaper,args.replay_reviewed_workpaper)):
@@ -170,9 +180,13 @@ def main(argv=None):
             print(json.dumps(result,indent=2,allow_nan=False))
             return 0
         if any(v is not None for v in (args.return_db,args.return_id,args.expected_revision,args.snapshot_digest)):
-            raise ValueError("Return binding options require an explicit preview, attach or replay action.")
+            raise refuse("Taxora CLI", "return binding options",
+                         "Return binding options require an explicit preview, attach or replay action.",
+                         "Add --bind-reviewed-workpaper, --attach-reviewed-workpaper or --replay-reviewed-workpaper.")
         if args.review_digest is not None and args.employment_tax is None and args.corporate_workpaper is None and args.corporate_return_chain is None and args.scorp_allocation is None and args.shareholder_basis is None and args.partnership_allocation is None and args.partnership_basis is None and args.loss_limitations is None and args.excess_business_loss is None and args.individual_nol is None and args.linked_k1 is None and args.linked_k1_basis is None and args.linked_k1_loss is None and args.linked_k1_nol is None and args.linked_k1_income is None and args.reviewed_package is None and args.linked_k1_tax is None and args.form8990 is None and args.form3800_detail is None and args.la_credits is None and args.form1065_return is None:
-            raise ValueError("--review-digest requires a supported reviewed workpaper.")
+            raise refuse("Taxora CLI", "--review-digest",
+                         "--review-digest requires a supported reviewed workpaper.",
+                         "Use --review-digest only with a supported reviewed workpaper option.")
         if args.form3800_detail is not None:
             from taxora.individual_payroll import digest as canonical_digest
             from taxora.form3800_part3_carryforward import (
@@ -181,13 +195,21 @@ def main(argv=None):
             request = _json_file(args.form3800_detail)
             expected = {"schema", "tax_year", "source_revision_id", "part_iii_items", "part_iv_items"}
             if type(request) is not dict or set(request) != expected:
-                raise ValueError("Form 3800 detail workpaper fields are incomplete or unknown.")
+                raise refuse("Form 3800", "detail workpaper",
+                             "Form 3800 detail workpaper fields are incomplete or unknown.",
+                             "Give exactly schema, tax_year, source_revision_id, part_iii_items and part_iv_items.")
             if request["schema"] != "taxora/reviewed-form3800-detail/1" or type(request["tax_year"]) is not int or request["tax_year"] != 2025:
-                raise ValueError("Form 3800 detail workpaper supports only the reviewed 2025 schema.")
+                raise refuse("Form 3800", "schema",
+                             "Form 3800 detail workpaper supports only the reviewed 2025 schema.",
+                             "Use schema taxora/reviewed-form3800-detail/1 and tax year 2025.")
             if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
-                raise ValueError("A nonempty source_revision_id is required for Form 3800 detail.")
+                raise refuse("Form 3800", "source_revision_id",
+                             "A nonempty source_revision_id is required for Form 3800 detail.",
+                             "Enter a nonempty source_revision_id.")
             if args.review_digest is None or canonical_digest(request) != args.review_digest:
-                raise ValueError("A matching --review-digest is required for Form 3800 detail.")
+                raise refuse("Form 3800", "--review-digest",
+                             "A matching --review-digest is required for Form 3800 detail.",
+                             "Pass the matching SHA-256 digest with --review-digest.")
             part_iii = part_iii_detail(request["part_iii_items"])
             part_iv = part_iv_detail(request["part_iv_items"], tax_year=request["tax_year"])
             from taxora.business_interest_8990_reviewed import _json_amounts
@@ -203,19 +225,31 @@ def main(argv=None):
             from taxora.business_interest_8990_reviewed import compute_reviewed
             request = _json_file(args.form8990)
             if type(request) is not dict or set(request) != {"schema", "tax_year", "source_revision_id", "scope_reviewed", "inputs"}:
-                raise ValueError("Form 8990 workpaper fields are incomplete or unknown.")
+                raise refuse("Form 8990", "workpaper",
+                             "Form 8990 workpaper fields are incomplete or unknown.",
+                             "Give exactly schema, tax_year, source_revision_id, scope_reviewed and inputs.")
             if request["schema"] != "taxora/reviewed-form8990/1" or type(request["tax_year"]) is not int:
-                raise ValueError("Form 8990 workpaper requires the reviewed schema and an integer tax year.")
+                raise refuse("Form 8990", "schema",
+                             "Form 8990 workpaper requires the reviewed schema and an integer tax year.",
+                             "Use schema taxora/reviewed-form8990/1 and an integer tax year.")
             inputs = request.get("inputs")
             carryforward_mode = type(inputs) is dict and "years" in inputs
             if not carryforward_mode and request["tax_year"] != 2025:
-                raise ValueError("Form 8990 single-year schedule calculation is supported only for 2025.")
+                raise refuse("Form 8990", "tax_year",
+                             "Form 8990 single-year schedule calculation is supported only for 2025.",
+                             "Use tax year 2025, or give inputs with carryforward years.")
             if args.review_digest is None or canonical_digest(request) != args.review_digest:
-                raise ValueError("A matching --review-digest is required for Form 8990.")
+                raise refuse("Form 8990", "--review-digest",
+                             "A matching --review-digest is required for Form 8990.",
+                             "Pass the matching SHA-256 digest with --review-digest.")
             if request["scope_reviewed"] is not True:
-                raise ValueError("Explicit reviewed Form 8990 scope is required.")
+                raise refuse("Form 8990", "scope_reviewed",
+                             "Explicit reviewed Form 8990 scope is required.",
+                             "Set scope_reviewed to true after review.")
             if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
-                raise ValueError("A nonempty source_revision_id is required for Form 8990.")
+                raise refuse("Form 8990", "source_revision_id",
+                             "A nonempty source_revision_id is required for Form 8990.",
+                             "Enter a nonempty source_revision_id.")
             if carryforward_mode:
                 from taxora.business_interest_8990_reviewed import compute_carryforward_reviewed
                 result = compute_carryforward_reviewed(inputs)
@@ -242,11 +276,17 @@ def main(argv=None):
             request = _json_file(args.la_credits)
             expected = {"tax_year", "mode", "source_revision_id", "inputs"}
             if type(request) is not dict or set(request) != expected or request.get("tax_year") != 2025:
-                raise ValueError("Louisiana credit workpaper must contain only the reviewed 2025 fields.")
+                raise refuse("Louisiana credit workpaper", "fields",
+                             "Louisiana credit workpaper must contain only the reviewed 2025 fields.",
+                             "Give exactly tax_year 2025, mode, source_revision_id and inputs.")
             if type(request["source_revision_id"]) is not str or not request["source_revision_id"].strip():
-                raise ValueError("A nonempty source_revision_id is required for Louisiana credits.")
+                raise refuse("Louisiana credit workpaper", "source_revision_id",
+                             "A nonempty source_revision_id is required for Louisiana credits.",
+                             "Enter a nonempty source_revision_id.")
             if args.review_digest is None or canonical_digest(request) != args.review_digest:
-                raise ValueError("A matching --review-digest is required for Louisiana credits.")
+                raise refuse("Louisiana credit workpaper", "--review-digest",
+                             "A matching --review-digest is required for Louisiana credits.",
+                             "Pass the matching SHA-256 digest with --review-digest.")
             mode = request.get("mode")
             if mode == "earned_income_credit":
                 result = louisiana_earned_income_credit(**request["inputs"])
@@ -265,7 +305,9 @@ def main(argv=None):
             elif mode == "other_state_tax_credit":
                 result = louisiana_credit_for_taxes_paid_to_other_states(**request["inputs"])
             else:
-                raise ValueError("Louisiana credit workpaper mode or fields are unsupported.")
+                raise refuse("Louisiana credit workpaper", "mode",
+                             "Louisiana credit workpaper mode or fields are unsupported.",
+                             "Use one of the supported Louisiana credit modes.")
             print(json.dumps({"schema": "taxora/la-credit-workpaper/1",
                 "source_revision_id": request["source_revision_id"],
                 "input_digest": args.review_digest, **result,
@@ -275,12 +317,16 @@ def main(argv=None):
         if args.linked_k1_tax is not None:
             from .linked_k1_tax import calculate
             if not args.review_digest:
-                raise ValueError("--review-digest is required for reviewed linked K-1 tax.")
+                raise refuse("Linked K-1 tax", "--review-digest",
+                             "--review-digest is required for reviewed linked K-1 tax.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             print(json.dumps(calculate(_json_file(args.linked_k1_tax),args.review_digest),indent=2,allow_nan=False))
             return 0
         if args.linked_k1_income is not None or args.reviewed_package is not None:
             if not args.review_digest:
-                raise ValueError("--review-digest is required for a reviewed request.")
+                raise refuse("Taxora CLI", "--review-digest",
+                             "--review-digest is required for a reviewed request.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             from .reviewed_package import calculate_file
             if args.linked_k1_income is not None:
                 from .linked_k1_income import calculate
@@ -291,49 +337,65 @@ def main(argv=None):
         if args.linked_k1_nol is not None:
             from .linked_k1_nol import calculate
             if not args.review_digest:
-                raise ValueError("--review-digest is required for reviewed linked K-1 NOL continuity.")
+                raise refuse("Linked K-1 NOL", "--review-digest",
+                             "--review-digest is required for reviewed linked K-1 NOL continuity.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             print(json.dumps(calculate(_json_file(args.linked_k1_nol), args.review_digest), indent=2, allow_nan=False))
             return 0
         if args.linked_k1_loss is not None:
             from .linked_k1_loss import calculate
             if not args.review_digest:
-                raise ValueError("--review-digest is required for reviewed linked K-1 activity limits.")
+                raise refuse("Linked K-1 loss", "--review-digest",
+                             "--review-digest is required for reviewed linked K-1 activity limits.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             print(json.dumps(calculate(_json_file(args.linked_k1_loss), args.review_digest), indent=2, allow_nan=False))
             return 0
         if args.linked_k1_basis is not None:
             from .linked_basis import calculate
             if not args.review_digest:
-                raise ValueError("--review-digest is required for reviewed linked K-1 basis.")
+                raise refuse("Linked K-1 basis", "--review-digest",
+                             "--review-digest is required for reviewed linked K-1 basis.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             print(json.dumps(calculate(_json_file(args.linked_k1_basis), args.review_digest), indent=2, allow_nan=False))
             return 0
         if args.linked_k1 is not None:
             from .linked_k1 import calculate
             if not args.review_digest:
-                raise ValueError("--review-digest is required for reviewed linked K-1 sources.")
+                raise refuse("Linked K-1", "--review-digest",
+                             "--review-digest is required for reviewed linked K-1 sources.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             print(json.dumps(calculate(_json_file(args.linked_k1), args.review_digest), indent=2, allow_nan=False))
             return 0
         if args.individual_nol is not None:
             from .individual_nol import calculate
             if not args.review_digest:
-                raise ValueError("--review-digest is required for reviewed individual NOL.")
+                raise refuse("Individual NOL", "--review-digest",
+                             "--review-digest is required for reviewed individual NOL.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             print(json.dumps(calculate(_json_file(args.individual_nol), args.review_digest), indent=2, allow_nan=False))
             return 0
         if args.excess_business_loss is not None:
             from .excess_business_loss import calculate
             if not args.review_digest:
-                raise ValueError("--review-digest is required for reviewed excess business losses.")
+                raise refuse("Form 461", "--review-digest",
+                             "--review-digest is required for reviewed excess business losses.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             print(json.dumps(calculate(_json_file(args.excess_business_loss), args.review_digest), indent=2, allow_nan=False))
             return 0
         if args.loss_limitations is not None:
             from .loss_limitations import calculate
             if not args.review_digest:
-                raise ValueError("--review-digest is required for reviewed loss limitations.")
+                raise refuse("Loss limitations", "--review-digest",
+                             "--review-digest is required for reviewed loss limitations.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             print(json.dumps(calculate(_json_file(args.loss_limitations), args.review_digest), indent=2, allow_nan=False))
             return 0
         if args.partnership_allocation is not None or args.partnership_basis is not None:
             from .partnership_workpapers import allocate, basis
             if not args.review_digest:
-                raise ValueError("--review-digest is required for reviewed partnership workpapers.")
+                raise refuse("Partnership workpaper", "--review-digest",
+                             "--review-digest is required for reviewed partnership workpapers.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             fn, path = (allocate, args.partnership_allocation) if args.partnership_allocation is not None else (basis, args.partnership_basis)
             print(json.dumps(fn(_json_file(path), args.review_digest), indent=2, allow_nan=False))
             return 0  # review calculation only
@@ -341,7 +403,8 @@ def main(argv=None):
             from .form1065_chain import compute as form1065
             data = _json_file(args.form1065)
             if type(data) is not dict:
-                raise ValueError("Form 1065 input must be a JSON object.")
+                raise refuse("Form 1065", "input", "Form 1065 input must be a JSON object.",
+                             "Give a JSON object of Form 1065 inputs.")
             result = form1065(**data)
             print(json.dumps({key: str(value) for key, value in result.items()}, indent=2,
                              allow_nan=False))
@@ -351,7 +414,9 @@ def main(argv=None):
             from .individual_payroll import digest
             data = _json_file(args.form1065_return)
             if not args.review_digest or digest(data) != args.review_digest:
-                raise ValueError("--review-digest must be the digest of the reviewed return input.")
+                raise refuse("Form 1065", "--review-digest",
+                             "--review-digest must be the digest of the reviewed return input.",
+                             "Pass the SHA-256 digest of the exact JSON input with --review-digest.")
             out = build_return(data)
             print(out["text"])
             print("Gates:")
@@ -365,11 +430,16 @@ def main(argv=None):
             from .k2k3 import caption, validate_items
             data = _json_file(args.form1065_schedules)
             if type(data) is not dict or set(data) != {"mode", "items"}:
-                raise ValueError("Use a Form 1065 schedules object with mode and items only.")
+                raise refuse("Form 1065", "schedules",
+                             "Use a Form 1065 schedules object with mode and items only.",
+                             "Give an object with mode and items only.")
             if data["mode"] != "k2k3":
-                raise ValueError("Unsupported Form 1065 schedules mode; supported mode is k2k3.")
+                raise refuse("Form 1065", "mode",
+                             "Unsupported Form 1065 schedules mode; supported mode is k2k3.",
+                             "Set mode to k2k3.")
             if type(data["items"]) is not list:
-                raise ValueError("Form 1065 K-2/K-3 items must be a list.")
+                raise refuse("Form 1065", "items", "Form 1065 K-2/K-3 items must be a list.",
+                             "Give items as a list.")
             items = validate_items(data["items"])
             for item in items:
                 item["caption"] = caption(item["form"], item["part"], item["line"])
@@ -384,7 +454,9 @@ def main(argv=None):
                 from . import form1065_schedule_print as sp
                 mode = data["mode"]
                 if set(data) != {"mode", "inputs"} or type(data["inputs"]) is not dict:
-                    raise ValueError("Form 1065 schedule print input needs exactly mode and inputs.")
+                    raise refuse("Form 1065", "schedule print input",
+                                 "Form 1065 schedule print input needs exactly mode and inputs.",
+                                 "Give exactly mode and an inputs object.")
                 if mode == "schedule_l":
                     text = sp.render_schedule_l(sp.schedule_l_print(**data["inputs"]))
                 elif mode == "schedule_m1":
@@ -394,14 +466,18 @@ def main(argv=None):
                 print(text, end="")
                 return 0  # text preview only; not a fileable government copy
             if type(data) is not dict or data.get("mode") not in ("page1", "k1"):
-                raise ValueError("Form 1065 print mode must be page1, k1, schedule_l, schedule_m1 or schedule_m2.")
+                raise refuse("Form 1065", "mode",
+                             "Form 1065 print mode must be page1, k1, schedule_l, schedule_m1 or schedule_m2.",
+                             "Use page1, k1, schedule_l, schedule_m1 or schedule_m2.")
             mode = data["mode"]
             payload_key = "inputs" if mode == "page1" else "amounts"
             allowed = {"mode", payload_key, "attachments"}
             if mode == "k1":
                 allowed.add("item_l")
             if set(data) - allowed or payload_key not in data:
-                raise ValueError("Form 1065 print input has missing or unknown fields.")
+                raise refuse("Form 1065", "print input",
+                             "Form 1065 print input has missing or unknown fields.",
+                             "Give the mode and its required payload, with optional attachments/item_l only.")
             model = (build_page1_print(data[payload_key], data.get("attachments"))
                      if mode == "page1" else build_k1_print(
                          data[payload_key], data.get("attachments"), item_l=data.get("item_l")))
@@ -415,7 +491,9 @@ def main(argv=None):
                                           render_chain_page1)
             data = _json_file(args.form1120s_print)
             if type(data) is not dict or data.get("mode") not in ("page1", "schedule-k", "schedule-m1", "schedule-m2", "allocated-k1"):
-                raise ValueError("Form 1120-S print mode must be page1, schedule-k, schedule-m1, schedule-m2 or allocated-k1.")
+                raise refuse("Form 1120-S", "mode",
+                             "Form 1120-S print mode must be page1, schedule-k, schedule-m1, schedule-m2 or allocated-k1.",
+                             "Use page1, schedule-k, schedule-m1, schedule-m2 or allocated-k1.")
             mode = data["mode"]
             payload = ("allocation" if mode == "allocated-k1" else
                        "inputs" if mode == "page1" else
@@ -429,9 +507,13 @@ def main(argv=None):
             if mode == "allocated-k1":
                 allowed.update({"owner_id", "shareholder", "attachments", "checkboxes"})
             if set(data) - allowed or not {payload, "tax_year", "entity_name", "ein"} <= set(data):
-                raise ValueError(f"Form 1120-S {mode} print input has missing or unknown fields.")
+                raise refuse("Form 1120-S", f"{mode} print input",
+                             f"Form 1120-S {mode} print input has missing or unknown fields.",
+                             "Give the payload, tax_year, entity_name and ein, with only the allowed optional keys.")
             if data["tax_year"] != 2025:
-                raise ValueError("Only tax year 2025 is supported for this Form 1120-S print action.")
+                raise refuse("Form 1120-S", "tax_year",
+                             "Only tax year 2025 is supported for this Form 1120-S print action.",
+                             "Use tax year 2025.")
             render = {"schedule-k": lambda: render_schedule_k_1120s(
                           data["items"], tax_year=data["tax_year"], entity_name=data["entity_name"],
                           ein=data["ein"], attachments=data.get("attachments")),
@@ -455,35 +537,45 @@ def main(argv=None):
         if args.shareholder_basis is not None:
             from .shareholder_basis import calculate as shareholder_basis
             if not args.review_digest:
-                raise ValueError("--review-digest is required for a reviewed shareholder basis workpaper.")
+                raise refuse("Shareholder basis", "--review-digest",
+                             "--review-digest is required for a reviewed shareholder basis workpaper.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             result = shareholder_basis(_json_file(args.shareholder_basis), args.review_digest)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0  # review calculation only
         if args.scorp_allocation is not None:
             from .scorp_allocation import calculate as scorp_allocation
             if not args.review_digest:
-                raise ValueError("--review-digest is required for a reviewed S-corporation allocation.")
+                raise refuse("S-corporation allocation", "--review-digest",
+                             "--review-digest is required for a reviewed S-corporation allocation.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             result = scorp_allocation(_json_file(args.scorp_allocation), args.review_digest)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0  # review calculation only
         if args.corporate_return_chain is not None:
             from .corporate_chain import calculate as corporate_chain
             if not args.review_digest:
-                raise ValueError("--review-digest is required for a reviewed corporate return chain.")
+                raise refuse("Corporate return chain", "--review-digest",
+                             "--review-digest is required for a reviewed corporate return chain.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             result = corporate_chain(_json_file(args.corporate_return_chain), args.review_digest)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0  # review calculation only
         if args.corporate_workpaper is not None:
             from .corporate_workpapers import calculate as corporate_workpaper
             if not args.review_digest:
-                raise ValueError("--review-digest is required for a reviewed corporate workpaper.")
+                raise refuse("Corporate workpaper", "--review-digest",
+                             "--review-digest is required for a reviewed corporate workpaper.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             result = corporate_workpaper(_json_file(args.corporate_workpaper), args.review_digest)
             print(json.dumps(result, indent=2, allow_nan=False))
             return 0  # review calculation only, including reconciliation diagnostics
         if args.employment_tax is not None:
             from .individual_payroll import calculate as calculate_employment_tax
             if not args.review_digest:
-                raise ValueError("--review-digest is required for a reviewed employment-tax workpaper.")
+                raise refuse("Employment tax", "--review-digest",
+                             "--review-digest is required for a reviewed employment-tax workpaper.",
+                             "Pass --review-digest with the SHA-256 digest of the reviewed JSON file.")
             result = calculate_employment_tax(_json_file(args.employment_tax), args.review_digest)
             print(json.dumps(result, indent=2))
             return 0  # workpaper succeeded, never filing authorization
@@ -496,10 +588,13 @@ def main(argv=None):
             from .rules import calculate
             data = _json_file(args.calculate)
             if not isinstance(data, dict):
-                raise ValueError("Calculation input must be a JSON object.")
+                raise refuse("Taxora calculate", "input", "Calculation input must be a JSON object.",
+                             "Give a JSON object.")
             allowed = {"tax_year", "form", "jurisdiction", "inputs", "input_sources"}
             if set(data) - allowed or not {"tax_year", "form", "inputs"} <= set(data):
-                raise ValueError("Use tax_year, form, inputs and optional jurisdiction/input_sources.")
+                raise refuse("Taxora calculate", "fields",
+                             "Use tax_year, form, inputs and optional jurisdiction/input_sources.",
+                             "Use tax_year, form and inputs, with optional jurisdiction and input_sources.")
             result = calculate(data["tax_year"], data["form"], data["inputs"],
                 jurisdiction=data.get("jurisdiction", "US"),
                 input_sources=data.get("input_sources"))
@@ -513,7 +608,9 @@ def main(argv=None):
         if args.prepare_import is not None:
             from .integration import prepare_import
             if not args.company_id:
-                raise ValueError("--company-id must identify the selected entity.")
+                raise refuse("Import proposal", "--company-id",
+                             "--company-id must identify the selected entity.",
+                             "Pass --company-id with the selected company's stable ID.")
             result = prepare_import(_json_file(args.prepare_import),
                 expected_company_id=args.company_id, expected_tax_year=args.year)
             print(json.dumps(result, indent=2))

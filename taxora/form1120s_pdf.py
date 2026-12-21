@@ -10,7 +10,13 @@ are placed on page 5 through the verified map keys M1.* and M2.<col>.<line>
 and EIN (map keys w5 and w6) come from the return header, and Schedule B is
 placed from the computed answers: page 2 questions 1-11 (keys cb1-cb22,
 w1-w48) and page 3 questions 12-16 (keys cb1-cb12, w1-w2), checked against
-the printed pages of f1120s--2025.pdf on 2026-12-21.  The 2024 maps have no
+the printed pages of f1120s--2025.pdf on 2026-12-21.  Schedule K lines 14a
+and 14b (the Schedules K-2/K-3 check boxes on page 3, keys cb15 and cb16) come
+from the computed K-2/K-3 filing-exception result: line 14a ("reporting items
+of international tax relevance") is checked when Schedules K-2 and K-3 must be
+filed, and line 14b ("qualified for an exception to filing Schedule K-2") when
+the domestic or small S corporation exception is met; when the exception facts
+were not given, both stay blank.  The 2024 maps have no
 Schedule B or header keys, so 2024 keeps those pages blank.
 
 Tax year 2024 uses the 2024 maps (``1120s-2024.json``, ``1120ssk-2024.json``;
@@ -158,7 +164,8 @@ def schedule_b_values(schedule_b, year=2025):
     Page 2 (questions 1-11): cb1-cb22 check boxes and w1-w48 text and table boxes.
     Page 3 (questions 12-16): cb1-cb12 check boxes and w1-w2 amounts.  Page 3 keys
     cb13/cb14 are the reserved question 17 boxes, and cb15/cb16 are the Schedule K
-    K-2/K-3 boxes, so they are not Schedule B output.  Question 4a/4b has four
+    K-2/K-3 boxes, so they are not Schedule B output (``k2k3_values`` prints
+    those two boxes from the computed exception result).  Question 4a/4b has four
     printed rows; more rows are refused because this set has no statement page.
     2024 maps have no Schedule B keys, so 2024 adds nothing.
     """
@@ -250,6 +257,31 @@ def schedule_k_values(result, year=2025):
             _put_year(out, "1120s", year, 3, line, value)
     # Lines 3a/3b are not printed on Schedule K (only 3c is); ignore them here.
     return out
+
+
+def k2k3_values(result, year=2025):
+    """Schedule K lines 14a/14b check boxes (page 3 keys cb15/cb16) from the K-2/K-3 result.
+
+    Printed 2025 Form 1120-S page 3, Schedule K line 14 (verified widget rectangles:
+    c3_7[2] = cb15 beside line 14a, c3_8[0] = cb16 beside line 14b):
+      14a  Attach Schedule K-2 (Form 1120-S) ... and check this box to indicate you
+           are reporting items of international tax relevance.
+      14b  Check this box if you qualified for an exception to filing Schedule K-2.
+    Instructions for Form 1120-S (2025), page 37: check line 14a if reporting items of
+    international tax relevance; check line 14b if an exception to filing Schedule K-2
+    is met (and attach the statement).  The return's ``k2k3`` result
+    (``form1120s_k2k3_exception.compute``) gives ``file_k2_k3``: True when neither the
+    domestic filing exception nor the small S corporation filing exception is met, so
+    Schedules K-2 and K-3 must be filed (box 14a); False when an exception is met (box
+    14b).  When ``k2k3`` is None the exception facts were not given and both boxes stay
+    blank.  2024 has no mapped keys for these boxes and its return path refuses k2k3.
+    """
+    if year != 2025:
+        return {}
+    k2k3 = result.get("k2k3") if isinstance(result, dict) else None
+    if not k2k3:
+        return {}
+    return {(3, "cb15" if k2k3["file_k2_k3"] else "cb16"): "X"}
 
 
 def schedule_l_values(result, year=2025):
@@ -388,6 +420,7 @@ def form_values(result, q, year=2025):
     values["1120s"].update(header_values(q.get("header"), year))
     values["1120s"].update(schedule_b_values(result.get("schedule_b"), year))
     values["1120s"].update(schedule_k_values(result, year))
+    values["1120s"].update(k2k3_values(result, year))
     values["1120s"].update(schedule_l_values(result, year))
     values["1120s"].update(schedule_m1_values(result, q.get("schedule_m1"), year))
     values["1120s"].update(schedule_m2_values(result, year))

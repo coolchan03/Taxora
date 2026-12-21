@@ -44,9 +44,19 @@ any casualty loss already passed to it through casualty_loss) supplies Form 1040
 Schedule A line 17 and line 7 from Schedule A line 7. If both schedule_a and a 4684 Section B
 result are given, the Schedule A casualty amount must match.
 
+Schedule C (`schedule_c`, the result of taxora.schedule_c.schedule_c for 2025) supplies Schedule 1
+line 3 from its line 31 net profit or loss; don't give Schedule 1 part1 line 3 as well. The
+Schedule C workpaper is 2025 only. Schedule SE (`schedule_se`, the result of
+taxora.schedule_se.schedule_se) supplies Schedule 1 line 15 from its line 13 (through the
+se_line13 option) and Schedule 2 line 4 from its line 12; don't enter Schedule 1 line 15,
+options.se_line13 or Schedule 2 line 4 as well. Build Schedule SE from the same Schedule C
+line 31 (Schedule SE line 2) and any other self-employment income; a 2024 or 2026 Schedule SE
+result must come from the matching year of taxora.schedule_se.
+
 Each `qbi` trade's "qbi" is its Form 8995 line 1c / Form 8995-A line 2 amount (already reduced by
 the deductible part of self-employment tax, self-employed health insurance and retirement plan
 contributions that belong to it). EIC earned and investment income are the EIC worksheets' inputs.
+The Schedule 8812 `business_profit` input stays entered by the preparer.
 
 `overrides` keeps hand entry where the chain always had it (lines 13a, 16, 19, 27a, 28, 29): the
 entered amount replaces the figured one from that step on, and both are reported. Not built here, so
@@ -108,7 +118,8 @@ def _keys(name, given, allowed):
 
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
-                       education=None, child_credits=None, eic=None, overrides=None, tax_year=2025):
+                       education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
+                       schedule_se=None, tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
@@ -162,6 +173,42 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         extra = set(s1_options) - {"se_line13"}
         _need(not extra, f"{tax_year} Schedule 1 worksheets are not built for {sorted(extra)}; enter reviewed line "
               "amounts directly (se_line13 may still be passed).")
+    # 0. Schedule C and Schedule SE workpapers, when given.
+    if schedule_c is not None:
+        _need(tax_year == 2025, "The Schedule C (Form 1040) workpaper is built for 2025 only; enter the "
+              "reviewed Schedule 1 line 3 for another year.")
+        sc_keys = ("line3", "line4", "line5", "line7", "line27b", "line28", "line29", "line31")
+        _need(type(schedule_c) is dict and all(k in schedule_c for k in sc_keys),
+              "schedule_c must be the result of taxora.schedule_c.schedule_c "
+              "(lines 3, 4, 5, 7, 27b, 28, 29 and 31).")
+        sc_extra = sorted(set(schedule_c) - set(sc_keys) - {"form4562_amortization"})
+        _need(not sc_extra, f"schedule_c has an unknown key: {sc_extra}.")
+        try:
+            sc_vals = {k: _c(schedule_c[k], True) for k in sc_keys}
+        except ValueError as exc:
+            raise FromDataError(f"schedule_c has an invalid amount: {exc}") from None
+        _need(sc_vals["line29"] == sc_vals["line7"] - sc_vals["line28"],
+              "schedule_c line 29 must equal line 7 less line 28; rebuild the Schedule C result.")
+        _need("3" not in part1, "Schedule 1 line 3 comes from Schedule C; don't enter it too.")
+        part1["3"] = usd(sc_vals["line31"])
+        trace["schedule_c"] = schedule_c
+    se_tax = None
+    if schedule_se is not None:
+        se_lines = schedule_se.get("lines") if type(schedule_se) is dict else None
+        _need(type(schedule_se) is dict and schedule_se.get("form") == "Schedule SE"
+              and type(se_lines) is dict and "12" in se_lines and "13" in se_lines,
+              "schedule_se must be the result of taxora.schedule_se.schedule_se (with lines 12 and 13).")
+        try:
+            se_tax, se_deduct = _c(se_lines["12"]), _c(se_lines["13"])
+        except ValueError as exc:
+            raise FromDataError(f"schedule_se has an invalid amount: {exc}") from None
+        _need(se_deduct == (se_tax + 1) // 2,
+              "schedule_se line 13 must be one-half of line 12 (Schedule SE line 13); "
+              "rebuild the Schedule SE result.")
+        _need("15" not in part2 and "se_line13" not in s1_options,
+              "Schedule 1 line 15 comes from Schedule SE; don't enter se_line13 or line 15 too.")
+        s1_options["se_line13"] = se_lines["13"]
+        trace["schedule_se"] = schedule_se
     sd = None
     leaves = None
     schedule_a_line16 = 0
@@ -324,6 +371,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         _need(not s2_in, "Schedule 2 entries for 2026 are not built; leave schedule2 empty for a 2026 return "
               "(the AMT on line 2 is figured here).")
         _need(not s3_in, "Schedule 3 entries for 2026 are not built; leave schedule3 empty for a 2026 return.")
+    if se_tax is not None:
+        _need("4" not in s2_in, "Schedule 2 line 4 comes from Schedule SE; don't enter it too.")
+        s2_in["4"] = usd(se_tax)
     amt_line11 = 0
     if tax_year == 2024:
         a = _keys("amt", amt, ("taxes_line2a", "other_adjustments", "part3_inputs"))

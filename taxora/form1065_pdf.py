@@ -20,6 +20,15 @@ dollars and each K-1 line is spread so the partners still add up (whole_dollar_k
 Field names were matched to printed line numbers by their position on the 2025 forms;
 tests/test_form1065_pdf.py reads the printed text back from the filled pages.  Page 1
 item H box (3) prints the reviewed "Other (specify)" method text (map key p1:w17).
+Optional reviewed page 1 header print inputs (``header_print`` on page1_fields, form_values,
+review_pdf, return_pdf and build_1065_pdf; 2025 form only) fill the tax year space (beginning
+MM-DD and fixed 2025, ending MM-DD and the two-digit year: map keys w1, w2, w3), the split
+address boxes (street w8, room/suite w9, city w12, state w13, country w14, ZIP w15), item K
+boxes 1 and 2 (aggregated section 465 / grouped section 469 activities: cb10, cb11) and the
+lines 32b-32d direct deposit boxes (routing w21, account w22, checking cb12, savings cb13).
+The general partner signature and date stay blank for the signer, and the preparer's
+signature and date stay blank.  The 2024 map has none of these keys, so 2024 refuses
+``header_print``.
 
 ``build_1065_pdf`` builds the mapped official PDF set through ``taxora.print_set`` and
 ``taxora.pdf_fill``: Form 1065 pages 1-6, one Schedule K-1 per partner, and the required
@@ -28,8 +37,10 @@ sequence order. Statement pages and attachments without a mapped template (Sched
 and B-2, Schedules K-2/K-3) are listed in the manifest instead of being silently dropped.
 """
 from contextvars import ContextVar
+from datetime import date
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 import logging
+import re
 from types import SimpleNamespace
 from hashlib import sha256
 from io import BytesIO
@@ -54,6 +65,19 @@ PAGE1 = {"1a": 19, "1b": 20, "1c": 21, **{str(n): n + 20 for n in range(2, 16)},
          "16a": 36, "16b": 37, "16c": 38, **{str(n): n + 22 for n in range(17, 32)}, "32a": 54}
 HEADER = {"A": "f1_11[0]", "B": "f1_12[0]", "C": "f1_13[0]", "D": "f1_14[0]", "E": "f1_15[0]",
           "F": "f1_16[0]", "I": "f1_18[0]"}
+# Optional reviewed page 1 header print inputs (2025 form). Widget names checked against
+# the printed boxes of f1065--2025.pdf page 1 (the "w" map keys in 1065-2025.json):
+# w1/w2/w3 = tax year beginning MM-DD, ending MM-DD and the two ending-year digits (the
+# form prints "tax year beginning ___, 2025, ending ___, 20___"); w8/w9/w12/w13/w14/w15 =
+# street, room or suite, city, state, country, ZIP; cb10/cb11 = item K boxes (1)/(2);
+# w21/w22/cb12/cb13 = lines 32b-32d routing, account, checking, savings.
+HEADER_PRINT_KEYS = ("tax_year_begin", "tax_year_end", "tax_year_end_year", "address", "item_k",
+                     "direct_deposit")
+ADDRESS_FIELDS = {"street": "f1_05[0]", "suite": "f1_06[0]", "city": "f1_07[0]", "state": "f1_08[0]",
+                  "country": "f1_09[0]", "zip": "f1_10[0]"}
+ITEM_K_BOXES = {"1": "c1_8[0]", "2": "c1_9[0]"}
+DEPOSIT_TEXT = {"routing_number": "f1_55[0]", "account_number": "f1_56[0]"}
+DEPOSIT_BOXES = {"checking": "c1_10[0]", "savings": "c1_10[1]"}
 G_BOXES = {"initial": "c1_1[0]", "final": "c1_2[0]", "name_change": "c1_3[0]",
            "address_change": "c1_4[0]", "amended": "c1_5[0]"}
 H_BOXES = {"1": ("c1_6[0]", "/1"), "2": ("c1_6[1]", "/2"), "3": ("c1_6[2]", "/3")}
@@ -173,9 +197,101 @@ def _fill(writer, page, fields):
         a for a in page.get("/Annots", []) if a.get_object().get("/Subtype") != "/Widget")
 
 
-def page1_fields(forms, name, address=""):
+def _print_line(value, label, limit):
+    if type(value) is not str or not value.strip():
+        raise WorkpaperError(f"Form 1065 header print {label} must be one line of text.")
+    text = value.strip()
+    if len(text) > limit or any(ord(c) < 32 for c in text):
+        raise WorkpaperError(f"Form 1065 header print {label} must be one line of at most {limit} characters.")
+    return text
+
+
+def _month_day(value, label):
+    if type(value) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{2}", value):
+        raise WorkpaperError(f"Form 1065 header print {label} must be MM-DD (for example 07-01).")
+    try:
+        date(2000, int(value[:2]), int(value[3:]))
+    except ValueError:
+        raise WorkpaperError(f"Form 1065 header print {label} is not a calendar day.") from None
+    return value
+
+
+def _header_print_fields(header_print, address_line=""):
+    """Validated page 1 widget values for the optional reviewed header print inputs (2025)."""
+    if header_print is None:
+        return {}
+    if type(header_print) is not dict:
+        raise WorkpaperError("Form 1065 header print inputs must be a mapping.")
+    unknown = sorted(set(header_print) - set(HEADER_PRINT_KEYS))
+    if unknown:
+        raise WorkpaperError("Form 1065 header print input has unknown key(s): " + ", ".join(unknown) + ".")
+    out = {}
+    year_keys = ("tax_year_begin", "tax_year_end", "tax_year_end_year")
+    given = [k for k in year_keys if k in header_print]
+    if given and len(given) != 3:
+        raise WorkpaperError("Form 1065 tax year print needs tax_year_begin, tax_year_end and "
+                             "tax_year_end_year together.")
+    if given:
+        begin = _month_day(header_print["tax_year_begin"], "tax_year_begin")
+        end = _month_day(header_print["tax_year_end"], "tax_year_end")
+        yy = header_print["tax_year_end_year"]
+        if type(yy) is not str or not re.fullmatch(r"[0-9]{2}", yy):
+            raise WorkpaperError("Form 1065 header print tax_year_end_year must be the two-digit year "
+                                 "(for example 26).")
+        try:
+            start = date(2025, int(begin[:2]), int(begin[3:]))
+            finish = date(2000 + int(yy), int(end[:2]), int(end[3:]))
+        except ValueError:
+            raise WorkpaperError("Form 1065 tax year dates are not calendar days.") from None
+        if finish < start or finish > date(2026, 12, 31):
+            raise WorkpaperError("Form 1065 tax year must begin in 2025 and end in 2025 or 2026; "
+                                 "check the beginning and ending dates.")
+        out.update({"f1_01[0]": begin, "f1_02[0]": end, "f1_03[0]": yy})
+    if "address" in header_print:
+        address = header_print["address"]
+        if type(address) is not dict:
+            raise WorkpaperError("Form 1065 header print address must be a mapping.")
+        bad = sorted(set(address) - set(ADDRESS_FIELDS))
+        if bad:
+            raise WorkpaperError("Form 1065 header print address has unknown key(s): " + ", ".join(bad) + ".")
+        if address_line and "street" in address:
+            raise WorkpaperError("Form 1065 address: give the single-line address or the address street "
+                                 "part, not both.")
+        for key, field in ADDRESS_FIELDS.items():
+            if key in address:
+                out[field] = _print_line(address[key], f"address {key}", 60)
+    if "item_k" in header_print:
+        boxes = header_print["item_k"]
+        if (type(boxes) is not list or any(type(b) is not str or b not in ITEM_K_BOXES for b in boxes)
+                or len(set(boxes)) != len(boxes)):
+            raise WorkpaperError("Form 1065 item K takes a list of boxes 1 (aggregated activities for section "
+                                 "465 at-risk purposes) and/or 2 (grouped activities for section 469 passive "
+                                 "activity purposes).")
+        for box in boxes:
+            out[ITEM_K_BOXES[box]] = "/1"
+    if "direct_deposit" in header_print:
+        dd = header_print["direct_deposit"]
+        if type(dd) is not dict or set(dd) != {"routing_number", "account_number", "account_type"}:
+            raise WorkpaperError("Form 1065 direct deposit needs routing_number, account_number and "
+                                 "account_type.")
+        routing, account, kind = dd["routing_number"], dd["account_number"], dd["account_type"]
+        if type(routing) is not str or not re.fullmatch(r"[0-9]{9}", routing):
+            raise WorkpaperError("Form 1065 direct deposit routing_number must be 9 digits.")
+        if type(account) is not str or not re.fullmatch(r"[0-9]{1,17}", account):
+            raise WorkpaperError("Form 1065 direct deposit account_number must be 1 to 17 digits.")
+        if kind not in DEPOSIT_BOXES:
+            raise WorkpaperError("Form 1065 direct deposit account_type must be checking or savings.")
+        out[DEPOSIT_TEXT["routing_number"]] = routing
+        out[DEPOSIT_TEXT["account_number"]] = account
+        out[DEPOSIT_BOXES[kind]] = "/1"
+    return out
+
+
+def page1_fields(forms, name, address="", header_print=None):
     head = forms["header"]["items"]
+    extra = _header_print_fields(header_print, address)
     fields = {"f1_04[0]": f"{DRAFT} - {name}" if name else DRAFT, "f1_05[0]": address}
+    fields.update(extra)
     fields.update({field: str(head[item]) for item, field in HEADER.items()
                    if head.get(item) not in (None, "")})
     if head.get("F") not in (None, ""):
@@ -458,7 +574,8 @@ def schedule_b_fields(forms):
     return pages
 
 
-def review_pdf(forms, *, name="", address="", template=FORM, k1_template=K1_FORM, whole_dollars=False):
+def review_pdf(forms, *, name="", address="", template=FORM, k1_template=K1_FORM, whole_dollars=False,
+               header_print=None):
     """Return PDF bytes: Form 1065 pages 1-6, then one Schedule K-1 per partner.
 
     whole_dollars prints every amount rounded to whole dollars, as the instructions allow when
@@ -472,18 +589,18 @@ def review_pdf(forms, *, name="", address="", template=FORM, k1_template=K1_FORM
     log.setLevel(logging.ERROR)  # the IRS forms name a font pypdf substitutes with Helvetica
     token = _WHOLE.set(bool(whole_dollars))
     try:
-        return _review_pdf(forms, name, address, template, k1_template)
+        return _review_pdf(forms, name, address, template, k1_template, header_print)
     finally:
         _WHOLE.reset(token)
         log.setLevel(level)
 
 
-def _review_pdf(forms, name, address, template, k1_template):
+def _review_pdf(forms, name, address, template, k1_template, header_print=None):
     form = _template(template, PIN)
     k1_form = _template(k1_template, K1_PIN)
     writer = PdfWriter()
     writer.append(PdfReader(BytesIO(form)))
-    _fill(writer, writer.pages[0], page1_fields(forms, name, address))
+    _fill(writer, writer.pages[0], page1_fields(forms, name, address, header_print=header_print))
     for index, fields in schedule_b_fields(forms).items():
         _fill(writer, writer.pages[index], fields)
     _fill(writer, writer.pages[4], schedule_k_fields(forms))
@@ -503,14 +620,15 @@ def _review_pdf(forms, name, address, template, k1_template):
     return out.getvalue()
 
 
-def return_pdf(q):
+def return_pdf(q, *, header_print=None):
     """Build the return from its reviewed input and fill the official forms."""
     from .form1065_return import build
     result = build(q)
     parts = q.get("k1_parts")
     name, _, address = (parts["partnership"]["name_address"] if parts else "").partition(",")
     return result, review_pdf(result["forms"], name=name.strip(), address=address.strip(),
-                              whole_dollars=result["forms"].get("whole_dollars", False))
+                              whole_dollars=result["forms"].get("whole_dollars", False),
+                              header_print=header_print)
 
 
 # Official PDF forms the mapped print set can hold besides the primary Form 1065.
@@ -569,11 +687,13 @@ def _to_map(form_key, pages, year=2025):
     return out
 
 
-def form_values(result, q):
+def form_values(result, q, header_print=None):
     """Map of form key -> print values for the mapped Form 1065 set (one K-1 instance per partner).
 
     With whole_dollars the amounts print in whole dollars and the K-1s are rounded by
     whole_dollar_k1s so each line still adds up across partners, as in review_pdf.
+    ``header_print`` (optional, reviewed 2025 inputs) fills the page 1 tax year, split
+    address, item K and direct deposit boxes through ``page1_fields``.
     """
     forms = result["forms"]
     parts = q.get("k1_parts")
@@ -583,7 +703,7 @@ def form_values(result, q):
         if _WHOLE.get():
             forms = {**forms, "k1s": whole_dollar_k1s(forms["k1s"])}
         sched_b = schedule_b_fields(forms)   # keyed by 0-based page index: 1 -> printed page 2
-        pages = {1: page1_fields(forms, name.strip(), address.strip()),
+        pages = {1: page1_fields(forms, name.strip(), address.strip(), header_print=header_print),
                  2: sched_b[1], 3: sched_b[2], 4: sched_b[3],
                  5: schedule_k_fields(forms), 6: page6_fields(forms)}
         values = {"1065": _to_map("1065", pages), "1065sk1": []}
@@ -632,14 +752,19 @@ def _put_2024(out, form_key, page, line, value):
     out[(page, line)] = value
 
 
-def form_values_2024(result, q):
+def form_values_2024(result, q, header_print=None):
     """Map of form key -> 2024 print values for the mapped Form 1065 set.
 
     Every page except Schedule B (printed pages 2-4) comes from the built return:
     page 1 lines/header/preparer, Schedule K (page 5), analysis, Schedule L,
     Schedules M-1 and M-2 (page 6), and one Schedule K-1 per partner.  Schedule B
     answers are not mapped on the 2024 form and are reported in the manifest.
+    The 2024 map has no page 1 tax year, split address, item K or direct deposit
+    keys, so ``header_print`` is refused for 2024.
     """
+    if header_print is not None:
+        raise PrintSetError("The 2024 Form 1065 field map has no page 1 tax year, split address, "
+                            "item K or direct deposit keys; leave header_print out for 2024.")
     forms = result["forms"]
     parts = q.get("k1_parts")
     name, _, address = (parts["partnership"]["name_address"] if parts else "").partition(",")
@@ -766,7 +891,7 @@ SET_FORMS_2024 = ("1065sk1", "4562", "4797")
 
 
 def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=(), copy="client",
-                   tax_year=2025, result=None):
+                   tax_year=2025, result=None, header_print=None):
     """Return (result, pdf_bytes, manifest) for the mapped Form 1065 official PDF set.
 
     Tax years 2024 and 2025 are supported.  For 2024 the verified 2024 maps
@@ -800,7 +925,8 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
     if result is None:
         from .form1065_return import build
         result = build(q, tax_year=tax_year)
-    values = form_values_2024(result, q) if tax_year == 2024 else form_values(result, q)
+    values = (form_values_2024(result, q, header_print=header_print) if tax_year == 2024
+              else form_values(result, q, header_print=header_print))
     if attachments is not None and not isinstance(attachments, dict):
         raise PrintSetError("attachments must be a mapping of form keys to print values.")
     if not isinstance(required_attachments, (tuple, list, set, frozenset)):
