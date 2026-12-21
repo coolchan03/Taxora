@@ -68,6 +68,12 @@ The reviewed decisions are saved in:
 
 The accounting profile is adapted to a dense native desktop workflow: one client/year context, restrained colors, Segoe UI/Consolas, keyboard access, clear focus, light/dark themes, and no animation or decorative dashboards.
 
+## Android debug build
+
+A separate Jetpack Compose Android app lives in `android/`. It is a debug companion for tax year 2025: a federal estimate using the 2025 IRS tax table and rate schedule, a local client list, a form reference catalogue and light/dark themes. It is not for filing and does not fill official PDFs. See [docs/ANDROID_APP.md](docs/ANDROID_APP.md).
+
+The GitHub Actions workflow `.github/workflows/android-debug.yml` runs the calculator unit tests, builds the debug APK, verifies it with `aapt`, and publishes it to the prerelease `android-debug-v1.0.2`. The interface uses UI/UX Pro Max from `nicohodt/claude-code-ui-ux-skill`; the generated design system and mobile override are in `design-system/taxora-android/`.
+
 ## Architecture and release gates
 
 - `docs/architecture.md`: runtime, package, storage, import, document, AI, and filing boundaries.

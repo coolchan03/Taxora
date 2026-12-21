@@ -888,4 +888,4 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 
 ## 2026-12-21 release 1.0.2
 - Version 1.0.2 adds the Track 2-6 reference and print fixes, PR #6 and PR #7 content, Form 1040-NR Schedule A phase-down, Georgia other-state and Schedule 1 wiring, Form 1041 Schedule B derivation, and Form 1120 Schedule C/K printing. Full suite: 4,988 passed, 0 failed, 19 skipped, 2,173 subtests.
-- Android is not built or published: the app uses Tkinter on desktop and there is no Android UI, SDK or build pipeline in this repository.
+- Android debug app (2026-12-21): a separate Jetpack Compose app in `android/` has a 2025 federal estimate (standard deduction only), local client list, form reference and light/dark themes. It does not file returns, fill PDFs, include credits/AMT/NIIT/state tax, or encrypt client data. The APK is an unsigned debug build; release signing and Play Store publishing remain open. The desktop app is still Tkinter; Android does not run the Python engine.
