@@ -29,11 +29,21 @@ Workflow: `.github/workflows/android-debug.yml`
 
 - Runs on pushes to `main` that change `android/**` or the workflow file, and on manual dispatch.
 - Uses Java 17, Gradle 8.9, Android SDK platform 35, build-tools 35.0.0.
-- Runs `gradle testDebugUnitTest assembleDebug`.
-- Verifies the APK with `aapt dump badging`.
-- Uploads the artifact `Taxora-android-debug-apk` and publishes `Taxora-1.0.2-debug.apk` to the prerelease `android-debug-v1.0.2`.
+- Runs `gradle testDebugUnitTest assembleDebug`. The unit test task includes 8 calculator tests and 11 UI tests.
+- UI tests use Robolectric 4.14.1 and Roborazzi 1.50.0. They drive the real Compose screens on a Pixel 7 profile at SDK 35 and save 16 PNGs to `android/app/build/outputs/roborazzi/`. They check the client, estimate, forms and theme flows.
+- Verifies the APK with `aapt dump badging`, zips the 16 screenshots, uploads the artifacts `Taxora-android-debug-apk` and `Taxora-android-ui-screenshots`, and publishes `Taxora-1.0.2-debug.apk` and `Taxora-1.0.2-ui-screenshots.zip` to the prerelease `android-debug-v1.0.2`. On failure it uploads screenshots and test XML for diagnosis.
 
-Latest verified build: workflow run `50842788661` on `main` (2026-12-21). Unit tests, `aapt` check, artifact upload and prerelease publish all passed. Download: https://github.com/coolchan03/Taxora/releases/tag/android-debug-v1.0.2
+Latest verified build: workflow run `50850670919` on `main` (commit `649860d`, 2026-12-21). All 19 tests passed, the APK was built and verified, 16 screenshots were captured, and the prerelease assets were updated. APK: 16,595,541 bytes, SHA-256 `9d14fc92777f85276d51b4b336c9f33fc800ec47a4a1bf2b973b07269a308108`.
+
+Download: https://github.com/coolchan03/Taxora/releases/tag/android-debug-v1.0.2
+
+Screenshots: see `Taxora-1.0.2-ui-screenshots.zip` on the same prerelease.
+
+## UI verification
+
+All 16 rendered screens were viewed: Home (empty, with client, dark), Clients list, New client (empty, filled), Client detail, Federal estimate (empty, filled, errors), Estimate result, Forms list (all, Business filter), Form detail, and Settings (light, dark). Layout, spacing, color contrast, labels, inline errors and both themes look consistent.
+
+Limits: the screens are rendered on the JVM with Robolectric at 411 x 914 dp and 420 dpi. They were not checked on a real phone or emulator, so keyboard behavior, real font rendering, system bars and small or large screens are still open.
 
 Local build command (needs Android SDK 35 and Java 17):
 
@@ -65,7 +75,7 @@ The interface uses [nicohodt/claude-code-ui-ux-skill](https://github.com/nicohod
 | `android/app/src/main/java/com/taxora/mobile/data/` | Local client and preference store |
 | `android/app/src/main/java/com/taxora/mobile/ui/` | Compose screens and shared components |
 | `android/app/src/main/java/com/taxora/mobile/ui/theme/` | Palette, typography and shapes |
-| `android/app/src/test/java/` | JUnit tests for the calculator against desktop engine values |
+| `android/app/src/test/java/` | JUnit tests for the calculator and Robolectric/Roborazzi UI tests with screenshots |
 | `android/THIRD_PARTY_LICENSES/` | Plus Jakarta Sans and UI/UX Pro Max license texts |
 
 ## Next steps for Android

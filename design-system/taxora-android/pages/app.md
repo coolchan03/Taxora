@@ -31,5 +31,6 @@ This page adapts the generated `design-system/taxora-android/MASTER.md` to a mob
 - [x] Touch targets at least 48dp for primary controls.
 - [x] Light and dark themes defined; contrast checked for text and CTA.
 - [x] Back behavior handled for full-screen flows.
-- [x] Build and unit tests run in GitHub Actions.
+- [x] Build, unit tests and UI flow tests run in GitHub Actions.
+- [x] Rendered screens reviewed in light and dark via JVM screenshot tests (Robolectric + Roborazzi, Pixel 7 profile, 16 screens).
 - [ ] Real-device visual check in light and dark (open; no emulator or phone in this workspace).

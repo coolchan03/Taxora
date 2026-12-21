@@ -9,6 +9,14 @@
 - Scope is a debug estimate companion only: no filing, no PDF filling, no encryption, unsigned APK. See `docs/ANDROID_APP.md`.
 - Earlier note in this file said Android was not built; this supersedes it.
 
+## 2026-12-21 Android UI UX check
+- Added JVM UI tests in `android/app/src/test/java/com/taxora/mobile/ui/AppUiTest.kt` (Robolectric 4.14.1, Roborazzi 1.50.0, Compose UI test). They drive the real Compose UI on a Pixel 7 profile at SDK 35 and save 16 PNG screenshots: all bottom tabs, add-client, client detail, estimate form, filled form, validation errors, result, forms filter, form detail and light/dark themes.
+- The tests check the main flows: add a client, start an estimate from the client, calculate single wages of $60,000 to $5,075.00, return to Home, switch tabs and categories, open a form, and switch to dark mode.
+- Fixed two issues found by the run: the result check now allows the total to appear twice (main card and breakdown), and user-facing copy no longer shows a code path (`taxora/individual_regular_tax.py`).
+- Workflow `.github/workflows/android-debug.yml` now also uploads `Taxora-android-ui-screenshots.zip` (16 PNGs) as an artifact and as a prerelease asset, and uploads screenshots plus test XML on failures.
+- Workflow run 50850670919 on `main` (commit 649860d) succeeded: 11 UI tests and 8 calculator tests passed, APK built and verified, 16 screenshots captured, prerelease assets updated. APK is 16,595,541 bytes, SHA-256 `9d14fc92777f85276d51b4b336c9f33fc800ec47a4a1bf2b973b07269a308108`.
+- Viewed all 16 rendered screens. Layout, contrast, spacing, labels, error messages and light/dark themes look consistent. Not verified on a real phone or emulator; that check is still open.
+
 ## 2026-12-21 release 1.0.2 preparation
 - Bumped version to 1.0.2 and renamed the PyInstaller spec to `packaging/taxora-1.0.2.spec`; updated `tests/test_version.py`, README, release notes and known issues.
 - Rewrote `docs/INTEGRATION.md` to describe the current engine, printing, UI, store, connections and limits. Added plain-language explanations of the seven open judgment calls to `docs/DECISIONS_V1.md`.
