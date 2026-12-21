@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.taxora.mobile.data.Client
 import com.taxora.mobile.data.ClientStore
@@ -216,6 +217,7 @@ private fun TaxoraBottomBar(
         ) {
             AppTab.values().forEach { tab ->
                 NavigationBarItem(
+                    modifier = Modifier.testTag("tab-${tab.label.lowercase()}"),
                     selected = activeTab == tab,
                     onClick = { onSelect(tab) },
                     icon = {

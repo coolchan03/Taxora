@@ -85,11 +85,25 @@ jobs:
           "$AAPT" dump badging "Taxora-1.0.2-debug.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity):"
           ls -lh "Taxora-1.0.2-debug.apk"
 
+      - name: Verify UI screenshots exist
+        run: |
+          ls -lh android/app/build/outputs/roborazzi/
+          test "$(find android/app/build/outputs/roborazzi -name '*.png' | wc -l)" -ge 10
+          cd android/app/build/outputs/roborazzi
+          zip -j "$GITHUB_WORKSPACE/Taxora-1.0.2-ui-screenshots.zip" *.png
+
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Taxora-android-debug-apk
           path: Taxora-1.0.2-debug.apk
+          if-no-files-found: error
+
+      - name: Upload UI screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taxora-android-ui-screenshots
+          path: Taxora-1.0.2-ui-screenshots.zip
           if-no-files-found: error
 
       - name: Publish debug APK to prerelease
@@ -108,10 +122,10 @@ jobs:
           - Built by GitHub Actions from `main`.
           EOF
           if gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "Taxora-1.0.2-debug.apk" --clobber --repo "${{ github.repository }}"
+            gh release upload "$RELEASE_TAG" "Taxora-1.0.2-debug.apk" "Taxora-1.0.2-ui-screenshots.zip" --clobber --repo "${{ github.repository }}"
             gh release edit "$RELEASE_TAG" --notes-file android-debug-notes.md --repo "${{ github.repository }}"
           else
-            gh release create "$RELEASE_TAG" "Taxora-1.0.2-debug.apk" \
+            gh release create "$RELEASE_TAG" "Taxora-1.0.2-debug.apk" "Taxora-1.0.2-ui-screenshots.zip" \
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Taxora Android 1.0.2 debug" \
