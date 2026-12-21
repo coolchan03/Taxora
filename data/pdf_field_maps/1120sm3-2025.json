@@ -2,7 +2,7 @@
  "form": "1120sm3",
  "year": 2025,
  "sha256": "2e53aa4f016b7a0d257c797421cc7ac740f4e5b1cc0596f23c774bb6beae5d57",
- "source": "https://www.irs.gov/pub/irs-prior/f1120sm3-2025.pdf",
+ "source": "https://www.irs.gov/pub/irs-pdf/f1120sm3.pdf",
  "method": "geometry and printed-caption map checked against f1120sm3-2025.pdf widget rectangles and rendered text (Rev. 12-2019)",
  "inventory": [
   {

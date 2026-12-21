@@ -4,6 +4,7 @@
 - Bumped version to 1.0.2 and renamed the PyInstaller spec to `packaging/taxora-1.0.2.spec`; updated `tests/test_version.py`, README, release notes and known issues.
 - Rewrote `docs/INTEGRATION.md` to describe the current engine, printing, UI, store, connections and limits. Added plain-language explanations of the seven open judgment calls to `docs/DECISIONS_V1.md`.
 - Full suite before release prep: 4,988 passed, 0 failed, 19 skipped, 2,173 subtests. Release check and version tests to be rerun after these edits.
+- Fixed `data/pdf_field_maps/1120sm3-2025.json` source URL to `https://www.irs.gov/pub/irs-pdf/f1120sm3.pdf` (same pinned SHA-256; the old irs-prior URL returns 404 and broke the 1.0.2 Windows build).
 - Android: no Android toolchain, SDK, UI layer or publishing account exists in this environment; no APK was built or published.
 
 ## 2026-12-21 future-work pass (batch 2)
