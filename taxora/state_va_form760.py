@@ -21,6 +21,7 @@ Not built: the Tax Table lookup (the schedule is used, which the form allows onl
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 STANDARD = {1: Decimal("8750"), 2: Decimal("17500"), 3: Decimal("8750")}
@@ -33,6 +34,7 @@ def _w(v):
 
 
 def tax_rate_schedule(taxable_income):
+    require_state_package("VA")
     ti = money(taxable_income) if not isinstance(taxable_income, Decimal) else taxable_income
     if ti <= 0:
         return Decimal(0)
@@ -64,6 +66,7 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
                 line30_commonwealth_savers_contribution="0", line31_other_voluntary_contribution="0",
                 line32_penalty_interest="0", line33_consumer_use_tax="0",
                 part_year_or_nonresident=False, reviewed=False):
+    require_state_package("VA")
     if not reviewed:
         raise ValueError("Virginia Form 760 input must be reviewed.")
     if part_year_or_nonresident:

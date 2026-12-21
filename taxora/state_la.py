@@ -13,6 +13,7 @@ Anything outside these pinned rules is refused with a diagnostic. No other year,
 status, election or rate is inferred. Money is integer dollars; rounding is half-up.
 """
 from decimal import Decimal, ROUND_HALF_UP
+from taxora.release_scope import require_state_package
 
 YEAR = 2025
 IT540_SOURCES = (
@@ -53,6 +54,7 @@ def _round_dollar(amount):
 
 
 def la_status(kind, year):
+    require_state_package("LA")
     if kind not in ("individual", "corporate"):
         raise LaInvalidInput("Louisiana kind must be 'individual' or 'corporate'.")
     if year != YEAR:
@@ -67,6 +69,7 @@ def la_status(kind, year):
 
 
 def individual_income_tax(year, filing_status, line7, line9d=0):
+    require_state_package("LA")
     if year != YEAR:
         raise LaUnsupported(f"No pinned Louisiana individual rule for tax year {year}; only 2025 is verified.")
     if filing_status not in STANDARD_DEDUCTION:
@@ -87,6 +90,7 @@ def individual_income_tax(year, filing_status, line7, line9d=0):
 
 
 def corporate_income_tax(period_start_year, taxable_income, *, schedule_h_inputs=None):
+    require_state_package("LA")
     if period_start_year != YEAR:
         raise LaUnsupported(
             f"No pinned Louisiana corporate rule for periods beginning {period_start_year}; only 2025 is verified.")
@@ -120,6 +124,7 @@ def corporate_schedule_h_settlement(line2_tax, *, line3_priority1=0, line5_prior
     Credit schedules and eligibility are not computed here; callers must supply their
     reviewed totals. Schedule H-1 composite treatment and penalties/interest remain out of scope.
     """
+    require_state_package("LA")
     names = {
         "line2": line2_tax, "line3": line3_priority1, "line5": line5_priority2,
         "line8": line8_priority3, "line10b": line10b_priority4,

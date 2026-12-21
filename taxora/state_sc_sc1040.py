@@ -20,6 +20,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 BASE = Decimal("3560")
@@ -33,6 +34,7 @@ def _w(v):
 
 
 def tax_from_midpoint(midpoint):
+    require_state_package("SC")
     mid = Decimal(midpoint)
     if mid <= BASE:
         return Decimal(0)
@@ -42,6 +44,7 @@ def tax_from_midpoint(midpoint):
 
 
 def tax_on_income(income):
+    require_state_package("SC")
     income = money(str(income)) if not isinstance(income, Decimal) else income
     if income < 0:
         raise ValueError("South Carolina SC1040 income subject to tax cannot be negative.")
@@ -68,6 +71,7 @@ def compute_sc1040(*, filing_status, federal_taxable_income, additions="0", subt
                    classroom_credit="0", parental_credit="0", use_tax="0", credit_to_next_year="0",
                    contributions="0", penalties="0", interest="0", underpayment_penalty="0",
                    part_year_or_nonresident=False, reviewed=False):
+    require_state_package("SC")
     if not reviewed:
         raise ValueError("South Carolina SC1040 input must be reviewed.")
     if part_year_or_nonresident:

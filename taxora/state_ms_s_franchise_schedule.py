@@ -10,9 +10,11 @@ Refused: everything `compute_83_110` refuses (negative amounts, missing multista
 Entered, not computed: capital classifications, holding-company exclusion, exempt capital, property and receipts, assessed values by county.
 """
 from taxora.state_ms_franchise_capital import compute_83_110
+from taxora.release_scope import require_state_package
 
 
 def compute_84_110(**kwargs):
+    require_state_package("MS")
     result = dict(compute_83_110(**kwargs))
     result["form"] = "Mississippi Form 84-110"
     result["form_84_105_line_1"] = result["lines"]["18"]

@@ -40,6 +40,14 @@ class FilledReturn(unittest.TestCase):
         self.assertFalse(any(p.get("/Annots") and any(a.get_object().get("/FT") for a in p["/Annots"])
                              for p in reader.pages))
 
+    def test_item_h_other_method_text_prints_on_page_1(self):
+        q = return_input()
+        q["k1_parts"] = k1_parts()
+        q["header"]["H"] = "3"
+        q["header"]["H_other"] = "Hybrid cash method"
+        _, pdf = return_pdf(q)
+        self.assertIn("Hybrid cash method", text(pdf)[0])
+
     def test_page_1(self):
         page = self.pages[0]
         self.assertIn("DRAFT - NOT FOR FILING - Example Partners LLC", page)

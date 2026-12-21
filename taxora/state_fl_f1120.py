@@ -20,6 +20,7 @@ Not built: Schedules I-V, Schedule R, apportionment, F-1120X, F-2220, F-7004.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0")
 DOLLAR = Decimal("1")
@@ -44,6 +45,7 @@ def compute_f1120(*, federal_taxable_income, state_income_taxes_deducted="0", ad
                   penalty_f2220="0", penalty_other="0", interest_f2220="0", interest_other="0",
                   estimated_tax_payments="0", tentative_tax_payment="0", credit_to_next_year="0",
                   reviewed=False):
+    require_state_package("FL")
     if not reviewed:
         raise ValueError("Florida F-1120 input must be reviewed.")
     if controlled_group:

@@ -19,6 +19,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.state_ms_corporate import corporate_income_tax_2025, franchise_tax_2025
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0")
 DOLLAR = Decimal("1")
@@ -35,6 +36,7 @@ def compute_84_105(*, entity, taxable_capital="0", franchise_credit="0", net_tax
                    prior_overpayment="0", estimated_payments="0", pte_credit="0", underestimate_charge="0",
                    late_interest="0", late_payment_penalty="0", late_filing_penalty="0", overpayment_credited="0",
                    fee_in_lieu=False, fiscal_year_rate_change=False, reviewed=False):
+    require_state_package("MS")
     if not reviewed:
         raise ValueError("Form 84-105 input must be reviewed.")
     if entity not in ("s_corporation", "partnership"):

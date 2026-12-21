@@ -16,6 +16,10 @@ from .money import arithmetic_context, money
 from .source_registry import require_verified
 from .reference_files import reference_path
 
+from .diagnostics import refuse
+
+FORM = "Form 8810"
+
 ZERO = Decimal("0.00")
 RATES = {"condominium": Decimal("0.30"), "residential": Decimal("0.30"), "timeshare": Decimal("0.32")}
 WORKSHEET1_INCOME = ("gross_receipts", "schedule_d_gains", "form_4797_gains", "other_passive_income")
@@ -32,7 +36,7 @@ def compute_worksheets(activities):
     required = {"activity_id", "income", "deductions", "prior_unallowed_losses", "reviewed"}
     optional = {"prior_unallowed_loss_lines"}
     if type(activities) is not list or not activities:
-        raise ValueError("Form 8810 Worksheets 1 and 2 need at least one reviewed passive activity.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Worksheets 1 and 2 need at least one reviewed passive activity.", 'Add at least one reviewed passive activity with its Worksheet 1 lines.')
     rows, seen = [], set()
     for entry in activities:
         if (type(entry) is not dict or set(entry) not in (required, required | optional)
@@ -42,22 +46,22 @@ def compute_worksheets(activities):
                 or type(entry["income"]) is not dict or set(entry["income"]) != set(WORKSHEET1_INCOME)
                 or type(entry["deductions"]) is not dict
                 or set(entry["deductions"]) != set(WORKSHEET1_DEDUCTIONS)):
-            raise ValueError("Review each Form 8810 activity and provide all Worksheet 1 income and deduction lines.")
+            raise refuse('Form 8810', 'n/a', "Review each Form 8810 activity and provide all Worksheet 1 income and deduction lines.", 'Review each Form 8810 activity and provide all Worksheet 1 income and deduction lines.')
         seen.add(entry["activity_id"])
         income = {key: money(str(value)) for key, value in entry["income"].items()}
         deductions = {key: money(str(value)) for key, value in entry["deductions"].items()}
         prior = money(str(entry["prior_unallowed_losses"]))
         if min(*income.values(), *deductions.values(), prior) < ZERO:
-            raise ValueError("Form 8810 Worksheet 1 amounts and prior losses cannot be negative.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 Worksheet 1 amounts and prior losses cannot be negative.", 'Enter Form 8810 Worksheet 1 amounts and prior losses as zero or more.')
         prior_lines = None
         if "prior_unallowed_loss_lines" in entry:
             if (type(entry["prior_unallowed_loss_lines"]) is not dict
                     or set(entry["prior_unallowed_loss_lines"]) != set(WORKSHEET1_DEDUCTIONS)):
-                raise ValueError("Form 8810 prior losses require separate reviewed amounts for every Worksheet 1 deduction/loss line.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 prior losses require separate reviewed amounts for every Worksheet 1 deduction/loss line.", 'Enter a reviewed prior loss amount for every Worksheet 1 deduction/loss line.')
             prior_lines = {key: money(str(value))
                            for key, value in entry["prior_unallowed_loss_lines"].items()}
             if min(prior_lines.values()) < ZERO or sum(prior_lines.values(), ZERO) != prior:
-                raise ValueError("Form 8810 prior loss line details must be nonnegative and total the reviewed prior loss.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 prior loss line details must be nonnegative and total the reviewed prior loss.", 'Enter Form 8810 prior loss line details as zero or more.')
         income_total = sum(income.values(), ZERO)
         deduction_total = sum(deductions.values(), ZERO)
         net = income_total - deduction_total - prior
@@ -80,25 +84,25 @@ def allocate_loss_worksheets(worksheets, line3):
     separate return-level net-loss classes, following the IRS worked example.
     """
     if type(worksheets) is not dict or type(worksheets.get("activities")) is not list:
-        raise ValueError("Form 8810 Worksheets 3 and 4 require completed Worksheets 1 and 2.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Worksheets 3 and 4 require completed Worksheets 1 and 2.", 'Complete Worksheets 1 and 2 before you fill Worksheets 3 and 4.')
     signed_line3 = money(str(line3))
     rows = worksheets["activities"]
     for row in rows:
         if row["prior_unallowed_losses"] and row["prior_unallowed_loss_lines"] is None:
-            raise ValueError("Form 8810 Worksheets 3 and 4 require prior suspended losses classified by return line.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 Worksheets 3 and 4 require prior suspended losses classified by return line.", 'Enter prior suspended losses for each return line (Schedule D, Form 4797, Form 1120).')
     activity_losses = {row["activity_id"]: row["overall_loss"] for row in rows if row["overall_loss"]}
     total_activity_loss = sum(activity_losses.values(), ZERO)
     unallowed_total = max(-signed_line3, ZERO)
     if unallowed_total > total_activity_loss:
-        raise ValueError("Form 8810 line 3 unallowed loss exceeds Worksheet 2 activity losses.")
+        raise refuse('Form 8810', '3', "Form 8810 line 3 unallowed loss exceeds Worksheet 2 activity losses.", 'Reduce Form 8810 line 3 unallowed loss so it is not more than Worksheet 2 activity losses.')
     if unallowed_total and not total_activity_loss:
-        raise ValueError("Form 8810 line 3 has an unallowed loss but Worksheet 2 has no activity losses.")
+        raise refuse('Form 8810', '3', "Form 8810 line 3 has an unallowed loss but Worksheet 2 has no activity losses.", 'Enter the Worksheet 2 activity losses, or reduce the line 3 unallowed loss to zero.')
 
     def prorate(total, bases):
         positive = [(key, value) for key, value in bases.items() if value > ZERO]
         base_total = sum((value for _, value in positive), ZERO)
         if total > ZERO and (not base_total or total > base_total):
-            raise ValueError("Form 8810 loss allocation exceeds the reviewed loss base.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 loss allocation exceeds the reviewed loss base.", 'Reduce Form 8810 loss allocation so it is not more than the reviewed loss base.')
         result = {key: ZERO for key in bases}
         if not total:
             return result
@@ -157,9 +161,9 @@ def allocate_loss_worksheets(worksheets, line3):
                                          "allowed": form4797_losses - class_unallowed["form4797"]},
                             "unallowed_total": activity_unallowed})
     if sum((row["unallowed"] for row in worksheet3), ZERO) != unallowed_total:
-        raise ValueError("Form 8810 Worksheet 3 activity allocations do not reconcile to line 3.")
+        raise refuse('Form 8810', '3', "Form 8810 Worksheet 3 activity allocations do not reconcile to line 3.", 'Correct the entries so Worksheet 3 activity allocations reconcile to line 3.')
     if sum((row["unallowed_total"] for row in worksheet4), ZERO) != unallowed_total:
-        raise ValueError("Form 8810 Worksheet 4 allocations do not reconcile to Worksheet 3.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Worksheet 4 allocations do not reconcile to Worksheet 3.", 'Correct the entries so Worksheet 4 allocations reconcile to Worksheet 3.')
     return {"worksheet3": worksheet3, "worksheet3_unallowed_total": unallowed_total,
             "worksheet4": worksheet4}
 
@@ -168,37 +172,37 @@ def build_loss_carryforward_bundle(loss_worksheets, source_year=2025):
     """Create next-year suspended-loss balances by activity and Worksheet 1 line."""
     if (type(source_year) is not int or not 1987 <= source_year <= 9998
             or type(loss_worksheets) is not dict or type(loss_worksheets.get("worksheet4")) is not list):
-        raise ValueError("Form 8810 carryforward needs a valid source year and completed Worksheet 4.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 carryforward needs a valid source year and completed Worksheet 4.", 'Enter a valid source year and completed Worksheet 4.')
     activities, seen = [], set()
     for row in loss_worksheets["worksheet4"]:
         if type(row) is not dict or type(row.get("activity_id")) is not str:
-            raise ValueError("Form 8810 Worksheet 4 carryforward needs a reviewed activity ID.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 Worksheet 4 carryforward needs a reviewed activity ID.", 'Enter a reviewed activity ID.')
         activity_id = row["activity_id"]
         if not activity_id.strip() or not activity_id.isprintable() or activity_id in seen:
-            raise ValueError("Form 8810 carryforward activity IDs must be unique and printable.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward activity IDs must be unique and printable.", 'Give each item a different printable ID.')
         seen.add(activity_id)
         lines = dict.fromkeys(WORKSHEET1_DEDUCTIONS, ZERO)
         form1120_rows = row.get("form1120_deductions")
         if type(form1120_rows) is not list:
-            raise ValueError("Form 8810 Worksheet 4 must include its Form 1120 deduction rows.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 Worksheet 4 must include its Form 1120 deduction rows.", 'Add the Form 1120 deduction rows to Worksheet 4.')
         seen_lines = set()
         for deduction in form1120_rows:
             if type(deduction) is not dict or not {"source", "unallowed"}.issubset(deduction):
-                raise ValueError("Form 8810 Worksheet 4 has an incomplete deduction row.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 Worksheet 4 has an incomplete deduction row.", 'Complete every field of the Worksheet 4 deduction row.')
             source = deduction.get("source")
             if source not in lines or source in seen_lines or source in ("schedule_d_losses", "form_4797_losses"):
-                raise ValueError("Form 8810 Worksheet 4 has an unsupported Form 1120 deduction line.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 Worksheet 4 has an unsupported Form 1120 deduction line.", 'Use a Form 1120 deduction line that Worksheet 4 supports.')
             seen_lines.add(source)
             lines[source] = money(str(deduction["unallowed"]))
         schedule_d = row.get("schedule_d")
         form4797 = row.get("form4797")
         if (type(schedule_d) is not dict or "unallowed" not in schedule_d
                 or type(form4797) is not dict or "unallowed" not in form4797):
-            raise ValueError("Form 8810 Worksheet 4 is missing Schedule D or Form 4797 balances.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 Worksheet 4 is missing Schedule D or Form 4797 balances.", 'Enter Schedule D or Form 4797 balances.')
         lines["schedule_d_losses"] = money(str(schedule_d["unallowed"]))
         lines["form_4797_losses"] = money(str(form4797["unallowed"]))
         if min(lines.values()) < ZERO or sum(lines.values(), ZERO) != money(str(row["unallowed_total"])):
-            raise ValueError("Form 8810 carryforward line balances must reconcile to Worksheet 4.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward line balances must reconcile to Worksheet 4.", 'Correct the entries so carryforward line balances reconcile to Worksheet 4.')
         total = sum(lines.values(), ZERO)
         activities.append({"activity_id": activity_id,
                            "prior_unallowed_losses": str(total),
@@ -220,14 +224,14 @@ def apply_loss_carryforward_bundle(bundle, activities, tax_year):
             or type(tax_year) is not int or isinstance(tax_year, bool)
             or bundle["target_year"] != tax_year or type(bundle["activities"]) is not list
             or type(activities) is not list):
-        raise ValueError("Review the Form 8810 carryforward bundle and confirm it is for this tax year.")
+        raise refuse('Form 8810', 'n/a', "Review the Form 8810 carryforward bundle and confirm it is for this tax year.", 'Review the Form 8810 carryforward bundle and confirm it is for this tax year.')
     updated = deepcopy(activities)
     by_id = {}
     for activity in updated:
         if type(activity) is not dict or type(activity.get("activity_id")) is not str:
-            raise ValueError("Current Form 8810 activities need stable IDs before importing carryforwards.")
+            raise refuse('Form 8810', 'n/a', "Current Form 8810 activities need stable IDs before importing carryforwards.", 'Give every current Form 8810 activity a unique stable ID, then import the carryforward.')
         if activity["activity_id"] in by_id:
-            raise ValueError("Current Form 8810 activity IDs must be unique before importing carryforwards.")
+            raise refuse('Form 8810', 'n/a', "Current Form 8810 activity IDs must be unique before importing carryforwards.", 'Give every current Form 8810 activity a different ID before importing carryforwards.')
         by_id[activity["activity_id"]] = activity
     seen = set()
     for row in bundle["activities"]:
@@ -239,16 +243,16 @@ def apply_loss_carryforward_bundle(bundle, activities, tax_year):
                 or row["activity_id"] not in by_id
                 or type(row["prior_unallowed_loss_lines"]) is not dict
                 or set(row["prior_unallowed_loss_lines"]) != set(WORKSHEET1_DEDUCTIONS)):
-            raise ValueError("Each carryforward activity must match a current activity and contain every source line.")
+            raise refuse('Form 8810', 'n/a', "Each carryforward activity must match a current activity and contain every source line.", 'Match each carryforward activity to a current activity and enter every source line.')
         seen.add(row["activity_id"])
         lines = {key: money(str(value)) for key, value in row["prior_unallowed_loss_lines"].items()}
         total = money(str(row["prior_unallowed_losses"]))
         if min(lines.values()) < ZERO or total < ZERO or sum(lines.values(), ZERO) != total:
-            raise ValueError("Form 8810 carried loss lines must reconcile to the activity total.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carried loss lines must reconcile to the activity total.", 'Correct the entries so carried loss lines reconcile to the activity total.')
         activity = by_id[row["activity_id"]]
         existing = money(str(activity.get("prior_unallowed_losses", 0)))
         if existing or "prior_unallowed_loss_lines" in activity:
-            raise ValueError("Clear existing prior loss inputs before applying the reviewed carryforward bundle.")
+            raise refuse('Form 8810', 'n/a', "Clear existing prior loss inputs before applying the reviewed carryforward bundle.", 'Clear existing prior loss inputs before applying the reviewed carryforward bundle.')
         activity["prior_unallowed_losses"] = str(total)
         activity["prior_unallowed_loss_lines"] = {key: str(value) for key, value in lines.items()}
     return updated
@@ -269,20 +273,20 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
     source_form = require_verified("f8810", 2025)
     source_instructions = require_verified("i8810", 2025)
     if association_type not in RATES:
-        raise ValueError("Form 8810 requires a reviewed 1120-H association type.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 requires a reviewed 1120-H association type.", 'Select a reviewed Form 1120-H association type.')
     if corporation_type not in ("personal_service", "closely_held"):
-        raise ValueError("Form 8810 applies only to a personal service or closely held corporation.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 applies only to a personal service or closely held corporation.", 'Use Form 8810 only for a personal service or closely held corporation; check the Form 1120-H association and corporation types.')
     active = money(str(net_active_income))
     if corporation_type == "personal_service" and active != ZERO:
-        raise ValueError("A personal service corporation must enter zero net active income on Form 8810 line 2.")
+        raise refuse('Form 8810', '2', "A personal service corporation must enter zero net active income on Form 8810 line 2.", 'Set net active income on Form 8810 line 2 to zero for a personal service corporation.')
 
     taxable = money(str(taxable_income))
     try:
         tax = Decimal(str(tax_before_credits))
     except (InvalidOperation, TypeError, ValueError) as exc:
-        raise ValueError("Form 8810 tax before credits must be a calculated Form 1120-H amount.") from exc
+        raise refuse('Form 8810', 'n/a', "Form 8810 tax before credits must be a calculated Form 1120-H amount.", 'Use the calculated Form 1120-H tax before credits as this amount.') from exc
     if not tax.is_finite() or tax < ZERO:
-        raise ValueError("Form 8810 tax before credits must be finite and nonnegative.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 tax before credits must be finite and nonnegative.", 'Enter Form 8810 tax before credits as zero or more.')
     passive = money(str(net_passive_income))
     other_credits = money(str(nonpassive_credits))
     current_credits = money(str(current_passive_credits))
@@ -290,18 +294,18 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
     disposition_loss = money(str(disposition_loss))
     if min(taxable, active, other_credits, current_credits, prior_credits,
            disposition_loss) < ZERO:
-        raise ValueError("Form 8810 income, tax and nonpassive credits cannot be negative.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 income, tax and nonpassive credits cannot be negative.", 'Enter Form 8810 income, tax and nonpassive credits as zero or more.')
     line1a = line1b = line1c = line1d = line3 = line4 = None
     components = (current_passive_income, current_passive_deductions, prior_unallowed_losses)
     if any(value is not None for value in components):
         if any(value is None for value in components):
-            raise ValueError("Form 8810 lines 1a-1c require current income, current deductions and prior losses.")
+            raise refuse('Form 8810', '1a', "Form 8810 lines 1a-1c require current income, current deductions and prior losses.", 'Enter current income, current deductions and prior losses for lines 1a-1c.')
         line1a, line1b, line1c = (money(str(value)) for value in components)
         if min(line1a, line1b, line1c) < ZERO:
-            raise ValueError("Form 8810 lines 1a-1c cannot be negative.")
+            raise refuse('Form 8810', '1a', "Form 8810 lines 1a-1c cannot be negative.", 'Enter Form 8810 lines 1a-1c as zero or more.')
         line1d = line1a - line1b - line1c
         if line1d != passive:
-            raise ValueError("Form 8810 line 1d must equal lines 1a less 1b and 1c.")
+            raise refuse('Form 8810', '1d', "Form 8810 line 1d must equal lines 1a less 1b and 1c.", 'Correct the entries so line 1d equals lines 1a less 1b and 1c.')
         # Form 8810 line 3 is the signed combination of lines 1d and 2. A loss
         # remains negative; it is not the positive amount of the suspended loss.
         line3 = line1d + active
@@ -314,7 +318,7 @@ def compute(*, association_type, corporation_type, taxable_income, tax_before_cr
 
         expected_tax = tax_on(taxable)
         if tax != expected_tax:
-            raise ValueError("Form 8810 tax before credits must reconcile to Form 1120-H line 20.")
+            raise refuse('Form 8810', '20', "Form 8810 tax before credits must reconcile to Form 1120-H line 20.", 'Correct the entries so tax before credits reconciles to Form 1120-H line 20.')
 
         # 2025 Instructions for Form 8810, line 7: a closely held corporation
         # with a net-income line 3 fully offset by an entire-disposition loss
@@ -390,7 +394,7 @@ def allocate_credits(result, credits):
     years in proportion to the reviewed credit amounts, preserving cents.
     """
     if type(result) is not dict or result.get("form") != "8810" or type(credits) is not list:
-        raise ValueError("Use a computed Form 8810 result and a list of reviewed passive credits.")
+        raise refuse('Form 8810', 'n/a', "Use a computed Form 8810 result and a list of reviewed passive credits.", 'Use a computed Form 8810 result and a list of reviewed passive credits.')
     required = {"activity_id", "source_line", "report_line", "origin_year", "amount", "reviewed"}
     optional = {"pass_through_ein", "part_vi_item_count", "part_iv_line", "history", "history_changed"}
     normalized = []
@@ -398,7 +402,7 @@ def allocate_credits(result, credits):
     for row in credits:
         if (type(row) is not dict or not required <= set(row) or set(row) - required - optional
                 or row["reviewed"] is not True):
-            raise ValueError("Each Form 8810 credit needs activity, Form 3800 line, origin year, amount and review status.")
+            raise refuse('Form 8810', 'n/a', "Each Form 8810 credit needs activity, Form 3800 line, origin year, amount and review status.", 'Enter activity, Form 3800 line, origin year, amount and review status.')
         activity = row["activity_id"]
         source_line, report_line, year = row["source_line"], row["report_line"], row["origin_year"]
         if (type(activity) is not str or not activity.strip() or not activity.isprintable()
@@ -406,13 +410,13 @@ def allocate_credits(result, credits):
                 or report_line not in ("3", "24", "33")
                 or {"2": "3", "23": "24", "32": "33"}[source_line] != report_line
                 or type(year) is not int or year < 2005 or year > 2025):
-            raise ValueError("Check the Form 8810 activity, Form 3800 source/destination lines and 2005-2025 credit year.")
+            raise refuse('Form 8810', 'n/a', "Check the Form 8810 activity, Form 3800 source/destination lines and 2005-2025 credit year.", 'Check the Form 8810 activity, Form 3800 source/destination lines and 2005-2025 credit year.')
         amount = money(str(row["amount"]))
         if amount <= ZERO:
-            raise ValueError("Form 8810 passive credit amounts must be positive.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 passive credit amounts must be positive.", 'Enter Form 8810 passive credit as a positive amount.')
         key = (activity, source_line, report_line, year)
         if key in seen:
-            raise ValueError("Combine passive credits for the same activity, Form 3800 line and year.")
+            raise refuse('Form 8810', 'n/a', "Combine passive credits for the same activity, Form 3800 line and year.", 'Combine passive credits for the same activity, Form 3800 line and year.')
         seen.add(key)
         normalized_row = {"activity_id": activity, "source_line": source_line,
                           "report_line": report_line, "origin_year": year,
@@ -424,11 +428,11 @@ def allocate_credits(result, credits):
         history_changed = row.get("history_changed")
         if ein is not None:
             if type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein):
-                raise ValueError("Form 8810 pass-through EIN must use NN-NNNNNNN format.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 pass-through EIN must use NN-NNNNNNN format.", 'Enter the EIN as NN-NNNNNNN (two digits, hyphen, seven digits).')
             normalized_row["pass_through_ein"] = ein
         if item_count is not None:
             if type(item_count) is not int or item_count < 1:
-                raise ValueError("Form 8810 source item count must be a positive integer.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 source item count must be a positive integer.", 'Enter a whole number of 1 or more.')
             normalized_row["part_vi_item_count"] = item_count
         if part_iv_line is not None:
             from .hoa_3800 import ORDER
@@ -437,28 +441,28 @@ def allocate_credits(result, credits):
                            or (report_line == "24" and part_iv_line == "3")
                            or (report_line == "33" and part_iv_line.startswith("4"))))
             if not valid_line:
-                raise ValueError("Form 8810 carryover has an invalid originating Form 3800 Part IV line.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 carryover has an invalid originating Form 3800 Part IV line.", 'Enter the valid Form 3800 Part IV line where this credit originated.')
             normalized_row["part_iv_line"] = part_iv_line
         elif year < 2025:
-            raise ValueError("Prior-year Form 8810 credit needs its originating Form 3800 Part IV line.")
+            raise refuse('Form 8810', 'n/a', "Prior-year Form 8810 credit needs its originating Form 3800 Part IV line.", 'Enter its originating Form 3800 Part IV line.')
         if history is not None:
             if type(history) is not str or not history.strip() or not history.isprintable():
-                raise ValueError("Form 8810 credit history must be printable prior-year Form 3800 history.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 credit history must be printable prior-year Form 3800 history.", 'Enter the prior-year Form 3800 history as printable text.')
             normalized_row["history"] = history
         if history_changed is not None:
             if type(history_changed) is not bool:
-                raise ValueError("Form 8810 carryforward history-change review must be true or false.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 carryforward history-change review must be true or false.", 'Set the carryforward history-change review flag to true or false.')
             normalized_row["history_changed"] = history_changed
         normalized.append(normalized_row)
 
     current = sum((row["amount"] for row in normalized if row["origin_year"] == 2025), ZERO)
     prior = sum((row["amount"] for row in normalized if row["origin_year"] < 2025), ZERO)
     if current != result["line5a"] or prior != result["line5b"]:
-        raise ValueError("Form 8810 activity credits must reconcile to lines 5a and 5b.")
+        raise refuse('Form 8810', '5a', "Form 8810 activity credits must reconcile to lines 5a and 5b.", 'Correct the entries so activity credits reconcile to lines 5a and 5b.')
     total = current + prior
     if not total:
         if result["line8"] or result["line9"]:
-            raise ValueError("Form 8810 lines 8 and 9 must be zero when no passive credits are listed.")
+            raise refuse('Form 8810', '8', "Form 8810 lines 8 and 9 must be zero when no passive credits are listed.", 'Enter the passive credits, or set lines 8 and 9 to zero.')
         return {"credits": [], "vintages": []}
 
     groups = {}
@@ -478,7 +482,7 @@ def allocate_credits(result, credits):
         last = ordered_groups[-1]
         unallowed_by_group[last] = result["line8"] - assigned
     if sum(unallowed_by_group.values(), ZERO) != result["line8"]:
-        raise ValueError("Form 8810 Worksheet 6 cent allocation does not reconcile to line 8.")
+        raise refuse('Form 8810', '8', "Form 8810 Worksheet 6 cent allocation does not reconcile to line 8.", 'Correct the entries so Worksheet 6 cent allocation reconciles to line 8.')
 
     allocations = []
     vintage_allocations = []
@@ -488,7 +492,7 @@ def allocate_credits(result, credits):
         group_unallowed = unallowed_by_group[group]
         source_lines = {row["source_line"] for row in group_rows}
         if len(source_lines) != 1:
-            raise ValueError("A Form 8810 Worksheet 6 row cannot combine different Form 3800 source lines.")
+            raise refuse('Form 8810', 'n/a', "A Form 8810 Worksheet 6 row cannot combine different Form 3800 source lines.", 'Use one Form 3800 source line for each Worksheet 6 row.')
         source_line = source_lines.pop()
         allocations.append({"activity_id": group[0], "source_line": source_line,
                             "report_line": group[1],
@@ -546,12 +550,12 @@ def allocate_credits(result, credits):
             last_row["history_changed"] = matching[0][0][4]
         vintage_allocations.append(last_row)
     if sum((item["unallowed"] for item in allocations), ZERO) != result["line8"]:
-        raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 8.")
+        raise refuse('Form 8810', '8', "Form 8810 Worksheet 6 allocations do not add to line 8.", 'Correct the entries so Worksheet 6 allocations add to line 8.')
     if sum((item["allowed"] for item in allocations), ZERO) != result["line9"]:
-        raise ValueError("Form 8810 Worksheet 6 allocations do not add to line 9.")
+        raise refuse('Form 8810', '9', "Form 8810 Worksheet 6 allocations do not add to line 9.", 'Correct the entries so Worksheet 6 allocations add to line 9.')
     if (sum((item["unallowed"] for item in vintage_allocations), ZERO) != result["line8"]
             or sum((item["allowed"] for item in vintage_allocations), ZERO) != result["line9"]):
-        raise ValueError("Form 8810 Worksheet 6 vintage allocations do not reconcile to lines 8 and 9.")
+        raise refuse('Form 8810', '8', "Form 8810 Worksheet 6 vintage allocations do not reconcile to lines 8 and 9.", 'Correct the entries so Worksheet 6 vintage allocations reconcile to lines 8 and 9.')
     return {"credits": allocations, "vintages": vintage_allocations}
 
 
@@ -563,14 +567,14 @@ def build_credit_carryforward_bundle(allocation, source_year=2025, basis_electio
     """
     if (type(source_year) is not int or not 2005 <= source_year <= 9998
             or type(allocation) is not dict or type(allocation.get("vintages")) is not list):
-        raise ValueError("Form 8810 credit carryforward needs a source year and completed Worksheet 6.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 credit carryforward needs a source year and completed Worksheet 6.", 'Enter a source year and completed Worksheet 6.')
     rows = []
     election_key = None
     election_amount = ZERO
     election_matched = False
     if basis_election is not None:
         if type(basis_election) is not dict or basis_election.get("reviewed") is not True:
-            raise ValueError("Review the Form 8810 basis election before carrying passive credits forward.")
+            raise refuse('Form 8810', 'n/a', "Review the Form 8810 basis election before carrying passive credits forward.", 'Review the Form 8810 basis election before carrying passive credits forward.')
         election_key = (basis_election.get("activity_id"), basis_election.get("source_line"),
                         basis_election.get("report_line"), basis_election.get("origin_year"))
         election_amount = money(str(basis_election.get("amount")))
@@ -579,7 +583,7 @@ def build_credit_carryforward_bundle(allocation, source_year=2025, basis_electio
         required = {"activity_id", "source_line", "report_line", "origin_year", "credits", "unallowed", "allowed"}
         optional = {"pass_through_ein", "part_vi_item_count", "part_iv_line", "history", "history_changed"}
         if type(vintage) is not dict or not required <= set(vintage) or set(vintage) - required - optional:
-            raise ValueError("Form 8810 Worksheet 6 has an incomplete credit vintage.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 Worksheet 6 has an incomplete credit vintage.", 'Complete every field of the Worksheet 6 credit vintage.')
         activity, source_line, report_line, year = (vintage["activity_id"], vintage["source_line"],
                                                      vintage["report_line"], vintage["origin_year"])
         key = (activity, source_line, report_line, year)
@@ -591,20 +595,20 @@ def build_credit_carryforward_bundle(allocation, source_year=2025, basis_electio
                 or report_line != {"2": "3", "23": "24", "32": "33"}[source_line]
                 or type(year) is not int or not 2005 <= year <= source_year
                 or min(credits, amount, allowed) < ZERO or credits != amount + allowed):
-            raise ValueError("Review the Form 8810 unallowed credit vintage before carryforward.")
+            raise refuse('Form 8810', 'n/a', "Review the Form 8810 unallowed credit vintage before carryforward.", 'Review the Form 8810 unallowed credit vintage before carryforward.')
         ein = vintage.get("pass_through_ein")
         item_count = vintage.get("part_vi_item_count")
         part_iv_line = vintage.get("part_iv_line")
         history = vintage.get("history")
         history_changed = vintage.get("history_changed")
         if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
-            raise ValueError("Form 8810 carryforward pass-through EIN must use NN-NNNNNNN format.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward pass-through EIN must use NN-NNNNNNN format.", 'Enter the EIN as NN-NNNNNNN (two digits, hyphen, seven digits).')
         if item_count is not None and (type(item_count) is not int or item_count < 1):
-            raise ValueError("Form 8810 carryforward source item count must be positive.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward source item count must be positive.", 'Enter the Form 8810 carryforward source item count as a whole number of 1 or more.')
         if history is not None and (type(history) is not str or not history.strip() or not history.isprintable()):
-            raise ValueError("Form 8810 carryforward history must be printable prior-year Form 3800 history.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward history must be printable prior-year Form 3800 history.", 'Enter the prior-year Form 3800 history as printable text.')
         if history_changed is not None and type(history_changed) is not bool:
-            raise ValueError("Form 8810 carryforward history-change review must be true or false.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward history-change review must be true or false.", 'Set the carryforward history-change review flag to true or false.')
         if part_iv_line is not None:
             from .hoa_3800 import ORDER
             valid_line = (part_iv_line in ORDER and
@@ -612,19 +616,19 @@ def build_credit_carryforward_bundle(allocation, source_year=2025, basis_electio
                            or (report_line == "24" and part_iv_line == "3")
                            or (report_line == "33" and part_iv_line.startswith("4"))))
             if not valid_line:
-                raise ValueError("Form 8810 carryforward originating Form 3800 line is invalid.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 carryforward originating Form 3800 line is invalid.", 'Enter the valid Form 3800 Part IV line where this credit originated.')
         elif amount > ZERO:
-            raise ValueError("Form 8810 carryforward needs its originating Form 3800 Part IV line.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward needs its originating Form 3800 Part IV line.", 'Enter its originating Form 3800 Part IV line.')
         seen.add(key)
         if key == election_key:
             if election_amount > amount:
-                raise ValueError("The Form 8810 basis election exceeds the selected unallowed vintage.")
+                raise refuse('Form 8810', 'n/a', "The Form 8810 basis election exceeds the selected unallowed vintage.", 'Reduce The Form 8810 basis election so it is not more than the selected unallowed vintage.')
             amount -= election_amount
             election_amount = ZERO
             election_matched = True
         if amount:
             if part_iv_line is None:
-                raise ValueError("Form 8810 carryforward needs its originating Form 3800 Part IV line.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 carryforward needs its originating Form 3800 Part IV line.", 'Enter its originating Form 3800 Part IV line.')
             row = {"activity_id": activity, "source_line": source_line,
                    "report_line": report_line, "origin_year": year,
                    "amount": f"{amount:.2f}", "reviewed": True}
@@ -640,7 +644,7 @@ def build_credit_carryforward_bundle(allocation, source_year=2025, basis_electio
                 row["history_changed"] = history_changed
             rows.append(row)
     if election_amount or (election_key is not None and not election_matched):
-        raise ValueError("The Form 8810 basis election does not match an unallowed credit vintage.")
+        raise refuse('Form 8810', 'n/a', "The Form 8810 basis election does not match an unallowed credit vintage.", 'Correct the entries so the Form 8810 basis election matches an unallowed credit vintage.')
     rows.sort(key=lambda row: (row["activity_id"], row["source_line"], row["origin_year"]))
     return {"schema": CREDIT_CARRYFORWARD_SCHEMA, "source_year": source_year,
             "target_year": source_year + 1, "credits": rows, "reviewed": True}
@@ -659,13 +663,13 @@ def apply_credit_carryforward_bundle(bundle, activities, credits, tax_year):
             or type(tax_year) is not int or bundle["target_year"] != tax_year
             or type(bundle.get("credits")) is not list
             or type(activities) is not list or type(credits) is not list):
-        raise ValueError("Review the Form 8810 passive-credit carryforward and confirm its target year.")
+        raise refuse('Form 8810', 'n/a', "Review the Form 8810 passive-credit carryforward and confirm its target year.", 'Review the Form 8810 passive-credit carryforward and confirm its target year.')
     activity_ids = set()
     for activity in activities:
         if type(activity) is not dict or type(activity.get("activity_id")) is not str:
-            raise ValueError("Current Form 8810 activities need stable IDs before importing credit carryforwards.")
+            raise refuse('Form 8810', 'n/a', "Current Form 8810 activities need stable IDs before importing credit carryforwards.", 'Give every current Form 8810 activity a unique stable ID, then import the credit carryforward.')
         if activity["activity_id"] in activity_ids:
-            raise ValueError("Current Form 8810 activity IDs must be unique before importing credit carryforwards.")
+            raise refuse('Form 8810', 'n/a', "Current Form 8810 activity IDs must be unique before importing credit carryforwards.", 'Give every current Form 8810 activity a different ID before importing credit carryforwards.')
         activity_ids.add(activity["activity_id"])
     result = deepcopy(credits)
     seen = {(row.get("activity_id"), row.get("source_line"), row.get("report_line"), row.get("origin_year"))
@@ -679,7 +683,7 @@ def apply_credit_carryforward_bundle(bundle, activities, credits, tax_year):
                 or row["source_line"] not in ("2", "23", "32")
                 or row["report_line"] != {"2": "3", "23": "24", "32": "33"}[row["source_line"]]
                 or type(row["origin_year"]) is not int or not 2005 <= row["origin_year"] <= bundle["source_year"]):
-            raise ValueError("Each passive-credit carryforward must match a current activity and valid origin year.")
+            raise refuse('Form 8810', 'n/a', "Each passive-credit carryforward must match a current activity and valid origin year.", 'Match each passive-credit carryforward to a current activity and a valid origin year.')
         amount = money(str(row["amount"]))
         ein = row.get("pass_through_ein")
         item_count = row.get("part_vi_item_count")
@@ -687,20 +691,20 @@ def apply_credit_carryforward_bundle(bundle, activities, credits, tax_year):
         history = row.get("history")
         history_changed = row.get("history_changed")
         if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
-            raise ValueError("Form 8810 carryforward pass-through EIN must use NN-NNNNNNN format.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward pass-through EIN must use NN-NNNNNNN format.", 'Enter the EIN as NN-NNNNNNN (two digits, hyphen, seven digits).')
         if item_count is not None and (type(item_count) is not int or item_count < 1):
-            raise ValueError("Form 8810 carryforward source item count must be positive.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward source item count must be positive.", 'Enter the Form 8810 carryforward source item count as a whole number of 1 or more.')
         if part_iv_line is not None:
             from .hoa_3800 import ORDER
             if part_iv_line not in ORDER:
-                raise ValueError("Form 8810 carryforward originating Form 3800 line is invalid.")
+                raise refuse('Form 8810', 'n/a', "Form 8810 carryforward originating Form 3800 line is invalid.", 'Enter the valid Form 3800 Part IV line where this credit originated.')
         if history is not None and (type(history) is not str or not history.strip() or not history.isprintable()):
-            raise ValueError("Form 8810 carryforward history must be printable prior-year Form 3800 history.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward history must be printable prior-year Form 3800 history.", 'Enter the prior-year Form 3800 history as printable text.')
         if history_changed is not None and type(history_changed) is not bool:
-            raise ValueError("Form 8810 carryforward history-change review must be true or false.")
+            raise refuse('Form 8810', 'n/a', "Form 8810 carryforward history-change review must be true or false.", 'Set the carryforward history-change review flag to true or false.')
         key = (row["activity_id"], row["source_line"], row["report_line"], row["origin_year"])
         if amount <= ZERO or key in seen:
-            raise ValueError("Passive-credit carryforward amounts must be positive and combined by activity and vintage.")
+            raise refuse('Form 8810', 'n/a', "Passive-credit carryforward amounts must be positive and combined by activity and vintage.", 'Enter the passive-credit carryforward as a positive amount.')
         seen.add(key)
         result.append(deepcopy(row))
     return result
@@ -720,7 +724,7 @@ def validate_basis_election(election, allocation):
             or election["reviewed"] is not True
             or election["entire_interest_disposed"] is not True
             or election["fully_taxable_transaction"] is not True):
-        raise ValueError("Form 8810 Part III requires reviewed proof of an entire-interest fully taxable disposition.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Part III requires reviewed proof of an entire-interest fully taxable disposition.", 'Attach or confirm reviewed proof of an entire-interest fully taxable disposition.')
     activity = election["activity_id"]
     source_line = election["source_line"]
     report_line = election["report_line"]
@@ -729,27 +733,27 @@ def validate_basis_election(election, allocation):
     if (type(activity) is not str or not activity.strip() or len(activity) > 60
             or not activity.isprintable() or type(description) is not str
             or not description.strip() or len(description) > 100 or not description.isprintable()):
-        raise ValueError("Form 8810 Part III activity and credit-property description must be printable and fit the form.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Part III activity and credit-property description must be printable and fit the form.", 'Enter a short printable description that fits on the printed form.')
     if (source_line not in ("2", "23", "32")
             or report_line not in ("3", "24", "33")
             or {"2": "3", "23": "24", "32": "33"}.get(source_line) != report_line
             or type(origin_year) is not int or not 2005 <= origin_year <= 2025):
-        raise ValueError("Form 8810 Part III needs a valid Form 3800 source/destination and 2005-2025 origin vintage.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Part III needs a valid Form 3800 source/destination and 2005-2025 origin vintage.", 'Enter a valid Form 3800 source/destination and 2005-2025 origin vintage.')
     basis_reduction = money(str(election["basis_reduction"]))
     amount = money(str(election["amount"]))
     if basis_reduction <= ZERO or amount <= ZERO:
-        raise ValueError("Form 8810 Part III basis reduction and elected amount must be positive.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Part III basis reduction and elected amount must be positive.", 'Enter Form 8810 Part III basis reduction and elected amount as positive amounts.')
     if type(allocation) is not dict or type(allocation.get("credits")) is not list:
-        raise ValueError("Form 8810 Part III requires completed Worksheet 6 activity allocations.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Part III requires completed Worksheet 6 activity allocations.", 'Complete Worksheet 6 activity allocations.')
     vintage = next((row for row in allocation.get("vintages", [])
                     if row["activity_id"] == activity and row["source_line"] == source_line
                     and row["report_line"] == report_line and row["origin_year"] == origin_year), None)
     if vintage is None or not vintage["unallowed"]:
-        raise ValueError("Form 8810 Part III election does not match a vintage with unallowed passive credit.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Part III election does not match a vintage with unallowed passive credit.", 'Correct the entries so the Part III election matches a vintage with unallowed passive credit.')
     if amount > basis_reduction:
-        raise ValueError("Form 8810 Part III elected basis increase exceeds the original basis reduction.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Part III elected basis increase exceeds the original basis reduction.", 'Reduce Form 8810 Part III elected basis increase so it is not more than the original basis reduction.')
     if amount > vintage["unallowed"]:
-        raise ValueError("Form 8810 Part III elected amount exceeds the selected vintage's unallowed credit.")
+        raise refuse('Form 8810', 'n/a', "Form 8810 Part III elected amount exceeds the selected vintage's unallowed credit.", "Reduce Form 8810 Part III elected amount so it is not more than the selected vintage's unallowed credit.")
     total_unallowed = sum((row["unallowed"] for row in allocation["vintages"]), ZERO)
     activity_unallowed = sum((row["unallowed"] for row in allocation["vintages"]
                               if row["activity_id"] == activity), ZERO)
@@ -770,9 +774,9 @@ def append_pdf(writer, identity, result):
     source_path = reference_path("federal", "irs", "2025", "f8810--2025.pdf")
     source = source_path.read_bytes()
     if sha256(source).hexdigest() != source_record.sha256:
-        raise ValueError("Unexpected 2025 Form 8810 template.")
+        raise refuse('Form 8810', 'n/a', "Unexpected 2025 Form 8810 template.", 'Use the pinned 2025 Form 8810 template from the form library.')
     if type(result) is not dict or result.get("form") != "8810" or result.get("line1d") is None:
-        raise ValueError("Complete Form 8810 Part I reviewed totals before attaching the form.")
+        raise refuse('Form 8810', 'n/a', "Complete Form 8810 Part I reviewed totals before attaching the form.", 'Complete Form 8810 Part I reviewed totals before attaching the form.')
     document = PdfWriter(clone_from=PdfReader(BytesIO(source)))
     values = {"f1_1[0]": identity["name"], "f1_2[0]": identity["ein"]}
     mapping = {3: "line1a", 4: "line1b", 5: "line1c", 6: "line1d", 7: "line2",
@@ -783,7 +787,7 @@ def append_pdf(writer, identity, result):
     election = result.get("basis_election")
     if election is not None:
         if type(election) is not dict or election.get("reviewed") is not True:
-            raise ValueError("Validate the Form 8810 Part III basis election before attaching it.")
+            raise refuse('Form 8810', 'n/a', "Validate the Form 8810 Part III basis election before attaching it.", 'Validate the Form 8810 Part III basis election before attaching it.')
         description = election["property_description"]
         if len(description) > 34:
             split = description.rfind(" ", 0, 35)

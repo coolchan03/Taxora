@@ -17,7 +17,9 @@ Tax year 2024 uses the 2024 maps (``1120s-2024.json``, ``1120ssk-2024.json``;
 verified against the printed 2024 PDFs on 2026-12-19) and the 2024 attachment
 sequence table.  The 2024 Schedule K line 14 is a K-2/K-3 checkbox with no
 amount box, so a nonzero 2024 Schedule K line 14 is refused; 2024 Form 1125-A/
-1125-E printing is refused until a verified 2024 map is installed.  A verified
+1125-E printing is refused because the 2024 template files (f1125a--2024.pdf,
+f1125e--2024.pdf) are not in the 2024 template folder, although the verified
+2024 maps are installed and pin the same PDFs as the 2025 templates.  A verified
 2024 result dictionary may be passed as ``result=``; otherwise
 ``form1120s_return.build(q, tax_year=2024)`` is called and its own refusal (if the
 assembled return set is not verified yet) is propagated unchanged.
@@ -360,6 +362,23 @@ def _header(q):
     return None
 
 
+_ATTACHMENT_2024 = {
+    "1125a": ("Form 1125-A", "f1125a--2024.pdf", "f1125a--2025.pdf"),
+    "1125e": ("Form 1125-E", "f1125e--2024.pdf", "f1125e--2025.pdf"),
+}
+
+
+def _missing_2024_template(form_key):
+    """Refusal for a 2024 Form 1125-A/1125-E attachment whose template file is not installed."""
+    name, missing, pinned = _ATTACHMENT_2024[form_key]
+    return PrintSetError(
+        f"2024 {name} official PDF printing is not enabled: the template {missing} is not in the "
+        f"2024 template folder. The verified 2024 field map is installed and pins the same PDF as "
+        f"{pinned}, but the pinned 2024 template file is absent. Print the 2024 return without "
+        f"{name} or add the pinned template."
+    )
+
+
 def form_values(result, q, year=2025):
     """Map of form key -> value dictionary for the 1120-S set (one K-1 instance per shareholder)."""
     if year not in (2024, 2025):
@@ -380,14 +399,12 @@ def form_values(result, q, year=2025):
     raw_sources = q.get("sources") or {}
     if "form_1125a" in sources:
         if year == 2024:
-            raise PrintSetError("2024 Form 1125-A official PDF printing is not verified: no 2024 "
-                                "field map is installed. Use the 2024 calculation result without printing 1125-A.")
+            raise _missing_2024_template("1125a")
         values["1125a"] = form1125a_pdf.form_values(
             sources["form_1125a"], raw_sources.get("form_1125a"), header=_header(q))
     if "form_1125e" in sources:
         if year == 2024:
-            raise PrintSetError("2024 Form 1125-E official PDF printing is not verified: no 2024 "
-                                "field map is installed. Use the 2024 calculation result without printing 1125-E.")
+            raise _missing_2024_template("1125e")
         values["1125e"] = form1125e_pdf.form_values(sources["form_1125e"], header=_header(q))
     return values
 
@@ -402,11 +419,11 @@ def required_from_inputs(q, result, tax_year=2025):
         required.add("4562")
     if "form_1125a" in sources:
         if tax_year == 2024:
-            raise PrintSetError("2024 Form 1125-A official PDF printing is not verified: no 2024 field map.")
+            raise _missing_2024_template("1125a")
         required.add("1125a")
     if "form_1125e" in sources:
         if tax_year == 2024:
-            raise PrintSetError("2024 Form 1125-E official PDF printing is not verified: no 2024 field map.")
+            raise _missing_2024_template("1125e")
         required.add("1125e")
     return required
 
@@ -421,7 +438,9 @@ def build_1120s_pdf(q, template_dir, *, attachments=None, required_attachments=(
 
     Tax years 2024 and 2025 are supported.  For 2024 the verified 2024 maps and
     the 2024 attachment sequence table are used; 2024 Form 1125-A/1125-E
-    attachments are refused because no 2024 map is installed, and a nonzero
+    attachments are refused because the 2024 template files (f1125a--2024.pdf,
+    f1125e--2024.pdf) are not in the 2024 template folder (the 2024 maps are
+    installed and pin the same PDFs as the 2025 templates), and a nonzero
     Schedule K line 14 (a checkbox on the 2024 form) is refused.  When
     ``result`` is None, ``form1120s_return.build(q, tax_year=tax_year)`` is
     called; a verified 2024 result dictionary may be passed with ``result=``.

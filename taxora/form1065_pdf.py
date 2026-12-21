@@ -18,7 +18,8 @@ With whole_dollars (the return input's "whole_dollars": true) every amount print
 dollars and each K-1 line is spread so the partners still add up (whole_dollar_k1s).
 
 Field names were matched to printed line numbers by their position on the 2025 forms;
-tests/test_form1065_pdf.py reads the printed text back from the filled pages.
+tests/test_form1065_pdf.py reads the printed text back from the filled pages.  Page 1
+item H box (3) prints the reviewed "Other (specify)" method text (map key p1:w17).
 
 ``build_1065_pdf`` builds the mapped official PDF set through ``taxora.print_set`` and
 ``taxora.pdf_fill``: Form 1065 pages 1-6, one Schedule K-1 per partner, and the required
@@ -186,6 +187,9 @@ def page1_fields(forms, name, address=""):
     if head.get("H") in H_BOXES:
         field, state = H_BOXES[head["H"]]
         fields[field] = state
+    if head.get("H_other"):
+        # Printed page 1 item H line "(3) Other (specify):"; map key p1:w17 (f1_17[0]).
+        fields["f1_17[0]"] = head["H_other"]
     if head.get("J"):
         fields["c1_7[0]"] = "/1"
     prep = forms.get("preparer")

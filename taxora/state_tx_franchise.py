@@ -27,6 +27,7 @@ Not built here (refused or left to the caller, never estimated):
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.state_registry import jurisdiction_status
+from taxora.release_scope import require_state_package
 
 NO_TAX_DUE_THRESHOLD_2025 = Decimal("2470000")
 EZ_REVENUE_LIMIT_2025 = Decimal("20000000")
@@ -60,6 +61,7 @@ def compute_tx_credit_claims(*, tax_due_before_credits: Decimal,
     The caller supplies those reviewed balances; this function never allocates an unspecified
     credit priority. The sum claimed cannot exceed the form's 50% limit.
     """
+    require_state_package("TX")
     tax = _money(tax_due_before_credits)
     if not isinstance(available, dict) or not isinstance(claimed, dict):
         raise TxFranchiseError("Available and claimed credits must be category dictionaries.")
@@ -98,6 +100,7 @@ def compute_tx_item28(*, apportioned_margin: Decimal,
     statutory eligibility criteria are met; the function verifies the report-year timing
     requirement for relocation and applies the 10% rates and zero-margin floor.
     """
+    require_state_package("TX")
     margin = _money(apportioned_margin)
     solar_cost = _money(solar_amortized_cost)
     coal_cost = _money(clean_coal_amortized_cost)
@@ -146,6 +149,7 @@ def _money(value) -> Decimal:
 
 
 def total_revenue(lines) -> Decimal:
+    require_state_package("TX")
     total = Decimal("0")
     for line in lines:
         total += _money(line)
@@ -153,10 +157,12 @@ def total_revenue(lines) -> Decimal:
 
 
 def no_tax_due_check(annualized_total_revenue: Decimal) -> bool:
+    require_state_package("TX")
     return _money(annualized_total_revenue) <= NO_TAX_DUE_THRESHOLD_2025
 
 
 def tx_franchise_status(annualized_total_revenue: Decimal) -> dict:
+    require_state_package("TX")
     no_tax_due = no_tax_due_check(annualized_total_revenue)
     return {
         "jurisdiction": "TX",
@@ -170,6 +176,7 @@ def tx_franchise_status(annualized_total_revenue: Decimal) -> dict:
 
 def apportionment_factor(tx_gross_receipts: Decimal, everywhere_gross_receipts: Decimal) -> Decimal:
     """Form 05-158-A Items 24-26."""
+    require_state_package("TX")
     tx = _money(tx_gross_receipts)
     everywhere = _money(everywhere_gross_receipts)
     if tx == 0:
@@ -200,6 +207,7 @@ def compute_tx_franchise_tax(*, total_revenue: Decimal, tx_gross_receipts: Decim
     Returns tax, the margin (None for EZ), apportionment factor and rate. Missing or non-Decimal
     inputs raise TxFranchiseError; nothing is estimated.
     """
+    require_state_package("TX")
     revenue = _money(total_revenue)
     if rate_class not in RATE_CLASSES:
         raise TxFranchiseError(f"Unknown rate class {rate_class!r}.")

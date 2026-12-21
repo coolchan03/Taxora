@@ -7,7 +7,8 @@ from decimal import Decimal
 from pypdf import PdfReader
 
 from taxora.form1120_pdf import build_1120_pdf, default_template_dir as dir_1120, required_from_inputs as req_1120
-from taxora.form1120s_pdf import build_1120s_pdf, default_template_dir as dir_1120s, required_from_inputs as req_1120s
+from taxora.form1120s_pdf import (build_1120s_pdf, default_template_dir as dir_1120s,
+                                  form_values as form_values_1120s, required_from_inputs as req_1120s)
 from taxora.form1125a import cost_of_goods_sold
 from taxora.form1125a_pdf import form_values as cogs_values
 from taxora.form1125e import compute as officers_compute
@@ -15,6 +16,7 @@ from taxora.form1125e_pdf import form_values as officers_values
 from taxora.field_map_generated import mapped_lines, pdf_sha256
 from taxora.individual_payroll import WorkpaperError
 from taxora.pdf_fill import fill_form
+from taxora.print_set import PrintSetError
 from test_form1120_return import scenario1
 from test_form1120s_return import ats5
 
@@ -46,6 +48,11 @@ class ValueTests(unittest.TestCase):
                 self.assertIn(f"p1:r{row}.{col}", lines_e)
         self.assertIn("p1:2", lines_e)
         self.assertIn("p1:4", lines_e)
+
+    def test_2024_1125_maps_are_the_same_pdf_as_the_2025_maps(self):
+        for key in ("1125a", "1125e"):
+            self.assertEqual(pdf_sha256(key, 2024), pdf_sha256(key, 2025))
+            self.assertEqual(set(mapped_lines(key, 2024)), set(mapped_lines(key, 2025)))
 
     def test_cogs_values_reconcile_lines_and_header(self):
         values = cogs_values(cost_of_goods_sold(**COGS), COGS, header=HEADER)
@@ -117,6 +124,25 @@ class ValueTests(unittest.TestCase):
         self.assertIn("1125e", required_s)
 
 
+class Attachment2024(unittest.TestCase):
+    """2024 1125-A/1125-E attachment refusal: the 2024 map is installed, the 2024 template file is not."""
+
+    def test_required_attachments_name_the_missing_2024_template(self):
+        for key, name in (("form_1125a", "1125a"), ("form_1125e", "1125e")):
+            with self.assertRaises(PrintSetError) as caught:
+                req_1120s({"page1": {}}, {"sources": {key: {}}}, tax_year=2024)
+            message = str(caught.exception)
+            self.assertIn(f"f{name}--2024.pdf", message)
+            self.assertIn(f"f{name}--2025.pdf", message)
+            self.assertIn("verified 2024 field map is installed", message)
+
+    def test_1120s_values_refuse_2024_attachment_with_the_template_reason(self):
+        from taxora.form1120s_return import build
+        with self.assertRaises(PrintSetError) as caught:
+            form_values_1120s(build(ats5()), ats5(), year=2024)
+        self.assertIn("f1125a--2024.pdf", str(caught.exception))
+
+
 @unittest.skipUnless(HAVE_TEMPLATES, "needs pinned 2025 templates including 1125a and 1125e")
 class PdfTests(unittest.TestCase):
     def test_official_1125a_pdf_fill_flattens_and_keeps_all_pages(self):
@@ -130,6 +156,19 @@ class PdfTests(unittest.TestCase):
         for expected in ("Synthetic Client Inc.", "00-0000001", "10000.00", "40000.00", "12000.00",
                          "67000.00", "15000.00", "52000.00", "Weighted average"):
             self.assertIn(expected, text)
+
+    def test_2024_map_fills_the_pinned_same_pdf_template(self):
+        # The 2024 maps pin the same PDF as the 2025 templates, so the 2024 map fills it.
+        values = cogs_values(cost_of_goods_sold(**COGS), COGS, header=HEADER)
+        pdf = fill_form("1125a", 2024, TEMPLATES / "f1125a--2025.pdf", values)
+        text = (PdfReader(io.BytesIO(pdf)).pages[0].extract_text() or "").replace(",", "")
+        self.assertIn("67000.00", text)
+        self.assertIn("Synthetic Client Inc.", text)
+        values = officers_values(officers_compute(OFFICERS), header=HEADER)
+        pdf = fill_form("1125e", 2024, TEMPLATES / "f1125e--2025.pdf", values)
+        text = (PdfReader(io.BytesIO(pdf)).pages[0].extract_text() or "").replace(",", "")
+        self.assertIn("Pat Officer", text)
+        self.assertIn("345000.00", text)
 
     def test_official_1125e_pdf_fill_flattens_and_keeps_rows(self):
         values = officers_values(officers_compute(OFFICERS), header=HEADER)

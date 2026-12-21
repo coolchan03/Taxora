@@ -10,6 +10,7 @@ Not built: the Mississippi K-1 matching and the carryover treatment of the exces
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 
@@ -25,6 +26,7 @@ def _entity(e):
 
 
 def compute_84_161(entities, *, additional_entities=(), net_income_tax_due, reviewed=False):
+    require_state_package("MS")
     if not reviewed:
         raise ValueError("Mississippi 84-161 input must be reviewed.")
     if len(entities) > 10:

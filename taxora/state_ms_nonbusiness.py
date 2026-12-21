@@ -2,6 +2,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0")
 DOLLAR = Decimal("1")
@@ -32,6 +33,7 @@ def compute_83_150(*, rows):
     Each printed item must be present once. Income/loss may be signed; the directly
     allocable related-expense columns are nonnegative amounts.
     """
+    require_state_package("MS")
     if not isinstance(rows, (list, tuple)) or len(rows) != len(LINES):
         raise MississippiNonbusinessError("Form 83-150 requires one row for each printed line 1a through 1i.")
     result_rows = {}

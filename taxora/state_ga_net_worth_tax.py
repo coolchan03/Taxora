@@ -21,6 +21,7 @@ from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 TABLE = (
@@ -35,6 +36,7 @@ TOP_TAX = Decimal("5000")
 
 
 def tax_per_scale(net_worth):
+    require_state_package("GA")
     nw = money(net_worth if isinstance(net_worth, str) else str(net_worth))
     if nw <= 0:
         return Decimal("0.00")
@@ -46,6 +48,7 @@ def tax_per_scale(net_worth):
 
 def normalized_period_end(end):
     """Short periods ending on the 1st-15th move back to the prior month end; the 16th or later move to this month end."""
+    require_state_package("GA")
     if end.day <= 15:
         return date(end.year, end.month, 1) - timedelta(days=1)
     return date(end.year, end.month, monthrange(end.year, end.month)[1])
@@ -53,6 +56,7 @@ def normalized_period_end(end):
 
 def net_worth_tax(*, net_worth, corporation_type, georgia_net_worth=None, months=12, short_period=False, initial_return=False,
                   reviewed=False):
+    require_state_package("GA")
     if not reviewed:
         raise ValueError("Georgia net worth tax input must be reviewed.")
     if corporation_type not in ("domestic", "foreign"):

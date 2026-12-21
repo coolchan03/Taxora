@@ -13,11 +13,21 @@ from reviewed allocation inputs. Worksheet lines follow the IRS 2025
 instructions for lines 9 and 22; unsupported deductions are zero only because
 this restricted schema prohibits those categories.
 """
+import re
 from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import urlsplit
 
 from .money import money
 from .source_registry import require_verified
+
+from .diagnostics import refuse
+
+FORM = "Form 1120 Schedule C"
+
+
+def _line(label):
+    match = re.search(r"\bline\s+([0-9]+[A-Za-z]?)", str(label))
+    return match.group(1) if match else "n/a"
 
 FORM_SOURCE = require_verified("f1120", 2025)
 INSTRUCTIONS_SOURCE = require_verified("i1120", 2025)
@@ -30,10 +40,10 @@ def _cent(value):
 
 def _amount(value, label):
     if value is None or isinstance(value, bool):
-        raise ValueError(f"Form 1120 Schedule C {label} is required.")
+        raise refuse('Form 1120 Schedule C', _line(label), f"Form 1120 Schedule C {label} is required.", f"Enter Form 1120 Schedule C {label} on the workpaper; enter 0 if none.")
     amount = money(value)
     if amount < ZERO:
-        raise ValueError(f"Form 1120 Schedule C {label} cannot be negative.")
+        raise refuse('Form 1120 Schedule C', _line(label), f"Form 1120 Schedule C {label} cannot be negative.", f"Enter Form 1120 Schedule C {label} as zero or more.")
     return amount
 
 
@@ -47,64 +57,64 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
     """
     required = {"dividends", "section1059_addback", "capital_loss_carryback_addback", "reviewed"}
     if type(workpaper) is not dict or set(workpaper) != required or workpaper["reviewed"] is not True:
-        raise ValueError("Provide a reviewed Form 1120 Schedule C domestic-dividend workpaper.")
+        raise refuse('Form 1120 Schedule C', 'n/a', "Provide a reviewed Form 1120 Schedule C domestic-dividend workpaper.", 'Provide a reviewed Form 1120 Schedule C domestic-dividend workpaper.')
     rows = workpaper["dividends"]
     if type(rows) is not list:
-        raise ValueError("Form 1120 Schedule C dividends must be a list of reviewed entries.")
+        raise refuse('Form 1120 Schedule C', 'n/a', "Form 1120 Schedule C dividends must be a list of reviewed entries.", 'Give the Schedule C dividends as a list of reviewed dividend entries.')
     line_a = {key: ZERO for key in ("1", "2", "4", "5", "6", "7", "8", "10", "11", "12", "13")}
     seen = set()
     for index, row in enumerate(rows, 1):
         fields = {"line", "amount", "ownership_percent", "holding_period_met", "source_id",
                   "qualification", "consolidated_return_member", "reviewed"}
         if type(row) is not dict or set(row) != fields or row["reviewed"] is not True:
-            raise ValueError(f"Schedule C dividend {index} needs reviewed source, ownership and holding-period details.")
+            raise refuse('Form 1120 Schedule C', 'n/a', f"Schedule C dividend {index} needs reviewed source, ownership and holding-period details.", 'Review each Schedule C dividend row and set all source, ownership and holding-period fields.')
         if type(row["line"]) is not str or row["line"] not in line_a:
-            raise ValueError("Only Schedule C dividend lines 1, 2, 4, 5, 6, 7, 8, 10-13 are supported.")
+            raise refuse('Form 1120 Schedule C', '1', "Only Schedule C dividend lines 1, 2, 4, 5, 6, 7, 8, 10-13 are supported.", 'Move each dividend to a supported line: 1, 2, 4, 5, 6, 7, 8, 10, 11, 12 or 13.')
         if type(row["holding_period_met"]) is not bool or row["holding_period_met"] is not True:
-            raise ValueError("Schedule C dividends require review that the section 243 holding-period test is met.")
+            raise refuse('Form 1120 Schedule C', 'n/a', "Schedule C dividends require review that the section 243 holding-period test is met.", 'Confirm that the section 243 holding-period test is met for each dividend.')
         ownership = Decimal(str(row["ownership_percent"]))
         if not ownership.is_finite() or not ZERO <= ownership <= Decimal("100"):
-            raise ValueError("Schedule C dividend ownership must be a percentage from 0 through 100.")
+            raise refuse('Form 1120 Schedule C', 'n/a', "Schedule C dividend ownership must be a percentage from 0 through 100.", 'Enter the ownership percentage as a number from 0 through 100.')
         qualification = row["qualification"]
         if type(row["consolidated_return_member"]) is not bool:
-            raise ValueError("Review whether the corporation is a member of a consolidated return.")
+            raise refuse('Form 1120 Schedule C', 'n/a', "Review whether the corporation is a member of a consolidated return.", 'Review whether the corporation is a member of a consolidated return.')
         if row["line"] == "1" and (not ownership < 20 or qualification is not None):
-            raise ValueError("Schedule C line 1 requires less than 20% ownership.")
+            raise refuse('Form 1120 Schedule C', '1', "Schedule C line 1 requires less than 20% ownership.", 'Check the entry meets: less than 20% ownership.')
         if row["line"] == "2" and (not ownership >= 20 or qualification is not None):
-            raise ValueError("Schedule C line 2 requires at least 20% ownership.")
+            raise refuse('Form 1120 Schedule C', '2', "Schedule C line 2 requires at least 20% ownership.", 'Check the entry meets: at least 20% ownership.')
         if row["line"] == "4" and (not ownership < 20 or qualification != "section244_eligible_public_utility_preferred"):
-            raise ValueError("Schedule C line 4 requires under-20% ownership and a qualified section 244 public-utility preferred dividend.")
+            raise refuse('Form 1120 Schedule C', '4', "Schedule C line 4 requires under-20% ownership and a qualified section 244 public-utility preferred dividend.", 'Check the entry meets: under-20% ownership and a qualified section 244 public-utility preferred dividend.')
         if row["line"] == "5" and (not ownership >= 20 or qualification != "section244_eligible_public_utility_preferred"):
-            raise ValueError("Schedule C line 5 requires at-least-20% ownership and a qualified section 244 public-utility preferred dividend.")
+            raise refuse('Form 1120 Schedule C', '5', "Schedule C line 5 requires at-least-20% ownership and a qualified section 244 public-utility preferred dividend.", 'Check the entry meets: at-least-20% ownership and a qualified section 244 public-utility preferred dividend.')
         if row["line"] == "6" and (not Decimal("10") <= ownership < 20
                                       or qualification != "section245a_eligible_us_source_foreign_dividend"):
-            raise ValueError("Schedule C line 6 requires 10%-to-under-20% ownership and a reviewed U.S.-source section 245(a) foreign dividend.")
+            raise refuse('Form 1120 Schedule C', '6', "Schedule C line 6 requires 10%-to-under-20% ownership and a reviewed U.S.-source section 245(a) foreign dividend.", 'Check the entry meets: 10%-to-under-20% ownership and a reviewed U.S.-source section 245(a) foreign dividend.')
         if row["line"] == "7" and (not ownership >= 20
                                       or qualification != "section245a_eligible_us_source_foreign_dividend"):
-            raise ValueError("Schedule C line 7 requires at-least-20% ownership and a reviewed U.S.-source section 245(a) foreign dividend.")
+            raise refuse('Form 1120 Schedule C', '7', "Schedule C line 7 requires at-least-20% ownership and a reviewed U.S.-source section 245(a) foreign dividend.", 'Check the entry meets: at-least-20% ownership and a reviewed U.S.-source section 245(a) foreign dividend.')
         if row["line"] == "8" and (ownership != 100
                                       or qualification != "section245b_eligible_wholly_owned_subsidiary"):
-            raise ValueError("Schedule C line 8 requires 100% ownership and a reviewed section 245(b) wholly owned subsidiary dividend.")
+            raise refuse('Form 1120 Schedule C', '8', "Schedule C line 8 requires 100% ownership and a reviewed section 245(b) wholly owned subsidiary dividend.", 'Check the entry meets: 100% ownership and a reviewed section 245(b) wholly owned subsidiary dividend.')
         if row["line"] == "13" and (not ownership >= 10
                                        or qualification != "section245a_eligible_specified_10pct_foreign_dividend"):
-            raise ValueError("Schedule C line 13 requires at-least-10% ownership and a reviewed section 245A eligible specified foreign dividend.")
+            raise refuse('Form 1120 Schedule C', '13', "Schedule C line 13 requires at-least-10% ownership and a reviewed section 245A eligible specified foreign dividend.", 'Check the entry meets: at-least-10% ownership and a reviewed section 245A eligible specified foreign dividend.')
         if row["line"] == "12" and qualification != "section245c1a_eligible_fsc_foreign_trade_dividend":
-            raise ValueError("Schedule C line 12 requires a reviewed FSC dividend attributable to foreign trade income and eligible under section 245(c)(1)(A).")
+            raise refuse('Form 1120 Schedule C', '12', "Schedule C line 12 requires a reviewed FSC dividend attributable to foreign trade income and eligible under section 245(c)(1)(A).", 'Use only entries with a reviewed FSC dividend attributable to foreign trade income and eligible under section 245(c)(1)(A).')
         if row["line"] == "10" and qualification != "sbic_federal_licensee":
-            raise ValueError("Schedule C line 10 requires review that the corporation was a federal SBIC licensee when it received the dividend.")
+            raise refuse('Form 1120 Schedule C', '10', "Schedule C line 10 requires review that the corporation was a federal SBIC licensee when it received the dividend.", 'Confirm that the corporation was a federal SBIC licensee when it received the dividend.')
         if row["line"] == "11" and (not ownership >= 80 or row["consolidated_return_member"]
                                      or qualification != "section243b_qualified"):
-            raise ValueError("Schedule C line 11 requires a qualifying section 243(b) affiliated-group dividend and nonconsolidated treatment.")
+            raise refuse('Form 1120 Schedule C', '11', "Schedule C line 11 requires a qualifying section 243(b) affiliated-group dividend and nonconsolidated treatment.", 'Check the entry meets: a qualifying section 243(b) affiliated-group dividend and nonconsolidated treatment.')
         source_id = row["source_id"]
         if (type(source_id) is not str or not source_id.strip() or source_id.strip() != source_id
                 or not source_id.isprintable() or "|" in source_id or source_id in seen):
-            raise ValueError("Each Schedule C dividend needs a unique printable source identifier.")
+            raise refuse('Form 1120 Schedule C', 'n/a', "Each Schedule C dividend needs a unique printable source identifier.", 'Enter a unique printable source identifier.')
         seen.add(source_id)
         line_a[row["line"]] += _amount(row["amount"], f"line {row['line']} dividend")
 
     dividends_total = sum(line_a.values(), ZERO)
     if dividends_total != _amount(line4_dividends, "line 4 dividends"):
-        raise ValueError("Schedule C line 23 dividends must match Form 1120 page 1 line 4.")
+        raise refuse('Form 1120 Schedule C', '23', "Schedule C line 23 dividends must match Form 1120 page 1 line 4.", 'Correct the entries so Schedule C line 23 dividends match Form 1120 page 1 line 4.')
     line28_value = money(line28)
     taxable_base = (line28_value
                     + _amount(workpaper["section1059_addback"], "section 1059 addback")
@@ -122,7 +132,7 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
     reported_nol = _amount(nol_deduction, "line 29a NOL deduction")
     section250 = _amount(section250_deduction, "Form 8993 section 250 deduction before section 246(b)")
     if reported_nol:
-        raise ValueError("Form 1120 Schedule C NOL limitation adjustment requires reviewed full Schedule C dividend classes and section 250 (Form 8993) amounts; this restricted workpaper cannot determine it.")
+        raise refuse('Form 1120 Schedule C', 'n/a', "Form 1120 Schedule C NOL limitation adjustment requires reviewed full Schedule C dividend classes and section 250 (Form 8993) amounts; this restricted workpaper cannot determine it.", 'Give the full Schedule C dividend classes and Form 8993 section 250 amounts; this workpaper cannot figure the NOL adjustment.')
     unrestricted_drd = sum((col_c[key] for key in ("1", "2", "4", "5", "6", "7", "8")), ZERO)
     unrestricted_special = unrestricted_drd + col_c["10"] + col_c["11"] + col_c["12"] + col_c["13"] + section250
     if taxable_base - reported_nol - unrestricted_special < ZERO:
@@ -156,7 +166,7 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
         w15_or_6 = w6
     else:
         if w7 <= ZERO:
-            raise ValueError("Schedule C section 246(b) worksheet has an invalid zero denominator.")
+            raise refuse('Form 1120 Schedule C', 'n/a', "Schedule C section 246(b) worksheet has an invalid zero denominator.", 'Check the Schedule C dividend amounts and section 246(b) inputs so the worksheet total is not zero.')
         ratio_9 = (w5 / w7).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
         w10 = w7 - w4
         w11 = _cent(w10 * ratio_9)
@@ -184,7 +194,7 @@ def compute(*, workpaper, line28, line4_dividends, nol_deduction="0.00",
         w28_or_15_or_6 = w15_or_6
     else:
         if w20 <= ZERO:
-            raise ValueError("Schedule C section 246(b) worksheet has an invalid zero denominator.")
+            raise refuse('Form 1120 Schedule C', 'n/a', "Schedule C section 246(b) worksheet has an invalid zero denominator.", 'Check the Schedule C dividend amounts and section 246(b) inputs so the worksheet total is not zero.')
         ratio_22 = (w19 / w20).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
         w23 = w20 - w18
         w24 = _cent(w23 * ratio_22)

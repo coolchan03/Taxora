@@ -28,6 +28,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 from taxora.state_ga_other_state_credit import full_year_credit
 from taxora.state_ga_schedule1 import compute_schedule1
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 RATE = Decimal("0.0519")
@@ -61,6 +62,7 @@ def _count(label, v):
 
 
 def low_income_credit(federal_agi, exemptions, age_65_count, claimed_as_dependent=False, inmate=False):
+    require_state_package("GA")
     agi = _a("line 8", federal_agi, signed=True)
     if claimed_as_dependent or inmate or agi >= Decimal("20000"):
         return {"line17a": ZERO, "line17b": ZERO, "line17c": ZERO}
@@ -81,6 +83,7 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", schedule1_inpu
             estimated_payments="0", refundable_credits="0", credited_to_next_year="0", donations=("0",) * 10,
             estimated_tax_penalty="0", late_penalty="0", interest="0", part_year_or_nonresident=False,
             reviewed=False):
+    require_state_package("GA")
     if not reviewed:
         raise ValueError("Georgia Form 500 input must be reviewed.")
     if part_year_or_nonresident:

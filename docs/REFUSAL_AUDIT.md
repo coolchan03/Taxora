@@ -17,25 +17,25 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 2,416 | -48 |
-| - names a form and a line | 534 | 507 | -27 |
-| - names a form only | 685 | 669 | -16 |
-| - names no location | 1,235 | 1,230 | -5 |
-| - message not readable (dynamic) | 10 | 10 | 0 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, helpers) | 139 | 187 | +48 |
+| Plain `ValueError` refusals | 2,464 | 2,130 | -334 |
+| - names a form and a line | 534 | 450 | -84 |
+| - names a form only | 685 | 596 | -89 |
+| - names no location | 1,235 | 1,075 | -160 |
+| - message not readable (dynamic) | 10 | 9 | -1 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, helpers) | 139 | 474 | +335 |
 | Other custom `*Error` classes | 2,247 | 2,248 | +1 |
-| Plain messages with a fix hint | 465 | 460 | -5 |
-| All refusal sites | 4,850 | 4,851 | +1 |
+| Plain messages with a fix hint | 465 | 368 | -97 |
+| All refusal sites | 4,850 | 4,852 | +2 |
 
-Modules scanned: **438**. Modules with at least one refusal: **413**. Modules with plain refusals and no structured diagnostic yet: **232**. Modules that import `diagnostics`: **42**.
+Modules scanned: **438**. Modules with at least one refusal: **413**. Modules with plain refusals and no structured diagnostic yet: **227**. Modules that import `diagnostics`: **47**.
 
 ## Top modules by refusal sites (top 40)
 
 | Module | Total | Structured | Form + line | Form only | No location | Dynamic | Custom `*Error` | Fix hint |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `partnership_workpapers.py` | 97 | 0 | 0 | 0 | 0 | 0 | 97 | 7 |
-| `hoa_passive_8810.py` | 88 | 0 | 14 | 50 | 24 | 0 | 0 | 16 |
-| `form4136.py` | 87 | 0 | 5 | 0 | 81 | 1 | 0 | 60 |
+| `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_return.py` | 68 | 0 | 0 | 0 | 0 | 0 | 68 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
 | `return_store.py` | 60 | 0 | 0 | 0 | 19 | 0 | 41 | 2 |
@@ -45,8 +45,8 @@ Modules scanned: **438**. Modules with at least one refusal: **413**. Modules wi
 | `__main__.py` | 51 | 0 | 0 | 12 | 39 | 0 | 0 | 5 |
 | `storage.py` | 45 | 0 | 0 | 0 | 23 | 1 | 21 | 2 |
 | `form1120s_return.py` | 44 | 0 | 0 | 0 | 0 | 0 | 44 | 1 |
-| `form3800_part3_carryforward.py` | 44 | 0 | 0 | 6 | 38 | 0 | 0 | 2 |
-| `form1120_chain.py` | 43 | 0 | 25 | 8 | 10 | 0 | 0 | 10 |
+| `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `form1120_chain.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_pdf.py` | 38 | 0 | 8 | 7 | 23 | 0 | 0 | 5 |
 | `prior_year_rollover.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 0 |
 | `form1041_return.py` | 37 | 0 | 6 | 4 | 27 | 0 | 0 | 7 |
@@ -63,7 +63,7 @@ Modules scanned: **438**. Modules with at least one refusal: **413**. Modules wi
 | `form4562_amortization.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `firm_directory.py` | 26 | 0 | 0 | 0 | 3 | 0 | 23 | 1 |
 | `form1065_schedule_b.py` | 26 | 0 | 0 | 0 | 0 | 0 | 26 | 0 |
-| `form1120_schedule_c.py` | 25 | 0 | 13 | 9 | 3 | 0 | 0 | 3 |
+| `form1120_schedule_c.py` | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form8978.py` | 25 | 0 | 0 | 0 | 0 | 0 | 25 | 5 |
 | `hoa_form8611.py` | 25 | 0 | 2 | 13 | 10 | 0 | 0 | 5 |
 | `k1_print.py` | 25 | 0 | 0 | 9 | 16 | 0 | 0 | 5 |
@@ -80,17 +80,12 @@ Top 25 by plain refusal count:
 
 | Module | Plain | Form + line | Form only | No location | Dynamic | Reads diagnostics? |
 |---|---:|---:|---:|---:|---:|---|
-| `hoa_passive_8810.py` | 88 | 14 | 50 | 24 | 0 | no |
-| `form4136.py` | 87 | 5 | 0 | 81 | 1 | no |
 | `__main__.py` | 51 | 0 | 12 | 39 | 0 | no |
-| `form3800_part3_carryforward.py` | 44 | 0 | 6 | 38 | 0 | no |
-| `form1120_chain.py` | 43 | 25 | 8 | 10 | 0 | no |
 | `hoa_pdf.py` | 38 | 8 | 7 | 23 | 0 | no |
 | `form1041_return.py` | 37 | 6 | 4 | 27 | 0 | no |
 | `form1065_chain.py` | 36 | 20 | 5 | 11 | 0 | no |
 | `form1065_schedules.py` | 32 | 11 | 16 | 5 | 0 | yes |
 | `hoa_3800.py` | 30 | 4 | 7 | 18 | 1 | no |
-| `form1120_schedule_c.py` | 25 | 13 | 9 | 3 | 0 | no |
 | `hoa_form8611.py` | 25 | 2 | 13 | 10 | 0 | no |
 | `k1_print.py` | 25 | 0 | 9 | 16 | 0 | no |
 | `storage.py` | 24 | 0 | 0 | 23 | 1 | no |
@@ -105,36 +100,41 @@ Top 25 by plain refusal count:
 | `integration.py` | 21 | 0 | 0 | 19 | 2 | no |
 | `state_residency.py` | 21 | 0 | 0 | 21 | 0 | no |
 | `form1118.py` | 20 | 3 | 9 | 8 | 0 | no |
+| `form990_schedule_o.py` | 20 | 1 | 18 | 1 | 0 | no |
+| `form1040nr_return.py` | 19 | 5 | 6 | 8 | 0 | no |
+| `form1041_k1_coded_boxes.py` | 19 | 0 | 6 | 13 | 0 | no |
+| `form1118_schedule_k.py` | 19 | 2 | 13 | 4 | 0 | no |
+| `hoa_credit_support.py` | 19 | 8 | 6 | 5 | 0 | no |
 
-<details><summary>All 232 modules with plain refusals and zero structured diagnostics</summary>
+<details><summary>All 227 modules with plain refusals and zero structured diagnostics</summary>
 
-`__main__.py`, `attachment_catalog.py`, `attachment_sequence.py`, `balance_check.py`, `bba_pass_through_payment.py`, `bonus_depreciation.py`, `business_interest_8990_carryforward.py`, `business_interest_8990_part2.py`, `business_interest_8990_schedules.py`, `client_list.py`, `corporate_4562.py`, `corporate_4797.py`, `corporate_charitable.py`, `corporate_nol_roll.py`, `corporate_schedule_d.py`, `coverage.py`, `diagnostics.py`, `diagnostics_panel_model.py`, `encrypted_storage.py`, `engine.py`, `field_sources.py`, `filing_readiness.py`, `firm_directory.py`, `form1040nr_chain.py`, `form1040nr_return.py`, `form1040nr_schedule_a.py`, `form1040nr_schedule_oi.py`, `form1040nr_schedule_p.py`, `form1041_chain.py`, `form1041_esbt_s_portion.py`, `form1041_k1.py`, `form1041_k1_coded_boxes.py`, `form1041_k1_direct_boxes.py`, `form1041_rate_gain_worksheets.py`, `form1041_return.py`, `form1041_schedule_a.py`, `form1041_schedule_d.py`, `form1041_schedule_g.py`, `form1041_schedule_i.py`, `form1041_schedule_j.py`, `form1065_chain.py`, `form1065_chain_print.py`, `form1065_k1_codes.py`, `form1065_m3.py`, `form1065_m3_part23.py`, `form1065_other_deductions.py`, `form1065_other_income.py`, `form1065_other_pass_through.py`, `form1065_outside_basis.py`, `form1065_package.py`, `form1065_print.py`, `form1065_schedule_k_print.py`, `form1065_schedule_print.py`, `form1065_schedules.py`, `form1116_foreign_tax_credit.py`, `form1118.py`, `form1118_schedule_a.py`, `form1118_schedule_a_pdf.py`, `form1118_schedule_h_assets.py`, `form1118_schedule_h_assets_pdf.py`, `form1118_schedule_h_part_iii.py`, `form1118_schedule_h_part_iii_pdf.py`, `form1118_schedule_k.py`, `form1118_schedule_k_pdf.py`, `form1120_chain.py`, `form1120_deferred_lifo.py`, `form1120_interest.py`, `form1120_print.py`, `form1120_return.py`, `form1120_schedule_c.py`, `form1120_sources.py`, `form1120_year_sources.py`, `form1120s_box13_codes.py`, `form1120s_builtin_gains.py`, `form1120s_chain.py`, `form1120s_enpi.py`, `form1120s_excess_net_passive.py`, `form1120s_k1_codes.py`, `form1120s_m2_derive.py`, `form1120s_other_deductions.py`, `form1120s_other_income.py`, `form1120s_schedules.py`, `form1120s_sources.py`, `form1125a.py`, `form1446_adjusted_seasonal.py`, `form2210_underpayment.py`, `form2439.py`, `form3115_section_481a.py`, `form3800_part3_carryforward.py`, `form4136.py`, `form4136_alternative.py`, `form4136_vendor.py`, `form4137_unreported_tips.py`, `form4684_section_a.py`, `form4684_section_b.py`, `form4868_extension.py`, `form4970.py`, `form5695_residential_energy.py`, `form6765_research_credit.py`, `form6781_section1256.py`, `form7004_extension.py`, `form706_gross_estate.py`, `form706_part2_credits.py`, `form706_part5_part6.py`, `form706_return.py`, `form706_schedule_m.py`, `form706_schedule_q.py`, `form706_schedule_t.py`, `form706_schedule_u.py`, `form706_schedule_w.py`, `form706_schedules.py`, `form706_tax.py`, `form709_annual_exclusion.py`, `form709_return.py`, `form709_schedule_a_deductions.py`, `form709_schedule_a_part4.py`, `form709_schedule_d.py`, `form709_schedules_b_c.py`, `form709_split_gifts.py`, `form709_tax.py`, `form7203.py`, `form7203_stock_basis.py`, `form7205.py`, `form8283_noncash.py`, `form8396_mortgage_interest_credit.py`, `form8594_asset_acquisition.py`, `form8606_part3_roth.py`, `form8615_kiddie_tax.py`, `form8814_child_income.py`, `form8826.py`, `form8829_home_office.py`, `form8839_adoption.py`, `form8859_dc_homebuyer.py`, `form8864_biodiesel_credit.py`, `form8880_savers_credit.py`, `form8908_energy_efficient_home.py`, `form8911_refueling_property.py`, `form8919_uncollected.py`, `form8936_clean_vehicle.py`, `form8962_ptc.py`, `form8993.py`, `form990.py`, `form990_core.py`, `form990_eligibility.py`, `form990_part12.py`, `form990_part4.py`, `form990_part5_part6.py`, `form990_part7.py`, `form990_part8.py`, `form990_part9.py`, `form990_sched_a_part2.py`, `form990_sched_a_part3.py`, `form990_schedule_a.py`, `form990_schedule_c_part2a.py`, `form990_schedule_d.py`, `form990_schedule_g.py`, `form990_schedule_h_parts1_3.py`, `form990_schedule_i.py`, `form990_schedule_k.py`, `form990_schedule_m.py`, `form990_schedule_n.py`, `form990_schedule_o.py`, `form990ez_part1.py`, `form990ez_return.py`, `form990pf_core.py`, `form990t.py`, `form990t_core.py`, `form_library.py`, `form_screens.py`, `hoa_3800.py`, `hoa_credit_support.py`, `hoa_form8611.py`, `hoa_passive_8810.py`, `hoa_pdf.py`, `hoa_statements.py`, `import_validation.py`, `individual_nol_2025.py`, `integration.py`, `k1_print.py`, `k1_prompt.py`, `k2k3_filing_exception.py`, `k2k3_part3_factors.py`, `k2k3_part3_sections_1_5.py`, `k3_part5.py`, `k3_part6.py`, `k3_part8_deemed_paid.py`, `k3_parts_11_12_13.py`, `k3_parts_4_9_10.py`, `model.py`, `money.py`, `practice_store.py`, `print_from_calc.py`, `print_preview.py`, `release_scope.py`, `return_entry_model.py`, `return_entry_screen.py`, `return_identity.py`, `return_migration.py`, `return_review.py`, `return_store.py`, `revision_chain.py`, `rules.py`, `schedule_f.py`, `schedule_m3_draft.py`, `schedule_m3_part23.py`, `section179.py`, `section704c_traditional.py`, `state_al_form20s.py`, `state_al_form40.py`, `state_al_form65.py`, `state_ar_ar1000f.py`, `state_fl_f1120.py`, `state_ga_form500.py`, `state_ga_net_worth_tax.py`, `state_ga_other_state_credit.py`, `state_ga_schedule1.py`, `state_ms_credit_summary.py`, `state_ms_pte_credit.py`, `state_ms_pte_income_schedule.py`, `state_ms_pte_return.py`, `state_nc_d400.py`, `state_residency.py`, `state_sc_sc1040.py`, `state_tn_fae170.py`, `state_va_form760.py`, `state_wv_it140.py`, `storage.py`, `substantial_presence_test.py`, `support_bundle.py`, `ui_session.py`, `workspace.py`, `year_rules.py`
+`__main__.py`, `attachment_catalog.py`, `attachment_sequence.py`, `balance_check.py`, `bba_pass_through_payment.py`, `bonus_depreciation.py`, `business_interest_8990_carryforward.py`, `business_interest_8990_part2.py`, `business_interest_8990_schedules.py`, `client_list.py`, `corporate_4562.py`, `corporate_4797.py`, `corporate_charitable.py`, `corporate_nol_roll.py`, `corporate_schedule_d.py`, `coverage.py`, `diagnostics.py`, `diagnostics_panel_model.py`, `encrypted_storage.py`, `engine.py`, `field_sources.py`, `filing_readiness.py`, `firm_directory.py`, `form1040nr_chain.py`, `form1040nr_return.py`, `form1040nr_schedule_a.py`, `form1040nr_schedule_oi.py`, `form1040nr_schedule_p.py`, `form1041_chain.py`, `form1041_esbt_s_portion.py`, `form1041_k1.py`, `form1041_k1_coded_boxes.py`, `form1041_k1_direct_boxes.py`, `form1041_rate_gain_worksheets.py`, `form1041_return.py`, `form1041_schedule_a.py`, `form1041_schedule_d.py`, `form1041_schedule_g.py`, `form1041_schedule_i.py`, `form1041_schedule_j.py`, `form1065_chain.py`, `form1065_chain_print.py`, `form1065_k1_codes.py`, `form1065_m3.py`, `form1065_m3_part23.py`, `form1065_other_deductions.py`, `form1065_other_income.py`, `form1065_other_pass_through.py`, `form1065_outside_basis.py`, `form1065_package.py`, `form1065_print.py`, `form1065_schedule_k_print.py`, `form1065_schedule_print.py`, `form1065_schedules.py`, `form1116_foreign_tax_credit.py`, `form1118.py`, `form1118_schedule_a.py`, `form1118_schedule_a_pdf.py`, `form1118_schedule_h_assets.py`, `form1118_schedule_h_assets_pdf.py`, `form1118_schedule_h_part_iii.py`, `form1118_schedule_h_part_iii_pdf.py`, `form1118_schedule_k.py`, `form1118_schedule_k_pdf.py`, `form1120_deferred_lifo.py`, `form1120_interest.py`, `form1120_print.py`, `form1120_return.py`, `form1120_sources.py`, `form1120_year_sources.py`, `form1120s_box13_codes.py`, `form1120s_builtin_gains.py`, `form1120s_chain.py`, `form1120s_enpi.py`, `form1120s_excess_net_passive.py`, `form1120s_k1_codes.py`, `form1120s_m2_derive.py`, `form1120s_other_deductions.py`, `form1120s_other_income.py`, `form1120s_schedules.py`, `form1120s_sources.py`, `form1125a.py`, `form1446_adjusted_seasonal.py`, `form2210_underpayment.py`, `form2439.py`, `form3115_section_481a.py`, `form4136_alternative.py`, `form4136_vendor.py`, `form4137_unreported_tips.py`, `form4684_section_a.py`, `form4684_section_b.py`, `form4868_extension.py`, `form4970.py`, `form5695_residential_energy.py`, `form6765_research_credit.py`, `form6781_section1256.py`, `form7004_extension.py`, `form706_gross_estate.py`, `form706_part2_credits.py`, `form706_part5_part6.py`, `form706_return.py`, `form706_schedule_m.py`, `form706_schedule_q.py`, `form706_schedule_t.py`, `form706_schedule_u.py`, `form706_schedule_w.py`, `form706_schedules.py`, `form706_tax.py`, `form709_annual_exclusion.py`, `form709_return.py`, `form709_schedule_a_deductions.py`, `form709_schedule_a_part4.py`, `form709_schedule_d.py`, `form709_schedules_b_c.py`, `form709_split_gifts.py`, `form709_tax.py`, `form7203.py`, `form7203_stock_basis.py`, `form7205.py`, `form8283_noncash.py`, `form8396_mortgage_interest_credit.py`, `form8594_asset_acquisition.py`, `form8606_part3_roth.py`, `form8615_kiddie_tax.py`, `form8814_child_income.py`, `form8826.py`, `form8829_home_office.py`, `form8839_adoption.py`, `form8859_dc_homebuyer.py`, `form8864_biodiesel_credit.py`, `form8880_savers_credit.py`, `form8908_energy_efficient_home.py`, `form8911_refueling_property.py`, `form8919_uncollected.py`, `form8936_clean_vehicle.py`, `form8962_ptc.py`, `form8993.py`, `form990.py`, `form990_core.py`, `form990_eligibility.py`, `form990_part12.py`, `form990_part4.py`, `form990_part5_part6.py`, `form990_part7.py`, `form990_part8.py`, `form990_part9.py`, `form990_sched_a_part2.py`, `form990_sched_a_part3.py`, `form990_schedule_a.py`, `form990_schedule_c_part2a.py`, `form990_schedule_d.py`, `form990_schedule_g.py`, `form990_schedule_h_parts1_3.py`, `form990_schedule_i.py`, `form990_schedule_k.py`, `form990_schedule_m.py`, `form990_schedule_n.py`, `form990_schedule_o.py`, `form990ez_part1.py`, `form990ez_return.py`, `form990pf_core.py`, `form990t.py`, `form990t_core.py`, `form_library.py`, `form_screens.py`, `hoa_3800.py`, `hoa_credit_support.py`, `hoa_form8611.py`, `hoa_pdf.py`, `hoa_statements.py`, `import_validation.py`, `individual_nol_2025.py`, `integration.py`, `k1_print.py`, `k1_prompt.py`, `k2k3_filing_exception.py`, `k2k3_part3_factors.py`, `k2k3_part3_sections_1_5.py`, `k3_part5.py`, `k3_part6.py`, `k3_part8_deemed_paid.py`, `k3_parts_11_12_13.py`, `k3_parts_4_9_10.py`, `model.py`, `money.py`, `practice_store.py`, `print_from_calc.py`, `print_preview.py`, `release_scope.py`, `return_entry_model.py`, `return_entry_screen.py`, `return_identity.py`, `return_migration.py`, `return_review.py`, `return_store.py`, `revision_chain.py`, `rules.py`, `schedule_f.py`, `schedule_m3_draft.py`, `schedule_m3_part23.py`, `section179.py`, `section704c_traditional.py`, `state_al_form20s.py`, `state_al_form40.py`, `state_al_form65.py`, `state_ar_ar1000f.py`, `state_fl_f1120.py`, `state_ga_form500.py`, `state_ga_net_worth_tax.py`, `state_ga_other_state_credit.py`, `state_ga_schedule1.py`, `state_ms_credit_summary.py`, `state_ms_pte_credit.py`, `state_ms_pte_income_schedule.py`, `state_ms_pte_return.py`, `state_nc_d400.py`, `state_residency.py`, `state_sc_sc1040.py`, `state_tn_fae170.py`, `state_va_form760.py`, `state_wv_it140.py`, `storage.py`, `substantial_presence_test.py`, `support_bundle.py`, `ui_session.py`, `workspace.py`, `year_rules.py`
 
 </details>
 
 ## Biggest modules (plain refusals)
 
-1. `hoa_passive_8810.py` — 88 plain sites (14 form + line, 50 form only, 24 no location, 0 dynamic)
-2. `form4136.py` — 87 plain sites (5 form + line, 0 form only, 81 no location, 1 dynamic)
-3. `__main__.py` — 51 plain sites (0 form + line, 12 form only, 39 no location, 0 dynamic)
-4. `form3800_part3_carryforward.py` — 44 plain sites (0 form + line, 6 form only, 38 no location, 0 dynamic)
-5. `form1120_chain.py` — 43 plain sites (25 form + line, 8 form only, 10 no location, 0 dynamic)
-6. `hoa_pdf.py` — 38 plain sites (8 form + line, 7 form only, 23 no location, 0 dynamic)
-7. `form1041_return.py` — 37 plain sites (6 form + line, 4 form only, 27 no location, 0 dynamic)
-8. `form1065_chain.py` — 36 plain sites (20 form + line, 5 form only, 11 no location, 0 dynamic)
-9. `form1065_schedules.py` — 32 plain sites (11 form + line, 16 form only, 5 no location, 0 dynamic)
-10. `hoa_3800.py` — 30 plain sites (4 form + line, 7 form only, 18 no location, 1 dynamic)
-11. `form1120_schedule_c.py` — 25 plain sites (13 form + line, 9 form only, 3 no location, 0 dynamic)
-12. `hoa_form8611.py` — 25 plain sites (2 form + line, 13 form only, 10 no location, 0 dynamic)
-13. `k1_print.py` — 25 plain sites (0 form + line, 9 form only, 16 no location, 0 dynamic)
-14. `storage.py` — 24 plain sites (0 form + line, 0 form only, 23 no location, 1 dynamic)
-15. `ui_session.py` — 24 plain sites (0 form + line, 0 form only, 24 no location, 0 dynamic)
+1. `__main__.py` — 51 plain sites (0 form + line, 12 form only, 39 no location, 0 dynamic)
+2. `hoa_pdf.py` — 38 plain sites (8 form + line, 7 form only, 23 no location, 0 dynamic)
+3. `form1041_return.py` — 37 plain sites (6 form + line, 4 form only, 27 no location, 0 dynamic)
+4. `form1065_chain.py` — 36 plain sites (20 form + line, 5 form only, 11 no location, 0 dynamic)
+5. `form1065_schedules.py` — 32 plain sites (11 form + line, 16 form only, 5 no location, 0 dynamic)
+6. `hoa_3800.py` — 30 plain sites (4 form + line, 7 form only, 18 no location, 1 dynamic)
+7. `hoa_form8611.py` — 25 plain sites (2 form + line, 13 form only, 10 no location, 0 dynamic)
+8. `k1_print.py` — 25 plain sites (0 form + line, 9 form only, 16 no location, 0 dynamic)
+9. `storage.py` — 24 plain sites (0 form + line, 0 form only, 23 no location, 1 dynamic)
+10. `ui_session.py` — 24 plain sites (0 form + line, 0 form only, 24 no location, 0 dynamic)
+11. `form1120s_chain.py` — 23 plain sites (13 form + line, 4 form only, 6 no location, 0 dynamic)
+12. `form1065_other_pass_through.py` — 22 plain sites (20 form + line, 0 form only, 2 no location, 0 dynamic)
+13. `form4136_vendor.py` — 22 plain sites (8 form + line, 1 form only, 13 no location, 0 dynamic)
+14. `state_al_form40.py` — 22 plain sites (9 form + line, 0 form only, 13 no location, 0 dynamic)
+15. `business_interest_8990_carryforward.py` — 21 plain sites (1 form + line, 3 form only, 17 no location, 0 dynamic)
 
 ## What to do next
 
-- **Add the line where only the form is named:** 669 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
-- **Add the form and line where neither is named:** 1,230 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
-- **Add a fix hint where the message already names form and line:** 507 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
+- **Add the line where only the form is named:** 596 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the form and line where neither is named:** 1,075 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
+- **Add a fix hint where the message already names form and line:** 450 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 2,248 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 

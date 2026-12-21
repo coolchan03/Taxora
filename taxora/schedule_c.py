@@ -4,13 +4,27 @@ Line numbers are from the printed 2025 Schedule C
 (https://www.irs.gov/pub/irs-prior/f1040sc--2025.pdf, sha256 ddf401dbe060467d39f90ad2abf645df1de31512821a150dc68a3882bbf19716).
 Cost of goods sold (line 4) is an input equal to Part III line 42. Part IV vehicle and Form 8829
 home-office are required inputs; their detail is not computed here.
+Form 4562 Part VI amortization and Part V Section C (`form4562_amortization`, wired through
+`taxora/form4562_amortization.return_wiring`): Part VI line 44 goes on Schedule C Part V
+"Other expenses" (2025 Instructions for Form 4562, page 19: line 44, "Other Deductions or
+Other Expenses"; 2025 Instructions for Schedule C, page 16, Part V line 48: "Amortization.
+Include amortization in this part. For amortization that begins in 2025, complete and attach
+Form 4562."). The printed form (page 2) has 9 Part V rows and line 48 "Total other expenses.
+Enter here and on line 27b". The entered `other_expenses` rows are the Part V base without
+that amortization; the function adds one row "Amortization from Form 4562, line 44" for a
+nonzero line 44, so the amount is never entered twice. Section C records whether Section B
+can be skipped for covered employee vehicles and changes no amount. Both inputs pin 2025
+sources, so tax year 2024 refuses them.
 Review-only.
 """
 from decimal import Decimal
+from taxora import form4562_amortization as form4562_amortization_rules
 from taxora.money import money
 
 EXPENSE_LINES = ("8","9","10","11","12","13","14","15","16a","16b","17","18","19","20a","20b",
                  "21","22","23","24a","24b","25","26")
+PRINTED_OTHER_EXPENSE_ROWS = 9  # Schedule C (2025) page 2, Part V items 1-9
+AMORTIZATION_DESCRIPTION = "Amortization from Form 4562, line 44"
 
 
 class ScheduleCError(ValueError):
@@ -36,7 +50,31 @@ def _cogs_part3(p):
 
 
 def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
-               line27a, other_expenses, home_office, vehicle=None, form8829=False, part3=None) -> dict:
+               line27a, other_expenses, home_office, vehicle=None, form8829=False, part3=None,
+               form4562_amortization=None, tax_year=2025) -> dict:
+    extras = None
+    if form4562_amortization is not None:
+        if type(tax_year) is not int or tax_year != 2025:
+            raise ScheduleCError(
+                f"Form 4562 Part VI/Section C amortization is not verified for tax year {tax_year!r}. "
+                "Use the 2025 pinned Schedule C inputs.")
+        try:
+            extras = form4562_amortization_rules.return_wiring(form4562_amortization, tax_year=tax_year)
+        except ValueError as exc:
+            raise ScheduleCError(f"Form 4562 amortization: {exc}") from None
+        if _amt(extras["line44"], "Form 4562 line 44") != 0:
+            rows = list(other_expenses)
+            if any(isinstance(row, (tuple, list)) and len(row) == 2 and "4562" in str(row[0]).lower()
+                   for row in rows):
+                raise ScheduleCError(
+                    "other_expenses already lists a Form 4562 amortization row; give either that row "
+                    "or form4562_amortization, not both.")
+            if len(rows) >= PRINTED_OTHER_EXPENSE_ROWS:
+                raise ScheduleCError(
+                    f"Schedule C Part V has {PRINTED_OTHER_EXPENSE_ROWS} printed other-expense rows; no "
+                    "statement page is built, so the Form 4562 line 44 amortization row does not fit.")
+            rows.append((AMORTIZATION_DESCRIPTION, extras["line44"]))
+            other_expenses = rows
     line1 = _amt(gross_receipts, "line 1")
     line2 = _amt(returns, "line 2")
     if line2 > line1:
@@ -71,5 +109,8 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
         raise ScheduleCError("Line 30 home office expenses require Form 8829 attached.")
     line31 = line29 - line30
     f = lambda d: f"{d:.2f}"
-    return {"line3": f(line3), "line4": f(line4), "line5": f(line5), "line7": f(line7), "line27b": f(line27b),
-            "line28": f(line28), "line29": f(line29), "line31": f(line31)}
+    out = {"line3": f(line3), "line4": f(line4), "line5": f(line5), "line7": f(line7), "line27b": f(line27b),
+           "line28": f(line28), "line29": f(line29), "line31": f(line31)}
+    if extras is not None:
+        out["form4562_amortization"] = extras
+    return out

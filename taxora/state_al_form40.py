@@ -41,6 +41,7 @@ from decimal import Decimal
 
 from taxora.money import money
 from taxora.state_al_tables_2025 import STANDARD_DEDUCTION, TAX_TABLE
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 STATUSES = ("single", "mfj", "mfs", "hof")
@@ -56,6 +57,7 @@ def _a(label, v):
 
 
 def standard_deduction(status, agi):
+    require_state_package("AL")
     a = int(_a("line 10", agi))
     for lo, hi, amt in STANDARD_DEDUCTION[status]:
         if a >= lo and (hi is None or a <= hi):
@@ -64,6 +66,7 @@ def standard_deduction(status, agi):
 
 
 def tax_on(taxable, status):
+    require_state_package("AL")
     t = _a("line 16", taxable)
     joint = status == "mfj"
     if t >= 100000:
@@ -74,12 +77,14 @@ def tax_on(taxable, status):
 
 
 def dependent_amount(line10):
+    require_state_package("AL")
     a = _a("line 10", line10)
     return Decimal(1000) if a <= 50000 else Decimal(500) if a <= 100000 else Decimal(300)
 
 
 def federal_tax_deduction(*, federal_tax_line22, niit_form8960, eic, additional_child_credit, american_opportunity,
                           refundable_adoption, form_2439_credits):
+    require_state_package("AL")
     total = _a("tax", federal_tax_line22) + _a("NIIT", niit_form8960)
     credits = sum((_a("credit", x) for x in (eic, additional_child_credit, american_opportunity, refundable_adoption,
                                               form_2439_credits)), ZERO)
@@ -107,6 +112,7 @@ def _s(label, v):
 def income_lines(*, wages="0", withholding_line5a="0", interest_and_dividends="0", other_income=None, line7_total=None,
                  adjustments=None, line9_total=None):
     """Alabama Form 40 page 1 lines 5a-10 from entered income and adjustment items."""
+    require_state_package("AL")
     l5a = _a("line 5a withholding", withholding_line5a)
     l5b = _a("line 5b wages", wages)
     l6 = _a("line 6 interest and dividends", interest_and_dividends)
@@ -173,6 +179,7 @@ def form40(*, status, agi=None, itemized_deductions=None, federal_tax_deduction_
            schedule_cp_payments="0", prior_refund="0", penalties="0", apply_to_2026="0", donations="0",
            amended=False, wages=None, withholding_line5a=None, interest_and_dividends=None, other_income=None,
            adjustments=None, line7_total=None, line9_total=None, reviewed):
+    require_state_package("AL")
     if reviewed is not True:
         raise ValueError("Alabama Form 40 requires an explicitly reviewed input set.")
     if status not in STATUSES:

@@ -9,6 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.state_registry import STATE_CODES
+from taxora.release_scope import require_state_package
 
 YEAR = 2025
 CENT = Decimal("0.01")
@@ -83,6 +84,7 @@ def nonrefundable_childcare_school_readiness(*, federal_agi, federal_childcare_c
     Carryforward balances must represent eligible amounts from 2020-2024 only;
     2019 balances are outside the 2025 form's allowed carryforward window.
     """
+    require_state_package("LA")
     if type(federal_agi) is not int or type(federal_agi) is bool:
         raise LouisianaCreditInputError("Federal AGI must be an integer dollar amount.")
     if type(childcare_eligibility_reviewed) is not bool or not childcare_eligibility_reviewed:
@@ -154,6 +156,7 @@ def nonrefundable_childcare_school_readiness(*, federal_agi, federal_childcare_c
 
 def louisiana_earned_income_credit(*, federal_eic, federal_eic_received):
     """Compute refundable Louisiana EIC (Schedule F) as 5% of federal EIC."""
+    require_state_package("LA")
     if type(federal_eic_received) is not bool or not federal_eic_received:
         raise LouisianaCreditInputError("A reviewed federal EIC claim is required for Louisiana EIC.")
     amount = _amount("federal earned income credit", federal_eic)
@@ -174,6 +177,7 @@ def refundable_childcare_school_readiness(*, federal_agi, joint_return,
     worksheet then applies its $3,000/$6,000 cap, earned-income limits,
     AGI percentage, and 50% factor. This function does not compute Form 2441.
     """
+    require_state_package("LA")
     if type(federal_agi) is not int or type(federal_agi) is bool:
         raise LouisianaCreditInputError("Federal AGI must be an integer dollar amount.")
     if not 0 <= federal_agi <= 25000:
@@ -258,6 +262,7 @@ def louisiana_schedule_e(*, federal_agi, addbacks, exempt_income,
     reviewed inputs. Federal AGI must be reported in its signed sense; output
     separately provides the form's absolute amount and negative checkbox.
     """
+    require_state_package("LA")
     agi = _amount("federal adjusted gross income", federal_agi)
     if type(source_eligibility_reviewed) is not bool or not source_eligibility_reviewed:
         raise LouisianaCreditInputError("Reviewed qualification for Schedule E add-backs and exemptions is required.")
@@ -317,6 +322,7 @@ def louisiana_school_expense_deductions(*, dependents):
     explicitly reviewed; this function applies only the printed worksheet
     percentage and $6,000 per-dependent cap.
     """
+    require_state_package("LA")
     if type(dependents) is not list or not 1 <= len(dependents) <= 6:
         raise LouisianaCreditInputError("The 2025 school-expense worksheet supports one through six dependent records; more require a reviewed attachment.")
     totals = {"17E": ZERO, "18E": ZERO, "19E": ZERO}
@@ -366,6 +372,7 @@ def louisiana_schedule_c_additional_credits(*, credits):
     own source worksheets and are refused here. R-90156 receipts/eligibility
     and State Bond Commission fee qualification remain reviewed evidence.
     """
+    require_state_package("LA")
     if type(credits) is not list or len(credits) > 4:
         raise LouisianaCreditInputError("Schedule C supports up to four additional-credit entries on this workpaper.")
     rows = []
@@ -419,6 +426,7 @@ def louisiana_stillborn_child_credit(*, stillbirth_in_2025,
                                      claimant_is_named_mother,
                                      fetal_death_certificate_reviewed):
     """Compute the 2025 Louisiana Schedule F code 76F refundable credit."""
+    require_state_package("LA")
     for label, value in (("2025 stillbirth", stillbirth_in_2025),
                          ("claimant named as mother", claimant_is_named_mother),
                          ("fetal-death certificate review", fetal_death_certificate_reviewed)):
@@ -442,6 +450,7 @@ def louisiana_credit_for_taxes_paid_to_other_states(*, claims, louisiana_tax_lia
     Withholding alone, cities/foreign jurisdictions, and states allowing a
     resident-state nonresident credit are excluded by explicit review fields.
     """
+    require_state_package("LA")
     if type(claims) is not list or len(claims) > 7:
         raise LouisianaCreditInputError("Schedule C other-state credit supports up to seven reviewed state claims.")
     la_tax = _amount("Louisiana income tax liability", louisiana_tax_liability)

@@ -16,6 +16,7 @@ deductions, credits, use tax, catastrophe tax, and interest or penalties fail
 closed. It does not authorize filing.
 """
 from decimal import Decimal, ROUND_HALF_UP, localcontext
+from taxora.release_scope import require_state_package
 
 FORM_SHA256 = "57fa91016bf72d1ad734b83528985d8ea0a85501e4a0dbf1f44db83c6827d4fa"
 INSTRUCTIONS_SHA256 = "f0d2eb70d26f0934dba9d7dbceb21ee519d038061210f703c084cfcc85f85824"
@@ -60,6 +61,7 @@ def _whole(value):
 
 
 def individual_status(tax_year: int) -> dict:
+    require_state_package("MS")
     return {
         "jurisdiction": "MS", "kind": "individual", "form": FORM,
         "tax_year": tax_year, "status": "partial_workpaper" if tax_year == YEAR else "unverified",
@@ -70,6 +72,7 @@ def individual_status(tax_year: int) -> dict:
 
 
 def corporate_status(tax_year: int) -> dict:
+    require_state_package("MS")
     return {
         "jurisdiction": "MS", "kind": "corporate", "form": "83-105",
         "tax_year": tax_year, "status": "partial" if tax_year == YEAR else "unverified",
@@ -87,6 +90,7 @@ def individual_income_tax(tax_year: int, taxable_income, pins=None) -> dict:
     instructions; other filing statuses support only a nonnegative taxpayer
     column. Returns whole-dollar tax as printed.
     """
+    require_state_package("MS")
     if tax_year != YEAR:
         raise MSRefused("Only the pinned 2025 Mississippi individual rate schedule is supported.")
     package = pins
@@ -151,6 +155,7 @@ def resident_income_schedules_2025(*, filing_status, income=None, adjustments=No
     Line 65 = lines 50-64; line 66 = line 49 - line 65 for each column, and the
     combined line 66 is the total of columns A and B.
     """
+    require_state_package("MS")
     if pins is not None:
         if (type(pins) is not dict or pins.get("tax_year") != YEAR
                 or pins.get("form_sha256") != FORM_SHA256
@@ -240,6 +245,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
     form lines 10-17, 19-20, 24-29, 31-32, 34-35 and 37. Line 14 uses the
     official standard deduction only.
     """
+    require_state_package("MS")
     if YEAR not in (pins or {YEAR: True}):
         raise MSRefused("Unsupported Mississippi tax year.")
     if filing_status not in STATUS:
@@ -325,4 +331,5 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
 
 
 def corporate_income_franchise_tax(tax_year: int, base, pins=None) -> dict:
+    require_state_package("MS")
     raise MSRefused("Mississippi corporate return computation is not integrated; use the separate 83-105 prototype only for review.")

@@ -15,6 +15,7 @@ Schedules A, B, C, K-1.
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 
@@ -30,6 +31,7 @@ def form65(*, gross_receipts, returns_allowances, cost_of_goods_sold, other_part
            other_income, deductions_9_15, depreciation_16a, depreciation_16b, deductions_17_21, schedule_a_line11,
            nonbusiness_everywhere, apportionment_factor, nonbusiness_alabama, health_insurance_deduction, reviewed):
     """deductions_9_15: seven amounts (lines 9-15); deductions_17_21: five amounts (lines 17-21)."""
+    require_state_package("AL")
     if reviewed is not True:
         raise ValueError("Alabama Form 65 requires an explicitly reviewed input set.")
     if len(deductions_9_15) != 7 or len(deductions_17_21) != 5:

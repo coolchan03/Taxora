@@ -141,6 +141,17 @@ class BuildSet(unittest.TestCase):
         self.assertEqual(manifest["unprinted_attachments"], ["schedule_b1", "schedule_b2"])
         self.assertNotIn("schedule_b1", [e["form"] for e in manifest["forms"]])
 
+    def test_item_h_other_method_text_is_printed_on_page_1(self):
+        # Printed page 1 item H: (3) Other (specify): ____  (map key p1:w17, widget f1_17[0]).
+        q = q_with_parts()
+        q["header"]["H"] = "3"
+        q["header"]["H_other"] = "Hybrid cash method"
+        values = form_values(build(q), q)
+        self.assertEqual(values["1065"][(1, "w17")], "Hybrid cash method")
+        self.assertEqual(values["1065"][(1, "cb8")], "X")  # item H box (3)
+        _, pdf, _ = build_1065_pdf(q, TEMPLATES)
+        self.assertIn("Hybrid cash method", pages_text(pdf)[0])
+
     def test_whole_dollars_prints_whole_amounts(self):
         q = q_with_parts()
         q["whole_dollars"] = True

@@ -23,6 +23,7 @@ other state's credits (reviewed attestation).
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 RATE = Decimal("0.0519")
@@ -51,6 +52,7 @@ def _ratio(other_income, georgia_agi):
 
 def full_year_credit(*, other_state_income, georgia_agi, georgia_deductions, georgia_dependent_credit,
                      other_state_tax, reviewed=False):
+    require_state_package("GA")
     if reviewed is not True:
         raise ValueError("Georgia other state tax credit requires an explicitly reviewed input set.")
     l1 = _a("line 1 other-state AGI", other_state_income)
@@ -72,6 +74,7 @@ def full_year_credit(*, other_state_income, georgia_agi, georgia_deductions, geo
 
 def part_year_credit(*, other_state_income_resident, georgia_agi, schedule3_ratio_deduction,
                      other_state_tax, reviewed=False):
+    require_state_package("GA")
     if reviewed is not True:
         raise ValueError("Georgia other state tax credit requires an explicitly reviewed input set.")
     l1 = _a("line 1 income earned in other states while a resident", other_state_income_resident)

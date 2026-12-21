@@ -9,6 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from taxora.money import money
 from taxora.state_ms_corporate import corporate_income_tax_2025, franchise_tax_2025
 from taxora.state_ms_franchise_capital import compute_83_110
+from taxora.release_scope import require_state_package
 
 DOLLAR = Decimal("1")
 ZERO = Decimal("0")
@@ -44,6 +45,7 @@ def compute_83_105(*, franchise_capital_inputs=None, franchise_credit=None,
     inputs from their Mississippi source schedules. Line 15 is the reviewed Form 83-305 result. Late charges are
     explicit, reviewed amounts; this routine only carries them through settlement.
     """
+    require_state_package("MS")
     if type(franchise_capital_inputs) is not dict:
         raise MississippiCorporateReturnError("Reviewed Form 83-110 inputs are required to compute Form 83-105 line 1.")
     try:

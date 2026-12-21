@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from taxora.__version__ import __version__
+from taxora.release_scope import require_state_package
 
 def _json_file(path):
     def no_float(value):
@@ -226,6 +227,7 @@ def main(argv=None):
                 indent=2, default=str, allow_nan=False))
             return 0
         if args.la_credits is not None:
+            require_state_package("LA")
             from taxora.state_la_credits import (
                 louisiana_earned_income_credit,
                 louisiana_credit_for_taxes_paid_to_other_states,

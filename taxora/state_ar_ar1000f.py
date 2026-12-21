@@ -16,6 +16,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 _TABLE = Path(__file__).resolve().parent.parent / "data" / "ar-2025-regular-tax-table.json"
 _ROWS = None
@@ -23,6 +24,7 @@ STANDARD = {1: Decimal("2470"), 2: Decimal("4940"), 3: Decimal("2470"), 6: Decim
 
 
 def regular_table_tax(net_taxable_income):
+    require_state_package("AR")
     global _ROWS
     x = Decimal(net_taxable_income)
     if x <= 0:
@@ -39,6 +41,7 @@ def regular_table_tax(net_taxable_income):
 
 def compute_ar1000f(*, filing_status, adjusted_gross_income, itemized_deductions=None, use_low_income_table=False,
                     dependent_filer=False, part_year_or_nonresident=False, reviewed=False):
+    require_state_package("AR")
     if not reviewed:
         raise ValueError("Arkansas AR1000F input must be reviewed.")
     if part_year_or_nonresident:

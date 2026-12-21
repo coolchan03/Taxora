@@ -23,6 +23,7 @@ Not built: Schedules S, A, PN, AM, the D-400TC credits, part-year/nonresident re
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 RATE = Decimal("0.0425")
@@ -42,6 +43,7 @@ def _whole(v):
 
 
 def child_deduction_per_child(filing_status, federal_agi):
+    require_state_package("NC")
     agi = federal_agi if isinstance(federal_agi, Decimal) else money(federal_agi)
     for upper, amount in CHILD[filing_status]:
         if agi <= upper:
@@ -57,6 +59,7 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
                  amended=False, penalties="0", interest="0", underpayment_interest="0",
                  apply_to_2026="0", nongame_contribution="0", education_contribution="0",
                  breast_cancer_contribution="0"):
+    require_state_package("NC")
     if not reviewed:
         raise ValueError("North Carolina D-400 input must be reviewed.")
     if part_year_or_nonresident:

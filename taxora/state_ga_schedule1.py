@@ -15,6 +15,7 @@ Not built: the part-year/nonresident prorated exclusion, the disallowed-state-ta
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 EARNED_MAX = Decimal("5000")
@@ -31,6 +32,7 @@ def _a(label, v):
 
 def retirement_exclusion(*, age, permanently_disabled=False, earned_income="0", unearned_items=("0",)):
     """Schedule 1 page 2, one person: returns (line 15, line 16, line 17)."""
+    require_state_package("GA")
     if isinstance(age, bool) or not isinstance(age, int) or age < 0:
         raise ValueError("Georgia Schedule 1 age must be a non-negative whole number.")
     if age >= 65:
@@ -48,6 +50,7 @@ def retirement_exclusion(*, age, permanently_disabled=False, earned_income="0", 
 
 def military_exclusion(*, age, taxable_military_retirement, georgia_earned_income="0"):
     """Schedule 1 page 3, one person: returns the amount for line 7b or 7e."""
+    require_state_package("GA")
     if isinstance(age, bool) or not isinstance(age, int) or age < 0:
         raise ValueError("Georgia Schedule 1 age must be a non-negative whole number.")
     if age >= 62:
@@ -65,6 +68,7 @@ def compute_schedule1(*, additions=("0", "0", "0", "0", "0"), retirement_taxpaye
                       retirement_disability_taxpayer="0", retirement_spouse="0", military_spouse="0",
                       retirement_disability_spouse="0", social_security="0", path2college="0", us_obligations="0",
                       depreciation_subtraction="0", other_adjustments="0", part_year_or_nonresident=False, reviewed=False):
+    require_state_package("GA")
     if not reviewed:
         raise ValueError("Georgia Schedule 1 input must be reviewed.")
     if part_year_or_nonresident:

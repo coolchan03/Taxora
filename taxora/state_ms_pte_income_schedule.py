@@ -17,6 +17,7 @@ Not built: Forms 84-124, 84-125, 84-131, 84-132, 84-150, 84-155.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0")
 DOLLAR = Decimal("1")
@@ -41,6 +42,7 @@ def compute_84_122(*, ordinary_income, schedule_k_income="0", schedule_k_deducti
                    construction_mineral_income="0", other_adjustments="0", income_exemption="0",
                    filing="none", composite_net_income="0", composite_filing_adjustment="0", composite_nol="0",
                    electing_nol="0", direct_accounting=False, reviewed=False):
+    require_state_package("MS")
     if not reviewed:
         raise ValueError("Form 84-122 input must be reviewed.")
     if direct_accounting:

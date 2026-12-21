@@ -56,6 +56,19 @@ def require_states_active(environ=None) -> None:
         raise ValueError(states_inactive_message() + suffix)
 
 
+def require_state_package(code: str) -> None:
+    """Refuse a state workpaper call while state packages are not active.
+
+    State modules call this at the start of every public entry point, so v1.0
+    stays federal only unless TAXORA_STATES is set to a truthy value.
+    """
+    if states_active():
+        return
+    switch = states_switch_state()
+    suffix = f" (the current {STATES_ENV_VAR} value is not recognised)" if switch == "invalid" else ""
+    raise ValueError(f"{code} state workpaper is not active. " + states_inactive_message() + suffix)
+
+
 def scope_label(environ=None) -> str:
     """Short footer text for the status bar."""
     annual = f"Tax year {V1_TAX_YEAR}"

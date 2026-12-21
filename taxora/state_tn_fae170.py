@@ -17,6 +17,7 @@ Not built: Schedules D, E, G, J, N-R, T, the short period worksheets, Schedule F
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -35,6 +36,7 @@ def _a(label, v, signed=False):
 
 
 def franchise_tax(base):
+    require_state_package("TN")
     base = _a("franchise tax base", base)
     units = (base // HUNDRED)
     remainder = base - units * HUNDRED
@@ -44,6 +46,7 @@ def franchise_tax(base):
 
 
 def delinquent_penalty(delinquent_amount, days_late):
+    require_state_package("TN")
     amount = _a("delinquent amount", delinquent_amount)
     if isinstance(days_late, bool) or not isinstance(days_late, int) or days_late < 0:
         raise ValueError("Tennessee FAE 170 days late must be a non-negative whole number.")
@@ -57,6 +60,7 @@ def compute_fae170(*, net_worth, inadequate_capitalization_addback="0", apportio
                    property_measure="0", net_earnings_schedule_j_line39, schedule_t_tax="0", credits="0",
                    payments="0", delinquent_penalty_amount="0", interest_late="0", estimated_penalty="0",
                    estimated_interest="0", short_period=False, consolidated_net_worth=False, reviewed=False):
+    require_state_package("TN")
     if not reviewed:
         raise ValueError("Tennessee FAE 170 input must be reviewed.")
     if short_period:

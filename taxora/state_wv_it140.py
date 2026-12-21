@@ -21,6 +21,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 _TABLE = Path(__file__).resolve().parent.parent / "data" / "wv-2025-tax-table.json"
 _ROWS = None
@@ -42,6 +43,7 @@ RATES = (Decimal("0.0222"), Decimal("0.0296"), Decimal("0.0333"), Decimal("0.044
 
 
 def rate_schedule_tax(taxable_income, mfs=False):
+    require_state_package("WV")
     x = Decimal(taxable_income)
     if x <= 0:
         return Decimal(0)
@@ -52,6 +54,7 @@ def rate_schedule_tax(taxable_income, mfs=False):
 
 
 def tax_table_tax(taxable_income):
+    require_state_package("WV")
     global _ROWS
     x = Decimal(taxable_income)
     if x == 0:
@@ -77,6 +80,7 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
                   homestead_credit="0", build_wv_credit="0", property_tax_credits="0", paid_original="0",
                   donations="0", credit_next_year="0", amended_return=False, part_year_or_nonresident=False,
                   reviewed=False):
+    require_state_package("WV")
     if not reviewed:
         raise ValueError("West Virginia IT-140 input must be reviewed.")
     if part_year_or_nonresident:

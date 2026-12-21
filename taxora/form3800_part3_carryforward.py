@@ -16,6 +16,8 @@ import re
 
 from taxora.money import money, arithmetic_context
 
+from taxora.diagnostics import refuse
+
 FORM = "Form 3800"
 ZERO = Decimal("0.00")
 FORM_SOURCE = {"title": "IRS 2025 Form 3800", "path": "references/federal/irs/2025/f3800--2025.pdf",
@@ -46,7 +48,7 @@ _PART_IV_REQUIRED = {"line", "origin_year", "passive_before", "passive_after", "
 def _exact_amount(value, label):
     amount = money(str(value))
     if amount.as_tuple().exponent < -2:
-        raise ValueError(f"{label} cannot have fractions of a cent.")
+        raise refuse('Form 3800', 'n/a', f"{label} cannot have fractions of a cent.", 'Enter the amount in whole cents (for example 12.34).')
     return amount
 
 
@@ -58,7 +60,7 @@ def part_iii_detail(items) -> dict:
     remain reviewed facts; this routine only reconciles their entered monetary detail.
     """
     if type(items) is not list:
-        raise ValueError("Form 3800 Part III detail must be a list.")
+        raise refuse('Form 3800', 'n/a', "Form 3800 Part III detail must be a list.", 'Give the Part III detail as a list of entries.')
     totals = {line: {key: ZERO for key in ("d", "e", "f", "h", "i")}
               for line in _PART_III_LINES}
     grouped = {line: {"passive": ZERO, "nonpassive": ZERO, "passive_transfer": ZERO,
@@ -70,10 +72,10 @@ def part_iii_detail(items) -> dict:
         for item in items:
             if type(item) is not dict or not _PART_III_REQUIRED <= set(item) \
                     or set(item) - (_PART_III_REQUIRED | _PART_III_OPTIONAL):
-                raise ValueError("Each Part III item requires line, passive/nonpassive credits, transfer amounts, EPE and applied amount.")
+                raise refuse('Form 3800', 'n/a', "Each Part III item requires line, passive/nonpassive credits, transfer amounts, EPE and applied amount.", 'Check the entry meets: line, passive/nonpassive credits, transfer amounts, EPE and applied amount.')
             line = item["line"]
             if type(line) is not str or line not in _PART_III_LINES:
-                raise ValueError("Part III credit line is unknown or reserved.")
+                raise refuse('Form 3800', 'n/a', "Part III credit line is unknown or reserved.", 'Enter a credit line that Part III of Form 3800 supports.')
             values = {key: _exact_amount(item[key], f"Part III {key}") for key in _PART_III_REQUIRED - {"line"}}
             passive = values["passive"]
             passive_allowed = values["passive_allowed"]
@@ -83,11 +85,11 @@ def part_iii_detail(items) -> dict:
             epe = values["epe"]
             applied = values["applied"]
             if min(passive, passive_allowed, nonpassive, epe, applied) < ZERO:
-                raise ValueError("Part III passive/nonpassive credits, EPE, and applied amounts cannot be negative.")
+                raise refuse('Form 3800', 'n/a', "Part III passive/nonpassive credits, EPE, and applied amounts cannot be negative.", 'Enter Part III passive/nonpassive credits, EPE, and applied amounts as zero or more.')
             if passive_allowed > passive:
-                raise ValueError("Part III passive credit allowed cannot exceed the pre-limit amount.")
+                raise refuse('Form 3800', 'n/a', "Part III passive credit allowed cannot exceed the pre-limit amount.", 'Reduce Part III passive credit allowed so it is not more than the pre-limit amount.')
             if passive + ptransfer < ZERO or nonpassive + ntransfer < ZERO:
-                raise ValueError("Part III transfer-out amount exceeds credits in its passive category.")
+                raise refuse('Form 3800', 'n/a', "Part III transfer-out amount exceeds credits in its passive category.", 'Reduce Part III transfer-out amount so it is not more than credits in its passive category.')
             d, e, f = passive, nonpassive, ptransfer + ntransfer
             row = totals[line]
             for key, amount in (("d", d), ("e", e), ("f", f), ("h", epe), ("i", applied)):
@@ -99,20 +101,20 @@ def part_iii_detail(items) -> dict:
             count = item.get("item_count")
             if count is not None:
                 if type(count) is not int or count < 1:
-                    raise ValueError("Part III item_count must be a positive integer when supplied.")
+                    raise refuse('Form 3800', 'n/a', "Part III item_count must be a positive integer when supplied.", 'Enter a whole number of 1 or more.')
                 detail["item_count"] = (detail["item_count"] or 0) + count
             for key, target in (("registration_number", "registration_numbers"),
                                 ("credit_entity_ein", "credit_entity_eins")):
                 identifier = item.get(key)
                 if identifier is not None:
                     if type(identifier) is not str or not identifier.strip():
-                        raise ValueError(f"Part III {key} must be nonempty text when supplied.")
+                        raise refuse('Form 3800', 'n/a', f"Part III {key} must be nonempty text when supplied.", 'Enter one line of printable text for the field named in the message.')
                     detail[target].add(identifier.strip())
 
         for line, row in totals.items():
             row["g"] = grouped[line]["passive_allowed"] + row["e"] + row["f"]
             if row["i"] > row["g"]:
-                raise ValueError("Part III amount applied cannot exceed column (g).")
+                raise refuse('Form 3800', 'n/a', "Part III amount applied cannot exceed column (g).", 'Reduce Part III amount applied so it is not more than column (g).')
             row["j"] = max(min(row["h"], row["g"] - row["i"]), ZERO)
         columns = ("d", "e", "f", "g", "h", "i", "j")
         line2 = {key: sum((totals[line][key] for line in _PART_III_LINES if line.startswith("1")), ZERO)
@@ -150,9 +152,9 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
     retained only when supplied; no unsupported provenance is inferred.
     """
     if type(tax_year) is not int or not 2010 <= tax_year <= 2100:
-        raise ValueError("Form 3800 tax_year must be an integer from 2010 through 2100.")
+        raise refuse('Form 3800', 'n/a', "Form 3800 tax_year must be an integer from 2010 through 2100.", 'Enter a whole year from 2010 through 2100.')
     if type(items) is not list:
-        raise ValueError("Form 3800 Part IV detail must be a list.")
+        raise refuse('Form 3800', 'n/a', "Form 3800 Part IV detail must be a list.", 'Give the Part IV detail as a list of entries.')
     output = {}
     carryforward_nonpassive = ZERO
     carryback_nonpassive = ZERO
@@ -161,40 +163,40 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
             optional = {"part_vi_item_count", "pass_through_ein", "carryback", "history", "history_changed"}
             if type(item) is not dict or set(item) - (_PART_IV_REQUIRED | optional) \
                     or not _PART_IV_REQUIRED <= set(item):
-                raise ValueError("Each Part IV vintage requires its source line, year, passive amounts, nonpassive amount, applied and adjusted amounts.")
+                raise refuse('Form 3800', 'n/a', "Each Part IV vintage requires its source line, year, passive amounts, nonpassive amount, applied and adjusted amounts.", 'Enter its source line, year, passive amounts, nonpassive amount, applied and adjusted amounts.')
             if ("history" in item and (type(item["history"]) is not str or not item["history"].strip()
                                        or not item["history"].isprintable())):
-                raise ValueError("Part IV credit history must be nonempty printable text.")
+                raise refuse('Form 3800', 'n/a', "Part IV credit history must be nonempty printable text.", 'Enter one line of printable text for the Part IV credit history.')
             if "history_changed" in item and type(item["history_changed"]) is not bool:
-                raise ValueError("Part IV history-change review must be true or false.")
+                raise refuse('Form 3800', 'n/a', "Part IV history-change review must be true or false.", 'Set the Part IV history-change review flag to true or false.')
             line = item["line"]
             year = item["origin_year"]
             if type(line) is not str or line not in _PART_IV_LINES:
-                raise ValueError("Part IV credit line is unknown or reserved.")
+                raise refuse('Form 3800', 'n/a', "Part IV credit line is unknown or reserved.", 'Enter a credit line that Part IV of Form 3800 supports.')
             if type(year) is not int:
-                raise ValueError("Part IV origin year must be an integer.")
+                raise refuse('Form 3800', 'n/a', "Part IV origin year must be an integer.", 'Enter a whole number.')
             carryback = item.get("carryback", False)
             if type(carryback) is not bool or (carryback and year != tax_year + 1) \
                     or (not carryback and (year < 1900 or year >= tax_year)):
-                raise ValueError("Part IV carrybacks must be explicitly marked and originate in the next tax year; carryforwards must predate the return year.")
+                raise refuse('Form 3800', 'n/a', "Part IV carrybacks must be explicitly marked and originate in the next tax year; carryforwards must predate the return year.", 'Mark each carryback and use next-year origin; set carryforward origins before the return year.')
             if not carryback and tax_year - year > 20:
-                raise ValueError("Part IV carryforward origin year exceeds the 20-year carryforward period.")
+                raise refuse('Form 3800', 'n/a', "Part IV carryforward origin year exceeds the 20-year carryforward period.", 'Reduce Part IV carryforward origin year so it is not more than the 20-year carryforward period.')
             if carryback and (type(year) is not int or year != tax_year + 1):
-                raise ValueError("Part IV carryback origin year must be exactly one year after the return year.")
+                raise refuse('Form 3800', 'n/a', "Part IV carryback origin year must be exactly one year after the return year.", 'Set the carryback origin year to the return year plus one.')
             numbers = {key: _exact_amount(item[key], f"Part IV {key}") for key in
                        ("passive_before", "passive_after", "nonpassive", "applied", "adjusted")}
             before, after, nonpassive, applied, adjusted = (numbers[k] for k in
                        ("passive_before", "passive_after", "nonpassive", "applied", "adjusted"))
             if min(numbers.values()) < ZERO or after > before:
-                raise ValueError("Part IV credit amounts are negative or passive-limited amount exceeds pre-limit amount.")
+                raise refuse('Form 3800', 'n/a', "Part IV credit amounts are negative or passive-limited amount exceeds pre-limit amount.", 'Enter zero or positive Part IV credit amounts, and keep the passive-limited amount at or below the pre-limit amount.')
             ein = item.get("pass_through_ein")
             if ein is not None and (type(ein) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{7}", ein)):
-                raise ValueError("Part IV pass-through EIN must use NN-NNNNNNN format.")
+                raise refuse('Form 3800', 'n/a', "Part IV pass-through EIN must use NN-NNNNNNN format.", 'Enter the EIN as NN-NNNNNNN (two digits, hyphen, seven digits).')
             available = after + nonpassive
             if applied + adjusted > available:
-                raise ValueError("Part IV applied and adjusted amounts exceed available carryover.")
+                raise refuse('Form 3800', 'n/a', "Part IV applied and adjusted amounts exceed available carryover.", 'Reduce the applied or adjusted amount so it is within the available carryover.')
             if carryback and line.startswith("2") and line != "2zz":
-                raise ValueError("Expired Part IV credits allow carryforwards only.")
+                raise refuse('Form 3800', 'n/a', "Expired Part IV credits allow carryforwards only.", 'Remove the carryback for the expired credit and keep only carryforwards.')
             if carryback and line.startswith(("1", "2")):
                 carryback_nonpassive += nonpassive
             elif line.startswith(("1", "2")):
@@ -214,7 +216,7 @@ def part_iv_detail(items, *, tax_year: int) -> dict:
             count = item.get("part_vi_item_count")
             if count is not None:
                 if type(count) is not int or count < 0:
-                    raise ValueError("Part IV Part VI item count must be a nonnegative integer.")
+                    raise refuse('Form 3800', 'n/a', "Part IV Part VI item count must be a nonnegative integer.", 'Enter the item count as a whole number of 0 or more.')
                 row["part_vi_item_count"] = (row["part_vi_item_count"] or 0) + count
             if ein is not None:
                 row["c"].add(ein)
@@ -245,7 +247,7 @@ def column_g(d_allowed_after_passive, e_not_subject, f_transfer) -> Decimal:
     e = money(str(e_not_subject))
     f = money(str(f_transfer))
     if d < ZERO or e < ZERO or d + e + f < ZERO:
-        raise ValueError("Form 3800 Part III credit columns are inconsistent.")
+        raise refuse('Form 3800', 'n/a', "Form 3800 Part III credit columns are inconsistent.", 'Check the Part III credit columns so each column agrees with the others.')
     return d + e + f
 
 
@@ -255,7 +257,7 @@ def column_j(h_epe, g, i_applied) -> Decimal:
     gv = money(str(g))
     i = money(str(i_applied))
     if h < ZERO or gv < ZERO or i < ZERO:
-        raise ValueError("Form 3800 EPE and credit amounts cannot be negative.")
+        raise refuse('Form 3800', 'n/a', "Form 3800 EPE and credit amounts cannot be negative.", 'Enter Form 3800 EPE and credit amounts as zero or more.')
     return max(min(h, gv - i), ZERO)
 
 
@@ -264,12 +266,12 @@ def part_iv_row(*, before_passive, after_passive, nonpassive, applied, recapture
     d, e, f, g, h = (money(str(x)) for x in
                      (before_passive, after_passive, nonpassive, applied, recaptured))
     if min(d, e, f, g, h) < ZERO:
-        raise ValueError("Form 3800 Part IV amounts cannot be negative.")
+        raise refuse('Form 3800', 'n/a', "Form 3800 Part IV amounts cannot be negative.", 'Enter Form 3800 Part IV amounts as zero or more.')
     if e > d:
-        raise ValueError("Part IV amount after passive limitations cannot exceed the amount before limitations.")
+        raise refuse('Form 3800', 'n/a', "Part IV amount after passive limitations cannot exceed the amount before limitations.", 'Reduce Part IV amount after passive limitations so it is not more than the amount before limitations.')
     available = e + f
     if g + h > available:
-        raise ValueError("Part IV applied and recaptured amounts cannot exceed columns (e) plus (f).")
+        raise refuse('Form 3800', 'n/a', "Part IV applied and recaptured amounts cannot exceed columns (e) plus (f).", 'Reduce Part IV applied and recaptured amounts so it is not more than columns (e) plus (f).')
     return {"available": available, "applied": g, "recaptured": h,
             "carryforward": available - g - h}
 
@@ -282,50 +284,50 @@ def carryforward_roll(years, *, credit_type="general", opening_vintages=()) -> l
     for this credit pool after the other Form 3800 categories have been applied.
     """
     if type(credit_type) is not str or credit_type not in _CARRYBACK_YEARS:
-        raise ValueError("credit_type must be general, marginal_oil_gas or section_6417_b.")
+        raise refuse('Form 3800', 'n/a', "credit_type must be general, marginal_oil_gas or section_6417_b.", 'Set credit_type to general, marginal_oil_gas or section_6417_b.')
     if type(years) is not list or not years:
-        raise ValueError("At least one tax year is required.")
+        raise refuse('Form 3800', 'n/a', "At least one tax year is required.", 'Enter at least one tax year.')
     if type(opening_vintages) not in (list, tuple):
-        raise ValueError("opening_vintages must be a list or tuple.")
+        raise refuse('Form 3800', 'n/a', "opening_vintages must be a list or tuple.", 'Give opening_vintages as a list of (origin year, amount) pairs.')
 
     vintages = []
     for item in opening_vintages:
         if type(item) is not dict or set(item) != {"origin_year", "amount"}:
-            raise ValueError("Each opening vintage requires origin_year and amount.")
+            raise refuse('Form 3800', 'n/a', "Each opening vintage requires origin_year and amount.", 'Check the entry meets: origin_year and amount.')
         year = item["origin_year"]
         amount = money(str(item["amount"]))
         if type(year) is not int or year < 1900 or amount <= ZERO:
-            raise ValueError("Opening vintage year and amount are invalid.")
+            raise refuse('Form 3800', 'n/a', "Opening vintage year and amount are invalid.", 'Enter an opening vintage with a valid origin year and a cent amount.')
         if amount.as_tuple().exponent < -2:
-            raise ValueError("Opening vintage amount cannot have fractions of a cent.")
+            raise refuse('Form 3800', 'n/a', "Opening vintage amount cannot have fractions of a cent.", 'Enter the amount in whole cents (for example 12.34).')
         vintages.append({"origin_year": year, "amount": amount})
     first_tax_year = years[0].get("tax_year") if type(years[0]) is dict else None
     if type(first_tax_year) is int and any(item["origin_year"] >= first_tax_year for item in vintages):
-        raise ValueError("Opening carryforward vintages must originate before the first tax year.")
+        raise refuse('Form 3800', 'n/a', "Opening carryforward vintages must originate before the first tax year.", 'Enter opening vintages whose origin year is before the first tax year.')
     vintages.sort(key=lambda item: item["origin_year"])
 
     if len({item["origin_year"] for item in vintages}) != len(vintages):
-        raise ValueError("Opening vintages must have at most one balance per origin year.")
+        raise refuse('Form 3800', 'n/a', "Opening vintages must have at most one balance per origin year.", 'Combine the opening balances so each origin year has one balance.')
 
     output = []
     previous_year = None
     for row in years:
         if type(row) is not dict or set(row) != {"tax_year", "current", "limit"}:
-            raise ValueError("Each year requires tax_year, current and limit.")
+            raise refuse('Form 3800', 'n/a', "Each year requires tax_year, current and limit.", 'Check the entry meets: tax_year, current and limit.')
         tax_year = row["tax_year"]
         current = money(str(row["current"]))
         limit = money(str(row["limit"]))
         if type(tax_year) is not int or tax_year < 1900:
-            raise ValueError("tax_year must be a valid integer year.")
+            raise refuse('Form 3800', 'n/a', "tax_year must be a valid integer year.", 'Enter the tax year as a four-digit whole number.')
         if previous_year is not None and tax_year != previous_year + 1:
-            raise ValueError("Tax years must be consecutive to preserve credit-vintage history.")
+            raise refuse('Form 3800', 'n/a', "Tax years must be consecutive to preserve credit-vintage history.", 'Enter each tax year in order with no gaps.')
         if current < ZERO or limit < ZERO:
-            raise ValueError("Current credit and limitation cannot be negative.")
+            raise refuse('Form 3800', 'n/a', "Current credit and limitation cannot be negative.", 'Enter Current credit and limitation as zero or more.')
         if (money(str(row["current"])).as_tuple().exponent < -2
                 or money(str(row["limit"])).as_tuple().exponent < -2):
-            raise ValueError("Current credit and limitation cannot have fractions of a cent.")
+            raise refuse('Form 3800', 'n/a', "Current credit and limitation cannot have fractions of a cent.", 'Enter the amount in whole cents (for example 12.34).')
         if any(item["origin_year"] > tax_year for item in vintages):
-            raise ValueError("A carryforward cannot originate after the tax year being calculated.")
+            raise refuse('Form 3800', 'n/a', "A carryforward cannot originate after the tax year being calculated.", 'Set the carryforward origin year to the tax year or earlier.')
 
         retained = []
         expired = ZERO

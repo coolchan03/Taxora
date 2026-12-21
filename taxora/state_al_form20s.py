@@ -17,6 +17,7 @@ Note: Alabama S corporations generally pay no entity income tax; line 32 carries
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 ZERO = Decimal("0.00")
 
@@ -30,6 +31,7 @@ def _a(label, v, signed=False):
 
 def schedule_a(*, additions, deductions):
     """additions: five amounts (lines 1-5); deductions: five amounts (lines 7-11)."""
+    require_state_package("AL")
     if len(additions) != 5 or len(deductions) != 5:
         raise ValueError("Alabama Form 20S Schedule A needs five addition lines and five deduction lines.")
     l6 = sum((_a("addition", x) for x in additions), ZERO)
@@ -41,6 +43,7 @@ def form20s(*, gross_receipts, returns_allowances, cost_of_goods_sold, form4797_
             schedule_a_line13, nonbusiness_everywhere, apportionment_factor, nonbusiness_alabama, health_insurance_deduction,
             special_tax_line32, nonrefundable_credits, estimated_payments, extension_payments, prior_payments,
             refundable_credits, credit_to_next_year, penalty_interest, reviewed):
+    require_state_package("AL")
     if reviewed is not True:
         raise ValueError("Alabama Form 20S requires an explicitly reviewed input set.")
     l1c = _a("line 1a", gross_receipts) - _a("line 1b", returns_allowances)

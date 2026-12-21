@@ -14,6 +14,7 @@ Not built: the per-credit limits (percent of tax, expiry years and eligibility) 
 from decimal import Decimal
 
 from taxora.money import money
+from taxora.release_scope import require_state_package
 
 CODES = frozenset({2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
                    34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 50, 60})
@@ -43,6 +44,7 @@ def _row(row):
 
 
 def compute_84_401(rows, *, reviewed=False):
+    require_state_package("MS")
     if not reviewed:
         raise ValueError("Mississippi 84-401 input must be reviewed.")
     codes = [r["code"] for r in rows]
