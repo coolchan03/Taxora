@@ -86,6 +86,27 @@ class GaForm500Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run(other_state_credit_inputs=dict(ws, reviewed=False))
 
+    def test_schedule1_inputs_compute_line_9_additions(self):
+        # Additions 3,000 + 2,000 = 5,000; no subtractions; Schedule 1 line 14 = +5,000.
+        s1 = dict(additions=("3000", "2000", "0", "0", "0"), reviewed=True)
+        r = run(schedule1_net_adjustment="0", schedule1_inputs=s1, credited_to_next_year="0")
+        self.assertEqual(r["line10"], D("95000.00"))       # 90,000 + 5,000
+        self.assertEqual(r["line13"], D("71000.00"))       # less the $24,000 standard deduction
+        self.assertEqual(r["line29"], D("355.00"))         # 55,000 x 5.19% = 2,855 less 2,500 withheld
+        self.assertEqual(r, run(schedule1_net_adjustment="5000", credited_to_next_year="0"))
+        with self.assertRaises(ValueError):
+            run(schedule1_net_adjustment="1", schedule1_inputs=s1)
+        with self.assertRaises(ValueError):
+            run(schedule1_net_adjustment="0", schedule1_inputs=dict(s1, reviewed=False))
+
+    def test_schedule1_inputs_compute_line_9_subtractions(self):
+        # Social Security 4,000 + US obligations 1,000 = 5,000 subtraction; line 14 = -5,000.
+        s1 = dict(social_security="4000", us_obligations="1000", reviewed=True)
+        r = run(schedule1_net_adjustment="0", schedule1_inputs=s1)
+        self.assertEqual(r["line10"], D("85000.00"))       # 90,000 - 5,000
+        self.assertEqual(r["line13"], D("61000.00"))
+        self.assertEqual(r, run(schedule1_net_adjustment="-5000"))
+
     def test_donations_penalties_and_refund_lines(self):
         r = run(credited_to_next_year="0", donations=("40",) + ("0",) * 9,
                 estimated_tax_penalty="25", late_penalty="10", interest="5")

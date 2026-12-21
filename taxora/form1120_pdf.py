@@ -1,16 +1,20 @@
 """Fill the pinned 2025 Form 1120 PDF set from entered data.
 
 Fills page 1 and Schedule J (page 3) through the visually checked field-map lines,
-Schedule L placed totals ((a) beginning, (d) end on page 6), and Schedule M-1 /
-M-2 totals on page 6 (positional map keys checked against the printed lines by
-the widget rectangles and a filled rendered page) with
+Schedule C (page 2) from the calculated Schedule C result, Schedule K (pages 4-5)
+from the reviewed Schedule K answers and question 13 result, Schedule L placed
+totals ((a) beginning, (d) end on page 6), and Schedule M-1 / M-2 totals on
+page 6 (positional map keys checked against the printed lines by the widget
+rectangles and a filled rendered page) with
 ``taxora.print_set.build_return_set``.  Itemized detail lines on M-1 and M-2
 (lines 4/5/7/8 details and the extra itemize rows) have no entered values in the
-return inputs and stay blank.  Schedule C page 2 and Schedule K pages 4-5 are not
-line-mapped; Schedule M-3 (separate form) is placed after the Form 1120 when the return
-files it, using data/pdf_field_maps/1120sm3-2025.json.  Required
-attachments are refused when absent; attachments are ordered by IRS attachment
-sequence.
+return inputs and stay blank.  Schedule C and Schedule K use the verified
+positional keys p2:w<n>, p4:cb<n>/p4:w<n> and p5:cb<n>/p5:w<n> recorded in
+data/pdf_field_maps/1120-2025.json with their printed-form captions; preprinted
+percentages and shaded/Reserved boxes stay blank.  Schedule M-3 (separate form)
+is placed after the Form 1120 when the return files it, using
+data/pdf_field_maps/1120sm3-2025.json.  Required attachments are refused when
+absent; attachments are ordered by IRS attachment sequence.
 """
 from decimal import Decimal
 from pathlib import Path
@@ -44,6 +48,15 @@ def _put(out, page, line, value):
         out[(page, line)] = text
 
 
+def _raw(out, page, line, value):
+    """Write a text or whole-number entry without money formatting (codes, counts, names)."""
+    if value is None:
+        return
+    text = str(value).strip()
+    if text:
+        out[(page, line)] = text
+
+
 def page1_values(result):
     out = {}
     for line, value in result["page1"].items():
@@ -57,6 +70,165 @@ def schedule_j_values(result):
     out = {}
     for line, value in (result.get("schedule_j") or {}).items():
         _put(out, 3, line, value)
+    return out
+
+
+# Form 1120 (2025) page 2 Schedule C: printed line/column -> verified positional map key.
+_SCHEDULE_C_FIELDS = {
+    "line1a": "w2", "line1c": "w77",
+    "line2a": "w4", "line2c": "w6",
+    "line4a": "w10", "line4c": "w12",
+    "line5a": "w13", "line5c": "w15",
+    "line6a": "w16", "line6c": "w18",
+    "line7a": "w19", "line7c": "w21",
+    "line8a": "w22", "line8c": "w24",
+    "line10a": "w28", "line10c": "w30",
+    "line11a": "w31", "line11c": "w33",
+    "line12a": "w34", "line12c": "w36",
+    "line13a": "w38", "line13c": "w39",
+}
+
+
+def schedule_c_values(result):
+    """Schedule C (page 2) values from the calculated Schedule C result; empty when not filed."""
+    sched = result.get("schedule_c")
+    if not sched:
+        return {}
+    out = {}
+    for line, key in _SCHEDULE_C_FIELDS.items():
+        if line in sched:
+            _put(out, 2, key, sched[line])
+    # Line 9 column (a) subtotal adds lines 1-8; column (c) is the calculated line 9.
+    line9a = sum((sched[f"line{n}a"] for n in ("1", "2", "4", "5", "6", "7", "8")), Decimal("0.00"))
+    _put(out, 2, "w26", line9a)
+    _put(out, 2, "w27", sched.get("line9"))
+    # Line 22 column (c), line 23 column (a), line 24 column (c).
+    _put(out, 2, "w72", sched.get("line22"))
+    _put(out, 2, "w75", sched.get("line23"))
+    _put(out, 2, "w76", sched.get("line24"))
+    return out
+
+
+# Form 1120 (2025) pages 4-5 Schedule K yes/no pairs -> verified positional map keys.
+_SCHEDULE_K_CHOICES = {
+    "3": (4, "cb4", "cb5"),
+    "4a": (4, "cb6", "cb7"),
+    "4b": (4, "cb8", "cb9"),
+    "6": (4, "cb14", "cb15"),
+    "14": (5, "cb3", "cb4"),
+    "15a": (5, "cb5", "cb6"),
+    "15b": (5, "cb7", "cb8"),
+    "16": (5, "cb9", "cb10"),
+    "17": (5, "cb11", "cb12"),
+    "18": (5, "cb13", "cb14"),
+    "19": (5, "cb15", "cb16"),
+    "20": (5, "cb17", "cb18"),
+    "22": (5, "cb21", "cb22"),
+    "23": (5, "cb23", "cb24"),
+    "27": (5, "cb31", "cb32"),
+    "28": (5, "cb33", "cb34"),
+    "30a": (5, "cb41", "cb42"),
+    "30b": (5, "cb43", "cb44"),
+    "30c": (5, "cb45", "cb46"),
+    "31": (5, "cb47", "cb48"),
+}
+_SCHEDULE_K_ROWS = {
+    "5a": ("w6", "w10", "w14"),
+    "5b": ("w18", "w22", "w26"),
+}
+
+
+def _choice(out, page, yes_key, no_key, value):
+    if value is True:
+        out[(page, yes_key)] = "X"
+    elif value is False:
+        out[(page, no_key)] = "X"
+
+
+def _k_rows(out, page, keys, rows, label):
+    if len(rows) > len(keys):
+        raise PrintSetError(f"Schedule K {label} has {len(rows)} rows; the form prints three. "
+                            "Attach a statement for the extra rows or use three or fewer.")
+    for row, start in zip(rows, keys):
+        number = int(start[1:])
+        _raw(out, page, start, row.get("name"))
+        _raw(out, page, f"w{number + 1}", row.get("ein"))
+        _raw(out, page, f"w{number + 2}", row.get("country"))
+        _raw(out, page, f"w{number + 3}", row.get("percent"))
+
+
+def schedule_k_values(result):
+    """Schedule K pages 4-5 values from the reviewed answers and question 13; empty when absent."""
+    out = {}
+    k13 = result.get("schedule_k_13")
+    if k13:
+        out[(5, "cb1" if k13["answer"] == "Yes" else "cb2")] = "X"
+        if k13.get("distributions") is not None:
+            _put(out, 5, "w1", k13["distributions"])
+    sched = result.get("schedule_k")
+    if not sched:
+        return out
+    answers = sched["answers"]
+    method = answers["1"]
+    out[(4, {"cash": "cb1", "accrual": "cb2", "other": "cb3"}[method])] = "X"
+    if method == "other":
+        _raw(out, 4, "w1", answers.get("1_other"))
+    _raw(out, 4, "w2", answers.get("2a"))
+    _raw(out, 4, "w3", answers.get("2b"))
+    _raw(out, 4, "w4", answers.get("2c"))
+
+    for question in ("3", "4a", "4b", "6", "14", "15a", "16", "17", "18", "19",
+                     "20", "22", "23", "27", "28", "30a", "30b", "30c", "31"):
+        page, yes_key, no_key = _SCHEDULE_K_CHOICES[question]
+        _choice(out, page, yes_key, no_key, answers.get(question))
+    if answers.get("3"):
+        parent = answers["3_parent"]
+        _raw(out, 4, "w5", f"{parent['name']} ({parent['ein']})")
+    for question, yes_key, no_key in (("5a", "cb10", "cb11"), ("5b", "cb12", "cb13")):
+        rows = answers.get(question) or []
+        out[(4, yes_key if rows else no_key)] = "X"
+        _k_rows(out, 4, _SCHEDULE_K_ROWS[question], rows, f"question {question}")
+    seven = answers.get("7")
+    out[(4, "cb16" if seven is not None else "cb17")] = "X"
+    if seven is not None:
+        _raw(out, 4, "w30", seven["percent"])
+        _raw(out, 4, "w31", seven["country"])
+        _raw(out, 4, "w32", seven["forms_5472"])
+    if answers.get("8") is True:
+        out[(4, "cb18")] = "X"
+    if answers.get("11") is True:
+        out[(4, "cb19")] = "X"
+    _put(out, 4, "w33", answers.get("9"))
+    if answers.get("10") is not None:
+        _raw(out, 4, "w34", answers["10"])
+    _put(out, 4, "w35", answers.get("12"))
+    if answers.get("15b") is not None:
+        _choice(out, 5, "cb7", "cb8", answers["15b"])
+    if answers.get("21") is not None:
+        out[(5, "cb19")] = "X"
+        _put(out, 5, "w2", answers["21"])
+    else:
+        out[(5, "cb20")] = "X"
+    _choice(out, 5, "cb25", "cb26",
+            any(answers.get(q) is True for q in ("24a", "24b", "24c")))
+    if answers.get("25") is not None:
+        out[(5, "cb27")] = "X"
+        _put(out, 5, "w3", answers["25"])
+    else:
+        out[(5, "cb28")] = "X"
+    twenty_six = answers.get("26")
+    out[(5, "cb29" if twenty_six is not None else "cb30")] = "X"
+    if twenty_six is not None:
+        _raw(out, 5, "w4", twenty_six["vote"])
+        _raw(out, 5, "w5", twenty_six["value"])
+    if answers.get("29a") is True:
+        out[(5, "cb35")] = "X"
+        if answers.get("29b") is not None:
+            _choice(out, 5, "cb37", "cb38", answers["29b"])
+    else:
+        out[(5, "cb36")] = "X"
+    if answers.get("29c") is not None:
+        _choice(out, 5, "cb39", "cb40", answers["29c"])
     return out
 
 
@@ -160,6 +332,8 @@ def form_values(result, q):
     values = {"1120": {}}
     values["1120"].update(page1_values(result))
     values["1120"].update(schedule_j_values(result))
+    values["1120"].update(schedule_c_values(result))
+    values["1120"].update(schedule_k_values(result))
     values["1120"].update(schedule_l_values(result))
     values["1120"].update(schedule_m1_values(result))
     values["1120"].update(schedule_m2_values(result, q))
@@ -180,8 +354,9 @@ def build_1120_pdf(q, template_dir, *, attachments=None, required_attachments=()
     """Return (result, pdf_bytes, manifest) for the Form 1120 PDF set (2024 or 2025).
 
     Page 1, Schedule J (page 3) and Schedule L/M-1/M-2 (page 6) come from the year's
-    pinned field map (data/pdf_field_maps/1120-<year>.json). Pages 2, 4 and 5
-    (Schedule C and K) are not line-mapped in either year.
+    pinned field map (data/pdf_field_maps/1120-<year>.json). For 2025, Schedule C
+    (page 2) and Schedule K (pages 4-5) are filled from the calculated Schedule C
+    result and reviewed Schedule K answers; 2024 pages 2, 4 and 5 stay blank.
     """
     if tax_year not in (2024, 2025):
         raise PrintSetError("Form 1120 PDF set supports tax years 2024 and 2025.")

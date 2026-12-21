@@ -17,16 +17,17 @@ Sources (pinned): 2025 IT-511 Individual Income Tax Instruction Booklet (`it511.
   Eligible itemizer credit (line 19): up to $300 per taxpayer, only when itemizing, and not above line 16.
 Refused (ValueError): part-year residents and nonresidents (Schedule 3 prorating); itemizing with line 12b above line 12a; a married-filing-separate
 spouse who itemizes when this return takes the standard deduction; credits above line 16; line 31 above line 30; negative amounts; an unreviewed input.
-Entered, not computed: federal AGI (8), Schedule 1 net adjustment (9), itemized deductions and the line 12b adjustment, NOL carryforwards, the other-state
+Entered, not computed: federal AGI (8), Schedule 1 net adjustment (9: enter it directly, or give the reviewed Schedule 1 inputs as `schedule1_inputs` and line 9 is computed from Schedule 1 line 14), itemized deductions and the line 12b adjustment, NOL carryforwards, the other-state
 credit (18: enter it directly, or give the reviewed page 34 worksheet inputs as `other_state_credit_inputs` and line 18 is computed here), IND-CR credits (20),
 Schedule 2 credits (21), withholding (24-25), estimates (26), refundable credits (27).
-Not built: Schedule 1 additions and subtractions, Schedule 3, Form 500 UET penalty calculation (line 42 is a reviewed entry).
+Not built: Schedule 3, Form 500 UET penalty calculation (line 42 is a reviewed entry).
 Rounding: line 16 is rounded as printed. The pinned text does not state rounding for other lines, so amounts are kept to the cent.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.state_ga_other_state_credit import full_year_credit
+from taxora.state_ga_schedule1 import compute_schedule1
 
 ZERO = Decimal("0.00")
 RATE = Decimal("0.0519")
@@ -71,7 +72,7 @@ def low_income_credit(federal_agi, exemptions, age_65_count, claimed_as_dependen
     return {"line17a": Decimal(l4), "line17b": l5, "line17c": Decimal(l4) * l5}
 
 
-def form500(*, status, federal_agi, schedule1_net_adjustment="0", qualified_dependents=0, unborn_dependents=0,
+def form500(*, status, federal_agi, schedule1_net_adjustment="0", schedule1_inputs=None, qualified_dependents=0, unborn_dependents=0,
             itemized_deductions_12a=None, itemized_adjustment_12b="0", spouse_itemizes=False,
             nol_before_2018="0", nol_2018_and_later="0", low_income_exemptions=None, age_65_count=0,
             claimed_as_dependent=False, inmate=False, other_state_credit="0", other_state_credit_inputs=None,
@@ -87,7 +88,12 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", qualified_depe
     if status not in STANDARD:
         raise ValueError("Georgia Form 500 status must be single, mfj, mfs, hoh or qss.")
     l8 = _a("line 8", federal_agi, signed=True)
-    l9 = _a("line 9", schedule1_net_adjustment, signed=True)
+    if schedule1_inputs is not None:
+        if _a("line 9", schedule1_net_adjustment, signed=True) != 0:
+            raise ValueError("Georgia Form 500 line 9: give schedule1_net_adjustment or schedule1_inputs, not both.")
+        l9 = _a("line 9", compute_schedule1(**schedule1_inputs)["line14"], signed=True)
+    else:
+        l9 = _a("line 9", schedule1_net_adjustment, signed=True)
     l10 = l8 + l9
     l7a, l7b = _count("line 7a", qualified_dependents), _count("line 7b", unborn_dependents)
     l7c = l7a + l7b

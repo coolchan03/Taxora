@@ -848,7 +848,7 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 - 1040-NR / 8804: line 1k ties to Schedule OI item L; India student line 12 deduction; Form 8804 Schedule A Part IV adjusted seasonal method (`form8804_schedule_a_part4.py`). Form 8813 remains unbuilt because the 2025 form/instructions are not served (404); Schedule P wiring remains open; Schedule A line 1b phase-down built 2026-12-21.
 - 1120 foreign tax: reviewed Form 1118 result wired to Schedule J line 5a and print citation (`tests/test_form1120_form1118_wiring.py`). Full A/B/H/K workpaper path, Schedule C line 3 and other dividend classes, corporate 8611 recapture computation and Form 4626 Part II line 9 remain open.
 - States: Virginia Form 760 lines 19-36 added. State PDFs locally cover AL, FL, GA, MS, NC and VA; KY 740, OK 511, GA 600/600S and AL 20C/BPT remain unobtainable.
-- Printing: `form1120s_pdf.py` and `form1120_pdf.py` official PDF sets plus `print_set.build_return_set` required-attachment checks. 1120-S/1120 M-1/M-2 and 1120 Schedule C/M-3 placement remain open.
+- Printing: `form1120s_pdf.py` and `form1120_pdf.py` official PDF sets plus `print_set.build_return_set` required-attachment checks. 1120-S/1120 M-1/M-2 placement is done; 1120 Schedule C, K and M-3 are placed in the 1120 official PDF set as of 2026-12-21. Remaining: 1040 visual render review and other unmapped forms.
 - Autosave/revisions: storage API added; Tk UI wiring not verified. Version is 1.0.1 and the installer spec is `packaging/taxora-1.0.1.spec`.
 - Diagnostics/captions: headless error-to-screen target resolution is complete for mapped forms; rendered caption checks are in `tests/test_render_caption_checks.py`; visual readability and HOA screen remain open.
 
@@ -868,7 +868,7 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 
 ## 2026-12-19 missing-feature research pass
 - Closed: Form 1125-A/1125-E maps and PDF fill attached to the 1120 and 1120-S sets (`data/pdf_field_maps/1125a-2025.json`, `1125e-2025.json`, `form1125a_pdf.py`, `form1125e_pdf.py`); Form 1120-S page-5 Schedule M-1/M-2 verified map keys and printing (`form1120s_pdf.py`); Form 1120 Schedule M-1/M-2 printing (`form1120_pdf.py`); Form 1065 official PDF set assembly (`form1065_pdf.build_1065_pdf`); Alabama Form 40 income lines 5a-10; Georgia other-state tax credit worksheet (`state_ga_other_state_credit.py`, not yet wired to Form 500 line 18); `.taxora` read-only open plus prior-year extraction (`ClientStore.open_readonly`, `data_import`); Form 1040-NR Schedule A validation into line 12; persistent firm directory (`firm_directory.py`) and practice desk store (`practice_store.py`).
-- Still open: 1120 Schedule C/K/M-3 PDF maps (M-3 has no map); Form 1065 statement pages and attachment value builders; no document table in `.taxora` (PDF/XLSX extraction remains out); filing readiness not wired into print sets or Tk; no authentication/password hashing; firm/practice files not encrypted and no Tk screens; Georgia other-state worksheet wired into Form 500 line 18 through `other_state_credit_inputs` (2026-12-21); all items listed in `docs/missing-features-research.md`.
+- Closed 2026-12-21: 1120 Schedule C/K/M-3 PDF maps and placement; Form 1065 statement pages and attachment value builders; no document table in `.taxora` (PDF/XLSX extraction remains out); filing readiness not wired into print sets or Tk; no authentication/password hashing; firm/practice files not encrypted and no Tk screens; Georgia other-state worksheet wired into Form 500 line 18 through `other_state_credit_inputs` (2026-12-21); all items listed in `docs/missing-features-research.md`.
 - Verification: new and updated focused suites passed (print/map/screen 95 OK, 2 skipped; state 320 OK, 1 skipped; import/NR/storage 54+58 OK; firm/practice 64 OK). Full-suite result: see PROGRESS.md 2026-12-19 third pass entry.
 
 
@@ -880,3 +880,8 @@ already used up by section 179 plus the special allowance. The Table 2-4 amounts
 - Georgia Form 500 line 18 can now be computed from the reviewed page 34 other-state credit worksheet (`other_state_credit_inputs`); giving both the worksheet and a direct line 18 amount is refused.
 - Form 1041 return set accepts `q["schedule_a"]` and sets page 1 line 13 from Schedule A line 7; Schedule B lines 4 and 5 still come from the caller's Schedule B inputs.
 - Form 1040-NR Schedule A line 1b phase-down is built using Form 1040-NR line 11b ($500,000 / $250,000 MFS; 30% over the threshold; $10,000 / $5,000 floor; MFS halves the worksheet limit).
+
+## 2026-12-21 future-work pass (batch 2)
+- Form 1120 Schedule C (page 2) and Schedule K (pages 4-5) are mapped and filled in the official PDF set from the calculated Schedule C and reviewed Schedule K answers/question 13. Questions 32 and unused boxes stay blank; over three 5a/5b rows raises a print error.
+- Georgia Form 500 line 9 accepts `schedule1_inputs` and computes Schedule 1 line 14; giving both a direct line 9 amount and Schedule 1 inputs is refused.
+- Form 1041 Schedule A/B: `q["schedule_b_from_schedule_a"]` derives Schedule B lines 2, 4 and 5 from the Schedule A result; direct/derived conflicts and incomplete inputs are refused. Direct tests added for `taxora/form1041_schedule_a.py`.

@@ -22,7 +22,7 @@ from taxora.form1041_chain import compute_page1
 from taxora.form1041_k1 import beneficiary_shares
 from taxora.form1041_k1_coded_boxes import coded_boxes
 from taxora.form1041_k1_direct_boxes import direct_boxes
-from taxora.form1041_schedule_a import schedule_a
+from taxora.form1041_schedule_a import schedule_a, schedule_b_line2, schedule_b_line4, schedule_b_line5
 from taxora.form1041_schedule_d import schedule_d
 from taxora.form1041_schedule_g import page1_lines_24_30, schedule_g
 from taxora.form1041_schedule_i import part_i, part_ii, part_iv_inputs_from_part_v, schedule_i
@@ -30,13 +30,78 @@ from taxora.money import money
 
 ZERO = Decimal("0.00")
 KNOWN = {"page1", "schedule_d", "schedule_i", "schedule_g", "form8960", "form8960_esbt", "k1",
-         "page1_24_30", "schedule_a"}
+         "page1_24_30", "schedule_a", "schedule_b_from_schedule_a"}
 
 
 def _amt(label, value):
     if value is None:
         raise ValueError(f"Missing Form 1041 input: {label}.")
     return money(str(value))
+
+
+def _schedule_b_support(page1, sa, cfg):
+    """Derive Schedule B lines 2, 4 and 5 from a Schedule A result (i1041 2025)."""
+    if not isinstance(cfg, dict):
+        raise ValueError("schedule_b_from_schedule_a must be an object.")
+    bad = set(cfg) - {"line2", "line4", "line5"}
+    if bad:
+        raise ValueError(f"Unknown schedule_b_from_schedule_a inputs: {sorted(bad)}.")
+    if not cfg:
+        return page1, None
+    sb_in = page1.get("schedule_b")
+    if not isinstance(sb_in, dict):
+        raise ValueError("schedule_b_from_schedule_a needs page1['schedule_b']; refused.")
+    sb = dict(sb_in)
+    derived = {}
+
+    def fill(target, value, label, key):
+        if target in sb and _amt(f"Schedule B {label}", sb[target]) != 0:
+            raise ValueError(f"Schedule B {label} is given both directly and from the Schedule A "
+                             "worksheet; enter only one.")
+        sb[target] = str(value)
+        derived[key] = {"field": target, "value": value}
+
+    c2 = cfg.get("line2")
+    if c2 is not None:
+        if not isinstance(c2, dict):
+            raise ValueError("schedule_b_from_schedule_a.line2 must be an object.")
+        bad = set(c2) - {"tax_exempt_interest_received", "section_212_allocable",
+                         "interest_expense_allocable"}
+        if bad:
+            raise ValueError(f"Unknown schedule_b_from_schedule_a.line2 inputs: {sorted(bad)}.")
+        if "tax_exempt_interest_received" not in c2:
+            raise ValueError("schedule_b_from_schedule_a.line2 needs tax_exempt_interest_received.")
+        fill("tax_exempt_interest", schedule_b_line2(schedule_a_line2=sa["2"], **c2)["2"], "line 2", "line2")
+
+    c4 = cfg.get("line4")
+    if c4 is not None:
+        if not isinstance(c4, dict):
+            raise ValueError("schedule_b_from_schedule_a.line4 must be an object.")
+        bad = set(c4) - {"section_1202_allocable"}
+        if bad:
+            raise ValueError(f"Unknown schedule_b_from_schedule_a.line4 inputs: {sorted(bad)}.")
+        fill("schedule_a_line4", schedule_b_line4(schedule_a_line4=sa["4"], **c4), "line 4", "line4")
+
+    c5 = cfg.get("line5")
+    if c5 is not None:
+        if not isinstance(c5, dict):
+            raise ValueError("schedule_b_from_schedule_a.line5 must be an object.")
+        bad = set(c5) - {"instrument_amount", "charity_gain_in_accounting_income",
+                         "dni_income_items", "section_1202_allocable"}
+        if bad:
+            raise ValueError(f"Unknown schedule_b_from_schedule_a.line5 inputs: {sorted(bad)}.")
+        fraction = {"charity_gain_in_accounting_income", "dni_income_items"} & set(c5)
+        if "instrument_amount" in c5 and fraction:
+            raise ValueError("Schedule B line 5: give instrument_amount or the fraction inputs, "
+                             "not both.")
+        if "instrument_amount" not in c5 and fraction != {"charity_gain_in_accounting_income",
+                                                          "dni_income_items"}:
+            raise ValueError("Schedule B line 5 needs instrument_amount, or both "
+                             "charity_gain_in_accounting_income and dni_income_items.")
+        fill("schedule_a_line5", schedule_b_line5(schedule_a_line1=sa["1"], **c5), "line 5", "line5")
+
+    page1["schedule_b"] = sb
+    return page1, derived
 
 
 def build(q):
@@ -47,6 +112,18 @@ def build(q):
         q["schedule_g"]["part1"]).
     q["schedule_a"]: optional schedule_a keyword arguments; page 1 line 13 is computed from
         Schedule A line 7. Don't also enter page1["charitable"].
+    q["schedule_b_from_schedule_a"]: optional dict used only with q["schedule_a"] to derive
+        Schedule B support from the Schedule A result before page 1 is computed. Needs
+        page1["schedule_b"]. Keys:
+        - "line2": {"tax_exempt_interest_received", optional "section_212_allocable",
+          "interest_expense_allocable"} -> Schedule B line 2 (schedule_b.tax_exempt_interest).
+        - "line4": {optional "section_1202_allocable"} -> Schedule B line 4
+          (schedule_b.schedule_a_line4) from Schedule A line 4 less the allocable exclusion.
+        - "line5": {"instrument_amount"} or {"charity_gain_in_accounting_income",
+          "dni_income_items"}, each with optional "section_1202_allocable" -> Schedule B line 5
+          (schedule_b.schedule_a_line5). Give one of the two line 5 paths, not both.
+        A target field must be absent or zero in page1["schedule_b"]; giving a direct amount
+        and a worksheet-derived amount is refused. The caller's nested dict is not changed.
     q["schedule_d"]: optional schedule_d keyword arguments.
     q["schedule_i"]: optional {"part_i": {...}, "part_ii": {...}, "schedule_i": {...},
         "capital_gain_rates": dict or "from_part_v"}. Required when the return has
@@ -78,6 +155,11 @@ def build(q):
             raise ValueError("Give page 1 line 13 as q['schedule_a']; don't also enter charitable.")
         sa = schedule_a(**q["schedule_a"])
         page1["charitable"] = str(sa["7"])
+    sb_support = None
+    if q.get("schedule_b_from_schedule_a") is not None:
+        if sa is None:
+            raise ValueError("schedule_b_from_schedule_a needs q['schedule_a']; refused.")
+        page1, sb_support = _schedule_b_support(page1, sa, q["schedule_b_from_schedule_a"])
     sd = None
     if q.get("schedule_d") is not None:
         sd = schedule_d(**q["schedule_d"])
@@ -217,4 +299,4 @@ def build(q):
                     if "coded" in d:
                         k["coded"] = d["coded"]
     return {"page1": {**p, **lines}, "schedule_a": sa, "schedule_d": sd, "schedule_i": si,
-            "schedule_g": g, "k1": k1}
+            "schedule_g": g, "k1": k1, "schedule_b_from_schedule_a": sb_support}

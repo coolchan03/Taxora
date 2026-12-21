@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2026-12-21 future-work pass (batch 2)
+- Form 1120 2025 Schedule C (page 2) and Schedule K (pages 4-5) value helpers and map keys added in `taxora/form1120_pdf.py` and `data/pdf_field_maps/1120-2025.json`; filled rendered pages checked with PyMuPDF. Focused print/map/schedule tests passed.
+- Georgia Form 500 line 9 wired to `state_ga_schedule1.compute_schedule1` through `schedule1_inputs`; all `tests/test_state_ga*.py` passed.
+- Form 1041 Schedule B lines 2, 4 and 5 can be derived from the Schedule A result via `schedule_b_from_schedule_a`; new `tests/test_form1041_schedule_a.py` and return wiring tests passed.
+- Combined focused run for all three changes passed; checklist, known issues and progress updated.
+
 ## 2026-12-21 future-work pass (continued)
 - Built Form 1040-NR Schedule A line 1b phase-down: 30% of line 11b over $500,000 ($250,000 MFS), floor $10,000 ($5,000 MFS), MFS halves the worksheet limit. Sources: i1040nr--2025.pdf (thresholds, floor) and i1040sca--2025.pdf State and Local Tax Deduction Worksheet (30% rate). `tests/test_form1040nr_schedule_a.py` 14 passed.
 

@@ -5,12 +5,29 @@ import unittest
 from pypdf import PdfReader
 
 from test_form1120_return import scenario1, tiny
-from taxora.form1120_pdf import build_1120_pdf, default_template_dir, form_values
+from taxora.form1120_pdf import (build_1120_pdf, default_template_dir, form_values,
+                                 schedule_c_values)
 from taxora.form1120_return import build
 from taxora.print_set import PrintSetError
 from taxora.field_map_generated import pdf_sha256
+from taxora.pdf_fill import fill_form
 
 TEMPLATES = default_template_dir()
+
+
+def schedule_k_question():
+    from tests.test_form1120_schedule_k import with_k
+    return with_k(**{
+        "1": "other", "1_other": "Synthetic method", "3": True,
+        "3_parent": {"name": "Parent Inc.", "ein": "00-0000123"}, "4a": True,
+        "5a":[{"name": "Sub One", "ein": "00-0000111", "country": "US", "percent": "30"},
+               {"name": "Sub Two", "ein": None, "country": "CA", "percent": "25"}],
+        "5b":[{"name": "Partners LP", "ein": "00-0000222", "country": "US", "percent": "40"}],
+        "6": True, "7": {"percent": "30", "country": "CA", "forms_5472": 1},
+        "8": True, "9": "150", "10": 3, "11": True, "12": "0", "15a": True, "15b": False,
+        "16": True, "21": "25", "24b": True, "25": "30", "26": {"vote": "60", "value": "55"},
+        "27": True, "28": True, "29a": False, "29c": True, "30a": True, "31": False,
+    })
 
 
 class ValueTests(unittest.TestCase):
@@ -73,6 +90,92 @@ class ValueTests(unittest.TestCase):
         p6 = form_values(build(q), q)["1120"]
         self.assertFalse(any(k[0] == 6 and (k[1].startswith("m1_") or k[1].startswith("m2_")) for k in p6))
 
+    def test_schedule_c_values_use_page2_verified_keys(self):
+        from tests.test_form1120_schedule_c import workpaper
+        from taxora.form1120_schedule_c import compute
+        sched = compute(workpaper=workpaper(), line28="500000.00", line4_dividends="200000.00")
+        values = schedule_c_values({"schedule_c": sched})
+        # Line 1: 100,000 x 50%; line 2: 100,000 x 65%; line 9(c)/24 = 115,000.
+        self.assertEqual(values[(2, "w2")], "100000.00")
+        self.assertEqual(values[(2, "w77")], "50000.00")
+        self.assertEqual(values[(2, "w4")], "100000.00")
+        self.assertEqual(values[(2, "w6")], "65000.00")
+        self.assertEqual(values[(2, "w26")], "200000.00")   # line 9(a) subtotal lines 1-8
+        self.assertEqual(values[(2, "w27")], "115000.00")   # line 9(c)
+        self.assertEqual(values[(2, "w72")], "0.00")        # line 22(c) section 250
+        self.assertEqual(values[(2, "w75")], "200000.00")   # line 23(a)
+        self.assertEqual(values[(2, "w76")], "115000.00")   # line 24(c)
+        # Preprinted percentage boxes and shaded/Reserved boxes stay blank.
+        for key in ("w1", "w5", "w7", "w11", "w14", "w25", "w40", "w41", "w43", "w44", "w45",
+                    "w70", "w73", "w74"):
+            self.assertNotIn((2, key), values)
+        self.assertEqual(schedule_c_values({"schedule_c": None}), {})
+
+    def test_schedule_k_values_fill_answers_and_question_13(self):
+        q = schedule_k_question()
+        result = build(q)
+        values = form_values(result, q)["1120"]
+        # Page 4: method, business code, parent, ownership rows, foreign owner, Q7-Q12.
+        self.assertEqual(values[(4, "cb3")], "X")                   # 1(c) Other
+        self.assertEqual(values[(4, "w1")], "Synthetic method")
+        self.assertEqual(values[(4, "w2")], "541211")
+        self.assertEqual(values[(4, "w3")], "Accounting")
+        self.assertEqual(values[(4, "cb4")], "X")                   # 3 Yes
+        self.assertEqual(values[(4, "w5")], "Parent Inc. (00-0000123)")
+        self.assertEqual(values[(4, "cb6")], "X")                   # 4a Yes
+        self.assertEqual(values[(4, "cb9")], "X")                   # 4b No
+        self.assertEqual(values[(4, "cb10")], "X")                  # 5a Yes
+        self.assertEqual((values[(4, "w6")], values[(4, "w7")], values[(4, "w8")],
+                          values[(4, "w9")]), ("Sub One", "00-0000111", "US", "30.00"))
+        self.assertEqual((values[(4, "w10")], values[(4, "w12")], values[(4, "w13")]),
+                         ("Sub Two", "CA", "25.00"))
+        self.assertNotIn((4, "w11"), values)                        # blank EIN stays blank
+        self.assertEqual(values[(4, "cb12")], "X")                  # 5b Yes
+        self.assertEqual(values[(4, "w18")], "Partners LP")
+        self.assertEqual(values[(4, "cb14")], "X")                  # 6 Yes
+        self.assertEqual(values[(4, "cb16")], "X")                  # 7 Yes
+        self.assertEqual((values[(4, "w30")], values[(4, "w31")], values[(4, "w32")]),
+                         ("30.00", "CA", "1"))
+        self.assertEqual(values[(4, "cb18")], "X")                  # 8 checked
+        self.assertEqual(values[(4, "w33")], "150.00")
+        self.assertEqual(values[(4, "w34")], "3")
+        self.assertEqual(values[(4, "cb19")], "X")                  # 11 checked
+        self.assertEqual(values[(4, "w35")], "0.00")
+        # Page 5: question 13 from tiny() is Yes with 7,000 distributions; other answers.
+        self.assertEqual(values[(5, "cb1")], "X")
+        self.assertEqual(values[(5, "w1")], "7000.00")
+        self.assertEqual(values[(5, "cb4")], "X")                   # 14 No
+        self.assertEqual(values[(5, "cb5")], "X")                   # 15a Yes
+        self.assertEqual(values[(5, "cb8")], "X")                   # 15b No
+        self.assertEqual(values[(5, "cb9")], "X")                   # 16 Yes
+        self.assertEqual(values[(5, "cb19")], "X")                  # 21 Yes
+        self.assertEqual(values[(5, "w2")], "25.00")
+        self.assertEqual(values[(5, "cb22")], "X")                  # 22 No
+        self.assertEqual(values[(5, "cb24")], "X")                  # 23 No
+        self.assertEqual(values[(5, "cb25")], "X")                  # 24 any Yes
+        self.assertEqual(values[(5, "cb27")], "X")                  # 25 Yes
+        self.assertEqual(values[(5, "w3")], "30.00")
+        self.assertEqual(values[(5, "cb29")], "X")                  # 26 Yes
+        self.assertEqual((values[(5, "w4")], values[(5, "w5")]), ("60.00", "55.00"))
+        self.assertEqual(values[(5, "cb31")], "X")                  # 27 Yes
+        self.assertEqual(values[(5, "cb33")], "X")                  # 28 Yes
+        self.assertEqual(values[(5, "cb36")], "X")                  # 29a No
+        self.assertEqual(values[(5, "cb39")], "X")                  # 29c Yes
+        self.assertEqual(values[(5, "cb41")], "X")                  # 30a Yes
+        self.assertEqual(values[(5, "cb44")], "X")                  # 30b No
+        self.assertEqual(values[(5, "cb46")], "X")                  # 30c No
+        self.assertEqual(values[(5, "cb48")], "X")                  # 31 No
+        # Question 32 is reserved and stays blank.
+        self.assertNotIn((5, "cb49"), values)
+        self.assertNotIn((5, "cb50"), values)
+
+    def test_schedule_k_absent_and_question_13_no(self):
+        q = scenario1()
+        values = form_values(build(q), q)["1120"]
+        self.assertEqual(values[(5, "cb2")], "X")                   # question 13 No
+        self.assertNotIn((5, "w1"), values)
+        self.assertFalse(any(page == 4 for page, _ in values))
+
     def test_unknown_attachment_conflicts_with_primary(self):
         with self.assertRaises(PrintSetError):
             build_1120_pdf(scenario1(), TEMPLATES or "/nonexistent", attachments={"1120": {(1, "1a"): "1.00"}})
@@ -94,6 +197,23 @@ class BuildTests(unittest.TestCase):
         self.assertIn("Help For All, Inc.", m3_text)
         self.assertIn("67250945.00", m3_text)
         self.assertIn("138938859.00", m3_text)
+
+    def test_schedule_k_and_c_pages_fill_actual_pdf(self):
+        q = schedule_k_question()
+        result, pdf, manifest = build_1120_pdf(q, TEMPLATES)
+        reader = PdfReader(io.BytesIO(pdf))
+        self.assertEqual(len(reader.pages), 6)
+        self.assertIn("Synthetic method", reader.pages[3].extract_text())
+        self.assertIn("541211", reader.pages[3].extract_text())
+        self.assertIn("7000.00", reader.pages[4].extract_text())
+        # Schedule C fill through the real template and verified page-2 widget keys.
+        from tests.test_form1120_schedule_c import workpaper
+        from taxora.form1120_schedule_c import compute
+        sched = compute(workpaper=workpaper(), line28="500000.00", line4_dividends="200000.00")
+        filled = fill_form("1120", 2025, TEMPLATES / "f1120--2025.pdf", schedule_c_values({"schedule_c": sched}))
+        page2 = PdfReader(io.BytesIO(filled)).pages[1].extract_text()
+        for text in ("100000.00", "50000.00", "65000.00", "200000.00", "115000.00"):
+            self.assertIn(text, page2)
 
     def test_m3_template_present_in_reference_folder(self):
         self.assertTrue((TEMPLATES / "f1120sm3-2025.pdf").is_file())

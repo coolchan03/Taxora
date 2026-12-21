@@ -71,6 +71,94 @@ class ComplexTrust(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "schedule_a"):
             build(both)
 
+    def _schedule_a_q(self):
+        q = complex_trust()
+        q.pop("k1")
+        q["page1"]["charitable"] = "0"
+        q["schedule_a"] = {"entity_type": "other_trust", "paid_or_set_aside": "11000",
+                           "corpus_gains_to_charity": "1000", "tax_exempt_income": "5500",
+                           "gross_income": "55000"}
+        return q
+
+    def test_schedule_b_lines_two_four_five_from_schedule_a(self):
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {
+            "line2": {"tax_exempt_interest_received": "3000", "section_212_allocable": "100",
+                      "interest_expense_allocable": "100"},
+            "line4": {"section_1202_allocable": "100"},
+            "line5": {"charity_gain_in_accounting_income": "4000",
+                      "dni_income_items": "40000", "section_1202_allocable": "50"},
+        }
+        r = build(q)
+        sa = r["schedule_a"]
+        # Line 2: 11,000 x 5,500 / 55,000 = 1,100; line 5 = 9,900 + 1,000 = 10,900; line 7 10,900.
+        self.assertEqual((sa["2"], sa["5"], sa["7"]),
+                         (D("1100.00"), D("10900.00"), D("10900.00")))
+        # Page 1 line 16 = taxes 1,000 + fees 4,000 + charity 10,900.
+        self.assertEqual(r["page1"]["16"], D("15900.00"))
+        sb = r["page1"]["schedule_b"]
+        support = r["schedule_b_from_schedule_a"]
+        # Line 2: 3,000 - (1,100 + 100 + 100) = 1,700.
+        self.assertEqual(support["line2"], {"field": "tax_exempt_interest", "value": D("1700.00")})
+        # Line 4: 1,000 - 100 = 900. Line 5: 11,000 x 4,000 / 40,000 = 1,100 - 50 = 1,050.
+        self.assertEqual(support["line4"], {"field": "schedule_a_line4", "value": D("900.00")})
+        self.assertEqual(support["line5"], {"field": "schedule_a_line5", "value": D("1050.00")})
+        # Page 1 line 17 39,100 + 1,700 + 900 + 1,050 - 30,000 corpus gain = 12,750 DNI.
+        self.assertEqual((sb["1"], sb["7"], sb["15"]),
+                         (D("39100.00"), D("12750.00"), D("10000.00")))
+        # The caller's nested schedule_b dict is not changed.
+        self.assertEqual(q["page1"]["schedule_b"]["tax_exempt_interest"], "0")
+
+    def test_schedule_b_line5_instrument_path_in_build(self):
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {
+            "line5": {"instrument_amount": "1200", "section_1202_allocable": "100"}}
+        r = build(q)
+        self.assertEqual(r["schedule_b_from_schedule_a"],
+                         {"line5": {"field": "schedule_a_line5", "value": D("1100.00")}})
+        # DNI = 39,100 + 0 line 2 + 0 line 4 + 1,100 line 5 - 30,000 corpus gain = 10,200.
+        self.assertEqual(r["page1"]["schedule_b"]["7"], D("10200.00"))
+
+    def test_schedule_b_worksheet_conflicts_and_unknowns(self):
+        for target, cfg in (("schedule_a_line4", {"line4": {}}),
+                            ("schedule_a_line5", {"line5": {"instrument_amount": "0"}}),
+                            ("tax_exempt_interest", {"line2": {"tax_exempt_interest_received": "5000"}})):
+            q = self._schedule_a_q()
+            q["page1"]["schedule_b"][target] = "500"
+            q["schedule_b_from_schedule_a"] = cfg
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, "both directly"):
+                build(q)
+        q = complex_trust()
+        q.pop("k1")
+        q["schedule_b_from_schedule_a"] = {"line4": {}}
+        with self.assertRaisesRegex(ValueError, r"needs q\['schedule_a'\]"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line9": {}}
+        with self.assertRaisesRegex(ValueError, "Unknown schedule_b_from_schedule_a"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line4": {"extra": "1"}}
+        with self.assertRaisesRegex(ValueError, "Unknown schedule_b_from_schedule_a.line4"):
+            build(q)
+        q = self._schedule_a_q()
+        q["page1"].pop("schedule_b")
+        q["schedule_b_from_schedule_a"] = {"line4": {}}
+        with self.assertRaisesRegex(ValueError, r"needs page1\['schedule_b'\]"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line5": {"instrument_amount": "1", "dni_income_items": "1"}}
+        with self.assertRaisesRegex(ValueError, "not both"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line5": {"charity_gain_in_accounting_income": "1"}}
+        with self.assertRaisesRegex(ValueError, "needs instrument_amount"):
+            build(q)
+        q = self._schedule_a_q()
+        q["schedule_b_from_schedule_a"] = {"line2": {}}
+        with self.assertRaisesRegex(ValueError, "needs tax_exempt_interest_received"):
+            build(q)
+
     def test_return_set(self):
         r = build(complex_trust())
         p = r["page1"]
