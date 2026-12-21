@@ -62,4 +62,4 @@ States start only after the federal milestone passes.
 - Track 4: 118 fallback captions on the listed form pages replaced with captions verified against rendered PDFs; other 2025 forms remain open.
 - Track 5: Tk autosave uses autosave_draft; HOA diagnostics targets open the HOA screen; personal return screen tests pass; Windows visual review remains open.
 - Track 6: no federal code failures remain in the full suite; f8979/i8979 remain named PDF blockers.
-- Track 7: PR #6/#7 rebase not done in this session.
+- Track 7: PR #6 and PR #7 rebased onto main and merged 2026-12-21 (old Form 709 WIP in PR #7 dropped in favour of main versions).
