@@ -101,6 +101,42 @@ def return_input(general=False):
     }
 
 
+class Form4562WiringTests(unittest.TestCase):
+    @staticmethod
+    def amortization_row():
+        return {"description": "Startup costs", "date_amortization_begins": "2025-07-01",
+                "amortizable_amount": "18000.00", "code_section": "195", "period_months": 180,
+                "percentage": None}
+
+    def test_section_c_reaches_return_and_review_text(self):
+        q = return_input()
+        q["form4562_amortization"] = {"section_c": {"answers": {"37": "No", "38": "No", "39": "No",
+                                                                    "40": "Yes", "41": "No"}}}
+        out = build(q)
+        self.assertEqual(out["page1_line23"], "80000.00")
+        self.assertEqual(out["form4562_amortization"]["section_c"]["exceptions"], ["40"])
+        self.assertIn("Part V Section C exceptions: 40", out["text"])
+
+    def test_part_vi_line44_must_be_in_line21(self):
+        q = return_input()
+        q["form4562_amortization"] = {"part_vi": {"current_year": [self.amortization_row()]}}
+        with self.assertRaisesRegex(WorkpaperError, "line 21"):
+            build(q)
+        q["page1"]["other_deductions"] = "30600.00"
+        with self.assertRaisesRegex(WorkpaperError, "allocation's page 1 line 23"):
+            build(q)   # line 21 tie to the synthesized statement passed
+
+    def test_part_vi_duplicate_source_refused(self):
+        q = return_input()
+        q["form4562_amortization"] = {"part_vi": {"current_year": [self.amortization_row()]}}
+        q["page1"]["other_deductions"] = "30600.00"
+        q["other_deductions"].append({"description": "Amortization", "source_reference": "Form 4562 (2025) Part VI line 44",
+                                       "amount": "600.00", "allowable_trade_or_business": True,
+                                       "reported_elsewhere": False})
+        with self.assertRaisesRegex(WorkpaperError, "already lists"):
+            build(q)
+
+
 class SimplePartnershipReturn(unittest.TestCase):
     def test_limited_partners_leave_only_qbi_open(self):
         out = build(return_input())

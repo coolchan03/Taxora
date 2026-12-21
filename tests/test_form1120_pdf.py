@@ -49,6 +49,23 @@ class ValueTests(unittest.TestCase):
         self.assertFalse(any(k[0] == 6 and k[1].startswith("m1_") for k in p6))
         self.assertEqual(p6[(6, "m2_14")], f"{build(q)['schedule_m2']['8']:.2f}")
 
+    def test_m3_values_cover_page1_part2_part3_and_header(self):
+        q = scenario1()
+        values = form_values(build(q), q)["1120sm3"]
+        self.assertEqual(values[(1, "name")], "Help For All, Inc.")
+        self.assertEqual(values[(1, "ein")], "00-0000001")
+        self.assertEqual(values[(1, "4a")], "67250945.00")
+        self.assertEqual(values[(1, "11")], "67250945.00")
+        self.assertEqual(values[(2, "9.a")], "313415757.00")
+        self.assertEqual(values[(2, "30.d")], "138938859.00")
+        self.assertEqual(values[(3, "39.a")], "149583207.00")
+        self.assertIn((2, "name"), values)
+        self.assertIn((3, "ein"), values)
+
+    def test_small_corporation_without_m3_has_no_m3_values(self):
+        q = tiny()
+        self.assertNotIn("1120sm3", form_values(build(q), q))
+
     def test_small_corporation_without_schedules_has_no_m1_m2(self):
         q = tiny()
         q.update(schedule_l=None, schedule_m1=None, schedule_m2=None,
@@ -67,11 +84,19 @@ class BuildTests(unittest.TestCase):
         result, pdf, manifest = build_1120_pdf(
             scenario1(), TEMPLATES, attachments={"8990": {(1, "7"): "0.00"}}, copy="client")
         forms = [entry["form"] for entry in manifest["forms"]]
-        self.assertEqual(forms, ["1120", "8990"])
+        self.assertEqual(forms, ["1120", "8990", "1120sm3"])
         self.assertEqual(manifest["forms"][0]["template_sha256"], pdf_sha256("1120", 2025))
+        self.assertEqual(manifest["forms"][2]["template_sha256"], pdf_sha256("1120sm3", 2025))
         self.assertTrue(pdf.startswith(b"%PDF"))
         reader = PdfReader(io.BytesIO(pdf))
-        self.assertEqual(len(reader.pages), 6 + len(PdfReader(TEMPLATES / "f8990--2025.pdf").pages))
+        self.assertEqual(len(reader.pages), 6 + len(PdfReader(TEMPLATES / "f8990--2025.pdf").pages) + 3)
+        m3_text = " ".join((page.extract_text() or "") for page in reader.pages[-3:])
+        self.assertIn("Help For All, Inc.", m3_text)
+        self.assertIn("67250945.00", m3_text)
+        self.assertIn("138938859.00", m3_text)
+
+    def test_m3_template_present_in_reference_folder(self):
+        self.assertTrue((TEMPLATES / "f1120sm3-2025.pdf").is_file())
 
     def test_missing_required_attachment_refused(self):
         with self.assertRaises(PrintSetError):

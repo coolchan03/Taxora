@@ -80,6 +80,7 @@ class WorkspaceApp:
     def __init__(self, root: tk.Tk, workspace: Workspace):
         self.root, self.ws = root, workspace
         self.entry: ReturnEntryScreen | None = None
+        self.hoa = None
         self.entry_form: str | None = None
         self.entry_baseline: dict = {}
         self._autosave_job = None
@@ -325,6 +326,7 @@ class WorkspaceApp:
 
     def _clear_entry(self):
         self.entry = None
+        self.hoa = None
         self.entry_form = None
         self.entry_baseline = {}
         for child in self.form_host.winfo_children():
@@ -477,6 +479,7 @@ class WorkspaceApp:
             self.entry = ReturnEntryScreen(scroll.inner, tax_year=self.ws.year, sections=form_screens.sections_for(form),
                                            values=self.ws.values(form))
         self.entry.pack(fill=tk.BOTH, expand=True)
+        self.hoa = None
         self.entry_form = form
         self.entry_baseline = dict(self.entry.values())
         if form in self.form_keys:
@@ -489,6 +492,26 @@ class WorkspaceApp:
             self.form_title.configure(text=f"{form_screens.TITLES.get(form, form)}" + (f" · {entered} lines entered" if entered else ""))
         if focus:
             self.entry.focus_field(focus)
+        self._update_title()
+
+    def pick_hoa(self, focus=None):
+        """Open the Form 1120-H qualification entry screen (HOA diagnostics targets)."""
+        from taxora.ui.hoa_screen import HoaScreen
+        self._flush_entry()
+        for widget in self.form_host.winfo_children():
+            widget.destroy()
+        scroll = _Scrolled(self.form_host)
+        scroll.pack(fill=tk.BOTH, expand=True)
+        self.hoa = HoaScreen(scroll.inner, mode=None)
+        self.hoa.pack(fill=tk.BOTH, expand=True)
+        self.entry = None
+        self.entry_form = "hoa_1120h"
+        self.entry_baseline = {}
+        self.form_list.selection_clear(0, tk.END)
+        if hasattr(self, "form_title"):
+            self.form_title.configure(text="Form 1120-H · HOA qualification")
+        if focus:
+            self.hoa.focus_field(focus)
         self._update_title()
 
     def _flush_entry(self):
@@ -530,13 +553,16 @@ class WorkspaceApp:
             return
         self._flush_entry()
         try:
-            revision = self.ws.save()
+            snap = self.ws.store.autosave_draft(self.ws.year, self.ws._draft,
+                                               expected_revision=self.ws._revision)
         except VersionConflict:
             self.say("Autosave stopped: this client was saved in another window. Your edits stay on screen. Use Save to review.", error=True)
             return
         except Exception as exc:
             self.say(f"Autosave failed: {exc}", error=True)
             return
+        self.ws._revision, self.ws.dirty = snap["revision"], False
+        revision = snap["revision"]
         self.say(f"Autosaved (revision {revision}).")
         self._update_title()
 
@@ -594,6 +620,10 @@ class WorkspaceApp:
         self.panel.set_diagnostics(self.ws.diagnostics())
 
     def jump(self, screen, field):
+        if screen == "hoa_1120h":
+            self.show("Forms")
+            self.pick_hoa(focus=field)
+            return
         key = form_screens.screen_key(screen)
         if key is None:
             self.say(f"No entry screen is installed for {screen}.", error=True)

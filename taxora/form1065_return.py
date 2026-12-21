@@ -53,6 +53,7 @@ from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
 from .form1065_schedule_b2 import schedule_b2 as build_schedule_b2
 from . import form1065_other_deductions
 from . import corporate_4562
+from . import form4562_amortization
 from .form4797 import form4797
 from . import partnership_self_employment
 
@@ -62,7 +63,8 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "k1_parts", "k2k3_exception", "self_employment", "form8825", "schedule_d",
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
-            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2"}
+            "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2",
+            "form4562_amortization"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -582,17 +584,43 @@ def build(q, *, tax_year=2025):
         raise WorkpaperError("The Form 1065 return input has missing or unknown parts.")
     if tax_year == 2024:
         blocked = sorted(set(q) & {"k2k3_exception", "k2", "self_employment_worksheet",
-                                   "form8825", "schedule_d", "depreciation"})
+                                   "form8825", "schedule_d", "depreciation", "form4562_amortization"})
         if blocked:
             raise WorkpaperError("Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
                                  + ". Leave them out of a 2024 return.")
     page1_inputs = _need(q, "page1", dict)
+    extras = None
+    support_q = q
+    if "form4562_amortization" in q:
+        extras = form4562_amortization.return_wiring(q["form4562_amortization"], tax_year=tax_year)
+        line44 = money(extras["line44"])
+        if line44 != ZERO:
+            given_items = q.get("other_deductions")
+            if given_items is not None and type(given_items) is not list:
+                raise WorkpaperError("other_deductions must be a list of line 21 items.")
+            items = list(given_items or [])
+            reference = f"Form 4562 ({tax_year}) Part VI line 44"
+            if any(isinstance(row, dict) and row.get("source_reference") == reference for row in items):
+                raise WorkpaperError("other_deductions already lists the Form 4562 Part VI line 44 amortization.")
+            items.append({"description": "Amortization from Form 4562 Part VI", "source_reference": reference,
+                          "amount": extras["line44"], "allowable_trade_or_business": True,
+                          "reported_elsewhere": False})
+            support_q = dict(q, other_deductions=items)
     page1_values = compute_page1(tax_year=tax_year, **page1_inputs)
     page1 = build_page1_print(page1_inputs, q.get("page1_attachments"), _need(q, "tax_payment", dict),
                               tax_year=tax_year)
 
-    page1_text, page1_open, page1_support = _page1_support(q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}),
+    page1_text, page1_open, page1_support = _page1_support(support_q, dict(page1_values, **{"16a": money(page1_inputs["depreciation_16a"])}),
                                                            tax_year=tax_year)
+    if extras is not None:
+        if extras["part_vi"] is not None:
+            page1_text.append(f"Form 4562 ({tax_year}) Part VI line 44, amortization: "
+                              f"{money(extras['line44']):.2f} (page 1 line 21 other deductions)")
+        if extras["section_c"] is not None:
+            sc = extras["section_c"]
+            page1_text.append(f"Form 4562 ({tax_year}) Part V Section C exceptions: "
+                              f"{', '.join(sc['exceptions']) or 'none'}")
+        page1_support["form4562_amortization"] = extras
 
     alloc = _need(q, "allocation", dict)
     if set(alloc) != {"workpaper", "digest"}:
@@ -817,6 +845,7 @@ def build(q, *, tax_year=2025):
                       "line21_statement": page1_support.get("line21_statement"), "preparer": prep, "whole_dollars": whole, "amt_other_type": amt_type,
                       "qbi_statements": None if qbi is None else {
                           pid: qbi_statement.render_text(qbi, pid) for pid in sorted(partners)}},
+            "form4562_amortization": extras,
             "allocation_diagnostics": result["diagnostics"],
             "review_notes": (k2k3["review"] if k2k3 else []) + [
                 n for part in (k2k3_parts or {}).values() for n in part["k2"]["review"]] + (

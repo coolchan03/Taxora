@@ -114,6 +114,18 @@
   "p4:w10": "Section D Part II line 55: name or description of the disaster and property address (continued)",
   "p4:w11": "Section D Part II line 56: date (mm/dd/yyyy) you filed the prior election",
   "p4:w12": "Section D Part II line 57: repayment arrangements or evidence (first line)",
-  "p4:w13": "Section D Part II line 57: repayment arrangements or evidence (continued)"
+  "p4:w13": "Section D Part II line 57: repayment arrangements or evidence (continued)",
+  "p3:40": "40 Initial investment",
+  "p3:41": "41 Subsequent investments (see instructions)",
+  "p3:42": "42 Income reported on your tax returns for tax years prior to the discovery year (see instructions)",
+  "p3:43": "43 Add lines 40, 41, and 42",
+  "p3:44": "44 Withdrawals for all years (see instructions)",
+  "p3:45": "45 Subtract line 44 from line 43. This is your total qualified investment",
+  "p3:46": "46 Enter 0.95 (95%) if you have no potential third-party recovery. Enter 0.75 (75%) if you have potential third-party recovery",
+  "p3:47": "47 Multiply line 46 by line 45",
+  "p3:48": "48 Actual recovery",
+  "p3:49": "49 Potential insurance/Securities Investor Protection Corporation (SIPC) recovery",
+  "p3:50": "50 Add lines 48 and 49. This is your total recovery",
+  "p3:51": "51 Subtract line 50 from line 47. This is your deductible theft loss. Include this amount on line 28 of Section B, Part I. Do not complete lines 19\u201327 for this loss. Then complete Section B, Part II"
  }
 }

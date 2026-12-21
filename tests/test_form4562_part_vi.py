@@ -1,6 +1,6 @@
 import unittest
 from taxora.diagnostics import DiagnosticError
-from taxora.form4562_amortization import part_vi, section_c
+from taxora.form4562_amortization import part_vi, return_wiring, section_c
 
 
 def row(**kw):
@@ -85,6 +85,27 @@ class SectionCTests(unittest.TestCase):
             section_c({"37": "No"})
         with self.assertRaises(DiagnosticError):
             section_c(self.answers(), officer_or_owner_commuter="no")
+
+
+class ReturnWiringTests(unittest.TestCase):
+    def test_part_vi_line44_and_section_c_together(self):
+        r = return_wiring({"part_vi": {"current_year": [row()]},
+                           "section_c": {"answers": {"37": "No", "38": "No", "39": "No", "40": "Yes",
+                                                      "41": "No"}}})
+        self.assertEqual(r["line44"], "600.00")
+        self.assertEqual(r["part_vi"]["line44"], "600.00")
+        self.assertEqual(r["section_c"]["exceptions"], ["40"])
+        self.assertTrue(r["section_c"]["skip_section_b_for_covered_vehicles"])
+
+    def test_refusals(self):
+        with self.assertRaises(DiagnosticError):
+            return_wiring({})
+        with self.assertRaises(DiagnosticError):
+            return_wiring({"unknown": {}})
+        with self.assertRaises(DiagnosticError):
+            return_wiring({"part_vi": {"tax_year": 2025}})
+        with self.assertRaises(DiagnosticError):
+            return_wiring({"section_c": {}})
 
 
 if __name__ == "__main__":

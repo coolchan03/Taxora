@@ -56,8 +56,8 @@ class BuildSet(unittest.TestCase):
         self.assertEqual(manifest["required_forms"], ["1065sk1"])
         self.assertEqual(entries[0]["first_page"], 1)
         self.assertEqual(entries[0]["last_page"], 6)
-        self.assertEqual(entries[-1]["last_page"], manifest["pages"])
-        self.assertEqual(manifest["pages"], 8)
+        self.assertEqual(entries[-1]["last_page"], 8)
+        self.assertEqual(manifest["pages"], 9)
         self.assertEqual(entries[0]["template_sha256"], pdf_sha256("1065", 2025))
         self.assertEqual(entries[1]["template_sha256"], pdf_sha256("1065sk1", 2025))
         self.assertEqual(len(entries), len(result["forms"]["k1s"]) + 1)
@@ -79,8 +79,11 @@ class BuildSet(unittest.TestCase):
         reader = PdfReader(io.BytesIO(pdf))
         self.assertFalse(any(page.get("/Annots") and any(a.get_object().get("/FT") for a in page["/Annots"])
                              for page in reader.pages))
-        # Statement pages are not part of the mapped set and are reported, not dropped silently.
-        self.assertIn("Form 1065, page 1, line 21 - Other deductions", manifest["unprinted_statements"])
+        # Statement pages follow the mapped pages and are listed in the manifest.
+        self.assertIn("Form 1065, page 1, line 21 - Other deductions", manifest["statement_titles"])
+        self.assertEqual(len(pages), manifest["pages"])
+        self.assertTrue(any("Form 1065, page 1, line 21 - Other deductions" in p for p in pages[8:]))
+        self.assertIn("Other deductions", pages[-1])
 
     def test_check_boxes_are_carried_into_the_map(self):
         values = form_values(build(q_with_parts()), q_with_parts())

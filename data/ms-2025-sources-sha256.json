@@ -40,6 +40,41 @@
    "file": "83122258.pdf",
    "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/83122258.pdf",
    "sha256": "aed8d98264c0acea35b6753e28af541350690f16b388cbc398da50346319e374"
+  },
+  {
+   "file": "80105258.pdf",
+   "url": "https://dor.ms.gov/sites/default/files/tax-forms/individual/80105258%201.pdf",
+   "sha256": "57fa91016bf72d1ad734b83528985d8ea0a85501e4a0dbf1f44db83c6827d4fa"
+  },
+  {
+   "file": "80100251.pdf",
+   "url": "https://dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+   "sha256": "f0d2eb70d26f0934dba9d7dbceb21ee519d038061210f703c084cfcc85f85824"
+  },
+  {
+   "file": "83105258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/83105258.pdf",
+   "sha256": "67930e5e06c9f4d82fbbf0be76b29d237cc0dcef9557120b9105f83067ba94bc"
+  },
+  {
+   "file": "83125258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/83125258.pdf",
+   "sha256": "e6fb754041dddd056cda1f35fe0704d4df6ce55fefff91b73390a693bc465626"
+  },
+  {
+   "file": "83150258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/83150258.pdf",
+   "sha256": "36a3c2ff344dc19e2a8c7e2376f5b2f94f2a50c1ad56da6025173af003503657"
+  },
+  {
+   "file": "83155258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/83155258.pdf",
+   "sha256": "fc0ff6b05e101e0560ef8fe524bef8efbb1314d580fe5033374a656b801ee515"
+  },
+  {
+   "file": "2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf",
+   "sha256": "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b"
   }
  ]
 }

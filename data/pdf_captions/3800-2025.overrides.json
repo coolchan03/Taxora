@@ -1880,7 +1880,12 @@
   "p1:cb4": "Line B(i): Did you make an entry in Part III, column (f)? - No",
   "p1:w3": "Line B(ii): If \"Yes,\" the number of transfer election statements attached to your return",
   "p1:cb5": "Line 4: Check this box if the carryforward was changed or revised from the original reported amount",
-  "p2:cb1": "Line 34: Check this box if the carryforward was changed or revised from the original reported amount"
+  "p2:cb1": "Line 34: Check this box if the carryforward was changed or revised from the original reported amount",
+  "p2:26": "26 Empowerment zone and renewal community employment credit allowed. Enter the smaller of line 21 or line 25",
+  "p2:30": "30 Enter the general business credit from line 5 of Part III: combine column (e) with non-passive amounts in column (f). See instructions",
+  "p2:34": "34 Carryforward of business credit to 2025. If completing Part IV and carrying forward a business credit(s), see instructions",
+  "p2:35": "35 Carryback of business credit from 2026. If completing Part IV and carrying back a business credit(s), see instructions",
+  "p2:38": "38 Credit allowed for the current year. Add lines 28 and 37"
  },
  "note": "Hand-written from renders of the pinned 2025 form. Table captions (pages 3-9) were generated from each box's position against the printed row and column labels, and the shaded flag was read from the blank form's pixels."
 }

@@ -254,6 +254,12 @@
   "p3:w9": "Line 42, row 2: (c) amortizable amount",
   "p3:w10": "Line 42, row 2: (d) code section",
   "p3:w11": "Line 42, row 2: (e) amortization period or percentage",
-  "p3:w12": "Line 42, row 2: (f) amortization for this year"
+  "p3:w12": "Line 42, row 2: (f) amortization for this year",
+  "p1:14": "14 Special depreciation allowance for qualified property (other than listed property) placed in service during the tax year. See instructions",
+  "p1:5": "5 Dollar limitation for tax year. Subtract line 4 from line 1. If zero or less, enter -0-. If married filing separately, see instructions",
+  "p2:22": "22 Total. Add amounts from line 12, lines 14 through 17, lines 19 and 20 in column (g), and line 21. Enter here and on the appropriate lines of your return. Partnerships and S corporations\u2014see instructions",
+  "p2:25": "25 Special depreciation allowance for qualified listed property placed in service during the tax year and used more than 50% in a qualified business use. See instructions",
+  "p3:43": "43 Amortization of costs that began before your 2025 tax year",
+  "p3:44": "44 Total. Add amounts in column (f). See the instructions for where to report"
  }
 }

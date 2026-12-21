@@ -1,4 +1,6 @@
 # Taxora: everything left to do (as of version 1.0.1, 2026-12-19)
+> **Single source of truth:** `COMPLETION_CHECKLIST.md` holds the status of each item. This file is a summary; decisions are in `docs/DECISIONS_V1.md` and the work split is in `docs/PARALLEL_TRACKS.md`.
+
 
 Version 1.0.1 includes the 0.8.0 draft work, the 2026-12-19 pass, 2026 Schedule EIC and Form 6251 AMT, and a UI/UX and packaging audit. It is a draft for review, not filing-ready.
 Each item says what is left and what is needed to finish it. "Needs you" means only the owner can do it.
