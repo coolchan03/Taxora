@@ -2024,3 +2024,5 @@ VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV
 - 2026-12-22: Maine 1040ME bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES ME-UNVERIFIED.
 
 - 2026-12-22: Rhode Island RI-1040 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES RI-UNVERIFIED.
+
+- 2026-12-22: Utah TC-40 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES UT-UNVERIFIED.
