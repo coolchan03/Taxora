@@ -182,3 +182,12 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
 - Full suite: 4,745 tests, 25 errors (all `No module named 'tkinter'`),
   25 skipped, 0 failures. `git diff --check` is clean and the release check
   passed inside the suite.
+
+## 2026 printing gate (2026-12-22)
+
+- `taxora/print_2026.py` is the only 2026 print gate. A 2026 official PDF prints only when (1) it is in `references/federal/irs/2026/` with the SHA-256 pinned in `data/irs-2026-pdf-sha256.json`, (2) the 2026 field map has the same pin, and (3) the map review is `visually_checked`. Otherwise the print is refused with a message naming the failed check.
+- Form 1040 (`f1040--2026.pdf`, sha256 b9c7d6f6...): hash matches the pin when downloaded from irs.gov (checked 2026-12-22). `data/pdf_field_maps/1040-2026.json` is `geometry_only` (61 lines mapped), so the print stays refused. `form1040_pdf.build_1040_pdf(..., year=2026)` raises the refusal before any PDF work.
+- Print maps for the other 2026 forms are not built: no 2026 field map, caption file or attachment sequence exists for them, and the pinned 2026 PDFs for them are not in `references/`.
+- Individual UI: `print_2026.status_rows()` gives the read-only row for 2026 Form 1040 (results read-only, print refused, with the reason). The Tk screens are not wired to it: the Workspace is 2025-only (`SUPPORTED_YEAR`), and the Tk UI cannot run in this container.
+- Tests: `tests/test_print_2026.py` (12 tests, synthetic bytes, no official PDF needed).
+- Blockers and unblock steps are in KNOWN_ISSUES.md ("2026 Form 1040 print").
