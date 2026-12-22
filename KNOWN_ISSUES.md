@@ -1170,3 +1170,5 @@ NC-1120C. **Form 1120-C** (`taxora/form1120c.py`): page 1 and Schedules G, H, J 
 NC-REIT. **Form 1120-REIT** (`taxora/form1120reit.py`): Parts I-IV, Schedules A and J from reviewed entries. *Open:* with net income from foreclosure property, Schedule A line 7 is entered (the instructions' fraction cites line numbers that do not match the 2025 form); REIT status tests, Schedules K, L, M, printing. *Closes when:* built and checked by a person.
 
 NC-RIC. **Form 1120-RIC** (`taxora/form1120ric.py`): Parts I-II, Schedules A, B, J from reviewed entries. *Open:* RIC status tests (90% income and distribution, diversification), section 4982 excise, Schedules K, L, M, printing. *Closes when:* built and checked by a person.
+
+NC-1120L. **Form 1120-L** (`taxora/form1120l.py`): page 1, Schedules A, B, F, G, K from reviewed entries. *Open:* net premium percentages are entered (not printed in the 2025 instructions); the section 246(b) worksheet, section 807 reserve computations, Schedules L and M, printing. *Closes when:* built and checked by a person.

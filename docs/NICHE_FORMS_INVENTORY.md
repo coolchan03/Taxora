@@ -97,7 +97,7 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 1120-FSC | none | 1120fsc: pinned `f1120fsc--2025.pdf` |  |
 | 1120-H | assembled | 1120h: pinned `f1120h--2025.pdf` | hoa_return and hoa_pdf |
 | 1120-IC-DISC | none | 1120icd: pinned `f1120icd--2025.pdf` |  |
-| 1120-L | none | 1120l: pinned `f1120l--2025.pdf` |  |
+| 1120-L | calc only | 1120l: pinned `f1120l--2025.pdf` | form1120l (page 1, Schedules A, B, F, G, K) |
 | 1120-ND | assembled | 1120nd: pinned `f1120nd--2025.pdf` | form1120nd; schedules L and M not built |
 | 1120-PC | none | 1120pc: pinned `f1120pc--2025.pdf` |  |
 | 1120-POL | assembled | 1120pol: pinned `f1120pol--2025.pdf` | form1120pol |
@@ -123,4 +123,4 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 2848 / 8821 / 8822 / 8822-B | none | 2848: pinned `f2848.pdf`; 8821: pinned `f8821.pdf`; 8822: pinned `f8822.pdf`; 8822b: pinned `f8822b.pdf` | authorization and address forms, data only |
 | 5884-C | none | 5884c: pinned `f5884c.pdf` |  |
 
-Counts (rows): assembled 13, calc only 41, none 33, printable 1.
+Counts (rows): assembled 13, calc only 42, none 32, printable 1.
