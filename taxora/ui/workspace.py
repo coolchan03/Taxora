@@ -17,7 +17,7 @@ from taxora import encrypted_storage, form_screens, release_scope, ui_theme
 from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import InvalidStoreError, VersionConflict
 from taxora.ui.approvals_screen import ApprovalsScreen
-from taxora.ui.state_screen import open_states
+from taxora.ui.entry_states import open_states
 from taxora.ui import icons as ui_icons
 from taxora.ui.diagnostics_panel import DiagnosticsPanel
 from taxora.ui.password_dialog import PasswordDialog

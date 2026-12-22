@@ -1,4 +1,4 @@
-"""Tk window for the state workpapers: one screen built from taxora.state_screens.
+"""Tk window for the state workpapers: one screen built from taxora.entry_states.
 
 Standalone: entries are not saved in the client file and are cleared when the window closes. No network access.
 Keyboard: Tab moves between fields, Ctrl+Enter calculates.
@@ -6,7 +6,8 @@ Keyboard: Tab moves between fields, Ctrl+Enter calculates.
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from taxora import state_screens
+from taxora import entry_states
+from taxora import print_states
 
 
 class StateScreen(ttk.Frame):
@@ -17,10 +18,12 @@ class StateScreen(ttk.Frame):
         top.pack(fill=tk.X)
         ttk.Label(top, text="State form").pack(side=tk.LEFT)
         self.choice = tk.StringVar(self)
-        box = ttk.Combobox(top, textvariable=self.choice, state="readonly", width=28, values=list(state_screens.FORMS))
+        box = ttk.Combobox(top, textvariable=self.choice, state="readonly", width=28, values=list(entry_states.FORMS))
         box.pack(side=tk.LEFT, padx=6)
         box.bind("<<ComboboxSelected>>", lambda _e: self.load(self.choice.get()))
         ttk.Button(top, text="Calculate  (Ctrl+Enter)", style="Primary.TButton", command=self.calculate).pack(side=tk.LEFT)
+        self.print_button = ttk.Button(top, text="Print on official form...", command=self.print_form, state="disabled")
+        self.print_button.pack(side=tk.LEFT, padx=6)
         self.banner = ttk.Label(self, text="Choose a state form.", wraplength=900, padding=(0, 8))
         self.banner.pack(anchor="w")
         panes = ttk.Panedwindow(self, orient=tk.HORIZONTAL)
@@ -51,13 +54,14 @@ class StateScreen(ttk.Frame):
             child.destroy()
         self.vars, self.result, self.key = {}, None, None
         self.tree.delete(*self.tree.get_children())
+        self.print_button.configure(state="disabled")
         try:
-            fields = state_screens.fields(key)
+            fields = entry_states.fields(key)
         except ValueError as exc:
             self.banner.configure(text=str(exc))
             return
         self.key = key
-        self.banner.configure(text=state_screens.FORMS[key].label)
+        self.banner.configure(text=entry_states.FORMS[key].label)
         for row, field in enumerate(fields):
             var = self.vars[field.name] = tk.StringVar(self, value=field.default)
             if field.kind == "bool":
@@ -89,14 +93,43 @@ class StateScreen(ttk.Frame):
             return
         self.tree.delete(*self.tree.get_children())
         self.result = None
+        self.print_button.configure(state="disabled")
         try:
-            self.result = state_screens.compute(self.key, self.values())
+            self.result = entry_states.compute(self.key, self.values())
         except ValueError as exc:
             self.status.configure(text=str(exc))
             return
-        for label, value in state_screens.result_rows(self.result):
+        for label, value in entry_states.result_rows(self.result):
             self.tree.insert("", tk.END, values=(label, value))
-        self.status.configure(text="Calculated. " + state_screens.FORMS[self.key].label)
+        note = ""
+        if print_states.printable(self.key):
+            self.print_button.configure(state="normal")
+        else:
+            note = " No official-form printing for this form."
+        self.status.configure(text="Calculated. " + entry_states.FORMS[self.key].label + note)
+
+    def print_form(self):
+        data = print_states.printable(self.key)
+        if data is None or self.result is None:
+            return
+        template = filedialog.askopenfilename(parent=self, title=f"Choose the blank official PDF: {data['file']}",
+                                              filetypes=[("PDF", "*.pdf")])
+        if not template:
+            return
+        target = filedialog.asksaveasfilename(parent=self, title="Save the review copy to a new file",
+                                              defaultextension=".pdf", filetypes=[("PDF", "*.pdf")])
+        if not target:
+            return
+        try:
+            pdf, printed = print_states.fill(self.key, template, self.result)
+            with open(target, "xb") as handle:
+                handle.write(pdf)
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("State form", str(exc), parent=self)
+            return
+        missed = sorted(set(print_states.line_values(self.result)) - set(printed))
+        self.status.configure(text=f"Saved a review copy with {len(printed)} amounts. Names, check boxes and schedules "
+                              "are blank." + (f" Copy by hand: {', '.join(missed)}." if missed else ""))
 
 
 def open_states(parent=None):

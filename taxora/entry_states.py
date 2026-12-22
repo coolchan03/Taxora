@@ -50,7 +50,7 @@ NUMERIC_STATUSES = {"AR": (1, 2, 3, 6), "VA": (1, 2, 3), "WV": (1, 2, 3, 4, 5)}
 # These modules take money as Decimal, not text.
 DECIMAL_STATES = frozenset({"MS", "TX"})
 # Head counts the module wants as int even though the parameter has no int default.
-_COUNT = re.compile(r"(^|_)exemptions$|_count$|_boxes$|(^|_)dependents$")
+_COUNT = re.compile(r"(^|_)exemptions$|_count$|_boxes$|(^|_)dependents$|(^|_)county$")
 PARTIAL_LABEL = ("Partial 2025 resident or entity workpaper. No second person has reviewed the line rules. "
                  "Not a filing-ready return.")
 

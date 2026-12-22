@@ -1210,3 +1210,8 @@ NICHE-4B. **Niche rows still not built (2026-12-22).** Form 8813: irs.gov serves
 - Form 8863 prints Parts I and II, and the line 27-31 amounts only for a single student. Student and institution information is not in the result.
 - Form 8889 line 1 (coverage type) and the line 17a box are left blank. The 2026 data path does not compute Form 8889, so it prints only from `form8889_results=`.
 - There are no 2026 entry screens: the Workspace and `taxora.form_screens` are 2025-only.
+
+## State entry screens and official-PDF printing (2025, 2026-12-22)
+
+STATE-UI. **Built:** `taxora/entry_states.py` and `taxora/ui/entry_states.py` (one screen generated from each state function's parameters), `taxora/print_states.py` with `data/state_print_maps/` (built by `scripts/build_state_print_maps.py`, each map checked on a rendered page with a marker value per line). Active only with `TAXORA_STATES`; KY, ME, MI, RI, UT, VT screens are labeled unverified.
+*Open:* no person has compared the print maps or screens on Windows; maps cover only lines a sample resident calculation returned, so conditional lines may be listed as "copy by hand"; lines with two candidate boxes are left unmapped; identity fields, check boxes, loss ovals and schedules are not filled; screen entries are not saved with the client. States without printing and why are listed in `docs/WHAT_IS_MISSING.md` section 6. LA has no screen. *Closes when:* a person checks each printed copy against a worked return and the remaining boxes are mapped.
