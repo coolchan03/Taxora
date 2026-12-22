@@ -1,6 +1,10 @@
 """Form 1040 Schedule 2 (Additional Taxes) and Schedule 3 (Additional Credits and
-Payments) totals, 2025. Line structure from the printed 2025 PDFs
-(f1040s2--2025.pdf and f1040s3--2025.pdf in the reference tree).
+Payments) totals, 2024 and 2025. Line structure from the printed 2025 PDFs
+(f1040s2--2025.pdf and f1040s3--2025.pdf in the reference tree) and, for ``year=2024``, the
+printed 2024 PDFs: f1040s2--2024.pdf (sha256
+2efb90815ed0b92c0a30d23517258382c4087334c76fa07ac033ca70e883420e) and f1040s3--2024.pdf
+(sha256 d9941e4ec1d581ac2e42cabebf8e0416dbc3c703e2142f62de17c838308ddcc8). In 2024 Schedule 3
+line 6e is reserved, so it is refused. The Form 5329 calculation is 2025 only.
 
 Inputs are the leaf lines as exact money strings; missing leaves are zero.
 Only the arithmetic subtotals and totals are computed here. Leaf values that
@@ -14,6 +18,11 @@ from taxora.form5329 import schedule2_line8
 
 class ScheduleError(ValueError):
     pass
+
+
+def _year(year):
+    if type(year) is not int or year not in (2024, 2025):
+        raise ScheduleError(f"Schedules 2 and 3 are not built for tax year {year!r}; use 2024 or 2025.")
 
 S2_LEAVES = ("1a", "1b", "1c", "1d", "1e", "1f", "1y", "2", "4", "5", "6", "8", "9", "10",
              "11", "12", "13", "14", "15", "16", "17a", "17b", "17c", "17d", "17e", "17f",
@@ -49,10 +58,13 @@ def _result(values, computed):
     return out
 
 
-def schedule2(lines, form5329=None):
+def schedule2(lines, form5329=None, *, year=2025):
     """Schedule 2 totals. When `form5329` (the merged Form 5329 part outputs) is given,
     line 8 is computed from it and must not also be entered as a leaf."""
+    _year(year)
     if form5329 is not None:
+        if year != 2025:
+            raise ScheduleError("The Form 5329 calculation is 2025 only; enter the reviewed 2024 line 8.")
         if "8" in lines:
             raise ScheduleError("Schedule 2 line 8 comes from Form 5329; do not enter it here too.")
         lines = {**lines, "8": schedule2_line8(form5329)}
@@ -67,7 +79,10 @@ def schedule2(lines, form5329=None):
     return _result(v, {"1z": line1z, "3": line3, "7": line7, "18": line18, "21": line21})
 
 
-def schedule3(lines):
+def schedule3(lines, *, year=2025):
+    _year(year)
+    if year == 2024 and "6e" in lines:
+        raise ScheduleError("Schedule 3 line 6e is reserved for future use on the 2024 form.")
     v = _values(lines, S3_LEAVES)
     line7 = _sum(v, ["6a", "6b", "6c", "6d", "6e", "6f", "6g", "6h", "6i", "6j", "6k",
                      "6l", "6m", "6z"])
