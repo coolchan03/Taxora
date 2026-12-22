@@ -1,7 +1,8 @@
 """Data-only 2025 filings: required entries and the few printed cross-checks, no tax computation.
 
-Forms 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A and 706-CE. Sources are the pinned blank forms named in
-SOURCES (data/irs-niche-2025-pdf-sha256.json and data/irs-2025-pdf-sha256.json). Instructions that are not
+Forms 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979 and 706-CE. Sources are the pinned blank forms named in
+SOURCES (data/irs-niche-2025-pdf-sha256.json, data/irs-niche2-2025-pdf-sha256.json and
+data/irs-2025-pdf-sha256.json); Form 56 is Rev. November 2022 and Form 8979 Rev. September 2025. Instructions that are not
 pinned are not applied: a record accepted here is complete on its face only. Not built: printing.
 """
 from taxora.diagnostics import refuse
@@ -12,8 +13,15 @@ SOURCES = {name: digest for name, digest in (
     ("f8822b.pdf", "fd3d92787b8344f5895236723ddf6e43a215108493b7c6b45ea4edb4aaced021"), ("f8233.pdf", "6a614673727fcb21fa8b3d2a9d5c0cb05ed1b18e7344a858125d2c91007abd9a"), ("f8833.pdf", "e678fe7cb1042cc6c388a2c1b44ff5cc9e262c939465f9c2fffdbb33c653f5ff"),
     ("f8288a.pdf", "63e6703e522d6ff9986109df8dd1348e9341786bf52057243c1dc7dcfb26eace"), ("f706ce--2025.pdf", "8559905c871f90bb45532aa81063d8caf2281744e54f4fdd0a875031009352a1"))}
 
+SOURCES["f56--2022.pdf"] = "e5d5258289c677a091527e492491daf9d412149994dde10ea747152f001ae9d8"
+SOURCES["f8979--2025.pdf"] = "3028646b7ad55e99a5d92cb5175f1bde43212e201be25ce59b0d431b60b82fb1"
+
 # form -> {entry name: printed line}
 REQUIRED = {
+    "Form 56": {"person": "Part I", "identifying_number": "Part I", "fiduciary": "Part I", "authority": "1",
+                "authority_date": "2", "tax_types": "3", "tax_forms": "4"},
+    "Form 8979": {"partnership": "Name", "ein": "EIN", "tax_year_ending": "Year", "reason": "I",
+                  "representative": "II-III", "signed": "IV"},
     "Form 2848": {"taxpayer": "1", "taxpayer_id": "1", "representatives": "2", "matters": "3", "signed": "7"},
     "Form 8821": {"taxpayer": "1", "taxpayer_id": "1", "designees": "2", "tax_information": "3", "signed": "6"},
     "Form 8822": {"returns_affected": "1", "name": "3a", "taxpayer_id": "3b", "old_address": "6a",
