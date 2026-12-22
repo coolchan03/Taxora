@@ -13,7 +13,7 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 1041 Schedule A/B/G/I/J | calc only | 1041: pinned `f1041--2025.pdf`; 1041si: pinned `f1041si--2025.pdf`; 1041sj: pinned `f1041sj--2025.pdf` | feed the 1041 return |
 | 1041 Schedule D | calc only | 1041sd: pinned `f1041sd--2025.pdf` |  |
 | 1041 Schedule K-1 | calc only | 1041sk1: pinned `f1041sk1--2025.pdf` | allocation and coded boxes |
-| 1041-ES | none | 1041es: pinned `f1041es--2025.pdf` |  |
+| 1041-ES | calc only | 1041es: pinned `f1041es--2025.pdf` | form1041es; capital gain worksheet entered |
 | 1041-N | calc only | 1041n: pinned `f1041n--2025.pdf` |  |
 | 1041-QFT | calc only | 1041qft: pinned `f1041qft--2025.pdf` |  |
 | 1041-T | calc only | 1041t: pinned `f1041t--2025.pdf` | feeds 1041 return |
@@ -23,17 +23,17 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 706 | assembled | 706: pinned `f706--2025.pdf`; 706sa: pinned `f706sa--2025.pdf` | form706_return; partial schedules |
 | 706 Schedule P | none | 706sp: NOT pinned | deferred by owner (DEFERRED-1) |
 | 706 Schedule R/R-1 | calc only | 706sr: pinned `f706sr--2025.pdf`; 706sr1: pinned `f706sr1--2025.pdf` |  |
-| 706-A | none | 706a: pinned `f706a--2025.pdf` |  |
+| 706-A | assembled | 706a: pinned `f706a--2025.pdf` | form706a; schedule item lists not built |
 | 706-CE | none | 706ce: pinned `f706ce--2025.pdf` | foreign death tax certification |
 | 706-GS(D) | calc only | 706gsd: pinned `f706gsd--2025.pdf` |  |
 | 706-GS(D-1) | calc only | 706gsd1: pinned `f706gsd1--2025.pdf` |  |
 | 706-GS(T) | calc only | 706gst: pinned `f706gst--2025.pdf` | one Schedule A |
-| 706-NA | none | 706na: pinned `f706na--2025.pdf` |  |
-| 706-QDT | none | 706qdt: pinned `f706qdt--2025.pdf` |  |
+| 706-NA | assembled | 706na: pinned `f706na--2025.pdf` | form706na; schedules not built |
+| 706-QDT | assembled | 706qdt: pinned `f706qdt--2025.pdf` | form706_qdt; recomputations entered |
 | 709 | assembled | 709: pinned `f709--2025.pdf` | form709_return |
-| 709-NA | none | 709na: pinned `f709na--2025.pdf` |  |
-| 4768 | none | 4768: pinned `f4768.pdf` | estate extension |
-| 8892 | none | 8892: pinned `f8892.pdf` | gift tax extension |
+| 709-NA | assembled | 709na: pinned `f709na--2025.pdf` | form709na; GST and schedules B-D detail not built |
+| 4768 | calc only | 4768: pinned `f4768.pdf` | extension_forms (payment part) |
+| 8892 | calc only | 8892: pinned `f8892.pdf` | extension_forms (voucher amounts) |
 | 8971 | none | 8971: pinned `f8971--2025.pdf` | basis reporting |
 | 56 | none | 56: NOT pinned | only Rev. June 2026 served; not pinned |
 
@@ -43,12 +43,12 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 |---|---|---|---|
 | 990 | calc only | 990: pinned `f990--2025.pdf` | parts built separately; no full assembly |
 | 990 Schedules A, C-O, R | calc only | 990sa: pinned `f990sa--2025.pdf`; 990sc: pinned `f990sc--2025.pdf`; 990sd: pinned `f990sd.pdf`; 990se: pinned `f990se.pdf`; 990sf: pinned `f990sf.pdf`; 990sg: pinned `f990sg.pdf`; 990sh: pinned `f990sh--2025.pdf`; 990si: pinned `f990si.pdf`; 990sj: pinned `f990sj.pdf`; 990sk: pinned `f990sk.pdf`; 990sl: pinned `f990sl.pdf`; 990sm: pinned `f990sm--2025.pdf`; 990sn: pinned `f990sn--2025.pdf`; 990so: pinned `f990so.pdf`; 990sr: pinned `f990sr--2025.pdf` | J and L use Rev. 12-2024 |
-| 990 Schedule B | none | 990ezb: pinned `f990ezb.pdf` |  |
+| 990 Schedule B | calc only | 990ezb: pinned `f990ezb.pdf` | form990_schedule_b; 501(c)(7)(8)(10) rules refused |
 | 990-EZ | assembled | 990ez: pinned `f990ez--2025.pdf` | form990ez_return (Part I plus core) |
 | 990-PF | calc only | 990pf: pinned `f990pf--2025.pdf` | partial core |
 | 990-T and Schedule A | calc only | 990t: pinned `f990t--2025.pdf`; 990tsa: pinned `f990tsa--2025.pdf` | partial core |
 | 4720 | none | 4720: pinned `f4720--2025.pdf` | foundation excise taxes |
-| 8868 | none | 8868: pinned `f8868--2025.pdf` | extension |
+| 8868 | calc only | 8868: pinned `f8868--2025.pdf` | extension_forms (lines 3a-3c, return codes) |
 | 5768 | none | 5768: pinned `f5768.pdf` | election, data only |
 | 8872 | none | 8872: pinned `f8872.pdf` | section 527 report |
 | 8282 | none | 8282: pinned `f8282.pdf` | donee disposition report |
@@ -98,19 +98,19 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 1120-H | assembled | 1120h: pinned `f1120h--2025.pdf` | hoa_return and hoa_pdf |
 | 1120-IC-DISC | none | 1120icd: pinned `f1120icd--2025.pdf` |  |
 | 1120-L | none | 1120l: pinned `f1120l--2025.pdf` |  |
-| 1120-ND | none | 1120nd: pinned `f1120nd--2025.pdf` |  |
+| 1120-ND | assembled | 1120nd: pinned `f1120nd--2025.pdf` | form1120nd; schedules L and M not built |
 | 1120-PC | none | 1120pc: pinned `f1120pc--2025.pdf` |  |
-| 1120-POL | none | 1120pol: pinned `f1120pol--2025.pdf` |  |
+| 1120-POL | assembled | 1120pol: pinned `f1120pol--2025.pdf` | form1120pol |
 | 1120-REIT | none | 1120rei: pinned `f1120rei--2025.pdf` |  |
 | 1120-RIC | none | 1120ric: pinned `f1120ric--2025.pdf` |  |
-| 1120-SF | none | 1120sf: pinned `f1120sf--2025.pdf` |  |
+| 1120-SF | assembled | 1120sf: pinned `f1120sf--2025.pdf` | form1120sf; schedule L not built |
 | 4626 | none | 4626: pinned `f4626--2025.pdf` | corporate AMT |
 
 ## Other niche individual and supporting forms
 
 | Form | Status | Source pin | Note |
 |---|---|---|---|
-| 4952 | none | 4952: pinned `f4952--2025.pdf` |  |
+| 4952 | calc only | 4952: pinned `f4952--2025.pdf` | form4952 |
 | 4970 | calc only | 4970: pinned `f4970--2025.pdf` |  |
 | 4972 | none | 4972: pinned `f4972--2025.pdf` | instructions unobtainable |
 | 461 | calc only | 461: pinned `f461--2025.pdf` | excess_business_loss |
@@ -123,4 +123,4 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 2848 / 8821 / 8822 / 8822-B | none | 2848: pinned `f2848.pdf`; 8821: pinned `f8821.pdf`; 8822: pinned `f8822.pdf`; 8822b: pinned `f8822b.pdf` | authorization and address forms, data only |
 | 5884-C | none | 5884c: pinned `f5884c.pdf` |  |
 
-Counts (rows): assembled 6, calc only 28, none 53, printable 1.
+Counts (rows): assembled 13, calc only 34, none 40, printable 1.
