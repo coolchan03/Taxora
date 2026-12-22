@@ -1663,10 +1663,15 @@
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
  "refused": [],
  "review": {
-  "pages": [],
-  "status": "geometry_only"
+  "note": "rendered at 75 dpi; numbered keys checked against printed line numbers, other boxes positional",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "95fb1d97608b2facd6037bcd44015839aaf41d4175c30ec600428f81e22ab172",
  "source": "https://www.irs.gov/pub/irs-prior/f990sl--2024.pdf",
+ "text_lines": [],
  "year": 2025
 }

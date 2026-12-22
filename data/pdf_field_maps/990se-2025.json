@@ -259,10 +259,15 @@
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
  "refused": [],
  "review": {
-  "pages": [],
-  "status": "geometry_only"
+  "note": "rendered at 75 dpi; numbered keys checked against printed line numbers, other boxes positional",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "ecf4bf4e323cd11959f203312fcabdba8b1d98024a1580f485de2204d1088347",
  "source": "https://www.irs.gov/pub/irs-pdf/f990se.pdf",
+ "text_lines": [],
  "year": 2025
 }

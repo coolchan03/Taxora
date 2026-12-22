@@ -1453,10 +1453,23 @@
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
  "refused": [],
  "review": {
-  "pages": [],
-  "status": "geometry_only"
+  "note": "rendered at 75 dpi; numbered keys checked against printed line numbers, other boxes positional",
+  "pages": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "status": "visually_checked"
  },
  "sha256": "d48f6c3265202d05b445d70cdcf28ce3d5a8a05c78759f3a10c1df6c3771073b",
  "source": "https://www.irs.gov/pub/irs-pdf/f990sd.pdf",
+ "text_lines": [
+  "p1:2a",
+  "p1:2b",
+  "p1:2c",
+  "p1:2d"
+ ],
  "year": 2025
 }
