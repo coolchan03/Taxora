@@ -45,6 +45,12 @@ _ROWS = (
 UNVERIFIED = frozenset({"KY", "ME", "MI", "RI", "UT", "VT"})
 UNVERIFIED_LABEL = ("UNVERIFIED: built from third-party copies of the form because the official site refused access. "
                     "Check every figure against the official form and instructions.")
+# Numeric filing statuses the module checks without naming them in STATUSES.
+NUMERIC_STATUSES = {"AR": (1, 2, 3, 6), "VA": (1, 2, 3), "WV": (1, 2, 3, 4, 5)}
+# These modules take money as Decimal, not text.
+DECIMAL_STATES = frozenset({"MS", "TX"})
+# Head counts the module wants as int even though the parameter has no int default.
+_COUNT = re.compile(r"(^|_)exemptions$|_count$|_boxes$|(^|_)dependents$")
 PARTIAL_LABEL = ("Partial 2025 resident or entity workpaper. No second person has reviewed the line rules. "
                  "Not a filing-ready return.")
 
@@ -96,6 +102,10 @@ def caption(name):
     return text[:1].upper() + text[1:]
 
 
+def _statuses(form, module):
+    return NUMERIC_STATUSES.get(form.code) or tuple(getattr(module, "STATUSES", ()))
+
+
 def fields(key):
     """Entry fields for one state form, in the function's parameter order. Refused while states are off."""
     form = _form(key)
@@ -106,7 +116,7 @@ def fields(key):
         if p.name in ("pins", "allow_unverified_credits"):
             continue
         required = p.default is inspect.Parameter.empty
-        statuses = getattr(module, "STATUSES", ()) if p.name in ("filing_status", "status") else ()
+        statuses = _statuses(form, module) if p.name in ("filing_status", "status") else ()
         if isinstance(p.default, bool) or p.name == "reviewed":
             out.append(StateField(p.name, "I reviewed these entries" if p.name == "reviewed" else caption(p.name), "bool",
                                   False, default="1" if p.default is True else ""))
@@ -131,7 +141,7 @@ def _pairs(text):
     return out
 
 
-def _convert(name, text, parameter):
+def _convert(name, text, parameter, code):
     if text[:1] in "[{":
         try:
             return json.loads(text, parse_float=Decimal)
@@ -140,10 +150,13 @@ def _convert(name, text, parameter):
     if "=" in text:
         return _pairs(text)
     default = parameter.default
-    if isinstance(default, int) and not isinstance(default, bool):
+    counted = not isinstance(default, str) and _COUNT.search(name) and text.isdigit()
+    if counted or (isinstance(default, int) and not isinstance(default, bool)):
         if not re.fullmatch(r"\d+", text):
             raise ValueError(f"{caption(name)}: enter a whole number.")
         return int(text)
+    if code in DECIMAL_STATES and re.fullmatch(r"-?\d+(\.\d+)?", text):
+        return Decimal(text)
     return text
 
 
@@ -166,12 +179,12 @@ def compute(key, values):
             if spec.required:
                 raise ValueError(f"{spec.caption} is required.")
         elif spec.kind == "choice":
-            match = [s for s in module.STATUSES if str(s) == text]
+            match = [s for s in _statuses(form, module) if str(s) == text]
             if not match:
                 raise ValueError(f"{spec.caption}: choose one of {', '.join(spec.choices)}.")
             kwargs[name] = match[0]
         else:
-            kwargs[name] = _convert(name, text, parameters[name])
+            kwargs[name] = _convert(name, text, parameters[name], form.code)
     try:
         return function(**kwargs)
     except (TypeError, KeyError, AttributeError, ArithmeticError) as exc:
