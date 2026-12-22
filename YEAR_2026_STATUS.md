@@ -93,6 +93,16 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   Form 6251 AMT. It refuses for 2026: Schedule A workpaper, capital/Schedule
   D, Form 8889, Form 8995-A, Schedule 1 worksheets, Schedule 1-A amounts,
   MFS Form 6251 line 4 above $640,200 and user-entered Schedule 2/3 lines.
+- `taxora/schedule_d_2026.py` (added 2026-12-22): 2026 Schedule D lines 7, 15,
+  16, 17 (flow), 21 (loss limit $3,000 / $1,500 MFS, printed on f1040sd--2026
+  line 21) and the Form 1040 line 7a amount. Pinned source: f1040sd--2026.pdf
+  only (sha256 740d5abb..., re-downloaded and hash-matched). Form 8949 totals
+  (lines 1b, 2, 3, 8b, 9, 10) and the Schedule D line 6 / 14 carryovers are
+  reviewed caller inputs, because f8949--2026 and i1040sd--2026 are not pinned.
+  Fail closed: both lines 15 and 16 gains raise (lines 18-20 need the unpinned
+  28% and 1250 worksheets and the Schedule D Tax Worksheet); a loss over the
+  limit is flagged `carryover_worksheet_required` and not carried; line 22 tax
+  is not computed. 14 hand-checked tests in `tests/test_schedule_d_2026.py`.
 - 2026 tests: `tests/test_source_pins_2026.py`,
   `tests/test_year_2026_individual.py`, `tests/test_year_2026_from_data.py`,
   `tests/test_schedule_eic_2026.py` and 2026 cases in
@@ -119,8 +129,10 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   the 2026 Schedule A calculation from the pinned 2026 instructions only (no 2025
   rules), with hand-checked tests; (4) remove the refusal and update
   `tests/test_source_pins_2026.py` NOT_YET_2026.
-- Form 1040: Schedule A workpaper, Schedule D/capital leaves, 2026 Schedule D
-  Tax Worksheet, Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
+- Form 1040: Schedule A workpaper, Schedule D/capital leaves (2026 Schedule D
+  lines 1-16 and 21 are built in `taxora/schedule_d_2026.py` but not wired into
+  form1040_from_data, which still refuses capital for 2026), 2026 Schedule D
+  Tax Worksheet and the 28%/1250 worksheets (need pinned i1040sd and f8949 2026), Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
   partial-year/age 55+/spouse-split cases need the 2026 Form 8889 instructions), Form 8995-A (with the 2026 minimum $400
   deduction and wider phase-in ranges), full Schedule 1 worksheets, 2026
   Tax Worksheet, Form 8889, Form 8995-A (blocked: the 2026 Form 8995-A and
