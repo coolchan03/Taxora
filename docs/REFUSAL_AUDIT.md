@@ -18,17 +18,17 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 2,208 | -256 |
-| - names a form and a line | 534 | 426 | -108 |
+| Plain `ValueError` refusals | 2,464 | 2,210 | -254 |
+| - names a form and a line | 534 | 427 | -107 |
 | - names a form only | 685 | 566 | -119 |
-| - names no location | 1,235 | 1,207 | -28 |
+| - names no location | 1,235 | 1,208 | -27 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,550 | +2411 |
-| Other custom `*Error` classes | 2,247 | 1,040 | -1207 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,567 | +2428 |
+| Other custom `*Error` classes | 2,247 | 1,043 | -1204 |
 | Plain messages with a fix hint | 465 | 279 | -186 |
-| All refusal sites | 4,850 | 5,798 | +948 |
+| All refusal sites | 4,850 | 5,820 | +970 |
 
-Modules scanned: **562**. Modules with at least one refusal: **534**. Modules with plain refusals and no structured diagnostic yet: **262**. Modules that import `diagnostics`: **118**.
+Modules scanned: **563**. Modules with at least one refusal: **535**. Modules with plain refusals and no structured diagnostic yet: **262**. Modules that import `diagnostics`: **119**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -41,7 +41,7 @@ Modules scanned: **562**. Modules with at least one refusal: **534**. Modules wi
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
 | `return_store.py` | 60 | 0 | 0 | 0 | 19 | 0 | 41 | 2 |
 | `state_la_credits.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 2 |
-| `__main__.py` | 56 | 51 | 0 | 0 | 3 | 0 | 2 | 1 |
+| `__main__.py` | 57 | 52 | 0 | 0 | 3 | 0 | 2 | 1 |
 | `practice.py` | 55 | 0 | 0 | 0 | 0 | 0 | 55 | 1 |
 | `form1120_return.py` | 53 | 1 | 0 | 0 | 0 | 0 | 52 | 2 |
 | `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -57,6 +57,7 @@ Modules scanned: **562**. Modules with at least one refusal: **534**. Modules wi
 | `state_ga_form500.py` | 34 | 0 | 16 | 0 | 18 | 0 | 0 | 0 |
 | `form1065_schedules.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k2_part3_factors.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `encrypted_storage.py` | 31 | 0 | 0 | 0 | 1 | 0 | 30 | 1 |
 | `form1040nr_schedule_p.py` | 31 | 0 | 4 | 26 | 1 | 0 | 0 | 4 |
 | `individual_payroll.py` | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `practice_store.py` | 31 | 0 | 0 | 0 | 1 | 0 | 30 | 1 |
@@ -64,7 +65,6 @@ Modules scanned: **562**. Modules with at least one refusal: **534**. Modules wi
 | `form1120_schedule_k.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
 | `minimum_gain.py` | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `ui_session.py` | 29 | 0 | 0 | 0 | 24 | 0 | 5 | 6 |
-| `encrypted_storage.py` | 28 | 0 | 0 | 0 | 1 | 0 | 27 | 1 |
 | `amt_6251.py` | 27 | 0 | 0 | 0 | 0 | 0 | 27 | 0 |
 | `form1065_schedule_b.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_amortization.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -84,9 +84,9 @@ Top 25 by plain refusal count:
 | `state_ga_form500.py` | 34 | 16 | 0 | 18 | 0 | no |
 | `form1040nr_schedule_p.py` | 31 | 4 | 26 | 1 | 0 | no |
 | `k1_print.py` | 25 | 0 | 9 | 16 | 0 | no |
+| `workspace.py` | 25 | 1 | 0 | 24 | 0 | yes |
 | `storage.py` | 24 | 0 | 0 | 23 | 1 | no |
 | `ui_session.py` | 24 | 0 | 0 | 24 | 0 | no |
-| `workspace.py` | 23 | 0 | 0 | 23 | 0 | yes |
 | `form1040nr_return.py` | 22 | 5 | 6 | 11 | 0 | no |
 | `form1065_other_pass_through.py` | 22 | 20 | 0 | 2 | 0 | no |
 | `form4136_vendor.py` | 22 | 8 | 1 | 13 | 0 | no |
@@ -118,9 +118,9 @@ Top 25 by plain refusal count:
 1. `state_ga_form500.py` — 34 plain sites (16 form + line, 0 form only, 18 no location, 0 dynamic)
 2. `form1040nr_schedule_p.py` — 31 plain sites (4 form + line, 26 form only, 1 no location, 0 dynamic)
 3. `k1_print.py` — 25 plain sites (0 form + line, 9 form only, 16 no location, 0 dynamic)
-4. `storage.py` — 24 plain sites (0 form + line, 0 form only, 23 no location, 1 dynamic)
-5. `ui_session.py` — 24 plain sites (0 form + line, 0 form only, 24 no location, 0 dynamic)
-6. `workspace.py` — 23 plain sites (0 form + line, 0 form only, 23 no location, 0 dynamic)
+4. `workspace.py` — 25 plain sites (1 form + line, 0 form only, 24 no location, 0 dynamic)
+5. `storage.py` — 24 plain sites (0 form + line, 0 form only, 23 no location, 1 dynamic)
+6. `ui_session.py` — 24 plain sites (0 form + line, 0 form only, 24 no location, 0 dynamic)
 7. `form1040nr_return.py` — 22 plain sites (5 form + line, 6 form only, 11 no location, 0 dynamic)
 8. `form1065_other_pass_through.py` — 22 plain sites (20 form + line, 0 form only, 2 no location, 0 dynamic)
 9. `form4136_vendor.py` — 22 plain sites (8 form + line, 1 form only, 13 no location, 0 dynamic)
@@ -134,9 +134,9 @@ Top 25 by plain refusal count:
 ## What to do next
 
 - **Add the line where only the form is named:** 566 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
-- **Add the form and line where neither is named:** 1,207 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
-- **Add a fix hint where the message already names form and line:** 426 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 1,040 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Add the form and line where neither is named:** 1,208 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
+- **Add a fix hint where the message already names form and line:** 427 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
+- **Check the other custom `*Error` classes:** 1,043 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.

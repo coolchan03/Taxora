@@ -348,6 +348,8 @@ class WorkspaceApp:
         ttk.Button(actions, text="New client...  (Ctrl+N)", command=self.new_client).pack(side=tk.LEFT, padx=2)
         ttk.Button(actions, text="Refresh", command=self.refresh_clients).pack(side=tk.LEFT, padx=2)
         ttk.Button(actions, text="Encrypt selected...", command=self.encrypt_selected).pack(side=tk.LEFT, padx=2)
+        ttk.Button(actions, text="Change password...", command=self.change_password_selected).pack(side=tk.LEFT, padx=2)
+        ttk.Button(actions, text="Remove password...", command=self.remove_password_selected).pack(side=tk.LEFT, padx=2)
         self.client_paths = {}
 
     def refresh_clients(self):
@@ -365,7 +367,25 @@ class WorkspaceApp:
         if problems:
             self.say(f"{len(problems)} file(s) in the folder are not valid client files.", error=True)
 
+    def open_section_g(self):
+        if self.ws.store is None or self.entry_form != "6765":
+            return None
+        from taxora.ui.section_g_screen import SectionGDialog
+
+        def saved(result):
+            self._save_now(announce=False)
+            self.refresh_forms()
+            if result is None:
+                self.say("Section G entries removed.")
+            else:
+                note = " Rows past 15 need an attachment sheet." if result["attachment_sheet_required"] else ""
+                self.say(f"Section G saved; line 48 is {result['lines']['48']:.2f}. It prints with Form 6765.{note}")
+
+        return SectionGDialog(self.root, self.ws, saved, palette=self.palette)
+
     def _clear_entry(self):
+        if hasattr(self, "section_g_button"):
+            self.section_g_button.pack_forget()
         self.entry = None
         self.hoa = None
         self.entry_form = None
@@ -434,6 +454,66 @@ class WorkspaceApp:
             self.header.configure(text="No client open")
             self._update_title()
         self.encrypt_path(path)
+
+    def _selected_encrypted(self):
+        """The selected encrypted client's path, closed if it was the open one; None (with a message) otherwise."""
+        selection = self.client_tree.selection()
+        path = self.client_paths.get(selection[0]) if selection else None
+        if not path:
+            self.say("Select a client on the list first.", error=True)
+            return None
+        try:
+            if not encrypted_storage.is_password_encrypted(path):
+                self.say("That client file is not encrypted.")
+                return None
+        except OSError as exc:
+            self._show_error(exc)
+            return None
+        if self.ws.store is not None and Path(self.ws.store.path) == Path(path).resolve():
+            if not self._confirm_leave() or self._guard(lambda: self.ws.close() or True) is None:
+                return None
+            self._clear_entry()
+            self.header.configure(text="No client open")
+            self._update_title()
+        return path
+
+    def change_password_selected(self):
+        path = self._selected_encrypted()
+        if not path:
+            return
+
+        def done(_result):
+            self.refresh_clients()
+            self.say("Password changed. Earlier backups still need the old password.")
+
+        def check(current):
+            encrypted_storage._decrypt_password(path, current)   # refuses a wrong password before asking for a new one
+            return current
+
+        def ask_new(current):
+            PasswordDialog(self.root, "New password",
+                           "A lost password cannot be recovered. Earlier backups keep the old password.",
+                           lambda new: self.ws.change_password(path, current, new), done,
+                           confirm=True, action_label="Change", palette=self.palette)
+
+        PasswordDialog(self.root, "Current password", f"Current password for {Path(path).name}",
+                       check, ask_new, action_label="Continue", palette=self.palette)
+
+    def remove_password_selected(self):
+        path = self._selected_encrypted()
+        if not path:
+            return
+        if not messagebox.askyesno("Remove password", "The client file will be saved unencrypted on this computer. "
+                                   "Continue?", default="no"):
+            return
+
+        def done(_result):
+            self.refresh_clients()
+            self.say("Password removed. The client file is now unencrypted.")
+
+        PasswordDialog(self.root, "Remove password", f"Password for {Path(path).name}",
+                       lambda password: self.ws.remove_password(path, password), done,
+                       action_label="Remove", palette=self.palette)
 
     def encrypt_path(self, path):
         def done(_result):
@@ -541,6 +621,8 @@ class WorkspaceApp:
         self.form_title.pack(side=tk.LEFT)
         self.calc_button = ttk.Button(bar, text="Calculate...", command=self.open_calculation, state="disabled")
         self.calc_button.pack(side=tk.RIGHT)
+        self.section_g_button = ttk.Button(bar, text="Section G components...  (Alt+G)", command=self.open_section_g)
+        self.root.bind("<Alt-g>", lambda _e: self.open_section_g())
 
     def refresh_forms(self):
         self.all_forms = self.ws.forms()
@@ -597,6 +679,10 @@ class WorkspaceApp:
         self.entry_baseline = dict(self.entry.values())
         if hasattr(self, "calc_button"):
             self.calc_button.configure(state="normal" if form in form_calcs.CALCS else "disabled")
+        if form == "6765":
+            self.section_g_button.pack(side=tk.RIGHT)
+        else:
+            self.section_g_button.pack_forget()
         if focus is None and hasattr(self, "form_filter"):
             query = self.form_filter.get()
             if isinstance(query, str) and query.strip():

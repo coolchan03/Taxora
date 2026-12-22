@@ -57,6 +57,29 @@ def _client_encryption(args):
     return 0
 
 
+def _client_password(args):
+    """Change or remove a client file's password; passwords come from a prompt only."""
+    from .encrypted_storage import EncryptedStorageError, change_password_file, remove_password_file
+    from .storage import StorageError
+    actor = args.actor.strip() or "command line"
+    try:
+        if args.change_password:
+            current = getpass.getpass("Current password: ")
+            new = getpass.getpass("New password: ")
+            if new != getpass.getpass("Repeat new password: "):
+                print("Passwords do not match; nothing changed.", file=sys.stderr)
+                return 1
+            change_password_file(args.change_password, current, new, actor=actor)
+            print("Password changed. Earlier backups still need the old password.")
+        else:
+            remove_password_file(args.remove_password, getpass.getpass("Password: "), actor=actor)
+            print("Password removed. The client file is now unencrypted.")
+    except (EncryptedStorageError, StorageError, ValueError, OSError, EOFError) as exc:
+        print(f"Error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _client_backup(args):
     """Encrypted backup and restore. Passwords come from a prompt only; the key file holds the key for plain clients."""
     from . import backup
@@ -121,6 +144,10 @@ def main(argv=None):
                          help="Write a password-encrypted copy of a client file (a lost password means lost data).")
     actions.add_argument("--decrypt-client", nargs=2, type=Path, metavar=("ENCRYPTED", "PLAIN_COPY"),
                          help="Write an unencrypted copy of a password-encrypted client file.")
+    actions.add_argument("--change-password", type=Path, metavar="ENCRYPTED",
+                         help="Change the password of an encrypted client file.")
+    actions.add_argument("--remove-password", type=Path, metavar="ENCRYPTED",
+                         help="Make an encrypted client file unencrypted, in place.")
     actions.add_argument("--backup-client", nargs=2, type=Path, metavar=("CLIENT", "ARCHIVE"),
                          help="Write an encrypted backup (client password, or --backup-key for a plain client).")
     actions.add_argument("--restore-client", nargs=2, type=Path, metavar=("ARCHIVE", "NEW_CLIENT"),
@@ -130,6 +157,9 @@ def main(argv=None):
     parser.add_argument("--actor", default="", help="Name recorded in the audit log for --backup-client/--restore-client.")
     parser.add_argument("--remove-original", action="store_true",
                         help="With --encrypt-client, delete the unencrypted original after the copy is verified.")
+    actions.add_argument("--corporate-package", type=Path, metavar="REVIEWED_JSON",
+                         help="Assemble a reviewed 2025 Form 1120-C/F/L/PC/REIT/RIC with Schedules L, M-1, M-2 "
+                              "and print a review copy (not for filing).")
     actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
     actions.add_argument("--hoa-return", type=Path, metavar="INPUT_JSON",
                          help="Check a 2025 HOA return and print a text review copy with filing gates.")
@@ -197,6 +227,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.remove_original and not args.encrypt_client:
         parser.error("--remove-original is only valid with --encrypt-client")
+    if args.change_password or args.remove_password:
+        return _client_password(args)
     if args.encrypt_client or args.decrypt_client:
         return _client_encryption(args)
     if args.backup_client or args.restore_client:
@@ -229,6 +261,16 @@ def main(argv=None):
             print(f"Wrote a draft review copy, not for filing: {destination}")
             for item in result["open_parts"] + result["open_items"]:
                 print(f"  open: {item}")
+            return 0
+        if args.corporate_package:
+            from .corporate_books import assemble, review_text as package_text
+            data = _json_file(args.corporate_package)
+            allowed = {"form", "inputs", "schedule_l", "m1", "m2", "reviewed"}
+            if type(data) is not dict or set(data) - allowed or not {"form", "inputs", "reviewed"} <= set(data):
+                raise refuse("Taxora CLI", "--corporate-package",
+                             "The file needs form, inputs and reviewed (and schedule_l, m1, m2 when required).",
+                             "Correct the keys in the JSON file.")
+            print(package_text(assemble(**data)), end="")
             return 0
         if args.hoa_return:
             from .hoa_pdf import review_text

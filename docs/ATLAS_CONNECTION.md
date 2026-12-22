@@ -52,9 +52,10 @@ Add an MCP server with transport **Streamable HTTP**, URL `http://127.0.0.1:8765
 | `propose_categorizations` | Draft Schedule C line totals from named items |
 | `search_official_sources` | Cited passages from the pinned official sources (needs `references/`; without it, no hits) |
 
-Proposals work only for a 2025 Form 1040 client and the lines Taxora's approval path accepts (W-2 wages and
-withholding, 1099 interest and dividends, Schedule C lines except 24b meals). Other forms and entities can be read
-but not written to.
+Proposals work only for a 2025 Form 1040, 1065, 1120 or 1120-S client and the entry lines Taxora's approval
+path accepts (`taxora/approved_inputs.py`, `LINES_BY_ENTITY`; totals, computed lines and Schedule C line 24b are
+left out). Other forms and entities can be read but not written to. Everything proposed stays a draft until a named
+person approves it.
 
 ## Approving
 

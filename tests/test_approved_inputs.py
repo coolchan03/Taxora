@@ -55,6 +55,29 @@ class Case(unittest.TestCase):
         return self.ws.values(form).get(name)
 
 
+class BusinessReturns(Case):
+    def test_every_entity_line_belongs_to_its_return(self):
+        forms = {"1040": {"1040", "1040sc", "1040s1", "1040sa"}, "1065": {"1065"}, "1120": {"1120"},
+                 "1120-S": {"1120s"}}
+        for entity, lines in ai.LINES_BY_ENTITY.items():
+            self.assertEqual({k.split(":")[0] for k in lines}, forms[entity])
+
+    def test_assistant_drafts_reach_a_business_return_only_after_approval(self):
+        for number, entity, line in (("2", "1065", "1065:14"), ("3", "1120", "1120:13"), ("4", "1120-S", "1120s:8")):
+            self.ws = self.client(number, entity)
+            de.stage_assistant(ai.store_for(self.ws), [{"line_key": line, "value": "12.00", "note": "synthetic"}])
+            self.assertIsNone(self.value(line))
+            self.assertEqual(self.approve(accept_flags=True).written, (f"{line} = 12.00",))
+            self.assertEqual(self.value(line), "12.00")
+
+    def test_a_line_of_another_return_is_skipped(self):
+        self.ws = self.client("5", "1120")
+        self.stage(DOC_A, w2("100.00"))
+        result = self.approve()
+        self.assertEqual(result.written, ())
+        self.assertIn("not a line of this return", " ".join(result.skipped))
+
+
 class Apply(Case):
     def test_every_supported_line_has_a_mapped_box(self):
         for line in ai.SUPPORTED_LINES:
@@ -129,12 +152,11 @@ class Apply(Case):
         self.assertEqual(len(result.skipped), 1)
         self.assertIsNone(self.value("1040:1a"))
 
-    def test_other_entity_refused(self):
+    def test_individual_document_does_not_reach_a_partnership(self):
         self.ws = self.client("2002", "1065")
         self.stage(DOC_A, w2("100.00"))
-        with self.assertRaises(ai.ApplyError):
-            self.approve()
-        self.assertEqual(ai.store_for(self.ws).finalized(), [])
+        self.assertEqual(self.approve().written, ())
+        self.assertEqual(self.ws.values("1040"), {})
 
 
 class Aera(Case):

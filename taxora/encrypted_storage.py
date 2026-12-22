@@ -249,6 +249,41 @@ def decrypt_to_plaintext(source, destination, password):
     return destination
 
 
+def change_password_file(path, current_password, new_password, *, actor):
+    """Re-encrypt a client file in place under a new password and record it in the audit log.
+
+    Backups made earlier still open only with the password they were made under.
+    """
+    if not isinstance(new_password, str) or not new_password:
+        raise EncryptedStorageError("the new password must be a non-empty string")
+    if unicodedata.normalize("NFC", new_password) == unicodedata.normalize("NFC", current_password or ""):
+        raise EncryptedStorageError("the new password is the same as the current one")
+    with EncryptedClientStore.open_with_password(path, current_password) as store:
+        store.change_password(new_password)
+        store.record_audit(actor, "change_password", "client file password changed")
+    return Path(path)
+
+
+def remove_password_file(path, password, *, actor):
+    """Replace an encrypted client file with an unencrypted one under the same name.
+
+    The plaintext copy is written beside the file and checked first; the encrypted file is replaced only then.
+    """
+    path = Path(path).expanduser().resolve()
+    staged = path.with_name(path.stem + "-plain.taxora")
+    if staged.exists():
+        raise EncryptedStorageError(f"{staged.name} already exists; open or remove it first")
+    decrypt_to_plaintext(path, staged, password)
+    try:
+        with ClientStore(staged) as store:
+            store.record_audit(actor, "remove_password", "client file is no longer encrypted")
+        os.replace(staged, path)
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+    return path
+
+
 def _starts_with(path, *magics):
     with Path(path).open("rb") as handle:
         return handle.read(8).startswith(magics)

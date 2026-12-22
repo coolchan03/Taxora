@@ -12,15 +12,15 @@ Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
 | Forms 8867, 5472, 8858, 8938 | not verified: built from 2026 revision copies at the owner's direction | IRS 2025 revisions |
 | Code signing (Windows warns on the exe) | needs you: certificate | a signing certificate or service |
 | Some captions read "Line N" or "Field N" | not built | caption pass with a visual check |
-| Form 6765 Section G entry screen | not built (calculation exists, uses December 2025 instructions; confirm) | screen plus your confirmation |
+| Form 6765 Section G: amended, controlled-group and ASC 730 entries, attachment sheet past 15 rows (the entry screen and printing of rows 1-15 are built; December 2025 instructions) | not built | build, plus your confirmation of the instructions revision |
 
 ## 2. Niche 2025 forms
 
 Most now calculate from typed, reviewed entries. They are **not** filing-ready returns.
 
-- **Not assembled:** calculations are not wired into a whole return, and most have no coverage-registry row.
+- **Partly assembled:** 1120-C, F, L, PC, REIT and RIC calculate with their balance sheets and reconciliations (`python -m taxora --corporate-package`, review copy only). Other niche calculations are not wired into a whole return, and most have no coverage-registry row. Schedule M-3 and attached statements are not built.
 - **Screens and printing:** 63 forms have generic screens and official-PDF printing. These screens collect and print only; they do not run the calculations. Maps were checked at low resolution and many labels are rough.
-- **Newest corporate and international modules** (1120-C/F/L/PC/REIT/RIC, 4626, 4720, 5227, 1040-SS, 1042, 8865, 5471, 8621, 8582-CR and others): no printing or screens. Several omit schedules (balance sheets, reconciliations); each module docstring lists what is left out.
+- **Newest corporate and international modules** (1120-C/F/L/PC/REIT/RIC, 4626, 4720, 5227, 1040-SS, 1042, 8865, 5471, 8621, 8582-CR and others): no printing or screens. Several omit schedules (5227, 8865, 5471, the 990 family and 4626 among them); each module docstring lists what is left out.
 - **Record-only** (entries checked, nothing computed): 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE.
 - **No screen or print:** 8985 (XFA form), 8986 and 990 Schedule R (no fillable fields), 706-P, 8805, 8288 (no usable pinned 2025 PDF), most of K-2/K-3 outside Part IV.
 - **Blocked source:** 8813 (only a December 2026 revision found). Several other forms are served only as later revisions; 56, 8288 and 8979 use the revisions in force during 2025 (confirm).
@@ -72,12 +72,12 @@ Packages exist for the income-tax states, but **all are switched off** (`TAXORA_
 
 - Vision-model intake: built and tested with a stand-in server only. Reading accuracy with a real model is unmeasured; a confidently misread digit would pass the threshold, so check every draft.
 - Atlas connection (local MCP server): untested with Atlas; no launcher in the exe. A cloud model would send client data off the computer.
-- Approved values reach only Form 1040 wage, withholding, interest, dividend and Schedule C lines.
+- Approved values reach Form 1040 and selected Schedule 1, A and C entry lines, and page 1 of 1065, 1120 and 1120-S. Schedules K, L, M, other forms and niche returns are not covered; document import still feeds only the 1040 wage, withholding, interest, dividend and nonemployee-compensation lines.
 - Training the accountant model: needs you.
 - Aera: review-only mapping; no live connection (no API), Schedule C approval only.
 
 ## 8. Other
 
-- No password change or removal for encrypted clients; raw-key containers have no screen.
+- Raw-key encrypted containers have no screen.
 - State and city e-file: not built.
 - One test fails only in the build container: an extra local PDF in `references/` not listed in the manifest.

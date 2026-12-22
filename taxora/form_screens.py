@@ -361,9 +361,8 @@ def find_fields(query, limit=40):
 
 # pages that are mapped for printing but have no entry screen: their values are refused by print_values
 NO_SCREEN_PAGES = {"6765": (3, 4)}
-SECTION_G_REFUSAL = ("Form 6765 Section G (business components, lines 49(a) to 56, pages 3-4) is not entered in Taxora yet. "
-                     "Enter lines 1-48 here and complete Section G on the printed form, or attach your own component schedule; "
-                     "pages 3-4 are left blank in the print set.")
+SECTION_G_REFUSAL = ("Form 6765 Section G (business components, lines 49(a) to 56, pages 3-4) is not typed line by line. "
+                     "Open Form 6765 and use Section G components (Alt+G); Taxora fills pages 3-4 from those entries.")
 
 
 def print_values(form, values):
