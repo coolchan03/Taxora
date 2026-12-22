@@ -33,3 +33,6 @@ tmpgsha3exl/
 /android/app/build/
 /android/local.properties
 *.apk
+
+# Subagent worktrees, local only
+.claude/worktrees/
