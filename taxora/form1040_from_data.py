@@ -127,7 +127,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     sched_total, sched_line7 = None, None
     if schedule_a is not None:
         _need(tax_year == 2025, f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
-              "line 7 and line 12e amounts (itemized=True with schedule_a_line7).")
+              "line 7 and line 12e amounts (itemized=True with schedule_a_line7). The 2026 Schedule A form and "
+              "instructions are not pinned yet (see YEAR_2026_STATUS.md).")
         _need(type(schedule_a) is dict, "schedule_a must be a Schedule A workpaper result.")
         _need(itemized, "schedule_a can only be used when the return itemizes.")
         _need(schedule_a_line7 is None, "Give the Schedule A line 7 amount inside schedule_a; don't pass schedule_a_line7 too.")

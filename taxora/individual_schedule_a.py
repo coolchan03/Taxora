@@ -31,6 +31,18 @@ EXPENSE=("item_id","source_document_id","category","eligible_paid","reimbursemen
 LOAN=("loan_id","source_document_id","debt_category","average_balance",*MONEY_FIELDS,"reviewed")
 VINTAGE=("carry_id","origin_year","amount","source_document_id","reviewed")
 
+SCHEDULE_A_2026_REFUSAL=("2026 Schedule A is not built. Form 1040 Schedule A (f1040sa) and its instructions "
+    "(i1040sca) are not pinned for 2026: data/irs-2026-pdf-sha256.json lists f1040sa--2026.pdf as a 2025 revision "
+    "(checked 2026-12-19). Unblock: when irs.gov posts 2026 revisions, run scripts/acquire_2026_references.py, pin "
+    "the verified hashes in data/irs-2026-pdf-sha256.json, then add a 2026 build with hand-checked tests. Do not "
+    "use 2025 Schedule A rules for 2026. See YEAR_2026_STATUS.md.")
+
+def refuse_unpinned_year(*records):
+    """Fail closed: no 2026 Schedule A calculation until its form and instructions are pinned."""
+    for r in records:
+        if isinstance(r,dict) and r.get("tax_year")==2026:
+            raise WorkpaperError(SCHEDULE_A_2026_REFUSAL)
+
 def need(ok,message):
     if not ok: raise WorkpaperError(message)
 
@@ -155,6 +167,7 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
     Alternative actual/table sales-tax totals are reviewed options; table
     value includes its reviewed specified purchases. Never add alternatives.
     """
+    refuse_unpinned_year(current,prior)
     shape(trusted,("current","prior"))
     receipt(current,CURRENT,"taxora/reviewed-schedule-a/1",2025,trusted["current"],"scope_reviewed")
     receipt(prior,PRIOR,"taxora/reviewed-charity-opening/1",2024,trusted["prior"],"reviewed")
@@ -238,6 +251,7 @@ def calculate_with_deductions(current,prior,deduction_request,trusted,*,casualty
     An independently reviewed deduction election is required; never
     automatically choose the larger number (state effects may differ).
     """
+    refuse_unpinned_year(current,prior,deduction_request)
     shape(trusted,("current","prior","deductions"))
     a=calculate(current,prior,{k:trusted[k] for k in ("current","prior")},casualty_loss=casualty_loss)
     d=deductions(deduction_request,trusted["deductions"])

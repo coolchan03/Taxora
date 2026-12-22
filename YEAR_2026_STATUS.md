@@ -108,6 +108,17 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   the MFS line 4 additional amount above $640,200 is refused, and Part III
   inputs that differ for the AMT (Schedule D as refigured) are still caller
   inputs. Form 2555 and the AMT foreign tax credit (line 8) are not built.
+- Schedule A (Form 1040) for 2026: BLOCKED, fail-closed. `f1040sa--2026.pdf`
+  and `i1040sca--2026.pdf` are not pinned (irs.gov still shows a 2025 revision,
+  checked 2026-12-19). `taxora/individual_schedule_a.py` refuses any 2026 record in
+  `calculate` and `calculate_with_deductions` with `SCHEDULE_A_2026_REFUSAL`; the
+  Form 1040 data path refuses the Schedule A workpaper for 2026. Tests:
+  `tests/test_schedule_a_2026_refusal.py`. Unblock steps: (1) when irs.gov posts
+  2026 revisions of f1040sa and i1040sca, run `scripts/acquire_2026_references.py`;
+  (2) pin the verified SHA-256 values in `data/irs-2026-pdf-sha256.json`; (3) build
+  the 2026 Schedule A calculation from the pinned 2026 instructions only (no 2025
+  rules), with hand-checked tests; (4) remove the refusal and update
+  `tests/test_source_pins_2026.py` NOT_YET_2026.
 - Form 1040: Schedule A workpaper, Schedule D/capital leaves, 2026 Schedule D
   Tax Worksheet, Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
   partial-year/age 55+/spouse-split cases need the 2026 Form 8889 instructions), Form 8995-A (with the 2026 minimum $400
