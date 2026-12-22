@@ -8,7 +8,7 @@ deductibility, reimbursement, and no duplicated business or above-line deduction
 """
 from decimal import Decimal
 
-from .individual_payroll import WorkpaperError,cents,usd,rate,digest,ident,reviewed,shape,rows
+from .individual_payroll import WorkpaperError,cents,usd,rate,digest,ident,reviewed,shape,rows, guided
 from .individual_deductions import calculate as deductions
 
 VERSION="2025.US.Schedule-A.reviewed.1"
@@ -41,10 +41,14 @@ def refuse_unpinned_year(*records):
     """Fail closed: no 2026 Schedule A calculation until its form and instructions are pinned."""
     for r in records:
         if isinstance(r,dict) and r.get("tax_year")==2026:
-            raise WorkpaperError(SCHEDULE_A_2026_REFUSAL)
+            raise guided("Schedule A (Form 1040)", "Tax year",
+                SCHEDULE_A_2026_REFUSAL,
+                "Use a tax year other than 2026 for this workpaper until the 2026 Schedule A is built.")
 
 def need(ok,message):
-    if not ok: raise WorkpaperError(message)
+    if not ok: raise guided("Schedule A (Form 1040)", "Reviewed input",
+                   message,
+                   "Correct the Schedule A inventory item this message names, then recompute.")
 
 def money_map(v):
     return {k:usd(n) for k,n in v.items()}
@@ -183,7 +187,9 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
         try:
             d=raw if isinstance(raw,Decimal) else Decimal(str(raw))
         except Exception:
-            raise WorkpaperError("Form 4684 Section B line 16 must be an exact dollar amount.") from None
+            raise guided("Form 4684", "Section B line 16",
+                "Form 4684 Section B line 16 must be an exact dollar amount.",
+                "Enter the line 16 amount as an exact decimal dollar value.") from None
         need(d.is_finite() and d>=0 and d==d.quantize(Decimal("0.01")),
              "Form 4684 Section B line 16 must be a non-negative amount with at most two decimals.")
         casualty=int(d*100)

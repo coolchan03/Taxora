@@ -15,7 +15,7 @@ Ordinary full-year resident cases, both spouses alive at year end where applicab
 """
 from datetime import date
 from . import year_rules
-from .individual_payroll import WorkpaperError, cents, usd, digest
+from .individual_payroll import WorkpaperError, cents, usd, digest, guided
 
 VERSION = "2025.US.1040.deductions.1"
 SOURCES = (
@@ -35,7 +35,9 @@ CAR = {"owner_id","source_document_id","vehicle_id","qualified_interest","deduct
 
 def need(ok, message):
     if not ok:
-        raise WorkpaperError(message)
+        raise guided("Form 1040", "Deduction inputs",
+            message,
+            "Correct the deduction request item this message names, then recompute.")
 
 def obj(v, fields):
     need(type(v) is dict and set(v) == fields,"unexpected or missing workpaper fields")
@@ -62,7 +64,9 @@ def age65(v, cutoff=date(1961,1,2), latest=date(2025,12,31)):
     try:
         d=date.fromisoformat(v)
     except ValueError as e:
-        raise WorkpaperError("invalid birth date") from e
+        raise guided("Form 1040", "Date of birth",
+            "invalid birth date",
+            "Enter the date of birth as a valid YYYY-MM-DD calendar date.") from e
     need(d.isoformat()==v and date(1900,1,1)<=d<=latest,"birth date outside supported scope")
     return d < cutoff
 
@@ -131,8 +135,12 @@ def calculate(request, expected_digest):
         if (request["employee_tips"] or request["business_tips"] or request["overtime"]
                 or request["vehicles"]):
             if year==2024:
-                raise WorkpaperError("Schedule 1-A deductions are 2025-only; a 2024 return cannot use them.")
-            raise WorkpaperError("Schedule 1-A deductions for 2026 are not built; leave them out for a 2026 return.")
+                raise guided("Schedule 1-A", "All parts",
+                    "Schedule 1-A deductions are 2025-only; a 2024 return cannot use them.",
+                    "Remove the Schedule 1-A tips, overtime, car loan and senior entries from the 2024 request.")
+            raise guided("Schedule 1-A", "All parts",
+                "Schedule 1-A deductions for 2026 are not built; leave them out for a 2026 return.",
+                "Leave the Schedule 1-A entries empty for a 2026 return.")
         if year==2024:
             srcs=[year_rules.sources_for(2024)["instructions"],year_rules.sources_for(2024)["form_1040"]]
             message="2024 standard deduction only; Schedule 1-A is 2025-only and the 2024 Schedule A, QBI, AGI, source eligibility and filing require separate workpapers."

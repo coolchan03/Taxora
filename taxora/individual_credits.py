@@ -11,7 +11,7 @@ dependency, citizenship, TIN timing, claim and no prior disallowance.
 Credit Limit A admitted only where B is unnecessary and other credits
 are priority amounts under worksheet A. No raw identity numbers stored.
 """
-from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
+from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate, guided
 
 VERSION="2025.US.8812.reviewed.1"
 CTC_PER_CHILD={2024:200000,2025:220000,2026:220000}  # $2,000 for 2024, $2,200 for 2025 and 2026
@@ -33,7 +33,9 @@ FILER_TINS=("valid_ssn","other_ssn","itin")
 CHILD_TINS=(*FILER_TINS,"atin","none_or_late")
 
 def need(ok,msg):
-    if not ok:raise WorkpaperError(msg)
+    if not ok:raise guided("Schedule 8812 (Form 1040)", "Reviewed input",
+                  msg,
+                  "Correct the Schedule 8812 request item this message names, then recompute from the corrected source.")
 def count(n):
     need(type(n) is int and 0<=n<=100,"Invalid reviewed dependent count.");return n
 def boolean(b):

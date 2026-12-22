@@ -4,7 +4,7 @@ Recompute retirement and payroll from independent digest-bound receipts.
 Income items/adjustments other than the reserved computed components are
 reviewed upstream line totals, not inferred from raw tax documents.
 """
-from .individual_payroll import calculate as payroll,cents,usd,digest,ident,reviewed,shape,rows,rate,WorkpaperError
+from .individual_payroll import calculate as payroll,cents,usd,digest,ident,reviewed,shape,rows,rate,WorkpaperError, guided
 from .individual_retirement import calculate as retirement
 from .individual_deductions import calculate as deductions
 
@@ -25,7 +25,9 @@ CONTROL=("source_document_id","totals","reviewed")
 STATUS={"single","mfj","mfs","hoh","qss"}
 
 def need(ok,message):
-    if not ok:raise WorkpaperError(message)
+    if not ok:raise guided("Form 1040", "Income worksheet inputs",
+                  message,
+                  "Correct the income or adjustment source item this message names, then recompute.")
 def money(x):return {str(k):usd(v) for k,v in x.items()}
 
 def social_security(benefits,other,tax_exempt,adjustments,status,mfs_apart):

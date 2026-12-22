@@ -9,7 +9,7 @@ Schedule D Tax Worksheet when Schedule D line 18 or 19 has an amount. No Form
 special taxes inferred here. Review-only; no storage, posting or filing.
 """
 from bisect import bisect_right
-from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
+from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate, guided
 from .tax_table_2025 import TABLE,TABLE_SHA256,HTML_SHA256,SOURCE
 from .tax_table_2024 import TABLE as TABLE_2024,TABLE_SHA256 as TABLE_SHA256_2024,PDF_SHA256 as PDF_SHA256_2024
 from .tax_table_2026 import TABLE as TABLE_2026,TABLE_SHA256 as TABLE_SHA256_2026,PDF_SHA256 as PDF_SHA256_2026
@@ -45,7 +45,9 @@ QBI_ITEM=("item_id","source_document_id","category","qualified_amount","reviewed
 CONTROLS=("source_document_id","business_total","reit_ptp_total","income_before_qbi","13a","15","16","reviewed")
 
 def need(ok,msg):
-    if not ok:raise WorkpaperError(msg)
+    if not ok:raise guided("Form 1040", "Line 16 inputs",
+                  msg,
+                  "Correct the regular tax input this message names, then recompute.")
 
 def validate_table(table=TABLE,table_sha256=TABLE_SHA256):
     need(type(table) is tuple and len(table)==2062,"Missing IRS tax table.")
@@ -208,7 +210,9 @@ def calculate(tax,prior,trusted):
     cap=tax["capital"];sd18=cents(cap["schedule_d_18"]);sd19=cents(cap["schedule_d_19"])
     if (sd18 or sd19) and taxable>0:
         if year!=2025:
-            raise WorkpaperError(f"Schedule D Tax Worksheet for {year} is not built in this package; only the QDCGT worksheet is supported.")
+            raise guided("Schedule D", "Tax Worksheet",
+                f"Schedule D Tax Worksheet for {year} is not built in this package; only the QDCGT worksheet is supported.",
+                "Compute this return's tax outside the package, or use it only for years and amounts the QDCGT worksheet covers.")
         from .schedule_d_tax_worksheet import schedule_d_tax
         due,worksheet=schedule_d_tax(taxable,qualified,cents(cap["schedule_d_15"],True),
             cents(cap["schedule_d_16"],True),sd18,sd19,status)
