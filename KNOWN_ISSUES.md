@@ -1084,3 +1084,5 @@ SC-W. **South Carolina SC1040 subtraction worksheets.** Built: lines p-1 to p-6,
 WV-W. **West Virginia IT-140 worksheets.** Built: line 5 low-income exclusion and Schedule FTC-1 (`taxora/state_wv_it140_worksheets.py`), not wired into `compute_it140`. *Open:* Schedule M, the other recap credits (SCTC-A, HEPTC, PVA-2), IT-210, Schedule UT. *Closes when:* each is built from the pinned booklet.
 
 NC-A. **North Carolina D-400 Schedule A.** Built (`taxora/state_nc_d400_schedule_a.py`), not wired into `compute_d400` (line 11 stays an entry). The separate-filer proration is on each spouse's line 3 amount. *Open:* Schedules S, PN, AM, D-400TC. *Closes when:* each is built from a pinned 2025 source.
+
+AR-1000F. **Arkansas AR1000F lines.** Built: line 7 personal credits and lines 33-51 (`taxora/state_ar_ar1000f.py`). *Open:* Low Income Tax Table (a printed grid not yet transcribed), statuses 4 and 5, the AR1000F form PDF is still not pinned (line numbers come from the pinned instructions), AR2441, AR1000TC, AR-OI, penalty lines 52A-52B, AR1000NR. *Closes when:* the form PDF is pinned and each is built.
