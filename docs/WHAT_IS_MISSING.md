@@ -62,7 +62,7 @@ Not built: screens, printing, registry rows, Schedule D Tax Worksheet, EIC and c
 
 ## 6. States
 
-Packages exist for the income-tax states, but **all are switched off** (`TAXORA_STATES=1`) and unsupported.
+Packages exist for the income-tax states, but **all are switched off** (set `TAXORA_STATES=1` to turn on) and unsupported.
 
 - Mostly partial full-year resident calculations; many credits and schedules are still typed in or refused.
 - Added in the state depth pass (2025, official pinned sources, not reviewed by a second person): part-year or nonresident
@@ -73,6 +73,11 @@ Packages exist for the income-tax states, but **all are switched off** (`TAXORA_
   (part-year) is not built. Third-party (unverified) states were not deepened.
 - No local taxes beyond what a module names (NY includes NYC for full-year residents only).
 - No entry screens or printing for any state.
+- Partial full-year resident calculations; many credits and schedules are typed in or refused.
+- No part-year or nonresident returns (NC and others refuse them), no local taxes beyond what a module names (NY includes NYC).
+- Entry screens: one generic screen (State returns button, shown only with `TAXORA_STATES`). Entries are not saved in the client file; lists and tables are typed as name=value pairs or JSON, with no per-field help.
+- Printing: amounts only, onto the pinned official PDF, for AL 40, AZ 140, CA 540, CO 104, DE PIT-RES, ID 40, IL-1040, IN IT-40, MA 1, MD 502, MN M1, MO-1040, MT 2, ND-1, NE 1040N, NY IT-201, OR-40, PA-40, VA 760. Some lines are not mapped (the screen lists them to copy by hand; MN page 1 is mostly unmapped). Names, identifiers, check boxes (including loss ovals: a negative prints with a minus sign) and schedules are blank.
+- No printing: CT, DC, FL, GA, HI, IA, NC, NM, OH, SC, TN, WI, WV (the pinned return PDF has no fillable fields or was not pinned as fillable); AR (no return PDF pinned); KY, ME, MI, RI, UT, VT (no official PDF); KS (the fillable copy is watermarked do-not-submit); NJ (digit boxes not matched); OK, LA, MS, TX and AL business forms (not mapped).
 - **Third-party sources, unverified:** MI, KY, VT, ME, RI, UT (the official sites returned HTTP 403). Rhode Island's tax table came from what appears to be a commercial publisher's file server; decide whether to keep it. Official copies downloaded by you would replace these.
 - NM official PDFs came from the file host embedded on the state site.
 - AK, NV, SD, WY, NH: no-income-tax notes only, unverified. WA capital gains excise tax: not built.

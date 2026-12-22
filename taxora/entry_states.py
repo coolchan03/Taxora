@@ -1,0 +1,209 @@
+"""One data-driven entry screen model for the state workpapers (tax year 2025).
+
+FORMS lists each state's entry point. The fields of a screen are that function's keyword parameters, so the screen cannot
+drift from the calculation. Nothing is computed here: the text typed is converted and passed to the state module, which
+validates it and refuses what it does not support. Every call goes through release_scope.require_state_package, so the
+screens are inactive unless TAXORA_STATES is switched on.
+"""
+import importlib
+import inspect
+import json
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+
+from taxora.release_scope import require_state_package
+
+# (state code, printed form name, module, function)
+_ROWS = (
+    ("AL", "Form 40", "al_form40", "form40"), ("AL", "Form 20C", "al_form20c", "compute_20c"),
+    ("AR", "AR1000F", "ar_ar1000f", "compute_ar1000f"), ("AZ", "Form 140", "az_140", "compute_az140"),
+    ("CA", "Form 540", "ca_540", "compute_540"), ("CO", "DR 0104", "co_0104", "compute_dr0104"),
+    ("CT", "CT-1040", "ct_1040", "compute_ct1040"), ("DC", "D-40", "dc_d40", "compute_d40"),
+    ("DE", "PIT-RES", "de_pitres", "compute_pitres"), ("FL", "F-1120", "fl_f1120", "compute_f1120"),
+    ("GA", "Form 600", "ga_form600", "compute_600"), ("HI", "N-11", "hi_n11", "compute_n11"),
+    ("IA", "IA 1040", "ia_1040", "compute_ia1040"), ("ID", "Form 40", "id_40", "compute_id40"),
+    ("IL", "IL-1040", "il_il1040", "compute_il1040"), ("IN", "IT-40", "in_it40", "compute_it40"),
+    ("KS", "K-40", "ks_k40", "compute_k40"), ("KY", "Form 740", "ky_740", "compute_ky740"),
+    ("MA", "Form 1", "ma_form1", "compute_ma1"), ("MD", "Form 502", "md_502", "compute_502"),
+    ("ME", "Form 1040ME", "me_1040me", "compute_1040me"), ("MI", "MI-1040", "mi_1040", "compute_mi1040"),
+    ("MN", "Form M1", "mn_m1", "compute_m1"), ("MO", "MO-1040", "mo_1040", "compute_mo1040"),
+    ("MS", "Form 80-105", "ms", "prepare_resident_2025"), ("MS", "Form 83-105", "ms_corporate_return", "compute_83_105"),
+    ("MS", "Form 84-105", "ms_pte_return", "compute_84_105"), ("MT", "Form 2", "mt_form2", "compute_mt2"),
+    ("NC", "D-400", "nc_d400", "compute_d400"), ("ND", "ND-1", "nd_nd1", "compute_nd1"),
+    ("NE", "Form 1040N", "ne_1040n", "compute_1040n"), ("NJ", "NJ-1040", "nj_nj1040", "compute_nj1040"),
+    ("NM", "PIT-1", "nm_pit1", "compute_pit1"), ("NY", "IT-201", "ny_it201", "compute_it201"),
+    ("OH", "IT 1040", "oh_it1040", "compute_it1040"), ("OK", "Form 511 tax", "ok_form511", "compute_511_tax"),
+    ("OR", "Form OR-40", "or_form40", "compute_or40"), ("PA", "PA-40", "pa_pa40", "compute_pa40"),
+    ("RI", "RI-1040", "ri_1040", "compute_ri1040"), ("SC", "SC1040", "sc_sc1040", "compute_sc1040"),
+    ("TN", "FAE170", "tn_fae170", "compute_fae170"), ("TX", "Franchise tax", "tx_franchise", "compute_tx_franchise_tax"),
+    ("UT", "TC-40", "ut_tc40", "compute_tc40"), ("VA", "Form 760", "va_form760", "compute_760"),
+    ("VT", "IN-111", "vt_in111", "compute_in111"), ("WI", "Form 1", "wi_form1", "compute_form1"),
+    ("WV", "IT-140", "wv_it140", "compute_it140"),
+)
+# Built from non-official copies (official site answered HTTP 403). See KNOWN_ISSUES.md and the module docstrings.
+UNVERIFIED = frozenset({"KY", "ME", "MI", "RI", "UT", "VT"})
+UNVERIFIED_LABEL = ("UNVERIFIED: built from third-party copies of the form because the official site refused access. "
+                    "Check every figure against the official form and instructions.")
+# Numeric filing statuses the module checks without naming them in STATUSES.
+NUMERIC_STATUSES = {"AR": (1, 2, 3, 6), "VA": (1, 2, 3), "WV": (1, 2, 3, 4, 5)}
+# These modules take money as Decimal, not text.
+DECIMAL_STATES = frozenset({"MS", "TX"})
+# Head counts the module wants as int even though the parameter has no int default.
+_COUNT = re.compile(r"(^|_)exemptions$|_count$|_boxes$|(^|_)dependents$|(^|_)county$")
+PARTIAL_LABEL = ("Partial 2025 resident or entity workpaper. No second person has reviewed the line rules. "
+                 "Not a filing-ready return.")
+
+
+@dataclass(frozen=True)
+class StateField:
+    name: str
+    caption: str
+    kind: str            # "text", "bool" or "choice"
+    required: bool
+    choices: tuple = ()
+    default: str = ""
+
+
+@dataclass(frozen=True)
+class StateForm:
+    key: str
+    code: str
+    title: str
+    module: str
+    function: str
+
+    @property
+    def label(self):
+        return UNVERIFIED_LABEL if self.code in UNVERIFIED else PARTIAL_LABEL
+
+
+FORMS = {f"{code} {name}": StateForm(f"{code} {name}", code, name, "taxora.state_" + module, function)
+         for code, name, module, function in _ROWS}
+
+
+def _form(key):
+    if key not in FORMS:
+        raise ValueError(f"No state entry screen {key!r}.")
+    return FORMS[key]
+
+
+def _function(form):
+    module = importlib.import_module(form.module)
+    return module, getattr(module, form.function)
+
+
+def caption(name):
+    match = re.match(r"^line_?(\d+[a-z]?)(?:_(.*))?$", name)
+    if match:
+        rest = (match.group(2) or "").replace("_", " ")
+        return f"Line {match.group(1)}" + (f": {rest}" if rest else "")
+    text = name.replace("_", " ")
+    return text[:1].upper() + text[1:]
+
+
+def _statuses(form, module):
+    return NUMERIC_STATUSES.get(form.code) or tuple(getattr(module, "STATUSES", ()))
+
+
+def fields(key):
+    """Entry fields for one state form, in the function's parameter order. Refused while states are off."""
+    form = _form(key)
+    require_state_package(form.code)
+    module, function = _function(form)
+    out = []
+    for p in inspect.signature(function).parameters.values():
+        if p.name in ("pins", "allow_unverified_credits"):
+            continue
+        required = p.default is inspect.Parameter.empty
+        statuses = _statuses(form, module) if p.name in ("filing_status", "status") else ()
+        if isinstance(p.default, bool) or p.name == "reviewed":
+            out.append(StateField(p.name, "I reviewed these entries" if p.name == "reviewed" else caption(p.name), "bool",
+                                  False, default="1" if p.default is True else ""))
+        elif statuses:
+            out.append(StateField(p.name, caption(p.name), "choice", required, tuple(str(s) for s in statuses)))
+        else:
+            default = "" if required or p.default is None else str(p.default)
+            out.append(StateField(p.name, caption(p.name), "text", required, default=default))
+    return tuple(out)
+
+
+def _pairs(text):
+    """"a=1, b=2" (or one pair per line) -> {"a": "1", "b": "2"}."""
+    out = {}
+    for part in re.split(r"[\n;,]+", text):
+        if not part.strip():
+            continue
+        name, sep, value = part.partition("=")
+        if not sep or not name.strip() or not value.strip():
+            raise ValueError(f"{part.strip()!r} is not a name=value pair.")
+        out[name.strip()] = value.strip()
+    return out
+
+
+def _convert(name, text, parameter, code):
+    if text[:1] in "[{":
+        try:
+            return json.loads(text, parse_float=Decimal)
+        except ValueError:
+            raise ValueError(f"{caption(name)}: the list or table is not valid JSON.") from None
+    if "=" in text:
+        return _pairs(text)
+    default = parameter.default
+    counted = not isinstance(default, str) and _COUNT.search(name) and text.isdigit()
+    if counted or (isinstance(default, int) and not isinstance(default, bool)):
+        if not re.fullmatch(r"\d+", text):
+            raise ValueError(f"{caption(name)}: enter a whole number.")
+        return int(text)
+    if code in DECIMAL_STATES and re.fullmatch(r"-?\d+(\.\d+)?", text):
+        return Decimal(text)
+    return text
+
+
+def compute(key, values):
+    """Run the state's own function on the screen text. `values` is {parameter name: text}; blanks use its default."""
+    form = _form(key)
+    require_state_package(form.code)
+    module, function = _function(form)
+    parameters = inspect.signature(function).parameters
+    specs = {f.name: f for f in fields(key)}
+    unknown = set(values) - set(specs)
+    if unknown:
+        raise ValueError(f"{key} has no field {sorted(unknown)[0]!r}.")
+    kwargs = {}
+    for name, spec in specs.items():
+        text = str(values.get(name, "") or "").strip()
+        if spec.kind == "bool":
+            kwargs[name] = text == "1"
+        elif not text:
+            if spec.required:
+                raise ValueError(f"{spec.caption} is required.")
+        elif spec.kind == "choice":
+            match = [s for s in _statuses(form, module) if str(s) == text]
+            if not match:
+                raise ValueError(f"{spec.caption}: choose one of {', '.join(spec.choices)}.")
+            kwargs[name] = match[0]
+        else:
+            kwargs[name] = _convert(name, text, parameters[name], form.code)
+    try:
+        return function(**kwargs)
+    except (TypeError, KeyError, AttributeError, ArithmeticError) as exc:
+        raise ValueError(f"{key} could not read those entries ({type(exc).__name__}: {exc}).") from None
+
+
+def result_rows(result, prefix=""):
+    """Flatten a state result into (label, value text) rows for display."""
+    rows = []
+    if isinstance(result, dict):
+        for name, value in result.items():
+            rows += result_rows(value, f"{prefix}{name}" if not prefix else f"{prefix} / {name}")
+    elif isinstance(result, (list, tuple)):
+        for index, value in enumerate(result, start=1):
+            rows += result_rows(value, f"{prefix} {index}".strip())
+    elif hasattr(result, "__dataclass_fields__"):
+        for name in result.__dataclass_fields__:
+            rows += result_rows(getattr(result, name), name if not prefix else f"{prefix} / {name}")
+    elif result is not None:
+        label = f"Line {prefix}" if re.fullmatch(r"\d+[A-Za-z]?", prefix) else prefix
+        rows.append((label, str(result)))
+    return rows
