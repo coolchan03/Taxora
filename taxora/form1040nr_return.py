@@ -43,7 +43,7 @@ def _round(value):
 
 
 def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.00",
-                 canada_gambling=None, capital_rows=None, days_in_us=None):
+                 canada_gambling=None, capital_rows=None, days_in_us=None, schedule_oi=None):
     """Schedule NEC lines 1-18.
 
     rows: {line: {"a"|"b"|"c"|"d": amount}} for lines 1a-7, 11 and 12.
@@ -51,7 +51,17 @@ def schedule_nec(*, rows=None, column_d_rate=None, social_security_benefits="0.0
     social_security_benefits: total U.S. benefits; 85% goes on line 8, column (c).
     canada_gambling: {"winnings", "losses"} for a resident of Canada (line 10, column (c)).
     capital_rows: [{"d": sales price, "e": cost}] for line 16; days_in_us is then required.
+    schedule_oi: a form1040nr_schedule_oi.schedule_oi result. Its item H days for 2025 is the
+        day count for lines 16-18; days_in_us, if also given, must equal it.
     """
+    if schedule_oi is not None:
+        if not isinstance(schedule_oi, dict) or not isinstance(schedule_oi.get("H"), dict) \
+                or 2025 not in schedule_oi["H"]:
+            raise ValueError("schedule_oi must be a Schedule OI result with item H days for 2025.")
+        oi_days = schedule_oi["H"][2025]
+        if days_in_us is not None and days_in_us != oi_days:
+            raise ValueError("Days in the United States in 2025 must equal Schedule OI item H (2025).")
+        days_in_us = oi_days
     cols = {c: {} for c in ("a", "b", "c", "d")}
     for line, entry in (rows or {}).items():
         if line not in NEC_LINES:
