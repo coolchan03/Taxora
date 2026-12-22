@@ -90,8 +90,13 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
 - `form1040_from_data(..., tax_year=2026)`: limited path with 2026 table,
   QDCGT, simplified QBI, Form 8863, EIC (direct inputs or Schedule EIC
   filer/child tests), Schedule 8812 (direct inputs), standard deduction and
-  Form 6251 AMT. It refuses for 2026: Schedule A workpaper, capital/Schedule
-  D, Form 8889, Form 8995-A, Schedule 1 worksheets, Schedule 1-A amounts,
+  Form 6251 AMT. Schedule D for 2026 (`capital.schedule_d`, reviewed 8949
+  totals) flows to line 7a when the result is a loss (line 21, limited) or
+  zero (wired 2026-12-22, tests/test_form1040_schedule_d_2026.py). It refuses
+  for 2026: Schedule D with 8949 rows, prior-year carryover, 28%/1250 inputs,
+  any gain on line 16 (the line 22 tax needs i1040sd--2026), losses over the
+  limit (Capital Loss Carryover Worksheet), Forms 4797/6252/4684/8824 (not
+  pinned), Form 8889, Form 8995-A, Schedule 1 worksheets, Schedule 1-A amounts,
   MFS Form 6251 line 4 above $640,200 and user-entered Schedule 2/3 lines.
 - `taxora/schedule_d_2026.py` (added 2026-12-22): 2026 Schedule D lines 7, 15,
   16, 17 (flow), 21 (loss limit $3,000 / $1,500 MFS, printed on f1040sd--2026
@@ -131,7 +136,8 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   `tests/test_source_pins_2026.py` NOT_YET_2026.
 - Form 1040: Schedule A workpaper, Schedule D/capital leaves (2026 Schedule D
   lines 1-16 and 21 are built in `taxora/schedule_d_2026.py` but not wired into
-  form1040_from_data, which still refuses capital for 2026), 2026 Schedule D
+  form1040_from_data for gains: losses and zero are wired 2026-12-22; gains
+  refuse at line 22), 2026 Schedule D
   Tax Worksheet and the 28%/1250 worksheets (need pinned i1040sd and f8949 2026), Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
   partial-year/age 55+/spouse-split cases need the 2026 Form 8889 instructions), Form 8995-A (with the 2026 minimum $400
   deduction and wider phase-in ranges), full Schedule 1 worksheets, 2026

@@ -69,6 +69,7 @@ from taxora import unsupported_forms
 from taxora.capital_leaves_1040 import capital_leaves
 from taxora.form6252 import form6252
 from taxora.schedule_d_1040 import schedule_d
+from taxora.schedule_d_2026 import SCHEDULE_D_2026_REFUSAL, schedule_d_2026
 from taxora.form8889 import form8889
 from taxora.schedule1_1040 import schedule1 as schedule1_figure
 from taxora.individual_schedules_2_3 import schedule2 as schedule2_total, schedule3 as schedule3_total
@@ -96,6 +97,17 @@ OPTIONAL = ("7a",)
 FIGURED = ("8", "9", "10", "11a", "13a", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24",
            "27a", "28", "29", "31", "32", "33", "34", "37")
 OVERRIDABLE = ("13a", "16", "19", "27a", "28", "29")
+CARRYOVER_2026_REFUSAL = (
+    "2026 Capital Loss Carryover Worksheet is not built: the loss above the line 21 limit carries to 2027, and "
+    "i1040sd--2026.pdf is not pinned (data/irs-2026-pdf-sha256.json). Do not use the 2025 worksheet for 2026. "
+    "See YEAR_2026_STATUS.md."
+)
+LINE22_2026_REFUSAL = (
+    "2026 Schedule D line 16 is a gain, so line 22 applies: the tax is the Qualified Dividends and Capital Gain Tax "
+    "Worksheet or the Schedule D Tax Worksheet, and i1040sd--2026.pdf is not pinned (data/irs-2026-pdf-sha256.json). "
+    "Line 7a is computed by taxora.schedule_d_2026, but the 2026 return cannot be finished. Do not use 2025 rules "
+    "for 2026. See YEAR_2026_STATUS.md."
+)
 QBI_SIMPLE_LIMIT = {"mfj": 39_460_000}  # else $197,300 (Form 8995 line 11 test)
 QBI_SIMPLE_LIMIT_2024 = {"mfj": 38_390_000}  # else $191,950 (2024 Form 8995 line 11 test)
 QBI_SIMPLE_LIMIT_2026 = {"mfj": 40_350_000, "mfs": 20_177_500}  # else $201,750 (Rev. Proc. 2025-32 .26)
@@ -214,7 +226,42 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     sd = None
     leaves = None
     schedule_a_line16 = 0
-    if capital is not None:
+    if capital is not None and tax_year == 2026:
+        # 2026 Schedule D: lines 1a-16 and 21 from taxora.schedule_d_2026 (reviewed Form 8949 totals). Line 7a is
+        # the line 21 loss (limited) or zero. Gains need the line 22 tax, which is not pinned, so they refuse.
+        cap = _keys("capital", capital, ("schedule_d", "form4797_part1", "form6252", "form4797_inputs", "form8824",
+                                         "form4684_b", "line4_other", "line11_other"))
+        leaf_keys = [k for k in ("form4797_part1", "form6252", "form4797_inputs", "form8824", "form4684_b")
+                     if cap.get(k)]
+        _need(not leaf_keys, f"{leaf_keys} for 2026 are not built: Forms 4797, 6252, 4684 and 8824 (2026) are not "
+              "pinned. Enter the reviewed Schedule D line 4 and line 11 amounts as capital.line4_other and "
+              "capital.line11_other. See YEAR_2026_STATUS.md.")
+        _need("7a" not in entered, "Line 7a comes from Schedule D; don't enter it too.")
+        _need("schedule_d" in cap, "capital needs schedule_d (the Schedule D entries).")
+        sd_raw = cap["schedule_d"]
+        _need(type(sd_raw) is dict, "capital.schedule_d must be a mapping.")
+        unpinned = sorted(set(sd_raw) & {"rows", "prior_year", "rate_28", "section_1250"})
+        if unpinned:
+            raise FromDataError(f"{unpinned} for 2026 are not built. " + SCHEDULE_D_2026_REFUSAL)
+        sd_in = _keys("capital.schedule_d", sd_raw,
+                      ("line1a", "line1b", "line2", "line3", "line4", "line5", "line8a", "line8b", "line9",
+                       "line10", "line11", "line12", "line13", "carryover"))
+        sd_in["line4"] = cap.get("line4_other", sd_in.get("line4", "0"))
+        sd_in["line11"] = cap.get("line11_other", sd_in.get("line11", "0"))
+        try:
+            sd = schedule_d_2026(filing_status=filing_status, **sd_in)
+        except WorkpaperError as exc:
+            raise FromDataError(str(exc)) from None
+        if sd.get("carryover_worksheet_required"):
+            raise FromDataError(CARRYOVER_2026_REFUSAL)
+        sd15, sd16 = _c(sd["lines"]["15"], True), _c(sd["lines"]["16"], True)
+        if _c(sd["lines"]["16"], True) > 0:
+            raise FromDataError(LINE22_2026_REFUSAL)
+        sd18 = sd19 = 0
+        netcg = 0
+        line7a = _c(sd["form1040_line7a"], True)
+        trace["schedule_d"] = sd
+    elif capital is not None:
         _need(tax_year == 2025, f"Schedule D and the capital leaf forms for {tax_year} are not built; leave "
               "capital out and enter line 7a only when there is no Schedule D.")
         cap = _keys("capital", capital, ("form4797_part1", "form6252", "form4797_inputs", "form8824",
