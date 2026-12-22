@@ -99,6 +99,10 @@ The unchanged Cameron OpenTaxEngine sample run exposed exact sample failures and
 
 This is acquisition evidence, not implemented tax coverage or a nationwide completed collection. The full originals remain outside Git on P:. The [export verification record](registry/reference-export-verification.json) distinguishes the completed data review from the separate export-helper safety-test workflow.
 
+## Tax assistant (retrieval over official sources)
+
+`python -m taxora.tax_assistant "question"` answers from the pinned official files under `references/` only, citing source ID and page. With no matching passage it replies "not in the indexed official sources". A local Ollama model is optional: off by default, localhost only (`--ollama --model NAME`). Without it the assistant shows the cited passages. `--status` lists what is indexed and why each other manifest entry was skipped. `--serve PORT` starts a read-only GET API on 127.0.0.1. Limits: no model training, no real model verified in this environment, and no official `references/` files are in this checkout, so nothing is indexed yet.
+
 ## License
 
 Taxora is free and open-source software under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE). Each upstream project keeps its own license; the license notes in `docs/upstream-evaluation.md` and `third_party/` still decide what may be reused.

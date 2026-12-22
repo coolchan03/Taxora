@@ -988,3 +988,8 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - Blocked by: i1040sd--2026.pdf and f8949--2026.pdf are not pinned (data/irs-2026-pdf-sha256.json lists 2025 revisions). Blocks the line 22 tax on any 2026 gain, the line 17 both-gain worksheets, the Capital Loss Carryover Worksheet and 8949 row computation. These refuse with guided messages in taxora/form1040_from_data.py.
 - Source tried: irs.gov 2026 revision check (scripts/acquire_2026_references.py, 2026-12-22). No secondary source was used for any 2026 value; none is labeled unverified in this change.
 - Unblock: IRS posts the 2026 revisions; pin them and add the worksheets with hand-checked tests.
+
+## Tax assistant: no official reference files in this checkout
+
+- Blocker: `references/` is absent, so `taxora/tax_assistant` indexes 0 passages. Source attempted: manifests in `data/*sha256*.json` (pins present, files not). Unblock: place the pinned official files under `references/` with matching SHA-256 (`python -m taxora.tax_assistant --status` reports each one).
+- Not verified: no real local model (Ollama) has been run against the assistant; behavior is covered only by synthetic tests.
