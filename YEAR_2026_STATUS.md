@@ -104,8 +104,10 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   inputs that differ for the AMT (Schedule D as refigured) are still caller
   inputs. Form 2555 and the AMT foreign tax credit (line 8) are not built.
 - Form 1040: Schedule A workpaper, Schedule D/capital leaves, 2026 Schedule D
-  Tax Worksheet, Form 8889, Form 8995-A (with the 2026 minimum $400
-  deduction and wider phase-in ranges), full Schedule 1 worksheets, 2026
+  Tax Worksheet, Form 8889, Form 8995-A (blocked: the 2026 Form 8995-A and
+  Instructions for Form 8995-A, `f8995a--2026.pdf` and `i8995a--2026.pdf`, are
+  not pinned in `data/irs-2026-pdf-sha256.json`; the 2026 $400 minimum and
+  wider phase-in ranges cannot be checked against a pinned source), full Schedule 1 worksheets, 2026
   Schedule 1-A (tips, overtime, car loan interest, senior deduction), Form
   1040 instructions/tax table cross-checks (i1040gi 2026 not out).
 - Depreciation: 2026 bonus depreciation rate (OBBBA 100% for property
@@ -122,6 +124,18 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   still accept 2024/2025 only.
 - 2026-specific UI screens and print workflows are not built; the shared
   entry screens and print paths remain 2024/2025-only.
+
+## Form 8995-A for 2026 (fail closed)
+
+- `taxora/form8995a.py` computes 2025 rules only. It now takes `tax_year`
+  (default 2025) and refuses any other year with a guided message, so 2025
+  thresholds ($197,300 / $394,600) are never applied to 2026 or 2024.
+- `form1040_from_data.py` still routes 2026 cooperative or above-threshold QBI
+  to a refusal ("Form 8995-A for 2026 is not built"); the year is passed through
+  to the engine as a second check.
+- Unblock: pin `f8995a--2026.pdf` and `i8995a--2026.pdf` (hash-verified) in
+  `data/irs-2026-pdf-sha256.json`, then check the 2026 thresholds, the $400
+  minimum and phase-in ranges line by line before enabling the 2026 path.
 
 ## Verification
 
