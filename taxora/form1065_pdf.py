@@ -687,6 +687,17 @@ def _to_map(form_key, pages, year=2025):
     return out
 
 
+PREPARER_REFUSAL = ("Form 1065 print needs the Paid Preparer Use Only answer: give preparer with "
+                    "paid_preparer (name, PTIN, self_employed, firm_name, firm_ein, firm_address, phone) and "
+                    "irs_may_discuss, or paid_preparer null when no one is paid to prepare the return.")
+
+
+def _require_preparer(forms):
+    """Refuse the print set when the return input has no preparer answer (null paid_preparer is an answer)."""
+    if forms.get("preparer") is None:
+        raise PrintSetError(PREPARER_REFUSAL)
+
+
 def form_values(result, q, header_print=None):
     """Map of form key -> print values for the mapped Form 1065 set (one K-1 instance per partner).
 
@@ -701,6 +712,7 @@ def form_values(result, q, header_print=None):
         header_print = forms.get("header_print")
     parts = q.get("k1_parts")
     name, _, address = (parts["partnership"]["name_address"] if parts else "").partition(",")
+    _require_preparer(forms)
     token = _WHOLE.set(bool(forms.get("whole_dollars", False)))
     try:
         if _WHOLE.get():

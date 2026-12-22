@@ -159,6 +159,10 @@ def schedule_b(answers, question_10, tax_year=2025):
     payments in 2024); the Yes/No rules and required entries are the same.
     """
     _text_for(tax_year)
+    if type(answers) is dict and {"4a", "4b", "4a_rows", "4b_rows"} & set(answers):
+        raise WorkpaperError("Schedule B has no question 4a or 4b on the 2025 Form 1065 (f1065--2025.pdf, "
+                             "page 2). Question 4 is one Yes or No on whether the partnership meets all four "
+                             "conditions (a-d); enter question 4 only. There is no 4a/4b statement to attach.")
     if type(answers) is not dict or set(answers) != set(KEYS):
         raise WorkpaperError("Schedule B needs every question's answer field.")
     if type(question_10) is not dict or not {"10a", "10b", "10c", "10d"} <= set(question_10):
