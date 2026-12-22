@@ -10,6 +10,8 @@ negative amounts; a rate above 100%; an unreviewed input.
 Entered, not computed: line 8 (Credit Limit Worksheet, needs the instructions, which are not pinned) and the line 4-6 carryforwards.
 The Schedule A mortgage interest deduction must be reduced by line 3; that is a caller responsibility here.
 Not built: the Credit Limit Worksheet.
+
+tax_year=2026: f8396--2026.pdf (sha256 03a71f00...). Same lines 1-17; the line 4-6 carryforwards are from 2023, 2024 and 2025.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -27,7 +29,13 @@ def _a(label, v):
 
 
 def mortgage_interest_credit(*, interest_paid, credit_rate_percent, credit_limit_line8, carry_2022="0", carry_2023="0",
-                             carry_2024="0", reissued_certificate=False, reviewed=False):
+                             carry_2024="0", carry_2025="0", reissued_certificate=False, reviewed=False, tax_year=2025):
+    if tax_year not in (2025, 2026):
+        raise ValueError("Form 8396 is built for 2025 and 2026.")
+    if (tax_year == 2025 and _a("carryforward", carry_2025)) or (tax_year == 2026 and _a("carryforward", carry_2022)):
+        raise ValueError("Form 8396 lines 4-6 take the three prior years' carryforwards only.")
+    if tax_year == 2026:
+        carry_2022, carry_2023, carry_2024 = carry_2023, carry_2024, carry_2025
     if not reviewed:
         raise ValueError("Form 8396 input must be reviewed.")
     if reissued_certificate:

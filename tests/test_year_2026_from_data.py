@@ -122,11 +122,19 @@ class Refusals2026(unittest.TestCase):
         with self.assertRaisesRegex(FromDataError, "2026 Schedule A workpaper is not built"):
             one(itemized=True, schedule_a={"itemize": True})
 
-    def test_capital_schedule_d_2026_accepted_and_hsa_refused(self):
+    def test_capital_schedule_d_2026_accepted_and_hsa_wired(self):
         # Schedule D 2026 lines 1a-16 and 21 flow to line 7a (tests/test_form1040_schedule_d_2026.py).
         self.assertEqual(one(capital={"schedule_d": {"line5": "0"}})["form1040"]["7a"], "0.00")
-        with self.assertRaisesRegex(FromDataError, "Form 8889 for 2026"):
-            one(hsa=[{"months": ["self"] * 12}])
+        # Self-only full year: $4,400 limit; a $1,000 nonqualified distribution is taxed 20% on line 13c.
+        r = one(hsa=[{"months": ["self"] * 12, "line2": "5000", "line14a": "1000"}])
+        self.assertEqual(r["schedule1"]["13"], "4400.00")
+        self.assertEqual(r["form1040"]["8"], "1000.00")
+        self.assertEqual((r["schedule2"]["13c"], r["schedule2"]["14"], r["schedule2"]["21"]),
+                         ("200.00", "200.00", "200.00"))
+        self.assertNotIn("17c", r["schedule2"])
+        self.assertEqual(r["form1040"]["23"], "200.00")
+        with self.assertRaisesRegex(Exception, "full year"):
+            one(hsa=[{"months": ["self"] * 6 + ["none"] * 6}])
 
     def test_schedule1_worksheets_refused(self):
         with self.assertRaisesRegex(FromDataError, "2026 Schedule 1 worksheets are not built"):

@@ -15,6 +15,8 @@ with an amount entered; negative amounts; a battery cost with capacity under 3 k
 special rules (boxes 7c, 32a, 32b); an unreviewed input; a missing line 14/31 when a credit is figured.
 Entered, not computed: lines 12, 14 and 31 (Credit Limit Worksheets need the tax return).
 Not built: the two Credit Limit Worksheets, QMID checking, the multiple-home rules.
+
+tax_year=2026: f5695--2026.pdf (sha256 d3a88424..., data/irs-2026-pdf-sha256.json). The 2026 form is only the carryforward of the residential clean energy credit (carryforward_2026); clean_energy and home_improvement are 2025 only.
 """
 from decimal import Decimal
 
@@ -99,3 +101,12 @@ def home_improvement(*, main_home=None, original_user=None, five_year_use=None, 
     return {"line18b": l18b, "line19h": l19h, "line20d": l20d, "line22d": l22d, "line23d": l23d, "line24d": l24d,
             "line25e": l25e, "line26c": l26c, "line27": l27, "line28": l28, "line29h": l29h, "line30": l30,
             "line32": l32}
+
+
+def carryforward_2026(*, carryforward_from_2025, limit_line2, reviewed):
+    """2026 Form 5695 lines 1-4: line 2 is the entered Residential Clean Energy Credit Limit Worksheet amount."""
+    if reviewed is not True:
+        raise ValueError("Form 5695 requires an explicitly reviewed input set.")
+    l1, l2 = _a("line 1", carryforward_from_2025), _a("line 2", limit_line2)
+    l3 = min(l1, l2)
+    return {"line1": l1, "line2": l2, "line3": l3, "line4": l1 - l3, "schedule3_line5a": l3}

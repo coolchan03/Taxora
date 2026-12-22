@@ -44,7 +44,7 @@ class GateTests(unittest.TestCase):
             self.assertEqual(p.pdf_state("1040", Path(tmp)), "hash_mismatch")
 
     def test_unknown_form_has_no_2026_print(self):
-        message = p.refusal("1065")
+        message = p.refusal("1120")
         self.assertIn("not built", message)
         self.assertIn("Do not use a 2025 map", message)
 
@@ -90,7 +90,8 @@ class StatusRowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rows = p.status_rows(Path(tmp))
         self.assertEqual([r["form"] for r in rows], ["1040", "1040s1", "1040s2", "1040s3", "1040s8", "1040sd", "1040sse",
-                                                    "6251", "8863", "8889"])
+                                                    "6251", "8863", "8889", "4137", "4684", "4952",
+                                                    "5695", "6252", "8606", "8824", "8880", "8919", "8959", "1065", "1120s", "1120h"])
         for row in rows:
             self.assertEqual(row["results"], "read-only")
             self.assertFalse(row["printable"])
@@ -100,3 +101,26 @@ class StatusRowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CalculatorPrint(unittest.TestCase):
+    def test_lines_come_from_result_keys(self):
+        from decimal import Decimal
+        got = p.calculation_lines({"line1": Decimal("5"), "line4": Decimal("1.5"), "schedule3_line5a": 1})
+        self.assertEqual(got, {"1": "5.00", "4": "1.50"})
+        self.assertEqual(p.calculation_lines({"lines": {"19": "0.5000", "28": True}}), {"19": "0.5000"})
+
+    def test_calculator_forms_have_maps(self):
+        for form in p.CALCULATOR_FORMS:
+            self.assertEqual(p.map_state(form), "visually_checked", form)
+
+    @unittest.skipUnless(all(p.printable(f) for f in p.CALCULATOR_FORMS), "official 2026 PDFs not present")
+    def test_every_calculator_prints(self):
+        from taxora.form5695_residential_energy import carryforward_2026
+        from taxora.form8959 import form8959
+        out, manifest = p.calculation_review("5695", carryforward_2026(
+            carryforward_from_2025="100", limit_line2="60", reviewed=True))
+        self.assertTrue(out.startswith(b"%PDF"))
+        self.assertEqual(manifest["not_printed_lines"], [])
+        result = dict(form8959("single", tax_year=2026, medicare_wages="300000"), tax_year=2026)
+        self.assertEqual(p.calculation_review("8959", result)[1]["not_printed_lines"], [])

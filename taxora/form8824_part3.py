@@ -15,6 +15,8 @@ Lines 25a-25c (basis allocation) are not built.
 
 tax_year=2024: f8824--2024.pdf and i8824--2024.pdf (pinned) print the same lines 12-25 and line 18 and
 21 rules, so the same arithmetic applies.
+
+tax_year=2026: f8824--2026.pdf (sha256 7f9da342..., data/irs-2026-pdf-sha256.json). Lines 12-25 are the same; line 21 goes to Form 4797 line 17. The 2026 Instructions for Form 8824 are not pinned: the line 15, 18 and 21 rules used are those printed on the 2026 form face, with the expense and recapture ordering kept as the 2025 arithmetic and to be confirmed by the reviewer.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd, guided
 
@@ -36,9 +38,9 @@ def part3(*, fmv_other_given="0.00", basis_other_given="0.00", cash_received="0.
           section_1245_recapture="0.00", fmv_non_1245_like_kind_received="0.00", line22_character,
           other_recapture_property=False, installment_method=False, used_as_home=False, related_party=False,
           reviewed=False, tax_year=2025) -> dict:
-    if tax_year not in (2024, 2025):
-        raise guided("Form 8824", "Tax year", "Form 8824 Part III is built for 2024 and 2025.",
-                     "Use tax year 2024 or 2025.")
+    if tax_year not in (2024, 2025, 2026):
+        raise guided("Form 8824", "Tax year", "Form 8824 Part III is built for 2024, 2025 and 2026.",
+                     "Use tax year 2024, 2025 or 2026.")
     if reviewed is not True:
         raise guided("Part III", "Review",
             "Form 8824 must be reviewed before it is used.",
@@ -71,7 +73,7 @@ def part3(*, fmv_other_given="0.00", basis_other_given="0.00", cash_received="0.
     l23 = l21 + l22
     l24 = l19 - l23
     l25 = l18 + l23 - l15
-    return {
+    result = {
         "tax_year": tax_year,
         "lines": {"12": usd(l12), "13": usd(l13), "14": usd(l14), "15": usd(l15), "16": usd(l16), "17": usd(l17),
                   "18": usd(l18), "19": usd(l19), "20": usd(l20), "21": usd(l21), "22": usd(l22), "23": usd(l23),
@@ -81,3 +83,11 @@ def part3(*, fmv_other_given="0.00", basis_other_given="0.00", cash_received="0.
         "line_14_reported_as_sale": usd(l14),
         "source": f"{tax_year} Instructions for Form 8824, lines 15-25",
     }
+    if tax_year == 2026:
+        result["to_form_4797_line_17"] = result.pop("to_form_4797_line_16")
+        if line22_character == "1231":
+            result["to_form_4797_section_1231"] = result.pop("to_form_4797_line_5")
+        result["source"] = "2026 Form 8824 face; expense and recapture ordering from the 2025 instructions"
+        result["unverified"] = ("UNVERIFIED: the 2026 Instructions for Form 8824 are not pinned; the line 15, 18 and 21 "
+                                "ordering follows the 2025 instructions and needs a preparer's check.")
+    return result

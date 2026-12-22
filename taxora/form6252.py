@@ -17,11 +17,15 @@ Part I uses the year-of-sale figures in every year, so line 19 is the year-of-sa
 recapture on lines 12, 25 and 36 comes from Form 4797 Part III (taxora/form4797_part3.py) and is
 entered here. The unrecaptured section 1250 part of line 26 is not split out here: it goes to the
 Unrecaptured Section 1250 Gain Worksheet line 4 as a reviewed amount (KNOWN_ISSUES P4). Int cents.
+
+tax_year=2026: f6252--2026.pdf (sha256 efecc62a..., data/irs-2026-pdf-sha256.json). Lines 5-37 are unchanged. Form 4797 line numbers are not printed on the 2026 form and f4797--2026 is not final, so 2026 business routes use keys without Form 4797 line numbers.
 """
 from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
 
 KINDS = {"capital_short": "schedule_d_line4", "capital_long": "schedule_d_line11",
          "business_long": "form4797_line4", "business_short_or_ordinary": "form4797_line10"}
+ROUTE_2026 = {"form4797_line4": "form4797_installment_long_term", "form4797_line10": "form4797_installment_ordinary",
+              "form4797_line15": "form4797_installment_recapture"}
 PART3_EXCEPTIONS = ("29a", "29b", "29c", "29d", "29e")
 
 
@@ -33,9 +37,10 @@ def _need(ok, message):
 
 
 def form6252(*, kind, year_of_sale, line5, line6="0", line8, line9="0", line11="0", line12="0",
-             line15="0", line21="0", line23="0", line25="0", related_party=None):
+             line15="0", line21="0", line23="0", line25="0", related_party=None, tax_year=2025):
     """One sale. related_party: None, or {"second_disposition": bool, "exception": None or "29a".."29e",
     "line30": amount realized on the resale, "line36": ordinary income part of line 35}."""
+    _need(tax_year in (2025, 2026), "Form 6252 is built for 2025 and 2026.")
     _need(kind in KINDS, f"kind must be one of {', '.join(KINDS)}.")
     _need(type(year_of_sale) is bool, "year_of_sale must be true or false.")
     v = {k: cents(x) for k, x in (("5", line5), ("6", line6), ("8", line8), ("9", line9), ("11", line11),
@@ -87,13 +92,22 @@ def form6252(*, kind, year_of_sale, line5, line6="0", line8, line9="0", line11="
         out["28"] = rp["second_disposition"]
         out["29"] = exc
 
-    return {"lines": out, "kind": kind, "route": {KINDS[kind]: usd(gain), "form4797_line15": usd(v["25"])}}
+    routes = {KINDS[kind]: usd(gain), "form4797_line15": usd(v["25"])}
+    if tax_year == 2026:
+        routes = {ROUTE_2026.get(k, k): x for k, x in routes.items()}
+    return {"lines": out, "kind": kind, "tax_year": tax_year, "route": routes}
 
 
 def route(results):
     """Sum the routed amounts of several Forms 6252 by destination line."""
-    total = {"schedule_d_line4": 0, "schedule_d_line11": 0, "form4797_line4": 0, "form4797_line10": 0,
-             "form4797_line15": 0}
+    years = {r.get("tax_year", 2025) for r in results}
+    if len(years) > 1:
+        raise guided("Form 6252", "Installment sale inputs", "Forms 6252 for different tax years can't be added.",
+                     "Route one tax year at a time.")
+    keys = ["schedule_d_line4", "schedule_d_line11", "form4797_line4", "form4797_line10", "form4797_line15"]
+    if years == {2026}:
+        keys = [ROUTE_2026.get(k, k) for k in keys]
+    total = dict.fromkeys(keys, 0)
     for r in results:
         for k, x in r["route"].items():
             total[k] += cents(x)
