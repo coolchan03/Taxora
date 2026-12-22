@@ -51,7 +51,7 @@ from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, Na
 from textwrap import wrap
 
 from .field_map_generated import field_for, mapped_lines
-from .individual_payroll import WorkpaperError
+from .individual_payroll import WorkpaperError, guided
 from .print_set import PrintSetError, build_return_set
 from .reference_files import reference_path
 
@@ -169,9 +169,13 @@ def _template(path, pin):
     try:
         data = path.read_bytes()
     except OSError:
-        raise WorkpaperError(f"The official form {path.name} is not in the reference folder.") from None
+        raise guided("Form 1065", "printed form",
+            f"The official form {path.name} is not in the reference folder.",
+            f"Put {path.name} from the official IRS source in the reference folder.") from None
     if sha256(data).hexdigest() != pin:
-        raise WorkpaperError(f"{path.name} does not match its pinned SHA-256.")
+        raise guided("Form 1065", "printed form",
+            f"{path.name} does not match its pinned SHA-256.",
+            f"Replace {path.name} with the revision whose SHA-256 Taxora pins.")
     return data
 
 
@@ -189,7 +193,9 @@ def _fill(writer, page, fields):
     known = _names(page)
     missing = sorted(set(fields) - set(known))
     if missing:
-        raise WorkpaperError(f"Form field {missing[0]} is not on the page.")
+        raise guided("Form 1065", "printed form",
+            f"Form field {missing[0]} is not on the page.",
+            f"Check that the reference copy is the pinned revision; field {missing[0]} is mapped but not on this page.")
     writer.update_page_form_field_values(page, {k: v for k, v in fields.items() if v != ""},
                                          auto_regenerate=False, flatten=True)
     # Drop the now-printed widgets, filled or not, so the copy is static.
@@ -199,20 +205,28 @@ def _fill(writer, page, fields):
 
 def _print_line(value, label, limit):
     if type(value) is not str or not value.strip():
-        raise WorkpaperError(f"Form 1065 header print {label} must be one line of text.")
+        raise guided("Form 1065", "page 1 header",
+            f"Form 1065 header print {label} must be one line of text.",
+            f"Enter header print {label} as a non-blank line of text.")
     text = value.strip()
     if len(text) > limit or any(ord(c) < 32 for c in text):
-        raise WorkpaperError(f"Form 1065 header print {label} must be one line of at most {limit} characters.")
+        raise guided("Form 1065", "page 1 header",
+            f"Form 1065 header print {label} must be one line of at most {limit} characters.",
+            f"Shorten header print {label} to one line of at most {limit} characters.")
     return text
 
 
 def _month_day(value, label):
     if type(value) is not str or not re.fullmatch(r"[0-9]{2}-[0-9]{2}", value):
-        raise WorkpaperError(f"Form 1065 header print {label} must be MM-DD (for example 07-01).")
+        raise guided("Form 1065", "page 1 header",
+            f"Form 1065 header print {label} must be MM-DD (for example 07-01).",
+            f"Enter header print {label} as MM-DD.")
     try:
         date(2000, int(value[:2]), int(value[3:]))
     except ValueError:
-        raise WorkpaperError(f"Form 1065 header print {label} is not a calendar day.") from None
+        raise guided("Form 1065", "page 1 header",
+            f"Form 1065 header print {label} is not a calendar day.",
+            f"Correct header print {label} to a real month and day.") from None
     return value
 
 
@@ -221,42 +235,60 @@ def _header_print_fields(header_print, address_line=""):
     if header_print is None:
         return {}
     if type(header_print) is not dict:
-        raise WorkpaperError("Form 1065 header print inputs must be a mapping.")
+        raise guided("Form 1065", "page 1 header",
+            "Form 1065 header print inputs must be a mapping.",
+            "Give header_print as a mapping of names to values, or leave it out.")
     unknown = sorted(set(header_print) - set(HEADER_PRINT_KEYS))
     if unknown:
-        raise WorkpaperError("Form 1065 header print input has unknown key(s): " + ", ".join(unknown) + ".")
+        raise guided("Form 1065", "page 1 header",
+            "Form 1065 header print input has unknown key(s): " + ", ".join(unknown) + ".",
+            f"Remove the unknown keys; header_print takes only {', '.join(HEADER_PRINT_KEYS)}.")
     out = {}
     year_keys = ("tax_year_begin", "tax_year_end", "tax_year_end_year")
     given = [k for k in year_keys if k in header_print]
     if given and len(given) != 3:
-        raise WorkpaperError("Form 1065 tax year print needs tax_year_begin, tax_year_end and "
-                             "tax_year_end_year together.")
+        raise guided("Form 1065", "tax year dates",
+            "Form 1065 tax year print needs tax_year_begin, tax_year_end and "
+            "tax_year_end_year together.",
+            "Give all three of tax_year_begin, tax_year_end and tax_year_end_year, or none of them.")
     if given:
         begin = _month_day(header_print["tax_year_begin"], "tax_year_begin")
         end = _month_day(header_print["tax_year_end"], "tax_year_end")
         yy = header_print["tax_year_end_year"]
         if type(yy) is not str or not re.fullmatch(r"[0-9]{2}", yy):
-            raise WorkpaperError("Form 1065 header print tax_year_end_year must be the two-digit year "
-                                 "(for example 26).")
+            raise guided("Form 1065", "tax year dates",
+                "Form 1065 header print tax_year_end_year must be the two-digit year "
+                "(for example 26).",
+                "Enter tax_year_end_year as two digits.")
         try:
             start = date(2025, int(begin[:2]), int(begin[3:]))
             finish = date(2000 + int(yy), int(end[:2]), int(end[3:]))
         except ValueError:
-            raise WorkpaperError("Form 1065 tax year dates are not calendar days.") from None
+            raise guided("Form 1065", "tax year dates",
+                "Form 1065 tax year dates are not calendar days.",
+                "Correct tax_year_begin and tax_year_end to real dates in their years.") from None
         if finish < start or finish > date(2026, 12, 31):
-            raise WorkpaperError("Form 1065 tax year must begin in 2025 and end in 2025 or 2026; "
-                                 "check the beginning and ending dates.")
+            raise guided("Form 1065", "tax year dates",
+                "Form 1065 tax year must begin in 2025 and end in 2025 or 2026; "
+                "check the beginning and ending dates.",
+                "Set a beginning date in 2025 and an ending date on or after it, no later than December 31, 2026.")
         out.update({"f1_01[0]": begin, "f1_02[0]": end, "f1_03[0]": yy})
     if "address" in header_print:
         address = header_print["address"]
         if type(address) is not dict:
-            raise WorkpaperError("Form 1065 header print address must be a mapping.")
+            raise guided("Form 1065", "address",
+                "Form 1065 header print address must be a mapping.",
+                "Give header_print address as a mapping of address parts, or leave it out.")
         bad = sorted(set(address) - set(ADDRESS_FIELDS))
         if bad:
-            raise WorkpaperError("Form 1065 header print address has unknown key(s): " + ", ".join(bad) + ".")
+            raise guided("Form 1065", "address",
+                "Form 1065 header print address has unknown key(s): " + ", ".join(bad) + ".",
+                f"Remove the unknown keys; address takes only {', '.join(ADDRESS_FIELDS)}.")
         if address_line and "street" in address:
-            raise WorkpaperError("Form 1065 address: give the single-line address or the address street "
-                                 "part, not both.")
+            raise guided("Form 1065", "address",
+                "Form 1065 address: give the single-line address or the address street "
+                "part, not both.",
+                "Remove address street from header_print, or remove the single-line address.")
         for key, field in ADDRESS_FIELDS.items():
             if key in address:
                 out[field] = _print_line(address[key], f"address {key}", 60)
@@ -264,23 +296,33 @@ def _header_print_fields(header_print, address_line=""):
         boxes = header_print["item_k"]
         if (type(boxes) is not list or any(type(b) is not str or b not in ITEM_K_BOXES for b in boxes)
                 or len(set(boxes)) != len(boxes)):
-            raise WorkpaperError("Form 1065 item K takes a list of boxes 1 (aggregated activities for section "
-                                 "465 at-risk purposes) and/or 2 (grouped activities for section 469 passive "
-                                 "activity purposes).")
+            raise guided("Form 1065", "item K",
+                "Form 1065 item K takes a list of boxes 1 (aggregated activities for section "
+                "465 at-risk purposes) and/or 2 (grouped activities for section 469 passive "
+                "activity purposes).",
+                "Give item_k as a list containing \"1\" and/or \"2\", each once.")
         for box in boxes:
             out[ITEM_K_BOXES[box]] = "/1"
     if "direct_deposit" in header_print:
         dd = header_print["direct_deposit"]
         if type(dd) is not dict or set(dd) != {"routing_number", "account_number", "account_type"}:
-            raise WorkpaperError("Form 1065 direct deposit needs routing_number, account_number and "
-                                 "account_type.")
+            raise guided("Form 1065", "direct deposit",
+                "Form 1065 direct deposit needs routing_number, account_number and "
+                "account_type.",
+                "Give direct_deposit with exactly routing_number, account_number and account_type.")
         routing, account, kind = dd["routing_number"], dd["account_number"], dd["account_type"]
         if type(routing) is not str or not re.fullmatch(r"[0-9]{9}", routing):
-            raise WorkpaperError("Form 1065 direct deposit routing_number must be 9 digits.")
+            raise guided("Form 1065", "direct deposit",
+                "Form 1065 direct deposit routing_number must be 9 digits.",
+                "Enter the routing number as exactly 9 digits.")
         if type(account) is not str or not re.fullmatch(r"[0-9]{1,17}", account):
-            raise WorkpaperError("Form 1065 direct deposit account_number must be 1 to 17 digits.")
+            raise guided("Form 1065", "direct deposit",
+                "Form 1065 direct deposit account_number must be 1 to 17 digits.",
+                "Enter the account number as 1 to 17 digits, with no spaces or hyphens.")
         if kind not in DEPOSIT_BOXES:
-            raise WorkpaperError("Form 1065 direct deposit account_type must be checking or savings.")
+            raise guided("Form 1065", "direct deposit",
+                "Form 1065 direct deposit account_type must be checking or savings.",
+                "Set account_type to \"checking\" or \"savings\".")
         out[DEPOSIT_TEXT["routing_number"]] = routing
         out[DEPOSIT_TEXT["account_number"]] = account
         out[DEPOSIT_BOXES[kind]] = "/1"
@@ -298,7 +340,9 @@ def page1_fields(forms, name, address="", header_print=None):
         fields[HEADER["F"]] = _text(head["F"])  # item F total assets is an amount
     for box in head.get("G") or []:
         if box not in G_BOXES:
-            raise WorkpaperError(f"Item G box {box!r} is not on the 2025 form.")
+            raise guided("Form 1065", "item G",
+                f"Item G box {box!r} is not on the 2025 form.",
+                "Give item G box numbers \"1\" through \"5\" only.")
         fields[G_BOXES[box]] = "/1"
     if head.get("H") in H_BOXES:
         field, state = H_BOXES[head["H"]]
