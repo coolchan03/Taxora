@@ -1086,3 +1086,5 @@ WV-W. **West Virginia IT-140 worksheets.** Built: line 5 low-income exclusion an
 NC-A. **North Carolina D-400 Schedule A.** Built (`taxora/state_nc_d400_schedule_a.py`), not wired into `compute_d400` (line 11 stays an entry). The separate-filer proration is on each spouse's line 3 amount. *Open:* Schedules S, PN, AM, D-400TC. *Closes when:* each is built from a pinned 2025 source.
 
 AR-1000F. **Arkansas AR1000F lines.** Built: line 7 personal credits and lines 33-51 (`taxora/state_ar_ar1000f.py`). *Open:* Low Income Tax Table (a printed grid not yet transcribed), statuses 4 and 5, the AR1000F form PDF is still not pinned (line numbers come from the pinned instructions), AR2441, AR1000TC, AR-OI, penalty lines 52A-52B, AR1000NR. *Closes when:* the form PDF is pinned and each is built.
+
+IL-1040. **Illinois 2025 IL-1040.** New package `taxora/state_il_il1040.py` (resident lines 1-41), pinned in `data/il-2025-sources-sha256.json`; the registry still reports IL unsupported until review. *Open:* Schedules M, IL-E/EITC, CR, ICR, 1299-C, NR, UT worksheet, print mapping and entry screen. *Closes when:* each source is pinned, built and reviewed.
