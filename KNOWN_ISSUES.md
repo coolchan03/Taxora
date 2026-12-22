@@ -956,3 +956,6 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - DI-5: Identity and year checks rely on a labeled tax year and TIN lines. Masked identifiers (for example XXX-XX-1234) and unlabeled years are reported as missing, not verified.
 - DI-6: Duplicate detection compares file bytes only. Re-scans of the same document are not detected.
 - DI-7: Intake is read-only by design. No entry screen or return write path is connected, so an operator must enter any approved value by hand.
+- DI-8: Drafts are staged in a JSON file per return (`taxora/draft_entries.py`). No return engine reads them and finalized values are not written into any return yet, so an operator must still enter approved values by hand. The write path into a return is not built.
+- DI-9: Re-importing a document whose value was already finalized creates a new draft for it. Nothing warns about the duplicate yet.
+- DI-10: The vision extractor is a Protocol with a disabled default. No model is wired, and the model name and interface are not finalized.

@@ -1944,3 +1944,10 @@ PDF field mapping; storage; UI; installer.
 - Fixtures: synthetic text pages in `tests/fixtures/document_intake/` (fake SSNs 900-00-000x, EIN 98-7654321). PDFs are generated in the tests, since `*.pdf` is gitignored.
 - Tests: `tests/test_document_intake.py`, 26 tests (extraction, missing, ambiguous, confidence, wrong-year and identity flags, duplicate hash, no-OCR refusal, fake OCR backend, mapping, disabled LLM hook). `python -m pytest tests/test_document_intake.py`: 26 passed.
 - Not built: real OCR (neither tesseract nor PaddleOCR installed here; adapters untested), a real LLM adapter, real form layouts beyond the synthetic text, and any write path into a return.
+
+## 2026-12-22 draft staging for intake proposals
+- Added `taxora/draft_entries.py`: intake proposals with a mapped line are written as DRAFT entries (line key, Decimal string value, source document SHA-256, page, matched text, confidence, flags, status `draft`, reviewer `none`) to one JSON file per return (`DraftStore`). Default directory is `<return data path>/draft_entries` when that path exists; otherwise an explicit directory is required. Unmapped proposals are skipped and reported.
+- Re-import (`stage_report`) replaces only drafts with the same source document hash. `finalize` needs a named reviewer (not blank or "none") and a bool approve flag per entry; unknown ids or non-bool flags refuse with nothing written. Approved entries move to a separate `finalized` list with status `final`. Nothing finalizes automatically.
+- Vision extractor: `VisionExtractor` Protocol and `DisabledVisionExtractor` default (not available; refuses). `propose_with` only proposes and never writes. No model is called.
+- No `taxora` module imports `draft_entries`; a test checks this, and checks that 1040 figures are identical with and without drafts. Finalized values are not written into any return.
+- Tests: `tests/test_draft_entries.py` (17 tests, synthetic hashes and values). `python -m pytest tests/test_draft_entries.py tests/test_document_intake.py`: 43 passed.
