@@ -53,6 +53,7 @@ The result is a review draft, never a filed return.
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.form1120_chain import compute as compute_page1
+from taxora.diagnostics import refuse
 from taxora.form1120_print import SCHEDULE_L_LINES
 from taxora.form2220 import Form2220Error, compute as compute_2220
 from taxora import form1120_interest, form1120_sources, form4562_amortization
@@ -257,7 +258,8 @@ def _build(q, *, tax_year=2025):
     try:
         if "form_8990" in q:
             if "interest_expense" in page1_in:
-                raise ValueError("Line 18 interest is figured from form_8990; don't enter interest_expense too.")
+                raise refuse("Form 1120", "18", "Line 18 interest is figured from form_8990; don't enter interest_expense too.",
+                             "Remove interest_expense from the page 1 inputs, or remove form_8990 if line 18 should be entered directly.")
             first_in = dict(page1_in)
             if first_in.get("nol_deduction") is not None and "post2017_nol_carryover" not in first_in:
                 # Line 29a entered without vintages: figure it on each page as a post-2017 carryover.

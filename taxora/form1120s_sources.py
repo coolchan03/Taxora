@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from taxora import corporate_4562, form1125e
 from taxora.form1125a import cost_of_goods_sold
+from taxora.diagnostics import refuse
 
 ZERO = Decimal("0.00")
 KEYS = {"form_1125a", "form_4562", "form_1125e"}
@@ -24,16 +25,19 @@ FIELD = {"form_1125a": "cost_of_goods_sold", "form_4562": "depreciation", "form_
 def apply(page1, sources):
     """Fill page 1 lines from reviewed supporting-form inputs; returns (page1, detail)."""
     if type(sources) is not dict or not sources or set(sources) - KEYS:
-        raise ValueError(f"sources may give: {', '.join(sorted(KEYS))}.")
+        raise refuse("Form 1120-S", "supporting forms", f"sources may give: {', '.join(sorted(KEYS))}.",
+                     "Give only the supporting-form inputs listed, as a non-empty dict.")
     page = dict(page1)
     for key in sources:
         if FIELD[key] in page:
-            raise ValueError(f"Page 1 {FIELD[key]} is figured from {key}; don't enter it too.")
+            raise refuse("Form 1120-S", "page 1", f"Page 1 {FIELD[key]} is figured from {key}; don't enter it too.",
+                         f"Remove {FIELD[key]} from the page 1 inputs, or remove {key} from the supporting forms.")
     detail = {}
     if "form_1125a" in sources:
         raw = sources["form_1125a"]
         if type(raw) is not dict or set(raw) != {"line1", "line2", "line3", "line4", "line5", "line7"}:
-            raise ValueError("form_1125a needs lines 1-5 and 7.")
+            raise refuse("Form 1120-S", "supporting form 1125-A", "form_1125a needs lines 1-5 and 7.",
+                         "Enter Form 1125-A lines 1, 2, 3, 4, 5 and 7 and nothing else.")
         cogs = cost_of_goods_sold(**raw)
         detail["form_1125a"] = cogs
         page["cost_of_goods_sold"] = f"{cogs['8']:.2f}"
