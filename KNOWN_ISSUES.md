@@ -327,7 +327,7 @@ from that text with tests.
     "smaller of those losses" is read as the loss nearer zero. *How to fix:* confirm the line 28
     reading with Alex or an IRS example; the rest is queued work from i1041si 2025.
 
-45. **Form 1041 return set and the IRS ATS scenarios.** (2026-12-22 note: Form 172 Part I lines 1-24 and Part II lines 1-10 for estates and trusts, plus the 80% limit, are in `taxora/form1041_nol.py`; the line 15b deduction is not yet wired into `form1041_return` and farming/insurance carrybacks remain open.) `taxora/form1041_return.py` composes
+45. **Form 1041 return set and the IRS ATS scenarios.** (2026-12-22 note: Form 172 Part I lines 1-24 and Part II lines 1-10 for estates and trusts, plus the 80% limit, are in `taxora/form1041_nol.py`; 2026-12-22 line 15b pass: the Form 172 NOL deduction is wired into page 1 line 15b through `q['form172']` in `form1041_return.build` (2025 80% limit, `tests/test_form1041_line15b.py`); a hand-entered line 15b is refused with `q['form172']`. Farming and insurance carrybacks are refused (not built); the Form 172 Part I line 23 is not yet computed from the return; the 80% base uses page 1 line 17 before line 15b, less lines 18, 19 and 21 per the pinned i172 and i1041 2025 text.) `taxora/form1041_return.py` composes
     page 1, Schedules B, D, G and I, Form 8960 and K-1 shares, but three things are open.
     (a) Schedule B line 1's "smaller of those losses" is read as the loss nearer zero, as on
     Schedule I line 28. (b) Page 1 line 23 is floored at zero for tax (`loss_see_instructions`

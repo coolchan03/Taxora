@@ -23,6 +23,7 @@ from taxora.form1041_chain import compute_page1
 from taxora.form1041_k1 import beneficiary_shares
 from taxora.form1041_k1_coded_boxes import coded_boxes
 from taxora.form1041_k1_direct_boxes import direct_boxes
+from taxora.form1041_nol import nol_deduction_limit_80
 from taxora.form1041_schedule_a import schedule_a, schedule_b_line2, schedule_b_line4, schedule_b_line5
 from taxora.form1041_schedule_d import schedule_d
 from taxora.form1041_schedule_g import page1_lines_24_30, schedule_g
@@ -31,7 +32,51 @@ from taxora.money import money
 
 ZERO = Decimal("0.00")
 KNOWN = {"page1", "schedule_d", "schedule_i", "schedule_g", "form8960", "form8960_esbt", "k1",
-         "page1_24_30", "schedule_a", "schedule_b_from_schedule_a"}
+         "page1_24_30", "schedule_a", "schedule_b_from_schedule_a", "form172"}
+FORM172_KEYS = {"pre_2018_nol", "post_2017_nol"}
+TAX_YEAR_FORM172 = 2025  # only the pinned 2025 Form 172 and Form 1041 instructions are used
+
+
+def _form172_inputs(f172):
+    """Validate q["form172"]: the NOL carryforwards to the 2025 year (Form 172 line 1 basis).
+
+    Farming-loss and insurance carrybacks are refused: the Part II code does not cover them.
+    """
+    f = dict(f172)
+    for key in f:
+        if "farm" in key or "insur" in key:
+            raise refuse("Form 172", "carryback", f"Form 172 {key!r} (farming or insurance carryback) "
+                         "is not built; refused.",
+                         "Remove the farming or insurance carryback; those NOLs are not in this return.")
+    extra = set(f) - FORM172_KEYS
+    if extra:
+        raise refuse("Form 172", "inputs", f"Unknown Form 172 inputs: {sorted(extra)}.",
+                     "Use only pre_2018_nol and post_2017_nol (NOL carryforwards to 2025).")
+    return {k: money(str(f.get(k) or "0")) for k in FORM172_KEYS}
+
+
+def _page1_with_form172(page1, f172):
+    """Page 1 with line 15b = the 2025 NOL deduction from the carryforwards (i172 80% limit).
+
+    The 80% base is page 1 line 17 before line 15b, less lines 18, 19 and 21 (taxable income
+    without the NOL deduction, QBI or section 250). Line 18 depends on line 17, so the deduction
+    is iterated until it is stable.
+    """
+    nol = ZERO
+    for _ in range(25):
+        p = compute_page1(**dict(page1, nol_deduction=str(nol)))
+        base = p["17"] + nol - p["18"] - p["19"] - p["21"]
+        res = nol_deduction_limit_80(tax_year=TAX_YEAR_FORM172, taxable_income=base,
+                                     pre_2018_nol=f172["pre_2018_nol"],
+                                     post_2017_nol=f172["post_2017_nol"])
+        if res["deduction"] == nol:
+            return {**p, "15b": nol}, {"nol_deduction": nol, "limit": res["limit"],
+                                       "pre_2018_carryover": res["pre_2018_carryover"],
+                                       "post_2017_carryover": res["post_2017_carryover"],
+                                       "taxable_income_before_nol": base}
+        nol = res["deduction"]
+    raise refuse("Form 1041", "15b", "The line 15b NOL deduction did not settle; refused.",
+                 "Check the distribution deduction inputs with the NOL carryforwards.")
 
 
 def _amt(label, value):
@@ -167,6 +212,10 @@ def build(q):
         allocations are attached to each returned K-1 under "coded"; direct boxes add boxes
         9, 10 and 11. Box 13 code A is tied to Schedule G line 11.
     q["page1_24_30"]: optional line25a, line25b, penalty, credited_to_next_year.
+    q["form172"]: optional {"pre_2018_nol", "post_2017_nol"}, the NOL carryforwards to 2025. When
+        given, page 1 line 15b is computed (i172 2025 80% limit; the base is line 17 before 15b less
+        lines 18, 19 and 21) and page1 must not carry nol_deduction (refused). Farming and insurance
+        carrybacks are refused. The result is returned as "form172" with the carryovers.
     """
     extra = set(q) - KNOWN
     if extra:
@@ -202,7 +251,15 @@ def build(q):
     if q.get("schedule_d") is not None:
         sd = schedule_d(**q["schedule_d"])
         page1["schedule_d"] = sd
-    p = compute_page1(**page1)
+    nol172 = None
+    if q.get("form172") is not None:
+        if "nol_deduction" in page1:
+            raise refuse("Form 1041", "15b",
+                         "Line 15b is computed from q['form172']; a hand-entered line 15b is refused.",
+                         "Remove page1 nol_deduction and give the carryforwards as q['form172'].")
+        p, nol172 = _page1_with_form172(page1, _form172_inputs(q["form172"]))
+    else:
+        p = compute_page1(**page1)
 
     g_in = q.get("schedule_g") or {}
     part1 = dict(g_in.get("part1") or {})
@@ -372,4 +429,5 @@ def build(q):
                     if "coded" in d:
                         k["coded"] = d["coded"]
     return {"page1": {**p, **lines}, "schedule_a": sa, "schedule_d": sd, "schedule_i": si,
-            "schedule_g": g, "k1": k1, "schedule_b_from_schedule_a": sb_support}
+            "schedule_g": g, "k1": k1, "schedule_b_from_schedule_a": sb_support,
+            "form172": nol172}
