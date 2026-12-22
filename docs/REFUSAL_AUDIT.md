@@ -23,11 +23,11 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names no location | 1,235 | 933 | -302 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, helpers) | 139 | 842 | +703 |
-| Other custom `*Error` classes | 2,247 | 2,313 | +66 |
+| Other custom `*Error` classes | 2,247 | 2,315 | +68 |
 | Plain messages with a fix hint | 465 | 339 | -126 |
-| All refusal sites | 4,850 | 4,999 | +149 |
+| All refusal sites | 4,850 | 5,001 | +151 |
 
-Modules scanned: **445**. Modules with at least one refusal: **419**. Modules with plain refusals and no structured diagnostic yet: **215**. Modules that import `diagnostics`: **62**.
+Modules scanned: **446**. Modules with at least one refusal: **420**. Modules with plain refusals and no structured diagnostic yet: **215**. Modules that import `diagnostics`: **62**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -135,7 +135,7 @@ Top 25 by plain refusal count:
 - **Add the line where only the form is named:** 532 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 933 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 370 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 2,313 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 2,315 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.
