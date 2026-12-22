@@ -57,6 +57,49 @@ def _client_encryption(args):
     return 0
 
 
+def _client_backup(args):
+    """Encrypted backup and restore. Passwords come from a prompt only; the key file holds the key for plain clients."""
+    from . import backup
+    from . import encrypted_storage as enc
+    from .storage import ClientStore, StorageError
+    actor = (args.actor or "").strip() or "unknown"
+    try:
+        key = args.backup_key.read_bytes() if args.backup_key else None
+        if args.backup_client:
+            source, target = (path.expanduser().resolve() for path in args.backup_client)
+            if target.exists():
+                raise FileExistsError(f"{target} exists; choose a new archive name")
+            if enc.is_password_encrypted(source):
+                with enc.EncryptedClientStore.open_with_password(source, getpass.getpass("Password: ")) as store:
+                    store.backup_encrypted_with_password(target)
+                    store.record_audit(actor, "backup", target.name)
+            else:
+                if key is None:
+                    raise ValueError("This client file is not encrypted: pass --backup-key KEYFILE "
+                                     "(32 bytes), or encrypt it first with --encrypt-client.")
+                with ClientStore(source) as store:
+                    backup.backup_store(store, target, key)
+                    store.record_audit(actor, "backup", target.name)
+        else:
+            source, target = (path.expanduser().resolve() for path in args.restore_client)
+            if target.exists():
+                raise FileExistsError(f"{target} exists; restore to a new file name")
+            if enc.is_password_backup(source):
+                enc.restore_password_backup(source, target, getpass.getpass("Password: "), actor=actor)
+            else:
+                if key is None:
+                    raise ValueError("This backup was made with a key file: pass --backup-key KEYFILE.")
+                if target.suffix.lower() != ".taxora":
+                    raise ValueError("Client files must use the .taxora extension.")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                backup.restore_store(source, target, key, actor=actor)
+    except (enc.EncryptedStorageError, backup.BackupError, StorageError, ValueError, OSError, EOFError) as exc:
+        print(f"Error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    print(f"Wrote {target}")
+    return 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["approvals"]:
@@ -78,6 +121,13 @@ def main(argv=None):
                          help="Write a password-encrypted copy of a client file (a lost password means lost data).")
     actions.add_argument("--decrypt-client", nargs=2, type=Path, metavar=("ENCRYPTED", "PLAIN_COPY"),
                          help="Write an unencrypted copy of a password-encrypted client file.")
+    actions.add_argument("--backup-client", nargs=2, type=Path, metavar=("CLIENT", "ARCHIVE"),
+                         help="Write an encrypted backup (client password, or --backup-key for a plain client).")
+    actions.add_argument("--restore-client", nargs=2, type=Path, metavar=("ARCHIVE", "NEW_CLIENT"),
+                         help="Restore an encrypted backup to a new client file.")
+    parser.add_argument("--backup-key", type=Path, metavar="KEYFILE",
+                        help="32-byte key file for backups of unencrypted clients.")
+    parser.add_argument("--actor", default="", help="Name recorded in the audit log for --backup-client/--restore-client.")
     parser.add_argument("--remove-original", action="store_true",
                         help="With --encrypt-client, delete the unencrypted original after the copy is verified.")
     actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
@@ -149,6 +199,8 @@ def main(argv=None):
         parser.error("--remove-original is only valid with --encrypt-client")
     if args.encrypt_client or args.decrypt_client:
         return _client_encryption(args)
+    if args.backup_client or args.restore_client:
+        return _client_backup(args)
     try:
         if args.hoa_pdf:
             from .hoa_pdf import FORM, review_pdf

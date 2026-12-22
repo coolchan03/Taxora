@@ -1988,3 +1988,7 @@ PDF field mapping; storage; UI; installer.
 VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV, SC and WV worksheets, NC Schedule A, AR lines 7 and 33-51; new pinned packages IL-1040 and PA-40. All gated by require_state_package. Evidence: `tests/test_state_*.py` 510 passed, 9 skipped with TAXORA_STATES=1; 82 skipped with the switch off (with audit tests), no failures. Open items are in KNOWN_ISSUES.md.
 ## 2026-12-22 2026 Form 1040 review-copy printing
 - Mapped and visually checked the 2026 Form 1040 and Schedules 1, 2, 3 and 8812; added `taxora/form1040_print_2026.py`. Review copy only; returns needing Schedule 3-A are refused. Details: YEAR_2026_STATUS.md, KNOWN_ISSUES.md.
+## 2026-12-22 encrypted clients in the preparer window and CLI backup/restore
+- Preparer window: encrypted clients listed as ENCRYPTED, opened through a masked password dialog (`taxora/ui/password_dialog.py`), written to disk on each save/autosave/print/backup; "Encrypt selected..." and an offer after creating a real client. Encrypted clients back up under their password; restore keeps them encrypted. A failed close keeps the window open.
+- CLI: `--backup-client CLIENT ARCHIVE` and `--restore-client ARCHIVE NEW_CLIENT` (password prompt for encrypted clients, `--backup-key` for plain ones). No new cryptography.
+- Tests: `tests/test_encryption_ui.py` (8, under xvfb, synthetic data); dialog screenshots checked in light and dark. Limits: KNOWN_ISSUES.md.
