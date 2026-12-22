@@ -696,6 +696,9 @@ def form_values(result, q, header_print=None):
     address, item K and direct deposit boxes through ``page1_fields``.
     """
     forms = result["forms"]
+    if header_print is None:
+        # The return input's header_print (validated by form1065_return.build) is the default.
+        header_print = forms.get("header_print")
     parts = q.get("k1_parts")
     name, _, address = (parts["partnership"]["name_address"] if parts else "").partition(",")
     token = _WHOLE.set(bool(forms.get("whole_dollars", False)))
