@@ -30,7 +30,7 @@ def child_refund_example():
     return env("child-credits-settlement",dict(credits=c,tax_settlement=tax))
 
 class CreditRoutes(unittest.TestCase):
-    def test_route_count(self):self.assertEqual(len(TARGETS),18)
+    def test_route_count(self):self.assertEqual(len(TARGETS),19)
     def test_independent(self):
         q=credits_fixture([dep()],ctc="2200")
         self.assertEqual(run(env("child-credits",{"credits":q}))["return_line_candidates"]["1040.19"],"2200.00")
