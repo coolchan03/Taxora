@@ -1,0 +1,321 @@
+{
+ "note": "Official IRS niche-form PDFs pinned 2026-12-22 for tax year 2025. PDFs are not committed; fetch with scripts/fetch_pinned_references.py. \"revision\" is the revision printed on page 1; files with no printed revision are the 2025 annual files.",
+ "archive": "federal/irs/2025",
+ "files": [
+  {
+   "file": "f1041a.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f1041a.pdf",
+   "revision": "Rev. September 2018",
+   "bytes": 121099,
+   "sha256": "d9d4ca8eb3e092439fb792e32586e2c2df814e7a4f8fadcb312a8ce57f67da96"
+  },
+  {
+   "file": "f1042--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1042--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 146431,
+   "sha256": "b449abb3a0a56ce757ed51976d759970a398a6898a0f95d49664e15da6d8aabd"
+  },
+  {
+   "file": "f1042s--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f1042s--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 221523,
+   "sha256": "99c7ac417f5ce8626937e7d166a52e7e5e4531d6b3c6c784050f808a2f54aeb8"
+  },
+  {
+   "file": "f2848.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f2848.pdf",
+   "revision": "Rev. January 2021",
+   "bytes": 142587,
+   "sha256": "14377021f95856c453d903aae6a178d8371b3a96e65c28418862394d9f8c2d8e"
+  },
+  {
+   "file": "f4626--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f4626--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 352626,
+   "sha256": "dd9f8eef57d8cf19cf9e7d5ee33875b671d54134d7e8a3a11c6134eeb9e15668"
+  },
+  {
+   "file": "f4720--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f4720--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 358498,
+   "sha256": "82004d38faeea579bec47f697b33e8f4f65054c3993d8e1913b227c0748aba51"
+  },
+  {
+   "file": "f4768.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f4768.pdf",
+   "revision": "Rev. February 2020",
+   "bytes": 76601,
+   "sha256": "0e6f3fc1d25c957cbd83deb2a3f265bcb25043c71df63590a994fd57a298b862"
+  },
+  {
+   "file": "f5227--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f5227--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 334745,
+   "sha256": "cd2dd96d323da88ea52cbeb8d3c6d50c74c8dcba5ca73b0867362b815428638d"
+  },
+  {
+   "file": "f5768.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f5768.pdf",
+   "revision": "Rev. September 2016",
+   "bytes": 68743,
+   "sha256": "77f6eb4b0a1108da668d410640c0a8624cec9fe56c9ccbc5969f295fa6565fee"
+  },
+  {
+   "file": "f5884c.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f5884c.pdf",
+   "revision": "Rev. March 2021",
+   "bytes": 132428,
+   "sha256": "39dd4d639f56d61ab8b54830dadb80215884704510d1d635c8b06fdd19763224"
+  },
+  {
+   "file": "f8082--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8082--2025.pdf",
+   "revision": "Rev. October 2025",
+   "bytes": 97708,
+   "sha256": "6fda645f2a65ce860c599610b320277a9524221db3958191198583c0a070bad8"
+  },
+  {
+   "file": "f8233.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8233.pdf",
+   "revision": "Rev. September 2018",
+   "bytes": 73975,
+   "sha256": "6a614673727fcb21fa8b3d2a9d5c0cb05ed1b18e7344a858125d2c91007abd9a"
+  },
+  {
+   "file": "f8282.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8282.pdf",
+   "revision": "Rev. October 2021",
+   "bytes": 126177,
+   "sha256": "57f5a2124f72193eaf75d40f37d4d4304c3ded6cbaf3f4753d9632ba33f14b1c"
+  },
+  {
+   "file": "f8288a.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8288a.pdf",
+   "revision": "Rev. January 2023",
+   "bytes": 98949,
+   "sha256": "63e6703e522d6ff9986109df8dd1348e9341786bf52057243c1dc7dcfb26eace"
+  },
+  {
+   "file": "f8621--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8621--2025.pdf",
+   "revision": "Rev. December 2025",
+   "bytes": 160310,
+   "sha256": "9c063d71a970eff604d9c3f05449422f86fbe29d99407282a87d94fc6c10a2d0"
+  },
+  {
+   "file": "f8821.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8821.pdf",
+   "revision": "Rev. January 2021",
+   "bytes": 72281,
+   "sha256": "8c9561c2059c30866d8e80e8db85e3847d68e6fa74cebf4062d6dadca372799c"
+  },
+  {
+   "file": "f8822.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8822.pdf",
+   "revision": "Rev. February 2021",
+   "bytes": 80702,
+   "sha256": "200ec0db82a1f8ea0c37f5ffdad562926dfe26c1d537ff701755989ce4197be6"
+  },
+  {
+   "file": "f8822b.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8822b.pdf",
+   "revision": "Rev. December 2019",
+   "bytes": 79247,
+   "sha256": "fd3d92787b8344f5895236723ddf6e43a215108493b7c6b45ea4edb4aaced021"
+  },
+  {
+   "file": "f8833.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8833.pdf",
+   "revision": "Rev. December 2022",
+   "bytes": 94455,
+   "sha256": "e678fe7cb1042cc6c388a2c1b44ff5cc9e262c939465f9c2fffdbb33c653f5ff"
+  },
+  {
+   "file": "f8840--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8840--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 115775,
+   "sha256": "499420fb92335ab764f50bce32e6546e53c6c4348ef87fa72b8041dd077ca62d"
+  },
+  {
+   "file": "f8843--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8843--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 108330,
+   "sha256": "b685fcb296ae6a86ee47d82ceaa5a7b64f0a04e1749420e89d6ddde5ab5a63c8"
+  },
+  {
+   "file": "f8854--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8854--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 167818,
+   "sha256": "49f4baf35fb3217a8d295414afcf19ff1d60d8f25c0837eccf5c96456be4dfe2"
+  },
+  {
+   "file": "f8868--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8868--2025.pdf",
+   "revision": "Rev. January 2025",
+   "bytes": 85952,
+   "sha256": "341d9be1d8a0d69ee343e0e818783d22859aa5a9502810ddcf5fecd7cac5a253"
+  },
+  {
+   "file": "f8872.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8872.pdf",
+   "revision": "Rev. October 2014",
+   "bytes": 111523,
+   "sha256": "fc00ce200804affec9c8e476440410e916d9206720e82e11b8344595c02c4107"
+  },
+  {
+   "file": "f8892.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8892.pdf",
+   "revision": "Rev. December 2024",
+   "bytes": 68620,
+   "sha256": "fd3d84130be3f9bf53e401ad57c341bc29594c8eb93cd386f6509e37af57a27c"
+  },
+  {
+   "file": "f8971--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/f8971--2025.pdf",
+   "revision": "Rev. August 2025",
+   "bytes": 107723,
+   "sha256": "4b35ac21f35033b1cff939c88ce85481649e595b8ffdcb5eadc9c1089b29e2dd"
+  },
+  {
+   "file": "f8978.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8978.pdf",
+   "revision": "Rev. January 2023",
+   "bytes": 85303,
+   "sha256": "b954fffd7b16777cfde5917cd08aaa2b3ca3f8a1bd846cb062296e31e463f48d"
+  },
+  {
+   "file": "f8986.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f8986.pdf",
+   "revision": "annual 2025",
+   "bytes": 104987,
+   "sha256": "23fb978a37e30e76fb43c63bb1884be9300a64aebf85426a6d2afd5051979a73"
+  },
+  {
+   "file": "f990ezb.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/f990ezb.pdf",
+   "revision": "Rev. December 2024",
+   "bytes": 145538,
+   "sha256": "1ee6d5c5b3ed37882e04a8176dedd0d240fe0fa30cfb95a83ac69067b94f61f6"
+  },
+  {
+   "file": "i1042--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1042--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 262034,
+   "sha256": "c3398718c1b3780dd25912333eb9c6f0bf3fc5030bfc9fb93605f1542facd6ba"
+  },
+  {
+   "file": "i1042s--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i1042s--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 555362,
+   "sha256": "ea05b0106277558db5bf62ac05d0b462980cf130c7c1d961eece132dd0eca264"
+  },
+  {
+   "file": "i2848.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/i2848.pdf",
+   "revision": "Rev. September 2021",
+   "bytes": 202826,
+   "sha256": "f9ae559e4fcd5cf186a2f5165294a8036b69745ecbbef0ac5af367713cdb4868"
+  },
+  {
+   "file": "i4626--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i4626--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 233722,
+   "sha256": "e71ad5f7fdbba13181b72a9dd9346abc6cb168fe0cfd6d41b930b0e1d1b031cf"
+  },
+  {
+   "file": "i4720--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i4720--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 339536,
+   "sha256": "b9b9a27656243738bdcbfebc2a419a896947eef55c098946d37a6fd889de2662"
+  },
+  {
+   "file": "i4768.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/i4768.pdf",
+   "revision": "Rev. February 2020",
+   "bytes": 124348,
+   "sha256": "c52f4cd8f57b754561faa0dec8359379307de565a8fc8bc40d22cb23cff6f421"
+  },
+  {
+   "file": "i5227--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i5227--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 298289,
+   "sha256": "821f441e90f7309e205767f448bbe84f9109c0523936e9272cbe6a7197c21576"
+  },
+  {
+   "file": "i8082--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8082--2025.pdf",
+   "revision": "Rev. October 2025",
+   "bytes": 217655,
+   "sha256": "8acccbff64c437b9a4286d259e6a9e355c3760c138d7daa5f72b1db821708adb"
+  },
+  {
+   "file": "i8621--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8621--2025.pdf",
+   "revision": "Rev. December 2025",
+   "bytes": 254797,
+   "sha256": "f16061fd6ddd952a39f986bab7e7c561d25de61d2ed40938e5e560b9baba477b"
+  },
+  {
+   "file": "i8854--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8854--2025.pdf",
+   "revision": "annual 2025",
+   "bytes": 203488,
+   "sha256": "8a839a9a99e765d8418333431baeed6bf9344963b00a73cb1396c93b2f70f3fc"
+  },
+  {
+   "file": "i8868--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8868--2025.pdf",
+   "revision": "Rev. January 2025",
+   "bytes": 154105,
+   "sha256": "0fafa5e0cca6c195969af49c9c6773c381d3e48a960eb449d8a8f468ac4defb9"
+  },
+  {
+   "file": "i8872.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/i8872.pdf",
+   "revision": "Rev. October 2020",
+   "bytes": 126359,
+   "sha256": "3f58a6b700801c7b12585433fbf027e1011f3c144785d8b4208774b8ba119e3f"
+  },
+  {
+   "file": "i8971--2025.pdf",
+   "url": "https://www.irs.gov/pub/irs-prior/i8971--2025.pdf",
+   "revision": "Rev. August 2025",
+   "bytes": 187762,
+   "sha256": "49fb5333b3d85965919f248005ebdc13cb14050724649dab8478ef59f33023df"
+  },
+  {
+   "file": "i8978.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/i8978.pdf",
+   "revision": "Rev. December 2024",
+   "bytes": 174599,
+   "sha256": "bbc268cc011a1235021532a29ea8cf8a6ad71dc34cdb5941bb58d41e8f6e1816"
+  },
+  {
+   "file": "i8986.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/i8986.pdf",
+   "revision": "Rev. December 2024",
+   "bytes": 206791,
+   "sha256": "ca5476f696ee5ac62761997bf69c3d1db9857a90cc0c5146705090052ca90429"
+  },
+  {
+   "file": "i990sb.pdf",
+   "url": "https://www.irs.gov/pub/irs-pdf/i990sb.pdf",
+   "revision": "Rev. December 2024",
+   "bytes": 146421,
+   "sha256": "8daa4d0b82f7bd76b7cb32a0f0e1522b0158f3665cd9579e6970c352ba64b35a"
+  }
+ ]
+}

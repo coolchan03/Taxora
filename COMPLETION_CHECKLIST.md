@@ -244,3 +244,12 @@ Updated by the loop after each verified change.
 - 8.2 addition: Schedule E (Form 990) lines 1-7 and Part II triggers (`taxora/form990_schedule_e.py`, 3 tests), pinned f990se/i990se (Rev. 12-2024). Printing open.
 - 8.2 addition: Schedule F (Form 990) Parts I-IV (`taxora/form990_schedule_f.py`, 4 tests), pinned f990sf/i990sf (Rev. 12-2024). Printing open.
 - 8.2 addition: Schedule R (Form 990) Parts I-VI (`taxora/form990_schedule_r.py`, 3 tests), pinned f990sr/i990sr (Rev. 12-2024). Printing open.
+
+## 28. 2026-12-22 niche batch 3 (official sources, synthetic hand-checked tests; no printing)
+- Inventory of niche 2025 forms: `docs/NICHE_FORMS_INVENTORY.md`. 45 more official IRS PDFs pinned in `data/irs-niche-2025-pdf-sha256.json`.
+- 8.8 PARTIAL  Forms 4952, 1120-POL, 1120-SF and 1120-ND (`tests/test_niche_batch3_corporate.py`).
+- 8.9 PARTIAL  Forms 706-A, 706-QDT and 706-NA (`tests/test_niche_batch3_estate.py`).
+- 8.10 PARTIAL  Schedule B (Form 990) contributor test; payment arithmetic of Forms 8868, 8892 and 4768 (`tests/test_niche_batch3_exempt.py`).
+- 8.11 PARTIAL  Form 1041-ES worksheet and Form 709-NA tax computation (`tests/test_niche_batch3_fiduciary.py`).
+- 8.12 PARTIAL  Form 8840 presence test, Form 8854 covered expatriate test and Form 8282 filing requirement (`tests/test_niche_batch3_international.py`).
+- Open for all of the above: official-PDF printing, entry screens, coverage registry rows, and the parts listed in each module docstring and KNOWN_ISSUES.md NICHE-3.
