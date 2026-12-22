@@ -278,6 +278,15 @@ from that text with tests.
     previously said "Schedule I line 14b"; the instructions put the S-portion AMT on Schedule I line 54 and
     ESBT Tax Worksheet line 14b. Hand-checked tests in `tests/test_form1041_esbt_s_portion.py` and
     `tests/test_form1041_schedule_i.py`.
+    2026-12-22 (1.2 item 8.1, ESBT NIIT): the S-portion Form 8960 worksheet is built in
+    `taxora/form1041_esbt_niit_s_portion.py` (lines 8, 11, 12 = line 7, S AGI item for 19a) and
+    feeds the combined ESBT NIIT in `niit_esbt` via `schedule_g(form8960_esbt={..., "s_portion_entries": ...})`.
+    i8960 2025 has no separate S-portion line 21: the S portion only feeds lines 7 and 19a of one
+    combined NIIT on Schedule G line 5. Hand-checked in `tests/test_form1041_esbt_niit_s_portion.py`
+    (combined NIIT $2,787.30). Still open, refused: S-portion passive, CFC/PFIC/QEF, S corporation
+    stock disposition, deduction recoveries and grantor-portion NII (each needs its own worksheet);
+    the line 18b charitable deduction for the S portion under section 170(b) is a reviewed combined
+    input, not computed.
     Worksheet lines 1-17 for ordinary S-portion income are built (`taxora/form1041_esbt_s_portion.py`,
     37% of S-portion taxable income, 15 tests), feeding Schedule G line 4. 2026-12-22: S-portion
     qualified dividends (line 2b, with line 3 zero) now use the Qualified Dividends Tax Worksheet
