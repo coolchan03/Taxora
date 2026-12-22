@@ -1975,3 +1975,8 @@ PDF field mapping; storage; UI; installer.
 - Fixed: a failed save in `close()` discarded the session's edits; a leftover `.tmp` file blocked saving; `create_backup` was not atomic and could overwrite its source.
 - Added: verified `migrate_to_encrypted` and `decrypt_to_plaintext`, CLI `--encrypt-client` / `--decrypt-client`, and a clear error when a plain open hits an encrypted file. `cryptography` was already a declared dependency.
 - Tests: `tests/test_encryption_at_rest.py` (11 tests, synthetic data). Limits, including that a lost password means lost data: KNOWN_ISSUES.md.
+
+## 2026-12-22 encrypted clients in the preparer window and CLI backup/restore
+- Preparer window: encrypted clients listed as ENCRYPTED, opened through a masked password dialog (`taxora/ui/password_dialog.py`), written to disk on each save/autosave/print/backup; "Encrypt selected..." and an offer after creating a real client. Encrypted clients back up under their password; restore keeps them encrypted. A failed close keeps the window open.
+- CLI: `--backup-client CLIENT ARCHIVE` and `--restore-client ARCHIVE NEW_CLIENT` (password prompt for encrypted clients, `--backup-key` for plain ones). No new cryptography.
+- Tests: `tests/test_encryption_ui.py` (8, under xvfb, synthetic data); dialog screenshots checked in light and dark. Limits: KNOWN_ISSUES.md.

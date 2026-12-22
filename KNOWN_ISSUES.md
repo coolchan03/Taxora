@@ -1057,11 +1057,14 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 
 - **A lost password means lost data.** There is no recovery key, reset or back door. The same applies to password-encrypted backups.
 - Not default-on. New clients are still unencrypted unless a caller uses `taxora/encrypted_storage.py` or `python -m taxora --encrypt-client`.
-- Not wired: the Tk screens (the preparer window cannot open an encrypted client; decrypt first with `--decrypt-client`), app/client password prompts, and CLI commands for encrypted backup and restore.
+- Wired (2026-12-22): the preparer window opens and saves encrypted clients with a masked password prompt, "Encrypt selected..." converts a plain client, and `python -m taxora --backup-client` / `--restore-client` make and restore encrypted backups. Passwords come from prompts only and are not stored or logged.
+- Not built: changing or removing a password from the window or CLI (`--decrypt-client` then `--encrypt-client` works), prompts in the older `--demo` window, the firm-access and practice files, and CLI/window support for raw-key (not password) containers.
+- An encrypted client appears on the list by file name only (number, name, entity and years are inside the encrypted data). A new client is written unencrypted first, then offered encryption; the plain copy is removed by ordinary delete.
+- The password of an open encrypted client stays in program memory until the client is closed. Each save in the window pauses briefly while the key is derived and the whole file is rewritten.
 - Workspace and firm-access backups still use a 32-byte key file (`taxora/backup.py`), not a password. That key file must be protected and kept; without it those archives cannot be restored.
 - While an encrypted client is open, a plaintext copy sits in the system temp folder. A crash or power loss can leave it there. Python cannot reliably wipe passwords from memory.
 - `--remove-original` is an ordinary delete. The plaintext may remain recoverable on disk, and other copies (backups, sync folders) are not found or removed.
-- Edits are written to the encrypted file only on `close()`. A crash during a session loses that session's edits.
+- The preparer window writes the encrypted file on every save, autosave, print and backup. Other callers of `EncryptedClientStore` write only on `close()` or `persist()`.
 - No lock: two sessions on one encrypted file overwrite each other, last close wins.
 - No password strength rule. Not tested on Windows or in the PyInstaller build; no independent security review.
 - Wired (`form1040nr_schedule_p.return_lines(result, inputs)`, `compute_income(schedule_p=..., schedule_p_inputs=...)`): line 8 to Form 4797 line 10(g), line 18b, Schedule 1 line 4, Form 1040-NR line 8; line 9 (or 17 when lines 10-17 are completed) to Form 8949 box C/F, Schedule D, line 7a. The earlier blocker was wrong: the pinned 2025 i1040nr states the form targets, and i1040gi (Schedule 1 line 4), f1040sd (lines 16, 21, 1040-NR line 7a), f1040s1 (line 10) and i8949 (holding period) state the rest. All were fetched with `scripts/fetch_pinned_references.py` and matched their pins. No secondary source used.

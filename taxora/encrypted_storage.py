@@ -249,6 +249,33 @@ def decrypt_to_plaintext(source, destination, password):
     return destination
 
 
+def _starts_with(path, *magics):
+    with Path(path).open("rb") as handle:
+        return handle.read(8).startswith(magics)
+
+
+def is_password_encrypted(path):
+    """True if the file is a password-encrypted client container (header only; nothing is decrypted)."""
+    return _starts_with(path, PASSWORD_MAGIC_V2, PASSWORD_MAGIC)
+
+
+def is_password_backup(path):
+    """True if the file is a password-encrypted backup archive (header only)."""
+    return _starts_with(path, PASSWORD_BACKUP_MAGIC_V2, PASSWORD_BACKUP_MAGIC)
+
+
+def restore_password_backup(archive_path, destination, password, *, actor):
+    """Restore a password backup into a new encrypted client file and record who restored it."""
+    restored = EncryptedClientStore.restore_encrypted_with_password(archive_path, destination, password)
+    try:
+        with EncryptedClientStore.open_with_password(restored, password) as store:
+            store.record_audit(actor, "restore_backup", f"from {Path(archive_path).name}")
+    except BaseException:
+        restored.unlink(missing_ok=True)
+        raise
+    return restored
+
+
 class EncryptedClientStore:
     """Context-managed encrypted wrapper around :class:`ClientStore`."""
 
@@ -323,6 +350,16 @@ class EncryptedClientStore:
         if getattr(self, "_closed", True):
             raise EncryptedStorageError("encrypted client store is closed")
         self._store._ensure_open().commit()
+
+    def persist(self):
+        """Write the committed state to the encrypted file now, without closing."""
+        self._flush()
+        payload = self._plain.read_bytes()
+        if self._password is None:
+            encoded = _encrypt(payload, self.key)
+        else:
+            encoded = _encrypt_password(payload, self._password)
+        _write_atomic(self.path, encoded)
 
     def backup_encrypted(self, archive_path):
         """Create an encrypted backup archive from the current transaction state."""
