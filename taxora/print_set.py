@@ -10,7 +10,11 @@ Refused (PrintSetError): an unknown or missing primary form, a form with no fiel
 an empty value set for an attached form, any pdf_fill refusal (hash mismatch, unmapped or unreviewed line).
 A form's value is one {(page, line): text} dictionary, or a list of such dictionaries when the form is printed more than once (Form 8949
 continuation sheets from taxora.form8949_print.sheets, one Schedule K-1 per partner); each copy is one manifest entry with an "instance" number.
-Not built: duplex ordering, page numbering across the set.
+Page numbers: each form instance records first_page and last_page, counted from 1 across the whole filed set (the unverified-
+revision warning cover, when present, is page 1; blank filler pages count too). The numbers live in the manifest, not on the
+pages, for the same reason as the copy label.
+Duplex (opt-in, duplex=True): every form instance starts on a front (odd) page. A blank filler page is added only where the
+previous part ended on a front page. Blank page numbers and their count are in the manifest ("blank_pages", "blank_page_count").
 """
 import json
 from hashlib import sha256
@@ -96,7 +100,29 @@ def unverified_forms_on_return(forms, year=2025):
     return sorted(names)
 
 
-def build_return_set(primary, values_by_form, template_dir, *, required=(), copy="client", year=2025, unverified=()):
+def plan_pages(page_counts, duplex=False, lead_pages=0):
+    """Plan the set's page numbers from each part's page count (no PDF needed).
+
+    ``lead_pages`` counts pages already placed before the first part (the warning cover). Returns
+    (starts, blanks, total): the first set page of each part, the set pages that are blank filler (duplex only),
+    and the total page count including blanks.
+    """
+    if type(lead_pages) is not int or lead_pages < 0:
+        raise PrintSetError("lead_pages must be a non-negative whole number.")
+    starts, blanks, page = [], [], lead_pages
+    for count in page_counts:
+        if type(count) is not int or count < 1:
+            raise PrintSetError("Each form instance must have at least one page.")
+        if duplex and page % 2 == 1:
+            page += 1
+            blanks.append(page)
+        starts.append(page + 1)
+        page += count
+    return starts, blanks, page
+
+
+def build_return_set(primary, values_by_form, template_dir, *, required=(), copy="client", year=2025, unverified=(),
+                     duplex=False):
     """Build a full return set and refuse when a required attachment is absent.
 
     ``required`` names attached forms the return must include (for example a Form 4797
@@ -113,12 +139,13 @@ def build_return_set(primary, values_by_form, template_dir, *, required=(), copy
     missing = sorted(f for f in required_set if not values_by_form.get(f))
     if missing:
         raise PrintSetError(f"Required attachment(s) are missing or empty: {', '.join(missing)}.")
-    pdf, manifest = build_print_set(primary, values_by_form, template_dir, copy=copy, year=year, unverified=unverified)
+    pdf, manifest = build_print_set(primary, values_by_form, template_dir, copy=copy, year=year, unverified=unverified,
+                                    duplex=duplex)
     manifest["required_forms"] = sorted(required_set)
     return pdf, manifest
 
 
-def build_print_set(primary, values_by_form, template_dir, *, copy="client", year=2025, unverified=()):
+def build_print_set(primary, values_by_form, template_dir, *, copy="client", year=2025, unverified=(), duplex=False):
     """values_by_form: {form_key: {(page, line): text}}; template_dir holds f<form>--2025.pdf files.
 
     ``unverified`` lists the return's forms printed from a 2026 revision for tax year 2025 (Forms 8867,
@@ -141,14 +168,10 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
     for f in attached:
         if not values_by_form[f]:
             raise PrintSetError(f"Attached form {f} has no values; remove it from the set or enter its lines.")
-    writer = PdfWriter()
-    manifest = {"copy": copy, "year": year, "forms": []}
+    manifest = {"copy": copy, "year": year, "duplex": bool(duplex), "forms": []}
     flagged = unverified_forms_on_return(unverified, year=year)
-    if flagged:
-        writer.add_page(warning_page(flagged))
-        manifest["unverified_forms"] = flagged
-        manifest["warning"] = HEADER_WARNING
     base = Path(template_dir)
+    parts = []
     for form in order_forms(primary, attached, year=year):
         template = base / f"f{form}--{year}.pdf"
         if not template.is_file():
@@ -159,12 +182,28 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
                 filled = fill_form(form, year, template, values)
             except WorkpaperError as exc:
                 raise PrintSetError(f"{form}: {exc}") from None
-            reader = PdfReader(BytesIO(filled))
-            first = len(writer.pages) + 1
-            writer.append(reader)
-            manifest["forms"].append({"form": form, "instance": number, "first_page": first, "last_page": len(writer.pages),
-                                      "template_sha256": sha256(template.read_bytes()).hexdigest()})
+            parts.append((form, number, PdfReader(BytesIO(filled)), sha256(template.read_bytes()).hexdigest()))
+    lead = 1 if flagged else 0
+    starts, blanks, total = plan_pages([len(reader.pages) for _, _, reader, _ in parts], duplex=duplex, lead_pages=lead)
+    writer = PdfWriter()
+    if flagged:
+        writer.add_page(warning_page(flagged))
+        manifest["unverified_forms"] = flagged
+        manifest["warning"] = HEADER_WARNING
+    blank_size = (612, 792)
+    for (form, number, reader, digest), first in zip(parts, starts):
+        while len(writer.pages) < first - 1:
+            # Duplex filler: same size as the page before it.
+            writer.add_blank_page(width=blank_size[0], height=blank_size[1])
+        writer.append(reader)
+        last = first + len(reader.pages) - 1
+        blank_size = (float(reader.pages[-1].mediabox.width), float(reader.pages[-1].mediabox.height))
+        manifest["forms"].append({"form": form, "instance": number, "first_page": first, "last_page": last,
+                                  "template_sha256": digest})
+    assert len(writer.pages) == total
     out = BytesIO()
     writer.write(out)
+    manifest["blank_pages"] = blanks
+    manifest["blank_page_count"] = len(blanks)
     manifest["pages"] = len(writer.pages)
     return out.getvalue(), manifest
