@@ -12,11 +12,12 @@ Sources (pinned, official IRS text in references/federal/irs/2025):
 Form 172 Part II (2025) for estates and trusts: carryback/carryover columns (lines 1, 2-8, 9, 10)
 and the 80% limitation for an NOL deduction in a year after 2020 (i172 "NOL deduction limitation";
 f1041 line 15b). Not built here: farming and insurance carryback elections, the Form 1041 line 15b
-wiring on page 1 (the line 15b worksheet is still a caller input). Exact Decimal money.
+wiring on page 1 is in taxora/form1041_return.py (q["form172"] computes line 15b with
+nol_deduction_limit_80; a hand-entered line 15b is refused there). Exact Decimal money.
 """
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from taxora.money import money
 
@@ -141,7 +142,8 @@ def nol_deduction_limit_80(*, tax_year, taxable_income, pre_2018_nol=None, post_
     """Return the section 172(a)(2) limit and the NOL deduction for a year after 2020.
 
     taxable_income is taxable income computed without the NOL deduction, QBI or section 250
-    deductions (for an estate or trust, Form 1041 line 15a basis). pre_2018_nol and post_2017_nol
+    deductions (for an estate or trust: page 1 line 17 before line 15b, less lines 18, 19 and 21;
+    line 15a is other deductions and is not the base). pre_2018_nol and post_2017_nol
     are the NOLs carried to the year. For tax years beginning after 2020 the limit is the pre-2018
     NOLs plus the lesser of the post-2017 NOLs or 80% of taxable income over the pre-2018 NOLs
     (i172 "NOL deduction limitation"). For earlier tax years the 80% rule does not apply.
@@ -153,7 +155,8 @@ def nol_deduction_limit_80(*, tax_year, taxable_income, pre_2018_nol=None, post_
     pre = _pos("pre-2018 NOL", pre_2018_nol)
     post = _pos("post-2017 NOL", post_2017_nol)
     if int(tax_year) >= 2021:
-        post_allowed = min(post, _max0(ti - pre) * PRE_2018_80_PERCENT_RATE)
+        eighty = (_max0(ti - pre) * PRE_2018_80_PERCENT_RATE).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        post_allowed = min(post, eighty)
     else:
         post_allowed = post
     limit = pre + post_allowed
