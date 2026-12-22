@@ -101,7 +101,7 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 1120-ND | assembled | 1120nd: pinned `f1120nd--2025.pdf` | form1120nd; schedules L and M not built |
 | 1120-PC | none | 1120pc: pinned `f1120pc--2025.pdf` |  |
 | 1120-POL | assembled | 1120pol: pinned `f1120pol--2025.pdf` | form1120pol |
-| 1120-REIT | none | 1120rei: pinned `f1120rei--2025.pdf` |  |
+| 1120-REIT | calc only | 1120rei: pinned `f1120rei--2025.pdf` | form1120reit (Parts I-IV, Schedules A, J) |
 | 1120-RIC | none | 1120ric: pinned `f1120ric--2025.pdf` |  |
 | 1120-SF | assembled | 1120sf: pinned `f1120sf--2025.pdf` | form1120sf; schedule L not built |
 | 4626 | calc only | 4626: pinned `f4626--2025.pdf` | form4626 (Parts I-III, IV Section I, VI Section II; corporate AMT) |
@@ -123,4 +123,4 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 2848 / 8821 / 8822 / 8822-B | none | 2848: pinned `f2848.pdf`; 8821: pinned `f8821.pdf`; 8822: pinned `f8822.pdf`; 8822b: pinned `f8822b.pdf` | authorization and address forms, data only |
 | 5884-C | none | 5884c: pinned `f5884c.pdf` |  |
 
-Counts (rows): assembled 13, calc only 39, none 35, printable 1.
+Counts (rows): assembled 13, calc only 40, none 34, printable 1.
