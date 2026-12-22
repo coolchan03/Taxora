@@ -222,3 +222,6 @@ Updated by the loop after each verified change.
 - Status — `review.status` is `geometry_only`; `field_for` refuses it without `allow_unreviewed`. Rendered visual check, and line captions from printed labels, are open.
 - Calculation — Schedule F 2024 workpaper not added (still refused for 2024).
 - Tests: `tests/test_year_2024_form1040_pdf.py` (7 passed, 1 skipped), `tests/test_source_pins_2024.py`, `tests/test_field_map_generated.py`, `tests/test_year_2024_from_data.py` (42 passed, 1 skipped across the four files).
+
+## 26. 2026-12-22 niche form pass 1.2: Form 706-GS(T) (one Schedule A)
+- 8.5 PARTIAL  Form 706-GS(T), Generation-Skipping Transfer Tax Return for Terminations, 2025: one Schedule A calculation is built in `taxora/form706_gs_t.py` (Part I line 8/10, Part II 12-16, Part III 18-21, Part IV 22-28 and Part III 6a1-10a), 17 tests in `tests/test_form706_gs_t.py`, hand-checked (148,000.00 at inclusion ratio 0.250 and 40%). Sources pinned: `f706gst--2025.pdf` and `i706gst--2025.pdf` (data/irs-2025-pdf-sha256.json and the hash-matched irs-prior copies). Refuses every Yes answer on the trust questions, multiple schedules and pre-2013 terminations. Open: the section 2632 inclusion-ratio derivation, multi-schedule totals, the Part IV narrative lines, Forms 706-GS(D) and 706-GS(D-1), and printing (KNOWN_ISSUES E-12).
