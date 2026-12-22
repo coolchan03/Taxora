@@ -21,7 +21,7 @@ disaster postponements, and state holidays outside the District of Columbia.
 import calendar
 import datetime
 
-from .individual_payroll import WorkpaperError
+from .individual_payroll import WorkpaperError, guided
 
 SOURCE = "Form 7004 Due Dates chart PY2025; Instructions for Form 7004 (12/2025); Instructions for Form 1120-H (2025); 26 U.S.C. 7503"
 THIRD_MONTH = ("1065", "1120-S", "8804")
@@ -78,11 +78,17 @@ def _add_months(year, month, n):
 def due_dates(form, year_end, tax_year_begins):
     """Return the original and extended due dates (each moved past weekends and holidays) for a return."""
     if form not in THIRD_MONTH + FOURTH_MONTH:
-        raise WorkpaperError("Due dates are set up for Forms 1065, 1120-S, 8804, 1120, 1120-H and 1041.")
+        raise guided("Form 7004", "Form number",
+            "Due dates are set up for Forms 1065, 1120-S, 8804, 1120, 1120-H and 1041.",
+            "Choose one of the listed return forms.")
     if not isinstance(year_end, datetime.date) or not isinstance(tax_year_begins, datetime.date):
-        raise WorkpaperError("Give the tax year's first and last days as dates.")
+        raise guided("Form 7004", "Tax year dates",
+            "Give the tax year's first and last days as dates.",
+            "Pass the first and last days of the tax year as date values.")
     if not tax_year_begins <= year_end or (year_end - tax_year_begins).days > 371:
-        raise WorkpaperError("The tax year's first and last days don't fit together.")
+        raise guided("Form 7004", "Tax year dates",
+            "The tax year's first and last days don't fit together.",
+            "Check that the first day is not after the last day and the year is at most 53 weeks.")
     end = year_end
     notes = []
     june = end.month == 6 and form in ("1120", "1120-H")

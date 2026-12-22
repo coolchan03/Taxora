@@ -23,7 +23,7 @@ adjustment; that every reviewed-year partner is listed is a reviewed attestation
 """
 import datetime
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .return_due_dates import due_dates
 
 SOURCE = "Instructions for Form 8986 (irs.gov web version, read 2026-12-14)"
@@ -41,50 +41,70 @@ def _day(v, what):
             return datetime.date.fromisoformat(v)
     except ValueError:
         pass
-    raise WorkpaperError(f"{what} must be a YYYY-MM-DD date.")
+    raise guided("Form 8986", what,
+        f"{what} must be a YYYY-MM-DD date.",
+        "Enter " + what + " as YYYY-MM-DD.")
 
 
 def _key(line, code):
     if type(line) is not str or not 1 <= len(line) <= 8:
-        raise WorkpaperError("Give the Schedule K-1 line number as printed, for example 1 or 11.")
+        raise guided("Form 8986", "Part II line",
+            "Give the Schedule K-1 line number as printed, for example 1 or 11.",
+            "Enter the K-1 line number as printed, such as 1 or 11.")
     if code is not None and (type(code) is not str or not code.isalnum() or len(code) > 3):
-        raise WorkpaperError("A code is the printed K-1 code letters, or null.")
+        raise guided("Form 8986", "Part II code",
+            "A code is the printed K-1 code letters, or null.",
+            "Enter the printed K-1 code letters or null.")
     return line, code
 
 
 def statements(q, expected_digest):
     """Return each partner's Form 8986 Part V rows and the Part II dates."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Form 8986 input changed after review.")
+        raise guided("Form 8986", "Review digest",
+            "Form 8986 input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["push_out"] not in PUSH_OUT:
-        raise WorkpaperError("push_out must be section_6226_election or aar.")
+        raise guided("Form 8986", "Push-out type",
+            "push_out must be section_6226_election or aar.",
+            "Set push_out to section_6226_election or aar.")
     reviewed_end = _day(q["reviewed_year_end"], "Reviewed year end")
     begins = _day(q["adjustment_year_begins"], "Adjustment year start")
     adj_end = _day(q["adjustment_year_end"], "Adjustment year end")
     if adj_end <= reviewed_end:
-        raise WorkpaperError("The adjustment year comes after the reviewed year.")
+        raise guided("Form 8986", "Adjustment year",
+            "The adjustment year comes after the reviewed year.",
+            "Enter an adjustment year later than the reviewed year.")
     if reviewed_end.year < 2018:
-        raise WorkpaperError("The centralized audit regime applies to years beginning after 2017.")
+        raise guided("Form 8986", "Reviewed year",
+            "The centralized audit regime applies to years beginning after 2017.",
+            "Use a reviewed year beginning after 2017.")
     furnished = _day(q["furnished_date"], "Furnished date")
     review = []
     if q["push_out"] == "section_6226_election":
         final = _day(q["final_determination_date"], "Final determination date")
         deadline = final + datetime.timedelta(days=60)
         if furnished > deadline:
-            raise WorkpaperError("Under section 6226 the statements are due within 60 days after the adjustments "
-                                 f"are finally determined ({deadline.isoformat()}).")
+            raise guided("Form 8986", "Furnished date",
+                "Under section 6226 the statements are due within 60 days after the adjustments "
+                                 f"are finally determined ({deadline.isoformat()}).",
+                "Check the determination and furnished dates against the 60-day deadline.")
         review.append(f"Submit the Forms 8986 with Form 8985 by {deadline.isoformat()}.")
     else:
         if q["final_determination_date"] is not None:
-            raise WorkpaperError("An AAR has no final determination date; leave it null.")
+            raise guided("Form 8986", "Final determination date",
+                "An AAR has no final determination date; leave it null.",
+                "Set the final determination date to null for an AAR.")
         review.append("Include Forms 8985 and 8986 with the AAR, filed in the same manner as the AAR. Partners "
                       "figure their additional reporting year tax under 301.6226-3 without the 2-point higher "
                       "interest rate (301.6227-3(b)).")
     if furnished <= reviewed_end:
-        raise WorkpaperError("The statements are furnished after the reviewed year ends.")
+        raise guided("Form 8986", "Furnished date",
+            "The statements are furnished after the reviewed year ends.",
+            "Enter a furnished date after the reviewed year ends.")
     due = due_dates("1065", adj_end, begins)
 
     totals, titles = {}, {}
@@ -92,29 +112,41 @@ def statements(q, expected_digest):
         shape(a, ADJUSTMENT)
         k = _key(a["line"], a["code"])
         if k in totals:
-            raise WorkpaperError("Each adjusted K-1 line and code appears once.")
+            raise guided("Form 8986", "Part II adjustments",
+                "Each adjusted K-1 line and code appears once.",
+                "List each K-1 line and code once.")
         if type(a["title"]) is not str or not a["title"].strip() or len(a["title"]) > 80:
-            raise WorkpaperError("Give the K-1 line title as printed.")
+            raise guided("Form 8986", "Part II adjustments",
+                "Give the K-1 line title as printed.",
+                "Enter the printed K-1 line title.")
         totals[k] = cents(a["total_adjustment"], signed=True)
         titles[k] = a["title"]
     if not totals:
-        raise WorkpaperError("Enter at least one partnership adjustment.")
+        raise guided("Form 8986", "Part II adjustments",
+            "Enter at least one partnership adjustment.",
+            "Add at least one partnership adjustment.")
     allotted = dict.fromkeys(totals, 0)
     out, seen = [], set()
     for p in rows(q["partners"], 1000):
         shape(p, PARTNER)
         pid = ident(p["partner_id"])
         if pid in seen:
-            raise WorkpaperError("Duplicate partner.")
+            raise guided("Form 8986", "Partners",
+                "Duplicate partner.",
+                "List each partner once.")
         seen.add(pid)
         part_v, mine = [], set()
         for ln in rows(p["lines"], 200):
             shape(ln, LINE)
             k = _key(ln["line"], ln["code"])
             if k not in totals:
-                raise WorkpaperError("A partner line names a K-1 line that has no partnership adjustment.")
+                raise guided("Form 8986", "Partner lines",
+                    "A partner line names a K-1 line that has no partnership adjustment.",
+                    "Add the partnership adjustment for this line, or remove the partner line.")
             if k in mine:
-                raise WorkpaperError("A partner lists the same line twice.")
+                raise guided("Form 8986", "Partner lines",
+                    "A partner lists the same line twice.",
+                    "List each line once for a partner.")
             mine.add(k)
             d = cents(ln["as_reported"], signed=True)
             f = cents(ln["approved_modification"], signed=True)
@@ -125,11 +157,15 @@ def statements(q, expected_digest):
                            "h_as_corrected": usd(d + g)})
         out.append({"partner_id": pid, "part_v": part_v})
     if not out:
-        raise WorkpaperError("Give a statement for each reviewed-year partner.")
+        raise guided("Form 8986", "Partners",
+            "Give a statement for each reviewed-year partner.",
+            "Add a statement for each reviewed-year partner.")
     for k, total in totals.items():
         if allotted[k] != total:
-            raise WorkpaperError(f"Partners' columns (f) and (g) for line {k[0]}{k[1] or ''} add up to "
-                                 f"{usd(allotted[k])}, not the {usd(total)} adjustment.")
+            raise guided("Form 8986", "Columns (f) and (g)",
+                f"Partners' columns (f) and (g) for line {k[0]}{k[1] or ''} add up to "
+                                 f"{usd(allotted[k])}, not the {usd(total)} adjustment.",
+                "Correct the partner amounts so they add up to the adjustment.")
     return {"push_out": q["push_out"],
             "part_ii": {"D_reviewed_year_end": reviewed_end.isoformat(), "E_adjustment_year_end": adj_end.isoformat(),
                         "F_extended_due_date": due["extended_due_date"], "G_date_furnished": furnished.isoformat()},
@@ -149,12 +185,18 @@ def form8985(result, *, corrected=False):
     include all the Forms 8986 originally submitted.
     """
     if type(result) is not dict or not {"push_out", "part_ii", "partners"} <= set(result):
-        raise WorkpaperError("Give the result of form8986.statements().")
+        raise guided("Form 8986", "Form 8985",
+            "Give the result of form8986.statements().",
+            "Pass the result of form8986.statements().")
     if type(corrected) is not bool:
-        raise WorkpaperError("Say whether this is a corrected Form 8985.")
+        raise guided("Form 8986", "Form 8985",
+            "Say whether this is a corrected Form 8985.",
+            "Set the corrected flag to true or false.")
     n = len(result["partners"])
     if not 1 <= n <= 500:
-        raise WorkpaperError("Submissions of more than 500 Forms 8986 are batched; batching is not built.")
+        raise guided("Form 8986", "Form 8985",
+            "Submissions of more than 500 Forms 8986 are batched; batching is not built.",
+            "Prepare the batched submissions outside the package.")
     order, sums = [], {}
     for p in result["partners"]:
         for r in p["part_v"]:

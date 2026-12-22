@@ -47,7 +47,7 @@ rule for them.  Money lines are rounded half-up to the cent.
 """
 from fractions import Fraction
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, guided
 
 SOURCE = "2025 Schedule A (Form 8804) Part IV and its instructions"
 ROOT = ("tax_year", "line_1_form_8804_line_5f", "prior_years", "current_period_ecti",
@@ -67,36 +67,54 @@ def _ratio(f):
 
 def _share(value, label):
     if type(value) is not str:
-        raise WorkpaperError(f"{label} must be an exact decimal string from 0 to 1.")
+        raise guided("Schedule A (Form 8804) Part IV", label,
+            f"{label} must be an exact decimal string from 0 to 1.",
+            "Enter " + label + " as a decimal string from 0 to 1.")
     try:
         s = Fraction(value)
     except (ValueError, ZeroDivisionError):
-        raise WorkpaperError(f"{label} must be an exact decimal string from 0 to 1.") from None
+        raise guided("Schedule A (Form 8804) Part IV", label,
+            f"{label} must be an exact decimal string from 0 to 1.",
+            "Enter " + label + " as a decimal string from 0 to 1.") from None
     if s < 0 or s > 1:
-        raise WorkpaperError(f"{label} must be between 0 and 1.")
+        raise guided("Schedule A (Form 8804) Part IV", label,
+            f"{label} must be between 0 and 1.",
+            "Enter " + label + " between 0 and 1.")
     return s
 
 
 def adjusted_seasonal(q, expected_digest):
     """Return Part IV lines 14-29 and the required installments (lines 37-43)."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Schedule A Part IV input changed after review.")
+        raise guided("Schedule A (Form 8804) Part IV", "Review digest",
+            "Schedule A Part IV input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Schedule A (Form 8804) Part IV supports the 2025 form only.")
+        raise guided("Schedule A (Form 8804) Part IV", "Tax year",
+            "Schedule A (Form 8804) Part IV supports the 2025 form only.",
+            "Use the 2025 form.")
     if type(q["expanded_schedule_attached"]) is not bool:
-        raise WorkpaperError("Say whether the expanded preferential-rate schedule is attached.")
+        raise guided("Schedule A (Form 8804) Part IV", "Preferential rates",
+            "Say whether the expanded preferential-rate schedule is attached.",
+            "Answer true or false for the expanded preferential-rate schedule.")
     if q["expanded_schedule_attached"]:
-        raise WorkpaperError("The expanded Regulations section 1.1446-3(a)(2) schedule is not built; refused.")
+        raise guided("Schedule A (Form 8804) Part IV", "Preferential rates",
+            "The expanded Regulations section 1.1446-3(a)(2) schedule is not built; refused.",
+            "Figure the expanded preferential-rate schedule outside the package.")
     if type(q["mixed_partner_statement_attached"]) is not bool:
-        raise WorkpaperError("Say whether the mixed corporate/non-corporate statement is attached.")
+        raise guided("Schedule A (Form 8804) Part IV", "Mixed partners",
+            "Say whether the mixed corporate/non-corporate statement is attached.",
+            "Answer true or false for the mixed partner statement.")
     line1 = cents(q["line_1_form_8804_line_5f"])
 
     prior = q["prior_years"]
     if type(prior) is not list or len(prior) != 3:
-        raise WorkpaperError("Give the three prior tax years (2022, 2023 and 2024).")
+        raise guided("Schedule A (Form 8804) Part IV", "Prior years",
+            "Give the three prior tax years (2022, 2023 and 2024).",
+            "Supply 2022, 2023 and 2024.")
     p14 = {"14a": [], "14b": [], "14c": []}
     p16 = {"16a": [], "16b": [], "16c": []}
     ratios = {"17": [], "18": [], "19": []}
@@ -105,46 +123,64 @@ def adjusted_seasonal(q, expected_digest):
         shape(entry, PRIOR)
         for key in PRIOR:
             if type(entry[key]) is not list or len(entry[key]) != 4:
-                raise WorkpaperError(f"Prior year {2022 + j} {key} needs four amounts (columns (a)-(d)).")
+                raise guided("Schedule A (Form 8804) Part IV", f"Prior year {2022 + j} {key}",
+                    f"Prior year {2022 + j} {key} needs four amounts (columns (a)-(d)).",
+                    "Enter four amounts, one for each column (a) to (d).")
         row14 = [cents(v) for v in entry["period_ecti"]]
         row16 = [cents(v) for v in entry["full_year_cumulative"]]
         denom = row16[3]
         if denom <= 0:
-            raise WorkpaperError(f"Prior year {2022 + j} entire-year ECTI on line {labels[1]} column (d) must be "
-                                 "above zero to divide.")
+            raise guided("Schedule A (Form 8804) Part IV", f"Prior year {2022 + j} line {labels[1]}",
+                f"Prior year {2022 + j} entire-year ECTI on line {labels[1]} column (d) must be "
+                                 "above zero to divide.",
+                "Correct the column (d) ECTI; this method needs it above zero.")
         p14[labels[0]], p16[labels[1]] = row14, row16
         for value in row14:
             if Fraction(value, denom) > 1:
-                raise WorkpaperError(f"Prior year {2022 + j} line {labels[0]} has a base period percentage above 100%.")
+                raise guided("Schedule A (Form 8804) Part IV", f"Prior year {2022 + j} line {labels[0]}",
+                    f"Prior year {2022 + j} line {labels[0]} has a base period percentage above 100%.",
+                    "Check the period amounts against the entire-year ECTI.")
             ratios[labels[2]].append(Fraction(value, denom))
     current = q["current_period_ecti"]
     if type(current) is not list or len(current) != 4:
-        raise WorkpaperError("Give current-year ECTI for the first 3, 5, 8 and 11 months on line 15.")
+        raise guided("Schedule A (Form 8804) Part IV", "Line 15",
+            "Give current-year ECTI for the first 3, 5, 8 and 11 months on line 15.",
+            "Enter ECTI for the first 3, 5, 8 and 11 months.")
     line15 = [cents(v) for v in current]
     extra = q["extraordinary_items"]
     if type(extra) is not list or len(extra) != 4:
-        raise WorkpaperError("Give four extraordinary item amounts for line 22b (zero must be entered).")
+        raise guided("Schedule A (Form 8804) Part IV", "Line 22b",
+            "Give four extraordinary item amounts for line 22b (zero must be entered).",
+            "Enter four amounts, using zero where there is none.")
     line22b = [cents(v, signed=True) for v in extra]
     reductions = q["line_23_reductions"]
     if type(reductions) is not list or len(reductions) != 4:
-        raise WorkpaperError("Give four line 23 reduction amounts (zero must be entered).")
+        raise guided("Schedule A (Form 8804) Part IV", "Line 23",
+            "Give four line 23 reduction amounts (zero must be entered).",
+            "Enter four amounts, using zero where there is none.")
     line23 = [cents(v) for v in reductions]
     shares = q["corporate_share"]
     if type(shares) is not list or len(shares) != 4:
-        raise WorkpaperError("Give the corporate partner ECTI share for all four columns.")
+        raise guided("Schedule A (Form 8804) Part IV", "Corporate partner share",
+            "Give the corporate partner ECTI share for all four columns.",
+            "Enter the share for all four columns.")
     shares = [_share(v, f"corporate_share column ({letter})")
               for v, letter in zip(shares, "abcd")]
     mixed = any(0 < s < 1 for s in shares)
     if mixed and q["mixed_partner_statement_attached"] is not True:
-        raise WorkpaperError("Mixed corporate and non-corporate partners need the statement that expands lines 15 "
-                             "and 22-25 (instructions, Part IV); attach it and mark the review.")
+        raise guided("Schedule A (Form 8804) Part IV", "Mixed partners",
+            "Mixed corporate and non-corporate partners need the statement that expands lines 15 "
+                             "and 22-25 (instructions, Part IV); attach it and mark the review.",
+            "Attach the expanded lines 15 and 22-25 statement and mark it reviewed.")
 
     line20, line21 = [], []
     for i in range(4):
         total = ratios["17"][i] + ratios["18"][i] + ratios["19"][i]
         avg = total / 3
         if avg <= 0:
-            raise WorkpaperError(f"Line 21 column ({'abcd'[i]}) is zero; the base period percentage can't be zero.")
+            raise guided("Schedule A (Form 8804) Part IV", f"Line 21 column ({'abcd'[i]})",
+                f"Line 21 column ({'abcd'[i]}) is zero; the base period percentage can't be zero.",
+                "Check the prior-year amounts; this method cannot use a zero percentage.")
         line20.append(total)
         line21.append(avg)
 
@@ -167,8 +203,10 @@ def adjusted_seasonal(q, expected_digest):
         for j, key in enumerate(("16a", "16b", "16c")):
             ratio = Fraction(p16[key][i], p16[key][3])
             if ratio > 1:
-                raise WorkpaperError(f"Prior year {2022 + j} line {key} column ({'abc'[i]}) gives a base period "
-                                     "percentage above 100%.")
+                raise guided("Schedule A (Form 8804) Part IV", f"Prior year {2022 + j} line {key}",
+                    f"Prior year {2022 + j} line {key} column ({'abc'[i]}) gives a base period "
+                                     "percentage above 100%.",
+                    "Check the prior-year period and entire-year amounts.")
             total += ratio
         line27.append(total)
         line28.append(total / 3)

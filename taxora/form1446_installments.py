@@ -32,7 +32,7 @@ also raises the next installment, because later installments subtract only what 
 import datetime
 from fractions import Fraction
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "26 CFR 1.1446-3(b), (d)(1)(ii); 26 U.S.C. 6655(e)(2)(B)(ii); Instructions for Form 8804-W"
 ROOT = ("tax_year", "year_start_month", "full_twelve_month_year", "publicly_traded_partnership", "method",
@@ -64,26 +64,42 @@ def due_dates(tax_year, start_month):
 def calculate(q, expected_digest):
     """Return each installment's required amount, the payment made and any shortfall."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Section 1446 installment input changed after review.")
+        raise guided("Form 8813", "Review digest",
+            "Section 1446 installment input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if type(q["tax_year"]) is not int or not 2000 <= q["tax_year"] <= 2026:
-        raise WorkpaperError("Section 1446 installments need the tax year.")
+        raise guided("Form 8813", "Tax year",
+            "Section 1446 installments need the tax year.",
+            "Enter the tax year.")
     if type(q["year_start_month"]) is not int or not 1 <= q["year_start_month"] <= 12:
-        raise WorkpaperError("Give the month the tax year starts.")
+        raise guided("Form 8813", "Tax year start",
+            "Give the month the tax year starts.",
+            "Enter the month the tax year starts.")
     if q["publicly_traded_partnership"] is not False:
-        raise WorkpaperError("A publicly traded partnership withholds on distributions under 1.1446-4, not here.")
+        raise guided("Form 8813", "Publicly traded partnership",
+            "A publicly traded partnership withholds on distributions under 1.1446-4, not here.",
+            "Figure withholding on distributions under section 1.1446-4 instead.")
     if q["full_twelve_month_year"] is not True:
-        raise WorkpaperError("A short tax year needs a reasonable adjustment (1.1446-3(b)(2)(v)); not handled here.")
+        raise guided("Form 8813", "Short tax year",
+            "A short tax year needs a reasonable adjustment (1.1446-3(b)(2)(v)); not handled here.",
+            "Figure the short-year adjustment outside the package.")
     method = q["method"]
     if method not in ("annualized", "prior_year_safe_harbor"):
-        raise WorkpaperError("Choose the annualized method or the prior-year safe harbor.")
+        raise guided("Form 8813", "Method",
+            "Choose the annualized method or the prior-year safe harbor.",
+            "Choose the annualized method or the prior-year safe harbor.")
     option = q["annualization_option"]
     if option not in MONTHS:
-        raise WorkpaperError("Choose the standard annualization periods or option 1 or 2.")
+        raise guided("Form 8813", "Annualization periods",
+            "Choose the standard annualization periods or option 1 or 2.",
+            "Choose standard, option 1 or option 2.")
     if option != "standard" and q["form_8842_filed"] is not True:
-        raise WorkpaperError("Annualization options 1 and 2 need Form 8842 filed by the first installment's due date.")
+        raise guided("Form 8813", "Form 8842",
+            "Annualization options 1 and 2 need Form 8842 filed by the first installment's due date.",
+            "File Form 8842 on time, or choose the standard periods.")
     review = ["Check each due date against legal holidays; the next business day applies."]
 
     partners, seen = [], set()
@@ -92,37 +108,53 @@ def calculate(q, expected_digest):
         shape(p, base + ("reductions",) if type(p) is dict and "reductions" in p else base)
         pid = ident(p["partner_id"])
         if pid in seen:
-            raise WorkpaperError("Enter each foreign partner once.")
+            raise guided("Form 8813", "Partners",
+                "Enter each foreign partner once.",
+                "List each foreign partner once.")
         seen.add(pid)
         if type(p["corporate"]) is not bool:
-            raise WorkpaperError("Say whether each foreign partner is a corporation.")
+            raise guided("Form 8813", "Partners",
+                "Say whether each foreign partner is a corporation.",
+                "Answer whether the partner is a corporation.")
         periods = rows(p["cumulative_ecti"], 4)
         if len(periods) != 4:
-            raise WorkpaperError("Each partner needs cumulative ECTI for the four annualization periods.")
+            raise guided("Form 8813", "Annualized ECTI",
+                "Each partner needs cumulative ECTI for the four annualization periods.",
+                "Enter cumulative ECTI for all four periods.")
         vals = []
         for per in periods:
             shape(per, KINDS)
             vals.append({k: cents(per[k]) for k in KINDS})
         pays = rows(p["payments"], 4)
         if len(pays) != 4:
-            raise WorkpaperError("Enter the four installment payments made for each partner, using 0 for none.")
+            raise guided("Form 8813", "Payments",
+                "Enter the four installment payments made for each partner, using 0 for none.",
+                "Enter four payments for the partner, using 0 for none.")
         cuts = [(dict.fromkeys(KINDS, 0), False)] * 4
         if p.get("reductions") is not None:
             if q["method"] != "annualized":
-                raise WorkpaperError("Certificate reductions apply to annualized installments only.")
+                raise guided("Form 8813", "Certificate reductions",
+                    "Certificate reductions apply to annualized installments only.",
+                    "Remove the certificate reductions, or use the annualized method.")
             red = rows(p["reductions"], 4)
             if len(red) != 4:
-                raise WorkpaperError("Give the reductions for each of the four installments.")
+                raise guided("Form 8813", "Certificate reductions",
+                    "Give the reductions for each of the four installments.",
+                    "Give reductions for all four installments.")
             cuts = []
             for r in red:
                 shape(r, ("by_kind", "de_minimis_no_tax"))
                 shape(r["by_kind"], KINDS)
                 if type(r["de_minimis_no_tax"]) is not bool:
-                    raise WorkpaperError("Say whether the $1,000 rule applies to each installment.")
+                    raise guided("Form 8813", "$1,000 rule",
+                        "Say whether the $1,000 rule applies to each installment.",
+                        "Answer the $1,000 rule question for each installment.")
                 cuts.append(({k: cents(r["by_kind"][k]) for k in KINDS}, r["de_minimis_no_tax"]))
         partners.append((pid, p["corporate"], vals, [cents(x) for x in pays], cuts))
     if not partners:
-        raise WorkpaperError("Section 1446 installments need at least one foreign partner.")
+        raise guided("Form 8813", "Partners",
+            "Section 1446 installments need at least one foreign partner.",
+            "Add at least one foreign partner.")
 
     required = [0, 0, 0, 0]
     paid = [sum(p[3][i] for p in partners) for i in range(4)]
@@ -136,7 +168,9 @@ def calculate(q, expected_digest):
                 cut, none_due = cuts[i]
                 for k in KINDS:
                     if cut[k] > annual[k]:
-                        raise WorkpaperError(f"{pid}: installment {i + 1} reductions to {k} exceed annualized ECTI.")
+                        raise guided("Form 8813", f"Installment {i + 1} reductions",
+                            f"{pid}: installment {i + 1} reductions to {k} exceed annualized ECTI.",
+                            "Lower the reductions to no more than annualized ECTI.")
                     annual[k] -= cut[k]
                 tax = 0 if none_due else sum(annual[k] * (21 if corp else NONCORPORATE[k]) / 100 for k in KINDS)
                 inst = max(0, _round(tax * PERCENT[i] / 100) - sum(pays[:i]))
@@ -150,8 +184,10 @@ def calculate(q, expected_digest):
         shape(prior, PRIOR)
         if not (prior["twelve_months"] is True and prior["return_timely_filed"] is True
                 and prior["ecti_at_least_half_of_current"] is True):
-            raise WorkpaperError("The prior-year safe harbor needs a 12-month prior year, a timely prior-year return "
-                                 "and prior-year ECTI of at least half the current year's (1.1446-3(b)(3)(i)).")
+            raise guided("Form 8813", "Prior-year safe harbor",
+                "The prior-year safe harbor needs a 12-month prior year, a timely prior-year return "
+                                 "and prior-year ECTI of at least half the current year's (1.1446-3(b)(3)(i)).",
+                "Use the annualized method unless all the safe harbor conditions are met.")
         total = cents(prior["total_1446_tax"])
         quarter = [_round(Fraction(total * PERCENT[i], 100)) for i in range(4)]
         required = [quarter[0]] + [quarter[i] - quarter[i - 1] for i in range(1, 4)]

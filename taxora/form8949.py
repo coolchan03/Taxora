@@ -8,7 +8,7 @@ headers and the 2025 Schedule D lines 1b, 2, 3, 8b, 9, 10. Lines 1a, 4-6,
 Source: https://www.irs.gov/pub/irs-pdf/f8949.pdf (2025),
 https://www.irs.gov/pub/irs-pdf/f1040sd.pdf (2025).
 """
-from .individual_payroll import WorkpaperError,cents,usd
+from .individual_payroll import WorkpaperError,cents,usd, guided
 
 SHORT={"A":"1b","G":"1b","B":"2","H":"2","C":"3","I":"3"}
 LONG={"D":"8b","J":"8b","E":"9","K":"9","F":"10","L":"10"}
@@ -16,7 +16,9 @@ BOXES=set(SHORT)|set(LONG)
 ROW_KEYS=("box","description","proceeds","cost","adjustment","code","reviewed")
 
 def _need(ok,msg):
-    if not ok: raise WorkpaperError(msg)
+    if not ok: raise guided("Form 8949", "Transaction rows",
+                   msg,
+                   "Correct the Form 8949 row or reconciliation total this message names.")
 
 def box_totals(rows):
     out={}

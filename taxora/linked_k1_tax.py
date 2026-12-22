@@ -5,7 +5,7 @@ supported ordinary-loss/NOL modes are admitted. QBI, SE classification,
 credit eligibility and other special taxes are independently reviewed,
 not inferred here. Recompute both upstream workpapers; never post a return.
 """
-from .individual_payroll import WorkpaperError,shape,ident,reviewed,cents,usd,digest
+from .individual_payroll import WorkpaperError,shape,ident,reviewed,cents,usd,digest, guided
 from .individual_regular_tax import ALLOWED_INCOME_ROUTES
 from .individual_workpapers import run as individual_run,INCOME_KEYS
 from .linked_k1_income import calculate as income_calculate
@@ -28,7 +28,9 @@ SOURCES={"1040":"https://www.irs.gov/instructions/i1040gi","8995":"https://www.i
          "8812":"https://www.irs.gov/instructions/i1040s8","172":"https://www.irs.gov/instructions/i172"}
 
 def need(ok,message):
-    if not ok:raise WorkpaperError(message)
+    if not ok:raise guided("Form 1040", "Linked K-1 tax inputs",
+                  message,
+                  "Correct the linked K-1 tax input this message names, then recompute.")
 
 def _bound(q,h):
     need(type(q) is dict and type(h) is str and digest(q)==h,"Reviewed linked individual tax source digest mismatch.")
@@ -119,7 +121,9 @@ def calculate(q,h):
             else:
                 # This NOL workpaper does not contain distribution-source
                 # evidence to distinguish positive LT gains from distributions.
-                raise WorkpaperError("NOL-linked tax requires reviewed Schedule D or zero capital activity.")
+                raise guided("Schedule D", "Capital activity",
+                    "NOL-linked tax requires reviewed Schedule D or zero capital activity.",
+                    "Supply a reviewed Schedule D, or use this route only with zero capital activity.")
         stages["cross_controls"]=not diags
         if stages["cross_controls"]:out=candidate
     matched=all(stages.values())

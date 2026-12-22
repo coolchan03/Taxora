@@ -11,7 +11,7 @@ wages and RRTA compensation, which the reviewed payroll path
 products are rounded half up to the cent, line by line, as the form computes them.
 Line 18 goes to Schedule 2 line 11 and line 24 is part of Form 1040 line 25c.
 """
-from taxora.individual_payroll import WorkpaperError, cents, rate, usd
+from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
 
 THRESHOLD = {"single": 20_000_000, "hoh": 20_000_000, "qss": 20_000_000,
              "mfj": 25_000_000, "mfs": 12_500_000}
@@ -26,10 +26,14 @@ def form8959(filing_status, **amounts):
     line 8). Every other amount must be zero or more; missing amounts are zero.
     """
     if filing_status not in THRESHOLD:
-        raise WorkpaperError("Unsupported filing status for Form 8959.")
+        raise guided("Form 8959", "Filing status",
+            "Unsupported filing status for Form 8959.",
+            "Enter a supported filing status.")
     unknown = set(amounts) - set(FIELDS)
     if unknown:
-        raise WorkpaperError("Unknown Form 8959 input: " + ", ".join(sorted(unknown)) + ".")
+        raise guided("Form 8959", "Inputs",
+            "Unknown Form 8959 input: " + ", ".join(sorted(unknown)) + ".",
+            "Remove the unknown inputs this message lists.")
     v = {k: cents(amounts.get(k, "0"), signed=(k == "se_income")) for k in FIELDS}
     t = THRESHOLD[filing_status]
     l = {}

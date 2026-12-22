@@ -13,7 +13,7 @@ related-party deferred gain, and a line 22 gain of a character other than sectio
 Entered, not computed: the section 1245(a)(1) recapture amount, from Form 4797 Part III.
 Lines 25a-25c (basis allocation) are not built.
 """
-from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.individual_payroll import WorkpaperError, cents, usd, guided
 
 FORM = "Form 8824"
 
@@ -21,7 +21,9 @@ FORM = "Form 8824"
 def _n(v):
     n = cents(v, True)
     if n < 0:
-        raise WorkpaperError("Enter this amount as a positive value.")
+        raise guided("Form 8824", "Part III amounts",
+            "Enter this amount as a positive value.",
+            "Enter the amount as a positive value without a minus sign.")
     return n
 
 
@@ -32,12 +34,18 @@ def part3(*, fmv_other_given="0.00", basis_other_given="0.00", cash_received="0.
           other_recapture_property=False, installment_method=False, used_as_home=False, related_party=False,
           reviewed=False) -> dict:
     if reviewed is not True:
-        raise WorkpaperError("Form 8824 must be reviewed before it is used.")
+        raise guided("Part III", "Review",
+            "Form 8824 must be reviewed before it is used.",
+            "Review the Form 8824 input and set it reviewed.")
     if other_recapture_property or installment_method or used_as_home or related_party:
-        raise WorkpaperError("Section 1250/1252/1254/1255 recapture, the installment method, property used as a home "
-                             "and related-party exchanges are not built; work them by hand from the instructions.")
+        raise guided("Part III", "Scope",
+            "Section 1250/1252/1254/1255 recapture, the installment method, property used as a home "
+                             "and related-party exchanges are not built; work them by hand from the instructions.",
+            "Figure this exchange by hand from the Form 8824 instructions.")
     if line22_character not in ("1231", "capital"):
-        raise WorkpaperError("Say whether the line 22 gain is section 1231 or capital.")
+        raise guided("Form 8824", "Line 22",
+            "Say whether the line 22 gain is section 1231 or capital.",
+            "Say whether the gain is section 1231 or capital.")
     l12, l13 = _n(fmv_other_given), _n(basis_other_given)
     l14 = l12 - l13
     other_assumed, you_assumed = _n(liabilities_assumed_by_other), _n(liabilities_assumed_by_you)

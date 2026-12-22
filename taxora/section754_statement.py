@@ -13,7 +13,7 @@ not call for one.
 """
 import datetime
 
-from .individual_payroll import WorkpaperError
+from .individual_payroll import WorkpaperError, guided
 
 SOURCE = "26 CFR 1.754-1(a), (b)(1), (c)(1)"
 
@@ -23,14 +23,22 @@ def election_statement(*, partnership_name, address, ein, tax_year_ends, return_
     """Return the election statement text and its timing check for the Form 1065 of the given year."""
     for label, v in (("partnership name", partnership_name), ("address", address)):
         if type(v) is not str or not v.strip() or len(v) > 200:
-            raise WorkpaperError(f"Enter the {label}.")
+            raise guided("Section 754 election statement", label,
+                f"Enter the {label}.",
+                "Enter the " + label + ".")
     if type(ein) is not str or len(ein) != 10 or ein[2] != "-" or not (ein[:2] + ein[3:]).isdigit():
-        raise WorkpaperError("Enter the EIN as 12-3456789.")
+        raise guided("Section 754 election statement", "EIN",
+            "Enter the EIN as 12-3456789.",
+            "Enter the EIN as 12-3456789.")
     for d in (tax_year_ends, return_filed_on, due_date_with_extensions):
         if not isinstance(d, datetime.date):
-            raise WorkpaperError("Give the dates as dates.")
+            raise guided("Section 754 election statement", "Dates",
+                "Give the dates as dates.",
+                "Pass the dates as date values.")
     if type(election_already_in_effect) is not bool:
-        raise WorkpaperError("Say whether a section 754 election is already in effect.")
+        raise guided("Section 754 election statement", "Existing election",
+            "Say whether a section 754 election is already in effect.",
+            "Answer whether a section 754 election is already in effect.")
     if election_already_in_effect:
         return {"statement": None, "timely": True,
                 "note": "A valid election is in effect and not revoked, so no new election is needed.",

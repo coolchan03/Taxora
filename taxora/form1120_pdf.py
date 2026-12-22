@@ -27,7 +27,7 @@ from pathlib import Path
 
 from taxora import form1125a_pdf, form1125e_pdf, form4562_pdf
 from taxora.form1120_return import build
-from taxora.individual_payroll import WorkpaperError
+from taxora.individual_payroll import WorkpaperError, guided
 from taxora.money import amount
 from taxora.print_set import PrintSetError, build_return_set
 
@@ -44,7 +44,9 @@ def _fmt(value):
         except Exception:
             return text
     if not isinstance(value, Decimal):
-        raise WorkpaperError("A money value must be a Decimal or decimal string.")
+        raise guided("Form 1120", "PDF amounts",
+            "A money value must be a Decimal or decimal string.",
+            "Pass the amount as a Decimal or a decimal string, not another number type.")
     return amount(value)
 
 

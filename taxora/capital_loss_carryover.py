@@ -5,14 +5,16 @@ https://www.irs.gov/pub/irs-pdf/i1040sd.pdf (sha256 650643a686378b7573e4f4476ee4
 worksheet "Capital Loss Carryover Worksheet--Lines 6 and 14", extracted with pdftotext.
 Inputs are 2024 return values. Exact cents; no rounding. Review-only.
 """
-from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.individual_payroll import WorkpaperError, cents, usd, guided
 
 
 def _loss(v):
     # Input labelled "as a positive amount": must be zero or positive.
     n = cents(v, True)
     if n < 0:
-        raise WorkpaperError("Enter the loss as a positive amount.")
+        raise guided("Schedule D (Form 1040)", "Capital Loss Carryover Worksheet",
+            "Enter the loss as a positive amount.",
+            "Enter the loss as a positive amount without a minus sign.")
     return n
 
 
