@@ -16,3 +16,9 @@ def test_guided_keeps_type_and_message_and_carries_diagnostic():
 
 def test_plain_workpaper_error_has_no_diagnostic():
     assert WorkpaperError("x").diagnostic is None
+
+
+def test_form1065_pdf_item_g_boxes_use_the_header_box_numbers():
+    from taxora import form1065_header, form1065_pdf
+
+    assert set(form1065_pdf.G_BOXES) == set(form1065_header.G_BOXES)

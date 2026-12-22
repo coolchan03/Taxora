@@ -78,8 +78,8 @@ ADDRESS_FIELDS = {"street": "f1_05[0]", "suite": "f1_06[0]", "city": "f1_07[0]",
 ITEM_K_BOXES = {"1": "c1_8[0]", "2": "c1_9[0]"}
 DEPOSIT_TEXT = {"routing_number": "f1_55[0]", "account_number": "f1_56[0]"}
 DEPOSIT_BOXES = {"checking": "c1_10[0]", "savings": "c1_10[1]"}
-G_BOXES = {"initial": "c1_1[0]", "final": "c1_2[0]", "name_change": "c1_3[0]",
-           "address_change": "c1_4[0]", "amended": "c1_5[0]"}
+# Keys are header()'s item G box numbers: initial, final, name change, address change, amended.
+G_BOXES = {"1": "c1_1[0]", "2": "c1_2[0]", "3": "c1_3[0]", "4": "c1_4[0]", "5": "c1_5[0]"}
 H_BOXES = {"1": ("c1_6[0]", "/1"), "2": ("c1_6[1]", "/2"), "3": ("c1_6[2]", "/3")}
 
 K_LINES = ("1", "2", "3a", "3b", "3c", "4a", "4b", "4c", "5", "6a", "6b", "6c", "7", "8", "9a", "9b",
