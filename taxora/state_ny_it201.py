@@ -1,0 +1,214 @@
+"""New York 2025 Form IT-201 (full-year resident), with New York City resident tax: lines 19-80.
+
+Sources (pinned in data/ny-2025-sources-sha256.json): 2025 IT-201 (fill-in) and instructions IT-201-I; the 2025 New
+York State and City tax table page (tax.ny.gov) is the check for the under-$65,000 computation.
+  24, 32, 33 = federal AGI + additions - subtractions; 34 = larger of itemized and the standard deduction
+  ($8,000 single/MFS, $3,100 claimed, $16,050 joint/surviving spouse, $11,200 HOH); 36 = $1,000 per dependent;
+  39 = tax table (taxable under $65,000: tax on the middle of each $50 row), rate schedule, or, with AGI over
+  $107,650, the tax computation worksheets (10.9% of all taxable income over $25,000,000);
+  40 = household credit tables 1-3; 47a = NYC table or rate schedule; 48 = NYC household tables 4-6; 69 = $63/$125
+  up to $250,000; 69a = rate reduction up to $500,000 taxable income; 43-46, 49-54, 58, 61, 62, 76-80.
+The table page rows of $50 are reproduced by the code (tax on the middle of the row with the printed bracket
+bases, except the joint State column, which follows unrounded bases); every row of both tables was checked. Whole dollars, 50 cents up.
+Refused: unreviewed input, part-year/nonresident (IT-203), unknown status, negative amounts, a claimed filer on a
+joint return, NYC residents on a joint return where only one spouse lived in NYC (line 51), line 79 above 77.
+Entered, not computed: federal AGI (line 19), 20-23, 25-31, itemized deduction, 41, 42, 45, 50, 51, 53, 54e,
+55-57, 59, 60, 63-68 (child credit, EIC, IT-216), 70-75, 81-82. Charitable Gifts Trust Fund line 47 worksheet and
+Forms IT-196, IT-215, IT-201-ATT are not built. Yonkers surcharge is entered.
+"""
+from decimal import Decimal, ROUND_HALF_UP
+
+from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
+from taxora.release_scope import require_state_package
+
+_P = "New York IT-201"
+STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
+_STANDARD = {"single": 8000, "mfs": 8000, "mfj": 16050, "widowed": 16050, "hoh": 11200}
+# (over, printed base, rate) rate schedules for the State (page 34) and City (page 40)
+_SINGLE = ((0, 0, "0.04"), (8500, 340, "0.045"), (11700, 484, "0.0525"), (13900, 600, "0.055"),
+           (80650, 4271, "0.06"), (215400, 12356, "0.0685"), (1077550, 71413, "0.0965"),
+           (5000000, 449929, "0.103"), (25000000, 2509929, "0.109"))
+_JOINT = ((0, 0, "0.04"), (17150, 686, "0.045"), (23600, 976, "0.0525"), (27900, 1202, "0.055"),
+          (161550, 8553, "0.06"), (323200, 18252, "0.0685"), (2155350, 143754, "0.0965"),
+          (5000000, 418263, "0.103"), (25000000, 2478263, "0.109"))
+_HOH = ((0, 0, "0.04"), (12800, 512, "0.045"), (17650, 730, "0.0525"), (20900, 901, "0.055"),
+        (107650, 5672, "0.06"), (269300, 15371, "0.0685"), (1616450, 107651, "0.0965"),
+        (5000000, 434163, "0.103"), (25000000, 2494163, "0.109"))
+_CITY = {
+    "s": ((0, 0, "0.03078"), (12000, 369, "0.03762"), (25000, 858, "0.03819"), (50000, 1813, "0.03876")),
+    "j": ((0, 0, "0.03078"), (21600, 665, "0.03762"), (45000, 1545, "0.03819"), (90000, 3264, "0.03876")),
+    "h": ((0, 0, "0.03078"), (14400, 443, "0.03762"), (30000, 1030, "0.03819"), (60000, 2176, "0.03876"))}
+# recapture bands: (taxable over, recapture base, incremental benefit)
+_BANDS = {"j": ((161550, 333, 807), (323200, 1140, 2747), (2155350, 3887, 60350), (5000000, 64237, 32500)),
+          "s": ((215400, 568, 1831), (1077550, 2399, 30172), (5000000, 32571, 32500)),
+          "h": ((269300, 787, 2289), (1616450, 3076, 45261), (5000000, 48337, 32500))}
+
+
+def _group(filing_status):
+    return "j" if filing_status in ("mfj", "widowed") else "h" if filing_status == "hoh" else "s"
+
+
+def _schedule(t, table, first_row):
+    if t >= 65000:
+        return whole(_exact(t, table))
+    if t < first_row:
+        return ZERO
+    low, high = next((pair for pair in ((first_row, 25), (25, 50), (50, 100)) if t < pair[1]),
+                     (int(t) // 50 * 50, int(t) // 50 * 50 + 50))
+    row = Decimal(low + high) / 2
+    if table is _JOINT:  # the joint table column follows the unrounded bracket bases
+        total = ZERO
+        for i, (over, _, rate) in enumerate(table):
+            top = table[i + 1][0] if i + 1 < len(table) else row
+            total += max(ZERO, min(row, Decimal(top)) - over) * Decimal(rate)
+        return whole(total)
+    return whole(_exact(row, table))
+
+
+def _state_table(filing_status):
+    return {"j": _JOINT, "h": _HOH, "s": _SINGLE}[_group(filing_status)]
+
+
+def state_tax(*, filing_status, ny_agi, taxable_income):
+    require_state_package("NY")
+    status(_P, filing_status, STATUSES)
+    agi, t = nonneg(_P, "line 33", ny_agi), nonneg(_P, "line 38", taxable_income)
+    if agi <= 107650:
+        return _schedule(t, _state_table(filing_status), 13)
+    if agi > 25000000:
+        return whole(t * Decimal("0.109"))
+    group = _group(filing_status)
+    base_tax = whole(_exact(t, _state_table(filing_status)))
+    bands = [b for b in _BANDS[group] if t > b[0]]
+    share = lambda amount: (amount / Decimal(50000)).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+    if not bands:
+        flat = whole(t * Decimal("0.055" if group == "j" else "0.06"))
+        if agi >= 157650:
+            return flat
+        return base_tax + whole((flat - base_tax) * share(agi - 107650))
+    threshold, recapture, benefit = bands[-1]
+    return base_tax + recapture + whole(benefit * share(max(ZERO, min(agi - threshold, Decimal(50000)))))
+
+
+def _exact(t, table):
+    over, base, rate = ([band for band in table if t > band[0]] or [table[0]])[-1]
+    return base + (t - over) * Decimal(rate)
+
+
+def city_tax(*, filing_status, taxable_income):
+    require_state_package("NY")
+    status(_P, filing_status, STATUSES)
+    return _schedule(nonneg(_P, "line 47", taxable_income), _CITY[_group(filing_status)], 18)
+
+
+def household_credit(*, filing_status, federal_agi, dependents=0):
+    require_state_package("NY")
+    status(_P, filing_status, STATUSES)
+    agi = signed(federal_agi)
+    deps = count(_P, "dependents", dependents)
+    if filing_status == "single":
+        return Decimal(next((c for top, c in ((5000, 75), (6000, 60), (7000, 50), (20000, 45), (25000, 40),
+                                              (28000, 20)) if agi <= top), 0))
+    tops = (5000, 6000, 7000, 20000, 22000, 25000, 28000, 32000)
+    if filing_status == "mfs":
+        rows = ((45, 53, 60, 68, 75, 83, 90, 8), (38, 45, 53, 60, 68, 75, 83, 8), (33, 40, 48, 55, 63, 70, 78, 8),
+                (30, 38, 45, 53, 60, 68, 75, 8), (30, 35, 40, 45, 50, 55, 60, 5), (25, 30, 35, 40, 45, 50, 55, 5),
+                (20, 23, 25, 28, 30, 33, 35, 3), (10, 13, 15, 18, 20, 23, 25, 3))
+    else:
+        rows = tuple(tuple(first + step * i for i in range(7)) + (step,) for first, step in
+                     ((90, 15), (75, 15), (65, 15), (60, 15), (60, 10), (50, 10), (40, 5), (20, 5)))
+    people = deps + (2 if filing_status in ("mfj", "mfs") else 1)
+    return _row(agi, people, tops, rows)
+
+
+def city_household_credit(*, filing_status, federal_agi, dependents=0):
+    require_state_package("NY")
+    status(_P, filing_status, STATUSES)
+    agi = signed(federal_agi)
+    deps = count(_P, "dependents", dependents)
+    if filing_status == "single":
+        return Decimal(15 if agi <= 10000 else 10 if agi <= 12500 else 0)
+    if filing_status == "mfs":
+        rows = ((15, 30, 45, 60, 75, 90, 105, 15), (13, 25, 38, 50, 63, 75, 88, 13),
+                (8, 15, 23, 30, 38, 45, 53, 8), (5, 10, 15, 20, 25, 30, 35, 5))
+    else:
+        rows = tuple(tuple(step * (i + 1) for i in range(7)) + (step,) for step in (30, 25, 15, 10))
+    people = deps + (2 if filing_status in ("mfj", "mfs") else 1)
+    return _row(agi, people, (15000, 17500, 20000, 22500), rows)
+
+
+def _row(agi, people, tops, rows):
+    for top, row in zip(tops, rows):
+        if agi <= top:
+            return Decimal(row[min(people, 7) - 1] + row[7] * max(0, people - 7))
+    return ZERO
+
+
+def compute_it201(*, filing_status, federal_agi, additions="0", subtractions="0", itemized="0",
+                  claimed_dependent=False, dependents=0, resident_credit="0", other_credits="0", other_taxes="0",
+                  nyc_resident=False, nyc_one_spouse_only=False, nyc_other_taxes="0", nyc_part_year_tax="0",
+                  nyc_credits="0", mctmt="0", yonkers="0", use_tax="0", contributions="0",
+                  refundable_credits="0", nyc_credits_refundable="0", state_withholding="0", nyc_withholding="0",
+                  yonkers_withholding="0", estimated_payments="0", apply_to_estimates="0", penalties="0",
+                  part_year_or_nonresident=False, reviewed=False):
+    require_state_package("NY")
+    gate_inputs(_P, reviewed, part_year_or_nonresident)
+    status(_P, filing_status, STATUSES)
+    if claimed_dependent and filing_status in ("mfj", "widowed"):
+        raise ValueError(f"{_P} a claimed filer on a joint return is not supported.")
+    if nyc_one_spouse_only:
+        raise ValueError(f"{_P} only one spouse living in New York City (line 51) is not supported.")
+    n = lambda label, v: nonneg(_P, "line " + label, v)
+    deps = count(_P, "dependents", dependents)
+    l = {"19": signed(federal_agi), "20-23": n("20-23", additions), "25-31": n("25-31", subtractions)}
+    l["33"] = l["19"] + l["20-23"] - l["25-31"]
+    if l["33"] < 0:
+        raise ValueError(f"{_P} negative New York adjusted gross income is not supported.")
+    standard = Decimal(3100 if claimed_dependent else _STANDARD[filing_status])
+    l["34"] = max(n("34 itemized", itemized), standard)
+    l["35"] = max(ZERO, l["33"] - l["34"])
+    l["36"] = Decimal(1000 * deps)
+    l["38"] = max(ZERO, l["35"] - l["36"])
+    l["39"] = state_tax(filing_status=filing_status, ny_agi=str(l["33"]), taxable_income=str(l["38"]))
+    l["40"] = ZERO if claimed_dependent else household_credit(filing_status=filing_status,
+                                                              federal_agi=str(l["19"]), dependents=deps)
+    l["41"], l["42"] = n("41", resident_credit), n("42", other_credits)
+    l["43"] = l["40"] + l["41"] + l["42"]
+    l["44"] = max(ZERO, l["39"] - l["43"])
+    l["45"] = n("45", other_taxes)
+    l["46"] = l["44"] + l["45"]
+    l["47"] = l["38"] if nyc_resident else ZERO
+    l["47a"] = city_tax(filing_status=filing_status, taxable_income=str(l["47"]))
+    l["48"] = ZERO
+    if nyc_resident and not claimed_dependent:
+        l["48"] = city_household_credit(filing_status=filing_status, federal_agi=str(l["19"]), dependents=deps)
+    l["49"] = max(ZERO, l["47a"] - l["48"])
+    l["50"], l["51"] = n("50", nyc_part_year_tax), n("51", nyc_other_taxes)
+    l["52"] = l["49"] + l["50"] + l["51"]
+    l["53"] = n("53", nyc_credits)
+    l["54"] = max(ZERO, l["52"] - l["53"])
+    l["54e"], l["55-57"] = n("54e", mctmt), n("55-57", yonkers)
+    l["58"] = l["54"] + l["54e"] + l["55-57"]
+    l["59"], l["60"] = n("59", use_tax), n("60", contributions)
+    l["61"] = l["46"] + l["58"] + l["59"] + l["60"]
+    l["63-68"] = n("63-68", refundable_credits)
+    l["69"] = l["69a"] = ZERO
+    if nyc_resident and not claimed_dependent:
+        if l["19"] <= 250000:
+            l["69"] = Decimal(125 if filing_status in ("mfj", "widowed") else 63)
+        if l["47"] <= 500000:
+            limit, base = {"j": (21600, 37), "s": (12000, 21), "h": (14400, 25)}[_group(filing_status)]
+            l["69a"] = whole(l["47"] * Decimal("0.00171")) if l["47"] <= limit else whole(
+                base + (l["47"] - limit) * Decimal("0.00228"))
+    l["70-71"] = n("70-71", nyc_credits_refundable)
+    l["72"], l["73"] = n("72", state_withholding), n("73", nyc_withholding)
+    l["74"], l["75"] = n("74", yonkers_withholding), n("75", estimated_payments)
+    l["76"] = sum((l[k] for k in ("63-68", "69", "69a", "70-71", "72", "73", "74", "75")), ZERO)
+    l["81-82"] = n("81-82", penalties)
+    net = l["76"] - l["61"] - l["81-82"]
+    l["77"], l["80"] = max(ZERO, net), max(ZERO, -net)
+    l["79"] = n("79", apply_to_estimates)
+    if l["79"] > l["77"]:
+        raise ValueError(f"{_P} line 79 cannot exceed the line 77 overpayment.")
+    l["78"] = l["77"] - l["79"]
+    return l
