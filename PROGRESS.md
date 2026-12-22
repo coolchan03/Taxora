@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2026-12-22 Tax assistant: retrieval over official sources with optional local model
+
+- Added `taxora/tax_assistant/`: `corpus.py` indexes a file only when its manifest entry has an official origin (a `.gov` host, or an IRS manifest with no per-file URL), it is not marked `usable_for_2025: false`, a copy exists under `references/`, and its SHA-256 matches the pin. Secondary-source entries, hash mismatches, missing files and unreadable files are reported, never indexed. `retrieval.py` is a standard-library BM25 index over 150-word passages carrying source ID and page. `answer.py` refuses with "not in the indexed official sources" when nothing matches and does not call the model. Without a model it returns the cited passages and says the model is unavailable. With a model, each claim must cite a retrieved passage label and at least 60% of its content words must appear in that passage; other claims are dropped and listed.
+- `ollama_adapter.py` is off by default. It accepts only `http` URLs whose host is `localhost`, `127.0.0.1` or `::1`, and it does not follow redirects. `api.py` is a read-only GET-only API bound to loopback. `python -m taxora.tax_assistant "question"` has `--ollama`, `--ollama-url`, `--model`, `--json`, `--status` and `--serve PORT`. None of these modules read or write client returns.
+- Tests: `tests/test_tax_assistant.py` (18) on a synthetic corpus: right source and page for a known rule, no-hit refusal without a model call, uncited and unsupported claims dropped, non-JSON output, Ollama off or absent falls back, non-localhost hosts refused, redirects not followed, end-to-end validation against a fake localhost Ollama, read-only API and loopback bind check, CLI without a model.
+- Current inventory: this checkout has no `references/` directory, so 0 passages are indexed and every answer is a no-hit. Run `python -m taxora.tax_assistant --status` to see which manifest entries are missing.
+- Not built: no model training or fine-tuning; no real model has been run here (no Ollama in this environment); no real corpus coverage has been verified or indexed; no PDF-table or form-box extraction; no UI integration; no write path for returns, by design. Ranking is keyword BM25 only, with no embeddings.
+
 ## 2026-12-22 Aera account-group line mapping (proposal only)
 
 - Added `taxora/aera_line_mapping.py`: account-group to tax-line table for Form 1065, 1120, 1120-S and Schedule C, reusing `integration.prepare_import` for validation. Unmapped, split, unknown-group, sign-flip, wrong-tax-type, wrong-company and wrong-year cases are refused. Proposal carries account IDs, source split IDs, target totals and a SHA-256 fingerprint; no writes.
