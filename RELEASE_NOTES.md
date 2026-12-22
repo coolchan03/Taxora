@@ -1,3 +1,7 @@
+# Taxora v1.0.4
+
+See `docs/release-notes.md` for the list of changes since 1.0.3.
+
 # Taxora v1.0.3 (tax year 2025 and work-in-progress 2026)
 
 Version 1.0.3 is the v1.0 release: tax year 2025, federal only. It is a patch on 1.0.2. See `docs/release-notes.md` for the full list of changes and the verification and not-verified sections.

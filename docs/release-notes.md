@@ -1,4 +1,25 @@
-# Taxora 1.0.3 release notes
+# Taxora 1.0.4 release notes
+
+## 1.0.4 (2026-12-22)
+Tax year 2025 federal remains the supported scope. State packages stay inactive unless `TAXORA_STATES=1`.
+
+### Changes since 1.0.3
+- Guided fix messages for workpaper errors.
+- Encryption hardening, password screen, encrypted client backup and restore.
+- Document intake with draft staging; approved values go into Form 1040 lines 1a, 25a, 2b, 3b and Schedule C lines.
+- Local MCP server for an AI assistant: read and propose drafts only. Not tested with Atlas's own client.
+- 2026 Form 1040 prints as a review copy, not for filing.
+- More 2025 niche form calculations (many are not printed or assembled into a return).
+- More state work, gated and unsupported.
+
+### Verification
+- Full test suite: 5,684 passed; one local reference-manifest check fails in the build container.
+
+### Not verified
+- No screen-by-screen check on Windows. The exe is unsigned.
+- Real OCR, a local model and Atlas connection are untested.
+- Preparer judgment calls in `KNOWN_ISSUES.md` remain open for review.
+- Forms 8867, 5472, 8858 and 8938 use 2026 revision copies for 2025 and are marked unverified.
 
 ## 1.0.3 (2026-12-22)
 Version 1.0.3 is the v1.0 release: tax year 2025, federal only. It is a patch on 1.0.2 and keeps the same scope. State packages stay inactive unless `TAXORA_STATES=1`.
