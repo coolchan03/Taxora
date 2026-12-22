@@ -17,7 +17,7 @@ All modules stay gated by `require_state_package` and are off in v1.0 unless `TA
 | GA | Form 500, Net Worth tax, Schedule 1, Schedule 3, other-state credit; Form 600S Schedules 5-8 (`state_ga_form600s_income.py`) | 6: IT-511, IT-611S, IT-611, printed 600, 600S, 700 | 600S Schedules 1-4 and 9-12; Form 600 Schedules 1-9 built (second pass); Form 700 not built | 600S Schedule 1 (income tax) with the Schedule 10 80% NOL limit. |
 | KY | Nothing | 0 | Form 740 packet, Schedule A, 740-NP: every revenue.ky.gov URL returns 403 here | Blocked on a source file. Record unblock: place the 2025 740 packet in the reference folder. |
 | LA | IT-540 (`state_la.py`), credits (`state_la_credits.py`); registry status "partial" | 2: IT-540 form, IT-540 instr | CIT-620 corporate source and full return not pinned in the list; return incomplete per registry | Pin CIT-620 (already noted in registry sources) or close the IT-540 review items. |
-| NC | D-400 (`state_nc_d400.py`) | 2: D-401I instr, D-400F | Schedule lines not audited | Audit D-400 lines against module. |
+| NC | D-400 (`state_nc_d400.py`) | 2: D-401I instr, D-400F | Schedule A built (second pass). Schedules S, PN, AM, D-400TC not built | Schedule S. |
 | OK | Form 511 lines 9-14a (`state_ok_form511.py`) | 1: 511 packet (instructions, form, tax table) | Lines 1-8, 14b-42, Schedules 511-A to 511-I, 511-NR | Schedule 511-A/B (lines 1-7). |
 | SC | SC1040 (`state_sc_sc1040.py`) | 3: SC1040 instr, SC1040TT, IIT packet | Worksheets p, q, t, w built (second pass). Schedule NR, I-335, SC1040TC not built | Pin and build I-335. |
 | TN | FAE 170 (`state_tn_fae170.py`) | 1: FAE 170 instr | The FAE 170 form PDF is not pinned | Pin the FAE 170 form. |

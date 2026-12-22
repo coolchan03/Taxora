@@ -1082,3 +1082,5 @@ FL-S. **Florida F-1120 Schedules I-IV.** Built in `taxora/state_fl_f1120_schedul
 SC-W. **South Carolina SC1040 subtraction worksheets.** Built: lines p-1 to p-6, q-1, q-2, t and w (`taxora/state_sc_sc1040_worksheets.py`), not wired into `compute_sc1040` (subtractions stay one entry). *Open:* lines f-o, r, s, u, v, Schedule NR, I-335, SC1040TC. *Closes when:* each is built from the pinned instructions or its pinned form.
 
 WV-W. **West Virginia IT-140 worksheets.** Built: line 5 low-income exclusion and Schedule FTC-1 (`taxora/state_wv_it140_worksheets.py`), not wired into `compute_it140`. *Open:* Schedule M, the other recap credits (SCTC-A, HEPTC, PVA-2), IT-210, Schedule UT. *Closes when:* each is built from the pinned booklet.
+
+NC-A. **North Carolina D-400 Schedule A.** Built (`taxora/state_nc_d400_schedule_a.py`), not wired into `compute_d400` (line 11 stays an entry). The separate-filer proration is on each spouse's line 3 amount. *Open:* Schedules S, PN, AM, D-400TC. *Closes when:* each is built from a pinned 2025 source.
