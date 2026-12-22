@@ -5,7 +5,25 @@ with later. Each entry says what it is, why it is open and what would close it. 
 whenever work leaves something open; take an entry out only when the fix is pushed with tests.
 `CORE_GAPS.md` keeps the ordered core gap list; this file keeps everything.
 
-Last updated 2026-12-22.
+Last updated 2026-12-22 (LA IT-540 Lines 23-47 added).
+
+## Louisiana IT-540 Lines 23-47 (2025): partially built
+
+LA-L23. **Built** (`taxora/state_la_it540_lines23_40.py`, 17 synthetic tests): Line 23A use tax worksheet (taxable purchases x 9 percent, half-up to the cent, pinned IT-540 instructions pages 2-3); Lines 24, 25, 31, 32, 34, 36, 38, 39 and 47 from reviewed entries, with the printed zero-out rules for Lines 32-38 and 39. Source: `IT540i-WEB-2025-Revised-7-26.pdf` (sha256 `b301af5b...`) and `IT540WEB-BC-2025-F.pdf` (sha256 `4a500da8...`). Hand-checked cases: overpayment with credit to 2026, amount owed with interest and road fee, penalty above overpayment (Line 39), equal payments and liability.
+
+LA-L23B. **Open, entry only: Line 23B road usage fee.** Form R-19000A, Schedule A is named in the instructions but not in `references/state-local/la/2025/`. Closes when the official form is downloaded, hash-pinned and the proration rule is read from it.
+
+LA-L33. **Open, entry only: Lines 33 and 46 underpayment penalty (Form R-210R, Line 19).** Not pinned. Official 2025 instructions located 2026-12-22 by a search: `https://dam.ldr.la.gov/taxforms/210Ri-1-26.pdf` (not downloaded, not hashed). A search summary said "12 percent annually"; that is a secondary-source statement and is **unverified**. It is not used anywhere in code. Closes when the R-210R-i PDF is downloaded, hash-pinned and its computation read.
+
+LA-L35. **Open, entry only: Line 35 donations from Schedule D, Line 14.** Schedule D is not built. The code accepts the entered amount and refuses anything above Line 34.
+
+LA-L43. **Open, entry only: Line 43 interest.** Needs the Interest Calculation Worksheet, which uses the daily rate from Form R-1111 (not pinned). Closes when R-1111 is pinned and the worksheet is built.
+
+LA-L44. **Open, entry only: Lines 44 and 45 delinquent penalties.** Worksheet inputs (30-day periods late, LDR receipt date, the printed 25 percent cap) are not built. The printed worksheet line 1 value of .25 is shown as the cap only. Closes when the worksheets are built with tests for 30-day increments.
+
+LA-L40. **Entry only: Lines 40-42 additional donations** (Military Family Assistance, Coastal Protection and Restoration, Louisiana Food Bank). Included in Line 47 as printed. No worksheet.
+
+LA-L38. **Not built: Line 38 refund direct-deposit boxes** (Option 1 omitted on the printed form; boxes 2 and 3 need the bank-account question). Form R-5629 (alcoholic beverages and tobacco) and Form R-1035 (business use tax) are not built; the 23A entry must exclude R-1035 amounts as the instructions require.
 
 ## Louisiana 2025 IT-540 instruction pin is unverified
 
