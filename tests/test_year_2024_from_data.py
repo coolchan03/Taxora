@@ -75,9 +75,10 @@ class WageEarner2024(unittest.TestCase):
 
     def test_2024_qss_uses_the_single_qbi_threshold(self):
         # 2024 Form 8995 line 11: $383,900 MFJ only; QSS uses $191,950. Before QBI = 250,000 - 29,200.
-        with self.assertRaisesRegex(FromDataError, "Form 8995-A for 2024 is not built"):
-            one(filing_status="qss", lines=dict(ZERO, **{"1z": "250000", "12e": "29200", "25d": "0"}),
+        # 220,800 is 28,850 over $191,950: no W-2 wages, so 10,000 x (1 - 0.577) = 4,230.
+        r = one(filing_status="qss", lines=dict(ZERO, **{"1z": "250000", "12e": "29200", "25d": "0"}),
                 qbi={"trades": [{"qbi": "50000", "w2": "0", "ubia": "0", "sstb": False}]})
+        self.assertEqual((r["trace"]["qbi"]["form"], r["form1040"]["13a"]), ("8995-A", "4230.00"))
 
 
 class Credits2024(unittest.TestCase):
@@ -144,11 +145,6 @@ class Refusals2024(unittest.TestCase):
         # se_line13 is a reviewed entered adjustment and stays allowed.
         r = one(schedule1={"part1": {}, "options": {"se_line13": "100"}})
         self.assertEqual(r["form1040"]["10"], "100.00")
-
-    def test_form8995a_refused(self):
-        with self.assertRaisesRegex(FromDataError, "Form 8995-A for 2024 is not built"):
-            one(lines=dict(ZERO, **{"1z": "250000", "12e": "14600", "25d": "0"}),
-                qbi={"trades": [{"qbi": "10000", "w2": "0", "ubia": "0", "sstb": False}]})
 
     def test_eic_schedule_inputs_refused(self):
         with self.assertRaisesRegex(FromDataError, "2024 Schedule EIC child and filer tests are not built"):

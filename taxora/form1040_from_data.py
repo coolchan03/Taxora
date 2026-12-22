@@ -388,7 +388,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             line13a = _c(w["deduction"])
             trace["qbi"] = dict(w, form="8995")
         else:
-            _need(tax_year == 2025, f"Form 8995-A for {tax_year} is not built; only the simplified Form 8995 path "
+            _need(tax_year in (2024, 2025), f"Form 8995-A for {tax_year} is not built; only the simplified Form 8995 path "
                   "(taxable income at or under the year's Form 8995 threshold and no cooperative amounts) is supported.")
             _need(trades, "Form 8995-A needs at least one trade or business.")
             w = form8995a(trades=trades, taxable_income=usd(before), filing_status=filing_status,
