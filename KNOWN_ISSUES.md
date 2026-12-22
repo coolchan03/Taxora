@@ -1072,3 +1072,5 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 ## State units, second pass (2025)
 
 VA-W. **Virginia Form 760 worksheets.** Built: the age deduction worksheet (line 4) and Spouse Tax Adjustment Worksheet (line 17) in `taxora/state_va_form760.py`, not yet wired into `compute_760` (both lines stay entries). *Open:* the separate-VAGI worksheet, the age deduction with a disability income subtraction (refused), Schedules ADJ, A, CR, OSC. *Closes when:* each is built from the pinned 2025 booklet or its schedule.
+
+AL-20C. **Alabama Form 20C schedules.** Built: Schedules B, C, D-1 and E (`taxora/state_al_form20c_schedules.py`), not yet wired into `compute_20c`. Ratio precision is not stated in the instructions (full precision kept). *Open:* page 1 lines 20-22, Schedules A detail, AB, B-1, BC, D-2, F, nonbusiness expense proration. *Closes when:* built from the pinned 2025 files (Schedule BC needs its own pinned source).
