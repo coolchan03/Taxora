@@ -157,7 +157,7 @@ def _resolve(row, tax_type, table):
         return None, _NON_TAX[group]
     if group in table["groups"]:
         field, side = table["groups"][group]
-        return {"form": table["form"], "field": field, "jurisdiction": "US",
+        return {"form": table["form"].replace(" ", "-"), "field": field, "jurisdiction": "US",
                 "normal_balance": side}, side
     raise MappingError("Account " + str(account_id) + " group " + repr(group)
                        + " is not in the reviewed " + tax_type + " table.")

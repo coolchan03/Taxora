@@ -7,6 +7,19 @@ whenever work leaves something open; take an entry out only when the fix is push
 
 Last updated 2026-12-22 (LA IT-540 Lines 23-47 added; Form 6765 Section G added, V1-6765-SG).
 
+## Approving imported values into a return (2025 Form 1040 only)
+
+`taxora/approved_inputs.py`, `python -m taxora approvals`, and the Approvals screen (Ctrl+8).
+
+- **Lines that can be approved:** 1040 lines 1a, 25a, 2b, 3b; Schedule C line 1 (1099-NEC or books) and, from an Aera export, Schedule C lines 2, 4, 6, 8-11, 14-23, 24a, 25, 26. Everything else is listed as not applied or skipped.
+- **Not built:** 1065, 1120 and 1120-S Aera proposals (their field names are not verified printed lines); Schedule C line 24b meals (the books hold the full cost); more than one Schedule C per client; Aera import on the screen (command line only).
+- **Nothing is totaled.** Lines such as 1z, 9 and Schedule C 7, 28 and 31 are not figured from the written values.
+- **Double counting is only partly detected:** equal amounts on one line, and a line fed by both a document and the books, are refused. A corrected document with a different amount adds to the earlier one until that approval is withdrawn. A 1099-NEC and books receipts approved in separate runs are both listed but cannot be matched transaction by transaction.
+- **Draft files** (`draft_entries/` in the client folder) are plain JSON, not encrypted and not part of client backup or restore. The values written to the return and their provenance are in the client file.
+- Reviewer names are typed, not authenticated. The audit entry is written just after the save, not in the same transaction.
+- No real documents or OCR have been tried; tests use synthetic data.
+- Fixed here: a Schedule C Aera mapping always failed ("Mapped form must be a nonempty stable identifier"); the mapping's form is now `Schedule-C` inside account mappings and totals.
+
 ## Louisiana IT-540 Lines 23-47 (2025): partially built
 
 LA-L23. **Built** (`taxora/state_la_it540_lines23_40.py`, 17 synthetic tests): Line 23A use tax worksheet (taxable purchases x 9 percent, half-up to the cent, pinned IT-540 instructions pages 2-3); Lines 24, 25, 31, 32, 34, 36, 38, 39 and 47 from reviewed entries, with the printed zero-out rules for Lines 32-38 and 39. Source: `IT540i-WEB-2025-Revised-7-26.pdf` (sha256 `b301af5b...`) and `IT540WEB-BC-2025-F.pdf` (sha256 `4a500da8...`). Hand-checked cases: overpayment with credit to 2026, amount owed with interest and road fee, penalty above overpayment (Line 39), equal payments and liability.

@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2026-12-22 Approval path from drafts into the return
+
+- `taxora/approved_inputs.py` writes only reviewer-approved values into the client's saved 2025 Form 1040 entry values (lines listed in KNOWN_ISSUES.md), with provenance, idempotent, and refusing to overwrite a different value without a flag.
+- `python -m taxora approvals` (import, import-aera, list, approve, reject, revoke, apply) and an Approvals screen (Ctrl+8) under the existing navigation. Page notes: `design-system/taxora/pages/approvals.md` (the UI UX Pro Max search script could not run here, so the existing MASTER.md and ttk theme were used).
+- Aera Schedule C proposals are staged the same way; fixed the mapping bug that made Schedule C proposals always fail.
+- Tests: `tests/test_approved_inputs.py`, `tests/test_ui_approvals.py`.
+
 ## 2026-12-22 State triage and Mississippi Form 80-320
 
 - Added `docs/STATE_TRIAGE.md` (triage of every state package in ROADMAP.md and the registry, pins counted from `data/*-2025-sources-sha256.json`).
