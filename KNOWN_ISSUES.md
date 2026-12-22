@@ -1053,3 +1053,14 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
   Tax, entry screen and print mapping are not built. Readings: cents rounding (no rule printed); a loss carries no tax.
 - **Why open:** first unit; schedules unbuilt.
 - **Closes when:** Schedules D-1 and E and payments are built from the pinned files, tested, mapped and reviewed.
+## Encryption at rest and encrypted backups (v1.1, 2026-12-22)
+
+- **A lost password means lost data.** There is no recovery key, reset or back door. The same applies to password-encrypted backups.
+- Not default-on. New clients are still unencrypted unless a caller uses `taxora/encrypted_storage.py` or `python -m taxora --encrypt-client`.
+- Not wired: the Tk screens (the preparer window cannot open an encrypted client; decrypt first with `--decrypt-client`), app/client password prompts, and CLI commands for encrypted backup and restore.
+- Workspace and firm-access backups still use a 32-byte key file (`taxora/backup.py`), not a password. That key file must be protected and kept; without it those archives cannot be restored.
+- While an encrypted client is open, a plaintext copy sits in the system temp folder. A crash or power loss can leave it there. Python cannot reliably wipe passwords from memory.
+- `--remove-original` is an ordinary delete. The plaintext may remain recoverable on disk, and other copies (backups, sync folders) are not found or removed.
+- Edits are written to the encrypted file only on `close()`. A crash during a session loses that session's edits.
+- No lock: two sessions on one encrypted file overwrite each other, last close wins.
+- No password strength rule. Not tested on Windows or in the PyInstaller build; no independent security review.

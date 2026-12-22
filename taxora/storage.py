@@ -334,6 +334,11 @@ class ClientStore:
         self._db = None
         if not self.path.is_file():
             raise FileNotFoundError(self.path)
+        with self.path.open("rb") as handle:
+            if handle.read(4) in (b"TXEN", b"TXBK", b"TXBA"):
+                raise InvalidStoreError(
+                    "This file is encrypted or is a backup archive; it cannot be opened as a plain client file. "
+                    "Use the password with taxora.encrypted_storage (or --decrypt-client).")
         try:
             self._db = _connection(self.path)
             _migrate_v1(self._db)
