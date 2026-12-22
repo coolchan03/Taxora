@@ -200,6 +200,26 @@ def _f8859(v):
                                     other_credits_total=v["other"], reviewed=True, tax_year=YEAR), tax_year=YEAR)
 
 
+def _f1065(v):
+    from taxora import business_2026 as b
+    return b.form1065_page1({k: v["l" + k] for k in b.F1065}, reviewed=True)
+
+
+def _f1120s(v):
+    from taxora import business_2026 as b
+    return b.form1120s_page1({k: v["l" + k] for k in b.F1120S}, reviewed=True)
+
+
+def _f1120h(v):
+    from taxora import business_2026 as b
+    return b.form1120h({k: v["l" + k] for k in b.F1120H}, timeshare=v["timeshare"] == "yes",
+                       qualifies=v["qualifies"] == "yes", reviewed=True)
+
+
+def _page1(keys):
+    return tuple(_money("l" + k, f"Line {k}") for k in keys.split())
+
+
 def _m(*pairs):
     return tuple(_money(n, c) for n, c in pairs)
 
@@ -208,6 +228,16 @@ _PROPERTY = _m(("basis", "Cost or adjusted basis"), ("reimbursement", "Insurance
                ("before", "Fair market value before"), ("after", "Fair market value after"))
 
 SCREENS = {s.key: s for s in (
+    Screen("1065", "Form 1065 page 1 (2026)",
+           _page1("1a 1b 2 4 5 6 7 9 10 11 12 13 14 15 16a 16b 17 18 19 20 21 24 25 26 27 29 30") + (REVIEWED,),
+           _f1065, "1065"),
+    Screen("1120s", "Form 1120-S page 1 (2026)",
+           _page1("1a 1b 2 4 5 7 8 9 10 11 12 13 14 15 16 17 18 19 20 23a 23b 24a 24b 24c 24d 25") + (REVIEWED,),
+           _f1120s, "1120s"),
+    Screen("1120h", "Form 1120-H (2026)",
+           _page1("1 2 3 4 5 6 7 9 10 11 12 13 14 15 21 23a 23b 23c 23d 23e 23f")
+           + (_choice("timeshare", "Timeshare association", YES_NO),
+              _choice("qualifies", "Meets the 60% and 90% tests", YES_NO), REVIEWED), _f1120h, "1120h"),
     Screen("1040", "Form 1040 (2026)", (_choice("filing_status", "Filing status", STATUSES),) + _m(
         ("l1z", "Line 1z wages"), ("l2b", "Line 2b taxable interest"), ("l3a", "Line 3a qualified dividends"),
         ("l3b", "Line 3b ordinary dividends"), ("l4b", "Line 4b taxable IRA distributions"),

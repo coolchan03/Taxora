@@ -26,7 +26,7 @@ REFERENCE_DIR = ROOT / "references" / "federal" / "irs" / "2026"
 PRINT_FORMS_2026 = {form: f"f{form}--2026.pdf" for form in ("1040", "1040s1", "1040s2", "1040s3", "1040s8", "1040sd", "1040sse",
                                                       "6251", "8863", "8889", "4137", "4684", "4952",
                                                       "5695", "6252", "8606", "8824", "8880", "8919",
-                                                      "8959")}
+                                                      "8959", "1065", "1120s", "1120h")}
 
 
 def _pins():
@@ -114,7 +114,8 @@ def status_rows(folder=REFERENCE_DIR):
 
 
 # Calculator results that can be printed on their own review copy (taxora.print_2026.calculation_review).
-CALCULATOR_FORMS = ("4137", "4684", "4952", "5695", "6252", "8606", "8824", "8880", "8919", "8959")
+CALCULATOR_FORMS = ("4137", "4684", "4952", "5695", "6252", "8606", "8824", "8880", "8919", "8959",
+                    "1065", "1120s", "1120h")
 
 
 _PREPRINTED = {"4137": ("7",), "8919": ("7",)}     # the form prints the wage base itself
