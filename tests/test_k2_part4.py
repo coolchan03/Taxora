@@ -80,11 +80,11 @@ class K2Part4(unittest.TestCase):
 
     def test_field_maps_put_lines_in_their_cells(self):
         self.assertTrue(field_for("1065sk2", 2025, 9, "1").endswith("f9_3[0]"))
-        self.assertTrue(field_for("1065sk2", 2025, 9, "13Cc").endswith("f9_35[0]"))
-        self.assertTrue(field_for("1065sk3", 2025, 10, "16C").endswith("f10_73[0]"))
+        self.assertTrue(field_for("1065sk2", 2025, 9, "13.C.c").endswith("f9_35[0]"))
+        self.assertTrue(field_for("1065sk3", 2025, 10, "16.C").endswith("f10_73[0]"))
         for column in "ab":
             with self.assertRaises(ValueError):
-                field_for("1065sk2", 2025, 9, f"13C{column}")
+                field_for("1065sk2", 2025, 9, f"13.C.{column}")
 
 
 @unittest.skipUnless((REFS / "f1065sk2--2025.pdf").is_file() and (REFS / "f1065sk3--2025.pdf").is_file(),
