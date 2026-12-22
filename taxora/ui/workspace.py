@@ -367,7 +367,25 @@ class WorkspaceApp:
         if problems:
             self.say(f"{len(problems)} file(s) in the folder are not valid client files.", error=True)
 
+    def open_section_g(self):
+        if self.ws.store is None or self.entry_form != "6765":
+            return None
+        from taxora.ui.section_g_screen import SectionGDialog
+
+        def saved(result):
+            self._save_now(announce=False)
+            self.refresh_forms()
+            if result is None:
+                self.say("Section G entries removed.")
+            else:
+                note = " Rows past 15 need an attachment sheet." if result["attachment_sheet_required"] else ""
+                self.say(f"Section G saved; line 48 is {result['lines']['48']:.2f}. It prints with Form 6765.{note}")
+
+        return SectionGDialog(self.root, self.ws, saved, palette=self.palette)
+
     def _clear_entry(self):
+        if hasattr(self, "section_g_button"):
+            self.section_g_button.pack_forget()
         self.entry = None
         self.hoa = None
         self.entry_form = None
@@ -601,6 +619,8 @@ class WorkspaceApp:
         ttk.Button(bar, text="Save  (Ctrl+S)", style="Primary.TButton", command=self.save).pack(side=tk.LEFT)
         self.form_title = ttk.Label(bar, text="Select a form", style="Heading.TLabel", padding=(12, 0))
         self.form_title.pack(side=tk.LEFT)
+        self.section_g_button = ttk.Button(bar, text="Section G components...  (Alt+G)", command=self.open_section_g)
+        self.root.bind("<Alt-g>", lambda _e: self.open_section_g())
 
     def refresh_forms(self):
         self.all_forms = self.ws.forms()
@@ -655,6 +675,10 @@ class WorkspaceApp:
         self.hoa = None
         self.entry_form = form
         self.entry_baseline = dict(self.entry.values())
+        if form == "6765":
+            self.section_g_button.pack(side=tk.RIGHT)
+        else:
+            self.section_g_button.pack_forget()
         if focus is None and hasattr(self, "form_filter"):
             query = self.form_filter.get()
             if isinstance(query, str) and query.strip():

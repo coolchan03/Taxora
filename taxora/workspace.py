@@ -15,7 +15,7 @@ import hashlib
 from pathlib import Path
 
 from taxora import backup as backup_mod
-from taxora import form_library, form_screens, print_from_calc
+from taxora import form6765_section_g, form_library, form_screens, print_from_calc
 from taxora.diagnostics import Target, make
 from taxora import encrypted_storage as enc
 from taxora.print_set import build_print_set
@@ -286,8 +286,42 @@ class Workspace:
         for key in form_screens.available_forms():
             entered = len(self._draft["screens"].get(key, {}))
             entered += sum(len(inst) for inst in self._draft.get("instances", {}).get(key, []))
+            if key == "6765":
+                entered += len(self._draft.get("section_g", {}).get("components", []))
             out.append({"form": key, "title": form_screens.TITLES[key], "entered": entered})
         return out
+
+    # ---- Form 6765 Section G (pages 3-4) ----
+    def section_g_inputs(self):
+        self._need_store()
+        return dict(self._draft.get("section_g", {}))
+
+    def set_section_g(self, inputs):
+        """Store the reviewed Section G entries and return the computed rows and lines 42-48. None removes them.
+
+        Only the entries are stored; the form values are recomputed at print time.
+        """
+        self._need_store()
+        if inputs is None:
+            self.dirty = self._draft.pop("section_g", None) is not None or self.dirty
+            return None
+        result = form6765_section_g.section_g(**inputs)
+        self._draft["section_g"] = dict(inputs)
+        self.dirty = True
+        return result
+
+    def _with_section_g(self, values):
+        """Form 6765 screen values plus the computed Section G cells; a typed line that disagrees is refused."""
+        inputs = self._draft.get("section_g")
+        if not inputs:
+            return values
+        computed = form6765_section_g.section_g(**inputs)["print_values"]
+        for (page, line), text in computed.items():
+            typed = values.get((page, line))
+            if typed is not None and typed != text:
+                raise ValueError(f"Form 6765 line {line} is typed as {typed} but Section G computes {text}. "
+                                 "Clear the typed line or correct the components.")
+        return {**values, **computed}
 
     def screen(self, form):
         self._need_store()
@@ -330,6 +364,8 @@ class Workspace:
                 chosen[form] = self.print_instances(form)
                 continue
             vals = form_screens.print_values(form, self.values(form))
+            if form == "6765":
+                vals = self._with_section_g(vals)
             if vals:
                 chosen[form] = vals
         if not chosen:
