@@ -131,7 +131,8 @@ def schedule_g(*, part1, part2, form8960=None, form8960_esbt=None, esbt_s_portio
     part2: entries for 10, 11, 13-17, 18a-18c.
     form8960: keyword arguments for niit_trust; its line 21 becomes line 5.
     form8960_esbt: keyword arguments for niit_esbt (an ESBT trust); its line 21 becomes
-        line 5. Give at most one of form8960, form8960_esbt and line 5.
+        line 5. With "s_portion_entries" (and reviewed) instead of s_portion_nii and
+        s_portion_net_income, the S-portion worksheet in form1041_esbt_niit_s_portion builds them. Give at most one of form8960, form8960_esbt and line 5.
     esbt_s_portion: {"entries": ..., "reviewed": True} for form1041_esbt_s_portion.s_portion_tax;
         its line 17 becomes line 4. Add "schedule_i": {...} (s_portion_schedule_i inputs, without
         line13/line14a/line15a) to build worksheet line 14b from the S-portion Schedule I. Without
@@ -169,8 +170,13 @@ def schedule_g(*, part1, part2, form8960=None, form8960_esbt=None, esbt_s_portio
     if form8960 is not None or form8960_esbt is not None:
         if "5" in p1:
             raise ValueError("Give either a Form 8960 computation or line 5, not both.")
-        niit = (niit_trust(**form8960) if form8960 is not None
-                else niit_esbt(**form8960_esbt))
+        if form8960 is not None:
+            niit = niit_trust(**form8960)
+        elif "s_portion_entries" in form8960_esbt:
+            from taxora.form1041_esbt_niit_s_portion import esbt_niit
+            niit = esbt_niit(**form8960_esbt)
+        else:
+            niit = niit_esbt(**form8960_esbt)
         out["5"] = niit["21"]
     else:
         out["5"] = _amt("Schedule G line 5 (Form 8960 line 21)", p1.get("5"))
