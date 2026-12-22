@@ -964,3 +964,8 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - DI-8: Drafts are staged in a JSON file per return (`taxora/draft_entries.py`). No return engine reads them and finalized values are not written into any return yet, so an operator must still enter approved values by hand. The write path into a return is not built.
 - DI-9: Re-importing a document whose value was already finalized creates a new draft for it. Nothing warns about the duplicate yet.
 - DI-10: The vision extractor is a Protocol with a disabled default. No model is wired, and the model name and interface are not finalized.
+
+## 2026 Schedule D beyond line 21 (2026-12-22)
+- Blocked by: i1040sd--2026.pdf and f8949--2026.pdf are not pinned (data/irs-2026-pdf-sha256.json lists 2025 revisions). Blocks the line 22 tax on any 2026 gain, the line 17 both-gain worksheets, the Capital Loss Carryover Worksheet and 8949 row computation. These refuse with guided messages in taxora/form1040_from_data.py.
+- Source tried: irs.gov 2026 revision check (scripts/acquire_2026_references.py, 2026-12-22). No secondary source was used for any 2026 value; none is labeled unverified in this change.
+- Unblock: IRS posts the 2026 revisions; pin them and add the worksheets with hand-checked tests.
