@@ -111,6 +111,46 @@ def run(*argv, password=PASSWORD):
     return code, out.getvalue() + err.getvalue()
 
 
+class PasswordChangeTests(Base):
+    NEW = "another-synthetic-Passw0rd!"
+
+    def test_change_then_remove(self):
+        self.ws.encrypt_client(self.path, PASSWORD)
+        with self.assertRaisesRegex(enc.EncryptedStorageError, "wrong password"):
+            self.ws.change_password(self.path, WRONG, self.NEW)
+        with self.assertRaisesRegex(enc.EncryptedStorageError, "same as"):
+            self.ws.change_password(self.path, PASSWORD, PASSWORD)
+        self.ws.change_password(self.path, PASSWORD, self.NEW)
+        with self.assertRaisesRegex(enc.EncryptedStorageError, "wrong password"):
+            self.ws.open_client(self.path, PASSWORD)
+        self.ws.open_client(self.path, self.NEW)
+        with self.assertRaisesRegex(ValueError, "Close this client"):
+            self.ws.remove_password(self.path, self.NEW)
+        self.ws.close()
+        with self.assertRaisesRegex(enc.EncryptedStorageError, "wrong password"):
+            self.ws.remove_password(self.path, PASSWORD)
+        self.assertTrue(enc.is_password_encrypted(self.path))
+        self.ws.remove_password(self.path, self.NEW)
+        self.assertFalse(enc.is_password_encrypted(self.path))
+        self.assertEqual([p.name for p in self.folder.glob("*.taxora")], [Path(self.path).name])
+        with ClientStore(self.path) as store:
+            self.assertEqual(store.client["client_number"], "100")
+        self.assertEqual(files_containing(self.folder, self.NEW), [])
+
+    def test_cli_prompts_only(self):
+        self.ws.encrypt_client(self.path, PASSWORD)
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            with mock.patch("getpass.getpass", side_effect=[PASSWORD, self.NEW, "typo"]):
+                self.assertEqual(main(["--change-password", self.path]), 1)
+            with mock.patch("getpass.getpass", side_effect=[PASSWORD, self.NEW, self.NEW]):
+                self.assertEqual(main(["--change-password", self.path]), 0)
+            with mock.patch("getpass.getpass", side_effect=[self.NEW]):
+                self.assertEqual(main(["--remove-password", self.path]), 0)
+        self.assertFalse(enc.is_password_encrypted(self.path))
+        self.assertNotIn(self.NEW, out.getvalue())
+
+
 class CliTests(Base):
     def test_encrypted_client(self):
         self.ws.encrypt_client(self.path, PASSWORD)
@@ -161,6 +201,22 @@ class DialogTests(Base):
             start()
         self.root.update()
         return made[0]
+
+    def test_change_password_dialogs(self):
+        from taxora.ui import workspace as view
+        self.ws.encrypt_client(self.path, PASSWORD)
+        self.app.refresh_clients()
+        self.app.client_tree.selection_set("0")
+        made = []
+        real = view.PasswordDialog
+        with mock.patch.object(view, "PasswordDialog", side_effect=lambda *a, **k: made.append(real(*a, **k))):
+            self.app.change_password_selected()
+            made[0].password.set(PASSWORD)
+            made[0].submit()
+            made[1].password.set("new-synthetic-1")
+            made[1].repeat.set("new-synthetic-1")
+            made[1].submit()
+        self.ws.open_client(self.path, "new-synthetic-1")
 
     def test_encrypt_then_open(self):
         self.app.client_tree.selection_set("0")

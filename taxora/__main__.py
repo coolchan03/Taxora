@@ -57,6 +57,29 @@ def _client_encryption(args):
     return 0
 
 
+def _client_password(args):
+    """Change or remove a client file's password; passwords come from a prompt only."""
+    from .encrypted_storage import EncryptedStorageError, change_password_file, remove_password_file
+    from .storage import StorageError
+    actor = args.actor.strip() or "command line"
+    try:
+        if args.change_password:
+            current = getpass.getpass("Current password: ")
+            new = getpass.getpass("New password: ")
+            if new != getpass.getpass("Repeat new password: "):
+                print("Passwords do not match; nothing changed.", file=sys.stderr)
+                return 1
+            change_password_file(args.change_password, current, new, actor=actor)
+            print("Password changed. Earlier backups still need the old password.")
+        else:
+            remove_password_file(args.remove_password, getpass.getpass("Password: "), actor=actor)
+            print("Password removed. The client file is now unencrypted.")
+    except (EncryptedStorageError, StorageError, ValueError, OSError, EOFError) as exc:
+        print(f"Error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _client_backup(args):
     """Encrypted backup and restore. Passwords come from a prompt only; the key file holds the key for plain clients."""
     from . import backup
@@ -121,6 +144,10 @@ def main(argv=None):
                          help="Write a password-encrypted copy of a client file (a lost password means lost data).")
     actions.add_argument("--decrypt-client", nargs=2, type=Path, metavar=("ENCRYPTED", "PLAIN_COPY"),
                          help="Write an unencrypted copy of a password-encrypted client file.")
+    actions.add_argument("--change-password", type=Path, metavar="ENCRYPTED",
+                         help="Change the password of an encrypted client file.")
+    actions.add_argument("--remove-password", type=Path, metavar="ENCRYPTED",
+                         help="Make an encrypted client file unencrypted, in place.")
     actions.add_argument("--backup-client", nargs=2, type=Path, metavar=("CLIENT", "ARCHIVE"),
                          help="Write an encrypted backup (client password, or --backup-key for a plain client).")
     actions.add_argument("--restore-client", nargs=2, type=Path, metavar=("ARCHIVE", "NEW_CLIENT"),
@@ -200,6 +227,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.remove_original and not args.encrypt_client:
         parser.error("--remove-original is only valid with --encrypt-client")
+    if args.change_password or args.remove_password:
+        return _client_password(args)
     if args.encrypt_client or args.decrypt_client:
         return _client_encryption(args)
     if args.backup_client or args.restore_client:

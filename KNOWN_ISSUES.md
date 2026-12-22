@@ -1088,7 +1088,8 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - **A lost password means lost data.** There is no recovery key, reset or back door. The same applies to password-encrypted backups.
 - Not default-on. New clients are still unencrypted unless a caller uses `taxora/encrypted_storage.py` or `python -m taxora --encrypt-client`.
 - Wired (2026-12-22): the preparer window opens and saves encrypted clients with a masked password prompt, "Encrypt selected..." converts a plain client, and `python -m taxora --backup-client` / `--restore-client` make and restore encrypted backups. Passwords come from prompts only and are not stored or logged.
-- Not built: changing or removing a password from the window or CLI (`--decrypt-client` then `--encrypt-client` works), prompts in the older `--demo` window, the firm-access and practice files, and CLI/window support for raw-key (not password) containers.
+- Changing and removing a password (2026-12-22): the Clients screen buttons, `--change-password` and `--remove-password`. Earlier backups keep the old password.
+- Not built: prompts in the older `--demo` window, the firm-access and practice files, and CLI/window support for raw-key (not password) containers.
 - An encrypted client appears on the list by file name only (number, name, entity and years are inside the encrypted data). A new client is written unencrypted first, then offered encryption; the plain copy is removed by ordinary delete.
 - The password of an open encrypted client stays in program memory until the client is closed. Each save in the window pauses briefly while the key is derived and the whole file is rewritten.
 - Workspace and firm-access backups still use a 32-byte key file (`taxora/backup.py`), not a password. That key file must be protected and kept; without it those archives cannot be restored.

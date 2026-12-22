@@ -130,6 +130,20 @@ class Workspace:
         staged.replace(path)
         return str(path)
 
+    def _closed_path(self, path):
+        path = Path(path).resolve()
+        if self.store is not None and Path(self.store.path) == path:
+            raise ValueError("Close this client before changing its password.")
+        return path
+
+    def change_password(self, path, current_password, new_password):
+        return str(enc.change_password_file(self._closed_path(path), current_password, new_password,
+                                            actor=self.preparer or "unknown"))
+
+    def remove_password(self, path, password):
+        """Turn an encrypted client back into an unencrypted file."""
+        return str(enc.remove_password_file(self._closed_path(path), password, actor=self.preparer or "unknown"))
+
     def close(self):
         if self.store is not None:
             self.store.close()
