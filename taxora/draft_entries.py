@@ -15,7 +15,8 @@ Each entry has: entry_id, line_key ("1040:1a"), value (Decimal string), source_d
 or "final"), reviewer ("none" until finalized).
 
 A re-import replaces only the drafts whose source_document_id equals the new document's
-hash. Finalized entries are never changed by an import.
+hash. Finalized entries are never changed by an import. reject() and revoke() move entries to a
+"rejected" list. Only taxora.approved_inputs moves finalized values into a client's return.
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ import json
 import os
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Mapping, Protocol, Sequence, runtime_checkable
@@ -35,6 +36,9 @@ DRAFT_DIR_NAME = "draft_entries"
 DRAFT = "draft"
 FINAL = "final"
 NO_REVIEWER = "none"
+REJECTED = "rejected"
+AERA_FORM = "aera"
+NO_APPROVABLE_LINE = "no approvable return line"
 _RETURN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
@@ -145,6 +149,7 @@ def stage_report(store: DraftStore, report: IntakeReport) -> StageResult:
     if not report.sha256:
         raise DraftError("report has no source document id")
     data = store._load()
+    done = {d["entry_id"] for d in data["finalized"]}
     kept = [d for d in data["drafts"] if d["source_document_id"] != report.sha256]
     replaced = len(data["drafts"]) - len(kept)
 
@@ -154,7 +159,16 @@ def stage_report(store: DraftStore, report: IntakeReport) -> StageResult:
         if prop.target is None:
             skipped.append(f"{prop.form} box {prop.box}: {prop.target_label}")
             continue
-        written.append(_draft_from(prop, report.sha256))
+        entry = _draft_from(prop, report.sha256)
+        # Two candidates with the same page and box on one document get distinct ids, never a silent overwrite.
+        base, n = entry.entry_id, 1
+        while any(w.entry_id == entry.entry_id for w in written):
+            n += 1
+            entry = replace(entry, entry_id=f"{base}#{n}")
+        if entry.entry_id in done:  # already approved: staging it again would count it twice
+            skipped.append(f"{prop.form} box {prop.box}: already approved ({entry.entry_id})")
+            continue
+        written.append(entry)
 
     data["drafts"] = kept + [e.to_dict() for e in written]
     store._save(data)
@@ -207,6 +221,69 @@ def finalize(store: DraftStore, *, reviewer: str, approvals: Mapping[str, bool])
     data["finalized"] = data["finalized"] + final_entries
     store._save(data)
     return [DraftEntry.from_dict(d) for d in final_entries]
+
+
+def stage_aera(store: DraftStore, proposal: dict, lines: Mapping[str, str]) -> StageResult:
+    """Stage a taxora.aera_line_mapping proposal's target totals as drafts.
+
+    ``lines`` maps the proposal's target field to a return line key. A field not in it is reported
+    as skipped. Earlier Aera drafts are replaced; approved entries are never changed.
+    """
+    source = proposal.get("fingerprint")
+    if not source or proposal.get("posted") is not False:
+        raise DraftError("not an Aera line-mapping proposal")
+    data = store._load()
+    done = {d["entry_id"] for d in data["finalized"]}
+    kept = [d for d in data["drafts"] if d["form"] != AERA_FORM]
+    replaced = len(data["drafts"]) - len(kept)
+    written: list[DraftEntry] = []
+    skipped: list[str] = []
+    for target in proposal["target_totals"]:
+        field = target["field"]
+        line_key = lines.get(field)
+        if line_key is None:
+            skipped.append(f"{target['form']} {field}: {NO_APPROVABLE_LINE}")
+            continue
+        entry_id = _entry_id(source, 0, AERA_FORM, field)
+        if entry_id in done:
+            skipped.append(f"{target['form']} {field}: already approved ({entry_id})")
+            continue
+        written.append(DraftEntry(
+            entry_id=entry_id, line_key=line_key, value=_clean_value(str(target["amount"])),
+            source_document_id=source, page=0,
+            matched_text="Aera accounts " + ", ".join(map(str, target["account_ids"])),
+            confidence="mapped", flags=(), form=AERA_FORM, box=field))
+    data["drafts"] = kept + [e.to_dict() for e in written]
+    store._save(data)
+    return StageResult(store.return_id, source, tuple(written), tuple(skipped), replaced)
+
+
+def _move(store: DraftStore, source_key: str, *, reviewer: str, entry_ids: Sequence[str]) -> list[DraftEntry]:
+    name = (reviewer or "").strip()
+    if not name or name.lower() == NO_REVIEWER:
+        raise DraftError("a named human reviewer is required")
+    if not entry_ids:
+        raise DraftError("name at least one entry")
+    data = store._load()
+    by_id = {d["entry_id"]: d for d in data[source_key]}
+    unknown = sorted(set(entry_ids) - set(by_id))
+    if unknown:
+        raise DraftError(f"not in {source_key}: {', '.join(unknown)}")
+    moved = [dict(by_id[i], status=REJECTED, reviewer=name) for i in dict.fromkeys(entry_ids)]
+    data[source_key] = [d for d in data[source_key] if d["entry_id"] not in set(entry_ids)]
+    data["rejected"] = data.get("rejected", []) + moved
+    store._save(data)
+    return [DraftEntry.from_dict(d) for d in moved]
+
+
+def reject(store: DraftStore, *, reviewer: str, entry_ids: Sequence[str]) -> list[DraftEntry]:
+    """Remove drafts from the queue, keeping a record. All-or-nothing."""
+    return _move(store, "drafts", reviewer=reviewer, entry_ids=entry_ids)
+
+
+def revoke(store: DraftStore, *, reviewer: str, entry_ids: Sequence[str]) -> list[DraftEntry]:
+    """Withdraw an earlier approval. The return changes only when approved_inputs.apply runs."""
+    return _move(store, "finalized", reviewer=reviewer, entry_ids=entry_ids)
 
 
 @runtime_checkable

@@ -2,7 +2,7 @@
 
 This is a thin Tk view over taxora.workspace.Workspace; every action is a method there and is tested without Tk
 (tests/test_workspace.py). The window is also tested with a real Tk display when one is available.
-Keyboard: Ctrl+1..7 switch screens, Ctrl+N new client, Ctrl+O clients, Ctrl+F find a form, Ctrl+S save,
+Keyboard: Ctrl+1..8 switch screens, Ctrl+N new client, Ctrl+O clients, Ctrl+F find a form, Ctrl+S save,
 F6 / Shift+F6 move focus, Enter in a field moves to the next field.
 """
 from __future__ import annotations
@@ -16,12 +16,13 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from taxora import form_screens, release_scope, ui_theme
 from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import InvalidStoreError, VersionConflict
+from taxora.ui.approvals_screen import ApprovalsScreen
 from taxora.ui import icons as ui_icons
 from taxora.ui.diagnostics_panel import DiagnosticsPanel
 from taxora.ui.return_entry_screen import ReturnEntryScreen
 from taxora.workspace import ENTITY_TYPES, Workspace
 
-SCREENS = ("Clients", "Forms", "Problems", "Print", "Backup", "Audit", "Settings")
+SCREENS = ("Clients", "Forms", "Problems", "Print", "Backup", "Audit", "Settings", "Approvals")
 MODES = ("Light", "Dark")
 ACCENTS = ("Green", "Blue")
 AUTOSAVE_MS = 1800
@@ -257,7 +258,7 @@ class WorkspaceApp:
     def show(self, name):
         if name not in self.frames:
             return
-        if name in ("Forms", "Problems", "Print", "Backup", "Audit") and self.ws.store is None:
+        if name in ("Forms", "Problems", "Print", "Backup", "Audit", "Approvals") and self.ws.store is None:
             self.say("Open a client first.", error=True)
             name = "Clients"
         if self.current_screen is not None and name != self.current_screen:
@@ -278,6 +279,8 @@ class WorkspaceApp:
             self.refresh_audit()
         elif name == "Print":
             self.refresh_print()
+        elif name == "Approvals":
+            self._guard(self.approvals.refresh)
 
     def say(self, text, *, error=False):
         self.status.set(text)
@@ -679,6 +682,10 @@ class WorkspaceApp:
             self.ws.close()
         finally:
             self.root.destroy()
+
+    # ---- Approvals ----
+    def _build_approvals(self, f):
+        self.approvals = ApprovalsScreen(self, f)
 
     # ---- Problems ----
     def _build_problems(self, f):

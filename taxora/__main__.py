@@ -58,6 +58,10 @@ def _client_encryption(args):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["approvals"]:
+        from .approvals import main as approvals_main
+        return approvals_main(argv[1:])
     parser = argparse.ArgumentParser(description="Taxora professional preparation foundation")
     parser.add_argument("--version", action="version", version=f"Taxora {__version__} foundation")
     parser.add_argument("--workspace", type=Path, default=_default_workspace(),
