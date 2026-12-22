@@ -18,7 +18,7 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 
-from taxora import form1040_print, form1040_print_2024
+from taxora import form1040_print, form1040_print_2024, print_2026
 from taxora.field_map_generated import mapped_lines
 from taxora.print_set import PrintSetError, build_return_set
 
@@ -27,6 +27,12 @@ YEARS = (2024, 2025)
 
 
 def _print_module(year):
+    if year == 2026:
+        # 2026 is printable only when print_2026 says so (pinned PDF present and verified, visually checked map).
+        message = print_2026.refusal("1040")
+        if message is not None:
+            raise PrintSetError(message)
+        raise PrintSetError("2026 Form 1040 print is not wired: no 2026 print module exists.")
     if year == 2024:
         return form1040_print_2024
     if year == 2025:

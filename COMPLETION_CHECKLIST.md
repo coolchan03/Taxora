@@ -222,3 +222,6 @@ Updated by the loop after each verified change.
 - Status — `review.status` is `geometry_only`; `field_for` refuses it without `allow_unreviewed`. Rendered visual check, and line captions from printed labels, are open.
 - Calculation — Schedule F 2024 workpaper not added (still refused for 2024).
 - Tests: `tests/test_year_2024_form1040_pdf.py` (7 passed, 1 skipped), `tests/test_source_pins_2024.py`, `tests/test_field_map_generated.py`, `tests/test_year_2024_from_data.py` (42 passed, 1 skipped across the four files).
+
+## 26. 2026-12-22 tax year 2026 print gate
+- 26.1 PARTIAL  2026 print gate `taxora/print_2026.py`: a 2026 PDF prints only with a hash-verified pinned PDF in `references/federal/irs/2026/`, a map with the same pin and review `visually_checked`. Form 1040 2026 is refused (`form1040_pdf` raises before any PDF work); read-only status row for the individual UI; 12 tests in `tests/test_print_2026.py`. Not done: the 1040 2026 field map is `data/pdf_field_maps/1040-2026.json` `geometry_only` (61 of 199 lines, not visually checked); captions, 2026 print module and attachment sequences are not built; Tk screens not wired to the status row (Tk cannot run here). See KNOWN_ISSUES.md "2026 Form 1040 print".

@@ -993,3 +993,10 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 
 - Blocker: `references/` is absent, so `taxora/tax_assistant` indexes 0 passages. Source attempted: manifests in `data/*sha256*.json` (pins present, files not). Unblock: place the pinned official files under `references/` with matching SHA-256 (`python -m taxora.tax_assistant --status` reports each one).
 - Not verified: no real local model (Ollama) has been run against the assistant; behavior is covered only by synthetic tests.
+
+## 2026 Form 1040 print: field map not visually checked (2026-12-22)
+
+- Blocker: `data/pdf_field_maps/1040-2026.json` is `geometry_only`. `scripts/build_field_maps.py` maps 61 of the 199 lines the 2025 map maps; page 2 names differ from 2025 (for example lines 13a-21 and 24a-c, 32a-c), and no rendered visual check has been run. `taxora/print_2026.py` refuses the print until the status is `visually_checked`.
+- Source: the pinned `f1040--2026.pdf` (sha256 b9c7d6f6...) was downloaded from https://www.irs.gov/pub/irs-pdf/f1040.pdf and matched its pin. The file is not stored in `references/` in this checkout, so the print is also refused as missing.
+- Unblock: place the pinned PDF in `references/federal/irs/2026/`, render pages 1-2 and fill each mapped label to check it lands in its printed box, add 2026 captions (`data/pdf_captions/`), a 2026 print module and a 2026 attachment sequence table, then set the review to `visually_checked`.
+- Not verified: no 2026 print output has been rendered or reviewed.
