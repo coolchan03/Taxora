@@ -13,7 +13,7 @@ Refused (ValueError): a fixed-base percentage above 16%; line 34 above $500,000 
 negative amounts; an unrecognized method; a payroll election without line 34; a controlled group (statement rules not pinned); an unreviewed input.
 Entered, not computed: fixed-base percentage (6), average gross receipts (7), qualified research expense components (42-46), Form 8932 wages (27),
 flow-through credit (29), trust allocation (31), general business credit carryforward (35).
-Not built: Section E and Section G (business component detail), the fixed-base percentage computation, the controlled-group statement and the
+Not built here: Section E and the Section G detail (built in taxora/form6765_section_g.py), the fixed-base percentage computation, the controlled-group statement and the
 ASC 730 Appendices. The Dec 2025 instructions (i6765) were not used for rule changes; if they differ, this module needs a re-check.
 """
 from decimal import Decimal, ROUND_HALF_UP
