@@ -11,7 +11,8 @@ import pytest
 pytestmark = pytest.mark.v1_states_off
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP = {"state_registry.py", "state_residency.py", "state_al_tables_2025.py"}
+# state_template.py is a non-operative stub, covered by test_state_template.py
+SKIP = {"state_registry.py", "state_residency.py", "state_al_tables_2025.py", "state_template.py"}
 CODES = {"AL", "AR", "FL", "GA", "LA", "MS", "NC", "SC", "TN", "TX", "VA", "WV"}
 
 
