@@ -20,7 +20,7 @@ def refund_example():
     return envelope("income-tax-settlement",tax_test_helpers.Composition().settlement())
 
 class Routes(unittest.TestCase):
-    def test_route_count(self):self.assertEqual(len(TARGETS),18)
+    def test_route_count(self):self.assertEqual(len(TARGETS),19)
     def test_regular_tax(self):
         r=run(qbi_example());self.assertEqual(r["1040_line_candidates"]["13a"],"10000.00")
         self.assertEqual(r["1040_line_candidates"]["16"],"10065.00")
@@ -60,7 +60,7 @@ class Routes(unittest.TestCase):
             self.assertEqual(r["package"],version);self.assertFalse(r["return_complete"])
             self.assertEqual(coverage(2026,"US",name,item_type=kind)["calculation"],"partial")
             self.assertEqual(coverage(2027,"US",name,item_type=kind)["calculation"],"unsupported")
-        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),66)
+        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),70)
         self.assertEqual(coverage(2025,"US","1040")["calculation"],"unsupported")
     def test_qbi_view(self):
         d=build_display(run(qbi_example()))

@@ -60,9 +60,37 @@ class EsbtSPortionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "14b"):
             s_portion_tax(entries=e, reviewed=True)
 
-    def test_refuses_qualified_dividends(self):
-        with self.assertRaisesRegex(ValueError, "qualified dividends"):
-            s_portion_tax(entries=entries(**{"2a": "500.00", "2b": "300.00"}), reviewed=True)
+    def test_qualified_dividends_max_tax_above_20_percent_band(self):
+        # Line 1 = 100,000; 2a = 4,000 (all qualified); 7 = 5,000. Line 5 = 104,000; line 13 = 99,000.
+        # QD worksheet: 3,250 at 0% is used up by ordinary (95,000); 4,000 at 20% = 800;
+        # ordinary 95,000 at 37% = 35,150; total 35,950 (plain 37% would be 36,630).
+        r = s_portion_tax(entries=entries(**{"1": "100000.00", "2a": "4000.00", "2b": "4000.00",
+                                             "7": "5000.00"}), reviewed=True)
+        self.assertEqual(r["13"], D("99000.00"))
+        self.assertEqual(r["14a"], D("35950.00"))
+
+    def test_qualified_dividends_in_zero_percent_band(self):
+        # Line 13 = 3,000 (ordinary 2,000 + qualified 1,000). 0% band of 3,250 covers the 1,000
+        # of qualified dividends; ordinary 2,000 at 37% = 740 (plain 37% would be 1,110).
+        r = s_portion_tax(entries=entries(**{"1": "2000.00", "2a": "1000.00", "2b": "1000.00",
+                                             "7": "0"}), reviewed=True)
+        self.assertEqual(r["13"], D("3000.00"))
+        self.assertEqual(r["14a"], D("740.00"))
+
+    def test_qualified_dividends_split_15_and_20_percent(self):
+        # Line 13 = 20,000; qualified 10,000; ordinary 10,000 fills the 0% band.
+        # 15%: 5,900 (up to 15,900 on line 11) = 885; 20%: 4,100 = 820; ordinary 10,000 at 37% = 3,700.
+        r = s_portion_tax(entries=entries(**{"1": "10000.00", "2a": "10000.00", "2b": "10000.00",
+                                             "7": "0"}), reviewed=True)
+        self.assertEqual(r["13"], D("20000.00"))
+        self.assertEqual(r["14a"], D("5405.00"))
+
+    def test_qualified_dividends_with_loss_gives_zero_tax(self):
+        # Line 13 = 1,000 + 1,000 - 5,000 = -3,000; no tax on qualified dividends either.
+        r = s_portion_tax(entries=entries(**{"1": "1000.00", "2a": "1000.00", "2b": "1000.00",
+                                             "7": "5000.00"}), reviewed=True)
+        self.assertEqual(r["13"], D("-3000.00"))
+        self.assertEqual(r["14a"], D("0.00"))
 
     def test_refuses_capital_gain(self):
         with self.assertRaisesRegex(ValueError, "capital gain"):

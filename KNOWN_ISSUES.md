@@ -274,8 +274,11 @@ from that text with tests.
 
 41. **Form 1041 ESBT tax and ESBT NIIT aren't built.** PARTLY CLOSED 2026-12-17: the ESBT Tax
     Worksheet lines 1-17 for ordinary S-portion income are built (`taxora/form1041_esbt_s_portion.py`,
-    37% of S-portion taxable income, 15 tests), feeding Schedule G line 4. Still open: S-portion
-    qualified dividends and capital gain (maximum tax, refused), S-portion Schedule I line 14b
+    37% of S-portion taxable income, 15 tests), feeding Schedule G line 4. 2026-12-22: S-portion
+    qualified dividends (line 2b, with line 3 zero) now use the Qualified Dividends Tax Worksheet
+    (line 23, 2025 $3,250/$15,900 bands, 37% for lines 20 and 22; 4 hand-checked tests in
+    `tests/test_form1041_esbt_s_portion.py`). Still open: S-portion capital gain (line 3, maximum
+    tax, refused), S-portion Schedule I line 14b
     (entered), S-portion credit limits (refused above line 14c), and the ESBT NIIT rules (refused).
     Original note follows. Schedule G line 4 (ESBT Tax Worksheet,
     i1041 2025) and the ESBT Form 8960 rules (separate S and non-S portion NII, combined AGI,

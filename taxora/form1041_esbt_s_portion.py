@@ -9,14 +9,20 @@ Sources (pinned, official IRS 2025 text; verified against data/irs-2025-pdf-sha2
     Line 4" (lines 1-17).
   f1041--2025.pdf Schedule G Part I line 4.
 
-Computed here (lines 1-17 of the worksheet, ordinary income only):
+Computed here (lines 1-17 of the worksheet):
   5 = 1 + 2a + 3 + 4; 12 = 6 + 7 + 8 + 9 + 10 + 11; 13 = 5 - 12;
-  14a = 37% x max(line 13, 0); 14c = 14a + 14b; 15e = 15a..15d;
+  14a = 37% x max(line 13, 0) when line 2b is zero;
+  14a = the Qualified Dividends Tax Worksheet line 23 when line 2b is nonzero (line 3 zero),
+    with its 2025 $3,250 / $15,900 bands and 0/15/20% rates on the qualified dividends, and
+    37% in place of the rate schedule for lines 20 and 22 (the S portion has no rate schedule;
+    i1041 2025 "ESBT (S Portion Only)": 37% except in figuring the maximum tax on qualified
+    dividends and capital gains). Hand-checked in tests/test_form1041_esbt_s_portion.py;
+  14c = 14a + 14b; 15e = 15a..15d;
   17 = 14c - 15e + 16 (the amount for Schedule G line 4).
 
 Refused (ValueError), never estimated:
-  - line 2b (qualified dividends) or line 3 (capital gain) nonzero: the maximum tax on
-    qualified dividends and capital gains for the S portion is not built;
+  - line 3 (capital gain) nonzero: the maximum tax on capital gains needs Schedule D (Form 1041)
+    Part V / Schedule D Tax Worksheet for the S portion and is not built;
   - any entry missing (14b, 15a-15d and 16 must be entered, even as 0.00);
   - line 2b larger than line 2a; a negative line 6-11, 14b, 15a-15d or 16 entry;
   - line 15e (credits) larger than line 14c: the credit limit belongs to Form 1116 / 3800 and
@@ -49,6 +55,42 @@ def _amt(label, value, *, signed=False):
     return amount
 
 
+def _cents(amount):
+    return amount.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _tax_at_37(amount):
+    return _cents(S_PORTION_RATE * amount)
+
+
+def _qualified_dividends_tax(*, taxable, qualified):
+    """Qualified Dividends Tax Worksheet, Schedule G Part I line 1a (i1041 2025), for the S
+    portion with line 3 (capital gain) zero and no investment interest (Form 4952 line 4g is
+    not an S-portion input, so line 3 of that worksheet is zero). Lines 20 and 22 use 37% of the
+    S-portion amounts instead of the rate schedule. Returns worksheet line 23."""
+    l1 = taxable
+    l4 = qualified
+    l5 = max(l1 - l4, ZERO)
+    l6 = min(l1, Decimal("3250"))
+    l7 = min(l5, l6)
+    l8 = max(l6 - l7, ZERO)
+    l9 = min(l1, l4)
+    l10 = l4 - l8
+    l11 = min(l1, Decimal("15900"))
+    l12 = l5 + l8
+    l13 = max(l11 - l12, ZERO)
+    l14 = min(l10, l13)
+    l15 = _cents(Decimal("0.15") * l14)
+    l16 = l9
+    l17 = l8 + l14
+    l18 = max(l16 - l17, ZERO)
+    l19 = _cents(Decimal("0.20") * l18)
+    l20 = _tax_at_37(l5)
+    l21 = l15 + l19 + l20
+    l22 = _tax_at_37(l1)
+    return min(l21, l22)
+
+
 def s_portion_tax(*, entries, reviewed):
     """Return ESBT Tax Worksheet lines 1-17 for the S portion of an ESBT.
 
@@ -75,9 +117,6 @@ def s_portion_tax(*, entries, reviewed):
 
     if v["2b"] > v["2a"]:
         raise ValueError("ESBT Tax Worksheet line 2b (qualified dividends) can't exceed line 2a.")
-    if v["2b"] != 0:
-        raise ValueError("ESBT S-portion qualified dividends (line 2b) need the maximum-tax "
-                         "computation; not built, refused.")
     if v["3"] != 0:
         raise ValueError("ESBT S-portion capital gain (line 3) needs the maximum-tax "
                          "computation and Schedule D; not built, refused.")
@@ -85,7 +124,10 @@ def s_portion_tax(*, entries, reviewed):
     l5 = v["1"] + v["2a"] + v["3"] + v["4"]
     l12 = v["6"] + v["7"] + v["8"] + v["9"] + v["10"] + v["11"]
     l13 = l5 - l12
-    l14a = (S_PORTION_RATE * max(l13, ZERO)).quantize(CENT, rounding=ROUND_HALF_UP)
+    if v["2b"] != 0:
+        l14a = _qualified_dividends_tax(taxable=max(l13, ZERO), qualified=v["2b"])
+    else:
+        l14a = _tax_at_37(max(l13, ZERO))
     l14c = l14a + v["14b"]
     l15e = v["15a"] + v["15b"] + v["15c"] + v["15d"]
     if l15e > l14c:
