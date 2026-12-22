@@ -9,9 +9,10 @@ Sources (pinned, official IRS text in references/federal/irs/2025):
   Line 24 combines lines 1, 9, 17 and 21 through 23: the items that are added back to taxable
   income before the NOL deduction. A result below zero is the NOL.
 
-Not built here: Form 172 Part II (carryback and carryover columns), the 80% limitation on
-carryovers from post-2017 years (it applies to the line 15b deduction, not to this NOL),
-farming and insurance losses, and the Form 1041 line 15b deduction itself. Exact Decimal money.
+Form 172 Part II (2025) for estates and trusts: carryback/carryover columns (lines 1, 2-8, 9, 10)
+and the 80% limitation for an NOL deduction in a year after 2020 (i172 "NOL deduction limitation";
+f1041 line 15b). Not built here: farming and insurance carryback elections, the Form 1041 line 15b
+wiring on page 1 (the line 15b worksheet is still a caller input). Exact Decimal money.
 """
 from __future__ import annotations
 
@@ -84,4 +85,84 @@ def form172_part1_estate_trust(*, taxable_income, charitable_deduction=None,
         "15": l15, "18": l18, "19": l19, "20": l20, "21": l21, "22": l22,
         "23": l23, "24": line24,
         "nol": -line24 if line24 < 0 else ZERO,
+    }
+
+
+PRE_2018_80_PERCENT_RATE = Decimal("0.8")  # section 172(a)(2)(B)(ii)
+
+
+def _signed(label, value):
+    """Optional signed input (Part II lines 2 and 7 may be negative); None means zero."""
+    return ZERO if value is None else money(str(value))
+
+
+def form172_part2_estate_trust(*, nol, columns=()):
+    """Return Form 172 Part II lines 1-10 for an estate or trust.
+
+    nol is the NOL to carry into the first column (line 1 of the first column). columns is a
+    sequence of up to two mappings in the order of the form: the second preceding tax year first,
+    then the first preceding tax year. Each mapping has:
+      taxable_income   line 2 (signed; Form 1041 taxable income before the carryback), no charitable
+      charitable_deduction   added to line 2 for estates and trusts (positive)
+      net_capital_loss   line 3 (positive)
+      section_1202_exclusion   line 4 (positive)
+      qbi_deduction    line 5 (positive)
+      agi_adjustment   line 6 (positive)
+      itemized_adjustment   line 7 (signed; refigured miscellaneous and casualty deductions)
+      exemption        line 8 (positive)
+    Line 1 of each later column is line 10 of the column before it. Line 9 is the sum of lines 2-8
+    floored at zero; line 10 is line 1 less line 9, floored at zero. The carryover to the subsequent
+    year is line 10 of the last column given (the first preceding year), or nol when no column is
+    given. Returns {"columns": [...], "carryover": Decimal}.
+    """
+    carried = money(str(nol))
+    if carried < 0:
+        raise ValueError("Form 172 Part II line 1 is entered as a positive number and can't be negative.")
+    if len(columns) > 2:
+        raise ValueError("Form 172 Part II has two carryback columns (second and first preceding year).")
+    out = []
+    for col in columns:
+        l2 = _signed("2 taxable income", col.get("taxable_income")) + _pos("2 charitable", col.get("charitable_deduction"))
+        l3 = _pos("3", col.get("net_capital_loss"))
+        l4 = _pos("4", col.get("section_1202_exclusion"))
+        l5 = _pos("5", col.get("qbi_deduction"))
+        l6 = _pos("6", col.get("agi_adjustment"))
+        l7 = _signed("7", col.get("itemized_adjustment"))
+        l8 = _pos("8", col.get("exemption"))
+        l9 = _max0(l2 + l3 + l4 + l5 + l6 + l7 + l8)
+        l10 = _max0(carried - l9)
+        out.append({"1": carried, "2": l2, "3": l3, "4": l4, "5": l5, "6": l6, "7": l7,
+                    "8": l8, "9": l9, "10": l10})
+        carried = l10
+    return {"columns": out, "carryover": carried}
+
+
+def nol_deduction_limit_80(*, tax_year, taxable_income, pre_2018_nol=None, post_2017_nol=None):
+    """Return the section 172(a)(2) limit and the NOL deduction for a year after 2020.
+
+    taxable_income is taxable income computed without the NOL deduction, QBI or section 250
+    deductions (for an estate or trust, Form 1041 line 15a basis). pre_2018_nol and post_2017_nol
+    are the NOLs carried to the year. For tax years beginning after 2020 the limit is the pre-2018
+    NOLs plus the lesser of the post-2017 NOLs or 80% of taxable income over the pre-2018 NOLs
+    (i172 "NOL deduction limitation"). For earlier tax years the 80% rule does not apply.
+    The deduction is the limit, capped at positive taxable income; pre-2018 NOLs are absorbed first,
+    since they are the earliest. Returns a dict with limit, deduction, and the carryovers of each
+    class. Carryovers from the limit's unused amounts stay available for later years.
+    """
+    ti = money(str(taxable_income))
+    pre = _pos("pre-2018 NOL", pre_2018_nol)
+    post = _pos("post-2017 NOL", post_2017_nol)
+    if int(tax_year) >= 2021:
+        post_allowed = min(post, _max0(ti - pre) * PRE_2018_80_PERCENT_RATE)
+    else:
+        post_allowed = post
+    limit = pre + post_allowed
+    deduction = min(limit, _max0(ti))
+    pre_used = min(pre, deduction)
+    post_used = deduction - pre_used
+    return {
+        "limit": limit,
+        "deduction": deduction,
+        "pre_2018_carryover": pre - pre_used,
+        "post_2017_carryover": post - post_used,
     }
