@@ -60,7 +60,7 @@ reviewed entry. Section 179 and other methods are not built and are refused.
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .bonus_depreciation import rate as bonus_rate
 from .macrs import MacrsError, schedule
 
@@ -82,25 +82,33 @@ SALE = ("transferee_share_of_partnership_gain_loss",)
 def calculate(q, expected_digest):
     """Return the 2025 recovery of each adjustment and the (j)(3)(i) sale effect."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Section 743(b) recovery input changed after review.")
+        raise guided("Section 743(b) recovery", "Review digest",
+            "Section 743(b) recovery input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Section 743(b) recovery supports tax year 2025 only.")
+        raise guided("Section 743(b) recovery", "Tax year",
+            "Section 743(b) recovery supports tax year 2025 only.",
+            "Use tax_year 2025.")
     transferee = ident(q["transferee"])
     try:
         when = date.fromisoformat(q["transfer_date"]) if type(q["transfer_date"]) is str else None
     except ValueError:
         when = None
     if when is None or when.isoformat() != q["transfer_date"] or when.year != 2025:
-        raise WorkpaperError("The adjustment is placed in service at a 2025 transfer (YYYY-MM-DD).")
+        raise guided("Section 743(b) recovery", "Transfer date",
+            "The adjustment is placed in service at a 2025 transfer (YYYY-MM-DD).",
+            "Enter a 2025 transfer date as YYYY-MM-DD.")
     out, seen, total, decreases = [], set(), 0, []
     for p in rows(q["properties"], 500):
         shape(p, PROPERTY)
         aid = ident(p["asset_id"])
         if aid in seen:
-            raise WorkpaperError("Duplicate section 743(b) asset id.")
+            raise guided("Section 743(b) recovery", "Assets",
+                "Duplicate section 743(b) asset id.",
+                "List each asset id once.")
         seen.add(aid)
         adj = cents(p["adjustment"], signed=True)
         row = {"asset_id": aid, "adjustment": usd(adj)}
@@ -131,12 +139,16 @@ def calculate(q, expected_digest):
     other = q["other_property_depreciation_share"]
     if not decreases:
         if other is not None:
-            raise WorkpaperError("Other-property depreciation is used only to absorb a recovered decrease.")
+            raise guided("Section 743(b) recovery", "Other-property depreciation",
+                "Other-property depreciation is used only to absorb a recovered decrease.",
+                "Remove the other-property depreciation; there is no recovered decrease to absorb.")
         return result
     excess = sum(ex for ex, _ in decreases)
     if excess and other is None:
-        raise WorkpaperError("A recovered decrease exceeds the property's depreciation share; enter the transferee's "
-                             "share of depreciation and amortization from other partnership property.")
+        raise guided("Section 743(b) recovery", "Recovered decrease",
+            "A recovered decrease exceeds the property's depreciation share; enter the transferee's "
+                             "share of depreciation and amortization from other partnership property.",
+            "Enter the transferee's share of other partnership depreciation and amortization.")
     pool = sum(left for _, left in decreases) + (cents(other) if other is not None else 0)
     absorbed = min(excess, pool)
     result.update({"decrease_excess_over_own_share": usd(excess),
@@ -157,11 +169,15 @@ def _increase(r, adj, when, row):
     else:
         shape(r, RECOVERY)
         if r["method"] != "macrs_gds":
-            raise WorkpaperError("Only MACRS GDS recovery of a section 743(b) increase is built.")
+            raise guided("Section 743(b) recovery", "Increase recovery",
+                "Only MACRS GDS recovery of a section 743(b) increase is built.",
+                "Use MACRS GDS for the increase, or figure it outside the package.")
     try:
         sched = schedule(Decimal(adj - bonus) / 100, r["recovery_years"], r["convention"])
     except MacrsError as e:
-        raise WorkpaperError(str(e)) from None
+        raise guided("Section 743(b) recovery", "Increase recovery",
+            str(e),
+            "Correct the recovery input this message names.") from None
     row.update({"recovery_years": r["recovery_years"], "convention": r["convention"],
                 "schedule": [usd(int(s["amount"] * 100)) for s in sched]})
     return bonus + int(sched[0]["amount"] * 100)
@@ -174,21 +190,31 @@ def _remedial(r, adj, when, row):
     left = cents(r["excess_book_basis_at_transfer"])
     used = cents(r["excess_book_basis_recovered_in_year"])
     if part > adj:
-        raise WorkpaperError("The built-in gain part cannot exceed the adjustment.")
+        raise guided("Section 743(b) recovery", "Remedial method",
+            "The built-in gain part cannot exceed the adjustment.",
+            "Lower the built-in gain part to no more than the adjustment.")
     if left <= 0 or used > left:
-        raise WorkpaperError("The excess book basis recovered in the year must be within the amount at the transfer.")
+        raise guided("Section 743(b) recovery", "Remedial method",
+            "The excess book basis recovered in the year must be within the amount at the transfer.",
+            "Check the excess book basis recovered against the amount at the transfer.")
     first = (part * used * 2 + left) // (2 * left)
     rest = adj - part
     row.update({"built_in_gain_part": usd(part), "built_in_gain_part_recovered": usd(first)})
     if rest == 0:
         if r["rest"] is not None:
-            raise WorkpaperError("No rest of the adjustment is left to recover.")
+            raise guided("Section 743(b) recovery", "Remedial method",
+                "No rest of the adjustment is left to recover.",
+                "Remove the rest-of-adjustment entry; nothing is left to recover.")
         return first
     if type(r["rest"]) is not dict or r["rest"].get("method") == "remedial_704c":
-        raise WorkpaperError("Give the newly purchased property recovery for the rest of the adjustment.")
+        raise guided("Section 743(b) recovery", "Remedial method",
+            "Give the newly purchased property recovery for the rest of the adjustment.",
+            "Enter the newly purchased property recovery for the rest of the adjustment.")
     if r["rest"].get("method") == "macrs_gds_with_bonus":
-        raise WorkpaperError("With bonus depreciation the remedial split does not apply to a partnership that is "
-                             "not publicly traded; recover the whole increase with macrs_gds_with_bonus.")
+        raise guided("Section 743(b) recovery", "Remedial method",
+            "With bonus depreciation the remedial split does not apply to a partnership that is "
+                             "not publicly traded; recover the whole increase with macrs_gds_with_bonus.",
+            "Recover the whole increase with macrs_gds_with_bonus.")
     sub = {}
     first += _increase(r["rest"], rest, when, sub)
     row["rest_recovery"] = dict(sub, amount=usd(rest))
@@ -199,20 +225,26 @@ def _bonus(b, adj, when, row):
     """Special depreciation allowance on an increase (1.168(k)-2(b)(3)(iv)(D)); cents."""
     shape(b, BONUS)
     if any(type(b[k]) is not bool for k in BONUS):
-        raise WorkpaperError("Answer each bonus depreciation item true or false.")
+        raise guided("Section 743(b) recovery", "Bonus depreciation",
+            "Answer each bonus depreciation item true or false.",
+            "Answer every bonus depreciation item true or false.")
     if b["elect_out_for_class"]:
         row["special_depreciation_allowance"] = usd(0)
         row["bonus_note"] = "Election out for the class; attach the Form 4562 election statement."
         return 0
     if not all(b[k] for k in BONUS[:4]):
-        raise WorkpaperError("The adjustment qualifies for bonus depreciation only when every used-property "
-                             "condition of 1.168(k)-2(b)(3)(iv)(D) is met; otherwise use macrs_gds.")
+        raise guided("Section 743(b) recovery", "Bonus depreciation",
+            "The adjustment qualifies for bonus depreciation only when every used-property "
+                             "condition of 1.168(k)-2(b)(3)(iv)(D) is met; otherwise use macrs_gds.",
+            "Use macrs_gds unless every used-property condition is met.")
     try:
         pct = bonus_rate(2025, acquired_after_jan19_2025=when > date(2025, 1, 19),
                          long_production_or_aircraft=b["long_production_or_aircraft"],
                          elect_transitional=b["elect_transitional_40_60"])
     except ValueError as e:
-        raise WorkpaperError(str(e)) from None
+        raise guided("Section 743(b) recovery", "Bonus depreciation",
+            str(e),
+            "Correct the depreciation input this message names.") from None
     amount = int((Decimal(adj) * pct).to_integral_value(rounding=ROUND_HALF_UP))
     row["special_depreciation_rate"] = str(pct)
     row["special_depreciation_allowance"] = usd(amount)
@@ -225,12 +257,16 @@ def _decrease(r, adj, row, decreases):
         return 0
     shape(r, DECREASE)
     if r["method"] != "section168_remaining_life":
-        raise WorkpaperError("A section 743(b) decrease is recovered only by the 1.743-1(j)(4)(ii)(B) ratio here.")
+        raise guided("Section 743(b) recovery", "Decrease recovery",
+            "A section 743(b) decrease is recovered only by the 1.743-1(j)(4)(ii)(B) ratio here.",
+            "Use the 1.743-1(j)(4)(ii)(B) ratio method for the decrease.")
     basis = cents(r["partnership_basis_at_transfer"])
     recovered = cents(r["partnership_basis_recovered_in_year"])
     own = cents(r["transferee_share_of_depreciation"])
     if basis <= 0 or recovered > basis:
-        raise WorkpaperError("The partnership's recovery in the year must be within its basis at the transfer.")
+        raise guided("Section 743(b) recovery", "Decrease recovery",
+            "The partnership's recovery in the year must be within its basis at the transfer.",
+            "Check the year's recovery against the partnership's basis at the transfer.")
     # Decrease times recovered over basis, rounded half up to the cent.
     amount = (-adj * recovered * 2 + basis) // (2 * basis)
     reduce = min(amount, own)

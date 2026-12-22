@@ -43,7 +43,7 @@ two are attested away and the last is reported as a total for review.
 """
 from datetime import date
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .scorp_allocation import _allocate
 from fractions import Fraction
 
@@ -68,7 +68,9 @@ def _day(v, label):
     except ValueError:
         d = None
     if d is None or d.isoformat() != v:
-        raise WorkpaperError(f"{label} must be a YYYY-MM-DD date.")
+        raise guided("Sections 704(c)(1)(B) and 737", label,
+            f"{label} must be a YYYY-MM-DD date.",
+            "Enter " + label + " as YYYY-MM-DD.")
     return d
 
 
@@ -87,19 +89,27 @@ def _within(contributed, distributed):
 def calculate(q, expected_digest):
     """Return the 704(c)(1)(B) and 737 amounts for one contributing partner."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Precontribution gain input changed after review.")
+        raise guided("Sections 704(c)(1)(B) and 737", "Review digest",
+            "Precontribution gain input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Precontribution gain supports tax year 2025 only.")
+        raise guided("Sections 704(c)(1)(B) and 737", "Tax year",
+            "Precontribution gain supports tax year 2025 only.",
+            "Use tax_year 2025.")
     shape(q["scope"], SCOPE)
     if any(q["scope"][k] is not True for k in SCOPE):
-        raise WorkpaperError("Confirm every precontribution gain scope item.")
+        raise guided("Sections 704(c)(1)(B) and 737", "Scope",
+            "Confirm every precontribution gain scope item.",
+            "Review and confirm each scope item.")
     partner = ident(q["partner"])
     when = _day(q["distribution_date"], "Distribution date")
     if when.year != 2025:
-        raise WorkpaperError("The distribution must be in 2025.")
+        raise guided("Sections 704(c)(1)(B) and 737", "Distribution date",
+            "The distribution must be in 2025.",
+            "Enter a 2025 distribution date.")
     basis = cents(q["basis_in_interest_before"])
     money = cents(q["money_received"])
 
@@ -108,10 +118,14 @@ def calculate(q, expected_digest):
     for r in rows(q["property_received"], 500):
         shape(r, RECEIVED)
         if ident(r["asset_id"]) in received_ids:
-            raise WorkpaperError("Duplicate distributed property.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Distributed property",
+                "Duplicate distributed property.",
+                "List each distributed property once.")
         received_ids.add(r["asset_id"])
         if type(r["contributed_by_partner"]) is not bool:
-            raise WorkpaperError("Say whether the partner contributed each property it receives.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Distributed property",
+                "Say whether the partner contributed each property it receives.",
+                "Answer whether the partner contributed each property received.")
         if r["contributed_by_partner"]:
             own_received.add(ident(r["asset_id"]))
     lines_1b = []
@@ -119,18 +133,26 @@ def calculate(q, expected_digest):
         shape(c, CONTRIBUTED)
         aid = ident(c["asset_id"])
         if aid in ids:
-            raise WorkpaperError("Duplicate contributed property.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Contributed property",
+                "Duplicate contributed property.",
+                "List each contributed property once.")
         ids.add(aid)
         cdate = _day(c["contribution_date"], "Contribution date")
         if cdate > when:
-            raise WorkpaperError("Property must be contributed before the distribution.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Contribution date",
+                "Property must be contributed before the distribution.",
+                "Enter a contribution date before the distribution.")
         amount = cents(c["section_704c_gain_or_loss"], signed=True)
         char = ident(c["character"])
         if type(c["distributed_to_another_partner_now"]) is not bool:
-            raise WorkpaperError("Say whether each contributed property goes to another partner now.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Contributed property",
+                "Say whether each contributed property goes to another partner now.",
+                "Answer whether each contributed property goes to another partner now.")
         if aid in own_received:
             if c["distributed_to_another_partner_now"]:
-                raise WorkpaperError("A property cannot go both to the partner and to another partner.")
+                raise guided("Sections 704(c)(1)(B) and 737", "Contributed property",
+                    "A property cannot go both to the partner and to another partner.",
+                    "Mark each property as going to the partner or to another partner, not both.")
             continue  # 737(d)(1): left out of the net precontribution gain.
         if not _within(cdate, when):
             continue
@@ -140,7 +162,9 @@ def calculate(q, expected_digest):
         held.append(aid)
         by_char[char] = by_char.get(char, 0) + amount
     if own_received - ids:
-        raise WorkpaperError("List each property the partner contributed and now receives.")
+        raise guided("Sections 704(c)(1)(B) and 737", "Contributed property",
+            "List each property the partner contributed and now receives.",
+            "List each contributed property that the partner now receives.")
 
     by_asset = {x["asset_id"]: x for x in lines_1b}
     like_ids = set()
@@ -148,25 +172,37 @@ def calculate(q, expected_digest):
         shape(k, LIKE_KIND)
         kid = ident(k["asset_id"])
         if kid in like_ids or kid in ids:
-            raise WorkpaperError("Duplicate like-kind property.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Like-kind property",
+                "Duplicate like-kind property.",
+                "List each like-kind property once.")
         like_ids.add(kid)
         target = by_asset.get(ident(k["for_contributed_asset_id"]))
         if target is None:
-            raise WorkpaperError("Like-kind property must match contributed property going to another partner now.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Like-kind property",
+                "Like-kind property must match contributed property going to another partner now.",
+                "Match it to contributed property going to another partner now.")
         if "reduction" in target:
-            raise WorkpaperError("One like-kind property per contributed property; combine them for review.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Like-kind property",
+                "One like-kind property per contributed property; combine them for review.",
+                "Combine like-kind properties for one contributed property and review them.")
         if k["section_1031_like_kind_reviewed"] is not True:
-            raise WorkpaperError("Confirm the property is of a like kind under section 1031.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Like-kind property",
+                "Confirm the property is of a like kind under section 1031.",
+                "Confirm like-kind status under section 1031, or remove the property.")
         got_on = _day(k["date_received"], "Like-kind receipt date")
         due = _day(k["contributor_return_due_date_with_extensions"], "Contributor return due date")
         limit = min(date.fromordinal(when.toordinal() + 180), due)
         if got_on < when or got_on > limit:
-            raise WorkpaperError("Like-kind property must reach the contributor by the earlier of 180 days "
-                                 "after the distribution or its return due date with extensions.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Like-kind property",
+                "Like-kind property must reach the contributor by the earlier of 180 days "
+                                 "after the distribution or its return due date with extensions.",
+                "Check the receipt date against the deadline this message states.")
         built_in = cents(k["built_in_gain_or_loss"], signed=True)
         base = target["amount"]
         if built_in and base and (built_in > 0) != (base > 0):
-            raise WorkpaperError("A like-kind built-in amount of the opposite sign needs review.")
+            raise guided("Sections 704(c)(1)(B) and 737", "Like-kind property",
+                "A like-kind built-in amount of the opposite sign needs review.",
+                "Review the opposite-sign built-in amount outside the package.")
         cut = min(abs(built_in), abs(base))
         target["reduction"] = cut if base > 0 else -cut
         target["like_kind_asset_id"] = kid
@@ -185,7 +221,9 @@ def calculate(q, expected_digest):
 
     basis_after_1b = basis + recognized_1b
     if basis_after_1b < 0:
-        raise WorkpaperError("A section 704(c)(1)(B) loss cannot take the partner's basis below zero here.")
+        raise guided("Sections 704(c)(1)(B) and 737", "Section 704(c)(1)(B)",
+            "A section 704(c)(1)(B) loss cannot take the partner's basis below zero here.",
+            "Review the partner's basis and the loss outside the package.")
     npg = max(0, sum(by_char.values()))
     fmv = 0
     for r in q["property_received"]:

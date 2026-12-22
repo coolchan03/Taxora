@@ -20,7 +20,7 @@ The imputed underpayment comes from taxora.imputed_underpayment (the result dict
 """
 import datetime
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .return_due_dates import _add_months, next_business_day
 
 SOURCE = "Instructions for Form 8082 (10/2025)"
@@ -39,7 +39,9 @@ def _day(v, what):
             return datetime.date.fromisoformat(v)
     except ValueError:
         pass
-    raise WorkpaperError(f"{what} must be a YYYY-MM-DD date.")
+    raise guided("Form 8082", what,
+        f"{what} must be a YYYY-MM-DD date.",
+        "Enter " + what + " as YYYY-MM-DD.")
 
 
 def _plus_years(d, n):
@@ -51,51 +53,75 @@ def _plus_years(d, n):
 
 def _text(v, what, limit=500):
     if type(v) is not str or not v.strip() or len(v) > limit:
-        raise WorkpaperError(f"Give {what}.")
+        raise guided("Form 8082", what,
+            f"Give {what}.",
+            "Enter " + what + ".")
     return v.strip()
 
 
 def prepare(q, expected_digest):
     """Return Form 8082 items, Part II pages, the payment schedule and the AAR filing window."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Form 8082 input changed after review.")
+        raise guided("Form 8082", "Review digest",
+            "Form 8082 input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     begins = _day(q["reviewed_year_begins"], "Reviewed year start")
     end = _day(q["reviewed_year_end"], "Reviewed year end")
     if not begins <= end or (end - begins).days > 371:
-        raise WorkpaperError("The reviewed year's first and last days don't fit together.")
+        raise guided("Form 8082", "Reviewed year",
+            "The reviewed year's first and last days don't fit together.",
+            "Check the first and last days of the reviewed year.")
     if begins.year < 2018:
-        raise WorkpaperError("A BBA AAR is for partnership years beginning after 2017.")
+        raise guided("Form 8082", "Reviewed year",
+            "A BBA AAR is for partnership years beginning after 2017.",
+            "Use a partnership year beginning after 2017.")
     filed = _day(q["return_filed_date"], "Return filed date")
     aar = _day(q["aar_date"], "AAR date")
     if filed <= end:
-        raise WorkpaperError("The reviewed-year return is filed after the year ends.")
+        raise guided("Form 8082", "Return filing date",
+            "The reviewed-year return is filed after the year ends.",
+            "Enter a filing date after the reviewed year ends.")
     y, m = _add_months(end.year, end.month, 3)
     due = datetime.date(y, m, 15)
     deadline = next_business_day(_plus_years(max(filed, due), 3))
     if aar < filed:
-        raise WorkpaperError("An AAR comes after the reviewed-year return is filed.")
+        raise guided("Form 8082", "AAR date",
+            "An AAR comes after the reviewed-year return is filed.",
+            "Enter an AAR date after the reviewed-year return filing date.")
     if aar > deadline:
-        raise WorkpaperError(f"The AAR period ended {deadline.isoformat()} (3 years after the later of the filing "
-                             "date and the due date without extensions).")
+        raise guided("Form 8082", "AAR period",
+            f"The AAR period ended {deadline.isoformat()} (3 years after the later of the filing "
+                             "date and the due date without extensions).",
+            "Check the filing and due dates; the period to file the AAR has ended.")
     notice = q["notice_of_administrative_proceeding_date"]
     if notice is not None and aar >= _day(notice, "Notice date"):
-        raise WorkpaperError("An AAR cannot be filed once a notice of administrative proceeding for the year has "
-                             "been mailed.")
+        raise guided("Form 8082", "Notice of administrative proceeding",
+            "An AAR cannot be filed once a notice of administrative proceeding for the year has "
+                             "been mailed.",
+            "Do not file an AAR for a year with a mailed notice.")
     if type(q["push_out"]) is not bool:
-        raise WorkpaperError("Say whether the partnership elects to push the adjustments out.")
+        raise guided("Form 8082", "Push-out election",
+            "Say whether the partnership elects to push the adjustments out.",
+            "Answer true or false for the push-out election.")
 
     iu = q["imputed_underpayment_result"]
     if type(iu) is not dict or not set(IU_KEYS) <= set(iu):
-        raise WorkpaperError("Attach the imputed underpayment result from taxora.imputed_underpayment.")
+        raise guided("Form 8082", "Imputed underpayment",
+            "Attach the imputed underpayment result from taxora.imputed_underpayment.",
+            "Attach the result from taxora.imputed_underpayment.")
     if iu["reviewed_year"] != end.year and iu["reviewed_year"] != begins.year:
-        raise WorkpaperError("The imputed underpayment was figured for another reviewed year.")
+        raise guided("Form 8082", "Imputed underpayment",
+            "The imputed underpayment was figured for another reviewed year.",
+            "Figure the imputed underpayment for this reviewed year.")
     amount = cents(iu["imputed_underpayment"])
     modified = bool(iu.get("modifications"))
     if q["no_form_8980_modifications"] is not (not modified):
-        raise WorkpaperError("no_form_8980_modifications must match whether the imputed underpayment was modified.")
+        raise guided("Form 8082", "Form 8980 modifications",
+            "no_form_8980_modifications must match whether the imputed underpayment was modified.",
+            "Set no_form_8980_modifications to match the imputed underpayment.")
     non_iu = bool(iu["adjustments_not_resulting_in_imputed_underpayment"]) or amount == 0
 
     pages, page = [], []
@@ -103,10 +129,14 @@ def prepare(q, expected_digest):
         shape(it, ITEM)
         if type(it["amount_changed"]) is not bool or type(it["treatment_changed"]) is not bool or not (
                 it["amount_changed"] or it["treatment_changed"]):
-            raise WorkpaperError("Check amount of item, treatment of item, or both.")
+            raise guided("Form 8082", "Part II",
+                "Check amount of item, treatment of item, or both.",
+                "Check amount of item, treatment of item, or both.")
         c, d = cents(it["previously_reported"], signed=True), cents(it["correct_amount"], signed=True)
         if it["amount_changed"] != (c != d):
-            raise WorkpaperError("Amount of item is checked exactly when columns (c) and (d) differ.")
+            raise guided("Form 8082", "Part II columns (c) and (d)",
+                "Amount of item is checked exactly when columns (c) and (d) differ.",
+                "Check amount of item only when the two columns differ.")
         page.append({"line": str(8 + len(page)), "a": _text(it["description"], "the form line and description", 120),
                      "b_amount": it["amount_changed"], "b_treatment": it["treatment_changed"], "c": usd(c),
                      "d": usd(d), "e": usd(d - c), "part_iii": _text(it["explanation"], "a Part III explanation")})
@@ -116,18 +146,24 @@ def prepare(q, expected_digest):
     if page:
         pages.append(page)
     if not pages:
-        raise WorkpaperError("Enter at least one changed item for Part II.")
+        raise guided("Form 8082", "Part II",
+            "Enter at least one changed item for Part II.",
+            "Enter at least one changed item.")
 
     interest, penalties = cents(q["estimated_interest"]), cents(q["estimated_penalties"])
     if penalties and q["penalty_explanation"] is None:
-        raise WorkpaperError("Explain the estimated penalties.")
+        raise guided("Form 8082", "Estimated penalties",
+            "Explain the estimated penalties.",
+            "Enter the explanation of the estimated penalties.")
     if q["penalty_explanation"] is not None:
         _text(q["penalty_explanation"], "the penalty explanation")
     review = []
     if q["push_out"]:
         if interest or penalties:
-            raise WorkpaperError("Under a push-out election the partnership does not pay the imputed underpayment; "
-                                 "leave interest and penalties at zero.")
+            raise guided("Form 8082", "Push-out election",
+                "Under a push-out election the partnership does not pay the imputed underpayment; "
+                                 "leave interest and penalties at zero.",
+                "Enter zero interest and penalties under a push-out election.")
         schedule = None
         line26 = 0
         attachments = ["Form 8985", "Forms 8986 for each reviewed-year partner", "imputed underpayment computation"]
@@ -137,7 +173,9 @@ def prepare(q, expected_digest):
     else:
         line26 = amount + interest + penalties if amount else 0
         if not amount and (interest or penalties):
-            raise WorkpaperError("With no imputed underpayment there is nothing to pay on line 26.")
+            raise guided("Form 8082", "Line 26",
+                "With no imputed underpayment there is nothing to pay on line 26.",
+                "Leave line 26 payments at zero when there is no imputed underpayment.")
         schedule = {"1": usd(amount), "2": usd(interest), "3": usd(penalties), "4": usd(line26)} if amount else None
         attachments = ["imputed underpayment computation"] + (["Form 8980"] if modified else [])
         if non_iu:
