@@ -1,12 +1,12 @@
 """2026 Schedule D gain path (f1040sd--2026.pdf Part III text, pinned 2026-12-22). Hand-checked synthetic inputs.
 
 Printed flow used: line 16 gain -> enter on Form 1040 line 7a, go to line 17; line 17 applies only when lines 15 and
-16 are both gains; otherwise skip 18-21 and go to line 22. Line 22 tax is not built (LINE22_NOT_BUILT).
+16 are both gains; otherwise skip 18-21 and go to line 22. Line 22 tax is figured with Form 1040 line 16 (LINE22_NOTE).
 """
 import unittest
 
 from taxora.individual_payroll import WorkpaperError
-from taxora.schedule_d_2026 import BOTH_GAINS_REFUSAL, LINE22_NOT_BUILT, schedule_d_2026
+from taxora.schedule_d_2026 import BOTH_GAINS_REFUSAL, LINE22_NOTE, schedule_d_2026
 
 
 class GainPath2026(unittest.TestCase):
@@ -46,7 +46,7 @@ class GainPath2026(unittest.TestCase):
         r = schedule_d_2026(filing_status="single", line1b="2000", line8b="-500")
         self.assertFalse(r["tax_on_line22_computed"])
         self.assertFalse(r["line22"]["computed"])
-        self.assertEqual(r["line22"]["reason"], LINE22_NOT_BUILT)
+        self.assertEqual(r["line22"]["reason"], LINE22_NOTE)
 
     def test_zero_result_still_reaches_line22(self):
         # Hand check: 1b 700, 8b -700: line 16 = 0, line 7a = 0, skip 17-21, go to line 22.

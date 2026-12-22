@@ -4,7 +4,7 @@ that used to be hand-entered, then form1040_chain.chain adds up lines 9-37.
 2026 is a limited start: standard deduction only (no Schedule 1-A), simplified Form 8995 QBI,
 Tax Table / Tax Computation Worksheet, QDCGT worksheet, Form 8863, EIC (direct inputs or the
 Schedule EIC filer/child tests), Schedule 8812 direct inputs and Form 6251 AMT. Refused for
-2026: Schedule A workpaper, Schedule D and capital leaf forms, Form 8889, Form 8995-A, other
+2026: Schedule A workpaper, capital leaf forms, Form 8889, Form 8995-A, other
 Schedule 1 worksheets, Schedule 1-A amounts, MFS Form 6251 line 4 above $640,200 (the 2026
 instructions are not posted) and user-entered Schedule 2/3 lines.
 
@@ -97,16 +97,9 @@ OPTIONAL = ("7a",)
 FIGURED = ("8", "9", "10", "11a", "13a", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24",
            "27a", "28", "29", "31", "32", "33", "34", "37")
 OVERRIDABLE = ("13a", "16", "19", "27a", "28", "29")
-CARRYOVER_2026_REFUSAL = (
-    "2026 Capital Loss Carryover Worksheet is not built: the loss above the line 21 limit carries to 2027, and "
-    "i1040sd--2026.pdf is not pinned (data/irs-2026-pdf-sha256.json). Do not use the 2025 worksheet for 2026. "
-    "See YEAR_2026_STATUS.md."
-)
-LINE22_2026_REFUSAL = (
-    "2026 Schedule D line 16 is a gain, so line 22 applies: the tax is the Qualified Dividends and Capital Gain Tax "
-    "Worksheet or the Schedule D Tax Worksheet, and i1040sd--2026.pdf is not pinned (data/irs-2026-pdf-sha256.json). "
-    "Line 7a is computed by taxora.schedule_d_2026, but the 2026 return cannot be finished. Do not use 2025 rules "
-    "for 2026. See YEAR_2026_STATUS.md."
+CARRYOVER_2026_NOTE = (
+    "The 2026 loss above the Schedule D line 21 limit carries to 2027. The carryover worksheet that figures it is "
+    "not built; it does not change this 2026 return."
 )
 QBI_SIMPLE_LIMIT = {"mfj": 39_460_000}  # else $197,300 (Form 8995 line 11 test)
 QBI_SIMPLE_LIMIT_2024 = {"mfj": 38_390_000}  # else $191,950 (2024 Form 8995 line 11 test)
@@ -227,8 +220,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     leaves = None
     schedule_a_line16 = 0
     if capital is not None and tax_year == 2026:
-        # 2026 Schedule D: lines 1a-16 and 21 from taxora.schedule_d_2026 (reviewed Form 8949 totals). Line 7a is
-        # the line 21 loss (limited) or zero. Gains need the line 22 tax, which is not pinned, so they refuse.
+        # 2026 Schedule D: lines 1a-16, 20 and 21 from taxora.schedule_d_2026 (reviewed Form 8949 totals). Net capital
+        # gain (smaller of lines 15 and 16) goes to the 2026 Qualified Dividends and Capital Gain Tax Worksheet.
         cap = _keys("capital", capital, ("schedule_d", "form4797_part1", "form6252", "form4797_inputs", "form8824",
                                          "form4684_b", "line4_other", "line11_other"))
         leaf_keys = [k for k in ("form4797_part1", "form6252", "form4797_inputs", "form8824", "form4684_b")
@@ -245,7 +238,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             raise FromDataError(f"{unpinned} for 2026 are not built. " + SCHEDULE_D_2026_REFUSAL)
         sd_in = _keys("capital.schedule_d", sd_raw,
                       ("line1a", "line1b", "line2", "line3", "line4", "line5", "line8a", "line8b", "line9",
-                       "line10", "line11", "line12", "line13", "carryover"))
+                       "line10", "line11", "line12", "line13", "carryover", "part3"))
         sd_in["line4"] = cap.get("line4_other", sd_in.get("line4", "0"))
         sd_in["line11"] = cap.get("line11_other", sd_in.get("line11", "0"))
         try:
@@ -253,12 +246,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         except WorkpaperError as exc:
             raise FromDataError(str(exc)) from None
         if sd.get("carryover_worksheet_required"):
-            raise FromDataError(CARRYOVER_2026_REFUSAL)
+            sd = dict(sd, carryover_note=CARRYOVER_2026_NOTE)
         sd15, sd16 = _c(sd["lines"]["15"], True), _c(sd["lines"]["16"], True)
-        if _c(sd["lines"]["16"], True) > 0:
-            raise FromDataError(LINE22_2026_REFUSAL)
         sd18 = sd19 = 0
-        netcg = 0
+        netcg = max(0, min(sd15, sd16))
         line7a = _c(sd["form1040_line7a"], True)
         trace["schedule_d"] = sd
     elif capital is not None:

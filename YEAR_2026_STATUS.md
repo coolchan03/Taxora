@@ -118,6 +118,8 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   deductions, regular income tax, qualified dividends/capital gain tax,
   individual tax chain and simplified Form 8995.
 
+- 2026-12-22 (batch 3): 27 newly posted 2026 PDFs pinned (includes f8606, f5695, f8880, f4137, f4972, f6252, f6781, f4684, f8824, f8801, f8396, f8859, f8919, f8941, f8993, f8810, f8804, i461, i5695, i8801, i8829, i8941, i1045, f1045). Schedule D gains are now wired: net capital gain goes to the 2026 QDCGT worksheet when lines 18-19 are zero and Form 4952 is not filed (KNOWN_ISSUES "2026 Schedule D"). Older bullets below that say gains refuse at line 22 are superseded.
+
 ## Not done for 2026 (open)
 
 - Form 6251: the final 2026 instructions (`i6251--2026.pdf`) are not posted;

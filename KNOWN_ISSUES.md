@@ -1011,12 +1011,11 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - DI-9: Re-importing a document whose value was already finalized creates a new draft for it. Nothing warns about the duplicate yet.
 - DI-10: The vision extractor is a Protocol with a disabled default. No model is wired, and the model name and interface are not finalized.
 
-## 2026 Schedule D beyond line 21 (2026-12-22)
-- Blocked by: i1040sd--2026.pdf and f8949--2026.pdf are not pinned (data/irs-2026-pdf-sha256.json lists 2025 revisions). Blocks the line 22 tax on any 2026 gain, the line 17 both-gain worksheets, the Capital Loss Carryover Worksheet and 8949 row computation. These refuse with guided messages in taxora/form1040_from_data.py.
-- Source tried: irs.gov direct download, 2026-12-22 (f8949.pdf, i8949.pdf, i1040sd.pdf). Printed revision text: f8949 says "Form 8949 (2025)", i8949 "Instructions for Form 8949 (2025)", i1040sd "Instructions for Schedule D (Form 1040) (2025)". Only f1040sd prints 2026 (pinned). No 2026 Schedule D Tax Worksheet or 28%/1250 worksheet source was found.
-- Secondary sources: none used. Nothing in this change takes a value from one, so no value is labeled unverified.
-- Gain path (2026-12-22, pass 2): f1040sd--2026 Part III text is used for the flow only (line 16 gain -> line 7a, line 17 applies only when lines 15 and 16 are both gains, line 22 otherwise). Line 22 tax on gains is refused in `schedule_d_2026` (`LINE22_NOT_BUILT`, `out["line22"]`) and in `form1040_from_data`.
-- Unblock: IRS posts the 2026 revisions of i1040sd, f8949 and i8949 (or the Form 1040 instructions for the tax step); pin the verified hashes and add the worksheets with hand-checked tests.
+## 2026 Schedule D: what is still refused (2026-12-22)
+- Built from the pinned f1040sd--2026 text: lines 1a-16 and 21 from reviewed Form 8949 totals; gains flow to the 2026 Qualified Dividends and Capital Gain Tax Worksheet (line 20 "Yes" needs the reviewer's `part3` statement that lines 18-19 are zero and Form 4952 is not filed). A loss above the line 21 limit is limited and noted; the 2027 carryover is not computed.
+- Refused: Form 8949 rows, the prior-year Capital Loss Carryover Worksheet, any 28% or unrecaptured 1250 amount, Form 4952, and the Schedule D Tax Worksheet.
+- Source state: i1040sd, f8949 and i8949 are still 2025 revisions at irs-pdf. IRS early-release drafts exist at irs-dft (i1040sd--dft, f8949--dft, i8949--dft; downloaded 2026-12-22, printed 2026, "DRAFT - NOT FOR FILING"). They are not pinned and not used.
+- Unblock: IRS posts the final 2026 revisions; pin the verified hashes and add the worksheets with hand-checked tests.
 
 ## Tax assistant: no official reference files in this checkout
 
