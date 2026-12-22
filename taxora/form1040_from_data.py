@@ -338,7 +338,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
 
     # 2. Form 8889 for each HSA beneficiary.
     hsa = list(hsa or ())
-    _need(not (hsa and tax_year in (2024, 2026)), f"Form 8889 for {tax_year} is not built; leave hsa out for a "
+    _need(not (hsa and tax_year == 2026), f"Form 8889 for {tax_year} is not built; leave hsa out for a "
           f"{tax_year} return or enter the reviewed Schedule 1 lines directly.")
     s2_8889 = {"17c": 0, "17d": 0}
     if hsa:
@@ -346,7 +346,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             _need(k not in (part1 if k == "8f" else part2), f"Schedule 1 line {k} comes from Form 8889; "
                   "don't enter it too.")
         s1_8f = s1_13 = 0
-        figured = [form8889(**h) for h in hsa]
+        _need(all(type(h) is dict and "tax_year" not in h for h in hsa), "Each hsa entry is a mapping; the "
+              "return supplies the tax year.")
+        figured = [form8889(**h, tax_year=tax_year) for h in hsa]
         for f in figured:
             s1_8f += _c(f["schedule1"]["8f"])
             s1_13 += _c(f["schedule1"]["13"])

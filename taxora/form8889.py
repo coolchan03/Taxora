@@ -1,4 +1,7 @@
-"""Form 8889, Health Savings Accounts (HSAs), 2025, one HSA beneficiary per call.
+"""Form 8889, Health Savings Accounts (HSAs), 2024 and 2025, one HSA beneficiary per call.
+
+tax_year=2024 (f8889--2024.pdf and i8889--2024.pdf, pinned): the same lines and rules with $4,150
+self-only and $8,300 family limits ($5,150 / $9,300 on the chart at 55).
 
 Sources:
 - printed 2025 Form 8889, f8889--2025.pdf (irs.gov/pub/irs-pdf, sha256 15ed4587...): Part I lines
@@ -33,20 +36,23 @@ def _need(ok, message):
             "Correct the HSA entry this message names, then recompute.")
 
 
-def _limit(kind, extra):
-    return (SELF if kind == "self" else FAMILY) + (CATCH_UP if extra else 0)
+LIMITS = {2024: (415_000, 830_000), 2025: (SELF, FAMILY)}
 
 
-def _chart(months, age_55, married):
+def _limit(kind, extra, year=2025):
+    return LIMITS[year][0 if kind == "self" else 1] + (CATCH_UP if extra else 0)
+
+
+def _chart(months, age_55, married, year=2025):
     """Line 3 Limitation Chart and Worksheet: the monthly amounts, total and total / 12."""
     amounts = []
     for m in months:
         if m in ("none", "medicare"):
             amounts.append(0)
         elif m == "self":
-            amounts.append(_limit("self", age_55))
+            amounts.append(_limit("self", age_55, year))
         else:
-            amounts.append(_limit("family", age_55 and not married))
+            amounts.append(_limit("family", age_55 and not married, year))
     total = sum(amounts)
     return amounts, total, rate(total, 1, 12)
 
@@ -55,7 +61,8 @@ def form8889(*, months, age_55_or_older=False, married=False, dependent=False, l
              line4_archer_msa="0", line9_employer="0", line10_qhsa_funding="0",
              spouse_separate_hsa_family=False, line6_share=None, line14a="0", line14b="0",
              line15="0", excepted_distributions="0", line18_last_month_rule="0",
-             line19_qhsa_funding="0"):
+             line19_qhsa_funding="0", tax_year=2025):
+    _need(tax_year in LIMITS, "This Form 8889 path is built for 2024 and 2025 (2026 is form8889_2026).")
     _need(isinstance(months, (list, tuple)) and len(months) == 12 and all(m in COVER for m in months),
           "months must be 12 entries of 'self', 'family', 'none' or 'medicare'.")
     covered = [m in ("self", "family") for m in months]
@@ -70,7 +77,7 @@ def form8889(*, months, age_55_or_older=False, married=False, dependent=False, l
     mixed = family_any and "self" in months
     _need(not (married and age_55_or_older and family_any and mixed),
           "Married, 55 or older, with both self-only and family months: the $1,000 split is not "
-          "settled by the 2025 instructions; enter Form 8889 by hand.")
+          "settled by the instructions; enter Form 8889 by hand.")
 
     line1 = None
     if any(covered):
@@ -80,10 +87,10 @@ def form8889(*, months, age_55_or_older=False, married=False, dependent=False, l
     # Line 3, rules (1)-(6). The $1,000 sits on line 3 only when rule (6) applies; a married
     # filer with family coverage at any time takes it on line 7 instead.
     rule6 = age_55_or_older and (not married or not family_any)
-    amounts, total, chart = _chart(months, age_55_or_older and not (married and family_any), married)
+    amounts, total, chart = _chart(months, age_55_or_older and not (married and family_any), married, tax_year)
     dec = months[11]
     if dec in ("self", "family"):
-        dec_limit = _limit(dec, rule6)
+        dec_limit = _limit(dec, rule6, tax_year)
         if all(covered) and len(set(months)) == 1:
             line3, rule = dec_limit, "3"
         elif all(covered):
@@ -136,6 +143,7 @@ def form8889(*, months, age_55_or_older=False, married=False, dependent=False, l
              "20": line20, "21": line21}
     out = {k: (usd(x) if isinstance(x, int) and not isinstance(x, bool) else x) for k, x in lines.items()}
     return {
+        "tax_year": tax_year,
         "lines": out,
         "line3_rule": rule,
         "line3_chart": {"monthly": [usd(a) for a in amounts], "total": usd(total), "limit": usd(chart)},
