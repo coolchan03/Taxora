@@ -2052,3 +2052,11 @@ Added 2025 calculations from reviewed entries for Forms 4626, 1120-C, 1120-REIT,
 ## 2026-12-22: niche international and remaining forms (branch work/niche-intl)
 
 Added calculation or record modules for every remaining inventory row without one, except the corporate, 4626, 4720 and 5227 rows owned by another branch, 8813 (no 2025-era revision served), and 706 Schedule P and 8980 (deferred by owner). Pins for Forms 56, 8288 (and instructions) and 8979 are in `data/irs-niche2-2025-pdf-sha256.json`. Synthetic hand-checked tests only; no printing or screens. Limits: KNOWN_ISSUES.md NICHE-4 and NICHE-4B.
+
+## 2026-12-22: corporate packages, Section G screen, passwords, approved values (branch work/f25-assembly)
+
+- `taxora/corporate_books.py` and `--corporate-package`: 1120-C, F, L, PC, REIT, RIC with balance sheets and reconciliations (review copy).
+- Form 6765 Section G entry dialog and printing of pages 3-4.
+- Change and remove the password of an encrypted client (Clients screen and command line).
+- Approved values now cover more 1040 lines and page 1 of 1065, 1120 and 1120-S.
+- The two new interface pieces follow design-system/taxora/MASTER.md and the existing ttk theme; the UI UX Pro Max search was not run. Not checked by a person or on Windows. Open items: KNOWN_ISSUES.md ASM-1, V1-6765-SG.
