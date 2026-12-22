@@ -36,6 +36,13 @@ BOTH_GAINS_REFUSAL = (
     "SCHEDULE_D_2026_REFUSAL)."
 )
 
+LINE22_NOT_BUILT = (
+    "2026 Schedule D line 22 tax is not built: line 22 asks whether there are qualified dividends on Form 1040 line 3a. "
+    "Yes needs the Qualified Dividends and Capital Gain Tax Worksheet, and No needs the Schedule D Tax Worksheet or the "
+    "Form 1040 tax computation, all in i1040sd--2026.pdf / i1040--2026 instructions, which are not pinned. Do not use "
+    "2025 worksheets for 2026."
+)
+
 LOSS_LIMIT = {"mfs": 150000, "default": 300000}  # line 21: $3,000, or $1,500 if married filing separately
 
 
@@ -105,4 +112,7 @@ def schedule_d_2026(*, filing_status, line1a="0", line1b="0", line2="0", line3="
     out["lines"] = {k: usd(v) for k, v in lines.items()}
     out["form1040_line7a"] = usd(form1040_7a)
     out["tax_on_line22_computed"] = False
+    if out["line22_required"]:
+        out["line22"] = {"question": "qualified dividends on Form 1040 line 3a", "computed": False,
+                         "reason": LINE22_NOT_BUILT}
     return out

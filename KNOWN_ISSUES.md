@@ -986,8 +986,10 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 
 ## 2026 Schedule D beyond line 21 (2026-12-22)
 - Blocked by: i1040sd--2026.pdf and f8949--2026.pdf are not pinned (data/irs-2026-pdf-sha256.json lists 2025 revisions). Blocks the line 22 tax on any 2026 gain, the line 17 both-gain worksheets, the Capital Loss Carryover Worksheet and 8949 row computation. These refuse with guided messages in taxora/form1040_from_data.py.
-- Source tried: irs.gov 2026 revision check (scripts/acquire_2026_references.py, 2026-12-22). No secondary source was used for any 2026 value; none is labeled unverified in this change.
-- Unblock: IRS posts the 2026 revisions; pin them and add the worksheets with hand-checked tests.
+- Source tried: irs.gov direct download, 2026-12-22 (f8949.pdf, i8949.pdf, i1040sd.pdf). Printed revision text: f8949 says "Form 8949 (2025)", i8949 "Instructions for Form 8949 (2025)", i1040sd "Instructions for Schedule D (Form 1040) (2025)". Only f1040sd prints 2026 (pinned). No 2026 Schedule D Tax Worksheet or 28%/1250 worksheet source was found.
+- Secondary sources: none used. Nothing in this change takes a value from one, so no value is labeled unverified.
+- Gain path (2026-12-22, pass 2): f1040sd--2026 Part III text is used for the flow only (line 16 gain -> line 7a, line 17 applies only when lines 15 and 16 are both gains, line 22 otherwise). Line 22 tax on gains is refused in `schedule_d_2026` (`LINE22_NOT_BUILT`, `out["line22"]`) and in `form1040_from_data`.
+- Unblock: IRS posts the 2026 revisions of i1040sd, f8949 and i8949 (or the Form 1040 instructions for the tax step); pin the verified hashes and add the worksheets with hand-checked tests.
 
 ## Tax assistant: no official reference files in this checkout
 

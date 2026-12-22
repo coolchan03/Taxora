@@ -98,6 +98,7 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   limit (Capital Loss Carryover Worksheet), Forms 4797/6252/4684/8824 (not
   pinned), Form 8889, Form 8995-A, Schedule 1 worksheets, Schedule 1-A amounts,
   MFS Form 6251 line 4 above $640,200 and user-entered Schedule 2/3 lines.
+- Schedule D 2026 check (2026-12-22, pass 2): i1040sd--2026, f8949--2026 and i8949--2026 are still 2025 revisions on irs.gov (printed text checked), so they stay unpinned. The gain flow uses only the pinned f1040sd--2026 Part III text. Line 22 tax on gains is not built (`LINE22_NOT_BUILT`).
 - `taxora/schedule_d_2026.py` (added 2026-12-22): 2026 Schedule D lines 7, 15,
   16, 17 (flow), 21 (loss limit $3,000 / $1,500 MFS, printed on f1040sd--2026
   line 21) and the Form 1040 line 7a amount. Pinned source: f1040sd--2026.pdf
@@ -137,8 +138,8 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
 - Form 1040: Schedule A workpaper, Schedule D/capital leaves (2026 Schedule D
   lines 1-16 and 21 are built in `taxora/schedule_d_2026.py` but not wired into
   form1040_from_data for gains: losses and zero are wired 2026-12-22; gains
-  refuse at line 22), 2026 Schedule D
-  Tax Worksheet and the 28%/1250 worksheets (need pinned i1040sd and f8949 2026), Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
+  refuse at line 22; gain flow tests in tests/test_schedule_d_2026_gains.py),
+  2026 Schedule D Tax Worksheet and the 28%/1250 worksheets (need pinned i1040sd and f8949 2026), Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
   partial-year/age 55+/spouse-split cases need the 2026 Form 8889 instructions), Form 8995-A (with the 2026 minimum $400
   deduction and wider phase-in ranges), full Schedule 1 worksheets, 2026
   Tax Worksheet, Form 8889, Form 8995-A (blocked: the 2026 Form 8995-A and
