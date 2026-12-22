@@ -334,7 +334,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                           reit_ptp=q.get("reit_ptp", "0"),
                           reit_ptp_carryforward=usd(-_c(q.get("reit_ptp_loss_carryforward", "0"))),
                           net_capital_gain_and_qualified_dividends=usd(qdiv + netcg),
-                          dpad=q.get("dpad", "0"), qbi_loss_carryforward=q.get("qbi_loss_carryforward", "0"))
+                          dpad=q.get("dpad", "0"), qbi_loss_carryforward=q.get("qbi_loss_carryforward", "0"),
+                          tax_year=tax_year)
             line13a = _c(w["lines"]["39"])
             trace["qbi"] = dict(w, form="8995-A")
     line13a = override("13a", line13a)
