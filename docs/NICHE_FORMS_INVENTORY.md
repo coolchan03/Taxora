@@ -47,7 +47,7 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 990-EZ | assembled | 990ez: pinned `f990ez--2025.pdf` | form990ez_return (Part I plus core) |
 | 990-PF | calc only | 990pf: pinned `f990pf--2025.pdf` | partial core |
 | 990-T and Schedule A | calc only | 990t: pinned `f990t--2025.pdf`; 990tsa: pinned `f990tsa--2025.pdf` | partial core |
-| 4720 | none | 4720: pinned `f4720--2025.pdf` | foundation excise taxes |
+| 4720 | calc only | 4720: pinned `f4720--2025.pdf` | form4720 (Schedules A-O, Parts I-III; initial taxes) |
 | 8868 | calc only | 8868: pinned `f8868--2025.pdf` | extension_forms (lines 3a-3c, return codes) |
 | 5768 | none | 5768: pinned `f5768.pdf` | election, data only |
 | 8872 | none | 8872: pinned `f8872.pdf` | section 527 report |
@@ -123,4 +123,4 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 2848 / 8821 / 8822 / 8822-B | none | 2848: pinned `f2848.pdf`; 8821: pinned `f8821.pdf`; 8822: pinned `f8822.pdf`; 8822b: pinned `f8822b.pdf` | authorization and address forms, data only |
 | 5884-C | none | 5884c: pinned `f5884c.pdf` |  |
 
-Counts (rows): assembled 13, calc only 43, none 31, printable 1.
+Counts (rows): assembled 13, calc only 44, none 30, printable 1.
