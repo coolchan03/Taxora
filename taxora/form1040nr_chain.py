@@ -37,7 +37,13 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
                    treaty_exempt_1k=None, reserved_line_6, taxable_interest, ordinary_dividends,
                    ira_taxable, pensions_taxable, capital_gain, schedule1_line8,
                    adjustments_line10, eci_split, qualified_dividends_3a=None,
-                   schedule_oi=None) -> dict:
+                   schedule_oi=None, schedule_p=None) -> dict:
+    # schedule_p: a form1040nr_schedule_p.schedule_p result. Its routed Part II amounts (lines 8-18) can't reach
+    # lines 7a or 8 until Form 4797, Form 8949 and Schedule D are built, so nonzero amounts are refused here.
+    p_lines = None
+    if schedule_p is not None:
+        from taxora.form1040nr_schedule_p import return_lines
+        p_lines = return_lines(schedule_p)
     wages = {
         "1a": _req("line 1a W-2 wages", w2_wages),
         "1b": _req("line 1b household employee wages", household_wages),
@@ -107,4 +113,6 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
     result.update({f"{k}_eci": v for k, v in eci.items()})
     result.update({"9": l9, "10": l10, "11a": l11a, "11b": l11a,
                    "non_effectively_connected": non_eci})
+    if p_lines is not None:
+        result["schedule_p_lines"] = p_lines
     return result

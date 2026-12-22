@@ -27,8 +27,9 @@ partly; line 18 given together with lines 4-9 entries; Part I name, address, EIN
 partnership with no EIN is refused because the instructions do not say how to report one), dates that are not
 valid or where the transfer date is before the acquisition date, both (d)(1) and (d)(2) nonzero, no
 (d)(1)/(d)(2) entry, a percentage outside 0-100, a Part I row missing its entry while a later row is given.
-Not built: Form 8949, Form 4797 and Schedule D reporting of the results, treaty exceptions and the Form 8833
-disclosure, and wiring of the Part II results into the Form 1040-NR lines.
+Return wiring (2025 i1040nr): routed Part II amounts (lines 8-18) feed Form 1040-NR lines 7a and 8 only through
+Form 4797, Form 8949 and Schedule D, which are not built; return_lines() refuses any nonzero routed amount and
+adds nothing when all are zero (see ROUTED_LINES). Not built: those forms, treaty exceptions and the Form 8833 disclosure.
 """
 import datetime
 import re
@@ -154,7 +155,7 @@ def part2(*, interests, reviewed):
         if all(given):
             l10, l11, l13, l14 = (g(int(k)) for k in lt_keys)
             l12, l15 = l10 + l11, l13 + l14
-            out.update({"12": l12, "15": l15})
+            out.update({"10": l10, "11": l11, "12": l12, "13": l13, "14": l14, "15": l15})
             if src == "first":
                 out["16"] = l12
             elif src == "second":
@@ -188,3 +189,49 @@ def schedule_p(*, part1_rows, part2_interests=None, reviewed):
     return {"part1": rows, "part2": p2,
             "part1_number_of_transfers": len(used),
             "part1_total_proceeds": p2["part1_total_proceeds"]}
+
+
+# Return wiring (2025 i1040nr, Schedule P line instructions). Each routed Part II line sends its amount to a
+# Form 1040-NR line only through forms that are not built here (Form 4797 and Schedule 1 line 4 for line 8;
+# Form 8949 and Schedule D for lines 9, 17 and 18; the collectibles and unrecaptured 1250 income reporting for
+# lines 10, 11, 13, 14 and 16, whose target the pinned text does not name). A routed amount is refused unless it
+# is zero, so no Schedule P amount reaches Form 1040-NR lines 7a or 8 without those forms. Part I totals and
+# Part II lines 1-7 and 12 and 15 have no Form 1040-NR line in the pinned text and are not carried.
+ROUTED_LINES = {
+    "8": "Form 1040-NR line 8 (Schedule 1 line 4 via Form 4797, Part II, line 10, column (g))",
+    "9": "Form 1040-NR line 7a (Form 8949 then Schedule D)",
+    "10": "income reporting for collectibles gain (line 16 path; target not in the pinned text)",
+    "11": "income reporting for unrecaptured section 1250 gain (line 16 path; target not in the pinned text)",
+    "13": "income reporting for collectibles gain (line 16 path; target not in the pinned text)",
+    "14": "income reporting for unrecaptured section 1250 gain (line 16 path; target not in the pinned text)",
+    "16": "income reporting for lines 10 and 11, or 13 and 14 (target not in the pinned text)",
+    "17": "Form 1040-NR line 7a (Form 8949, Part II, check box (F), then Schedule D)",
+    "18": "Form 1040-NR line 7a (Form 8949, Form 4797 and Schedule D, as appropriate)",
+}
+
+
+def return_refusals(result):
+    """List the routed Part II amounts that are nonzero in a schedule_p() result (refused for now)."""
+    if not isinstance(result, dict) or "part2" not in result or "interests" not in result["part2"]:
+        raise ValueError("Schedule P return wiring needs a schedule_p() result.")
+    out = []
+    for i, col in enumerate(result["part2"]["interests"]):
+        if col is None:
+            continue
+        for line, target in ROUTED_LINES.items():
+            amount = col.get(line)
+            if amount is not None and amount != ZERO:
+                out.append({"column": "ABCD"[i], "line": line, "amount": amount, "target": target})
+    return out
+
+
+def return_lines(result):
+    """Form 1040-NR entries from a schedule_p() result. Lines 7a and 8 are unchanged (zero) only when every
+    routed amount is zero; otherwise this refuses and names the line and the unbuilt form."""
+    refused = return_refusals(result)
+    if refused:
+        detail = "; ".join(f"column {r['column']} line {r['line']} = {r['amount']} -> {r['target']}"
+                           for r in refused)
+        raise ValueError("Schedule P amounts can't reach Form 1040-NR yet (Form 4797, Form 8949 and Schedule D "
+                         f"are not built): {detail}.")
+    return {"7a": ZERO, "8": ZERO}
