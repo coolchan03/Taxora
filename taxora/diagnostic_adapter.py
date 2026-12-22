@@ -92,8 +92,9 @@ def fix_for(text: str) -> str:
 
 
 def from_exception(exc: BaseException, *, default_form: str = "Return") -> Diagnostic:
-    if isinstance(exc, DiagnosticError):
-        return exc.diagnostic
+    carried = getattr(exc, "diagnostic", None)
+    if isinstance(carried, Diagnostic):
+        return carried
     text = " ".join(str(exc).split())
     if not text:
         text = "The calculation refused this input without a message."

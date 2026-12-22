@@ -69,7 +69,7 @@ def _coerce_diagnostic(item, *, default_form="Return", default_line="review"):
     """Turn an existing Diagnostic, dict or text item into a Diagnostic."""
     if isinstance(item, Diagnostic):
         return item
-    if isinstance(item, DiagnosticError):
+    if isinstance(getattr(item, "diagnostic", None), Diagnostic):
         return item.diagnostic
     if isinstance(item, dict):
         severity = item.get("severity", "blocker")

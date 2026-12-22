@@ -2,6 +2,8 @@
 import hashlib,json,re
 from collections import defaultdict
 
+from .diagnostics import make
+
 VERSION="2025.US.1040.employment-tax.1"
 SS_BASE=17610000
 SS_MAX=1091820
@@ -20,7 +22,20 @@ FARM={"schedule_f_34","1065_k1_14a_farm"}
 NONFARM={"schedule_c_31","1065_k1_14a_nonfarm"}
 
 class WorkpaperError(ValueError):
-    """Controlled, non-sensitive invalid-input error."""
+    """Controlled, non-sensitive invalid-input error.
+
+    diagnostic, when present, names the form, line and fix (see guided()). str(error) is
+    always the message alone.
+    """
+
+    def __init__(self, *args, diagnostic=None):
+        super().__init__(*args)
+        self.diagnostic = diagnostic
+
+
+def guided(form, line, message, fix, target=None):
+    """WorkpaperError carrying a blocker diagnostic; the counterpart of diagnostics.refuse."""
+    return WorkpaperError(message, diagnostic=make("blocker", form, line, message, fix, target))
 
 def shape(v,keys):
     if type(v) is not dict or set(v)!=set(keys):

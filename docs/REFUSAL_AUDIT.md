@@ -7,7 +7,8 @@ Run the script again after changing a refusal.
 
 A structured refusal carries a diagnostic: it names the form, the line, the problem and the exact fix,
 and the Problems panel can jump to the field that fixes it. It uses `taxora.diagnostics.refuse(...)`,
-raises `DiagnosticError` (or a subclass), or calls a local helper that returns one.
+raises `DiagnosticError` (or a subclass), raises `taxora.individual_payroll.guided(...)` (a
+`WorkpaperError` that carries the diagnostic), or calls a local helper that returns one.
 
 A plain refusal raises `ValueError("...")`. The message reaches the user as text only.
 `taxora/diagnostic_adapter.py` reads the form and line from the message and picks a fix from its words,
@@ -22,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 559 | -126 |
 | - names no location | 1,235 | 963 | -272 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, helpers) | 139 | 846 | +707 |
-| Other custom `*Error` classes | 2,247 | 2,357 | +110 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 915 | +776 |
+| Other custom `*Error` classes | 2,247 | 2,288 | +41 |
 | Plain messages with a fix hint | 465 | 350 | -115 |
 | All refusal sites | 4,850 | 5,117 | +267 |
 
-Modules scanned: **458**. Modules with at least one refusal: **430**. Modules with plain refusals and no structured diagnostic yet: **219**. Modules that import `diagnostics`: **64**.
+Modules scanned: **458**. Modules with at least one refusal: **430**. Modules with plain refusals and no structured diagnostic yet: **219**. Modules that import `diagnostics`: **65**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -36,7 +37,7 @@ Modules scanned: **458**. Modules with at least one refusal: **430**. Modules wi
 | `partnership_workpapers.py` | 97 | 0 | 0 | 0 | 0 | 0 | 97 | 7 |
 | `hoa_passive_8810.py` | 88 | 88 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4136.py` | 87 | 87 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1065_return.py` | 69 | 0 | 0 | 0 | 0 | 0 | 69 | 0 |
+| `form1065_return.py` | 69 | 69 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `data_import.py` | 63 | 0 | 0 | 0 | 0 | 0 | 63 | 1 |
 | `return_store.py` | 60 | 0 | 0 | 0 | 19 | 0 | 41 | 2 |
 | `state_la_credits.py` | 59 | 0 | 0 | 0 | 0 | 0 | 59 | 2 |
@@ -135,7 +136,7 @@ Top 25 by plain refusal count:
 - **Add the line where only the form is named:** 559 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 963 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 383 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 2,357 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 2,288 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.
