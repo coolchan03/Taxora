@@ -153,6 +153,12 @@
 - Verification: `python -m pytest tests/test_form1065_schedules.py tests/test_source_registry.py -q` — 49 passed, 74 subtests passed.
 - Full suite after Schedule L changes: `python -m pytest -q` — 2,352 passed, 1,548 subtests passed, 2 failed. The failures are environment-level Tk startup (missing Tcl `init.tcl`) and the existing P: drive return-database restriction while running from the authorized D: checkout; no Schedule L test failed.
 
+### Texas Item 17 other compensation
+
+- Added `compute_tx_item17` (Form 05-158-A Item 17, Other): active duty personnel compensation and aerospace costs are added, undocumented worker compensation is subtracted, and the signed result feeds the compensation option for Item 21 through the new `compensation_other` input of `compute_tx_franchise_tax`. Unknown categories, negative category amounts, floats and EZ use are refused. Item 13 (Other COGS, same categories) is not built.
+- Sources: Texas Comptroller 2025 Form 05-914 SHA-256 `d0066e19c5b180f22687737796209e80b51bd06c73c375f6f59c2c828a7a7f09` (re-downloaded and verified this session from comptroller.texas.gov/forms/05-914.pdf). Form 05-160-f-25 `78ac715ae53504344fe6f76760df442f6b0bf5b0bdc172acf987a5a393d3b99b` also re-verified. Form 05-158-A-25 (report form) downloaded, hash `51f851674677e8a56de35896212fee4af72a698296ba37d8556f8d2fd86fa8ac`, not yet pinned in `data/`.
+- Verification: `python -m pytest tests/test_state_tx_franchise.py -q` — 56 passed (switch on, enforced by conftest); a switch-off refusal test is included. Full suite with TAXORA_STATES unset and set: the same failures as the base branch tip (Tk UI and local-reference environment failures), no new failures.
+
 ### Texas tax and credit connection
 
 - Connected the existing Form 05-160 claim validator to the 2025 long-form Texas franchise computation: line 31 tax feeds credit limit; line 32 total claims and line 33 after-credit tax are returned; line 34 discount is zero and line 35 total tax due equals line 33. EZ mode rejects credits, consistent with the 2025 Comptroller instructions.

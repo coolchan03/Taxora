@@ -23,9 +23,9 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names no location | 1,235 | 938 | -297 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, helpers) | 139 | 842 | +703 |
-| Other custom `*Error` classes | 2,247 | 2,315 | +68 |
+| Other custom `*Error` classes | 2,247 | 2,317 | +70 |
 | Plain messages with a fix hint | 465 | 339 | -126 |
-| All refusal sites | 4,850 | 5,008 | +158 |
+| All refusal sites | 4,850 | 5,010 | +160 |
 
 Modules scanned: **447**. Modules with at least one refusal: **421**. Modules with plain refusals and no structured diagnostic yet: **216**. Modules that import `diagnostics`: **62**.
 
@@ -71,8 +71,8 @@ Modules scanned: **447**. Modules with at least one refusal: **421**. Modules wi
 | `hoa_form8611.py` | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k1_print.py` | 25 | 0 | 0 | 9 | 16 | 0 | 0 | 5 |
 | `linked_k1_loss.py` | 25 | 0 | 0 | 0 | 0 | 0 | 25 | 0 |
+| `state_tx_franchise.py` | 25 | 0 | 0 | 0 | 0 | 0 | 25 | 0 |
 | `form4797_part3.py` | 24 | 0 | 0 | 0 | 0 | 0 | 24 | 2 |
-| `k2_part2.py` | 24 | 0 | 0 | 0 | 0 | 0 | 24 | 1 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 
@@ -135,7 +135,7 @@ Top 25 by plain refusal count:
 - **Add the line where only the form is named:** 532 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 938 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 372 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 2,315 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 2,317 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.
