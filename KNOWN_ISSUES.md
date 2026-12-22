@@ -29,8 +29,11 @@ Last updated 2026-12-22.
    Schedules L, M-1 and M-2) and the K-1s, then adds statement pages for page 1 line 21, Schedule
    B question 3a/3b rows past the fifth, and per-partner K-1 statements. Still not
    done: item G boxes other than those the header gives, the general partner's signature and date
-   (left for the signer; the paid preparer's name, PTIN, firm, EIN, address, phone and the
-   may-the-IRS-discuss box are filled from `preparer`, but the preparer's signature and date are not),
+   (left for the signer). The Paid Preparer Use Only block on page 1 is filled from the return's
+   `preparer` input (name, PTIN, firm, EIN, address, phone, may-the-IRS-discuss box; `form1065_pdf.py`
+   maps w23-w28 and cb14-cb16). The preparer's own signature and date are not filled. A return with no
+   `preparer` answer is refused at print; a null `paid_preparer` is accepted for a self-prepared return
+   (`tests/test_form1065_print_preparer.py`),
    fiscal-year dates, and other attachments the instructions call for (for example Form 4562
    itself, Schedule B-1/B-2 pages, and the 199A statement's aggregation and other details beyond
    QBI, W-2 wages and UBIA). Each partner's box 20 code Z statement and coded-box overflow now
