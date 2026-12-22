@@ -1168,3 +1168,5 @@ NC-4626. **Form 4626** (`taxora/form4626.py`): calculation from reviewed entries
 NC-1120C. **Form 1120-C** (`taxora/form1120c.py`): page 1 and Schedules G, H, J from reviewed entries. *Open:* Schedules K, L, M-1, M-2, M-3, printing, Merchant Marine fund and inversion-gain floor; Schedule G ties line 5 to page 1 line 10, so column line 1 is receipts net of returns. *Closes when:* built and checked by a person.
 
 NC-REIT. **Form 1120-REIT** (`taxora/form1120reit.py`): Parts I-IV, Schedules A and J from reviewed entries. *Open:* with net income from foreclosure property, Schedule A line 7 is entered (the instructions' fraction cites line numbers that do not match the 2025 form); REIT status tests, Schedules K, L, M, printing. *Closes when:* built and checked by a person.
+
+NC-RIC. **Form 1120-RIC** (`taxora/form1120ric.py`): Parts I-II, Schedules A, B, J from reviewed entries. *Open:* RIC status tests (90% income and distribution, diversification), section 4982 excise, Schedules K, L, M, printing. *Closes when:* built and checked by a person.
