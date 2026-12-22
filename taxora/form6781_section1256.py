@@ -15,6 +15,8 @@ are given (the instructions' election rules aren't built); each straddle row nee
 unreviewed input.
 Not built: mixed straddle elections, the loss-deferral rules beyond column (g), the net section 1256 contracts loss carryback to Form 1040
 amended returns.
+
+tax_year=2026: f6781--2026.pdf (sha256 40cf032e...). Same Parts I-III arithmetic as printed on the 2026 form.
 """
 from decimal import Decimal
 
@@ -37,8 +39,10 @@ def _term(row):
 
 
 def form6781(*, contracts=(), form_1099b_adjustment="0", box_d=False, carryback="0", loss_rows=(), gain_rows=(),
-             unrecognized_rows=(), mixed_straddle_box=False, reviewed):
+             unrecognized_rows=(), mixed_straddle_box=False, reviewed, tax_year=2025):
     """contracts: dicts {"loss","gain"} (account lines, positive magnitudes). Adjustment may be negative."""
+    if tax_year not in (2025, 2026):
+        raise ValueError("Form 6781 is built for 2025 and 2026.")
     if reviewed is not True:
         raise ValueError("Form 6781 requires an explicitly reviewed input set.")
     if mixed_straddle_box and (loss_rows or gain_rows):

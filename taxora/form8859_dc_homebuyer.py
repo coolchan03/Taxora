@@ -7,6 +7,8 @@ Sources (pinned): f8859--2025, data/irs-v1b-sources-sha256.json.
 Refused (ValueError): negative amounts; an unreviewed input.
 Only a carryforward of a prior-year credit can be claimed, so line 1 must come from the 2024 Form 8859 line 4 (entered).
 Entered, not computed: the worksheet line 2 total (credits from other forms).
+
+tax_year=2026: f8859--2026.pdf (sha256 b8029c51...). Same lines 1-4; line 1 is the 2025 Form 8859 line 4 and line 4 carries to 2027.
 """
 from decimal import Decimal
 
@@ -22,10 +24,17 @@ def _a(label, v):
     return m
 
 
-def dc_homebuyer_credit(*, carryforward_from_2024, tax_before_credits, other_credits_total="0", reviewed=False):
+def dc_homebuyer_credit(*, tax_before_credits, carryforward_from_2024=None, carryforward_from_2025=None,
+                        other_credits_total="0", reviewed=False, tax_year=2025):
+    if tax_year not in (2025, 2026):
+        raise ValueError("Form 8859 is built for 2025 and 2026.")
+    prior = carryforward_from_2024 if tax_year == 2025 else carryforward_from_2025
+    other = carryforward_from_2025 if tax_year == 2025 else carryforward_from_2024
+    if prior is None or other is not None:
+        raise ValueError("Form 8859 line 1 is the prior year's line 4: give only that year's carryforward.")
     if not reviewed:
         raise ValueError("Form 8859 input must be reviewed.")
-    l1 = _a("line 1", carryforward_from_2024)
+    l1 = _a("line 1", prior)
     w1 = _a("worksheet line 1", tax_before_credits)
     w2 = _a("worksheet line 2", other_credits_total)
     l2 = max(ZERO, w1 - w2)
