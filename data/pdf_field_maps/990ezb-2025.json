@@ -1213,10 +1213,17 @@
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
  "refused": [],
  "review": {
-  "pages": [],
-  "status": "geometry_only"
+  "note": "Rendered with every key in its box and every check box marked; numbered keys checked against the printed line numbers. Columns and table rows are keyed by position.",
+  "pages": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "status": "visually_checked"
  },
  "sha256": "1ee6d5c5b3ed37882e04a8176dedd0d240fe0fa30cfb95a83ac69067b94f61f6",
  "source": "https://www.irs.gov/pub/irs-pdf/f990ezb.pdf",
+ "text_lines": [],
  "year": 2025
 }

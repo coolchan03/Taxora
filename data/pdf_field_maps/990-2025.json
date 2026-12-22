@@ -5378,9 +5378,6 @@
   }
  ],
  "mapped": {
-  "p10:16": "topmostSubform[0].Page10[0].Pg10Table[0].Line3[0].f10_5[0]",
-  "p10:17": "topmostSubform[0].Page10[0].Pg10Table[0].Line11e[0].f10_49[0]",
-  "p10:24e": "topmostSubform[0].Page10[0].Pg10Table[0].Line25[0].f10_132[0]",
   "p10:cb1": "topmostSubform[0].Page10[0].c10_1[0]",
   "p10:cb2": "topmostSubform[0].Page10[0].Pg10Table[0].Line26[0].JointCosts[0].c10_2[0]",
   "p10:w1": "topmostSubform[0].Page10[0].Pg10Table[0].Line1[0].R1[0]",
@@ -5436,6 +5433,9 @@
   "p10:w144": "topmostSubform[0].Page10[0].Pg10Table[0].Line26[0].f10_137[0]",
   "p10:w145": "topmostSubform[0].Page10[0].Pg10Table[0].Line26[0].f10_138[0]",
   "p10:w146": "topmostSubform[0].Page10[0].Pg10Table[0].Line26[0].f10_139[0]",
+  "p10:w147": "topmostSubform[0].Page10[0].Pg10Table[0].Line3[0].f10_5[0]",
+  "p10:w148": "topmostSubform[0].Page10[0].Pg10Table[0].Line11e[0].f10_49[0]",
+  "p10:w149": "topmostSubform[0].Page10[0].Pg10Table[0].Line25[0].f10_132[0]",
   "p10:w15": "topmostSubform[0].Page10[0].Pg10Table[0].Line4[0].R8[0]",
   "p10:w16": "topmostSubform[0].Page10[0].Pg10Table[0].Line5[0].f10_9[0]",
   "p10:w17": "topmostSubform[0].Page10[0].Pg10Table[0].Line5[0].f10_10[0]",
@@ -6329,14 +6329,12 @@
   "p8:w97": "topmostSubform[0].Page8[0].Table_PartVIISectionB[0].Four[0].f8_97[0]",
   "p8:w98": "topmostSubform[0].Page8[0].Table_PartVIISectionB[0].Four[0].f8_98[0]",
   "p8:w99": "topmostSubform[0].Page8[0].Table_PartVIISectionB[0].Four[0].f8_99[0]",
-  "p9:11a": "topmostSubform[0].Page9[0].MiscellanesousRevenue[0].Table_MiscRevenue[0].Line11a[0].f9_95[0]",
   "p9:1a": "topmostSubform[0].Page9[0].Contributions[0].f9_1[0]",
   "p9:1b": "topmostSubform[0].Page9[0].Contributions[0].f9_2[0]",
   "p9:1c": "topmostSubform[0].Page9[0].Contributions[0].f9_3[0]",
   "p9:1d": "topmostSubform[0].Page9[0].Contributions[0].f9_4[0]",
   "p9:1e": "topmostSubform[0].Page9[0].Contributions[0].f9_5[0]",
   "p9:1f": "topmostSubform[0].Page9[0].Contributions[0].f9_6[0]",
-  "p9:2a": "topmostSubform[0].Page9[0].ProgramService[0].Table_ProgramService[0].Line2a[0].f9_9[0]",
   "p9:6a": "topmostSubform[0].Page9[0].OtherRevenue[0].f9_57[0]",
   "p9:6b": "topmostSubform[0].Page9[0].OtherRevenue[0].f9_59[0]",
   "p9:6c": "topmostSubform[0].Page9[0].OtherRevenue[0].f9_61[0]",
@@ -6360,6 +6358,8 @@
   "p9:w12": "topmostSubform[0].Page9[0].ProgramService[0].Table_ProgramService[0].Line2b[0].f9_19[0]",
   "p9:w13": "topmostSubform[0].Page9[0].ProgramService[0].Table_ProgramService[0].Line2b[0].f9_20[0]",
   "p9:w14": "topmostSubform[0].Page9[0].ProgramService[0].Table_ProgramService[0].Line2c[0].f9_21[0]",
+  "p9:w147": "topmostSubform[0].Page9[0].ProgramService[0].Table_ProgramService[0].Line2a[0].f9_9[0]",
+  "p9:w148": "topmostSubform[0].Page9[0].MiscellanesousRevenue[0].Table_MiscRevenue[0].Line11a[0].f9_95[0]",
   "p9:w15": "topmostSubform[0].Page9[0].ProgramService[0].Table_ProgramService[0].Line2c[0].f9_22[0]",
   "p9:w16": "topmostSubform[0].Page9[0].ProgramService[0].Table_ProgramService[0].Line2c[0].f9_23[0]",
   "p9:w17": "topmostSubform[0].Page9[0].ProgramService[0].Table_ProgramService[0].Line2c[0].f9_24[0]",
@@ -6457,10 +6457,30 @@
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
  "refused": [],
  "review": {
-  "pages": [],
-  "status": "geometry_only"
+  "note": "Rendered with every key in its box and every check box marked; numbered keys checked against the printed line numbers. Columns and table rows are keyed by position. Keys the geometry pass put in the wrong box (9:2a, 9:11a, 10:16, 10:17, 10:24e) were re-keyed.",
+  "pages": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "status": "visually_checked"
  },
  "sha256": "0b715d2790691ca6d4fb16ba0923e3cdf1d0e04cd26ea48788d41a708e945533",
  "source": "https://www.irs.gov/pub/irs-prior/f990--2025.pdf",
+ "text_lines": [
+  "p1:3",
+  "p1:4",
+  "p1:5",
+  "p1:6"
+ ],
  "year": 2025
 }

@@ -1709,11 +1709,8 @@
   "p2:25": "topmostSubform[0].Page2[0].p2-t354[0]",
   "p2:26": "topmostSubform[0].Page2[0].p2-t357[0]",
   "p2:27": "topmostSubform[0].Page2[0].p2-t359[0]",
-  "p2:28": "topmostSubform[0].Page2[0].Line28Text[0].p2-t2[0]",
   "p2:28a": "topmostSubform[0].Page2[0].p2-t6[0]",
-  "p2:29": "topmostSubform[0].Page2[0].Line29Text[0].p2-t7[0]",
   "p2:29a": "topmostSubform[0].Page2[0].p2-t11[0]",
-  "p2:30": "topmostSubform[0].Page2[0].Line30Text[0].p2-t12[0]",
   "p2:30a": "topmostSubform[0].Page2[0].p2-t16[0]",
   "p2:31a": "topmostSubform[0].Page2[0].p2-t18[0]",
   "p2:32": "topmostSubform[0].Page2[0].p2-t19[0]",
@@ -1813,6 +1810,9 @@
   "p2:w81": "topmostSubform[0].Page2[0].PartIVTable[0].BodyRow11[0].p2-t83[0]",
   "p2:w82": "topmostSubform[0].Page2[0].PartIVTable[0].BodyRow11[0].p2-t84[0]",
   "p2:w83": "topmostSubform[0].Page2[0].PartIVTable[0].BodyRow11[0].p2-t85[0]",
+  "p2:w84": "topmostSubform[0].Page2[0].Line28Text[0].p2-t2[0]",
+  "p2:w85": "topmostSubform[0].Page2[0].Line29Text[0].p2-t7[0]",
+  "p2:w86": "topmostSubform[0].Page2[0].Line30Text[0].p2-t12[0]",
   "p2:w9": "topmostSubform[0].Page2[0].Line28Text[0].p2-t4[0]",
   "p3:37a": "topmostSubform[0].Page3[0].p3-t1[0]",
   "p3:38b": "topmostSubform[0].Page3[0].p3-t2[0]",
@@ -1957,10 +1957,17 @@
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
  "refused": [],
  "review": {
-  "pages": [],
-  "status": "geometry_only"
+  "note": "Rendered with every key in its box and every check box marked; numbered keys checked against the printed line numbers. Columns and table rows are keyed by position. Page 2 boxes keyed 28-30 are description text, re-keyed.",
+  "pages": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "status": "visually_checked"
  },
  "sha256": "290b3f9018ae12837b0ffdc32a8cb7beca78917caffdaf313c85d17d4e73a27c",
  "source": "https://www.irs.gov/pub/irs-prior/f990ez--2025.pdf",
+ "text_lines": [],
  "year": 2025
 }
