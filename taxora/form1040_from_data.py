@@ -74,7 +74,7 @@ from taxora.form6252 import form6252
 from taxora.schedule_d_1040 import schedule_d
 from taxora.schedule_3a_2026 import schedule_3a_2026
 from taxora.schedule_d_2026 import SCHEDULE_D_2026_REFUSAL, schedule_d_2026
-from taxora.form8889 import form8889
+from taxora.form8889 import form8889, form8889_2026
 from taxora.schedule1_1040 import schedule1 as schedule1_figure
 from taxora.individual_schedules_2_3 import schedule2 as schedule2_total, schedule3 as schedule3_total
 from taxora.individual_regular_tax import ordinary_tax, preferential_tax, qbi_workpaper
@@ -336,8 +336,6 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
 
     # 2. Form 8889 for each HSA beneficiary.
     hsa = list(hsa or ())
-    _need(not (hsa and tax_year == 2026), f"Form 8889 for {tax_year} is not built; leave hsa out for a "
-          f"{tax_year} return or enter the reviewed Schedule 1 lines directly.")
     s2_8889 = {"17c": 0, "17d": 0}
     if hsa:
         for k in ("8f", "13"):
@@ -346,12 +344,14 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         s1_8f = s1_13 = 0
         _need(all(type(h) is dict and "tax_year" not in h for h in hsa), "Each hsa entry is a mapping; the "
               "return supplies the tax year.")
-        figured = [form8889(**h, tax_year=tax_year) for h in hsa]
+        figured = [form8889_2026(**h) if tax_year == 2026 else form8889(**h, tax_year=tax_year) for h in hsa]
+        hsa_keys = ("13c", "13d") if tax_year == 2026 else ("17c", "17d")
         for f in figured:
             s1_8f += _c(f["schedule1"]["8f"])
             s1_13 += _c(f["schedule1"]["13"])
-            s2_8889["17c"] += _c(f["schedule2"]["17c"])
-            s2_8889["17d"] += _c(f["schedule2"]["17d"])
+            # s2_8889 is keyed the 2025 way; the 2026 result is renumbered to 13c and 13d below.
+            s2_8889["17c"] += _c(f["schedule2"][hsa_keys[0]])
+            s2_8889["17d"] += _c(f["schedule2"][hsa_keys[1]])
         part1["8f"], part2["13"] = usd(s1_8f), usd(s1_13)
         trace["form8889"] = figured
 
@@ -668,6 +668,12 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         else:
             _need(schedule3a is None, "schedule3a is only used with an amount on line 27a, 28, 29 or 30.")
     extra = {} if fpb is None else {"schedule3a": fpb}
+    if tax_year == 2026 and hsa:
+        s2 = dict(s2)
+        s2["13c"], s2["13d"] = usd(s2_8889["17c"]), usd(s2_8889["17d"])
+        s2["14"] = usd(s2_8889["17c"] + s2_8889["17d"])
+        for k in ("17c", "17d", "17z", "18"):
+            s2.pop(k, None)
     return {**extra, "tax_year": tax_year,
             "form1040": dict(sorted(form.items(), key=lambda kv: _order(kv[0]))),
             "schedule1": s1["lines"], "schedule2": s2, "schedule3": s3,
