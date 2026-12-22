@@ -18,6 +18,14 @@ class Va760Tests(unittest.TestCase):
         self.assertEqual(tax_rate_schedule("1000"), D(20))
         self.assertEqual(tax_rate_schedule("0"), D(0))
 
+    @unittest.skipUnless(__import__("os").environ.get("TAXORA_STATES")=="1","state workpaper gated off in v1.0")
+    def test_schedule_used_inside_table_range(self):
+        # Owner decision: schedule amounts win over the Tax Table (hand-checked):
+        self.assertEqual(tax_rate_schedule("2500"), D(50))           # 2% x 2,500
+        self.assertEqual(tax_rate_schedule("4000"), D(90))           # 60 + 3% x 1,000
+        self.assertEqual(tax_rate_schedule("10000"), D(370))         # 120 + 5% x 5,000
+        self.assertEqual(tax_rate_schedule("20000"), D(893))         # 720 + 5.75% x 3,000 = 892.50 -> 893 (half up)
+
     def test_booklet_example(self):
         self.assertEqual(tax_rate_schedule("90000"), D(4918))    # 720 + 5.75% x 73,000 = 4,917.50 -> 4,918
 

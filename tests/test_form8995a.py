@@ -117,6 +117,19 @@ class Form8995ATests(unittest.TestCase):
         r = run(reit_ptp="1000.00", reit_ptp_carryforward="-5000.00")
         self.assertEqual(r["lines"]["40"], "-4000.00")
 
+    def test_2026_is_refused_because_form_not_pinned(self):
+        # Hand-check: the 2026 Form 8995-A and i8995a are not in data/irs-2026-pdf-sha256.json,
+        # so the engine must refuse rather than use the 2025 thresholds (197,300 / 394,600).
+        with self.assertRaisesRegex(Form8995AError, "2026 is not built"):
+            run(tax_year=2026)
+
+    def test_2024_is_refused_too(self):
+        with self.assertRaisesRegex(Form8995AError, "2024 is not built"):
+            run(tax_year=2024)
+
+    def test_2025_default_still_computes(self):
+        self.assertEqual(run()["lines"]["39"], "20000.00")
+
 
 if __name__ == "__main__":
     unittest.main()

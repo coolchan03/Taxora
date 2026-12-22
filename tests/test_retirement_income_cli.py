@@ -126,4 +126,4 @@ class Admission(unittest.TestCase):
             self.assertEqual(coverage(2025,"US",name,item_type=kind)["package"],v)
             self.assertEqual(coverage(2026,"US",name,item_type=kind)["calculation"],"unsupported")
         self.assertEqual(coverage(2025,"US","1040")["calculation"],"unsupported")
-        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),66)  # 56 for 2025 plus 5 tax year 2024 and 5 tax year 2026 packages
+        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),70)  # 56 for 2025 plus 5 tax year 2024 and 5 tax year 2026 packages, plus 4 unverified 2025 form packages (8867, 5472, 8858, 8938)

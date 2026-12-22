@@ -15,6 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from taxora import field_sources
+from taxora.diagnostics import refuse
 from taxora.return_entry_screen import EntryField, EntrySection
 
 _DIR = Path(__file__).resolve().parent.parent / "data" / "pdf_field_maps"
@@ -177,6 +178,36 @@ def screen_key(label):
     return _ALIASES.get(norm)
 
 
+# Form 1120-H (2025) printed lines. The map keys page 1 widgets by position (w<n>, cb<n>), so the lines
+# that the HOA diagnostics name (26a, 26c, 26d, 26e) are routed here to the widget that prints them.
+HOA_FORM = "1120h"
+HOA_FORM_LABEL = "Form 1120-H"
+HOA_LINES = frozenset({str(n) for n in range(1, 27)} | {f"23{c}" for c in "abcdefg"} | {f"26{c}" for c in "abcde"})
+HOA_NO_FIELD = frozenset({"18", "23", "26"})   # preprinted (18) or heading-only lines: nothing to type into
+HOA_LINE_WIDGETS = {"26a": "w18", "26c": "w19", "26d.checking": "cb8", "26d.savings": "cb9", "26e": "w20"}
+
+
+def hoa_field_name(line):
+    """Entry-screen field name for a Form 1120-H line, None for a line with no fillable box.
+
+    Refuses (ValueError) a line that is not printed on the 2025 Form 1120-H, so a bad line never reaches a wrong field.
+    """
+    raw = "" if line is None else re.sub(r"^line\s+", "", str(line).strip(), flags=re.IGNORECASE).lower()
+    if raw in HOA_NO_FIELD:
+        return None
+    if raw in HOA_LINE_WIDGETS:
+        widget = HOA_LINE_WIDGETS[raw]
+        return field_name(HOA_FORM, 1, widget)
+    if raw not in HOA_LINES:
+        raise refuse(HOA_FORM_LABEL, str(line), f"Form 1120-H has no line {line!r}.",
+                     "Use a line printed on the 2025 Form 1120-H (1-26, with 23a-g and 26a-e).")
+    for section in sections_for(HOA_FORM):
+        for field in section.fields:
+            if field.line.lower() == raw:
+                return field.name
+    return None   # printed line with no mapped widget yet (see docs/REFUSAL_AUDIT.md)
+
+
 def resolve_target(form_label, line):
     """Map a diagnostic form label and line (or field name) to (screen key, field name or None).
 
@@ -201,6 +232,8 @@ def resolve_target(form_label, line):
             if field.name == raw:
                 return key, field.name
     candidate = re.sub(r"^line\s+", "", raw, flags=re.IGNORECASE)
+    if key == HOA_FORM and candidate.lower() in HOA_LINE_WIDGETS:
+        return key, hoa_field_name(candidate)
     for section in sections:
         for field in section.fields:
             if field.line.strip().lower() == candidate.lower():
@@ -223,6 +256,8 @@ def sections_for(form):
     caps = _captions(form)
     sections = []
     for page in review["pages"]:
+        if page in NO_SCREEN_PAGES.get(form, ()):
+            continue
         lines = sorted((k.split(":", 1)[1] for k in data["mapped"] if k.startswith(f"p{page}:")), key=_line_key)
         fields = tuple(EntryField(field_name(form, page, line), _field_caption(form, page, line, caps), TITLES[form], line,
                                   kind="choice" if is_check_line(form, line) else "text" if is_text_line(form, line) else "money",
@@ -290,6 +325,13 @@ def find_fields(query, limit=40):
     return tuple(row[2] for row in ranked[:limit])
 
 
+# pages that are mapped for printing but have no entry screen: their values are refused by print_values
+NO_SCREEN_PAGES = {"6765": (3, 4)}
+SECTION_G_REFUSAL = ("Form 6765 Section G (business components, lines 49(a) to 56, pages 3-4) is not entered in Taxora yet. "
+                     "Enter lines 1-48 here and complete Section G on the printed form, or attach your own component schedule; "
+                     "pages 3-4 are left blank in the print set.")
+
+
 def print_values(form, values):
     """{field_name: text} from a screen -> {(page, line): '1234.50'} for the print set; blanks are skipped."""
     out = {}
@@ -301,6 +343,8 @@ def print_values(form, values):
         if not text:
             continue
         _, page, line = name.split(":", 2)
+        if form == "6765" and page in ("p3", "p4"):
+            raise ValueError(SECTION_G_REFUSAL)
         if is_check_line(form, line):
             if text != "X":
                 raise ValueError(f"{name}: a check box takes X or nothing.")

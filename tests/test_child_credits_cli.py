@@ -30,7 +30,7 @@ def child_refund_example():
     return env("child-credits-settlement",dict(credits=c,tax_settlement=tax))
 
 class CreditRoutes(unittest.TestCase):
-    def test_route_count(self):self.assertEqual(len(TARGETS),18)
+    def test_route_count(self):self.assertEqual(len(TARGETS),19)
     def test_independent(self):
         q=credits_fixture([dep()],ctc="2200")
         self.assertEqual(run(env("child-credits",{"credits":q}))["return_line_candidates"]["1040.19"],"2200.00")
@@ -60,7 +60,7 @@ class CreditRoutes(unittest.TestCase):
             r=coverage(2025,"US",name,item_type=kind)
             self.assertEqual(r["package"],VERSION);self.assertFalse(r["return_complete"])
             self.assertEqual(coverage(2026,"US",name,item_type=kind)["calculation"],"unsupported")
-        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),66)  # 56 for 2025 plus 5 tax year 2024 and 5 tax year 2026 packages
+        self.assertEqual(len([r for r in registry()["entries"] if r["calculation"]=="partial"]),70)  # 56 for 2025 plus 5 tax year 2024 and 5 tax year 2026 packages, plus 4 unverified 2025 form packages (8867, 5472, 8858, 8938)
     def test_viewer_credit(self):
         from taxora.workpaper_viewer import build_display
         d=build_display(run(child_refund_example()));m=dict(d.summary)

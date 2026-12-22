@@ -687,6 +687,17 @@ def _to_map(form_key, pages, year=2025):
     return out
 
 
+PREPARER_REFUSAL = ("Form 1065 print needs the Paid Preparer Use Only answer: give preparer with "
+                    "paid_preparer (name, PTIN, self_employed, firm_name, firm_ein, firm_address, phone) and "
+                    "irs_may_discuss, or paid_preparer null when no one is paid to prepare the return.")
+
+
+def _require_preparer(forms):
+    """Refuse the print set when the return input has no preparer answer (null paid_preparer is an answer)."""
+    if forms.get("preparer") is None:
+        raise PrintSetError(PREPARER_REFUSAL)
+
+
 def form_values(result, q, header_print=None):
     """Map of form key -> print values for the mapped Form 1065 set (one K-1 instance per partner).
 
@@ -696,8 +707,12 @@ def form_values(result, q, header_print=None):
     address, item K and direct deposit boxes through ``page1_fields``.
     """
     forms = result["forms"]
+    if header_print is None:
+        # The return input's header_print (validated by form1065_return.build) is the default.
+        header_print = forms.get("header_print")
     parts = q.get("k1_parts")
     name, _, address = (parts["partnership"]["name_address"] if parts else "").partition(",")
+    _require_preparer(forms)
     token = _WHOLE.set(bool(forms.get("whole_dollars", False)))
     try:
         if _WHOLE.get():
@@ -891,7 +906,7 @@ SET_FORMS_2024 = ("1065sk1", "4562", "4797")
 
 
 def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=(), copy="client",
-                   tax_year=2025, result=None, header_print=None):
+                   tax_year=2025, result=None, header_print=None, unverified=()):
     """Return (result, pdf_bytes, manifest) for the mapped Form 1065 official PDF set.
 
     Tax years 2024 and 2025 are supported.  For 2024 the verified 2024 maps
@@ -941,7 +956,7 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
             raise PrintSetError(f"Form {form!r} has no mapped part in the {tax_year} 1065 print set.")
         values[form] = form_map
     required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
-    pdf, manifest = build_return_set("1065", values, template_dir, required=sorted(required), copy=copy,
+    pdf, manifest = build_return_set("1065", values, template_dir, required=sorted(required), copy=copy, unverified=unverified,
                                      year=tax_year)
     unattached, statement_titles = _unprinted(result)
     if unattached:

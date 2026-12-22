@@ -43,7 +43,7 @@ def jurisdiction_status(code: str, year: int | None = None) -> dict:
             "package": "taxora/state_la.py",
             "scope": ("2025 IT-540 bounded line arithmetic and reviewed R-10606 credit; "
                       "CIT-620 Schedule H corporate tax and lines 2-12 reviewed settlement"),
-            "sources": ("references/state-local/US-LA/2025/IT540i-WEB-2025.pdf",
+            "sources": ("references/state-local/US-LA/2025/IT540i-WEB-2025-Revised-7-26.pdf",
                         "references/state-local/US-LA/2025/R-10606i-1-26.pdf",
                         "references/state-local/US-LA/2025/Cit620i-2025-revised 4-10-2026 FINAL.pdf",
                         "references/state-local/US-LA/2025/Cit620WEB-BC-2025-revised 4-10-26-F FINAL.pdf"),

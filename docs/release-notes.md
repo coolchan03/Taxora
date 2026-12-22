@@ -1,3 +1,35 @@
+# Taxora 1.0.3 release notes
+
+## 1.0.3 (2026-12-22)
+Version 1.0.3 is the v1.0 release: tax year 2025, federal only. It is a patch on 1.0.2 and keeps the same scope. State packages stay inactive unless `TAXORA_STATES=1`.
+
+### Changes in 1.0.3
+- Judgment calls applied: Virginia 760 uses the rate schedule; Tennessee FAE 170 counts a partial $100 unit as a full unit; Form 6765 uses the December 2024 revision; Form 8829 rounds to whole dollars; Mississippi 84-401 is unchanged.
+- Forms 8867, 5472, 8858 and 8938 have no published 2025 revision. They compute from the 2026 reference copies, and every result that uses them is marked unverified (text previews, unverified keys, and a warning cover page in the printed set).
+- Print set: page numbers in the manifest; opt-in duplex order with blank filler pages.
+- Printed captions for 491 more numbered 2025 fields; 673 numbered fields still show generic "Line N" captions.
+- Form 1041: Schedule A wiring, Form 172 Parts I and II (80% limit), Form 172 line 15b on page 1, ESBT S-portion qualified dividends, Schedule I line 14b, and ESBT S-portion NIIT.
+- Form 1040 income path: Schedule 1 line 15 comes from the Schedule SE result when supplied; hand-entered line 15 is refused.
+- Form 1040-NR: Schedule NEC 183-day count from Schedule OI; Schedule P Part I and pairing.
+- Form 1065: preparer block filled from the return's preparer input; a missing preparer refuses; Schedule B 4a/4b answers refuse (the 2025 form has no 4a/4b statement).
+- Form 6765: Section G map for pages 3-4 (computation not built; Section G values refuse).
+- Form 1120-H: diagnostic lines 26a-26e route to entry-screen fields.
+- Form 1120 Schedule M-3: the pinned 2025 revision is December 2019 (confirmed against the 2025 instructions).
+- 2026: Form 8889 computed; Form 8995-A and Schedule A fail closed until the 2026 forms are pinned.
+- Guided refusals converted for the v1.0 return paths; refusal audit regenerated.
+
+### Verification
+- Full suite on the release commit: failures are environmental only (state gate off in v1.0, tkinter missing in the build container, and gitignored PDFs absent from the test worktrees). Run with `TAXORA_STATES=1` the state tests pass.
+- `scripts/release_check.py` and `tests/test_version.py` must pass before tagging.
+- Windows workflow: builds the unsigned `Taxora-1.0.3.exe`, smoke-tests `--version`, and attaches it to the release.
+
+### Not verified
+- No real-window click-through on Windows. The Windows startup test and screen review are owner steps (`docs/WINDOWS_TEST_CHECKLIST.md`).
+- Code signing is not configured; the exe is unsigned.
+- Judgment calls remain open for preparer review (`docs/DECISIONS_V1.md`).
+- Forms 8867, 5472, 8858 and 8938 use 2026 revision copies for 2025 and must not be relied on until the IRS publishes 2025 versions.
+- Form 6765 Section G is not computed.
+
 # Taxora 1.0.2 release notes
 
 ## 1.0.2 (2026-12-21)

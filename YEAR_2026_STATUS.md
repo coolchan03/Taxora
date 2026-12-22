@@ -82,12 +82,32 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   / $66,200 and $545,500 / $306,850 / $613,700 / $579,600). MFS line 4 above
   $640,200 is refused until the 2026 instructions are posted. AMT flows to
   Schedule 2 line 2.
+- `taxora/form8889.py` `form8889_2026`: Form 8889 for 2026 (f8889--2026 sha256 e206d84f...,
+  checked against the pinned file). Full year of the same self-only ($4,400) or family ($8,750)
+  coverage; lines 2, 4, 9, 10, 14a-19 as on the form; Schedule 1 line 8f and 13; Schedule 2 lines
+  13c and 13d (2026 numbering; 17c/17d are other taxes in 2026). Refused: partial-year, mixed or
+  Medicare months, age 55+, spouse split (line 6), since the 2026 instructions are not pinned.
 - `form1040_from_data(..., tax_year=2026)`: limited path with 2026 table,
   QDCGT, simplified QBI, Form 8863, EIC (direct inputs or Schedule EIC
   filer/child tests), Schedule 8812 (direct inputs), standard deduction and
-  Form 6251 AMT. It refuses for 2026: Schedule A workpaper, capital/Schedule
-  D, Form 8889, Form 8995-A, Schedule 1 worksheets, Schedule 1-A amounts,
+  Form 6251 AMT. Schedule D for 2026 (`capital.schedule_d`, reviewed 8949
+  totals) flows to line 7a when the result is a loss (line 21, limited) or
+  zero (wired 2026-12-22, tests/test_form1040_schedule_d_2026.py). It refuses
+  for 2026: Schedule D with 8949 rows, prior-year carryover, 28%/1250 inputs,
+  any gain on line 16 (the line 22 tax needs i1040sd--2026), losses over the
+  limit (Capital Loss Carryover Worksheet), Forms 4797/6252/4684/8824 (not
+  pinned), Form 8889, Form 8995-A, Schedule 1 worksheets, Schedule 1-A amounts,
   MFS Form 6251 line 4 above $640,200 and user-entered Schedule 2/3 lines.
+- `taxora/schedule_d_2026.py` (added 2026-12-22): 2026 Schedule D lines 7, 15,
+  16, 17 (flow), 21 (loss limit $3,000 / $1,500 MFS, printed on f1040sd--2026
+  line 21) and the Form 1040 line 7a amount. Pinned source: f1040sd--2026.pdf
+  only (sha256 740d5abb..., re-downloaded and hash-matched). Form 8949 totals
+  (lines 1b, 2, 3, 8b, 9, 10) and the Schedule D line 6 / 14 carryovers are
+  reviewed caller inputs, because f8949--2026 and i1040sd--2026 are not pinned.
+  Fail closed: both lines 15 and 16 gains raise (lines 18-20 need the unpinned
+  28% and 1250 worksheets and the Schedule D Tax Worksheet); a loss over the
+  limit is flagged `carryover_worksheet_required` and not carried; line 22 tax
+  is not computed. 14 hand-checked tests in `tests/test_schedule_d_2026.py`.
 - 2026 tests: `tests/test_source_pins_2026.py`,
   `tests/test_year_2026_individual.py`, `tests/test_year_2026_from_data.py`,
   `tests/test_schedule_eic_2026.py` and 2026 cases in
@@ -103,9 +123,28 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   the MFS line 4 additional amount above $640,200 is refused, and Part III
   inputs that differ for the AMT (Schedule D as refigured) are still caller
   inputs. Form 2555 and the AMT foreign tax credit (line 8) are not built.
-- Form 1040: Schedule A workpaper, Schedule D/capital leaves, 2026 Schedule D
-  Tax Worksheet, Form 8889, Form 8995-A (with the 2026 minimum $400
+- Schedule A (Form 1040) for 2026: BLOCKED, fail-closed. `f1040sa--2026.pdf`
+  and `i1040sca--2026.pdf` are not pinned (irs.gov still shows a 2025 revision,
+  checked 2026-12-19). `taxora/individual_schedule_a.py` refuses any 2026 record in
+  `calculate` and `calculate_with_deductions` with `SCHEDULE_A_2026_REFUSAL`; the
+  Form 1040 data path refuses the Schedule A workpaper for 2026. Tests:
+  `tests/test_schedule_a_2026_refusal.py`. Unblock steps: (1) when irs.gov posts
+  2026 revisions of f1040sa and i1040sca, run `scripts/acquire_2026_references.py`;
+  (2) pin the verified SHA-256 values in `data/irs-2026-pdf-sha256.json`; (3) build
+  the 2026 Schedule A calculation from the pinned 2026 instructions only (no 2025
+  rules), with hand-checked tests; (4) remove the refusal and update
+  `tests/test_source_pins_2026.py` NOT_YET_2026.
+- Form 1040: Schedule A workpaper, Schedule D/capital leaves (2026 Schedule D
+  lines 1-16 and 21 are built in `taxora/schedule_d_2026.py` but not wired into
+  form1040_from_data for gains: losses and zero are wired 2026-12-22; gains
+  refuse at line 22), 2026 Schedule D
+  Tax Worksheet and the 28%/1250 worksheets (need pinned i1040sd and f8949 2026), Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
+  partial-year/age 55+/spouse-split cases need the 2026 Form 8889 instructions), Form 8995-A (with the 2026 minimum $400
   deduction and wider phase-in ranges), full Schedule 1 worksheets, 2026
+  Tax Worksheet, Form 8889, Form 8995-A (blocked: the 2026 Form 8995-A and
+  Instructions for Form 8995-A, `f8995a--2026.pdf` and `i8995a--2026.pdf`, are
+  not pinned in `data/irs-2026-pdf-sha256.json`; the 2026 $400 minimum and
+  wider phase-in ranges cannot be checked against a pinned source), full Schedule 1 worksheets, 2026
   Schedule 1-A (tips, overtime, car loan interest, senior deduction), Form
   1040 instructions/tax table cross-checks (i1040gi 2026 not out).
 - Depreciation: 2026 bonus depreciation rate (OBBBA 100% for property
@@ -122,6 +161,18 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   still accept 2024/2025 only.
 - 2026-specific UI screens and print workflows are not built; the shared
   entry screens and print paths remain 2024/2025-only.
+
+## Form 8995-A for 2026 (fail closed)
+
+- `taxora/form8995a.py` computes 2025 rules only. It now takes `tax_year`
+  (default 2025) and refuses any other year with a guided message, so 2025
+  thresholds ($197,300 / $394,600) are never applied to 2026 or 2024.
+- `form1040_from_data.py` still routes 2026 cooperative or above-threshold QBI
+  to a refusal ("Form 8995-A for 2026 is not built"); the year is passed through
+  to the engine as a second check.
+- Unblock: pin `f8995a--2026.pdf` and `i8995a--2026.pdf` (hash-verified) in
+  `data/irs-2026-pdf-sha256.json`, then check the 2026 thresholds, the $400
+  minimum and phase-in ranges line by line before enabling the 2026 path.
 
 ## Verification
 

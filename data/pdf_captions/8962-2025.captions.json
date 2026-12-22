@@ -126,6 +126,16 @@
     "p2:w6": "Page 2 field 6 (see the printed form)",
     "p2:w7": "Page 2 field 7 (see the printed form)",
     "p2:w8": "Page 2 field 8 (see the printed form)",
-    "p2:w9": "Page 2 field 9 (see the printed form)"
+    "p2:w9": "Page 2 field 9 (see the printed form)",
+    "p1:1": "Tax family size. Enter your tax family size. See instructions",
+    "p1:27": "Excess advance payment of PTC. If line 25 is greater than line 24, subtract line 24 from line 25. Enter the difference here",
+    "p1:28": "Repayment limitation (see instructions)",
+    "p1:29": "Excess advance PTC repayment. Enter the smaller of line 27 or line 28 here and on Schedule 2 (Form 1040), line 1a",
+    "p1:2a": "Modified AGI. Enter your modified AGI. See instructions",
+    "p1:2b": "b Enter the total of your dependents\u2019 modified AGI. See instructions",
+    "p1:3": "Household income. Add the amounts on lines 2a and 2b. See instructions",
+    "p1:4": "Other 48 states and DC",
+    "p1:5": "Household income as a percentage of federal poverty line (see instructions)",
+    "p1:7": "Applicable figure. Using your line 5 percentage, locate your \u201capplicable figure\u201d on the table in the instructions"
   }
 }

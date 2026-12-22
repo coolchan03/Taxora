@@ -14,6 +14,7 @@ belongs to a "Yes" is refused after a "No". It decides no answer.
 import re
 
 from .individual_payroll import WorkpaperError, cents, usd
+from taxora import unsupported_forms
 
 SOURCE = "Form 1065 (2025) Schedule B, irs.gov/pub/irs-prior/f1065--2025.pdf pages 2-4"
 
@@ -158,6 +159,10 @@ def schedule_b(answers, question_10, tax_year=2025):
     payments in 2024); the Yes/No rules and required entries are the same.
     """
     _text_for(tax_year)
+    if type(answers) is dict and {"4a", "4b", "4a_rows", "4b_rows"} & set(answers):
+        raise WorkpaperError("Schedule B has no question 4a or 4b on the 2025 Form 1065 (f1065--2025.pdf, "
+                             "page 2). Question 4 is one Yes or No on whether the partnership meets all four "
+                             "conditions (a-d); enter question 4 only. There is no 4a/4b statement to attach.")
     if type(answers) is not dict or set(answers) != set(KEYS):
         raise WorkpaperError("Schedule B needs every question's answer field.")
     if type(question_10) is not dict or not {"10a", "10b", "10c", "10d"} <= set(question_10):
@@ -233,8 +238,16 @@ def schedule_b(answers, question_10, tax_year=2025):
             attach.append(f"Statement for question {k}: computation and allocation of each basis adjustment")
     source = (SOURCE if tax_year == 2025 else
               "Form 1065 (2024) Schedule B, irs.gov/pub/irs-prior/f1065--2024.pdf pages 2-4")
-    return {"answers": out, "attachments": attach,
-            "partnership_representative_required": not out["33"], "source": source}
+    model = {"answers": out, "attachments": attach,
+             "partnership_representative_required": not out["33"], "source": source}
+    unverified = []
+    if tax_year == 2025 and type(answers["13a"]) is int and answers["13a"] > 0:
+        unverified.append(unsupported_forms.warning("8858", "Schedule B line 13a"))
+    if tax_year == 2025 and answers["20"] is True:
+        unverified.append(unsupported_forms.warning("8938", "Schedule B line 20"))
+    if unverified:
+        model["unverified_forms"] = unverified
+    return model
 
 
 def render_text(model, tax_year=2025):
@@ -242,7 +255,10 @@ def render_text(model, tax_year=2025):
     text = _text_for(tax_year)
     a = model["answers"]
     yn = lambda v: "Yes" if v else "No"
-    lines = [f"Schedule B  Other Information (Form 1065, {tax_year}) - preview, not a filing copy",
+    lines = [f"Schedule B  Other Information (Form 1065, {tax_year}) - preview, not a filing copy"]
+    if model.get("unverified_forms"):
+        lines.append(unsupported_forms.HEADER_WARNING.upper())
+    lines += [
              f"1  {text['1']}  {a['1']}. {ENTITY_TYPES[a['1']]}" + (f": {a['1_other']}" if a.get("1_other") else "")]
     order = ["2a", "2b", "3a", "3b", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13a", "13b", "14", "15", "16a",
              "16b", "17", "18", "19", "20", "21", "22", "23", "24a", "24b", "24c", "25", "26", "27", "28", "29a", "29b",

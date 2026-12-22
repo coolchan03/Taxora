@@ -122,9 +122,9 @@ class Refusals2026(unittest.TestCase):
         with self.assertRaisesRegex(FromDataError, "2026 Schedule A workpaper is not built"):
             one(itemized=True, schedule_a={"itemize": True})
 
-    def test_capital_and_hsa_refused(self):
-        with self.assertRaisesRegex(FromDataError, "capital leaf forms for 2026"):
-            one(capital={"schedule_d": {"line5": "0"}})
+    def test_capital_schedule_d_2026_accepted_and_hsa_refused(self):
+        # Schedule D 2026 lines 1a-16 and 21 flow to line 7a (tests/test_form1040_schedule_d_2026.py).
+        self.assertEqual(one(capital={"schedule_d": {"line5": "0"}})["form1040"]["7a"], "0.00")
         with self.assertRaisesRegex(FromDataError, "Form 8889 for 2026"):
             one(hsa=[{"months": ["self"] * 12}])
 

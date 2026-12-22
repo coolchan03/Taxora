@@ -77,11 +77,19 @@ def _schedule_c(qbis, carryforward):
 
 
 def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carryforward,
-              net_capital_gain_and_qualified_dividends, dpad, qbi_loss_carryforward="0.00") -> dict:
-    """Form 8995-A (2025). Each trade: qbi (signed), w2, ubia, sstb (bool), and for a cooperative
+              net_capital_gain_and_qualified_dividends, dpad, qbi_loss_carryforward="0.00",
+              tax_year=2025) -> dict:
+    """Form 8995-A (2025 rules only). Each trade: qbi (signed), w2, ubia, sstb (bool), and for a cooperative
     patron patron_qbi / patron_w2 (Schedule D lines 2 and 4). `qbi_loss_carryforward` is the prior-year
     qualified business net loss carryforward entered as a positive amount (Schedule C line 2).
-    `dpad` is the cooperative's section 199A(g) amount for line 38."""
+    `dpad` is the cooperative's section 199A(g) amount for line 38.
+    Any other tax year is refused: the 2026 Form 8995-A and Instructions for Form 8995-A are not pinned
+    (data/irs-2026-pdf-sha256.json lists them as 2025 revisions), so 2025 thresholds must not be reused."""
+    if tax_year != 2025:
+        raise Form8995AError(
+            f"Form 8995-A for {tax_year} is not built: the {tax_year} Form 8995-A and its instructions are not "
+            "pinned in data/. Use the simplified Form 8995 only if taxable income is at or under the year's "
+            "threshold and there are no cooperative amounts; otherwise enter the QBI deduction as reviewed input.")
     if not trades:
         raise Form8995AError("At least one trade or business is required.")
     threshold, phase_range = _thresholds(filing_status)

@@ -41,6 +41,25 @@
     "p1:w8": "Page 1 field 8 (see the printed form)",
     "p1:w9": "Page 1 field 9 (see the printed form)",
     "p2:cb1": "Check box 1: No. Enter -0-.",
-    "p2:cb2": "Check box 2: Yes. Enter the amount here"
+    "p2:cb2": "Check box 2: Yes. Enter the amount here",
+    "p1:10": "Tax liability limit. Enter the amount from the Credit Limit Worksheet in the instructions",
+    "p1:4": "Enter your earned income. See instructions",
+    "p1:6": "Enter the smallest of line 3, 4, or 5. If zero or less, enter -0-",
+    "p1:7": "Enter the amount from Form 1040, 1040-SR, or 1040-NR, line 11a",
+    "p1:9b": "b If you paid 2024 expenses in 2025, complete Worksheet A in the instructions. Enter the amount from line 13 of the worksheet here. Otherwise, enter -0- on line 9b and go to line 9c",
+    "p1:9c": "c Add lines 9a and 9b and enter the result",
+    "p2:13": "See instructions",
+    "p2:14": "Enter the amount, if any, you forfeited or carried forward to 2026. See instructions",
+    "p2:15": "Combine lines 12 through 14. See instructions",
+    "p2:17": "Enter the smaller of line 15 or 16",
+    "p2:18": "Enter your earned income. See instructions",
+    "p2:20": "Enter the smallest of line 17, 18, or 19. If zero or less, enter -0-",
+    "p2:21": "However, don’t enter more than the maximum amount allowed under your dependent care plan. See instructions",
+    "p2:22": "Yes. Enter the amount here",
+    "p2:23": "Subtract line 22 from line 15",
+    "p2:25": "Otherwise, subtract line 24 from the smaller of line 20 or line 21. If zero or less, enter -0-",
+    "p2:27": "Enter $3,000 ($6,000 if two or more qualifying persons)",
+    "p2:28": "Add lines 24 and 25",
+    "p2:30": "28 above. Then, add the amounts in column (d) and enter the total here"
   }
 }

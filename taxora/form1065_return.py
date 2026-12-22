@@ -64,7 +64,7 @@ OPTIONAL = {"schedule_l", "schedule_m1", "schedule_m2", "item_l", "page1_attachm
             "schedule_b1", "schedule_b2", "other_deductions", "depreciation", "capital_gain_detail",
             "investment_income", "amt_depreciation", "self_employment_worksheet", "preparer",
             "whole_dollars", "amt_items", "coded_lines", "property_distributions_codes", "k2",
-            "form4562_amortization"}
+            "form4562_amortization", "header_print"}
 GAIN_DETAIL = ("9b", "9c")
 INVESTMENT = {"20A": "20a", "20B": "20b"}
 # Schedule K lines whose amounts are portfolio income that line 20a investment income reports.
@@ -584,7 +584,8 @@ def build(q, *, tax_year=2025):
         raise WorkpaperError("The Form 1065 return input has missing or unknown parts.")
     if tax_year == 2024:
         blocked = sorted(set(q) & {"k2k3_exception", "k2", "self_employment_worksheet",
-                                   "form8825", "schedule_d", "depreciation", "form4562_amortization"})
+                                   "form8825", "schedule_d", "depreciation", "form4562_amortization",
+                                   "header_print"})
         if blocked:
             raise WorkpaperError("Tax year 2024 does not support these 2025-pinned inputs: " + ", ".join(blocked)
                                  + ". Leave them out of a 2024 return.")
@@ -634,6 +635,15 @@ def build(q, *, tax_year=2025):
     partners = set(result["owners"])
     if set(head["partners"]) != partners:
         raise WorkpaperError("Header item I partners must be the allocation's partners.")
+    header_print = None
+    if "header_print" in q:
+        # Print-only page 1 inputs (tax year dates, split address, item K, direct deposit). They are
+        # validated with the same rules the PDF filler uses and carried in forms["header_print"].
+        from .form1065_pdf import _header_print_fields
+        if type(q["header_print"]) is not dict:
+            raise WorkpaperError("header_print must be a mapping of the print-only page 1 inputs.")
+        _header_print_fields(q["header_print"])
+        header_print = dict(q["header_print"])
 
     b = _need(q, "schedule_b", dict)
     if not {"answers", "question_10"} <= set(b) or set(b) - {"answers", "question_10", "partnership_representative"} \
@@ -838,7 +848,7 @@ def build(q, *, tax_year=2025):
             "open_items": open_items, "attachments": package["attachments"],
             "ready_for_review": package["complete"] and not open_items,
             "can_file": False, "page1_line23": f"{page1_values['23']:.2f}",
-            "forms": {"header": head, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
+            "forms": {"header": head, "header_print": header_print, "page1": page1, "schedule_b": sched_b, "schedule_k": k_model,
                       "analysis": net_income, "schedule_l": sched_l, "schedule_m1": sched_m1,
                       "schedule_m2": sched_m2, "k1s": k1s, "k1_parts": parts,
                       "k2_k3": k2k3_parts,

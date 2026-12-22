@@ -72,6 +72,14 @@
    "sha256": "fc0ff6b05e101e0560ef8fe524bef8efbb1314d580fe5033374a656b801ee515"
   },
   {
+   "file": "80320258.pdf",
+   "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80320258%201.pdf",
+   "sha256": "9c2c621d0a9f8927f0fd71d954a12998f6420af1e1b0f49e3e308d2bdf9ddc78",
+   "form": "Form 80-320 (Individual Income Tax Interest and Penalty Worksheet)",
+   "printed_revision": "Rev. 09/25",
+   "printed_tax_year": "2025"
+  },
+  {
    "file": "2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf",
    "url": "https://www.dor.ms.gov/sites/default/files/tax-forms/business/2025%20CIT%20INSTRUCTIONS%2083-100%20-%20Final%20%2001.14.2026.pdf",
    "sha256": "319588af52ce61eb602d224ad9b1fb19ea7569e42149d3e86b03b19818b08a5b"

@@ -61,8 +61,13 @@ class Map2024Tests(unittest.TestCase):
         for page, line in ((2, "30"), (1, "11b"), (1, "30")):
             with self.assertRaises(FieldMapError):
                 g.field_for("1040", 2024, page, line)
+        # Schedule F (2024) map is geometry_only: refused for print until a person visually checks it.
         with self.assertRaises(FieldMapError):
-            g.field_for("1040sf", 2024, 1, "1")   # no 2024 map built for Schedule F
+            g.field_for("1040sf", 2024, 1, "1a")
+        self.assertEqual(g.field_for("1040sf", 2024, 1, "1a", allow_unreviewed=True),
+                         "topmostSubform[0].Page1[0].f1_06[0]")
+        with self.assertRaises(FieldMapError):
+            g.field_for("1040sf", 2024, 1, "99", allow_unreviewed=True)
 
 
 class Caption2024Tests(unittest.TestCase):

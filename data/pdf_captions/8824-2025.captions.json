@@ -31,6 +31,9 @@
     "p2:w6": "Page 2 field 6 (see the printed form)",
     "p2:w7": "Page 2 field 7: gain or (loss). Subtract line 18 from line 17",
     "p2:w8": "Page 2 field 8 (see the printed form)",
-    "p2:w9": "Page 2 field 9: \u2013"
+    "p2:w9": "Page 2 field 9: \u2013",
+    "p1:3": "Date like-kind property given up was originally acquired (month, day, year)",
+    "p1:4": "Date you actually transferred your property to the other party (month, day, year)",
+    "p1:6": "Date you actually received the like-kind property from other party (month, day, year). See instructions"
   }
 }

@@ -13,6 +13,12 @@
     "p1:w2": "Page 1 field 2 (see the printed form)",
     "p1:w3": "Page 1 field 3 (see the printed form)",
     "p1:w4": "Page 1 field 4 (see the printed form)",
-    "p1:w6": "Page 1 field 6: places) 12b \u00d7"
+    "p1:w6": "Page 1 field 6: places) 12b \u00d7",
+    "p1:1": "Enter the child\u2019s unearned income. See instructions",
+    "p1:12a": "Add lines 5 and 7",
+    "p1:13": "Multiply line 11 by line 12b",
+    "p1:14": "Subtract line 5 from line 4",
+    "p1:16": "Add lines 13 and 15",
+    "p1:8": "Add lines 5, 6, and 7. See instructions"
   }
 }

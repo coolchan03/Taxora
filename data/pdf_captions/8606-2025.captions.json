@@ -16,6 +16,22 @@
     "p2:w3": "Page 2 field 3: Firm\u2019s name",
     "p2:w4": "Page 2 field 4: Firm\u2019s EIN",
     "p2:w5": "Page 2 field 5: Firm\u2019s address",
-    "p2:w6": "Page 2 field 6: Phone no"
+    "p2:w6": "Page 2 field 6: Phone no",
+    "p1:13": "Add lines 11 and 12. This is the nontaxable portion of all your distributions",
+    "p1:14": "Subtract line 13 from line 3. This is your total basis in traditional IRAs for 2025 and earlier years",
+    "p1:2": "Enter your total basis in traditional IRAs. See instructions",
+    "p1:3": "Add lines 1 and 2",
+    "p1:4": "2026",
+    "p1:5": "Subtract line 4 from line 3",
+    "p1:6": "Subtract certain 2025 retirement plan distribution repayments treated as rollovers, if any. See instructions",
+    "p1:9": "Add lines 6, 7, and 8",
+    "p2:15b": "8915-F. See instructions. Also, enter this amount on 2025 Form(s) 8915-F, line 18, as applicable. See instructions",
+    "p2:15c": "1040-NR, line 4b",
+    "p2:18": "Form 1040, 1040-SR, or 1040-NR, line 4b",
+    "p2:21": "Subtract line 20 from line 19. If zero or less, enter -0-",
+    "p2:22": "Enter your basis in Roth IRA contributions. See instructions. If line 21 is zero, stop here",
+    "p2:24": "Roth IRA. See instructions",
+    "p2:25b": "8915-F. See instructions. Also, enter this amount on 2025 Form(s) 8915-F, line 19, as applicable. See instructions",
+    "p2:25c": "1040-NR, line 4b"
   }
 }

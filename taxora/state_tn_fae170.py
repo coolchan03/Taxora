@@ -4,7 +4,8 @@ Sources (pinned): Instructions for Franchise and Excise Tax Return, 2025 (`fae17
   Schedule F1: line 3 = net worth + inadequate-capitalization addback (line 2); line 5 = line 3 x apportionment ratio (100% when the entity cannot apportion);
     a manufacturer's franchise tax base is limited to $2 billion (Tenn. Code Ann. 67-4-2121).
   Schedule A: line 3 = $0.25 per $100 or major fraction thereof of the greater of line 1 (F1 line 5) or line 2 (optional property measure); the minimum is $100.
-    "Major fraction" is read as more than half of $100 (a remainder above $50 counts as another $100).
+    "Major fraction" is applied as ANY partial $100 counts as a full $100 (base rounded UP to the next $100). Owner decision; an inference from
+    "or major fraction thereof" that the owner accepted, not a reading confirmed against the printed form.
   Schedule B: line 5 = 6.5% of line 4 (Schedule J line 39), zero when line 4 is a loss; line 7 = lines 5 + 6.
   Schedule C: line 8 = Schedule A line 3 + Schedule B line 7; line 9 credits may not exceed line 8; line 10 = 8 - 9; line 16 = lines 10 + 12 + 13 + 14 + 15 - line 11.
   Delinquent filing penalty (line 12): 5% of the delinquent amount for each 30-day period or portion, up to 25%, with a $15 minimum when delinquent.
@@ -14,7 +15,7 @@ Entered, not computed: net worth (GAAP or federal-method), Schedule J line 39 ne
 property measure (Schedule G), interest (lines 13 and 15) and the estimated-payment penalty (line 14).
 Not built: Schedules D, E, G, J, N-R, T, the short period worksheets, Schedule F2, the Industrial Machinery Credit.
 """
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.release_scope import require_state_package
@@ -35,13 +36,15 @@ def _a(label, v, signed=False):
     return m
 
 
-def franchise_tax(base):
+def franchise_units(base):
+    """Number of $100 units in the base. Owner decision: any partial $100 counts as a full $100 (round UP)."""
     require_state_package("TN")
     base = _a("franchise tax base", base)
-    units = (base // HUNDRED)
-    remainder = base - units * HUNDRED
-    if remainder > Decimal("50"):
-        units += 1
+    return int((base / HUNDRED).to_integral_value(rounding=ROUND_CEILING))
+
+
+def franchise_tax(base):
+    units = franchise_units(base)
     return max(FRANCHISE_MIN, (units * FRANCHISE_PER_100).quantize(CENT, rounding=ROUND_HALF_UP))
 
 
