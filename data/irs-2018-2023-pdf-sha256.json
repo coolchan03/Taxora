@@ -1,0 +1,414 @@
+{
+  "archive": "federal/irs/2018-2023",
+  "note": "SHA-256 of official IRS PDFs downloaded from irs.gov/pub/irs-prior on 2026-12-22 (Form 1040 core set). PDFs are not committed.",
+  "files": [
+    {
+      "file": "f1040--2018.pdf",
+      "bytes": 591637,
+      "sha256": "dd8b96d0c48115bcb6d206388d61994944d70fa1d7a667e83041b0f659e1a813",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040--2018.pdf"
+    },
+    {
+      "file": "f1040--2019.pdf",
+      "bytes": 598982,
+      "sha256": "20bc684f32cc1b3ec302ef6780af472a91dd023aa4a6f006be995fc70fc09955",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040--2019.pdf"
+    },
+    {
+      "file": "f1040--2020.pdf",
+      "bytes": 150184,
+      "sha256": "b2c79abc644629ebc293b63582908132b14ca51cd34fc4ff8b7506c9a38e611d",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040--2020.pdf"
+    },
+    {
+      "file": "f1040--2021.pdf",
+      "bytes": 153711,
+      "sha256": "41026e1bab58b13c69819a7fb5c836798cbfedf7c99452b2ddd242a28d061a04",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040--2021.pdf"
+    },
+    {
+      "file": "f1040--2022.pdf",
+      "bytes": 156045,
+      "sha256": "7f7933e17b2701e8555164f18bd9d93e8891c7bc0d6e45d8df6d84a2cf78b48f",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040--2022.pdf"
+    },
+    {
+      "file": "f1040--2023.pdf",
+      "bytes": 160747,
+      "sha256": "a410ce39e1f9b75ab3ddd8c314b9e7dce022ed6e3aebde5418a58b88f1e0213c",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040--2023.pdf"
+    },
+    {
+      "file": "f1040s1--2018.pdf",
+      "bytes": 69332,
+      "sha256": "04b6eea016bf5198c7461be815a447b2f3e8a373ba0d6f5440a895c96a890228",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s1--2018.pdf"
+    },
+    {
+      "file": "f1040s1--2019.pdf",
+      "bytes": 64730,
+      "sha256": "c9d1be4c2d6123b9ac1cc875aba0fa2d9a730acc89c5ce3f21794fee04e000e0",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s1--2019.pdf"
+    },
+    {
+      "file": "f1040s1--2020.pdf",
+      "bytes": 61884,
+      "sha256": "4a516f8c1cf068380d12e7f6111cbb7ade07ee4e8d9e2461d48aec8620c391f3",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s1--2020.pdf"
+    },
+    {
+      "file": "f1040s1--2021.pdf",
+      "bytes": 80102,
+      "sha256": "39de17c19addd9c1c84965ebadd9b134b45980ed66901a7d388b1ec26a25e542",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s1--2021.pdf"
+    },
+    {
+      "file": "f1040s1--2022.pdf",
+      "bytes": 83027,
+      "sha256": "82887534af818328b48c10569402ba177b87729edda2cd59151bc854c7e40001",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s1--2022.pdf"
+    },
+    {
+      "file": "f1040s1--2023.pdf",
+      "bytes": 87845,
+      "sha256": "8b747fa3399ced68be92c199b61b3771134f2dc1b0f5faeef433e0f94278b006",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s1--2023.pdf"
+    },
+    {
+      "file": "f1040s2--2018.pdf",
+      "bytes": 58755,
+      "sha256": "0cf95bcbb3634cb1f6810ffa0b76b9d31ee9b3e7351777091ca1612f4e1f0334",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s2--2018.pdf"
+    },
+    {
+      "file": "f1040s2--2019.pdf",
+      "bytes": 60887,
+      "sha256": "9af1ca950983ee2ce2c3a3e2c1bde15f87760c40b5b60c5daa7deaa0d537110e",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s2--2019.pdf"
+    },
+    {
+      "file": "f1040s2--2020.pdf",
+      "bytes": 61069,
+      "sha256": "ca0fcaa78693dfd593c3400c638ee20f0a1dde2d337600bc048e1177a7d519d5",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s2--2020.pdf"
+    },
+    {
+      "file": "f1040s2--2021.pdf",
+      "bytes": 73789,
+      "sha256": "723cd76b0126527adae9744e49d5b2f8a66478ebf783df3d591c0fa4e8aa783a",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s2--2021.pdf"
+    },
+    {
+      "file": "f1040s2--2022.pdf",
+      "bytes": 74456,
+      "sha256": "605832e130be0d13ebb0b2f6cc17a20b5a5634ebaa300a34fcbfbf2738a02c81",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s2--2022.pdf"
+    },
+    {
+      "file": "f1040s2--2023.pdf",
+      "bytes": 78878,
+      "sha256": "ccfe610c15371e722c3743943e0f20e278114c3a040e2e00aceb68ea3c6eab33",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s2--2023.pdf"
+    },
+    {
+      "file": "f1040s3--2018.pdf",
+      "bytes": 55640,
+      "sha256": "2578d2e28b1130c101b6bdc019b1f120083378bc600da1ad55f40237323656b9",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s3--2018.pdf"
+    },
+    {
+      "file": "f1040s3--2019.pdf",
+      "bytes": 63426,
+      "sha256": "280e2594de1b1e7b57c1e890cfc89dbcbbc34481d7d7a22a9e9c78dcb51055f1",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s3--2019.pdf"
+    },
+    {
+      "file": "f1040s3--2020.pdf",
+      "bytes": 61419,
+      "sha256": "6480ab0dab066e09100d37f6bd7427735f5300f11083686debc07e3142a5c128",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s3--2020.pdf"
+    },
+    {
+      "file": "f1040s3--2021.pdf",
+      "bytes": 71869,
+      "sha256": "cefa8f213df8f347ce25d8cf378b765151c09df0221dda7b27a74dbbb355f977",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s3--2021.pdf"
+    },
+    {
+      "file": "f1040s3--2022.pdf",
+      "bytes": 70145,
+      "sha256": "dd1e162a40444ac25e37c9dc8eb443038dd0f00b8ea589ec4927752a62210f10",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s3--2022.pdf"
+    },
+    {
+      "file": "f1040s3--2023.pdf",
+      "bytes": 73468,
+      "sha256": "90d6d5de31810e55e0badcf684e2ad4340e5bb8ed0dcf224e08a93883d16a87b",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s3--2023.pdf"
+    },
+    {
+      "file": "f1040s4--2018.pdf",
+      "bytes": 72207,
+      "sha256": "b1d42568299b27584f2fcd7c17af31f15dc17408a13f7bad0b67808797737a96",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s4--2018.pdf"
+    },
+    {
+      "file": "f1040s5--2018.pdf",
+      "bytes": 71637,
+      "sha256": "2bf50201ae4c627f2ddff092ef82b9d90adcc50f26b1dcdc1bdf5c60a16c4f64",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040s5--2018.pdf"
+    },
+    {
+      "file": "f1040sb--2018.pdf",
+      "bytes": 75057,
+      "sha256": "70bfa0a1c00bb0d5ff6c232bf124f712deb750d62d23626aeac6eb97c00daf3a",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sb--2018.pdf"
+    },
+    {
+      "file": "f1040sb--2019.pdf",
+      "bytes": 72297,
+      "sha256": "a8789bf4487e1c19f6f0823d44cc48476aeaf284169fc27e37d0f91a736be25f",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sb--2019.pdf"
+    },
+    {
+      "file": "f1040sb--2020.pdf",
+      "bytes": 71970,
+      "sha256": "f37f7988b58ff3939071b94d488aa9f38fd8aa6e50bd29a869ebf62b4dcf8604",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sb--2020.pdf"
+    },
+    {
+      "file": "f1040sb--2021.pdf",
+      "bytes": 75281,
+      "sha256": "dfd8665b8ad261a8ccda10dbaaaf65f2fef425ea9b61a9f5fb80bd9524f276b3",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sb--2021.pdf"
+    },
+    {
+      "file": "f1040sb--2022.pdf",
+      "bytes": 71911,
+      "sha256": "828e8d014568b4c91eb1bc4890bc5cb42fc83b669e7679eaba64f447f5204308",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sb--2022.pdf"
+    },
+    {
+      "file": "f1040sb--2023.pdf",
+      "bytes": 76290,
+      "sha256": "3079c35cc14c4392efd436132e62c4c2fec21196a1988f38674da9c29df2f54f",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sb--2023.pdf"
+    },
+    {
+      "file": "f1040sc--2018.pdf",
+      "bytes": 120209,
+      "sha256": "9aaacf959dac18835ed2d24d5ac96373f45c00c83a5b5aeb230095773bf0478a",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sc--2018.pdf"
+    },
+    {
+      "file": "f1040sc--2019.pdf",
+      "bytes": 113769,
+      "sha256": "e5a64e7c14c77dc1e67ed59c78ae583cfdeb2ee672a64e1ab53d60318c3b851e",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sc--2019.pdf"
+    },
+    {
+      "file": "f1040sc--2020.pdf",
+      "bytes": 115576,
+      "sha256": "cb0752165c960307d53c0909b0e6c6c00e19d4431c97148828bc1bdda9413bcc",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sc--2020.pdf"
+    },
+    {
+      "file": "f1040sc--2021.pdf",
+      "bytes": 115239,
+      "sha256": "6f5c657de01c7893884b443b141d03d3aa2d1158911a93f379cd219d9a2e1903",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sc--2021.pdf"
+    },
+    {
+      "file": "f1040sc--2022.pdf",
+      "bytes": 116976,
+      "sha256": "334ef0667595d7c22eac360177f1da0d0a7e6fbe228d0b4df7e0b62e34b4908a",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sc--2022.pdf"
+    },
+    {
+      "file": "f1040sc--2023.pdf",
+      "bytes": 122476,
+      "sha256": "d475d0c135c0ebc599eadd1a228cbb124a60b0b6ca69a32ae0d355f5708755ff",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sc--2023.pdf"
+    },
+    {
+      "file": "f1040sse--2018.pdf",
+      "bytes": 160135,
+      "sha256": "d9252d7f7d8202a341204f79c19a3238cbbf2e917173d1c72133f47f987d7eb7",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sse--2018.pdf"
+    },
+    {
+      "file": "f1040sse--2019.pdf",
+      "bytes": 94606,
+      "sha256": "79cf20b576733e8e994e37300b81c217e49f600452bebda989d60ad34ce95b38",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sse--2019.pdf"
+    },
+    {
+      "file": "f1040sse--2020.pdf",
+      "bytes": 81272,
+      "sha256": "60a44d23087c4631d27f8114f65297ce11994446fe1e4d97e717554bc5c51186",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sse--2020.pdf"
+    },
+    {
+      "file": "f1040sse--2021.pdf",
+      "bytes": 74722,
+      "sha256": "474ef0024350fcc7aa2d2c879b28f362e6fdc11e41ef9ea3fba9e6f51ee01e51",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sse--2021.pdf"
+    },
+    {
+      "file": "f1040sse--2022.pdf",
+      "bytes": 74178,
+      "sha256": "60900671b35f6076b3dd6b24ede232d7e40da1c4dc4eaac49f84257d3a4dc269",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sse--2022.pdf"
+    },
+    {
+      "file": "f1040sse--2023.pdf",
+      "bytes": 79915,
+      "sha256": "ae11beaaedd525f47155e1692c7f7e5386c912c334912978f5f87507dcdc0b30",
+      "url": "https://www.irs.gov/pub/irs-prior/f1040sse--2023.pdf"
+    },
+    {
+      "file": "i1040gi--2018.pdf",
+      "bytes": 3240564,
+      "sha256": "4fda630a8875af6e11617f7bf697f6fa7c8a76487ac70d02a10046cea4a42fcf",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040gi--2018.pdf"
+    },
+    {
+      "file": "i1040gi--2019.pdf",
+      "bytes": 4338199,
+      "sha256": "960954bb42bdccfc2ee959a83d5d78849d5274c04dc2c5d01c82dcb5401b20bc",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040gi--2019.pdf"
+    },
+    {
+      "file": "i1040gi--2020.pdf",
+      "bytes": 4409122,
+      "sha256": "985cb0c1a16ae7fd19cb5e0b40a9730a4fe939f68428e92139ce19d3844b7538",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040gi--2020.pdf"
+    },
+    {
+      "file": "i1040gi--2021.pdf",
+      "bytes": 4277175,
+      "sha256": "7337e61fe50cd309c260817d23468cd557426c7e5f15cdbdc291f6d2c7c50d90",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040gi--2021.pdf"
+    },
+    {
+      "file": "i1040gi--2022.pdf",
+      "bytes": 4277211,
+      "sha256": "fcd5f84c414ca4d9553779bb558172554299807b3fe2649825aa2c06723de4c9",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040gi--2022.pdf"
+    },
+    {
+      "file": "i1040gi--2023.pdf",
+      "bytes": 4389662,
+      "sha256": "90c8759c7a829d8c74296187cdbdb47bc9025480fffc41ff5e7225889c8fea7e",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040gi--2023.pdf"
+    },
+    {
+      "file": "i1040sb--2018.pdf",
+      "bytes": 201683,
+      "sha256": "ba37a88ff14840245e141134e402ffdf6e1444a0758ee62b670be2c295d24940",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sb--2018.pdf"
+    },
+    {
+      "file": "i1040sb--2019.pdf",
+      "bytes": 201965,
+      "sha256": "20dbfd4ebb7df9970f6f39f45bff8759720bc4985b0262da6a8d146765de7ad4",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sb--2019.pdf"
+    },
+    {
+      "file": "i1040sb--2020.pdf",
+      "bytes": 201428,
+      "sha256": "43542db3b2bc1f587efd81fe0544bbaa4e4cd5bf1462d175df4962274091750f",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sb--2020.pdf"
+    },
+    {
+      "file": "i1040sb--2021.pdf",
+      "bytes": 210702,
+      "sha256": "7439789cf6d842c68ac046b880c589570cc446b277c0043de349f810d7ec414d",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sb--2021.pdf"
+    },
+    {
+      "file": "i1040sb--2022.pdf",
+      "bytes": 211267,
+      "sha256": "7961827fcc15d8df45bdca920ec3590a52f8e9077e24f8992d4c2203860d6418",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sb--2022.pdf"
+    },
+    {
+      "file": "i1040sb--2023.pdf",
+      "bytes": 211484,
+      "sha256": "0adbb92dc4778098769e052f9cf753198526744cd8d4d7c956666fad11a68ec6",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sb--2023.pdf"
+    },
+    {
+      "file": "i1040sc--2018.pdf",
+      "bytes": 485202,
+      "sha256": "1cef5dba44fe5f5f036410b624d90b610d81029513de4457ff496509ee731b18",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sc--2018.pdf"
+    },
+    {
+      "file": "i1040sc--2019.pdf",
+      "bytes": 444343,
+      "sha256": "19cea703aaa5ef455331916c3c56ae4e003e72beed66c3dd1f53cd677a2a99e3",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sc--2019.pdf"
+    },
+    {
+      "file": "i1040sc--2020.pdf",
+      "bytes": 441824,
+      "sha256": "deea7cdcc4d0b94d417d85376fe4e9ab4b79620c21de74087cf96233350a05a7",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sc--2020.pdf"
+    },
+    {
+      "file": "i1040sc--2021.pdf",
+      "bytes": 456334,
+      "sha256": "73507fdca140478e3ecb392be609db7da2997b2e9629ad293b01a364a5e38546",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sc--2021.pdf"
+    },
+    {
+      "file": "i1040sc--2022.pdf",
+      "bytes": 456963,
+      "sha256": "3fe3eb7e0d8da42d4b9c2f5726c83c19abe1b1e8f7c0630db034a545748aa645",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sc--2022.pdf"
+    },
+    {
+      "file": "i1040sc--2023.pdf",
+      "bytes": 466899,
+      "sha256": "1b7a9aaa105fb1e85b01c9fb2f3a212d1f3395065e664944633db588211ca525",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sc--2023.pdf"
+    },
+    {
+      "file": "i1040sse--2018.pdf",
+      "bytes": 244527,
+      "sha256": "d49e777efff304d682954965eadd796ba137bb08e6bf6864370d8197c3fffc3d",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2018.pdf"
+    },
+    {
+      "file": "i1040sse--2019.pdf",
+      "bytes": 244965,
+      "sha256": "19f64a8970b54ec068d191b98a9f2314fe3d52293170221c4bad58477ab367e9",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2019.pdf"
+    },
+    {
+      "file": "i1040sse--2020.pdf",
+      "bytes": 249844,
+      "sha256": "d21db73d461f123ee45fef556f2510803e73eef9ec27bec6ab53b2e10e4d4f49",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2020.pdf"
+    },
+    {
+      "file": "i1040sse--2021.pdf",
+      "bytes": 257486,
+      "sha256": "7dcd878dc46c587792b350e9d6a9a7090f91f54419d0e3807ac1d89153c749fc",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2021.pdf"
+    },
+    {
+      "file": "i1040sse--2022.pdf",
+      "bytes": 254449,
+      "sha256": "c171269529b93deaf2eb4bd8014d6abf4aab572e88d949101cdd9a986c964ec2",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2022.pdf"
+    },
+    {
+      "file": "i1040sse--2023.pdf",
+      "bytes": 252851,
+      "sha256": "b5e99819f1226c3e169e073deb331ea73585303598e80d9417b441ae923e92d5",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040sse--2023.pdf"
+    }
+  ]
+}

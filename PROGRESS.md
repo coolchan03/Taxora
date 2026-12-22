@@ -2034,3 +2034,7 @@ Added gated 2025 resident returns for AZ, CA, CO, CT, IA, ID, KS, MA, MT, ND, NE
 - 2026-12-22: Rhode Island RI-1040 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES RI-UNVERIFIED.
 
 - 2026-12-22: Utah TC-40 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES UT-UNVERIFIED.
+
+## 2026-12-22 — Tax years 2018-2023: Form 1040 core (work/years-2018-2023)
+
+Added `taxora/prior_years/` (Form 1040, Schedules 1-3 (1-5 for 2018), B, C, SE, standard deduction, Tax Table, computation and qualified dividend worksheets), one commit per year, each from that year's own IRS PDFs pinned in `data/irs-2018-2023-pdf-sha256.json`; tests `tests/test_prior_years_20YY.py` (25). Full suite with the reference archive linked: 5,837 passed, 220 skipped, 1 failed (`test_irs_manifest`: the shared local archive holds an unmanifested `f6765--2025.pdf`). Calculation only; scope and gaps are in KNOWN_ISSUES.md.
