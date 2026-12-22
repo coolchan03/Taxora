@@ -13,11 +13,11 @@ from __future__ import annotations
 import importlib
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-from . import y2023, y2022
+from . import y2023, y2022, y2021
 
 D = Decimal
 ZERO = D("0.00")
-YEAR_DATA = {2023: y2023.DATA, 2022: y2022.DATA}
+YEAR_DATA = {2023: y2023.DATA, 2022: y2022.DATA, 2021: y2021.DATA}
 YEARS = tuple(sorted(YEAR_DATA))
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 
