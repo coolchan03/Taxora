@@ -130,8 +130,8 @@ class Refusals2024(unittest.TestCase):
             with self.assertRaises(FromDataError):
                 one(tax_year=year)
 
-    def test_schedule_a_workpaper_refused(self):
-        with self.assertRaisesRegex(FromDataError, "2024 Schedule A workpaper is not built"):
+    def test_schedule_a_from_another_year_refused(self):
+        with self.assertRaisesRegex(FromDataError, "must be a 2024 Schedule A result"):
             one(itemized=True, schedule_a={"itemize": True})
 
     def test_capital_and_hsa_refused(self):

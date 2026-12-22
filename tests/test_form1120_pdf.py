@@ -280,7 +280,7 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(PrintSetError):
             build_1120_pdf(scenario1(), TEMPLATES, required_attachments=["8990"])
 
-    @unittest.skipUnless((TEMPLATES / "f4562--2025.pdf").is_file(), "needs the pinned 2025 Form 4562 template")
+    @unittest.skipUnless(TEMPLATES and (TEMPLATES / "f4562--2025.pdf").is_file(), "needs the pinned 2025 Form 4562 template")
     def test_1120_pdf_set_attaches_filled_form_4562_after_the_return(self):
         from test_form1120_return import amortization_row, without_schedules
         q = without_schedules(tiny())

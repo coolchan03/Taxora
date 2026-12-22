@@ -31,6 +31,9 @@ PUB = BASE + "/pub/irs-pdf/"
 # Extra 2024 sources that are not in the 2025 file list.
 EXTRA = {
     "rp-23-34.pdf": DROP + "rp-23-34.pdf",
+    "f7206--2024.pdf": PRIOR + "f7206--2024.pdf",
+    "i7206--2024.pdf": PRIOR + "i7206--2024.pdf",
+    "i8889--2024.pdf": PRIOR + "i8889--2024.pdf",
     "f1120h--2024.pdf": PRIOR + "f1120h--2024.pdf",
     "i1120h--2024.pdf": PRIOR + "i1120h--2024.pdf",
     "p946--2024.pdf": PRIOR + "p946--2024.pdf",

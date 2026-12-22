@@ -1,6 +1,6 @@
 {
   "archive": "federal/irs/2024",
-  "note": "SHA-256 hashes computed from official 2024 IRS PDFs downloaded on 2026-12-19. Source list derived from data/irs-2025-pdf-sha256.json; failed downloads are listed in 'failed' and are not pinned.",
+  "note": "SHA-256 hashes computed from official 2024 IRS PDFs downloaded on 2026-12-22. Source list derived from data/irs-2025-pdf-sha256.json; failed downloads are listed in 'failed' and are not pinned.",
   "source_list": "data/irs-2025-pdf-sha256.json",
   "files": [
     {
@@ -226,6 +226,12 @@
       "url": "https://www.irs.gov/pub/irs-prior/f1041v--2024.pdf"
     },
     {
+      "file": "f1045--2024.pdf",
+      "bytes": 115221,
+      "sha256": "c55934c1581e4700a25fa49028caee04262903c7d02c4ef04f114e77ef1186d3",
+      "url": "https://www.irs.gov/pub/irs-prior/f1045--2024.pdf"
+    },
+    {
       "file": "f1065--2024.pdf",
       "bytes": 322667,
       "sha256": "0e090f62c33132f08628c72c964cc7359f4cbbf75581786d1ffb7999ee2f01e4",
@@ -400,10 +406,22 @@
       "url": "https://www.irs.gov/pub/irs-prior/f1120ssk--2024.pdf"
     },
     {
+      "file": "f1125a--2024.pdf",
+      "bytes": 87984,
+      "sha256": "447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2",
+      "url": "https://www.irs.gov/pub/irs-prior/f1125a--2024.pdf"
+    },
+    {
       "file": "f172--2024.pdf",
       "bytes": 116608,
       "sha256": "5e11c7acd788ce5681cd921a4bc75b5368b4e2385f79eaf62f7be278db13e749",
       "url": "https://www.irs.gov/pub/irs-prior/f172--2024.pdf"
+    },
+    {
+      "file": "f2210--2024.pdf",
+      "bytes": 163761,
+      "sha256": "f7a95f41d3db44fc89fd19986ff8fac71d6b5738fd1c1332df406d3f5d701c90",
+      "url": "https://www.irs.gov/pub/irs-prior/f2210--2024.pdf"
     },
     {
       "file": "f2441--2024.pdf",
@@ -430,6 +448,12 @@
       "url": "https://www.irs.gov/pub/irs-prior/f4136--2024.pdf"
     },
     {
+      "file": "f4137--2024.pdf",
+      "bytes": 87585,
+      "sha256": "38f00f6c85879b5b0656eba1b72e0e9c4fee665c55fce641f5813171334b96fe",
+      "url": "https://www.irs.gov/pub/irs-prior/f4137--2024.pdf"
+    },
+    {
       "file": "f4562--2024.pdf",
       "bytes": 194799,
       "sha256": "5a7b8d23cf88e21a57ad7fe3d22294941a8f1161b7a5600ffcd05fa0f6b351a5",
@@ -440,6 +464,12 @@
       "bytes": 61301,
       "sha256": "99c2a75257b6b4fa36089e9e079a69b0185baf144de68922fa80e0b13b08c726",
       "url": "https://www.irs.gov/pub/irs-prior/f461--2024.pdf"
+    },
+    {
+      "file": "f4684--2024.pdf",
+      "bytes": 155952,
+      "sha256": "c38247ed62f49458253a7470b5f59eb854918faf31efcb5fbf09fa589dda5069",
+      "url": "https://www.irs.gov/pub/irs-prior/f4684--2024.pdf"
     },
     {
       "file": "f4797--2024.pdf",
@@ -472,6 +502,12 @@
       "url": "https://www.irs.gov/pub/irs-prior/f4970--2024.pdf"
     },
     {
+      "file": "f4972--2024.pdf",
+      "bytes": 147923,
+      "sha256": "31749136852c415e805203e8fdfa761e64bd348789dc81c73b1256b6243cfcae",
+      "url": "https://www.irs.gov/pub/irs-prior/f4972--2024.pdf"
+    },
+    {
       "file": "f5329--2024.pdf",
       "bytes": 110313,
       "sha256": "a8cdaadfc77f9f96fca83419682dbb070bc854a0a8785cc230d1a74a293aa74c",
@@ -482,6 +518,12 @@
       "bytes": 288834,
       "sha256": "054a625ced171a9cdf1ba432422b608d31dd4d72fd834a6bc1feee043d2c6d99",
       "url": "https://www.irs.gov/pub/irs-prior/f5471--2024.pdf"
+    },
+    {
+      "file": "f5695--2024.pdf",
+      "bytes": 129322,
+      "sha256": "3715e1666369c0c59d8054b40b7f140a117d6da9bfa88810a8280424b3e87b02",
+      "url": "https://www.irs.gov/pub/irs-prior/f5695--2024.pdf"
     },
     {
       "file": "f6198--2024.pdf",
@@ -496,6 +538,18 @@
       "url": "https://www.irs.gov/pub/irs-prior/f6251--2024.pdf"
     },
     {
+      "file": "f6252--2024.pdf",
+      "bytes": 125487,
+      "sha256": "37d74e4592216ed0f69aacf3820129754a78eaa01ccdae24667a65d86995cbde",
+      "url": "https://www.irs.gov/pub/irs-prior/f6252--2024.pdf"
+    },
+    {
+      "file": "f6781--2024.pdf",
+      "bytes": 127517,
+      "sha256": "456f9dd1772821921ef054df3a7ad821bd5059548e2957e58e79000490e9c484",
+      "url": "https://www.irs.gov/pub/irs-prior/f6781--2024.pdf"
+    },
+    {
       "file": "f709--2024.pdf",
       "bytes": 767849,
       "sha256": "d4afbaced5554c1bd512dc02f21f2828e11d3fcf205f567b62b6520f345f74c9",
@@ -508,10 +562,70 @@
       "url": "https://www.irs.gov/pub/irs-prior/f709na--2024.pdf"
     },
     {
+      "file": "f7206--2024.pdf",
+      "bytes": 66227,
+      "sha256": "399b2495cee671f24f2508cfd4b6f76bb953c4c9f70c48278e8e0f0e5f182968",
+      "url": "https://www.irs.gov/pub/irs-prior/f7206--2024.pdf"
+    },
+    {
+      "file": "f8396--2024.pdf",
+      "bytes": 85994,
+      "sha256": "d8700b31555f6bd57b22dced764b7193f2fcb57f652a2dbd7f5db1f2b12a8906",
+      "url": "https://www.irs.gov/pub/irs-prior/f8396--2024.pdf"
+    },
+    {
+      "file": "f8453--2024.pdf",
+      "bytes": 83613,
+      "sha256": "06ffbe8aa332ccb94ecce0b7a54ac4add58944c38b905d46bd9e829c825f54e0",
+      "url": "https://www.irs.gov/pub/irs-prior/f8453--2024.pdf"
+    },
+    {
       "file": "f8582--2024.pdf",
       "bytes": 125424,
       "sha256": "be3362991132f19d17279a544ad7b8152ce850ed09d55be0d892362c8d48d367",
       "url": "https://www.irs.gov/pub/irs-prior/f8582--2024.pdf"
+    },
+    {
+      "file": "f8606--2024.pdf",
+      "bytes": 93414,
+      "sha256": "d83534e145f9240b7d24b21a0aa05e0c988a788840127403cabe95304addd117",
+      "url": "https://www.irs.gov/pub/irs-prior/f8606--2024.pdf"
+    },
+    {
+      "file": "f8615--2024.pdf",
+      "bytes": 78978,
+      "sha256": "c53f7e0dcd51387775e4ae1cff3aad656e0cc31da30dc6c29e1b061d6230b238",
+      "url": "https://www.irs.gov/pub/irs-prior/f8615--2024.pdf"
+    },
+    {
+      "file": "f8801--2024.pdf",
+      "bytes": 105587,
+      "sha256": "5d7070309ec37548f0cea05164f5111ed7fb0b38248aa13d82112e97d8c08fca",
+      "url": "https://www.irs.gov/pub/irs-prior/f8801--2024.pdf"
+    },
+    {
+      "file": "f8804sa--2024.pdf",
+      "bytes": 227426,
+      "sha256": "365ed4fdd3382df6be015e40aeca2c43a52a2ee0ce737e136f88b891d7e41c3c",
+      "url": "https://www.irs.gov/pub/irs-prior/f8804sa--2024.pdf"
+    },
+    {
+      "file": "f8810--2024.pdf",
+      "bytes": 63644,
+      "sha256": "5a9ecf9ada434ada57bfc74a7b74f00b2c08abdef7438fefec094edae8b5ba27",
+      "url": "https://www.irs.gov/pub/irs-prior/f8810--2024.pdf"
+    },
+    {
+      "file": "f8814--2024.pdf",
+      "bytes": 76370,
+      "sha256": "f30e9f6c1fcffd6594bf308b1dcaa295d5b88600ff73d2ceb5dd46cf6c6d255a",
+      "url": "https://www.irs.gov/pub/irs-prior/f8814--2024.pdf"
+    },
+    {
+      "file": "f8824--2024.pdf",
+      "bytes": 102350,
+      "sha256": "82c70c27953ce65e0e351ab002bcce270df4418d67b4951d23a625de0a8b8d64",
+      "url": "https://www.irs.gov/pub/irs-prior/f8824--2024.pdf"
     },
     {
       "file": "f8829--2024.pdf",
@@ -524,6 +638,12 @@
       "bytes": 121764,
       "sha256": "2357f0ff462cb02793ee188b3c4e076d11ab2cbc78a70a9053e93dfe474e1fd8",
       "url": "https://www.irs.gov/pub/irs-prior/f8839--2024.pdf"
+    },
+    {
+      "file": "f8859--2024.pdf",
+      "bytes": 68006,
+      "sha256": "c632e3fdb546ab1424a286d5e5f79c0ada1e7257e390e73af7a2610ecbcf457e",
+      "url": "https://www.irs.gov/pub/irs-prior/f8859--2024.pdf"
     },
     {
       "file": "f8863--2024.pdf",
@@ -556,10 +676,52 @@
       "url": "https://www.irs.gov/pub/irs-prior/f8865sk3--2024.pdf"
     },
     {
+      "file": "f8880--2024.pdf",
+      "bytes": 95617,
+      "sha256": "d09e2b78605b4910876f156c4910a5f2e145ea72cc63fc4f9a0b43a6cce61022",
+      "url": "https://www.irs.gov/pub/irs-prior/f8880--2024.pdf"
+    },
+    {
       "file": "f8889--2024.pdf",
       "bytes": 74152,
       "sha256": "a93c1f651b267df7d2935adab13341b1d7e1eade9bcb14acee0b32dd93464e14",
       "url": "https://www.irs.gov/pub/irs-prior/f8889--2024.pdf"
+    },
+    {
+      "file": "f8908--2024.pdf",
+      "bytes": 116780,
+      "sha256": "b9b5ab79e60455a7db6ca13aff8da6a81fabf9a3729b4f653fb083afa3a0da9a",
+      "url": "https://www.irs.gov/pub/irs-prior/f8908--2024.pdf"
+    },
+    {
+      "file": "f8911--2024.pdf",
+      "bytes": 62404,
+      "sha256": "72d56fa1427e298602c00aa275d1423f05749197a30dd40059fa54c364720251",
+      "url": "https://www.irs.gov/pub/irs-prior/f8911--2024.pdf"
+    },
+    {
+      "file": "f8919--2024.pdf",
+      "bytes": 93399,
+      "sha256": "ca35282e384ccc4d4e135286a42a2388df7f13b8a7a52c6c3ce679885937d05a",
+      "url": "https://www.irs.gov/pub/irs-prior/f8919--2024.pdf"
+    },
+    {
+      "file": "f8933--2024.pdf",
+      "bytes": 179538,
+      "sha256": "9d8324464d452098cbf70e2417ba0347ec704f7b85c94a3bf706b40cc8c0b7c6",
+      "url": "https://www.irs.gov/pub/irs-prior/f8933--2024.pdf"
+    },
+    {
+      "file": "f8936--2024.pdf",
+      "bytes": 75754,
+      "sha256": "63580d36deb723772b31fa0e1d504942c4358a1124be5e6bca3ac1e1acc83d5a",
+      "url": "https://www.irs.gov/pub/irs-prior/f8936--2024.pdf"
+    },
+    {
+      "file": "f8941--2024.pdf",
+      "bytes": 73298,
+      "sha256": "a187fe49cb735fd96a3aa53b1270f9834a291c15887a8451bbb8b1b8cd04e6aa",
+      "url": "https://www.irs.gov/pub/irs-prior/f8941--2024.pdf"
     },
     {
       "file": "f8949--2024.pdf",
@@ -802,6 +964,12 @@
       "url": "https://www.irs.gov/pub/irs-prior/i1041sk1--2024.pdf"
     },
     {
+      "file": "i1045--2024.pdf",
+      "bytes": 175503,
+      "sha256": "857fe1ab0f08a9f4174a4272dc30fcf23fb33b66d5e05c6f3162d057da87170d",
+      "url": "https://www.irs.gov/pub/irs-prior/i1045--2024.pdf"
+    },
+    {
       "file": "i1065--2024.pdf",
       "bytes": 863892,
       "sha256": "20a11d2179071c84e0ad5f76571f252933c9a0e2c17f678c55846e3cb5fb4e25",
@@ -988,6 +1156,12 @@
       "url": "https://www.irs.gov/pub/irs-prior/i172--2024.pdf"
     },
     {
+      "file": "i2210--2024.pdf",
+      "bytes": 270146,
+      "sha256": "c64608de30abb0822bae768ab082a7ead226e298e4c8f42d619b3e93c48ec031",
+      "url": "https://www.irs.gov/pub/irs-prior/i2210--2024.pdf"
+    },
+    {
       "file": "i2441--2024.pdf",
       "bytes": 198291,
       "sha256": "fe0409a9c59b86d65d5dc294c8f3e52664b8e0c658b203d34dacd31b8e54c5f4",
@@ -1018,6 +1192,18 @@
       "url": "https://www.irs.gov/pub/irs-prior/i4562--2024.pdf"
     },
     {
+      "file": "i461--2024.pdf",
+      "bytes": 148187,
+      "sha256": "9a9746b7e1d3865a458ce9aec298cc2064a42876b6ed19daf240c25384af8378",
+      "url": "https://www.irs.gov/pub/irs-prior/i461--2024.pdf"
+    },
+    {
+      "file": "i4684--2024.pdf",
+      "bytes": 238952,
+      "sha256": "dde663d11ffe109a955f5793e08aa0d4a4e176ba31ec02fb3791fe8738c7d938",
+      "url": "https://www.irs.gov/pub/irs-prior/i4684--2024.pdf"
+    },
+    {
       "file": "i4797--2024.pdf",
       "bytes": 239129,
       "sha256": "5566b095b34c212e5e2a572adeee83c665173a89a6f0d332dc7490eae269fb59",
@@ -1030,10 +1216,22 @@
       "url": "https://www.irs.gov/pub/irs-prior/i5471--2024.pdf"
     },
     {
+      "file": "i5695--2024.pdf",
+      "bytes": 202089,
+      "sha256": "03733c24503b8b4065d99352e1109e73902a021f8581568392522c45bfa3505a",
+      "url": "https://www.irs.gov/pub/irs-prior/i5695--2024.pdf"
+    },
+    {
       "file": "i6251--2024.pdf",
       "bytes": 253587,
       "sha256": "5dc1083ef813964fb00ed49fefada2b562b95feaacf9807a91164090a2327ea8",
       "url": "https://www.irs.gov/pub/irs-prior/i6251--2024.pdf"
+    },
+    {
+      "file": "i6765--2024.pdf",
+      "bytes": 173922,
+      "sha256": "54c354efed2182551c6b8a4a4a72a95081caec40c3361b12ca5ccb735e6ce488",
+      "url": "https://www.irs.gov/pub/irs-prior/i6765--2024.pdf"
     },
     {
       "file": "i706--2024.pdf",
@@ -1054,6 +1252,18 @@
       "url": "https://www.irs.gov/pub/irs-prior/i709na--2024.pdf"
     },
     {
+      "file": "i7206--2024.pdf",
+      "bytes": 141277,
+      "sha256": "c84ba34c145bf0924f2c95af5ff388e7e87c44a3daba24e05098972919929d14",
+      "url": "https://www.irs.gov/pub/irs-prior/i7206--2024.pdf"
+    },
+    {
+      "file": "i8283--2024.pdf",
+      "bytes": 220505,
+      "sha256": "c217aed9a739d71d5fa5d98d8a72684a3763bf009ff28dd1fa7bbd266ea2750c",
+      "url": "https://www.irs.gov/pub/irs-prior/i8283--2024.pdf"
+    },
+    {
       "file": "i8582--2024.pdf",
       "bytes": 262898,
       "sha256": "1d62413f29d834c5965f338a9e91e83f3758d59157637fb3a97bc182de0f7e33",
@@ -1064,6 +1274,36 @@
       "bytes": 254454,
       "sha256": "e66c2587233cb315d2800ced16f9afe07ad4963855be0c592516a4df15575272",
       "url": "https://www.irs.gov/pub/irs-prior/i8582cr--2024.pdf"
+    },
+    {
+      "file": "i8606--2024.pdf",
+      "bytes": 310591,
+      "sha256": "dfb4e360866aae7239b0eee03f56e8e0df5a947271bc09b5b9f285f454cbc491",
+      "url": "https://www.irs.gov/pub/irs-prior/i8606--2024.pdf"
+    },
+    {
+      "file": "i8615--2024.pdf",
+      "bytes": 238284,
+      "sha256": "4f47bf27e09e5ab37fb72615cde283550c06d90a1c1a611094b2dbeb258bad13",
+      "url": "https://www.irs.gov/pub/irs-prior/i8615--2024.pdf"
+    },
+    {
+      "file": "i8801--2024.pdf",
+      "bytes": 174604,
+      "sha256": "6c43d968ca47f7d86172a0b18a03dab395075a9fc55d9e1d0b71072857c94bd2",
+      "url": "https://www.irs.gov/pub/irs-prior/i8801--2024.pdf"
+    },
+    {
+      "file": "i8814--2024.pdf",
+      "bytes": 154277,
+      "sha256": "e781f8e72f8ae877059312c59ba770d35640ecc66e3e2d2738016ad44c2493da",
+      "url": "https://www.irs.gov/pub/irs-prior/i8814--2024.pdf"
+    },
+    {
+      "file": "i8829--2024.pdf",
+      "bytes": 164275,
+      "sha256": "f27f38f318b96857c213083fbcab984b278128d2b6d6725b4040fa820b873ed3",
+      "url": "https://www.irs.gov/pub/irs-prior/i8829--2024.pdf"
     },
     {
       "file": "i8839--2024.pdf",
@@ -1090,6 +1330,36 @@
       "url": "https://www.irs.gov/pub/irs-prior/i8865k23--2024.pdf"
     },
     {
+      "file": "i8867--2024.pdf",
+      "bytes": 168937,
+      "sha256": "b935ea52250370d44c6a8fc9731ca2ef1ce40322a95b7d51f9ca0839f90341b3",
+      "url": "https://www.irs.gov/pub/irs-prior/i8867--2024.pdf"
+    },
+    {
+      "file": "i8889--2024.pdf",
+      "bytes": 217639,
+      "sha256": "accd65700f75c26127e835d13969c2c44d46c821a4748c57ce74c532c6c65392",
+      "url": "https://www.irs.gov/pub/irs-prior/i8889--2024.pdf"
+    },
+    {
+      "file": "i8911--2024.pdf",
+      "bytes": 157966,
+      "sha256": "f842e1253af801b14e7e1c72a21ef4493339f8f23e9ef82a4422f7cd8278bd5d",
+      "url": "https://www.irs.gov/pub/irs-prior/i8911--2024.pdf"
+    },
+    {
+      "file": "i8936--2024.pdf",
+      "bytes": 194108,
+      "sha256": "696ac817e67b4f39d9fab544bb8010aecabed50e5640f04ab686945b2f5ab7ee",
+      "url": "https://www.irs.gov/pub/irs-prior/i8936--2024.pdf"
+    },
+    {
+      "file": "i8941--2024.pdf",
+      "bytes": 846327,
+      "sha256": "8318f96a39aa894d8f4377e58fa466070ecd367b18e93c2b1b1c4881697c3fba",
+      "url": "https://www.irs.gov/pub/irs-prior/i8941--2024.pdf"
+    },
+    {
       "file": "i8949--2024.pdf",
       "bytes": 252968,
       "sha256": "d32a75d0e183c0f1b08c6b5627ba7f379ea0e2167308842c8a7e3223f5af67b0",
@@ -1100,6 +1370,18 @@
       "bytes": 364641,
       "sha256": "b2befeae2ec440ab3475e8ebad50df87a308a26512c989c8f9301938a14cb9a9",
       "url": "https://www.irs.gov/pub/irs-prior/i8960--2024.pdf"
+    },
+    {
+      "file": "i8962--2024.pdf",
+      "bytes": 396780,
+      "sha256": "c7aade0f20fe7e32a2a34e6af6d30288f563bc46efc43a682626134e48b899b9",
+      "url": "https://www.irs.gov/pub/irs-prior/i8962--2024.pdf"
+    },
+    {
+      "file": "i8993--2024.pdf",
+      "bytes": 156377,
+      "sha256": "d687671928aed943cdf29d913307e0e98712be77b5591caf8a63f4417fa8b838",
+      "url": "https://www.irs.gov/pub/irs-prior/i8993--2024.pdf"
     },
     {
       "file": "i8995--2024.pdf",
@@ -1228,6 +1510,10 @@
       "error": ""
     },
     {
+      "file": "f1118sk--2018.pdf",
+      "status": "no_url"
+    },
+    {
       "file": "f1118sl--2024.pdf",
       "url": "https://www.irs.gov/pub/irs-prior/f1118sl--2024.pdf",
       "status": 404,
@@ -1264,6 +1550,22 @@
       "url": "https://www.irs.gov/pub/irs-prior/f1120x--2024.pdf",
       "status": 404,
       "error": ""
+    },
+    {
+      "file": "f1125e--2024.pdf",
+      "url": "https://www.irs.gov/pub/irs-prior/f1125e--2024.pdf",
+      "status": 404,
+      "error": ""
+    },
+    {
+      "file": "f1139--2024.pdf",
+      "url": "https://www.irs.gov/pub/irs-prior/f1139--2024.pdf",
+      "status": 404,
+      "error": ""
+    },
+    {
+      "file": "f2439--2021-11.pdf",
+      "status": "no_url"
     },
     {
       "file": "f3800a--2024.pdf",
@@ -1482,6 +1784,22 @@
       "status": "no_url"
     },
     {
+      "file": "f8283--2024.pdf",
+      "url": "https://www.irs.gov/pub/irs-prior/f8283--2024.pdf",
+      "status": 404,
+      "error": ""
+    },
+    {
+      "file": "f8611--2021-12.pdf",
+      "status": "no_url"
+    },
+    {
+      "file": "f8804--2024.pdf",
+      "url": "https://www.irs.gov/pub/irs-prior/f8804--2024.pdf",
+      "status": 404,
+      "error": ""
+    },
+    {
       "file": "f8825--2024.pdf",
       "url": "https://www.irs.gov/pub/irs-prior/f8825--2024.pdf",
       "status": 404,
@@ -1494,8 +1812,24 @@
       "error": ""
     },
     {
+      "file": "f8826--2017-09.pdf",
+      "status": "no_url"
+    },
+    {
+      "file": "f8864--2024.pdf",
+      "url": "https://www.irs.gov/pub/irs-prior/f8864--2024.pdf",
+      "status": 404,
+      "error": ""
+    },
+    {
       "file": "f8990--2024.pdf",
       "url": "https://www.irs.gov/pub/irs-prior/f8990--2024.pdf",
+      "status": 404,
+      "error": ""
+    },
+    {
+      "file": "f8993--2024.pdf",
+      "url": "https://www.irs.gov/pub/irs-prior/f8993--2024.pdf",
       "status": 404,
       "error": ""
     },
@@ -1520,6 +1854,10 @@
       "url": "https://www.irs.gov/pub/irs-prior/i1118--2024.pdf",
       "status": 404,
       "error": ""
+    },
+    {
+      "file": "i1118sk--2018.pdf",
+      "status": "no_url"
     },
     {
       "file": "i1118sl--2024.pdf",
@@ -1556,6 +1894,12 @@
     {
       "file": "i1120x--2024.pdf",
       "url": "https://www.irs.gov/pub/irs-prior/i1120x--2024.pdf",
+      "status": 404,
+      "error": ""
+    },
+    {
+      "file": "i1139--2024.pdf",
+      "url": "https://www.irs.gov/pub/irs-prior/i1139--2024.pdf",
       "status": 404,
       "error": ""
     },
@@ -1626,6 +1970,12 @@
     {
       "file": "i8990--2024.pdf",
       "url": "https://www.irs.gov/pub/irs-prior/i8990--2024.pdf",
+      "status": 404,
+      "error": ""
+    },
+    {
+      "file": "p510--2024.pdf",
+      "url": "https://www.irs.gov/pub/irs-prior/p510--2024.pdf",
       "status": 404,
       "error": ""
     }

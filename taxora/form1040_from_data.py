@@ -44,6 +44,8 @@ any casualty loss already passed to it through casualty_loss) supplies Form 1040
 Schedule A line 17 and line 7 from Schedule A line 7. If both schedule_a and a 4684 Section B
 result are given, the Schedule A casualty amount must match.
 
+The Schedule A workpaper is built for 2024 and 2025.
+
 Schedule C (`schedule_c`, the result of taxora.schedule_c.schedule_c for 2024 or 2025) supplies Schedule 1
 line 3 from its line 31 net profit or loss; don't give Schedule 1 part1 line 3 as well. The
 Schedule C result must be for the same year (there is no 2026 workpaper). Schedule SE (`schedule_se`, the result of
@@ -134,12 +136,13 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     _need(schedule3a is None or tax_year == 2026, "Schedule 3-A is a 2026 schedule; leave schedule3a out.")
     sched_total, sched_line7 = None, None
     if schedule_a is not None:
-        _need(tax_year == 2025, f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
+        _need(tax_year in (2024, 2025), f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
               "line 7 and line 12e amounts (itemized=True with schedule_a_line7). The 2026 Schedule A form and "
               "instructions are not pinned yet (see YEAR_2026_STATUS.md).")
         _need(type(schedule_a) is dict, "schedule_a must be a Schedule A workpaper result.")
         _need(itemized, "schedule_a can only be used when the return itemizes.")
         _need(schedule_a_line7 is None, "Give the Schedule A line 7 amount inside schedule_a; don't pass schedule_a_line7 too.")
+        _need(schedule_a.get("tax_year", 2025) == tax_year, f"schedule_a must be a {tax_year} Schedule A result.")
         _need(schedule_a.get("itemize") is True, "schedule_a must be a reviewed Schedule A workpaper that itemizes.")
         sc = schedule_a.get("line_candidates")
         _need(type(sc) is dict and "7" in sc and "17" in sc,
