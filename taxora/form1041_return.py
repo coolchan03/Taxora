@@ -24,6 +24,7 @@ from taxora.form1041_k1 import beneficiary_shares
 from taxora.form1041_k1_coded_boxes import coded_boxes
 from taxora.form1041_k1_direct_boxes import direct_boxes
 from taxora.form1041_nol import nol_deduction_limit_80
+from taxora.form1041t import allocation as allocation_1041t
 from taxora.form1041_schedule_a import schedule_a, schedule_b_line2, schedule_b_line4, schedule_b_line5
 from taxora.form1041_schedule_d import schedule_d
 from taxora.form1041_schedule_g import page1_lines_24_30, schedule_g
@@ -32,7 +33,7 @@ from taxora.money import money
 
 ZERO = Decimal("0.00")
 KNOWN = {"page1", "schedule_d", "schedule_i", "schedule_g", "form8960", "form8960_esbt", "k1",
-         "page1_24_30", "schedule_a", "schedule_b_from_schedule_a", "form172"}
+         "page1_24_30", "schedule_a", "schedule_b_from_schedule_a", "form172", "form1041t"}
 FORM172_KEYS = {"pre_2018_nol", "post_2017_nol"}
 TAX_YEAR_FORM172 = 2025  # only the pinned 2025 Form 172 and Form 1041 instructions are used
 
@@ -177,6 +178,65 @@ def _schedule_b_support(page1, sa, cfg):
     return page1, derived
 
 
+def _apply_1041t(q):
+    """Form 1041-T: carry line 1 into Schedule G line 11 and Schedule B line 10, and each
+    beneficiary's amount into the K-1 (other amounts paid on the last day of the year, box 13A).
+
+    Returns a new q and the allocation; the caller's dicts are not changed.
+    """
+    cfg = dict(q["form1041t"])
+    final_year = cfg.pop("final_year", False)
+    if "estimated_payments_made" in cfg:
+        raise refuse("Form 1041-T", "1", "The estimated tax payments come from Schedule G line 10.",
+                     "Remove estimated_payments_made from form1041t.")
+    page1 = dict(q["page1"])
+    if page1.get("entity_type") == "decedent_estate" and final_year is not True:
+        raise refuse("Form 1041-T", "1", "A decedent's estate may elect only for its final tax year.",
+                     "Set form1041t final_year for a final return, or remove form1041t.")
+    g = dict(q.get("schedule_g") or {})
+    part2 = dict(g.get("part2") or {})
+    if money(str(part2.get("11") or "0")) != 0:
+        raise refuse("Schedule G (Form 1041)", "11",
+                     "Line 11 comes from q['form1041t']; don't also enter it.",
+                     "Remove Schedule G Part II line 11.")
+    out = allocation_1041t(estimated_payments_made=part2.get("10") or "0", **cfg)
+    part2["11"] = str(out["4"])
+    g["part2"] = part2
+    sb = page1.get("schedule_b")
+    if not isinstance(sb, dict):
+        raise refuse("Form 1041-T", "1", "The allocation belongs on Schedule B line 10.",
+                     "Add page1['schedule_b'].")
+    sb = dict(sb)
+    sb["other_distributions"] = str(_amt("Schedule B line 10", sb.get("other_distributions")) + out["4"])
+    page1["schedule_b"] = sb
+    new = dict(q, page1=page1, schedule_g=g)
+    del new["form1041t"]
+    if q.get("k1") is not None:
+        rows = out["2"] + out["additional_sheet"]
+        shares = {}
+        for r in rows:
+            if r["name"] in shares:
+                raise refuse("Form 1041-T", "2(c)", "A beneficiary is listed twice.",
+                             "Combine the beneficiary's allocation into one line.")
+            shares[r["name"]] = r["d"]
+        beneficiaries = [dict(b) for b in q["k1"]["beneficiaries"]]
+        missing = sorted(set(shares) - {b.get("name") for b in beneficiaries})
+        if missing:
+            raise refuse("Form 1041-T", "2(c)", f"{missing[0]!r} has no Schedule K-1.",
+                         "Use the same names on Form 1041-T and the K-1 beneficiaries.")
+        for b in beneficiaries:
+            share = shares.get(b.get("name"), ZERO)
+            given = b.get("estimated_tax_credit")
+            if given is not None and _amt("box 13 code A", given) != share:
+                raise refuse("Schedule K-1 (Form 1041)", "box 13 code A",
+                             f"Beneficiary {b.get('name')!r} box 13 code A differs from Form 1041-T.",
+                             "Remove estimated_tax_credit; Form 1041-T sets it.")
+            b["estimated_tax_credit"] = str(share)
+            b["other_amounts"] = str(_amt("other amounts", b.get("other_amounts")) + share)
+        new["k1"] = dict(q["k1"], beneficiaries=beneficiaries)
+    return new, out
+
+
 def build(q):
     """Compute the return set from one dict of entries.
 
@@ -212,6 +272,10 @@ def build(q):
         allocations are attached to each returned K-1 under "coded"; direct boxes add boxes
         9, 10 and 11. Box 13 code A is tied to Schedule G line 11.
     q["page1_24_30"]: optional line25a, line25b, penalty, credited_to_next_year.
+    q["form1041t"]: optional Form 1041-T allocation keyword arguments (allocated_total,
+        beneficiaries, reviewed) plus final_year for a decedent's estate. Sets Schedule G line 11,
+        adds line 1 to Schedule B line 10 and each share to that K-1's other amounts and box 13A, so
+        enter other_distributions, other_amounts and line 11 without the allocation.
     q["form172"]: optional {"pre_2018_nol", "post_2017_nol"}, the NOL carryforwards to 2025. When
         given, page 1 line 15b is computed (i172 2025 80% limit; the base is line 17 before 15b less
         lines 18, 19 and 21) and page1 must not carry nol_deduction (refused). Farming and insurance
@@ -221,7 +285,10 @@ def build(q):
     if extra:
         raise refuse("Form 1041", "inputs", f"Unknown Form 1041 return inputs: {sorted(extra)}.",
                      "Use only page1, schedule_a, schedule_b_from_schedule_a, schedule_d, schedule_i, "
-                     "schedule_g, form8960, form8960_esbt, k1 and page1_24_30.")
+                     "schedule_g, form8960, form8960_esbt, k1, page1_24_30, form172 and form1041t.")
+    t1041 = None
+    if q.get("form1041t") is not None:
+        q, t1041 = _apply_1041t(q)
     page1 = dict(q["page1"])
     if "schedule_d" in page1:
         raise refuse("Schedule D (Form 1041)", "schedule_d",
@@ -430,4 +497,4 @@ def build(q):
                         k["coded"] = d["coded"]
     return {"page1": {**p, **lines}, "schedule_a": sa, "schedule_d": sd, "schedule_i": si,
             "schedule_g": g, "k1": k1, "schedule_b_from_schedule_a": sb_support,
-            "form172": nol172}
+            "form172": nol172, "form1041t": t1041}

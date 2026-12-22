@@ -410,5 +410,36 @@ class ScheduleAMinimalTrust(unittest.TestCase):
         self.assertEqual(r["schedule_g"]["form8960"]["19c"], D("0.00"))
 
 
+class Form1041TFeed(unittest.TestCase):
+    def _q(self):
+        q = complex_trust()
+        # 13,000 of DNI 20,000 is now distributed, so box 2b is 9,600 x 13/20 = 6,240.
+        q["page1"].update(qualified_dividends_beneficiaries="6240", qualified_dividends_estate="5760")
+        q["form1041t"] = {"allocated_total": "3000", "reviewed": True, "beneficiaries": [
+            {"name": "B", "tin": "900-00-0001", "individual": True, "amount": "3000"}]}
+        return q
+
+    def test_allocation_flows_to_schedules_and_k1(self):
+        q = self._q()
+        out = build(q)
+        self.assertEqual(out["schedule_g"]["11"], Decimal("3000.00"))
+        self.assertEqual(out["schedule_g"]["12"], Decimal("5000.00"))  # 8,000 - 3,000
+        self.assertEqual(out["page1"]["schedule_b"]["11"], Decimal("13000.00"))  # 10,000 + 3,000
+        self.assertEqual(out["k1"]["k1"][0]["13A"], Decimal("3000.00"))
+        self.assertEqual(out["k1"]["k1"][0]["tier2"], Decimal("13000.00"))
+        self.assertEqual(q["page1"]["schedule_b"]["other_distributions"], "10000")  # not mutated
+
+    def test_refusals(self):
+        entered = self._q()
+        entered["schedule_g"]["part2"] = dict(PART2, **{"11": "3000"})
+        unknown = self._q()
+        unknown["form1041t"]["beneficiaries"][0]["name"] = "C"
+        estate = self._q()
+        estate["page1"]["entity_type"] = "decedent_estate"
+        for q in (entered, unknown, estate):
+            with self.assertRaises(ValueError):
+                build(q)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -234,6 +234,7 @@ Updated by the loop after each verified change.
 - 8.1 addition: Form 1041-QFT 2025 Part II lines 1a-21 including composite returns (`taxora/form1041qft.py`, tests/test_form1041qft.py), pinned f1041qft--2025/i1041qft--2025. Printing open.
 - 8.1 addition: Form 1041-N 2025 page 1, Schedule D Parts I-IV and the Capital Loss Carryover Worksheet (`taxora/form1041n.py`, tests/test_form1041n.py), pinned f1041n--2025/i1041n--2025. Schedule K tiers and printing open.
 - 8.1 addition: Form 1041-T 2025 allocation of estimated tax (`taxora/form1041t.py`, tests/test_form1041t.py), pinned f1041t--2025. Printing open.
+- 8.1 addition: Form 1041-T now feeds `form1041_return` (Schedule G line 11, Schedule B line 10, K-1 box 13A; 2 tests in tests/test_form1041_return.py).
 - 5.6 addition: Form 8804 now checked against the official 2025 form (Rev. 12-2025) and 2025 Schedule A, both pinned; lines 3a, 3b, 14a and 15 added. Form 8813 stays unbuilt (no 2025 file; irs-pdf serves Rev. 12-2026).
 - 8.2 addition: Schedule J (Form 990) Part II rows, column E and the Part VII tie (`taxora/form990_schedule_j.py`, tests/test_form990_schedule_j.py), pinned f990sj--2024/i990sj--2024 (Rev. 12-2024). Part I, III and printing open.
 - 8.2 addition: Schedule L (Form 990) Part I lines 2-3 and Part II loan totals with the Part X tie (`taxora/form990_schedule_l.py`, tests/test_form990_schedule_l.py), pinned f990sl--2024/i990sl--2024 (Rev. 12-2024). Parts III, IV and printing open.
