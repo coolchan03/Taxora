@@ -53,7 +53,7 @@ class Candidate:
 
 @dataclass(frozen=True)
 class Issue:
-    code: str  # field_missing | field_ambiguous | form_not_recognized | multiple_form_types | ocr_backend_unavailable
+    code: str  # field_missing | field_ambiguous | form_not_recognized | multiple_form_types | ocr_backend_unavailable | vision_failed | vision_low_confidence
     message: str
     form: str | None = None
     box: str | None = None
@@ -157,10 +157,10 @@ def extract_document(pages: list[PageText]) -> ExtractionResult:
     result = ExtractionResult()
     for page in pages:
         if page.source == "refused":
-            result.issues.append(Issue("ocr_backend_unavailable", page.refusal or "OCR backend unavailable",
+            result.issues.append(Issue(page.refusal_code, page.refusal or "OCR backend unavailable",
                                        page=page.page))
             continue
-        kinds = page_kinds(page.text)
+        kinds = [page.vision.form] if page.source == "vision" else page_kinds(page.text)
         if not kinds:
             result.issues.append(Issue("form_not_recognized",
                                        f"page {page.page}: no supported form (W-2, 1099-INT, 1099-DIV, 1099-NEC)",
@@ -174,7 +174,10 @@ def extract_document(pages: list[PageText]) -> ExtractionResult:
         for k in kinds:
             if k not in result.form_kinds:
                 result.form_kinds.append(k)
-        cands, issues = extract_page(page, kinds[0])
+        if page.source == "vision":
+            cands, issues = list(page.vision.candidates), list(page.vision.issues)
+        else:
+            cands, issues = extract_page(page, kinds[0])
         result.candidates.extend(cands)
         result.issues.extend(issues)
     if len(result.form_kinds) > 1:

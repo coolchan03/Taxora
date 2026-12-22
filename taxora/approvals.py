@@ -18,6 +18,7 @@ from taxora import approved_inputs as ai
 from taxora import draft_entries as de
 from taxora.document_intake import ReturnContext, run_intake
 from taxora.document_intake.checks import digits
+from taxora.document_intake.vision import client_from_settings
 from taxora.workspace import Workspace
 
 
@@ -34,13 +35,14 @@ def open_client(folder, number) -> Workspace:
     return ws
 
 
-def import_document(ws, path, *, taxpayer_tins=(), payer_tins=None):
+def import_document(ws, path, *, taxpayer_tins=(), payer_tins=None, vision_url=None, vision_model=None):
     """Read one document and stage its values as drafts. Returns (report, stage result)."""
     ai.require_supported_client(ws)
     store = ai.store_for(ws)
     ctx = ReturnContext(tax_year=ws.year, taxpayer_tins=frozenset(digits(t) for t in taxpayer_tins),
                         payer_tins=None if payer_tins is None else frozenset(digits(t) for t in payer_tins))
-    report = run_intake(path, ctx=ctx, known_sha256={d.source_document_id for d in store.finalized()})
+    report = run_intake(path, ctx=ctx, known_sha256={d.source_document_id for d in store.finalized()},
+                        vision=client_from_settings(vision_url, vision_model))
     return report, de.stage_report(store, report)
 
 
@@ -91,6 +93,9 @@ def main(argv=None) -> int:
     p.add_argument("document", type=Path)
     p.add_argument("--taxpayer-tin", action="append", default=[], help="Repeat for a spouse.")
     p.add_argument("--payer-tin", action="append")
+    p.add_argument("--vision-url", help="Local vision model for scanned pages, e.g. http://127.0.0.1:11434/v1. "
+                                        "Off unless given here or in TAXORA_VISION_URL.")
+    p.add_argument("--vision-model", help="Model name (or TAXORA_VISION_MODEL).")
     p = sub.add_parser("import-aera", help="Map an Aera trial-balance export to Schedule C drafts.")
     p.add_argument("export", type=Path)
     p.add_argument("--company-id", required=True)
@@ -115,7 +120,8 @@ def main(argv=None) -> int:
         flags = {k: getattr(args, k, False) for k in ("overwrite", "allow_possible_duplicates")}
         if args.command == "import":
             report, staged = import_document(ws, args.document, taxpayer_tins=args.taxpayer_tin,
-                                             payer_tins=args.payer_tin)
+                                             payer_tins=args.payer_tin,
+                                             vision_url=args.vision_url, vision_model=args.vision_model)
             for issue in report.issues:
                 print(f"issue: {issue.code}: {issue.message}")
             for page in report.page_status:

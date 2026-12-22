@@ -9,6 +9,7 @@ from .checks import ReturnContext, duplicate_issue, identity_and_year_issues
 from .extractor import Candidate, Issue, extract_document
 from .llm_hook import DisabledLlmHook, LocalLlmHook
 from .text_source import DEFAULT_BACKENDS, OcrBackend, PageText, read_pages, sha256_file
+from .vision import VISION_FLAG, VisionClient
 
 # (form, box) -> (existing Taxora form key, printed line key). Only keys present in
 # the reviewed field-source map (taxora/field_sources.py) are used. Others say
@@ -86,10 +87,11 @@ def run_intake(
     known_sha256: Iterable[str] = (),
     backends: Sequence[OcrBackend] = DEFAULT_BACKENDS,
     llm_hook: LocalLlmHook | None = None,
+    vision: VisionClient | None = None,
 ) -> IntakeReport:
     path = Path(path)
     sha = sha256_file(path)
-    pages: list[PageText] = read_pages(path, backends)
+    pages: list[PageText] = read_pages(path, backends, vision)
     extraction = extract_document(pages)
 
     doc_issues = identity_and_year_issues(pages, ctx)
@@ -98,13 +100,16 @@ def run_intake(
         doc_issues.append(dup)
     doc_flags = tuple(sorted({i.code for i in doc_issues if i.code in FLAG_CODES}))
 
+    vision_pages = {p.page for p in pages if p.source == "vision"}
     proposals = []
     for cand in extraction.candidates:
         target, label = target_for(cand.form, cand.box)
         proposals.append(Proposal(
             form=cand.form, box=cand.box, value=cand.value, page=cand.page,
             source_line=cand.source_line, confidence=cand.confidence,
-            target=target, target_label=label, flags=doc_flags,
+            target=target, target_label=label,
+            # A model reading always carries a warning, so approval needs explicit acceptance.
+            flags=tuple(sorted({*doc_flags, VISION_FLAG})) if cand.page in vision_pages else doc_flags,
         ))
 
     hook = llm_hook or DisabledLlmHook()

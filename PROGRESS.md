@@ -2006,3 +2006,9 @@ VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV
 - `taxora/mcp_server/` (standard library only): Streamable HTTP with JSON responses on 127.0.0.1 with a bearer token and Host/Origin checks, plus `--stdio`. Six tools: list_clients, get_return, list_drafts, propose_line_values, propose_categorizations, search_official_sources. None approves, applies, deletes or exports; client files are opened read-only.
 - Assistant entries are drafts marked `from_assistant` with the reason; approval needs explicit acceptance (CLI `--accept-flags`, GUI confirmation that repeats the reason) and an assistant value is never summed with another approved value. `draft_entries.py` now holds a lock file across each change.
 - Tests: `tests/test_mcp_server.py` (synthetic data). Not tested: Atlas's own client, Windows, a real model. Setup and limits: docs/ATLAS_CONNECTION.md, KNOWN_ISSUES.md MCP-1.
+
+## 2026-12-22 local vision-model adapter for scanned pages (branch work/ocr-real)
+- Owner decision: a vision model reads scanned pages; the Tesseract work was dropped.
+- `taxora/document_intake/vision.py`: off by default, `http://127.0.0.1:PORT` only, direct connection (no proxy, no redirects). Pages without a text layer go to it. Values carry page, the model's source text and its stated confidence (refused below 0.90), are flagged `from_vision_model`, and stay drafts until approved with the flag accepted.
+- Intake now reads and renders with `pypdfium2` (a declared dependency) instead of PyMuPDF, which was not declared, so an install from `pyproject.toml` (the Windows exe build) would not have had it. PNG, JPEG and TIFF files are read with Pillow. The exe has not been rebuilt or run.
+- Tests: `tests/test_vision_intake.py` (fake local server, synthetic pages). No real model was run; accuracy is unmeasured. Limits: KNOWN_ISSUES.md DI-1, DI-10 to DI-12.
