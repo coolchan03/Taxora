@@ -11,7 +11,7 @@ from taxora.state_nj_nj1040 import compute_nj1040, pension_exclusion, tax_on_tax
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "nj-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 2)
+        self.assertEqual(len(data["files"]), 4)
 
 
 class SwitchOffTests(unittest.TestCase):

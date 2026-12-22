@@ -1226,3 +1226,5 @@ STATE-OH-CR. **Ohio Schedule of Credits lines 6-8 and 13-16 built** from the pin
 STATE-NC-PN. **North Carolina Schedule PN taxable percentage and the other-state tax credit worksheet built** from the pinned D-401. Schedule PN Part B lines 1-20 are entered as totals; D-400TC other credits are not built. *Closes when:* a preparer reviews and Part B is built line by line.
 
 STATE-VA-763. **Virginia Form 763 nonresident return built** from the pinned official form and instructions. Line 18 uses the rate schedule, not the Tax Table (same decision as Form 760). Form 760PY (part-year residents) and Schedule 763 ADJ are not built. *Closes when:* a preparer reviews and 760PY is pinned and built.
+
+STATE-NJ-NR. **New Jersey NJ-1040NR (nonresident and part-year nonresident) built** from pinned official files. The line 41 ratio is kept to four places (reading). Line 22 is used for the pension exclusion; allocation worksheets (Parts II, III, NJ-NR-A), NJ-BUS schedules and NJ-2210NR are not built. Part-year deductions and credits other than exemptions must be entered prorated. *Closes when:* a preparer reviews it.
