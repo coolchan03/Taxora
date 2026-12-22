@@ -21,7 +21,7 @@ unrecovered adjustments at year end for box 20 code U, and builds the statement 
 grouping and by the partnership item each adjustment changes. The asset groupings are the
 partnership's reviewed categories; the instructions do not list them.
 """
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "2025 Partner's Instructions for Schedule K-1 (Form 1065), box 11 code F, box 13 code V, box 20 code U"
 ROOT = ("tax_year", "partners", "source_id", "reviewed")
@@ -33,28 +33,38 @@ PARTNERSHIP_ITEMS = ("depreciation_or_amortization", "gain_or_loss_on_sale", "or
 def calculate(q, expected_digest):
     """Return each partner's box 11 code F, box 13 code V and box 20 code U with statements."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Section 743(b) K-1 input changed after review.")
+        raise guided("Schedule K-1 (Form 1065)", "Section 743(b) review digest",
+            "Section 743(b) K-1 input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Section 743(b) K-1 reporting supports tax year 2025 only.")
+        raise guided("Schedule K-1 (Form 1065)", "Tax year",
+            "Section 743(b) K-1 reporting supports tax year 2025 only.",
+            "Use tax_year 2025.")
     out, partners = [], set()
     for p in rows(q["partners"], 2000):
         shape(p, PARTNER)
         pid = ident(p["partner_id"])
         if pid in partners:
-            raise WorkpaperError("Duplicate partner in section 743(b) reporting.")
+            raise guided("Schedule K-1 (Form 1065)", "Section 743(b) partners",
+                "Duplicate partner in section 743(b) reporting.",
+                "List each partner once.")
         partners.add(pid)
         net, unrecovered, groups, by_item, assets = 0, 0, {}, {}, set()
         for it in rows(p["items"], 500):
             shape(it, ITEM)
             key = (ident(it["asset_id"]), it["partnership_item"])
             if key in assets:
-                raise WorkpaperError("Enter each asset's adjustment to a partnership item once.")
+                raise guided("Schedule K-1 (Form 1065)", "Section 743(b) items",
+                    "Enter each asset's adjustment to a partnership item once.",
+                    "Enter each asset's adjustment to an item once.")
             assets.add(key)
             if it["partnership_item"] not in PARTNERSHIP_ITEMS:
-                raise WorkpaperError("Unknown partnership item for a section 743(b) adjustment.")
+                raise guided("Schedule K-1 (Form 1065)", "Section 743(b) items",
+                    "Unknown partnership item for a section 743(b) adjustment.",
+                    "Use a listed partnership item.")
             group = ident(it["asset_grouping"])
             income = cents(it["income_adjustment"], signed=True)
             left = cents(it["unrecovered_at_year_end"], signed=True)
@@ -63,7 +73,9 @@ def calculate(q, expected_digest):
             groups[group] = groups.get(group, 0) + left
             by_item[it["partnership_item"]] = by_item.get(it["partnership_item"], 0) + income
         if not assets:
-            raise WorkpaperError("A partner listed for section 743(b) reporting needs at least one item.")
+            raise guided("Schedule K-1 (Form 1065)", "Section 743(b) items",
+                "A partner listed for section 743(b) reporting needs at least one item.",
+                "Give each listed partner at least one item.")
         row = {"partner_id": pid,
                "box_11_code_F": usd(net) if net > 0 else None,
                "box_13_code_V": usd(-net) if net < 0 else None,
@@ -88,12 +100,16 @@ def items_from_recovery(recovery, groupings):
     transferee's gain by the adjustment left before the sale ((j)(3)(i)).
     """
     if type(recovery) is not dict or type(groupings) is not dict:
-        raise WorkpaperError("A section 743(b) recovery result and asset groupings are required.")
+        raise guided("Schedule K-1 (Form 1065)", "Section 743(b) items",
+            "A section 743(b) recovery result and asset groupings are required.",
+            "Pass a recovery result and asset groupings.")
     items = []
     for p in recovery["properties"]:
         aid = p["asset_id"]
         if aid not in groupings:
-            raise WorkpaperError("Every asset needs a reviewed grouping.")
+            raise guided("Schedule K-1 (Form 1065)", "Asset groupings",
+                "Every asset needs a reviewed grouping.",
+                "Give every asset a reviewed grouping.")
         adj = cents(p["adjustment"], signed=True)
         if adj > 0:
             change = -cents(p.get("first_year_recovery", "0.00"))

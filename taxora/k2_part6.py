@@ -30,7 +30,7 @@ from datetime import date, datetime
 from decimal import Decimal
 import re
 
-from .individual_payroll import WorkpaperError
+from .individual_payroll import WorkpaperError, guided
 from .k2_part2 import ZERO, _amount, _fractions, split
 
 COLUMNS = ("d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")
@@ -42,14 +42,18 @@ _ROW_KEYS = {"name", "id", "tax_year_end", "columns"}
 
 def _text(value, what):
     if type(value) is not str or not value.strip():
-        raise WorkpaperError(f"{what} is required.")
+        raise guided("Schedule K-2 (Form 1065) Part VI", what,
+            f"{what} is required.",
+            "Enter " + what + ".")
     return value.strip()
 
 
 def _identifier(value, what):
     value = _text(value, what)
     if value.upper() in _PLACEHOLDERS:
-        raise WorkpaperError(f"{what} cannot be \"{value}\"; enter the EIN or reference ID number.")
+        raise guided("Schedule K-2 (Form 1065) Part VI", what,
+            f"{what} cannot be \"{value}\"; enter the EIN or reference ID number.",
+            "Enter the EIN or reference ID number for " + what + ".")
     return value
 
 
@@ -57,47 +61,67 @@ def _date(value, what):
     if isinstance(value, date) and not isinstance(value, datetime):
         return value
     if type(value) is not str or not _DATE.fullmatch(value):
-        raise WorkpaperError(f"{what} must use the format YYYYMMDD (or a date).")
+        raise guided("Schedule K-2 (Form 1065) Part VI", what,
+            f"{what} must use the format YYYYMMDD (or a date).",
+            "Enter " + what + " as YYYYMMDD.")
     try:
         return datetime.strptime(value, "%Y%m%d").date()
     except ValueError:
-        raise WorkpaperError(f"{what} is not a real calendar date.") from None
+        raise guided("Schedule K-2 (Form 1065) Part VI", what,
+            f"{what} is not a real calendar date.",
+            "Enter " + what + " as a real calendar date.") from None
 
 
 def build(*, separate_category, us_source, cfcs, reviewed):
     """Schedule K-2 Part VI from reviewed entered CFC rows."""
     if reviewed is not True:
-        raise WorkpaperError("K-2 Part VI requires an explicitly reviewed input set.")
+        raise guided("Schedule K-2 (Form 1065) Part VI", "Review",
+            "K-2 Part VI requires an explicitly reviewed input set.",
+            "Review the inputs and mark the set reviewed.")
     category = _text(separate_category, "K-2 Part VI line a separate category code")
     if type(us_source) is not bool:
-        raise WorkpaperError("K-2 Part VI line b needs an explicit yes/no for U.S.-source income.")
+        raise guided("Schedule K-2 (Form 1065) Part VI", "Line b",
+            "K-2 Part VI line b needs an explicit yes/no for U.S.-source income.",
+            "Answer yes or no for U.S.-source income.")
     if type(cfcs) is not list:
-        raise WorkpaperError("K-2 Part VI CFC rows must be a list.")
+        raise guided("Schedule K-2 (Form 1065) Part VI", "CFC rows",
+            "K-2 Part VI CFC rows must be a list.",
+            "Supply the CFC rows as a list.")
     if len(cfcs) > MAX_CFCS:
-        raise WorkpaperError("K-2 Part VI has rows A through K (at most 11 CFCs); attach a statement.")
+        raise guided("Schedule K-2 (Form 1065) Part VI", "Rows A-K",
+            "K-2 Part VI has rows A through K (at most 11 CFCs); attach a statement.",
+            "Enter at most 11 CFCs and attach a statement for more.")
     seen = set()
     totals = {c: ZERO for c in COLUMNS}
     rows = []
     for n, row in enumerate(cfcs, start=1):
         label = f"K-2 Part VI CFC row {n}"
         if type(row) is not dict or set(row) != _ROW_KEYS:
-            raise WorkpaperError(f"{label} needs exactly name, id, tax_year_end and columns.")
+            raise guided("Schedule K-2 (Form 1065) Part VI", label,
+                f"{label} needs exactly name, id, tax_year_end and columns.",
+                "Supply exactly name, id, tax_year_end and columns for " + label + ".")
         name = _text(row["name"], f"{label} column (a) name")
         ident = _identifier(row["id"], f"{label} column (b) EIN or reference ID")
         key = (name, ident)
         if key in seen:
-            raise WorkpaperError(f"{label}: CFC {name} ({ident}) is listed twice.")
+            raise guided("Schedule K-2 (Form 1065) Part VI", label,
+                f"{label}: CFC {name} ({ident}) is listed twice.",
+                "List this CFC only once.")
         seen.add(key)
         end = _date(row["tax_year_end"], f"{label} column (c) ending of CFC tax year")
         cells = row["columns"]
         if type(cells) is not dict or set(cells) != set(COLUMNS):
-            raise WorkpaperError(f"{label} needs columns (d) through (n) for {name}.")
+            raise guided("Schedule K-2 (Form 1065) Part VI", label,
+                f"{label} needs columns (d) through (n) for {name}.",
+                "Supply columns (d) through (n) for " + label + ".")
         vals = {}
         for c in COLUMNS:
             v = _amount(cells[c], f"{label} CFC {name} column ({c})")
             if v < ZERO:
-                raise WorkpaperError(f"{label} CFC {name} column ({c}) cannot be negative; "
-                                     "losses are entered as magnitudes.")
+                raise guided("Schedule K-2 (Form 1065) Part VI", label,
+                    f"{label} CFC {name} column ({c}) cannot be negative; "
+                                     "losses are entered as magnitudes.",
+                    "Enter losses as positive magnitudes on " + label + ".")
             vals[c] = v
         for c in COLUMNS:
             totals[c] += vals[c]
@@ -129,5 +153,7 @@ def schedules_k3(*, separate_category, us_source, cfcs, shares, reviewed):
                 k3[p]["line1_total"][c] += parts[c][p]
     for c in COLUMNS:
         if sum(total[p][c] for p in base) != k2["line1_total"][c]:
-            raise WorkpaperError(f"The Schedules K-3 Part VI don't add up to Schedule K-2 line 1 column ({c}).")
+            raise guided("Schedule K-2 (Form 1065) Part VI", f"Line 1 column ({c})",
+                f"The Schedules K-3 Part VI don't add up to Schedule K-2 line 1 column ({c}).",
+                "Check the partner shares so the Schedules K-3 add up to Schedule K-2.")
     return {"k2": k2, "k3": k3}

@@ -18,7 +18,7 @@ Due dates come from taxora.return_due_dates.
 """
 import datetime
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, guided
 from .return_due_dates import due_dates
 
 SOURCE = "Form 7004 (Rev. December 2025) draft and its instructions (12/2025)"
@@ -38,31 +38,41 @@ def _day(v, label):
     except ValueError:
         d = None
     if d is None or d.isoformat() != v:
-        raise WorkpaperError(f"{label} must be a YYYY-MM-DD date.")
+        raise guided("Form 7004", label,
+            f"{label} must be a YYYY-MM-DD date.",
+            "Enter " + label + " as YYYY-MM-DD.")
     return d
 
 
 def application(q, expected_digest):
     """Return Form 7004 lines 1-8, the date it is due and the extended due date."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Form 7004 input changed after review.")
+        raise guided("Form 7004", "Review digest",
+            "Form 7004 input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     form = q["return_form"]
     if form not in CODES:
-        raise WorkpaperError("Form 7004 here covers Forms 1065, 1120, 1120-H, 1120-S, 8804 and 1041.")
+        raise guided("Form 7004", "Return form",
+            "Form 7004 here covers Forms 1065, 1120, 1120-H, 1120-S, 8804 and 1041.",
+            "Choose one of the listed return forms.")
     review = []
     code_form = form
     if form == "1120-H":
         assigned = q["irs_assigned_form_type"]
         if assigned not in ("1120", "1120-H"):
-            raise WorkpaperError("Give the form type the IRS assigned to the association (1120 or 1120-H).")
+            raise guided("Form 7004", "Form type",
+                "Give the form type the IRS assigned to the association (1120 or 1120-H).",
+                "Enter the form type assigned to the association, 1120 or 1120-H, as shown on the IRS notice.")
         code_form = assigned
         review.append("The instructions say an association electing Form 1120-H uses the original form type "
                       "assigned to the entity; confirm that type on the IRS notice.")
     elif q["irs_assigned_form_type"] is not None:
-        raise WorkpaperError("The assigned form type is asked only for Form 1120-H.")
+        raise guided("Form 7004", "Form type",
+            "The assigned form type is asked only for Form 1120-H.",
+            "Remove the assigned form type for forms other than 1120-H.")
     begins = _day(q["tax_year_begins"], "Tax year beginning")
     ends = _day(q["tax_year_ends"], "Tax year ending")
     dates = due_dates("1041" if form.startswith("1041") else form, ends, begins)
@@ -71,34 +81,50 @@ def application(q, expected_digest):
     reason = q["short_year_reason"]
     if full:
         if reason is not None:
-            raise WorkpaperError("Line 5b is only for a tax year of less than 12 months.")
+            raise guided("Form 7004", "Line 5b",
+                "Line 5b is only for a tax year of less than 12 months.",
+                "Remove the line 5b reason for a 12-month tax year.")
     else:
         if reason not in REASONS:
-            raise WorkpaperError("Check the reason for the short tax year on line 5b.")
+            raise guided("Form 7004", "Line 5b",
+                "Check the reason for the short tax year on line 5b.",
+                "Check the reason for the short tax year.")
         if reason == "other" and not (type(q["short_year_explanation"]) is str and q["short_year_explanation"].strip()):
-            raise WorkpaperError("Line 5b Other needs an attached explanation.")
+            raise guided("Form 7004", "Line 5b",
+                "Line 5b Other needs an attached explanation.",
+                "Attach the explanation for Other.")
         if reason == "change_in_accounting_period":
             review.append("A change in accounting period needs IRS approval unless an exception applies.")
         if (ends - begins).days >= 357:
             review.append("Check whether this is a 52-53 week year rather than a short year.")
     if reason != "other" and q["short_year_explanation"] is not None:
-        raise WorkpaperError("An explanation goes only with line 5b Other.")
+        raise guided("Form 7004", "Line 5b",
+            "An explanation goes only with line 5b Other.",
+            "Remove the explanation, or choose Other.")
     foreign = q["foreign_corporation_without_us_office"]
     if foreign is not False:
-        raise WorkpaperError("Line 2 (a foreign corporation without a U.S. office) is not built.")
+        raise guided("Form 7004", "Line 2",
+            "Line 2 (a foreign corporation without a U.S. office) is not built.",
+            "File this extension outside the package.")
     members = q["consolidated_parent_members"]
     if members is not None:
         if form != "1120" or type(members) is not list or not members:
-            raise WorkpaperError("Line 3 is only for the common parent of a consolidated group, with its members.")
+            raise guided("Form 7004", "Line 3",
+                "Line 3 is only for the common parent of a consolidated group, with its members.",
+                "Check line 3 only for a consolidated group common parent and list its members.")
         for m in members:
             shape(m, MEMBER)
             if not all(type(m[k]) is str and m[k].strip() for k in MEMBER):
-                raise WorkpaperError("Each member needs a name, address and EIN.")
+                raise guided("Form 7004", "Line 3 members",
+                    "Each member needs a name, address and EIN.",
+                    "Give each member a name, address and EIN.")
         review.append("Attach the statement of each member's name, address and EIN.")
     tax = cents(q["tentative_total_tax"])
     paid = cents(q["total_payments_and_credits"])
     if form == "1065" and tax:
-        raise WorkpaperError("A partnership owes no income tax on Form 1065; line 6 is -0-.")
+        raise guided("Form 7004", "Line 6",
+            "A partnership owes no income tax on Form 1065; line 6 is -0-.",
+            "Enter zero tentative tax for Form 1065.")
     lines = {"1": CODES[code_form], "2": foreign, "3": members is not None, "4": False,
              "5a": None if calendar_year else {"begins": begins.isoformat(), "ends": ends.isoformat()},
              "5b": reason, "6": usd(tax), "7": usd(paid), "8": usd(max(0, tax - paid))}

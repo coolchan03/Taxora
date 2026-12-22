@@ -28,7 +28,7 @@ the partner's own amounts; Form 8804 line 5 is figured on the totals, so the two
 rounding cents, which is reported. Installment payments (Form 8813) and the Schedule A penalty
 are reviewed inputs.
 """
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, rate
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, rate, guided
 
 SOURCE = "Form 8804 (Rev. 12-2026 draft) Part III; Instructions for Forms 8804, 8805 and 8813 (Rev. 12/2026)"
 ROOT = ("tax_year", "publicly_traded_partnership", "partners", "payments", "schedule_a_penalty", "allocated_to_partners",
@@ -59,38 +59,54 @@ def _amounts(v, label):
 def calculate(q, expected_digest):
     """Return Form 8804 lines 4a-13 and each partner's Form 8805 line 10."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Form 8804 input changed after review.")
+        raise guided("Form 8804", "Review digest",
+            "Form 8804 input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Form 8804 is supported for tax year 2025 only.")
+        raise guided("Form 8804", "Tax year",
+            "Form 8804 is supported for tax year 2025 only.",
+            "Use tax_year 2025.")
     ptp = q["publicly_traded_partnership"]
     if type(ptp) is not bool:
-        raise WorkpaperError("Say whether the partnership is publicly traded.")
+        raise guided("Form 8804", "Publicly traded",
+            "Say whether the partnership is publicly traded.",
+            "Answer whether the partnership is publicly traded.")
     sums = {g: [0, 0, 0] for g in GROUPS}
     out, ids = [], set()
     for p in rows(q["partners"], 5000):
         shape(p, PARTNER + ("de_minimis_certificate",) if type(p) is dict and "de_minimis_certificate" in p else PARTNER)
         dm = p.get("de_minimis_certificate", False)
         if type(dm) is not bool:
-            raise WorkpaperError("Say whether a de minimis certificate is relied on for the partner.")
+            raise guided("Form 8804", "De minimis certificate",
+                "Say whether a de minimis certificate is relied on for the partner.",
+                "Answer whether a certificate is relied on for this partner.")
         pid = ident(p["partner_id"])
         if pid in ids:
-            raise WorkpaperError("Form 8804 lists a foreign partner twice.")
+            raise guided("Form 8804", "Forms 8805",
+                "Form 8804 lists a foreign partner twice.",
+                "List each foreign partner once.")
         ids.add(pid)
         if type(p["corporate"]) is not bool:
-            raise WorkpaperError(f"Form 8805 for {pid}: say whether the partner is a corporation.")
+            raise guided("Form 8804", f"Form 8805 {pid}",
+                f"Form 8805 for {pid}: say whether the partner is a corporation.",
+                "Answer whether the partner is a corporation.")
         ecti = _amounts(p["ecti"], "ECTI")
         state = _amounts(p["state_local_reduction"], "state and local reduction")
         cert = _amounts(p["certified_reduction"], "certified reduction")
         own = {g: [0, 0, 0] for g in GROUPS}
         if dm and (p["corporate"] or ptp or any(state.values()) or any(cert.values())):
-            raise WorkpaperError(f"Form 8805 for {pid}: a de minimis certificate is for a nonresident alien individual "
-                                 "in a partnership that is not publicly traded, with no other reductions.")
+            raise guided("Form 8804", f"Form 8805 {pid}",
+                f"Form 8805 for {pid}: a de minimis certificate is for a nonresident alien individual "
+                                 "in a partnership that is not publicly traded, with no other reductions.",
+                "Remove the de minimis certificate; its conditions are not met.")
         for k in KINDS:
             if state[k] + cert[k] > ecti[k]:
-                raise WorkpaperError(f"Form 8805 for {pid}: reductions to {k} exceed its ECTI.")
+                raise guided("Form 8804", f"Form 8805 {pid}",
+                    f"Form 8805 for {pid}: reductions to {k} exceed its ECTI.",
+                    "Lower the reductions to no more than the partner's ECTI in that category.")
             g = _group(p["corporate"], k, ptp)
             for i, v in enumerate((ecti[k], state[k], cert[k])):
                 own[g][i] += v
@@ -111,7 +127,9 @@ def calculate(q, expected_digest):
         out.append({"partner_id": pid, "corporate": p["corporate"], "by_rate": lines, "line_10": usd(tax),
                     "de_minimis_certificate": dm, "_tax": tax})
     if not out:
-        raise WorkpaperError("Form 8804 needs at least one foreign partner's ECTI.")
+        raise guided("Form 8804", "Line 4",
+            "Form 8804 needs at least one foreign partner's ECTI.",
+            "Add at least one foreign partner's ECTI.")
     lines = {}
     for g, (a, b, c, d, t, pct) in GROUPS.items():
         e, s, r = sums[g]
@@ -130,7 +148,9 @@ def calculate(q, expected_digest):
     lines["11"] = max(0, lines["7"] - lines["9"])
     lines["12"] = cents(q["allocated_to_partners"])
     if lines["12"] > lines["11"]:
-        raise WorkpaperError("Form 8804 line 12 cannot be more than the line 11 overpayment.")
+        raise guided("Form 8804", "Line 12",
+            "Form 8804 line 12 cannot be more than the line 11 overpayment.",
+            "Lower line 12 to no more than the line 11 overpayment.")
     lines["13"] = lines["11"] - lines["12"]
     partner_total = sum(p.pop("_tax") for p in out)
     review = []

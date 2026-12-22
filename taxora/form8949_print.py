@@ -10,7 +10,7 @@ a leftover page prints with the other side blank. The Schedule D lines still com
 Refused (WorkpaperError): an unknown box, a row that is not reviewed, an adjustment without a code, non-decimal amounts, text over 120 characters
 or with a line break. Not built: the exceptions to reporting (aggregate reporting on Schedule D line 1a/8a), wash-sale code lookup.
 """
-from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.individual_payroll import WorkpaperError, cents, usd, guided
 
 from taxora.form8949 import LONG, SHORT
 
@@ -21,7 +21,9 @@ _LONG_ORDER = ("D", "E", "F", "J", "K", "L")
 
 def _text(value, what):
     if not isinstance(value, str) or len(value) > 120 or any(ord(c) < 32 for c in value):
-        raise WorkpaperError(f"{what} must be one line of at most 120 characters.")
+        raise guided("Form 8949", what,
+            f"{what} must be one line of at most 120 characters.",
+            "Enter " + what + " as one line of at most 120 characters.")
     return value
 
 
@@ -49,16 +51,24 @@ def _page(rows, box, page):
 def sheets(rows, name, ssn):
     rows = list(rows)
     if not rows:
-        raise WorkpaperError("Form 8949 has no transactions to print.")
+        raise guided("Form 8949", "Part I and Part II rows",
+            "Form 8949 has no transactions to print.",
+            "Add at least one transaction.")
     _text(name, "Name")
     _text(ssn, "Taxpayer identification number")
     for row in rows:
         if row.get("box") not in SHORT and row.get("box") not in LONG:
-            raise WorkpaperError("Unknown Form 8949 box.")
+            raise guided("Form 8949", "Box",
+                "Unknown Form 8949 box.",
+                "Choose a Form 8949 box A to L that the package supports.")
         if row.get("reviewed") is not True:
-            raise WorkpaperError("Every Form 8949 row must be reviewed before it is printed.")
+            raise guided("Form 8949", "Transaction rows",
+                "Every Form 8949 row must be reviewed before it is printed.",
+                "Review every row and mark it reviewed.")
         if cents(row["adjustment"], True) != 0 and not str(row.get("code", "")).strip():
-            raise WorkpaperError("Adjustment in column (g) requires a reviewed code in column (f).")
+            raise guided("Form 8949", "Columns (f) and (g)",
+                "Adjustment in column (g) requires a reviewed code in column (f).",
+                "Enter the reviewed adjustment code in column (f).")
 
     def pages(order, page):
         out = []
