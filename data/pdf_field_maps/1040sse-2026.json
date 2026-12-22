@@ -1,0 +1,199 @@
+{
+ "form": "1040sse",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].f1_1[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_2[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_1[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_3[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_4[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_5[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_6[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_7[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_8[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_9[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_10[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_11[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_12[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_13[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_14[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_15[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_16[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_17[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_18[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_19[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_20[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_21[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_22[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_1[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_2[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_3[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_4[0]",
+   "page": 2,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:10": "topmostSubform[0].Page1[0].f1_19[0]",
+  "p1:11": "topmostSubform[0].Page1[0].f1_20[0]",
+  "p1:12": "topmostSubform[0].Page1[0].f1_21[0]",
+  "p1:13": "topmostSubform[0].Page1[0].f1_22[0]",
+  "p1:1a": "topmostSubform[0].Page1[0].f1_3[0]",
+  "p1:1b": "topmostSubform[0].Page1[0].f1_4[0]",
+  "p1:2": "topmostSubform[0].Page1[0].f1_5[0]",
+  "p1:3": "topmostSubform[0].Page1[0].f1_6[0]",
+  "p1:4a": "topmostSubform[0].Page1[0].f1_7[0]",
+  "p1:4b": "topmostSubform[0].Page1[0].f1_8[0]",
+  "p1:4c": "topmostSubform[0].Page1[0].f1_9[0]",
+  "p1:5a": "topmostSubform[0].Page1[0].f1_10[0]",
+  "p1:5b": "topmostSubform[0].Page1[0].f1_11[0]",
+  "p1:6": "topmostSubform[0].Page1[0].f1_12[0]",
+  "p1:8a": "topmostSubform[0].Page1[0].f1_14[0]",
+  "p1:8b": "topmostSubform[0].Page1[0].f1_15[0]",
+  "p1:8c": "topmostSubform[0].Page1[0].f1_16[0]",
+  "p1:8d": "topmostSubform[0].Page1[0].f1_17[0]",
+  "p1:9": "topmostSubform[0].Page1[0].f1_18[0]",
+  "p1:cb1": "topmostSubform[0].Page1[0].c1_1[0]",
+  "p1:w1": "topmostSubform[0].Page1[0].f1_2[0]",
+  "p1:w2": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w3": "topmostSubform[0].Page1[0].f1_13[0]",
+  "p2:15": "topmostSubform[0].Page2[0].f2_2[0]",
+  "p2:16": "topmostSubform[0].Page2[0].f2_3[0]",
+  "p2:17": "topmostSubform[0].Page2[0].f2_4[0]",
+  "p2:w1": "topmostSubform[0].Page2[0].f2_1[0]"
+ },
+ "method": "2025 field names kept where the 2026 form has them, else geometry; checked on renders",
+ "refused": [
+  {
+   "line": "p1:f1_13[0]",
+   "reason": "field too narrow for a money line"
+  },
+  {
+   "line": "p1:f1_1[0]",
+   "reason": "no adjacent line label"
+  },
+  {
+   "line": "p1:f1_2[0]",
+   "reason": "no adjacent line label"
+  },
+  {
+   "line": "p2:f2_1[0]",
+   "reason": "field too narrow for a money line"
+  }
+ ],
+ "review": {
+  "note": "every mapped box filled with its own key, rendered at 75 dpi and looked at",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "a42f5a19c0e84a966a49b5f4ca021d3f49c4fda2e087da0b00bf2003525f8655",
+ "source": "https://www.irs.gov/pub/irs-pdf/f1040sse.pdf",
+ "year": 2026
+}

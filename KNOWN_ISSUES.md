@@ -1167,3 +1167,10 @@ NICHE-3B. **Sources for niche forms (2026-12-22).** Not pinned because irs.gov s
 - Table rows are one box per field with no totals and no continuation sheets.
 - A niche return (1041, 706, 709, 990, 8840 ...) prints without a client return only when every chosen form is a niche form. The workspace has no estate, trust or exempt-organization client type.
 - 990-R (no fillable fields), 8986 (no fields), 8985 (XFA), 706-P (not pinned), 8805 and 8288 (only a 2026 revision is served) have no screen.
+
+## 2026 schedule printing
+
+- Schedule D prints column (h) only; columns (d), (e), (g), the fund question and the name boxes stay blank, and Form 8949 has no pinned 2026 revision.
+- Form 8863 prints Parts I and II, and the line 27-31 amounts only for a single student. Student and institution information is not in the result.
+- Form 8889 line 1 (coverage type) and the line 17a box are left blank. The 2026 data path does not compute Form 8889, so it prints only from `form8889_results=`.
+- There are no 2026 entry screens: the Workspace and `taxora.form_screens` are 2025-only.

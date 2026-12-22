@@ -5,6 +5,8 @@ Generated 2026-12-22 from the module list and the `data/irs*-sha256.json` pin ma
 Status: **none** (no module), **calc only**, **printable** (official-PDF output), **assembled** (a module assembles the return from entries). No status here means filing-ready.
 
 
+Update (branch work/print-screens): 2025 forms with a title in `taxora.form_screens.NICHE_TITLES` now have a generic entry screen and official-PDF printing. The screens collect and print only; they are not wired to the calculation modules. The Status and Note columns below predate this.
+
 ## Estates, trusts, gift and GST
 
 | Form | Status | Source pin | Note |

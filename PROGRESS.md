@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2026-12-22 Niche 2025 screens and printing, 2026 schedule printing (branch work/print-screens)
+- Entry screens and official-PDF printing for the niche 2025 forms in `NICHE_TITLES` (estate, trust, gift, exempt organization, nonresident, foreign partner withholding and related). Each map was rendered and looked at. Screens collect and print only.
+- 2026 printing added for Schedule D, Schedule SE, Forms 6251, 8863 and 8889 (review copy).
+- Full suite: 5,822 passed, 220 skipped, 1 failed (`test_irs_manifest`: unmanifested `f6765--2025.pdf` in the local references folder).
+- Open: 2026 entry screens, state screens and printing, K-2/K-3 beyond Part IV.
+
 ## 2026-12-22 State resident returns, batch 3b (branch work/states-batch3b)
 
 - New gated 2025 resident packages, each with pins, hand-checked tests and a KNOWN_ISSUES entry: OH, IN, WI, MN, MO, DE, MD, DC, HI, NM. Registry status stays unsupported.

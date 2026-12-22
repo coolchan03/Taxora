@@ -9,6 +9,7 @@ from pypdf import PdfReader
 from taxora import form1040_print_2026 as p26, print_2026
 from taxora.form1040_from_data import form1040_from_data
 from taxora.form1040_pdf import build_1040_pdf
+from taxora.form8889 import form8889_2026
 from taxora.print_set import PrintSetError
 from taxora.schedule_se import schedule_se
 from tests.test_year_2026_from_data import CHILD, STUDENT, ZERO, one
@@ -99,3 +100,40 @@ class Filled(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Schedules(unittest.TestCase):
+    """Every computed line of the newly printed schedules has a box in its checked 2026 map."""
+
+    def test_schedule_se_prints_entries_and_results(self):
+        r = one(schedule_se=schedule_se(line_1a="0", line_1b="0", line_2="20000", line_5a="0", line_8a="0",
+                                        line_8b="0", line_8c="0", optional_method=False, year=2026))
+        values, _ = p26._schedule_se(r, r["form1040"])
+        self.assertEqual(values["2"], "20000.00")
+        p26._page_values("1040sse", values)
+
+    def test_form_8863_ratio_uses_two_boxes(self):
+        r = one(education={"students": [STUDENT]})
+        values, _ = p26._form8863(r, r["form1040"])
+        self.assertEqual(values["p1:w5"] + "." + values["p1:w6"], r["trace"]["form8863"]["lines"]["6"])
+        p26._page_values("8863", values)
+
+    def test_schedule_d_loss_is_positive_inside_parentheses(self):
+        r = one(capital={"schedule_d": {"line13": "0", "line1a": "-5000"}})
+        values, checks = p26._schedule_d(r, r["form1040"])
+        self.assertEqual(values["21"], "3000.00")
+        self.assertEqual(values["w6"], "-5000.00")
+        p26._page_values("1040sd", values, checks)
+
+    def test_form_6251_lines_have_boxes_and_other_adjustments_refuse(self):
+        r = one()
+        f = {"line" + k: "0.00" for k in ("1a", "1b", "2a", "2b", "2e", "4", "5", "6", "7", "9", "10", "11")}
+        r["trace"]["form6251"] = f
+        p26._page_values("6251", p26._form6251(r, r["form1040"])[0])
+        r["trace"]["form6251"] = dict(f, line4="5.00")
+        with self.assertRaisesRegex(PrintSetError, "other adjustments"):
+            p26._form6251(r, r["form1040"])
+
+    def test_form_8889_lines_have_boxes(self):
+        figured = form8889_2026(months=["self"] * 12, line2="1000")
+        p26._page_values("8889", p26._form8889(figured)[0])
