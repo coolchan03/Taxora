@@ -11,7 +11,7 @@ from taxora.state_ca_540 import compute_540, tax_on_taxable_income
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "ca-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 2)
+        self.assertEqual(len(data["files"]), 4)
 
 
 class SwitchOffTests(unittest.TestCase):

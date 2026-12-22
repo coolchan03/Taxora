@@ -1223,3 +1223,20 @@ ASM-1. **Corporate return packages (`taxora/corporate_books.py`, `python -m taxo
 - **2026 entry screens** do not save client data and cover one property / employer / firm on Forms 4684, 4137 and 8919. No person has run the window; no Windows check.
 - **2026 calculator printing** fills computed amounts only (names, numbers, check boxes and descriptions stay blank). Unblock for all of the above: final 2026 instructions on irs.gov.
 
+## State depth pass (2025, 2026-12-22, branch work/state-depth)
+
+STATE-CA-NR. **California 540NR (`state_ca_540nr`, part-year and nonresident) built.** Official 540NR and booklet pinned. Schedule CA (540NR) Parts I-III are not built (California AGI is entered from Part II column E). Also not built: Schedule P (540NR), FTB 3506 and 3514. Readings to confirm: line 36 rate and line 38 and 39 percentages are rounded to four places; lines 51/52 use line 31 less line 11 after the AGI limitation; renter's credit is $5 (joint, HOH, surviving spouse $10) per full month from 6 to 12. *Closes when:* a preparer reviews it against the form and Schedule CA is built.
+
+STATE-NY-203. **New York IT-203 (`state_ny_it203`), IT-213 and the State part of IT-215 (`state_ny_credits`) built** from pinned official files. The New York State amount column is entered as a total; IT-203-B, IT-360.1, IT-203-ATT, IT-196, IT-216, the New York City earned income credit and New York City part-year tax are not built. Reading to confirm: IT-213 line 8 is rounded to whole dollars. *Closes when:* a preparer reviews and the allocation schedules are built.
+
+STATE-PA-SP. **Pennsylvania PA-40 part-year and nonresident path and Schedule SP built** from the pinned 2025 booklet. Class amounts must already be PA-taxable (Schedule NRH apportionment is not built). Schedule SP dependent-child exception and more than nine dependents are refused; deceased-taxpayer annualization is not computed. *Closes when:* a preparer reviews and NRH is built.
+
+STATE-IL-SCH. **Illinois Schedules NR (Step 5), ICR and IL-E/EITC (Steps 4 and 5) built** from pinned official files. Schedule NR Column B totals are entered; the Expanded EITC Worksheet and Publications 108 and 112 eligibility rules are not built. *Closes when:* a preparer reviews and Column B is built line by line.
+
+STATE-OH-CR. **Ohio Schedule of Credits lines 6-8 and 13-16 built** from the pinned booklet. Credit eligibility is the preparer's. **Nonresident and part-year (IT NRC) not built:** the booklet carries instructions but not the form's computation; `.../2025/it-nrc.pdf` on dam.assets.ohio.gov returned 404 on 2026-12-22. *Closes when:* the official 2025 IT NRC form is downloaded and pinned.
+
+STATE-NC-PN. **North Carolina Schedule PN taxable percentage and the other-state tax credit worksheet built** from the pinned D-401. Schedule PN Part B lines 1-20 are entered as totals; D-400TC other credits are not built. *Closes when:* a preparer reviews and Part B is built line by line.
+
+STATE-VA-763. **Virginia Form 763 nonresident return built** from the pinned official form and instructions. Line 18 uses the rate schedule, not the Tax Table (same decision as Form 760). Form 760PY (part-year residents) and Schedule 763 ADJ are not built. *Closes when:* a preparer reviews and 760PY is pinned and built.
+
+STATE-NJ-NR. **New Jersey NJ-1040NR (nonresident and part-year nonresident) built** from pinned official files. The line 41 ratio is kept to four places (reading). Line 22 is used for the pension exclusion; allocation worksheets (Parts II, III, NJ-NR-A), NJ-BUS schedules and NJ-2210NR are not built. Part-year deductions and credits other than exemptions must be entered prorated. *Closes when:* a preparer reviews it.

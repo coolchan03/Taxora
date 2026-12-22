@@ -1,7 +1,9 @@
 import unittest
 from decimal import Decimal as D
+from unittest import mock
 
-from taxora.state_nc_d400 import child_deduction_per_child, compute_d400
+from taxora import release_scope
+from taxora.state_nc_d400 import child_deduction_per_child, compute_d400, other_state_credit, taxable_percentage
 
 
 def run(**kw):
@@ -92,3 +94,32 @@ class NcD400Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class NcSchedulePnTests(unittest.TestCase):
+    def test_percentage_on_return(self):
+        r = compute_d400(filing_status="single", federal_agi="60000", reviewed=True,
+                         part_year_or_nonresident=True,
+                         schedule_pn=dict(total_income_a="60000", total_income_b="20000"))
+        # line 12b 47,250 (60,000 - 12,750) x .3333 = 15,748; 4.25% = 669
+        self.assertEqual((str(r["line13"]), int(r["line14"]), int(r["line15"])), ("0.3333", 15748, 669))
+        self.assertEqual(str(taxable_percentage(total_income_a="10", total_income_b="-5")), "0.0000")
+        self.assertEqual(str(taxable_percentage(total_income_a="10", total_income_b="15")), "1.5000")
+
+    def test_other_state_credit_and_refusals(self):
+        self.assertEqual(int(other_state_credit(total_income="60000", other_state_income="20000",
+                                                nc_tax_line_15="2000", net_tax_paid="900")), 667)
+        for kw in (dict(total_income_a="0", total_income_b="1"),):
+            with self.assertRaises(ValueError):
+                taxable_percentage(**kw)
+        with self.assertRaises(ValueError):
+            other_state_credit(total_income="1", other_state_income="2", nc_tax_line_15="1", net_tax_paid="1")
+        with self.assertRaises(ValueError):
+            compute_d400(filing_status="single", federal_agi="1", reviewed=True, part_year_or_nonresident=True)
+        with mock.patch.dict("os.environ", {"TAXORA_STATES": ""}):
+            for fn, kw in ((taxable_percentage, dict(total_income_a="1", total_income_b="1")),
+                           (other_state_credit, dict(total_income="1", other_state_income="1", nc_tax_line_15="1",
+                                                     net_tax_paid="1"))):
+                with self.assertRaisesRegex(ValueError, "not active"):
+                    fn(**kw)

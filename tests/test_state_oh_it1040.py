@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from taxora import release_scope
-from taxora.state_oh_it1040 import compute_it1040, exemption_per_person, nonbusiness_tax
+from taxora.state_oh_it1040 import compute_it1040, exemption_per_person, nonbusiness_tax, schedule_of_credits_lines
 
 
 class SourceTests(unittest.TestCase):
@@ -62,3 +62,27 @@ class OhTests(unittest.TestCase):
                    dict(withholding="-1")):
             with self.assertRaises(ValueError, msg=str(kw)):
                 self.run_(**kw)
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class OhCreditTests(unittest.TestCase):
+    def test_lines(self):
+        r = schedule_of_credits_lines(filing_status="mfj", magi="30000", child_care={"line_9c": "600", "line_11": "480"},
+                                      displaced_worker=(("1200", "100"),), campaign="300", federal_eic="1000",
+                                      home_school=("400", "100"), scholarship=("900", "200"), tuition="2000")
+        self.assertEqual([int(r[k]) for k in ("C6", "C7", "C8", "C13", "C14", "C15", "C16")],
+                         [120, 400, 100, 300, 350, 950, 1000])
+        self.assertEqual(int(schedule_of_credits_lines(filing_status="single", magi="19999",
+                                                       child_care={"line_9c": "600", "line_11": "480"})["C6"]), 600)
+        self.assertEqual(int(schedule_of_credits_lines(filing_status="single", magi="40000",
+                                                       child_care={"line_9c": "1", "line_11": "480"})["C6"]), 0)
+
+    def test_on_return_and_refusals(self):
+        r = compute_it1040(filing_status="single", federal_agi="60000", exemptions=1, use_tax="0",
+                           credit_inputs=dict(federal_eic="100"), reviewed=True)
+        self.assertEqual(int(r["9"]), 30)
+        with self.assertRaises(ValueError):
+            schedule_of_credits_lines(filing_status="single", magi="0", scholarship=("1", "1"))
+        with mock.patch.dict("os.environ", {"TAXORA_STATES": ""}):
+            with self.assertRaisesRegex(ValueError, "not active"):
+                schedule_of_credits_lines(filing_status="single", magi="0")

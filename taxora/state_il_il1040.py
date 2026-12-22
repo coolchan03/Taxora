@@ -1,4 +1,4 @@
-"""Illinois 2025 Form IL-1040 (full-year resident): lines 1-41.
+"""Illinois 2025 Form IL-1040 (resident, part-year and nonresident): lines 1-41, with Schedules NR, ICR and IL-E/EITC.
 
 Sources (pinned in data/il-2025-sources-sha256.json): il-1040.pdf (IL-1040, R-12/25) and il-1040-instr.pdf (2025 instructions).
   4 = 1 + 2 + 3; 8 = 5 + 6 + 7; 9 = 4 - 8; 10 = 10a + 10b + 10c + 10d; 11 = 9 - 10, not below zero; 12 = 4.95% of line 11.
@@ -8,11 +8,17 @@ Sources (pinned in data/il-2025-sources-sha256.json): il-1040.pdf (IL-1040, R-12
   14 = 12 + 13; 18 = 15 + 16 + 17, not above 14; 19 = 14 - 18; 23 = 19 + 20 + 21 + 22; 24 = 23; 31 = lines 25-30; 32/33 = the difference;
   36 = 34 + 35; 37 = 32 - 36 when positive; 40 = 37 - 38; 41 = amount owed.
   Rounding (instructions "Should I round?"): under 50 cents drops, 50 and over rounds up.
-Refused (ValueError): part-year and nonresident (Schedule NR), a line 16 credit above the federal AGI limit, credits above line 14 are limited by
-the form (line 18), negative amounts other than federal AGI, unknown filing status, line 38 above line 37, unreviewed input.
-Entered, not computed: Schedule M lines 3 and 7, Schedule IL-E/EITC lines 10d, 29 and 30, Schedules CR, ICR, 1299-C, 4255, use tax (line 21),
+  Schedule NR Step 5: 46 = Illinois base income (38 + 39 + 40 - 45, not below zero); 48 = 46 / line 9, three places,
+  1.000 when 46 is larger; 50 = line 10 x 48; 51 = 46 - 50 becomes line 11; 52 = 4.95% becomes line 12.
+  Schedule ICR: property tax 5% of (4a - 4e), K-12 25% of expenses over $250 up to $750, volunteer $500/$1,000, total
+  limited to line 14 - line 15; property and K-12 not allowed above AGI $500,000 joint / $250,000; no property credit
+  for nonresidents. Schedule IL-E/EITC: line 29 = 20% of the federal EITC (or Expanded EITC Worksheet line 23, entered)
+  x line 48 (1 for residents); line 30 = 40% of line 29 with a dependent child under 12.
+Refused (ValueError): a part-year or nonresident flag without Schedule NR inputs, a line 16 credit above the federal AGI limit, credits above line 14 are limited by
+the form (line 18), negative amounts other than federal AGI and Schedule NR income totals, a computed and an entered amount for the same line, unknown filing status, line 38 above line 37, unreviewed input.
+Entered, not computed: Schedule M lines 3 and 7, IL-E/EITC line 10d, Schedule NR Column B, Schedules CR, 1299-C, 4255, use tax (line 21),
 payments, penalty (line 34), donations.
-Not built: those schedules, the UT worksheet, Schedule NR.
+Not built: those schedules, the UT worksheet, the Expanded EITC Worksheet, Schedule NR Steps 3 and 4 line by line.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -58,17 +64,90 @@ def exemption_allowance(*, filing_status, federal_agi, base_income, claimed_as_d
     return out
 
 
+def schedule_nr(*, illinois_total_income, base_income_line_9, exemption_line_10, illinois_adjustments="0",
+                illinois_additions="0", illinois_subtractions="0", reviewed=False):
+    require_state_package("IL")
+    if not reviewed:
+        raise ValueError("Illinois Schedule NR input must be reviewed.")
+    l = {"20": _w(money(illinois_total_income)), "36": _a("Schedule NR line 36", illinois_adjustments)}
+    l["38"] = l["20"] - l["36"]
+    l["39-40"] = _a("Schedule NR lines 39-40", illinois_additions)
+    l["45"] = _a("Schedule NR line 45", illinois_subtractions)
+    l["46"] = max(ZERO, l["38"] + l["39-40"] - l["45"])
+    line9, line10 = _w(money(base_income_line_9)), _a("Schedule NR line 49", exemption_line_10)
+    if not l["46"]:
+        l["48"] = ZERO
+    elif l["46"] > line9:
+        l["48"] = Decimal("1.000")
+    else:
+        l["48"] = (l["46"] / line9).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    l["50"] = _w(line10 * l["48"])
+    l["51"] = max(ZERO, l["46"] - l["50"]) if l["46"] else ZERO
+    l["52"] = _w(l["51"] * RATE)
+    return l
+
+
+def schedule_icr(*, filing_status, federal_agi, tax_line_14, other_state_line_15="0", property_tax="0",
+                 property_business_portion="0", k12_expenses="0", volunteer_credit="0", nonresident=False,
+                 reviewed=False):
+    require_state_package("IL")
+    if not reviewed:
+        raise ValueError("Illinois Schedule ICR input must be reviewed.")
+    if filing_status not in STATUSES:
+        raise ValueError("Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
+    over = _w(money(federal_agi)) > (500000 if filing_status == "mfj" else 250000)
+    paid = _a("Schedule ICR line 4a", property_tax)
+    business = _a("Schedule ICR line 4e", property_business_portion)
+    k12 = _a("Schedule ICR line 7a", k12_expenses)
+    volunteer = _a("Schedule ICR line 10c", volunteer_credit)
+    if business > paid:
+        raise ValueError("Illinois Schedule ICR line 4e cannot exceed line 4a.")
+    if volunteer not in ([0, 500, 1000] if filing_status == "mfj" else [0, 500]):
+        raise ValueError("Illinois Schedule ICR line 10c is $500 per certificate holder.")
+    if paid and nonresident:
+        raise ValueError("Illinois Schedule ICR property tax credit is not allowed to nonresidents.")
+    if over and (paid or k12):
+        raise ValueError("Illinois Schedule ICR property tax and K-12 credits are not allowed above the federal AGI limit.")
+    l = {"3": max(ZERO, _a("Schedule ICR line 1", tax_line_14) - _a("Schedule ICR line 2", other_state_line_15))}
+    l["4g"] = _w((paid - business) * Decimal("0.05"))
+    l["5"] = min(l["3"], l["4g"])
+    l["6"] = l["3"] - l["5"]
+    l["7d"] = min(Decimal(750), _w(max(ZERO, k12 - 250) * Decimal("0.25")))
+    l["8"] = min(l["6"], l["7d"])
+    l["9"] = l["6"] - l["8"]
+    l["11"] = min(l["9"], volunteer)
+    l["13"] = l["5"] + l["8"] + l["11"]
+    return l
+
+
+def il_eitc(*, federal_eitc, child_under_12=False, nr_decimal="1", reviewed=False):
+    require_state_package("IL")
+    if not reviewed:
+        raise ValueError("Illinois Schedule IL-E/EITC input must be reviewed.")
+    l = {"6": _a("Schedule IL-E/EITC line 6", federal_eitc)}
+    l["7"] = _w(l["6"] * Decimal("0.20"))
+    l["8"] = Decimal(str(nr_decimal))
+    if not 0 <= l["8"] <= 1:
+        raise ValueError("Illinois Schedule IL-E/EITC line 8 must be from 0 to 1.")
+    l["9"] = _w(l["7"] * l["8"])
+    l["12"] = _w(l["9"] * Decimal("0.40")) if child_under_12 else ZERO
+    return l
+
+
 def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", additions="0", retirement_social_security="0",
                    il_refund="0", other_subtractions="0", claimed_as_dependent=0, age_65_boxes=0, blind_boxes=0,
                    dependents_amount="0", recapture="0", other_state_credit="0", icr_credit="0", credit_1299c="0",
                    household_employment_tax="0", use_tax=None, surcharges="0", withholding="0", estimated_payments="0",
                    pass_through_withholding="0", pte_credit="0", eitc="0", child_tax_credit="0", penalty="0",
-                   donations="0", refund_requested=None, part_year_or_nonresident=False, reviewed=False):
+                   donations="0", refund_requested=None, part_year_or_nonresident=False, nr=None, nr_is_nonresident=False,
+                   icr=None, eitc_inputs=None, reviewed=False):
     require_state_package("IL")
     if not reviewed:
         raise ValueError("Illinois IL-1040 input must be reviewed.")
-    if part_year_or_nonresident:
-        raise ValueError("Illinois IL-1040 part-year and nonresident returns (Schedule NR) are not supported.")
+    if part_year_or_nonresident and nr is None:
+        raise ValueError("Illinois IL-1040 part-year and nonresident returns need the Schedule NR inputs (nr=).")
+    if nr_is_nonresident and nr is None:
+        raise ValueError("Illinois IL-1040 a nonresident needs the Schedule NR inputs (nr=).")
     if use_tax is None:
         raise ValueError("Illinois IL-1040 line 21 use tax must be entered (enter 0 when none is owed).")
     if filing_status not in STATUSES:
@@ -85,10 +164,21 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
     l.update(ex)
     l["11"] = max(ZERO, l["9"] - l["10"])
     l["12"] = _w(l["11"] * RATE)
+    decimal = Decimal(1)
+    if nr is not None:
+        step = schedule_nr(base_income_line_9=str(l["9"]), exemption_line_10=str(l["10"]), reviewed=True, **nr)
+        l["11"], l["12"], decimal = step["51"], step["52"], step["48"]
+        l["NR-48"] = decimal
     l["13"] = _a("line 13", recapture)
     l["14"] = l["12"] + l["13"]
     l["15"], l["16"] = _a("line 15", other_state_credit), _a("line 16", icr_credit)
     l["17"] = _a("line 17", credit_1299c)
+    if icr is not None:
+        if l["16"]:
+            raise ValueError("Illinois IL-1040 line 16 cannot be both entered and computed from Schedule ICR.")
+        l["16"] = schedule_icr(filing_status=filing_status, federal_agi=federal_agi, tax_line_14=str(l["14"]),
+                               other_state_line_15=str(l["15"]), nonresident=nr_is_nonresident, reviewed=True,
+                               **icr)["13"]
     if l["16"] and l["1"] > (500000 if filing_status == "mfj" else 250000):
         raise ValueError("Illinois IL-1040 line 16 Schedule ICR credit is not allowed above the federal AGI limit.")
     l["18"] = min(l["14"], l["15"] + l["16"] + l["17"])
@@ -99,6 +189,11 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
     for line, value in (("25", withholding), ("26", estimated_payments), ("27", pass_through_withholding),
                         ("28", pte_credit), ("29", eitc), ("30", child_tax_credit)):
         l[line] = _a(f"line {line}", value)
+    if eitc_inputs is not None:
+        if l["29"] or l["30"]:
+            raise ValueError("Illinois IL-1040 lines 29 and 30 cannot be both entered and computed.")
+        credit = il_eitc(nr_decimal=decimal, reviewed=True, **eitc_inputs)
+        l["29"], l["30"] = credit["9"], credit["12"]
     l["31"] = sum((l[str(n)] for n in range(25, 31)), ZERO)
     l["32"], l["33"] = max(ZERO, l["31"] - l["24"]), max(ZERO, l["24"] - l["31"])
     l["34"], l["35"] = _a("line 34", penalty), _a("line 35", donations)

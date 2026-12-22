@@ -64,8 +64,14 @@ Not built: screens, printing, registry rows, Schedule D Tax Worksheet, EIC and c
 
 Packages exist for the income-tax states, but **all are switched off** (`TAXORA_STATES=1`) and unsupported.
 
-- Partial full-year resident calculations; many credits and schedules are typed in or refused.
-- No part-year or nonresident returns (NC and others refuse them), no local taxes beyond what a module names (NY includes NYC).
+- Mostly partial full-year resident calculations; many credits and schedules are still typed in or refused.
+- Added in the state depth pass (2025, official pinned sources, not reviewed by a second person): part-year or nonresident
+  returns for CA (540NR), NY (IT-203), PA (PA-40 residency path), IL (Schedule NR), NC (Schedule PN percentage), VA
+  (Form 763, nonresidents only), NJ (NJ-1040NR); credits and schedules for NY (IT-213, State part of IT-215), PA
+  (Schedule SP), IL (ICR, IL-E/EITC), OH (Schedule of Credits lines 6-8, 13-16). GA already had Schedule 3.
+- Still no part-year or nonresident return for every other state; OH IT NRC is blocked (form file not obtained); VA 760PY
+  (part-year) is not built. Third-party (unverified) states were not deepened.
+- No local taxes beyond what a module names (NY includes NYC for full-year residents only).
 - No entry screens or printing for any state.
 - **Third-party sources, unverified:** MI, KY, VT, ME, RI, UT (the official sites returned HTTP 403). Rhode Island's tax table came from what appears to be a commercial publisher's file server; decide whether to keep it. Official copies downloaded by you would replace these.
 - NM official PDFs came from the file host embedded on the state site.

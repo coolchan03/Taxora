@@ -1,13 +1,16 @@
-"""North Carolina 2025 Form D-400 (full-year resident): lines 6-34.
+"""North Carolina 2025 Form D-400 (resident, part-year resident and nonresident): lines 6-34, Schedule PN Part C.
 
 Sources (pinned in data/nc-2025-sources-sha256.json): 2025 D-400 instruction booklet and the printed 2025 D-400.
-  Line 8 = 6 + 7. Line 12a = lines 9 + 10b + 11; line 12b = line 8 - line 12a. Line 14 = line 12b (full-year resident).
+  Line 8 = 6 + 7. Line 12a = lines 9 + 10b + 11; line 12b = line 8 - line 12a. Line 14 = line 12b, times line 13 for part-year residents and
+  nonresidents. Line 13 (Schedule PN lines 21-24): Column B (North Carolina) / Column A (all sources) of line 16 + line 18
+  - line 20, four places, not below zero, may exceed 1.0000. Other-state tax credit worksheet: line 2 / line 1 (four
+  places) x line 15, limited to the net tax paid.
   Line 15 = line 14 x 4.25% (0.0425), zero if line 14 is zero or less. Line 17 = line 15 - line 16; line 19 = line 17 + line 18.
   NC standard deduction: Single 12,750; MFJ/QSS 25,500; MFS 12,750 (0 if the spouse itemizes); HOH 19,125; no extra amount for age or blindness;
   zero if not eligible for the federal standard deduction. A filer who takes the standard deduction does not complete Schedule A.
   Child deduction (line 10b) per qualifying child by federal AGI and filing status, from the Child Deduction Table.
   Amounts are rounded to the nearest whole dollar (50 cents rounds up).
-Refused (ValueError): part-year and nonresident filers (Schedule PN taxable percentage), a missing filing status, an unknown filing status, negative inputs
+Refused (ValueError): a part-year or nonresident flag without Schedule PN inputs, Column A of zero or less, a missing filing status, an unknown filing status, negative inputs
 where the form requires non-negative, credits above tax, an unreviewed input.
 Lines 20-34 (2025 D-400 instructions pp. 14-16): 20a NC withholding, 20b spouse withholding (joint only), 21a estimated tax,
 21b paid with extension, 21c partnership payment, 21d S corporation payment, 22 additional payments (amended only),
@@ -18,7 +21,7 @@ Lines 20-34 (2025 D-400 instructions pp. 14-16): 20a NC withholding, 20b spouse 
 33 = 29 + 30 + 31 + 32, 34 refund = 28 - 33. Lines 29-32 cannot exceed the line 28 overpayment; a negative line 28
 from line 26e is refused for review rather than treated as a refund or balance due.
 Entered, not computed: Schedule S additions (line 7) and deductions (line 9), Schedule A itemized deductions, credits (Form D-400TC), penalties and interest.
-Not built: Schedules S, A, PN, AM, the D-400TC credits, part-year/nonresident returns, penalty/interest calculation, direct deposit fields.
+Not built: Schedules S, A, PN Part B lines 1-20 one by one, AM, the D-400TC credits, penalty/interest calculation, direct deposit fields.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -51,6 +54,28 @@ def child_deduction_per_child(filing_status, federal_agi):
     return Decimal("0")
 
 
+def taxable_percentage(*, total_income_a, total_income_b, additions_a="0", additions_b="0", deductions_a="0",
+                       deductions_b="0"):
+    """Schedule PN lines 16-24: Column A is all sources, Column B is North Carolina."""
+    require_state_package("NC")
+    a = _whole(money(total_income_a)) + _whole(money(additions_a)) - _whole(money(deductions_a))
+    b = _whole(money(total_income_b)) + _whole(money(additions_b)) - _whole(money(deductions_b))
+    if a <= 0:
+        raise ValueError("North Carolina Schedule PN line 23 must be more than zero.")
+    return max(Decimal("0.0000"), (b / a).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
+
+
+def other_state_credit(*, total_income, other_state_income, nc_tax_line_15, net_tax_paid):
+    require_state_package("NC")
+    values = [money(v) for v in (total_income, other_state_income, nc_tax_line_15, net_tax_paid)]
+    total, other, tax, paid = values
+    if total <= 0 or min(values) < 0 or other > total:
+        raise ValueError("North Carolina other-state credit needs 0 <= line 2 <= line 1, line 1 above zero and no "
+                         "negative amounts.")
+    ratio = (other / total).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+    return min(_whole(tax * ratio), _whole(paid))
+
+
 def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", qualifying_children=0,
                  itemized_deductions=None, spouse_itemizes=False, eligible_for_federal_standard=True,
                  credits="0", consumer_use_tax="0", part_year_or_nonresident=False, reviewed=False,
@@ -58,12 +83,12 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
                  partnership_payment="0", scorp_payment="0", additional_payments="0", previous_refunds="0",
                  amended=False, penalties="0", interest="0", underpayment_interest="0",
                  apply_to_2026="0", nongame_contribution="0", education_contribution="0",
-                 breast_cancer_contribution="0"):
+                 breast_cancer_contribution="0", schedule_pn=None):
     require_state_package("NC")
     if not reviewed:
         raise ValueError("North Carolina D-400 input must be reviewed.")
-    if part_year_or_nonresident:
-        raise ValueError("North Carolina D-400 part-year and nonresident returns (Schedule PN) are not supported.")
+    if part_year_or_nonresident and schedule_pn is None:
+        raise ValueError("North Carolina D-400 part-year and nonresident returns need Schedule PN inputs (schedule_pn=).")
     if filing_status not in STANDARD:
         raise ValueError("North Carolina D-400 filing status must be one of single, mfj, qss, hoh, mfs.")
     if isinstance(qualifying_children, bool) or not isinstance(qualifying_children, int) or qualifying_children < 0:
@@ -87,7 +112,8 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
         method = "itemized"
     l12a = ded + l10b + l11
     l12b = l8 - l12a
-    l14 = l12b
+    l13 = None if schedule_pn is None else taxable_percentage(**schedule_pn)
+    l14 = l12b if l13 is None else _whole(l12b * l13)
     l15 = _whole(max(ZERO, l14) * RATE)
     if cr > l15:
         raise ValueError("North Carolina D-400 credits cannot exceed line 15 tax.")
@@ -131,7 +157,7 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
         raise ValueError("North Carolina D-400 lines 29 through 32 cannot exceed the line 28 overpayment.")
     l34 = l28 - l33
     return {"line8": _whole(l8), "line10b": _whole(l10b), "line11": _whole(l11), "line11_method": method,
-            "line12a": _whole(l12a), "line12b": _whole(l12b), "line14": _whole(l14), "line15": l15,
+            "line12a": _whole(l12a), "line12b": _whole(l12b), "line13": l13, "line14": _whole(l14), "line15": l15,
             "line17": l17, "line19": l19, "line20a": l20a, "line20b": l20b, "line21a": l21a,
             "line21b": l21b, "line21c": l21c, "line21d": l21d, "line22": l22, "line23": l23,
             "line24": l24, "line25": l25, "line26a": l26a, "line26b": l26b, "line26c": l26c,

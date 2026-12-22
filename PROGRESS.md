@@ -2060,3 +2060,6 @@ Added calculation or record modules for every remaining inventory row without on
 - Change and remove the password of an encrypted client (Clients screen and command line).
 - Approved values now cover more 1040 lines and page 1 of 1065, 1120 and 1120-S.
 - The two new interface pieces follow design-system/taxora/MASTER.md and the existing ttk theme; the UI UX Pro Max search was not run. Not checked by a person or on Windows. Open items: KNOWN_ISSUES.md ASM-1, V1-6765-SG.
+## 2026-12-22: state depth pass (branch work/state-depth)
+
+Added 2025 part-year or nonresident calculations (CA 540NR, NY IT-203, PA, IL Schedule NR, NC Schedule PN, VA 763, NJ-1040NR) and credits or schedules (NY IT-213 and IT-215 State part, PA Schedule SP, IL ICR and IL-E/EITC, OH Schedule of Credits lines, NC other-state credit) from official pinned sources. Calculation only, gated, no UI or printing, no second-person review. Open items: KNOWN_ISSUES.md "State depth pass" and STATE-* entries after it. Full suite with the local reference archive linked: 5,970 passed, 264 skipped, 1 failed (test_irs_manifest, unmanifested local PDF, pre-existing).
