@@ -422,11 +422,11 @@ class Form1041TFeed(unittest.TestCase):
     def test_allocation_flows_to_schedules_and_k1(self):
         q = self._q()
         out = build(q)
-        self.assertEqual(out["schedule_g"]["11"], Decimal("3000.00"))
-        self.assertEqual(out["schedule_g"]["12"], Decimal("5000.00"))  # 8,000 - 3,000
-        self.assertEqual(out["page1"]["schedule_b"]["11"], Decimal("13000.00"))  # 10,000 + 3,000
-        self.assertEqual(out["k1"]["k1"][0]["13A"], Decimal("3000.00"))
-        self.assertEqual(out["k1"]["k1"][0]["tier2"], Decimal("13000.00"))
+        self.assertEqual(out["schedule_g"]["11"], D("3000.00"))
+        self.assertEqual(out["schedule_g"]["12"], D("5000.00"))  # 8,000 - 3,000
+        self.assertEqual(out["page1"]["schedule_b"]["11"], D("13000.00"))  # 10,000 + 3,000
+        self.assertEqual(out["k1"]["k1"][0]["13A"], D("3000.00"))
+        self.assertEqual(out["k1"]["k1"][0]["tier2"], D("13000.00"))
         self.assertEqual(q["page1"]["schedule_b"]["other_distributions"], "10000")  # not mutated
 
     def test_refusals(self):
