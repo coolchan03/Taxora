@@ -1,3 +1,9 @@
+# Taxora v1.0.3 (tax year 2025 and work-in-progress 2026)
+
+Version 1.0.3 is the v1.0 release: tax year 2025, federal only. It is a patch on 1.0.2. See `docs/release-notes.md` for the full list of changes and the verification and not-verified sections.
+
+**Not filing-ready and not a signed installer.** Every figure must be reviewed by a preparer before use. Unsupported paths fail closed.
+
 # Taxora v1.0.2 (tax year 2025 and work-in-progress 2026)
 
 Version 1.0.2 of Taxora. **Not filing-ready and not a signed installer.** Every figure must be reviewed by a preparer before use. Unsupported paths fail closed.
