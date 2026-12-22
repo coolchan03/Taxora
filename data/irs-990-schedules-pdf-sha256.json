@@ -1,5 +1,5 @@
 {
-  "note": "IRS Form 990 schedule PDFs read 2026-12-17 from https://www.irs.gov/pub/irs-pdf/. No 2025-named files exist at irs-prior for these schedules; these are the latest postings (Rev. December 2024, except J and L which are Rev. December 2026 and are NOT used). Use is flagged in each module: confirm against the 2025 revision when posted.",
+  "note": "IRS Form 990 schedule PDFs read 2026-12-17 from https://www.irs.gov/pub/irs-pdf/. No 2025-named files exist at irs-prior for these schedules; these are the latest postings (Rev. December 2024, except J and L: the unsuffixed f990sj/f990sl are Rev. December 2026 and are NOT used; the Rev. December 2024 --2024 files from irs-prior were pinned 2026-12-22 and are used). Use is flagged in each module: confirm against the 2025 revision when posted.",
   "files": [
     {
       "file": "f990sd.pdf",
@@ -102,6 +102,34 @@
       "revision": "Rev. December 2024",
       "bytes": 134220,
       "sha256": "a83e69c94e5b454202cfd2c8c5d153dfe36e9c32084e7290cc4d0c48e271d3a6"
+    },
+    {
+      "file": "f990sj--2024.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 161398,
+      "url": "https://www.irs.gov/pub/irs-prior/f990sj--2024.pdf",
+      "sha256": "15141dbf078ebad192c9f954e01fe51bd751f3857ee62b9a1df0a29976842850"
+    },
+    {
+      "file": "i990sj--2024.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 178251,
+      "url": "https://www.irs.gov/pub/irs-prior/i990sj--2024.pdf",
+      "sha256": "80e2ea51baf6051692faf045a389fa01d498bb9f7b0a1082179cbea3eae83476"
+    },
+    {
+      "file": "f990sl--2024.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 199561,
+      "url": "https://www.irs.gov/pub/irs-prior/f990sl--2024.pdf",
+      "sha256": "95fb1d97608b2facd6037bcd44015839aaf41d4175c30ec600428f81e22ab172"
+    },
+    {
+      "file": "i990sl--2024.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 167512,
+      "url": "https://www.irs.gov/pub/irs-prior/i990sl--2024.pdf",
+      "sha256": "0236c755c27f0342c306024046f6a80edddc66fb3d35e89ad3d3a5352fd2485d"
     }
   ]
 }
