@@ -4,7 +4,7 @@ import re
 import unittest
 from decimal import Decimal as D
 
-from taxora.form1040nr_schedule_p import part2, part1, schedule_p, return_lines, return_refusals
+from taxora.form1040nr_schedule_p import part2, part1, schedule_p, return_lines, return_refusals, is_long_term
 
 
 def run(*interests, **kw):
@@ -139,8 +139,8 @@ class SchedulePPart1(unittest.TestCase):
 
 
 class SchedulePReturnWiring(unittest.TestCase):
-    """Routing of Schedule P Part II into Form 1040-NR lines 7a and 8 (pinned i1040nr; Form 4797, 8949 and
-    Schedule D are not built, so nonzero routed amounts are refused). Synthetic, hand-checked."""
+    """Routing of Schedule P Part II into Form 1040-NR lines 7a and 8 without return wiring inputs:
+    nonzero routed amounts are refused. Synthetic, hand-checked."""
 
     WAGES = dict(w2_wages="50000.00", household_wages="0.00", unreported_tips="0.00",
                  medicaid_waiver="0.00", dependent_care="0.00", adoption_benefits="0.00",
@@ -215,6 +215,88 @@ class SchedulePReturnWiring(unittest.TestCase):
     def test_non_schedule_p_input_is_refused(self):
         with self.assertRaisesRegex(ValueError, "schedule_p"):
             return_refusals({"part1": []})
+
+
+class SchedulePWiredToReturn(unittest.TestCase):
+    """Lines 8, 9 and 17 through Form 4797, Form 8949 and Schedule D. Synthetic, hand-checked."""
+
+    def inputs(self, **kw):
+        base = dict(filing_status="single", installment_sale=False, applicable_partnership_interest=False,
+                    other_schedule1_line10="0")
+        base.update(kw)
+        return base
+
+    def sp(self, p2, **part1):
+        return schedule_p(part1_rows=[row(**part1)], part2_interests=[p2], reviewed=True)
+
+    def test_long_term_gain_and_ordinary_amount(self):
+        # 3 = 300,000; 5 = 220,000; 8 = min(80,000, 50,000) = 50,000; 9 = min(220,000, 300,000) = 220,000.
+        # 8949 (g) = 220,000 - 300,000 = -80,000. Held over 1 year -> box F, Schedule D line 10.
+        p = self.sp(it(_1="500000", _2="200000", _4="80000", _6="50000", _7="300000"),
+                    e="01/15/2020", f="03/01/2025")
+        r = return_lines(p, self.inputs(other_schedule1_line10="1000"))
+        self.assertEqual((r["7a"], r["8"], r["schedule1_line4"]), (D("220000"), D("51000"), D("50000")))
+        f = r["form8949_rows"][0]
+        self.assertEqual((f["box"], f["adjustment"], f["code"]), ("F", "-80000.00", "P"))
+        self.assertEqual(D(r["schedule_d"]["10"]), D("220000"))
+        self.assertEqual(r["net_capital_gain"], D("220000"))
+
+    def test_short_term_loss_is_limited(self):
+        # 3 = -10,000; 4 = 0 -> 5 = -10,000; 9 = smaller of -10,000 and -8,000 = -8,000; limit 3,000 (mfs 1,500).
+        p = self.sp(it(_1="10000", _2="20000", _4="0", _6="0", _7="-8000"), e="01/15/2025", f="06/01/2025")
+        r = return_lines(p, self.inputs())
+        self.assertEqual((r["form8949_rows"][0]["box"], r["7a"]), ("C", D("-3000")))
+        self.assertEqual(return_lines(p, self.inputs(filing_status="mfs"))["7a"], D("-1500"))
+
+    def test_holding_period_boundary(self):
+        self.assertFalse(is_long_term("03/01/2024", "03/01/2025"))
+        self.assertTrue(is_long_term("03/01/2024", "03/02/2025"))
+
+    def test_line_17_used_when_look_through_zero(self):
+        p = self.sp(it(_1="500", _2="200", _4="0", _6="0", _7="300", _10="0", _11="0", _13="0", _14="0"),
+                    e="01/15/2020", f="03/01/2025")
+        self.assertEqual(return_lines(p, self.inputs())["7a"], D("300"))
+
+    def test_other_schedule_d_amounts_net(self):
+        # Schedule P long-term gain 300 less a 1,000 short-term loss on line 4 = -700.
+        p = self.sp(it(_1="500", _2="200", _4="0", _6="0", _7="300"), e="01/15/2020", f="03/01/2025")
+        r = return_lines(p, self.inputs(schedule_d={"line4": "-1000"}))
+        self.assertEqual((r["7a"], r["net_capital_gain"]), (D("-700"), D("0")))
+
+    def test_refusals(self):
+        p = self.sp(it(_1="500", _2="200", _4="0", _6="0", _7="300"), e="01/15/2020", f="03/01/2025")
+        for bad in (dict(installment_sale=True), dict(applicable_partnership_interest=None),
+                    dict(filing_status="mfj"), dict(other_schedule1_line10=None),
+                    dict(schedule_d={"rate_28": {}})):
+            with self.assertRaises(ValueError):
+                return_lines(p, self.inputs(**bad))
+        with self.assertRaisesRegex(ValueError, "line 18"):
+            return_lines(self.sp(it(_1="9", _2="1", _18="5")), self.inputs())
+        short = self.sp(it(_1="500", _2="200", _4="0", _6="0", _7="300", _10="0", _11="0", _13="0", _14="0"),
+                        e="01/15/2025", f="03/01/2025")
+        with self.assertRaisesRegex(ValueError, "1 year or less"):
+            return_lines(short, self.inputs())
+
+    def test_chain_and_return_tie(self):
+        from taxora.form1040nr_chain import compute_income
+        from taxora.form1040nr_return import tax_lines, INPUTS
+        p = self.sp(it(_1="50000", _2="20000", _4="8000", _6="5000", _7="30000"),
+                    e="01/15/2020", f="03/01/2025")
+        # 8 = 5,000; 9 = min(22,000, 30,000) = 22,000.
+        base = SchedulePReturnWiring().chain_args(
+            capital_gain="22000", schedule1_line8="5000",
+            eci_split=dict(taxable_interest="1000", ordinary_dividends="2000", ira_taxable="0",
+                           pensions_taxable="0", capital_gain="22000", schedule1_line8="5000"))
+        income = compute_income(**base, schedule_p=p, schedule_p_inputs=self.inputs())
+        # 50,000 wages + 1,000 + 2,000 + 22,000 + 5,000 = 80,000.
+        self.assertEqual(income["11a"], D("80000.00"))
+        with self.assertRaisesRegex(ValueError, "line 7a"):
+            compute_income(**dict(base, capital_gain="23000"), schedule_p=p, schedule_p_inputs=self.inputs())
+        lines = {k: "0" for k in INPUTS}
+        with self.assertRaisesRegex(ValueError, "ECI net capital gain"):
+            tax_lines(income=income, filing_status="single", lines=lines)
+        self.assertIn("16", tax_lines(income=income, filing_status="single", lines=lines,
+                                      eci_net_capital_gain="22000"))
 
 
 if __name__ == "__main__":

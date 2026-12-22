@@ -37,13 +37,16 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
                    treaty_exempt_1k=None, reserved_line_6, taxable_interest, ordinary_dividends,
                    ira_taxable, pensions_taxable, capital_gain, schedule1_line8,
                    adjustments_line10, eci_split, qualified_dividends_3a=None,
-                   schedule_oi=None, schedule_p=None) -> dict:
-    # schedule_p: a form1040nr_schedule_p.schedule_p result. Its routed Part II amounts (lines 8-18) can't reach
-    # lines 7a or 8 until Form 4797, Form 8949 and Schedule D are built, so nonzero amounts are refused here.
+                   schedule_oi=None, schedule_p=None,
+                   schedule_p_inputs=None) -> dict:
+    # schedule_p: a form1040nr_schedule_p.schedule_p result. With schedule_p_inputs (see return_lines) its
+    # lines 8, 9 and 17 reach lines 7a and 8, and capital_gain, schedule1_line8 and eci_split must tie to them.
     p_lines = None
     if schedule_p is not None:
         from taxora.form1040nr_schedule_p import return_lines
-        p_lines = return_lines(schedule_p)
+        p_lines = return_lines(schedule_p, schedule_p_inputs)
+    elif schedule_p_inputs is not None:
+        raise ValueError("schedule_p_inputs given without a Schedule P result.")
     wages = {
         "1a": _req("line 1a W-2 wages", w2_wages),
         "1b": _req("line 1b household employee wages", household_wages),
@@ -102,6 +105,18 @@ def compute_income(*, w2_wages, household_wages, unreported_tips, medicaid_waive
         if not (low <= portion <= high):
             raise ValueError(f"Effectively connected portion of {field} is outside the item amount.")
         eci[line] = portion
+
+    if schedule_p_inputs is not None:
+        if totals["7a"] != p_lines["7a"] or eci["7a"] != p_lines["7a"]:
+            raise ValueError(f"Form 1040-NR line 7a and its effectively connected portion must equal "
+                             f"{p_lines['7a']} from Schedule P and Schedule D.")
+        if totals["8"] != p_lines["8"]:
+            raise ValueError(f"Form 1040-NR line 8 must equal {p_lines['8']} (other Schedule 1 line 10 amount "
+                             "plus Schedule 1 line 4 from Schedule P).")
+        rest = eci["8"] - p_lines["schedule1_line4"]
+        other = p_lines["other_schedule1_line10"]
+        if not (min(ZERO, other) <= rest <= max(ZERO, other)):
+            raise ValueError("Line 8 effectively connected portion must include the Schedule P ordinary amount.")
 
     non_eci = sum((totals[k] - eci[k] for k in totals), ZERO)
     l9 = l1z + sum(eci.values(), ZERO)

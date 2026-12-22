@@ -166,6 +166,9 @@ def tax_lines(*, income, filing_status, lines, nec=None, eci_qualified_dividends
     taxable = int(out["15"] * 100)
     qd = int(_amt("ECI qualified dividends", eci_qualified_dividends) * 100)
     cg = int(_amt("ECI net capital gain", eci_net_capital_gain) * 100)
+    sp = income.get("schedule_p_lines") or {}
+    if "net_capital_gain" in sp and cg != int(sp["net_capital_gain"] * 100):
+        raise ValueError(f"ECI net capital gain must equal {sp['net_capital_gain']} from Schedule D (Schedule P).")
     if qd or cg:
         due, trace = preferential_tax(taxable, qd, cg, filing_status)
     else:

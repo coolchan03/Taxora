@@ -27,15 +27,25 @@ partly; line 18 given together with lines 4-9 entries; Part I name, address, EIN
 partnership with no EIN is refused because the instructions do not say how to report one), dates that are not
 valid or where the transfer date is before the acquisition date, both (d)(1) and (d)(2) nonzero, no
 (d)(1)/(d)(2) entry, a percentage outside 0-100, a Part I row missing its entry while a later row is given.
-Return wiring (2025 i1040nr): routed Part II amounts (lines 8-18) feed Form 1040-NR lines 7a and 8 only through
-Form 4797, Form 8949 and Schedule D, which are not built; return_lines() refuses any nonzero routed amount and
-adds nothing when all are zero (see ROUTED_LINES). Not built: those forms, treaty exceptions and the Form 8833 disclosure.
+Return wiring (pinned 2025 i1040nr, i8949, i1040sd, f4797, f1040sd, f1040s1, i1040gi):
+  line 8 -> Form 4797 Part II line 10 column (g) -> line 18b -> Schedule 1 line 4 -> Form 1040-NR line 8;
+  line 9 (or line 17 when lines 10-17 are completed) -> Form 8949 box C (short term) or F (long term), column (h),
+  with columns (d), (e) from lines 1, 2, the difference in column (g) with code P -> Schedule D -> line 7a.
+  Holding period from Part I columns (e), (f): long term is more than 1 year, counted from the day after
+  acquisition. Schedule D applies the $3,000 ($1,500 mfs) loss limit.
+Still refused: nonzero lines 10, 11, 13, 14 and 16 (the line 16 text names no line for that income) and line 18
+("Form 8949, Form 4797, and Schedule D, as appropriate" does not say which); installment sales (Form 6252);
+applicable partnership interests (3-year holding period); 28% rate or unrecaptured 1250 gain on Schedule D
+(Schedule D Tax Worksheet); treaty exceptions and the Form 8833 disclosure. Loss limitations outside
+Schedule D (basis, at-risk, passive, excess business loss) are the reviewer's and are not applied.
 """
 import datetime
 import re
 from decimal import Decimal
 
+from taxora.form4797 import form4797
 from taxora.money import money
+from taxora.schedule_d_1040 import schedule_d
 
 ZERO = Decimal("0.00")
 _EIN = re.compile(r"[0-9]{2}-[0-9]{7}\Z")
@@ -191,12 +201,9 @@ def schedule_p(*, part1_rows, part2_interests=None, reviewed):
             "part1_total_proceeds": p2["part1_total_proceeds"]}
 
 
-# Return wiring (2025 i1040nr, Schedule P line instructions). Each routed Part II line sends its amount to a
-# Form 1040-NR line only through forms that are not built here (Form 4797 and Schedule 1 line 4 for line 8;
-# Form 8949 and Schedule D for lines 9, 17 and 18; the collectibles and unrecaptured 1250 income reporting for
-# lines 10, 11, 13, 14 and 16, whose target the pinned text does not name). A routed amount is refused unless it
-# is zero, so no Schedule P amount reaches Form 1040-NR lines 7a or 8 without those forms. Part I totals and
-# Part II lines 1-7 and 12 and 15 have no Form 1040-NR line in the pinned text and are not carried.
+# Return wiring (2025 i1040nr, Schedule P line instructions). Lines 8, 9 and 17 are wired; the others below are
+# refused unless zero. Part I totals and Part II lines 1-7, 12 and 15 have no Form 1040-NR line of their own.
+WIRED_LINES = ("8", "9", "17")
 ROUTED_LINES = {
     "8": "Form 1040-NR line 8 (Schedule 1 line 4 via Form 4797, Part II, line 10, column (g))",
     "9": "Form 1040-NR line 7a (Form 8949 then Schedule D)",
@@ -208,10 +215,15 @@ ROUTED_LINES = {
     "17": "Form 1040-NR line 7a (Form 8949, Part II, check box (F), then Schedule D)",
     "18": "Form 1040-NR line 7a (Form 8949, Form 4797 and Schedule D, as appropriate)",
 }
+_INPUT_KEYS = {"filing_status", "installment_sale", "applicable_partnership_interest",
+               "other_schedule1_line10", "schedule_d"}
+_SCHEDULE_D_KEYS = {"rows", "line1a", "line4", "line5", "line8a", "line11", "line12", "line13", "carryover",
+                    "prior_year", "qualified_dividends"}
+NR_STATUSES = ("single", "mfs", "qss")
 
 
 def return_refusals(result):
-    """List the routed Part II amounts that are nonzero in a schedule_p() result (refused for now)."""
+    """List the nonzero routed Part II amounts in a schedule_p() result."""
     if not isinstance(result, dict) or "part2" not in result or "interests" not in result["part2"]:
         raise ValueError("Schedule P return wiring needs a schedule_p() result.")
     out = []
@@ -220,18 +232,86 @@ def return_refusals(result):
             continue
         for line, target in ROUTED_LINES.items():
             amount = col.get(line)
+            # Line 9 is replaced by line 17 on Form 8949 when lines 10-17 are completed.
+            if line == "9" and "17" in col:
+                continue
             if amount is not None and amount != ZERO:
                 out.append({"column": "ABCD"[i], "line": line, "amount": amount, "target": target})
     return out
 
 
-def return_lines(result):
-    """Form 1040-NR entries from a schedule_p() result. Lines 7a and 8 are unchanged (zero) only when every
-    routed amount is zero; otherwise this refuses and names the line and the unbuilt form."""
+def is_long_term(acquired, transferred):
+    """More than 1 year, counting from the day after acquisition (i8949, holding period). mm/dd/yyyy."""
+    a, t = _date("column (e)", acquired), _date("column (f)", transferred)
+    try:
+        anniversary = a.replace(year=a.year + 1)
+    except ValueError:  # acquired February 29
+        anniversary = datetime.date(a.year + 1, 2, 28)
+    return t > anniversary
+
+
+def return_lines(result, inputs=None):
+    """Form 1040-NR lines 7a and 8 from a schedule_p() result.
+
+    Without inputs, every routed amount must be zero and both entries are zero (nothing added). With inputs,
+    "7a" is the whole line 7a from Schedule D (Schedule P rows plus inputs["schedule_d"]) and "8" is
+    inputs["other_schedule1_line10"] (the rest of Schedule 1, line 10) plus the Form 4797 line 18b from line 8.
+    """
     refused = return_refusals(result)
-    if refused:
+    unbuilt = [r for r in refused if r["line"] not in WIRED_LINES]
+    if unbuilt:
         detail = "; ".join(f"column {r['column']} line {r['line']} = {r['amount']} -> {r['target']}"
-                           for r in refused)
-        raise ValueError("Schedule P amounts can't reach Form 1040-NR yet (Form 4797, Form 8949 and Schedule D "
-                         f"are not built): {detail}.")
-    return {"7a": ZERO, "8": ZERO}
+                           for r in unbuilt)
+        raise ValueError(f"Schedule P amounts can't reach Form 1040-NR (rule not stated or not built): {detail}.")
+    if inputs is None:
+        if refused:
+            detail = "; ".join(f"column {r['column']} line {r['line']} = {r['amount']} -> {r['target']}"
+                               for r in refused)
+            raise ValueError(f"Schedule P needs return wiring inputs to reach Form 1040-NR: {detail}.")
+        return {"7a": ZERO, "8": ZERO}
+    if not isinstance(inputs, dict) or set(inputs) - _INPUT_KEYS:
+        raise ValueError(f"Schedule P return inputs take only: {sorted(_INPUT_KEYS)}.")
+    status = inputs.get("filing_status")
+    if status not in NR_STATUSES:
+        raise ValueError("Schedule P return inputs: filing_status must be single, mfs or qss.")
+    if inputs.get("installment_sale") is not False:
+        raise ValueError("Schedule P: confirm installment_sale is False; installment sales go to Form 6252 "
+                         "and are not wired.")
+    if inputs.get("applicable_partnership_interest") is not False:
+        raise ValueError("Schedule P: confirm applicable_partnership_interest is False; its 3-year holding "
+                         "period is not built.")
+    sd = dict(inputs.get("schedule_d") or {})
+    if set(sd) - _SCHEDULE_D_KEYS:
+        raise ValueError(f"Schedule P return inputs: unsupported Schedule D keys {sorted(set(sd) - _SCHEDULE_D_KEYS)}.")
+    other8 = _amt("other Schedule 1 line 10 amount", inputs.get("other_schedule1_line10"))
+
+    rows_8949, rows_4797, ordinary = [], [], ZERO
+    for i, col in enumerate(result["part2"]["interests"]):
+        if col is None or "9" not in col:
+            continue
+        row, letter = result["part1"][i], "ABCD"[i]
+        long = is_long_term(row["e"], row["f"])
+        if "17" in col and not long:
+            raise ValueError(f"Schedule P column {letter}: lines 10-17 apply only to a long-term capital gain "
+                             "or loss, but Part I dates show a holding period of 1 year or less.")
+        if col["8"] != ZERO:
+            ordinary += col["8"]
+            rows_4797.append({"a": f"{row['a']} {row['c']}", "b": row["e"], "c": row["f"], "g": col["8"]})
+        gain = col["17"] if "17" in col else col["9"]
+        adjustment = gain - (col["1"] - col["2"])
+        rows_8949.append({"box": "F" if long else "C", "description": "From Schedule P (Form 1040-NR)",
+                          "acquired": row["e"], "sold": row["f"], "proceeds": str(col["1"]),
+                          "cost": str(col["2"]), "adjustment": str(adjustment),
+                          "code": "P" if adjustment else "", "gain": str(gain), "reviewed": True})
+    f4797 = form4797(part1=[], line10=str(ordinary))
+    line4 = money(f4797["lines"]["18b"])
+    all_rows = list(sd.pop("rows", ())) + rows_8949
+    d = schedule_d(filing_status=status, rows=all_rows, **sd)
+    if money(d["lines"].get("18", "0")) or money(d["lines"].get("19", "0")):
+        raise ValueError("Schedule P: Schedule D lines 18 or 19 need the Schedule D Tax Worksheet, not built "
+                         "for Form 1040-NR.")
+    l15, l16 = money(d["lines"]["15"]), money(d["lines"]["16"])
+    return {"7a": money(d["1040_line_candidates"]["7a"]), "8": other8 + line4,
+            "schedule1_line4": line4, "other_schedule1_line10": other8,
+            "form4797_line10": rows_4797, "form4797": f4797["lines"], "form8949_rows": rows_8949,
+            "schedule_d": d["lines"], "net_capital_gain": max(ZERO, min(l15, l16))}
