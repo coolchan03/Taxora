@@ -1,5 +1,5 @@
 {
-  "note": "IRS Form 990 schedule PDFs read 2026-12-17 from https://www.irs.gov/pub/irs-pdf/. No 2025-named files exist at irs-prior for these schedules; these are the latest postings (Rev. December 2024, except J and L: the unsuffixed f990sj/f990sl are Rev. December 2026 and are NOT used; the Rev. December 2024 --2024 files from irs-prior were pinned 2026-12-22 and are used). Use is flagged in each module: confirm against the 2025 revision when posted.",
+  "note": "IRS Form 990 schedule PDFs read 2026-12-17 from https://www.irs.gov/pub/irs-pdf/. No 2025-named files exist at irs-prior for these schedules; these are the latest postings (Rev. December 2024, except J and L: the unsuffixed f990sj/f990sl are Rev. December 2026 and are NOT used; the Rev. December 2024 --2024 files from irs-prior were pinned 2026-12-22 and are used). Use is flagged in each module: confirm against the 2025 revision when posted. Checked 2026-12-22: Rev. December 2024 of Schedules J and L governs tax year 2025 (their Form 990 Part IV line references, 23 and 25a-28c, match f990--2025.pdf; the Rev. December 2026 forms reference lines of a later Form 990). The unsuffixed i990sj.pdf and i990sl.pdf are still Rev. December 2024.",
   "files": [
     {
       "file": "f990sd.pdf",
@@ -81,7 +81,7 @@
     },
     {
       "file": "i990sj.pdf",
-      "revision": "Rev. December 2026",
+      "revision": "Rev. December 2024",
       "bytes": 178251,
       "sha256": "80e2ea51baf6051692faf045a389fa01d498bb9f7b0a1082179cbea3eae83476"
     },
@@ -93,7 +93,7 @@
     },
     {
       "file": "i990sl.pdf",
-      "revision": "Rev. December 2026",
+      "revision": "Rev. December 2024",
       "bytes": 167512,
       "sha256": "0236c755c27f0342c306024046f6a80edddc66fb3d35e89ad3d3a5352fd2485d"
     },

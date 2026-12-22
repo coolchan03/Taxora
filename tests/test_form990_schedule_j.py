@@ -3,7 +3,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError
-from taxora.form990_schedule_j import part2
+from taxora.form990_schedule_j import part1_and_3, part2
 
 D = Decimal
 
@@ -36,6 +36,28 @@ class ScheduleJTests(unittest.TestCase):
             part2([], reviewed=True)
         with self.assertRaises(DiagnosticError):
             part2([person()], reviewed=False)
+
+
+class ScheduleJPart1Tests(unittest.TestCase):
+    ANSWERS = {"1a": [], "3": ["compensation_committee"], "4a": True, "4b": False, "4c": False,
+               "5a": False, "5b": False, "6a": False, "6b": False, "7": False, "8": False}
+
+    def run_it(self, answers=None, c3=True, lines=("4a",)):
+        return part1_and_3(answers or dict(self.ANSWERS),
+                           explanations=[{"line": ln, "text": "synthetic"} for ln in lines],
+                           section_501c3_c4_c29=c3, reviewed=True)
+
+    def test_accepted(self):
+        self.assertEqual(self.run_it()["part1"]["3"], ("compensation_committee",))
+        short = {k: self.ANSWERS[k] for k in ("1a", "3", "4a", "4b", "4c")}
+        self.assertNotIn("5a", self.run_it(short, c3=False)["part1"])
+
+    def test_refusals(self):
+        for kw in ({"lines": ()}, {"c3": False},  # missing Part III; lines 5-8 not for this filer
+                   {"answers": dict(self.ANSWERS, **{"1a": ["personal_services"]})},  # 1b, 2 missing
+                   {"answers": dict(self.ANSWERS, **{"8": True}), "lines": ("4a", "8")}):  # 9 missing
+            with self.subTest(kw=kw), self.assertRaises(DiagnosticError):
+                self.run_it(**kw)
 
 
 if __name__ == "__main__":
