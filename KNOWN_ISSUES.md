@@ -1036,3 +1036,12 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
   511-NR are not built. No registry entry, entry screen or print mapping.
 - **Why open:** first unit; schedules are unbuilt.
 - **Closes when:** the schedules and remaining lines are built from the pinned packet, tested, mapped for print and reviewed.
+
+## Georgia Form 600S (2026-12-22)
+
+- **What it is:** `taxora/state_ga_form600s_income.py` computes Schedules 5-8 only. Every Schedule 6, 7 and 8 line, Schedule 5
+  lines 2 and 6 and the Schedule 9 ratio are entered. Schedules 1-4 and 9-12, the entity-level income tax, the net worth tax
+  and Form 600S-CA are not built. Forms 600 and 700 are pinned but not built. No entry screen or print mapping. Line 5
+  half-dollar losses round away from zero (the form only says to round to the nearest dollar).
+- **Why open:** first unit.
+- **Closes when:** the remaining schedules are built from the pinned form and IT-611S, tested, mapped and reviewed.
