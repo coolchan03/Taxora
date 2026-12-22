@@ -20,6 +20,7 @@ from decimal import Decimal
 from taxora.balance_check import check_balance_sheet
 from taxora.diagnostics import make
 from taxora.money import money
+from taxora.diagnostics import refuse
 
 ZERO = Decimal("0.00")
 FORM_K = "Schedule K (Form 1120-S)"
@@ -42,18 +43,16 @@ L_CONTRA_LINES = {"2b", "10b", "11b", "13b", "26"}
 
 def _req(form, label, value) -> Decimal:
     if value is None:
-        raise ValueError(f"Missing {form} input: {label}.")
+        raise refuse("Form 1120-S", "Form 1120-S", f"Missing {form} input: {label}.", "Correct the entry named in the message, then try again.")
     try:
         return money(value)
     except ValueError as exc:
-        raise ValueError(f"Invalid amount for {form} {label}: {exc}") from None
-
-
+        raise refuse("Form 1120-S", "Form 1120-S", f"Invalid amount for {form} {label}: {exc}", "Correct the entry named in the message, then try again.") from None
 def schedule_k_1120s(items: dict) -> dict:
     """Compute Schedule K lines 3c and 18; all printed component lines are required."""
     unknown = [k for k in items if k not in K_ALL_LINES]
     if unknown:
-        raise ValueError(f"Schedule K line {unknown[0]!r} is not a printed line; refusing.")
+        raise refuse("Form 1120-S", "Schedule K", f"Schedule K line {unknown[0]!r} is not a printed line; refusing.", "Correct the Schedule K line entries named in the message, then try again.")
     total = ZERO
     for key in ("1", "2", "4", "5a", "6", "7", "8a", "9", "10"):
         total += _req(FORM_K, f"line {key}", items.get(key))
@@ -88,7 +87,7 @@ def m1_reconcile(*, net_income_per_books, income_k_not_books, expenses_books_not
     l2 = _req(FORM_M1, "line 2 income on Schedule K not on books", income_k_not_books)
     if depreciation_books_not_k is not None or travel_entertainment_books_not_k is not None:
         if depreciation_books_not_k is None or travel_entertainment_books_not_k is None or expenses_books_not_k is not None:
-            raise ValueError("Provide M-1 line 3 as either the aggregate or both printed detail rows.")
+            raise refuse("Form 1120-S", "Schedule M-1", "Provide M-1 line 3 as either the aggregate or both printed detail rows.", "Correct the Schedule M-1 line 3 entries, then try again.")
         l3a = _req(FORM_M1, "line 3a depreciation", depreciation_books_not_k)
         l3b = _req(FORM_M1, "line 3b travel and entertainment", travel_entertainment_books_not_k)
         l3 = l3a + l3b
@@ -127,7 +126,7 @@ def m2_roll_forward(*, beginning, ordinary_income, other_additions, loss,
     adjustment, with distributions limited to the positive pre-distribution balance.
     """
     if account not in {"aaa", "pttep", "ae_and_p", "oaa"}:
-        raise ValueError("Schedule M-2 account must be aaa, pttep, ae_and_p, or oaa.")
+        raise refuse("Form 1120-S", "Schedule M-2", "Schedule M-2 account must be aaa, pttep, ae_and_p, or oaa.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
     l1 = _req(FORM_M2, f"{account} line 1 balance at beginning of year", beginning)
     l2 = _req(FORM_M2, f"{account} line 2 ordinary income", ordinary_income)
     l3 = _req(FORM_M2, f"{account} line 3 other additions", other_additions)
@@ -135,19 +134,19 @@ def m2_roll_forward(*, beginning, ordinary_income, other_additions, loss,
     l5 = _req(FORM_M2, f"{account} line 5 other reductions", other_reductions)
     l7 = _req(FORM_M2, f"{account} line 7 distributions", distributions)
     if any(value < ZERO for value in (l2, l3, l4, l5, l7)):
-        raise ValueError(f"Schedule M-2 {account} lines 2-7 are entered as nonnegative amounts.")
+        raise refuse("Form 1120-S", "Schedule M-2", f"Schedule M-2 {account} lines 2-7 are entered as nonnegative amounts.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
     line6_before_distribution = l1 + l2 + l3 - l4 - l5
     if account == "aaa" and pre_distribution_aaa is not None:
         pre_distribution = _req(FORM_M2, "AAA before distributions and net negative adjustment", pre_distribution_aaa)
         if pre_distribution < ZERO:
-            raise ValueError("AAA before distributions cannot be negative.")
+            raise refuse("Form 1120-S", "Schedule M-2", "AAA before distributions cannot be negative.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
         net_negative = _req(FORM_M2, "AAA net negative adjustment", net_negative_adjustment)
         if net_negative < ZERO:
-            raise ValueError("AAA net negative adjustment must be entered as a positive amount.")
+            raise refuse("Form 1120-S", "Schedule M-2", "AAA net negative adjustment must be entered as a positive amount.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
         applied_distribution = min(l7, pre_distribution)
         return pre_distribution - applied_distribution - net_negative
     if pre_distribution_aaa is not None or money(net_negative_adjustment) != ZERO:
-        raise ValueError("AAA distribution-order inputs are valid only for the AAA account with pre_distribution_aaa.")
+        raise refuse("Form 1120-S", "Schedule M-2", "AAA distribution-order inputs are valid only for the AAA account with pre_distribution_aaa.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
     return line6_before_distribution - l7
 
 
@@ -171,26 +170,26 @@ def m2_four_columns(*, aaa, pttep, accumulated_earnings_profits, oaa,
     output = {}
     for column, (account, values) in accounts.items():
         if type(values) is not dict:
-            raise ValueError(f"Schedule M-2 column ({column}) {account} inputs must be an object.")
+            raise refuse("Form 1120-S", "Schedule M-2", f"Schedule M-2 column ({column}) {account} inputs must be an object.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
         expected = {"1", "2", "3", "4", "5", "7"}
         if set(values) != expected:
-            raise ValueError(f"Schedule M-2 column ({column}) requires exactly printed lines 1-5 and 7.")
+            raise refuse("Form 1120-S", "Schedule M-2", f"Schedule M-2 column ({column}) requires exactly printed lines 1-5 and 7.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
         l1, l2, l3, l4, l5, l7 = (
             _req(FORM_M2, f"column ({column}) line {line}", values[line])
             for line in ("1", "2", "3", "4", "5", "7")
         )
         l6 = l1 + l2 + l3 - l4 - l5
         if any(value < ZERO for value in (l2, l3, l4, l5, l7)):
-            raise ValueError(f"Schedule M-2 column ({column}) lines 2-5 and 7 are positive amounts.")
+            raise refuse("Form 1120-S", "Schedule M-2", f"Schedule M-2 column ({column}) lines 2-5 and 7 are positive amounts.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
         if account == "aaa" and aaa_pre_distribution_balance is not None:
             pre_distribution = _req(FORM_M2, "AAA before distributions and net negative adjustment",
                                     aaa_pre_distribution_balance)
             negative_adjustment = _req(FORM_M2, "AAA net negative adjustment", aaa_net_negative_adjustment)
             if pre_distribution < ZERO or negative_adjustment < ZERO:
-                raise ValueError("AAA pre-distribution balance and net negative adjustment must be nonnegative.")
+                raise refuse("Form 1120-S", "Schedule M-2", "AAA pre-distribution balance and net negative adjustment must be nonnegative.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
             l8 = pre_distribution - min(l7, pre_distribution) - negative_adjustment
         elif account == "aaa" and money(aaa_net_negative_adjustment) != ZERO:
-            raise ValueError("AAA net negative adjustment requires a pre-distribution AAA balance.")
+            raise refuse("Form 1120-S", "Schedule M-2", "AAA net negative adjustment requires a pre-distribution AAA balance.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
         else:
             l8 = l6 - l7
         output[column] = {"1": l1, "2": l2, "3": l3, "4": l4, "5": l5,
@@ -201,7 +200,7 @@ def m2_four_columns(*, aaa, pttep, accumulated_earnings_profits, oaa,
 def _nonnegative_amount(form, label, value) -> Decimal:
     amount = _req(form, label, value)
     if amount < ZERO:
-        raise ValueError(f"{form} {label} must be entered as a nonnegative amount.")
+        raise refuse("Form 1120-S", "Form 1120-S", f"{form} {label} must be entered as a nonnegative amount.", "Correct the entry named in the message, then try again.")
     return amount
 
 
@@ -218,12 +217,12 @@ def m2_roll_forward_all_columns(columns: dict) -> dict:
     this function performs only the printed arithmetic.
     """
     if type(columns) is not dict or set(columns) != set(M2_COLUMNS):
-        raise ValueError("Schedule M-2 requires exactly columns a, b, c, and d.")
+        raise refuse("Form 1120-S", "Schedule M-2", "Schedule M-2 requires exactly columns a, b, c, and d.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
     result = {}
     for column in M2_COLUMNS:
         values = columns[column]
         if type(values) is not dict or set(values) != set(M2_INPUT_LINES):
-            raise ValueError(f"Schedule M-2 column ({column}) requires lines 1, 2, 3, 4, 5, and 7.")
+            raise refuse("Form 1120-S", "Schedule M-2", f"Schedule M-2 column ({column}) requires lines 1, 2, 3, 4, 5, and 7.", "Correct the Schedule M-2 entries for the account named in the message, then try again.")
         line = {key: _req(FORM_M2, f"column ({column}) line {key}", values[key])
                 for key in ("1", "2", "3")}
         for key in ("4", "5", "7"):
@@ -258,20 +257,20 @@ def schedule_l_1120s(beginning: dict, ending: dict) -> dict:
     output = {}
     for period_name, data in (("beginning", beginning), ("ending", ending)):
         if type(data) is not dict:
-            raise ValueError(f"Schedule L {period_name} balances must be an object.")
+            raise refuse("Form 1120-S", "Schedule L", f"Schedule L {period_name} balances must be an object.", "Correct the Schedule L balance entries (all printed rows, nonnegative unless a contra account), then try again.")
         expected = set(L_ASSET_LINES) | set(L_LIABILITY_EQUITY_LINES)
         if set(data) != expected:
             missing = sorted(expected - set(data))
             extra = sorted(set(data) - expected)
             detail = f"missing line {missing[0]}" if missing else f"unknown line {extra[0]}"
-            raise ValueError(f"Schedule L {period_name} balances require all printed rows; {detail}.")
+            raise refuse("Form 1120-S", "Schedule L", f"Schedule L {period_name} balances require all printed rows; {detail}.", "Correct the Schedule L balance entries (all printed rows, nonnegative unless a contra account), then try again.")
         values = {line: _req(FORM_L, f"{period_name} line {line}", data[line]) for line in expected}
         for line in L_CONTRA_LINES:
             if values[line] > ZERO:
-                raise ValueError(f"Schedule L line {line} contra account must be entered as a negative amount.")
+                raise refuse("Form 1120-S", "Schedule L", f"Schedule L line {line} contra account must be entered as a negative amount.", "Correct the Schedule L balance entries (all printed rows, nonnegative unless a contra account), then try again.")
         for line, amount in values.items():
             if line not in L_CONTRA_LINES and amount < ZERO:
-                raise ValueError(f"Schedule L line {line} cannot be negative in this input model.")
+                raise refuse("Form 1120-S", "Schedule L", f"Schedule L line {line} cannot be negative in this input model.", "Correct the Schedule L balance entries (all printed rows, nonnegative unless a contra account), then try again.")
         line15 = sum((values[line] for line in L_ASSET_LINES), ZERO)
         line27 = sum((values[line] for line in L_LIABILITY_EQUITY_LINES), ZERO)
         output[period_name] = {**values, "15": line15, "27": line27,
