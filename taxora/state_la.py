@@ -115,6 +115,57 @@ def corporate_income_tax(period_start_year, taxable_income, *, schedule_h_inputs
     }
 
 
+IT540_SETTLEMENT_SOURCES = (
+    "IT-540 instructions 2025 (IT540i-WEB-2025.pdf), Line 13 and Lines 18-22, pinned sha256 "
+    "79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643",
+)
+
+
+def it540_credit_settlement(*, line11_tax, line12_priority1, line14_child_care_refundable=0,
+                            line15_school_readiness_refundable=0, line16_earned_income=0,
+                            line17_other_priority2=0, line21_priority3_nonrefundable=0):
+    """Compute IT-540 Lines 13 and 18-22 (2025) from reviewed line amounts.
+
+    Line 13 = Line 11 - Line 12, floor 0. Line 18 = Lines 14, 15, 16 and 17 (14A and 14B are not
+    added). Line 19 = Line 13 - Line 18 (floor 0); Line 20 = Line 18 - Line 13 (floor 0).
+    Line 21 is the Schedule J total limited to Line 19 as printed; Line 22 = Line 19 - Line 21.
+
+    Entered, not computed: Lines 12, 14, 15, 16, 17 and 21 are reviewed amounts from their own
+    worksheets and schedules (Schedule C, the child care and school readiness worksheets, the
+    earned income credit, Schedule F and Schedule J). Not built: the "not required to file a federal
+    return" shortcut, and Lines 23 onward (use tax, payments, overpayment, penalties and interest).
+    Negative amounts and non-integer amounts are refused.
+    """
+    require_state_package("LA")
+    amounts = {
+        "Line 11 (tax)": line11_tax,
+        "Line 12 (Schedule C priority 1 credits)": line12_priority1,
+        "Line 14 (refundable child care credit)": line14_child_care_refundable,
+        "Line 15 (refundable school readiness credit)": line15_school_readiness_refundable,
+        "Line 16 (Louisiana earned income credit)": line16_earned_income,
+        "Line 17 (Schedule F priority 2 credits)": line17_other_priority2,
+        "Line 21 (Schedule J priority 3 credits)": line21_priority3_nonrefundable,
+    }
+    values = {label: _int(label, value) for label, value in amounts.items()}
+    if any(value < 0 for value in values.values()):
+        raise LaInvalidInput("IT-540 settlement lines cannot be negative; enter reviewed amounts only.")
+    line11 = values["Line 11 (tax)"]
+    line12 = values["Line 12 (Schedule C priority 1 credits)"]
+    line18 = (values["Line 14 (refundable child care credit)"]
+              + values["Line 15 (refundable school readiness credit)"]
+              + values["Line 16 (Louisiana earned income credit)"]
+              + values["Line 17 (Schedule F priority 2 credits)"])
+    line13 = max(line11 - line12, 0)
+    line19 = max(line13 - line18, 0)
+    line20 = max(line18 - line13, 0)
+    line21 = min(values["Line 21 (Schedule J priority 3 credits)"], line19)
+    line22 = line19 - line21
+    return {
+        "13": line13, "18": line18, "19": line19, "20": line20, "21": line21, "22": line22,
+        "sources": IT540_SETTLEMENT_SOURCES,
+    }
+
+
 def corporate_schedule_h_settlement(line2_tax, *, line3_priority1=0, line5_priority2=0,
                                     line8_priority3=0, line10b_priority4=0,
                                     line10c_carryforward=0, line10d_estimated=0,

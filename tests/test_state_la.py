@@ -1,7 +1,11 @@
+import os
 import unittest
+from unittest import mock
+
+from taxora.release_scope import STATES_ENV_VAR
 from taxora.state_la import (
     la_status, individual_income_tax, corporate_income_tax, corporate_schedule_h_settlement,
-    LaUnsupported, LaInvalidInput,
+    it540_credit_settlement, LaUnsupported, LaInvalidInput,
 )
 
 
@@ -142,3 +146,60 @@ class LaCorporateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LaIt540SettlementTests(unittest.TestCase):
+    """Hand-checked against IT-540 instructions 2025 Lines 13 and 18-22 (sha256 79a918...)."""
+
+    def test_refundable_credits_exceed_tax_after_priority1(self):
+        # Line 13 = 1000 - 200 = 800; Line 18 = 100 + 50 + 20 + 30 = 200;
+        # Line 19 = 800 - 200 = 600; Line 20 = 0; Line 21 = min(300, 600) = 300; Line 22 = 300.
+        r = it540_credit_settlement(line11_tax=1000, line12_priority1=200,
+                                    line14_child_care_refundable=100,
+                                    line15_school_readiness_refundable=50,
+                                    line16_earned_income=20, line17_other_priority2=30,
+                                    line21_priority3_nonrefundable=300)
+        self.assertEqual((r["13"], r["18"], r["19"], r["20"], r["21"], r["22"]),
+                         (800, 200, 600, 0, 300, 300))
+
+    def test_nonrefundable_schedule_j_limited_by_line19(self):
+        # Line 13 = 500; Line 18 = 400; Line 19 = 100; Line 21 = min(0, 100) = 0; Line 22 = 100.
+        r = it540_credit_settlement(line11_tax=500, line12_priority1=0,
+                                    line14_child_care_refundable=400)
+        self.assertEqual((r["13"], r["18"], r["19"], r["20"], r["21"], r["22"]),
+                         (500, 400, 100, 0, 0, 100))
+
+    def test_refundable_credits_above_tax_create_line20(self):
+        # Line 13 = 300; Line 18 = 500; Line 19 = 0; Line 20 = 200; Line 21 = min(50, 0) = 0; Line 22 = 0.
+        r = it540_credit_settlement(line11_tax=300, line12_priority1=0,
+                                    line14_child_care_refundable=500,
+                                    line21_priority3_nonrefundable=50)
+        self.assertEqual((r["13"], r["18"], r["19"], r["20"], r["21"], r["22"]),
+                         (300, 500, 0, 200, 0, 0))
+
+    def test_priority1_larger_than_tax_floors_line13_at_zero(self):
+        # Line 13 = max(100 - 250, 0) = 0; every later line is zero.
+        r = it540_credit_settlement(line11_tax=100, line12_priority1=250,
+                                    line21_priority3_nonrefundable=40)
+        self.assertEqual((r["13"], r["18"], r["19"], r["20"], r["21"], r["22"]),
+                         (0, 0, 0, 0, 0, 0))
+
+    def test_schedule_j_reduces_remaining_liability(self):
+        # Line 13 = 2000; Line 18 = 0; Line 19 = 2000; Line 21 = min(1500, 2000) = 1500; Line 22 = 500.
+        r = it540_credit_settlement(line11_tax=2000, line12_priority1=0,
+                                    line21_priority3_nonrefundable=1500)
+        self.assertEqual((r["19"], r["21"], r["22"]), (2000, 1500, 500))
+
+    def test_negative_and_non_integer_amounts_refused(self):
+        with self.assertRaises(LaInvalidInput):
+            it540_credit_settlement(line11_tax=1000, line12_priority1=-1)
+        with self.assertRaises(LaInvalidInput):
+            it540_credit_settlement(line11_tax=1000.5, line12_priority1=0)
+        with self.assertRaises(LaInvalidInput):
+            it540_credit_settlement(line11_tax=1000, line12_priority1=0, line16_earned_income=True)
+
+    def test_switch_off_refuses_the_settlement(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop(STATES_ENV_VAR, None)
+            with self.assertRaisesRegex(ValueError, "LA state workpaper is not active"):
+                it540_credit_settlement(line11_tax=1000, line12_priority1=0)

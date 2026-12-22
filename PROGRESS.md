@@ -801,6 +801,12 @@ Changed files: the three new taxora/return_*.py modules, scripts/migrate_client.
 - Implemented the 2025 instructions' lesser-of formula per state: actual net income tax paid, or Louisiana income tax liability multiplied by the fraction of Louisiana taxable income attributable to that state. Inputs require explicit review for filed return, withholding excluded, qualifying-state reciprocity, and supporting payment/income records; unknown/duplicate jurisdictions and unsupported cases fail closed. Output is a Schedule C line 1B candidate, not a complete R-10606 attachment.
 - Hand case: $2,000 Louisiana liability × $25,000/$100,000 = $500 limit; with $1,000 paid, credit is $500; with $100 paid, credit is $100. Zero attributable income gives zero credit.
 - Focused Louisiana suite with source-pin tests: 61 passed, 50 subtests. Form R-10606 completion and full return integration remain open; Checklist 11.3 stays PARTIAL.
+
+### Louisiana IT-540 Lines 13 and 18-22 settlement
+- Added `taxora/state_la.py::it540_credit_settlement`: Line 13 = Line 11 - Line 12 (floor 0); Line 18 = Lines 14, 15, 16 and 17; Lines 19/20 settle tax against refundable credits; Line 21 is Schedule J limited to Line 19; Line 22 = Line 19 - Line 21. Lines 12, 14-17 and 21 are reviewed inputs from their own worksheets.
+- Source: IT-540 instructions 2025 `IT540i-WEB-2025.pdf`, SHA-256 `79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643` (downloaded from dam.ldr.la.gov and matched). The IT-540 form PDF served now hashes `e6b029c3...`, not the pinned `4a500da8...`, so form-based line checks are not verified.
+- Five hand-checked cases plus refusal and switch-off tests in `tests/test_state_la.py`: 29 passed with and without `TAXORA_STATES=1`.
+- Full suite: the same 121 failing tests occur on the base commit (tkinter missing, HOA and 1118 tests, TN FAE170 gate and value), so no new failures.
 - Full suite after this addition: 2,413 passed, 1,607 subtests passed, 2 environment failures (missing Tcl/Tk files and P: drive database policy in a C: worktree).
 
 ## Batch: Correct Form 1120 reconciliation checklist status
