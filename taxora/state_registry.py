@@ -21,6 +21,19 @@ PRIORITY = ("TX", "MS", "LA")  # MASTER_PLAN.md: prioritize TX/MS/LA, then natio
 
 _ACTIVE_ALLOWED_STATUSES = ("partial",)
 
+# No resident individual income tax return is built for these (tax year 2025). This is a note, not a support
+# status. NH: official revenue.nh.gov pages seen only as web search results on 2026-12-22 (the site answers 403);
+# the others are not verified against an official source in this repository.
+NO_INDIVIDUAL_INCOME_TAX_2025 = {
+    "AK": "No individual income tax (unverified).",
+    "NV": "No individual income tax (unverified).",
+    "NH": ("The Interest and Dividends Tax is repealed for taxable periods beginning after December 31, 2024; "
+           "no tax on wages (unverified)."),
+    "SD": "No individual income tax (unverified).",
+    "WA": "No wage income tax, but a separate capital gains excise tax exists and is not built (unverified).",
+    "WY": "No individual income tax (unverified).",
+}
+
 
 def _activation(active_switch: bool, status: str) -> dict:
     active = bool(active_switch and status in _ACTIVE_ALLOWED_STATUSES)
@@ -59,6 +72,8 @@ def jurisdiction_status(code: str, year: int | None = None) -> dict:
         "priority": code in PRIORITY,
         "reason": "No reviewed, year-specific rule package exists for this jurisdiction; no return is produced.",
     }
+    if code in NO_INDIVIDUAL_INCOME_TAX_2025 and year in (None, 2025):
+        info["individual_income_tax_note"] = NO_INDIVIDUAL_INCOME_TAX_2025[code]
     info.update(_activation(states_active(), info["status"]))
     return info
 

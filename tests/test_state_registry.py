@@ -15,6 +15,15 @@ class StateRegistryTests(unittest.TestCase):
         self.assertTrue(info["reason"])
         self.assertIn("no reviewed",info["reason"].lower())
 
+    def test_no_income_tax_notes_do_not_grant_support(self):
+        for code in ("AK", "NV", "NH", "SD", "WA", "WY"):
+            info = jurisdiction_status(code, 2025)
+            self.assertEqual(info["status"], "unsupported")
+            self.assertIn("unverified", info["individual_income_tax_note"])
+            self.assertNotIn("individual_income_tax_note", jurisdiction_status(code, 2024))
+        self.assertIn("capital gains", jurisdiction_status("WA")["individual_income_tax_note"])
+        self.assertNotIn("individual_income_tax_note", jurisdiction_status("OH", 2025))
+
     def test_unknown_code_refused(self):
         with self.assertRaises(StateRegistryError):
             jurisdiction_status("ZZ")
