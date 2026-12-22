@@ -2023,3 +2023,7 @@ VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV
 ## 2026-12-22: state resident returns, batch 3A (branch work/states-batch3a)
 
 Added gated 2025 resident returns for AZ, CA, CO, CT, IA, ID, KS, MA, MT, ND, NE, NJ, NY (with New York City tax) and OR, each with pinned official sources and hand-checked tests. Printed tax table rows were checked in full by script for OR, CA and NY during the session (the script and extracted rows are not in the repository; the tests carry samples). UT is blocked (403). Open items: KNOWN_ISSUES.md STATE-3A and STATE-UT-1.
+
+## 2026-12-22: niche corporate and entity calculations (branch work/niche-corp)
+
+Added 2025 calculations from reviewed entries for Forms 4626, 1120-C, 1120-REIT, 1120-RIC, 1120-L, 1120-PC, 4720, 5227 and 1120-F, each with pinned IRS sources and hand-checked synthetic tests. None prints, has an entry screen or a coverage-registry row, or has been checked by a person. Open items: KNOWN_ISSUES.md NC-4626 to NC-1120F.
