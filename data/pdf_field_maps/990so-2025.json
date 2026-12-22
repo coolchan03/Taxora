@@ -1,0 +1,38 @@
+{
+ "form": "990so",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].f1_1[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_2[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].SupplementalInfo[0].f1_3[0]",
+   "page": 1,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:w1": "topmostSubform[0].Page1[0].f1_1[0]",
+  "p1:w2": "topmostSubform[0].Page1[0].f1_2[0]",
+  "p1:w3": "topmostSubform[0].Page1[0].SupplementalInfo[0].f1_3[0]"
+ },
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "refused": [],
+ "review": {
+  "note": "rendered at 75 dpi; numbered keys checked against printed line numbers, other boxes positional",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "79e6455fa2e3fc384fd0b7bdd215938fcb67534c9d5118c6d513ad422cbeb3f5",
+ "source": "https://www.irs.gov/pub/irs-pdf/f990so.pdf",
+ "text_lines": [],
+ "year": 2025
+}

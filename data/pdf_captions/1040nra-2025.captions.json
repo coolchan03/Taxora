@@ -1,0 +1,15 @@
+{
+ "captions": {
+  "p1:1a": "State and local income taxes",
+  "p1:1b": "b Enter the smaller of line 1a or $40,000 ($20,000 if married filing separately). If Form 1040-NR, line 11b is more than $500,000 ($250,000 if married filing separately), see instructions",
+  "p1:6": "Losses instructions",
+  "p1:8": "Deductions Form 1040-NR, line 12",
+  "p1:w1": "Field 1: Form 4684, see instructions Name shown on Form 1040-NR",
+  "p1:w2": "Field 2: for line 7. 7A Sequence No. Your identifying number",
+  "p1:w3": "Field 3: Other—from list in instructions. List type and amount"
+ },
+ "form": "1040nra",
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "sha256": "fe68349199209c1d1b440bae03e0f2f29e836a77c0612f046723284db1878462",
+ "year": 2025
+}

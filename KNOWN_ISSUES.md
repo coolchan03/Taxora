@@ -1197,3 +1197,16 @@ NC-1120F. **Form 1120-F** (`taxora/form1120f.py`): page 1, Sections I-III, Sched
 NICHE-4. **Niche international and remaining modules (2026-12-22).** `form1040ss`, `form1042`, `form8865`, `form5471`, `form8621`, `form8582cr`, `form3468`, `form4972`, `form1120fsc`, `form1120icdisc`, `form5884c`, `form1041a`, `form1065x`, `form8872`, `form5768`, `form8971`, `form8843`, `form8288` and the record checks in `disclosure_forms` work from reviewed entries only: no PDF printing, entry screens or coverage-registry rows, and no run by a person. Each is partial; the module docstring lists what is not built (notably: Forms 8865 and 5471 cover filer categories and a few schedules only; 8621 line 16f interest is entered; Schedule E and G style supporting schedules are entered). Judgment calls to confirm: 4972 line 20 is rounded to four places; 8582-CR takes the caller's tax function for lines 6, 15, 27 and 35; 8288, 56 and 8979 use the revisions in force during 2025 (Rev. 1-2023, 11-2022, 9-2025) rather than the later ones now served; weekend dates roll forward but legal holidays do not. *Closes when:* a person has checked these against worked examples, the instructions not read for the record-only forms are applied, and printing is built.
 
 NICHE-4B. **Niche rows still not built (2026-12-22).** Form 8813: irs.gov serves only Rev. December 2026 (tried irs-prior f8813--2018, 2019, 2021, 2022, 2023, 2025). Form 706 Schedule P (not pinned) and Form 8980: deferred by owner. *Closes when:* a 2025-era Form 8813 is supplied, and the owner lifts the deferrals.
+## Niche 2025 forms: entry screens and official-PDF printing
+- The screens for the niche forms (docs/NICHE_FORMS_INVENTORY.md) collect and print what the preparer types. They compute nothing and are not wired to the calculation modules; results must be copied to the screen.
+- Only printed line numbers carry a line key. Other boxes are keyed by position (w<n>, cb<n>) with a machine-read caption that can be wrong or partial; the official page governs.
+- Table rows are one box per field with no totals and no continuation sheets.
+- A niche return (1041, 706, 709, 990, 8840 ...) prints without a client return only when every chosen form is a niche form. The workspace has no estate, trust or exempt-organization client type.
+- 990-R (no fillable fields), 8986 (no fields), 8985 (XFA), 706-P (not pinned), 8805 and 8288 (only a 2026 revision is served) have no screen.
+
+## 2026 schedule printing
+
+- Schedule D prints column (h) only; columns (d), (e), (g), the fund question and the name boxes stay blank, and Form 8949 has no pinned 2026 revision.
+- Form 8863 prints Parts I and II, and the line 27-31 amounts only for a single student. Student and institution information is not in the result.
+- Form 8889 line 1 (coverage type) and the line 17a box are left blank. The 2026 data path does not compute Form 8889, so it prints only from `form8889_results=`.
+- There are no 2026 entry screens: the Workspace and `taxora.form_screens` are 2025-only.

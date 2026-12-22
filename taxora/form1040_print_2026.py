@@ -6,7 +6,7 @@ data "13a" (QBI) prints on 13b; data "13b" (Schedule 1-A total) prints on 13a; d
 figured from an IRS draft) on 32b, and the difference on 32c.
 Schedule 2 is renumbered too: only lines 2, 3, 4, 15 and 21 are printed.
 
-Printed: Form 1040, Schedules 1, 2, 3 and 8812, behind a cover page saying it is a review copy, not for filing,
+Printed: Form 1040, Schedules 1, 2, 3, 8812, D and SE and Forms 6251, 8863 and 8889 when the result has them, behind a cover page saying it is a review copy, not for filing,
 and naming the forms that are still needed but not printed. Refused: line 27a, 28, 29 or 30 (the 2026 form requires
 Schedule 3-A) when Schedule 3-A was not figured, any Schedule 2 amount outside lines 2 and 4, and any form
 whose pinned PDF or visually checked map is missing (taxora.print_2026).
@@ -53,6 +53,10 @@ def _page_values(form, values, checks=()):
         pages.setdefault(line, []).append(int(page[1:]))
     out = {}
     for line, text in values.items():
+        if ":" in line:                     # "p1:w5": a positional box whose key repeats on another page
+            page, box = line.split(":")
+            out[(int(page[1:]), box)] = text
+            continue
         if len(pages.get(line, ())) != 1:
             _refuse(f"form {form} line {line!r} has no single box in the 2026 field map.")
         out[(pages[line][0], line)] = text
@@ -147,33 +151,116 @@ def _schedule8812(result, data):
     return out, checks
 
 
-def not_printed(result, data):
+def _schedule_se(result, data):
+    se = result["trace"]["schedule_se"]
+    if "inputs" not in se:
+        _refuse("rebuild the Schedule SE result: it has no line 1a and 2 entries.")
+    if money(se["lines"]["12"]) != money(result["schedule2"].get("4", "0")):
+        _refuse("Schedule SE line 12 does not tie to Schedule 2.")
+    values = dict(se["lines"], **se["inputs"])
+    for preprinted in ("7", "14"):
+        values.pop(preprinted, None)
+    return {k: _amount(v) for k, v in values.items()}, ()
+
+
+def _schedule_d(result, data):
+    sd = result["trace"]["schedule_d"]
+    if money(sd["form1040_line7a"]) != money(data["7a"]):
+        _refuse("Schedule D does not tie to Form 1040 line 7a (check overrides).")
+    lines = sd["lines"]
+    # Only column (h) is known for the Form 8949 rows; columns (d), (e) and (g) stay blank.
+    out = {box: _amount(lines[line]) for line, box in (
+        ("1a", "w6"), ("1b", "w10"), ("2", "w14"), ("3", "w18"), ("8a", "w22"), ("8b", "w26"), ("9", "w30"),
+        ("10", "w34")) if _nonzero(lines, line)}
+    out.update({k: _amount(lines[k]) for k in ("4", "5", "7", "11", "12", "13", "15", "16")})
+    for k in ("6", "14"):                                   # the form prints the parentheses
+        if _nonzero(lines, k):
+            out[k] = f"{abs(money(lines[k])):.2f}"
+    if money(lines["21"]):
+        out["21"] = f"{abs(money(lines['21'])):.2f}"
+    out.update({k: _amount(lines[k]) for k in ("18", "19") if k in lines})
+    questions, checks = sd["questions"], []
+    for number, boxes in (("17", ("cb1", "cb2")), ("20", ("cb3", "cb4"))):
+        if questions.get(number) in ("yes", "no"):
+            checks.append((2, boxes[0] if questions[number] == "yes" else boxes[1]))
+    return out, checks
+
+
+def _form6251(result, data):
+    f = result["trace"]["form6251"]
+    parts = sum(money(f[k]) for k in ("line1b", "line2a", "line2b", "line2e"))
+    if parts != money(f["line4"]):
+        _refuse("Form 6251 has other adjustments (lines 2c-3) that the result does not carry, so it can't be "
+                "printed completely. Prepare Form 6251 by hand.")
+    if money(f["line11"]) != money(result["schedule2"].get("2", "0")):
+        _refuse("Form 6251 line 11 does not tie to Schedule 2.")
+    names = ["1a", "1b", "2a", "2b", "4", "5", "6", "7", "9", "11"]
+    if money(f["line6"]):
+        names += ["10"]
+    if money(f["line2e"]):
+        names += ["2e"]
+    out = {k: _amount(f["line" + k]) for k in names}
+    out["2b"] = f"{abs(money(f['line2b'])):.2f}"            # the form prints the parentheses
+    part3 = f.get("part3")
+    if part3:
+        skipped = set(part3["skipped_lines"])
+        out.update({k: _amount(v) for k, v in part3["lines"].items() if k not in skipped})
+    return out, ()
+
+
+def _form8863(result, data):
+    f = result["trace"]["form8863"]
+    if money(f["lines"]["8"]) != money(data.get("29", "0")):
+        _refuse("Form 8863 line 8 does not tie to Form 1040 line 29 (check overrides).")
+    skipped = set(f["skipped_lines"])
+    out = {}
+    for line, value in f["lines"].items():
+        if line in skipped:
+            continue
+        if line in ("6", "17"):                              # whole part and three decimals have their own boxes
+            whole, decimals = value.split(".")
+            n = 5 if line == "6" else 7
+            out[f"p1:w{n}"], out[f"p1:w{n + 1}"] = whole, decimals
+        else:
+            out[line] = _amount(value)
+    if len(f["students"]) == 1:                             # one page 2; more students need more copies
+        out.update({k: _amount(v) for k, v in f["students"][0].items()})
+    return out, ()
+
+
+def _form8889(figured):
+    if not isinstance(figured, dict) or "schedule1" not in figured or figured.get("tax_year") != 2026:
+        _refuse("form8889_results takes results of taxora.form8889.form8889_2026.")
+    return {k: _amount(v) for k, v in figured["lines"].items() if k not in ("1", "17a")}, ()
+
+
+def not_printed(result, data, printed=()):
     """Forms the result relies on that this build does not print."""
     trace, names = result["trace"], []
     if result.get("schedule3a", {}).get("figured"):
         names.append("Schedule 3-A (figured from an IRS draft, UNVERIFIED)")
     if "schedule_d" in trace:
-        names.append("Schedule D (Form 1040) and Form 8949")
-    if _nonzero(result["schedule2"], "2"):
+        names.append("Form 8949" if "1040sd" in printed else "Schedule D (Form 1040) and Form 8949")
+    if _nonzero(result["schedule2"], "2") and "6251" not in printed:
         names.append("Form 6251")
     if "schedule_c" in trace:
         names.append("Schedule C (Form 1040)")
-    if "schedule_se" in trace:
+    if "schedule_se" in trace and "1040sse" not in printed:
         names.append("Schedule SE (Form 1040)")
     if "form8863" in trace:
-        names.append("Form 8863")
+        names.append("Form 8863 Part III student information" if "8863" in printed else "Form 8863")
     if _nonzero(data, "13a"):
         names.append("Form 8995")
     if _nonzero(data, "13b"):
         names.append("Schedule 1-A (Form 1040)")
     if money(data.get("2b", "0")) > money("1500") or money(data.get("3b", "0")) > money("1500"):
         names.append("Schedule B (Form 1040)")
-    if "form8889" in trace:
+    if "form8889" in trace and "8889" not in printed:
         names.append("Form 8889")
     return names
 
 
-def build(result, template_dir, *, copy="client", detail=None, header=None):
+def build(result, template_dir, *, copy="client", detail=None, header=None, form8889_results=()):
     """Return (pdf_bytes, manifest) for the 2026 review copy.
 
     ``header`` may give Form 1040 text boxes ("p1:w14") and check boxes ("p1:cb6", value "X") by map key, and the
@@ -204,10 +291,21 @@ def build(result, template_dir, *, copy="client", detail=None, header=None):
         made = make(result, data)
         values, checks = made if isinstance(made, tuple) else (made, ())
         parts.append((form, _page_values(form, dict(values, **names), checks)))
+    # Schedules and forms the result carries line by line. Name and SSN boxes differ per form and stay blank.
+    for form, key, make in (("1040sd", "schedule_d", _schedule_d), ("1040sse", "schedule_se", _schedule_se),
+                            ("6251", "form6251", _form6251), ("8863", "form8863", _form8863)):
+        if key not in result["trace"] or (form == "6251" and not _nonzero(result["schedule2"], "2")):
+            continue
+        values, checks = make(result, data)
+        parts.append((form, _page_values(form, values, checks)))
+    if form8889_results:
+        if sum(money(f["schedule1"]["13"]) for f in form8889_results) != money(result["schedule1"].get("13", "0")):
+            _refuse("the Form 8889 deductions do not tie to Schedule 1 line 13.")
+        parts += [("8889", _page_values("8889", _form8889(f)[0])) for f in form8889_results]
 
     for form, _ in parts:
         print_2026.require_printable(form, folder)
-    missing = not_printed(result, data)
+    missing = not_printed(result, data, {form for form, _ in parts})
     cover = ["2026 REVIEW COPY - NOT FOR FILING",
              "The 2026 Form 1040 instructions are not posted. Check every line before use."]
     if missing:

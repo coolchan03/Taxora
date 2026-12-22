@@ -121,7 +121,7 @@ def required_from_1040(values, extra=(), year=YEAR):
 
 
 def build_1040_pdf(values, template_dir, *, schedules=None, extra_attachments=(),
-                   required_attachments=(), copy="client", year=YEAR):
+                   required_attachments=(), copy="client", year=YEAR, form8889_results=()):
     """Return (pdf_bytes, manifest) for the 2025 or 2024 Form 1040 official PDF set.
 
     ``values`` maps printed Form 1040 line ids to amounts/text.  ``schedules``
@@ -137,7 +137,7 @@ def build_1040_pdf(values, template_dir, *, schedules=None, extra_attachments=()
         print_2026.require_printable("1040", template_dir)
         if schedules or extra_attachments or required_attachments:
             raise PrintSetError("2026 schedules come from the computed result; do not pass them.")
-        return form1040_print_2026.build(values, template_dir, copy=copy)
+        return form1040_print_2026.build(values, template_dir, copy=copy, form8889_results=form8889_results)
     module = _print_module(year)
     catalog = ATTACHMENT_KEYS_2024 if year == 2024 else ATTACHMENT_KEYS
     # Validate captions, line ids and print reconciliations before touching PDFs.

@@ -89,7 +89,8 @@ class StatusRowTests(unittest.TestCase):
     def test_rows_are_read_only_and_refused_without_the_pdfs(self):
         with tempfile.TemporaryDirectory() as tmp:
             rows = p.status_rows(Path(tmp))
-        self.assertEqual([r["form"] for r in rows], ["1040", "1040s1", "1040s2", "1040s3", "1040s8"])
+        self.assertEqual([r["form"] for r in rows], ["1040", "1040s1", "1040s2", "1040s3", "1040s8", "1040sd", "1040sse",
+                                                    "6251", "8863", "8889"])
         for row in rows:
             self.assertEqual(row["results"], "read-only")
             self.assertFalse(row["printable"])
