@@ -37,7 +37,7 @@ class EntryValuesTests(unittest.TestCase):
         values, unmapped = entry_values("8829", hm())
         self.assertEqual(values["8829:p1:3"], "15")          # a percentage, printed as given
         self.assertEqual(values["8829:p1:41"], "2.564")      # depreciation percentage keeps its third decimal
-        self.assertEqual(values["8829:p1:34"], "3453.04")
+        self.assertEqual(values["8829:p1:34"], "3453.00")       # whole dollars, printed with the two-decimal money format
         self.assertIn("schedule_c_line30", unmapped)         # memo keys are reported, not dropped
 
     def test_more_than_two_decimals_on_a_money_line_is_refused(self):

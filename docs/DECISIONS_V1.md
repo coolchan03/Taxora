@@ -13,11 +13,11 @@ Status: decided by owner on 2026-12-20 (scope); judgment calls still open unless
 ## Judgment calls to confirm (from KNOWN_ISSUES.md)
 | # | Item | Where to read it | Owner answer |
 |---|---|---|---|
-| 1 | Mississippi 84-401 carryover reading | KNOWN_ISSUES.md, entry V1-MS84401 | open |
+| 1 | Mississippi 84-401 carryover reading | KNOWN_ISSUES.md, entry V1-MS84401 | decided 2026-12-22: current reading confirmed |
 | 2 | Virginia 760: table vs schedule | KNOWN_ISSUES.md, entry V1-VA760 | open |
 | 3 | Tennessee FAE 170 "major fraction" | KNOWN_ISSUES.md, entry V1-TNFAE170 | open |
-| 4 | Form 6765 Dec 2024 revision | KNOWN_ISSUES.md, entry V1-6765 | open |
-| 5 | Form 8829 rounding (line 3 to 0.01%, line 6 to three decimals) | KNOWN_ISSUES.md, entry V1-8829 | open |
+| 4 | Form 6765 Dec 2024 revision | KNOWN_ISSUES.md, entry V1-6765 | decided 2026-12-22: use Rev. December 2024 |
+| 5 | Form 8829 rounding | KNOWN_ISSUES.md, entry V1-8829 | decided 2026-12-22: round dollar amounts to the nearest dollar |
 | 6 | Form 4562 Tables 2-4 amounts read from images | KNOWN_ISSUES.md, Form 4562 entry (line ~828) | open |
 | 7 | Cent rounding of the 40/60 split (mixed straddle elections) | KNOWN_ISSUES.md, line ~661 | open |
 | 8 | Georgia Schedule 3 line 13 rounded to the whole dollar; line 9 ratio capped at 100% | KNOWN_ISSUES.md, entry V1-GASCH3 | open |

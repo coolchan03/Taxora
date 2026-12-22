@@ -15,7 +15,11 @@ Entered, not computed: line 8 (the Schedule C line 29 gain-and-loss adjustments)
 Line 11 Worksheet outcomes, including the SALT-cap iteration), casualty lines 9, 29 and 35, carryovers 25 and 31, line 37 basis.
 Not built: the daycare computation for areas used only partly for business (attached statement), the simplified method (Schedule C
 worksheet), Form 4562 line 19j additions-and-improvements depreciation, and the Form 4684 casualty computation.
-Judgment calls (recorded in KNOWN_ISSUES.md): line 3 is rounded to 0.01% and line 6 to three decimal places; the instructions do not print a rule.
+Rounding (owner decision, KNOWN_ISSUES.md V1-8829): every dollar amount is a whole dollar. Entered dollar amounts and every computed
+dollar line (8, 12-15, 23-28, 29-36, 37-44, and the line 13, 24, 40 and 42 products) are rounded half up to the dollar. The Form 1040
+instructions (Rounding off to whole dollars) allow this for the whole return: drop under 50 cents, raise 50 to 99 cents. The 8829
+instructions print no rule of their own. Percentages are not dollars: line 3 is rounded to 0.01%, line 6 to three decimal places and
+line 7 to 0.01%, because the form prints a percentage there.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -23,6 +27,7 @@ from taxora.money import money
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
+DOLLAR = Decimal("1")
 MONTH_PCT = {1: "2.461", 2: "2.247", 3: "2.033", 4: "1.819", 5: "1.605", 6: "1.391",
              7: "1.177", 8: "0.963", 9: "0.749", 10: "0.535", 11: "0.321", 12: "0.107"}
 BEFORE_2025_PCT = Decimal("2.564")
@@ -30,14 +35,22 @@ YEAR_HOURS = Decimal("8760")
 
 
 def _a(label, v, signed=False):
-    m = money(v if isinstance(v, str) else str(v))
+    """A dollar amount, rounded half up to the whole dollar (owner decision)."""
+    m = money(v if isinstance(v, str) else str(v)).quantize(DOLLAR, rounding=ROUND_HALF_UP)
     if m < 0 and not signed:
         raise ValueError(f"Form 8829 {label} cannot be negative.")
     return m
 
 
+def _area(label, v):
+    m = money(v if isinstance(v, str) else str(v))
+    if m < 0:
+        raise ValueError(f"Form 8829 {label} cannot be negative.")
+    return m
+
+
 def _r(x):
-    return x.quantize(CENT, rounding=ROUND_HALF_UP)
+    return x.quantize(DOLLAR, rounding=ROUND_HALF_UP)
 
 
 def depreciation_percentage(first_used):
@@ -57,7 +70,7 @@ def home_office(*, area_business, area_total, line8, direct=None, indirect=None,
         raise ValueError("Form 8829 input must be reviewed.")
     if more_than_one in (True, "True"):
         raise ValueError("Form 8829 for more than one home or business needs the allocation statement; not supported.")
-    l1, l2 = _a("line 1", area_business), _a("line 2", area_total)
+    l1, l2 = _area("line 1", area_business), _area("line 2", area_total)
     if l2 == 0:
         raise ValueError("Form 8829 line 2 total area cannot be zero.")
     if l1 > l2:
