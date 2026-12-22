@@ -555,11 +555,12 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     # 9. EIC.
     eic_result, line27a = None, 0
     if eic is not None:
-        if tax_year == 2024:
-            _need(type(eic) is dict and not (set(eic) & {"filer", "spouse", "children", "married",
-                                                        "no_disallowance_requiring_8862"}),
-                  "The 2024 Schedule EIC child and filer tests are not built; pass qualifying_children, "
-                  "earned_income, investment_income, attestations and age_25_to_64 directly.")
+        if tax_year == 2024 and type(eic) is dict and set(eic) & {"filer", "spouse", "children", "married"}:
+            ei = _keys("eic", eic, ("filer", "spouse", "children", "married", "earned_income", "investment_income",
+                                    "no_disallowance_requiring_8862", "worksheet"))
+            eic_result = eic_with_schedule(filing_status=filing_status, agi=usd(agi), year=2024, **ei)
+        elif tax_year == 2024:
+            _need(type(eic) is dict, "eic must be a mapping.")
             ei = _keys("eic", eic, ("qualifying_children", "earned_income", "investment_income", "attestations",
                                     "worksheet", "age_25_to_64", "mfs_separated_rule_met"))
             _need("attestations" in ei and "earned_income" in ei and "qualifying_children" in ei

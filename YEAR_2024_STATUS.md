@@ -24,8 +24,7 @@ is unchanged. No e-filing.
   2024), EIC; Section 179 2024 limits, 60% bonus depreciation, listed property
   2024 auto limits, Form 4562 Part VI/Section C and Form 4797 Part III/IV.
 - `form1040_from_data(..., tax_year=2024)`: 2024 table/brackets, AMT 2024, QBI
-  2024, 8863 2024, 8812 2024, EIC 2024. Refused for 2024 on purpose: the Form 7206 case of
-  Schedule 1 line 17, Schedule EIC filer/child tests, 2025-only items.
+  2024, 8863 2024, 8812 2024, EIC 2024. Refused for 2024 on purpose: 2025-only items.
 - 2024 maps and fill for Form 1040 and Schedules 1, 2, 3, A, B, D, SE, 8
   (`data/pdf_field_maps/*-2024.json`), plus 2024 maps for Schedules C, E,
   Forms 8949, 6251, 8960, 8863, 8995, 8995-A, 4562, 4797 and captions.
@@ -40,6 +39,10 @@ is unchanged. No e-filing.
   `form1040_from_data(tax_year=2024)`. No 2024 Form 8889 print map.
 - 2026-12-22: Form 8995-A for 2024 (`form8995a(tax_year=2024)`, $191,950 / $383,900 thresholds) and the
   above-threshold QBI path in `form1040_from_data(tax_year=2024)`.
+- 2026-12-22: Form 7206 for 2024 (`taxora/form7206.py`; several businesses, long-term care limits,
+  S corporation wages) through `schedule1(year=2024, se_health={"form7206": [...]})`. Marketplace coverage
+  with the premium tax credit (Pub. 974) is refused; no 2024 Form 7206 print map.
+- 2026-12-22: 2024 Schedule EIC child and filer tests (`schedule_eic_2025` with `year=2024`).
 - Schedule F (Form 1040) 2024 field map `1040sf-2024.json` (89 widgets, 89
   mapped, 0 refused; line keys identical to the 2025 map; built from the pinned
   `f1040sf--2024.pdf`, sha256 4ba210ab...) with captions
@@ -81,8 +84,7 @@ is unchanged. No e-filing.
 - Federal niche returns: 1041, 990 family, 706/709, 1040-NR, 8804/8805, BBA
   forms, K-2/K-3, Form 1118 and other international forms.
 - Form 1040: Form 8824 and 4684 Section B capital leaves,
-  2024 Schedule EIC
-  filer/child tests, 2024 Schedule F workpaper
+  2024 Schedule F workpaper
   (calculation refused; only the print map exists, see above), 2024 PDF maps
   for the remaining forms (e.g. 8889, Form 1040-NR).
   - Next step to make the Schedule F map printable: render the 2024 PDF pages

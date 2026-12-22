@@ -146,10 +146,6 @@ class Refusals2024(unittest.TestCase):
         r = one(schedule1={"part1": {}, "options": {"se_line13": "100"}})
         self.assertEqual(r["form1040"]["10"], "100.00")
 
-    def test_eic_schedule_inputs_refused(self):
-        with self.assertRaisesRegex(FromDataError, "2024 Schedule EIC child and filer tests are not built"):
-            one(eic={"filer": {}, "earned_income": "50000", "investment_income": "0", "children": []})
-
     def test_amt_2025_keys_refused(self):
         with self.assertRaises(FromDataError):
             one(amt={"schedule1a_line37": "1000"})
