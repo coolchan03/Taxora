@@ -117,6 +117,9 @@ def status_rows(folder=REFERENCE_DIR):
 CALCULATOR_FORMS = ("4137", "4684", "4952", "5695", "6252", "8606", "8824", "8880", "8919", "8959")
 
 
+_PREPRINTED = {"4137": ("7",), "8919": ("7",)}     # the form prints the wage base itself
+
+
 def calculation_lines(result):
     """{printed line: text} from a calculator result: its "lines" mapping, or its "lineNN" keys."""
     source = result.get("lines") if isinstance(result.get("lines"), dict) else {
@@ -153,8 +156,14 @@ def calculation_review(form, result, folder=REFERENCE_DIR):
     for key in maps.mapped_lines(form, 2026):
         page, _, line = key.partition(":")
         boxes.setdefault(line, []).append(int(page[1:]))
+    lines = calculation_lines(result)
+    for preprinted in _PREPRINTED.get(form, ()):
+        lines.pop(preprinted, None)
+    if form == "8606" and "10" in lines:          # the ratio has a whole-number box and a decimals box
+        whole, _, decimals = lines.pop("10").partition(".")
+        lines["10w"], lines["10d"] = whole, decimals
     values, unprinted = {}, []
-    for line, text in calculation_lines(result).items():
+    for line, text in lines.items():
         if len(boxes.get(line, ())) == 1:
             values[(boxes[line][0], line)] = text
         else:

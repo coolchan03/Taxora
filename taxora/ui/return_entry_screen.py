@@ -37,7 +37,7 @@ class ReturnEntryScreen(ttk.Frame):
             frame.grid(row=row, column=0, sticky="ew", padx=8, pady=4)
             for index, field in enumerate(section.fields, start=1):
                 caption = field.caption
-                if caption.strip().lower().startswith(f"line {field.line}".lower()):
+                if field.line == "-" or caption.strip().lower().startswith(f"line {field.line}".lower()):
                     text = caption                          # the caption already names the line; do not repeat it
                 else:
                     text = f"{caption} ({field.form} line {field.line})"
