@@ -96,7 +96,7 @@ def test_entry_points_compute_when_switch_is_on(monkeypatch):
     assert state_ms_corporate.corporate_income_tax_2025(Decimal("8000")) == Decimal("120.00")
     assert state_nc_d400.child_deduction_per_child("single", "20000") == Decimal("3000")
     assert state_sc_sc1040.tax_on_income(6000) == Decimal(74)
-    assert state_tn_fae170.franchise_tax("1000049.99") == Decimal("2500.00")
+    assert state_tn_fae170.franchise_tax("1000049.99") == Decimal("2500.25")
     assert state_tx_franchise.total_revenue([Decimal("100000"), Decimal("250000.50")]) == Decimal("350000.50")
     assert state_va_form760.tax_rate_schedule("3000") == Decimal(60)
     assert state_wv_it140.rate_schedule_tax("117635") == Decimal(4832)
