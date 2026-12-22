@@ -17,9 +17,10 @@ from pathlib import Path
 from taxora import backup as backup_mod
 from taxora import form_library, form_screens, print_from_calc
 from taxora.diagnostics import Target, make
+from taxora import encrypted_storage as enc
 from taxora.print_set import build_print_set
 from taxora.return_entry_screen import build_entry_screen
-from taxora.storage import ClientStore, InvalidStoreError, VersionConflict
+from taxora.storage import ClientStore, InvalidStoreError
 
 SUPPORTED_YEAR = 2025
 PRIMARY_FOR_ENTITY = {"1040": "1040", "1065": "1065", "1120": "1120", "1120-S": "1120s", "1120S": "1120s"}
@@ -50,10 +51,14 @@ class Workspace:
         rows, problems = [], []
         for path in sorted(self.folder.glob("*.taxora")):
             try:
+                if enc.is_password_encrypted(path):      # nothing inside can be read without the password
+                    rows.append({"path": str(path), "number": "", "code": "", "name": path.name, "entity": "",
+                                 "years": [], "real_data": None, "encrypted": True})
+                    continue
                 with ClientStore(path) as s:
                     c = s.client
                     rows.append({"path": str(path), "number": c["client_number"], "code": c["client_code"], "name": c["display_name"],
-                                 "entity": c["entity_type"], "years": s.list_years(), "real_data": not c["synthetic"]})
+                                 "entity": c["entity_type"], "years": s.list_years(), "real_data": not c["synthetic"], "encrypted": False})
             except (InvalidStoreError, OSError) as exc:
                 problems.append({"path": str(path), "problem": str(exc)})
         rows.sort(key=lambda r: r["number"].casefold())
@@ -72,11 +77,55 @@ class Workspace:
                 s.update_client(preparer=self.preparer)
         return str(path)
 
-    def open_client(self, path):
-        self.close()
-        self.store = ClientStore(path)
+    def open_client(self, path, password=None):
+        """Open a client file; an encrypted one needs its password. Nothing is closed if the open fails.
+
+        The password is not kept by the workspace; the open encrypted store holds it in memory until it is closed.
+        """
+        if enc.is_password_encrypted(path):
+            if not password:
+                raise ValueError("This client file is encrypted; enter its password to open it.")
+            store = enc.EncryptedClientStore.open_with_password(path, password)
+        else:
+            store = ClientStore(path)
+        try:
+            self.close()
+        except BaseException:
+            if isinstance(store, ClientStore):
+                store.close()
+            raise
+        self.store = store
         self._load_year(self.year)
         return self.store.client
+
+    @property
+    def encrypted(self):
+        return isinstance(self.store, enc.EncryptedClientStore)
+
+    def persist(self):
+        """Write an open encrypted client to disk now (a plain client is already on disk)."""
+        if self.encrypted:
+            self.store.persist()
+
+    def encrypt_client(self, path, password):
+        """Replace an unencrypted client file with a password-encrypted one under the same name.
+
+        The copy is verified before the original is deleted (ordinary delete, not a secure wipe).
+        """
+        path = Path(path).resolve()
+        if self.store is not None and Path(self.store.path) == path:
+            raise ValueError("Close this client before encrypting it.")
+        staged = path.with_name(path.stem + "-encrypted.taxora")
+        if staged.exists():
+            raise ValueError(f"{staged.name} already exists; open or remove it first.")
+        try:
+            enc.migrate_to_encrypted(path, staged, password, remove_original=True)
+        except BaseException:
+            if path.exists():
+                staged.unlink(missing_ok=True)
+            raise
+        staged.replace(path)
+        return str(path)
 
     def close(self):
         if self.store is not None:
@@ -207,11 +256,10 @@ class Workspace:
         store = self._need_store()
         if not self.dirty:
             return self._revision
-        try:
-            snap = store.save_draft(self.year, self._draft, expected_revision=self._revision)
-        except VersionConflict:
-            raise
-        self._revision, self.dirty = snap["revision"], False
+        snap = store.save_draft(self.year, self._draft, expected_revision=self._revision)
+        self._revision = snap["revision"]
+        self.persist()       # if this fails the workspace stays marked unsaved
+        self.dirty = False
         return self._revision
 
     # ---- forms and screens ----
@@ -283,30 +331,47 @@ class Workspace:
             Path(output).write_bytes(pdf)
         store.record_audit(store.client["preparer"] or self.preparer or "unknown", "print",
                            f"{copy} copy of {','.join(f['form'] for f in manifest['forms'])}, {manifest['pages']} pages")
+        self.persist()
         return pdf, manifest
 
     # ---- backup, restore and audit ----
     def backup(self, destination):
+        """Encrypted client: password backup under the client's password. Plain client: backup under the key file."""
         store = self._need_store()
-        if self.backup_key is None:
-            raise ValueError("Set a backup key before making a backup.")
-        manifest = backup_mod.backup_store(store, destination, self.backup_key)
+        if self.encrypted:
+            manifest = store.backup_encrypted_with_password(destination)
+        else:
+            if self.backup_key is None:
+                raise ValueError("Set a backup key before making a backup.")
+            manifest = backup_mod.backup_store(store, destination, self.backup_key)
         store.record_audit(store.client["preparer"] or self.preparer or "unknown", "backup", Path(destination).name)
+        self.persist()
         return manifest
 
-    def restore(self, archive, *, overwrite=False):
-        if self.backup_key is None:
+    def restore(self, archive, *, overwrite=False, password=None):
+        protected = enc.is_password_backup(archive)
+        if protected and not password:
+            raise ValueError("This backup is encrypted with a password; enter it to restore.")
+        if not protected and self.backup_key is None:
             raise ValueError("Set the backup key before restoring.")
         actor = self.preparer or "unknown"
         # restore into a new client file named from the archived client number
         staged = self.folder / ("restore-" + hashlib.sha256(Path(archive).read_bytes()).hexdigest()[:12] + ".taxora")
-        backup_mod.restore_store(archive, staged, self.backup_key, actor=actor)
-        with ClientStore(staged) as s:
+        if protected:
+            enc.restore_password_backup(archive, staged, password, actor=actor)
+            opened = enc.EncryptedClientStore.open_with_password(staged, password)
+        else:
+            backup_mod.restore_store(archive, staged, self.backup_key, actor=actor)
+            opened = ClientStore(staged)
+        with opened as s:
             number = s.client["client_number"]
         final = self.folder / _filename(number)
         if final.exists() and not overwrite:
             staged.unlink()
             raise ValueError(f"Client {number!r} already exists; restore again with overwrite to replace it.")
+        if self.store is not None and Path(self.store.path) == final.resolve():
+            staged.unlink()
+            raise ValueError(f"Client {number!r} is open; open another client or restart before replacing it.")
         staged.replace(final)
         return str(final)
 

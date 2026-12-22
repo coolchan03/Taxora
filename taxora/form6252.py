@@ -18,7 +18,7 @@ recapture on lines 12, 25 and 36 comes from Form 4797 Part III (taxora/form4797_
 entered here. The unrecaptured section 1250 part of line 26 is not split out here: it goes to the
 Unrecaptured Section 1250 Gain Worksheet line 4 as a reviewed amount (KNOWN_ISSUES P4). Int cents.
 """
-from taxora.individual_payroll import WorkpaperError, cents, rate, usd
+from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
 
 KINDS = {"capital_short": "schedule_d_line4", "capital_long": "schedule_d_line11",
          "business_long": "form4797_line4", "business_short_or_ordinary": "form4797_line10"}
@@ -27,7 +27,9 @@ PART3_EXCEPTIONS = ("29a", "29b", "29c", "29d", "29e")
 
 def _need(ok, message):
     if not ok:
-        raise WorkpaperError(message)
+        raise guided("Form 6252", "Installment sale inputs",
+            message,
+            "Correct the installment sale entry this message names, then recompute.")
 
 
 def form6252(*, kind, year_of_sale, line5, line6="0", line8, line9="0", line11="0", line12="0",

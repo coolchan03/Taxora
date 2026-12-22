@@ -26,7 +26,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from taxora.field_map_generated import mapped_lines
-from taxora.individual_payroll import WorkpaperError
+from taxora.individual_payroll import WorkpaperError, guided
 from taxora.money import amount
 
 YEAR = 2025
@@ -49,23 +49,30 @@ SECTION_C_KEYS = {
 
 def _amount_text(value, label):
     if value is None or isinstance(value, bool):
-        raise WorkpaperError(f"Form 4562 {label} must be a money amount.")
+        raise guided("Form 4562", label,
+            f"Form 4562 {label} must be a money amount.",
+            "Enter " + label + " as a money amount.")
     try:
         return amount(Decimal(str(value)))
     except (InvalidOperation, ValueError, ArithmeticError, TypeError):
-        raise WorkpaperError(f"Form 4562 {label} must be a money amount.") from None
+        raise guided("Form 4562", label,
+            f"Form 4562 {label} must be a money amount.",
+            "Enter " + label + " as a money amount.") from None
 
 
 def _cell_text(value, label):
     if not isinstance(value, str) or not value.strip():
-        raise WorkpaperError(f"Form 4562 {label} must be one line of text.")
+        raise guided("Form 4562", label,
+            f"Form 4562 {label} must be one line of text.",
+            "Enter " + label + " as one line of text.")
     return value.strip()
 
 
 def _row(row, label):
     if type(row) is not dict or set(row) != set(PART_VI_COLUMNS):
-        raise WorkpaperError(
-            f"Form 4562 {label} needs columns a, b, c, d, e and f; give a part_vi() result.")
+        raise guided("Form 4562", label,
+            f"Form 4562 {label} needs columns a, b, c, d, e and f; give a part_vi() result.",
+            "Pass a row from a part_vi() result.")
     return {
         "a": _cell_text(row["a"], f"{label} column (a)"),
         "b": _cell_text(row["b"], f"{label} column (b)"),
@@ -85,23 +92,29 @@ def part_vi_values(part_vi):
     An empty result returns {} so an unused Part VI stays blank.
     """
     if type(part_vi) is not dict or any(k not in part_vi for k in ("line42", "line43", "line44")):
-        raise WorkpaperError("Form 4562 Part VI needs a part_vi() result with line42, line43 and line44.")
+        raise guided("Form 4562", "Part VI",
+            "Form 4562 Part VI needs a part_vi() result with line42, line43 and line44.",
+            "Pass the part_vi() result.")
     rows42_raw, rows43_raw = part_vi["line42"], part_vi["line43"]
     if type(rows42_raw) is not list or type(rows43_raw) is not list:
-        raise WorkpaperError("Form 4562 Part VI line42 and line43 must be lists of rows.")
+        raise guided("Form 4562", "Part VI lines 42 and 43",
+            "Form 4562 Part VI line42 and line43 must be lists of rows.",
+            "Supply lines 42 and 43 as lists of rows.")
     if len(rows42_raw) > len(PART_VI_ROWS):
-        raise WorkpaperError(
+        raise guided("Form 4562", "Part VI line 42",
             f"Form 4562 Part VI line 42 has {len(rows42_raw)} rows; the form prints two rows and no "
-            "statement page is built. Use two or fewer rows.")
+            "statement page is built. Use two or fewer rows.",
+            "Use two or fewer line 42 rows; prepare a statement outside the package.")
     rows42 = [_row(r, f"Part VI line 42 row {i}") for i, r in enumerate(rows42_raw, 1)]
     rows43 = [_row(r, f"Part VI line 43 row {i}") for i, r in enumerate(rows43_raw, 1)]
     total42 = sum((Decimal(r["f"]) for r in rows42), Decimal("0.00"))
     total43 = sum((Decimal(r["f"]) for r in rows43), Decimal("0.00"))
     line44 = _amount_text(part_vi["line44"], "line 44")
     if Decimal(line44) != total42 + total43:
-        raise WorkpaperError(
+        raise guided("Form 4562", "Line 44",
             f"Form 4562 line 44 ({line44}) does not equal the column (f) totals of lines 42 and 43 "
-            f"({amount(total42 + total43)}).")
+            f"({amount(total42 + total43)}).",
+            "Recalculate with part_vi() so line 44 equals the column (f) totals.")
     out = {}
     for index, row in enumerate(rows42):
         for column, number in zip(PART_VI_COLUMNS, PART_VI_ROWS[index]):
@@ -121,13 +134,19 @@ def section_c_values(section_c):
     Yes if it is in ``exceptions``, otherwise No.
     """
     if type(section_c) is not dict or "exceptions" not in section_c:
-        raise WorkpaperError("Form 4562 Section C needs a section_c() result with an exceptions list.")
+        raise guided("Form 4562", "Section C",
+            "Form 4562 Section C needs a section_c() result with an exceptions list.",
+            "Pass the section_c() result.")
     exceptions = section_c["exceptions"]
     if type(exceptions) is not list or len(set(map(str, exceptions))) != len(exceptions):
-        raise WorkpaperError("Form 4562 Section C exceptions must be a list of line numbers.")
+        raise guided("Form 4562", "Section C",
+            "Form 4562 Section C exceptions must be a list of line numbers.",
+            "Supply exceptions as a list of line numbers.")
     cleaned = [str(q) for q in exceptions]
     if any(q not in SECTION_C_KEYS for q in cleaned):
-        raise WorkpaperError("Form 4562 Section C exceptions must name lines 37, 38, 39, 40 or 41.")
+        raise guided("Form 4562", "Section C",
+            "Form 4562 Section C exceptions must name lines 37, 38, 39, 40 or 41.",
+            "List only lines 37, 38, 39, 40 or 41.")
     out = {}
     for question, (yes_key, no_key) in SECTION_C_KEYS.items():
         out[(3, yes_key if question in cleaned else no_key)] = "X"
@@ -148,24 +167,35 @@ def form_values(*, part_vi=None, section_c=None, extra=None):
     if section_c is not None:
         for key, value in section_c_values(section_c).items():
             if key in out:
-                raise WorkpaperError(f"Form 4562 line {key[1]} on page {key[0]} was given twice.")
+                raise guided("Form 4562", f"Line {key[1]}",
+                    f"Form 4562 line {key[1]} on page {key[0]} was given twice.",
+                    "Give each page and line only once.")
             out[key] = value
     if extra is not None:
         if type(extra) is not dict:
-            raise WorkpaperError("Form 4562 extra values must be a mapping of (page, key) pairs to text.")
+            raise guided("Form 4562", "Extra values",
+                "Form 4562 extra values must be a mapping of (page, key) pairs to text.",
+                "Supply extra values as a mapping of (page, key) pairs to text.")
         present = set(mapped_lines(FORM, YEAR))
         for key, value in extra.items():
             if (not isinstance(key, tuple) or len(key) != 2 or type(key[0]) is not int
                     or type(key[1]) is not str or not key[1].strip()):
-                raise WorkpaperError("Form 4562 extra values use (page, key) pairs from the 2025 field map.")
+                raise guided("Form 4562", "Extra values",
+                    "Form 4562 extra values use (page, key) pairs from the 2025 field map.",
+                    "Use (page, key) pairs from the 2025 field map.")
             page, line = key
             if f"p{page}:{line}" not in present:
-                raise WorkpaperError(
-                    f"Form 4562 line {line!r} on page {page} has no verified field in the 2025 map.")
+                raise guided("Form 4562", f"Line {line!r}",
+                    f"Form 4562 line {line!r} on page {page} has no verified field in the 2025 map.",
+                    "Use a line that has a verified field in the 2025 map.")
             if key in out:
-                raise WorkpaperError(f"Form 4562 line {line!r} on page {page} was given twice.")
+                raise guided("Form 4562", f"Line {line!r}",
+                    f"Form 4562 line {line!r} on page {page} was given twice.",
+                    "Give each page and line only once.")
             if type(value) is not str:
-                raise WorkpaperError(f"Form 4562 line {line!r} on page {page} must be text.")
+                raise guided("Form 4562", f"Line {line!r}",
+                    f"Form 4562 line {line!r} on page {page} must be text.",
+                    "Pass the value as text.")
             out[key] = value
     return out
 

@@ -19,7 +19,7 @@ gain) are optional reviewed entries; the partnership's Form 8308 filing is a rev
 import datetime
 from fractions import Fraction
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "26 CFR 1.751-1(a)(2)-(3), (c)(4)-(5), (g) Example 1; 26 CFR 1.1(h)-1"
 ROOT = ("tax_year", "partner_id", "date_of_sale", "share_sold", "holding_period_long_term", "cash_received",
@@ -32,7 +32,9 @@ KINDS = ("unrealized_receivable", "inventory", "section_1245_recapture", "sectio
 def calculate(q, expected_digest):
     """Return the selling partner's total, ordinary and capital gain or loss and the 1.751-1(a)(3) statement."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Section 751 sale input changed after review.")
+        raise guided("Section 751(a) sale", "Review digest",
+            "Section 751 sale input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
@@ -40,17 +42,27 @@ def calculate(q, expected_digest):
     try:
         sold = datetime.date.fromisoformat(q["date_of_sale"])
     except (TypeError, ValueError):
-        raise WorkpaperError("Give the date of the sale like 2025-08-31.") from None
+        raise guided("Section 751(a) sale", "Date of sale",
+            "Give the date of the sale like 2025-08-31.",
+            "Enter the date as YYYY-MM-DD.") from None
     if q["tax_year"] != sold.year or not 2000 <= sold.year <= 2026:
-        raise WorkpaperError("The sale date must fall in the tax year.")
+        raise guided("Section 751(a) sale", "Date of sale",
+            "The sale date must fall in the tax year.",
+            "Enter a sale date inside the tax year.")
     try:
         share = Fraction(q["share_sold"])
     except (TypeError, ValueError, ZeroDivisionError):
-        raise WorkpaperError("The share sold must be a fraction or decimal string.") from None
+        raise guided("Section 751(a) sale", "Share sold",
+            "The share sold must be a fraction or decimal string.",
+            "Enter a fraction or decimal string.") from None
     if not 0 < share <= 1:
-        raise WorkpaperError("The share sold must be more than 0 and no more than all of the interest.")
+        raise guided("Section 751(a) sale", "Share sold",
+            "The share sold must be more than 0 and no more than all of the interest.",
+            "Enter a share above 0 and no more than 1.")
     if type(q["holding_period_long_term"]) is not bool:
-        raise WorkpaperError("Say whether the interest was held more than 1 year.")
+        raise guided("Section 751(a) sale", "Holding period",
+            "Say whether the interest was held more than 1 year.",
+            "Answer whether the interest was held more than 1 year.")
     realized = (cents(q["cash_received"]) + cents(q["fmv_other_property"]) + cents(q["liabilities_relieved"])
                 - cents(q["selling_expenses"]))
     basis = cents(q["basis_of_interest_sold"])
@@ -61,21 +73,29 @@ def calculate(q, expected_digest):
         shape(it, ("item_id", "kind", "share_of_gain_or_loss"))
         iid = ident(it["item_id"])
         if iid in ids:
-            raise WorkpaperError("Enter each section 751 item once.")
+            raise guided("Section 751(a) sale", "Section 751 items",
+                "Enter each section 751 item once.",
+                "List each item once.")
         ids.add(iid)
         if it["kind"] not in KINDS:
-            raise WorkpaperError("Section 751 items are unrealized receivables, inventory or recapture amounts.")
+            raise guided("Section 751(a) sale", "Section 751 items",
+                "Section 751 items are unrealized receivables, inventory or recapture amounts.",
+                "Classify the item as unrealized receivables, inventory or recapture.")
         amount = cents(it["share_of_gain_or_loss"], True)
         if it["kind"].endswith("recapture") and amount < 0:
-            raise WorkpaperError(f"{iid}: a recapture amount is potential gain and cannot be a loss.")
+            raise guided("Section 751(a) sale", "Recapture amounts",
+                f"{iid}: a recapture amount is potential gain and cannot be a loss.",
+                "Enter the recapture amount as a potential gain.")
         ordinary += amount
         items.append({"item_id": iid, "kind": it["kind"], "amount": usd(amount)})
     capital = total - ordinary
     collectibles = cents(q["collectibles_gain"])
     unrecaptured = cents(q["unrecaptured_section_1250_gain"])
     if (collectibles or unrecaptured) and not q["holding_period_long_term"]:
-        raise WorkpaperError("Look-through collectibles and unrecaptured section 1250 gain apply to a long-term "
-                             "interest.")
+        raise guided("Section 751(a) sale", "Look-through gain",
+            "Look-through collectibles and unrecaptured section 1250 gain apply to a long-term "
+                             "interest.",
+            "Remove look-through amounts for a short-term interest.")
     review = ["The partnership files Form 8308 for a section 751(a) exchange and gives the partners a copy; "
               "check that it was filed."] if items else []
     if q["holding_period_long_term"] and unrecaptured and any(i["kind"] == "section_1250_recapture" for i in items):

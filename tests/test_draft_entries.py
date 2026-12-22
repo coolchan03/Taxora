@@ -111,7 +111,9 @@ class DraftDoesNotChangeFigures(DraftTestCase):
     def test_no_taxora_module_reads_draft_entries(self):
         offenders = []
         for path in (ROOT / "taxora").rglob("*.py"):
-            if path.name == "draft_entries.py" or path.parent.name == "document_intake":
+            # The approval path reads drafts to show and approve them; no calculation or print module may.
+            if path.name in ("draft_entries.py", "approved_inputs.py", "approvals.py", "approvals_screen.py") \
+                    or path.parent.name in ("document_intake", "mcp_server"):  # the server only stages and lists drafts
                 continue
             if "draft_entries" in path.read_text(encoding="utf-8"):
                 offenders.append(str(path.relative_to(ROOT)))

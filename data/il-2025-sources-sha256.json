@@ -1,0 +1,17 @@
+{
+  "note": "Illinois Department of Revenue 2025 individual income tax sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "il-1040.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040.pdf",
+      "bytes": 863769,
+      "sha256": "7af662f99b31f6aa0d00df5ae93c2a50c4c15e01a0c1dcf5f722fc0bde0799cd"
+    },
+    {
+      "file": "il-1040-instr.pdf",
+      "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf",
+      "bytes": 737594,
+      "sha256": "e888e819a62d34fba51dae317960c9bb5e12889d21d153ac78ab6bd67646d35a"
+    }
+  ]
+}

@@ -18,7 +18,7 @@ and says which revision it follows.
 """
 import re
 
-from .individual_payroll import WorkpaperError, shape, ident, cents, usd
+from .individual_payroll import WorkpaperError, shape, ident, cents, usd, guided
 
 SOURCE = "Form 8805 (Rev. November 2019); Instructions for Forms 8804, 8805 and 8813"
 CAPTIONS = (("1a", "Foreign partner's name"), ("1b", "U.S. identifying number"),
@@ -53,7 +53,9 @@ def _text(v, label, optional=False):
     if optional and v is None:
         return ""
     if type(v) is not str or not v.strip() or len(v) > 200:
-        raise WorkpaperError(f"Form 8805 {label} is required.")
+        raise guided("Form 8805", label,
+            f"Form 8805 {label} is required.",
+            "Enter " + label + ".")
     return v.strip()
 
 
@@ -63,25 +65,35 @@ def statements(form8804_result, partnership, partners):
     agent = _text(partnership["withholding_agent_name"], "line 6")
     if agent == "SAME":
         if partnership["withholding_agent_ein"] is not None:
-            raise WorkpaperError("When line 6 is SAME, leave line 7 blank.")
+            raise guided("Form 8805", "Lines 6 and 7",
+                "When line 6 is SAME, leave line 7 blank.",
+                "Leave line 7 blank when line 6 is SAME.")
     else:
         _text(partnership["withholding_agent_ein"], "line 7")
     if type(partnership["owns_partnership_interests"]) is not bool:
-        raise WorkpaperError("Line 8a is a yes or no.")
+        raise guided("Form 8805", "Line 8a",
+            "Line 8a is a yes or no.",
+            "Answer line 8a yes or no.")
     by_id = {}
     for p in partners:
         shape(p, PARTNER)
         by_id[ident(p["partner_id"])] = p
     forms = form8804_result["forms_8805"]
     if set(by_id) != {f["partner_id"] for f in forms}:
-        raise WorkpaperError("Give identity details for exactly the partners on Form 8804.")
+        raise guided("Form 8805", "Partner identity",
+            "Give identity details for exactly the partners on Form 8804.",
+            "Give identity details for each partner on Form 8804 and no others.")
     out = []
     for f in forms:
         p = by_id[f["partner_id"]]
         if type(p["country_code"]) is not str or not re.fullmatch(r"[A-Z]{2}", p["country_code"]):
-            raise WorkpaperError("Line 4 is a two-letter country code.")
+            raise guided("Form 8805", "Line 4",
+                "Line 4 is a two-letter country code.",
+                "Enter a two-letter country code.")
         if type(p["ecti_exempt_in_part"]) is not bool:
-            raise WorkpaperError("Line 8b is a yes or no.")
+            raise guided("Form 8805", "Line 8b",
+                "Line 8b is a yes or no.",
+                "Answer line 8b yes or no.")
         line9 = sum(cents(v["ecti"]) for v in f["by_rate"].values())
         line10 = cents(f["line_10"])
         lines = {"1a": _text(p["name"], "line 1a"), "1b": _text(p["us_identifying_number"], "line 1b"),
@@ -95,7 +107,9 @@ def statements(form8804_result, partnership, partners):
         sched = []
         if p["beneficiaries"] is not None:
             if p["partner_type"].strip().lower() not in ("trust", "estate"):
-                raise WorkpaperError("Schedule T is for a trust or estate partner.")
+                raise guided("Form 8805", "Schedule T",
+                    "Schedule T is for a trust or estate partner.",
+                    "Remove Schedule T for a partner that is not a trust or estate.")
             e = c = 0
             for b in p["beneficiaries"]:
                 shape(b, BENEFICIARY)
@@ -106,7 +120,9 @@ def statements(form8804_result, partnership, partners):
                 c += cents(b["credit"])
                 sched.append(row)
             if e > line9 or c > line10:
-                raise WorkpaperError("Schedule T amounts cannot be more than lines 9 and 10.")
+                raise guided("Form 8805", "Schedule T",
+                    "Schedule T amounts cannot be more than lines 9 and 10.",
+                    "Lower the amounts to no more than lines 9 and 10.")
         out.append({"partner_id": f["partner_id"], "lines": lines, "schedule_t": sched,
                     "text": _render(lines, sched)})
     return {"revision": "Rev. November 2019", "forms": out,

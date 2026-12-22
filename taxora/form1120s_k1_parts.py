@@ -23,7 +23,7 @@ periods hold whole shares, so no rounding is needed for items D and H.
 
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora.individual_payroll import WorkpaperError
+from taxora.individual_payroll import WorkpaperError, guided
 from taxora.money import money
 
 ZERO = Decimal("0")
@@ -48,9 +48,13 @@ def _loan(pid, when, value):
     try:
         amount = money(value)
     except (TypeError, ValueError) as exc:
-        raise WorkpaperError(f"Shareholder {pid} loan at {when} of year: {exc}") from None
+        raise guided("Schedule K-1 (Form 1120-S)", "item I",
+            f"Shareholder {pid} loan at {when} of year: {exc}",
+            f"Enter the {when}-of-year loan for shareholder {pid} as a dollar amount, or leave it out.") from None
     if amount < ZERO:
-        raise WorkpaperError(f"Shareholder {pid} loan at {when} of year can't be negative.")
+        raise guided("Schedule K-1 (Form 1120-S)", "item I",
+            f"Shareholder {pid} loan at {when} of year can't be negative.",
+            f"Enter zero or a positive {when}-of-year loan for shareholder {pid}.")
     return amount
 
 
@@ -71,22 +75,30 @@ def build(*, owners, weights, periods, holders, schedule_l):
         row = holders[pid]
         kind = row.get("kind", "individual")
         if kind not in KINDS:
-            raise WorkpaperError(f"Shareholder {pid} kind must be one of: {', '.join(sorted(KINDS))}.")
+            raise guided("Schedule K-1 (Form 1120-S)", "item F3",
+                f"Shareholder {pid} kind must be one of: {', '.join(sorted(KINDS))}.",
+                f"Set shareholder {pid}'s kind to one of the listed values.")
         owner = row.get("beneficial_owner")
         if kind in NEEDS_OWNER:
             if type(owner) is not dict or set(owner) != {"name", "tin"} or \
                     any(type(owner[k]) is not str or not owner[k].strip() for k in owner):
-                raise WorkpaperError(f"Shareholder {pid} is a {kind.replace('_', ' ')}, so item F2 needs "
-                                     "beneficial_owner with the name and TIN of the person who reports the K-1.")
+                raise guided("Schedule K-1 (Form 1120-S)", "item F2",
+                    f"Shareholder {pid} is a {kind.replace('_', ' ')}, so item F2 needs "
+                    "beneficial_owner with the name and TIN of the person who reports the K-1.",
+                    f"Give shareholder {pid} beneficial_owner with a non-blank name and tin, and no other keys.")
             f2 = {"name": owner["name"], "tin": owner["tin"]}
         elif owner is not None:
-            raise WorkpaperError(f"Shareholder {pid} is a{'n' if kind[0] in 'ei' else ''} "
-                                 f"{kind.replace('_', ' ')}; item F2 takes no separate beneficial owner.")
+            raise guided("Schedule K-1 (Form 1120-S)", "item F2",
+                f"Shareholder {pid} is a{'n' if kind[0] in 'ei' else ''} "
+                f"{kind.replace('_', ' ')}; item F2 takes no separate beneficial owner.",
+                f"Remove beneficial_owner for shareholder {pid}, or correct the shareholder's kind.")
         else:
             f2 = {"name": row["name"], "tin": row["tin"]} if kind in REPEATS_RECORD else None
         raw = row.get("loans", {})
         if type(raw) is not dict or set(raw) - {"beginning", "ending"}:
-            raise WorkpaperError(f"Shareholder {pid} loans may give only beginning and ending.")
+            raise guided("Schedule K-1 (Form 1120-S)", "item I",
+                f"Shareholder {pid} loans may give only beginning and ending.",
+                f"Give shareholder {pid} loans with only beginning and ending keys.")
         item_i = {when: _loan(pid, when, raw.get(when)) for when in ("beginning", "ending")}
         for when in loans:
             loans[when] += item_i[when]

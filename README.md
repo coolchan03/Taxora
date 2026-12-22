@@ -1,6 +1,6 @@
 # Taxora
 
-Taxora is a professional tax-preparation application under active development. Version 1.0.3 provides a deterministic calculation core for tax year 2025 federal forms 1040, 1065, 1120 and 1120-S (plus selected state and supporting forms), a multi-year client-container design, a Tk preparer workspace, official-form PDF printing, and explicit coverage diagnostics. Partial 2024 support and a first-pass 2026 individual path (Schedule EIC and Form 6251 AMT included) are included and fail closed on unbuilt items.
+Taxora is a professional tax-preparation application under active development. Version 1.0.4 provides a deterministic calculation core for tax year 2025 federal forms 1040, 1065, 1120 and 1120-S (plus selected state and supporting forms), a multi-year client-container design, a Tk preparer workspace, official-form PDF printing, and explicit coverage diagnostics. Partial 2024 support and a first-pass 2026 individual path (Schedule EIC and Form 6251 AMT included) are included and fail closed on unbuilt items.
 
 **No complete return is ready for filing. Every figure must be reviewed by a preparer. Synthetic test data is used in this repository.**
 
@@ -98,6 +98,10 @@ The unchanged Cameron OpenTaxEngine sample run exposed exact sample failures and
 [Reference acquisition coverage](docs/reference-coverage.md) and the [artifact registry](registry/reference_sources.json) preserve the completed 2026-12-01T04:29:32.055573+00:00 snapshot: 22 Excel1040 files, 155 IRS documents and 114 selected Louisiana/Mississippi documents. Main workbooks cover 2010-2025; the 2026 forecast is separately labeled. All 22 workbooks were rehashed, within 56 retained-artifact checks. The complete PDF corpus was not independently rehashed.
 
 This is acquisition evidence, not implemented tax coverage or a nationwide completed collection. The full originals remain outside Git on P:. The [export verification record](registry/reference-export-verification.json) distinguishes the completed data review from the separate export-helper safety-test workflow.
+
+## Tax assistant (retrieval over official sources)
+
+`python -m taxora.tax_assistant "question"` answers from the pinned official files under `references/` only, citing source ID and page. With no matching passage it replies "not in the indexed official sources". A local Ollama model is optional: off by default, localhost only (`--ollama --model NAME`). Without it the assistant shows the cited passages. `--status` lists what is indexed and why each other manifest entry was skipped. `--serve PORT` starts a read-only GET API on 127.0.0.1. Limits: no model training, no real model verified in this environment, and no official `references/` files are in this checkout, so nothing is indexed yet.
 
 ## License
 

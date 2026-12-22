@@ -1,0 +1,133 @@
+"""Form 706-GS(D-1) (2025), Notification of Distribution From a Generation-Skipping Trust: Part II
+line 3 columns (d) inclusion ratio and (f) tentative transfer, one notification per skip person
+distributee.
+
+Sources (pinned, data/irs-2025-pdf-sha256.json):
+  f706gsd1--2025.pdf (Rev. December 2025): Part II line 3 columns (a)-(f); "Tentative transfer
+    (multiply col. (e) by col. (d))"; Part III lines 4-7.
+  i706gsd1--2025.pdf: "Column (d). Inclusion Ratio": the inclusion ratio is the excess of 1 over the
+    applicable fraction; the numerator is the GST exemption allocated to the trust, the denominator
+    is the value of the property transferred minus (federal estate or state death tax actually
+    recovered from the trust plus any section 2055 or 2522 charitable deduction); "Round the
+    applicable fraction to at least the nearest one-thousandth". Items with different inclusion
+    ratios are separate items; distributions with a zero ratio are still reported.
+
+Built: per item, the ratio is either entered (exactly three decimals) or figured from the applicable
+fraction for a single transfer to the trust; column (f) = column (e) x column (d), half-up to the
+cent. Part III answers list the attachments the form requires.
+
+Refused (DiagnosticError), not built: the applicable fraction after more than one transfer or an
+addition (the refigured fraction), charitable lead annuity trusts, estate tax inclusion periods, the
+allocation fraction for additions to pre-September 25, 1985 trusts, and distributions outside 2025.
+"""
+import datetime
+from decimal import Decimal, ROUND_HALF_UP, localcontext
+
+from taxora.diagnostics import refuse
+from taxora.money import arithmetic_context, money
+
+FORM = "Form 706-GS(D-1)"
+ZERO = Decimal("0.00")
+ONE = Decimal("1")
+MILLI = Decimal("0.001")
+SOURCES = {
+    "f706gsd1--2025.pdf": "945f4adad8877f8d4fefc84843259f3a3e3f5ff29db5b7dbec925c1ced4cc8fa",
+    "i706gsd1--2025.pdf": "cd0c19392f3e5707809523310f33a2ffe4739c00977ff23f0f9d893e56cf9f3d",
+}
+ATTACHMENTS = {
+    "4": "Statement describing the nonexplicit trust arrangement (line 4).",
+    "5": "Schedule showing the refigured inclusion ratio (line 5).",
+    "6": "Statement explaining why contributions were not included (line 6).",
+}
+
+
+def _amount(value, line, label, *, positive=False):
+    try:
+        v = money(str(value))
+    except ValueError:
+        raise refuse(FORM, line, f"{label} is not a dollar amount with at most two cents.",
+                     f"Enter {label} from the trust records.")
+    if v < ZERO or (positive and v == ZERO):
+        raise refuse(FORM, line, f"{label} must be {'more than zero' if positive else 'zero or more'}.",
+                     f"Correct {label}.")
+    return v
+
+
+def inclusion_ratio_from_fraction(*, exemption_allocated, value_transferred,
+                                  death_taxes_recovered="0.00", charitable_deduction="0.00"):
+    """1 minus the applicable fraction (rounded to 0.001) for a trust with a single transfer."""
+    num = _amount(exemption_allocated, "3(d)", "GST exemption allocated")
+    value = _amount(value_transferred, "3(d)", "value of property transferred", positive=True)
+    taxes = _amount(death_taxes_recovered, "3(d)", "death taxes recovered")
+    charity = _amount(charitable_deduction, "3(d)", "charitable deduction")
+    with localcontext(arithmetic_context()):
+        den = value - taxes - charity
+        if den <= ZERO:
+            raise refuse(FORM, "3(d)", "The applicable fraction denominator is not more than zero.",
+                         "Check the transfer value, death taxes and charitable deduction.")
+        if num > den:
+            raise refuse(FORM, "3(d)", "GST exemption allocated is more than the denominator.",
+                         "Enter only the exemption that applies to this trust.")
+        return ONE - (num / den).quantize(MILLI, rounding=ROUND_HALF_UP)
+
+
+def entered_ratio(text, form=FORM, line="3(d)"):
+    try:
+        value = Decimal(str(text))
+    except Exception:
+        value = None
+    if value is None or not value.is_finite() or value < 0 or value > ONE \
+            or value.as_tuple().exponent != -3:
+        raise refuse(form, line, "Inclusion ratio must be 0 through 1 with exactly three decimals.",
+                     "Enter the ratio as on the trustee records, for example 0.250.")
+    return value
+
+
+def _distribution_date(text):
+    try:
+        d = datetime.date.fromisoformat(str(text))
+    except ValueError:
+        raise refuse(FORM, "3(c)", "Date of distribution must be YYYY-MM-DD.", "Enter the date.")
+    if d.year != 2025:
+        raise refuse(FORM, "3(c)", "Only 2025 calendar year distributions are built.",
+                     "Use the Taxora version for that year.")
+    return d
+
+
+def notification(*, items, reviewed, nonexplicit_trust=False, contributed_since_last=False,
+                 contributions_not_included=False, deemed_allocation=False):
+    """items: list of {"description", "date", "value", and "inclusion_ratio" or "fraction"}.
+
+    "fraction" is a dict of inclusion_ratio_from_fraction keyword arguments.
+    """
+    if reviewed is not True:
+        raise refuse(FORM, "3", "Inputs are not reviewed.", "Review the trust records and set reviewed.")
+    if not items:
+        raise refuse(FORM, "3", "No distribution was entered.", "Enter at least one distribution.")
+    rows = []
+    with localcontext(arithmetic_context()):
+        for number, item in enumerate(items, start=1):
+            if not str(item.get("description") or "").strip():
+                raise refuse(FORM, "3(b)", "Description of property is blank.", "Describe the property.")
+            if ("inclusion_ratio" in item) == ("fraction" in item):
+                raise refuse(FORM, "3(d)", "Give exactly one of inclusion_ratio or fraction.",
+                             "Enter the ratio or the applicable fraction figures.")
+            if "fraction" in item:
+                if contributed_since_last:
+                    raise refuse(FORM, "5", "The refigured fraction after a contribution is not built.",
+                                 "Enter the refigured inclusion_ratio and attach the schedule.")
+                ratio = inclusion_ratio_from_fraction(**item["fraction"])
+            else:
+                ratio = entered_ratio(item["inclusion_ratio"])
+            value = _amount(item.get("value"), "3(e)", "value of the distribution")
+            rows.append({"a": number, "b": item["description"],
+                         "c": _distribution_date(item.get("date")), "d": ratio, "e": value,
+                         "f": (value * ratio).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)})
+    answers = {"4": bool(nonexplicit_trust), "5": bool(contributed_since_last),
+               "6": bool(contributions_not_included), "7": bool(deemed_allocation)}
+    return {"items": rows,
+            "total_value": sum((r["e"] for r in rows), ZERO),
+            "total_tentative_transfer": sum((r["f"] for r in rows), ZERO),
+            "answers": answers,
+            "attachments": [ATTACHMENTS[k] for k in ATTACHMENTS if answers[k]],
+            "sources": dict(SOURCES)}

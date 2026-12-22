@@ -9,7 +9,7 @@ to A-5; Publication 946 SHA-256
 07fadfb2a6ee34767d77b9a2d3a28413c4afa2d0bd2f0488fd6a4b1b9b5904c4.
 """
 from decimal import Decimal, ROUND_HALF_UP
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from . import macrs
 
 VERSION = "2025.US.4562.part-iii-macrs-gds-hy.1"
@@ -35,7 +35,9 @@ def _year_index(tax_year, placed_year, periods):
 def calculate(q):
     shape(q, ROOT)
     if q["schema"] != SCHEMA or type(q["tax_year"]) is not int or q["tax_year"] != 2025:
-        raise WorkpaperError("Only reviewed 2025 Form 4562 Part III inputs are supported.")
+        raise guided("Part III", "Input",
+            "Only reviewed 2025 Form 4562 Part III inputs are supported.",
+            "Use reviewed 2025 Part III inputs.")
     for k in ("client_id", "return_id", "revision_id"):
         ident(q[k])
     shape(q["scope"], SCOPE)
@@ -43,7 +45,9 @@ def calculate(q):
         reviewed(q["scope"][k])
     assets = rows(q["assets"], limit=500)
     if not assets:
-        raise WorkpaperError("At least one reviewed depreciable asset is required.")
+        raise guided("Part III", "Assets",
+            "At least one reviewed depreciable asset is required.",
+            "Add at least one reviewed depreciable asset.")
     seen = set()
     out_assets = []
     total = Decimal("0.00")
@@ -51,22 +55,32 @@ def calculate(q):
         shape(raw, ASSET)
         asset_id = ident(raw["asset_id"])
         if asset_id in seen:
-            raise WorkpaperError("Duplicate asset identifier.")
+            raise guided("Part III", "Assets",
+                "Duplicate asset identifier.",
+                "Give each asset a unique identifier.")
         seen.add(asset_id)
         if type(raw["description"]) is not str or not raw["description"].strip() or len(raw["description"]) > 200:
-            raise WorkpaperError("Asset description required (1-200 characters).")
+            raise guided("Part III", "Description",
+                "Asset description required (1-200 characters).",
+                "Enter a description of 1 to 200 characters.")
         basis_cents = cents(raw["basis"])
         pct = raw["business_use_percent"]
         if type(pct) is not int or not 1 <= pct <= 100:
-            raise WorkpaperError("Business-use percent must be an integer from 1 to 100.")
+            raise guided("Part III", "Business use",
+                "Business-use percent must be an integer from 1 to 100.",
+                "Enter a whole business-use percent from 1 to 100.")
         placed = raw["placed_in_service_year"]
         if type(placed) is not int or not 1900 <= placed <= 2100:
-            raise WorkpaperError("Placed-in-service year must be a plausible calendar year.")
+            raise guided("Part III", "Year placed in service",
+                "Placed-in-service year must be a plausible calendar year.",
+                "Enter the four-digit year the asset was placed in service.")
         periods = raw["recovery_years"]
         try:
             macrs.rates(periods)
         except macrs.MacrsError:
-            raise WorkpaperError("Unsupported MACRS recovery period.") from None
+            raise guided("Part III", "Recovery period",
+                "Unsupported MACRS recovery period.",
+                "Use a supported MACRS recovery period.") from None
         depreciable = (Decimal(basis_cents) / Decimal(100) * Decimal(pct) / Decimal(100)).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP)
         index = _year_index(q["tax_year"], placed, periods)

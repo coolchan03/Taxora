@@ -44,6 +44,7 @@ def franchise_units(base):
 
 
 def franchise_tax(base):
+    require_state_package("TN")
     units = franchise_units(base)
     return max(FRANCHISE_MIN, (units * FRANCHISE_PER_100).quantize(CENT, rounding=ROUND_HALF_UP))
 

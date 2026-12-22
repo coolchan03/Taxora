@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from .capital_loss_carryover import carryover_2025
 from .form8949 import LONG, schedule_d_totals
-from .individual_payroll import WorkpaperError, cents, usd
+from .individual_payroll import WorkpaperError, cents, usd, guided
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 SECTION_1202_SHARE = {50: (1, 1), 60: (2, 3), 75: (1, 3), 100: (0, 1)}
@@ -26,7 +26,9 @@ SECTION_1202_SHARE = {50: (1, 1), 60: (2, 3), 75: (1, 3), 100: (0, 1)}
 
 def need(ok, msg):
     if not ok:
-        raise WorkpaperError(msg)
+        raise guided("Schedule D (Form 1040)", "Lines 1a to 22",
+            msg,
+            "Correct the Schedule D entry this message names, then recompute.")
 
 
 def _pos(name, v):

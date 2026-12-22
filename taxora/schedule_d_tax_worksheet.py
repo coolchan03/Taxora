@@ -15,7 +15,7 @@ Form 2555 filers (Foreign Earned Income Tax Worksheet) are refused. Calculation 
 """
 from __future__ import annotations
 
-from .individual_payroll import WorkpaperError, rate, usd
+from .individual_payroll import WorkpaperError, rate, usd, guided
 from .individual_regular_tax import ordinary_tax, status_check
 
 LINE15 = {"single": 4835000, "mfs": 4835000, "mfj": 9670000, "qss": 9670000, "hoh": 6475000}
@@ -25,7 +25,9 @@ LINE26 = {"single": 53340000, "mfs": 30000000, "mfj": 60005000, "qss": 60005000,
 
 def need(ok, msg):
     if not ok:
-        raise WorkpaperError(msg)
+        raise guided("Schedule D (Form 1040)", "Tax Worksheet",
+            msg,
+            "Correct the worksheet input this message names, then recompute.")
 
 
 def schedule_d_tax(taxable, qualified_dividends, sd15, sd16, sd18, sd19, status,

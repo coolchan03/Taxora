@@ -98,6 +98,7 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   limit (Capital Loss Carryover Worksheet), Forms 4797/6252/4684/8824 (not
   pinned), Form 8889, Form 8995-A, Schedule 1 worksheets, Schedule 1-A amounts,
   MFS Form 6251 line 4 above $640,200 and user-entered Schedule 2/3 lines.
+- Schedule D 2026 check (2026-12-22, pass 2): i1040sd--2026, f8949--2026 and i8949--2026 are still 2025 revisions on irs.gov (printed text checked), so they stay unpinned. The gain flow uses only the pinned f1040sd--2026 Part III text. Line 22 tax on gains is not built (`LINE22_NOT_BUILT`).
 - `taxora/schedule_d_2026.py` (added 2026-12-22): 2026 Schedule D lines 7, 15,
   16, 17 (flow), 21 (loss limit $3,000 / $1,500 MFS, printed on f1040sd--2026
   line 21) and the Form 1040 line 7a amount. Pinned source: f1040sd--2026.pdf
@@ -137,8 +138,8 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
 - Form 1040: Schedule A workpaper, Schedule D/capital leaves (2026 Schedule D
   lines 1-16 and 21 are built in `taxora/schedule_d_2026.py` but not wired into
   form1040_from_data for gains: losses and zero are wired 2026-12-22; gains
-  refuse at line 22), 2026 Schedule D
-  Tax Worksheet and the 28%/1250 worksheets (need pinned i1040sd and f8949 2026), Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
+  refuse at line 22; gain flow tests in tests/test_schedule_d_2026_gains.py),
+  2026 Schedule D Tax Worksheet and the 28%/1250 worksheets (need pinned i1040sd and f8949 2026), Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
   partial-year/age 55+/spouse-split cases need the 2026 Form 8889 instructions), Form 8995-A (with the 2026 minimum $400
   deduction and wider phase-in ranges), full Schedule 1 worksheets, 2026
   Tax Worksheet, Form 8889, Form 8995-A (blocked: the 2026 Form 8995-A and
@@ -156,11 +157,11 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   page 2 and Schedule B maps, 1125-A/E maps and all 2026 PDF fills are open.
 - Niche federal returns (1041, 990 family, 706/709, 1040-NR, 8804/8805,
   BBA, K-2/K-3, 1118) and all state returns: 2025-only.
-- 2026 PDF field maps, captions, attachment sequences and print sets are
-  not built. `print_set.py`, `form1040_pdf.py` and business PDF builders
-  still accept 2024/2025 only.
-- 2026-specific UI screens and print workflows are not built; the shared
-  entry screens and print paths remain 2024/2025-only.
+- 2026 PDF maps exist only for Form 1040 and Schedules 1, 2, 3 and 8812 (see
+  "2026 printing" below). `print_set.py` and the business PDF builders still
+  accept 2024/2025 only.
+- 2026-specific UI screens are not built; the shared entry screens remain
+  2024/2025-only.
 
 ## Form 8995-A for 2026 (fail closed)
 
@@ -181,3 +182,14 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
 - Full suite: 4,745 tests, 25 errors (all `No module named 'tkinter'`),
   25 skipped, 0 failures. `git diff --check` is clean and the release check
   passed inside the suite.
+
+## 2026 printing (2026-12-22)
+
+- `taxora/print_2026.py` is the only 2026 print gate. A 2026 official PDF prints only when (1) it is in the reference folder with the SHA-256 pinned in `data/irs-2026-pdf-sha256.json`, (2) the 2026 field map has the same pin, and (3) the map review is `visually_checked`.
+- Visually checked maps: Form 1040 (207 entries, pages 1-2), Schedule 1 (pages 1-2), Schedule 2 (pages 1-2), Schedule 3 (page 1), Schedule 8812 (pages 1-2). Every mapped entry was filled with its own key, rendered and looked at. Reserved lines are unmapped.
+- `build_1040_pdf(result, folder, year=2026)` takes the whole `form1040_from_data(tax_year=2026)` result and writes a review copy (cover page: not for filing, 2026 instructions not posted, and the forms still to attach). `taxora/form1040_print_2026.py` translates the data path's 2025 numbering: data 13a (QBI) to 13b, 24 to 24a/24c, 32 to 32a/32c.
+- Refused: any amount on line 27a, 28, 29 or 30 (Schedule 3-A not built); Schedule 1-A amounts; Schedule 2 amounts other than lines 2 and 4; schedules that do not tie to Form 1040 (for example after an override); a missing or altered PDF; every other 2026 form.
+- The official PDFs are not in Git. Put `f1040--2026.pdf`, `f1040s1--2026.pdf`, `f1040s2--2026.pdf`, `f1040s3--2026.pdf` and `f1040s8--2026.pdf` in `references/federal/irs/2026/`.
+- Individual UI: `print_2026.status_rows()` gives a read-only row per form. The Tk screens are not wired to it: the Workspace is 2025-only (`SUPPORTED_YEAR`).
+- Tests: `tests/test_print_2026.py`, `tests/test_form1040_print_2026.py` (the fill tests skip when the PDFs are absent).
+- Open items: KNOWN_ISSUES.md ("2026 print").

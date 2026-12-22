@@ -17,7 +17,7 @@ Payment is due by the original due date; Form 7004 extends only the time to file
 import datetime
 
 from .form1065_penalties import _add_months, months_late
-from .individual_payroll import WorkpaperError, cents, usd, digest as interest_digest
+from .individual_payroll import WorkpaperError, cents, usd, digest as interest_digest, guided
 from .irs_interest import compute as compute_interest
 
 SOURCE = "Instructions for Form 1120-H (2025), Penalties; 26 U.S.C. 6651(b), (c)(1)"
@@ -38,31 +38,49 @@ def interest_on_assessed_late_payment_penalty(*, tax_year, penalty, notice_date,
     specifically to this penalty. The late-filing addition under 6651(a)(1) is excluded.
     """
     if tax_year != 2025 or reviewed is not True:
-        raise WorkpaperError("Review the 2025 assessed late-payment penalty and notice.")
+        raise guided("Form 1120-H penalties", "Penalty notice review",
+            "Review the 2025 assessed late-payment penalty and notice.",
+            "Review the assessed late-payment penalty and notice.")
     if type(source_id) is not str or not source_id.strip() or source_id != source_id.strip():
-        raise WorkpaperError("Identify the reviewed penalty notice with a source ID.")
+        raise guided("Form 1120-H penalties", "Penalty notice",
+            "Identify the reviewed penalty notice with a source ID.",
+            "Give the reviewed notice a source ID.")
     for value in (notice_date, payment_due_date, as_of):
         if not isinstance(value, datetime.date):
-            raise WorkpaperError("Penalty-interest dates must be dates from the IRS notice or review.")
+            raise guided("Form 1120-H penalties", "Penalty dates",
+                "Penalty-interest dates must be dates from the IRS notice or review.",
+                "Enter the dates from the IRS notice as date values.")
     if payment_due_date < notice_date:
-        raise WorkpaperError("The penalty payment deadline cannot precede the notice date.")
+        raise guided("Form 1120-H penalties", "Payment deadline",
+            "The penalty payment deadline cannot precede the notice date.",
+            "Enter a payment deadline on or after the notice date.")
     amount = cents(penalty)
     if amount <= 0:
-        raise WorkpaperError("The assessed late-payment penalty must be positive.")
+        raise guided("Form 1120-H penalties", "Assessed penalty",
+            "The assessed late-payment penalty must be positive.",
+            "Enter the positive penalty amount from the notice.")
     if type(payments) is not list:
-        raise WorkpaperError("Give penalty-specific payment allocations as a list.")
+        raise guided("Form 1120-H penalties", "Payment allocations",
+            "Give penalty-specific payment allocations as a list.",
+            "Supply the allocations as a list.")
     normalized = []
     for item in payments:
         if (type(item) is not dict or set(item) != {"date", "amount", "source_id"}
                 or not isinstance(item["date"], datetime.date)
                 or type(item["source_id"]) is not str or not item["source_id"].strip()):
-            raise WorkpaperError("Each penalty allocation needs a date, amount, and source ID.")
+            raise guided("Form 1120-H penalties", "Payment allocations",
+                "Each penalty allocation needs a date, amount, and source ID.",
+                "Give each allocation a date, amount and source ID.")
         payment = cents(item["amount"])
         if payment <= 0 or item["date"] < notice_date:
-            raise WorkpaperError("Penalty allocations must be positive and dated on or after the notice.")
+            raise guided("Form 1120-H penalties", "Payment allocations",
+                "Penalty allocations must be positive and dated on or after the notice.",
+                "Use positive amounts dated on or after the notice.")
         normalized.append((item["date"], payment, item["source_id"]))
     if sum((n for _, n, _ in normalized), 0) > amount:
-        raise WorkpaperError("Penalty-specific payments exceed the assessed penalty.")
+        raise guided("Form 1120-H penalties", "Payment allocations",
+            "Penalty-specific payments exceed the assessed penalty.",
+            "Lower the allocations to no more than the assessed penalty.")
     if as_of <= payment_due_date:
         return {"interest": "0.00", "status": "notice payment deadline has not passed",
                 "source": PENALTY_INTEREST_SOURCE, "notice_source_id": source_id}
@@ -97,17 +115,25 @@ def estimate(*, tax_year, original_due, filing_due, filed_on, tax, payments, as_
     interest_rates are quarterly reviewed rate records accepted by taxora.irs_interest.
     """
     if tax_year != 2025:
-        raise WorkpaperError("These penalty amounts are for 2025 Forms 1120-H.")
+        raise guided("Form 1120-H penalties", "Tax year",
+            "These penalty amounts are for 2025 Forms 1120-H.",
+            "Use these estimates only for 2025 Form 1120-H.")
     for d in (original_due, filing_due, filed_on, as_of):
         if not isinstance(d, datetime.date):
-            raise WorkpaperError("Give the dates as dates.")
+            raise guided("Form 1120-H penalties", "Dates",
+                "Give the dates as dates.",
+                "Pass the due, filed and as-of dates as date values.")
     if filing_due < original_due:
-        raise WorkpaperError("The due date with extensions cannot be before the original due date.")
+        raise guided("Form 1120-H penalties", "Extended due date",
+            "The due date with extensions cannot be before the original due date.",
+            "Enter an extended due date on or after the original due date.")
     owed = cents(tax)
     pays = []
     for p in payments:
         if type(p) is not dict or set(p) != {"date", "amount"} or not isinstance(p["date"], datetime.date):
-            raise WorkpaperError("Each payment needs a date and an amount.")
+            raise guided("Form 1120-H penalties", "Payments",
+                "Each payment needs a date and an amount.",
+                "Give each payment a date and an amount.")
         pays.append((p["date"], cents(p["amount"])))
     timely = sum(a for d, a in pays if d <= original_due)
     net = max(0, owed - timely)
@@ -174,7 +200,9 @@ def estimate(*, tax_year, original_due, filing_due, filed_on, tax, payments, as_
         expected = {"penalty", "notice_date", "payment_due_date", "payments", "interest_rates",
                     "source_id", "reviewed"}
         if type(assessed_penalty_interest) is not dict or set(assessed_penalty_interest) != expected:
-            raise WorkpaperError("Assessed-penalty interest needs the notice, deadline, allocations, rates, and review.")
+            raise guided("Form 1120-H penalties", "Assessed penalty interest",
+                "Assessed-penalty interest needs the notice, deadline, allocations, rates, and review.",
+                "Supply the notice, deadline, allocations, rates and review together.")
         result["assessed_late_payment_penalty_interest"] = interest_on_assessed_late_payment_penalty(
             tax_year=tax_year, **assessed_penalty_interest, as_of=as_of)
     return result

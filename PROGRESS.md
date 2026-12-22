@@ -1,5 +1,34 @@
 # Taxora progress
 
+## 2026-12-22: verified merge of the parallel work batch
+
+Branch claude/eager-pascal-09kdse at e453d49. Full suite under xvfb with tkinter (Python 3.13): 5,666 passed, 113 skipped,
+1 failed. The failure is test_committed_irs_manifest_matches_reference_archive: this checkout's gitignored references/
+holds f6765--2025.pdf, which the manifest does not list. Windows exe workflow run 51113773622 (commit 2948227) succeeded.
+Not verified: a person's screen-by-screen check on Windows, real OCR or a local model, and the reviewer readings listed
+in KNOWN_ISSUES.md.
+
+## 2026-12-22 Approval path from drafts into the return
+
+- `taxora/approved_inputs.py` writes only reviewer-approved values into the client's saved 2025 Form 1040 entry values (lines listed in KNOWN_ISSUES.md), with provenance, idempotent, and refusing to overwrite a different value without a flag.
+- `python -m taxora approvals` (import, import-aera, list, approve, reject, revoke, apply) and an Approvals screen (Ctrl+8) under the existing navigation. Page notes: `design-system/taxora/pages/approvals.md` (the UI UX Pro Max search script could not run here, so the existing MASTER.md and ttk theme were used).
+- Aera Schedule C proposals are staged the same way; fixed the mapping bug that made Schedule C proposals always fail.
+- Tests: `tests/test_approved_inputs.py`, `tests/test_ui_approvals.py`.
+
+## 2026-12-22 State triage and Mississippi Form 80-320
+
+- Added `docs/STATE_TRIAGE.md` (triage of every state package in ROADMAP.md and the registry, pins counted from `data/*-2025-sources-sha256.json`).
+- Added `taxora/state_ms_form80_320.py` and `tests/test_state_ms_form80_320.py` (13 pass, 1 skipped when the official PDF is not in the checkout). Gated by `require_state_package("MS")`; reproduces the printed worked example by hand.
+- Full state suite with `TAXORA_STATES=1`: 447 passed, 9 skipped. One failure is pre-existing on 258a48b: the gate test rejects `taxora/state_template.py` (noted in KNOWN_ISSUES.md).
+
+## 2026-12-22 Tax assistant: retrieval over official sources with optional local model
+
+- Added `taxora/tax_assistant/`: `corpus.py` indexes a file only when its manifest entry has an official origin (a `.gov` host, or an IRS manifest with no per-file URL), it is not marked `usable_for_2025: false`, a copy exists under `references/`, and its SHA-256 matches the pin. Secondary-source entries, hash mismatches, missing files and unreadable files are reported, never indexed. `retrieval.py` is a standard-library BM25 index over 150-word passages carrying source ID and page. `answer.py` refuses with "not in the indexed official sources" when nothing matches and does not call the model. Without a model it returns the cited passages and says the model is unavailable. With a model, each claim must cite a retrieved passage label and at least 60% of its content words must appear in that passage; other claims are dropped and listed.
+- `ollama_adapter.py` is off by default. It accepts only `http` URLs whose host is `localhost`, `127.0.0.1` or `::1`, and it does not follow redirects. `api.py` is a read-only GET-only API bound to loopback. `python -m taxora.tax_assistant "question"` has `--ollama`, `--ollama-url`, `--model`, `--json`, `--status` and `--serve PORT`. None of these modules read or write client returns.
+- Tests: `tests/test_tax_assistant.py` (18) on a synthetic corpus: right source and page for a known rule, no-hit refusal without a model call, uncited and unsupported claims dropped, non-JSON output, Ollama off or absent falls back, non-localhost hosts refused, redirects not followed, end-to-end validation against a fake localhost Ollama, read-only API and loopback bind check, CLI without a model.
+- Current inventory: this checkout has no `references/` directory, so 0 passages are indexed and every answer is a no-hit. Run `python -m taxora.tax_assistant --status` to see which manifest entries are missing.
+- Not built: no model training or fine-tuning; no real model has been run here (no Ollama in this environment); no real corpus coverage has been verified or indexed; no PDF-table or form-box extraction; no UI integration; no write path for returns, by design. Ranking is keyword BM25 only, with no embeddings.
+
 ## 2026-12-22 Aera account-group line mapping (proposal only)
 
 - Added `taxora/aera_line_mapping.py`: account-group to tax-line table for Form 1065, 1120, 1120-S and Schedule C, reusing `integration.prepare_import` for validation. Unmapped, split, unknown-group, sign-flip, wrong-tax-type, wrong-company and wrong-year cases are refused. Proposal carries account IDs, source split IDs, target totals and a SHA-256 fingerprint; no writes.
@@ -1953,3 +1982,27 @@ PDF field mapping; storage; UI; installer.
 - Tests: `tests/test_draft_entries.py` (17 tests, synthetic hashes and values). `python -m pytest tests/test_draft_entries.py tests/test_document_intake.py`: 43 passed.
 - Mississippi 2025 Form 80-105 lines 18 and 26 (UNVERIFIED): `taxora/state_ms_individual_credits.py` computes Form 80-160 (credit for tax paid to up to three states) and Form 80-161 line 3D, fed through `prepare_resident_2025` and refused unless `allow_unverified_credits=True`. Form 80-160/80-161 2025 are not pinned (official copies print Rev. 09/25 without a 2025 text; rules from pinned instructions 80100251.pdf). 19 hand-checked tests in `tests/test_state_ms_individual_credits.py` (TAXORA_STATES=1). Blockers and unblock steps: KNOWN_ISSUES.md V1-MS80160-161.
 - K-3 Part IV partner's share, Sections 1-3 (2025, pinned f1065sk3 and i1065s23): `taxora/k3_part4_partner_share.py`, 15 hand-checked tests in `tests/test_k3_part4_partner_share.py` (with the Section 1-3 tests, 48 pass: `python -m unittest`). Pro rata by distributive share; line 14 copied at 10% or more, refused below; non-exact-cent shares refused (no pinned rounding rule). Blockers: KNOWN_ISSUES.md S-11.
+
+- Schedule P (Form 1040-NR) 2025 return wiring (2026-12-22): `form1040nr_schedule_p.return_lines()` and `compute_income(schedule_p=...)` route Part II lines 8-18 to Form 1040-NR lines 7a and 8 per the pinned i1040nr text. Nonzero routed amounts are refused (Form 4797, 8949 and Schedule D not built); zero amounts add nothing. No Schedule P amount reaches a return line. Lines wired with amounts: none. Tests: `python -m pytest tests/test_form1040nr_schedule_p.py tests/test_form1040nr_chain.py tests/test_refusal_audit.py` 46 passed (plus 8 new). Full suite: 139 failures and 21 errors, the same failing tests as the base commit (tkinter missing here); the refusal audit report was regenerated for the new refusal sites. Pinned sources matched: i1040nr, f1040nrp, f1040nr (2025).
+
+## 2026-12-22 encryption at rest and encrypted backups (v1.1)
+- Existing AES-GCM code was hardened, not replaced. Password containers are now version 2 (KDF parameters in an authenticated header, scrypt n=2^17, new salt and nonce on every write); version 1 files and backups are still read, and v1 files are upgraded on next save. The raw-key formats are unchanged.
+- Fixed: a failed save in `close()` discarded the session's edits; a leftover `.tmp` file blocked saving; `create_backup` was not atomic and could overwrite its source.
+- Added: verified `migrate_to_encrypted` and `decrypt_to_plaintext`, CLI `--encrypt-client` / `--decrypt-client`, and a clear error when a plain open hits an encrypted file. `cryptography` was already a declared dependency.
+- Tests: `tests/test_encryption_at_rest.py` (11 tests, synthetic data). Limits, including that a lost password means lost data: KNOWN_ISSUES.md.
+
+## 2026-12-22: state units, second pass (branch work/state-units-2)
+
+VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV, SC and WV worksheets, NC Schedule A, AR lines 7 and 33-51; new pinned packages IL-1040 and PA-40. All gated by require_state_package. Evidence: `tests/test_state_*.py` 510 passed, 9 skipped with TAXORA_STATES=1; 82 skipped with the switch off (with audit tests), no failures. Open items are in KNOWN_ISSUES.md.
+## 2026-12-22 2026 Form 1040 review-copy printing
+- Mapped and visually checked the 2026 Form 1040 and Schedules 1, 2, 3 and 8812; added `taxora/form1040_print_2026.py`. Review copy only; returns needing Schedule 3-A are refused. Details: YEAR_2026_STATUS.md, KNOWN_ISSUES.md.
+## 2026-12-22 encrypted clients in the preparer window and CLI backup/restore
+- Preparer window: encrypted clients listed as ENCRYPTED, opened through a masked password dialog (`taxora/ui/password_dialog.py`), written to disk on each save/autosave/print/backup; "Encrypt selected..." and an offer after creating a real client. Encrypted clients back up under their password; restore keeps them encrypted. A failed close keeps the window open.
+- CLI: `--backup-client CLIENT ARCHIVE` and `--restore-client ARCHIVE NEW_CLIENT` (password prompt for encrypted clients, `--backup-key` for plain ones). No new cryptography.
+- Tests: `tests/test_encryption_ui.py` (8, under xvfb, synthetic data); dialog screenshots checked in light and dark. Limits: KNOWN_ISSUES.md.
+
+## 2026-12-22 Local MCP server for the Atlas AI accountant
+
+- `taxora/mcp_server/` (standard library only): Streamable HTTP with JSON responses on 127.0.0.1 with a bearer token and Host/Origin checks, plus `--stdio`. Six tools: list_clients, get_return, list_drafts, propose_line_values, propose_categorizations, search_official_sources. None approves, applies, deletes or exports; client files are opened read-only.
+- Assistant entries are drafts marked `from_assistant` with the reason; approval needs explicit acceptance (CLI `--accept-flags`, GUI confirmation that repeats the reason) and an assistant value is never summed with another approved value. `draft_entries.py` now holds a lock file across each change.
+- Tests: `tests/test_mcp_server.py` (synthetic data). Not tested: Atlas's own client, Windows, a real model. Setup and limits: docs/ATLAS_CONNECTION.md, KNOWN_ISSUES.md MCP-1.

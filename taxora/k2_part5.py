@@ -33,7 +33,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 import re
 
-from .individual_payroll import WorkpaperError
+from .individual_payroll import WorkpaperError, guided
 from .k2_part2 import ZERO, _amount, _fractions, split
 
 CENT = Decimal("0.01")
@@ -46,35 +46,49 @@ _PLACEHOLDERS = {"FOREIGNUS", "APPLIED FOR"}
 
 def _text(value, what):
     if type(value) is not str or not value.strip():
-        raise WorkpaperError(f"{what} is required.")
+        raise guided("Schedule K-2 (Form 1065) Part V", what,
+            f"{what} is required.",
+            "Enter " + what + ".")
     return value.strip()
 
 
 def _identifier(value, what):
     value = _text(value, what)
     if value.upper() in _PLACEHOLDERS:
-        raise WorkpaperError(f"{what} cannot be \"{value}\"; enter the EIN or reference ID number.")
+        raise guided("Schedule K-2 (Form 1065) Part V", what,
+            f"{what} cannot be \"{value}\"; enter the EIN or reference ID number.",
+            "Enter the EIN or reference ID number for " + what + ".")
     return value
 
 
 def _date(value, what):
     if type(value) is not str or not _DATE.fullmatch(value):
-        raise WorkpaperError(f"{what} must use the format YYYYMMDD.")
+        raise guided("Schedule K-2 (Form 1065) Part V", what,
+            f"{what} must use the format YYYYMMDD.",
+            "Enter " + what + " as YYYYMMDD.")
     try:
         return datetime.strptime(value, "%Y%m%d").date()
     except ValueError:
-        raise WorkpaperError(f"{what} is not a real calendar date.") from None
+        raise guided("Schedule K-2 (Form 1065) Part V", what,
+            f"{what} is not a real calendar date.",
+            "Enter " + what + " as a real calendar date.") from None
 
 
 def _rate(value, what):
     if type(value) is not str:
-        raise WorkpaperError(f"{what} must be an exact decimal string.")
+        raise guided("Schedule K-2 (Form 1065) Part V", what,
+            f"{what} must be an exact decimal string.",
+            "Enter " + what + " as an exact decimal string.")
     try:
         rate = Decimal(value)
     except Exception:
-        raise WorkpaperError(f"{what} must be an exact decimal string.") from None
+        raise guided("Schedule K-2 (Form 1065) Part V", what,
+            f"{what} must be an exact decimal string.",
+            "Enter " + what + " as an exact decimal string.") from None
     if not rate.is_finite() or rate <= 0 or -rate.as_tuple().exponent > 8:
-        raise WorkpaperError(f"{what} must be above zero with at most 8 decimal places.")
+        raise guided("Schedule K-2 (Form 1065) Part V", what,
+            f"{what} must be above zero with at most 8 decimal places.",
+            "Enter " + what + " above zero with at most 8 decimal places.")
     return rate
 
 
@@ -85,9 +99,13 @@ def build(rows, *, reviewed):
             "f": "8000.00", "g": "1.25", "j_qualified": True}]. Columns (h) and (i) are figured.
     """
     if reviewed is not True:
-        raise WorkpaperError("K-2 Part V requires an explicitly reviewed input set.")
+        raise guided("Schedule K-2 (Form 1065) Part V", "Review",
+            "K-2 Part V requires an explicitly reviewed input set.",
+            "Review the inputs and mark the set reviewed.")
     if type(rows) is not list or not rows or len(rows) > MAX_ROWS:
-        raise WorkpaperError("K-2 Part V takes 1 to 15 rows (the form's rows A-O); attach a statement for more.")
+        raise guided("Schedule K-2 (Form 1065) Part V", "Rows A-O",
+            "K-2 Part V takes 1 to 15 rows (the form's rows A-O); attach a statement for more.",
+            "Supply 1 to 15 rows and attach a statement for more.")
     out = []
     total_h = total_i = ZERO
     for n, row in enumerate(rows, start=1):
@@ -100,23 +118,33 @@ def build(rows, *, reviewed):
                 detail.append("missing " + ", ".join(sorted(missing)))
             if extra:
                 detail.append("unknown " + ", ".join(sorted(str(k) for k in extra)))
-            raise WorkpaperError(f"{label} needs exactly name, id, date, currency, e, f, g and "
-                                 f"j_qualified ({'; '.join(detail)}).")
+            raise guided("Schedule K-2 (Form 1065) Part V", label,
+                f"{label} needs exactly name, id, date, currency, e, f, g and "
+                                 f"j_qualified ({'; '.join(detail)}).",
+                "Supply exactly the listed fields for " + label + ".")
         name = _text(row["name"], f"{label} column (a) name")
         ident = _identifier(row["id"], f"{label} column (b) EIN or reference ID")
         when = _date(row["date"], f"{label} column (c) date of distribution")
         currency = row["currency"]
         if type(currency) is not str or not _CURRENCY.fullmatch(currency):
-            raise WorkpaperError(f"{label} column (d) needs a three-letter uppercase ISO 4217 currency code.")
+            raise guided("Schedule K-2 (Form 1065) Part V", "Column (d)",
+                f"{label} column (d) needs a three-letter uppercase ISO 4217 currency code.",
+                "Enter a three-letter uppercase ISO 4217 currency code.")
         e = _amount(row["e"], f"{label} column (e)")
         f = _amount(row["f"], f"{label} column (f)")
         if e < ZERO or f < ZERO:
-            raise WorkpaperError(f"{label} columns (e) and (f) cannot be negative.")
+            raise guided("Schedule K-2 (Form 1065) Part V", "Columns (e) and (f)",
+                f"{label} columns (e) and (f) cannot be negative.",
+                "Enter amounts of zero or more.")
         if f > e:
-            raise WorkpaperError(f"{label} column (f) E&P distribution cannot exceed column (e).")
+            raise guided("Schedule K-2 (Form 1065) Part V", "Column (f)",
+                f"{label} column (f) E&P distribution cannot exceed column (e).",
+                "Lower column (f) to no more than column (e).")
         g = _rate(row["g"], f"{label} column (g) spot rate")
         if type(row["j_qualified"]) is not bool:
-            raise WorkpaperError(f"{label} column (j) needs an explicit yes/no for a qualified foreign corporation.")
+            raise guided("Schedule K-2 (Form 1065) Part V", "Column (j)",
+                f"{label} column (j) needs an explicit yes/no for a qualified foreign corporation.",
+                "Answer yes or no for qualified foreign corporation.")
         h = (e * g).quantize(CENT, rounding=ROUND_HALF_UP)
         i = (f * g).quantize(CENT, rounding=ROUND_HALF_UP)
         total_h += h
@@ -139,10 +167,14 @@ def schedules_k3(rows, shares, *, reviewed, pfic_as_to_partner):
     """
     base = _fractions(shares)
     if type(pfic_as_to_partner) is not dict or set(pfic_as_to_partner) != set(base):
-        raise WorkpaperError("K-3 Part V needs a PFIC-as-to-partner yes/no for every partner.")
+        raise guided("Schedule K-2 (Form 1065) Part V", "Schedule K-3 Part V",
+            "K-3 Part V needs a PFIC-as-to-partner yes/no for every partner.",
+            "Give a PFIC yes or no answer for every partner.")
     for p, value in pfic_as_to_partner.items():
         if type(value) is not bool:
-            raise WorkpaperError(f"Partner {p} needs an explicit yes/no for PFIC-as-to-partner.")
+            raise guided("Schedule K-2 (Form 1065) Part V", "Schedule K-3 Part V",
+                f"Partner {p} needs an explicit yes/no for PFIC-as-to-partner.",
+                "Answer the PFIC question for this partner.")
     k2 = build(rows, reviewed=reviewed)
     k3 = {p: {"rows": [], "total_h": ZERO, "total_i": ZERO,
               "qualified_dividends": ZERO, "ordinary_dividends": ZERO} for p in base}
@@ -153,8 +185,10 @@ def schedules_k3(rows, shares, *, reviewed, pfic_as_to_partner):
         i_parts = split(src["i"], base)
         for p in base:
             if f_parts[p] > e_parts[p] or i_parts[p] > h_parts[p]:
-                raise WorkpaperError("The partners' shares of column (f) or (i) exceed column (e) or (h) "
-                                     "after cent rounding; review the allocation.")
+                raise guided("Schedule K-2 (Form 1065) Part V", "Schedule K-3 Part V",
+                    "The partners' shares of column (f) or (i) exceed column (e) or (h) "
+                                     "after cent rounding; review the allocation.",
+                    "Review the partner shares and cent rounding.")
             treated_qualified = src["j_qualified"] and not pfic_as_to_partner[p]
             out = k3[p]
             out["rows"].append({"row": src["row"], "name": src["name"], "id": src["id"],
@@ -173,6 +207,8 @@ def schedules_k3(rows, shares, *, reviewed, pfic_as_to_partner):
     for p in base:
         if sum(k3[p]["total_h"] for p in base) != k2["total_h"] or \
                 sum(k3[p]["total_i"] for p in base) != k2["total_i"]:
-            raise WorkpaperError("The Schedules K-3 Part V don't add up to Schedule K-2 Part V.")
+            raise guided("Schedule K-2 (Form 1065) Part V", "Schedule K-3 Part V",
+                "The Schedules K-3 Part V don't add up to Schedule K-2 Part V.",
+                "Check the partner shares so the Schedules K-3 add up to Schedule K-2.")
     return {"k2": k2, "k3": k3}
 

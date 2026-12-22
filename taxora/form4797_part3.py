@@ -22,7 +22,7 @@ Reviewed entries: line 22, 26a and 26d amounts, the 26b and 29a percentages, lin
 import datetime
 from fractions import Fraction
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "2025 Form 4797 Part III and Part IV; 2025 Instructions for Form 4797"
 CAPTIONS = {
@@ -73,7 +73,9 @@ def _date(v, label):
     try:
         return datetime.date.fromisoformat(v)
     except (TypeError, ValueError):
-        raise WorkpaperError(f"{label} must be a date like 2025-06-30.") from None
+        raise guided("Form 4797", label,
+            f"{label} must be a date like 2025-06-30.",
+            "Enter " + label + " as YYYY-MM-DD.") from None
 
 
 def _year_of_disposition(acquired, sold):
@@ -90,49 +92,77 @@ def _pct(n, p):
 def calculate(q, expected_digest):
     """Return Part III lines per property, the summary lines 30-32 and Part IV lines 33-35."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Form 4797 Part III input changed after review.")
+        raise guided("Form 4797", "Review digest",
+            "Form 4797 Part III input changed after review.",
+            "Review the changed input again and recompute its digest.")
     if type(q) is not dict or not set(ROOT) <= set(q) or set(q) - set(ROOT) - set(OPTIONAL):
-        raise WorkpaperError("Missing or unknown reviewed workpaper fields.")
+        raise guided("Form 4797", "Workpaper fields",
+            "Missing or unknown reviewed workpaper fields.",
+            "Supply the required fields and no unknown ones.")
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if type(q["tax_year"]) is not int or q["tax_year"] not in (2024, 2025):
-        raise WorkpaperError("These Form 4797 Part III captions are for 2024 and 2025 only.")
+        raise guided("Form 4797", "Tax year",
+            "These Form 4797 Part III captions are for 2024 and 2025 only.",
+            "Use tax_year 2024 or 2025.")
     tax_year = q["tax_year"]
     filer = q["filer"]
     if filer not in FILERS:
-        raise WorkpaperError("Say who files the Form 4797.")
+        raise guided("Form 4797", "Filer",
+            "Say who files the Form 4797.",
+            "Set filer to one of the supported return types.")
     s_corp_c_history = q.get("s_corp_c_corp_3_years", False)
     if type(s_corp_c_history) is not bool:
-        raise WorkpaperError("s_corp_c_corp_3_years must be true or false.")
+        raise guided("Form 4797", "S corporation history",
+            "s_corp_c_corp_3_years must be true or false.",
+            "Set s_corp_c_corp_3_years to true or false.")
     if s_corp_c_history and filer != "s_corporation":
-        raise WorkpaperError("s_corp_c_corp_3_years applies only to an S corporation.")
+        raise guided("Form 4797", "S corporation history",
+            "s_corp_c_corp_3_years applies only to an S corporation.",
+            "Remove s_corp_c_corp_3_years for a filer that is not an S corporation.")
     props, ids, review = [], set(), []
     total = {"30": 0, "31": 0, "6": 0, "4684_33": 0}
     for p in rows(q["properties"], 400):
         shape(p, PROPERTY)
         pid = ident(p["property_id"])
         if pid in ids:
-            raise WorkpaperError("Enter each property once.")
+            raise guided("Part III", "Line 19",
+                "Enter each property once.",
+                "Give each property a unique property_id.")
         ids.add(pid)
         if type(p["description"]) is not str or not 0 < len(p["description"].strip()) <= 120:
-            raise WorkpaperError("Describe each property in 120 characters or fewer.")
+            raise guided("Part III", "Line 19(a)",
+                "Describe each property in 120 characters or fewer.",
+                "Enter a property description of 1 to 120 characters.")
         acquired, sold = _date(p["date_acquired"], "Date acquired"), _date(p["date_sold"], "Date sold")
         if sold.year != tax_year:
-            raise WorkpaperError(f"{pid} was not sold in {tax_year}.")
+            raise guided("Part III", "Line 19(c)",
+                f"{pid} was not sold in {tax_year}.",
+                "Move the property to the return for the year it was sold.")
         if _year_of_disposition(acquired, sold) < 2 or (sold - acquired).days <= 365:
-            raise WorkpaperError(f"{pid} was not held more than 1 year; it belongs in Part II.")
+            raise guided("Part III", "Holding period",
+                f"{pid} was not held more than 1 year; it belongs in Part II.",
+                "Report this property in Part II instead of Part III.")
         if type(p["casualty_or_theft"]) is not bool:
-            raise WorkpaperError("Say whether each disposition was a casualty or theft.")
+            raise guided("Part III", "Casualty or theft",
+                "Say whether each disposition was a casualty or theft.",
+                "Set casualty_or_theft to true or false.")
         sec = p["section"]
         if sec not in DETAIL:
-            raise WorkpaperError("Section must be 1245, 1250, 1252, 1254 or 1255.")
+            raise guided("Part III", "Property section",
+                "Section must be 1245, 1250, 1252, 1254 or 1255.",
+                "Set section to 1245, 1250, 1252, 1254 or 1255.")
         l20, l21, l22 = cents(p["line_20"]), cents(p["line_21"]), cents(p["line_22"])
         if l22 > l21:
-            raise WorkpaperError(f"{pid}: depreciation cannot exceed the cost or other basis.")
+            raise guided("Part III", "Line 22",
+                f"{pid}: depreciation cannot exceed the cost or other basis.",
+                "Lower line 22 depreciation to no more than the line 21 basis, or correct line 21.")
         l23 = l21 - l22
         l24 = l20 - l23
         if l24 <= 0:
-            raise WorkpaperError(f"{pid} has no gain; Part III is for gains only.")
+            raise guided("Part III", "Line 24",
+                f"{pid} has no gain; Part III is for gains only.",
+                "Remove the property from Part III; report a loss in Part I or II.")
         d = p["detail"]
         shape(d, DETAIL[sec])
         lines = {"20": l20, "21": l21, "22": l22, "23": l23, "24": l24}
@@ -141,18 +171,28 @@ def calculate(q, expected_digest):
             lines["25b"] = recap = min(l24, l22)
         elif sec == "1250":
             if type(d["straight_line"]) is not bool or type(d["residential_rental"]) is not bool:
-                raise WorkpaperError(f"{pid}: say whether straight line was used and whether it is residential rental.")
+                raise guided("Part III", "Line 26",
+                    f"{pid}: say whether straight line was used and whether it is residential rental.",
+                    "Set straight_line and residential_rental to true or false.")
             a, dd = cents(d["line_26a"]), cents(d["line_26d"])
             try:
                 pct = Fraction(d["applicable_percentage"])
             except (TypeError, ValueError, ZeroDivisionError):
-                raise WorkpaperError(f"{pid}: the applicable percentage must be a number string.") from None
+                raise guided("Part III", "Line 26b",
+                    f"{pid}: the applicable percentage must be a number string.",
+                    "Enter the applicable percentage as a number string.") from None
             if not 0 <= pct <= 100:
-                raise WorkpaperError(f"{pid}: the applicable percentage is 0 to 100.")
+                raise guided("Part III", "Line 26b",
+                    f"{pid}: the applicable percentage is 0 to 100.",
+                    "Enter an applicable percentage from 0 to 100.")
             if d["straight_line"] and (a or dd):
-                raise WorkpaperError(f"{pid}: straight line leaves no additional depreciation.")
+                raise guided("Part III", "Line 26a",
+                    f"{pid}: straight line leaves no additional depreciation.",
+                    "Remove the additional depreciation, or set straight_line to false.")
             if a + dd > l22:
-                raise WorkpaperError(f"{pid}: additional depreciation cannot exceed line 22.")
+                raise guided("Part III", "Line 26a",
+                    f"{pid}: additional depreciation cannot exceed line 22.",
+                    "Lower the additional depreciation to no more than line 22.")
             b = _pct(min(l24, a), pct)
             c = max(0, l24 - a)
             skip = d["residential_rental"] or l24 <= a
@@ -171,7 +211,9 @@ def calculate(q, expected_digest):
             recap = b + e + f
         elif sec == "1252":
             if filer == "partnership":
-                raise WorkpaperError("Partnerships skip line 27; each partner figures section 1252 recapture.")
+                raise guided("Part III", "Line 27",
+                    "Partnerships skip line 27; each partner figures section 1252 recapture.",
+                    "Leave section 1252 recapture to each partner; remove it from the partnership's Part III.")
             a = cents(d["line_27a"])
             year = _year_of_disposition(acquired, sold)
             pct = 100 if year <= 5 else {6: 80, 7: 60, 8: 40, 9: 20}.get(year, 0)
@@ -197,13 +239,19 @@ def calculate(q, expected_digest):
         shape(r, ("property_id", "column", "line_33", "line_34"))
         rid = ident(r["property_id"])
         if r["column"] not in ("section_179", "section_280f_b_2"):
-            raise WorkpaperError("Part IV column is section_179 or section_280f_b_2.")
+            raise guided("Form 4797", "Part IV",
+                "Part IV column is section_179 or section_280f_b_2.",
+                "Set column to section_179 or section_280f_b_2.")
         a, b = cents(r["line_33"]), cents(r["line_34"])
         if b > a:
-            raise WorkpaperError(f"{rid}: recomputed depreciation cannot exceed the amount on line 33.")
+            raise guided("Part IV", "Line 34",
+                f"{rid}: recomputed depreciation cannot exceed the amount on line 33.",
+                "Lower line 34 to no more than line 33.")
         part_iv.append({"property_id": rid, "column": r["column"], "33": usd(a), "34": usd(b), "35": usd(a - b)})
     if not props and not part_iv:
-        raise WorkpaperError("Enter at least one Part III property or Part IV row.")
+        raise guided("Form 4797", "Parts III and IV",
+            "Enter at least one Part III property or Part IV row.",
+            "Add at least one Part III property or Part IV row.")
     pages = [[x["property_id"] for x in props[i:i + 4]] for i in range(0, len(props), 4)]
     return {"tax_year": tax_year, "properties": props, "pages": pages, "part_iv": part_iv,
             "summary": {"30": usd(total["30"]), "31": usd(total["31"]),

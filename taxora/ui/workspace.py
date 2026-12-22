@@ -2,7 +2,7 @@
 
 This is a thin Tk view over taxora.workspace.Workspace; every action is a method there and is tested without Tk
 (tests/test_workspace.py). The window is also tested with a real Tk display when one is available.
-Keyboard: Ctrl+1..7 switch screens, Ctrl+N new client, Ctrl+O clients, Ctrl+F find a form, Ctrl+S save,
+Keyboard: Ctrl+1..8 switch screens, Ctrl+N new client, Ctrl+O clients, Ctrl+F find a form, Ctrl+S save,
 F6 / Shift+F6 move focus, Enter in a field moves to the next field.
 """
 from __future__ import annotations
@@ -13,15 +13,17 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from taxora import form_screens, release_scope, ui_theme
+from taxora import encrypted_storage, form_screens, release_scope, ui_theme
 from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import InvalidStoreError, VersionConflict
+from taxora.ui.approvals_screen import ApprovalsScreen
 from taxora.ui import icons as ui_icons
 from taxora.ui.diagnostics_panel import DiagnosticsPanel
+from taxora.ui.password_dialog import PasswordDialog
 from taxora.ui.return_entry_screen import ReturnEntryScreen
 from taxora.workspace import ENTITY_TYPES, Workspace
 
-SCREENS = ("Clients", "Forms", "Problems", "Print", "Backup", "Audit", "Settings")
+SCREENS = ("Clients", "Forms", "Problems", "Print", "Backup", "Audit", "Settings", "Approvals")
 MODES = ("Light", "Dark")
 ACCENTS = ("Green", "Blue")
 AUTOSAVE_MS = 1800
@@ -257,7 +259,7 @@ class WorkspaceApp:
     def show(self, name):
         if name not in self.frames:
             return
-        if name in ("Forms", "Problems", "Print", "Backup", "Audit") and self.ws.store is None:
+        if name in ("Forms", "Problems", "Print", "Backup", "Audit", "Approvals") and self.ws.store is None:
             self.say("Open a client first.", error=True)
             name = "Clients"
         if self.current_screen is not None and name != self.current_screen:
@@ -278,6 +280,8 @@ class WorkspaceApp:
             self.refresh_audit()
         elif name == "Print":
             self.refresh_print()
+        elif name == "Approvals":
+            self._guard(self.approvals.refresh)
 
     def say(self, text, *, error=False):
         self.status.set(text)
@@ -343,6 +347,7 @@ class WorkspaceApp:
         ttk.Button(actions, text="Open  (Enter)", style="Primary.TButton", command=self.open_selected).pack(side=tk.LEFT, padx=(0, 4))
         ttk.Button(actions, text="New client...  (Ctrl+N)", command=self.new_client).pack(side=tk.LEFT, padx=2)
         ttk.Button(actions, text="Refresh", command=self.refresh_clients).pack(side=tk.LEFT, padx=2)
+        ttk.Button(actions, text="Encrypt selected...", command=self.encrypt_selected).pack(side=tk.LEFT, padx=2)
         self.client_paths = {}
 
     def refresh_clients(self):
@@ -350,8 +355,12 @@ class WorkspaceApp:
         self.client_tree.delete(*self.client_tree.get_children())
         self.client_paths = {}
         for i, r in enumerate(rows):
-            self.client_tree.insert("", "end", iid=str(i), values=(r["number"], r["code"], r["name"], r["entity"],
-                                    ", ".join(map(str, r["years"])) or "none", "REAL (unencrypted)" if r["real_data"] else "synthetic"))
+            if r["encrypted"]:
+                years, data = "", "ENCRYPTED"
+            else:
+                years = ", ".join(map(str, r["years"])) or "none"
+                data = "REAL (unencrypted)" if r["real_data"] else "synthetic"
+            self.client_tree.insert("", "end", iid=str(i), values=(r["number"], r["code"], r["name"], r["entity"], years, data))
             self.client_paths[str(i)] = r["path"]
         if problems:
             self.say(f"{len(problems)} file(s) in the folder are not valid client files.", error=True)
@@ -365,11 +374,26 @@ class WorkspaceApp:
             child.destroy()
 
     def _open_path(self, path):
-        client = self._guard(lambda: self.ws.open_client(path))
-        if not client:
+        try:
+            protected = encrypted_storage.is_password_encrypted(path)
+        except OSError as exc:
+            self._show_error(exc)
             return
+        if protected:
+            PasswordDialog(self.root, "Open encrypted client", f"Password for {Path(path).name}",
+                           lambda password: self.ws.open_client(path, password), self._client_opened,
+                           action_label="Open", palette=self.palette)
+            return
+        client = self._guard(lambda: self.ws.open_client(path))
+        if client:
+            self._client_opened(client)
+
+    def _client_opened(self, client):
         self._clear_entry()
-        kind = "real data, file not encrypted" if not client["synthetic"] else "synthetic"
+        if self.ws.encrypted:
+            kind = "encrypted"
+        else:
+            kind = "real data, file not encrypted" if not client["synthetic"] else "synthetic"
         self.header.configure(text=f"{client['client_number']}  {client['display_name']}  -  {client['entity_type']}  -  {self.ws.year}  ({kind})")
         self.say(f"Opened {client['display_name']}.")
         self._last_save, self._save_pending = None, False
@@ -389,6 +413,39 @@ class WorkspaceApp:
         path = self.client_paths.get(selection[0])
         if path:
             self._open_path(path)
+
+    def encrypt_selected(self):
+        selection = self.client_tree.selection()
+        path = self.client_paths.get(selection[0]) if selection else None
+        if not path:
+            self.say("Select a client on the list first.", error=True)
+            return
+        try:
+            if encrypted_storage.is_password_encrypted(path):
+                self.say("That client file is already encrypted.")
+                return
+        except OSError as exc:
+            self._show_error(exc)
+            return
+        if self.ws.store is not None and Path(self.ws.store.path) == Path(path).resolve():
+            if not self._confirm_leave() or self._guard(lambda: self.ws.close() or True) is None:
+                return
+            self._clear_entry()
+            self.header.configure(text="No client open")
+            self._update_title()
+        self.encrypt_path(path)
+
+    def encrypt_path(self, path):
+        def done(_result):
+            self.refresh_clients()
+            self.say("Client file encrypted. Its password is now needed to open it.")
+
+        PasswordDialog(self.root, "Encrypt client file",
+                       "A lost password cannot be recovered: the client data would be lost.\n"
+                       "The unencrypted file is replaced (ordinary delete, not a secure wipe). "
+                       "Earlier backups and other copies stay as they are.",
+                       lambda password: self.ws.encrypt_client(path, password), done,
+                       confirm=True, action_label="Encrypt", palette=self.palette)
 
     def new_client(self):
         if not self._confirm_leave():
@@ -411,7 +468,7 @@ class WorkspaceApp:
         ttk.Label(panel, text="Return type").grid(row=3, column=0, sticky="w", pady=4)
         ttk.Combobox(panel, textvariable=entity, values=ENTITY_TYPES, state="readonly", width=16).grid(
             row=3, column=1, sticky="w", padx=4, pady=4)
-        ttk.Checkbutton(panel, variable=real, text="This is a real client (the file is not encrypted in version 1.0)").grid(
+        ttk.Checkbutton(panel, variable=real, text="This is a real client (the file is created unencrypted)").grid(
             row=4, column=0, columnspan=2, sticky="w", pady=8)
         buttons = ttk.Frame(panel)
         buttons.grid(row=5, column=0, columnspan=2, sticky="e", pady=(8, 0))
@@ -428,6 +485,9 @@ class WorkspaceApp:
                 win.destroy()
                 self.refresh_clients()
                 self.say("Client created. Select it and click Open. (Press Enter to open.)")
+                if real.get() and messagebox.askyesno("Encrypt this client?",
+                                                      "Protect the new client file with a password now?"):
+                    self.encrypt_path(path)
             return "break"
 
         ttk.Button(buttons, text="Cancel", command=win.destroy).pack(side=tk.RIGHT, padx=(6, 0))
@@ -628,7 +688,14 @@ class WorkspaceApp:
             self.say(f"Autosave failed: {exc}", error=True)
             self._refresh_save_icon()
             return
-        self.ws._revision, self.ws.dirty = snap["revision"], False
+        self.ws._revision = snap["revision"]
+        try:
+            self.ws.persist()
+        except Exception as exc:
+            self.say(f"Autosave failed: the encrypted file was not written: {exc}", error=True)
+            self._refresh_save_icon()
+            return
+        self.ws.dirty = False
         self._last_save = "autosaved"
         revision = snap["revision"]
         self.say(f"Autosaved (revision {revision}).")
@@ -674,11 +741,17 @@ class WorkspaceApp:
             if self.ws.store is not None and self.ws.dirty:
                 self._schedule_autosave()
             return
-        self._closing = True
         try:
             self.ws.close()
-        finally:
-            self.root.destroy()
+        except Exception as exc:     # an encrypted client that cannot be written stays open so close can be retried
+            self._show_error(exc)
+            return
+        self._closing = True
+        self.root.destroy()
+
+    # ---- Approvals ----
+    def _build_approvals(self, f):
+        self.approvals = ApprovalsScreen(self, f)
 
     # ---- Problems ----
     def _build_problems(self, f):
@@ -821,8 +894,9 @@ class WorkspaceApp:
     def _build_backup(self, f):
         ttk.Button(f, text="Back up this client...", style="Primary.TButton", command=self.do_backup).pack(anchor="w", pady=4)
         ttk.Button(f, text="Restore a client from a backup...", command=self.do_restore).pack(anchor="w", pady=4)
-        ttk.Label(f, text="Backups are encrypted with the selected key file. The key file path is remembered in Settings; "
-                          "keep the key file safe: without it a backup cannot be opened.",
+        ttk.Label(f, text="An encrypted client is backed up under its own password. Other clients are backed up with the "
+                          "selected key file, remembered in Settings; keep it safe: without the password or key file a backup "
+                          "cannot be opened.",
                   wraplength=900, style="Muted.TLabel").pack(anchor="w", pady=8)
 
     def do_backup(self):
@@ -835,17 +909,31 @@ class WorkspaceApp:
         if not src:
             return
         try:
-            path = self.ws.restore(src)
-        except ValueError as exc:
-            if "already exists" not in str(exc):
-                self._show_error(exc)
-                return
-            if not messagebox.askyesno("Restore client", f"{exc}\n\nReplace the existing client file with this backup?"):
-                return
-            path = self._guard(lambda: self.ws.restore(src, overwrite=True))
-        except Exception as exc:
+            protected = encrypted_storage.is_password_backup(src)
+        except OSError as exc:
             self._show_error(exc)
             return
+        if protected:
+            PasswordDialog(self.root, "Restore encrypted backup", f"Password for {Path(src).name}",
+                           lambda password: self._restore(src, password), self._restored,
+                           action_label="Restore", palette=self.palette)
+            return
+        try:
+            self._restored(self._restore(src))
+        except Exception as exc:
+            self._show_error(exc)
+
+    def _restore(self, src, password=None):
+        try:
+            return self.ws.restore(src, password=password)
+        except ValueError as exc:
+            if "already exists" not in str(exc):
+                raise
+            if not messagebox.askyesno("Restore client", f"{exc}\n\nReplace the existing client file with this backup?"):
+                return None
+            return self.ws.restore(src, overwrite=True, password=password)
+
+    def _restored(self, path):
         if path:
             self.refresh_clients()
             self.say("Restored. Open the client from the Clients screen.")

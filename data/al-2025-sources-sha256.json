@@ -28,6 +28,27 @@
       "description": "2025 Alabama Form 65 (partnership)",
       "bytes": 220418,
       "sha256": "762854feccad4064b77532c11e207b16d745610fda96df12b2a9ae78cec4b11e"
+    },
+    {
+      "file": "25f20c.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f20c.pdf",
+      "description": "2025 Alabama Form 20C (corporation income tax return)",
+      "bytes": 222206,
+      "sha256": "b41039e1a73737d09be70eb32cf9233bb81455682bf09cc5c45b3457b517c2d0"
+    },
+    {
+      "file": "25f20cinstr.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f20cinstr.pdf",
+      "description": "2025 Form 20C instructions",
+      "bytes": 395393,
+      "sha256": "6aed20cfc3ee32f521f3bdc394bd34b9ad20886305a609720fd728cace25e4a3"
+    },
+    {
+      "file": "25f20cschabinstr.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f20cschabinstr.pdf",
+      "description": "2025 Form 20C Schedules A/B instructions",
+      "bytes": 90488,
+      "sha256": "f7beba328fd923902e2794bc34239653598f2f9c2c30bbf3518407886c2aea9c"
     }
   ]
 }

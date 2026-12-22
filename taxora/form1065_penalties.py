@@ -14,7 +14,7 @@ outside this module.
 """
 import datetime
 
-from .individual_payroll import WorkpaperError, cents, usd
+from .individual_payroll import WorkpaperError, cents, usd, guided
 
 SOURCE = "Instructions for Form 1065 (2025), Penalties"
 LATE_PER_PARTNER_MONTH = 25500
@@ -35,7 +35,9 @@ def _add_months(d, n):
 def months_late(due, filed):
     """Months or parts of a month from the due date (with extensions) to the filing date."""
     if not isinstance(due, datetime.date) or not isinstance(filed, datetime.date):
-        raise WorkpaperError("Give the due date and the filing date as dates.")
+        raise guided("Form 1065", "late filing penalty",
+            "Give the due date and the filing date as dates.",
+            "Pass the due date (with extensions) and the filing date as date values.")
     n = 0
     while _add_months(due, n) < filed:
         n += 1
@@ -45,9 +47,13 @@ def months_late(due, filed):
 def late_filing(*, tax_year, due_date_with_extensions, filed_on, partners_during_year):
     """Return the section 6698 late filing penalty estimate for a 2025 Form 1065."""
     if tax_year != 2025:
-        raise WorkpaperError("These penalty amounts are for 2025 returns.")
+        raise guided("Form 1065", "late filing penalty",
+            "These penalty amounts are for 2025 returns.",
+            "Use this estimate only with tax_year 2025; other years are not built.")
     if type(partners_during_year) is not int or partners_during_year < 2:
-        raise WorkpaperError("Count everyone who was a partner at any time during the year (at least 2).")
+        raise guided("Form 1065", "late filing penalty",
+            "Count everyone who was a partner at any time during the year (at least 2).",
+            "Set partners_during_year to a whole number of 2 or more.")
     months = min(LATE_MAX_MONTHS, months_late(due_date_with_extensions, filed_on))
     return {"months": months, "partners": partners_during_year,
             "penalty": usd(LATE_PER_PARTNER_MONTH * months * partners_during_year),
@@ -63,21 +69,33 @@ def failure_to_furnish(*, tax_year, statements, intentional, gross_receipts_over
     statement had to report (decimal strings); the greater of $680 or 10% applies statement by statement.
     """
     if tax_year != 2025:
-        raise WorkpaperError("These penalty amounts are for 2025 returns.")
+        raise guided("Schedule K-1 (Form 1065)", "furnishing penalty",
+            "These penalty amounts are for 2025 returns.",
+            "Use this estimate only with tax_year 2025; other years are not built.")
     if type(statements) is not int or statements < 0:
-        raise WorkpaperError("Count the statements as a whole number.")
+        raise guided("Schedule K-1 (Form 1065)", "furnishing penalty",
+            "Count the statements as a whole number.",
+            "Set statements to a whole number, 0 or more.")
     if type(intentional) is not bool or type(gross_receipts_over_5_million) is not bool:
-        raise WorkpaperError("Say whether the failure was intentional and whether gross receipts were over $5,000,000.")
+        raise guided("Schedule K-1 (Form 1065)", "furnishing penalty",
+            "Say whether the failure was intentional and whether gross receipts were over $5,000,000.",
+            "Set intentional and gross_receipts_over_5_million to true or false.")
     if intentional:
         if items_reported is None:
-            raise WorkpaperError("An intentional failure needs the aggregate amount of items to be reported.")
+            raise guided("Schedule K-1 (Form 1065)", "furnishing penalty",
+                "An intentional failure needs the aggregate amount of items to be reported.",
+                "Give items_reported with one aggregate amount for each statement.")
         if type(items_reported) is not list or len(items_reported) != statements:
-            raise WorkpaperError("Give the aggregate items to be reported for each statement, one amount each.")
+            raise guided("Schedule K-1 (Form 1065)", "furnishing penalty",
+                "Give the aggregate items to be reported for each statement, one amount each.",
+                "Give items_reported as a list whose length equals statements.")
         penalty = sum(max(FURNISH_INTENTIONAL_MIN, (cents(v) + 5) // 10) for v in items_reported)
         cap = None
     else:
         if items_reported is not None:
-            raise WorkpaperError("The 10% measure applies only to an intentional failure.")
+            raise guided("Schedule K-1 (Form 1065)", "furnishing penalty",
+                "The 10% measure applies only to an intentional failure.",
+                "Remove items_reported, or set intentional to true if the failure was intentional.")
         cap = FURNISH_CAP_LARGE if gross_receipts_over_5_million else FURNISH_CAP_SMALL
         penalty = min(FURNISH_EACH * statements, cap)
     return {"statements": statements, "penalty": usd(penalty), "yearly_maximum": None if cap is None else usd(cap),

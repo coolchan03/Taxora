@@ -7,7 +7,7 @@ correction, disaster/repayment, recharacterization, outstanding rollover, excess
 contribution, cross-plan basis transfer or income-dependent IRA-deduction loop.
 No inference of eligibility or filing, no calculation of retirement penalties.
 """
-from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate
+from .individual_payroll import WorkpaperError,cents,usd,digest,ident,reviewed,shape,rows,rate, guided
 from datetime import date
 from fractions import Fraction
 
@@ -37,7 +37,9 @@ CONTROL=("owner_id","source_document_id","totals","reviewed")
 STATUS={"single","mfj","mfs","hoh","qss"}
 
 def need(ok,message):
-    if not ok:raise WorkpaperError(message)
+    if not ok:raise guided("Form 1040", "Lines 4 and 5 inputs",
+                  message,
+                  "Correct the IRA or pension source item this message names, then recompute.")
 def integer(n,lo,hi):
     need(type(n) is int and lo<=n<=hi,"Invalid reviewed integer input.")
     return n
@@ -46,7 +48,9 @@ def boolean(b):
 def iso(s):
     need(type(s) is str and len(s)==10,"ISO date required.")
     try:d=date.fromisoformat(s)
-    except ValueError:raise WorkpaperError("Invalid date.") from None
+    except ValueError:raise guided("Form 1040", "Date",
+                          "Invalid date.",
+                          "Enter the date as a valid YYYY-MM-DD calendar date.") from None
     need(d.isoformat()==s,"ISO date required.");return d
 def receipt(obj,fields,schema,year,pin,key):
     shape(obj,fields)

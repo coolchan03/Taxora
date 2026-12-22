@@ -16,7 +16,7 @@ Amounts are exact decimal strings in, two-decimal strings out.
 """
 from __future__ import annotations
 
-from .individual_payroll import WorkpaperError, cents, usd
+from .individual_payroll import WorkpaperError, cents, usd, guided
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 
@@ -36,12 +36,21 @@ BOTH_GAINS_REFUSAL = (
     "SCHEDULE_D_2026_REFUSAL)."
 )
 
+LINE22_NOT_BUILT = (
+    "2026 Schedule D line 22 tax is not built: line 22 asks whether there are qualified dividends on Form 1040 line 3a. "
+    "Yes needs the Qualified Dividends and Capital Gain Tax Worksheet, and No needs the Schedule D Tax Worksheet or the "
+    "Form 1040 tax computation, all in i1040sd--2026.pdf / i1040--2026 instructions, which are not pinned. Do not use "
+    "2025 worksheets for 2026."
+)
+
 LOSS_LIMIT = {"mfs": 150000, "default": 300000}  # line 21: $3,000, or $1,500 if married filing separately
 
 
 def _need(ok, msg):
     if not ok:
-        raise WorkpaperError(msg)
+        raise guided("Schedule D (Form 1040)", "Lines 1a to 21",
+            msg,
+            "Correct the 2026 Schedule D entry this message names, then recompute.")
 
 
 def _carry(name, v):
@@ -79,7 +88,9 @@ def schedule_d_2026(*, filing_status, line1a="0", line1b="0", line2="0", line3="
     if l16 > 0:
         # Line 17: both gains is refused (see BOTH_GAINS_REFUSAL). Otherwise line 17 is No and lines 18-21 are skipped.
         if l15 > 0:
-            raise WorkpaperError(BOTH_GAINS_REFUSAL)
+            raise guided("Schedule D (Form 1040)", "Line 17",
+                BOTH_GAINS_REFUSAL,
+                "Figure lines 17 to 21 and the tax outside the package when both lines 15 and 16 are gains.")
         out["questions"]["17"] = "no"
         out["questions"]["21"] = "skipped"
         form1040_7a = l16
@@ -105,4 +116,7 @@ def schedule_d_2026(*, filing_status, line1a="0", line1b="0", line2="0", line3="
     out["lines"] = {k: usd(v) for k, v in lines.items()}
     out["form1040_line7a"] = usd(form1040_7a)
     out["tax_on_line22_computed"] = False
+    if out["line22_required"]:
+        out["line22"] = {"question": "qualified dividends on Form 1040 line 3a", "computed": False,
+                         "reason": LINE22_NOT_BUILT}
     return out

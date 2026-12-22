@@ -24,7 +24,7 @@ text on netting could not be read here, so this is flagged for review.
 """
 from datetime import date
 
-from .individual_payroll import WorkpaperError, cents, usd
+from .individual_payroll import WorkpaperError, cents, usd, guided
 
 SOURCE = "Form 1065 (2025) Schedule B question 10, IRS ATS copy ty25-f1065-ats-scenario-a.pdf"
 
@@ -32,16 +32,22 @@ SOURCE = "Form 1065 (2025) Schedule B question 10, IRS ATS copy ty25-f1065-ats-s
 def question_10(*, section_754_election, effective_date, section_743b_results=(), section_734b_results=()):
     """Return the answers and amounts for Schedule B question 10a-10d."""
     if type(section_754_election) is not bool:
-        raise WorkpaperError("Answer whether a section 754 election is in effect.")
+        raise guided("Schedule B (Form 1065)", "10a",
+            "Answer whether a section 754 election is in effect.",
+            "Set section_754_election to true or false.")
     if section_754_election:
         try:
             eff = date.fromisoformat(effective_date) if type(effective_date) is str else None
         except ValueError:
             eff = None
         if eff is None or eff.isoformat() != effective_date or eff > date(2025, 12, 31):
-            raise WorkpaperError("Enter the section 754 election's effective date (YYYY-MM-DD).")
+            raise guided("Schedule B (Form 1065)", "10a",
+                "Enter the section 754 election's effective date (YYYY-MM-DD).",
+                "Enter effective_date as a real date in YYYY-MM-DD form, no later than 2025-12-31.")
     elif effective_date is not None:
-        raise WorkpaperError("An effective date is entered only when the election is in effect.")
+        raise guided("Schedule B (Form 1065)", "10a",
+            "An effective date is entered only when the election is in effect.",
+            "Set effective_date to null, or set section_754_election to true if the election is in effect.")
 
     optional_743, mandatory = {}, 0
     mandatory_any = False
@@ -49,7 +55,10 @@ def question_10(*, section_754_election, effective_date, section_743b_results=()
         trigger = r["trigger"]
         amount = cents(r["computation"]["section_743b_adjustment"], signed=True)
         if trigger == "section_754_election" and not section_754_election:
-            raise WorkpaperError("A section 743(b) result made under the election, but question 10a is No.")
+            raise guided("Schedule B (Form 1065)", "10b",
+                "A section 743(b) result made under the election, but question 10a is No.",
+                "Correct the section 754 election answer, or the section 743(b) workpaper whose trigger is the "
+                "election.")
         if section_754_election:
             optional_743[r["transferee"]] = optional_743.get(r["transferee"], 0) + amount
         else:
@@ -60,7 +69,9 @@ def question_10(*, section_754_election, effective_date, section_743b_results=()
         if not r["adjustment_required"]:
             continue
         if not section_754_election and not r["substantial_basis_reduction"]:
-            raise WorkpaperError("A section 734(b) adjustment without the election needs a substantial basis reduction.")
+            raise guided("Schedule B (Form 1065)", "10d",
+                "A section 734(b) adjustment without the election needs a substantial basis reduction.",
+                "Remove that section 734(b) result, or correct its election or substantial basis reduction facts.")
         for a in r["asset_allocation"]:
             amount = cents(a["adjustment"], signed=True)
             if section_754_election:

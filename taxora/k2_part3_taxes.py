@@ -19,7 +19,7 @@ Sources (2025):
 from decimal import Decimal
 import re
 
-from .individual_payroll import WorkpaperError
+from .individual_payroll import WorkpaperError, guided
 from .k2_part2 import ZERO, _amount, _fractions, split
 
 TYPES = {"WHTD", "WHTP", "WHTB", "WHTR", "WHTI", "ECI", "OTHS", "OTHR", "OTH"}
@@ -35,7 +35,9 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 def _cells(given, what):
     if type(given) is not dict or not given or set(given) - set(CELLS):
-        raise WorkpaperError(f"{what} needs amounts under: " + ", ".join(CELLS) + ".")
+        raise guided("Schedule K-2 (Form 1065) Part III Section 4", what,
+            f"{what} needs amounts under: " + ", ".join(CELLS) + ".",
+            "Supply every listed amount column for " + what + ".")
     row = dict.fromkeys(CELLS, ZERO)
     for k, v in given.items():
         row[k] = _amount(v, f"{what} {k}")
@@ -45,8 +47,10 @@ def _cells(given, what):
 
 def _country(code, what):
     if type(code) is not str or not _CODE.fullmatch(code) or code in ("OC", "XX"):
-        raise WorkpaperError(f"{what} needs a two-letter country code from IRS.gov/CountryCodes "
-                             "(not \"various\" or \"OC\").")
+        raise guided("Schedule K-2 (Form 1065) Part III Section 4", what,
+            f"{what} needs a two-letter country code from IRS.gov/CountryCodes "
+                             "(not \"various\" or \"OC\").",
+            "Enter a two-letter country code for " + what + ".")
     return code
 
 
@@ -56,25 +60,39 @@ def build(q, *, category_code=None):
             "line2": {"A".."G": {cell: "-0.00"}},
             "line3": [{"country", "related_year", "date_paid", "contested", "aar_filed", "amounts"}]}"""
     if type(q) is not dict or not {"method", "line1"} <= set(q) or set(q) - {"method", "line1", "line2", "line3"}:
-        raise WorkpaperError("Part III Section 4 needs method and line1 (and may give line2, line3).")
+        raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Lines 1 to 3",
+            "Part III Section 4 needs method and line1 (and may give line2, line3).",
+            "Supply method and line1.")
     if q["method"] not in ("paid", "accrued"):
-        raise WorkpaperError("Check one box on line 1: paid (cash method) or accrued (accrual method).")
+        raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 1",
+            "Check one box on line 1: paid (cash method) or accrued (accrual method).",
+            "Set method to paid or accrued.")
     if type(q["line1"]) is not list or not q["line1"]:
-        raise WorkpaperError("Section 4 is completed only when creditable foreign taxes are paid or accrued; "
-                             "line1 needs at least one row.")
+        raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 1",
+            "Section 4 is completed only when creditable foreign taxes are paid or accrued; "
+                             "line1 needs at least one row.",
+            "Add a line 1 row, or omit Section 4 when there are no creditable foreign taxes.")
     review, seen, rows = [], set(), []
     for r in q["line1"]:
         if type(r) is not dict or set(r) != {"country", "type", "amounts"}:
-            raise WorkpaperError("Each line 1 row needs country, type and amounts.")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 1",
+                "Each line 1 row needs country, type and amounts.",
+                "Give each row country, type and amounts.")
         code = _country(r["country"], "Line 1")
         if r["type"] not in TYPES:
-            raise WorkpaperError("Line 1 type of tax must be one of " + ", ".join(sorted(TYPES)) + ".")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 1",
+                "Line 1 type of tax must be one of " + ", ".join(sorted(TYPES)) + ".",
+                "Choose a tax type this message lists.")
         if (code, r["type"]) in seen:
-            raise WorkpaperError(f"Line 1 lists {code} {r['type']} twice; give one row per country and type.")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 1",
+                f"Line 1 lists {code} {r['type']} twice; give one row per country and type.",
+                "Combine the amounts into one row per country and type.")
         seen.add((code, r["type"]))
         row = _cells(r["amounts"], f"Line 1 {code} {r['type']}")
         if any(row[k] < ZERO for k in CELLS):
-            raise WorkpaperError("Line 1 taxes paid or accrued can't be negative; report changes on line 3.")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 1",
+                "Line 1 taxes paid or accrued can't be negative; report changes on line 3.",
+                "Enter zero or more on line 1 and report changes on line 3.")
         rows.append(dict(row, country=code, type=r["type"]))
     rows.sort(key=lambda x: (x["country"], x["type"]))
     if len(rows) > 6:
@@ -82,25 +100,37 @@ def build(q, *, category_code=None):
     line2 = {}
     for k, v in (q.get("line2") or {}).items():
         if k not in REDUCTIONS:
-            raise WorkpaperError("Line 2 rows are A, C, D, E, F and G (B is reserved).")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 2",
+                "Line 2 rows are A, C, D, E, F and G (B is reserved).",
+                "Use rows A, C, D, E, F or G.")
         row = _cells(v, f"Line 2{k}")
         if any(row[c] > ZERO for c in CELLS):
-            raise WorkpaperError("Line 2 reductions are entered as negative numbers.")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 2",
+                "Line 2 reductions are entered as negative numbers.",
+                "Enter reductions as negative numbers.")
         line2[k] = row
     if "G" in line2:
         review.append("Line 2G (other reductions) needs an attached statement giving the reason.")
     line3 = []
     for r in q.get("line3") or []:
         if type(r) is not dict or set(r) != {"country", "related_year", "date_paid", "contested", "aar_filed", "amounts"}:
-            raise WorkpaperError("Each line 3 row needs country, related_year, date_paid, contested, aar_filed "
-                                 "and amounts.")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 3",
+                "Each line 3 row needs country, related_year, date_paid, contested, aar_filed "
+                                 "and amounts.",
+                "Give each row all six listed fields.")
         code = _country(r["country"], "Line 3")
         if type(r["related_year"]) is not str or not _YEAR.fullmatch(r["related_year"]):
-            raise WorkpaperError("Line 3 related tax year must be a four-digit year.")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 3",
+                "Line 3 related tax year must be a four-digit year.",
+                "Enter a four-digit related tax year.")
         if type(r["date_paid"]) is not str or not _DATE.fullmatch(r["date_paid"]):
-            raise WorkpaperError("Line 3 date tax paid must be YYYY-MM-DD.")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 3",
+                "Line 3 date tax paid must be YYYY-MM-DD.",
+                "Enter the date paid as YYYY-MM-DD.")
         if type(r["contested"]) is not bool or type(r["aar_filed"]) is not bool:
-            raise WorkpaperError("Line 3 contested and aar_filed must be true or false.")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Line 3",
+                "Line 3 contested and aar_filed must be true or false.",
+                "Set contested and aar_filed to true or false.")
         if r["aar_filed"]:
             review.append(f"The {code} {r['related_year']} redetermination is left off line 3 because an AAR "
                           "is filed (or will be timely filed) for it.")
@@ -116,7 +146,9 @@ def build(q, *, category_code=None):
                       "Parts I and II statement.")
     uses_f = any(row["f"] != ZERO for row in rows + list(line2.values()) + line3)
     if uses_f and (type(category_code) is not str or not category_code.strip()):
-        raise WorkpaperError("Column (f) amounts need the category code printed in its header.")
+        raise guided("Schedule K-2 (Form 1065) Part III Section 4", "Column (f)",
+            "Column (f) amounts need the category code printed in its header.",
+            "Enter the category code printed in the column (f) header.")
 
     def total(rs):
         out = dict.fromkeys(CELLS + ("g",), ZERO)
@@ -158,5 +190,7 @@ def schedules_k3(q, shares, *, category_code=None):
     k3 = {p: build(v, category_code=category_code) for p, v in per.items()}
     for line in ("line1", "line2", "line3"):
         if sum(k3[p][line]["total"]["g"] for p in k3) != k2[line]["total"]["g"]:
-            raise WorkpaperError(f"The Schedules K-3 don't add up to Schedule K-2 {line}.")
+            raise guided("Schedule K-2 (Form 1065) Part III Section 4", f"Schedule K-3 {line}",
+                f"The Schedules K-3 don't add up to Schedule K-2 {line}.",
+                "Check the partner shares so the Schedules K-3 add up to Schedule K-2.")
     return {"k2": k2, "k3": k3}

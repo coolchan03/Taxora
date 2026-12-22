@@ -19,7 +19,7 @@ from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject
 
 from taxora import field_map_generated as maps
 from taxora.field_map import FieldMapError
-from taxora.individual_payroll import WorkpaperError
+from taxora.individual_payroll import WorkpaperError, guided
 
 
 def fill_form(form, year, template, values, *, allow_unreviewed=False):
@@ -27,25 +27,37 @@ def fill_form(form, year, template, values, *, allow_unreviewed=False):
     try:
         data = path.read_bytes()
     except OSError:
-        raise WorkpaperError(f"The official form {path.name} is not in the reference folder.") from None
+        raise guided("Form " + str(form), "Official PDF",
+            f"The official form {path.name} is not in the reference folder.",
+            "Put the official IRS PDF for this form and year in the reference folder.") from None
     if sha256(data).hexdigest() != maps.pdf_sha256(form, year):
-        raise WorkpaperError(f"{path.name} does not match its pinned SHA-256.")
+        raise guided("Form " + str(form), "Official PDF",
+            f"{path.name} does not match its pinned SHA-256.",
+            "Replace the file with the official PDF whose SHA-256 is pinned.")
     by_page = {}
     boxes = {}
     seen = set()
     for (page, line), text in values.items():
         if (page, line) in seen:
-            raise WorkpaperError(f"Line {line} on page {page} was given twice.")
+            raise guided("Form " + str(form), f"Page {page} line {line}",
+                f"Line {line} on page {page} was given twice.",
+                "Give each page and line only once in the values.")
         seen.add((page, line))
         if not isinstance(text, str):
-            raise WorkpaperError(f"Line {line} on page {page}: the value must be text.")
+            raise guided("Form " + str(form), f"Page {page} line {line}",
+                f"Line {line} on page {page}: the value must be text.",
+                "Pass the line value as text.")
         try:
             field = maps.field_for(form, year, page, line, allow_unreviewed=allow_unreviewed)
         except FieldMapError as exc:
-            raise WorkpaperError(str(exc)) from None
+            raise guided("Form " + str(form), f"Page {page} line {line}",
+                str(exc),
+                "Use a page and line that has a reviewed field map for this form and year.") from None
         if maps.field_type(form, year, field) == "/Btn":
             if text not in ("X", ""):
-                raise WorkpaperError(f"Line {line} on page {page} is a check box: use X to check it.")
+                raise guided("Form " + str(form), f"Page {page} line {line}",
+                    f"Line {line} on page {page} is a check box: use X to check it.",
+                    "Pass X to check the box or an empty string to leave it blank.")
             if text == "X":
                 boxes.setdefault(page, set()).add(field)
             continue
@@ -55,11 +67,15 @@ def fill_form(form, year, template, values, *, allow_unreviewed=False):
     writer.append(reader)
     for page_no in boxes:
         if page_no < 1 or page_no > len(writer.pages):
-            raise WorkpaperError(f"Page {page_no} is not in {path.name}.")
+            raise guided("Form " + str(form), f"Page {page_no}",
+                f"Page {page_no} is not in {path.name}.",
+                "Use a page number that exists in the form PDF.")
         by_page.setdefault(page_no, {})
     for page_no, fields in by_page.items():
         if page_no < 1 or page_no > len(writer.pages):
-            raise WorkpaperError(f"Page {page_no} is not in {path.name}.")
+            raise guided("Form " + str(form), f"Page {page_no}",
+                f"Page {page_no} is not in {path.name}.",
+                "Use a page number that exists in the form PDF.")
         page = writer.pages[page_no - 1]
         _draw_checks(writer, page, boxes.get(page_no, ()))
         writer.update_page_form_field_values(page, {k: v for k, v in fields.items() if v != ""},
@@ -102,7 +118,9 @@ def _draw_checks(writer, page, names):
                            f"{x0 + pad:.2f} {y1 - pad:.2f} m {x1 - pad:.2f} {y0 + pad:.2f} l S")
             found.add(name)
     if found != set(names):
-        raise WorkpaperError("A mapped check box is not on its page.")
+        raise guided("Form " + str(form), "Check boxes",
+            "A mapped check box is not on its page.",
+            "Correct the field map so each check box name is on the page it is listed for.")
     extra = DecodedStreamObject()
     extra.set_data(("q 0 G 1.2 w " + " ".join(strokes) + " Q").encode("ascii"))
     ref = writer._add_object(extra)

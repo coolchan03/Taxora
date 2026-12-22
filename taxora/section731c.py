@@ -25,7 +25,7 @@ over the gain on the actual money alone.
 """
 from fractions import Fraction
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "Treas. Reg. 1.731-2 (T.D. 8707)"
 ROOT = ("partner_id", "outside_basis_before", "money_distributed", "other_property_basis_under_732", "liquidating", "net_gain_share", "portfolio",
@@ -49,21 +49,29 @@ def _net_gain(rows_):
 def calculate(q, expected_digest):
     """Return the amount treated as money, the 731(a) gain and the securities' bases."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Section 731(c) input changed after review.")
+        raise guided("Section 731(c)", "Review digest",
+            "Section 731(c) input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     pid = ident(q["partner_id"])
     ident(q["source_id"])
     shape(q["scope"], SCOPE)
     if not all(q["scope"][k] is True for k in SCOPE):
-        raise WorkpaperError("Confirm each section 731(c) scope statement.")
+        raise guided("Section 731(c)", "Scope",
+            "Confirm each section 731(c) scope statement.",
+            "Review and confirm each scope statement.")
     if type(q["liquidating"]) is not bool:
-        raise WorkpaperError("Say whether the distribution liquidates the partner's interest.")
+        raise guided("Section 731(c)", "Liquidating",
+            "Say whether the distribution liquidates the partner's interest.",
+            "Answer whether the distribution liquidates the partner's interest.")
     share = q["net_gain_share"]
     shape(share, SHARE)
     if not (type(share["numerator"]) is int and type(share["denominator"]) is int and 0 <= share["numerator"]
             <= share["denominator"] and share["denominator"] > 0):
-        raise WorkpaperError("The partner's share of net gain is a fraction from 0 to 1.")
+        raise guided("Section 731(c)", "Partner share of net gain",
+            "The partner's share of net gain is a fraction from 0 to 1.",
+            "Enter a fraction from 0 to 1.")
     ratio = Fraction(share["numerator"], share["denominator"])
     basis = cents(q["outside_basis_before"])
     cash = cents(q["money_distributed"])
@@ -73,24 +81,34 @@ def calculate(q, expected_digest):
         shape(s, SECURITY)
         sid = ident(s["security_id"])
         if sid in seen:
-            raise WorkpaperError("List each security once.")
+            raise guided("Section 731(c)", "Securities",
+                "List each security once.",
+                "List each security once.")
         seen.add(sid)
         if type(s["distributed"]) is not bool:
-            raise WorkpaperError("Say whether each security is distributed.")
+            raise guided("Section 731(c)", "Securities",
+                "Say whether each security is distributed.",
+                "Answer whether each security is distributed.")
         fmv, pb = cents(s["fair_market_value"]), cents(s["partnership_basis"])
         exc = s["exception"]
         if exc is not None and exc not in EXCEPTIONS:
-            raise WorkpaperError("A (d)(1) exception must be one of the listed codes.")
+            raise guided("Section 731(c)", "Exceptions",
+                "A (d)(1) exception must be one of the listed codes.",
+                "Use a listed (d)(1) exception code.")
         if s["distributed"]:
             dist.append((sid, fmv, cents(s["basis_under_732"]), exc))
         elif s["basis_under_732"] is not None:
-            raise WorkpaperError("Only a distributed security has a section 732 basis.")
+            raise guided("Section 731(c)", "Section 732 basis",
+                "Only a distributed security has a section 732 basis.",
+                "Enter a section 732 basis only for distributed securities.")
         if exc is None:
             before.append((fmv, pb))
             if not s["distributed"]:
                 after.append((fmv, pb))
     if not dist:
-        raise WorkpaperError("List at least one distributed security.")
+        raise guided("Section 731(c)", "Securities",
+            "List at least one distributed security.",
+            "List at least one distributed security.")
     share_before = max(Fraction(0), _net_gain(before) * ratio)
     share_after = max(Fraction(0), _net_gain(after) * ratio)
     reduction = max(Fraction(0), share_before - share_after)
@@ -105,8 +123,10 @@ def calculate(q, expected_digest):
     apprec = {sid: max(0, f - b) for sid, f, b in counted}
     total_apprec = sum(apprec.values())
     if gain_731c and total_apprec < gain_731c:
-        raise WorkpaperError("The section 731(c) gain is more than the securities' appreciation in the partner's hands; "
-                             "review the section 732 bases.")
+        raise guided("Section 731(c)", "Section 732 basis",
+            "The section 731(c) gain is more than the securities' appreciation in the partner's hands; "
+                             "review the section 732 bases.",
+            "Review the section 732 bases.")
     added, left = {}, gain_731c
     for i, (sid, _, _) in enumerate(counted):
         part = left if i == len(counted) - 1 else int(Fraction(gain_731c * apprec[sid], total_apprec or 1))
@@ -116,7 +136,9 @@ def calculate(q, expected_digest):
                    "exception": e} for sid, f, b, e in dist]
     left_after = basis - cash - other - sum(b for _, _, b, _ in dist)
     if left_after < 0 and not gain_cash:
-        raise WorkpaperError("The section 732 bases are more than the outside basis left after money.")
+        raise guided("Section 731(c)", "Outside basis",
+            "The section 732 bases are more than the outside basis left after money.",
+            "Check the section 732 bases against the outside basis left after money.")
     outside_after = 0 if q["liquidating"] else max(0, left_after)
     review = ["No section 734(b) adjustment follows from the section 731(c) gain (1.731-2(f)(2))."]
     if q["liquidating"] and left_after != 0 and not gain_cash:

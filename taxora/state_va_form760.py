@@ -11,15 +11,18 @@ Sources (pinned in data/va-2025-sources-sha256.json): the 2025 Form 760 resident
 Refused (ValueError): part-year/nonresident, a dependent filer's earned-income limit on the standard deduction, claiming itemized and standard deductions together,
 65/blind exemptions where the Low-Income credit is claimed, a filer below the filing threshold (the form says to enter $0 tax; enter it as `below_filing_threshold`),
 negative inputs, an unreviewed input.
-Entered, not computed: the age deduction (line 4), Schedule ADJ additions and subtractions, itemized deductions from Schedule A, the spouse tax adjustment (line 17).
+Worksheets: `age_deduction_worksheet` (line 4) and `spouse_tax_adjustment_worksheet` (line 17) compute the printed worksheets; `compute_760` still
+takes both lines as entries. The booklet STA example (combined $47,000; $35,000 and $12,000) gives $220.
+Entered, not computed: Schedule ADJ additions and subtractions, itemized deductions from Schedule A.
   Lines 19-36 (payments, credits, refund or amount owed): line 26 = lines 19a through 25;
   line 27 = 18 - 26 when 26 < 18, else 0; line 28 = 26 - 18 when 18 < 26, else 0;
   line 34 = lines 29 through 33; line 35 amount owed and line 36 refund follow the printed
   if/or wording: when line 27 is positive, 35 = 27 + 34; otherwise when 28 > 34, 36 = 28 - 34,
   else 35 = 34 - 28. Line 29, 30 and 31 are paid out of line 28, so together they cannot exceed 28.
   Line 19b is refused unless filing status is 2 (joint). Line 32 is the entered Schedule ADJ line 21.
-Not built: the Tax Table lookup (the schedule is used, which the form allows only for income not covered by the table: see KNOWN_ISSUES), Schedules ADJ, A, CR, OSC, STA and VAC, the age deduction worksheet, the spouse tax adjustment worksheet, direct deposit fields.
+Not built: the Tax Table lookup (the schedule is used, which the form allows only for income not covered by the table: see KNOWN_ISSUES), Schedules ADJ, A, CR, OSC, STA and VAC, the separate-VAGI worksheet, direct deposit fields.
 """
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
@@ -136,3 +139,82 @@ def compute_760(*, filing_status, federal_agi, additions="0", age_deduction="0",
             "line25": f(l25), "line26": f(l26), "line27": f(l27), "line28": f(l28), "line29": f(l29),
             "line30": f(l30), "line31": f(l31), "line32": f(l32), "line33": f(l33), "line34": f(l34),
             "line35": f(l35), "line36": f(l36)}
+
+
+# Age deduction: 2025 instructions, "Line 4 Age Deduction" and the Age 65 and Older Deduction Worksheet (pages 9-11).
+AGE_FULL_BORN_THROUGH = date(1939, 1, 1)
+AGE_INCOME_BORN_THROUGH = date(1961, 1, 1)
+
+
+def _birth(label, v):
+    if v is None:
+        return None
+    if type(v) is not date:
+        raise ValueError(f"Virginia Form 760 line 4 {label} must be a date.")
+    return v
+
+
+def age_deduction_worksheet(*, filing_status, federal_agi, birth_date, spouse_birth_date=None, spouse_claims=False,
+                            conformity_addition="0", conformity_subtraction="0", taxable_social_security="0",
+                            disability_subtraction_claimed=False, low_income_or_eic_credit_claimed=False, reviewed=False):
+    """Line 4. Married filers (status 2 or 3) enter combined federal AGI, conformity amounts and benefits of both spouses.
+
+    `spouse_claims` means the spouse claims an age deduction on a Virginia return. Returns 'you', 'spouse' and
+    'line4' (both on a joint return, otherwise 'you' only).
+    """
+    require_state_package("VA")
+    if not reviewed:
+        raise ValueError("Virginia Form 760 age deduction input must be reviewed.")
+    if filing_status not in STANDARD:
+        raise ValueError("Virginia Form 760 filing status must be 1, 2 or 3.")
+    married = filing_status != 1
+    if low_income_or_eic_credit_claimed:
+        raise ValueError("Virginia Form 760 line 4 age deduction cannot be claimed with the low-income or earned income credit.")
+    if disability_subtraction_claimed:
+        raise ValueError("Virginia Form 760 line 4 age deduction with a disability income subtraction is not supported.")
+    if spouse_claims and (not married or spouse_birth_date is None):
+        raise ValueError("Virginia Form 760 line 4 a spouse claim needs a married filing status and the spouse's birth date.")
+    born = [_birth("birth date", birth_date), _birth("spouse birth date", spouse_birth_date) if spouse_claims else None]
+    if born[0] is None:
+        raise ValueError("Virginia Form 760 line 4 needs the taxpayer's birth date.")
+    amounts = [ZERO, ZERO]
+    income_based = [i for i, b in enumerate(born) if b is not None and AGE_FULL_BORN_THROUGH < b <= AGE_INCOME_BORN_THROUGH]
+    for i, b in enumerate(born):
+        if b is not None and b <= AGE_FULL_BORN_THROUGH:
+            amounts[i] = Decimal(12000)
+    if income_based:
+        afagi = (money(federal_agi) + _a("conformity addition", conformity_addition)
+                 - _a("conformity subtraction", conformity_subtraction) - _a("social security benefits", taxable_social_security))
+        excess = max(ZERO, _w(afagi) - Decimal(75000 if married else 50000))
+        total = max(ZERO, Decimal(12000) * len(income_based) - excess)
+        for i in income_based:
+            amounts[i] = _w(total / len(income_based))
+    you, spouse = (x.quantize(Decimal("0.00")) for x in amounts)
+    return {"you": you, "spouse": spouse, "line4": you + spouse if filing_status == 2 else you}
+
+
+def spouse_tax_adjustment_worksheet(*, filing_status, your_vagi, spouse_vagi, taxable_income, your_age_blind_boxes=0,
+                                    spouse_age_blind_boxes=0, reviewed=False):
+    """Line 17: Spouse Tax Adjustment Worksheet (instructions page 12), using the line 16 rate schedule."""
+    require_state_package("VA")
+    if not reviewed:
+        raise ValueError("Virginia Form 760 spouse tax adjustment input must be reviewed.")
+    if filing_status != 2:
+        raise ValueError("Virginia Form 760 line 17 spouse tax adjustment is for filing status 2 (joint) only.")
+    for n in (your_age_blind_boxes, spouse_age_blind_boxes):
+        if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n <= 2:
+            raise ValueError("Virginia Form 760 line 17 age and blind boxes per spouse must be 0, 1 or 2.")
+    line3 = [_w(money(v)) - (n * AGE_BLIND + PERSONAL) for v, n in
+             ((your_vagi, your_age_blind_boxes), (spouse_vagi, spouse_age_blind_boxes))]
+    l4 = _w(_a("line 15 taxable income", taxable_income))
+    zero = Decimal("0.00")
+    if min(line3) <= 0 or l4 <= 3000:
+        return zero
+    l5 = min(line3)
+    if l5 > 17000 and l4 > 34000:
+        return Decimal("259.00")
+    l6 = max(Decimal(0), l4 - l5)
+    l7 = _w(l4 / 2)
+    l10 = tax_rate_schedule(min(l5, l7)) + tax_rate_schedule(max(l6, l7))
+    l12 = tax_rate_schedule(l4) - l10
+    return min(Decimal(259), max(Decimal(0), l12)).quantize(Decimal("0.00"))

@@ -22,7 +22,7 @@ the order in which payments are applied to tax, penalties and interest are not f
 import datetime
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "26 U.S.C. 6601, 6621, 6622; Rev. Rul. 2025-07 (daily compound factor tables)"
 ROOT = ("start_date", "end_date", "amounts", "rates", "source_id", "reviewed")
@@ -39,7 +39,9 @@ def _day(v, what):
                 return d
     except ValueError:
         pass
-    raise WorkpaperError(f"{what} must be a YYYY-MM-DD date.")
+    raise guided("Underpayment interest", what,
+        f"{what} must be a YYYY-MM-DD date.",
+        "Enter " + what + " as a valid YYYY-MM-DD calendar date.")
 
 
 def _quarter(d):
@@ -65,28 +67,40 @@ def factor(annual_percent, days, year_days):
 def compute(q, expected_digest):
     """Return the balance with interest at end_date and the interest that accrued."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Interest input changed after review.")
+        raise guided("Underpayment interest", "Review digest",
+            "Interest input changed after review.",
+            "Review the changed interest input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     start = _day(q["start_date"], "Start date")
     end = _day(q["end_date"], "End date")
     if end < start:
-        raise WorkpaperError("The end date is before the start date.")
+        raise guided("Underpayment interest", "End date",
+            "The end date is before the start date.",
+            "Enter an end date on or after the start date.")
 
     rates = {}
     for r in rows(q["rates"], 400):
         shape(r, RATE)
         qs = _day(r["quarter_start"], "Quarter start")
         if qs != _quarter(qs):
-            raise WorkpaperError("A rate's quarter_start is January 1, April 1, July 1 or October 1.")
+            raise guided("Underpayment interest", "Rate quarter",
+                "A rate's quarter_start is January 1, April 1, July 1 or October 1.",
+                "Set quarter_start to January 1, April 1, July 1 or October 1.")
         if qs in rates:
-            raise WorkpaperError("A quarter has two rates.")
+            raise guided("Underpayment interest", "Rate quarter",
+                "A quarter has two rates.",
+                "Keep only one rate for each quarter.")
         p = r["annual_percent"]
         if type(p) is not str or not p.replace(".", "", 1).isdigit() or not 0 <= Decimal(p) <= 30:
-            raise WorkpaperError("Give each annual rate as a percent string such as 7 or 4.5.")
+            raise guided("Underpayment interest", "Annual rate",
+                "Give each annual rate as a percent string such as 7 or 4.5.",
+                "Enter annual_percent as a plain string from 0 to 30, such as 7 or 4.5.")
         if type(r["ruling"]) is not str or not 3 <= len(r["ruling"]) <= 60:
-            raise WorkpaperError("Name the revenue ruling that set each quarter's rate.")
+            raise guided("Underpayment interest", "Revenue ruling",
+                "Name the revenue ruling that set each quarter's rate.",
+                "Enter the revenue ruling name, 3 to 60 characters.")
         rates[qs] = Decimal(p)
 
     events = {}
@@ -96,16 +110,24 @@ def compute(q, expected_digest):
         d = _day(a["date"], "Amount date")
         ident(a["source_id"])
         if a["kind"] not in KINDS:
-            raise WorkpaperError("Each amount is an amount_due or a payment.")
+            raise guided("Underpayment interest", "Amount kind",
+                "Each amount is an amount_due or a payment.",
+                "Set each entry's kind to amount_due or payment.")
         n = cents(a["amount"])
         if not n:
-            raise WorkpaperError("Leave out zero amounts.")
+            raise guided("Underpayment interest", "Amount",
+                "Leave out zero amounts.",
+                "Remove the zero entry or enter its amount.")
         if not start <= d <= end:
-            raise WorkpaperError("Amounts and payments fall between the start and end dates.")
+            raise guided("Underpayment interest", "Entry date",
+                "Amounts and payments fall between the start and end dates.",
+                "Date each amount and payment within the start and end dates, or change those dates.")
         events.setdefault(d, []).append(n if a["kind"] == "amount_due" else -n)
         principal += n if a["kind"] == "amount_due" else 0
     if not any(x > 0 for x in events.get(start, [])):
-        raise WorkpaperError("Start with the amount due on the start date.")
+        raise guided("Underpayment interest", "Start date",
+            "Start with the amount due on the start date.",
+            "Add an amount_due dated on the start date.")
 
     used = set()
     with localcontext() as c:
@@ -118,8 +140,10 @@ def compute(q, expected_digest):
             for n in events.get(day, []):
                 balance += Decimal(n) / 100
                 if balance < 0:
-                    raise WorkpaperError(f"Payments on {day.isoformat()} are more than the balance with interest; "
-                                         "the overpayment is not figured here.")
+                    raise guided("Underpayment interest", "Payments",
+                        f"Payments on {day.isoformat()} are more than the balance with interest; "
+                                         "the overpayment is not figured here.",
+                        "Reduce or remove the payments that exceed the balance; figure the overpayment separately.")
             if day == end:
                 break
             # Run to the end of the next day's quarter (quarters never cross a year), the next date with
@@ -129,7 +153,9 @@ def compute(q, expected_digest):
                        min((d for d in events if d > day), default=end))
             qs = _quarter(first)
             if qs not in rates:
-                raise WorkpaperError(f"No reviewed underpayment rate for the quarter starting {qs.isoformat()}.")
+                raise guided("Underpayment interest", "Rates",
+                    f"No reviewed underpayment rate for the quarter starting {qs.isoformat()}.",
+                    "Add the reviewed rate and ruling for the quarter this message names.")
             used.add(qs)
             days = (stop - day).days
             f = factor(rates[qs], days, _year_days(first.year))

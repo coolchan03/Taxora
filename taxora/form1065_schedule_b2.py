@@ -24,7 +24,7 @@ A preview and eligibility check, not a filing copy. The printed form's own wordi
 import datetime
 import re
 
-from .individual_payroll import WorkpaperError
+from .individual_payroll import WorkpaperError, guided
 
 PARTNER_CODES = {"I": "Individual", "C": "C corporation", "S": "S corporation",
                  "E": "Estate of deceased partner", "F": "Foreign entity treated as a C corporation if domestic"}
@@ -40,54 +40,79 @@ PART_I_ROWS, PART_II_ROWS, LIMIT = 15, 12, 100
 
 def _name(v, label):
     if type(v) is not str or not v.strip() or len(v) > 200:
-        raise WorkpaperError(f"Schedule B-2 {label} needs a name.")
+        raise guided("Schedule B-2 (Form 1065)", label,
+            f"Schedule B-2 {label} needs a name.",
+            f"Enter a name of 1 to 200 characters for the {label}.")
     return v.strip()
 
 
 def _tin(v, label):
     if type(v) is not str or not TIN.fullmatch(v):
-        raise WorkpaperError(f"Schedule B-2 {label} needs a correct U.S. TIN (NNN-NN-NNNN or NN-NNNNNNN).")
+        raise guided("Schedule B-2 (Form 1065)", label,
+            f"Schedule B-2 {label} needs a correct U.S. TIN (NNN-NN-NNNN or NN-NNNNNNN).",
+            f"Enter the {label} TIN as NNN-NN-NNNN or NN-NNNNNNN.")
     return v
 
 
 def eligibility(*, partners, s_corporation_shareholders):
     """Count the statements and test each partner. Returns the Part I-III model and any reasons it fails."""
     if type(partners) is not list or not partners or len(partners) > 5000:
-        raise WorkpaperError("Schedule B-2 needs the list of partners who get a Schedule K-1.")
+        raise guided("Schedule B-2 (Form 1065)", "Part I",
+            "Schedule B-2 needs the list of partners who get a Schedule K-1.",
+            "Give partners as a list of 1 to 5,000 rows, one for each Schedule K-1 recipient.")
     if type(s_corporation_shareholders) is not dict:
-        raise WorkpaperError("Schedule B-2 needs each S corporation partner's shareholder list (by partner TIN).")
+        raise guided("Schedule B-2 (Form 1065)", "Part II",
+            "Schedule B-2 needs each S corporation partner's shareholder list (by partner TIN).",
+            "Give s_corporation_shareholders as a mapping of S corporation partner TIN to shareholder rows.")
     part1, reasons, seen = [], [], set()
     for p in partners:
         if type(p) is not dict or set(p) != {"name", "tin", "type"}:
-            raise WorkpaperError("Schedule B-2 partner rows need name, tin and type.")
+            raise guided("Schedule B-2 (Form 1065)", "Part I",
+                "Schedule B-2 partner rows need name, tin and type.",
+                "Give each partner row exactly name, tin and type.")
         name, tin = _name(p["name"], "partner"), _tin(p["tin"], f"partner {p.get('name')}")
         if p["type"] in INELIGIBLE:
             reasons.append(f"{name} is {INELIGIBLE[p['type']]}, which is not an eligible partner.")
         elif p["type"] not in PARTNER_CODES:
-            raise WorkpaperError(f"Schedule B-2 partner {name} needs a partner type code I, C, S, E or F, "
-                                 "or one of the ineligible types.")
+            raise guided("Schedule B-2 (Form 1065)", "Part I, code",
+                f"Schedule B-2 partner {name} needs a partner type code I, C, S, E or F, "
+                "or one of the ineligible types.",
+                f"Set partner {name}'s type to I, C, S, E, F or one of: {', '.join(INELIGIBLE)}.")
         # Each row is one Schedule K-1 the partnership must furnish.
         if (name.casefold(), tin) in seen:
-            raise WorkpaperError(f"Schedule B-2 lists partner {name} twice.")
+            raise guided("Schedule B-2 (Form 1065)", "Part I",
+                f"Schedule B-2 lists partner {name} twice.",
+                f"List partner {name} only once.")
         seen.add((name.casefold(), tin))
         part1.append({"name": name, "tin": tin, "code": p["type"]})
     s_partners = {r["tin"]: r for r in part1 if r["code"] == "S"}
     if set(s_corporation_shareholders) != set(s_partners):
-        raise WorkpaperError("Schedule B-2 Part II needs a shareholder list for each S corporation partner and no other.")
+        raise guided("Schedule B-2 (Form 1065)", "Part II",
+            "Schedule B-2 Part II needs a shareholder list for each S corporation partner and no other.",
+            "Give s_corporation_shareholders one entry per Part I partner with code S, keyed by that TIN, and "
+            "no others.")
     part2 = []
     for tin, holders in sorted(s_corporation_shareholders.items()):
         if type(holders) is not list or not holders:
-            raise WorkpaperError(f"Schedule B-2 Part II: S corporation {s_partners[tin]['name']} needs its shareholders.")
+            raise guided("Schedule B-2 (Form 1065)", "Part II",
+                f"Schedule B-2 Part II: S corporation {s_partners[tin]['name']} needs its shareholders.",
+                f"List the shareholders of {s_partners[tin]['name']} in s_corporation_shareholders.")
         rows, own = [], set()
         for h in holders:
             if type(h) is not dict or set(h) != {"name", "tin", "code"}:
-                raise WorkpaperError("Schedule B-2 shareholder rows need name, tin and code.")
+                raise guided("Schedule B-2 (Form 1065)", "Part II",
+                    "Schedule B-2 shareholder rows need name, tin and code.",
+                    "Give each shareholder row exactly name, tin and code.")
             if h["code"] not in SHAREHOLDER_CODES:
-                raise WorkpaperError("Schedule B-2 shareholder code is I, T, E or O.")
+                raise guided("Schedule B-2 (Form 1065)", "Part II, code",
+                    "Schedule B-2 shareholder code is I, T, E or O.",
+                    "Set the shareholder code to I, T, E or O.")
             row = {"name": _name(h["name"], "shareholder"), "tin": _tin(h["tin"], f"shareholder {h.get('name')}"),
                    "code": h["code"]}
             if (row["name"].casefold(), row["tin"]) in own:
-                raise WorkpaperError(f"Schedule B-2 lists shareholder {row['name']} twice for one S corporation.")
+                raise guided("Schedule B-2 (Form 1065)", "Part II",
+                    f"Schedule B-2 lists shareholder {row['name']} twice for one S corporation.",
+                    f"List shareholder {row['name']} only once for that S corporation.")
             own.add((row["name"].casefold(), row["tin"]))
             rows.append(row)
         part2.append({"s_corporation": s_partners[tin]["name"], "s_corporation_tin": tin, "shareholders": rows})
@@ -107,20 +132,30 @@ def eligibility(*, partners, s_corporation_shareholders):
 def schedule_b2(*, schedule_b, partners, s_corporation_shareholders, return_filed_on):
     """The Schedule B-2 model for an election out; refuses an ineligible partnership."""
     if type(schedule_b) is not dict or "answers" not in schedule_b:
-        raise WorkpaperError("Schedule B-2 needs the Schedule B model.")
+        raise guided("Schedule B-2 (Form 1065)", "election out",
+            "Schedule B-2 needs the Schedule B model.",
+            "Pass the Schedule B model returned by schedule_b.")
     a = schedule_b["answers"]
     if not a["33"]:
-        raise WorkpaperError("Schedule B-2 is attached only when Schedule B question 33 (election out) is Yes.")
+        raise guided("Schedule B (Form 1065)", "33",
+            "Schedule B-2 is attached only when Schedule B question 33 (election out) is Yes.",
+            "Answer question 33 Yes if the partnership is electing out, otherwise remove schedule_b2.")
     model = eligibility(partners=partners, s_corporation_shareholders=s_corporation_shareholders)
     if not model["eligible"]:
-        raise WorkpaperError("The partnership cannot elect out: " + " ".join(model["reasons"]))
+        raise guided("Schedule B-2 (Form 1065)", "eligibility",
+            "The partnership cannot elect out: " + " ".join(model["reasons"]),
+            "Answer Schedule B question 33 No and remove schedule_b2; correct a partner row first if it is wrong.")
     if a["33_schedule_b2_total"] != model["part_iii"]["3"]:
-        raise WorkpaperError("Schedule B question 33 must show Schedule B-2 Part III line 3 "
-                             f"({model['part_iii']['3']}).")
+        raise guided("Schedule B (Form 1065)", "33",
+            "Schedule B question 33 must show Schedule B-2 Part III line 3 "
+            f"({model['part_iii']['3']}).",
+            f"Set 33_schedule_b2_total to {model['part_iii']['3']}, or correct the Schedule B-2 partner and shareholder lists.")
     try:
         filed = datetime.date.fromisoformat(return_filed_on)
     except (TypeError, ValueError):
-        raise WorkpaperError("Schedule B-2 needs the date the timely return is filed (YYYY-MM-DD).") from None
+        raise guided("Schedule B-2 (Form 1065)", "election out",
+            "Schedule B-2 needs the date the timely return is filed (YYYY-MM-DD).",
+            "Enter return_filed_on as a real YYYY-MM-DD date.") from None
     model["notify_partners_by"] = (filed + datetime.timedelta(days=30)).isoformat()
     model["review"] = ["The election is valid only on a timely filed return, including extensions; confirm the "
                        "filing date is on time.",

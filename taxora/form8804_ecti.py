@@ -23,7 +23,7 @@ reviewed before the amounts are entered. The regulation does not say how an allo
 deductions beyond ordinary income reduce the preferential-rate categories, so that split is a
 reviewed entry; ECTI is never below zero.
 """
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "26 CFR 1.1446-2, 1.1446-3(a)(2)"
 ROOT = ("tax_year", "publicly_traded_partnership", "partners", "scope", "source_id", "reviewed")
@@ -39,26 +39,38 @@ KINDS = ("ordinary",) + GAINS
 def calculate(q, expected_digest):
     """Return each foreign partner's ECTI by Form 8804 kind."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("ECTI input changed after review.")
+        raise guided("Form 8804", "Review digest",
+            "ECTI input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("ECTI supports tax year 2025 only.")
+        raise guided("Form 8804", "Tax year",
+            "ECTI supports tax year 2025 only.",
+            "Use tax_year 2025.")
     shape(q["scope"], SCOPE)
     if any(q["scope"][k] is not True for k in SCOPE):
-        raise WorkpaperError("Confirm every 1.1446-2 scope item.")
+        raise guided("Form 8804", "Scope",
+            "Confirm every 1.1446-2 scope item.",
+            "Review and confirm each 1.1446-2 scope item.")
     if type(q["publicly_traded_partnership"]) is not bool:
-        raise WorkpaperError("Say whether the partnership is publicly traded.")
+        raise guided("Form 8804", "Publicly traded",
+            "Say whether the partnership is publicly traded.",
+            "Answer whether the partnership is publicly traded.")
     out, seen = [], set()
     for p in rows(q["partners"], 500):
         shape(p, PARTNER)
         pid = ident(p["partner_id"])
         if pid in seen:
-            raise WorkpaperError("Duplicate foreign partner.")
+            raise guided("Form 8804", "Partners",
+                "Duplicate foreign partner.",
+                "List each foreign partner once.")
         seen.add(pid)
         if type(p["corporate"]) is not bool or type(p["status_documented"]) is not bool:
-            raise WorkpaperError("Answer corporate and status documented true or false.")
+            raise guided("Form 8804", "Partner facts",
+                "Answer corporate and status documented true or false.",
+                "Answer corporate and status documented with true or false.")
         ordinary = cents(p["ordinary_income"])
         gains = {k: cents(p[k]) for k in GAINS}
         loss = cents(p["capital_loss"])
@@ -70,7 +82,9 @@ def calculate(q, expected_digest):
         if not preferential:
             total = max(0, ordinary + sum(gains.values()) - allowed_loss - deductions)
             if p["reviewed_reduction_split"] is not None:
-                raise WorkpaperError("A reduction split is used only with preferential rates.")
+                raise guided("Form 8804", "Reduction split",
+                    "A reduction split is used only with preferential rates.",
+                    "Remove the split, or use preferential rates.")
             ecti = {"ordinary": total, **{k: 0 for k in GAINS}}
             if not p["corporate"] and not p["status_documented"]:
                 row["note"] = "No documentation of status: the highest rate applies (1.1446-3(a)(2)(ii))."
@@ -81,17 +95,23 @@ def calculate(q, expected_digest):
             split = p["reviewed_reduction_split"]
             if split is None:
                 if absorb and len(nonzero) > 1:
-                    raise WorkpaperError("Enter the reviewed split of the capital loss and excess deductions "
-                                         "among the preferential-rate gains.")
+                    raise guided("Form 8804", "Reduction split",
+                        "Enter the reviewed split of the capital loss and excess deductions "
+                                         "among the preferential-rate gains.",
+                        "Enter the reviewed split among the preferential-rate gains.")
                 split = {k: (min(absorb, gains[k]) if k in nonzero else 0) for k in GAINS}
             else:
                 shape(split, GAINS)
                 split = {k: cents(split[k]) for k in GAINS}
             if any(split[k] > gains[k] for k in GAINS):
-                raise WorkpaperError("A reduction cannot exceed the gain it reduces.")
+                raise guided("Form 8804", "Reduction split",
+                    "A reduction cannot exceed the gain it reduces.",
+                    "Lower the reduction to no more than the gain it reduces.")
             if sum(split.values()) != min(absorb, sum(gains.values())):
-                raise WorkpaperError("The reduction split must add up to the capital loss allowed plus the "
-                                     "deductions beyond ordinary income, up to the gains.")
+                raise guided("Form 8804", "Reduction split",
+                    "The reduction split must add up to the capital loss allowed plus the "
+                                     "deductions beyond ordinary income, up to the gains.",
+                    "Make the split total the allowed capital loss plus excess deductions, up to the gains.")
             ecti = {"ordinary": max(0, net_ordinary), **{k: gains[k] - split[k] for k in GAINS}}
             row["reduction_split"] = {k: usd(v) for k, v in split.items()}
         row["ecti"] = {k: usd(ecti[k]) for k in KINDS}

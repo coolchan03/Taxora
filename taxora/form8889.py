@@ -20,7 +20,7 @@ they come from an earlier year's figures. Refused rather than guessed: a married
 whose coverage mixed self-only and family months (the instructions leave the $1,000 split unclear),
 and the line 6 Steps 1-4 refigure for spouses who were not family-covered every month. Int cents.
 """
-from taxora.individual_payroll import WorkpaperError, cents, rate, usd
+from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
 
 SELF, FAMILY, CATCH_UP = 430_000, 855_000, 100_000
 COVER = ("self", "family", "none", "medicare")
@@ -28,7 +28,9 @@ COVER = ("self", "family", "none", "medicare")
 
 def _need(ok, message):
     if not ok:
-        raise WorkpaperError(message)
+        raise guided("Form 8889", "HSA inputs",
+            message,
+            "Correct the HSA entry this message names, then recompute.")
 
 
 def _limit(kind, extra):

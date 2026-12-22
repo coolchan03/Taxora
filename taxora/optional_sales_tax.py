@@ -8,7 +8,7 @@ from bisect import bisect_right
 from datetime import date
 from fractions import Fraction
 import re
-from .individual_payroll import WorkpaperError,cents,usd,rate,digest,ident,reviewed,shape,rows
+from .individual_payroll import WorkpaperError,cents,usd,rate,digest,ident,reviewed,shape,rows, guided
 from .individual_schedule_a import calculate as schedule_a
 
 VERSION="2025.US.Schedule-A.sales-tax.1"
@@ -29,7 +29,9 @@ LA_C=frozenset(("ascension","bossier","caddo","calcasieu","iberia","jefferson","
     "livingston","orleans","ouachita","rapides","st_bernard","st_landry","st_tammany","tangipahoa","terrebonne"))
 
 def need(ok,message):
-    if not ok:raise WorkpaperError(message)
+    if not ok:raise guided("Schedule A (Form 1040)", "Sales tax worksheet",
+                  message,
+                  "Correct the sales tax worksheet entry this message names, then recompute.")
 
 def pick(state,locality):
     need(type(locality) is str,"Reviewed locality class required.")
@@ -42,7 +44,9 @@ def pick(state,locality):
         if locality=="east_baton_rouge":return "B"
         if locality in LA_C:return "C"
         need(locality=="other_louisiana","Unknown Louisiana locality classification.");return "A"
-    raise WorkpaperError("No admitted state table.")
+    raise guided("Schedule A (Form 1040)", "Line 5a",
+        "No admitted state table.",
+        "Choose Texas, Mississippi or Louisiana; for another state, enter actual sales tax instead.")
 
 def table_value(key,income,family):
     need(key in PACKAGE["tables"] and type(income) is int and income>=0 and
@@ -60,7 +64,9 @@ def percent(s):
 def day(s):
     need(type(s) is str and len(s)==10,"ISO date required.")
     try:d=date.fromisoformat(s)
-    except ValueError:raise WorkpaperError("Invalid date.") from None
+    except ValueError:raise guided("Schedule A (Form 1040)", "Sales tax worksheet",
+                          "Invalid date.",
+                          "Enter the date as a valid YYYY-MM-DD calendar date.") from None
     need(d.isoformat()==s and d.year==2025,"Local rate period outside 2025.")
     return d
 

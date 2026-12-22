@@ -18,7 +18,7 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 
-from taxora import form1040_print, form1040_print_2024
+from taxora import form1040_print, form1040_print_2024, form1040_print_2026, print_2026
 from taxora.field_map_generated import mapped_lines
 from taxora.print_set import PrintSetError, build_return_set
 
@@ -27,6 +27,8 @@ YEARS = (2024, 2025)
 
 
 def _print_module(year):
+    if year == 2026:
+        raise PrintSetError("2026 uses taxora.form1040_print_2026 through build_1040_pdf.")
     if year == 2024:
         return form1040_print_2024
     if year == 2025:
@@ -127,7 +129,15 @@ def build_1040_pdf(values, template_dir, *, schedules=None, extra_attachments=()
     may name additional form keys that must be present.  Line-triggered
     attachments from the Form 1040 catalog are added automatically and refused
     when missing or empty.
+
+    For ``year=2026``, ``values`` is instead the whole ``form1040_from_data(tax_year=2026)`` result and the set is
+    a review copy built by ``taxora.form1040_print_2026`` (schedule arguments are refused).
     """
+    if year == 2026:
+        print_2026.require_printable("1040", template_dir)
+        if schedules or extra_attachments or required_attachments:
+            raise PrintSetError("2026 schedules come from the computed result; do not pass them.")
+        return form1040_print_2026.build(values, template_dir, copy=copy)
     module = _print_module(year)
     catalog = ATTACHMENT_KEYS_2024 if year == 2024 else ATTACHMENT_KEYS
     # Validate captions, line ids and print reconciliations before touching PDFs.

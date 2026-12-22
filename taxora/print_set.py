@@ -71,6 +71,11 @@ def warning_page(form_numbers):
     """
     lines = [HEADER_WARNING, "Printed for review. Not a filing copy."]
     lines += [UNVERIFIED_2025[f] for f in sorted(form_numbers)]
+    return text_page(lines)
+
+
+def text_page(lines):
+    """A letter-size cover sheet: the first line large, the others below it (standard Helvetica)."""
     ops = ["BT", "/F1 12 Tf"]
     y = 720
     for i, line in enumerate(lines):

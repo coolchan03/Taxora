@@ -33,7 +33,7 @@ reviewed allocation weights for that item, in cents, by largest remainder.
 from fractions import Fraction
 import re
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .scorp_allocation import _allocate
 
 SOURCE = ("26 CFR 1.199A-6(b)(3); 1.199A-2(a)(3)(ii) and (b)(4); 1.199A-4(b)(1)(iv) and (c)(4)(i)")
@@ -52,23 +52,31 @@ EIN = re.compile(r"\d{2}-\d{7}")
 
 def _text(v, label):
     if type(v) is not str or not v.strip() or len(v) > 200:
-        raise WorkpaperError(f"Section 199A statement needs a {label}.")
+        raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", label,
+            f"Section 199A statement needs a {label}.",
+            "Enter the " + label + " as 1 to 200 characters.")
     return v.strip()
 
 
 def _ein(v):
     if type(v) is not str or not EIN.fullmatch(v):
-        raise WorkpaperError("Section 199A statement EIN must use the NN-NNNNNNN form.")
+        raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "EIN",
+            "Section 199A statement EIN must use the NN-NNNNNNN form.",
+            "Enter the EIN as NN-NNNNNNN.")
     return v
 
 
 def _weights(v, partners, label):
     if type(v) is not dict or set(v) != set(partners):
-        raise WorkpaperError(f"Section 199A {label} must give a weight for every partner and no one else.")
+        raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", label,
+            f"Section 199A {label} must give a weight for every partner and no one else.",
+            "Give " + label + " a weight for each listed partner and no other.")
     raw = {p: cents(w) for p, w in v.items()}
     total = sum(raw.values())
     if total <= 0:
-        raise WorkpaperError(f"Section 199A {label} weights must add up to more than zero.")
+        raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", label,
+            f"Section 199A {label} weights must add up to more than zero.",
+            "Enter " + label + " weights whose total is above zero.")
     return {p: Fraction(n, total) for p, n in raw.items()}
 
 
@@ -83,14 +91,20 @@ def _aggregation(v, sstb):
     reviewed(v["requirements_reviewed"])
     trades = rows(v["trades"], 100)
     if len(trades) < 2:
-        raise WorkpaperError("An aggregated trade or business must list at least two trades or businesses.")
+        raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Aggregation",
+            "An aggregated trade or business must list at least two trades or businesses.",
+            "List at least two trades or businesses, or remove the aggregation.")
     if sstb:
-        raise WorkpaperError("An SSTB can't be aggregated (26 CFR 1.199A-4(b)(1)(iv)).")
+        raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Aggregation",
+            "An SSTB can't be aggregated (26 CFR 1.199A-4(b)(1)(iv)).",
+            "Remove the SSTB from the aggregation.")
     out = []
     for t in trades:
         shape(t, AGGREGATED_TRADE)
         if t["change_this_year"] not in CHANGES:
-            raise WorkpaperError("Aggregated trade change must be none, formed, ceased, acquired or disposed.")
+            raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Aggregation",
+                "Aggregated trade change must be none, formed, ceased, acquired or disposed.",
+                "Set change_this_year to none, formed, ceased, acquired or disposed.")
         out.append({"description": _text(t["description"], "trade description"),
                     "entity_name": _text(t["entity_name"], "entity name"),
                     "ein": _ein(t["ein"]), "change_this_year": t["change_this_year"]})
@@ -100,15 +114,21 @@ def _aggregation(v, sstb):
 def calculate(q, expected_digest):
     """Return each partner's Section 199A statement and the aggregation disclosures."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Section 199A statement input changed after review.")
+        raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Review digest",
+            "Section 199A statement input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Section 199A statement supports tax year 2025 only.")
+        raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Tax year",
+            "Section 199A statement supports tax year 2025 only.",
+            "Use tax_year 2025.")
     partners = [ident(p) for p in rows(q["partners"], 1000)]
     if not partners or len(set(partners)) != len(partners):
-        raise WorkpaperError("Section 199A statement needs a unique, nonempty partner list.")
+        raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Partners",
+            "Section 199A statement needs a unique, nonempty partner list.",
+            "List each partner id once, with at least one partner.")
     statements = {p: {"direct": [], "lower_tier": [], "qualified_reit_dividends": "0.00",
                       "qualified_ptp_income": "0.00"} for p in partners}
     disclosures = []
@@ -120,10 +140,14 @@ def calculate(q, expected_digest):
         ident(b["source_id"])
         bid = ident(b["business_id"])
         if bid in seen:
-            raise WorkpaperError("Duplicate Section 199A business id.")
+            raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Businesses",
+                "Duplicate Section 199A business id.",
+                "Give each business a unique business_id.")
         seen.add(bid)
         if type(b["sstb"]) is not bool:
-            raise WorkpaperError("SSTB status must be an explicit true or false.")
+            raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "SSTB status",
+                "SSTB status must be an explicit true or false.",
+                "Set sstb to true or false.")
         name = _text(b["name"], "trade or business name")
         trades = _aggregation(b["aggregation"], b["sstb"])
         qbi = cents(b["qbi"], signed=True)
@@ -149,10 +173,14 @@ def calculate(q, expected_digest):
         ident(item["source_id"])
         iid = ident(item["item_id"])
         if iid in seen:
-            raise WorkpaperError("Duplicate Section 199A item id.")
+            raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "Items",
+                "Duplicate Section 199A item id.",
+                "Give each item a unique item_id.")
         seen.add(iid)
         if type(item["sstb"]) is not bool:
-            raise WorkpaperError("SSTB status must be an explicit true or false.")
+            raise guided("Section 199A statement (Schedule K-1 box 20 code Z)", "SSTB status",
+                "SSTB status must be an explicit true or false.",
+                "Set sstb to true or false.")
         w = _weights(item["allocation"], partners, "lower-tier item allocation")
         amounts = {"qbi": cents(item["qbi"], signed=True), "w2_wages": cents(item["w2_wages"]),
                    "ubia": cents(item["ubia"])}

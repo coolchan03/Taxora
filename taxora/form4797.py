@@ -10,13 +10,15 @@ Part II lines 10-17 and individual lines 18a/18b. Not built: Part III (lines 19-
 line 32 in taxora/form4797_part3.py) and lines 10, 13-16 (signed) are carried in; line 13 comes
 from Part III line 31.
 """
-from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.individual_payroll import WorkpaperError, cents, usd, guided
 
 
 def _nonneg(v):
     n = cents(v, True)
     if n < 0:
-        raise WorkpaperError("Enter this amount as a positive value.")
+        raise guided("Form 4797", "Amounts",
+            "Enter this amount as a positive value.",
+            "Enter the amount as a positive value without a minus sign.")
     return n
 
 
@@ -51,7 +53,9 @@ def form4797(*, part1, line3="0.00", line4="0.00", line5="0.00", line6="0.00", l
     l8 = _nonneg(line8)                             # nonrecaptured net 1231 losses, prior years
     if pass_through:
         if l8:
-            raise WorkpaperError("Partnerships and S corporations skip Form 4797 line 8.")
+            raise guided("Form 4797", "Line 8",
+                "Partnerships and S corporations skip Form 4797 line 8.",
+                "Leave line 8 empty for a partnership or S corporation return.")
         l9 = l11 = l12 = 0                          # skipped; line 7 goes to Schedule K
     else:
         l9 = max(0, l7 - l8)                        # line 9
@@ -69,7 +73,9 @@ def form4797(*, part1, line3="0.00", line4="0.00", line5="0.00", line6="0.00", l
     l17 = l10 + l11 + l12 + l13 + l14 + l15 + l16   # line 17: lines 10-16 combined
 
     if pass_through and _nonneg(line18a):
-        raise WorkpaperError("Form 4797 line 18a is for individual returns only.")
+        raise guided("Form 4797", "Line 18a",
+            "Form 4797 line 18a is for individual returns only.",
+            "Leave line 18a empty for a partnership or S corporation return.")
     l18a = _nonneg(line18a)
     l18b = l17 + l18a                               # redetermine excluding the 4684 loss
 
