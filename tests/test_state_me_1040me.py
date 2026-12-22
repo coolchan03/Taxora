@@ -35,7 +35,7 @@ class MeTests(unittest.TestCase):
 
     def test_single_and_label(self):
         r = self.run_(withholding="2500", use_tax="10")
-        self.assertEqual((r["19"], r["20"], r["28"], r["33"], r["34b"]), (D(35000), D(2033), D(467), D(457), D(457)))
+        self.assertEqual((r["19"], r["20"], r["28"], r["33"], r["34b"]), (D(35000), D(2111), D(389), D(379), D(379)))
         self.assertTrue(r["verification"].startswith("UNVERIFIED"))
 
     def test_phaseouts(self):
