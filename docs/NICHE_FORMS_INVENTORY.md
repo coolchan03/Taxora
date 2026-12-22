@@ -19,7 +19,7 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 1041-T | calc only | 1041t: pinned `f1041t--2025.pdf` | feeds 1041 return |
 | 1041-V | none | 1041v: pinned `f1041v--2025.pdf` | payment voucher, no calculation |
 | 1041-A | none | 1041a: pinned `f1041a.pdf` |  |
-| 5227 | none | 5227: pinned `f5227--2025.pdf` | split-interest trust |
+| 5227 | calc only | 5227: pinned `f5227--2025.pdf` | form5227 (Parts I-VI, Schedule A Part I) |
 | 706 | assembled | 706: pinned `f706--2025.pdf`; 706sa: pinned `f706sa--2025.pdf` | form706_return; partial schedules |
 | 706 Schedule P | none | 706sp: NOT pinned | deferred by owner (DEFERRED-1) |
 | 706 Schedule R/R-1 | calc only | 706sr: pinned `f706sr--2025.pdf`; 706sr1: pinned `f706sr1--2025.pdf` |  |
@@ -123,4 +123,4 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 2848 / 8821 / 8822 / 8822-B | none | 2848: pinned `f2848.pdf`; 8821: pinned `f8821.pdf`; 8822: pinned `f8822.pdf`; 8822b: pinned `f8822b.pdf` | authorization and address forms, data only |
 | 5884-C | none | 5884c: pinned `f5884c.pdf` |  |
 
-Counts (rows): assembled 13, calc only 44, none 30, printable 1.
+Counts (rows): assembled 13, calc only 45, none 29, printable 1.
