@@ -232,7 +232,8 @@ Updated by the loop after each verified change.
 - 8.6 PARTIAL  Form 706-GS(D-1) 2025: Part II columns (d) and (f) and the Part III attachment list (`taxora/form706_gs_d1.py`, tests/test_form706_gs_d1.py), pinned f706gsd1--2025/i706gsd1--2025. Printing open.
 - 8.7 PARTIAL  Form 706-GS(D) 2025: Part III line 11 and Part II lines 3-10a (`taxora/form706_gs_d.py`, tests/test_form706_gs_d.py, reproduces the instructions' line 4 example of $80), pinned f706gsd--2025/i706gsd--2025. Part I identification and printing open. Replaces the 706-GS(D)/(D-1) open item in 8.5.
 - 8.1 addition: Form 1041-QFT 2025 Part II lines 1a-21 including composite returns (`taxora/form1041qft.py`, tests/test_form1041qft.py), pinned f1041qft--2025/i1041qft--2025. Printing open.
-- 8.1 addition: Form 1041-N 2025 page 1, Schedule D Parts I-IV and the Capital Loss Carryover Worksheet (`taxora/form1041n.py`, tests/test_form1041n.py), pinned f1041n--2025/i1041n--2025. Schedule K tiers and printing open.
+- 8.1 addition: Form 1041-N 2025 page 1, Schedule D Parts I-IV and the Capital Loss Carryover Worksheet (`taxora/form1041n.py`, tests/test_form1041n.py), pinned f1041n--2025/i1041n--2025. Printing open.
+- 8.1 addition: Form 1041-N Schedule K section 646(e) distribution tiers (`schedule_k`, 2 tests in tests/test_form1041n.py).
 - 8.1 addition: Form 1041-T 2025 allocation of estimated tax (`taxora/form1041t.py`, tests/test_form1041t.py), pinned f1041t--2025. Printing open.
 - 8.1 addition: Form 1041-T now feeds `form1041_return` (Schedule G line 11, Schedule B line 10, K-1 box 13A; 2 tests in tests/test_form1041_return.py).
 - 5.6 addition: Form 8804 now checked against the official 2025 form (Rev. 12-2025) and 2025 Schedule A, both pinned; lines 3a, 3b, 14a and 15 added. Form 8813 stays unbuilt (no 2025 file; irs-pdf serves Rev. 12-2026).

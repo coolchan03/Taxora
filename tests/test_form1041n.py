@@ -3,7 +3,7 @@ import unittest
 from decimal import Decimal
 
 from taxora.diagnostics import DiagnosticError
-from taxora.form1041n import anst_return
+from taxora.form1041n import anst_return, schedule_k
 
 D = Decimal
 
@@ -57,6 +57,36 @@ class ANSTTests(unittest.TestCase):
                 run(**kw)
         with self.assertRaises(DiagnosticError):
             run({"3": "1"})
+
+
+class ScheduleKTests(unittest.TestCase):
+    # line 13 = 5,000 - 100 = 4,900; tax 490; tax-exempt 90: tier I = 4,500
+    RET = run({"1a": "5000", "1b": "90"})
+
+    def k(self, amounts, **kw):
+        kw.setdefault("prior_undistributed_tier1", "1000")
+        return schedule_k(self.RET, reviewed=True, distributions=[
+            {"name": f"B{i}", "ssn": "900-00-0000", "amount": a} for i, a in enumerate(amounts)], **kw)
+
+    def test_tier_order(self):
+        out = self.k(["7000"], anc_earnings_and_profits="1200")
+        self.assertEqual([out["totals"][t] for t in ("I", "II", "III", "IV")],
+                         [D("4500.00"), D("1000.00"), D("1200.00"), D("300.00")])
+        out = self.k(["2000", "1000"])  # all tier I
+        self.assertEqual(out["rows"][1]["I"], D("1000.00"))
+        self.assertEqual(out["undistributed_carryforward"], D("2500.00"))  # 1,500 + 1,000
+
+    def test_split_and_refusals(self):
+        with self.assertRaises(DiagnosticError):
+            self.k(["7000"])  # no ANC earnings and profits
+        with self.assertRaises(DiagnosticError):
+            self.k(["3000", "2000"])  # two tiers, two people, no split
+        split = {"B0": {"I": "2700", "II": "300", "III": "0", "IV": "0"},
+                 "B1": {"I": "1800", "II": "200", "III": "0", "IV": "0"}}
+        self.assertEqual(self.k(["3000", "2000"], split=split)["totals"]["II"], D("500.00"))
+        split["B1"] = {"I": "2000", "II": "0", "III": "0", "IV": "0"}
+        with self.assertRaises(DiagnosticError):
+            self.k(["3000", "2000"], split=split)
 
 
 if __name__ == "__main__":
