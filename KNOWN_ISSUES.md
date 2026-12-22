@@ -11,7 +11,7 @@ Last updated 2026-12-22 (LA IT-540 Lines 23-47 added; Form 6765 Section G added,
 
 `taxora/approved_inputs.py`, `python -m taxora approvals`, and the Approvals screen (Ctrl+8).
 
-- **Lines that can be approved:** 1040 lines 1a, 25a, 2b, 3b; Schedule C line 1 (1099-NEC or books) and, from an Aera export, Schedule C lines 2, 4, 6, 8-11, 14-23, 24a, 25, 26. Everything else is listed as not applied or skipped.
+- **Lines that can be approved (`approved_inputs.LINES_BY_ENTITY`):** Form 1040 income, withholding and estimate entry lines, selected Schedule 1 and Schedule A lines, and Schedule C (documents still feed only 1040 lines 1a, 25a, 2b, 3b and Schedule C line 1; Aera feeds Schedule C); page 1 income and deduction entry lines of Forms 1065, 1120 and 1120-S (from the AI assistant only). Totals and computed lines are left out. Everything else is listed as not applied or skipped.
 - **Not built:** 1065, 1120 and 1120-S Aera proposals (their field names are not verified printed lines); Schedule C line 24b meals (the books hold the full cost); more than one Schedule C per client; Aera import on the screen (command line only).
 - **Nothing is totaled.** Lines such as 1z, 9 and Schedule C 7, 28 and 31 are not figured from the written values.
 - **Double counting is only partly detected:** equal amounts on one line, and a line fed by both a document and the books, are refused. A corrected document with a different amount adds to the earlier one until that approval is withdrawn. A 1099-NEC and books receipts approved in separate runs are both listed but cannot be matched transaction by transaction.

@@ -146,7 +146,7 @@ class Tools:
     def list_clients(self):
         rows, locked, unreadable = self._clients()
         return {"clients": [{"client_number": r["number"], "name": r["name"], "entity": r["entity"], "years": r["years"],
-                             "accepts_proposals": r["entity"] == ai.ENTITY_TYPE} for r in rows],
+                             "accepts_proposals": r["entity"] in ai.LINES_BY_ENTITY} for r in rows],
                 "locked_encrypted_files": locked, "unreadable_files": unreadable}
 
     def get_return(self, client_number):
@@ -202,9 +202,14 @@ class Tools:
     def _stage(self, client_number, proposals):
         """proposals: [(line_key, Decimal, reason text)]."""
         client = self._client(client_number)
-        if client["entity"] != ai.ENTITY_TYPE:
-            raise ToolError(f"Proposals can only be staged for a {SUPPORTED_YEAR} Form {ai.ENTITY_TYPE} client; "
-                            f"this one is {client['entity']}.")
+        allowed = ai.LINES_BY_ENTITY.get(client["entity"])
+        if allowed is None:
+            raise ToolError(f"Proposals can only be staged for a {SUPPORTED_YEAR} Form "
+                            f"{', '.join(ai.LINES_BY_ENTITY)} client; this one is {client['entity']}.")
+        wrong = sorted(key for key, _amount_, _reason in proposals if key not in allowed)
+        if wrong:
+            raise ToolError(f"{', '.join(wrong)} is not on a Form {client['entity']} return. Lines that can: "
+                            + ", ".join(sorted(allowed)))
         items = []
         with self._workspace(client) as ws:
             for line_key, amount, reason in proposals:
@@ -233,12 +238,12 @@ class Tools:
         return self._stage(client_number, list(proposals.values()))
 
     def propose_categorizations(self, client_number, items):
-        """Trial-balance or bookkeeping items assigned to Schedule C lines; each line's draft is the total of its items."""
+        """Bookkeeping items assigned to Schedule C or business-return lines; each line's draft is its items' total."""
         grouped = {}
         for item in _items(items):
             key = _line_key(item.get("line"))
-            if not key.startswith("1040sc:"):
-                raise ToolError("Categorizations go to Schedule C lines (1040sc:...).")
+            if not key.startswith(("1040sc:", "1065:", "1120:", "1120s:")):
+                raise ToolError("Categorizations go to Schedule C (1040sc:...), 1065:, 1120: or 1120s: lines.")
             label = _clean(item.get("item"), "item", 80)
             grouped.setdefault(key, []).append(
                 (label, _amount(item.get("amount")), _clean(item.get("reason"), "reason")))
@@ -267,7 +272,7 @@ def _object(properties, required):
 
 
 _CLIENT = {"type": "string", "description": "Client number from list_clients."}
-_LINE = {"type": "string", "description": "Return line key such as 1040:1a or 1040sc:18."}
+_LINE = {"type": "string", "description": "Return line key such as 1040:1a, 1040sc:18, 1040sa:11, 1065:14, 1120:13 or 1120s:8."}
 _AMOUNT = {"type": "string", "description": "Amount, zero or more, two decimals at most."}
 _REASON = {"type": "string", "description": "Why; shown to the person who approves. No SSNs."}
 
@@ -283,7 +288,7 @@ DEFINITIONS = (
      _object({"client_number": _CLIENT, "items": {"type": "array", "maxItems": MAX_ITEMS, "items": _object(
          {"line": _LINE, "amount": _AMOUNT, "reason": _REASON}, ["line", "amount", "reason"])}},
          ["client_number", "items"]), True),
-    ("propose_categorizations", "Assign bookkeeping items to Schedule C lines as DRAFTS. Send every item of a line in one "
+    ("propose_categorizations", "Assign bookkeeping items to Schedule C, 1065, 1120 or 1120-S lines as DRAFTS. Send every item of a line in one "
      "call: the draft is the line's total and replaces the earlier assistant draft for it.",
      _object({"client_number": _CLIENT, "items": {"type": "array", "maxItems": MAX_ITEMS, "items": _object(
          {"item": {"type": "string", "description": "Account or transaction name."}, "amount": _AMOUNT,
