@@ -61,6 +61,7 @@ from taxora.money import money
 from taxora.schedule_m1 import reconcile as reconcile_m1
 from taxora.schedule_m2 import roll_forward as roll_m2
 from taxora.schedule_m3_draft import part1_line11 as m3_part1_line11
+from taxora.unsupported_forms import refuse_2025
 from taxora.schedule_m3_part23 import COLUMNS as M3_COLUMNS, PART2_ROWS as M3_PART2_ROWS, \
     PART3_ROWS as M3_PART3_ROWS, part2_totals as m3_part2_totals
 
@@ -165,15 +166,21 @@ def _form_2220(raw, result):
 
 def build(q, *, tax_year=2025):
     out = _build(q, tax_year=tax_year)
-    out["schedule_k"] = _schedule_k(q, out) if "schedule_k" in q else None
+    out["schedule_k"] = _schedule_k(q, out, tax_year=tax_year) if "schedule_k" in q else None
     if q.get("whole_dollars") is True:
         _check_whole(out)
     return out
 
 
-def _schedule_k(q, out):
+def _schedule_k(q, out, tax_year=2025):
     """Schedule K questions 1-12 and 14-31 tied to the return (taxora/form1120_schedule_k.py)."""
     page1 = q["page1"]
+    seven = q["schedule_k"].get("7") if type(q["schedule_k"]) is dict else None
+    if tax_year == 2025 and type(seven) is dict and type(seven.get("forms_5472")) is int \
+            and seven["forms_5472"] > 0:
+        raise refuse_2025("5472", "Form 1120 Schedule K", "7",
+                          "Remove the Form 5472 count on Schedule K question 7, or do not finish this "
+                          "corporate return for 2025.")
     carryover = None
     if "pre2018_nol_carryover" in page1 and "post2017_nol_carryover" in page1:
         carryover = money(page1["pre2018_nol_carryover"]) + money(page1["post2017_nol_carryover"])

@@ -1,5 +1,6 @@
 """Explicit coverage lookup. Omitted combinations always mean unsupported."""
 from .model import validate_year
+from .unsupported_forms import UNSUPPORTED_2025, message as unsupported_message
 from .individual_payroll import VERSION as EMPLOYMENT_TAX_VERSION
 from .individual_deductions import VERSION as DEDUCTION_VERSION
 from .individual_settlement import VERSION as SETTLEMENT_VERSION
@@ -32,7 +33,7 @@ STATES = ("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA "
 SUPPORTING_FORMS = ("Schedule-L", "Schedule-M-1", "Schedule-M-2", "Schedule-M-3",
                    "Schedule-K-1", "Schedule-K-2", "Schedule-K-3", "4562",
                    "4797", "7203", "6198", "8582", "8990", "Schedule-SE", "8959", "Schedule-A", "Schedule-1-A", "8606", "8995", "8812", "461", "172",
-                   "1120-Schedule-L", "1120-Schedule-M-1", "1120-Schedule-M-2", "1120-Form-8990", "1120-Schedule-J", "1120-S-Schedule-K-1", "1065-Schedule-K-1")
+                   "1120-Schedule-L", "1120-Schedule-M-1", "1120-Schedule-M-2", "1120-Form-8990", "1120-Schedule-J", "1120-S-Schedule-K-1", "1065-Schedule-K-1", "8867", "5472", "8858", "8938")
 WORKSHEETS = ("depreciation", "basis", "carryforwards", "book-to-tax",
               "passive-loss", "at-risk", "multistate-apportionment", "vehicle-expense",
               "employment-tax", "excess-social-security", "individual-deductions",
@@ -112,11 +113,15 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2025, "US", "linked-k1-tax-review", "worksheet"): LINKED_TAX_VERSION}
     package = packages.get((tax_year, jurisdiction, form, item_type))
     partial = package is not None
+    reason = None
+    if tax_year == 2025 and form in UNSUPPORTED_2025:
+        partial, package = False, None
+        reason = unsupported_message(form)
     return {"tax_year": tax_year, "jurisdiction": jurisdiction, "item_type": item_type,
             "form": form, "calculation": "partial" if partial else "unsupported",
             "government_print": "unsupported", "electronic_filing": "unavailable",
             "return_complete": False,
-            "package": package}
+            "package": package, "reason": reason}
 
 def registry(through_year=2026):
     validate_year(through_year)

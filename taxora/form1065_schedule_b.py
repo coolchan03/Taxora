@@ -14,6 +14,7 @@ belongs to a "Yes" is refused after a "No". It decides no answer.
 import re
 
 from .individual_payroll import WorkpaperError, cents, usd
+from taxora.unsupported_forms import refuse_2025
 
 SOURCE = "Form 1065 (2025) Schedule B, irs.gov/pub/irs-prior/f1065--2025.pdf pages 2-4"
 
@@ -162,6 +163,15 @@ def schedule_b(answers, question_10, tax_year=2025):
         raise WorkpaperError("Schedule B needs every question's answer field.")
     if type(question_10) is not dict or not {"10a", "10b", "10c", "10d"} <= set(question_10):
         raise WorkpaperError("Schedule B question 10 comes from the question 10 workpaper.")
+    if tax_year == 2025:
+        if type(answers["13a"]) is int and answers["13a"] > 0:
+            raise refuse_2025("8858", "Form 1065 Schedule B", "13a",
+                              "Remove the Form 8858 count on Schedule B line 13a, or do not finish this "
+                              "partnership return for 2025.")
+        if answers["20"] is True:
+            raise refuse_2025("8938", "Form 1065 Schedule B", "20",
+                              "Answer No to Schedule B line 20 only if the partnership is not required to "
+                              "file Form 8938, or do not finish this partnership return for 2025.")
     out, attach = {}, []
     if answers["1"] not in ENTITY_TYPES:
         raise WorkpaperError("Schedule B question 1 needs one entity type box (a-f).")

@@ -3,6 +3,7 @@ Schedule K questions 12, 14, 22, 28 and 29). Synthetic answers."""
 import unittest
 from decimal import Decimal as D
 
+from taxora.diagnostics import DiagnosticError
 from taxora.form1120_return import ReturnError
 from tests.test_form1120_return import build, tiny
 
@@ -26,16 +27,18 @@ def with_k(**kw):
 
 class ScheduleKTests(unittest.TestCase):
     def test_plain_answers_and_attachments(self):
-        out = build(with_k(**{"4b": True, "15a": True, "15b": True, "28": True,
-                              "5b": [{"name": "Synthetic Partners LP", "ein": "00-0000123",
-                                      "country": "US", "percent": "25"}],
-                              "7": {"percent": "30", "country": "CA", "forms_5472": 1},
-                              "9": "150", "12": "0"}))
+        # Form 5472 has no 2025 revision: a 2025 return with a 5472 count is refused (see test_unsupported_forms_2025).
+        base = {"4b": True, "15a": True, "15b": True, "28": True,
+                "5b": [{"name": "Synthetic Partners LP", "ein": "00-0000123", "country": "US", "percent": "25"}],
+                "9": "150", "12": "0"}
+        with self.assertRaises(DiagnosticError):
+            build(with_k(**dict(base, **{"7": {"percent": "30", "country": "CA", "forms_5472": 1}})))
+        out = build(with_k(**dict(base, **{"7": {"percent": "30", "country": "CA", "forms_5472": 0}})))
         k = out["schedule_k"]
         self.assertEqual(k["answers"]["5b"][0]["percent"], D("25.00"))
         self.assertEqual(k["answers"]["9"], D("150.00"))
         self.assertEqual(k["attachments"],
-                         ["Schedule G (Form 1120) Part II", "Form 5472 (1)", "Schedule O (Form 1120)"])
+                         ["Schedule G (Form 1120) Part II", "Schedule O (Form 1120)"])
 
     def test_question_12_ties_to_nol_carryovers(self):
         # 80% of line 28 20,000 = 16,000 limit; the whole 8,000 is used; tax 21% x 12,000 = 2,520.

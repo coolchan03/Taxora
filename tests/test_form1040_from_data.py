@@ -44,6 +44,7 @@ P.L. 119-21 for the standard deductions ($31,500 MFJ, $23,625 HOH, $15,750 singl
 """
 import unittest
 
+from taxora.diagnostics import DiagnosticError
 from taxora.form1040_from_data import FromDataError, form1040_from_data
 from taxora.form8995a import form8995a
 
@@ -146,18 +147,15 @@ class ReturnB(unittest.TestCase):
     def test_eic_and_actc(self):
         kid = {"relationship": "son", "birth_date": "2015-05-01", "days_lived_with_you_in_us": 365,
                "valid_ssn": True}
-        r = form1040_from_data(
-            filing_status="hoh", itemized=False,
-            lines=dict(ZERO, **{"1z": "25000", "12e": "23625", "25d": "1000"}),
-            eic={"filer": FILER, "children": [kid], "earned_income": "25000", "investment_income": "0",
-                 "no_disallowance_requiring_8862": True},
-            child_credits={"filer_tins": ["valid_ssn"], "dependents": [CHILD]})
-        f = r["form1040"]
-        expected = {"11a": "25000.00", "15": "1375.00", "16": "139.00", "19": "139.00", "22": "0.00",
-                    "27a": "4060.00", "28": "1700.00", "32": "5760.00", "33": "6760.00", "34": "6760.00"}
-        self.assertEqual({k: f[k] for k in expected}, expected)
-        s = r["trace"]["schedule8812"]["lines"]
-        self.assertEqual((s["16a"], s["16b"], s["20"], s["27"]), ("2061.00", "1700.00", "3375.00", "1700.00"))
+        # 2025 EIC needs Form 8867 (no 2025 revision published): refused, not computed.
+        with self.assertRaises(DiagnosticError) as ctx:
+            form1040_from_data(
+                filing_status="hoh", itemized=False,
+                lines=dict(ZERO, **{"1z": "25000", "12e": "23625", "25d": "1000"}),
+                eic={"filer": FILER, "children": [kid], "earned_income": "25000", "investment_income": "0",
+                     "no_disallowance_requiring_8862": True},
+                child_credits={"filer_tins": ["valid_ssn"], "dependents": [CHILD]})
+        self.assertIn("Form 8867 has no 2025 revision published by the IRS", str(ctx.exception))
 
 
 class ReturnC(unittest.TestCase):
