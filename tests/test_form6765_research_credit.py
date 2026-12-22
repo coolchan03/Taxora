@@ -69,5 +69,21 @@ class Form6765Tests(unittest.TestCase):
                 reg(**kw)
 
 
+class Form6765RevisionTests(unittest.TestCase):
+    """Owner decision (KNOWN_ISSUES.md V1-6765): 2025 uses the Rev. December 2024 Form 6765 only."""
+
+    def test_module_cites_december_2024_revision(self):
+        import taxora.form6765_research_credit as m
+        self.assertIn("Rev. December 2024", m.__doc__)
+        self.assertNotIn("Rev. December 2025", m.__doc__)
+
+    def test_field_map_cites_december_2024_revision(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        text = (root / "data/pdf_field_maps/6765-2025.json").read_text(encoding="utf-8")
+        self.assertIn("Rev. December 2024", text)
+        self.assertNotIn("Rev. December 2025", text)
+
+
 if __name__ == "__main__":
     unittest.main()
