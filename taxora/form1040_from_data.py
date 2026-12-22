@@ -44,14 +44,15 @@ any casualty loss already passed to it through casualty_loss) supplies Form 1040
 Schedule A line 17 and line 7 from Schedule A line 7. If both schedule_a and a 4684 Section B
 result are given, the Schedule A casualty amount must match.
 
-Schedule C (`schedule_c`, the result of taxora.schedule_c.schedule_c for 2025) supplies Schedule 1
+Schedule C (`schedule_c`, the result of taxora.schedule_c.schedule_c for 2024 or 2025) supplies Schedule 1
 line 3 from its line 31 net profit or loss; don't give Schedule 1 part1 line 3 as well. The
-Schedule C workpaper is 2025 only. Schedule SE (`schedule_se`, the result of
+Schedule C result must be for the same year (there is no 2026 workpaper). Schedule SE (`schedule_se`, the result of
 taxora.schedule_se.schedule_se) supplies Schedule 1 line 15 from its line 13 (through the
 se_line13 option) and Schedule 2 line 4 from its line 12; don't enter Schedule 1 line 15,
 options.se_line13 or Schedule 2 line 4 as well. Build Schedule SE from the same Schedule C
 line 31 (Schedule SE line 2) and any other self-employment income; a 2024 or 2026 Schedule SE
-result must come from the matching year of taxora.schedule_se.
+result must come from the matching year of taxora.schedule_se (checked). For 2024 the Schedule 1
+worksheet options and Schedules 2 and 3 use the 2024 amounts and line layout.
 
 Each `qbi` trade's "qbi" is its Form 8995 line 1c / Form 8995-A line 2 amount (already reduced by
 the deductible part of self-employment tax, self-employed health insurance and retirement plan
@@ -178,19 +179,25 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     part1 = dict(s1in.get("part1") or {})
     part2 = dict(s1in.get("part2") or {})
     s1_options = dict(s1in.get("options") or {})
-    if tax_year in (2024, 2026):
+    form_year = 2024 if tax_year == 2024 else 2025  # 2026 passes only leaf lines
+    if tax_year == 2026:
         extra = set(s1_options) - {"se_line13"}
         _need(not extra, f"{tax_year} Schedule 1 worksheets are not built for {sorted(extra)}; enter reviewed line "
               "amounts directly (se_line13 may still be passed).")
     # 0. Schedule C and Schedule SE workpapers, when given.
     if schedule_c is not None:
-        _need(tax_year == 2025, "The Schedule C (Form 1040) workpaper is built for 2025 only; enter the "
-              "reviewed Schedule 1 line 3 for another year.")
+        _need(tax_year in (2024, 2025), "The Schedule C (Form 1040) workpaper is built for 2024 and 2025; enter "
+              "the reviewed Schedule 1 line 3 for another year.")
+        _need(type(schedule_c) is dict, "schedule_c must be the result of taxora.schedule_c.schedule_c.")
+        _need(schedule_c.get("tax_year", 2025) == tax_year,
+              f"schedule_c must be a {tax_year} Schedule C result; build it with tax_year={tax_year}.")
         sc_keys = ("line3", "line4", "line5", "line7", "line27b", "line28", "line29", "line31")
+        if tax_year == 2024:
+            sc_keys += ("line27a",)
         _need(type(schedule_c) is dict and all(k in schedule_c for k in sc_keys),
               "schedule_c must be the result of taxora.schedule_c.schedule_c "
               "(lines 3, 4, 5, 7, 27b, 28, 29 and 31).")
-        sc_extra = sorted(set(schedule_c) - set(sc_keys) - {"form4562_amortization"})
+        sc_extra = sorted(set(schedule_c) - set(sc_keys) - {"form4562_amortization", "tax_year"})
         _need(not sc_extra, f"schedule_c has an unknown key: {sc_extra}.")
         try:
             sc_vals = {k: _c(schedule_c[k], True) for k in sc_keys}
@@ -207,6 +214,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         _need(type(schedule_se) is dict and schedule_se.get("form") == "Schedule SE"
               and type(se_lines) is dict and "12" in se_lines and "13" in se_lines,
               "schedule_se must be the result of taxora.schedule_se.schedule_se (with lines 12 and 13).")
+        _need(schedule_se.get("tax_year", 2025) == tax_year,
+              f"schedule_se must be a {tax_year} Schedule SE result; build it with year={tax_year}.")
         try:
             se_tax, se_deduct = _c(se_lines["12"]), _c(se_lines["13"])
         except ValueError as exc:
@@ -340,7 +349,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
 
     # 3. Schedule 1 and AGI.
     other = sum(_c(entered[k], k == "7a") for k in ("1z", "2b", "3b", "4b", "5b", "6b")) + line7a
-    s1 = schedule1_figure(filing_status, part1, part2, form1040_other_income=usd(other), **s1_options)
+    s1 = schedule1_figure(filing_status, part1, part2, form1040_other_income=usd(other), year=form_year,
+                          **s1_options)
     agi = other + _c(s1["lines"]["10"], True) - _c(s1["lines"]["26"])
     trace["schedule1"] = s1
 
@@ -517,7 +527,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     s2_leaves = dict(s2_in, **{"2": usd(amt_line11)})
     if hsa:
         s2_leaves.update({k: usd(v) for k, v in s2_8889.items()})
-    s2 = schedule2_total(s2_leaves)
+    s2 = schedule2_total(s2_leaves, year=form_year)
     line17 = _c(s2["3"])
     line18 = line16 + line17
 
@@ -572,7 +582,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     line27a = override("27a", line27a)
 
     # 10. Schedule 8812.
-    s3_check = schedule3_total(s3_leaves)
+    s3_check = schedule3_total(s3_leaves, year=form_year)
     line19 = line28 = 0
     if child_credits is not None:
         cc = _keys("child_credits", child_credits,

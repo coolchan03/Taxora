@@ -140,9 +140,9 @@ class Refusals2024(unittest.TestCase):
         with self.assertRaisesRegex(FromDataError, "Form 8889 for 2024"):
             one(hsa=[{"months": ["self"] * 12}])
 
-    def test_schedule1_worksheets_refused(self):
-        with self.assertRaisesRegex(FromDataError, "2024 Schedule 1 worksheets are not built"):
-            one(schedule1={"part1": {}, "options": {"educators": {"you": "200"}}})
+    def test_schedule1_2024_worksheets_accepted(self):
+        r = one(schedule1={"part1": {}, "options": {"educators": ["450"]}})
+        self.assertEqual(r["form1040"]["10"], "300.00")  # 2024 limit, i1040gi 2024 line 11
         # se_line13 is a reviewed entered adjustment and stays allowed.
         r = one(schedule1={"part1": {}, "options": {"se_line13": "100"}})
         self.assertEqual(r["form1040"]["10"], "100.00")
