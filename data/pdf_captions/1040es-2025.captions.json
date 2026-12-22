@@ -90,6 +90,22 @@
   "p9:w6": "Page 9 field 6 (see the printed form)",
   "p9:w7": "Page 9 field 7 (see the printed form)",
   "p9:w8": "Page 9 field 8 (see the printed form)",
-  "p9:w9": "Page 9 field 9 (see the printed form)"
+  "p9:w9": "Page 9 field 9 (see the printed form)",
+  "p8:1": "Adjusted gross income you expect in 2025 (see instructions)",
+  "p8:10": "Other taxes (see instructions)",
+  "p8:11a": "Add lines 8 through 10",
+  "p8:11b": "American opportunity credit, and section 1341 credit",
+  "p8:11c": "c Total 2025 estimated tax. Subtract line 11b from line 11a. If zero or less, enter -0-",
+  "p8:12a": "Multiply line 11c by 90% (66 2 / 3 % for farming and fishing)",
+  "p8:12b": "b Required annual payment based on prior year’s tax (see instructions)",
+  "p8:14a": "Subtract line 13 from line 12c",
+  "p8:15": "2024 overpayment that you are applying to this installment) here, and on your estimated tax payment voucher(s) if you are paying by check or money order",
+  "p8:2a": "Deductions",
+  "p8:3": "Subtract line 2c from line 1",
+  "p8:4": "Caution: If you will have qualified dividends or a net capital gain, or expect to exclude or deduct foreign earned income or housing, see Worksheets 2-5 and 2-6 in Pub. 505 to figure the tax",
+  "p8:5": "Alternative minimum tax from Form 6251",
+  "p8:7": "Credits (see instructions). Do not include any income tax withholding on this line",
+  "p8:8": "Subtract line 7 from line 6. If zero or less, enter -0-",
+  "p8:9": "Self-employment tax (see instructions)"
  }
 }

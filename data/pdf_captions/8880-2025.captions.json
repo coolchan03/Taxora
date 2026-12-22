@@ -11,6 +11,13 @@
     "p1:w9": "Page 1 field 9: $25,500 $35,625 0.5 0.5 0.1 9 x 0",
     "p2:w2": "Page 2 field 2: and 6l 2",
     "p2:w3": "Page 2 field 3: can\u2019t take the credit\u2014don\u2019t file this form 3",
-    "p2:w4": "Page 2 field 4: 1"
+    "p2:w4": "Page 2 field 4: 1",
+    "p1:10": "Multiply line 7 by line 9",
+    "p1:11": "Limitation based on tax liability. Enter the amount from the Credit Limit Worksheet in the instructions",
+    "p1:3": "Add lines 1 and 2",
+    "p1:5": "Subtract line 4 from line 3. If zero or less, enter -0-",
+    "p1:6": "In each column, enter the smaller of line 5 or $2,000",
+    "p1:7": "Add the amounts on line 6. If zero, stop; you can\u2019t take this credit",
+    "p1:8": "Enter the amount from Form 1040, 1040-SR, or 1040-NR, line 11a*"
   }
 }

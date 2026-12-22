@@ -10,6 +10,11 @@
     "p1:w5": "Page 1 field 5 (see the printed form)",
     "p1:w6": "Page 1 field 6 (see the printed form)",
     "p1:w7": "Page 1 field 7 (see the printed form)",
-    "p1:w8": "Page 1 field 8 (see the printed form)"
+    "p1:w8": "Page 1 field 8 (see the printed form)",
+    "p1:11": "Add lines 9 and 10",
+    "p1:14": "Subtract line 13 from line 4. If the result is zero or less, enter -0-",
+    "p1:15": "No. Enter $135 here and see the Note below. }",
+    "p1:1a": "Forms 1099-INT and 1099-OID, see the instructions",
+    "p1:6": "Subtract line 5 from line 4"
   }
 }

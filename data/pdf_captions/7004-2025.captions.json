@@ -22,6 +22,9 @@
     "p1:w6": "Page 1 field 6 (see the printed form)",
     "p1:w7": "Page 1 field 7 (see the printed form)",
     "p1:w8": "Page 1 field 8 (see the printed form)",
-    "p1:w9": "Page 1 field 9 (see the printed form)"
+    "p1:w9": "Page 1 field 9 (see the printed form)",
+    "p1:6": "Tentative total tax",
+    "p1:7": "Total payments and credits. See instructions",
+    "p1:8": "Balance due. Subtract line 7 from line 6. See instructions"
   }
 }

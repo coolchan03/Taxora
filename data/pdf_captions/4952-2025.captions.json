@@ -1,6 +1,14 @@
 {
   "captions": {
     "p1:w1": "Page 1 field 1 (see the printed form)",
-    "p1:w2": "Page 1 field 2 (see the printed form)"
+    "p1:w2": "Page 1 field 2 (see the printed form)",
+    "p1:1": "Investment interest expense paid or accrued in 2025 (see instructions)",
+    "p1:2": "Disallowed investment interest expense from 2024 Form 4952, line 7",
+    "p1:3": "Total investment interest expense. Add lines 1 and 2",
+    "p1:4e": "e Enter the smaller of line 4d or your net capital gain from the disposition of property held for investment. See instructions",
+    "p1:5": "Investment expenses (see instructions)",
+    "p1:6": "Net investment income. Subtract line 5 from line 4h. If zero or less, enter -0-",
+    "p1:7": "3. If zero or less, enter -0-",
+    "p1:8": "Investment interest expense deduction. Enter the smaller of line 3 or line 6. See instructions"
   }
 }

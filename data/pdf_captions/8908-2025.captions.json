@@ -224,6 +224,13 @@
     "p3:w60": "Page 3 field 60 (see the printed form)",
     "p3:w7": "Page 3 field 7 (see the printed form)",
     "p3:w8": "Page 3 field 8 (see the printed form)",
-    "p3:w9": "Page 3 field 9 (see the printed form)"
+    "p3:w9": "Page 3 field 9 (see the printed form)",
+    "p1:1a": "See instructions",
+    "p1:1b": "b Multiply line 1a by $2,500",
+    "p1:2b": "b Multiply line 2a by $5,000",
+    "p1:3b": "b Multiply line 3a by $2,500",
+    "p1:4b": "b Multiply line 4a by $5,000",
+    "p1:5b": "b Multiply line 5a by $500",
+    "p2:6b": "b Multiply line 6a by $1,000"
   }
 }
