@@ -31,7 +31,7 @@ from taxora.form4797 import form4797
 from taxora import form1120s_k1_parts, form1120s_k2k3_exception, form1120s_schedule_b, form1120s_sources
 from taxora import form4562_amortization, form4797_part3
 from taxora.form1125e import THRESHOLD as RECEIPTS_1125E, total_receipts_1120s
-from taxora.individual_payroll import WorkpaperError, digest, usd
+from taxora.individual_payroll import WorkpaperError, digest, usd, guided
 from taxora.money import money
 from taxora.scorp_allocation import ALL_LINES as ALLOCATED, _allocate, _weights, calculate
 
@@ -77,7 +77,9 @@ K_LATER = (
 def _part(q, key):
     value = q[key]
     if type(value) is not dict:
-        raise WorkpaperError(f"Form 1120-S return part {key} must be an object.")
+        raise guided("Form 1120-S", f"{key} input",
+            f"Form 1120-S return part {key} must be an object.",
+            f"Give {key} as an object (a mapping of names to values).")
     return value
 
 
@@ -85,9 +87,13 @@ def _money(label, value, signed=True):
     try:
         amount = money(value)
     except ValueError as exc:
-        raise WorkpaperError(f"Form 1120-S {label}: {exc}") from None
+        raise guided("Form 1120-S", label,
+            f"Form 1120-S {label}: {exc}",
+            f"Enter {label} as a dollar amount with no more than two decimals.") from None
     if not signed and amount < ZERO:
-        raise WorkpaperError(f"Form 1120-S {label} is entered as a positive amount.")
+        raise guided("Form 1120-S", label,
+            f"Form 1120-S {label} is entered as a positive amount.",
+            f"Enter {label} as zero or a positive amount.")
     return amount
 
 
@@ -105,19 +111,29 @@ def build(q, *, tax_year=2025):
     exception (`k2k3`) is not verified and is refused.
     """
     if type(tax_year) is not int or tax_year not in (2024, 2025):
-        raise WorkpaperError("Form 1120-S return set supports tax years 2024 and 2025.")
+        raise guided("Form 1120-S", "tax year",
+            "Form 1120-S return set supports tax years 2024 and 2025.",
+            "Set tax_year to 2024 or 2025.")
     if type(q) is dict and tax_year == 2024 and "k2k3" in q:
-        raise WorkpaperError("The 2024 Schedules K-2 and K-3 filing exception rules are not verified in this "
-                             "return path; leave k2k3 out for tax year 2024.")
+        raise guided("Schedules K-2 and K-3 (Form 1120-S)", "filing exceptions",
+            "The 2024 Schedules K-2 and K-3 filing exception rules are not verified in this "
+            "return path; leave k2k3 out for tax year 2024.",
+            "Remove k2k3 from the 2024 return input.")
     if type(q) is not dict or not ROOT <= set(q) or set(q) - ROOT - OPTIONAL:
-        raise WorkpaperError(f"The Form 1120-S return input needs exactly: {', '.join(sorted(ROOT))} "
-                             f"(and may give {', '.join(sorted(OPTIONAL))}).")
+        raise guided("Form 1120-S", "return input",
+            f"The Form 1120-S return input needs exactly: {', '.join(sorted(ROOT))} "
+            f"(and may give {', '.join(sorted(OPTIONAL))}).",
+            "Give every required part of the return input and remove any part not listed in the message.")
     whole = q.get("whole_dollars", False)
     if type(whole) is not bool:
-        raise WorkpaperError("whole_dollars must be true or false.")
+        raise guided("Form 1120-S", "whole_dollars",
+            "whole_dollars must be true or false.",
+            "Set whole_dollars to true or false.")
     head = _part(q, "header")
     if set(head) != {"name", "ein"} or any(type(head[k]) is not str or not head[k].strip() for k in head):
-        raise WorkpaperError("header needs the corporation's name and EIN.")
+        raise guided("Form 1120-S", "name and EIN",
+            "header needs the corporation's name and EIN.",
+            "Give header with exactly name and ein, both non-blank.")
     name, ein = head["name"], head["ein"]
 
     page1_inputs = dict(_part(q, "page1"))
@@ -128,15 +144,22 @@ def build(q, *, tax_year=2025):
         if line44 != ZERO:
             existing = page1_inputs.get("other_deductions_inputs")
             if existing is not None and type(existing) is not dict:
-                raise WorkpaperError("other_deductions_inputs must be an object.")
+                raise guided("Form 1120-S", "20",
+                    "other_deductions_inputs must be an object.",
+                    "Give other_deductions_inputs as a mapping, or leave it out.")
             merged = dict(existing or {})
             items = merged.get("items", [])
             if type(items) is not list:
-                raise WorkpaperError("other_deductions_inputs items must be a list.")
+                raise guided("Form 1120-S", "20",
+                    "other_deductions_inputs items must be a list.",
+                    "Give other_deductions_inputs items as a list.")
             items = list(items)
             reference = f"Form 4562 ({tax_year}) Part VI line 44"
             if any(isinstance(row, dict) and row.get("source_reference") == reference for row in items):
-                raise WorkpaperError("other_deductions_inputs already lists the Form 4562 Part VI line 44 amortization.")
+                raise guided("Form 1120-S", "20",
+                    "other_deductions_inputs already lists the Form 4562 Part VI line 44 amortization.",
+                    "Remove the Form 4562 Part VI line 44 row from other_deductions_inputs items; "
+                    "form4562_amortization adds it.")
             items.append({"description": "Amortization from Form 4562 Part VI", "deduction_type": "amortization",
                           "source_reference": reference, "amount": extras["line44"],
                           "allowable_trade_or_business": True, "reported_elsewhere": False})
@@ -146,29 +169,44 @@ def build(q, *, tax_year=2025):
     if "form4797_part3" in q:
         given = q["form4797_part3"]
         if type(given) is not dict or set(given) != {"workpaper", "digest"}:
-            raise WorkpaperError("form4797_part3 needs the reviewed workpaper and its digest.")
+            raise guided("Form 4797", "Part III",
+                "form4797_part3 needs the reviewed workpaper and its digest.",
+                "Give form4797_part3 with exactly workpaper and digest.")
         if type(given["workpaper"]) is not dict or given["workpaper"].get("filer") != "s_corporation":
-            raise WorkpaperError("Form 4797 Part III in the Form 1120-S return must have filer s_corporation.")
+            raise guided("Form 4797", "Part III",
+                "Form 4797 Part III in the Form 1120-S return must have filer s_corporation.",
+                "Set the Part III workpaper's filer to \"s_corporation\", review it and recompute its digest.")
         try:
             part3_4797 = form4797_part3.calculate(given["workpaper"], given["digest"])
         except (TypeError, ValueError) as exc:
-            raise WorkpaperError(f"Form 4797 Part III: {exc}") from None
+            raise guided("Form 4797", "Part III",
+                f"Form 4797 Part III: {exc}",
+                "Correct the Form 4797 Part III workpaper item named in the message and pass its current digest.") from None
         if part3_4797["tax_year"] != tax_year:
-            raise WorkpaperError("Form 4797 Part III tax year must match the Form 1120-S return.")
+            raise guided("Form 4797", "Part III",
+                "Form 4797 Part III tax year must match the Form 1120-S return.",
+                f"Use a Part III workpaper for tax year {tax_year}.")
         if money(part3_4797.get("form_4684_line_33", "0.00")) != ZERO:
-            raise WorkpaperError("Form 4797 Part III casualty gains go to Form 4684 line 33, which this return "
-                                 "path does not join.")
+            raise guided("Form 4797", "Part III",
+                "Form 4797 Part III casualty gains go to Form 4684 line 33, which this return "
+                "path does not join.",
+                "Remove the casualty gain property from form4797_part3; the Form 4684 line 33 path is not "
+                "joined here.")
         raw_4797 = page1_inputs.get("form4797_inputs")
         if type(raw_4797) is not dict:
-            raise WorkpaperError("Form 4797 Part III needs form4797_inputs for Parts I and II.")
+            raise guided("Form 4797", "Parts I and II",
+                "Form 4797 Part III needs form4797_inputs for Parts I and II.",
+                "Add form4797_inputs for Parts I and II alongside form4797_part3.")
         merged_4797 = dict(raw_4797)
         for key, source in (("line6", part3_4797["form_4797_line_6"]),
                             ("line13", part3_4797["form_4797_line_13"])):
             existing_value = merged_4797.get(key)
             if existing_value is not None and money(existing_value) != ZERO \
                     and money(existing_value) != money(source):
-                raise WorkpaperError(f"Form 4797 {key} comes from the Form 4797 Part III workpaper; "
-                                     "don't enter it too.")
+                raise guided("Form 4797", key,
+                    f"Form 4797 {key} comes from the Form 4797 Part III workpaper; "
+                    "don't enter it too.",
+                    f"Remove {key} from form4797_inputs, or make it equal the Part III workpaper's amount.")
             merged_4797[key] = source
         page1_inputs["form4797_inputs"] = merged_4797
     sources = {}
@@ -176,46 +214,67 @@ def build(q, *, tax_year=2025):
         try:
             page1_inputs, sources = form1120s_sources.apply(page1_inputs, q["sources"])
         except (TypeError, ValueError) as exc:
-            raise WorkpaperError(f"Form 1120-S supporting forms: {exc}") from None
+            raise guided("Form 1120-S", "supporting forms",
+                f"Form 1120-S supporting forms: {exc}",
+                "Correct the sources entry named in the message.") from None
     try:
         page1 = compute_page1(tax_year=tax_year, **page1_inputs)
     except (TypeError, ValueError) as exc:
-        raise WorkpaperError(f"Form 1120-S page 1: {exc}") from None
+        raise guided("Form 1120-S", "page 1",
+            f"Form 1120-S page 1: {exc}",
+            "Correct the page1 input named in the message.") from None
 
     alloc = _part(q, "allocation")
     if set(alloc) != {"workpaper", "digest"}:
-        raise WorkpaperError("allocation needs the reviewed workpaper and its digest.")
+        raise guided("Schedule K (Form 1120-S)", "allocation",
+            "allocation needs the reviewed workpaper and its digest.",
+            "Give allocation with exactly workpaper and digest.")
     workpaper = alloc["workpaper"]
     result = calculate(workpaper, alloc["digest"])
     if not result["component_reconciled"]:
         bad = [d["field"] for d in result["diagnostics"] if "field" in d]
-        raise WorkpaperError(f"The shareholder allocation doesn't reconcile: {', '.join(bad)}.")
+        raise guided("Schedule K (Form 1120-S)", "allocation",
+            f"The shareholder allocation doesn't reconcile: {', '.join(bad)}.",
+            "Correct the fields named in the message in the allocation workpaper and recompute its digest.")
     candidates = {line: _money(f"allocation line {line}", v) for line, v in result["schedule_k_candidates"].items()}
     if candidates["1"] != page1["22"]:
-        raise WorkpaperError("Schedule K line 1 (the allocation's line 1) does not equal page 1 line 22.")
+        raise guided("Schedule K (Form 1120-S)", "1",
+            "Schedule K line 1 (the allocation's line 1) does not equal page 1 line 22.",
+            "Make the allocation workpaper's line 1 equal page 1 line 22, or correct the page1 inputs.")
     owners = sorted(result["owners"])
     holders = _part(q, "shareholders")
     if sorted(holders) != owners:
-        raise WorkpaperError("shareholders must list exactly the allocation's shareholders.")
+        raise guided("Schedule K-1 (Form 1120-S)", "Part II",
+            "shareholders must list exactly the allocation's shareholders.",
+            "Give shareholders one entry for each shareholder in the allocation workpaper, and no others.")
     for pid, row in holders.items():
         if type(row) is not dict or not {"name", "tin"} <= set(row) or \
                 set(row) - {"name", "tin", "kind", "beneficial_owner", "loans"} or \
                 any(type(row[k]) is not str or not row[k].strip() for k in ("name", "tin")):
-            raise WorkpaperError(f"Shareholder {pid} needs a name and TIN.")
+            raise guided("Schedule K-1 (Form 1120-S)", "Part II",
+                f"Shareholder {pid} needs a name and TIN.",
+                f"Give shareholder {pid} a non-blank name and tin; other allowed keys are kind, beneficial_owner and loans.")
 
     other_raw = _part(q, "schedule_k_other_lines")
     if set(other_raw) != set(OTHER_LINES):
-        raise WorkpaperError(f"schedule_k_other_lines needs exactly lines {', '.join(OTHER_LINES)}; "
-                             "the other Schedule K lines come from the allocation workpaper.")
+        raise guided("Schedule K (Form 1120-S)", "3a, 3b and 17c",
+            f"schedule_k_other_lines needs exactly lines {', '.join(OTHER_LINES)}; "
+            "the other Schedule K lines come from the allocation workpaper.",
+            f"Give schedule_k_other_lines exactly lines {', '.join(OTHER_LINES)}.")
     other = {line: _money(f"Schedule K line {line}", other_raw[line], line in SIGNED_OTHER)
              for line in OTHER_LINES}
     if other["17c"] != ZERO:
-        raise WorkpaperError("Schedule K line 17c (dividends from accumulated earnings and profits) is outside "
-                             "this return path, which has no AE&P.")
+        raise guided("Schedule K (Form 1120-S)", "17c",
+            "Schedule K line 17c (dividends from accumulated earnings and profits) is outside "
+            "this return path, which has no AE&P.",
+            "Set schedule_k_other_lines 17c to 0; a return with accumulated earnings and profits distributions "
+            "cannot be prepared here.")
     k = {FROM_ALLOCATION[line]: amount for line, amount in candidates.items()}
     k.update(other)
     if k["3a"] - k["3b"] != k["3c"]:
-        raise WorkpaperError("Schedule K line 3c does not equal line 3a less line 3b.")
+        raise guided("Schedule K (Form 1120-S)", "3c",
+            "Schedule K line 3c does not equal line 3a less line 3b.",
+            "Make line 3c from the allocation equal line 3a less line 3b.")
 
     k18 = schedule_k_1120s({line: format(k[line], ".2f") for line in
                             ("1", "2", "3a", "3b", "4", "5a", "6", "7", "8a", "9", "10",
@@ -224,40 +283,58 @@ def build(q, *, tax_year=2025):
     try:
         m1 = m1_reconcile(**m1_inputs)
     except (TypeError, ValueError) as exc:
-        raise WorkpaperError(f"Schedule M-1: {exc}") from None
+        raise guided("Schedule M-1 (Form 1120-S)", "1-8",
+            f"Schedule M-1: {exc}",
+            "Correct the schedule_m1 input named in the message.") from None
     if m1["result"] != k18:
-        raise WorkpaperError(f"Schedule M-1 line 8 ({m1['result']}) does not equal Schedule K line 18 ({k18}).")
+        raise guided("Schedule M-1 (Form 1120-S)", "8",
+            f"Schedule M-1 line 8 ({m1['result']}) does not equal Schedule K line 18 ({k18}).",
+            "Correct the schedule_m1 inputs or the Schedule K amounts so line 8 equals Schedule K line 18.")
     l_in = _part(q, "schedule_l")
     if set(l_in) != {"beginning", "ending"}:
-        raise WorkpaperError("schedule_l needs beginning and ending balances.")
+        raise guided("Schedule L (Form 1120-S)", "beginning and ending balances",
+            "schedule_l needs beginning and ending balances.",
+            "Give schedule_l with exactly beginning and ending.")
     try:
         sched_l = schedule_l_1120s(l_in["beginning"], l_in["ending"])
     except ValueError as exc:
-        raise WorkpaperError(str(exc)) from None
+        raise guided("Schedule L (Form 1120-S)", "balance sheet",
+            str(exc),
+            "Correct the Schedule L balance named in the message.") from None
     for period in ("beginning", "ending"):
         if not sched_l[period]["balanced"]:
-            raise WorkpaperError(f"Schedule L {period} of year: line 15 does not equal line 27 "
-                                 f"(difference {sched_l[period]['difference']}).")
+            raise guided("Schedule L (Form 1120-S)", "15 and 27",
+                f"Schedule L {period} of year: line 15 does not equal line 27 "
+                f"(difference {sched_l[period]['difference']}).",
+                f"Correct the {period}-of-year balances so total assets equal total liabilities and equity.")
 
     m2_in = _part(q, "schedule_m2")
     if set(m2_in) != {"scope", "beginning", "tax_exempt_related_expenses", "other_adjustments"}:
-        raise WorkpaperError("schedule_m2 needs scope, beginning, tax_exempt_related_expenses and other_adjustments.")
+        raise guided("Schedule M-2 (Form 1120-S)", "inputs",
+            "schedule_m2 needs scope, beginning, tax_exempt_related_expenses and other_adjustments.",
+            "Give schedule_m2 with exactly scope, beginning, tax_exempt_related_expenses and other_adjustments.")
     try:
         m2 = derive_m2(dict(m2_in, schedule_k={line: format(k[line], ".2f") for line in M2_K_LINES},
                             page1_line23c=format(page1["23c"], ".2f")), tax_year=tax_year)
     except ValueError as exc:
-        raise WorkpaperError(str(exc)) from None
+        raise guided("Schedule M-2 (Form 1120-S)", "inputs",
+            str(exc),
+            "Correct the schedule_m2 input named in the message.") from None
 
     open_items = []
     if page1_inputs.get("form4797_inputs") is not None:
         line7 = money(form4797(**page1_inputs["form4797_inputs"], pass_through=True)["lines"]["7"])
         if line7 != k["9"]:
-            raise WorkpaperError("Schedule K line 9 does not equal Form 4797 line 7.")
+            raise guided("Schedule K (Form 1120-S)", "9",
+                "Schedule K line 9 does not equal Form 4797 line 7.",
+                "Correct form4797_inputs or the allocation's line 9 so Schedule K line 9 equals Form 4797 line 7.")
     elif k["9"] != ZERO:
         open_items.append("Schedule K line 9 (net section 1231 gain or loss) needs the Form 4797 that reports it.")
     if "form_4562" in sources and k["11"] != sources["form_4562"]["12"]:
-        raise WorkpaperError(f"Schedule K line 11 ({k['11']}) does not equal the Form 4562 line 12 section 179 "
-                             f"deduction ({sources['form_4562']['12']}).")
+        raise guided("Schedule K (Form 1120-S)", "11",
+            f"Schedule K line 11 ({k['11']}) does not equal the Form 4562 line 12 section 179 "
+            f"deduction ({sources['form_4562']['12']}).",
+            "Correct the Form 4562 source or the allocation's line 11 so the two amounts are equal.")
     receipts = total_receipts_1120s(page1_1a=page1_inputs["gross_receipts"], page1_4=page1_inputs["gain_form_4797"],
                                     page1_5=page1_inputs["other_income"],
                                     schedule_k={line: k[line] for line in ("3a", "4", "5a", "6", "7", "8a", "9", "10")})
@@ -352,29 +429,41 @@ def build(q, *, tax_year=2025):
 def _coded_items(raw, k):
     """Codes for Schedule K lines 10, 12a-12e and 13a-13g: each line's codes must add up to the line."""
     if type(raw) is not dict:
-        raise WorkpaperError("coded_items must be an object of Schedule K line -> {code: amount}.")
+        raise guided("Schedule K (Form 1120-S)", "coded lines",
+            "coded_items must be an object of Schedule K line -> {code: amount}.",
+            "Give coded_items as a mapping of Schedule K line to a mapping of code to amount.")
     out = {}
     for line, amounts in raw.items():
         if line not in codes.CODED_LINES:
-            raise WorkpaperError(f"coded_items line {line!r} isn't a coded Schedule K line "
-                                 f"({', '.join(codes.CODED_LINES)}).")
+            raise guided("Schedule K (Form 1120-S)", str(line),
+                f"coded_items line {line!r} isn't a coded Schedule K line "
+                f"({', '.join(codes.CODED_LINES)}).",
+                f"Remove coded_items line {line!r}; use only the coded lines listed in the message.")
         if type(amounts) is not dict or not amounts:
-            raise WorkpaperError(f"coded_items line {line} needs at least one code and amount.")
+            raise guided("Schedule K (Form 1120-S)", line,
+                f"coded_items line {line} needs at least one code and amount.",
+                f"Give coded_items line {line} a non-empty mapping of code to amount.")
         parsed = {}
         for code, value in amounts.items():
             try:
                 codes.caption(line, code)
             except ValueError as exc:
-                raise WorkpaperError(str(exc)) from None
+                raise guided("Schedule K (Form 1120-S)", line,
+                    str(exc),
+                    f"Use a code that is valid for Schedule K line {line}.") from None
             parsed[code] = _money(f"Schedule K line {line} code {code}", value, line == "10")
         if sum(parsed.values(), ZERO) != k[line]:
-            raise WorkpaperError(f"coded_items for Schedule K line {line} add up to {sum(parsed.values(), ZERO)}, "
-                                 f"not the line's {k[line]}.")
+            raise guided("Schedule K (Form 1120-S)", line,
+                f"coded_items for Schedule K line {line} add up to {sum(parsed.values(), ZERO)}, "
+                f"not the line's {k[line]}.",
+                f"Correct the coded_items amounts for line {line} so they total the line's amount.")
         box = codes.box_of(line)
         for other, seen in out.items():
             if codes.box_of(other) == box and set(seen) & set(parsed):
-                raise WorkpaperError(f"Box {box} code {sorted(set(seen) & set(parsed))[0]} is entered on two "
-                                     "Schedule K lines.")
+                raise guided("Schedule K-1 (Form 1120-S)", f"box {box}",
+                    f"Box {box} code {sorted(set(seen) & set(parsed))[0]} is entered on two "
+                    "Schedule K lines.",
+                    f"Enter each box {box} code on only one Schedule K line.")
         out[line] = parsed
     return out
 
@@ -393,8 +482,10 @@ def _whole_dollar_k1s(k, page1, k1, owners, coded):
     for label, values in (("page 1", page1), ("Schedule K", k), ("coded_items", coded_flat)):
         for line, amount in values.items():
             if isinstance(amount, Decimal) and amount != amount.to_integral_value():
-                raise WorkpaperError(f"whole_dollars needs {label} line {line} in whole dollars "
-                                     f"({amount}); round the return's amounts first.")
+                raise guided("Form 1120-S", "whole dollars",
+                    f"whole_dollars needs {label} line {line} in whole dollars "
+                    f"({amount}); round the return's amounts first.",
+                    f"Round {label} line {line} to whole dollars, or set whole_dollars to false.")
     out = {pid: dict(boxes) for pid, boxes in k1.items()}
     for box in out[owners[0]]:
         exact = [k1[pid][box] for pid in owners]
