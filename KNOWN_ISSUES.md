@@ -1160,3 +1160,10 @@ S23-2025. **2025 reserved lines are still accepted.** The printed 2025 Schedule 
 NICHE-3. **Niche batch 3 modules (2026-12-22).** Forms 4952, 1120-POL, 1120-SF, 1120-ND, 706-A, 706-QDT, 706-NA, 709-NA, 1041-ES, Schedule B (Form 990), 8868, 8892, 4768, 8840, 8854 (covered test) and 8282 are calculations from reviewed entries only: no PDF printing, entry screens or coverage-registry rows, and no run by a person. Judgment calls to confirm: Schedule B applies the "$1,000 may be disregarded" option in the General Rule; 706-A keeps percentages exact and rounds only dollar products; 706-NA rounds the line 6 apportionment half-up to the cent; 706-QDT lines 10-11 are entered, not recomputed. *Closes when:* a person has checked these against a filed or worked example and printing is built.
 
 NICHE-3B. **Sources for niche forms (2026-12-22).** Not pinned because irs.gov serves only a post-2025 revision: Forms 8805 and 8813 (Rev. December 2026), 8804 instructions (same), 8288 and instructions (Rev. January 2026), Form 56 (Rev. June 2026). Not found on irs.gov (tried irs-prior `--2025` and irs-pdf names): Form 4972 instructions, Form 8871, i8813. No third-party copy was used. *Closes when:* the owner supplies the 2025 revisions.
+
+## Niche 2025 forms: entry screens and official-PDF printing
+- The screens for the niche forms (docs/NICHE_FORMS_INVENTORY.md) collect and print what the preparer types. They compute nothing and are not wired to the calculation modules; results must be copied to the screen.
+- Only printed line numbers carry a line key. Other boxes are keyed by position (w<n>, cb<n>) with a machine-read caption that can be wrong or partial; the official page governs.
+- Table rows are one box per field with no totals and no continuation sheets.
+- A niche return (1041, 706, 709, 990, 8840 ...) prints without a client return only when every chosen form is a niche form. The workspace has no estate, trust or exempt-organization client type.
+- 990-R (no fillable fields), 8986 (no fields), 8985 (XFA), 706-P (not pinned), 8805 and 8288 (only a 2026 revision is served) have no screen.

@@ -37,9 +37,18 @@ def field_for(form, year, page, line, *, allow_unreviewed=False):
     name = data["mapped"].get(key)
     if name is None:
         raise FieldMapError(f"line {line!r} on page {page} of form {form} year {year} has no verified field")
-    if name.split("#")[0] not in {i["field"] for i in data["inventory"]}:
+    if base_field(name, {i["field"] for i in data["inventory"]}) is None:
         raise FieldMapError(f"field {name!r} is not in the official inventory")
     return name
+
+
+def base_field(name, inventory):
+    """The inventory field a mapped name addresses: the name itself, or "name#state" for one button of a radio group.
+    Some IRS field names contain "#" themselves ("#subform[0]"), so only the last "#" can be a state."""
+    if name in inventory:
+        return name
+    head = name.rsplit("#", 1)[0]
+    return head if head != name and head in inventory else None
 
 
 def pdf_sha256(form, year):
@@ -52,7 +61,9 @@ def mapped_lines(form, year):
 
 def field_type(form, year, field):
     """PDF field type of a mapped field: "/Tx" (text) or "/Btn" (check box). "name#state" addresses one button of a radio group."""
-    for item in _load(form, year)["inventory"]:
-        if item["field"] == field.split("#")[0]:
+    items = _load(form, year)["inventory"]
+    base = base_field(field, {i["field"] for i in items})
+    for item in items:
+        if item["field"] == base:
             return item.get("type", "/Tx")
     raise FieldMapError(f"field {field!r} is not in the official inventory")

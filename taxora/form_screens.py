@@ -68,6 +68,27 @@ TITLES = {
     "8959": "Form 8959",
     "8962": "Form 8962",
 }
+# Niche federal 2025 forms (docs/NICHE_FORMS_INVENTORY.md). A title alone gives no screen: the map must be visually checked.
+NICHE_TITLES = {
+    "1041": "Form 1041", "1041sd": "Schedule D (Form 1041)", "1041sk1": "Schedule K-1 (Form 1041)", "1041es": "Form 1041-ES",
+    "1041n": "Form 1041-N", "1041qft": "Form 1041-QFT", "1041t": "Form 1041-T", "1041si": "Schedule I (Form 1041)",
+    "1041sj": "Schedule J (Form 1041)", "706": "Form 706", "706sr": "Schedule R (Form 706)", "706sr1": "Schedule R-1 (Form 706)",
+    "706a": "Form 706-A", "706gsd": "Form 706-GS(D)", "706gsd1": "Form 706-GS(D-1)", "706gst": "Form 706-GS(T)",
+    "706na": "Form 706-NA", "706qdt": "Form 706-QDT", "709": "Form 709", "709na": "Form 709-NA", "4768": "Form 4768",
+    "8892": "Form 8892", "990": "Form 990", "990sa": "Schedule A (Form 990)", "990sc": "Schedule C (Form 990)",
+    "990sd": "Schedule D (Form 990)", "990se": "Schedule E (Form 990)", "990sf": "Schedule F (Form 990)",
+    "990sg": "Schedule G (Form 990)", "990sh": "Schedule H (Form 990)", "990si": "Schedule I (Form 990)",
+    "990sj": "Schedule J (Form 990)", "990sk": "Schedule K (Form 990)", "990sl": "Schedule L (Form 990)",
+    "990sm": "Schedule M (Form 990)", "990sn": "Schedule N (Form 990)", "990so": "Schedule O (Form 990)",
+    "990ezb": "Schedule B (Form 990)", "990ez": "Form 990-EZ", "990pf": "Form 990-PF",
+    "990t": "Form 990-T", "990tsa": "Schedule A (Form 990-T)", "8868": "Form 8868", "8282": "Form 8282", "1040nr": "Form 1040-NR",
+    "1040nra": "Schedule A (Form 1040-NR)", "1040nro": "Schedule OI (Form 1040-NR)", "1040nrp": "Schedule P (Form 1040-NR)",
+    "1040nrn": "Schedule NEC (Form 1040-NR)", "8840": "Form 8840", "8854": "Form 8854", "8804": "Form 8804",
+    "8804sa": "Schedule A (Form 8804)", "8082": "Form 8082", "8978": "Form 8978", "1120nd": "Form 1120-ND",
+    "1120pol": "Form 1120-POL", "1120sf": "Form 1120-SF", "4970": "Form 4970", "461": "Form 461", "172": "Form 172",
+    "6198": "Form 6198", "4835": "Form 4835",
+}
+TITLES.update(NICHE_TITLES)
 _LINE_PART = re.compile(r"(\d+)")
 # Lines that carry text (names, dates, codes, percentages, share counts) rather than a money amount.
 _TEXT_EXACT = {
@@ -104,6 +125,8 @@ def is_text_line(form, line):
         return True
     if re.fullmatch(r"(m[12]_|an2_|w)\d{1,4}", line):     # Schedule M-1/M-2 and Analysis boxes: amounts or itemization text on one line
         return True
+    if form in NICHE_TITLES and _text_line(form, line):
+        return True
     if form == "1065sk1" and line.startswith("J."):
         return True
     return form == "8949" and line.startswith("r") and line.rsplit(".", 1)[-1] in ("a", "b", "c", "f")
@@ -115,6 +138,15 @@ def _map(form):
     if not path.is_file():
         raise ValueError(f"No field map for form {form}.")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _text_line(form, line):
+    """True when the map records this numbered line as text or a count (data "text_lines", set at the visual check)."""
+    try:
+        listed = _map(form).get("text_lines", ())
+    except ValueError:
+        return False
+    return any(key.split(":", 1)[1] == line for key in listed)
 
 
 @lru_cache(maxsize=None)

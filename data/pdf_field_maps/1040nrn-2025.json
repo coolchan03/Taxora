@@ -1,0 +1,838 @@
+{
+ "form": "1040nrn",
+ "inventory": [
+  {
+   "field": "form1040-NR[0].Page1[0].f1_1[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_2[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Header[0].f1_3[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Header[0].f1_4[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_5[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_6[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_7[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_8[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_9[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_10[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_11[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_12[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_13[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_14[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_15[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_16[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_17[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_18[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_19[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_20[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_21[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_22[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_23[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_24[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_25[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_26[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_27[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_28[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_29[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_30[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_31[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_32[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_33[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_34[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_35[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_36[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_37[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_38[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_39[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_40[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_41[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_42[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_43[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_44[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_45[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_46[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_47[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_48[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_49[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_50[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_51[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_52[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_53[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_54[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_55[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_56[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_57[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_58[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_59[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_60[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_61[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_62[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_63[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_64[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_65[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_66[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_67[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_68[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_69[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10a[0].Winnings[0].f1_70[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].Losses[0].f1_71[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_72[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_73[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_74[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_75[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_76[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_77[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_78[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_79[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_80[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_81[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].Other[0].f1_82[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].Other[0].f1_83[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_84[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_85[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_86[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_87[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_88[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_89[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_90[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_91[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_92[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_93[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_94[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_95[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_96[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_97[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_98[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_99[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_100[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_101[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_102[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_103[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_104[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_105[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_106[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_107[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_108[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_109[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_110[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_111[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_112[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_113[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_114[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_115[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_116[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_117[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_118[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_119[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_120[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_121[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_122[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_123[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_124[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_125[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_126[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_127[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_128[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_129[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_130[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_131[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_132[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_133[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_134[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_135[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_136[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_137[0]",
+   "page": 1,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:11": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_77[0]",
+  "p1:12": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_84[0]",
+  "p1:13": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_89[0]",
+  "p1:14": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_94[0]",
+  "p1:15": "form1040-NR[0].Page1[0].f1_99[0]",
+  "p1:17": "form1040-NR[0].Page1[0].f1_135[0]",
+  "p1:18": "form1040-NR[0].Page1[0].f1_137[0]",
+  "p1:1a": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_5[0]",
+  "p1:1b": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_10[0]",
+  "p1:1c": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_15[0]",
+  "p1:2a": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_20[0]",
+  "p1:2b": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_25[0]",
+  "p1:2c": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_30[0]",
+  "p1:3": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_35[0]",
+  "p1:4": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_40[0]",
+  "p1:5": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_45[0]",
+  "p1:6": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_50[0]",
+  "p1:7": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_55[0]",
+  "p1:8": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_60[0]",
+  "p1:9": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_65[0]",
+  "p1:w1": "form1040-NR[0].Page1[0].f1_1[0]",
+  "p1:w10": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_12[0]",
+  "p1:w100": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_118[0]",
+  "p1:w101": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_119[0]",
+  "p1:w102": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_120[0]",
+  "p1:w103": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_121[0]",
+  "p1:w104": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_122[0]",
+  "p1:w105": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_123[0]",
+  "p1:w106": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_124[0]",
+  "p1:w107": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_125[0]",
+  "p1:w108": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_126[0]",
+  "p1:w109": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow4[0].f1_127[0]",
+  "p1:w11": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_13[0]",
+  "p1:w110": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_128[0]",
+  "p1:w111": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_129[0]",
+  "p1:w112": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_130[0]",
+  "p1:w113": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_131[0]",
+  "p1:w114": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_132[0]",
+  "p1:w115": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_133[0]",
+  "p1:w116": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow5[0].f1_134[0]",
+  "p1:w117": "form1040-NR[0].Page1[0].f1_136[0]",
+  "p1:w12": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_14[0]",
+  "p1:w13": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_16[0]",
+  "p1:w14": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_17[0]",
+  "p1:w15": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_18[0]",
+  "p1:w16": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1c[0].f1_19[0]",
+  "p1:w17": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_21[0]",
+  "p1:w18": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_22[0]",
+  "p1:w19": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_23[0]",
+  "p1:w2": "form1040-NR[0].Page1[0].f1_2[0]",
+  "p1:w20": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2a[0].f1_24[0]",
+  "p1:w21": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_26[0]",
+  "p1:w22": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_27[0]",
+  "p1:w23": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_28[0]",
+  "p1:w24": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2b[0].f1_29[0]",
+  "p1:w25": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_31[0]",
+  "p1:w26": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_32[0]",
+  "p1:w27": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_33[0]",
+  "p1:w28": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line2c[0].f1_34[0]",
+  "p1:w29": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_36[0]",
+  "p1:w3": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Header[0].f1_3[0]",
+  "p1:w30": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_37[0]",
+  "p1:w31": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_38[0]",
+  "p1:w32": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line3[0].f1_39[0]",
+  "p1:w33": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_41[0]",
+  "p1:w34": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_42[0]",
+  "p1:w35": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_43[0]",
+  "p1:w36": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line4[0].f1_44[0]",
+  "p1:w37": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_46[0]",
+  "p1:w38": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_47[0]",
+  "p1:w39": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_48[0]",
+  "p1:w4": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Header[0].f1_4[0]",
+  "p1:w40": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line5[0].f1_49[0]",
+  "p1:w41": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_51[0]",
+  "p1:w42": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_52[0]",
+  "p1:w43": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_53[0]",
+  "p1:w44": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line6[0].f1_54[0]",
+  "p1:w45": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_56[0]",
+  "p1:w46": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_57[0]",
+  "p1:w47": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_58[0]",
+  "p1:w48": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line7[0].f1_59[0]",
+  "p1:w49": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_61[0]",
+  "p1:w5": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_6[0]",
+  "p1:w50": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_62[0]",
+  "p1:w51": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_63[0]",
+  "p1:w52": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line8[0].f1_64[0]",
+  "p1:w53": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_66[0]",
+  "p1:w54": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_67[0]",
+  "p1:w55": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_68[0]",
+  "p1:w56": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line9[0].f1_69[0]",
+  "p1:w57": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10a[0].Winnings[0].f1_70[0]",
+  "p1:w58": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_72[0]",
+  "p1:w59": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_73[0]",
+  "p1:w6": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_7[0]",
+  "p1:w60": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_74[0]",
+  "p1:w61": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_75[0]",
+  "p1:w62": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].f1_76[0]",
+  "p1:w63": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line10b[0].Losses[0].f1_71[0]",
+  "p1:w64": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_78[0]",
+  "p1:w65": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_79[0]",
+  "p1:w66": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_80[0]",
+  "p1:w67": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line11[0].f1_81[0]",
+  "p1:w68": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].Other[0].f1_82[0]",
+  "p1:w69": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].Other[0].f1_83[0]",
+  "p1:w7": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_8[0]",
+  "p1:w70": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_85[0]",
+  "p1:w71": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_86[0]",
+  "p1:w72": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_87[0]",
+  "p1:w73": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line12[0].f1_88[0]",
+  "p1:w74": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_90[0]",
+  "p1:w75": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_91[0]",
+  "p1:w76": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_92[0]",
+  "p1:w77": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line13[0].f1_93[0]",
+  "p1:w78": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_95[0]",
+  "p1:w79": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_96[0]",
+  "p1:w8": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1a[0].f1_9[0]",
+  "p1:w80": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_97[0]",
+  "p1:w81": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line14[0].f1_98[0]",
+  "p1:w82": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_100[0]",
+  "p1:w83": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_101[0]",
+  "p1:w84": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_102[0]",
+  "p1:w85": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_103[0]",
+  "p1:w86": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_104[0]",
+  "p1:w87": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_105[0]",
+  "p1:w88": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow1[0].f1_106[0]",
+  "p1:w89": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_107[0]",
+  "p1:w9": "form1040-NR[0].Page1[0].Table_NatureOfIncome[0].Line1b[0].f1_11[0]",
+  "p1:w90": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_108[0]",
+  "p1:w91": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_109[0]",
+  "p1:w92": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_110[0]",
+  "p1:w93": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_111[0]",
+  "p1:w94": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_112[0]",
+  "p1:w95": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow2[0].f1_113[0]",
+  "p1:w96": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_114[0]",
+  "p1:w97": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_115[0]",
+  "p1:w98": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_116[0]",
+  "p1:w99": "form1040-NR[0].Page1[0].Table_Line16[0].BodyRow3[0].f1_117[0]"
+ },
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "refused": [],
+ "review": {
+  "pages": [],
+  "status": "geometry_only"
+ },
+ "sha256": "07d08b371a8c09de086ca0df1cfa7a0196cf1dc554be7c69793f648042435562",
+ "source": "https://www.irs.gov/pub/irs-prior/f1040nrn--2025.pdf",
+ "year": 2025
+}
