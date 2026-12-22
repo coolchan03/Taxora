@@ -12,12 +12,15 @@ reviewed upstream line 13 AGI, and the page 2 income lines 38-49 and adjustment
 lines 50-66 from reviewed per-taxpayer source amounts. Line 21 (consumer use tax) and line 22
 (catastrophe savings tax) are carried in only from the reviewed results of
 `state_ms_use_catastrophe`. It does not calculate source schedules (Form
-80-107/80-108), credits, itemized deductions, or interest/penalties. Nonresident/part-year
-returns, itemized deductions, credits, and interest or penalties fail closed. It does not authorize filing.
+80-107/80-108), other credits (line 19), itemized deductions, or interest/penalties. Lines 18 and 26 (Form 80-160 and 80-161) are UNVERIFIED computations in
+`taxora.state_ms_individual_credits`, refused unless `allow_unverified_credits=True`. Nonresident/part-year returns, itemized deductions, other credits, and interest or penalties fail closed. It does not authorize filing.
 """
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from taxora.release_scope import require_state_package
 from taxora.state_ms_use_catastrophe import validate_line_result
+from taxora.state_ms_individual_credits import (
+    MSCreditRefused, other_state_credit_2025, pass_through_credit_2025,
+)
 
 FORM_SHA256 = "57fa91016bf72d1ad734b83528985d8ea0a85501e4a0dbf1f44db83c6827d4fa"
 INSTRUCTIONS_SHA256 = "f0d2eb70d26f0934dba9d7dbceb21ee519d038061210f703c084cfcc85f85824"
@@ -238,7 +241,9 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
                           taxpayer_age65_or_blind=0, spouse_age65_or_blind=0,
                           withholding=ZERO, estimated_payments=ZERO,
                           extension_payment=ZERO, income_schedules=None, pins=None,
-                          consumer_use_tax=None, catastrophe_savings_tax=None):
+                          consumer_use_tax=None, catastrophe_savings_tax=None,
+                          other_states=None, pass_through_entities=None,
+                          allow_unverified_credits=False):
     """Compute supported 80-105 resident lines; require unsupported items absent/zero.
 
     `adjusted_gross_income` is line 13. Pass either the reviewed amount or the
@@ -303,8 +308,27 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
     taxable = max(agi - standard - line12, ZERO)
     tax_result = individual_income_tax(YEAR, {"filing_status": filing_status, "taxpayer": taxable})
     line17 = Decimal(tax_result["tax"])
-    line20 = line17
-    payments = withheld + estimates + extension
+    # Lines 18 and 26 are UNVERIFIED computations (Form 80-160 / 80-161 2025 not pinned). Each is refused
+    # unless allow_unverified_credits=True; with no input supplied the lines stay at zero as before.
+    unverified_lines = []
+    credit18 = ZERO
+    credit26 = ZERO
+    if other_states is not None:
+        if type(other_states) is not dict or set(other_states) != {"reviewed", "states"}:
+            raise MSCreditRefused("other_states must be {'reviewed': True, 'states': [...]}.")
+        credit18 = _money(Decimal(other_state_credit_2025(
+            ms_tax_due=line17, states=other_states["states"], reviewed=other_states["reviewed"],
+            allow_unverified=allow_unverified_credits)["credit"]), "Form 80-105 line 18")
+        unverified_lines.append("18")
+    if pass_through_entities is not None:
+        if type(pass_through_entities) is not dict or set(pass_through_entities) != {"reviewed", "entities"}:
+            raise MSCreditRefused("pass_through_entities must be {'reviewed': True, 'entities': [...]}.")
+        credit26 = _money(Decimal(pass_through_credit_2025(
+            entities=pass_through_entities["entities"], reviewed=pass_through_entities["reviewed"],
+            allow_unverified=allow_unverified_credits)["credit"]), "Form 80-105 line 26")
+        unverified_lines.append("26")
+    line20 = line17 - credit18
+    payments = withheld + estimates + extension + credit26
     use_tax_total = _money(use_tax, "Form 80-105 line 21")
     catastrophe_total = _money(catastrophe_tax, "Form 80-105 line 22")
     total_due = line20 + use_tax_total + catastrophe_total
@@ -314,9 +338,9 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
         "9": exemption_count,
         "10": additional, "11": exemption, "12": line12, "13": agi,
         "14": standard, "15": line12, "16": taxable, "17": line17,
-        "18": ZERO, "19": ZERO, "20": line20,
+        "18": credit18, "19": ZERO, "20": line20,
         "21": use_tax_total, "22": catastrophe_total, "23": total_due,
-        "24": withheld, "25": estimates + extension, "26": ZERO,
+        "24": withheld, "25": estimates + extension, "26": credit26,
         "27": ZERO, "28": payments, "29": overpayment,
         "30": ZERO, "31": overpayment, "32": ZERO,
         "33": ZERO, "34": overpayment, "35": balance, "36": ZERO,
@@ -331,10 +355,15 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
         "lines": out_lines,
         "income_schedules": income_schedules if schedule_lines is not None else None,
         "reviewed_line13_adjusted_gross_income": f"{agi:.2f}",
-        "sources": dict(SOURCES), "diagnostics": [
+        "sources": dict(SOURCES), "unverified_lines": unverified_lines,
+        "verification_status": "unverified" if unverified_lines else "not_applicable",
+        "diagnostics": [
             "Income lines 38-49 and adjustments 50-65 are computed when resident_income_schedules_2025 is supplied; source Form 80-107/80-108 detail remains independently reviewed.",
-            "Itemized deduction, all credits, nonresident/part-year, interest and penalties, and filing are unsupported.",
-        ], "can_finalize": False, "can_file": False, "can_efile": False,
+            "Itemized deduction, credits other than lines 18 and 26 (Form 80-401 line 19), nonresident/part-year, interest and penalties, and filing are unsupported.",
+        ] + ([
+            "UNVERIFIED: lines " + " and ".join(unverified_lines) + " are computed from the unpinned 2025 Form 80-160/80-161 "
+            "line structure; they must be checked against the official 2025 form before reliance."
+        ] if unverified_lines else []), "can_finalize": False, "can_file": False, "can_efile": False,
     }
 
 
