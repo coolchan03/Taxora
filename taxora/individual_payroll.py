@@ -81,6 +81,25 @@ def schedule_se(farm,nonfarm,ss):
     elif ss>=SS_BASE: skip=["8b","8c","8d","9","10"]
     return result,required,skip
 
+def joined_schedule_se(result,farm,nonfarm,ss):
+    """Schedule SE lines from a reviewed schedule_se() result (no farm; line 8a must equal W-2 SS wages)."""
+    if type(result) is not dict or result.get("form")!="Schedule SE" or type(result.get("lines")) is not dict:
+        raise WorkpaperError("Schedule SE input must be the result of taxora.schedule_se.schedule_se.")
+    L=result["lines"]
+    need=("3","4a","4c","6","8a","9","10","11","12","13")
+    if any(k not in L for k in need): raise WorkpaperError("Schedule SE result is missing required lines.")
+    v={k:cents(L[k],True) for k in L}
+    if v.get("1a",0) or v.get("1b",0) or farm: raise WorkpaperError("Joined Schedule SE supports nonfarm income only.")
+    if v["8a"]!=ss: raise WorkpaperError("Schedule SE line 8a must equal W-2 Social Security wages.")
+    required=v["4c"]>=40000
+    if required and (v["6"]!=v["4c"] or v["12"]!=v["10"]+v["11"] or v["13"]!=rate(v["12"],1,2)):
+        raise WorkpaperError("Schedule SE result does not foot.")
+    if not required and (v["12"] or v["13"]): raise WorkpaperError("Schedule SE tax below the $400 threshold.")
+    skip=[]
+    if not required: skip=["5a","5b","6","7","8a","8b","8c","8d","9","10","11","12","13"]
+    elif ss>=SS_BASE: skip=["8b","8c","8d","9","10"]
+    return {"6":v["6"],"12":v["12"],"13":v["13"]},required,skip
+
 def form8959(status,wages,se,withheld):
     t=LIMIT[status]; excess=max(0,wages-t); remaining=max(0,t-wages)
     se_excess=max(0,se-remaining); tw=rate(excess,9,1000); ts=rate(se_excess,9,1000)
@@ -95,7 +114,7 @@ def form8959(status,wages,se,withheld):
     if not wages and not withheld: skip.extend(range(19,25))
     return result,bool(excess or se_excess or additional),list(map(str,skip))
 
-def calculate(request,expected_digest):
+def calculate(request,expected_digest,se_results=None):
     """Reviewed domestic calendar 2025 resident 1040, actual method only.
 
     Excludes clergy/church, optional methods, CRP, SS/Medicare exemptions,
@@ -122,7 +141,9 @@ def calculate(request,expected_digest):
         people[owner]=p["role"]
     if set(people.values())!=({"taxpayer","spouse"} if status=="mfj" else {"taxpayer"}):
         raise WorkpaperError("Return persons do not match filing status.")
-    docs=set(); acts=set()
+    docs=set(); acts=set(); act_owners=set()
+    se_results=dict(se_results or {})
+    if set(se_results)-set(people): raise WorkpaperError("Schedule SE result for an unknown return person.")
     sums={p:[0]*6 for p in people}
     groups={p:defaultdict(lambda:[0,0]) for p in people}
     refs={p:[] for p in people}
@@ -148,6 +169,7 @@ def calculate(request,expected_digest):
         if type(kind) is not str or kind not in FARM|NONFARM:
             raise WorkpaperError("Unsupported self-employment source.")
         sums[p][4 if kind in FARM else 5]+=cents(row["net_se_income"],True)
+        act_owners.add(p)
     control_people=set()
     for row in rows(request["controls"],2):
         shape(row,CTRL); reviewed(row["reviewed"]); p=ident(row["owner_id"])
@@ -166,7 +188,13 @@ def calculate(request,expected_digest):
                        "message":"Review employer-specific payroll or withholding correction before admitting credit."})
     for p in sorted(people):
         ss,sw,med,mw,farm,nonfarm=sums[p]
-        se,required,skip=schedule_se(farm,nonfarm,ss)
+        if p in se_results:
+            # Joined Schedule SE result (Schedule C line 31 is its line 2). Activity rows for
+            # this person would count the same income twice, so they are refused.
+            if p in act_owners: raise WorkpaperError("Double entry: self-employment activity rows and a Schedule SE result for the same person.")
+            se,required,skip=joined_schedule_se(se_results[p],farm,nonfarm,ss)
+        else:
+            se,required,skip=schedule_se(farm,nonfarm,ss)
         combined_se+=se["6"]; combined_med+=med; combined_mw+=mw
         se_tax+=se["12"]; deduction+=se["13"]
         g=groups[p]

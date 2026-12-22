@@ -25,6 +25,7 @@ TARGETS={"employment-tax":("payroll",),"deductions":("deductions",),
     "income-sales-itemized-and-standard":(*INCOME_KEYS,"current","prior","deductions","sales"),
     "regular-tax":("tax","qbi_prior"),"income-regular-tax":TAX_KEYS,
     "income-tax-settlement":(*TAX_KEYS,"settlement_current","settlement_inventory"),
+    "settlement-with-schedules":("current","inventory","payroll","schedule_c","schedule_se"),
     "child-credits":("credits",),"child-credits-settlement":("credits","tax_settlement")}
 
 def run(request):
@@ -65,6 +66,17 @@ def run(request):
         if inner=="itemized-and-standard" and records["current"]["tax_election"]=="sales_table":
             raise WorkpaperError("Use the composition route that binds the optional sales-tax worksheet.")
         out={**selected,"schema":"taxora/"+name+"-workpaper/1","income":inc,"input_digests":dict(trusted)}
+    elif name=="settlement-with-schedules":
+        from .individual_payroll import digest
+        for k in ("schedule_c","schedule_se"):
+            if type(trusted[k]) is not str or digest(records[k])!=trusted[k]:
+                raise WorkpaperError("Schedule result digest mismatch.")
+        se=records["schedule_se"]
+        if type(se) is not dict or set(se)!={"owner_id","result"}:
+            raise WorkpaperError("schedule_se record must be {owner_id, result}.")
+        out=settlement(records["current"],records["inventory"],records["payroll"],
+                       {k:trusted[k] for k in ("current","inventory","payroll")},
+                       schedule_c=records["schedule_c"],schedule_se=se["result"],se_owner=se["owner_id"])
     elif name=="employment-tax":out=payroll(records["payroll"],trusted["payroll"])
     elif name=="deductions":out=deductions(records["deductions"],trusted["deductions"])
     elif name=="settlement":out=settlement(records["current"],records["inventory"],records["payroll"],trusted)

@@ -34,7 +34,33 @@ def _receipt(data,fields,schema,expected):
     reviewed(data["scope_reviewed"])
 
 
-def calculate(current,inventory,payroll_request,trusted):
+def _joined_schedules(schedule_c,schedule_se,se_owner):
+    """Schedule C line 31 -> Schedule SE line 2 -> Schedule 2 line 4 and Schedule 1 lines 3 and 15.
+
+    Mirrors taxora/form1040_from_data.py: the Schedule SE result supplies Schedule 2 line 4
+    (line 12) and Schedule 1 line 15 (line 13); Schedule C line 31 is Schedule 1 line 3. The
+    payroll workpaper then takes that SE tax (and Form 8959 SE income) from the result, and
+    its own self-employment activity rows for the same person are refused.
+    """
+    if schedule_c is None and schedule_se is None and se_owner is None: return None,{}
+    if schedule_se is None or se_owner is None: raise WorkpaperError("Schedule C and Schedule SE must be supplied together with their owner.")
+    if type(schedule_se) is not dict or schedule_se.get("form")!="Schedule SE":
+        raise WorkpaperError("Schedule SE input must be the result of taxora.schedule_se.schedule_se.")
+    ident(se_owner)
+    if schedule_c is not None:
+        if type(schedule_c) is not dict or "line31" not in schedule_c:
+            raise WorkpaperError("Schedule C input must be the result of taxora.schedule_c.schedule_c.")
+        if schedule_c.get("tax_year",2025)!=2025: raise WorkpaperError("Schedule C join is 2025 only.")
+        c31=cents(schedule_c["line31"],True)
+        if cents(schedule_se["lines"]["3"],True)!=c31:
+            raise WorkpaperError("Schedule SE line 2 must equal Schedule C line 31.")
+    sch1={"3":usd(c31)} if schedule_c is not None else {}
+    sch1["15"]=schedule_se["lines"]["13"]
+    return {str(se_owner):schedule_se},{"schedule1":sch1,"schedule2":{"4":schedule_se["lines"]["12"]},
+        "schedule_c_line31":schedule_c["line31"] if schedule_c is not None else None,
+        "schedule_se_form_digest":digest(schedule_se)}
+
+def calculate(current,inventory,payroll_request,trusted,schedule_c=None,schedule_se=None,se_owner=None):
     """2025 page 2 line arithmetic, payroll reconciliation and refund allocation.
 
     Scope: reviewed domestic resident-individual ordinary return; tax, AMT,
@@ -52,7 +78,8 @@ def calculate(current,inventory,payroll_request,trusted):
     status=current["filing_status"]
     if type(status) is not str or status not in STATUSES:
         raise WorkpaperError("Unsupported filing status.")
-    payroll=calculate_payroll(payroll_request,trusted["payroll"])
+    se_results,joined=_joined_schedules(schedule_c,schedule_se,se_owner)
+    payroll=calculate_payroll(payroll_request,trusted["payroll"],se_results)
     if any(current[k]!=payroll_request[k] for k in ("client_id","revision_id","filing_status")):
         raise WorkpaperError("Payroll and settlement client/revision/status mismatch.")
     if any(d["code"]!="EMPLOYMENT.PARTIAL" for d in payroll["diagnostics"]):
@@ -119,5 +146,6 @@ def calculate(current,inventory,payroll_request,trusted):
         "tax_balance_before_penalty":usd(max(0,l["24"]-l["33"])),
         "penalty_absorbed_by_overpayment":usd(min(p,over)),
         "penalty_mode":mode,"irs_penalty_unresolved":mode=="irs_calculates",
+        "joined_schedules":joined or None,
         "diagnostics":[{"code":"SETTLEMENT.PARTIAL","severity":"error","message":"Reviewed page 2 calculation only; verify complete return, refund allocation, penalties and filing."}],
         "can_finalize":False,"can_file":False,"can_efile":False}
