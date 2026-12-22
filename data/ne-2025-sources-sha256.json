@@ -1,0 +1,23 @@
+{
+  "note": "Nebraska DOR 2025 Form 1040N sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "f_1040N.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_1040N.pdf",
+      "bytes": 608936,
+      "sha256": "db5850008b04901cce2a467707cc8db19e0f9194548d610247403ae8a9e078a3"
+    },
+    {
+      "file": "f_Individual_Income_Tax_Booklet.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_Individual_Income_Tax_Booklet.pdf",
+      "bytes": 1637893,
+      "sha256": "c3aff5d0f5b99141ae3f69ad9c701bd18e172ef0d17ea641537712638dd57419"
+    },
+    {
+      "file": "2025_Tax_Calculation_Schedule.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/2025_Tax_Calculation_Schedule.pdf",
+      "bytes": 113778,
+      "sha256": "7564a07deee80c419e47121614d3347f378355b95b3668cd2e76c6e9f6282133"
+    }
+  ]
+}
