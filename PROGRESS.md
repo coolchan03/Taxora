@@ -2052,3 +2052,7 @@ Added 2025 calculations from reviewed entries for Forms 4626, 1120-C, 1120-REIT,
 ## 2026-12-22: niche international and remaining forms (branch work/niche-intl)
 
 Added calculation or record modules for every remaining inventory row without one, except the corporate, 4626, 4720 and 5227 rows owned by another branch, 8813 (no 2025-era revision served), and 706 Schedule P and 8980 (deferred by owner). Pins for Forms 56, 8288 (and instructions) and 8979 are in `data/irs-niche2-2025-pdf-sha256.json`. Synthetic hand-checked tests only; no printing or screens. Limits: KNOWN_ISSUES.md NICHE-4 and NICHE-4B.
+
+## 2026-12-22: state depth pass (branch work/state-depth)
+
+Added 2025 part-year or nonresident calculations (CA 540NR, NY IT-203, PA, IL Schedule NR, NC Schedule PN, VA 763, NJ-1040NR) and credits or schedules (NY IT-213 and IT-215 State part, PA Schedule SP, IL ICR and IL-E/EITC, OH Schedule of Credits lines, NC other-state credit) from official pinned sources. Calculation only, gated, no UI or printing, no second-person review. Open items: KNOWN_ISSUES.md "State depth pass" and STATE-* entries after it. Full suite with the local reference archive linked: 5,970 passed, 264 skipped, 1 failed (test_irs_manifest, unmanifested local PDF, pre-existing).
