@@ -157,11 +157,11 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   page 2 and Schedule B maps, 1125-A/E maps and all 2026 PDF fills are open.
 - Niche federal returns (1041, 990 family, 706/709, 1040-NR, 8804/8805,
   BBA, K-2/K-3, 1118) and all state returns: 2025-only.
-- 2026 PDF field maps, captions, attachment sequences and print sets are
-  not built. `print_set.py`, `form1040_pdf.py` and business PDF builders
-  still accept 2024/2025 only.
-- 2026-specific UI screens and print workflows are not built; the shared
-  entry screens and print paths remain 2024/2025-only.
+- 2026 PDF maps exist only for Form 1040 and Schedules 1, 2, 3 and 8812 (see
+  "2026 printing" below). `print_set.py` and the business PDF builders still
+  accept 2024/2025 only.
+- 2026-specific UI screens are not built; the shared entry screens remain
+  2024/2025-only.
 
 ## Form 8995-A for 2026 (fail closed)
 
@@ -183,11 +183,13 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   25 skipped, 0 failures. `git diff --check` is clean and the release check
   passed inside the suite.
 
-## 2026 printing gate (2026-12-22)
+## 2026 printing (2026-12-22)
 
-- `taxora/print_2026.py` is the only 2026 print gate. A 2026 official PDF prints only when (1) it is in `references/federal/irs/2026/` with the SHA-256 pinned in `data/irs-2026-pdf-sha256.json`, (2) the 2026 field map has the same pin, and (3) the map review is `visually_checked`. Otherwise the print is refused with a message naming the failed check.
-- Form 1040 (`f1040--2026.pdf`, sha256 b9c7d6f6...): hash matches the pin when downloaded from irs.gov (checked 2026-12-22). `data/pdf_field_maps/1040-2026.json` is `geometry_only` (61 lines mapped), so the print stays refused. `form1040_pdf.build_1040_pdf(..., year=2026)` raises the refusal before any PDF work.
-- Print maps for the other 2026 forms are not built: no 2026 field map, caption file or attachment sequence exists for them, and the pinned 2026 PDFs for them are not in `references/`.
-- Individual UI: `print_2026.status_rows()` gives the read-only row for 2026 Form 1040 (results read-only, print refused, with the reason). The Tk screens are not wired to it: the Workspace is 2025-only (`SUPPORTED_YEAR`), and the Tk UI cannot run in this container.
-- Tests: `tests/test_print_2026.py` (12 tests, synthetic bytes, no official PDF needed).
-- Blockers and unblock steps are in KNOWN_ISSUES.md ("2026 Form 1040 print").
+- `taxora/print_2026.py` is the only 2026 print gate. A 2026 official PDF prints only when (1) it is in the reference folder with the SHA-256 pinned in `data/irs-2026-pdf-sha256.json`, (2) the 2026 field map has the same pin, and (3) the map review is `visually_checked`.
+- Visually checked maps: Form 1040 (207 entries, pages 1-2), Schedule 1 (pages 1-2), Schedule 2 (pages 1-2), Schedule 3 (page 1), Schedule 8812 (pages 1-2). Every mapped entry was filled with its own key, rendered and looked at. Reserved lines are unmapped.
+- `build_1040_pdf(result, folder, year=2026)` takes the whole `form1040_from_data(tax_year=2026)` result and writes a review copy (cover page: not for filing, 2026 instructions not posted, and the forms still to attach). `taxora/form1040_print_2026.py` translates the data path's 2025 numbering: data 13a (QBI) to 13b, 24 to 24a/24c, 32 to 32a/32c.
+- Refused: any amount on line 27a, 28, 29 or 30 (Schedule 3-A not built); Schedule 1-A amounts; Schedule 2 amounts other than lines 2 and 4; schedules that do not tie to Form 1040 (for example after an override); a missing or altered PDF; every other 2026 form.
+- The official PDFs are not in Git. Put `f1040--2026.pdf`, `f1040s1--2026.pdf`, `f1040s2--2026.pdf`, `f1040s3--2026.pdf` and `f1040s8--2026.pdf` in `references/federal/irs/2026/`.
+- Individual UI: `print_2026.status_rows()` gives a read-only row per form. The Tk screens are not wired to it: the Workspace is 2025-only (`SUPPORTED_YEAR`).
+- Tests: `tests/test_print_2026.py`, `tests/test_form1040_print_2026.py` (the fill tests skip when the PDFs are absent).
+- Open items: KNOWN_ISSUES.md ("2026 print").

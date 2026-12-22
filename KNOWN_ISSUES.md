@@ -1017,12 +1017,17 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
   already true on commit 258a48b.
 - **Why open:** outside this unit. The template is intentionally non-operative.
 - **Closes when:** the template passes a literal state code (for example `"XX"`) or the test skips the template.
-## 2026 Form 1040 print: field map not visually checked (2026-12-22)
+## 2026 print: what is still refused or missing (2026-12-22, replaces the field-map blocker)
 
-- Blocker: `data/pdf_field_maps/1040-2026.json` is `geometry_only`. `scripts/build_field_maps.py` maps 61 of the 199 lines the 2025 map maps; page 2 names differ from 2025 (for example lines 13a-21 and 24a-c, 32a-c), and no rendered visual check has been run. `taxora/print_2026.py` refuses the print until the status is `visually_checked`.
-- Source: the pinned `f1040--2026.pdf` (sha256 b9c7d6f6...) was downloaded from https://www.irs.gov/pub/irs-pdf/f1040.pdf and matched its pin. The file is not stored in `references/` in this checkout, so the print is also refused as missing.
-- Unblock: place the pinned PDF in `references/federal/irs/2026/`, render pages 1-2 and fill each mapped label to check it lands in its printed box, add 2026 captions (`data/pdf_captions/`), a 2026 print module and a 2026 attachment sequence table, then set the review to `visually_checked`.
-- Not verified: no 2026 print output has been rendered or reviewed.
+2026 Form 1040 and Schedules 1, 2, 3 and 8812 now print as a review copy (see YEAR_2026_STATUS.md). Still open:
+
+- **Schedule 3-A.** The 2026 Form 1040 requires it when line 27a, 28, 29 or 30 has an amount (line 32b). Taxora does not compute it and no 2026 PDF is pinned (`https://www.irs.gov/pub/irs-pdf/f1040s3a.pdf` returned 404 on 2026-12-22). Every return with EIC, ACTC, refundable AOC or refundable adoption credit is therefore refused for print. Unblock: locate and pin the official Schedule 3-A and its instructions, compute it, map it.
+- **Not printed, listed on the cover page:** Schedule B, C, D, SE, Forms 8949, 6251, 8863, 8889, 8995. Unblock: map and visually check each pinned 2026 PDF (f8949 and f8995 have no pinned 2026 revision).
+- **Not computed:** 2026 lines 12f, 13a (Schedule 1-A) and 24b (Form 1062) stay blank; a return that is entitled to them is not complete.
+- **Not verified:** the 2026 Form 1040 instructions are not posted. The visual check covers field placement only, not tax content. The print is not for filing.
+- **Not wired:** no Tk screen calls the 2026 print. Header boxes (name, SSN, filing status check boxes and so on) are only filled when the caller passes them.
+- **Data numbering:** `form1040_from_data(tax_year=2026)` still returns 2025 line numbers (`13a` is QBI, `24`, `32`). `taxora/form1040_print_2026.py` translates them for print; other readers of the result must not treat those keys as 2026 printed line numbers.
+
 ## Schedule P return wiring (2026-12-22): lines 8, 9, 17 wired; rest refused
 
 - Blocker: the pinned 2025 i1040nr routes Schedule P amounts to Form 4797 (line 8, via Schedule 1 line 4), Form 8949 and Schedule D (lines 9, 17, 18, to line 7a), and the Schedule 1 line 4 and Schedule D rules are not in the pinned instruction text. Refused rather than wired.

@@ -1975,3 +1975,6 @@ PDF field mapping; storage; UI; installer.
 - Fixed: a failed save in `close()` discarded the session's edits; a leftover `.tmp` file blocked saving; `create_backup` was not atomic and could overwrite its source.
 - Added: verified `migrate_to_encrypted` and `decrypt_to_plaintext`, CLI `--encrypt-client` / `--decrypt-client`, and a clear error when a plain open hits an encrypted file. `cryptography` was already a declared dependency.
 - Tests: `tests/test_encryption_at_rest.py` (11 tests, synthetic data). Limits, including that a lost password means lost data: KNOWN_ISSUES.md.
+
+## 2026-12-22 2026 Form 1040 review-copy printing
+- Mapped and visually checked the 2026 Form 1040 and Schedules 1, 2, 3 and 8812; added `taxora/form1040_print_2026.py`. Review copy only; returns needing Schedule 3-A are refused. Details: YEAR_2026_STATUS.md, KNOWN_ISSUES.md.
