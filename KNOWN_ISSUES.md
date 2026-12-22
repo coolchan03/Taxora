@@ -341,13 +341,14 @@ from that text with tests.
     reduced NEC rates are entered, not checked against a treaty), estates and trusts
     (Schedule W tax and the line 13b exemption are refused), dual-status returns, Form 1040-C
     credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
-    rounded to cents; the form gives no rule). *How to fix:* queued work from i1040nr 2025;
+    rounded to cents; the form gives no rule). Lines 16-18 day count now comes from Schedule OI
+    item H (2025) when a Schedule OI result is passed (2026-12-22). *How to fix:* queued work from i1040nr 2025;
     treaty rates need a reviewed treaty table before they can be checked.
     Queued when work paused on Dec 17, 2026 (not started in code): Schedule A (Form 1040-NR)
     lines 1a-8 (line 1b limited by the 2025 SALT limit, $40,000 or $20,000 MFS, reduced over
     $500,000 MAGI), the India Article 21(2) standard deduction, Schedule OI item L into line 1k
-    (the i1040nr Andrea example is a ready hand case) and item H days into the Schedule NEC
-    183-day test.
+    (the i1040nr Andrea example is a ready hand case). Item H days into the Schedule NEC 183-day
+    test: done 2026-12-22.
 
 C-1. **Form 2220 (corporate estimated tax penalty) limits.** `taxora/form2220.py` figures
     Parts I-IV and Schedule A for a Form 1120 corporation with a 12-month tax year beginning

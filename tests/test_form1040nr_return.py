@@ -171,3 +171,39 @@ class ScheduleAValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleNECDaysFromScheduleOI(unittest.TestCase):
+    """Schedule OI item H (2025) is the day count for the lines 16-18 183-day test.
+    Hand-checked: gain 15,000 - 10,000 = 5,000 in column (c) at 30% = 1,500.00."""
+
+    def _oi(self, days):
+        from datetime import date
+        from taxora.form1040nr_schedule_oi import schedule_oi
+        ans = {"A": "India", "B": "India", "E": "F-1", "C": False, "D1": False, "D2": False,
+               "F": False, "I": False, "J": False, "K": False, "L2": False, "L3": False}
+        stays = [(date(2025, 1, 10), date(2025, 12, 31))]
+        return schedule_oi(answers=ans, stays=stays, days_present={2023: 0, 2024: 0, 2025: days},
+                           treaty_rows=[], reviewed=True)
+
+    def test_oi_days_280_count_the_gain(self):
+        n = schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}], schedule_oi=self._oi(280))
+        self.assertEqual((n["18"], n["15"]), (D("5000.00"), D("1500.00")))
+
+    def test_oi_days_under_183_drop_the_gain(self):
+        n = schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}], schedule_oi=self._oi(120))
+        self.assertEqual((n["18"], n["15"]), (D("0.00"), D("0.00")))
+
+    def test_oi_days_used_when_days_not_given(self):
+        n = schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}], schedule_oi=self._oi(183))
+        self.assertEqual(n["18"], D("5000.00"))
+
+    def test_mismatch_and_bad_oi_refused(self):
+        with self.assertRaisesRegex(ValueError, "item H"):
+            schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}], days_in_us=100,
+                         schedule_oi=self._oi(280))
+        with self.assertRaisesRegex(ValueError, "Schedule OI result"):
+            schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}],
+                         schedule_oi={"line_1k": "0"})
+        with self.assertRaisesRegex(ValueError, "Days"):
+            schedule_nec(capital_rows=[{"d": "15000", "e": "10000"}])
