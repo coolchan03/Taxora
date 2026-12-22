@@ -5,9 +5,9 @@ car loan interest and the senior deduction).
 2024: standard deduction only, from the 2024 Instructions for Form 1040 p. 34
 and Rev. Proc. 2023-34 section 3.15. Schedule 1-A is a 2025-only form; any
 2025-only entry on a 2024 request is refused.
-2026: standard deduction only, from Rev. Proc. 2025-32 section 4.14 and the 2026
-Form 1040. The 2026 Schedule 1-A deductions are not built yet; any Schedule 1-A
-entry on a 2026 request is refused.
+2026: standard deduction from Rev. Proc. 2025-32 section 4.14 and Schedule 1-A
+from the 2026 form face (f1040s1a--2026.pdf, pinned). The Form 1040 instructions
+for 2026 are not posted, so eligibility judgments stay with the reviewer.
 
 No eligibility inference from raw W-2s, VINs, identity numbers or job titles.
 Only reviewed qualifying amounts enter; no automatic election, posting or filing.
@@ -81,6 +81,80 @@ def rows(value, fields, owners, maximum):
         seen.add(source)
         yield r
 
+EMP_2026 = {"owner_id","source_document_id","qualified_w2_tp","qualified_4137_col_c","reviewed"}
+BUS_2026 = {"owner_id","source_document_id","qualified_tips_1099","net_profit","allocable_deductions","reviewed"}
+
+def _schedule_1a_2026(request, owners, status, joint, magi):
+    """Schedule 1-A (Form 1040) 2026, lines 1-44, as printed on f1040s1a--2026.pdf."""
+    source_records=[]
+    def claimant(r, what):
+        need(status!="mfs" and owners[r["owner_id"]]["ssn"], what+" claimant not eligible")
+    emp=[]
+    for r in rows(request["employee_tips"],EMP_2026,owners,5):
+        claimant(r,"tip")
+        w2=cash(r["qualified_w2_tp"]); form4137=cash(r["qualified_4137_col_c"])
+        emp.append({"source_document_id":r["source_document_id"],"column_iii":usd(w2),
+                    "column_iv":usd(form4137),"column_v":usd(max(w2,form4137))})
+        source_records.append(("employee_tips",r["source_document_id"]))
+    bus=[]
+    for r in rows(request["business_tips"],BUS_2026,owners,5):
+        claimant(r,"business tip")
+        col_iii=cash(r["net_profit"],True); col_iv=cash(r["allocable_deductions"])
+        col_xii=cash(r["qualified_tips_1099"]); col_v=col_iii-col_iv
+        bus.append({"source_document_id":r["source_document_id"],"column_iii":usd(col_iii),
+                    "column_iv":usd(col_iv),"column_v":usd(col_v),"column_xii":usd(col_xii),
+                    "column_xiii":usd(max(0,min(col_v,col_xii)))})
+        source_records.append(("business_tips",r["source_document_id"]))
+    w2_ot=other_ot=0
+    for r in rows(request["overtime"],OT,owners,100):
+        claimant(r,"overtime")
+        need(r["kind"] in ("w2","1099"),"unsupported overtime source")
+        if r["kind"]=="w2": w2_ot+=cash(r["qualified_premium"])
+        else: other_ot+=cash(r["qualified_premium"])
+        source_records.append(("overtime",r["source_document_id"]))
+    vehicles=[]; vins=set(); car_total=0
+    for r in rows(request["vehicles"],CAR,owners,2):
+        vehicle=ident(r["vehicle_id"])
+        need(vehicle not in vins,"duplicate vehicle")
+        vins.add(vehicle)
+        paid=cash(r["qualified_interest"]); deducted=cash(r["deducted_elsewhere"])
+        need(deducted<=paid,"interest already deducted exceeds qualified interest")
+        car_total+=paid-deducted
+        vehicles.append({"vehicle_id":vehicle,"source_document_id":r["source_document_id"],
+                         "column_ii":usd(deducted),"column_iii":usd(paid-deducted)})
+        source_records.append(("vehicle_interest",r["source_document_id"]))
+
+    high = lambda single, mfj: mfj if joint else single
+    l={"1":magi,"2a":0,"2b":0,"2c":0,"2d":0,"2e":0,"3":magi}
+    l["5"]=sum(cents(x["column_v"]) for x in emp)
+    l["7"]=sum(cents(x["column_xiii"]) for x in bus)
+    l["8"]=l["5"]+l["7"]; l["9"]=min(2500000,l["8"])
+    l["10"]=magi; l["11"]=high(15000000,30000000); l["12"]=max(0,magi-l["11"])
+    tip_steps=l["12"]//100000                      # line 13 rounds down
+    l["14"]=tip_steps*10000; l["15"]=max(0,l["9"]-l["14"])
+    l["17"]=w2_ot; l["19"]=other_ot; l["20"]=w2_ot+other_ot
+    l["21"]=min(high(1250000,2500000),l["20"])
+    l["22"]=magi; l["23"]=high(15000000,30000000); l["24"]=max(0,magi-l["23"])
+    ot_steps=l["24"]//100000                       # line 25 rounds down
+    l["26"]=ot_steps*10000; l["27"]=max(0,l["21"]-l["26"])
+    l["29"]=car_total; l["30"]=min(1000000,car_total)
+    l["31"]=magi; l["32"]=high(10000000,20000000); l["33"]=max(0,magi-l["32"])
+    car_steps=(l["33"]+99999)//100000              # line 34 rounds up
+    l["35"]=car_steps*20000; l["36"]=max(0,l["30"]-l["35"])
+    l["37"]=magi; l["38"]=high(7500000,15000000); l["39"]=max(0,magi-l["38"])
+    l["40"]=(l["39"]*6+50)//100; l["41"]=max(0,600000-l["40"])
+    l["42a"]=l["42b"]=0
+    for x in owners.values():
+        if status!="mfs" and x["senior"] and x["ssn"]:
+            l["42a" if x["role"]=="taxpayer" else "42b"]=l["41"]
+    l["43"]=l["42a"]+l["42b"]; l["44"]=l["15"]+l["27"]+l["36"]+l["43"]
+    lines={k:usd(v) for k,v in l.items()}
+    lines.update({"13":tip_steps,"25":ot_steps,"34":car_steps})
+    return {"line_candidates":lines,"employee_tip_rows":emp,"business_tip_rows":bus,"vehicles":vehicles,
+            "source_records":source_records,
+            "part_applicability":{"II":bool(emp or bus),"III":bool(w2_ot or other_ot),"IV":bool(vehicles),
+            "V":bool(l["43"] or (status!="mfs" and any(x["senior"] and x["ssn"] for x in owners.values())))}}
+
 def calculate(request, expected_digest):
     obj(request,FIELDS)
     need(type(expected_digest) is str and digest(request)==expected_digest,"request digest mismatch")
@@ -131,23 +205,35 @@ def calculate(request, expected_digest):
     std=0 if spouse_item else basic+extra
     selected=std if method=="standard" else itemized
 
-    if year in (2024, 2026):
+    if year == 2026:
+        s1a=_schedule_1a_2026(request, owners, status, joint, magi)
+        total=cents(s1a["line_candidates"]["44"])
+        srcs=[year_rules.sources_for(2026)["rev_proc"],year_rules.sources_for(2026)["form_1040"],
+              "https://www.irs.gov/pub/irs-pdf/f1040s1a.pdf"]
+        return {"schema":"taxora/1040-deductions-workpaper/1","version":"2026.US.1040.deductions.2",
+                "tax_year":year,"client_id":request["client_id"],"revision_id":request["revision_id"],
+                "input_digest":expected_digest,"sources":srcs,
+                "standard":{"regular":usd(regular),"basic_after_dependent_limit":usd(basic),
+                "additional_box_count":count,"additional":usd(extra),"standard_allowed":usd(std),
+                "itemized_allowed":usd(itemized),"selected_method":method,"selected":usd(selected)},
+                "schedule1a":s1a,
+                # "13b" is the data path's key for the Schedule 1-A total; the 2026 form prints it on line 13a.
+                "return_line_candidates":{"1040.12e":usd(selected),"1040.13b":usd(total)},
+                "income_before_qbi_unfloored":usd(agi-selected-total),
+                "diagnostics":[{"code":"DEDUCTIONS.PARTIAL","severity":"error",
+                    "message":"Reviewed standard and 2026 Schedule 1-A arithmetic only; the 2026 instructions are "
+                              "not posted; Schedule A, QBI, AGI, source eligibility and filing require separate "
+                              "workpapers."}],
+                "can_finalize":False,"can_file":False,"can_efile":False}
+
+    if year == 2024:
         if (request["employee_tips"] or request["business_tips"] or request["overtime"]
                 or request["vehicles"]):
-            if year==2024:
-                raise guided("Schedule 1-A", "All parts",
-                    "Schedule 1-A deductions are 2025-only; a 2024 return cannot use them.",
-                    "Remove the Schedule 1-A tips, overtime, car loan and senior entries from the 2024 request.")
             raise guided("Schedule 1-A", "All parts",
-                "Schedule 1-A deductions for 2026 are not built; leave them out for a 2026 return.",
-                "Leave the Schedule 1-A entries empty for a 2026 return.")
-        if year==2024:
-            srcs=[year_rules.sources_for(2024)["instructions"],year_rules.sources_for(2024)["form_1040"]]
-            message="2024 standard deduction only; Schedule 1-A is 2025-only and the 2024 Schedule A, QBI, AGI, source eligibility and filing require separate workpapers."
-        else:
-            srcs=[year_rules.sources_for(2026)["rev_proc"],year_rules.sources_for(2026)["form_1040"]]
-            message="2026 standard deduction only; the 2026 Schedule 1-A deductions are not built yet and the 2026 Schedule A, QBI, AGI, source eligibility and filing require separate workpapers."
-        return {"schema":"taxora/1040-deductions-workpaper/1","version":f"{year}.US.1040.deductions.1",
+                "Schedule 1-A did not exist for 2024; a 2024 return cannot use it.",
+                "Remove the Schedule 1-A tips, overtime, car loan and senior entries from the 2024 request.")
+        srcs=[year_rules.sources_for(2024)["instructions"],year_rules.sources_for(2024)["form_1040"]]
+        return {"schema":"taxora/1040-deductions-workpaper/1","version":"2024.US.1040.deductions.1",
                 "tax_year":year,"client_id":request["client_id"],"revision_id":request["revision_id"],
                 "input_digest":expected_digest,"sources":srcs,
                 "standard":{"regular":usd(regular),"basic_after_dependent_limit":usd(basic),
@@ -156,8 +242,8 @@ def calculate(request, expected_digest):
                 "schedule1a":{"applicable":False,"line_candidates":{}},
                 "return_line_candidates":{"1040.12e":usd(selected),"1040.13b":usd(0)},
                 "income_before_qbi_unfloored":usd(agi-selected),
-                "diagnostics":[{"code":f"DEDUCTIONS.{year}_STANDARD_ONLY","severity":"error",
-                    "message":message}],
+                "diagnostics":[{"code":"DEDUCTIONS.2024_STANDARD_ONLY","severity":"error",
+                    "message":"2024 standard deduction only; Schedule 1-A is 2025-only and the 2024 Schedule A, QBI, AGI, source eligibility and filing require separate workpapers."}],
                 "can_finalize":False,"can_file":False,"can_efile":False}
 
     ea=eb=bt=ow=on=0

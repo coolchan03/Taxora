@@ -1,13 +1,13 @@
 """2026 Form 1040 review copy from a ``form1040_from_data(..., tax_year=2026)`` result.
 
 The data path numbers its lines the 2025 way. The printed 2026 Form 1040 differs, so this module translates:
-data "13a" (QBI) prints on 13b; data "13b" (Schedule 1-A) would print on 13a; data "24" prints on 24a and 24c
+data "13a" (QBI) prints on 13b; data "13b" (Schedule 1-A total) prints on 13a; data "24" prints on 24a and 24c
 (line 24b, Form 1062, is not computed and stays blank); data "32" prints on 32a and 32c (32b stays blank).
 Schedule 2 is renumbered too: only lines 2, 3, 4, 15 and 21 are printed.
 
 Printed: Form 1040, Schedules 1, 2, 3 and 8812, behind a cover page saying it is a review copy, not for filing,
 and naming the forms that are still needed but not printed. Refused: line 27a, 28, 29 or 30 (the 2026 form requires
-Schedule 3-A, which is not built), Schedule 1-A amounts, any Schedule 2 amount outside lines 2 and 4, and any form
+Schedule 3-A, which is not built), any Schedule 2 amount outside lines 2 and 4, and any form
 whose pinned PDF or visually checked map is missing (taxora.print_2026).
 """
 from io import BytesIO
@@ -66,8 +66,6 @@ def form1040_lines(data, detail):
     if used:
         _refuse(f"line {', '.join(used)} has an amount, so the 2026 Form 1040 requires Schedule 3-A (line 32b), "
                 "which is not built.")
-    if _nonzero(data, "13b"):
-        _refuse("Schedule 1-A amounts (2026 line 13a) are not built.")
     known = set(SAME_LINE) | {"13a", "13b", "24", "32"}
     extra = sorted(set(data) - known)
     if extra:
@@ -77,6 +75,8 @@ def form1040_lines(data, detail):
         _refuse(f"data line {', '.join(missing)} is missing from the result.")
     out = {line: _amount(data[line]) for line in SAME_LINE}
     out["11b"] = out["11a"]
+    if _nonzero(data, "13b"):
+        out["13a"] = _amount(data["13b"])
     out["13b"] = _amount(data["13a"])
     out["24a"] = out["24c"] = _amount(data["24"])
     out["32a"] = out["32c"] = _amount(data["32"])
@@ -158,6 +158,8 @@ def not_printed(result, data):
         names.append("Form 8863")
     if _nonzero(data, "13a"):
         names.append("Form 8995")
+    if _nonzero(data, "13b"):
+        names.append("Schedule 1-A (Form 1040)")
     if money(data.get("2b", "0")) > money("1500") or money(data.get("3b", "0")) > money("1500"):
         names.append("Schedule B (Form 1040)")
     if "form8889" in trace:

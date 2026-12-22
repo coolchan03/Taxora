@@ -1,11 +1,11 @@
 """Form 1040 (2024, 2025 and 2026) from entered data: the schedules and forms figure the lines
 that used to be hand-entered, then form1040_chain.chain adds up lines 9-37.
 
-2026 is a limited start: standard deduction only (no Schedule 1-A), simplified Form 8995 QBI,
+2026 is a limited start: standard deduction (Schedule 1-A total entered as 13b), simplified Form 8995 QBI,
 Tax Table / Tax Computation Worksheet, QDCGT worksheet, Form 8863, EIC (direct inputs or the
 Schedule EIC filer/child tests), Schedule 8812 direct inputs and Form 6251 AMT. Refused for
 2026: Schedule A workpaper, capital leaf forms, Form 8889, Form 8995-A, other
-Schedule 1 worksheets, Schedule 1-A amounts, MFS Form 6251 line 4 above $640,200 (the 2026
+Schedule 1 worksheets, MFS Form 6251 line 4 above $640,200 (the 2026
 instructions are not posted) and user-entered Schedule 2/3 lines.
 
 Order (each step feeds the next, as the 2025 forms and instructions route them):
@@ -490,14 +490,19 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
               "line 8) is not built. Figure Form 6251 by hand.")
         trace["form6251"] = figured_amt
     if tax_year == 2026:
-        _need(_c(a.get("schedule1a_line43", "0")) == 0,
-              "2026 Schedule 1-A is not built; leave amt['schedule1a_line43'] zero for a 2026 return.")
+        # Schedule 1-A 2026 line 43 (senior deduction) is added back on Form 6251 line 1a. It is part of the
+        # line 44 total entered as "13b", so it must be stated whenever 13b has an amount.
+        _need(not l13b or "schedule1a_line43" in a, "Line 13b (Schedule 1-A total) has an amount; give "
+              "amt['schedule1a_line43'] (the senior deduction on Schedule 1-A line 43, or zero).")
+        line43 = _c(a.get("schedule1a_line43", "0"))
+        _need(0 <= line43 <= min(l13b, 1_200_000),
+              "amt['schedule1a_line43'] can't exceed the Schedule 1-A total or $12,000.")
         line10_6251 = max(0, line16)  # Schedule 2 line 1z and Schedule 3 line 1 are refused for 2026.
         salt = sched_line7 if itemized else entered["12e"]
         salt_text = salt if type(salt) is str else usd(salt)
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2026(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
-                               sch1a43="0", salt_addback=salt_text, refund=refund,
+                               sch1a43=usd(line43), salt_addback=salt_text, refund=refund,
                                nol=s1["lines"].get("8a", "0.00"), regular_tax=usd(line10_6251),
                                other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
                                qualified_dividends=usd(qdiv), part3_inputs=part3)
