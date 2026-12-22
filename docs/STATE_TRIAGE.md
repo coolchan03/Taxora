@@ -19,7 +19,7 @@ All modules stay gated by `require_state_package` and are off in v1.0 unless `TA
 | LA | IT-540 (`state_la.py`), credits (`state_la_credits.py`); registry status "partial" | 2: IT-540 form, IT-540 instr | CIT-620 corporate source and full return not pinned in the list; return incomplete per registry | Pin CIT-620 (already noted in registry sources) or close the IT-540 review items. |
 | NC | D-400 (`state_nc_d400.py`) | 2: D-401I instr, D-400F | Schedule lines not audited | Audit D-400 lines against module. |
 | OK | Form 511 lines 9-14a (`state_ok_form511.py`) | 1: 511 packet (instructions, form, tax table) | Lines 1-8, 14b-42, Schedules 511-A to 511-I, 511-NR | Schedule 511-A/B (lines 1-7). |
-| SC | SC1040 (`state_sc_sc1040.py`) | 3: SC1040 instr, SC1040TT, IIT packet | Schedule coverage not audited | Audit SC1040 lines against module. |
+| SC | SC1040 (`state_sc_sc1040.py`) | 3: SC1040 instr, SC1040TT, IIT packet | Worksheets p, q, t, w built (second pass). Schedule NR, I-335, SC1040TC not built | Pin and build I-335. |
 | TN | FAE 170 (`state_tn_fae170.py`) | 1: FAE 170 instr | The FAE 170 form PDF is not pinned | Pin the FAE 170 form. |
 | TX | Franchise tax 05-158 pass-through (`state_tx_franchise.py`) | 1: 05-158-A | Other TX franchise report forms not pinned | Pin the next TX franchise form the module depends on. |
 | VA | Form 760 (`state_va_form760.py`) | 2: 760 instr, 760 form | Age deduction and STA worksheets built (second pass). Schedules ADJ, A, CR, OSC not built | Schedule ADJ. |
