@@ -256,6 +256,8 @@ def sections_for(form):
     caps = _captions(form)
     sections = []
     for page in review["pages"]:
+        if page in NO_SCREEN_PAGES.get(form, ()):
+            continue
         lines = sorted((k.split(":", 1)[1] for k in data["mapped"] if k.startswith(f"p{page}:")), key=_line_key)
         fields = tuple(EntryField(field_name(form, page, line), _field_caption(form, page, line, caps), TITLES[form], line,
                                   kind="choice" if is_check_line(form, line) else "text" if is_text_line(form, line) else "money",
@@ -323,6 +325,13 @@ def find_fields(query, limit=40):
     return tuple(row[2] for row in ranked[:limit])
 
 
+# pages that are mapped for printing but have no entry screen: their values are refused by print_values
+NO_SCREEN_PAGES = {"6765": (3, 4)}
+SECTION_G_REFUSAL = ("Form 6765 Section G (business components, lines 49(a) to 56, pages 3-4) is not entered in Taxora yet. "
+                     "Enter lines 1-48 here and complete Section G on the printed form, or attach your own component schedule; "
+                     "pages 3-4 are left blank in the print set.")
+
+
 def print_values(form, values):
     """{field_name: text} from a screen -> {(page, line): '1234.50'} for the print set; blanks are skipped."""
     out = {}
@@ -334,6 +343,8 @@ def print_values(form, values):
         if not text:
             continue
         _, page, line = name.split(":", 2)
+        if form == "6765" and page in ("p3", "p4"):
+            raise ValueError(SECTION_G_REFUSAL)
         if is_check_line(form, line):
             if text != "X":
                 raise ValueError(f"{name}: a check box takes X or nothing.")
