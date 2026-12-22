@@ -5,6 +5,8 @@ Sources (pinned in data/va-2025-sources-sha256.json): the 2025 Form 760 resident
   Line 11 standard deduction: filing status 1 = $8,750, 2 = $17,500, 3 = $8,750 (2025 and 2026 only; $3,000/$6,000 after). Not claimed with line 10.
   Line 12 exemptions: Section A $930 each (taxpayer, spouse, dependents) plus Section B $800 per 65-or-older or blind box.
   Line 16 tax rate schedule: 2% to $3,000; $60 + 3% over $3,000 to $5,000; $120 + 5% over $5,000 to $17,000; $720 + 5.75% over $17,000.
+  Owner decision: where the 2025 Form 760 Tax Table and this schedule disagree, the SCHEDULE amounts are used for every taxable income, including
+  table ranges. Line 16 is computed by `tax_rate_schedule` at all income levels; the Tax Table is not used.
   The booklet example $90,000 -> $4,917.50 rounds to $4,918. Amounts round to the nearest whole dollar.
 Refused (ValueError): part-year/nonresident, a dependent filer's earned-income limit on the standard deduction, claiming itemized and standard deductions together,
 65/blind exemptions where the Low-Income credit is claimed, a filer below the filing threshold (the form says to enter $0 tax; enter it as `below_filing_threshold`),
