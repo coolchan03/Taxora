@@ -9,6 +9,7 @@ from taxora.form1065_schedules import SCHEDULE_L_ASSET_LINES, SCHEDULE_L_LIABILI
 from taxora.individual_payroll import WorkpaperError, digest
 from taxora.partnership_workpapers import ALLOCATION_SCHEMA, DEBT, K_LINES, ORDINARY_FIELDS, PERIODS, SCOPE
 from tests.test_form1065_schedule_b import base
+from tests.test_k2_part4 import inputs as part4_inputs
 
 ZERO_PAGE1 = ("returns_allowances", "cost_of_goods_sold", "ordinary_income_other_partnerships",
               "net_farm_profit", "net_gain_4797", "other_income", "guaranteed_payments", "repairs",
@@ -536,6 +537,27 @@ class Section199AInTheReturn(unittest.TestCase):
         self.assertEqual(parts["part3_section4"]["k3"]["B"]["line1"]["total"]["g"], Decimal("500.00"))
         q["k2"]["shares"] = {"A": {"numerator": 1, "denominator": 1}}
         with self.assertRaisesRegex(WorkpaperError, "allocation's partners"):
+            build(q)
+
+    def test_k2_part4_figured_in_the_return(self):
+        q = return_input()
+        q["section_199a"] = qbi_workpaper()
+        q["k1_parts"] = k1_parts()
+        q["k2k3_exception"] = k2k3([{"partner_id": "A", "request_date": "2026-02-01",
+                                     "source_id": "req", "reviewed": True}])
+        half = {"numerator": 1, "denominator": 2}
+        part4 = part4_inputs()
+        part4.pop("shares")
+        part4["partner_kinds"] = {"A": "domestic_corporation", "B": "individual"}
+        part4["partner_qbai_specific"] = {"A": "0.00"}
+        q["k2"] = {"shares": {"A": half, "B": half}, "part4": part4}
+        out = build(q)
+        parts = out["forms"]["k2_k3"]
+        self.assertEqual(parts["part4"]["k2"]["section1"]["8"], Decimal("1000.00"))
+        self.assertEqual(parts["part4"]["k3"]["A"]["8"], Decimal("500.00"))
+        self.assertTrue(any("Part IV line 14" in n for n in out["review_notes"]))
+        del q["k2"]["part4"]["reviewed"]
+        with self.assertRaisesRegex(WorkpaperError, "k2 part4 needs"):
             build(q)
 
     def test_k2_parts_5_and_6_figured_in_the_return(self):

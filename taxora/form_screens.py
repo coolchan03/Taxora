@@ -25,7 +25,7 @@ TITLES = {
     "1040": "Form 1040", "1040s1": "Schedule 1 (Form 1040)", "1040s2": "Schedule 2 (Form 1040)", "1040s3": "Schedule 3 (Form 1040)",
     "1040sa": "Schedule A (Form 1040)", "1040sb": "Schedule B (Form 1040)", "1040sc": "Schedule C (Form 1040)",
     "1040sd": "Schedule D (Form 1040)", "1040se": "Schedule E (Form 1040)", "1040sf": "Schedule F (Form 1040)",
-    "1040sse": "Schedule SE (Form 1040)", "1065": "Form 1065", "1065sd": "Schedule D (Form 1065)", "1065sk1": "Schedule K-1 (Form 1065)",
+    "1040sse": "Schedule SE (Form 1040)", "1065": "Form 1065", "1065sd": "Schedule D (Form 1065)", "1065sk1": "Schedule K-1 (Form 1065)", "1065sk2": "Schedule K-2 (Form 1065), Part IV", "1065sk3": "Schedule K-3 (Form 1065), Part IV",
     "1120": "Form 1120", "1120s": "Form 1120-S", "1120sd": "Schedule D (Form 1120)", "1120ssk": "Schedule K (Form 1120-S)",
     "1120sm3": "Schedule M-3 (Form 1120)",
     "1125a": "Form 1125-A", "1125e": "Form 1125-E",
