@@ -27,7 +27,7 @@ answer; this module applies the rules to those answers.
 """
 from decimal import Decimal
 
-from taxora.individual_payroll import WorkpaperError
+from taxora.individual_payroll import WorkpaperError, guided
 from taxora.k2k3_filing_exception import _date, one_month_after, one_month_date
 from taxora.money import money
 
@@ -39,29 +39,42 @@ FOREIGN = {"none", "passive_category_only", "creditable_foreign_taxes", "on_paye
 
 def _flag(v, label):
     if type(v) is not bool:
-        raise WorkpaperError(f"{label} must be true or false.")
+        raise guided("Schedules K-2 and K-3 (Form 1120-S)", label,
+            f"{label} must be true or false.",
+            f"Set {label} to true or false.")
     return v
 
 
 def compute(q, *, shareholders, question_11):
     """Return whether Schedules K-2 and K-3 must be filed, and who gets Schedule K-3 when."""
     if type(q) is not dict or set(q) != KEYS:
-        raise WorkpaperError(f"k2k3 needs exactly {', '.join(sorted(KEYS))}.")
+        raise guided("Schedules K-2 and K-3 (Form 1120-S)", "filing exceptions",
+            f"k2k3 needs exactly {', '.join(sorted(KEYS))}.",
+            f"Give k2k3 with exactly these keys: {', '.join(sorted(KEYS))}.")
     fa = q["foreign_activity"]
     if type(fa) is not dict or set(fa) != FOREIGN:
-        raise WorkpaperError(f"k2k3 foreign_activity needs {', '.join(sorted(FOREIGN))}.")
+        raise guided("Schedules K-2 and K-3 (Form 1120-S)", "domestic filing exception, criterion 1",
+            f"k2k3 foreign_activity needs {', '.join(sorted(FOREIGN))}.",
+            f"Give foreign_activity with exactly these keys: {', '.join(sorted(FOREIGN))}.")
     failures = []
     if _flag(fa["none"], "foreign_activity none"):
         if any(fa[k] is not None for k in FOREIGN - {"none"}):
-            raise WorkpaperError("With no foreign activity, leave the other foreign activity answers null.")
+            raise guided("Schedules K-2 and K-3 (Form 1120-S)", "domestic filing exception, criterion 1",
+                "With no foreign activity, leave the other foreign activity answers null.",
+                "Set the other foreign_activity answers to null, or set none to false if there was foreign "
+                "activity.")
         foreign_ok = True
     else:
         try:
             taxes = money(fa["creditable_foreign_taxes"])
         except (TypeError, ValueError) as exc:
-            raise WorkpaperError(f"k2k3 creditable_foreign_taxes: {exc}") from None
+            raise guided("Schedules K-2 and K-3 (Form 1120-S)", "domestic filing exception, criterion 1",
+                f"k2k3 creditable_foreign_taxes: {exc}",
+                "Enter creditable_foreign_taxes as a dollar amount (0 if none).") from None
         if taxes < 0:
-            raise WorkpaperError("k2k3 creditable_foreign_taxes can't be negative.")
+            raise guided("Schedules K-2 and K-3 (Form 1120-S)", "domestic filing exception, criterion 1",
+                "k2k3 creditable_foreign_taxes can't be negative.",
+                "Enter zero or a positive creditable_foreign_taxes amount.")
         if not _flag(fa["passive_category_only"], "foreign_activity passive_category_only"):
             failures.append("Criterion 1: foreign activity isn't limited to passive category income.")
         if taxes > TAX_LIMIT:
@@ -73,7 +86,9 @@ def compute(q, *, shareholders, question_11):
 
     notified = q["notified"]
     if type(notified) is not dict or set(notified) != set(shareholders):
-        raise WorkpaperError("k2k3 notified needs a true or false answer for every shareholder.")
+        raise guided("Schedules K-2 and K-3 (Form 1120-S)", "filing exceptions, shareholder notification",
+            "k2k3 notified needs a true or false answer for every shareholder.",
+            "Give k2k3 notified one true or false entry for each shareholder, and no others.")
     unnotified = sorted(pid for pid in shareholders if not _flag(notified[pid], f"k2k3 notified {pid}"))
     if unnotified:
         failures.append("Criterion 2: not notified by the time the Schedule K-1 was furnished: "
@@ -82,11 +97,15 @@ def compute(q, *, shareholders, question_11):
     raw, cutoff = one_month_date(_date(q["filing_date"], "k2k3 filing_date"))
     requests = q["k3_requests"]
     if type(requests) is not list:
-        raise WorkpaperError("k2k3 k3_requests needs a list (empty when none).")
+        raise guided("Schedules K-2 and K-3 (Form 1120-S)", "domestic filing exception, criterion 3",
+            "k2k3 k3_requests needs a list (empty when none).",
+            "Give k3_requests as a list; use an empty list when nobody asked.")
     early, late = [], []
     for i, r in enumerate(requests, 1):
         if type(r) is not dict or set(r) != {"shareholder", "date"} or r["shareholder"] not in shareholders:
-            raise WorkpaperError(f"k2k3 request {i} needs a listed shareholder and a date.")
+            raise guided("Schedules K-2 and K-3 (Form 1120-S)", "domestic filing exception, criterion 3",
+                f"k2k3 request {i} needs a listed shareholder and a date.",
+                f"Give k3_requests entry {i} exactly shareholder (a listed shareholder id) and date.")
         d = _date(r["date"], f"k2k3 request {i} date")
         (early if d <= cutoff else late).append((r["shareholder"], d))
     if early:

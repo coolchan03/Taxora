@@ -42,7 +42,7 @@ from pathlib import Path
 from taxora import form1125a_pdf, form1125e_pdf
 from taxora.field_map_generated import mapped_lines
 from taxora.form1120s_return import build
-from taxora.individual_payroll import WorkpaperError
+from taxora.individual_payroll import WorkpaperError, guided
 from taxora.money import amount, money
 from taxora.print_set import PrintSetError, build_return_set
 
@@ -62,7 +62,9 @@ def _fmt(value):
     if value is None or value == "":
         return None
     if isinstance(value, bool):
-        raise WorkpaperError("A check box value must be X, not true or false.")
+        raise guided("Form 1120-S", "check boxes",
+            "A check box value must be X, not true or false.",
+            "Give the check box value as \"X\", or null to leave it unchecked.")
     if isinstance(value, str):
         text = value.strip()
         if not text:
@@ -72,7 +74,9 @@ def _fmt(value):
         except Exception:
             return text
     if not isinstance(value, Decimal):
-        raise WorkpaperError("A money value must be a Decimal or decimal string.")
+        raise guided("Form 1120-S", "money fields",
+            "A money value must be a Decimal or decimal string.",
+            "Give the amount as a Decimal or a decimal string.")
     return amount(value)
 
 
@@ -304,7 +308,9 @@ def _header_text(value):
         return None
     text = str(value).strip()
     if not text or len(text) > 120 or any(ord(c) < 32 for c in text):
-        raise WorkpaperError("K-1 header text must be one line of at most 120 characters.")
+        raise guided("Schedule K-1 (Form 1120-S)", "header",
+            "K-1 header text must be one line of at most 120 characters.",
+            "Give each K-1 header entry as non-blank text on one line, 120 characters or fewer.")
     return text
 
 
@@ -326,14 +332,18 @@ def k1_values(boxes, holder, parts):
                 continue
             rows.append((code, amount))
         if len(rows) > slots:
-            raise WorkpaperError(f"K-1 box {prefix} has more than {slots} code rows; use a statement.")
+            raise guided("Schedule K-1 (Form 1120-S)", f"box {prefix}",
+                f"K-1 box {prefix} has more than {slots} code rows; use a statement.",
+                f"Combine or move box {prefix} codes so at most {slots} rows remain, and report the rest on a statement.")
         for index, (code, amount) in enumerate(sorted(rows), 1):
             out[(1, f"{prefix}.{index}.code")] = code
             _put(out, 1, f"{prefix}.{index}.amount", amount)
     name = _header_text((holder or {}).get("name"))
     tin = _header_text((holder or {}).get("tin"))
     if name is None or tin is None:
-        raise WorkpaperError("A K-1 needs the shareholder's name and TIN.")
+        raise guided("Schedule K-1 (Form 1120-S)", "Part II",
+            "A K-1 needs the shareholder's name and TIN.",
+            "Add a non-blank name and tin to this shareholder's entry.")
     out[(1, "A")] = name
     out[(1, "E")] = tin
     part = parts or {}

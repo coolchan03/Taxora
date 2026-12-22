@@ -1,7 +1,8 @@
 """Audit refusal messages in taxora/*.py and render docs/REFUSAL_AUDIT.md.
 
 A *structured* refusal carries a Diagnostic (form, line, message and fix): it uses
-``taxora.diagnostics.refuse(...)``, raises ``DiagnosticError`` (or a subclass), or uses
+``taxora.diagnostics.refuse(...)``, raises ``DiagnosticError`` (or a subclass), uses
+``taxora.individual_payroll.guided(...)`` (a WorkpaperError carrying a diagnostic), or uses
 a local helper that returns one. A *plain* refusal raises ``ValueError("...")``: the
 message reaches the user as text only. ``taxora/diagnostic_adapter.py`` can read the form
 and line out of a plain message and pick a fix, but a message that names no form or line
@@ -180,7 +181,7 @@ def _scan_tree(tree: ast.AST, known_errors: set[str]) -> list[RefusalSite]:
             name = _call_name(exc) or ""
             args = exc.args
             is_error_make = any(isinstance(arg, ast.Call) and _call_name(arg) == "make" for arg in args)
-            if (name in known_errors or name == "refuse" or name.lower().endswith("refuse")
+            if (name in known_errors or name in ("refuse", "guided") or name.lower().endswith("refuse")
                     or (name == "error" and is_error_make)):
                 sites.append(RefusalSite(node.lineno, "structured", "structured", True))
                 continue
@@ -274,7 +275,8 @@ def render_report(result: dict) -> str:
         "",
         "A structured refusal carries a diagnostic: it names the form, the line, the problem and the exact fix,",
         "and the Problems panel can jump to the field that fixes it. It uses `taxora.diagnostics.refuse(...)`,",
-        "raises `DiagnosticError` (or a subclass), or calls a local helper that returns one.",
+        "raises `DiagnosticError` (or a subclass), raises `taxora.individual_payroll.guided(...)` (a",
+        "`WorkpaperError` that carries the diagnostic), or calls a local helper that returns one.",
         "",
         "A plain refusal raises `ValueError(\"...\")`. The message reaches the user as text only.",
         "`taxora/diagnostic_adapter.py` reads the form and line from the message and picks a fix from its words,",
@@ -291,7 +293,7 @@ def render_report(result: dict) -> str:
         ("- names a form only", "plain_form_only"),
         ("- names no location", "plain_no_location"),
         ("- message not readable (dynamic)", "plain_dynamic"),
-        ("Structured diagnostics (`DiagnosticError`, `refuse`, helpers)", "structured"),
+        ("Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers)", "structured"),
         ("Other custom `*Error` classes", "other_error"),
         ("Plain messages with a fix hint", "fix_hint"),
         ("All refusal sites", "total_sites"),
