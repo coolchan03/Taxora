@@ -22,11 +22,13 @@ The default year stays 2025; other years are refused.
 
 Leaf amounts from other forms (Schedules C, E, F, Forms 4797, 8889, 2555 and so on) are
 reviewed caller inputs. When a worksheet's inputs are given, its line is figured here and
-must not also be entered. The cases the instructions send to another publication or form
+must not also be entered. For 2024, se_health=dict(form7206=[...],
+marketplace_premium_tax_credit=False) figures line 17 on Form 7206 (taxora/form7206.py). The other cases the instructions send to another publication or form
 (Form 7206, Pub. 590-A, Pub. 970) are refused with the place to go. Money is int cents,
 rounded half up to the cent wherever a product is taken.
 """
 from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
+from taxora.form7206 import form7206_2024
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 PART1 = ("1", "2a", "3", "4", "5", "6", "7", "8a", "8b", "8c", "8d", "8e", "8f", "8g", "8h",
@@ -235,6 +237,14 @@ def schedule1(filing_status, part1, part2, *, form1040_other_income="0", se_line
         l["15"] = cents(se_line13)
     if se_health is not None:
         _need(type(se_health) is dict, "se_health must be a mapping.")
+    if se_health is not None and "form7206" in se_health:
+        _need(year == 2024, "Form 7206 is built for 2024 only.")
+        _need(set(se_health) == {"form7206", "marketplace_premium_tax_credit"},
+              "With form7206 give only form7206 and marketplace_premium_tax_credit.")
+        l["17"], worksheets["form7206"] = form7206_2024(
+            se_health["form7206"], schedule1_line15=l["15"], schedule1_line16=l["16"],
+            marketplace_premium_tax_credit=se_health["marketplace_premium_tax_credit"])
+    elif se_health is not None:
         l["17"] = se_health_insurance(se_health["premiums"], se_health["business_earned_income"],
                                       form7206_case=se_health.get("form7206_case", False))
     l["25"] = sum(l[k] for k in PART2 if k.startswith("24"))
