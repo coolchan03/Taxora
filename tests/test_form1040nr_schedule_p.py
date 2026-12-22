@@ -1,9 +1,10 @@
 """Schedule P (Form 1040-NR) Part II (taxora/form1040nr_schedule_p.py). Synthetic values, hand-checked.
 Source: f1040nrp--2025.pdf; i1040nr--2025.pdf Schedule P instructions."""
+import re
 import unittest
 from decimal import Decimal as D
 
-from taxora.form1040nr_schedule_p import part2
+from taxora.form1040nr_schedule_p import part2, part1, schedule_p
 
 
 def run(*interests, **kw):
@@ -73,6 +74,68 @@ class ScheduleP(unittest.TestCase):
             run(it(_1="1.00", _2=None, _4="0", _6="0", _7="0"))
         with self.assertRaises(ValueError):
             run(it(**base), reviewed=False)
+
+def row(**kw):
+    base = dict(a="Alpha Partners LLC", b="1 Main St, Austin TX 78701", c="12-3456789",
+                d1="40", d2=None, e="03/01/2019", f="09/15/2025")
+    base.update(kw)
+    return base
+
+
+class SchedulePPart1(unittest.TestCase):
+    def test_valid_percentage_row_and_units_row(self):
+        r = part1([row(), row(d1=None, d2="1000", a="Beta LP")])
+        self.assertEqual(r[0]["d1"], D("40"))
+        self.assertEqual((r[0]["d2"], r[1]["d1"], r[1]["d2"]), (D("0"), D("0"), D("1000")))
+
+    def test_gap_and_count(self):
+        with self.assertRaisesRegex(ValueError, "without gaps"):
+            part1([None, row()])
+        self.assertEqual(part1([row(), None])[1], None)
+
+    def test_refusals(self):
+        cases = [
+            (dict(a=""), "column (a)"),
+            (dict(b=" "), "column (b)"),
+            (dict(c="123456789"), "NN-NNNNNNN"),
+            (dict(c=None), "NN-NNNNNNN"),
+            (dict(d1="40", d2="5"), "both"),
+
+            (dict(d1=None, d2=None), "enter the percentage"),
+            (dict(d1="101"), "0 to 100"),
+            (dict(d1="-1"), "0 to 100"),
+            (dict(d1=None, d2="-5"), "negative"),
+            (dict(e="02/30/2019"), "real calendar date"),
+            (dict(f="9/15/2025"), "mm/dd/yyyy"),
+            (dict(e="10/01/2025", f="09/15/2025"), "before date acquired"),
+        ]
+        for extra, msg in cases:
+            with self.subTest(extra=extra):
+                with self.assertRaisesRegex(ValueError, re.escape(msg)):
+                    part1([row(**extra)])
+
+    def test_schedule_p_pairs_part1_row_with_part2_column(self):
+        # Hand check: row A Part II 500,000 proceeds, 200,000 basis -> line 3 = 300,000;
+        # line 4 = 80,000 -> line 5 = 220,000; line 6 = 50,000 -> line 8 = 50,000;
+        # line 7 = 300,000 -> line 9 = smaller(220,000, 300,000) = 220,000.
+        p2a = it(_1="500000.00", _2="200000.00", _4="80000.00", _6="50000.00", _7="300000.00")
+        r = schedule_p(part1_rows=[row(), None], part2_interests=[p2a, None], reviewed=True)
+        self.assertEqual((r["part1_number_of_transfers"], r["part1_total_proceeds"]),
+                         (1, D("500000.00")))
+        self.assertEqual((r["part2"]["interests"][0]["9"], r["part2"]["interests"][1]), (D("220000.00"), None))
+
+    def test_part1_only_rows_count_but_add_no_proceeds(self):
+        r = schedule_p(part1_rows=[row(), row(a="Gamma")], part2_interests=[None, None], reviewed=True)
+        self.assertEqual((r["part1_number_of_transfers"], r["part1_total_proceeds"]), (2, D("0.00")))
+
+    def test_schedule_p_refusals(self):
+        p2 = it(_1="1.00", _2="0", _4="0", _6="0", _7="0")
+        with self.assertRaisesRegex(ValueError, "needs its Part I row"):
+            schedule_p(part1_rows=[None], part2_interests=[p2], reviewed=True)
+        with self.assertRaisesRegex(ValueError, "one Part II entry"):
+            schedule_p(part1_rows=[row()], part2_interests=[], reviewed=True)
+        with self.assertRaises(ValueError):
+            schedule_p(part1_rows=[row()], reviewed=False)
 
 
 if __name__ == "__main__":

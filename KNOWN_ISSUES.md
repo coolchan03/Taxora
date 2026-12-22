@@ -340,7 +340,7 @@ from that text with tests.
     11b-37 for individuals filing single, MFS or QSS. Schedule A (Form 1040-NR) lines 1a-8 are
     built in `taxora/form1040nr_schedule_a.py` (13 tests) and joined to line 12 of the return
     through `tax_lines(schedule_a=...)` (line 12 entered by hand is refused with it). The line 1b phase-down is built (2026-12-21): 30% of line 11b over $500,000 ($250,000 MFS), using the State and Local Tax Deduction Worksheet in i1040sca--2025.pdf for the rate and the 1040-NR instructions for the thresholds and floor; MFS halves the limit. Not built: Schedule OI (residency and
-    treaty facts), Schedule P (partnership interest transfers), treaty claims (line 1k and
+    treaty facts), Schedule P Part II results are not wired into the 1040-NR return lines or Form 8949/Schedule D (Part I columns (a)-(f) and the Part I/II pairing are built in `taxora/form1040nr_schedule_p.py`; a partnership with no EIN is refused because the instructions do not say how to report one), treaty claims (line 1k and
     reduced NEC rates are entered, not checked against a treaty), estates and trusts
     (Schedule W tax and the line 13b exemption are refused), dual-status returns, Form 1040-C
     credits (line 29 is entered), and the Schedule NEC line 14 rounding (each column is
