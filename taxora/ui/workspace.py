@@ -17,6 +17,7 @@ from taxora import encrypted_storage, form_screens, release_scope, ui_theme
 from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import InvalidStoreError, VersionConflict
 from taxora.ui.approvals_screen import ApprovalsScreen
+from taxora.ui.state_screen import open_states
 from taxora.ui import icons as ui_icons
 from taxora.ui.diagnostics_panel import DiagnosticsPanel
 from taxora.ui.password_dialog import PasswordDialog
@@ -136,6 +137,9 @@ class WorkspaceApp:
             self.buttons[name] = b
             root.bind(f"<Control-Key-{index}>", lambda _e, n=name: self.show(n))
             self.frames[name] = ttk.Frame(self.body, padding=10)
+        if release_scope.states_active():
+            ttk.Button(side, text="State returns", style="Nav.TButton",
+                       command=lambda: open_states(root)).pack(fill=tk.X, pady=(10, 1))
         root.bind("<Control-s>", lambda _e: self.save())
         root.bind("<Control-n>", lambda _e: self.new_client())
         root.bind("<Control-o>", lambda _e: self.focus_clients())
