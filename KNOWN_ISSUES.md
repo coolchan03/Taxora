@@ -1222,3 +1222,5 @@ STATE-PA-SP. **Pennsylvania PA-40 part-year and nonresident path and Schedule SP
 STATE-IL-SCH. **Illinois Schedules NR (Step 5), ICR and IL-E/EITC (Steps 4 and 5) built** from pinned official files. Schedule NR Column B totals are entered; the Expanded EITC Worksheet and Publications 108 and 112 eligibility rules are not built. *Closes when:* a preparer reviews and Column B is built line by line.
 
 STATE-OH-CR. **Ohio Schedule of Credits lines 6-8 and 13-16 built** from the pinned booklet. Credit eligibility is the preparer's. **Nonresident and part-year (IT NRC) not built:** the booklet carries instructions but not the form's computation; `.../2025/it-nrc.pdf` on dam.assets.ohio.gov returned 404 on 2026-12-22. *Closes when:* the official 2025 IT NRC form is downloaded and pinned.
+
+STATE-NC-PN. **North Carolina Schedule PN taxable percentage and the other-state tax credit worksheet built** from the pinned D-401. Schedule PN Part B lines 1-20 are entered as totals; D-400TC other credits are not built. *Closes when:* a preparer reviews and Part B is built line by line.
