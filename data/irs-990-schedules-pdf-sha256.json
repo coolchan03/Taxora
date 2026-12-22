@@ -102,6 +102,20 @@
       "revision": "Rev. December 2024",
       "bytes": 134220,
       "sha256": "a83e69c94e5b454202cfd2c8c5d153dfe36e9c32084e7290cc4d0c48e271d3a6"
+    },
+    {
+      "file": "f990sj--2024.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 161398,
+      "url": "https://www.irs.gov/pub/irs-prior/f990sj--2024.pdf",
+      "sha256": "15141dbf078ebad192c9f954e01fe51bd751f3857ee62b9a1df0a29976842850"
+    },
+    {
+      "file": "i990sj--2024.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 178251,
+      "url": "https://www.irs.gov/pub/irs-prior/i990sj--2024.pdf",
+      "sha256": "80e2ea51baf6051692faf045a389fa01d498bb9f7b0a1082179cbea3eae83476"
     }
   ]
 }
