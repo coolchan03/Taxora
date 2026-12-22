@@ -2000,3 +2000,9 @@ VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV
 - Preparer window: encrypted clients listed as ENCRYPTED, opened through a masked password dialog (`taxora/ui/password_dialog.py`), written to disk on each save/autosave/print/backup; "Encrypt selected..." and an offer after creating a real client. Encrypted clients back up under their password; restore keeps them encrypted. A failed close keeps the window open.
 - CLI: `--backup-client CLIENT ARCHIVE` and `--restore-client ARCHIVE NEW_CLIENT` (password prompt for encrypted clients, `--backup-key` for plain ones). No new cryptography.
 - Tests: `tests/test_encryption_ui.py` (8, under xvfb, synthetic data); dialog screenshots checked in light and dark. Limits: KNOWN_ISSUES.md.
+
+## 2026-12-22 Local MCP server for the Atlas AI accountant
+
+- `taxora/mcp_server/` (standard library only): Streamable HTTP with JSON responses on 127.0.0.1 with a bearer token and Host/Origin checks, plus `--stdio`. Six tools: list_clients, get_return, list_drafts, propose_line_values, propose_categorizations, search_official_sources. None approves, applies, deletes or exports; client files are opened read-only.
+- Assistant entries are drafts marked `from_assistant` with the reason; approval needs explicit acceptance (CLI `--accept-flags`, GUI confirmation that repeats the reason) and an assistant value is never summed with another approved value. `draft_entries.py` now holds a lock file across each change.
+- Tests: `tests/test_mcp_server.py` (synthetic data). Not tested: Atlas's own client, Windows, a real model. Setup and limits: docs/ATLAS_CONNECTION.md, KNOWN_ISSUES.md MCP-1.

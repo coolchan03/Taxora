@@ -45,6 +45,8 @@ class ApprovalsScreen:
         for e in store.drafts() + store.finalized():
             status = "Draft" if e.status == de.DRAFT else "Approved"
             source = f"{e.form} {e.box}" + (f", p.{e.page}" if e.page else "")
+            if e.form == de.ASSISTANT_FORM:
+                source = "AI assistant"
             self.tree.insert("", "end", iid=e.entry_id, values=(
                 status, e.line_key, e.value, source, ", ".join(e.flags), e.matched_text))
             self.entries[e.entry_id] = e
@@ -98,9 +100,13 @@ class ApprovalsScreen:
         if drafts and not reviewer:
             return "break"
         flagged = [i for i in drafts if self.entries[i].flags]
+        assistant = [self.entries[i] for i in drafts if self.entries[i].form == de.ASSISTANT_FORM]
+        note = "".join(f"\n\n{e.line_key} = {e.value}\n{e.matched_text}" for e in assistant[:8])
+        if len(assistant) > 8:
+            note += f"\n\n...and {len(assistant) - 8} more from the AI assistant (see the list)."
         if flagged and not messagebox.askyesno(
                 "Warnings", f"{len(flagged)} selected value(s) carry warnings (see the Warnings column). "
-                "Have you checked the documents and want to approve them?", default="no"):
+                "Have you checked the documents and records and want to approve them?" + note, default="no"):
             return "break"
         ws = self.app.ws
 

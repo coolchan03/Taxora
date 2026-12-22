@@ -20,10 +20,14 @@ hash. Finalized entries are never changed by an import. reject() and revoke() mo
 """
 from __future__ import annotations
 
+import functools
+import hashlib
 import json
 import os
 import re
 import tempfile
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -39,6 +43,10 @@ NO_REVIEWER = "none"
 REJECTED = "rejected"
 AERA_FORM = "aera"
 NO_APPROVABLE_LINE = "no approvable return line"
+ASSISTANT_FORM = "assistant"          # entries proposed by an AI assistant through taxora.mcp_server
+ASSISTANT_FLAG = "from_assistant"     # makes approval require an explicit acceptance of the warning
+LOCK_WAIT_SECONDS = 5.0
+LOCK_STALE_SECONDS = 30.0
 _RETURN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
@@ -137,6 +145,34 @@ class DraftStore:
                 os.unlink(tmp)
             raise
 
+    @contextmanager
+    def locked(self):
+        """Hold the file's lock across a read-modify-write, so the window and the assistant server cannot lose each other's changes."""
+        self.directory.mkdir(parents=True, exist_ok=True)
+        lock = self.directory / f"{self.return_id}.lock"
+        deadline = time.monotonic() + LOCK_WAIT_SECONDS
+        while True:
+            try:
+                os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                break
+            except (FileExistsError, PermissionError):
+                try:
+                    if time.time() - lock.stat().st_mtime > LOCK_STALE_SECONDS:
+                        lock.unlink(missing_ok=True)  # left behind by a process that died
+                        continue
+                except OSError:
+                    pass
+                if time.monotonic() > deadline:
+                    raise DraftError("the draft file is in use by another Taxora process; try again")
+                time.sleep(0.02)
+        try:
+            yield
+        finally:
+            lock.unlink(missing_ok=True)
+
+    def rejected(self) -> list[DraftEntry]:
+        return [DraftEntry.from_dict(d) for d in self._load().get("rejected", [])]
+
     def drafts(self) -> list[DraftEntry]:
         return [DraftEntry.from_dict(d) for d in self._load()["drafts"]]
 
@@ -144,6 +180,15 @@ class DraftStore:
         return [DraftEntry.from_dict(d) for d in self._load()["finalized"]]
 
 
+def _exclusive(func):
+    @functools.wraps(func)
+    def wrapper(store, *args, **kwargs):
+        with store.locked():
+            return func(store, *args, **kwargs)
+    return wrapper
+
+
+@_exclusive
 def stage_report(store: DraftStore, report: IntakeReport) -> StageResult:
     """Write the report's mapped proposals as drafts, replacing this document's earlier drafts only."""
     if not report.sha256:
@@ -190,6 +235,7 @@ def _draft_from(prop: Proposal, source_document_id: str) -> DraftEntry:
     )
 
 
+@_exclusive
 def finalize(store: DraftStore, *, reviewer: str, approvals: Mapping[str, bool]) -> list[DraftEntry]:
     """Finalize the draft entries whose approve flag is True. Entries set to False stay drafts.
 
@@ -213,6 +259,15 @@ def finalize(store: DraftStore, *, reviewer: str, approvals: Mapping[str, bool])
 
     approved = [by_id[i] for i, ok in approvals.items() if ok]
     approved_ids = {d["entry_id"] for d in approved}
+    # An assistant value is the whole amount for its line. Summing it with any other approved entry would count twice.
+    for d in approved:
+        others = [o for o in data["finalized"] + approved if o["line_key"] == d["line_key"] and o["entry_id"] != d["entry_id"]]
+        clash = [o for o in others if ASSISTANT_FORM in (d["form"], o["form"])]
+        if clash:
+            raise DraftError(
+                f"{d['line_key']}: an AI assistant value is the full amount for the line and cannot be added to other "
+                f"approved values. Approve only one, or withdraw/reject the others first: "
+                + ", ".join(sorted({o["entry_id"] for o in clash})))
     final_entries = []
     for d in approved:
         final = dict(d, status=FINAL, reviewer=name)
@@ -223,6 +278,7 @@ def finalize(store: DraftStore, *, reviewer: str, approvals: Mapping[str, bool])
     return [DraftEntry.from_dict(d) for d in final_entries]
 
 
+@_exclusive
 def stage_aera(store: DraftStore, proposal: dict, lines: Mapping[str, str]) -> StageResult:
     """Stage a taxora.aera_line_mapping proposal's target totals as drafts.
 
@@ -258,6 +314,39 @@ def stage_aera(store: DraftStore, proposal: dict, lines: Mapping[str, str]) -> S
     return StageResult(store.return_id, source, tuple(written), tuple(skipped), replaced)
 
 
+@_exclusive
+def stage_assistant(store: DraftStore, items: Sequence[Mapping[str, str]]) -> StageResult:
+    """Stage an AI assistant's proposed line amounts as drafts. ``items`` are {"line_key", "value", "note"}.
+
+    A new proposal for a line replaces the assistant's earlier draft for it. Nothing approved is changed.
+    Which lines and amounts are allowed is the caller's check (taxora.mcp_server.tools).
+    """
+    if not items:
+        raise DraftError("nothing to stage")
+    data = store._load()
+    done = {d["entry_id"] for d in data["finalized"]}
+    written: list[DraftEntry] = []
+    skipped: list[str] = []
+    for item in items:
+        line_key, value = item["line_key"], _clean_value(item["value"])
+        source = hashlib.sha256("|".join(("assistant", store.return_id, line_key, value, item["note"])).encode()).hexdigest()
+        entry_id = _entry_id(source, 0, ASSISTANT_FORM, line_key)
+        if entry_id in done:
+            skipped.append(f"{line_key}: this exact proposal is already approved")
+            continue
+        written.append(DraftEntry(
+            entry_id=entry_id, line_key=line_key, value=value, source_document_id=source, page=0,
+            matched_text=item["note"], confidence="assistant", flags=(ASSISTANT_FLAG,),
+            form=ASSISTANT_FORM, box=line_key))
+    lines = {e.line_key for e in written}
+    kept = [d for d in data["drafts"] if not (d["form"] == ASSISTANT_FORM and d["line_key"] in lines)]
+    replaced = len(data["drafts"]) - len(kept)
+    data["drafts"] = kept + [e.to_dict() for e in written]
+    store._save(data)
+    return StageResult(store.return_id, "", tuple(written), tuple(skipped), replaced)
+
+
+@_exclusive
 def _move(store: DraftStore, source_key: str, *, reviewer: str, entry_ids: Sequence[str]) -> list[DraftEntry]:
     name = (reviewer or "").strip()
     if not name or name.lower() == NO_REVIEWER:
