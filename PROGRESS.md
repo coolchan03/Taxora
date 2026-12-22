@@ -2018,3 +2018,5 @@ VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV
 - 2026-12-22: Michigan MI-1040 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES MI-UNVERIFIED.
 
 - 2026-12-22: Kentucky Form 740 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES KY-UNVERIFIED.
+
+- 2026-12-22: Vermont IN-111 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES VT-UNVERIFIED.
