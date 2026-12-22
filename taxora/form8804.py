@@ -2,8 +2,8 @@
 Form 8804 Part III and each foreign partner's Form 8805 line 10.
 
 Sources (read 2026-12-14):
-- Form 8804 IRS early-release draft (Rev. December 2026, created 5/27/26,
-  irs.gov/pub/irs-dft/f8804--dft.pdf) for the Part III line captions: 4a-4t (ECTI allocable to
+- Form 8804 (Rev. December 2025), irs.gov/pub/irs-prior/f8804--2025.pdf, pinned in
+  data/irs-2025-pdf-sha256.json (read 2026-12-22): lines 3a-3c counts; 4a-4t (ECTI allocable to
   corporate partners; to non-corporate partners other than on 4i, 4m and 4q; 28% rate gain;
   unrecaptured section 1250 gain; adjusted net capital gain including qualified dividend income and
   net section 1231 gain), each followed by a reduction for state and local taxes under Regulations
@@ -11,7 +11,9 @@ Sources (read 2026-12-14):
   Form 8804-C, and a line that combines the three; 5a-5e multiply those results by 21%, 37%, 28%,
   25% and 20%; 5f adds them; 6a-6g payments and credits; 7 adds 6a-6g; 8 the Schedule A (Form 8804)
   penalty; 9 = 5f + 8; 10 balance due; 11 overpayment; 12 the part of line 11 allocated to partners
-  on Forms 8805; 13 = 11 - 12. The 2025 lines should be checked against the form in use for 2025.
+  on Forms 8805; 13 = 11 - 12; 14a the part of line 13 to be refunded; 15 = 13 - 14a credited to
+  next year. The 2025 instructions are not served (404), so the rules below come from the 12/2026
+  instructions and stay unconfirmed for 2025.
 - Instructions for Forms 8804, 8805 and 8813 (Revised 12/2026, irs.gov/instructions/i8804): 21% for
   corporate partners; 37% generally for non-corporate partners, with the preferential rates only for
   income the partner would get a preferential rate on (Regulations 1.1446-3(a)(2)); a publicly traded
@@ -30,7 +32,7 @@ are reviewed inputs.
 """
 from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, rate, guided
 
-SOURCE = "Form 8804 (Rev. 12-2026 draft) Part III; Instructions for Forms 8804, 8805 and 8813 (Rev. 12/2026)"
+SOURCE = "Form 8804 (Rev. 12-2025) Part III; Instructions for Forms 8804, 8805 and 8813 (Rev. 12/2026)"
 ROOT = ("tax_year", "publicly_traded_partnership", "partners", "payments", "schedule_a_penalty", "allocated_to_partners",
         "source_id", "reviewed")
 PARTNER = ("partner_id", "corporate", "ecti", "state_local_reduction", "certified_reduction")
@@ -57,12 +59,16 @@ def _amounts(v, label):
 
 
 def calculate(q, expected_digest):
-    """Return Form 8804 lines 4a-13 and each partner's Form 8805 line 10."""
+    """Return Form 8804 lines 4a-13 and each partner's Form 8805 line 10.
+
+    Optional q["refund"] is line 14a; it adds lines 14a and 15. "part3_line3" holds the line 3a and
+    3b counts; line 3c (Forms 8804-C attached) is not counted here.
+    """
     if type(expected_digest) is not str or digest(q) != expected_digest:
         raise guided("Form 8804", "Review digest",
             "Form 8804 input changed after review.",
             "Review the changed input again and recompute its digest.")
-    shape(q, ROOT)
+    shape(q, ROOT + ("refund",) if type(q) is dict and "refund" in q else ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
@@ -152,6 +158,13 @@ def calculate(q, expected_digest):
             "Form 8804 line 12 cannot be more than the line 11 overpayment.",
             "Lower line 12 to no more than the line 11 overpayment.")
     lines["13"] = lines["11"] - lines["12"]
+    if "refund" in q:
+        lines["14a"] = cents(q["refund"])
+        if lines["14a"] > lines["13"]:
+            raise guided("Form 8804", "Line 14a",
+                "Form 8804 line 14a cannot be more than line 13.",
+                "Lower the refund to no more than line 13.")
+        lines["15"] = lines["13"] - lines["14a"]
     partner_total = sum(p.pop("_tax") for p in out)
     review = []
     if partner_total != lines["5f"]:
@@ -167,4 +180,5 @@ def calculate(q, expected_digest):
     if any(sums[g][2] for g in GROUPS):
         review.append("Attach the Forms 8804-C relied on, with the calculation statement, to Forms 8805.")
     return {"lines": {k: usd(v) for k, v in lines.items()}, "forms_8805": out, "number_of_forms_8805": len(out),
+            "part3_line3": {"3a": len(out), "3b": len(out)},
             "review": review, "source": SOURCE}
