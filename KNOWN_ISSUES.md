@@ -1164,3 +1164,5 @@ NICHE-3B. **Sources for niche forms (2026-12-22).** Not pinned because irs.gov s
 ## Niche corporate and entity forms (2025, 2026-12-22)
 
 NC-4626. **Form 4626** (`taxora/form4626.py`): calculation from reviewed entries. *Open:* safe harbor worksheet, Part IV Sections II and III (CFC tax list, carryover), Part V, the Part VI CFC list, Schedule A, printing; the Part I line 2d parenthesized box is taken as a signed entry. *Closes when:* built and checked by a person.
+
+NC-1120C. **Form 1120-C** (`taxora/form1120c.py`): page 1 and Schedules G, H, J from reviewed entries. *Open:* Schedules K, L, M-1, M-2, M-3, printing, Merchant Marine fund and inversion-gain floor; Schedule G ties line 5 to page 1 line 10, so column line 1 is receipts net of returns. *Closes when:* built and checked by a person.
