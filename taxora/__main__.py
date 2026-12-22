@@ -130,6 +130,9 @@ def main(argv=None):
     parser.add_argument("--actor", default="", help="Name recorded in the audit log for --backup-client/--restore-client.")
     parser.add_argument("--remove-original", action="store_true",
                         help="With --encrypt-client, delete the unencrypted original after the copy is verified.")
+    actions.add_argument("--corporate-package", type=Path, metavar="REVIEWED_JSON",
+                         help="Assemble a reviewed 2025 Form 1120-C/F/L/PC/REIT/RIC with Schedules L, M-1, M-2 "
+                              "and print a review copy (not for filing).")
     actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
     actions.add_argument("--hoa-return", type=Path, metavar="INPUT_JSON",
                          help="Check a 2025 HOA return and print a text review copy with filing gates.")
@@ -229,6 +232,16 @@ def main(argv=None):
             print(f"Wrote a draft review copy, not for filing: {destination}")
             for item in result["open_parts"] + result["open_items"]:
                 print(f"  open: {item}")
+            return 0
+        if args.corporate_package:
+            from .corporate_books import assemble, review_text as package_text
+            data = _json_file(args.corporate_package)
+            allowed = {"form", "inputs", "schedule_l", "m1", "m2", "reviewed"}
+            if type(data) is not dict or set(data) - allowed or not {"form", "inputs", "reviewed"} <= set(data):
+                raise refuse("Taxora CLI", "--corporate-package",
+                             "The file needs form, inputs and reviewed (and schedule_l, m1, m2 when required).",
+                             "Correct the keys in the JSON file.")
+            print(package_text(assemble(**data)), end="")
             return 0
         if args.hoa_return:
             from .hoa_pdf import review_text
