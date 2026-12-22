@@ -23,24 +23,16 @@ class PinTests(unittest.TestCase):
     def test_1040_2026_map_carries_the_same_pin(self):
         self.assertEqual(maps.pdf_sha256("1040", 2026), PIN_1040)
 
-    def test_2026_map_is_geometry_only_and_refused_without_override(self):
-        self.assertEqual(p.map_state("1040"), "geometry_only")
+    def test_2026_maps_are_visually_checked_and_pinned(self):
+        for form in p.PRINT_FORMS_2026:
+            self.assertEqual(p.map_state(form), "visually_checked", form)
+        self.assertEqual(maps.field_for("1040", 2026, 1, "1a"), "topmostSubform[0].Page1[0].f1_47[0]")
+        self.assertEqual(maps.field_for("1040", 2026, 2, "13a"), "topmostSubform[0].Page2[0].f2_04[0]")
         with self.assertRaises(FieldMapError):
-            maps.field_for("1040", 2026, 1, "1a")
-        self.assertEqual(maps.field_for("1040", 2026, 1, "1a", allow_unreviewed=True),
-                         "topmostSubform[0].Page1[0].f1_47[0]")
+            maps.field_for("1040s3", 2026, 1, "5b")   # reserved line
 
 
 class GateTests(unittest.TestCase):
-    def test_default_container_refuses_2026_1040(self):
-        message = p.refusal("1040")
-        self.assertIsNotNone(message)
-        self.assertIn("refused", message)
-        self.assertIn("not visually checked", message)
-        self.assertFalse(p.printable("1040"))
-        with self.assertRaises(PrintSetError):
-            p.require_printable("1040")
-
     def test_missing_pdf_is_named(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(p.pdf_state("1040", Path(tmp)), "missing")
@@ -94,17 +86,15 @@ class PrintPathTests(unittest.TestCase):
 
 
 class StatusRowTests(unittest.TestCase):
-    def test_rows_are_read_only_and_refused_by_default(self):
+    def test_rows_are_read_only_and_refused_without_the_pdfs(self):
         with tempfile.TemporaryDirectory() as tmp:
             rows = p.status_rows(Path(tmp))
-        self.assertEqual(len(rows), 1)
-        row = rows[0]
-        self.assertEqual(row["form"], "1040")
-        self.assertEqual(row["pdf"], "f1040--2026.pdf")
-        self.assertEqual(row["results"], "read-only")
-        self.assertFalse(row["printable"])
-        self.assertTrue(row["refusal"])
-        self.assertEqual(row["map_state"], "geometry_only")
+        self.assertEqual([r["form"] for r in rows], ["1040", "1040s1", "1040s2", "1040s3", "1040s8"])
+        for row in rows:
+            self.assertEqual(row["results"], "read-only")
+            self.assertFalse(row["printable"])
+            self.assertEqual(row["pdf_state"], "missing")
+            self.assertEqual(row["map_state"], "visually_checked")
 
 
 if __name__ == "__main__":

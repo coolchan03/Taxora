@@ -1,0 +1,221 @@
+"""2026 Form 1040 review copy from a ``form1040_from_data(..., tax_year=2026)`` result.
+
+The data path numbers its lines the 2025 way. The printed 2026 Form 1040 differs, so this module translates:
+data "13a" (QBI) prints on 13b; data "13b" (Schedule 1-A) would print on 13a; data "24" prints on 24a and 24c
+(line 24b, Form 1062, is not computed and stays blank); data "32" prints on 32a and 32c (32b stays blank).
+Schedule 2 is renumbered too: only lines 2, 3, 4, 15 and 21 are printed.
+
+Printed: Form 1040, Schedules 1, 2, 3 and 8812, behind a cover page saying it is a review copy, not for filing,
+and naming the forms that are still needed but not printed. Refused: line 27a, 28, 29 or 30 (the 2026 form requires
+Schedule 3-A, which is not built), Schedule 1-A amounts, any Schedule 2 amount outside lines 2 and 4, and any form
+whose pinned PDF or visually checked map is missing (taxora.print_2026).
+"""
+from io import BytesIO
+from hashlib import sha256
+from pathlib import Path
+
+from pypdf import PdfReader, PdfWriter
+
+from taxora import field_map_generated as maps, print_2026
+from taxora.money import money
+from taxora.pdf_fill import fill_form
+from taxora.print_set import COPIES, PrintSetError, text_page
+
+# Extra values a caller may add to the data result: detail lines the data path does not carry.
+DETAIL_WAGES = ("1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h")
+DETAIL_WITHHOLDING = ("25a", "25b", "25c")
+DETAIL = DETAIL_WAGES + DETAIL_WITHHOLDING + ("1i", "2a", "4a", "5a", "6a", "35a", "36")
+SAME_LINE = ("1z", "2b", "3a", "3b", "4b", "5b", "6b", "7a", "8", "9", "10", "11a", "12e", "14", "15", "16",
+             "17", "18", "19", "20", "21", "22", "23", "25d", "26", "27a", "28", "29", "30", "31", "33",
+             "34", "37")
+NEEDS_SCHEDULE_3A = ("27a", "28", "29", "30")
+
+
+def _refuse(message):
+    raise PrintSetError("2026 print is refused: " + message)
+
+
+def _amount(value):
+    number = money(value)
+    return f"{number:.2f}"
+
+
+def _nonzero(values, key):
+    return money(values.get(key) or "0") != 0
+
+
+def _page_values(form, values, checks=()):
+    """{line: text} -> {(page, line): text} using the 2026 map; a line with no mapped box is refused."""
+    pages = {}
+    for key in maps.mapped_lines(form, 2026):
+        page, _, line = key.partition(":")
+        pages.setdefault(line, []).append(int(page[1:]))
+    out = {}
+    for line, text in values.items():
+        if len(pages.get(line, ())) != 1:
+            _refuse(f"form {form} line {line!r} has no single box in the 2026 field map.")
+        out[(pages[line][0], line)] = text
+    for page, box in checks:
+        out[(page, box)] = "X"
+    return out
+
+
+def form1040_lines(data, detail):
+    """2026 printed Form 1040 lines from the data-path lines plus optional detail lines."""
+    used = sorted(k for k in NEEDS_SCHEDULE_3A if _nonzero(data, k))
+    if used:
+        _refuse(f"line {', '.join(used)} has an amount, so the 2026 Form 1040 requires Schedule 3-A (line 32b), "
+                "which is not built.")
+    if _nonzero(data, "13b"):
+        _refuse("Schedule 1-A amounts (2026 line 13a) are not built.")
+    known = set(SAME_LINE) | {"13a", "13b", "24", "32"}
+    extra = sorted(set(data) - known)
+    if extra:
+        _refuse(f"data line {', '.join(extra)} has no 2026 translation.")
+    missing = sorted(known - set(data))
+    if missing:
+        _refuse(f"data line {', '.join(missing)} is missing from the result.")
+    out = {line: _amount(data[line]) for line in SAME_LINE}
+    out["11b"] = out["11a"]
+    out["13b"] = _amount(data["13a"])
+    out["24a"] = out["24c"] = _amount(data["24"])
+    out["32a"] = out["32c"] = _amount(data["32"])
+    unknown = sorted(set(detail) - set(DETAIL))
+    if unknown:
+        _refuse(f"detail line {', '.join(unknown)} is not allowed; other lines come from the computed result.")
+    for line, value in detail.items():
+        out[line] = _amount(value)
+    for total, parts in (("1z", DETAIL_WAGES), ("25d", DETAIL_WITHHOLDING)):
+        if any(p in detail for p in parts) and sum(money(detail.get(p, "0")) for p in parts) != money(data[total]):
+            _refuse(f"the detail lines do not add to line {total}.")
+    refund, applied = money(detail.get("35a", "0")), money(detail.get("36", "0"))
+    if refund < 0 or applied < 0 or refund + applied > money(data["34"]):
+        _refuse("lines 35a and 36 exceed the line 34 overpayment.")
+    return out
+
+
+def _schedule1(result, data):
+    lines = result["schedule1"]
+    if money(lines["10"]) != money(data["8"]) or money(lines["26"]) != money(data["10"]):
+        _refuse("Schedule 1 does not tie to Form 1040 lines 8 and 10 (check overrides).")
+    return {k: _amount(v) for k, v in lines.items() if _nonzero(lines, k) or k in ("10", "26")}
+
+
+def _schedule2(result, data):
+    lines = result["schedule2"]
+    bad = sorted(k for k in lines if k not in ("2", "3", "4", "7", "18", "21") and _nonzero(lines, k))
+    bad += [k for k in ("7", "18") if _nonzero(lines, k)]
+    if bad:
+        _refuse(f"Schedule 2 amounts on data lines {', '.join(bad)} have no checked 2026 line.")
+    amt, se = money(lines.get("2", "0")), money(lines.get("4", "0"))
+    if amt != money(data["17"]) or se != money(data["23"]):
+        _refuse("Schedule 2 does not tie to Form 1040 lines 17 and 23 (check overrides).")
+    out = {}
+    if amt:
+        out["2"] = out["3"] = f"{amt:.2f}"
+    if se:
+        out["4"] = out["15"] = out["21"] = f"{se:.2f}"
+    return out
+
+
+def _schedule3(result, data):
+    lines = result["schedule3"]
+    if money(lines["8"]) != money(data["20"]) or money(lines["15"]) != money(data["31"]):
+        _refuse("Schedule 3 does not tie to Form 1040 lines 20 and 31 (check overrides).")
+    return {k: _amount(v) for k, v in lines.items() if _nonzero(lines, k) or k in ("8", "15")}
+
+
+def _schedule8812(result, data):
+    trace = result["trace"].get("schedule8812")
+    if trace is None:
+        _refuse("line 19 has an amount but the result has no Schedule 8812 computation.")
+    lines, skipped = trace["lines"], set(trace["skipped_lines"])
+    if money(lines["14"]) != money(data["19"]) or money(lines["27"]) != money(data["28"]):
+        _refuse("Schedule 8812 does not tie to Form 1040 lines 19 and 28 (check overrides).")
+    out = {k: (str(v) if k in ("4", "6") else _amount(v)) for k, v in lines.items() if k not in skipped}
+    checks = [(1, "cb2" if money(lines["8"]) > money(lines["11"]) else "cb1")]
+    if "16b" in out:
+        out["16bcount"] = str(lines["4"])
+    if "18a" in out:
+        checks.append((2, "cb2" if money(lines["18a"]) > money("2500") else "cb1"))
+    if "20" in out:
+        checks.append((2, "cb4" if money(lines["16b"]) >= money("5100") else "cb3"))
+    return out, checks
+
+
+def not_printed(result, data):
+    """Forms the result relies on that this build does not print."""
+    trace, names = result["trace"], []
+    if "schedule_d" in trace:
+        names.append("Schedule D (Form 1040) and Form 8949")
+    if _nonzero(result["schedule2"], "2"):
+        names.append("Form 6251")
+    if "schedule_c" in trace:
+        names.append("Schedule C (Form 1040)")
+    if "schedule_se" in trace:
+        names.append("Schedule SE (Form 1040)")
+    if "form8863" in trace:
+        names.append("Form 8863")
+    if _nonzero(data, "13a"):
+        names.append("Form 8995")
+    if money(data.get("2b", "0")) > money("1500") or money(data.get("3b", "0")) > money("1500"):
+        names.append("Schedule B (Form 1040)")
+    if "form8889" in trace:
+        names.append("Form 8889")
+    return names
+
+
+def build(result, template_dir, *, copy="client", detail=None, header=None):
+    """Return (pdf_bytes, manifest) for the 2026 review copy.
+
+    ``header`` may give Form 1040 text boxes ("p1:w14") and check boxes ("p1:cb6", value "X") by map key, and the
+    schedules' "w_name" and "w_ssn". ``detail`` may give the Form 1040 lines in DETAIL.
+    """
+    folder = Path(template_dir)
+    print_2026.require_printable("1040", folder)
+    if copy not in COPIES:
+        _refuse(f"copy must be one of {COPIES}.")
+    if not isinstance(result, dict) or result.get("tax_year") != 2026 or "form1040" not in result:
+        _refuse("values must be the result of form1040_from_data(tax_year=2026), not a line mapping.")
+    data = result["form1040"]
+    header = dict(header or {})
+    names = {k: header.pop(k) for k in ("w_name", "w_ssn") if k in header}
+
+    primary = {}
+    for key, text in header.items():
+        page, _, box = key.partition(":")
+        if page not in ("p1", "p2") or not box.startswith(("w", "cb")):
+            _refuse(f"header key {key!r} is not a Form 1040 header or check box key.")
+        primary[(int(page[1]), box)] = text
+    primary.update(_page_values("1040", form1040_lines(data, dict(detail or {}))))
+    parts = [("1040", primary)]
+    for form, needed, make in (("1040s1", ("8", "10"), _schedule1), ("1040s2", ("17", "23"), _schedule2),
+                               ("1040s3", ("20", "31"), _schedule3), ("1040s8", ("19", "28"), _schedule8812)):
+        if not any(_nonzero(data, line) for line in needed):
+            continue
+        made = make(result, data)
+        values, checks = made if isinstance(made, tuple) else (made, ())
+        parts.append((form, _page_values(form, dict(values, **names), checks)))
+
+    for form, _ in parts:
+        print_2026.require_printable(form, folder)
+    missing = not_printed(result, data)
+    cover = ["2026 REVIEW COPY - NOT FOR FILING",
+             "The 2026 Form 1040 instructions are not posted. Check every line before use."]
+    if missing:
+        cover.append("Required but NOT printed here; prepare and attach separately:")
+        cover += ["  " + name for name in missing]
+    writer = PdfWriter()
+    writer.add_page(text_page(cover))
+    manifest = {"copy": copy, "year": 2026, "review_copy": True, "not_printed": missing, "forms": []}
+    for form, values in parts:
+        template = folder / print_2026.PRINT_FORMS_2026[form]
+        reader = PdfReader(BytesIO(fill_form(form, 2026, template, values)))
+        first = len(writer.pages) + 1
+        writer.append(reader)
+        manifest["forms"].append({"form": form, "instance": 1, "first_page": first, "last_page": len(writer.pages),
+                                  "template_sha256": sha256(template.read_bytes()).hexdigest()})
+    out = BytesIO()
+    writer.write(out)
+    manifest["pages"] = len(writer.pages)
+    return out.getvalue(), manifest
