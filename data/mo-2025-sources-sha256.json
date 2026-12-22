@@ -1,0 +1,17 @@
+{
+  "note": "Missouri Department of Revenue 2025 sources (dor.mo.gov/forms) fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "MO-1040 Print Only_2025.pdf",
+      "url": "https://dor.mo.gov/forms/MO-1040%20Print%20Only_2025.pdf",
+      "bytes": 483954,
+      "sha256": "c92027c7f6245b67ecee1b626163b3e51a8fea03562d08d5342aaad4491fa6d6"
+    },
+    {
+      "file": "MO-1040 Instructions_2025.pdf",
+      "url": "https://dor.mo.gov/forms/MO-1040%20Instructions_2025.pdf",
+      "bytes": 1881288,
+      "sha256": "99b1d607e1c9c7623ecf3cd7a8f6fba2a732861dcb54164cc7e7e3a82c5df540"
+    }
+  ]
+}

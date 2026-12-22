@@ -1134,3 +1134,5 @@ IN-IT40. **Indiana 2025 IT-40.** New gated package `taxora/state_in_it40.py`, pi
 WI-F1. **Wisconsin 2025 Form 1.** New gated package `taxora/state_wi_form1.py` with the printed standard deduction table as data; registry still unsupported. *Open:* dependent standard deduction, Schedules I, AD, SB, CR, H, school property tax credit tables, earned income credit percent, Form 1NPR, print mapping. *Closes when:* built and reviewed.
 
 MN-M1. **Minnesota 2025 Form M1.** New gated package `taxora/state_mn_m1.py`; registry still unsupported. *Open:* dependent standard deduction, Schedules M1M, M1MB, M1SA, M1MT, M1C, M1REF, M1NR, print mapping. *Closes when:* built and reviewed.
+
+MO-1040. **Missouri 2025 MO-1040.** New gated package `taxora/state_mo_1040.py`; registry still unsupported. *Open:* MO-A, MO-CR, MO-NRI, MO-PTS, MO-TC, MO-WFTC, dependent returns, print mapping. *Closes when:* built and reviewed.
