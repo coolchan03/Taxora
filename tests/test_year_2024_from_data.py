@@ -134,9 +134,9 @@ class Refusals2024(unittest.TestCase):
         with self.assertRaisesRegex(FromDataError, "must be a 2024 Schedule A result"):
             one(itemized=True, schedule_a={"itemize": True})
 
-    def test_capital_and_hsa_refused(self):
-        with self.assertRaisesRegex(FromDataError, "capital leaf forms for 2024"):
-            one(capital={"schedule_d": {"line5": "0"}})
+    def test_2025_only_capital_leaves_and_hsa_refused(self):
+        with self.assertRaisesRegex(FromDataError, "for 2024 are not built"):
+            one(capital={"schedule_d": {"line5": "0"}, "form8824": [{}]})
         with self.assertRaisesRegex(FromDataError, "Form 8889 for 2024"):
             one(hsa=[{"months": ["self"] * 12}])
 

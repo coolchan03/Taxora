@@ -24,7 +24,7 @@ is unchanged. No e-filing.
   2024), EIC; Section 179 2024 limits, 60% bonus depreciation, listed property
   2024 auto limits, Form 4562 Part VI/Section C and Form 4797 Part III/IV.
 - `form1040_from_data(..., tax_year=2024)`: 2024 table/brackets, AMT 2024, QBI
-  2024, 8863 2024, 8812 2024, EIC 2024. Refused for 2024 on purpose: capital/Schedule D path, Form 8889, Form 8995-A, the Form 7206 case of
+  2024, 8863 2024, 8812 2024, EIC 2024. Refused for 2024 on purpose: Form 8889, Form 8995-A, the Form 7206 case of
   Schedule 1 line 17, Schedule EIC filer/child tests, 2025-only items.
 - 2024 maps and fill for Form 1040 and Schedules 1, 2, 3, A, B, D, SE, 8
   (`data/pdf_field_maps/*-2024.json`), plus 2024 maps for Schedules C, E,
@@ -32,6 +32,10 @@ is unchanged. No e-filing.
 - 2026-12-22 (work/year-2024b): Schedule A workpaper for 2024 (`individual_schedule_a.calculate` with
   `tax_year` 2024; $10,000/$5,000 SALT limit; 2019-2023 cash carryovers), accepted by
   `form1040_from_data(tax_year=2024)`. A Form 4684 casualty input is refused for 2024.
+- 2026-12-22: Schedule D for 2024 (`schedule_d(tax_year=2024)`, Form 8949 boxes A-F, 2023 carryover
+  worksheet, 28% and section 1250 worksheets, 2024 Schedule D Tax Worksheet) and the capital path in
+  `form1040_from_data(tax_year=2024)` with Forms 4797 Parts I/II and 6252. Forms 8824 and 4684 Section B
+  leaves stay refused for 2024.
 - Schedule F (Form 1040) 2024 field map `1040sf-2024.json` (89 widgets, 89
   mapped, 0 refused; line keys identical to the 2025 map; built from the pinned
   `f1040sf--2024.pdf`, sha256 4ba210ab...) with captions
@@ -72,9 +76,9 @@ is unchanged. No e-filing.
 - State and local returns: all 2024 state work is open (state modules are 2025).
 - Federal niche returns: 1041, 990 family, 706/709, 1040-NR, 8804/8805, BBA
   forms, K-2/K-3, Form 1118 and other international forms.
-- Form 1040: Schedule D/capital leaves path, Form 8889,
+- Form 1040: Form 8824 and 4684 Section B capital leaves, Form 8889,
   Form 8995-A above threshold, 2024 Schedule EIC
-  filer/child tests, 2024 Schedule D Tax Worksheet, 2024 Schedule F workpaper
+  filer/child tests, 2024 Schedule F workpaper
   (calculation refused; only the print map exists, see above), 2024 PDF maps
   for the remaining forms (e.g. 8889, Form 1040-NR).
   - Next step to make the Schedule F map printable: render the 2024 PDF pages

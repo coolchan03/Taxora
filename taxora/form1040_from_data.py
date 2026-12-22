@@ -44,7 +44,8 @@ any casualty loss already passed to it through casualty_loss) supplies Form 1040
 Schedule A line 17 and line 7 from Schedule A line 7. If both schedule_a and a 4684 Section B
 result are given, the Schedule A casualty amount must match.
 
-The Schedule A workpaper is built for 2024 and 2025.
+The Schedule A workpaper and the Schedule D path are built for 2024 and 2025 (Forms 8824 and 4684
+Section B leaves are 2025 only).
 
 Schedule C (`schedule_c`, the result of taxora.schedule_c.schedule_c for 2024 or 2025) supplies Schedule 1
 line 3 from its line 31 net profit or loss; don't give Schedule 1 part1 line 3 as well. The
@@ -267,8 +268,11 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         line7a = _c(sd["form1040_line7a"], True)
         trace["schedule_d"] = sd
     elif capital is not None:
-        _need(tax_year == 2025, f"Schedule D and the capital leaf forms for {tax_year} are not built; leave "
-              "capital out and enter line 7a only when there is no Schedule D.")
+        if tax_year == 2024:
+            unbuilt = [k for k in ("form8824", "form4684_b")
+                       if type(capital) is dict and capital.get(k) not in (None, [], ())]
+            _need(not unbuilt, f"{unbuilt} for 2024 are not built (Forms 8824 and 4684 Section B are 2025 only); "
+                  "enter the reviewed amounts as capital.line4_other and capital.line11_other.")
         cap = _keys("capital", capital, ("form4797_part1", "form6252", "form4797_inputs", "form8824",
                                          "form4684_b", "line4_other", "line11_other", "schedule_d"))
         _need("7a" not in entered, "Line 7a comes from Schedule D; don't enter it too.")
@@ -309,6 +313,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                   "build schedule_a with casualty_loss=capital['form4684_b']." )
         base = dict(filing_status=filing_status, line4=line4, line11=line11, qualified_dividends=entered["3a"],
                     **{k: v for k, v in sd_in.items() if k not in ("rate_28", "section_1250")})
+        base["tax_year"] = tax_year
         sd = schedule_d(**base)
         if sd["questions"].get("17") == "yes":
             sec1250 = dict(sd_in.get("section_1250") or {})
@@ -401,8 +406,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if sd18 or sd19:
         method = "schedule_d_tax_worksheet"
         if line15 > 0:
-            _need(tax_year == 2025, f"Schedule D Tax Worksheet for {tax_year} is not built.")
-            tax16, sdtw = schedule_d_tax(line15, qdiv, sd15, sd16, sd18, sd19, filing_status)
+            tax16, sdtw = schedule_d_tax(line15, qdiv, sd15, sd16, sd18, sd19, filing_status, tax_year=tax_year)
         else:
             tax16 = 0
     elif qdiv or netcg:
@@ -430,14 +434,26 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if se_tax is not None:
         _need("4" not in s2_in, "Schedule 2 line 4 comes from Schedule SE; don't enter it too.")
         s2_in["4"] = usd(se_tax)
+    def derive_part3():
+        if not (qdiv or netcg):
+            return None
+        if method == "schedule_d_tax_worksheet":
+            if sdtw is not None:
+                sl = sdtw["line_candidates"]
+                return {"line13": sl["13"], "line14": usd(sd19), "sdtw_line10": sl["10"],
+                        "line20": sl["14"], "line27": sl["21"]}
+            l7 = max(0, min(sd15, sd16))    # line 15 is zero: worksheet lines 2-13 still set line 13
+            l10 = qdiv + l7
+            l13 = l10 - min(l7, sd18 + sd19)
+            return {"line13": usd(l13), "line14": usd(sd19), "sdtw_line10": usd(l10),
+                    "line20": "0.00", "line27": "0.00"}
+        l5 = (trace["qdcgt"].get("line_candidates") or {}).get("5", usd(line15))
+        return {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
+
     amt_line11 = 0
     if tax_year == 2024:
         a = _keys("amt", amt, ("taxes_line2a", "other_adjustments", "part3_inputs"))
-        part3 = a.get("part3_inputs")
-        if part3 is None and (qdiv or netcg):
-            ql = trace["qdcgt"].get("line_candidates") or {}
-            l5 = ql.get("5", usd(line15))
-            part3 = {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
+        part3 = a.get("part3_inputs") if a.get("part3_inputs") is not None else derive_part3()
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
         salt = sched_line7 if itemized else entered["12e"]
@@ -472,23 +488,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         a = _keys("amt", amt, ("schedule1a_line37", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
     elif tax_year == 2026:
         a = _keys("amt", amt, ("schedule1a_line43", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
-    part3 = a.get("part3_inputs") if a is not None else None
-    if a is not None and part3 is None and (qdiv or netcg):
-        if method == "schedule_d_tax_worksheet":
-            if sdtw is not None:
-                sl = sdtw["line_candidates"]
-                part3 = {"line13": sl["13"], "line14": usd(sd19), "sdtw_line10": sl["10"],
-                         "line20": sl["14"], "line27": sl["21"]}
-            else:                           # line 15 is zero: worksheet lines 2-13 still set line 13
-                l7 = max(0, min(sd15, sd16))
-                l10 = qdiv + l7
-                l13 = l10 - min(l7, sd18 + sd19)
-                part3 = {"line13": usd(l13), "line14": usd(sd19), "sdtw_line10": usd(l10),
-                         "line20": "0.00", "line27": "0.00"}
-        else:
-            ql = trace["qdcgt"].get("line_candidates") or {}
-            l5 = ql.get("5", usd(line15))
-            part3 = {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
+    if a is not None:
+        part3 = a.get("part3_inputs") if a.get("part3_inputs") is not None else derive_part3()
     if tax_year == 2025:
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
