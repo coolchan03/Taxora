@@ -104,7 +104,7 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 1120-REIT | none | 1120rei: pinned `f1120rei--2025.pdf` |  |
 | 1120-RIC | none | 1120ric: pinned `f1120ric--2025.pdf` |  |
 | 1120-SF | assembled | 1120sf: pinned `f1120sf--2025.pdf` | form1120sf; schedule L not built |
-| 4626 | none | 4626: pinned `f4626--2025.pdf` | corporate AMT |
+| 4626 | calc only | 4626: pinned `f4626--2025.pdf` | form4626 (Parts I-III, IV Section I, VI Section II; corporate AMT) |
 
 ## Other niche individual and supporting forms
 
@@ -123,4 +123,4 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 2848 / 8821 / 8822 / 8822-B | none | 2848: pinned `f2848.pdf`; 8821: pinned `f8821.pdf`; 8822: pinned `f8822.pdf`; 8822b: pinned `f8822b.pdf` | authorization and address forms, data only |
 | 5884-C | none | 5884c: pinned `f5884c.pdf` |  |
 
-Counts (rows): assembled 13, calc only 37, none 37, printable 1.
+Counts (rows): assembled 13, calc only 38, none 36, printable 1.
