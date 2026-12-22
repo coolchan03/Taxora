@@ -1138,3 +1138,5 @@ MN-M1. **Minnesota 2025 Form M1.** New gated package `taxora/state_mn_m1.py`; re
 MO-1040. **Missouri 2025 MO-1040.** New gated package `taxora/state_mo_1040.py`; registry still unsupported. *Open:* MO-A, MO-CR, MO-NRI, MO-PTS, MO-TC, MO-WFTC, dependent returns, print mapping. *Closes when:* built and reviewed.
 
 DE-RES. **Delaware 2025 PIT-RES.** New gated package `taxora/state_de_pitres.py`; registry still unsupported. *Open:* filing status 4, PIT-RSA, PIT-STC, PIT-CRS, PIT-NON, print mapping. *Closes when:* built and reviewed.
+
+MD-502. **Maryland 2025 Form 502.** New gated package `taxora/state_md_502.py` with county rates; registry still unsupported. The booklet's two itemized phaseout worksheets ($100,000 and $200,000 thresholds) are read as married-separate and all others; the text extraction does not fix which column is which. *Open:* earned income, poverty level, two-income and pension worksheets, 502CR/CG/SU, Form 505, print mapping. *Closes when:* built, and the worksheet columns are checked on the printed page.
