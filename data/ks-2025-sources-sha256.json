@@ -1,0 +1,17 @@
+{
+  "note": "Kansas DOR 2025 Form K-40 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "k-4025.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-4025.pdf",
+      "bytes": 3696904,
+      "sha256": "dfff7caae33d2527ae9655f562a3469835556cc6ec6ab40297641caf10379fdb"
+    },
+    {
+      "file": "ip25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/ip25.pdf",
+      "bytes": 3004102,
+      "sha256": "8cbc2ea8d4f877a0d57e1e008c203ec06aa087fb3d4ab7319d91c157ee628871"
+    }
+  ]
+}
