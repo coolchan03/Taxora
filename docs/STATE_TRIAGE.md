@@ -23,7 +23,7 @@ All modules stay gated by `require_state_package` and are off in v1.0 unless `TA
 | TN | FAE 170 (`state_tn_fae170.py`) | 1: FAE 170 instr | The FAE 170 form PDF is not pinned | Pin the FAE 170 form. |
 | TX | Franchise tax 05-158 pass-through (`state_tx_franchise.py`) | 1: 05-158-A | Other TX franchise report forms not pinned | Pin the next TX franchise form the module depends on. |
 | VA | Form 760 (`state_va_form760.py`) | 2: 760 instr, 760 form | Age deduction and STA worksheets built (second pass). Schedules ADJ, A, CR, OSC not built | Schedule ADJ. |
-| WV | IT-140 (`state_wv_it140.py`), tax tables | 3: IT-140 forms and instr, rate schedules, tax table | Schedule coverage not audited | Audit IT-140 lines against module. |
+| WV | IT-140 (`state_wv_it140.py`), tax tables | 3: IT-140 forms and instr, rate schedules, tax table | Line 5 exclusion and Schedule FTC-1 built (second pass). Schedule M and other credits not built | Schedule M. |
 
 Other registry codes (the 35 remaining codes in `STATE_CODES`) have no package and are unsupported (`jurisdiction_status`).
 
