@@ -1045,3 +1045,11 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
   half-dollar losses round away from zero (the form only says to round to the nearest dollar).
 - **Why open:** first unit.
 - **Closes when:** the remaining schedules are built from the pinned form and IT-611S, tested, mapped and reviewed.
+
+## Alabama Form 20C (2026-12-22)
+
+- **What it is:** `taxora/state_al_form20c.py` computes page 1 lines 1-19 and the Schedule A totals. Lines 1, 2, 5, 7, 9, 11a,
+  11b, 13, 16, 18 and each Schedule A line are entered. Lines 20-22, Schedules AB, B, B-1, C, D, E, BC, Business Privilege
+  Tax, entry screen and print mapping are not built. Readings: cents rounding (no rule printed); a loss carries no tax.
+- **Why open:** first unit; schedules unbuilt.
+- **Closes when:** Schedules D-1 and E and payments are built from the pinned files, tested, mapped and reviewed.
