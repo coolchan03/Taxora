@@ -13,7 +13,7 @@ pytestmark = pytest.mark.v1_states_off
 ROOT = Path(__file__).resolve().parents[1]
 # state_template.py is a non-operative stub, covered by test_state_template.py
 SKIP = {"state_registry.py", "state_residency.py", "state_al_tables_2025.py", "state_template.py"}
-CODES = {"AL", "AR", "DC", "DE", "FL", "GA", "IL", "IN", "LA", "MD", "MN", "MO", "MS", "NC", "OH", "OK", "PA", "SC", "TN", "TX", "VA", "WI", "WV"}
+CODES = {"AL", "AR", "DC", "DE", "FL", "GA", "HI", "IL", "IN", "LA", "MD", "MN", "MO", "MS", "NC", "OH", "OK", "PA", "SC", "TN", "TX", "VA", "WI", "WV"}
 
 
 def test_switch_off_message_names_the_switch(monkeypatch):
