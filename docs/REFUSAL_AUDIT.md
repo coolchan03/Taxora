@@ -17,15 +17,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 1,826 | -638 |
+| Plain `ValueError` refusals | 2,464 | 1,827 | -637 |
 | - names a form and a line | 534 | 369 | -165 |
 | - names a form only | 685 | 532 | -153 |
 | - names no location | 1,235 | 917 | -318 |
-| - message not readable (dynamic) | 10 | 8 | -2 |
+| - message not readable (dynamic) | 10 | 9 | -1 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, helpers) | 139 | 838 | +699 |
 | Other custom `*Error` classes | 2,247 | 2,309 | +62 |
 | Plain messages with a fix hint | 465 | 334 | -131 |
-| All refusal sites | 4,850 | 4,973 | +123 |
+| All refusal sites | 4,850 | 4,974 | +124 |
 
 Modules scanned: **443**. Modules with at least one refusal: **417**. Modules with plain refusals and no structured diagnostic yet: **213**. Modules that import `diagnostics`: **62**.
 
