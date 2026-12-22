@@ -23,9 +23,9 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 559 | -126 |
 | - names no location | 1,235 | 971 | -264 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 1,583 | +1444 |
-| Other custom `*Error` classes | 2,247 | 1,620 | -627 |
-| Plain messages with a fix hint | 465 | 312 | -153 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 1,717 | +1578 |
+| Other custom `*Error` classes | 2,247 | 1,486 | -761 |
+| Plain messages with a fix hint | 465 | 298 | -167 |
 | All refusal sites | 4,850 | 5,139 | +289 |
 
 Modules scanned: **461**. Modules with at least one refusal: **433**. Modules with plain refusals and no structured diagnostic yet: **222**. Modules that import `diagnostics`: **65**.
@@ -56,24 +56,24 @@ Modules scanned: **461**. Modules with at least one refusal: **433**. Modules wi
 | `form4562_listed_property.py` | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_ga_form500.py` | 34 | 0 | 16 | 0 | 18 | 0 | 0 | 0 |
 | `form1065_schedules.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `k2_part3_factors.py` | 32 | 0 | 0 | 0 | 0 | 0 | 32 | 4 |
+| `k2_part3_factors.py` | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `individual_payroll.py` | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `practice_store.py` | 31 | 0 | 0 | 0 | 1 | 0 | 30 | 1 |
 | `hoa_3800.py` | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_schedule_k.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
-| `minimum_gain.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 2 |
+| `minimum_gain.py` | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `ui_session.py` | 29 | 0 | 0 | 0 | 24 | 0 | 5 | 6 |
 | `amt_6251.py` | 27 | 0 | 0 | 0 | 0 | 0 | 27 | 0 |
 | `form1065_schedule_b.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form4562_amortization.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `firm_directory.py` | 26 | 0 | 0 | 0 | 3 | 0 | 23 | 1 |
 | `form1120_schedule_c.py` | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form8978.py` | 25 | 0 | 0 | 0 | 0 | 0 | 25 | 5 |
+| `form8978.py` | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `hoa_form8611.py` | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `k1_print.py` | 25 | 0 | 0 | 9 | 16 | 0 | 0 | 5 |
 | `linked_k1_loss.py` | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `state_tx_franchise.py` | 25 | 0 | 0 | 0 | 0 | 0 | 25 | 0 |
-| `form4797_part3.py` | 24 | 0 | 0 | 0 | 0 | 0 | 24 | 2 |
+| `form4797_part3.py` | 24 | 24 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 
@@ -136,7 +136,7 @@ Top 25 by plain refusal count:
 - **Add the line where only the form is named:** 559 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 971 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 397 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 1,620 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 1,486 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.
