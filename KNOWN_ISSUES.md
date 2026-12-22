@@ -1076,3 +1076,27 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - Still refused: nonzero Part II lines 10, 11, 13, 14, 16 (the line 16 text says to include the collectibles and unrecaptured 1250 gain in income but names no line) and line 18 ("Form 8949, Form 4797, and Schedule D, as appropriate" does not say which); installment sales (Form 6252); applicable partnership interests (3-year period); Schedule D lines 18/19 (no 1040-NR Schedule D Tax Worksheet); treaty exceptions and Form 8833.
 - Not applied (reviewer's job): basis, at-risk, passive and excess business loss limits on a Schedule P loss. PDF output of Schedule P amounts on Forms 4797, 8949 and Schedule D for Form 1040-NR is not built.
 - Unblock: an official statement naming the line or box for the line 16 income and for line 18 (Pub. 519/541 not yet checked for this).
+
+## State units, second pass (2025)
+
+VA-W. **Virginia Form 760 worksheets.** Built: the age deduction worksheet (line 4) and Spouse Tax Adjustment Worksheet (line 17) in `taxora/state_va_form760.py`, not yet wired into `compute_760` (both lines stay entries). *Open:* the separate-VAGI worksheet, the age deduction with a disability income subtraction (refused), Schedules ADJ, A, CR, OSC. *Closes when:* each is built from the pinned 2025 booklet or its schedule.
+
+AL-20C. **Alabama Form 20C schedules.** Built: Schedules B, C, D-1 and E (`taxora/state_al_form20c_schedules.py`), not yet wired into `compute_20c`. Ratio precision is not stated in the instructions (full precision kept). *Open:* page 1 lines 20-22, Schedules A detail, AB, B-1, BC, D-2, F, nonbusiness expense proration. *Closes when:* built from the pinned 2025 files (Schedule BC needs its own pinned source).
+
+GA-600. **Georgia Form 600.** Built: Schedules 1-9 except consolidated and credit schedules (`taxora/state_ga_form600.py`). Column C of Schedule 3 is read as A plus B, and a balance due in one column with an overpayment in the other is refused. *Open:* Schedules 10, 10B, 11, 12, short-period net worth proration in this module, farm and insurance NOLs, print mapping. *Closes when:* each is built from the pinned 600 and IT-611.
+
+FL-S. **Florida F-1120 Schedules I-IV.** Built in `taxora/state_fl_f1120_schedules.py` (standard apportionment and Schedule IV), not wired into `compute_f1120`. *Open:* Schedules III-D, V, R, F-1120 special industry fractions, NOL and carryover expiry tracking. *Closes when:* each is built from the pinned R. 01/26 files.
+
+SC-W. **South Carolina SC1040 subtraction worksheets.** Built: lines p-1 to p-6, q-1, q-2, t and w (`taxora/state_sc_sc1040_worksheets.py`), not wired into `compute_sc1040` (subtractions stay one entry). *Open:* lines f-o, r, s, u, v, Schedule NR, I-335, SC1040TC. *Closes when:* each is built from the pinned instructions or its pinned form.
+
+WV-W. **West Virginia IT-140 worksheets.** Built: line 5 low-income exclusion and Schedule FTC-1 (`taxora/state_wv_it140_worksheets.py`), not wired into `compute_it140`. *Open:* Schedule M, the other recap credits (SCTC-A, HEPTC, PVA-2), IT-210, Schedule UT. *Closes when:* each is built from the pinned booklet.
+
+NC-A. **North Carolina D-400 Schedule A.** Built (`taxora/state_nc_d400_schedule_a.py`), not wired into `compute_d400` (line 11 stays an entry). The separate-filer proration is on each spouse's line 3 amount. *Open:* Schedules S, PN, AM, D-400TC. *Closes when:* each is built from a pinned 2025 source.
+
+AR-1000F. **Arkansas AR1000F lines.** Built: line 7 personal credits and lines 33-51 (`taxora/state_ar_ar1000f.py`). *Open:* Low Income Tax Table (a printed grid not yet transcribed), statuses 4 and 5, the AR1000F form PDF is still not pinned (line numbers come from the pinned instructions), AR2441, AR1000TC, AR-OI, penalty lines 52A-52B, AR1000NR. *Closes when:* the form PDF is pinned and each is built.
+
+IL-1040. **Illinois 2025 IL-1040.** New package `taxora/state_il_il1040.py` (resident lines 1-41), pinned in `data/il-2025-sources-sha256.json`; the registry still reports IL unsupported until review. *Open:* Schedules M, IL-E/EITC, CR, ICR, 1299-C, NR, UT worksheet, print mapping and entry screen. *Closes when:* each source is pinned, built and reviewed.
+
+PA-40. **Pennsylvania 2025 PA-40.** New package `taxora/state_pa_pa40.py` (resident lines 1a-36), pinned in `data/pa-2025-sources-sha256.json`; the registry still reports PA unsupported until review. *Open:* PA Schedules A, B, C, D, E, J, O, SP, G-L, OC, DC, the per-spouse line 10 limit, print mapping and entry screen. *Closes when:* each source is pinned, built and reviewed.
+
+STATE-BLOCK-2. **Sources refused or unusable on 2026-12-22 (no access control was evaded).** Tennessee `fae170instructions2025.pdf` (pinned URL) now returns 403, and the FAE 170 form is still not pinned. Michigan `MI-1040.pdf` (michigan.gov) 403. Kentucky revenue.ky.gov 403. Indiana forms.in.gov returned an HTML page, Arizona and Ohio 404 at the guessed URLs. New Jersey `taxation/pdf/current/1040.pdf` serves tax year 2026, so it is not used for 2025. *Served and not yet pinned:* California 540, New York IT-201 instructions, Massachusetts Form 1, Colorado DR 0104, Utah TC-40. *Closes when:* the 2025 file is downloaded from the agency and pinned.

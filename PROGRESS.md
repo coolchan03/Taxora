@@ -1975,3 +1975,7 @@ PDF field mapping; storage; UI; installer.
 - Fixed: a failed save in `close()` discarded the session's edits; a leftover `.tmp` file blocked saving; `create_backup` was not atomic and could overwrite its source.
 - Added: verified `migrate_to_encrypted` and `decrypt_to_plaintext`, CLI `--encrypt-client` / `--decrypt-client`, and a clear error when a plain open hits an encrypted file. `cryptography` was already a declared dependency.
 - Tests: `tests/test_encryption_at_rest.py` (11 tests, synthetic data). Limits, including that a lost password means lost data: KNOWN_ISSUES.md.
+
+## 2026-12-22: state units, second pass (branch work/state-units-2)
+
+VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV, SC and WV worksheets, NC Schedule A, AR lines 7 and 33-51; new pinned packages IL-1040 and PA-40. All gated by require_state_package. Evidence: `tests/test_state_*.py` 510 passed, 9 skipped with TAXORA_STATES=1; 82 skipped with the switch off (with audit tests), no failures. Open items are in KNOWN_ISSUES.md.
