@@ -1,0 +1,12 @@
+{
+  "note": "Oklahoma Tax Commission 2025 sources fetched 2026-12-22 from oklahoma.gov.",
+  "files": [
+    {
+      "file": "511-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/511-Pkt-2025.pdf",
+      "description": "2025 Oklahoma resident Form 511 packet: instructions, form and tax tables",
+      "bytes": 1299105,
+      "sha256": "c90cf30381cca6262ec94050acde8db1ee58885360f0af4ec21e045d1cc5a572"
+    }
+  ]
+}
