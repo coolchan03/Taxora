@@ -1,0 +1,17 @@
+{
+  "note": "Arizona DOR 2025 Form 140 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "FORMS_INDIVIDUAL_2025_140_f.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140_f.pdf",
+      "bytes": 1263776,
+      "sha256": "2acdda2a07ab46d7f6bd701618e63d1af8d45ac7921c38572a740940437edf84"
+    },
+    {
+      "file": "FORMS_INDIVIDUAL_2025_140Booklet.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140Booklet.pdf",
+      "bytes": 3469703,
+      "sha256": "9a2ec97faf4358f199f7d6c5898732fd98bd217345aac52976919343c43b5ab1"
+    }
+  ]
+}

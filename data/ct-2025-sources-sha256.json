@@ -1,0 +1,17 @@
+{
+  "note": "Connecticut DRS 2025 CT-1040 sources fetched 2026-12-22 (Rev. 12/25).",
+  "files": [
+    {
+      "file": "ct-1040_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/ct-1040_1225.pdf",
+      "bytes": 424566,
+      "sha256": "fadbe2acfd629a61c59266fd5d5f80cb0f717da556203b8cd73f6ae49d538b9b"
+    },
+    {
+      "file": "2025-ct-1040-instructions_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/2025-ct-1040-instructions_1225.pdf",
+      "bytes": 998064,
+      "sha256": "0e2cabf0fd48b9fa86d926adfb9e3c6dad3cbf17badfcf11321d8e4bceb24386"
+    }
+  ]
+}

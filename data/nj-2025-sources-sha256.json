@@ -1,0 +1,17 @@
+{
+  "note": "New Jersey Division of Taxation 2025 NJ-1040 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "1040.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040.pdf",
+      "bytes": 830686,
+      "sha256": "3d15ad99f3ced62a38eb53c25bd53830a0b9e3927abcb75030ef06ec4c7eb6a3"
+    },
+    {
+      "file": "1040i.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+      "bytes": 1528376,
+      "sha256": "fe7977419b70d0c3dcc392c328adc5f58f3b99937e0d2f79aecf6ac368872c31"
+    }
+  ]
+}
