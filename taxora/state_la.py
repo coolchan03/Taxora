@@ -116,8 +116,8 @@ def corporate_income_tax(period_start_year, taxable_income, *, schedule_h_inputs
 
 
 IT540_SETTLEMENT_SOURCES = (
-    "IT-540 instructions 2025 (IT540i-WEB-2025.pdf), Line 13 and Lines 18-22, pinned sha256 "
-    "79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643",
+    "IT-540 instructions 2025 (IT540i-WEB-2025-Revised-7-26.pdf), Line 13 and Lines 18-22, pinned sha256 "
+    "b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2",
 )
 
 

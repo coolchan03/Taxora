@@ -15,14 +15,14 @@ YEAR = 2025
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
 IT540_CREDIT_SOURCES = (
-    {"name": "IT540i-WEB-2025.pdf",
-     "sha256": "79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643"},
+    {"name": "IT540i-WEB-2025-Revised-7-26.pdf",
+     "sha256": "b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2"},
     {"name": "IT540WEB-BC-2025-F.pdf",
      "sha256": "4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627"},
 )
 IT540_CREDIT_SOURCE_HASHES = (
-    {"name": "IT540i-WEB-2025.pdf",
-     "sha256": "79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643"},
+    {"name": "IT540i-WEB-2025-Revised-7-26.pdf",
+     "sha256": "b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2"},
     {"name": "IT540WEB-BC-2025-F.pdf",
      "sha256": "4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627"},
 )
@@ -33,8 +33,8 @@ IT540_REFUNDABLE_SOURCE = {
 }
 IT540_INSTRUCTIONS_SOURCE = {
     "title": "Louisiana 2025 IT-540 instructions",
-    "path": "references/state-local/US-LA/2025/IT540i-WEB-2025.pdf",
-    "sha256": "79a918a73b8f2f0eff7f57d32a0b8699e2d2b15d2c0dfa7ac51b8ef78a099643",
+    "path": "references/state-local/US-LA/2025/IT540i-WEB-2025-Revised-7-26.pdf",
+    "sha256": "b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2",
 }
 _SCHEDULE_E_ADD_BACKS = ("2A", "2B", "2C", "2D", "2E")
 _SCHEDULE_E_EXEMPT_CODES = {

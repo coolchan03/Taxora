@@ -149,7 +149,7 @@ if __name__ == "__main__":
 
 
 class LaIt540SettlementTests(unittest.TestCase):
-    """Hand-checked against IT-540 instructions 2025 Lines 13 and 18-22 (sha256 79a918...)."""
+    """Hand-checked against IT-540 instructions 2025 Lines 13 and 18-22 (sha256 b301af5b...)."""
 
     def test_refundable_credits_exceed_tax_after_priority1(self):
         # Line 13 = 1000 - 200 = 800; Line 18 = 100 + 50 + 20 + 30 = 200;
