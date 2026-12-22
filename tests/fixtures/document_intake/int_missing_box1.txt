@@ -1,0 +1,6 @@
+Form 1099-INT Interest Income (SYNTHETIC SAMPLE - NOT A REAL FORM)
+Tax Year: 2025
+Payer's TIN: 98-7654321
+Recipient's TIN: 900-00-0001
+Box 3 Interest on U.S. Savings Bonds and Treasury obligations 0.00
+Box 4 Federal income tax withheld 0.00

@@ -947,3 +947,12 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 ## 2026-12-22 Schedule 1 line 15 single-source guard
 - **Income chain Schedule SE join (new guard).** `taxora/individual_income.py` takes a reviewed Schedule SE result (`schedule_se`, `se_owner`) and makes its line 13 the only source of Schedule 1 line 15. Refused: a hand-entered line 15 (any route) and self-employment activity rows for the same person (double entry). Still open: the `individual_workpapers.py` dispatcher and `form1040_from_data` do not pass the SE result to the income chain, so a return built through them still uses payroll-derived line 15 until the caller joins it. Close by passing `schedule_se` and `se_owner` through those paths with a dispatcher digest pin and tests.
 - **Two joined routes, one return.** `individual_settlement.py` (`joined_schedules`) and `individual_income.py` each take the SE result separately. Nothing yet proves that one return run through both gives one line 15. Close by a combined-return test that checks both routes produce the same Schedule 1 line 15 and that the 1040 line 8/11a chain and settlement line 23 agree.
+
+## Document intake (2026-12-22)
+- DI-1: OCR adapters are untested. Neither tesseract nor PaddleOCR is installed here, so only the "unavailable" refusal path runs. The PaddleOCR adapter targets the 2.x `ocr()` API with a 3.x `predict()` fallback and needs a real run before use.
+- DI-2: The LLM hook is an interface only. Ollama is not installed. The pipeline never calls `propose`, and nothing from a model reaches a proposal.
+- DI-3: The extractor works on synthetic text layouts only. Real W-2, 1099-INT, 1099-DIV and 1099-NEC layouts (including labels split across lines, multi-column boxes and scanned copies) are not validated.
+- DI-4: 1099-INT box 1 maps to 1040 line 2b, but the reviewed map names no box for 2b. Schedule B aggregation is not handled, and 1099-NEC box 1 maps to Schedule C line 1 without a business-context choice.
+- DI-5: Identity and year checks rely on a labeled tax year and TIN lines. Masked identifiers (for example XXX-XX-1234) and unlabeled years are reported as missing, not verified.
+- DI-6: Duplicate detection compares file bytes only. Re-scans of the same document are not detected.
+- DI-7: Intake is read-only by design. No entry screen or return write path is connected, so an operator must enter any approved value by hand.
