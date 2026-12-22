@@ -19,7 +19,7 @@ $2,000 per qualifying child (f1040s8--2024.pdf) instead of $2,200 for 2025.
 Refused: the Additional Medicare Tax and RRTA Tax Worksheet path for Worksheet B line 7, and bona fide
 residents of Puerto Rico. Money is int cents; the one product (15%) is rounded half up to the cent.
 """
-from taxora.individual_payroll import WorkpaperError, cents, rate, usd
+from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
 
 ACTC_PER_CHILD = 170_000            # $1,700 (Worksheet B line 2)
 EARNED_FLOOR = 250_000              # $2,500 (Worksheet B line 4)
@@ -30,7 +30,9 @@ LIMIT_B_LINES = ("5a", "6c", "6g", "6h")
 
 def _need(ok, message):
     if not ok:
-        raise WorkpaperError(message)
+        raise guided("Schedule 8812 (Form 1040)", "Credit limit worksheets",
+            message,
+            "Correct the worksheet input this message names, then recompute.")
 
 
 def _sched3(raw, allowed):

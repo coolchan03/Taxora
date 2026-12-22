@@ -22,7 +22,7 @@ Adjusted qualified education expenses (lines 27 and 31) and the Part III eligibi
 Puerto Rico exclusions, Pub. 970) is refused. Lines 6 and 17 are rounded to three places, half up
 ("at least three places"); money products are rounded half up to the cent. Int cents throughout.
 """
-from taxora.individual_payroll import WorkpaperError, cents, rate, usd
+from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
 
 LIMIT = {"mfj": (18_000_000, 2_000_000)}
 for _s in ("single", "hoh", "qss"):
@@ -35,7 +35,9 @@ AOC_QUESTIONS = ("line23_aoc_claimed_4_prior_years", "line24_half_time_degree_pr
 
 def _need(ok, message):
     if not ok:
-        raise WorkpaperError(message)
+        raise guided("Form 8863", "Education credit inputs",
+            message,
+            "Correct the student or education credit entry this message names, then recompute.")
 
 
 def _ratio(line4, line5):

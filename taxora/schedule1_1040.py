@@ -17,7 +17,7 @@ must not also be entered. The cases the instructions send to another publication
 (Form 7206, Pub. 590-A, Pub. 970) are refused with the place to go. Money is int cents,
 rounded half up to the cent wherever a product is taken.
 """
-from taxora.individual_payroll import WorkpaperError, cents, rate, usd
+from taxora.individual_payroll import WorkpaperError, cents, rate, usd, guided
 
 STATUSES = ("single", "mfj", "mfs", "hoh", "qss")
 PART1 = ("1", "2a", "3", "4", "5", "6", "7", "8a", "8b", "8c", "8d", "8e", "8f", "8g", "8h",
@@ -34,7 +34,9 @@ SLI_RANGE = {"single": 1_500_000, "hoh": 1_500_000, "qss": 1_500_000, "mfj": 3_0
 
 def _need(ok, message):
     if not ok:
-        raise WorkpaperError(message)
+        raise guided("Schedule 1 (Form 1040)", "Schedule 1 inputs",
+            message,
+            "Correct the Schedule 1 entry this message names, then recompute.")
 
 
 def _leaves(raw, allowed, signed=()):

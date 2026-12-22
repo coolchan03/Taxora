@@ -16,7 +16,7 @@ A capital (not section 1231) line 22 gain, Forms 2439 and 6781 stay reviewed inp
 """
 from taxora.form4797 import form4797
 from taxora.form6252 import route
-from taxora.individual_payroll import WorkpaperError, cents, usd
+from taxora.individual_payroll import WorkpaperError, cents, usd, guided
 
 
 def capital_leaves(*, part1=(), form6252=(), form4797_inputs=None, line4_other="0",
@@ -27,15 +27,19 @@ def capital_leaves(*, part1=(), form6252=(), form4797_inputs=None, line4_other="
     extra = dict(form4797_inputs or {})
     for key in ("part1", "line4", "pass_through"):
         if key in extra:
-            raise WorkpaperError(f"{key} is set by capital_leaves, not form4797_inputs.")
+            raise guided("Form 4797", key,
+                f"{key} is set by capital_leaves, not form4797_inputs.",
+                "Remove " + key + " from form4797_inputs; capital_leaves sets it.")
     line3 = cents(extra.pop("line3", "0"), True)
     line5 = cents(extra.pop("line5", "0"), True)
     line14 = cents(extra.pop("line14", "0"), True)
     line16 = cents(extra.pop("line16", "0"), True)
     for r in form8824:
         if "to_form_4797_line_5" not in r:
-            raise WorkpaperError("A Form 8824 line 22 gain that is capital, not section 1231, stays a reviewed input "
-                                 "(line4_other or line11_other); route it by hand.")
+            raise guided("Form 8824", "Line 22",
+                "A Form 8824 line 22 gain that is capital, not section 1231, stays a reviewed input "
+                                 "(line4_other or line11_other); route it by hand.",
+                "Route a capital Form 8824 line 22 gain by hand through line4_other or line11_other.")
         line16 += cents(r["to_form_4797_line_16"])
         line5 += cents(r["to_form_4797_line_5"])
     schedule_a16 = 0
