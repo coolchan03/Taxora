@@ -76,8 +76,10 @@ class ScheduleC4562Tests(unittest.TestCase):
         with self.assertRaisesRegex(ScheduleCError, "not verified for tax year 2024"):
             schedule_c(**base(form4562_amortization={"part_vi": {"current_year": [amortization_row()]}}),
                        tax_year=2024)
-        # A bad year without the Form 4562 input keeps the old behaviour.
-        self.assertEqual(schedule_c(**base(), tax_year=2024)["line31"], "9300.00")
+        # Without Form 4562, 2024 uses its own line layout: Form 7205 is line 27b.
+        inputs = base()
+        inputs["line27b"] = inputs.pop("line27a")
+        self.assertEqual(schedule_c(**inputs, tax_year=2024)["line31"], "9300.00")
 
     def test_existing_form_4562_row_refuses_double_counting(self):
         rows = [("Amortization from Form 4562, line 44", "600.00")]

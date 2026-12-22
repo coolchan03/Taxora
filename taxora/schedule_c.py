@@ -61,6 +61,10 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
                form4562_amortization=None, tax_year=2025, line27b=None) -> dict:
     if type(tax_year) is not int or tax_year not in (2024, 2025):
         raise ScheduleCError(f"Schedule C is not built for tax year {tax_year!r}; use 2024 or 2025.")
+    if form4562_amortization is not None and tax_year != 2025:
+        raise ScheduleCError(
+            f"Form 4562 Part VI/Section C amortization is not verified for tax year {tax_year!r}. "
+            "Use the 2025 pinned Schedule C inputs.")
     # The entered Form 7205 line is 27a on the 2025 form and 27b on the 2024 form.
     energy_line, wrong_line = ("27a", "27b") if tax_year == 2025 else ("27b", "27a")
     energy, wrong = (line27a, line27b) if tax_year == 2025 else (line27b, line27a)
@@ -71,10 +75,6 @@ def schedule_c(*, gross_receipts, returns, other_income, cogs, expenses,
         raise ScheduleCError(f"Line {energy_line} (Form 7205 deduction, or 0) is required for {tax_year}.")
     extras = None
     if form4562_amortization is not None:
-        if tax_year != 2025:
-            raise ScheduleCError(
-                f"Form 4562 Part VI/Section C amortization is not verified for tax year {tax_year!r}. "
-                "Use the 2025 pinned Schedule C inputs.")
         try:
             extras = form4562_amortization_rules.return_wiring(form4562_amortization, tax_year=tax_year)
         except ValueError as exc:
