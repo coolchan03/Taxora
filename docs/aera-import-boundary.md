@@ -28,3 +28,20 @@ All monetary values in transport should be decimal strings. The exact-money pars
 Each proposal includes a deep-copied `source_envelope` containing all accepted top-level and nested source evidence, including additional period and exporter metadata. Mutating the caller's payload cannot change this retained envelope, and mutating the envelope cannot change the separately normalized trial balance. This supports replay of the semantic content-digest calculation from retained original input.
 
 `period_validation: "review_required"` is explicit. Retaining a period does not validate fiscal-year or short-year eligibility, and preserving metadata does not authenticate its sender. The existing depreciation guard recognizes mapped fields containing depreciation/amortization; semantic classification of every book account remains an exporter/review gate. A mislabeled source account must not be treated as a validated deduction.
+
+## Account-group line mapping (proposal only)
+
+Module: `taxora/aera_line_mapping.py`; entry point `map_trial_balance(payload, selected_tax_type=..., expected_company_id=..., expected_tax_year=...)`. It reuses `taxora.integration.prepare_import` for identity, year, company, balance, source-split and duplicate checks and never writes books or returns.
+
+Contract:
+- Each trial-balance row must carry exactly one string `account_group`. Missing, unknown, list-valued (split) or per-row `tax_mapping` entries are refused.
+- A group is either one target line of the selected tax type (`1065`, `1120`, `1120-S`, `schedule-c`) or one reviewed non-tax bucket (`balance_sheet_asset`, `balance_sheet_liability`, `balance_sheet_equity`, `owner_distributions`, `intercompany_eliminated`). Unmapped accounts are errors, never dropped.
+- Balances are debit positive when signed (debit minus credit). Each group declares its normal side; an account on the opposite side raises a sign-flip error instead of being negated.
+- Optional export field `tax_type` must equal the selected tax type when present.
+- Output (`schema` `aera-taxora/line-mapping-proposal/1`, `posted: false`): per-account mappings with account IDs, groups, signed balances and source split IDs; target totals by form and field with account and source IDs; the prepare_import diagnostics; and a SHA-256 `fingerprint` over the tax type, company, year, export ID, source revision, content digest, mappings and targets.
+- Target amounts use the existing prepare_import net by normal balance. Book depreciation/amortization still goes to the diagnostic path, not to a tax field.
+- Field names follow printed-line keys already used by the repository chains. Form 1120 page-1 lines 1a-2 names are assumed to match Form 1120-S and are unverified. Schedule C targets are line keys for the expense lines in `schedule_c.py`; line 27a and Part III cost of goods sold are not mapped.
+
+Status: the real Aera exporter is not verified. There is no live Aera API in this repository, so the group names, the `account_group` field and the envelope are Taxora-side assumptions until Aera's exporter and acceptance tests agree.
+
+Fixtures: `examples/aera-line-mapping-1065-2025-synthetic.json` (balanced 2025 Form 1065 example). `examples/aera-synthetic.json` (2024, no groups) is used only as a refusal case. Tests: `tests/test_aera_line_mapping.py`.
