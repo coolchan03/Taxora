@@ -23,12 +23,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 565 | -120 |
 | - names no location | 1,235 | 1,054 | -181 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,270 | +2131 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,341 | +2202 |
 | Other custom `*Error` classes | 2,247 | 1,031 | -1216 |
 | Plain messages with a fix hint | 465 | 262 | -203 |
-| All refusal sites | 4,850 | 5,350 | +500 |
+| All refusal sites | 4,850 | 5,421 | +571 |
 
-Modules scanned: **481**. Modules with at least one refusal: **453**. Modules with plain refusals and no structured diagnostic yet: **229**. Modules that import `diagnostics`: **72**.
+Modules scanned: **484**. Modules with at least one refusal: **456**. Modules with plain refusals and no structured diagnostic yet: **229**. Modules that import `diagnostics`: **75**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -44,11 +44,11 @@ Modules scanned: **481**. Modules with at least one refusal: **453**. Modules wi
 | `__main__.py` | 56 | 51 | 0 | 0 | 3 | 0 | 2 | 1 |
 | `practice.py` | 55 | 0 | 0 | 0 | 0 | 0 | 55 | 1 |
 | `form1120_return.py` | 53 | 1 | 0 | 0 | 0 | 0 | 52 | 2 |
+| `form1041_return.py` | 48 | 48 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `storage.py` | 46 | 0 | 0 | 0 | 23 | 1 | 22 | 3 |
 | `form1120s_return.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_chain.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `form1041_return.py` | 41 | 41 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1065_pdf.py` | 41 | 22 | 0 | 0 | 0 | 0 | 19 | 2 |
 | `hoa_pdf.py` | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `prior_year_rollover.py` | 38 | 0 | 0 | 0 | 0 | 0 | 38 | 0 |

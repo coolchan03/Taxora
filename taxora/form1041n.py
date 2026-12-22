@@ -1,18 +1,25 @@
 """Form 1041-N (2025), U.S. Income Tax Return for Electing Alaska Native Settlement Trusts: page 1
-lines 1a-22, Schedule D Parts I-IV and the Capital Loss Carryover Worksheet.
+lines 1a-22, Schedule D Parts I-IV, the Capital Loss Carryover Worksheet and the Schedule K distribution tiers.
 
 Sources (pinned, data/irs-2025-pdf-sha256.json):
   f1041n--2025.pdf (Rev. December 2025): page 1 lines 1a-22; Schedule D lines 1-28.
   i1041n--2025.pdf: line 11 exemption ($300 if the governing instrument requires all income to be
     distributed currently, otherwise $100), line 14 (10% of line 13, or Schedule D Part IV), the
-    Capital Loss Carryover Worksheet lines 1-14.
+    Capital Loss Carryover Worksheet lines 1-14, and "Schedule K - Distributions to Beneficiaries"
+    (section 646(e) ordering).
 
 Built: Schedule D totals from reviewed line amounts, the $3,000 loss limit, taxable income, Part IV,
 the carryover worksheet, credits and the balance due or overpayment.
 Refused (DiagnosticError): credits above the tax, negative entries where the form has none. Not
 built: Schedule D transaction rows (enter line 1 and line 5 totals), the Unrecaptured Section 1250
-and 28% Rate Gain worksheets (their sum is entered for line 23), Schedule K tier allocation, Part
-III questions and printing.
+and 28% Rate Gain worksheets (their sum is entered for line 23), Part III questions and printing.
+
+Schedule K: tier I is taxable income (line 13), less the income tax on it (line 16), plus
+tax-exempt interest (line 1b); tier II is earlier electing years' undistributed tier I; tier III is
+the rest to the extent of the sponsoring ANC's earnings and profits; tier IV is what remains. The
+instructions order the year's distributions but do not say how to share a tier among several
+beneficiaries, so when more than one beneficiary and more than one tier are involved the
+preparer's split is required and checked; nothing is prorated here.
 """
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 
@@ -140,3 +147,68 @@ def anst_return(*, entries, distributes_all_income, reviewed, capital=None, form
         p["22b"] = p["21"] - p["22a"]
         carry = carryover_worksheet(p["13"], p["11"], d)
     return {"lines": p, "schedule_d": d, "part4": part4, "carryover": carry, "sources": dict(SOURCES)}
+
+
+TIERS = ("I", "II", "III", "IV")
+
+
+def schedule_k(return_result, *, distributions, prior_undistributed_tier1, reviewed,
+               anc_earnings_and_profits=None, split=None):
+    """distributions: [{"name", "ssn", "amount"}]. split: {name: {"I": x, "II": x, "III": x,
+    "IV": x}} when the tiers cannot be assigned without a choice."""
+    if reviewed is not True:
+        raise refuse(FORM, "K", "Inputs are not reviewed.", "Review the distribution records.")
+    lines = return_result["lines"]
+    with localcontext(arithmetic_context()):
+        rows = []
+        for d in distributions:
+            name, ssn = str(d.get("name") or "").strip(), str(d.get("ssn") or "").strip()
+            if not name or not ssn:
+                raise refuse(FORM, "K(a)", "Beneficiary name or SSN is blank.", "Enter both.")
+            amount = _amount(d.get("amount"), "K(g)")
+            if not amount:
+                raise refuse(FORM, "K(g)", "A listed distribution is zero.", "Remove the row.")
+            rows.append({"name": name, "ssn": ssn, "g": amount})
+        if not rows or len({r["name"] for r in rows}) != len(rows):
+            raise refuse(FORM, "K(a)", "List each beneficiary once, with at least one.",
+                         "Combine each beneficiary's distributions on one row.")
+        total = sum((r["g"] for r in rows), ZERO)
+        available1 = max(lines["13"] - lines["16"] + lines["1b"], ZERO)
+        available2 = _amount(prior_undistributed_tier1, "K(d)")
+        totals = {"I": min(total, available1)}
+        totals["II"] = min(total - totals["I"], available2)
+        rest = total - totals["I"] - totals["II"]
+        if rest:
+            if anc_earnings_and_profits is None:
+                raise refuse(FORM, "K(e)", "Distributions exceed tiers I and II; the sponsoring ANC's "
+                             "earnings and profits decide tier III.",
+                             "Get the earnings and profits figure from the sponsoring ANC.")
+            totals["III"] = min(rest, _amount(anc_earnings_and_profits, "K(e)"))
+        else:
+            totals["III"] = ZERO
+        totals["IV"] = rest - totals["III"]
+        used = [t for t in TIERS if totals[t]]
+        if split is None:
+            if len(rows) > 1 and len(used) > 1:
+                raise refuse(FORM, "K", "Several beneficiaries share more than one tier and the "
+                             "instructions give no sharing rule.", "Enter the reviewed split.")
+            for r in rows:
+                for t in TIERS:
+                    r[t] = totals[t] if len(rows) == 1 else (r["g"] if t in used else ZERO)
+        else:
+            if set(split) != {r["name"] for r in rows}:
+                raise refuse(FORM, "K", "The split must cover each beneficiary.", "Correct the split.")
+            for r in rows:
+                if set(split[r["name"]]) != set(TIERS):
+                    raise refuse(FORM, "K", "Each split needs tiers I through IV.", "Enter 0 where none.")
+                for t in TIERS:
+                    r[t] = _amount(split[r["name"]][t], "K")
+                if sum((r[t] for t in TIERS), ZERO) != r["g"]:
+                    raise refuse(FORM, "K(g)", f"{r['name']}: tiers do not add to the distribution.",
+                                 "Correct the split.")
+            for t in TIERS:
+                if sum((r[t] for r in rows), ZERO) != totals[t]:
+                    raise refuse(FORM, "K", f"Tier {t} split does not total {totals[t]}.",
+                                 "Correct the split.")
+    return {"rows": rows, "totals": {**totals, "g": total}, "tier1_available": available1,
+            "undistributed_carryforward": available1 - totals["I"] + available2 - totals["II"]}
