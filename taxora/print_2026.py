@@ -24,7 +24,9 @@ REFERENCE_DIR = ROOT / "references" / "federal" / "irs" / "2026"
 
 # Forms whose 2026 print is considered: those with a visually checked 2026 field map.
 PRINT_FORMS_2026 = {form: f"f{form}--2026.pdf" for form in ("1040", "1040s1", "1040s2", "1040s3", "1040s8", "1040sd", "1040sse",
-                                                      "6251", "8863", "8889")}
+                                                      "6251", "8863", "8889", "4137", "4684", "4952",
+                                                      "5695", "6252", "8606", "8824", "8880", "8919",
+                                                      "8959")}
 
 
 def _pins():
@@ -109,3 +111,65 @@ def status_rows(folder=REFERENCE_DIR):
             "results": "read-only",
         })
     return rows
+
+
+# Calculator results that can be printed on their own review copy (taxora.print_2026.calculation_review).
+CALCULATOR_FORMS = ("4137", "4684", "4952", "5695", "6252", "8606", "8824", "8880", "8919", "8959")
+
+
+def calculation_lines(result):
+    """{printed line: text} from a calculator result: its "lines" mapping, or its "lineNN" keys."""
+    source = result.get("lines") if isinstance(result.get("lines"), dict) else {
+        k[4:]: v for k, v in result.items() if k.startswith("line")}
+    out = {}
+    for key, value in source.items():
+        if isinstance(value, (bool, dict, list, tuple)) or value is None:
+            continue
+        out[str(key)] = f"{value:.2f}" if hasattr(value, "quantize") and value.as_tuple().exponent >= -2 else str(value)
+    return out
+
+
+def calculation_review(form, result, folder=REFERENCE_DIR):
+    """(pdf_bytes, manifest): one calculator result filled on the official 2026 form, behind a review cover.
+
+    Only the amounts the result carries are filled; names, numbers, descriptions and check boxes stay blank.
+    Lines with no box are listed on the cover and in the manifest, never dropped silently.
+    """
+    from io import BytesIO
+
+    from pypdf import PdfReader, PdfWriter
+
+    from taxora import field_map_generated as maps
+    from taxora.pdf_fill import fill_form
+    from taxora.print_set import text_page
+
+    if form not in CALCULATOR_FORMS:
+        raise PrintSetError(f"2026 calculator print is not built for form {form}.")
+    require_printable(form, folder)
+    year = result.get("tax_year", 2026)
+    if year != 2026:
+        raise PrintSetError(f"2026 print is refused: the result is for tax year {year}.")
+    boxes = {}
+    for key in maps.mapped_lines(form, 2026):
+        page, _, line = key.partition(":")
+        boxes.setdefault(line, []).append(int(page[1:]))
+    values, unprinted = {}, []
+    for line, text in calculation_lines(result).items():
+        if len(boxes.get(line, ())) == 1:
+            values[(boxes[line][0], line)] = text
+        else:
+            unprinted.append(line)
+    if not values:
+        raise PrintSetError(f"2026 print is refused: the result has no amount with a box on form {form}.")
+    cover = ["2026 REVIEW COPY - NOT FOR FILING",
+             f"Form {form}: computed amounts only. Names, numbers, descriptions and check boxes are blank."]
+    if result.get("unverified"):
+        cover.append(str(result["unverified"]))
+    if unprinted:
+        cover.append("Computed lines with no box, not printed: " + ", ".join(sorted(unprinted)))
+    writer = PdfWriter()
+    writer.add_page(text_page(cover))
+    writer.append(PdfReader(BytesIO(fill_form(form, 2026, Path(folder) / PRINT_FORMS_2026[form], values))))
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue(), {"form": form, "year": 2026, "review_copy": True, "not_printed_lines": sorted(unprinted)}
