@@ -1,0 +1,17 @@
+{
+  "note": "North Dakota Office of State Tax Commissioner 2025 ND-1 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "28702-form-nd-1-2025.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/28702-form-nd-1-2025.pdf",
+      "bytes": 565408,
+      "sha256": "e7c35d515b7b1e101bef3ceb04cd8363d5df3e44da19654982b8f26bfeed83da"
+    },
+    {
+      "file": "2025-individual-income-tax-booklet.pdf",
+      "url": "https://www.tax.nd.gov/sites/www/files/documents/forms/individual/2025-iit/2025-individual-income-tax-booklet.pdf",
+      "bytes": 8129465,
+      "sha256": "cea20eda0416339cdd2b049c67c772ca62665eafe2f0384795204c4197b4d75b"
+    }
+  ]
+}
