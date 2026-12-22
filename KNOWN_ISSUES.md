@@ -1028,3 +1028,11 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - Blocker: the pinned 2025 i1040nr routes Schedule P amounts to Form 4797 (line 8, via Schedule 1 line 4), Form 8949 and Schedule D (lines 9, 17, 18, to line 7a), and the Schedule 1 line 4 and Schedule D rules are not in the pinned instruction text. Refused rather than wired.
 - Source tried: pinned `i1040nr--2025.pdf` (sha256 f2602b83..., matches pin) and `f1040nrp--2025.pdf` (e25f67a7..., matches pin), plus `f1040nr--2025.pdf` (aa1c0523..., matches pin). No secondary source was used for any value or rule.
 - Unblock: build Form 8949, Form 4797 and Schedule D netting from their pinned 2025 instructions (i8949, i4797, i1040sd are pinned but not present under `references/federal/irs/2025/`), then replace the refusal in `return_lines` with the computed line 7a and line 8 amounts.
+
+## Oklahoma Form 511 (2026-12-22)
+
+- **What it is:** `taxora/state_ok_form511.py` computes resident lines 9-14a with the standard deduction only. Line 9 and the
+  exemption count are entered. Itemized deductions, out-of-state income, Form 573, lines 1-8 and 15-42, all 511 schedules and
+  511-NR are not built. No registry entry, entry screen or print mapping.
+- **Why open:** first unit; schedules are unbuilt.
+- **Closes when:** the schedules and remaining lines are built from the pinned packet, tested, mapped for print and reviewed.

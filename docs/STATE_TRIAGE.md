@@ -18,14 +18,14 @@ All modules stay gated by `require_state_package` and are off in v1.0 unless `TA
 | KY | Nothing | 0 | Form 740 packet, Schedule A, 740-NP: every revenue.ky.gov URL returns 403 here | Blocked on a source file. Record unblock: place the 2025 740 packet in the reference folder. |
 | LA | IT-540 (`state_la.py`), credits (`state_la_credits.py`); registry status "partial" | 2: IT-540 form, IT-540 instr | CIT-620 corporate source and full return not pinned in the list; return incomplete per registry | Pin CIT-620 (already noted in registry sources) or close the IT-540 review items. |
 | NC | D-400 (`state_nc_d400.py`) | 2: D-401I instr, D-400F | Schedule lines not audited | Audit D-400 lines against module. |
-| OK | Nothing | 0 | 2025 Form 511 packet: every oklahoma.gov URL returns 404 | Blocked on a source file. |
+| OK | Form 511 lines 9-14a (`state_ok_form511.py`) | 1: 511 packet (instructions, form, tax table) | Lines 1-8, 14b-42, Schedules 511-A to 511-I, 511-NR | Schedule 511-A/B (lines 1-7). |
 | SC | SC1040 (`state_sc_sc1040.py`) | 3: SC1040 instr, SC1040TT, IIT packet | Schedule coverage not audited | Audit SC1040 lines against module. |
 | TN | FAE 170 (`state_tn_fae170.py`) | 1: FAE 170 instr | The FAE 170 form PDF is not pinned | Pin the FAE 170 form. |
 | TX | Franchise tax 05-158 pass-through (`state_tx_franchise.py`) | 1: 05-158-A | Other TX franchise report forms not pinned | Pin the next TX franchise form the module depends on. |
 | VA | Form 760 (`state_va_form760.py`) | 2: 760 instr, 760 form | Schedule coverage not audited | Audit 760 lines against module. |
 | WV | IT-140 (`state_wv_it140.py`), tax tables | 3: IT-140 forms and instr, rate schedules, tax table | Schedule coverage not audited | Audit IT-140 lines against module. |
 
-Other registry codes (the 36 remaining codes in `STATE_CODES`) have no package and are unsupported (`jurisdiction_status`).
+Other registry codes (the 35 remaining codes in `STATE_CODES`) have no package and are unsupported (`jurisdiction_status`).
 
 ## Unit built this pass: Mississippi Form 80-320
 
@@ -39,5 +39,5 @@ Other registry codes (the 36 remaining codes in `STATE_CODES`) have no package a
 
 ## Not in the table
 
-`ROADMAP.md` lists these as a draft that the owner has not confirmed (`BLOCKED_SOURCES.md`). Only the 14 codes in
+`ROADMAP.md` lists these as a draft that the owner has not confirmed (`BLOCKED_SOURCES.md`). Only the 15 codes in
 the table have a package or a pin. The registry's `PRIORITY` codes (TX, MS, LA) are covered above.

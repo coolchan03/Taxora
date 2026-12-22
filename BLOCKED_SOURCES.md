@@ -20,11 +20,13 @@ Each item lists what is missing, why nothing was built, and what unblocks it. No
 - **Election forms (2553, 8832, 851, 1122, 1120-W)**: no calculation; need data capture and PDF mapping only.
 
 ## States
-- **Kentucky**: every revenue.ky.gov PDF returns HTTP 403 from this environment (Form 740 packet, Schedule A, 740-NP). Needs the 2025 740 packet in the reference folder.
-- **Oklahoma**: every oklahoma.gov 2025 Form 511 URL returns 404. Needs the 2025 511 packet with its tax tables.
-- **Georgia Form 600S / 600**: the booklet has instructions only; the printed 2025 form is an online fillable app with no PDF. Needs the printed 2025 600S and 600 PDFs.
-- **Alabama Form 20C and Business Privilege Tax**: 2025 file URLs not found.
+- **Kentucky**: every revenue.ky.gov PDF returns HTTP 403 from this environment (retried 2026-12-22, still 403) (Form 740 packet, Schedule A, 740-NP). Needs the 2025 740 packet in the reference folder.
+- **Oklahoma**: resolved 2026-12-22. The 2025 packet is at the `past-year/2025/511-Pkt-2025.pdf` path on oklahoma.gov and is pinned in `data/ok-2025-sources-sha256.json`.
+- **Georgia Form 600S / 600**: resolved 2026-12-22. Printed 2025 blanks for 600, 600S and 700 are on dor.georgia.gov/print-blank-tax-forms and are pinned.
+- **Alabama Form 20C**: resolved 2026-12-22, the 2025 form and instructions are pinned. **Business Privilege Tax**: 2025 file URLs still not found.
 - **Louisiana, Texas**: partial work only; not re-checked this session.
+
+- **Mississippi Forms 80-160, 80-161, 80-108**: dor.ms.gov returns HTTP 403 to this environment (retried 2026-12-22). Not evaded. Needs the 2025 copies.
 
 ## Unconfirmed owner decisions
 - The southern-state list in `ROADMAP.md` is a draft (AL, MS, AR, FL, GA, KY, NC, OK, SC, TN, VA, WV, plus LA and TX). The owner has not confirmed it.
