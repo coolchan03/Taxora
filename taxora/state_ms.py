@@ -9,14 +9,15 @@ Sources, locally inspected 2025 MDoR documents:
 
 This module calculates the resident exemption/deduction/tax/payment lines from
 reviewed upstream line 13 AGI, and the page 2 income lines 38-49 and adjustment
-lines 50-66 from reviewed per-taxpayer source amounts. It does not calculate
-source schedules (Form 80-107/80-108), credits, itemized deductions, use tax,
-catastrophe tax, or interest/penalties. Nonresident/part-year returns, itemized
-deductions, credits, use tax, catastrophe tax, and interest or penalties fail
-closed. It does not authorize filing.
+lines 50-66 from reviewed per-taxpayer source amounts. Line 21 (consumer use tax) and line 22
+(catastrophe savings tax) are carried in only from the reviewed results of
+`state_ms_use_catastrophe`. It does not calculate source schedules (Form
+80-107/80-108), credits, itemized deductions, or interest/penalties. Nonresident/part-year
+returns, itemized deductions, credits, and interest or penalties fail closed. It does not authorize filing.
 """
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from taxora.release_scope import require_state_package
+from taxora.state_ms_use_catastrophe import validate_line_result
 
 FORM_SHA256 = "57fa91016bf72d1ad734b83528985d8ea0a85501e4a0dbf1f44db83c6827d4fa"
 INSTRUCTIONS_SHA256 = "f0d2eb70d26f0934dba9d7dbceb21ee519d038061210f703c084cfcc85f85824"
@@ -236,14 +237,17 @@ def resident_income_schedules_2025(*, filing_status, income=None, adjustments=No
 def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependents,
                           taxpayer_age65_or_blind=0, spouse_age65_or_blind=0,
                           withholding=ZERO, estimated_payments=ZERO,
-                          extension_payment=ZERO, income_schedules=None, pins=None):
+                          extension_payment=ZERO, income_schedules=None, pins=None,
+                          consumer_use_tax=None, catastrophe_savings_tax=None):
     """Compute supported 80-105 resident lines; require unsupported items absent/zero.
 
     `adjusted_gross_income` is line 13. Pass either the reviewed amount or the
     result of `resident_income_schedules_2025` (which computes page 2 lines
     38-66); if both are given they must agree. The bounded composition computes
-    form lines 10-17, 19-20, 24-29, 31-32, 34-35 and 37. Line 14 uses the
-    official standard deduction only.
+    form lines 10-17, 19-29, 31-32, 34-35 and 37. Line 14 uses the
+    official standard deduction only. `consumer_use_tax` and `catastrophe_savings_tax`
+    are optional results of `consumer_use_tax_2025` and `catastrophe_savings_tax_2025`
+    and are added into line 23; any other value is refused.
     """
     require_state_package("MS")
     if YEAR not in (pins or {YEAR: True}):
@@ -286,6 +290,8 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
             raise MSRefused(f"{label} must count explicitly reviewed age/blindness boxes (0-2).")
     if filing_status in {"single", "head_of_family"} and spouse_age65_or_blind:
         raise MSRefused("Spouse age/blindness exemption is not valid for this filing status.")
+    use_tax = validate_line_result(consumer_use_tax, "21") if consumer_use_tax is not None else ZERO
+    catastrophe_tax = validate_line_result(catastrophe_savings_tax, "22") if catastrophe_savings_tax is not None else ZERO
     withheld = _money(withholding, "Mississippi withholding")
     estimates = _money(estimated_payments, "Estimated payments")
     extension = _money(extension_payment, "Extension payment")
@@ -299,7 +305,9 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
     line17 = Decimal(tax_result["tax"])
     line20 = line17
     payments = withheld + estimates + extension
-    total_due = line20
+    use_tax_total = _money(use_tax, "Form 80-105 line 21")
+    catastrophe_total = _money(catastrophe_tax, "Form 80-105 line 22")
+    total_due = line20 + use_tax_total + catastrophe_total
     overpayment = max(payments - total_due, ZERO)
     balance = max(total_due - payments, ZERO)
     lines = {
@@ -307,7 +315,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
         "10": additional, "11": exemption, "12": line12, "13": agi,
         "14": standard, "15": line12, "16": taxable, "17": line17,
         "18": ZERO, "19": ZERO, "20": line20,
-        "21": ZERO, "22": ZERO, "23": total_due,
+        "21": use_tax_total, "22": catastrophe_total, "23": total_due,
         "24": withheld, "25": estimates + extension, "26": ZERO,
         "27": ZERO, "28": payments, "29": overpayment,
         "30": ZERO, "31": overpayment, "32": ZERO,
@@ -325,7 +333,7 @@ def prepare_resident_2025(*, filing_status, adjusted_gross_income=None, dependen
         "reviewed_line13_adjusted_gross_income": f"{agi:.2f}",
         "sources": dict(SOURCES), "diagnostics": [
             "Income lines 38-49 and adjustments 50-65 are computed when resident_income_schedules_2025 is supplied; source Form 80-107/80-108 detail remains independently reviewed.",
-            "Itemized deduction, all credits, nonresident/part-year, consumer use tax, catastrophe tax, penalties, and filing are unsupported.",
+            "Itemized deduction, all credits, nonresident/part-year, interest and penalties, and filing are unsupported.",
         ], "can_finalize": False, "can_file": False, "can_efile": False,
     }
 
