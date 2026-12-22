@@ -12,7 +12,7 @@ per-day denominator is 366 days.
 """
 from datetime import date, timedelta
 from fractions import Fraction
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 VERSION = "2025.US.1120-S.shareholder-allocation.1"
 SCHEMA = "taxora/reviewed-scorp-allocation/1"
@@ -31,7 +31,9 @@ DAYS = 365
 
 def _year_range(tax_year):
     if type(tax_year) is not int or tax_year not in YEARS:
-        raise WorkpaperError("Only reviewed calendar-year 2024 and 2025 S-corporation allocations are supported.")
+        raise guided("Form 1120-S Schedules K-1", "Tax year",
+            "Only reviewed calendar-year 2024 and 2025 S-corporation allocations are supported.",
+            "Use calendar tax year 2024 or 2025.")
     return YEARS[tax_year]
 PRO_RATA = ("1", "2", "3", "4", "5a", "5b", "6", "7", "8a", "8b", "8c", "9", "10", "11",
             "12a", "12b", "12c", "12d", "12e", "13a", "13b", "13c", "13d", "13e", "13f", "13g",
@@ -54,18 +56,26 @@ PAYMENT = ("allocation_id", "source_id", "date", "owner_id", "line", "amount", "
 def _date(v, tax_year=2025):
     start, end, _ = _year_range(tax_year)
     if type(v) is not str or len(v) != 10:
-        raise WorkpaperError("Use a calendar date in YYYY-MM-DD format.")
+        raise guided("Form 1120-S Schedules K-1", "Allocation dates",
+            "Use a calendar date in YYYY-MM-DD format.",
+            "Enter the date as YYYY-MM-DD.")
     try:
         d = date.fromisoformat(v)
     except ValueError:
-        raise WorkpaperError("Invalid allocation date.") from None
+        raise guided("Form 1120-S Schedules K-1", "Allocation dates",
+            "Invalid allocation date.",
+            "Enter a real calendar date.") from None
     if d.isoformat() != v or not start <= d <= end:
-        raise WorkpaperError("Allocation date is outside the reviewed calendar year.")
+        raise guided("Form 1120-S Schedules K-1", "Allocation dates",
+            "Allocation date is outside the reviewed calendar year.",
+            "Use a date inside the tax year.")
     return d
 
 def _shares(v):
     if type(v) is not int or not 1 <= v <= 1_000_000_000:
-        raise WorkpaperError("Positive whole shares or units required.")
+        raise guided("Form 1120-S Schedules K-1", "Shares",
+            "Positive whole shares or units required.",
+            "Enter a positive whole number of shares.")
     return v
 
 def _amount(value, signed=False):
@@ -81,7 +91,9 @@ def _weights(q, tax_year=2025):
     start, end, days_in_year = _year_range(tax_year)
     owners = sorted(ident(v) for v in rows(q["owner_ids"], 100))
     if not owners or len(set(owners)) != len(owners):
-        raise WorkpaperError("Explicit, unique shareholder roster required.")
+        raise guided("Form 1120-S Schedules K-1", "Shareholders",
+            "Explicit, unique shareholder roster required.",
+            "List each shareholder id once in owner_ids.")
     periods = rows(q["ownership_periods"], days_in_year)
     expected = start
     weights = {o: Fraction(0) for o in owners}
@@ -93,14 +105,20 @@ def _weights(q, tax_year=2025):
         source = ident(p["source_id"])
         a, b = _date(p["start"], tax_year), _date(p["end"], tax_year)
         if a != expected or b < a:
-            raise WorkpaperError("Ownership periods must cover the year in order without gaps or overlaps.")
+            raise guided("Form 1120-S Schedules K-1", "Ownership periods",
+                "Ownership periods must cover the year in order without gaps or overlaps.",
+                "Make each period start the day after the prior one, from January 1.")
         outstanding = _shares(p["outstanding_shares"])
         h = p["holdings"]
         if type(h) is not dict or not h or not set(h) <= set(owners):
-            raise WorkpaperError("Unknown or missing owner in reviewed period.")
+            raise guided("Form 1120-S Schedules K-1", "Ownership periods",
+                "Unknown or missing owner in reviewed period.",
+                "Give holdings only for shareholders listed in owner_ids.")
         h = {o: _shares(n) for o, n in h.items()}
         if sum(h.values()) != outstanding:
-            raise WorkpaperError("Daily outstanding-share control does not reconcile.")
+            raise guided("Form 1120-S Schedules K-1", "Ownership periods",
+                "Daily outstanding-share control does not reconcile.",
+                "Make the holdings total the outstanding shares for each period.")
         days = (b - a).days + 1
         for o, n in h.items():
             weights[o] += Fraction(n * days, outstanding * days_in_year)
@@ -112,7 +130,9 @@ def _weights(q, tax_year=2025):
                          "source_id": source, "outstanding_shares": outstanding})
         expected = b + DAY
     if expected != end + DAY or sum(weights.values()) != 1 or not all(weights.values()):
-        raise WorkpaperError("Full-year ownership coverage and complete allocated roster required.")
+        raise guided("Form 1120-S Schedules K-1", "Ownership periods",
+            "Full-year ownership coverage and complete allocated roster required.",
+            "Cover the whole year and give every listed shareholder an interval with shares.")
     return owners, weights, first, last, evidence
 
 def _allocate(total, weights):
@@ -161,16 +181,22 @@ def _allocate_dividends(ordinary, qualified, weights):
         ob[o] += 1
         o_left -= 1
     if q_left or o_left or any(qb[o] > ob[o] for o in weights):
-        raise WorkpaperError("Dividend allocation rounding failed to reconcile.")
+        raise guided("Form 1120-S Schedules K-1", "Lines 5a and 5b",
+            "Dividend allocation rounding failed to reconcile.",
+            "Check the dividend amounts; qualified must allocate within ordinary.")
     return ob, qb
 
 def calculate(q, expected_digest):
     shape(q, ROOT)
     tax_year = q["tax_year"]
     if q["schema"] != SCHEMA or type(tax_year) is not int or tax_year not in YEARS:
-        raise WorkpaperError("Only reviewed calendar-year 2024 and 2025 S-corporation allocations are supported.")
+        raise guided("Form 1120-S Schedules K-1", "Schema and tax year",
+            "Only reviewed calendar-year 2024 and 2025 S-corporation allocations are supported.",
+            "Use the S corporation allocation schema with tax_year 2024 or 2025.")
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Reviewed S-corporation allocation digest mismatch.")
+        raise guided("Form 1120-S Schedules K-1", "Source digest",
+            "Reviewed S-corporation allocation digest mismatch.",
+            "Recompute the digest from the reviewed request, or restore the request that matches it.")
     for key in ("client_id", "return_id", "revision_id"):
         ident(q[key])
     shape(q["scope"], SCOPE)
@@ -180,7 +206,9 @@ def calculate(q, expected_digest):
     shape(q["schedule_k"], ALL_LINES)
     k = {line: _amount(q["schedule_k"][line], line in SIGNED) for line in ALL_LINES}
     if k["5b"] > k["5a"]:
-        raise WorkpaperError("Qualified dividends cannot exceed ordinary dividends.")
+        raise guided("Form 1120-S Schedules K-1", "Lines 5a and 5b",
+            "Qualified dividends cannot exceed ordinary dividends.",
+            "Lower line 5b to no more than line 5a.")
     p1 = _amount(q["page1_line22"], signed=True)
     amounts = {line: _allocate(k[line], weights) for line in PRO_RATA if line != "5a"}
     # Joint apportionment preserves both totals and the subset relationship
@@ -196,15 +224,21 @@ def calculate(q, expected_digest):
         o = ident(p["owner_id"])
         line = p["line"]
         if o not in actual["16d"] or type(line) is not str or line not in ACTUAL:
-            raise WorkpaperError("Actual payment must name a reviewed shareholder and a supported payment line.")
+            raise guided("Form 1120-S Schedules K-1", "Line 16d and payments",
+                "Actual payment must name a reviewed shareholder and a supported payment line.",
+                "Name a listed shareholder and a supported payment line.")
         if allocation in seen_alloc or source in seen_src:
-            raise WorkpaperError("Duplicate actual payment allocation or source.")
+            raise guided("Form 1120-S Schedules K-1", "Actual payments",
+                "Duplicate actual payment allocation or source.",
+                "Use each allocation and source_id once.")
         seen_alloc.add(allocation)
         seen_src.add(source)
         d = _date(p["date"], tax_year)
         n = cents(p["amount"])
         if n == 0:
-            raise WorkpaperError("Use an empty reviewed payment inventory for no transactions.")
+            raise guided("Form 1120-S Schedules K-1", "Actual payments",
+                "Use an empty reviewed payment inventory for no transactions.",
+                "Remove the zero payment and supply an empty list if there were none.")
         actual[line][o] += n
         payment_refs[o].append({"allocation_id": allocation, "source_id": source,
                                 "date": d.isoformat(), "line": line, "amount": usd(n)})
@@ -215,7 +249,9 @@ def calculate(q, expected_digest):
         reviewed(u["reviewed"])
         key, source = ident(u["item_id"]), ident(u["source_id"])
         if key in seen_items or key in ALL_LINES:
-            raise WorkpaperError("Unhandled item identifiers must be unique and not duplicate supported lines.")
+            raise guided("Form 1120-S Schedules K-1", "Unhandled items",
+                "Unhandled item identifiers must be unique and not duplicate supported lines.",
+                "Give each item_id a unique value that is not a supported line.")
         seen_items.add(key)
         unhandled.append({"item_id": key, "source_id": source})
     diagnostics = []

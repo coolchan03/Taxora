@@ -51,7 +51,7 @@ inputs are withheld when section 732(d) applies, because how the special adjustm
 enters 734(b)(1)(B) is not built.
 """
 from datetime import date
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .section734b import _increase, _decrease
 
 SOURCE = "26 USC 731(a), 732(a)-(c), 733"
@@ -79,7 +79,9 @@ def _place(target, items):
         return {i["asset_id"]: 0 for i in items}
     adj, left = _increase(target - have, items) if target > have else _decrease(have - target, items)
     if left:
-        raise WorkpaperError("Section 732(c) could not place all of the basis; review the distributed property.")
+        raise guided("Form 7217", "Section 732(c) basis",
+            "Section 732(c) could not place all of the basis; review the distributed property.",
+            "Review the distributed assets' bases, values and classes so all basis can be assigned.")
     return adj
 
 
@@ -103,21 +105,33 @@ def _section_732d(v):
     reviewed(v["reviewed"])
     ident(v["computation_source_id"])
     if v["basis"] not in ("election", "mandatory"):
-        raise WorkpaperError("Section 732(d) basis must be election or mandatory.")
+        raise guided("Form 7217", "Section 732(d)",
+            "Section 732(d) basis must be election or mandatory.",
+            "Set basis to election or mandatory.")
     acquired, dist = _day(v["interest_acquired_date"]), _day(v["distribution_date"])
     if acquired is None or dist is None:
-        raise WorkpaperError("Section 732(d) dates must be YYYY-MM-DD.")
+        raise guided("Form 7217", "Section 732(d) dates",
+            "Section 732(d) dates must be YYYY-MM-DD.",
+            "Enter both dates as YYYY-MM-DD.")
     if dist < acquired:
-        raise WorkpaperError("The distribution cannot come before the transfer.")
+        raise guided("Form 7217", "Section 732(d) dates",
+            "The distribution cannot come before the transfer.",
+            "Enter a distribution date on or after the interest acquisition date.")
     if dist.year != 2025:
-        raise WorkpaperError("The distribution date must fall in tax year 2025.")
+        raise guided("Form 7217", "Section 732(d) dates",
+            "The distribution date must fall in tax year 2025.",
+            "Use a distribution dated in 2025.")
     if v["no_section_754_election_at_transfer"] is not True:
-        raise WorkpaperError("With a section 754 election in effect, section 743(b) and Treas. Reg. 1.732-2 apply "
-                             "instead of section 732(d).")
+        raise guided("Form 7217", "Section 732(d)",
+            "With a section 754 election in effect, section 743(b) and Treas. Reg. 1.732-2 apply "
+                             "instead of section 732(d).",
+            "Use the section 743(b) route when a section 754 election applied at the transfer.")
     same = v["distributed_property_is_the_adjusted_property"]
     if same is not True and same != LIKE_PROPERTY:
-        raise WorkpaperError("Say true when the distributed property is the property that would have had the "
-                             f"special adjustment, or {LIKE_PROPERTY!r} under 1.732-1(d)(1)(v).")
+        raise guided("Form 7217", "Section 732(d) property",
+            "Say true when the distributed property is the property that would have had the "
+                             f"special adjustment, or {LIKE_PROPERTY!r} under 1.732-1(d)(1)(v).",
+            "Set distributed_property_is_the_adjusted_property to true or the like-property value.")
     within = dist <= _two_years(acquired)
     notes = []
     if same == LIKE_PROPERTY:
@@ -128,10 +142,14 @@ def _section_732d(v):
                      "relinquishment are reviewed.")
     if v["basis"] == "election":
         if v["mandatory_conditions"] is not None:
-            raise WorkpaperError("Leave mandatory_conditions null for an election.")
+            raise guided("Form 7217", "Section 732(d) election",
+                "Leave mandatory_conditions null for an election.",
+                "Set mandatory_conditions to null for an election.")
         if not within:
-            raise WorkpaperError("The section 732(d) election is only for a distribution within 2 years of the "
-                                 "transfer; after that it applies only when 1.732-1(d)(4) makes it mandatory.")
+            raise guided("Form 7217", "Section 732(d) election",
+                "The section 732(d) election is only for a distribution within 2 years of the "
+                                 "transfer; after that it applies only when 1.732-1(d)(4) makes it mandatory.",
+                "Remove the election for a distribution more than 2 years after the transfer.")
         notes.append("Make the section 732(d) election on the return for the distribution year if depreciable "
                      "property was distributed, otherwise by the first year its basis matters, and attach a "
                      "schedule showing the special basis adjustment and its section 755 allocation "
@@ -140,8 +158,10 @@ def _section_732d(v):
         shape(v["mandatory_conditions"], MANDATORY)
         for k in MANDATORY:
             if v["mandatory_conditions"][k] is not True:
-                raise WorkpaperError("Section 732(d) is mandatory only when all three 1.732-1(d)(4) conditions held "
-                                     "at the transfer.")
+                raise guided("Form 7217", "Section 732(d) mandatory",
+                    "Section 732(d) is mandatory only when all three 1.732-1(d)(4) conditions held "
+                                     "at the transfer.",
+                    "Confirm all three conditions, or remove the mandatory adjustment.")
         notes.append("Section 732(d) applies mandatorily under 1.732-1(d)(4); the partnership must give the "
                      "transferee the information needed (1.732-1(d)(5)).")
     adj = {}
@@ -149,23 +169,31 @@ def _section_732d(v):
         shape(a, ("asset_id", "amount"))
         aid = ident(a["asset_id"])
         if aid in adj:
-            raise WorkpaperError("Duplicate section 732(d) adjustment.")
+            raise guided("Form 7217", "Section 732(d) adjustments",
+                "Duplicate section 732(d) adjustment.",
+                "List each asset_id once.")
         adj[aid] = cents(a["amount"], signed=True)
     if not adj:
-        raise WorkpaperError("Give the section 732(d) special basis adjustment for at least one distributed asset.")
+        raise guided("Form 7217", "Section 732(d) adjustments",
+            "Give the section 732(d) special basis adjustment for at least one distributed asset.",
+            "Enter an adjustment for at least one distributed asset.")
     return adj, notes
 
 
 def calculate(q, expected_digest):
     """Return section 731 gain or loss, each asset's section 732 basis and the section 733 basis left."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Distribution input changed after review.")
+        raise guided("Form 7217", "Review digest",
+            "Distribution input changed after review.",
+            "Review the changed distribution input again and recompute its digest.")
     if "section_732d" not in q:
         shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Distribution workpaper supports tax year 2025 only.")
+        raise guided("Form 7217", "Tax year",
+            "Distribution workpaper supports tax year 2025 only.",
+            "Use tax_year 2025.")
     special, notes = {}, []
     if "section_732d" in q:
         shape(q, ROOT + ("section_732d",))
@@ -177,7 +205,9 @@ def calculate(q, expected_digest):
         reviewed(v)
     partner = ident(q["partner"])
     if type(q["liquidating"]) is not bool:
-        raise WorkpaperError("Say whether the distribution liquidates the partner's interest.")
+        raise guided("Form 7217", "Liquidating",
+            "Say whether the distribution liquidates the partner's interest.",
+            "Set liquidating to true or false.")
     outside = cents(q["basis_in_interest_before"])
     money = cents(q["money_distributed"])
     securities = cents(q["marketable_securities_fmv"])
@@ -186,21 +216,31 @@ def calculate(q, expected_digest):
         shape(p, PROPERTY)
         aid = ident(p["asset_id"])
         if aid in seen:
-            raise WorkpaperError("Duplicate distributed asset id.")
+            raise guided("Form 7217", "Distributed property",
+                "Duplicate distributed asset id.",
+                "List each asset_id once.")
         seen.add(aid)
         if p["kind"] not in KINDS or p["property_class"] not in CLASSES:
-            raise WorkpaperError("Distributed property needs a kind and a section 755 property class.")
+            raise guided("Form 7217", "Distributed property",
+                "Distributed property needs a kind and a section 755 property class.",
+                "Enter a supported kind and section 755 property class for each asset.")
         if p["kind"] != "other" and p["property_class"] != "ordinary_income":
-            raise WorkpaperError("Unrealized receivables and inventory are ordinary income property.")
+            raise guided("Form 7217", "Distributed property",
+                "Unrealized receivables and inventory are ordinary income property.",
+                "Set property_class to ordinary_income for receivables and inventory.")
         own = cents(p["partnership_basis"])
         basis = own + special.get(aid, 0)
         if basis < 0:
-            raise WorkpaperError("A section 732(d) decrease cannot take an asset's basis below zero.")
+            raise guided("Form 7217", "Section 732(d) adjustments",
+                "A section 732(d) decrease cannot take an asset's basis below zero.",
+                "Reduce the section 732(d) decrease to no more than the asset's basis.")
         item = {"asset_id": aid, "kind": p["kind"], "class": p["property_class"], "own": own,
                 "special": special.get(aid, 0), "basis": basis, "fmv": cents(p["fair_market_value"])}
         (other if p["kind"] == "other" else hot).append(item)
     if set(special) - seen:
-        raise WorkpaperError("A section 732(d) adjustment names an asset that was not distributed.")
+        raise guided("Form 7217", "Section 732(d) adjustments",
+            "A section 732(d) adjustment names an asset that was not distributed.",
+            "Adjust only assets listed as distributed.")
     gain = max(0, money + securities - outside)
     available = max(0, outside - money)
     hot_basis = sum(i["basis"] for i in hot)
@@ -215,7 +255,9 @@ def calculate(q, expected_digest):
     if q["liquidating"] and not other and other_target:
         loss, other_target = other_target, 0
     if other_target and not other:
-        raise WorkpaperError("Basis is left for other property, but none was distributed.")
+        raise guided("Form 7217", "Basis allocation",
+            "Basis is left for other property, but none was distributed.",
+            "Add the distributed other property, or review the outside basis and cash amounts.")
     adj = _place(hot_target, hot) if hot else {}
     if other:
         adj.update(_place(other_target, other))
@@ -247,7 +289,9 @@ def calculate(q, expected_digest):
                 row["c_i_732d"] = bool(i["special"])
         # With a section 731(a)(2) loss, line 9 exceeds the receivables' and inventory's basis.
         if not loss and form7217["10"] != usd(placed):
-            raise WorkpaperError("Form 7217 line 10 does not equal the Part II column (e) total.")
+            raise guided("Form 7217", "Line 10",
+                "Form 7217 line 10 does not equal the Part II column (e) total.",
+                "Review the distributed asset amounts so line 10 equals the Part II column (e) total.")
     inputs_734b = {"gain_recognized_731a1": usd(gain), "loss_recognized_731a2": usd(loss),
                    "distributed_property": [{k: a[k] for k in ("asset_id", "property_class",
                                                                 "partnership_basis", "distributee_basis")}
