@@ -20,11 +20,14 @@ def _need(ok,msg):
                    msg,
                    "Correct the Form 8949 row or reconciliation total this message names.")
 
-def box_totals(rows):
+BOXES_2024=frozenset("ABCDEF")  # 2024 Form 8949 has no digital asset boxes G-L (f8949--2024.pdf)
+
+def box_totals(rows,tax_year=2025):
+    _need(tax_year in (2024,2025),"Form 8949 box totals are built for 2024 and 2025.")
     out={}
     for r in rows:
         box=r.get("box")
-        _need(box in BOXES,"Unknown Form 8949 box.")
+        _need(box in (BOXES_2024 if tax_year==2024 else BOXES),f"Unknown {tax_year} Form 8949 box.")
         proceeds=cents(r["proceeds"]);cost=cents(r["cost"])
         adj=cents(r["adjustment"],True)
         code=r.get("code","")
@@ -36,8 +39,8 @@ def box_totals(rows):
     return {b:{k:usd(v) for k,v in t.items()} for b,t in out.items()}
 
 def schedule_d_totals(rows,line1a="0",line4="0",line5="0",line6="0",
-                      line8a="0",line11="0",line12="0",line13="0",line14="0"):
-    boxes=box_totals(rows)
+                      line8a="0",line11="0",line12="0",line13="0",line14="0",tax_year=2025):
+    boxes=box_totals(rows,tax_year)
     lines={}
     for box,t in boxes.items():
         key=SHORT.get(box) or LONG[box]

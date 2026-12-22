@@ -1,4 +1,9 @@
-"""2025 ordinary Schedule A workpaper, using exact cents and reviewed inventories.
+"""2024 and 2025 ordinary Schedule A workpaper, using exact cents and reviewed inventories.
+
+2024 differences (f1040sa--2024.pdf, i1040sca--2024.pdf, pinned): line 5e is the smaller of
+line 5d or $10,000 ($5,000 MFS) with no MAGI worksheet; cash charity carryovers are from
+2019-2023 and an unused 2019 amount expires after 2024. Medical 7.5% floor, the 60% cash limit
+and the $750,000 / $1,000,000 mortgage debt limits are the same as 2025.
 
 Pure acquisition/grandfathered mortgage debt only, current ordinary 60% cash
 charity and reviewed same-category prior carryovers, reviewed allowed investment
@@ -17,6 +22,9 @@ SOURCES={"form":"https://www.irs.gov/pub/irs-prior/f1040sa--2025.pdf",
     "medical":"https://www.irs.gov/publications/p502",
     "mortgage":"https://www.irs.gov/publications/p936",
     "charity":"https://www.irs.gov/publications/p526"}
+VERSION_2024="2024.US.Schedule-A.reviewed.1"
+SOURCES_2024={"form":"https://www.irs.gov/pub/irs-prior/f1040sa--2024.pdf",
+    "instructions":"https://www.irs.gov/pub/irs-prior/i1040sca--2024.pdf"}
 STATUSES={"single","mfj","mfs","hoh","qss"}
 CATEGORIES=("medical","state_income","sales_actual","sales_table","real_estate",
     "personal_property","cash_charity60","investment_interest_allowed")
@@ -120,7 +128,7 @@ def mortgage_calculation(loans,status):
         "table1_limitation_applies":total>limit}
     return allowed,payments,total,work
 
-def charity_calculation(current,prior,agi,itemize):
+def charity_calculation(current,prior,agi,itemize,year=2025):
     cap=max(0,agi)*60//100
     current_used=min(current,cap)
     room=cap-current_used
@@ -128,32 +136,33 @@ def charity_calculation(current,prior,agi,itemize):
     for row in rows(prior,1000):
         shape(row,VINTAGE);reviewed(row["reviewed"])
         cid=ident(row["carry_id"]);doc=ident(row["source_document_id"])
-        year=row["origin_year"];amount=cents(row["amount"])
-        need(type(year) is int and 2020<=year<=2024 and amount>0,
+        origin=row["origin_year"];amount=cents(row["amount"])
+        need(type(origin) is int and year-5<=origin<=year-1 and amount>0,
             "Expired, future, or empty charitable carryover.")
         need(cid not in ids and doc not in docs,"Duplicate charitable carryover or source.")
-        ids.add(cid);docs.add(doc);valid.append((year,cid,doc,amount))
+        ids.add(cid);docs.add(doc);valid.append((origin,cid,doc,amount))
     carry_used=0;expired=0;future=[];detail=[]
-    for year,cid,doc,amount in sorted(valid):
+    for origin,cid,doc,amount in sorted(valid):
         used=min(room,amount);room-=used;carry_used+=used
-        left=amount-used;exp=left if year==2020 else 0;expired+=exp
-        detail.append({"carry_id":cid,"origin_year":year,"source_document_id":doc,
+        left=amount-used;exp=left if origin==year-5 else 0;expired+=exp
+        detail.append({"carry_id":cid,"origin_year":origin,"source_document_id":doc,
             "opening":usd(amount),"used_if_itemized":usd(used),"expired_if_itemized":usd(exp),
             "remaining_if_itemized":usd(left-exp)})
         if left-exp:
-            future.append({"carry_id":cid,"origin_year":year,"amount":usd(left-exp),"source_document_id":doc,"reviewed":False})
+            future.append({"carry_id":cid,"origin_year":origin,"amount":usd(left-exp),"source_document_id":doc,"reviewed":False})
     new=current-current_used
     if new:
-        future.append({"origin_year":2025,"amount":usd(new),"source_document_id":None,"reviewed":False})
+        future.append({"origin_year":year,"amount":usd(new),"source_document_id":None,"reviewed":False})
     return current_used,carry_used,sum(v[3] for v in valid),{"cash60_limit":usd(cap),
         "current_allowed":usd(current_used),"current_excess":usd(new),"prior_allowed":usd(carry_used),
-        "expired_after_2025_if_itemized":usd(expired),"detail":detail,
+        f"expired_after_{year}_if_itemized":usd(expired),"detail":detail,
         "next_year_if_itemized_unreviewed":future,
         "carryout_admission":"requires_review" if itemize else "unsupported_standard_deduction_continuity",
         "continuity_requires_separate_review":True}
 
 def calculate(current,prior,trusted,*,casualty_loss=None):
-    """Reviewed domestic 2025 Schedule A, ordinary cash 60% gifts only.
+    """Reviewed domestic 2024 or 2025 Schedule A, ordinary cash 60% gifts only.
+    The year is current["tax_year"]; the charity opening is the year before.
 
     `magi` is SALT worksheet line 4: AGI (line 2) plus line 3e, the excluded Puerto Rico
     income and Form 2555 lines 45 and 50 and Form 4563 line 15 amounts, so it is never
@@ -173,12 +182,15 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
     """
     refuse_unpinned_year(current,prior)
     shape(trusted,("current","prior"))
-    receipt(current,CURRENT,"taxora/reviewed-schedule-a/1",2025,trusted["current"],"scope_reviewed")
-    receipt(prior,PRIOR,"taxora/reviewed-charity-opening/1",2024,trusted["prior"],"reviewed")
+    year=2024 if type(current) is dict and current.get("tax_year")==2024 else 2025
+    receipt(current,CURRENT,"taxora/reviewed-schedule-a/1",year,trusted["current"],"scope_reviewed")
+    receipt(prior,PRIOR,"taxora/reviewed-charity-opening/1",year-1,trusted["prior"],"reviewed")
     need(current["client_id"]==prior["client_id"] and current["filing_status"]==prior["filing_status"]
         and ident(current["prior_revision_id"])==prior["revision_id"],"Charity opening identity or revision mismatch.")
     casualty=0
     if casualty_loss is not None:
+        need(type(casualty_loss) is dict and casualty_loss.get("tax_year",2025)==year,
+             f"Casualty loss input must be a {year} Form 4684 Section B result.")
         need(type(casualty_loss) is dict and "to_schedule_a_line_16" in casualty_loss,
              "Casualty loss input must be the Form 4684 Section B Part II result.")
         raw=casualty_loss["to_schedule_a_line_16"]
@@ -220,7 +232,7 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
     need(sum(1 for x in trace if x["category"]=="investment_interest_allowed")<=1,
          "Use one reviewed total allowed investment-interest amount.")
     mortgage,payments,average,mortgage_trace=mortgage_calculation(current["mortgages"],status)
-    c11,c13,carryin,charity=charity_calculation(amounts["cash_charity60"],prior["cash60_vintages"],agi,itemize)
+    c11,c13,carryin,charity=charity_calculation(amounts["cash_charity60"],prior["cash60_vintages"],agi,itemize,year)
     ctrl=current["controls"];shape(ctrl,("source_document_id","totals","reviewed"));reviewed(ctrl["reviewed"])
     control_id=ident(ctrl["source_document_id"])
     need(control_id not in {d for d,c in pairs} and control_id not in {r["source_document_id"] for r in current["mortgages"]}
@@ -231,8 +243,12 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
     need(all(cents(ctrl["totals"][k])==v for k,v in totals.items()),"Reviewed Schedule A control totals do not reconcile.")
     # 2025 Schedule A SALT worksheet: line 2 is Form 1040 line 11b (AGI), line 3e the
     # Puerto Rico / Form 2555 / Form 4563 exclusions, line 4 their sum (the reviewed magi).
-    limit,salt=salt_limit(status,magi)
-    salt={"line2_agi":usd(agi),"line3e_exclusions":usd(magi-agi),"line4":usd(magi),**salt}
+    if year==2024:
+        limit=500_000 if status=="mfs" else 1_000_000
+        salt={"effective_limit":usd(limit)}
+    else:
+        limit,salt=salt_limit(status,magi)
+        salt={"line2_agi":usd(agi),"line3e_exclusions":usd(magi-agi),"line4":usd(magi),**salt}
     floor=rate(agi,75,1000)
     l={"1":amounts["medical"],"2":agi,"3":floor,"4":max(0,amounts["medical"]-floor),
         "5a":amounts[election],"5b":amounts["real_estate"],"5c":amounts["personal_property"]}
@@ -240,9 +256,9 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
     l.update(mortgage);l["9"]=amounts["investment_interest_allowed"];l["10"]=l["8e"]+l["9"]
     l.update({"11":c11,"12":0,"13":c13,"14":c11+c13,"15":0,"16":casualty})
     l["17"]=sum(l[k] for k in ("4","7","10","14","15","16"))
-    return {"schema":"taxora/schedule-a-workpaper/1","version":VERSION,"tax_year":2025,
+    return {"schema":"taxora/schedule-a-workpaper/1","version":VERSION if year==2025 else VERSION_2024,"tax_year":year,
         "client_id":current["client_id"],"revision_id":current["revision_id"],"filing_status":status,
-        "agi":usd(agi),"magi":usd(magi),"input_digests":dict(trusted),"sources":dict(SOURCES),
+        "agi":usd(agi),"magi":usd(magi),"input_digests":dict(trusted),"sources":dict(SOURCES if year==2025 else SOURCES_2024),
         "line_candidates":money_map(l),"sales_tax_election":election!="state_income",
         "tax_election":election,"alternative_tax_totals":{k:usd(amounts[k]) for k in CATEGORIES[1:4]},
         "salt":salt,"mortgage":mortgage_trace,"charity":charity,"itemize":itemize,
@@ -272,7 +288,7 @@ def calculate_with_deductions(current,prior,deduction_request,trusted,*,casualty
          "Entered itemized amount differs from computed Schedule A.")
     need(not std["mfs_spouse_itemizes"] or selected,"Separate filer whose spouse itemizes cannot elect standard deduction.")
     a["line18_election_candidate"]=selected and cents(a["line_candidates"]["17"])<cents(d["standard"]["standard_allowed"])
-    return {"schema":"taxora/itemized-and-standard-workpaper/1","tax_year":2025,
+    return {"schema":"taxora/itemized-and-standard-workpaper/1","tax_year":a["tax_year"],
         "client_id":a["client_id"],"revision_id":a["revision_id"],"input_digests":dict(trusted),
         "schedule_a":a,"deductions":d,"return_line_candidates":d["return_line_candidates"],
         "income_before_qbi_unfloored":d["income_before_qbi_unfloored"],

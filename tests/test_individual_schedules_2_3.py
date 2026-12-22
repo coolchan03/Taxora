@@ -64,5 +64,14 @@ class Schedule3Tests(unittest.TestCase):
             schedule3({"1": "1e3"})
 
 
+class Reserved2025Lines(unittest.TestCase):
+    def test_reserved_lines_refused(self):
+        with self.assertRaisesRegex(ScheduleError, "line 10 is reserved"):
+            schedule2({"10": "1.00"})
+        with self.assertRaisesRegex(ScheduleError, "6e is reserved"):
+            schedule3({"6e": "1.00"})
+        self.assertEqual(schedule2({"10": "1.00"}, year=2024)["21"], "1.00")
+
+
 if __name__ == "__main__":
     unittest.main()

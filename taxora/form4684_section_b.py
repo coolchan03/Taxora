@@ -13,6 +13,8 @@ Form 4797 line 3, lines 32 and 38b to Schedule A line 16 (not for property used 
 Refused (ValueError): partnerships, S corporations, estates and trusts; Section C (Ponzi-type) losses; more than four
 properties in a casualty; a gain on property held over one year that may be recaptured (Form 4797 Part III line 33 applies);
 negative amounts; an unreviewed input. Entered, not computed: basis, reimbursements, fair market values, line 33.
+
+tax_year=2024: f4684--2024.pdf (pinned) prints the same Section B lines 19-39 and routing.
 """
 from decimal import Decimal
 
@@ -62,8 +64,10 @@ def casualty(properties):
     return {"properties": rows, "line28": line28, "gains": gains, "losses": losses}
 
 
-def part2(casualties, *, line33="0.00", filer="individual"):
+def part2(casualties, *, line33="0.00", filer="individual", tax_year=2025):
     """Part II lines 29-39 across all Part I results."""
+    if tax_year not in (2024, 2025):
+        raise ValueError("Form 4684 Section B is built for 2024 and 2025.")
     if filer != "individual":
         raise ValueError("Partnerships, S corporations, estates and trusts route Section B differently and are not built.")
     c_short = sum((c["gains"]["short"] for c in casualties), ZERO)
@@ -81,7 +85,7 @@ def part2(casualties, *, line33="0.00", filer="individual"):
     else:
         l38a = l38b = ZERO
         l39 = l36 - l37
-    return {"lines": {"30b_i": s_bi, "30b_ii": s_bii, "30c": c_short, "31": l31, "32": l32, "35b_i": l_bi, "35b_ii": l_bii,
+    return {"tax_year": tax_year, "lines": {"30b_i": s_bi, "30b_ii": s_bii, "30c": c_short, "31": l31, "32": l32, "35b_i": l_bi, "35b_ii": l_bii,
                       "36": l36, "37": l37, "38a": l38a, "38b": l38b, "39": l39},
             "to_form_4797_line_14": l31 + l38a, "to_form_4797_line_3": l39,
             "to_schedule_a_line_16": l32 + l38b}

@@ -44,6 +44,8 @@ any casualty loss already passed to it through casualty_loss) supplies Form 1040
 Schedule A line 17 and line 7 from Schedule A line 7. If both schedule_a and a 4684 Section B
 result are given, the Schedule A casualty amount must match.
 
+The Schedule A workpaper and the Schedule D path, with its leaves, are built for 2024 and 2025.
+
 Schedule C (`schedule_c`, the result of taxora.schedule_c.schedule_c for 2024 or 2025) supplies Schedule 1
 line 3 from its line 31 net profit or loss; don't give Schedule 1 part1 line 3 as well. The
 Schedule C result must be for the same year (there is no 2026 workpaper). Schedule SE (`schedule_se`, the result of
@@ -134,12 +136,13 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     _need(schedule3a is None or tax_year == 2026, "Schedule 3-A is a 2026 schedule; leave schedule3a out.")
     sched_total, sched_line7 = None, None
     if schedule_a is not None:
-        _need(tax_year == 2025, f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
+        _need(tax_year in (2024, 2025), f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
               "line 7 and line 12e amounts (itemized=True with schedule_a_line7). The 2026 Schedule A form and "
               "instructions are not pinned yet (see YEAR_2026_STATUS.md).")
         _need(type(schedule_a) is dict, "schedule_a must be a Schedule A workpaper result.")
         _need(itemized, "schedule_a can only be used when the return itemizes.")
         _need(schedule_a_line7 is None, "Give the Schedule A line 7 amount inside schedule_a; don't pass schedule_a_line7 too.")
+        _need(schedule_a.get("tax_year", 2025) == tax_year, f"schedule_a must be a {tax_year} Schedule A result.")
         _need(schedule_a.get("itemize") is True, "schedule_a must be a reviewed Schedule A workpaper that itemizes.")
         sc = schedule_a.get("line_candidates")
         _need(type(sc) is dict and "7" in sc and "17" in sc,
@@ -264,8 +267,6 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         line7a = _c(sd["form1040_line7a"], True)
         trace["schedule_d"] = sd
     elif capital is not None:
-        _need(tax_year == 2025, f"Schedule D and the capital leaf forms for {tax_year} are not built; leave "
-              "capital out and enter line 7a only when there is no Schedule D.")
         cap = _keys("capital", capital, ("form4797_part1", "form6252", "form4797_inputs", "form8824",
                                          "form4684_b", "line4_other", "line11_other", "schedule_d"))
         _need("7a" not in entered, "Line 7a comes from Schedule D; don't enter it too.")
@@ -277,6 +278,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         sd_in = _keys("capital.schedule_d", cap["schedule_d"],
                       ("rows", "line1a", "line5", "line8a", "line12", "line13", "carryover", "prior_year",
                        "rate_28", "section_1250"))
+        for name, results in (("form8824", cap.get("form8824") or ()),
+                              ("form4684_b", [cap["form4684_b"]] if cap.get("form4684_b") is not None else [])):
+            _need(all(type(r) is dict and r.get("tax_year", 2025) == tax_year for r in results),
+                  f"capital.{name} must be {tax_year} results; build them with tax_year={tax_year}.")
         want_leaves = (any(cap.get(k) for k in ("form4797_part1", "form6252", "form4797_inputs", "form8824"))
                        or cap.get("form4684_b") is not None)
         if want_leaves:
@@ -306,6 +311,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                   "build schedule_a with casualty_loss=capital['form4684_b']." )
         base = dict(filing_status=filing_status, line4=line4, line11=line11, qualified_dividends=entered["3a"],
                     **{k: v for k, v in sd_in.items() if k not in ("rate_28", "section_1250")})
+        base["tax_year"] = tax_year
         sd = schedule_d(**base)
         if sd["questions"].get("17") == "yes":
             sec1250 = dict(sd_in.get("section_1250") or {})
@@ -330,7 +336,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
 
     # 2. Form 8889 for each HSA beneficiary.
     hsa = list(hsa or ())
-    _need(not (hsa and tax_year in (2024, 2026)), f"Form 8889 for {tax_year} is not built; leave hsa out for a "
+    _need(not (hsa and tax_year == 2026), f"Form 8889 for {tax_year} is not built; leave hsa out for a "
           f"{tax_year} return or enter the reviewed Schedule 1 lines directly.")
     s2_8889 = {"17c": 0, "17d": 0}
     if hsa:
@@ -338,7 +344,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             _need(k not in (part1 if k == "8f" else part2), f"Schedule 1 line {k} comes from Form 8889; "
                   "don't enter it too.")
         s1_8f = s1_13 = 0
-        figured = [form8889(**h) for h in hsa]
+        _need(all(type(h) is dict and "tax_year" not in h for h in hsa), "Each hsa entry is a mapping; the "
+              "return supplies the tax year.")
+        figured = [form8889(**h, tax_year=tax_year) for h in hsa]
         for f in figured:
             s1_8f += _c(f["schedule1"]["8f"])
             s1_13 += _c(f["schedule1"]["13"])
@@ -378,7 +386,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             line13a = _c(w["deduction"])
             trace["qbi"] = dict(w, form="8995")
         else:
-            _need(tax_year == 2025, f"Form 8995-A for {tax_year} is not built; only the simplified Form 8995 path "
+            _need(tax_year in (2024, 2025), f"Form 8995-A for {tax_year} is not built; only the simplified Form 8995 path "
                   "(taxable income at or under the year's Form 8995 threshold and no cooperative amounts) is supported.")
             _need(trades, "Form 8995-A needs at least one trade or business.")
             w = form8995a(trades=trades, taxable_income=usd(before), filing_status=filing_status,
@@ -398,8 +406,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if sd18 or sd19:
         method = "schedule_d_tax_worksheet"
         if line15 > 0:
-            _need(tax_year == 2025, f"Schedule D Tax Worksheet for {tax_year} is not built.")
-            tax16, sdtw = schedule_d_tax(line15, qdiv, sd15, sd16, sd18, sd19, filing_status)
+            tax16, sdtw = schedule_d_tax(line15, qdiv, sd15, sd16, sd18, sd19, filing_status, tax_year=tax_year)
         else:
             tax16 = 0
     elif qdiv or netcg:
@@ -427,14 +434,26 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     if se_tax is not None:
         _need("4" not in s2_in, "Schedule 2 line 4 comes from Schedule SE; don't enter it too.")
         s2_in["4"] = usd(se_tax)
+    def derive_part3():
+        if not (qdiv or netcg):
+            return None
+        if method == "schedule_d_tax_worksheet":
+            if sdtw is not None:
+                sl = sdtw["line_candidates"]
+                return {"line13": sl["13"], "line14": usd(sd19), "sdtw_line10": sl["10"],
+                        "line20": sl["14"], "line27": sl["21"]}
+            l7 = max(0, min(sd15, sd16))    # line 15 is zero: worksheet lines 2-13 still set line 13
+            l10 = qdiv + l7
+            l13 = l10 - min(l7, sd18 + sd19)
+            return {"line13": usd(l13), "line14": usd(sd19), "sdtw_line10": usd(l10),
+                    "line20": "0.00", "line27": "0.00"}
+        l5 = (trace["qdcgt"].get("line_candidates") or {}).get("5", usd(line15))
+        return {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
+
     amt_line11 = 0
     if tax_year == 2024:
         a = _keys("amt", amt, ("taxes_line2a", "other_adjustments", "part3_inputs"))
-        part3 = a.get("part3_inputs")
-        if part3 is None and (qdiv or netcg):
-            ql = trace["qdcgt"].get("line_candidates") or {}
-            l5 = ql.get("5", usd(line15))
-            part3 = {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
+        part3 = a.get("part3_inputs") if a.get("part3_inputs") is not None else derive_part3()
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
         salt = sched_line7 if itemized else entered["12e"]
@@ -469,23 +488,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         a = _keys("amt", amt, ("schedule1a_line37", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
     elif tax_year == 2026:
         a = _keys("amt", amt, ("schedule1a_line43", "refund_in_line_8z", "other_adjustments", "part3_inputs"))
-    part3 = a.get("part3_inputs") if a is not None else None
-    if a is not None and part3 is None and (qdiv or netcg):
-        if method == "schedule_d_tax_worksheet":
-            if sdtw is not None:
-                sl = sdtw["line_candidates"]
-                part3 = {"line13": sl["13"], "line14": usd(sd19), "sdtw_line10": sl["10"],
-                         "line20": sl["14"], "line27": sl["21"]}
-            else:                           # line 15 is zero: worksheet lines 2-13 still set line 13
-                l7 = max(0, min(sd15, sd16))
-                l10 = qdiv + l7
-                l13 = l10 - min(l7, sd18 + sd19)
-                part3 = {"line13": usd(l13), "line14": usd(sd19), "sdtw_line10": usd(l10),
-                         "line20": "0.00", "line27": "0.00"}
-        else:
-            ql = trace["qdcgt"].get("line_candidates") or {}
-            l5 = ql.get("5", usd(line15))
-            part3 = {"line13": usd(qdiv + netcg), "line14": "0.00", "line20": l5, "line27": l5}
+    if a is not None:
+        part3 = a.get("part3_inputs") if a.get("part3_inputs") is not None else derive_part3()
     if tax_year == 2025:
         s2_1z = sum(_c(s2_in.get(k, "0")) for k in ("1a", "1b", "1c", "1d", "1e", "1f", "1y"))
         line10_6251 = max(0, line16 + s2_1z - _c(s3_in.get("1", "0")))
@@ -549,11 +553,12 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     # 9. EIC.
     eic_result, line27a = None, 0
     if eic is not None:
-        if tax_year == 2024:
-            _need(type(eic) is dict and not (set(eic) & {"filer", "spouse", "children", "married",
-                                                        "no_disallowance_requiring_8862"}),
-                  "The 2024 Schedule EIC child and filer tests are not built; pass qualifying_children, "
-                  "earned_income, investment_income, attestations and age_25_to_64 directly.")
+        if tax_year == 2024 and type(eic) is dict and set(eic) & {"filer", "spouse", "children", "married"}:
+            ei = _keys("eic", eic, ("filer", "spouse", "children", "married", "earned_income", "investment_income",
+                                    "no_disallowance_requiring_8862", "worksheet"))
+            eic_result = eic_with_schedule(filing_status=filing_status, agi=usd(agi), year=2024, **ei)
+        elif tax_year == 2024:
+            _need(type(eic) is dict, "eic must be a mapping.")
             ei = _keys("eic", eic, ("qualifying_children", "earned_income", "investment_income", "attestations",
                                     "worksheet", "age_25_to_64", "mfs_separated_rule_met"))
             _need("attestations" in ei and "earned_income" in ei and "qualifying_children" in ei

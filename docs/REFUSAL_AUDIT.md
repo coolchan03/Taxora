@@ -18,17 +18,17 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 2,205 | -259 |
+| Plain `ValueError` refusals | 2,464 | 2,206 | -258 |
 | - names a form and a line | 534 | 426 | -108 |
-| - names a form only | 685 | 565 | -120 |
+| - names a form only | 685 | 566 | -119 |
 | - names no location | 1,235 | 1,205 | -30 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,545 | +2406 |
-| Other custom `*Error` classes | 2,247 | 1,039 | -1208 |
-| Plain messages with a fix hint | 465 | 277 | -188 |
-| All refusal sites | 4,850 | 5,789 | +939 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,550 | +2411 |
+| Other custom `*Error` classes | 2,247 | 1,040 | -1207 |
+| Plain messages with a fix hint | 465 | 278 | -187 |
+| All refusal sites | 4,850 | 5,796 | +946 |
 
-Modules scanned: **560**. Modules with at least one refusal: **532**. Modules with plain refusals and no structured diagnostic yet: **261**. Modules that import `diagnostics`: **118**.
+Modules scanned: **561**. Modules with at least one refusal: **533**. Modules with plain refusals and no structured diagnostic yet: **261**. Modules that import `diagnostics`: **118**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -133,10 +133,10 @@ Top 25 by plain refusal count:
 
 ## What to do next
 
-- **Add the line where only the form is named:** 565 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
+- **Add the line where only the form is named:** 566 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
 - **Add the form and line where neither is named:** 1,205 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 426 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 1,039 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 1,040 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.
