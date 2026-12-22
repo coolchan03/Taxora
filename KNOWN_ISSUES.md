@@ -1175,3 +1175,22 @@ UT-UNVERIFIED. **Utah 2025 TC-40 (`state_ut_tc40`) is UNVERIFIED.** *What it is:
 ## Tax years 2018-2023: Form 1040 core only (2026-12-22)
 
 `taxora/prior_years/` calculates Form 1040, Schedules 1-3 (1-5 for 2018), B, C, SE, the standard deduction and the tax (Tax Table, computation worksheet, qualified dividend worksheet) from each year's own IRS PDFs (`data/irs-2018-2023-pdf-sha256.json`). Not built for these years: coverage-registry rows (lookup still says unsupported), print maps, screens, `form1040_from_data`, Schedule D Tax Worksheet, Forms 8615, 6251, 8960, 8995, EIC, child and other credits, Schedule 8812, Schedule 1 worksheets (IRA, student loan, self-employment retirement and health), Schedule SE Part III (2020 deferral), farm and business forms beyond Schedule C, amended returns, and all business, niche and state returns. Those amounts are caller-reviewed entries. Law changes made after a year's instructions were printed are not applied: the 2020 unemployment exclusion (the engine stops until it is confirmed) and any retroactive change needs review. The figures have not been checked by a second person. *Closes when:* the missing forms are built and a person has compared worked returns.
+## Niche corporate and entity forms (2025, 2026-12-22)
+
+NC-4626. **Form 4626** (`taxora/form4626.py`): calculation from reviewed entries. *Open:* safe harbor worksheet, Part IV Sections II and III (CFC tax list, carryover), Part V, the Part VI CFC list, Schedule A, printing; the Part I line 2d parenthesized box is taken as a signed entry. *Closes when:* built and checked by a person.
+
+NC-1120C. **Form 1120-C** (`taxora/form1120c.py`): page 1 and Schedules G, H, J from reviewed entries. *Open:* Schedules K, L, M-1, M-2, M-3, printing, Merchant Marine fund and inversion-gain floor; Schedule G ties line 5 to page 1 line 10, so column line 1 is receipts net of returns. *Closes when:* built and checked by a person.
+
+NC-REIT. **Form 1120-REIT** (`taxora/form1120reit.py`): Parts I-IV, Schedules A and J from reviewed entries. *Open:* with net income from foreclosure property, Schedule A line 7 is entered (the instructions' fraction cites line numbers that do not match the 2025 form); REIT status tests, Schedules K, L, M, printing. *Closes when:* built and checked by a person.
+
+NC-RIC. **Form 1120-RIC** (`taxora/form1120ric.py`): Parts I-II, Schedules A, B, J from reviewed entries. *Open:* RIC status tests (90% income and distribution, diversification), section 4982 excise, Schedules K, L, M, printing. *Closes when:* built and checked by a person.
+
+NC-1120L. **Form 1120-L** (`taxora/form1120l.py`): page 1, Schedules A, B, F, G, K from reviewed entries. *Open:* net premium percentages are entered (not printed in the 2025 instructions); the section 246(b) worksheet, section 807 reserve computations, Schedules L and M, printing. *Closes when:* built and checked by a person.
+
+NC-1120PC. **Form 1120-PC** (`taxora/form1120pc.py`): page 1, Schedules A, B, C, E, F, H from reviewed entries. *Open:* the section 246(b) worksheet (limited amount entered), Schedule G detail, Schedules I, L, M, section 831(b) eligibility tests, loss discounting, printing. The section 833 limit is read as taxable income after the dividend deduction and NOL. *Closes when:* built and checked by a person.
+
+NC-4720. **Form 4720** (`taxora/form4720.py`): Schedules A-O and Parts I-III, initial taxes. *Open:* second-tier taxes, abatement, proration among liable persons, Schedule J net income computation (entered), Schedule O organization rows (line 6f entered), printing. Manager caps are applied per row, one row per act. *Closes when:* built and checked by a person.
+
+NC-5227. **Form 5227** (`taxora/form5227.py`): Parts I-VI and Schedule A Part I from reviewed entries. *Open:* the section 664(b) character ordering of distributions is not applied or checked (distributions by category are entered); capital gain class netting, the SNIIC election, Schedule A Parts II-V, Parts VII-IX, payout and remainder tests, printing. *Closes when:* built and checked by a person.
+
+NC-1120F. **Form 1120-F** (`taxora/form1120f.py`): page 1, Sections I-III, Schedules C, J, W from reviewed entries. *Open:* Schedules H, I, L, M, P, S, V, protective returns, treaty eligibility, the 246(b) worksheet (limited amount entered), printing. The 80% NOL limit is read from the 1120-C instructions' statement of the section 172 rule. *Closes when:* built and checked by a person.
