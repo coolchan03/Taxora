@@ -16,6 +16,7 @@ All modules stay gated by `require_state_package` and are off in v1.0 unless `TA
 | FL | F-1120N corporate (`state_fl_f1120.py`) | 2: F-1120N instr, F-1120 | Schedules I-IV built (second pass). Schedules III-D, V, R not built | Schedule R. |
 | GA | Form 500, Net Worth tax, Schedule 1, Schedule 3, other-state credit; Form 600S Schedules 5-8 (`state_ga_form600s_income.py`) | 6: IT-511, IT-611S, IT-611, printed 600, 600S, 700 | 600S Schedules 1-4 and 9-12; Form 600 Schedules 1-9 built (second pass); Form 700 not built | 600S Schedule 1 (income tax) with the Schedule 10 80% NOL limit. |
 | IL | IL-1040 resident lines 1-41 (`state_il_il1040.py`, second pass) | 2: IL-1040, instructions | Schedules M, IL-E/EITC, ICR, CR, NR | Schedule IL-E/EITC. |
+| PA | PA-40 resident lines 1a-36 (`state_pa_pa40.py`, second pass) | 2: PA-40, booklet | PA schedules, SP forgiveness | Schedule SP. |
 | KY | Nothing | 0 | Form 740 packet, Schedule A, 740-NP: every revenue.ky.gov URL returns 403 here | Blocked on a source file. Record unblock: place the 2025 740 packet in the reference folder. |
 | LA | IT-540 (`state_la.py`), credits (`state_la_credits.py`); registry status "partial" | 2: IT-540 form, IT-540 instr | CIT-620 corporate source and full return not pinned in the list; return incomplete per registry | Pin CIT-620 (already noted in registry sources) or close the IT-540 review items. |
 | NC | D-400 (`state_nc_d400.py`) | 2: D-401I instr, D-400F | Schedule A built (second pass). Schedules S, PN, AM, D-400TC not built | Schedule S. |
@@ -42,3 +43,5 @@ Other registry codes (the 35 remaining codes in `STATE_CODES`) have no package a
 
 `ROADMAP.md` lists these as a draft that the owner has not confirmed (`BLOCKED_SOURCES.md`). Only the 15 codes in
 the table have a package or a pin. The registry's `PRIORITY` codes (TX, MS, LA) are covered above.
+
+Second pass (2026-12-22): IL and PA pinned and started. CA, NY, MA, CO, UT serve 2025 files and are not yet pinned (KNOWN_ISSUES.md STATE-BLOCK-2).
