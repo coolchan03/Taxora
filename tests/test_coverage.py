@@ -44,7 +44,8 @@ class CoverageTests(unittest.TestCase):
              (2025,"1065-fixed-allocation","worksheet"), (2025,"1065-outside-basis","worksheet"),
              (2025,"6198","schedule"), (2025,"8582","schedule"),
              (2025,"at-risk","worksheet"), (2025,"passive-loss","worksheet"),
-             (2025,"ordinary-loss-limitations","worksheet"), (2025,"461","schedule"), (2025,"excess-business-loss","worksheet"), (2025,"172","schedule"), (2025,"individual-nol-continuity","worksheet"), (2025,"linked-k1-source-review","worksheet"), (2025,"linked-k1-basis-review","worksheet"), (2025,"linked-k1-activity-review","worksheet"),(2025,"linked-k1-nol-chain-review","worksheet"), (2025,"linked-k1-income-review","worksheet"),(2025,"linked-k1-tax-review","worksheet")})
+             (2025,"ordinary-loss-limitations","worksheet"), (2025,"461","schedule"), (2025,"excess-business-loss","worksheet"), (2025,"172","schedule"), (2025,"individual-nol-continuity","worksheet"), (2025,"linked-k1-source-review","worksheet"), (2025,"linked-k1-basis-review","worksheet"), (2025,"linked-k1-activity-review","worksheet"),(2025,"linked-k1-nol-chain-review","worksheet"), (2025,"linked-k1-income-review","worksheet"),(2025,"linked-k1-tax-review","worksheet"),
+             (2025,"8867","schedule"), (2025,"5472","schedule"), (2025,"8858","schedule"), (2025,"8938","schedule")})
         self.assertFalse(any(x["return_complete"] for x in result["entries"]))
         self.assertTrue(all(x["tax_year"] >= 2010 for x in result["entries"]))
     def test_year_bounds(self):

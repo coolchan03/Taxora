@@ -1,19 +1,20 @@
-"""Forms 8867, 5472, 8858 and 8938 have no 2025 revision published by the IRS.
+"""Forms 8867, 5472, 8858 and 8938: 2026 revision copies used for tax year 2025, marked unverified.
 
-A 2025 return that needs one of them must be refused with a plain, specific message and never
-computed or printed. 2024 and 2026 paths are not affected. Synthetic inputs only.
+Owner decision: no 2025 revision is published; these forms are computed from the 2026 copies, every
+output carries the "2026 form revision used for tax year 2025 - unverified" warning, and the
+coverage registry records them as partial. Synthetic inputs only.
 """
 import unittest
 
+from taxora import unsupported_forms
 from taxora.coverage import coverage
-from taxora.diagnostics import DiagnosticError
 from taxora.form1040_from_data import form1040_from_data
-from taxora.form1065_schedule_b import KEYS, YES_NO, schedule_b
+from taxora.form1065_schedule_b import KEYS, YES_NO, render_text, schedule_b
 from taxora.form1065_schedule_b10 import question_10
-from taxora.form1120_return import _schedule_k
-from taxora.unsupported_forms import UNSUPPORTED_2025, message
 
 Q10 = question_10(section_754_election=False, effective_date=None)
+HEADER = "2026 FORM REVISION USED FOR TAX YEAR 2025 - UNVERIFIED"
+REF = "/home/user/Taxora/references/federal/irs/2026-reference"
 
 
 def _b_answers():
@@ -36,102 +37,97 @@ ZERO = {k: "0" for k in ("2b", "3a", "3b", "4b", "5b", "6b", "13b", "26", "30")}
 
 
 class RegistryTests(unittest.TestCase):
-    def test_each_form_is_unsupported_for_2025_with_the_plain_reason(self):
+    def test_each_form_is_partial_for_2025_with_the_unverified_note(self):
         for number in ("8867", "5472", "8858", "8938"):
             with self.subTest(form=number):
                 entry = coverage(2025, "US", number, item_type="schedule")
-                self.assertEqual(entry["calculation"], "unsupported")
+                self.assertEqual(entry["calculation"], "partial")
                 self.assertFalse(entry["return_complete"])
-                self.assertEqual(entry["reason"], message(number))
-                self.assertIn(f"Form {number} has no 2025 revision published by the IRS; "
-                              "this return cannot be finished for 2025", entry["reason"])
+                self.assertIn(HEADER.lower().replace("-", "-"), entry["note"].lower())
+                self.assertIn(number, entry["package"])
 
-    def test_only_2025_is_refused_by_the_registry(self):
+    def test_2026_is_not_marked_unverified(self):
         for number in ("8867", "5472", "8858", "8938"):
-            entry = coverage(2026, "US", number, item_type="schedule")
-            self.assertIsNone(entry["reason"])
-        self.assertEqual(set(UNSUPPORTED_2025), {"8867", "5472", "8858", "8938"})
+            self.assertIsNone(coverage(2026, "US", number, item_type="schedule")["note"])
+
+    def test_hashes_match_the_pinned_2026_reference_copies(self):
+        self.assertEqual(set(unsupported_forms.REFERENCE_SHA256), {"8867", "5472", "8858", "8938"})
+        import hashlib, os
+        for number, digest in unsupported_forms.REFERENCE_SHA256.items():
+            path = os.path.join(REF, f"f{number}.pdf")
+            if not os.path.exists(path):
+                self.skipTest("2026 reference copies are not present in this checkout")
+            with open(path, "rb") as fh:
+                self.assertEqual(hashlib.sha256(fh.read()).hexdigest(), digest)
 
 
 class Form8938Tests(unittest.TestCase):
-    """Form 1065 Schedule B line 20: specified domestic entity required to file Form 8938."""
+    """Form 1065 Schedule B line 20."""
 
-    def test_2025_refuses_with_the_form_and_line(self):
+    def test_yes_is_computed_with_the_header_warning(self):
         a = _b_answers()
         a["20"] = True
-        with self.assertRaises(DiagnosticError) as ctx:
-            schedule_b(a, Q10, tax_year=2025)
-        d = ctx.exception.diagnostic
-        self.assertEqual((d.form, d.line), ("Form 1065 Schedule B", "20"))
-        self.assertIn("Form 8938 has no 2025 revision published by the IRS; this return cannot be finished for 2025",
-                      str(ctx.exception))
-        self.assertIn("Fix:", str(ctx.exception))
+        model = schedule_b(a, Q10, tax_year=2025)
+        self.assertEqual(model["unverified_forms"][0]["form"], "8938")
+        self.assertIn(HEADER, render_text(model).upper())
 
-    def test_no_answer_is_not_refused_for_8938(self):
+    def test_no_has_no_warning(self):
         model = schedule_b(_b_answers(), Q10, tax_year=2025)
-        self.assertEqual(model["attachments"], [])
+        self.assertNotIn("unverified_forms", model)
 
 
 class Form8858Tests(unittest.TestCase):
-    """Form 1065 Schedule B line 13a: number of Forms 8858 attached."""
+    """Form 1065 Schedule B line 13a."""
 
-    def test_2025_refuses_a_count_above_zero(self):
+    def test_count_is_computed_with_the_warning(self):
         a = _b_answers()
         a["13a"] = 2
-        with self.assertRaises(DiagnosticError) as ctx:
-            schedule_b(a, Q10, tax_year=2025)
-        self.assertEqual(ctx.exception.diagnostic.line, "13a")
-        self.assertIn("Form 8858 has no 2025 revision published by the IRS; this return cannot be finished for 2025",
-                      str(ctx.exception))
+        model = schedule_b(a, Q10, tax_year=2025)
+        self.assertEqual(model["unverified_forms"][0]["form"], "8858")
+        self.assertIn(HEADER, render_text(model).upper())
 
-    def test_zero_forms_is_not_refused(self):
-        model = schedule_b(_b_answers(), Q10, tax_year=2025)
-        self.assertIsNotNone(model)
+    def test_zero_has_no_warning(self):
+        self.assertNotIn("unverified_forms", schedule_b(_b_answers(), Q10, tax_year=2025))
+
+    def test_2024_has_no_warning(self):
+        a = _b_answers()
+        a["13a"] = 1
+        self.assertNotIn("unverified_forms", schedule_b(a, Q10, tax_year=2024))
 
 
 class Form5472Tests(unittest.TestCase):
-    """Form 1120 Schedule K question 7: 25% foreign-owned corporation with Forms 5472 attached."""
+    """Form 1120 Schedule K question 7 (full return build, same synthetic fixture as test_form1120_schedule_k)."""
 
-    def _schedule_k(self, tax_year):
-        return _schedule_k({"page1": {}, "schedule_k": {"7": {"percent": "30", "country": "CA", "forms_5472": 1}}},
-                           {}, tax_year=tax_year)
+    def _build(self, count):
+        from tests.test_form1120_return import build, tiny
+        from tests.test_form1120_schedule_k import with_k
+        q = with_k(**{"4b": True, "15a": True, "15b": True, "28": True,
+                      "5b": [{"name": "Synthetic Partners LP", "ein": "00-0000123", "country": "US", "percent": "25"}],
+                      "7": {"percent": "30", "country": "CA", "forms_5472": count}, "9": "150", "12": "0"})
+        return build(q)
 
-    def test_2025_refuses_with_the_form_and_line(self):
-        with self.assertRaises(DiagnosticError) as ctx:
-            self._schedule_k(2025)
-        self.assertEqual((ctx.exception.diagnostic.form, ctx.exception.diagnostic.line),
-                         ("Form 1120 Schedule K", "7"))
-        self.assertIn("Form 5472 has no 2025 revision published by the IRS; this return cannot be finished for 2025",
-                      str(ctx.exception))
+    def test_count_above_zero_is_flagged_and_still_attached(self):
+        out = self._build(1)
+        self.assertEqual(out["schedule_k"]["unverified_forms"][0]["form"], "5472")
+        self.assertIn("Form 5472 (1)", out["schedule_k"]["attachments"])
 
-    def test_2025_with_zero_forms_passes_this_check(self):
-        q = {"page1": {}, "schedule_k": {"7": {"percent": "30", "country": "CA", "forms_5472": 0}}}
-        try:                                           # later checks need page1 values; only the 5472 check matters here
-            _schedule_k(q, {}, tax_year=2025)
-        except Exception as exc:                       # noqa: BLE001
-            self.assertNotIn("Form 5472", str(exc))
+    def test_zero_is_not_flagged(self):
+        self.assertNotIn("unverified_forms", self._build(0)["schedule_k"])
 
 
 class Form8867Tests(unittest.TestCase):
-    """Form 1040 earned income credit claimed: a paid preparer must file Form 8867."""
+    """Form 1040 earned income credit."""
 
-    def test_2025_earned_income_credit_is_refused(self):
-        with self.assertRaises(DiagnosticError) as ctx:
-            form1040_from_data(
-                filing_status="hoh", itemized=False,
-                lines=dict(ZERO, **{"1z": "25000", "12e": "23625", "25d": "1000"}),
-                eic={"filer": FILER, "children": [KID], "earned_income": "25000", "investment_income": "0",
-                     "no_disallowance_requiring_8862": True},
-                child_credits={"filer_tins": ["valid_ssn"], "dependents": [CHILD]})
-        self.assertIn("Form 8867 has no 2025 revision published by the IRS; this return cannot be finished for 2025",
-                      str(ctx.exception))
-        self.assertIn("Fix:", str(ctx.exception))
-
-
-class MessageTests(unittest.TestCase):
-    def test_message_text_is_exact(self):
-        self.assertEqual(message("8938"),
-                         "Form 8938 has no 2025 revision published by the IRS; this return cannot be finished for 2025")
+    def test_2025_eic_is_computed_with_the_warning(self):
+        r = form1040_from_data(
+            filing_status="hoh", itemized=False,
+            lines=dict(ZERO, **{"1z": "25000", "12e": "23625", "25d": "1000"}),
+            eic={"filer": FILER, "children": [KID], "earned_income": "25000", "investment_income": "0",
+                 "no_disallowance_requiring_8862": True},
+            child_credits={"filer_tins": ["valid_ssn"], "dependents": [CHILD]})
+        self.assertEqual(r["form1040"]["27a"], "4060.00")
+        self.assertEqual(r["trace"]["unverified_forms"][0]["form"], "8867")
+        self.assertIn(HEADER, unsupported_forms.HEADER_WARNING.upper())
 
 
 if __name__ == "__main__":

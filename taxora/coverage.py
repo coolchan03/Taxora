@@ -1,6 +1,6 @@
 """Explicit coverage lookup. Omitted combinations always mean unsupported."""
 from .model import validate_year
-from .unsupported_forms import UNSUPPORTED_2025, message as unsupported_message
+from .unsupported_forms import UNVERIFIED_2025, HEADER_WARNING
 from .individual_payroll import VERSION as EMPLOYMENT_TAX_VERSION
 from .individual_deductions import VERSION as DEDUCTION_VERSION
 from .individual_settlement import VERSION as SETTLEMENT_VERSION
@@ -57,6 +57,10 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2026, "US", "individual-tax-chain", "worksheet"): "2026.US.1040.regular-tax.1",
         (2026, "US", "8995", "schedule"): "2026.US.8995.reviewed.1",
         (2025, "US", "1120-H", "form"): "2025.US.1120-H.0.1.0",
+        (2025, "US", "8867", "schedule"): "2025.US.8867.2026-reference.unverified",
+        (2025, "US", "5472", "schedule"): "2025.US.5472.2026-reference.unverified",
+        (2025, "US", "8858", "schedule"): "2025.US.8858.2026-reference.unverified",
+        (2025, "US", "8938", "schedule"): "2025.US.8938.2026-reference.unverified",
         (2025, "US", "Schedule-SE", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "8959", "schedule"): EMPLOYMENT_TAX_VERSION,
         (2025, "US", "employment-tax", "worksheet"): EMPLOYMENT_TAX_VERSION,
@@ -113,15 +117,12 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2025, "US", "linked-k1-tax-review", "worksheet"): LINKED_TAX_VERSION}
     package = packages.get((tax_year, jurisdiction, form, item_type))
     partial = package is not None
-    reason = None
-    if tax_year == 2025 and form in UNSUPPORTED_2025:
-        partial, package = False, None
-        reason = unsupported_message(form)
     return {"tax_year": tax_year, "jurisdiction": jurisdiction, "item_type": item_type,
             "form": form, "calculation": "partial" if partial else "unsupported",
             "government_print": "unsupported", "electronic_filing": "unavailable",
             "return_complete": False,
-            "package": package, "reason": reason}
+            "package": package,
+            "note": (HEADER_WARNING + ": " + UNVERIFIED_2025[form]) if (tax_year == 2025 and form in UNVERIFIED_2025) else None}
 
 def registry(through_year=2026):
     validate_year(through_year)

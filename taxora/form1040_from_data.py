@@ -65,7 +65,7 @@ chain's nol route), Form 4952 investment interest election, Form 8615 / 8814 chi
 Form 4972, Form 2555, and the AMT foreign tax credit (Form 6251 line 8). Calculation only.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd
-from taxora.unsupported_forms import refuse_2025
+from taxora import unsupported_forms
 from taxora.capital_leaves_1040 import capital_leaves
 from taxora.form6252 import form6252
 from taxora.schedule_d_1040 import schedule_d
@@ -519,11 +519,9 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                     "no_disallowance_requiring_8862", "worksheet"))
             eic_result = eic_with_schedule(filing_status=filing_status, agi=usd(agi), **ei)
         line27a = _c(eic_result["credit"])
-        if tax_year == 2025 and line27a != 0:
-            raise refuse_2025("8867", "Form 1040 Schedule EIC", "27a",
-                              "Form 8867 is required for an earned income credit claimed by a paid preparer. "
-                              "Remove the earned income credit inputs, or do not finish this return for 2025.")
         trace["eic"] = eic_result
+        if tax_year == 2025 and line27a != 0:
+            trace["unverified_forms"] = [unsupported_forms.warning("8867", "Schedule EIC / line 27a")]
     line27a = override("27a", line27a)
 
     # 10. Schedule 8812.
