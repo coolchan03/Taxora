@@ -239,3 +239,4 @@ Updated by the loop after each verified change.
 - 8.2 addition: Schedule L (Form 990) Part I lines 2-3 and Part II loan totals with the Part X tie (`taxora/form990_schedule_l.py`, tests/test_form990_schedule_l.py), pinned f990sl--2024/i990sl--2024 (Rev. 12-2024). Parts III, IV and printing open.
 - 8.2 addition: Schedule J (Form 990) Part I questions and Part III required explanations (`part1_and_3`, tests/test_form990_schedule_j.py). Rev. December 2024 confirmed for tax year 2025. Printing open.
 - 8.2 addition: Schedule L (Form 990) Part III grant rows and Part IV reporting thresholds (`part3`, `part4`, tests/test_form990_schedule_l.py). Rev. December 2024 confirmed for tax year 2025. Printing open.
+- 8.2 addition: Schedule E (Form 990) lines 1-7 and Part II triggers (`taxora/form990_schedule_e.py`, 3 tests), pinned f990se/i990se (Rev. 12-2024). Printing open.

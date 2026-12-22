@@ -130,6 +130,27 @@
       "bytes": 167512,
       "url": "https://www.irs.gov/pub/irs-prior/i990sl--2024.pdf",
       "sha256": "0236c755c27f0342c306024046f6a80edddc66fb3d35e89ad3d3a5352fd2485d"
+    },
+    {
+      "file": "i990se.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 130289,
+      "url": "https://www.irs.gov/pub/irs-pdf/i990se.pdf",
+      "sha256": "ba8994547ca5d6fa201bc49595b9525e84991e501964d703bd4df904e4743b86"
+    },
+    {
+      "file": "i990sr.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 188408,
+      "url": "https://www.irs.gov/pub/irs-pdf/i990sr.pdf",
+      "sha256": "e9251dfcf30f269275612bb1cf225b3fe45ff63378a08fbab402915d1ad7cbc2"
+    },
+    {
+      "file": "f990sr.pdf",
+      "revision": "Rev. December 2024",
+      "bytes": 341740,
+      "url": "https://www.irs.gov/pub/irs-pdf/f990sr.pdf",
+      "sha256": "ec53b688cf1902345c8bb284555a795598b8348b0e40f0de2d4ac4d7c03ebff4"
     }
   ]
 }
