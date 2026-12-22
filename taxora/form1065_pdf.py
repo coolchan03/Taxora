@@ -894,7 +894,7 @@ SET_FORMS_2024 = ("1065sk1", "4562", "4797")
 
 
 def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=(), copy="client",
-                   tax_year=2025, result=None, header_print=None):
+                   tax_year=2025, result=None, header_print=None, unverified=()):
     """Return (result, pdf_bytes, manifest) for the mapped Form 1065 official PDF set.
 
     Tax years 2024 and 2025 are supported.  For 2024 the verified 2024 maps
@@ -944,7 +944,7 @@ def build_1065_pdf(q, template_dir, *, attachments=None, required_attachments=()
             raise PrintSetError(f"Form {form!r} has no mapped part in the {tax_year} 1065 print set.")
         values[form] = form_map
     required = set(required_attachments) | required_from_inputs(q, result, tax_year=tax_year)
-    pdf, manifest = build_return_set("1065", values, template_dir, required=sorted(required), copy=copy,
+    pdf, manifest = build_return_set("1065", values, template_dir, required=sorted(required), copy=copy, unverified=unverified,
                                      year=tax_year)
     unattached, statement_titles = _unprinted(result)
     if unattached:
