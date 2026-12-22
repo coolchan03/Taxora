@@ -1,0 +1,23 @@
+{
+  "note": "Louisiana Department of Revenue 2025 IT-540 form and instructions, fetched 2026-12-22 from dam.ldr.la.gov (search-result URLs). Files are in references/state-local/la/2025 (gitignored, not committed). The earlier instruction pin 79a918... in taxora/state_la.py and taxora/state_la_credits.py matches neither file below and is unverified.",
+  "files": [
+    {
+      "file": "IT540WEB-BC-2025-F.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/IT540WEB-BC%282025%29%20F.pdf",
+      "description": "2025 Louisiana Form IT-540-WEB-BC (resident individual income tax return), printed '2025 LOUISIANA RESIDENT' and '2025 Form IT-540-WEB-BC'",
+      "tax_year": 2025,
+      "printed_revision": "none printed on the form face; printed title '2025 Form IT-540-WEB-BC'",
+      "bytes": 943460,
+      "sha256": "4a500da8ec82f6cad99a059d7cf25eccafb82962a53499f260baf29238ad8627"
+    },
+    {
+      "file": "IT540i-WEB-2025-Revised-7-26.pdf",
+      "url": "https://dam.ldr.la.gov/taxforms/IT540i-WEB-2025-Revised-7-26.pdf",
+      "description": "Form IT-540 instructions: 'General Information for Filing Your 2025 Louisiana Resident Individual Income Tax Return' (title metadata IT-540i-WEB)",
+      "tax_year": 2025,
+      "printed_revision": "'Revised 7-26' appears in the filename and PDF metadata (created 2026-07-15); no revision date is printed in the text layer",
+      "bytes": 854765,
+      "sha256": "b301af5be15b42c50f92c8849f36ab251ed84ca509858927775857f84967fbe2"
+    }
+  ]
+}
