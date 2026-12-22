@@ -37,7 +37,7 @@ section 743(b) depreciation or recovery of the adjustment are not built and are 
 from datetime import date, timedelta
 from fractions import Fraction
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 from .scorp_allocation import _allocate
 
 SOURCE = "26 CFR 1.743-1(b), (d), (k); 1.755-1(a)(1), (b)(2)(i), (b)(3)"
@@ -57,7 +57,9 @@ def _date(v, label):
     except ValueError:
         d = None
     if d is None or d.isoformat() != v:
-        raise WorkpaperError(f"Section 743(b) {label} must be a YYYY-MM-DD date.")
+        raise guided("Section 743(b) adjustment", label,
+            f"Section 743(b) {label} must be a YYYY-MM-DD date.",
+            "Enter " + label + " as YYYY-MM-DD.")
     return d
 
 
@@ -74,7 +76,9 @@ def _spread(total, items, key):
     """Split total cents among items by Fraction weights item[key]/sum, largest remainder."""
     denominator = sum(i[key] for i in items)
     if denominator <= 0:
-        raise WorkpaperError("Section 743(b) allocation needs a positive fair market value or basis to share by.")
+        raise guided("Section 743(b) adjustment", "Section 755 allocation",
+            "Section 743(b) allocation needs a positive fair market value or basis to share by.",
+            "Enter fair market value or basis above zero for the property being allocated to.")
     return _allocate(total, {i["asset_id"]: Fraction(i[key], denominator) for i in items}) if total else \
         {i["asset_id"]: 0 for i in items}
 
@@ -93,7 +97,9 @@ def _cap_capital_decreases(adjustment, capital):
             capped.add(aid)
         others = [a for a in capital if a["asset_id"] not in capped and a["adjusted_basis"] > 0]
         if not others:
-            raise WorkpaperError("Section 743(b) decrease exceeds the basis of all capital gain property.")
+            raise guided("Section 743(b) adjustment", "Section 755 allocation",
+                "Section 743(b) decrease exceeds the basis of all capital gain property.",
+                "Review the decrease against the capital gain property basis outside the package.")
         share = _spread(excess, others, "adjusted_basis")
         for aid, n in share.items():
             adjustment[aid] -= n
@@ -102,25 +108,37 @@ def _cap_capital_decreases(adjustment, capital):
 def calculate(q, expected_digest):
     """Return the section 743(b) adjustment, its section 755 allocation and the (k)(1) statement."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Section 743(b) input changed after review.")
+        raise guided("Section 743(b) adjustment", "Review digest",
+            "Section 743(b) input changed after review.",
+            "Review the changed input again and recompute its digest.")
     shape(q, ROOT)
     reviewed(q["reviewed"])
     ident(q["source_id"])
     if q["tax_year"] != 2025:
-        raise WorkpaperError("Section 743(b) workpaper supports tax year 2025 only.")
+        raise guided("Section 743(b) adjustment", "Tax year",
+            "Section 743(b) workpaper supports tax year 2025 only.",
+            "Use tax_year 2025.")
     if q["trigger"] not in TRIGGERS:
-        raise WorkpaperError("Section 743(b) needs a section 754 election or a substantial built-in loss.")
+        raise guided("Section 743(b) adjustment", "Section 754 election",
+            "Section 743(b) needs a section 754 election or a substantial built-in loss.",
+            "Confirm a section 754 election or a substantial built-in loss.")
     t = q["transfer"]
     shape(t, TRANSFER)
     transferee, transferor = ident(t["transferee"]), ident(t["transferor"])
     if t["kind"] not in KINDS:
-        raise WorkpaperError("Section 743(b) transfer must be a sale or exchange or a transfer at death.")
+        raise guided("Section 743(b) adjustment", "Transfer type",
+            "Section 743(b) transfer must be a sale or exchange or a transfer at death.",
+            "Set the transfer to a sale or exchange or a transfer at death.")
     transferred = _date(t["transfer_date"], "transfer date")
     if transferred.year != 2025:
-        raise WorkpaperError("Section 743(b) transfer must fall in tax year 2025.")
+        raise guided("Section 743(b) adjustment", "Transfer date",
+            "Section 743(b) transfer must fall in tax year 2025.",
+            "Enter a 2025 transfer date.")
     notice = None if t["notice_date"] is None else _date(t["notice_date"], "notice date")
     if notice is not None and notice < transferred:
-        raise WorkpaperError("Section 743(b) notice can't come before the transfer.")
+        raise guided("Section 743(b) adjustment", "Notice date",
+            "Section 743(b) notice can't come before the transfer.",
+            "Enter a notice date on or after the transfer date.")
     outside = cents(q["transferee_basis_in_interest"])
     liabilities = cents(q["transferee_liability_share"])
     cash = cents(q["liquidation_cash_to_transferee"])
@@ -131,17 +149,25 @@ def calculate(q, expected_digest):
         ident(a["source_id"])
         aid = ident(a["asset_id"])
         if aid in seen:
-            raise WorkpaperError("Duplicate section 743(b) asset id.")
+            raise guided("Section 743(b) adjustment", "Assets",
+                "Duplicate section 743(b) asset id.",
+                "List each asset id once.")
         seen.add(aid)
         if a["property_class"] not in CLASSES:
-            raise WorkpaperError("Section 755 property class must be capital_gain or ordinary_income.")
+            raise guided("Section 743(b) adjustment", "Property class",
+                "Section 755 property class must be capital_gain or ordinary_income.",
+                "Set property_class to capital_gain or ordinary_income.")
         if a["remedial_method"] is not False or a["transferee_has_interest"] is not True:
-            raise WorkpaperError("Remedial-method property and property the transferee has no interest in "
-                                 "are not built for section 755.")
+            raise guided("Section 743(b) adjustment", "Section 755 property",
+                "Remedial-method property and property the transferee has no interest in "
+                                 "are not built for section 755.",
+                "Figure remedial-method or no-interest property outside the package.")
         assets.append({"asset_id": aid, "class": a["property_class"], "adjusted_basis": cents(a["adjusted_basis"]),
                        "fmv": cents(a["fair_market_value"]), "gain": cents(a["transferee_gain_loss"], signed=True)})
     if not assets:
-        raise WorkpaperError("Section 743(b) needs the partnership's assets for the hypothetical sale.")
+        raise guided("Section 743(b) adjustment", "Assets",
+            "Section 743(b) needs the partnership's assets for the hypothetical sale.",
+            "Add the partnership's assets.")
     net_gain = sum(a["gain"] for a in assets)
     previously_taxed_capital = cash - net_gain
     share_of_basis = previously_taxed_capital + liabilities
@@ -157,7 +183,9 @@ def calculate(q, expected_digest):
         capital_class = -capital_basis
         ordinary_class -= shifted
         if not ordinary:
-            raise WorkpaperError("Section 743(b) decrease exceeds the basis of all partnership property.")
+            raise guided("Section 743(b) adjustment", "Section 755 allocation",
+                "Section 743(b) decrease exceeds the basis of all partnership property.",
+                "Review the decrease against total partnership property basis.")
     adjustment = {}
     if ordinary:
         cut = _spread(shifted, ordinary, "fmv")
@@ -170,13 +198,19 @@ def calculate(q, expected_digest):
             adjustment[a["asset_id"]] = a["gain"] - cut[a["asset_id"]]
         capped = _cap_capital_decreases(adjustment, capital)
     elif capital_class:
-        raise WorkpaperError("Section 743(b) leaves an amount for capital gain property, but none is listed.")
+        raise guided("Section 743(b) adjustment", "Capital gain property",
+            "Section 743(b) leaves an amount for capital gain property, but none is listed.",
+            "Add the capital gain property, or review the allocation.")
     for a in ordinary:
         if -adjustment[a["asset_id"]] > a["adjusted_basis"]:
-            raise WorkpaperError("Section 743(b) decrease to an ordinary income item exceeds its basis; "
-                                 "that case is not built.")
+            raise guided("Section 743(b) adjustment", "Ordinary income property",
+                "Section 743(b) decrease to an ordinary income item exceeds its basis; "
+                                 "that case is not built.",
+                "Figure this decrease outside the package.")
     if sum(adjustment.values()) != adjustment_total:
-        raise WorkpaperError("Section 755 allocation does not add up to the section 743(b) adjustment.")
+        raise guided("Section 743(b) adjustment", "Section 755 allocation",
+            "Section 755 allocation does not add up to the section 743(b) adjustment.",
+            "Check the asset values and gain or loss so the allocation equals the adjustment.")
     due = _notice_due(t["kind"], transferred)
     return {
         "tax_year": 2025, "transferee": transferee, "transferor": transferor, "trigger": q["trigger"],

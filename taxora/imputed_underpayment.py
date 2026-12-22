@@ -37,7 +37,7 @@ partnership's own determination) and each partner's allocable share are reviewed
 """
 from fractions import Fraction
 
-from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows
+from .individual_payroll import WorkpaperError, shape, ident, reviewed, cents, usd, digest, rows, guided
 
 SOURCE = "26 CFR 301.6225-1"
 ROOT = ("reviewed_year", "highest_rate_percent", "adjustments", "scope", "source_id", "reviewed")
@@ -63,7 +63,9 @@ def _half_up(x):
 def calculate(q, expected_digest):
     """Return the imputed underpayment and the adjustments that do not result in one."""
     if type(expected_digest) is not str or digest(q) != expected_digest:
-        raise WorkpaperError("Imputed underpayment input changed after review.")
+        raise guided("Imputed underpayment", "Review digest",
+            "Imputed underpayment input changed after review.",
+            "Review the changed input again and recompute its digest.")
     mods = "modifications" in q
     shape(q, ROOT + (("modifications",) if mods else ()))
     reviewed(q["reviewed"])
@@ -73,14 +75,18 @@ def calculate(q, expected_digest):
         reviewed(v)
     year = q["reviewed_year"]
     if type(year) is not int or not 2018 <= year <= 2025:
-        raise WorkpaperError("The centralized audit regime applies to years beginning after 2017; reviewed years "
-                             "2018-2025 are supported.")
+        raise guided("Imputed underpayment", "Reviewed year",
+            "The centralized audit regime applies to years beginning after 2017; reviewed years "
+                             "2018-2025 are supported.",
+            "Use a reviewed year from 2018 through 2025.")
     try:
         pct = Fraction(q["highest_rate_percent"]) if type(q["highest_rate_percent"]) is str else None
     except (ValueError, ZeroDivisionError):
         pct = None
     if pct is None or not 0 < pct <= 100:
-        raise WorkpaperError("Enter the highest section 1 or 11 rate for the reviewed year as a percent string.")
+        raise guided("Imputed underpayment", "Highest rate",
+            "Enter the highest section 1 or 11 rate for the reviewed year as a percent string.",
+            "Enter the highest section 1 or 11 rate as a percent string.")
     review = []
     if pct != 37:
         review.append("The highest section 1 rate for 2018-2025 is 37 percent (section 11 is 21 percent); "
@@ -91,24 +97,36 @@ def calculate(q, expected_digest):
         shape(a, ADJ)
         aid = ident(a["adjustment_id"])
         if aid in seen:
-            raise WorkpaperError("Duplicate adjustment id.")
+            raise guided("Imputed underpayment", "Adjustments",
+                "Duplicate adjustment id.",
+                "Give each adjustment a unique id.")
         seen.add(aid)
         if a["grouping"] not in GROUPINGS:
-            raise WorkpaperError("Grouping must be reallocation, credit, creditable_expenditure or residual.")
+            raise guided("Imputed underpayment", "Grouping",
+                "Grouping must be reallocation, credit, creditable_expenditure or residual.",
+                "Set grouping to reallocation, credit, creditable_expenditure or residual.")
         if a["grouping"] == "credit":
             if a["credit_kind"] not in CREDIT_KINDS:
-                raise WorkpaperError("A credit-grouping adjustment is a credit or a chapter 1 tax, penalty or "
-                                     "partnership-calculated imputed underpayment adjustment.")
+                raise guided("Imputed underpayment", "Credit grouping",
+                    "A credit-grouping adjustment is a credit or a chapter 1 tax, penalty or "
+                                     "partnership-calculated imputed underpayment adjustment.",
+                    "Move this adjustment to another grouping, or correct its kind.")
         elif a["credit_kind"] is not None:
-            raise WorkpaperError("Only credit-grouping adjustments take a credit_kind.")
+            raise guided("Imputed underpayment", "Credit kind",
+                "Only credit-grouping adjustments take a credit_kind.",
+                "Remove credit_kind, or use the credit grouping.")
         key = (a["grouping"], ident(a["subgroup"]))
         sub = subgroups.setdefault(key, {"kind": a["credit_kind"], "net": 0, "ids": []})
         if sub["kind"] != a["credit_kind"]:
-            raise WorkpaperError("A credit subgroup cannot mix credits with chapter 1 tax adjustments.")
+            raise guided("Imputed underpayment", "Credit subgroup",
+                "A credit subgroup cannot mix credits with chapter 1 tax adjustments.",
+                "Put credits and chapter 1 tax adjustments in separate subgroups.")
         sub["net"] += cents(a["amount"], signed=True)
         sub["ids"].append(aid)
     if not subgroups:
-        raise WorkpaperError("Enter at least one partnership adjustment.")
+        raise guided("Imputed underpayment", "Adjustments",
+            "Enter at least one partnership adjustment.",
+            "Add at least one partnership adjustment.")
 
     netted = credit_pos = credit_neg = chap1_neg = 0
     negatives, chap1_ids, in_calc = [], [], []
@@ -143,30 +161,42 @@ def calculate(q, expected_digest):
             shape(m, MODIFICATION)
             ident(m["partner_id"])
             if m["kind"] not in MOD_KINDS:
-                raise WorkpaperError("Modification kind must be amended_return, tax_exempt, rate_c_corporation or "
-                                     "rate_individual_capital_gain_or_qualified_dividend.")
+                raise guided("Imputed underpayment", "Modifications",
+                    "Modification kind must be amended_return, tax_exempt, rate_c_corporation or "
+                                     "rate_individual_capital_gain_or_qualified_dividend.",
+                    "Choose a modification kind this message lists.")
             key = (m["grouping"], m["subgroup"])
             if key not in subgroups or key not in in_calc or m["grouping"] not in ("reallocation", "residual"):
-                raise WorkpaperError("A modification applies to a net positive reallocation or residual subgroup.")
+                raise guided("Imputed underpayment", "Modifications",
+                    "A modification applies to a net positive reallocation or residual subgroup.",
+                    "Apply the modification to a net positive reallocation or residual subgroup.")
             amt = cents(m["amount"])
             if not amt:
-                raise WorkpaperError("A modification amount must be more than zero.")
+                raise guided("Imputed underpayment", "Modifications",
+                    "A modification amount must be more than zero.",
+                    "Enter a modification amount above zero.")
             taken[key] = taken.get(key, 0) + amt
             if taken[key] > subgroups[key]["net"]:
-                raise WorkpaperError("Modifications cannot exceed the subgroup's net positive adjustment.")
+                raise guided("Imputed underpayment", "Modifications",
+                    "Modifications cannot exceed the subgroup's net positive adjustment.",
+                    "Lower the modifications to no more than the subgroup's net positive adjustment.")
             low = MOD_KINDS[m["kind"]]
             if low is None:
                 excluded += amt
             else:
                 if low >= pct:
-                    raise WorkpaperError("A rate modification needs a rate below the highest rate entered.")
+                    raise guided("Imputed underpayment", "Rate modification",
+                        "A rate modification needs a rate below the highest rate entered.",
+                        "Enter a rate below the highest rate.")
                 reduced += Fraction(amt) * low / 100
                 excluded += amt
             mod_rows.append({"partner_id": m["partner_id"], "kind": m["kind"], "grouping": m["grouping"],
                              "subgroup": m["subgroup"], "amount": usd(amt),
                              "rate_percent": None if low is None else str(low)})
         if not mod_rows:
-            raise WorkpaperError("List the modifications, or leave the modifications key out.")
+            raise guided("Imputed underpayment", "Modifications",
+                "List the modifications, or leave the modifications key out.",
+                "Add modifications, or remove the modifications key.")
         if any(m["kind"].startswith("rate_individual") for m in mod_rows):
             review.append("The 20 percent rate is for adjusted net capital gain and qualified dividends; collectibles "
                           "gain (28 percent) and unrecaptured section 1250 gain (25 percent) are not built, so keep "
