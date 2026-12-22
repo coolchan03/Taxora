@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2026-12-22 State triage and Mississippi Form 80-320
+
+- Added `docs/STATE_TRIAGE.md` (triage of every state package in ROADMAP.md and the registry, pins counted from `data/*-2025-sources-sha256.json`).
+- Added `taxora/state_ms_form80_320.py` and `tests/test_state_ms_form80_320.py` (13 pass, 1 skipped when the official PDF is not in the checkout). Gated by `require_state_package("MS")`; reproduces the printed worked example by hand.
+- Full state suite with `TAXORA_STATES=1`: 447 passed, 9 skipped. One failure is pre-existing on 258a48b: the gate test rejects `taxora/state_template.py` (noted in KNOWN_ISSUES.md).
+
 ## 2026-12-22 Tax assistant: retrieval over official sources with optional local model
 
 - Added `taxora/tax_assistant/`: `corpus.py` indexes a file only when its manifest entry has an official origin (a `.gov` host, or an IRS manifest with no per-file URL), it is not marked `usable_for_2025: false`, a copy exists under `references/`, and its SHA-256 matches the pin. Secondary-source entries, hash mismatches, missing files and unreadable files are reported, never indexed. `retrieval.py` is a standard-library BM25 index over 150-word passages carrying source ID and page. `answer.py` refuses with "not in the indexed official sources" when nothing matches and does not call the model. Without a model it returns the cited passages and says the model is unavailable. With a model, each claim must cite a retrieved passage label and at least 60% of its content words must appear in that passage; other claims are dropped and listed.
