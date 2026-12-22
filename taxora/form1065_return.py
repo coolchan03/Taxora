@@ -46,7 +46,7 @@ from .partnership_workpapers import allocate
 from . import partnership_199a_statement as qbi_statement
 from . import k1_parts_1_2
 from .k2k3_filing_exception import domestic_filing_exception
-from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part5, k2_part6
+from . import k2_part2, k2_part3_factors, k2_part3_taxes, k2_part4, k2_part5, k2_part6
 from . import form8825 as form8825_module
 from . import form1065_schedule_d as schedule_d_module
 from .form1065_schedule_b1 import schedule_b1 as build_schedule_b1
@@ -295,11 +295,11 @@ SPREAD_BOX = {"11": "11", "13b": "13", "13d": "13", "13e": "13", "20b": "20", "2
 
 
 def _k2k3_parts(q, partners):
-    """Schedule K-2 Parts II, III (Sections 1-5), V and VI, with each partner's K-3 shares."""
+    """Schedule K-2 Parts II, III (Sections 1-5), IV, V and VI, with each partner's K-3 shares."""
     k2 = q["k2"]
     if type(k2) is not dict or "shares" not in k2 or not set(k2) - {"shares"} \
-            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part5", "part6"}:
-        raise WorkpaperError("k2 needs shares and part2, part3_section4, part3_factors, part5 and/or part6.")
+            or set(k2) - {"shares", "part2", "part3_section4", "part3_factors", "part4", "part5", "part6"}:
+        raise WorkpaperError("k2 needs shares and part2, part3_section4, part3_factors, part4, part5 and/or part6.")
     if set(k2["shares"]) != set(partners):
         raise WorkpaperError("k2 shares must list the allocation's partners.")
     out = {}
@@ -326,6 +326,13 @@ def _k2k3_parts(q, partners):
                 raise WorkpaperError("Part III Section 1 part2_line32_total must equal the Part II line 32 "
                                      "R&E expenses total.")
         out["part3_factors"] = k2_part3_factors.schedules_k3(factors, k2["shares"])
+    if "part4" in k2:
+        p4 = k2["part4"]
+        if type(p4) is not dict or set(p4) != {"section1", "section2", "section3", "partner_kinds",
+                                               "partner_qbai_specific", "reviewed"}:
+            raise WorkpaperError("k2 part4 needs section1, section2, section3, partner_kinds, "
+                                 "partner_qbai_specific and reviewed.")
+        out["part4"] = k2_part4.schedules_k3(shares=k2["shares"], **p4)
     if "part5" in k2:
         p5 = k2["part5"]
         if type(p5) is not dict or set(p5) != {"rows", "reviewed", "pfic_as_to_partner"}:
