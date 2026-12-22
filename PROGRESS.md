@@ -2023,3 +2023,14 @@ VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV
 ## 2026-12-22: state resident returns, batch 3A (branch work/states-batch3a)
 
 Added gated 2025 resident returns for AZ, CA, CO, CT, IA, ID, KS, MA, MT, ND, NE, NJ, NY (with New York City tax) and OR, each with pinned official sources and hand-checked tests. Printed tax table rows were checked in full by script for OR, CA and NY during the session (the script and extracted rows are not in the repository; the tests carry samples). UT is blocked (403). Open items: KNOWN_ISSUES.md STATE-3A and STATE-UT-1.
+- 2026-12-22: Michigan MI-1040 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES MI-UNVERIFIED.
+
+- 2026-12-22: Kentucky Form 740 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES KY-UNVERIFIED.
+
+- 2026-12-22: Vermont IN-111 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES VT-UNVERIFIED.
+
+- 2026-12-22: Maine 1040ME bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES ME-UNVERIFIED.
+
+- 2026-12-22: Rhode Island RI-1040 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES RI-UNVERIFIED.
+
+- 2026-12-22: Utah TC-40 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES UT-UNVERIFIED.
