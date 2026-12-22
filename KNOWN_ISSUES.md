@@ -1210,3 +1210,7 @@ NICHE-4B. **Niche rows still not built (2026-12-22).** Form 8813: irs.gov serves
 - Form 8863 prints Parts I and II, and the line 27-31 amounts only for a single student. Student and institution information is not in the result.
 - Form 8889 line 1 (coverage type) and the line 17a box are left blank. The 2026 data path does not compute Form 8889, so it prints only from `form8889_results=`.
 - There are no 2026 entry screens: the Workspace and `taxora.form_screens` are 2025-only.
+
+## State depth pass (2025, 2026-12-22, branch work/state-depth)
+
+STATE-CA-NR. **California 540NR (`state_ca_540nr`, part-year and nonresident) built.** Official 540NR and booklet pinned. Schedule CA (540NR) Parts I-III are not built (California AGI is entered from Part II column E). Also not built: Schedule P (540NR), FTB 3506 and 3514. Readings to confirm: line 36 rate and line 38 and 39 percentages are rounded to four places; lines 51/52 use line 31 less line 11 after the AGI limitation; renter's credit is $5 (joint, HOH, surviving spouse $10) per full month from 6 to 12. *Closes when:* a preparer reviews it against the form and Schedule CA is built.
