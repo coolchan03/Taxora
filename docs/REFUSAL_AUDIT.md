@@ -22,12 +22,12 @@ but a message with no form or line cannot jump to the field that fixes it.
 | - names a form only | 685 | 559 | -126 |
 | - names no location | 1,235 | 971 | -264 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
-| Structured diagnostics (`DiagnosticError`, `refuse`, helpers) | 139 | 868 | +729 |
+| Structured diagnostics (`DiagnosticError`, `refuse`, helpers) | 139 | 878 | +739 |
 | Other custom `*Error` classes | 2,247 | 2,357 | +110 |
 | Plain messages with a fix hint | 465 | 350 | -115 |
-| All refusal sites | 4,850 | 5,161 | +311 |
+| All refusal sites | 4,850 | 5,171 | +321 |
 
-Modules scanned: **463**. Modules with at least one refusal: **435**. Modules with plain refusals and no structured diagnostic yet: **222**. Modules that import `diagnostics`: **66**.
+Modules scanned: **464**. Modules with at least one refusal: **436**. Modules with plain refusals and no structured diagnostic yet: **222**. Modules that import `diagnostics`: **67**.
 
 ## Top modules by refusal sites (top 40)
 

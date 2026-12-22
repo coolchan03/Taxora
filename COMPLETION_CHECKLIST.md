@@ -231,3 +231,4 @@ Updated by the loop after each verified change.
 ## 27. 2026-12-22 niche form pass 1.2 (706-GS(D-1), 706-GS(D) and later)
 - 8.6 PARTIAL  Form 706-GS(D-1) 2025: Part II columns (d) and (f) and the Part III attachment list (`taxora/form706_gs_d1.py`, tests/test_form706_gs_d1.py), pinned f706gsd1--2025/i706gsd1--2025. Printing open.
 - 8.7 PARTIAL  Form 706-GS(D) 2025: Part III line 11 and Part II lines 3-10a (`taxora/form706_gs_d.py`, tests/test_form706_gs_d.py, reproduces the instructions' line 4 example of $80), pinned f706gsd--2025/i706gsd--2025. Part I identification and printing open. Replaces the 706-GS(D)/(D-1) open item in 8.5.
+- 8.1 addition: Form 1041-QFT 2025 Part II lines 1a-21 including composite returns (`taxora/form1041qft.py`, tests/test_form1041qft.py), pinned f1041qft--2025/i1041qft--2025. Printing open.
