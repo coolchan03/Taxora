@@ -1210,3 +1210,13 @@ NICHE-4B. **Niche rows still not built (2026-12-22).** Form 8813: irs.gov serves
 - Form 8863 prints Parts I and II, and the line 27-31 amounts only for a single student. Student and institution information is not in the result.
 - Form 8889 line 1 (coverage type) and the line 17a box are left blank. The 2026 data path does not compute Form 8889, so it prints only from `form8889_results=`.
 - There are no 2026 entry screens: the Workspace and `taxora.form_screens` are 2025-only.
+
+## 2026 batch 4 (2026-12-22)
+
+- **2026 Form 8824 (UNVERIFIED).** i8824--2026 is not pinned; the line 15, 18 and 21 ordering follows the 2025 instructions and the result says so. Line 22 has no Form 4797 line number.
+- **2026 Form 4797 is not final.** Form 6252 and 8824 business routes use keys without 4797 line numbers, except where the 2026 form face prints one (8824 line 17; 4684 lines 15, 3 and 34).
+- **2026 Form 4684 Section A** refuses gains offset by losses from no declared disaster (Worksheet 1-1 is in the unpinned instructions).
+- **2026 business page 1** (`taxora/business_2026.py`): supporting amounts are not recomputed or reconciled; the 1120-H 60%/90% tests are the reviewer's statement; no Schedules B, K, K-1, L or M.
+- **2026 entry screens** do not save client data and cover one property / employer / firm on Forms 4684, 4137 and 8919. No person has run the window; no Windows check.
+- **2026 calculator printing** fills computed amounts only (names, numbers, check boxes and descriptions stay blank). Unblock for all of the above: final 2026 instructions on irs.gov.
+

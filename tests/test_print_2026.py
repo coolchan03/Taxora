@@ -44,7 +44,7 @@ class GateTests(unittest.TestCase):
             self.assertEqual(p.pdf_state("1040", Path(tmp)), "hash_mismatch")
 
     def test_unknown_form_has_no_2026_print(self):
-        message = p.refusal("1065")
+        message = p.refusal("1120")
         self.assertIn("not built", message)
         self.assertIn("Do not use a 2025 map", message)
 

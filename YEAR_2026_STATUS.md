@@ -3,6 +3,26 @@
 This page lists the 2026 sources found on irs.gov and the first 2026 build.
 Existing 2024 and 2025 work is unchanged. No e-filing.
 
+## Batch 4 (2026-12-22): calculators, printing, screens, business page 1
+
+This section supersedes older bullets below that say Form 8889 is not wired, no 2026 screens or business chains exist,
+or printing covers only Form 1040 and a few schedules.
+
+- IRS re-check: newly final since batch 3 are only Form 990 and i1065s23 (both pinned). Schedule A, Form 8949, the
+  Schedule D instructions, Forms 8995 / 8995-A, 1120, 4562, 4797 and the Form 1040 instructions are still not 2026.
+- Calculations with `tax_year=2026` (or a 2026 function), from the pinned 2026 form faces: Forms 8606 (Parts I-III),
+  5695 (carryforward only), 8880, 6252, 4684 (Sections A and B), 8824 Part III (**UNVERIFIED** ordering rules), 4137,
+  8919, 4952, 4972, 6781, 8396, 8859 and 8959. Tests: `tests/test_year_2026_forms.py`.
+- Form 8889 (full-year coverage only) is wired into `form1040_from_data(tax_year=2026, hsa=...)`; Schedule 2 lines
+  13c, 13d and 14.
+- Business: `taxora/business_2026.py` figures page 1 of Forms 1065, 1120-S and 1120-H from reviewed entries.
+- Printing: added visually checked maps for Forms 4137, 4684, 4952, 5695, 6252, 8606, 8824, 8880, 8919, 8959 and
+  page 1 of 1065, 1120-S, 1120-H. `print_2026.calculation_review` makes a review copy.
+- Screens: `python -m taxora entry-2026` (`taxora/screens_2026.py`). Entries are not saved.
+- Not built: these calculators (other than 8889) do not flow into Form 1040 or a business return; Forms 8801, 8941,
+  8993 (the 2026 form is substantially new), 461, 4970, 4835, 2441, 5329, 8829, 8839, 8582, 8962, 3468 and 3800
+  have no 2026 calculation; no 2026 niche or state returns.
+
 ## 2026 sources available now
 
 `scripts/acquire_2026_references.py` checked the current-year PDFs at
