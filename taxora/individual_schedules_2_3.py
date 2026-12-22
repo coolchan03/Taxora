@@ -4,7 +4,8 @@ Payments) totals, 2024 and 2025. Line structure from the printed 2025 PDFs
 printed 2024 PDFs: f1040s2--2024.pdf (sha256
 2efb90815ed0b92c0a30d23517258382c4087334c76fa07ac033ca70e883420e) and f1040s3--2024.pdf
 (sha256 d9941e4ec1d581ac2e42cabebf8e0416dbc3c703e2142f62de17c838308ddcc8). In 2024 Schedule 3
-line 6e is reserved, so it is refused. The Form 5329 calculation is 2025 only.
+line 6e is reserved, so it is refused. In 2025 Schedule 2 line 10 and Schedule 3 line 6e are both
+reserved and refused. The Form 5329 calculation is 2025 only.
 
 Inputs are the leaf lines as exact money strings; missing leaves are zero.
 Only the arithmetic subtotals and totals are computed here. Leaf values that
@@ -68,6 +69,8 @@ def schedule2(lines, form5329=None, *, year=2025):
         if "8" in lines:
             raise ScheduleError("Schedule 2 line 8 comes from Form 5329; do not enter it here too.")
         lines = {**lines, "8": schedule2_line8(form5329)}
+    if year == 2025 and "10" in lines:
+        raise ScheduleError("Schedule 2 line 10 is reserved for future use on the 2025 form.")
     v = _values(lines, S2_LEAVES)
     s17 = ["17" + c for c in "abcdefghijklmnopqz"]
     line1z = _sum(v, ["1a", "1b", "1c", "1d", "1e", "1f", "1y"])
@@ -81,8 +84,8 @@ def schedule2(lines, form5329=None, *, year=2025):
 
 def schedule3(lines, *, year=2025):
     _year(year)
-    if year == 2024 and "6e" in lines:
-        raise ScheduleError("Schedule 3 line 6e is reserved for future use on the 2024 form.")
+    if "6e" in lines:
+        raise ScheduleError(f"Schedule 3 line 6e is reserved for future use on the {year} form.")
     v = _values(lines, S3_LEAVES)
     line7 = _sum(v, ["6a", "6b", "6c", "6d", "6e", "6f", "6g", "6h", "6i", "6j", "6k",
                      "6l", "6m", "6z"])
