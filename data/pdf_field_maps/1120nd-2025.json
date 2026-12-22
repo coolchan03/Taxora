@@ -799,10 +799,15 @@
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
  "refused": [],
  "review": {
-  "pages": [],
-  "status": "geometry_only"
+  "note": "rendered at 75 dpi; numbered keys checked against printed line numbers, other boxes positional",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "0846e900f3f1b4ce588ab3adf23a3eb9992543b2dc0dd3bb86f844ad2cb7b76d",
  "source": "https://www.irs.gov/pub/irs-prior/f1120nd--2025.pdf",
+ "text_lines": [],
  "year": 2025
 }

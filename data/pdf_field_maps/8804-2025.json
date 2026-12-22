@@ -493,10 +493,19 @@
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
  "refused": [],
  "review": {
-  "pages": [],
-  "status": "geometry_only"
+  "note": "rendered at 75 dpi; numbered keys checked against printed line numbers, other boxes positional",
+  "pages": [
+   1,
+   2
+  ],
+  "status": "visually_checked"
  },
  "sha256": "2d955eba6ea74da699671618ae75f54ebbfd4ad8908edafa33b3ac06265bcd68",
  "source": "https://www.irs.gov/pub/irs-prior/f8804--2025.pdf",
+ "text_lines": [
+  "p1:3a",
+  "p1:3b",
+  "p1:3c"
+ ],
  "year": 2025
 }

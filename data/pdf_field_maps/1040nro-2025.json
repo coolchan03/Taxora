@@ -397,10 +397,14 @@
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
  "refused": [],
  "review": {
-  "pages": [],
-  "status": "geometry_only"
+  "note": "rendered at 75 dpi; numbered keys checked against printed line numbers, other boxes positional",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
  },
  "sha256": "ef436b524cc8471be87b0db897fa016cb720d04cc372fdd6e25f72637c1d70df",
  "source": "https://www.irs.gov/pub/irs-prior/f1040nro--2025.pdf",
+ "text_lines": [],
  "year": 2025
 }
