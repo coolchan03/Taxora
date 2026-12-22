@@ -676,6 +676,13 @@
       "revision_year": 2026
     },
     {
+      "file": "f990--2026.pdf",
+      "bytes": 776301,
+      "sha256": "9d88ee5324ccfbac6b85fee625e301d859cd6682e1857b762044f2a3687ca83a",
+      "url": "https://www.irs.gov/pub/irs-pdf/f990.pdf",
+      "revision_year": 2026
+    },
+    {
       "file": "f990sh--2026.pdf",
       "bytes": 414753,
       "sha256": "4893ed1b987490635518e8d5f32bf2a0580b1a5d2365a9097653a5fd65b0d440",
@@ -771,6 +778,13 @@
       "bytes": 161930,
       "sha256": "35bc7f0b05190da1bb940b88e2923b1b0f2e301652178a97cefb365f1b91a517",
       "url": "https://www.irs.gov/pub/irs-pdf/i1045.pdf",
+      "revision_year": 2026
+    },
+    {
+      "file": "i1065s23--2026.pdf",
+      "bytes": 695426,
+      "sha256": "33aad4335d2be79474246a6359cac90e943b649cc3b3cd6febde98bd87b14a84",
+      "url": "https://www.irs.gov/pub/irs-pdf/i1065s23.pdf",
       "revision_year": 2026
     },
     {
@@ -1586,15 +1600,6 @@
       "reason": "not a 2026 revision"
     },
     {
-      "file": "f990--2026.pdf",
-      "url": "https://www.irs.gov/pub/irs-pdf/f990.pdf",
-      "status": 200,
-      "sha256": "0b715d2790691ca6d4fb16ba0923e3cdf1d0e04cd26ea48788d41a708e945533",
-      "bytes": 796676,
-      "revision_year": 2025,
-      "reason": "not a 2026 revision"
-    },
-    {
       "file": "f990ez--2026.pdf",
       "url": "https://www.irs.gov/pub/irs-pdf/f990ez.pdf",
       "status": 200,
@@ -1735,15 +1740,6 @@
       "status": 200,
       "sha256": "f4a35a24c7abac486908d3610754397a66b2130f0eb425dda897d78a9d91b786",
       "bytes": 820966,
-      "revision_year": 2025,
-      "reason": "not a 2026 revision"
-    },
-    {
-      "file": "i1065s23--2026.pdf",
-      "url": "https://www.irs.gov/pub/irs-pdf/i1065s23.pdf",
-      "status": 200,
-      "sha256": "7136d3cc7372c4a5d0bc66cab28473aa971299d4fdbff8bf8ba7bf8147fa59af",
-      "bytes": 577389,
       "revision_year": 2025,
       "reason": "not a 2026 revision"
     },
