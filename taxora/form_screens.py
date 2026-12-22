@@ -87,6 +87,8 @@ NICHE_TITLES = {
     "8804sa": "Schedule A (Form 8804)", "8082": "Form 8082", "8978": "Form 8978", "1120nd": "Form 1120-ND",
     "1120pol": "Form 1120-POL", "1120sf": "Form 1120-SF", "4970": "Form 4970", "461": "Form 461", "172": "Form 172",
     "6198": "Form 6198", "4835": "Form 4835",
+    "1040ss": "Form 1040-SS", "1042": "Form 1042", "1120c": "Form 1120-C", "4972": "Form 4972", "8582cr": "Form 8582-CR",
+    "8621": "Form 8621", "8843": "Form 8843",
 }
 TITLES.update(NICHE_TITLES)
 _LINE_PART = re.compile(r"(\d+)")
