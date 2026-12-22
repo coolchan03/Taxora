@@ -1,0 +1,17 @@
+{
+  "note": "Hawaii Department of Taxation 2025 sources (files.hawaii.gov/tax/forms/2025) fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "n11_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n11_i.pdf",
+      "bytes": 380587,
+      "sha256": "b8ea0d539a3f75d92f66aff6425b66b3277027dde47a367593aa71bf2e52f01a"
+    },
+    {
+      "file": "n11ins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n11ins.pdf",
+      "bytes": 2128938,
+      "sha256": "7160595e466b376ba9c14da1540d21532be9e05d48d01d877f5d953c85e4e4d4"
+    }
+  ]
+}

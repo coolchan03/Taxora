@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2026-12-22 State resident returns, batch 3b (branch work/states-batch3b)
+
+- New gated 2025 resident packages, each with pins, hand-checked tests and a KNOWN_ISSUES entry: OH, IN, WI, MN, MO, DE, MD, DC, HI, NM. Registry status stays unsupported.
+- Registry notes (no support implied, labeled unverified): AK, NV, SD, WA, WY, NH.
+- Blocked by HTTP 403 on official sites: MI, KY, VT, ME, RI (KNOWN_ISSUES STATE-403).
+- State tests plus activation gate: 582 passed, 9 skipped with TAXORA_STATES=1; 466 passed, 125 skipped with it off.
+- Not verified: line-by-line review by a preparer, print mapping, real returns.
+
 ## 2026-12-22: verified merge of the parallel work batch
 
 Branch claude/eager-pascal-09kdse at e453d49. Full suite under xvfb with tkinter (Python 3.13): 5,666 passed, 113 skipped,
