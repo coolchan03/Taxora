@@ -1,0 +1,17 @@
+{
+  "note": "Oregon DOR 2025 Form OR-40 sources fetched 2026-12-22 (instructions Rev. 01-29-26).",
+  "files": [
+    {
+      "file": "form-or-40_101-040_2025.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40_101-040_2025.pdf",
+      "bytes": 194550,
+      "sha256": "eaa5ca450083c7717e46846ce69d1b71ea64bcc58ae48d7f9c25ed9c8e9a56e6"
+    },
+    {
+      "file": "form-or-40-inst_101-040-1_2025.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2025.pdf",
+      "bytes": 2736358,
+      "sha256": "4ee45bad719499e2b69977b0db15de75ed063ac631b151fdefe3db081fa1eaeb"
+    }
+  ]
+}
