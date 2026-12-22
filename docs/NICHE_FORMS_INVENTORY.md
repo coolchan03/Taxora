@@ -51,7 +51,7 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 8868 | calc only | 8868: pinned `f8868--2025.pdf` | extension_forms (lines 3a-3c, return codes) |
 | 5768 | none | 5768: pinned `f5768.pdf` | election, data only |
 | 8872 | none | 8872: pinned `f8872.pdf` | section 527 report |
-| 8282 | none | 8282: pinned `f8282.pdf` | donee disposition report |
+| 8282 | calc only | 8282: pinned `f8282.pdf` | form8282 (filing requirement and due date) |
 
 ## Nonresident and international individual
 
@@ -64,9 +64,9 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 8233 | none | 8233: pinned `f8233.pdf` |  |
 | 8288 / 8288-A | none | 8288: NOT pinned; 8288a: pinned `f8288a.pdf` | 8288 only Rev. Jan 2026 served |
 | 8833 | none | 8833: pinned `f8833.pdf` | disclosure |
-| 8840 | none | 8840: pinned `f8840--2025.pdf` | statement |
+| 8840 | calc only | 8840: pinned `f8840--2025.pdf` | form8840 (presence test and exception eligibility) |
 | 8843 | none | 8843: pinned `f8843--2025.pdf` | statement |
-| 8854 | none | 8854: pinned `f8854--2025.pdf` | expatriation |
+| 8854 | calc only | 8854: pinned `f8854--2025.pdf` | form8854_covered (covered expatriate test only) |
 | 8621 | none | 8621: pinned `f8621--2025.pdf` | PFIC |
 | 1042 / 1042-S | none | 1042: pinned `f1042--2025.pdf`; 1042s: pinned `f1042s--2025.pdf` |  |
 
@@ -123,4 +123,4 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 2848 / 8821 / 8822 / 8822-B | none | 2848: pinned `f2848.pdf`; 8821: pinned `f8821.pdf`; 8822: pinned `f8822.pdf`; 8822b: pinned `f8822b.pdf` | authorization and address forms, data only |
 | 5884-C | none | 5884c: pinned `f5884c.pdf` |  |
 
-Counts (rows): assembled 13, calc only 34, none 40, printable 1.
+Counts (rows): assembled 13, calc only 37, none 37, printable 1.

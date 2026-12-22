@@ -251,4 +251,5 @@ Updated by the loop after each verified change.
 - 8.9 PARTIAL  Forms 706-A, 706-QDT and 706-NA (`tests/test_niche_batch3_estate.py`).
 - 8.10 PARTIAL  Schedule B (Form 990) contributor test; payment arithmetic of Forms 8868, 8892 and 4768 (`tests/test_niche_batch3_exempt.py`).
 - 8.11 PARTIAL  Form 1041-ES worksheet and Form 709-NA tax computation (`tests/test_niche_batch3_fiduciary.py`).
+- 8.12 PARTIAL  Form 8840 presence test, Form 8854 covered expatriate test and Form 8282 filing requirement (`tests/test_niche_batch3_international.py`).
 - Open for all of the above: official-PDF printing, entry screens, coverage registry rows, and the parts listed in each module docstring and KNOWN_ISSUES.md NICHE-3.
