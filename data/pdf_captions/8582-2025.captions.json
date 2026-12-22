@@ -188,6 +188,16 @@
     "p3:w6": "Page 3 field 6 (see the printed form)",
     "p3:w7": "Page 3 field 7 (see the printed form)",
     "p3:w8": "Page 3 field 8 (see the printed form)",
-    "p3:w9": "Page 3 field 9 (see the printed form)"
+    "p3:w9": "Page 3 field 9 (see the printed form)",
+    "p1:10": "Add the income, if any, on lines 1a and 2a and enter the total",
+    "p1:1b": "b Activities with net loss (enter the amount from Part IV, column (b))",
+    "p1:2a": "Activities with net income (enter the amount from Part V, column (a))",
+    "p1:2b": "b Activities with net loss (enter the amount from Part V, column (b))",
+    "p1:4": "Enter the smaller of the loss on line 1d or the loss on line 3",
+    "p1:5": "Enter $150,000. If married filing separately, see instructions",
+    "p1:6": "Enter modified adjusted gross income, but not less than zero. See instructions",
+    "p1:7": "Subtract line 6 from line 5",
+    "p1:8": "Multiply line 7 by 50% (0.50). Do not enter more than $25,000. If married filing separately, see instructions",
+    "p1:9": "Enter the smaller of line 4 or line 8. If line 3 includes any CRD, see instructions"
   }
 }

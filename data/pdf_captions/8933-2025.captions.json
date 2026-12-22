@@ -99,6 +99,15 @@
     "p4:w6": "Page 4 field 6 (see the printed form)",
     "p4:w7": "Page 4 field 7: b",
     "p4:w8": "Page 4 field 8 (see the printed form)",
-    "p4:w9": "Page 4 field 9 (see the printed form)"
+    "p4:w9": "Page 4 field 9 (see the printed form)",
+    "p3:1b": "b Metric tons captured and securely stored (physically disposed) by you",
+    "p3:1c": "c Metric tons captured and securely stored (physically disposed) by another person",
+    "p3:1e": "Schedule E (Form 8933) for each disposal site",
+    "p4:3c": "c Metric tons captured and physically utilized by another person",
+    "p4:4": "Credit before reduction. Add lines 1i, 2i, and 3k",
+    "p4:5b": "b Multiply line 4 by line 5a",
+    "p4:6": "Subtract line 5d from line 4",
+    "p4:7e": "e Report all other carbon oxide sequestration credit that another taxpayer elected under section 45Q(f)(3)(B) to allow you to claim. See instructions",
+    "p4:8": "Carbon oxide sequestration credit from partnerships and S corporations (see instructions)"
   }
 }

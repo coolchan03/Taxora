@@ -18,6 +18,15 @@
     "p1:w6": "Page 1 field 6 (see the printed form)",
     "p1:w7": "Page 1 field 7 (see the printed form)",
     "p1:w8": "Page 1 field 8 (see the printed form)",
-    "p1:w9": "Page 1 field 9 (see the printed form)"
+    "p1:w9": "Page 1 field 9 (see the printed form)",
+    "p1:1": "Reserved for future use",
+    "p1:2": "Reserved for future use",
+    "p1:3": "Reserved for future use",
+    "p1:4": "Reserved for future use",
+    "p1:5": "Reserved for future use",
+    "p1:6": "Reserved for future use",
+    "p1:7": "July 1, 2025",
+    "p1:8": "June 30, 2025, but before January 1, 2027",
+    "p1:9": "Add lines 7 and 8. Include this amount in income for your tax year. See instructions"
   }
 }

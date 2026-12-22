@@ -22,6 +22,13 @@
     "p1:w6": "Page 1 field 6 (see the printed form)",
     "p1:w7": "Page 1 field 7 (see the printed form)",
     "p1:w8": "Page 1 field 8: B",
-    "p1:w9": "Page 1 field 9 (see the printed form)"
+    "p1:w9": "Page 1 field 9 (see the printed form)",
+    "p1:11": "Multiply line 10 by 0.062 (social security tax rate)",
+    "p1:12": "Multiply line 6 by 0.0145 (Medicare tax rate)",
+    "p1:13": "6a. (See instructions there.)",
+    "p1:4": "Allocated tips in the instructions.)",
+    "p1:5": "$20 in a calendar month (see instructions)",
+    "p1:6": "Unreported tips subject to Medicare tax. Subtract line 5 from line 4",
+    "p1:9": "Subtract line 8 from line 7. If line 8 is more than line 7, enter -0-"
   }
 }

@@ -32,6 +32,12 @@
     "p1:w6": "Page 1 field 6 (see the printed form)",
     "p1:w7": "Page 1 field 7 (see the printed form)",
     "p1:w8": "Page 1 field 8 (see the printed form)",
-    "p1:w9": "Page 1 field 9: 2"
+    "p1:w9": "Page 1 field 9: 2",
+    "p1:10": "Wages subject to social security tax. Enter the smaller of line 6 or line 9",
+    "p1:11": "Multiply line 10 by 0.062 (social security tax rate)",
+    "p1:12": "Multiply line 6 by 0.0145 (Medicare tax rate)",
+    "p1:6": "1040-NR, line 1g",
+    "p1:8": "10. See instructions",
+    "p1:9": "Subtract line 8 from line 7. If line 8 is more than line 7, enter -0- here and on line 10"
   }
 }

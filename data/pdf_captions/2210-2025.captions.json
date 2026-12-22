@@ -151,6 +151,13 @@
     "p3:w96": "Page 3 field 96 (see the printed form)",
     "p3:w97": "Page 3 field 97 (see the printed form)",
     "p3:w98": "Page 3 field 98 (see the printed form)",
-    "p3:w99": "Page 3 field 99 (see the printed form)"
+    "p3:w99": "Page 3 field 99 (see the printed form)",
+    "p1:2": "Investment Income Tax (see instructions)",
+    "p1:4": "Don\u2019t file Form 2210",
+    "p1:5": "Multiply line 4 by 90% (0.90)",
+    "p1:6": "Withholding taxes. Don\u2019t include estimated tax payments. See instructions",
+    "p1:7": "Subtract line 6 from line 4. If less than $1,000, stop; you don\u2019t owe a penalty. Don\u2019t file Form 2210",
+    "p1:8": "Maximum required annual payment based on prior year\u2019s tax (see instructions)",
+    "p1:9": "Required annual payment. Enter the smaller of line 5 or line 8"
   }
 }

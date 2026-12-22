@@ -1,6 +1,26 @@
 {
   "captions": {
     "p1:w1": "Page 1 field 1 (see the printed form)",
-    "p1:w2": "Page 1 field 2 (see the printed form)"
+    "p1:w2": "Page 1 field 2 (see the printed form)",
+    "p1:10": "Enter the amount from Form 1040, 1040-SR, or 1040-NR, line 18",
+    "p1:11": "Personal credits from Form 1040, 1040-SR, or 1040-NR (see instructions)",
+    "p1:13": "1040), line 6f. If line 12 is smaller than line 9, see instructions",
+    "p1:14": "Enter the total credit amount figured in Part IV of Schedule(s) A (Form 8936)",
+    "p1:15": "Enter the amount from Form 1040, 1040-SR, or 1040-NR, line 18",
+    "p1:16": "Personal credits from Form 1040, 1040-SR, or 1040-NR (see instructions)",
+    "p1:17": "Subtract line 16 from line 15. If zero or less, enter -0- and stop here. You can’t claim the Part IV credit",
+    "p1:19": "Enter the total credit amount figured in Part V of Schedule(s) A (Form 8936)",
+    "p1:1a": "1040-NR. Estates and trusts, Form 1041, see instructions",
+    "p1:1b": "b Enter any income from Puerto Rico you excluded",
+    "p1:2": "Add lines 1a through 1e",
+    "p1:20": "Qualified commercial clean vehicle credit from partnerships and S corporations (see instructions)",
+    "p1:21": "K. All others, report this amount on Form 3800, Part III, line 1aa",
+    "p1:3a": "Estates and trusts, Form 1041, see instructions",
+    "p1:3b": "b Enter any income from Puerto Rico you excluded",
+    "p1:4": "Add lines 3a through 3e",
+    "p1:5": "Enter your 2024 filing status (S, MFS, etc., see chart below)",
+    "p1:6": "Enter the total credit amount figured in Part II of Schedule(s) A (Form 8936)",
+    "p1:7": "New clean vehicle credit from partnerships and S corporations (see instructions)",
+    "p1:9": "Enter the total credit amount figured in Part III of Schedule(s) A (Form 8936)"
   }
 }

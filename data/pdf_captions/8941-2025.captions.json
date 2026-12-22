@@ -7,6 +7,15 @@
     "p1:w1": "Page 1 field 1 (see the printed form)",
     "p1:w2": "Page 1 field 2 (see the printed form)",
     "p1:w3": "Page 1 field 3: Yes. Enter Marketplace Identifier (if any):",
-    "p1:w4": "Page 1 field 4: different from the identifying number listed above:"
+    "p1:w4": "Page 1 field 4: different from the identifying number listed above:",
+    "p1:11": "Subtract line 10 from line 4. If zero or less, enter -0-",
+    "p1:12": "Enter the smaller of line 9 or line 11",
+    "p1:17": "Amount allocated to patrons of the cooperative or beneficiaries of the estate or trust (see instructions)",
+    "p1:19": "See instructions",
+    "p1:2": "Worksheet 2, line 3). If you entered 25 or more, skip lines 3 through 11 and enter -0- on line 12",
+    "p1:20": "Part III, line 6f",
+    "p1:6": "Enter the smaller of line 4 or line 5",
+    "p1:8": "5, line 6",
+    "p1:9": "Worksheet 6, line 7"
   }
 }

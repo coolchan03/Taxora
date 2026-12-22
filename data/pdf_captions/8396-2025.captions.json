@@ -8,6 +8,18 @@
     "p1:w6": "Page 1 field 6 (see the printed form)",
     "p2:w2": "Page 2 field 2: 6m; and Form 5695, line 32** 2",
     "p2:w3": "Page 2 field 3: of Form 8396 3",
-    "p2:w4": "Page 2 field 4: 1"
+    "p2:w4": "Page 2 field 4: 1",
+    "p1:10": "Add lines 3 and 4",
+    "p1:11": "Enter the amount from line 7",
+    "p1:12": "Enter the larger of line 9 or line 10",
+    "p1:13": "Subtract line 12 from line 11",
+    "p1:14": "2024 credit carryforward to 2026. Enter the smaller of line 6 or line 13",
+    "p1:15": "Subtract line 14 from line 13",
+    "p1:16": "2023 credit carryforward to 2026. Enter the smaller of line 5 or line 15",
+    "p1:17": "2025 credit carryforward to 2026. Subtract line 9 from line 3. If zero or less, enter -0-",
+    "p1:4": "Enter any 2022 credit carryforward from line 16 of your 2024 Form 8396",
+    "p1:5": "Enter any 2023 credit carryforward from line 14 of your 2024 Form 8396",
+    "p1:6": "Enter any 2024 credit carryforward from line 17 of your 2024 Form 8396",
+    "p1:7": "Add lines 3 through 6"
   }
 }

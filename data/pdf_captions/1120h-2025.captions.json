@@ -38,6 +38,23 @@
     "p1:w6": "Page 1 field 6: (3) Address change",
     "p1:w7": "Page 1 field 7 (see the printed form)",
     "p1:w8": "Page 1 field 8 (see the printed form)",
-    "p1:w9": "Page 1 field 9 (see the printed form)"
+    "p1:w9": "Page 1 field 9 (see the printed form)",
+    "p1:1": "Dividends",
+    "p1:15": "Other deductions (attach statement)",
+    "p1:19": "Taxable income. Subtract line 18 from line 17",
+    "p1:2": "Taxable interest",
+    "p1:20": "Enter 30% (0.30) of line 19. (Timeshare associations, enter 32% (0.32) of line 19.)",
+    "p1:21": "Tax credits (see instructions)",
+    "p1:22": "Total tax. Subtract line 21 from line 20. See instructions for recapture of certain credits",
+    "p1:23a": "Preceding year\u2019s overpayment credited to the current year",
+    "p1:23b": "b Current year\u2019s estimated tax payments",
+    "p1:24": "Amount owed. Subtract line 23g from line 22. See instructions",
+    "p1:25": "Overpayment. Subtract line 22 from line 23g",
+    "p1:26b": "b Refunded",
+    "p1:4": "Gross royalties",
+    "p1:5": "Capital gain net income (attach Schedule D (Form 1120))",
+    "p1:7": "Other income (excluding exempt function income) (attach statement)",
+    "p1:8": "Gross income (excluding exempt function income). Add lines 1 through 7",
+    "p1:9": "Salaries and wages"
   }
 }
