@@ -13,7 +13,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from taxora import encrypted_storage, form_screens, release_scope, ui_theme
+from taxora import encrypted_storage, form_calcs, form_screens, release_scope, ui_theme
 from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import InvalidStoreError, VersionConflict
 from taxora.ui.approvals_screen import ApprovalsScreen
@@ -539,6 +539,8 @@ class WorkspaceApp:
         ttk.Button(bar, text="Save  (Ctrl+S)", style="Primary.TButton", command=self.save).pack(side=tk.LEFT)
         self.form_title = ttk.Label(bar, text="Select a form", style="Heading.TLabel", padding=(12, 0))
         self.form_title.pack(side=tk.LEFT)
+        self.calc_button = ttk.Button(bar, text="Calculate...", command=self.open_calculation, state="disabled")
+        self.calc_button.pack(side=tk.RIGHT)
 
     def refresh_forms(self):
         self.all_forms = self.ws.forms()
@@ -593,6 +595,8 @@ class WorkspaceApp:
         self.hoa = None
         self.entry_form = form
         self.entry_baseline = dict(self.entry.values())
+        if hasattr(self, "calc_button"):
+            self.calc_button.configure(state="normal" if form in form_calcs.CALCS else "disabled")
         if focus is None and hasattr(self, "form_filter"):
             query = self.form_filter.get()
             if isinstance(query, str) and query.strip():
@@ -622,6 +626,8 @@ class WorkspaceApp:
         self.hoa.pack(fill=tk.BOTH, expand=True)
         self.entry = None
         self.entry_form = "hoa_1120h"
+        if hasattr(self, "calc_button"):
+            self.calc_button.configure(state="disabled")
         self.entry_baseline = {}
         self.form_list.selection_clear(0, tk.END)
         if hasattr(self, "form_title"):
@@ -629,6 +635,61 @@ class WorkspaceApp:
         if focus:
             self.hoa.focus_field(focus)
         self._update_title()
+
+    def run_calculation(self, form, answers, reviewed):
+        """Figure the open form and show the results; returns True when the screen was updated."""
+        self._flush_entry()
+        try:
+            self.ws.calculate(form, answers, reviewed=reviewed)
+        except ValueError as exc:
+            messagebox.showerror("Not calculated", f"{exc}\n\nNothing was changed.")
+            return False
+        self.entry = None          # the rebuilt screen must not write the old widget values back over the results
+        self.pick_form(form)
+        self._schedule_autosave()
+        self.say("Calculated. Check every figure against the form instructions before printing.")
+        return True
+
+    def open_calculation(self):
+        """Ask the facts the printed boxes do not hold, then calculate (keyboard: Enter runs, Escape closes)."""
+        form = self.entry_form
+        calc = form_calcs.CALCS.get(form)
+        if calc is None or self.ws.store is None:
+            return
+        win = tk.Toplevel(self.root)
+        win.title(f"Calculate {form_screens.TITLES[form]}")
+        win.transient(self.root)
+        body = ttk.Frame(win, padding=12)
+        body.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(body, text=calc.scope, wraplength=460).pack(anchor="w", pady=(0, 8))
+        answers = {}
+        for q in calc.questions:
+            ttk.Label(body, text=q.label, wraplength=460).pack(anchor="w")
+            var = tk.StringVar(value="no" if q.kind == "yesno" else "")
+            if q.kind == "money":
+                widget = ttk.Entry(body, textvariable=var, width=30)
+            else:
+                widget = ttk.Combobox(body, textvariable=var, state="readonly", width=28,
+                                      values=q.choices or ("no", "yes"))
+            widget.pack(anchor="w", pady=(0, 6))
+            answers[q.key] = var
+        reviewed = tk.BooleanVar(value=False)
+        ttk.Checkbutton(body, text="I have reviewed the entries on this form and these answers",
+                        variable=reviewed).pack(anchor="w", pady=(4, 8))
+
+        def go(_event=None):
+            if self.run_calculation(form, {k: v.get().strip() for k, v in answers.items()}, bool(reviewed.get())):
+                win.destroy()
+            return "break"
+
+        buttons = ttk.Frame(body)
+        buttons.pack(fill=tk.X)
+        ttk.Button(buttons, text="Cancel", command=win.destroy).pack(side=tk.RIGHT, padx=(6, 0))
+        ttk.Button(buttons, text="Calculate", style="Primary.TButton", command=go).pack(side=tk.RIGHT)
+        win.bind("<Return>", go)
+        win.bind("<Escape>", lambda _e: win.destroy())
+        win.grab_set()
+        win.focus_set()
 
     def _flush_entry(self):
         # Write back only what the preparer changed on this screen. Writing every widget would overwrite values that

@@ -186,6 +186,21 @@ class Workspace:
             self.set_value(form, name, text)
         return unmapped
 
+    def calculate(self, form, answers, *, reviewed):
+        """Run the form's connected calculation (taxora.form_calcs) on the screen values; returns the unprinted result keys.
+
+        A refusal (ValueError) from the calculation leaves the screen unchanged. A blank entry line is left blank rather
+        than filled with 0.00.
+        """
+        from taxora import form_calcs
+        entered = self.values(form)
+        result, page = form_calcs.run(form, entered, answers, reviewed=reviewed)
+        values, unmapped = print_from_calc.entry_values(form, result, page=page)
+        for name, text in values.items():
+            if not (text == "0.00" and name.rsplit(":", 1)[1] in form_calcs.CALCS[form].entry and name not in entered):
+                self.set_value(form, name, text)
+        return unmapped
+
     def import_8949_csv(self, text, name, ssn, *, reviewed):
         """Form 8949 transactions from CSV text (columns: box, description, acquired, sold, proceeds, cost, adjustment, code).
 
