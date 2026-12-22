@@ -32,7 +32,7 @@ STATES = ("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA "
           "MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY").split()
 SUPPORTING_FORMS = ("Schedule-L", "Schedule-M-1", "Schedule-M-2", "Schedule-M-3",
                    "Schedule-K-1", "Schedule-K-2", "Schedule-K-3", "4562",
-                   "4797", "7203", "6198", "8582", "8990", "Schedule-SE", "8959", "Schedule-A", "Schedule-1-A", "8606", "8995", "8812", "461", "172",
+                   "4797", "7203", "6198", "8582", "8990", "Schedule-SE", "8959", "Schedule-A", "Schedule-1-A", "8606", "8995", "8812", "461", "172", "Schedule-1", "Schedule-2", "Schedule-3", "Schedule-B", "Schedule-C",
                    "1120-Schedule-L", "1120-Schedule-M-1", "1120-Schedule-M-2", "1120-Form-8990", "1120-Schedule-J", "1120-S-Schedule-K-1", "1065-Schedule-K-1", "8867", "5472", "8858", "8938")
 WORKSHEETS = ("depreciation", "basis", "carryforwards", "book-to-tax",
               "passive-loss", "at-risk", "multistate-apportionment", "vehicle-expense",
@@ -50,6 +50,13 @@ def coverage(tax_year, jurisdiction, form, *, item_type="form"):
         (2024, "US", "qualified-dividends-capital-gain-tax", "worksheet"): "2024.US.1040.regular-tax.1",
         (2024, "US", "individual-tax-chain", "worksheet"): "2024.US.1040.regular-tax.1",
         (2024, "US", "8995", "schedule"): "2024.US.8995.reviewed.1",
+        # Calculators with 2024 line layouts and hand-checked tests (no 2024 filing package):
+        (2024, "US", "Schedule-1", "schedule"): "2024.US.1040.schedule-1.1",
+        (2024, "US", "Schedule-2", "schedule"): "2024.US.1040.schedule-2.totals.1",
+        (2024, "US", "Schedule-3", "schedule"): "2024.US.1040.schedule-3.totals.1",
+        (2024, "US", "Schedule-B", "schedule"): "2024.US.1040.schedule-b.1",
+        (2024, "US", "Schedule-C", "schedule"): "2024.US.1040.schedule-c.1",
+        (2024, "US", "Schedule-SE", "schedule"): "2024.US.1040.schedule-se.1",
         # 2026 individual items genuinely built and tested (see YEAR_2026_STATUS.md):
         (2026, "US", "individual-deductions", "worksheet"): "2026.US.1040.deductions.1",
         (2026, "US", "regular-income-tax", "worksheet"): "2026.US.1040.regular-tax.1",

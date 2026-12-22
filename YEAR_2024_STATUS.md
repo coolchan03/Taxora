@@ -25,8 +25,8 @@ is unchanged. No e-filing.
   2024 auto limits, Form 4562 Part VI/Section C and Form 4797 Part III/IV.
 - `form1040_from_data(..., tax_year=2024)`: 2024 table/brackets, AMT 2024, QBI
   2024, 8863 2024, 8812 2024, EIC 2024. Refused for 2024 on purpose: Schedule A
-  workpaper, capital/Schedule D path, Form 8889, Form 8995-A, most Schedule 1
-  worksheets, Schedule EIC filer/child tests, 2025-only items.
+  workpaper, capital/Schedule D path, Form 8889, Form 8995-A, the Form 7206 case of
+  Schedule 1 line 17, Schedule EIC filer/child tests, 2025-only items.
 - 2024 maps and fill for Form 1040 and Schedules 1, 2, 3, A, B, D, SE, 8
   (`data/pdf_field_maps/*-2024.json`), plus 2024 maps for Schedules C, E,
   Forms 8949, 6251, 8960, 8863, 8995, 8995-A, 4562, 4797 and captions.
@@ -60,6 +60,10 @@ is unchanged. No e-filing.
   and 1120-S sets.
 - Form 1120-H: 2024 calculation package was already present (`taxora/rules.py`).
 - Coverage registry: 2024 entries added only for the calculators listed above.
+- 2026-12-22: Schedule B and Schedule C calculators (2024 lines 27a/27b are the reverse of 2025),
+  Schedule 1 worksheets (IRA, student loan, educator, self-employed health insurance), Schedule 2 and 3
+  totals, all from the pinned 2024 forms and i1040gi, and wired into `form1040_from_data(tax_year=2024)`.
+  A Schedule C or SE result from another year is refused.
 
 ## Not done for 2024 (refused or untouched)
 
@@ -67,7 +71,7 @@ is unchanged. No e-filing.
 - Federal niche returns: 1041, 990 family, 706/709, 1040-NR, 8804/8805, BBA
   forms, K-2/K-3, Form 1118 and other international forms.
 - Form 1040: Schedule A workpaper, Schedule D/capital leaves path, Form 8889,
-  Form 8995-A above threshold, full Schedule 1 worksheets, 2024 Schedule EIC
+  Form 8995-A above threshold, 2024 Schedule EIC
   filer/child tests, 2024 Schedule D Tax Worksheet, 2024 Schedule F workpaper
   (calculation refused; only the print map exists, see above), 2024 PDF maps
   for the remaining forms (e.g. 8889, Form 1040-NR).

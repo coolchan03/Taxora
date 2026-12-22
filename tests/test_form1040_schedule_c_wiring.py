@@ -128,7 +128,7 @@ class ScheduleCAndScheduleSEIntoForm1040(unittest.TestCase):
         self.assertEqual(r["form1040"]["11a"], "48587.04")
         self.assertEqual((r["schedule2"]["4"], r["form1040"]["23"]), ("2825.91", "2825.91"))
 
-    def test_schedule_se_matches_reviewed_inputs_in_every_year_and_schedule_c_is_2025_only(self):
+    def test_schedule_se_matches_reviewed_inputs_in_every_year_and_schedule_c_year_must_match(self):
         # 2025: 10,000 net profit is the 706.48 / 1,412.96 pair used by the Return A check.
         se = se_result("10000.00")
         r = form1040_from_data(**base(schedule1={"part1": {"3": "10000.00"}}), schedule_se=se)
@@ -143,10 +143,10 @@ class ScheduleCAndScheduleSEIntoForm1040(unittest.TestCase):
         r26 = form1040_from_data(**base(tax_year=2026), schedule_se=se_result("9300.00", year=2026))
         self.assertEqual((r26["form1040"]["10"], r26["form1040"]["11a"], r26["form1040"]["23"]),
                          ("657.03", "29342.97", "1314.05"))
-        # The Schedule C workpaper is the 2025 line structure only.
+        # A 2025 Schedule C result can't be used for another year.
         sc = schedule_c_with_4562()
-        for year in (2024, 2026):
-            with self.assertRaisesRegex(FromDataError, "2025 only"):
+        for year, message in ((2024, "must be a 2024"), (2026, "built for 2024 and 2025")):
+            with self.assertRaisesRegex(FromDataError, message):
                 form1040_from_data(**base(tax_year=year), schedule_c=sc)
 
     def test_schedule_c_and_schedule_se_refusals(self):

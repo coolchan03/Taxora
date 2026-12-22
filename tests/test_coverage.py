@@ -15,6 +15,8 @@ class CoverageTests(unittest.TestCase):
              (2024,"individual-deductions","worksheet"), (2024,"regular-income-tax","worksheet"),
              (2024,"qualified-dividends-capital-gain-tax","worksheet"), (2024,"individual-tax-chain","worksheet"),
              (2024,"8995","schedule"),
+             (2024,"Schedule-1","schedule"), (2024,"Schedule-2","schedule"), (2024,"Schedule-3","schedule"),
+             (2024,"Schedule-B","schedule"), (2024,"Schedule-C","schedule"), (2024,"Schedule-SE","schedule"),
              (2026,"individual-deductions","worksheet"), (2026,"regular-income-tax","worksheet"),
              (2026,"qualified-dividends-capital-gain-tax","worksheet"), (2026,"individual-tax-chain","worksheet"),
              (2026,"8995","schedule"),
