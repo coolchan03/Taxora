@@ -997,3 +997,22 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 
 - Blocker: `references/` is absent, so `taxora/tax_assistant` indexes 0 passages. Source attempted: manifests in `data/*sha256*.json` (pins present, files not). Unblock: place the pinned official files under `references/` with matching SHA-256 (`python -m taxora.tax_assistant --status` reports each one).
 - Not verified: no real local model (Ollama) has been run against the assistant; behavior is covered only by synthetic tests.
+
+## Mississippi Form 80-320 (2026-12-22)
+
+- **What it is:** `taxora/state_ms_form80_320.py` computes the resident line set. Open items: the Form 80-108 Schedule N
+  amount for line 12 is entered, not computed. The farming or fishing and after-due-date exceptions are refused.
+  Nonresident Form 80-205 lines are not built.
+- **Why open:** Form 80-108 is not pinned. Two readings are flagged in the module docstring for reviewer decision:
+  (a) line 14 minimum $100 versus the 25% cap, refused when they conflict; (b) penalty lines computed even when the
+  2025 liability is $200 or less.
+- **Closes when:** Form 80-108 is pinned and its Schedule N line 2 is built, the two readings are confirmed by a
+  reviewer, and the exceptions are built or the owner keeps them refused.
+
+## State template gate test fails on `taxora/state_template.py` (2026-12-22)
+
+- **What it is:** `tests/test_v1_state_activation.py::test_every_public_state_function_checks_the_switch` fails because
+  `taxora/state_template.py` calls `require_state_package(STATE_CODE)` with a name, not a string literal. This was
+  already true on commit 258a48b.
+- **Why open:** outside this unit. The template is intentionally non-operative.
+- **Closes when:** the template passes a literal state code (for example `"XX"`) or the test skips the template.
