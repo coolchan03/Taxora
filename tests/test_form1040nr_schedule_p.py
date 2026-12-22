@@ -4,7 +4,7 @@ import re
 import unittest
 from decimal import Decimal as D
 
-from taxora.form1040nr_schedule_p import part2, part1, schedule_p
+from taxora.form1040nr_schedule_p import part2, part1, schedule_p, return_lines, return_refusals
 
 
 def run(*interests, **kw):
@@ -136,6 +136,85 @@ class SchedulePPart1(unittest.TestCase):
             schedule_p(part1_rows=[row()], part2_interests=[], reviewed=True)
         with self.assertRaises(ValueError):
             schedule_p(part1_rows=[row()], reviewed=False)
+
+
+class SchedulePReturnWiring(unittest.TestCase):
+    """Routing of Schedule P Part II into Form 1040-NR lines 7a and 8 (pinned i1040nr; Form 4797, 8949 and
+    Schedule D are not built, so nonzero routed amounts are refused). Synthetic, hand-checked."""
+
+    WAGES = dict(w2_wages="50000.00", household_wages="0.00", unreported_tips="0.00",
+                 medicaid_waiver="0.00", dependent_care="0.00", adoption_benefits="0.00",
+                 form_8919_wages="0.00", other_earned="0.00")
+
+    def chain_args(self, **kw):
+        base = dict(self.WAGES, treaty_exempt_1k="0.00", reserved_line_6="0.00",
+                    taxable_interest="1000.00", ordinary_dividends="2000.00", ira_taxable="0.00",
+                    pensions_taxable="0.00", capital_gain="0.00", schedule1_line8="0.00",
+                    adjustments_line10="0.00",
+                    eci_split=dict(taxable_interest="1000.00", ordinary_dividends="2000.00",
+                                   ira_taxable="0.00", pensions_taxable="0.00", capital_gain="0.00",
+                                   schedule1_line8="0.00"))
+        base.update(kw)
+        return base
+
+    def sp(self, p2, part1=None):
+        return schedule_p(part1_rows=[part1 or row()], part2_interests=[p2], reviewed=True)
+
+    def test_no_effectively_connected_amount_is_accepted(self):
+        # 1 = 500,000; 2 = 200,000 -> 3 = 300,000. 4 = 0 and 6 = 0 -> 5 = 300,000; 8 = 0 (both zero).
+        # 7 = 0 -> 9 = 0 (line 7 zero). Nothing routed, so the return lines are unchanged.
+        p = self.sp(it(_1="500000.00", _2="200000.00", _4="0", _6="0", _7="0"))
+        self.assertEqual(p["part2"]["interests"][0]["5"], D("300000.00"))
+        self.assertEqual(return_lines(p), {"7a": D("0.00"), "8": D("0.00")})
+        from taxora.form1040nr_chain import compute_income
+        base = compute_income(**self.chain_args())
+        with_p = compute_income(**self.chain_args(), schedule_p=p)
+        self.assertEqual((with_p["9"], with_p["11a"]), (base["9"], base["11a"]))
+        self.assertEqual(with_p["schedule_p_lines"], {"7a": D("0.00"), "8": D("0.00")})
+
+    def test_part_one_only_is_accepted(self):
+        p = schedule_p(part1_rows=[row()], part2_interests=[None], reviewed=True)
+        self.assertEqual(return_refusals(p), [])
+        self.assertEqual(return_lines(p), {"7a": D("0.00"), "8": D("0.00")})
+
+    def test_line_8_ordinary_amount_is_refused(self):
+        # Hand check: 4 = 80,000 and 6 = 50,000 -> line 8 = smaller = 50,000 (refused: Form 4797 not built).
+        p = self.sp(it(_1="500000.00", _2="200000.00", _4="80000.00", _6="50000.00", _7="0"))
+        self.assertEqual(return_refusals(p)[0]["line"], "8")
+        with self.assertRaisesRegex(ValueError, "column A line 8 = 50000.00"):
+            return_lines(p)
+
+    def test_line_9_capital_amount_is_refused_for_line_7a(self):
+        # 5 = 220,000 and 7 = 300,000 -> line 9 = 220,000 (refused: Form 8949 and Schedule D not built).
+        p = self.sp(it(_1="500000.00", _2="200000.00", _4="80000.00", _6="50000.00", _7="300000.00"))
+        self.assertEqual([(r["line"], r["amount"]) for r in return_refusals(p)], [("8", D("50000.00")),
+                                                                                  ("9", D("220000.00"))])
+        from taxora.form1040nr_chain import compute_income
+        with self.assertRaisesRegex(ValueError, "Form 1040-NR line 7a"):
+            compute_income(**self.chain_args(), schedule_p=p)
+
+    def test_section_897g_line_18_is_refused(self):
+        # Line 18 = 450,000 (K-3 Part XIII line 7 amount) -> line 7a path refused.
+        p = self.sp(it(_1="900000.00", _2="400000.00", _18="450000.00"))
+        self.assertEqual([(r["line"], r["amount"]) for r in return_refusals(p)], [("18", D("450000.00"))])
+        with self.assertRaisesRegex(ValueError, "line 18"):
+            return_lines(p)
+
+    def test_look_through_amounts_are_refused_even_without_line_9(self):
+        # Line 9 = 0 (line 7 = 0) but lines 10 and 11 are given: they are routed (through line 16) and refused.
+        p = self.sp(it(_1="500000.00", _2="200000.00", _4="80000.00", _6="0", _7="0",
+                       _10="40000.00", _11="10000.00", _13="0", _14="0"))
+        self.assertEqual({r["line"] for r in return_refusals(p)}, {"10", "11"})
+
+    def test_part_one_totals_are_not_routed(self):
+        # Part I proceeds and count are schedule totals only; they never reach return lines.
+        p = schedule_p(part1_rows=[row(), row(a="Gamma")], part2_interests=[None, None], reviewed=True)
+        self.assertEqual(p["part1_total_proceeds"], D("0.00"))
+        self.assertEqual(return_lines(p), {"7a": D("0.00"), "8": D("0.00")})
+
+    def test_non_schedule_p_input_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "schedule_p"):
+            return_refusals({"part1": []})
 
 
 if __name__ == "__main__":
