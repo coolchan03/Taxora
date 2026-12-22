@@ -133,7 +133,9 @@ def schedule_g(*, part1, part2, form8960=None, form8960_esbt=None, esbt_s_portio
     form8960_esbt: keyword arguments for niit_esbt (an ESBT trust); its line 21 becomes
         line 5. Give at most one of form8960, form8960_esbt and line 5.
     esbt_s_portion: {"entries": ..., "reviewed": True} for form1041_esbt_s_portion.s_portion_tax;
-        its line 17 becomes line 4. Without it a nonzero line 4 is refused.
+        its line 17 becomes line 4. Add "schedule_i": {...} (s_portion_schedule_i inputs, without
+        line13/line14a/line15a) to build worksheet line 14b from the S-portion Schedule I. Without
+        esbt_s_portion a nonzero line 4 is refused.
     """
     p1 = dict(part1)
     known = set(PART1_TAX + PART1_CREDITS + PART1_OTHER + ("4", "5"))
@@ -147,9 +149,14 @@ def schedule_g(*, part1, part2, form8960=None, form8960_esbt=None, esbt_s_portio
     if esbt_s_portion is not None:
         if "4" in p1:
             raise ValueError("Give the ESBT S-portion worksheet or Schedule G line 4, not both.")
-        from taxora.form1041_esbt_s_portion import s_portion_tax
-        worksheet = s_portion_tax(entries=esbt_s_portion["entries"],
-                                  reviewed=esbt_s_portion.get("reviewed"))
+        from taxora.form1041_esbt_s_portion import s_portion_tax, s_portion_tax_with_schedule_i
+        if esbt_s_portion.get("schedule_i") is not None:
+            worksheet = s_portion_tax_with_schedule_i(entries=esbt_s_portion["entries"],
+                                                      schedule_i=esbt_s_portion["schedule_i"],
+                                                      reviewed=esbt_s_portion.get("reviewed"))
+        else:
+            worksheet = s_portion_tax(entries=esbt_s_portion["entries"],
+                                      reviewed=esbt_s_portion.get("reviewed"))
         out["4"] = worksheet["17"]
         out["esbt_s_portion"] = worksheet
     else:
