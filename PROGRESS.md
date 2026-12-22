@@ -2042,3 +2042,7 @@ Added `taxora/prior_years/` (Form 1040, Schedules 1-3 (1-5 for 2018), B, C, SE, 
 ## 2026-12-22: niche corporate and entity calculations (branch work/niche-corp)
 
 Added 2025 calculations from reviewed entries for Forms 4626, 1120-C, 1120-REIT, 1120-RIC, 1120-L, 1120-PC, 4720, 5227 and 1120-F, each with pinned IRS sources and hand-checked synthetic tests. None prints, has an entry screen or a coverage-registry row, or has been checked by a person. Open items: KNOWN_ISSUES.md NC-4626 to NC-1120F.
+
+## 2026-12-22: niche international and remaining forms (branch work/niche-intl)
+
+Added calculation or record modules for every remaining inventory row without one, except the corporate, 4626, 4720 and 5227 rows owned by another branch, 8813 (no 2025-era revision served), and 706 Schedule P and 8980 (deferred by owner). Pins for Forms 56, 8288 (and instructions) and 8979 are in `data/irs-niche2-2025-pdf-sha256.json`. Synthetic hand-checked tests only; no printing or screens. Limits: KNOWN_ISSUES.md NICHE-4 and NICHE-4B.

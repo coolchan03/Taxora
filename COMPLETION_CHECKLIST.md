@@ -253,3 +253,6 @@ Updated by the loop after each verified change.
 - 8.11 PARTIAL  Form 1041-ES worksheet and Form 709-NA tax computation (`tests/test_niche_batch3_fiduciary.py`).
 - 8.12 PARTIAL  Form 8840 presence test, Form 8854 covered expatriate test and Form 8282 filing requirement (`tests/test_niche_batch3_international.py`).
 - Open for all of the above: official-PDF printing, entry screens, coverage registry rows, and the parts listed in each module docstring and KNOWN_ISSUES.md NICHE-3.
+- 8.13 PARTIAL  Forms 1040-SS, 1042/1042-S, 8865, 5471, 8621 and 8582-CR calculations (one `tests/test_form*.py` each).
+- 8.14 PARTIAL  Forms 3468, 4972, 1120-FSC, 1120-IC-DISC and 8288 calculations.
+- 8.15 PARTIAL  Forms 5884-C, 1041-A/V, 1065-X, 8872, 5768, 8971 and 8843, and record-only checks for Forms 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979 and 706-CE (`tests/test_niche_intl_small.py`). Same open items; KNOWN_ISSUES.md NICHE-4.
