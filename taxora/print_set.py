@@ -17,10 +17,12 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 
-from pypdf import PdfReader, PdfWriter
+from pypdf import PageObject, PdfReader, PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from taxora.individual_payroll import WorkpaperError
 from taxora.pdf_fill import fill_form
+from taxora.unsupported_forms import HEADER_WARNING, UNVERIFIED_2025
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "pdf_print" / "attachment_sequences-2025.json"
 COPIES = ("government", "client", "preparer")
@@ -54,7 +56,47 @@ def order_forms(primary, attached, year=2025):
     return [primary, *numbered, *unnumbered]
 
 
-def build_return_set(primary, values_by_form, template_dir, *, required=(), copy="client", year=2025):
+def _pdf_text(text):
+    return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def warning_page(form_numbers):
+    """A cover sheet carrying the unverified-revision warning for the forms named (2025 only).
+
+    It is a separate page added to the front of the set, so no official IRS page is altered.
+    """
+    lines = [HEADER_WARNING, "Printed for review. Not a filing copy."]
+    lines += [UNVERIFIED_2025[f] for f in sorted(form_numbers)]
+    ops = ["BT", "/F1 12 Tf"]
+    y = 720
+    for i, line in enumerate(lines):
+        size = 14 if i == 0 else 11
+        ops.append(f"/F1 {size} Tf 1 0 0 1 72 {y} Tm ({_pdf_text(line)}) Tj")
+        y -= 24 if i == 0 else 18
+    ops.append("ET")
+    page = PageObject.create_blank_page(width=612, height=792)
+    font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+                             NameObject("/BaseFont"): NameObject("/Helvetica")})
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+    stream = DecodedStreamObject()
+    stream.set_data("\n".join(ops).encode("latin-1"))
+    page.replace_contents(stream)
+    return page
+
+
+def unverified_forms_on_return(forms, year=2025):
+    """Form numbers from ``forms`` (keys or warning dicts) that carry the 2025 unverified-revision warning."""
+    if year != 2025:
+        return []
+    names = []
+    for f in forms or ():
+        name = f.get("form") if isinstance(f, dict) else f
+        if name in UNVERIFIED_2025 and name not in names:
+            names.append(name)
+    return sorted(names)
+
+
+def build_return_set(primary, values_by_form, template_dir, *, required=(), copy="client", year=2025, unverified=()):
     """Build a full return set and refuse when a required attachment is absent.
 
     ``required`` names attached forms the return must include (for example a Form 4797
@@ -71,13 +113,17 @@ def build_return_set(primary, values_by_form, template_dir, *, required=(), copy
     missing = sorted(f for f in required_set if not values_by_form.get(f))
     if missing:
         raise PrintSetError(f"Required attachment(s) are missing or empty: {', '.join(missing)}.")
-    pdf, manifest = build_print_set(primary, values_by_form, template_dir, copy=copy, year=year)
+    pdf, manifest = build_print_set(primary, values_by_form, template_dir, copy=copy, year=year, unverified=unverified)
     manifest["required_forms"] = sorted(required_set)
     return pdf, manifest
 
 
-def build_print_set(primary, values_by_form, template_dir, *, copy="client", year=2025):
+def build_print_set(primary, values_by_form, template_dir, *, copy="client", year=2025, unverified=()):
     """values_by_form: {form_key: {(page, line): text}}; template_dir holds f<form>--2025.pdf files.
+
+    ``unverified`` lists the return's forms printed from a 2026 revision for tax year 2025 (Forms 8867,
+    5472, 8858, 8938; keys or warning dicts). When any is present a warning cover page is placed first and
+    the manifest names them under "unverified_forms".
 
     Returns (pdf_bytes, manifest). manifest lists each form with its page range and the template's SHA-256.
     """
@@ -97,6 +143,11 @@ def build_print_set(primary, values_by_form, template_dir, *, copy="client", yea
             raise PrintSetError(f"Attached form {f} has no values; remove it from the set or enter its lines.")
     writer = PdfWriter()
     manifest = {"copy": copy, "year": year, "forms": []}
+    flagged = unverified_forms_on_return(unverified, year=year)
+    if flagged:
+        writer.add_page(warning_page(flagged))
+        manifest["unverified_forms"] = flagged
+        manifest["warning"] = HEADER_WARNING
     base = Path(template_dir)
     for form in order_forms(primary, attached, year=year):
         template = base / f"f{form}--{year}.pdf"
