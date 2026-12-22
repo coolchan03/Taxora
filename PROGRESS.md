@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2026-12-22: verified merge of the parallel work batch
+
+Branch claude/eager-pascal-09kdse at e453d49. Full suite under xvfb with tkinter (Python 3.13): 5,666 passed, 113 skipped,
+1 failed. The failure is test_committed_irs_manifest_matches_reference_archive: this checkout's gitignored references/
+holds f6765--2025.pdf, which the manifest does not list. Windows exe workflow run 51113773622 (commit 2948227) succeeded.
+Not verified: a person's screen-by-screen check on Windows, real OCR or a local model, and the reviewer readings listed
+in KNOWN_ISSUES.md.
+
 ## 2026-12-22 Approval path from drafts into the return
 
 - `taxora/approved_inputs.py` writes only reviewer-approved values into the client's saved 2025 Form 1040 entry values (lines listed in KNOWN_ISSUES.md), with provenance, idempotent, and refusing to overwrite a different value without a flag.
