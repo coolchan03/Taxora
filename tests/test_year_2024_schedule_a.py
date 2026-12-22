@@ -43,9 +43,11 @@ class ScheduleA2024(unittest.TestCase):
             with self.assertRaises(WorkpaperError):
                 run(pair_2024(prior=[vintage(bad, "100")]))
 
-    def test_casualty_input_refused(self):
+    def test_casualty_input_must_be_a_2024_result(self):
         with self.assertRaises(WorkpaperError):
             run(pair_2024(), casualty_loss={"to_schedule_a_line_16": "1"})
+        r = run(pair_2024(), casualty_loss={"tax_year": 2024, "to_schedule_a_line_16": "250.00"})
+        self.assertEqual(r["line_candidates"]["16"], "250.00")
 
     def test_feeds_form_1040(self):
         sa = run(pair_2024(expenses=[expense("state_income", "12000"), expense("cash_charity60", "10000")]))

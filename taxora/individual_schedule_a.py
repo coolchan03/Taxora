@@ -189,8 +189,8 @@ def calculate(current,prior,trusted,*,casualty_loss=None):
         and ident(current["prior_revision_id"])==prior["revision_id"],"Charity opening identity or revision mismatch.")
     casualty=0
     if casualty_loss is not None:
-        need(year==2025,"The Form 4684 Section B input is built for 2025 only; a 2024 casualty or other "
-             "line 15/16 loss is not built.")
+        need(type(casualty_loss) is dict and casualty_loss.get("tax_year",2025)==year,
+             f"Casualty loss input must be a {year} Form 4684 Section B result.")
         need(type(casualty_loss) is dict and "to_schedule_a_line_16" in casualty_loss,
              "Casualty loss input must be the Form 4684 Section B Part II result.")
         raw=casualty_loss["to_schedule_a_line_16"]

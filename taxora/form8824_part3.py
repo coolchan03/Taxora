@@ -12,6 +12,9 @@ Refused: section 1250/1252/1254/1255 recapture, the installment method, section 
 related-party deferred gain, and a line 22 gain of a character other than section 1231 or capital.
 Entered, not computed: the section 1245(a)(1) recapture amount, from Form 4797 Part III.
 Lines 25a-25c (basis allocation) are not built.
+
+tax_year=2024: f8824--2024.pdf and i8824--2024.pdf (pinned) print the same lines 12-25 and line 18 and
+21 rules, so the same arithmetic applies.
 """
 from taxora.individual_payroll import WorkpaperError, cents, usd, guided
 
@@ -32,7 +35,10 @@ def part3(*, fmv_other_given="0.00", basis_other_given="0.00", cash_received="0.
           exchange_expenses="0.00", basis_like_kind_given, fmv_like_kind_received,
           section_1245_recapture="0.00", fmv_non_1245_like_kind_received="0.00", line22_character,
           other_recapture_property=False, installment_method=False, used_as_home=False, related_party=False,
-          reviewed=False) -> dict:
+          reviewed=False, tax_year=2025) -> dict:
+    if tax_year not in (2024, 2025):
+        raise guided("Form 8824", "Tax year", "Form 8824 Part III is built for 2024 and 2025.",
+                     "Use tax year 2024 or 2025.")
     if reviewed is not True:
         raise guided("Part III", "Review",
             "Form 8824 must be reviewed before it is used.",
@@ -66,11 +72,12 @@ def part3(*, fmv_other_given="0.00", basis_other_given="0.00", cash_received="0.
     l24 = l19 - l23
     l25 = l18 + l23 - l15
     return {
+        "tax_year": tax_year,
         "lines": {"12": usd(l12), "13": usd(l13), "14": usd(l14), "15": usd(l15), "16": usd(l16), "17": usd(l17),
                   "18": usd(l18), "19": usd(l19), "20": usd(l20), "21": usd(l21), "22": usd(l22), "23": usd(l23),
                   "24": usd(l24), "25": usd(l25)},
         "to_form_4797_line_16": usd(l21),
         "to_form_4797_line_5" if line22_character == "1231" else "to_schedule_d": usd(l22),
         "line_14_reported_as_sale": usd(l14),
-        "source": "2025 Instructions for Form 8824, lines 15-25",
+        "source": f"{tax_year} Instructions for Form 8824, lines 15-25",
     }

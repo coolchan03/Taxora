@@ -34,6 +34,7 @@ EXTRA = {
     "f7206--2024.pdf": PRIOR + "f7206--2024.pdf",
     "i7206--2024.pdf": PRIOR + "i7206--2024.pdf",
     "i8889--2024.pdf": PRIOR + "i8889--2024.pdf",
+    "i8824--2024.pdf": PRIOR + "i8824--2024.pdf",
     "f1120h--2024.pdf": PRIOR + "f1120h--2024.pdf",
     "i1120h--2024.pdf": PRIOR + "i1120h--2024.pdf",
     "p946--2024.pdf": PRIOR + "p946--2024.pdf",

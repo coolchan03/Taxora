@@ -44,8 +44,7 @@ any casualty loss already passed to it through casualty_loss) supplies Form 1040
 Schedule A line 17 and line 7 from Schedule A line 7. If both schedule_a and a 4684 Section B
 result are given, the Schedule A casualty amount must match.
 
-The Schedule A workpaper and the Schedule D path are built for 2024 and 2025 (Forms 8824 and 4684
-Section B leaves are 2025 only).
+The Schedule A workpaper and the Schedule D path, with its leaves, are built for 2024 and 2025.
 
 Schedule C (`schedule_c`, the result of taxora.schedule_c.schedule_c for 2024 or 2025) supplies Schedule 1
 line 3 from its line 31 net profit or loss; don't give Schedule 1 part1 line 3 as well. The
@@ -268,11 +267,6 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         line7a = _c(sd["form1040_line7a"], True)
         trace["schedule_d"] = sd
     elif capital is not None:
-        if tax_year == 2024:
-            unbuilt = [k for k in ("form8824", "form4684_b")
-                       if type(capital) is dict and capital.get(k) not in (None, [], ())]
-            _need(not unbuilt, f"{unbuilt} for 2024 are not built (Forms 8824 and 4684 Section B are 2025 only); "
-                  "enter the reviewed amounts as capital.line4_other and capital.line11_other.")
         cap = _keys("capital", capital, ("form4797_part1", "form6252", "form4797_inputs", "form8824",
                                          "form4684_b", "line4_other", "line11_other", "schedule_d"))
         _need("7a" not in entered, "Line 7a comes from Schedule D; don't enter it too.")
@@ -284,6 +278,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         sd_in = _keys("capital.schedule_d", cap["schedule_d"],
                       ("rows", "line1a", "line5", "line8a", "line12", "line13", "carryover", "prior_year",
                        "rate_28", "section_1250"))
+        for name, results in (("form8824", cap.get("form8824") or ()),
+                              ("form4684_b", [cap["form4684_b"]] if cap.get("form4684_b") is not None else [])):
+            _need(all(type(r) is dict and r.get("tax_year", 2025) == tax_year for r in results),
+                  f"capital.{name} must be {tax_year} results; build them with tax_year={tax_year}.")
         want_leaves = (any(cap.get(k) for k in ("form4797_part1", "form6252", "form4797_inputs", "form8824"))
                        or cap.get("form4684_b") is not None)
         if want_leaves:

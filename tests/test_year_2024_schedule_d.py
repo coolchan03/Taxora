@@ -3,6 +3,7 @@ i1040sd--2024.pdf."""
 import unittest
 
 from taxora.form1040_from_data import FromDataError, form1040_from_data
+from taxora.form8824_part3 import part3
 from taxora.individual_payroll import WorkpaperError
 from taxora.schedule_d_1040 import schedule_d
 from taxora.schedule_d_tax_worksheet import schedule_d_tax
@@ -57,8 +58,13 @@ class ScheduleD2024(unittest.TestCase):
         self.assertEqual(out["trace"]["schedule_d_tax_worksheet"]["line_candidates"]["19"], "100000.00")
         self.assertIn("part3", out["trace"]["form6251"])
 
-    def test_8824_and_4684_refused_for_2024(self):
-        with self.assertRaisesRegex(FromDataError, "2024 are not built"):
-            form1040_from_data(filing_status="single", itemized=False, tax_year=2024,
-                               lines=dict(ZERO, **{"1z": "1000", "12e": "14600"}),
-                               capital={"schedule_d": {}, "form4684_b": {}})
+    def test_8824_and_4684_must_match_the_year(self):
+        kw = dict(basis_like_kind_given="100000", fmv_like_kind_received="120000", cash_received="10000",
+                  line22_character="1231", reviewed=True)
+        inputs = dict(filing_status="single", itemized=False, tax_year=2024,
+                      lines=dict(ZERO, **{"1z": "1000", "12e": "14600"}))
+        with self.assertRaisesRegex(FromDataError, "must be 2024 results"):
+            form1040_from_data(capital={"schedule_d": {}, "form8824": [part3(**kw)]}, **inputs)
+        # Realized gain 30,000, recognized = cash 10,000 (section 1231) -> Form 4797 -> Schedule D line 11.
+        out = form1040_from_data(capital={"schedule_d": {}, "form8824": [part3(tax_year=2024, **kw)]}, **inputs)
+        self.assertEqual(out["form1040"]["7a"], "10000.00")

@@ -30,11 +30,12 @@ is unchanged. No e-filing.
   Forms 8949, 6251, 8960, 8863, 8995, 8995-A, 4562, 4797 and captions.
 - 2026-12-22 (work/year-2024b): Schedule A workpaper for 2024 (`individual_schedule_a.calculate` with
   `tax_year` 2024; $10,000/$5,000 SALT limit; 2019-2023 cash carryovers), accepted by
-  `form1040_from_data(tax_year=2024)`. A Form 4684 casualty input is refused for 2024.
+  `form1040_from_data(tax_year=2024)`. A 2024 Form 4684 Section B result
+  supplies line 16.
 - 2026-12-22: Schedule D for 2024 (`schedule_d(tax_year=2024)`, Form 8949 boxes A-F, 2023 carryover
   worksheet, 28% and section 1250 worksheets, 2024 Schedule D Tax Worksheet) and the capital path in
-  `form1040_from_data(tax_year=2024)` with Forms 4797 Parts I/II and 6252. Forms 8824 and 4684 Section B
-  leaves stay refused for 2024.
+  `form1040_from_data(tax_year=2024)` with Forms 4797 Parts I/II and 6252. Form 8824 Part III and Form 4684
+  Section B take `tax_year=2024` and route the same way; no 2024 print maps for them.
 - 2026-12-22: Form 8889 for 2024 (`form8889(tax_year=2024)`, $4,150 / $8,300) and HSAs in
   `form1040_from_data(tax_year=2024)`. No 2024 Form 8889 print map.
 - 2026-12-22: Form 8995-A for 2024 (`form8995a(tax_year=2024)`, $191,950 / $383,900 thresholds) and the
@@ -83,8 +84,7 @@ is unchanged. No e-filing.
 - State and local returns: all 2024 state work is open (state modules are 2025).
 - Federal niche returns: 1041, 990 family, 706/709, 1040-NR, 8804/8805, BBA
   forms, K-2/K-3, Form 1118 and other international forms.
-- Form 1040: Form 8824 and 4684 Section B capital leaves,
-  2024 Schedule F workpaper
+- Form 1040: 2024 Schedule F workpaper
   (calculation refused; only the print map exists, see above), 2024 PDF maps
   for the remaining forms (e.g. 8889, Form 1040-NR).
   - Next step to make the Schedule F map printable: render the 2024 PDF pages
