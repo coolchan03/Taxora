@@ -1,6 +1,6 @@
 """Build verified geometry-based 2024 field maps for the Form 1040 family extras.
 
-Forms: Form 8949 and the 1040 attachments 1040sc, 1040se, 6251, 8960, 8863,
+Forms: Form 8949 and the 1040 attachments 1040sc, 1040se, 1040sf, 6251, 8960, 8863,
 8995, 8995a, 4562, 4797, plus the positional check box and header fields on the
 existing 1040-2024.json line map.
 
@@ -43,6 +43,7 @@ PDFS = {
     "8949": "f8949--2024.pdf", "6251": "f6251--2024.pdf", "8960": "f8960--2024.pdf",
     "8863": "f8863--2024.pdf", "8995": "f8995--2024.pdf", "8995a": "f8995a--2024.pdf",
     "4562": "f4562--2024.pdf", "4797": "f4797--2024.pdf",
+    "1040sf": "f1040sf--2024.pdf",
 }
 
 # Form 8949 (2024) printed boxes.  2024 has six boxes (A-F); digital-asset
@@ -278,11 +279,12 @@ def build_form(form):
     data["year"] = 2024
     data["form"] = form
     data.setdefault("review", {})
-    data["review"]["status"] = "visually_checked"
+    data["review"]["status"] = "geometry_only"
     data["review"]["pages"] = pages
     data["review"]["note"] = ("2024 PDF: printed line boxes mapped by PyMuPDF geometry; remaining text widgets keyed "
                               "p<page>:w<n> and check boxes p<page>:cb<n> in reading order with advisory printed-word captions; "
-                              "every mapped key label drawn in its box and the rendered pages inspected")
+                              "every line key matched to one widget by geometry, widget count equals mapped count; "
+                              "rendered-page visual check not yet run for this form")
     (MAPS / f"{form}-2024.json").write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
     (CAPS / f"{form}-2024.captions.json").write_text(json.dumps({"captions": caps}, indent=2, sort_keys=True) + "\n")
     return data

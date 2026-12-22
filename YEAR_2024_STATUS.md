@@ -30,6 +30,13 @@ is unchanged. No e-filing.
 - 2024 maps and fill for Form 1040 and Schedules 1, 2, 3, A, B, D, SE, 8
   (`data/pdf_field_maps/*-2024.json`), plus 2024 maps for Schedules C, E,
   Forms 8949, 6251, 8960, 8863, 8995, 8995-A, 4562, 4797 and captions.
+- Schedule F (Form 1040) 2024 field map `1040sf-2024.json` (89 widgets, 89
+  mapped, 0 refused; line keys identical to the 2025 map; built from the pinned
+  `f1040sf--2024.pdf`, sha256 4ba210ab...) with captions
+  `data/pdf_captions/1040sf-2024.captions.json`. Review status is
+  `geometry_only`, so `field_for` refuses it for print until a person renders
+  and visually checks it. Line captions are generic ("Line 1a") because no
+  printed label text was matched.
   `form1040_print_2024.py`; `form1040_pdf.build_1040_pdf(..., year=2024)`.
 
 ### Business
@@ -61,8 +68,13 @@ is unchanged. No e-filing.
   forms, K-2/K-3, Form 1118 and other international forms.
 - Form 1040: Schedule A workpaper, Schedule D/capital leaves path, Form 8889,
   Form 8995-A above threshold, full Schedule 1 worksheets, 2024 Schedule EIC
-  filer/child tests, 2024 Schedule D Tax Worksheet, 2024 PDF maps for the
-  remaining forms (e.g. 8889, Schedule F, Form 1040-NR).
+  filer/child tests, 2024 Schedule D Tax Worksheet, 2024 Schedule F workpaper
+  (calculation refused; only the print map exists, see above), 2024 PDF maps
+  for the remaining forms (e.g. 8889, Form 1040-NR).
+  - Next step to make the Schedule F map printable: render the 2024 PDF pages
+    with the widget labels filled, inspect them, then set
+    `review.status` to `visually_checked` in `1040sf-2024.json` and update the
+    2024 map test list.
 - Business: Form 1120-S/1065 workpapers refused for 2024 (varying-interest and
   interim-closing partnership allocations, special allocations, section 704(c),
   property distributions, K-2/K-3, Form 8825, Schedule D for 1065, Form 4562,
@@ -76,13 +88,15 @@ is unchanged. No e-filing.
   display here).
 
 ## Verification
+- Schedule F 2024 map test: `tests/test_year_2024_form1040_pdf.py` (refusal
+  without `allow_unreviewed`, served lines with it).
 - New 2024 tests: `tests/test_source_pins_2024.py`,
   `tests/test_year_2024_individual.py`, `test_year_2024_credits.py`,
   `test_year_2024_depreciation.py`, `test_year_2024_form1040_pdf.py`,
   `test_year_2024_from_data.py`, `test_year_2024_business.py`,
   `test_year_2024_form1120_pdf.py`, `test_year_2024_pass_through_pdf.py`,
   `test_year_2024_pass_through_return.py`.
-- 2024 field maps: 26 files in `data/pdf_field_maps/*-2024.json`; 198 pinned 2024
+- 2024 field maps: 27 files in `data/pdf_field_maps/*-2024.json`; 198 pinned 2024
   source PDFs in `data/irs-2024-pdf-sha256.json`.
 - Focused run across these plus the touched 2024/2025 suites: 341 tests OK,
   2 skipped.
