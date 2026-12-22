@@ -1,8 +1,8 @@
 {
  "captions": {
-  "p1:w1": "Field 1: instructions and the latest information. Name of the organization",
-  "p1:w2": "Field 2: Inspection information. Employer identification number",
-  "p1:w3": "Field 3: Name of the organization Employer identification number"
+  "p1:w1": "Name of the organization",
+  "p1:w2": "Employer identification number",
+  "p1:w3": "Supplemental Information to Form 990 or 990-E Z"
  },
  "form": "990so",
  "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
