@@ -56,7 +56,7 @@ def family_credit_percent(*, filing_status, modified_agi, family_size):
     n = min(family_size, 8)
     threshold = Decimal(7825 + 2750 * (n - 1)) if mfs else Decimal(15650 + 5500 * (n - 1))
     step = Decimal(150 if mfs else 300)
-    over = money(modified_agi) - threshold
+    over = (modified_agi if isinstance(modified_agi, Decimal) else money(modified_agi)) - threshold
     if over <= 0:
         return 100
     steps = int((over / step).to_integral_value(rounding="ROUND_CEILING"))

@@ -24,7 +24,7 @@ class WorksheetTests(unittest.TestCase):
     def test_printed_rows(self):
         for agi, size, status, want in (("15650", 1, 1, 100), ("15651", 1, 1, 90), ("18350", 1, 1, 10),
                                         ("18350.01", 1, 1, 0), ("32150", 4, 3, 100), ("56850", 8, 3, 10),
-                                        ("56850", 12, 3, 10), ("7825", 1, 4, 100), ("25675", 7, 4, 0),
+                                        ("56850", 12, 3, 10), ("7825", 1, 4, 100), ("25675", 7, 4, 10), ("25675.01", 7, 4, 0),
                                         ("19425", 5, 4, 60)):
             self.assertEqual(self.pct(agi, size, status), want, (agi, size, status))
 
