@@ -7,7 +7,7 @@ line 2 or line 12, 20% tax on line 16 (Schedule 2 line 17c), 10% tax on line 20 
 """
 import unittest
 
-from taxora.form8889 import form8889
+from taxora.form8889 import form8889, form8889_2026
 from taxora.individual_payroll import WorkpaperError
 
 SELF12, FAM12 = ["self"] * 12, ["family"] * 12
@@ -93,6 +93,51 @@ class Form8889Tests(unittest.TestCase):
             form8889(months=SELF12, line14a="100", line14b="200")
         with self.assertRaises(WorkpaperError):
             form8889(months=["family"] * 6 + ["none"] * 6, married=True, spouse_separate_hsa_family=True)
+
+
+class Form8889_2026Tests(unittest.TestCase):
+    """2026 printed form: $4,400 self-only and $8,750 family (line 3); Schedule 2 lines 13c and 13d."""
+
+    def test_self_only_full_year_with_employer(self):
+        # Line 3 4,400; line 8 4,400; line 12 = 4,400 - 1,000 = 3,400; line 13 = min(3,000, 3,400).
+        r = form8889_2026(months=SELF12, line2="3000", line9_employer="1000")
+        l = r["lines"]
+        self.assertEqual((l["1"], l["3"], l["8"], l["12"], l["13"]),
+                         ("self", "4400.00", "4400.00", "3400.00", "3000.00"))
+        self.assertEqual((r["schedule1"]["13"], r["excess_contributions"]), ("3000.00", "0.00"))
+
+    def test_family_over_limit_leaves_excess(self):
+        # Line 3 8,750; contribution 9,000 gives line 13 8,750 and 250 excess.
+        r = form8889_2026(months=FAM12, line2="9000")
+        self.assertEqual((r["lines"]["3"], r["lines"]["13"], r["excess_contributions"]),
+                         ("8750.00", "8750.00", "250.00"))
+
+    def test_distributions_and_last_month_rule_use_2026_schedule2_lines(self):
+        # Line 14c 1,000 - line 15 400 = line 16 600; 20% = 120.00 (Schedule 2 line 13c).
+        # Line 20 = 500 (line 18); 10% = 50.00 (Schedule 2 line 13d). Schedule 1 8f = 600 + 500.
+        r = form8889_2026(months=SELF12, line14a="1000", line15="400", line18_last_month_rule="500")
+        self.assertEqual((r["lines"]["16"], r["lines"]["17b"], r["lines"]["20"], r["lines"]["21"]),
+                         ("600.00", "120.00", "500.00", "50.00"))
+        self.assertEqual(r["schedule1"], {"8f": "1100.00", "13": "0.00"})
+        self.assertEqual(r["schedule2"], {"13c": "120.00", "13d": "50.00"})
+        self.assertNotIn("17c", r["schedule2"])
+
+    def test_dependent_gets_no_deduction(self):
+        self.assertEqual(form8889_2026(months=SELF12, line2="1000", dependent=True)["lines"]["13"], "0.00")
+
+    def test_refusals_fail_closed(self):
+        with self.assertRaises(WorkpaperError):
+            form8889_2026(months=["self"] * 6 + ["family"] * 6)        # mixed: chart needs instructions
+        with self.assertRaises(WorkpaperError):
+            form8889_2026(months=["self"] * 4 + ["none"] * 8)          # partial year
+        with self.assertRaises(WorkpaperError):
+            form8889_2026(months=SELF12, age_55_or_older=True)         # catch-up not pinned
+        with self.assertRaises(WorkpaperError):
+            form8889_2026(months=FAM12, married=True, spouse_separate_hsa_family=True)
+        with self.assertRaises(WorkpaperError):
+            form8889_2026(months=SELF12, line14a="100", line14b="200")
+        with self.assertRaises(WorkpaperError):
+            form8889_2026(months=SELF12, line2="-1")
 
 
 if __name__ == "__main__":

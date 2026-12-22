@@ -82,6 +82,11 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   / $66,200 and $545,500 / $306,850 / $613,700 / $579,600). MFS line 4 above
   $640,200 is refused until the 2026 instructions are posted. AMT flows to
   Schedule 2 line 2.
+- `taxora/form8889.py` `form8889_2026`: Form 8889 for 2026 (f8889--2026 sha256 e206d84f...,
+  checked against the pinned file). Full year of the same self-only ($4,400) or family ($8,750)
+  coverage; lines 2, 4, 9, 10, 14a-19 as on the form; Schedule 1 line 8f and 13; Schedule 2 lines
+  13c and 13d (2026 numbering; 17c/17d are other taxes in 2026). Refused: partial-year, mixed or
+  Medicare months, age 55+, spouse split (line 6), since the 2026 instructions are not pinned.
 - `form1040_from_data(..., tax_year=2026)`: limited path with 2026 table,
   QDCGT, simplified QBI, Form 8863, EIC (direct inputs or Schedule EIC
   filer/child tests), Schedule 8812 (direct inputs), standard deduction and
@@ -104,7 +109,8 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
   inputs that differ for the AMT (Schedule D as refigured) are still caller
   inputs. Form 2555 and the AMT foreign tax credit (line 8) are not built.
 - Form 1040: Schedule A workpaper, Schedule D/capital leaves, 2026 Schedule D
-  Tax Worksheet, Form 8889, Form 8995-A (with the 2026 minimum $400
+  Tax Worksheet, Form 8889 wiring into form1040_from_data (2026 Schedule 2 totals and the
+  partial-year/age 55+/spouse-split cases need the 2026 Form 8889 instructions), Form 8995-A (with the 2026 minimum $400
   deduction and wider phase-in ranges), full Schedule 1 worksheets, 2026
   Schedule 1-A (tips, overtime, car loan interest, senior deduction), Form
   1040 instructions/tax table cross-checks (i1040gi 2026 not out).

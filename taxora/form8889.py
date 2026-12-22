@@ -142,3 +142,71 @@ def form8889(*, months, age_55_or_older=False, married=False, dependent=False, l
         "schedule1": {"8f": usd(line16 + line20), "13": usd(line13)},
         "schedule2": {"17c": usd(line17b), "17d": usd(line21)},
     }
+
+
+# 2026 (printed Form 8889 2026, f8889--2026.pdf, sha256 e206d84f...; checked against the pinned
+# file): line 3 says $4,400 self-only and $8,750 family for someone under 55 who was an eligible
+# individual with the same coverage on the first day of every month. The 2026 instructions
+# (i8889--2026) are not pinned, so this path takes only the full-year case the form itself settles.
+# Refused for 2026: partial-year or mixed coverage (the line 3 chart and last-month rule need the
+# instructions), any month not eligible or on Medicare, age 55 or older (catch-up), married filers
+# with separate HSAs (line 6), line 7 and the Schedule 2 line numbers other than 13c and 13d.
+SELF_2026, FAMILY_2026 = 440_000, 875_000
+
+
+def form8889_2026(*, months, age_55_or_older=False, married=False, dependent=False, line2="0",
+                  line4_archer_msa="0", line9_employer="0", line10_qhsa_funding="0",
+                  spouse_separate_hsa_family=False, line14a="0", line14b="0", line15="0",
+                  excepted_distributions="0", line18_last_month_rule="0", line19_qhsa_funding="0"):
+    """Form 8889 for tax year 2026. Schedule 1 line 8f and 13; Schedule 2 line 13c (20% tax,
+    Part II) and line 13d (10% tax, Part III) of the 2026 Schedule 2."""
+    _need(isinstance(months, (list, tuple)) and len(months) == 12 and all(m in COVER for m in months),
+          "months must be 12 entries of 'self', 'family', 'none' or 'medicare'.")
+    _need(len(set(months)) == 1 and months[0] in ("self", "family"),
+          "2026 Form 8889 is built only for a full year of the same self-only or family coverage; "
+          "partial-year, mixed, ineligible and Medicare months need the 2026 instructions (not posted "
+          "in the pinned set).")
+    _need(not age_55_or_older, "2026 Form 8889 for someone 55 or older (the additional contribution) "
+          "is not built; the 2026 instructions are not pinned.")
+    _need(not spouse_separate_hsa_family, "2026 line 6 for spouses with separate HSAs is not built; "
+          "the 2026 instructions are not pinned.")
+    v = {k: cents(x) for k, x in (("2", line2), ("4", line4_archer_msa), ("9", line9_employer),
+                                  ("10", line10_qhsa_funding), ("14a", line14a), ("14b", line14b),
+                                  ("15", line15), ("excepted", excepted_distributions),
+                                  ("18", line18_last_month_rule), ("19", line19_qhsa_funding))}
+    _need(all(x >= 0 for x in v.values()), "Form 8889 amounts can't be negative.")
+
+    line1 = months[0]
+    line3 = SELF_2026 if line1 == "self" else FAMILY_2026
+    line5 = max(0, line3 - v["4"])
+    line6 = line5
+    line7 = 0
+    line8 = line6 + line7
+    line11 = v["9"] + v["10"]
+    line12 = max(0, line8 - line11)
+    line13 = 0 if dependent else min(v["2"], line12)
+    excess_employer = max(0, v["9"] - max(0, line8 - v["10"]))
+
+    _need(v["14b"] <= v["14a"], "Line 14b can't be more than line 14a.")
+    line14c = v["14a"] - v["14b"]
+    line16 = max(0, line14c - v["15"])
+    _need(v["excepted"] <= line16, "Excepted distributions can't be more than line 16.")
+    line17b = rate(line16 - v["excepted"], 20, 100)
+    line20 = v["18"] + v["19"]
+    line21 = rate(line20, 10, 100)
+
+    lines = {"1": line1, "2": v["2"], "3": line3, "4": v["4"], "5": line5, "6": line6, "7": line7,
+             "8": line8, "9": v["9"], "10": v["10"], "11": line11, "12": line12, "13": line13,
+             "14a": v["14a"], "14b": v["14b"], "14c": line14c, "15": v["15"], "16": line16,
+             "17a": v["excepted"] > 0, "17b": line17b, "18": v["18"], "19": v["19"],
+             "20": line20, "21": line21}
+    out = {k: (usd(x) if isinstance(x, int) and not isinstance(x, bool) else x) for k, x in lines.items()}
+    return {
+        "tax_year": 2026,
+        "lines": out,
+        "line3_rule": "3 (full year, 2026 form)",
+        "excess_contributions": usd(v["2"] - line13),
+        "excess_employer_contributions": usd(excess_employer),
+        "schedule1": {"8f": usd(line16 + line20), "13": usd(line13)},
+        "schedule2": {"13c": usd(line17b), "13d": usd(line21)},
+    }
