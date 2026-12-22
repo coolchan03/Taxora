@@ -1068,3 +1068,7 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - Still refused: nonzero Part II lines 10, 11, 13, 14, 16 (the line 16 text says to include the collectibles and unrecaptured 1250 gain in income but names no line) and line 18 ("Form 8949, Form 4797, and Schedule D, as appropriate" does not say which); installment sales (Form 6252); applicable partnership interests (3-year period); Schedule D lines 18/19 (no 1040-NR Schedule D Tax Worksheet); treaty exceptions and Form 8833.
 - Not applied (reviewer's job): basis, at-risk, passive and excess business loss limits on a Schedule P loss. PDF output of Schedule P amounts on Forms 4797, 8949 and Schedule D for Form 1040-NR is not built.
 - Unblock: an official statement naming the line or box for the line 16 income and for line 18 (Pub. 519/541 not yet checked for this).
+
+## State units, second pass (2025)
+
+VA-W. **Virginia Form 760 worksheets.** Built: the age deduction worksheet (line 4) and Spouse Tax Adjustment Worksheet (line 17) in `taxora/state_va_form760.py`, not yet wired into `compute_760` (both lines stay entries). *Open:* the separate-VAGI worksheet, the age deduction with a disability income subtraction (refused), Schedules ADJ, A, CR, OSC. *Closes when:* each is built from the pinned 2025 booklet or its schedule.
