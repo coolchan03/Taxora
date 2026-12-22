@@ -2,7 +2,7 @@
 
 Generated 2026-12-22 from the module list and the `data/irs*-sha256.json` pin manifests. Sources: ROADMAP.md 1.2 (990 family, 706/709, 1041, 1040-NR, K-2/K-3, BBA, foreign partner withholding), docs/MISSING_FORMS.md B1 and related IRS forms. `registry/coverage.json` marks all of these `unsupported` for 2025.
 
-Status: **none** (no module), **calc only**, **printable** (official-PDF output), **assembled** (a module assembles the return from entries). No status here means filing-ready.
+Status: **none** (no module), **record only** (required entries checked, nothing computed), **calc only**, **printable** (official-PDF output), **assembled** (a module assembles the return from entries). No status here means filing-ready.
 
 
 ## Estates, trusts, gift and GST
@@ -17,14 +17,14 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 1041-N | calc only | 1041n: pinned `f1041n--2025.pdf` |  |
 | 1041-QFT | calc only | 1041qft: pinned `f1041qft--2025.pdf` |  |
 | 1041-T | calc only | 1041t: pinned `f1041t--2025.pdf` | feeds 1041 return |
-| 1041-V | none | 1041v: pinned `f1041v--2025.pdf` | payment voucher, no calculation |
-| 1041-A | none | 1041a: pinned `f1041a.pdf` |  |
+| 1041-V | calc only | 1041v: pinned `f1041v--2025.pdf` | form1041a.voucher |
+| 1041-A | calc only | 1041a: pinned `f1041a.pdf` | form1041a (totals and balance sheet) |
 | 5227 | none | 5227: pinned `f5227--2025.pdf` | split-interest trust |
 | 706 | assembled | 706: pinned `f706--2025.pdf`; 706sa: pinned `f706sa--2025.pdf` | form706_return; partial schedules |
 | 706 Schedule P | none | 706sp: NOT pinned | deferred by owner (DEFERRED-1) |
 | 706 Schedule R/R-1 | calc only | 706sr: pinned `f706sr--2025.pdf`; 706sr1: pinned `f706sr1--2025.pdf` |  |
 | 706-A | assembled | 706a: pinned `f706a--2025.pdf` | form706a; schedule item lists not built |
-| 706-CE | none | 706ce: pinned `f706ce--2025.pdf` | foreign death tax certification |
+| 706-CE | record only | 706ce: pinned `f706ce--2025.pdf` | disclosure_forms |
 | 706-GS(D) | calc only | 706gsd: pinned `f706gsd--2025.pdf` |  |
 | 706-GS(D-1) | calc only | 706gsd1: pinned `f706gsd1--2025.pdf` |  |
 | 706-GS(T) | calc only | 706gst: pinned `f706gst--2025.pdf` | one Schedule A |
@@ -34,8 +34,8 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 709-NA | assembled | 709na: pinned `f709na--2025.pdf` | form709na; GST and schedules B-D detail not built |
 | 4768 | calc only | 4768: pinned `f4768.pdf` | extension_forms (payment part) |
 | 8892 | calc only | 8892: pinned `f8892.pdf` | extension_forms (voucher amounts) |
-| 8971 | none | 8971: pinned `f8971--2025.pdf` | basis reporting |
-| 56 | none | 56: NOT pinned | only Rev. June 2026 served; not pinned |
+| 8971 | calc only | 8971: pinned `f8971--2025.pdf` | form8971 (line 9 and due date) |
+| 56 | record only | 56: NOT pinned | disclosure_forms; Rev. November 2022, pinned in irs-niche2 |
 
 ## Exempt organizations
 
@@ -49,8 +49,8 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 990-T and Schedule A | calc only | 990t: pinned `f990t--2025.pdf`; 990tsa: pinned `f990tsa--2025.pdf` | partial core |
 | 4720 | none | 4720: pinned `f4720--2025.pdf` | foundation excise taxes |
 | 8868 | calc only | 8868: pinned `f8868--2025.pdf` | extension_forms (lines 3a-3c, return codes) |
-| 5768 | none | 5768: pinned `f5768.pdf` | election, data only |
-| 8872 | none | 8872: pinned `f8872.pdf` | section 527 report |
+| 5768 | calc only | 5768: pinned `f5768.pdf` | form5768 (timeliness) |
+| 8872 | calc only | 8872: pinned `f8872.pdf` | form8872 (totals and due dates) |
 | 8282 | calc only | 8282: pinned `f8282.pdf` | form8282 (filing requirement and due date) |
 
 ## Nonresident and international individual
@@ -60,15 +60,15 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 | 1040-NR | assembled | 1040nr: pinned `f1040nr--2025.pdf` | form1040nr_return; no PDF map |
 | 1040-NR Schedules A, OI, P | calc only | 1040nra: pinned `f1040nra--2025.pdf`; 1040nro: pinned `f1040nro--2025.pdf`; 1040nrp: pinned `f1040nrp--2025.pdf` |  |
 | 1040-NR Schedule NEC | calc only | 1040nrn: pinned `f1040nrn--2025.pdf` | check form1040nr_chain |
-| 1040-SS | none | 1040ss: pinned `f1040ss--2025.pdf` |  |
-| 8233 | none | 8233: pinned `f8233.pdf` |  |
-| 8288 / 8288-A | none | 8288: NOT pinned; 8288a: pinned `f8288a.pdf` | 8288 only Rev. Jan 2026 served |
-| 8833 | none | 8833: pinned `f8833.pdf` | disclosure |
+| 1040-SS | calc only | 1040ss: pinned `f1040ss--2025.pdf` | form1040ss |
+| 8233 | record only | 8233: pinned `f8233.pdf` | disclosure_forms |
+| 8288 / 8288-A | calc only | 8288: NOT pinned; 8288a: pinned `f8288a.pdf` | form8288 (Rev. January 2023, irs-niche2 pin); 8288-A record in disclosure_forms |
+| 8833 | record only | 8833: pinned `f8833.pdf` | disclosure_forms |
 | 8840 | calc only | 8840: pinned `f8840--2025.pdf` | form8840 (presence test and exception eligibility) |
-| 8843 | none | 8843: pinned `f8843--2025.pdf` | statement |
+| 8843 | calc only | 8843: pinned `f8843--2025.pdf` | form8843 (excluded days) |
 | 8854 | calc only | 8854: pinned `f8854--2025.pdf` | form8854_covered (covered expatriate test only) |
-| 8621 | none | 8621: pinned `f8621--2025.pdf` | PFIC |
-| 1042 / 1042-S | none | 1042: pinned `f1042--2025.pdf`; 1042s: pinned `f1042s--2025.pdf` |  |
+| 8621 | calc only | 8621: pinned `f8621--2025.pdf` | form8621 (Parts III-V); interest entered |
+| 1042 / 1042-S | calc only | 1042: pinned `f1042--2025.pdf`; 1042s: pinned `f1042s--2025.pdf` | form1042 |
 
 ## Partnership international, foreign partner withholding, BBA
 
@@ -76,14 +76,14 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 |---|---|---|---|
 | Schedules K-2/K-3 (1065) | calc only | 1065sk2: pinned `f1065sk2--2025.pdf`; 1065sk3: pinned `f1065sk3--2025.pdf` | several parts built; no printed K-2/K-3 except Part IV helpers |
 | Schedules K-2/K-3 (1120-S) | calc only | 1120sk2: pinned `f1120sk2--2025.pdf`; 1120sk3: pinned `f1120sk3--2025.pdf` | filing exception only |
-| 8865 and schedules | none | 8865: pinned `f8865--2025.pdf` |  |
+| 8865 and schedules | calc only | 8865: pinned `f8865--2025.pdf` | form8865 (categories, Schedules B, M-1, M-2, N) |
 | 8804 and Schedule A | calc only | 8804: pinned `f8804--2025.pdf`; 8804sa: pinned `f8804sa--2025.pdf` |  |
 | 8805 | printable | 8805: NOT pinned | form8805_print; only Rev. Dec 2026 served, not pinned for 2025 |
-| 8813 | none | 8813: NOT pinned | only Rev. Dec 2026 served |
-| 1065-X | none | 1065x: pinned `f1065x--2025.pdf` |  |
+| 8813 | none | 8813: NOT pinned | only Rev. Dec 2026 served; no 2025-era revision found |
+| 1065-X | calc only | 1065x: pinned `f1065x--2025.pdf` | form1065x (columns a-c) |
 | 8082 | calc only | 8082: pinned `f8082--2025.pdf` |  |
 | 8978 | calc only | 8978: pinned `f8978.pdf` |  |
-| 8979 | none | 8979: pinned `f8979.pdf` | 2025-pinned hash no longer served |
+| 8979 | record only | 8979: pinned `f8979.pdf` | disclosure_forms; Rev. September 2025, pinned in irs-niche2 |
 | 8980 | none | 8980: pinned `f8980.pdf` | deferred by owner |
 | 8985 | calc only | 8985: pinned `f8985.pdf` | arithmetic in form8986.py |
 | 8986 | calc only | 8986: pinned `f8986.pdf` |  |
@@ -94,9 +94,9 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 |---|---|---|---|
 | 1120-C | none | 1120c: pinned `f1120c--2025.pdf` |  |
 | 1120-F | none | 1120f: pinned `f1120f--2025.pdf` |  |
-| 1120-FSC | none | 1120fsc: pinned `f1120fsc--2025.pdf` |  |
+| 1120-FSC | calc only | 1120fsc: pinned `f1120fsc--2025.pdf` | form1120fsc; small FSC refused |
 | 1120-H | assembled | 1120h: pinned `f1120h--2025.pdf` | hoa_return and hoa_pdf |
-| 1120-IC-DISC | none | 1120icd: pinned `f1120icd--2025.pdf` |  |
+| 1120-IC-DISC | calc only | 1120icd: pinned `f1120icd--2025.pdf` | form1120icdisc |
 | 1120-L | none | 1120l: pinned `f1120l--2025.pdf` |  |
 | 1120-ND | assembled | 1120nd: pinned `f1120nd--2025.pdf` | form1120nd; schedules L and M not built |
 | 1120-PC | none | 1120pc: pinned `f1120pc--2025.pdf` |  |
@@ -112,15 +112,15 @@ Status: **none** (no module), **calc only**, **printable** (official-PDF output)
 |---|---|---|---|
 | 4952 | calc only | 4952: pinned `f4952--2025.pdf` | form4952 |
 | 4970 | calc only | 4970: pinned `f4970--2025.pdf` |  |
-| 4972 | none | 4972: pinned `f4972--2025.pdf` | instructions unobtainable |
+| 4972 | calc only | 4972: pinned `f4972--2025.pdf` | form4972; instructions are printed on the form |
 | 461 | calc only | 461: pinned `f461--2025.pdf` | excess_business_loss |
 | 172 | calc only | 172: pinned `f172--2025.pdf` |  |
 | 6198 | calc only | 6198: pinned `f6198--2025.pdf` | loss_limitations |
 | 4835 | calc only | 4835: pinned `f4835--2025.pdf` |  |
-| 3468 | none | 3468: pinned `f3468--2025.pdf` |  |
-| 5471 | none | 5471: pinned `f5471--2025.pdf` |  |
-| 8582-CR | none | 8582cr: pinned `f8582cr.pdf` | Rev. Dec 2024 pinned |
-| 2848 / 8821 / 8822 / 8822-B | none | 2848: pinned `f2848.pdf`; 8821: pinned `f8821.pdf`; 8822: pinned `f8822.pdf`; 8822b: pinned `f8822b.pdf` | authorization and address forms, data only |
-| 5884-C | none | 5884c: pinned `f5884c.pdf` |  |
+| 3468 | calc only | 3468: pinned `f3468--2025.pdf` | form3468 (Parts II-VII arithmetic) |
+| 5471 | calc only | 5471: pinned `f5471--2025.pdf` | form5471 (categories, Schedules C and F) |
+| 8582-CR | calc only | 8582cr: pinned `f8582cr.pdf` | form8582cr (lines 1-37) |
+| 2848 / 8821 / 8822 / 8822-B | record only | 2848: pinned `f2848.pdf`; 8821: pinned `f8821.pdf`; 8822: pinned `f8822.pdf`; 8822b: pinned `f8822b.pdf` | disclosure_forms |
+| 5884-C | calc only | 5884c: pinned `f5884c.pdf` | form5884c |
 
-Counts (rows): assembled 13, calc only 37, none 37, printable 1.
+Counts (rows): assembled 13, calc only 56, record only 6, none 12, printable 1.
