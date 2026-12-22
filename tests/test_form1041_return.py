@@ -378,5 +378,37 @@ class EsbtTrustReturn(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not both"):
             build(q)
 
+class ScheduleAMinimalTrust(unittest.TestCase):
+    """Hand-checked: 4,000 set aside, 1,000 of 10,000 interest tax-exempt (400 of line 2).
+
+    Schedule A line 7 = 3,600 -> page 1 line 13. Line 17 = 10,000 - 3,600 = 6,400; line 21
+    exemption 100; line 23 = 6,300; tax = 315 + 24% x (6,300 - 3,150) = 1,071 (2025 rate
+    schedule). Form 8960 line 18b carries the charitable deduction (3,600), so line 19a = 6,400
+    is under the $15,650 threshold and NIIT is 0. Estimated tax 8,000 -> overpayment 6,929.
+    """
+
+    def test_line7_reaches_page1_and_tax(self):
+        z = dict(ZEROS)
+        z.pop("charitable")
+        page1 = dict(z, entity_type="other_trust", interest="10000", ordinary_dividends="0",
+                     capital_gain="0", taxes="0", fiduciary_fees="0",
+                     qualified_dividends_beneficiaries="0", qualified_dividends_estate="0",
+                     no_distributions=True)
+        r = build({
+            "page1": page1,
+            "schedule_a": dict(entity_type="other_trust", paid_or_set_aside="4000",
+                               tax_exempt_income="1000", gross_income="10000"),
+            "form8960": {"nii": "10000", "deductions_18b": "3600", "agi": "6400"},
+            "schedule_g": {"part1": {"1b": "0", "1d": "0", "2a": "0", "2b": "0", "2c": "0",
+                                     "2d": "0", "6a": "0", "6b": "0", "6c": "0", "7": "0",
+                                     "8": "0"}, "part2": PART2},
+        })
+        self.assertEqual(r["schedule_a"]["7"], D("3600.00"))
+        p = r["page1"]
+        self.assertEqual((p["17"], p["21"], p["23"], p["24"], p["29"]),
+                         (D("6400.00"), D("100.00"), D("6300.00"), D("1071.00"), D("6929.00")))
+        self.assertEqual(r["schedule_g"]["form8960"]["19c"], D("0.00"))
+
+
 if __name__ == "__main__":
     unittest.main()
