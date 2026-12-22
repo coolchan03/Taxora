@@ -55,13 +55,21 @@ def social_security(benefits,other,tax_exempt,adjustments,status,mfs_apart):
         "nontaxable_benefits":usd(benefits-taxable),"provisional_income_unfloored":usd(combined-adjustments),
         "stopped_before_line18":stop,"line6d_apart_candidate":status=="mfs" and mfs_apart}
 
-def calculate(current,retirement_current,retirement_prior,payroll_request,trusted):
+def calculate(current,retirement_current,retirement_prior,payroll_request,trusted,schedule_se=None,se_owner=None):
     """No negative aggregate SSA benefits, prior-year lump-sum election,
     IRA deduction/SS special worksheet, foreign/adoption/territory exclusions,
     excess-benefit repayment deduction or section 1341 calculation. All
     Schedule 1 and other income inputs independently reviewed; no raw
     qualification inference or tax calculation. MFS community allocations
     excluded. Gross W-2 box 1 not inferred from payroll boxes 3/5.
+
+    Schedule 1 line 15 has exactly one source. Without ``schedule_se`` it is the
+    payroll workpaper's self-employment deduction (unchanged). With a reviewed
+    Schedule SE result (taxora.schedule_se.schedule_se) for return person
+    ``se_owner``, line 15 is that result's line 13 and the payroll workpaper
+    takes its SE tax from the same result; self-employment activity rows for
+    that person are refused (double entry). A hand-entered line 15 is always
+    refused.
     """
     shape(trusted,("income","retirement","retirement_prior","payroll"))
     shape(current,ROOT)
@@ -77,7 +85,19 @@ def calculate(current,retirement_current,retirement_prior,payroll_request,truste
         need(type(src) is dict and all(src.get(k)==current[k] for k in ("tax_year","client_id","revision_id","filing_status")),
             "Income and upstream return identity mismatch.")
     r=retirement(retirement_current,retirement_prior,{"current":trusted["retirement"],"prior":trusted["retirement_prior"]})
-    p=payroll(payroll_request,trusted["payroll"])
+    if schedule_se is not None:
+        need(se_owner is not None, "A Schedule SE result needs se_owner, the return person it belongs to.")
+        need(all(v["owner_id"]!=se_owner for v in payroll_request["activities"]),
+             "Double entry: self-employment activity rows and a Schedule SE result for the same person. "
+             "Remove the activity rows; Schedule 1 line 15 comes from the Schedule SE result's line 13.")
+        need(type(schedule_se) is dict and type(schedule_se.get("lines")) is dict and "13" in schedule_se["lines"],
+             "Schedule SE input must be the result of taxora.schedule_se.schedule_se.")
+        p=payroll(payroll_request,trusted["payroll"],{se_owner:schedule_se})
+        se_line15=cents(schedule_se["lines"]["13"],True)
+        need(se_line15==cents(p["return_line_candidates"]["schedule1.15"],True),
+             "Schedule 1 line 15 does not match the Schedule SE line 13 joined into payroll.")
+    else:
+        p=payroll(payroll_request,trusted["payroll"])
     need(all(d["code"]=="EMPLOYMENT.PARTIAL" for d in p["diagnostics"]),"Unresolved payroll correction.")
     roster={x["owner_id"]:x["role"] for x in payroll_request["people"]}
     need(roster==r["people"],"Retirement and payroll person rosters differ.")
@@ -97,10 +117,13 @@ def calculate(current,retirement_current,retirement_prior,payroll_request,truste
         need(set(amounts)==set(allowed),"Every reviewed income/adjustment line, including zero, must be explicit.")
         return amounts
     l=read_lines(current["income_lines"],INCOME,True)
+    need(all(row.get("line")!="15" for row in rows(current["adjustments"],100)),
+         "Schedule 1 line 15 is computed, not entered. Remove the hand-entered line 15; it comes from the "
+         "Schedule SE result (line 13) when one is supplied, otherwise from payroll self-employment rows.")
     a=read_lines(current["adjustments"],ADJUST,False)
     need(l["3a"]<=l["3b"],"Qualified dividends must be a subset of ordinary dividends.")
     need(l["7a"]>=(-150000 if status=="mfs" else -300000),"Capital loss exceeds ordinary annual limit; review Schedule D.")
-    a["15"]=cents(p["return_line_candidates"]["schedule1.15"])
+    a["15"]=se_line15 if schedule_se is not None else cents(p["return_line_candidates"]["schedule1.15"])
     # Line 21 (student loan interest) is excluded from the SS worksheet.
     ss_adj=sum(v for k,v in a.items() if k!="21")
     benefits=ss_wh=0
@@ -142,9 +165,9 @@ def verify_deduction_request(income_result,deduction_request):
     roster={v["owner_id"]:v["role"] for v in deduction_request["people"]}
     need(roster==income_result["retirement"]["people"],"Deduction and income person rosters differ.")
 
-def calculate_with_deductions(current,retirement_current,retirement_prior,payroll_request,deduction_request,trusted):
+def calculate_with_deductions(current,retirement_current,retirement_prior,payroll_request,deduction_request,trusted,schedule_se=None,se_owner=None):
     shape(trusted,("income","retirement","retirement_prior","payroll","deductions"))
-    i=calculate(current,retirement_current,retirement_prior,payroll_request,{k:trusted[k] for k in ("income","retirement","retirement_prior","payroll")})
+    i=calculate(current,retirement_current,retirement_prior,payroll_request,{k:trusted[k] for k in ("income","retirement","retirement_prior","payroll")},schedule_se=schedule_se,se_owner=se_owner)
     d=deductions(deduction_request,trusted["deductions"])
     verify_deduction_request(i,deduction_request)
     return {"schema":"taxora/income-and-deductions-workpaper/1","tax_year":2025,

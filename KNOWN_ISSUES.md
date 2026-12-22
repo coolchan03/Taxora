@@ -936,3 +936,7 @@ Owner decision: no 2025 revision of these forms is published by the IRS. For tax
 - **Form 8938** (specified foreign financial assets). Used by Form 1065 Schedule B line 20 when Yes (model `unverified_forms`, preview header). No PDF is printed yet. The Form 1040 path has no foreign-asset input, so it does not use 8938 today.
 
 Open for each: compare the 2026 layout and line numbers with the 2025 instructions and fix any differences; add the printed PDF with a field map only after that check.
+
+## 2026-12-22 Schedule 1 line 15 single-source guard
+- **Income chain Schedule SE join (new guard).** `taxora/individual_income.py` takes a reviewed Schedule SE result (`schedule_se`, `se_owner`) and makes its line 13 the only source of Schedule 1 line 15. Refused: a hand-entered line 15 (any route) and self-employment activity rows for the same person (double entry). Still open: the `individual_workpapers.py` dispatcher and `form1040_from_data` do not pass the SE result to the income chain, so a return built through them still uses payroll-derived line 15 until the caller joins it. Close by passing `schedule_se` and `se_owner` through those paths with a dispatcher digest pin and tests.
+- **Two joined routes, one return.** `individual_settlement.py` (`joined_schedules`) and `individual_income.py` each take the SE result separately. Nothing yet proves that one return run through both gives one line 15. Close by a combined-return test that checks both routes produce the same Schedule 1 line 15 and that the 1040 line 8/11a chain and settlement line 23 agree.
