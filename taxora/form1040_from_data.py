@@ -69,6 +69,7 @@ from taxora import unsupported_forms
 from taxora.capital_leaves_1040 import capital_leaves
 from taxora.form6252 import form6252
 from taxora.schedule_d_1040 import schedule_d
+from taxora.schedule_3a_2026 import schedule_3a_2026
 from taxora.schedule_d_2026 import SCHEDULE_D_2026_REFUSAL, schedule_d_2026
 from taxora.form8889 import form8889
 from taxora.schedule1_1040 import schedule1 as schedule1_figure
@@ -125,10 +126,11 @@ def _keys(name, given, allowed):
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
-                       schedule_se=None, tax_year=2025):
+                       schedule_se=None, schedule3a=None, tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
+    _need(schedule3a is None or tax_year == 2026, "Schedule 3-A is a 2026 schedule; leave schedule3a out.")
     sched_total, sched_line7 = None, None
     if schedule_a is not None:
         _need(tax_year == 2025, f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
@@ -631,7 +633,27 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                          "3a": entered["3a"]})
     if schedule_a is not None:
         trace["schedule_a"] = schedule_a
-    return {"tax_year": tax_year,
+    fpb = None
+    if tax_year == 2026:
+        refundable = sum(_c(form[k]) for k in ("27a", "28", "29", "30"))
+        if refundable and schedule3a is None:
+            fpb = {"required": True, "figured": False,
+                   "note": "Schedule 3-A was not figured (give schedule3a); lines 33, 34 and 37 do not allow for "
+                           "a line 32b amount."}
+        elif refundable:
+            fpb = dict(schedule_3a_2026(line32a=form["32"], line31=form["31"], line24a=form["24"],
+                                        schedule2_line20="0", answers=schedule3a), required=True, figured=True)
+            line32b = _c(fpb["form1040_line32b"])
+            total = _c(form["33"]) - line32b
+            form["32b"] = usd(line32b)
+            form["33"] = usd(total)
+            form["34"] = usd(max(0, total - _c(form["24"])))
+            form["37"] = usd(max(0, _c(form["24"]) - total))
+            form = dict(sorted(form.items(), key=lambda kv: _order(kv[0])))
+        else:
+            _need(schedule3a is None, "schedule3a is only used with an amount on line 27a, 28, 29 or 30.")
+    extra = {} if fpb is None else {"schedule3a": fpb}
+    return {**extra, "tax_year": tax_year,
             "form1040": dict(sorted(form.items(), key=lambda kv: _order(kv[0]))),
             "schedule1": s1["lines"], "schedule2": s2, "schedule3": s3,
             "schedule_a_line16": usd(schedule_a_line16),

@@ -2,12 +2,13 @@
 
 The data path numbers its lines the 2025 way. The printed 2026 Form 1040 differs, so this module translates:
 data "13a" (QBI) prints on 13b; data "13b" (Schedule 1-A total) prints on 13a; data "24" prints on 24a and 24c
-(line 24b, Form 1062, is not computed and stays blank); data "32" prints on 32a and 32c (32b stays blank).
+(line 24b, Form 1062, is not computed and stays blank); data "32" prints on 32a, "32b" (Schedule 3-A, UNVERIFIED,
+figured from an IRS draft) on 32b, and the difference on 32c.
 Schedule 2 is renumbered too: only lines 2, 3, 4, 15 and 21 are printed.
 
 Printed: Form 1040, Schedules 1, 2, 3 and 8812, behind a cover page saying it is a review copy, not for filing,
 and naming the forms that are still needed but not printed. Refused: line 27a, 28, 29 or 30 (the 2026 form requires
-Schedule 3-A, which is not built), any Schedule 2 amount outside lines 2 and 4, and any form
+Schedule 3-A) when Schedule 3-A was not figured, any Schedule 2 amount outside lines 2 and 4, and any form
 whose pinned PDF or visually checked map is missing (taxora.print_2026).
 """
 from io import BytesIO
@@ -63,11 +64,11 @@ def _page_values(form, values, checks=()):
 def form1040_lines(data, detail):
     """2026 printed Form 1040 lines from the data-path lines plus optional detail lines."""
     used = sorted(k for k in NEEDS_SCHEDULE_3A if _nonzero(data, k))
-    if used:
+    if used and "32b" not in data:
         _refuse(f"line {', '.join(used)} has an amount, so the 2026 Form 1040 requires Schedule 3-A (line 32b), "
-                "which is not built.")
+                "which was not figured (give schedule3a to form1040_from_data).")
     known = set(SAME_LINE) | {"13a", "13b", "24", "32"}
-    extra = sorted(set(data) - known)
+    extra = sorted(set(data) - known - {"32b"})
     if extra:
         _refuse(f"data line {', '.join(extra)} has no 2026 translation.")
     missing = sorted(known - set(data))
@@ -80,6 +81,9 @@ def form1040_lines(data, detail):
     out["13b"] = _amount(data["13a"])
     out["24a"] = out["24c"] = _amount(data["24"])
     out["32a"] = out["32c"] = _amount(data["32"])
+    if "32b" in data:        # Schedule 3-A, UNVERIFIED (IRS draft); see taxora.schedule_3a_2026
+        out["32b"] = _amount(data["32b"])
+        out["32c"] = _amount(str(money(data["32"]) - money(data["32b"])))
     unknown = sorted(set(detail) - set(DETAIL))
     if unknown:
         _refuse(f"detail line {', '.join(unknown)} is not allowed; other lines come from the computed result.")
@@ -146,6 +150,8 @@ def _schedule8812(result, data):
 def not_printed(result, data):
     """Forms the result relies on that this build does not print."""
     trace, names = result["trace"], []
+    if result.get("schedule3a", {}).get("figured"):
+        names.append("Schedule 3-A (figured from an IRS draft, UNVERIFIED)")
     if "schedule_d" in trace:
         names.append("Schedule D (Form 1040) and Form 8949")
     if _nonzero(result["schedule2"], "2"):

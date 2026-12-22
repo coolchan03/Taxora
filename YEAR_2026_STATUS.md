@@ -120,6 +120,7 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
 
 - 2026-12-22 (batch 3): 27 newly posted 2026 PDFs pinned (includes f8606, f5695, f8880, f4137, f4972, f6252, f6781, f4684, f8824, f8801, f8396, f8859, f8919, f8941, f8993, f8810, f8804, i461, i5695, i8801, i8829, i8941, i1045, f1045). Schedule D gains are now wired: net capital gain goes to the 2026 QDCGT worksheet when lines 18-19 are zero and Form 4952 is not filed (KNOWN_ISSUES "2026 Schedule D"). Older bullets below that say gains refuse at line 22 are superseded.
 - 2026-12-22 (batch 3): Schedule 1-A 2026 lines 1-44 are built in `taxora/individual_deductions.py` from the pinned f1040s1a--2026 form face (no 2026 instructions: eligibility stays with the reviewer). The total is entered on the data path as "13b" (printed line 13a) with `amt['schedule1a_line43']`; the 2026 print puts it on line 13a and lists Schedule 1-A as not printed. Older bullets below that say Schedule 1-A is refused are superseded.
+- 2026-12-22 (batch 3): Schedule 3-A is figured (`schedule3a=` on the data path), **UNVERIFIED** from the IRS draft; see KNOWN_ISSUES.md.
 
 ## Not done for 2026 (open)
 
@@ -191,7 +192,7 @@ Not yet a 2026 revision on irs.gov when checked (122 files; still 2025):
 - `taxora/print_2026.py` is the only 2026 print gate. A 2026 official PDF prints only when (1) it is in the reference folder with the SHA-256 pinned in `data/irs-2026-pdf-sha256.json`, (2) the 2026 field map has the same pin, and (3) the map review is `visually_checked`.
 - Visually checked maps: Form 1040 (207 entries, pages 1-2), Schedule 1 (pages 1-2), Schedule 2 (pages 1-2), Schedule 3 (page 1), Schedule 8812 (pages 1-2). Every mapped entry was filled with its own key, rendered and looked at. Reserved lines are unmapped.
 - `build_1040_pdf(result, folder, year=2026)` takes the whole `form1040_from_data(tax_year=2026)` result and writes a review copy (cover page: not for filing, 2026 instructions not posted, and the forms still to attach). `taxora/form1040_print_2026.py` translates the data path's 2025 numbering: data 13a (QBI) to 13b, 24 to 24a/24c, 32 to 32a/32c.
-- Refused: any amount on line 27a, 28, 29 or 30 (Schedule 3-A not built); Schedule 1-A amounts; Schedule 2 amounts other than lines 2 and 4; schedules that do not tie to Form 1040 (for example after an override); a missing or altered PDF; every other 2026 form.
+- Refused: any amount on line 27a, 28, 29 or 30 when Schedule 3-A was not figured (when figured it is draft-based and UNVERIFIED); Schedule 1-A amounts; Schedule 2 amounts other than lines 2 and 4; schedules that do not tie to Form 1040 (for example after an override); a missing or altered PDF; every other 2026 form.
 - The official PDFs are not in Git. Put `f1040--2026.pdf`, `f1040s1--2026.pdf`, `f1040s2--2026.pdf`, `f1040s3--2026.pdf` and `f1040s8--2026.pdf` in `references/federal/irs/2026/`.
 - Individual UI: `print_2026.status_rows()` gives a read-only row per form. The Tk screens are not wired to it: the Workspace is 2025-only (`SUPPORTED_YEAR`).
 - Tests: `tests/test_print_2026.py`, `tests/test_form1040_print_2026.py` (the fill tests skip when the PDFs are absent).
