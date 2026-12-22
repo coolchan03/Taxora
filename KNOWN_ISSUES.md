@@ -1028,3 +1028,15 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - Blocker: the pinned 2025 i1040nr routes Schedule P amounts to Form 4797 (line 8, via Schedule 1 line 4), Form 8949 and Schedule D (lines 9, 17, 18, to line 7a), and the Schedule 1 line 4 and Schedule D rules are not in the pinned instruction text. Refused rather than wired.
 - Source tried: pinned `i1040nr--2025.pdf` (sha256 f2602b83..., matches pin) and `f1040nrp--2025.pdf` (e25f67a7..., matches pin), plus `f1040nr--2025.pdf` (aa1c0523..., matches pin). No secondary source was used for any value or rule.
 - Unblock: build Form 8949, Form 4797 and Schedule D netting from their pinned 2025 instructions (i8949, i4797, i1040sd are pinned but not present under `references/federal/irs/2025/`), then replace the refusal in `return_lines` with the computed line 7a and line 8 amounts.
+
+## Encryption at rest and encrypted backups (v1.1, 2026-12-22)
+
+- **A lost password means lost data.** There is no recovery key, reset or back door. The same applies to password-encrypted backups.
+- Not default-on. New clients are still unencrypted unless a caller uses `taxora/encrypted_storage.py` or `python -m taxora --encrypt-client`.
+- Not wired: the Tk screens (the preparer window cannot open an encrypted client; decrypt first with `--decrypt-client`), app/client password prompts, and CLI commands for encrypted backup and restore.
+- Workspace and firm-access backups still use a 32-byte key file (`taxora/backup.py`), not a password. That key file must be protected and kept; without it those archives cannot be restored.
+- While an encrypted client is open, a plaintext copy sits in the system temp folder. A crash or power loss can leave it there. Python cannot reliably wipe passwords from memory.
+- `--remove-original` is an ordinary delete. The plaintext may remain recoverable on disk, and other copies (backups, sync folders) are not found or removed.
+- Edits are written to the encrypted file only on `close()`. A crash during a session loses that session's edits.
+- No lock: two sessions on one encrypted file overwrite each other, last close wins.
+- No password strength rule. Not tested on Windows or in the PyInstaller build; no independent security review.

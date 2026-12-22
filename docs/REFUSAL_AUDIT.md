@@ -17,15 +17,15 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 1,914 | -550 |
+| Plain `ValueError` refusals | 2,464 | 1,913 | -551 |
 | - names a form and a line | 534 | 383 | -151 |
 | - names a form only | 685 | 559 | -126 |
-| - names no location | 1,235 | 963 | -272 |
+| - names no location | 1,235 | 962 | -273 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, helpers) | 139 | 846 | +707 |
-| Other custom `*Error` classes | 2,247 | 2,357 | +110 |
+| Other custom `*Error` classes | 2,247 | 2,366 | +119 |
 | Plain messages with a fix hint | 465 | 350 | -115 |
-| All refusal sites | 4,850 | 5,117 | +267 |
+| All refusal sites | 4,850 | 5,125 | +275 |
 
 Modules scanned: **458**. Modules with at least one refusal: **430**. Modules with plain refusals and no structured diagnostic yet: **219**. Modules that import `diagnostics`: **64**.
 
@@ -43,7 +43,7 @@ Modules scanned: **458**. Modules with at least one refusal: **430**. Modules wi
 | `practice.py` | 55 | 0 | 0 | 0 | 0 | 0 | 55 | 1 |
 | `form1120_return.py` | 53 | 1 | 0 | 0 | 0 | 0 | 52 | 2 |
 | `__main__.py` | 51 | 51 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `storage.py` | 45 | 0 | 0 | 0 | 23 | 1 | 21 | 2 |
+| `storage.py` | 46 | 0 | 0 | 0 | 23 | 1 | 22 | 3 |
 | `form1120s_return.py` | 44 | 0 | 0 | 0 | 0 | 0 | 44 | 1 |
 | `form3800_part3_carryforward.py` | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `form1120_chain.py` | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -62,6 +62,7 @@ Modules scanned: **458**. Modules with at least one refusal: **430**. Modules wi
 | `form1120_schedule_k.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
 | `minimum_gain.py` | 29 | 0 | 0 | 0 | 0 | 0 | 29 | 2 |
 | `ui_session.py` | 29 | 0 | 0 | 0 | 24 | 0 | 5 | 6 |
+| `encrypted_storage.py` | 28 | 0 | 0 | 0 | 1 | 0 | 27 | 1 |
 | `amt_6251.py` | 27 | 0 | 0 | 0 | 0 | 0 | 27 | 0 |
 | `form1065_schedule_b.py` | 27 | 0 | 0 | 0 | 0 | 0 | 27 | 1 |
 | `form4562_amortization.py` | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -72,7 +73,6 @@ Modules scanned: **458**. Modules with at least one refusal: **430**. Modules wi
 | `k1_print.py` | 25 | 0 | 0 | 9 | 16 | 0 | 0 | 5 |
 | `linked_k1_loss.py` | 25 | 0 | 0 | 0 | 0 | 0 | 25 | 0 |
 | `state_tx_franchise.py` | 25 | 0 | 0 | 0 | 0 | 0 | 25 | 0 |
-| `form4797_part3.py` | 24 | 0 | 0 | 0 | 0 | 0 | 24 | 2 |
 
 ## Modules with plain refusals and no structured diagnostic yet
 
@@ -133,9 +133,9 @@ Top 25 by plain refusal count:
 ## What to do next
 
 - **Add the line where only the form is named:** 559 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
-- **Add the form and line where neither is named:** 963 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
+- **Add the form and line where neither is named:** 962 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 383 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
-- **Check the other custom `*Error` classes:** 2,357 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
+- **Check the other custom `*Error` classes:** 2,366 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
 
 The adapter tests are in `tests/test_diagnostic_adapter.py`; this audit is tested in `tests/test_refusal_audit.py`.

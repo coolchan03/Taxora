@@ -1,5 +1,6 @@
 """Taxora native preparation client and inspectable foundation commands."""
 import argparse
+import getpass
 import json
 import os
 from pathlib import Path
@@ -35,6 +36,27 @@ def _default_workspace():
     return Path(__file__).resolve().parent.parent / ".artifacts" / "clients"
 
 
+def _client_encryption(args):
+    """Passwords are read from a prompt only, never from arguments or the environment."""
+    from .encrypted_storage import EncryptedStorageError, decrypt_to_plaintext, migrate_to_encrypted
+    from .storage import StorageError
+    try:
+        if args.encrypt_client:
+            print("A lost password cannot be recovered; the encrypted data would be lost.")
+            password = getpass.getpass("New password: ")
+            if password != getpass.getpass("Repeat password: "):
+                print("Passwords do not match; nothing written.", file=sys.stderr)
+                return 1
+            written = migrate_to_encrypted(*args.encrypt_client, password, remove_original=args.remove_original)
+        else:
+            written = decrypt_to_plaintext(*args.decrypt_client, getpass.getpass("Password: "))
+    except (EncryptedStorageError, StorageError, ValueError, OSError, EOFError) as exc:
+        print(f"Error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    print(f"Wrote {written}")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Taxora professional preparation foundation")
     parser.add_argument("--version", action="version", version=f"Taxora {__version__} foundation")
@@ -48,6 +70,12 @@ def main(argv=None):
                          help="Fill a reviewed 2025 Form 1065 return on the official forms (draft, not for filing).")
     actions.add_argument("--preparer-window", action="store_true",
                          help="Open the preparer workspace: clients, every form's entry screen, problems, print, backup, audit.")
+    actions.add_argument("--encrypt-client", nargs=2, type=Path, metavar=("CLIENT", "ENCRYPTED_COPY"),
+                         help="Write a password-encrypted copy of a client file (a lost password means lost data).")
+    actions.add_argument("--decrypt-client", nargs=2, type=Path, metavar=("ENCRYPTED", "PLAIN_COPY"),
+                         help="Write an unencrypted copy of a password-encrypted client file.")
+    parser.add_argument("--remove-original", action="store_true",
+                        help="With --encrypt-client, delete the unencrypted original after the copy is verified.")
     actions.add_argument("--hoa", action="store_true", help="Open the 2025 Form 1120-H qualification worksheet.")
     actions.add_argument("--hoa-return", type=Path, metavar="INPUT_JSON",
                          help="Check a 2025 HOA return and print a text review copy with filing gates.")
@@ -113,6 +141,10 @@ def main(argv=None):
     parser.add_argument("--jurisdiction", default="US")
     parser.add_argument("--company-id", help="Expected stable Aera company ID for a review proposal.")
     args = parser.parse_args(argv)
+    if args.remove_original and not args.encrypt_client:
+        parser.error("--remove-original is only valid with --encrypt-client")
+    if args.encrypt_client or args.decrypt_client:
+        return _client_encryption(args)
     try:
         if args.hoa_pdf:
             from .hoa_pdf import FORM, review_pdf
