@@ -44,7 +44,7 @@ LA-L38. **Not built: Line 38 refund direct-deposit boxes** (Option 1 omitted on 
 
 ## Tax year 2026 is only started
 
-1. **2026 is not a full year yet.** Only the individual core listed in `YEAR_2026_STATUS.md` is built: 2026 standard deduction (no Schedule 1-A), generated 2026 tax table and EIC table from Publication 1040 (2026), regular tax/QDCGT/simplified QBI, Schedule SE, NIIT, Form 8863, Section 179, Schedule 8812/CTC, Schedule EIC filer/child tests, Form 6251 AMT and a limited `form1040_from_data(tax_year=2026)` path. *Why open:* the final 2026 Form 6251 instructions were not posted, so MFS Form 6251 line 4 above $640,200 is refused; Schedule 1-A, Schedule A, Schedule D/capital, Schedule D Tax Worksheet, Form 8889, Form 8995-A, 2026 bonus/listed-property limits, all business chains/PDFs, niche returns, states, 2026 field maps/printing and UI checks are not built. Form 1120, Form 4562, Form 4797, Form 8949 and i1040gi are still 2025 revisions on irs.gov. *Closes when:* each missing 2026 source is pinned as final and the matching calculator/PDF set is built and tested.
+1. **2026 is not a full year yet.** Only the individual core listed in `YEAR_2026_STATUS.md` is built: 2026 standard deduction and Schedule 1-A, generated 2026 tax table and EIC table from Publication 1040 (2026), regular tax/QDCGT/simplified QBI, Schedule SE, NIIT, Form 8863, Section 179, Schedule 8812/CTC, Schedule EIC filer/child tests, Form 6251 AMT and a limited `form1040_from_data(tax_year=2026)` path. *Why open:* the final 2026 Form 6251 instructions were not posted, so MFS Form 6251 line 4 above $640,200 is refused; Schedule 1-A, Schedule A, Schedule D/capital, Schedule D Tax Worksheet, Form 8889, Form 8995-A, 2026 bonus/listed-property limits, all business chains/PDFs, niche returns, states, 2026 field maps/printing and UI checks are not built. Form 1120, Form 4562, Form 4797, Form 8949 and i1040gi are still 2025 revisions on irs.gov. *Closes when:* each missing 2026 source is pinned as final and the matching calculator/PDF set is built and tested.
 
 ## Neither return can be filed yet
 
@@ -1011,12 +1011,11 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 - DI-9: Re-importing a document whose value was already finalized creates a new draft for it. Nothing warns about the duplicate yet.
 - DI-10: The vision extractor is a Protocol with a disabled default. No model is wired, and the model name and interface are not finalized.
 
-## 2026 Schedule D beyond line 21 (2026-12-22)
-- Blocked by: i1040sd--2026.pdf and f8949--2026.pdf are not pinned (data/irs-2026-pdf-sha256.json lists 2025 revisions). Blocks the line 22 tax on any 2026 gain, the line 17 both-gain worksheets, the Capital Loss Carryover Worksheet and 8949 row computation. These refuse with guided messages in taxora/form1040_from_data.py.
-- Source tried: irs.gov direct download, 2026-12-22 (f8949.pdf, i8949.pdf, i1040sd.pdf). Printed revision text: f8949 says "Form 8949 (2025)", i8949 "Instructions for Form 8949 (2025)", i1040sd "Instructions for Schedule D (Form 1040) (2025)". Only f1040sd prints 2026 (pinned). No 2026 Schedule D Tax Worksheet or 28%/1250 worksheet source was found.
-- Secondary sources: none used. Nothing in this change takes a value from one, so no value is labeled unverified.
-- Gain path (2026-12-22, pass 2): f1040sd--2026 Part III text is used for the flow only (line 16 gain -> line 7a, line 17 applies only when lines 15 and 16 are both gains, line 22 otherwise). Line 22 tax on gains is refused in `schedule_d_2026` (`LINE22_NOT_BUILT`, `out["line22"]`) and in `form1040_from_data`.
-- Unblock: IRS posts the 2026 revisions of i1040sd, f8949 and i8949 (or the Form 1040 instructions for the tax step); pin the verified hashes and add the worksheets with hand-checked tests.
+## 2026 Schedule D: what is still refused (2026-12-22)
+- Built from the pinned f1040sd--2026 text: lines 1a-16 and 21 from reviewed Form 8949 totals; gains flow to the 2026 Qualified Dividends and Capital Gain Tax Worksheet (line 20 "Yes" needs the reviewer's `part3` statement that lines 18-19 are zero and Form 4952 is not filed). A loss above the line 21 limit is limited and noted; the 2027 carryover is not computed.
+- Refused: Form 8949 rows, the prior-year Capital Loss Carryover Worksheet, any 28% or unrecaptured 1250 amount, Form 4952, and the Schedule D Tax Worksheet.
+- Source state: i1040sd, f8949 and i8949 are still 2025 revisions at irs-pdf. IRS early-release drafts exist at irs-dft (i1040sd--dft, f8949--dft, i8949--dft; downloaded 2026-12-22, printed 2026, "DRAFT - NOT FOR FILING"). They are not pinned and not used.
+- Unblock: IRS posts the final 2026 revisions; pin the verified hashes and add the worksheets with hand-checked tests.
 
 ## Tax assistant: no official reference files in this checkout
 
@@ -1045,9 +1044,9 @@ Open for each: compare the 2026 layout and line numbers with the 2025 instructio
 
 2026 Form 1040 and Schedules 1, 2, 3 and 8812 now print as a review copy (see YEAR_2026_STATUS.md). Still open:
 
-- **Schedule 3-A.** The 2026 Form 1040 requires it when line 27a, 28, 29 or 30 has an amount (line 32b). Taxora does not compute it and no 2026 PDF is pinned (`https://www.irs.gov/pub/irs-pdf/f1040s3a.pdf` returned 404 on 2026-12-22). Every return with EIC, ACTC, refundable AOC or refundable adoption credit is therefore refused for print. Unblock: locate and pin the official Schedule 3-A and its instructions, compute it, map it.
+- **2026 Schedule 3-A (UNVERIFIED).** No final form or instructions are posted (`irs-pdf/f1040s3a.pdf` 404, `i1040s3a` 404, 2026-12-22). `taxora/schedule_3a_2026.py` figures lines 1a-8 from the IRS early-release draft `https://www.irs.gov/pub/irs-dft/f1040s3a--dft.pdf` (created 6/24/26, not pinned, not verified). The result is marked unverified and line 32b prints on the review copy only, named on the cover as unverified. Without `schedule3a` answers the return says Schedule 3-A was not figured and print is refused. "Qualified alien" is the reviewer's judgment. Unblock: pin the final form and instructions and re-check every line.
 - **Not printed, listed on the cover page:** Schedule B, C, D, SE, Forms 8949, 6251, 8863, 8889, 8995. Unblock: map and visually check each pinned 2026 PDF (f8949 and f8995 have no pinned 2026 revision).
-- **Not computed:** 2026 lines 12f, 13a (Schedule 1-A) and 24b (Form 1062) stay blank; a return that is entitled to them is not complete.
+- **Not computed:** 2026 lines 12f and 24b (Form 1062) stay blank; a return that is entitled to them is not complete. Schedule 1-A is computed (from the form face; 2026 instructions not posted) but its own pages are not printed. MAGI add-backs (lines 2a-2d), more than two vehicle VINs and more than five tip employers or businesses are refused.
 - **Not verified:** the 2026 Form 1040 instructions are not posted. The visual check covers field placement only, not tax content. The print is not for filing.
 - **Not wired:** no Tk screen calls the 2026 print. Header boxes (name, SSN, filing status check boxes and so on) are only filled when the caller passes them.
 - **Data numbering:** `form1040_from_data(tax_year=2026)` still returns 2025 line numbers (`13a` is QBI, `24`, `32`). `taxora/form1040_print_2026.py` translates them for print; other readers of the result must not treat those keys as 2026 printed line numbers.

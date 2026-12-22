@@ -9,8 +9,8 @@ Not pinned for 2026, so NOT built here (fail closed, see SCHEDULE_D_2026_REFUSAL
   reviewed totals entered by the caller, not computed from rows.
 - Schedule D instructions (i1040sd--2026): the Capital Loss Carryover Worksheet (lines 6 and 14 are reviewed inputs),
   the 28% Rate Gain Worksheet and the Unrecaptured Section 1250 Gain Worksheet (lines 18 and 19), and the Schedule D
-  Tax Worksheet. A year where lines 15 and 16 are both gains is refused for that reason.
-- Line 22 tax (Qualified Dividends and Capital Gain Tax Worksheet or Schedule D Tax Worksheet) is not computed here.
+  Tax Worksheet. Lines 15 and 16 both gains are built only for the printed line 20 "Yes" path.
+- Tax is figured by form1040_from_data, not here.
 
 Amounts are exact decimal strings in, two-decimal strings out.
 """
@@ -31,16 +31,15 @@ SCHEDULE_D_2026_REFUSAL = (
 )
 
 BOTH_GAINS_REFUSAL = (
-    "Schedule D 2026 line 17 is Yes (lines 15 and 16 are both gains): lines 18-20 need the 2026 28% Rate Gain and "
-    "Unrecaptured Section 1250 worksheets and the Schedule D Tax Worksheet, which are not pinned (see "
-    "SCHEDULE_D_2026_REFUSAL)."
+    "Schedule D 2026 line 17 is Yes (lines 15 and 16 are both gains). The return is built only when line 20 is Yes: "
+    "lines 18 and 19 zero or blank and no Form 4952, stated in part3. Otherwise the Schedule D Tax Worksheet, the "
+    "28% Rate Gain Worksheet and the Unrecaptured Section 1250 Gain Worksheet are needed, and i1040sd--2026.pdf is "
+    "not pinned."
 )
 
-LINE22_NOT_BUILT = (
-    "2026 Schedule D line 22 tax is not built: line 22 asks whether there are qualified dividends on Form 1040 line 3a. "
-    "Yes needs the Qualified Dividends and Capital Gain Tax Worksheet, and No needs the Schedule D Tax Worksheet or the "
-    "Form 1040 tax computation, all in i1040sd--2026.pdf / i1040--2026 instructions, which are not pinned. Do not use "
-    "2025 worksheets for 2026."
+LINE22_NOTE = (
+    "Line 22 tax is figured with Form 1040 line 16, not here: with qualified dividends on line 3a, the Qualified "
+    "Dividends and Capital Gain Tax Worksheet; otherwise the Tax Table or Tax Computation Worksheet."
 )
 
 LOSS_LIMIT = {"mfs": 150000, "default": 300000}  # line 21: $3,000, or $1,500 if married filing separately
@@ -59,12 +58,16 @@ def _carry(name, v):
 
 def schedule_d_2026(*, filing_status, line1a="0", line1b="0", line2="0", line3="0", line4="0", line5="0",
                     line8a="0", line8b="0", line9="0", line10="0", line11="0", line12="0", line13="0",
-                    carryover=None):
+                    carryover=None, part3=None):
     """Schedule D 2026 lines 1a-16 and line 21.
 
     line1b, line2, line3, line8b, line9 and line10 are reviewed Form 8949 box totals (gain or loss, signed).
     carryover: {"line6": positive short-term carryover, "line14": positive long-term carryover} from the
     reviewed 2025 Capital Loss Carryover Worksheet; both default to zero.
+    part3: needed when lines 15 and 16 are both gains. {"line18": "0", "line19": "0", "filing_form4952": False,
+    "reviewed": True} is the reviewer's statement that lines 18 and 19 are zero or blank and Form 4952 is not filed,
+    so line 20 is Yes (printed on f1040sd--2026) and the Qualified Dividends and Capital Gain Tax Worksheet applies.
+    Any other answer needs the Schedule D Tax Worksheet, which is not built.
     """
     _need(filing_status in STATUSES, "Unsupported filing status.")
     carryover = carryover if carryover is not None else {"line6": "0", "line14": "0"}
@@ -86,16 +89,28 @@ def schedule_d_2026(*, filing_status, line1a="0", line1b="0", line2="0", line3="
     out = {"tax_year": 2026, "questions": {}, "carryover_used": {"line6": usd(c6), "line14": usd(c14)}}
 
     if l16 > 0:
-        # Line 17: both gains is refused (see BOTH_GAINS_REFUSAL). Otherwise line 17 is No and lines 18-21 are skipped.
         if l15 > 0:
-            raise guided("Schedule D (Form 1040)", "Line 17",
-                BOTH_GAINS_REFUSAL,
-                "Figure lines 17 to 21 and the tax outside the package when both lines 15 and 16 are gains.")
-        out["questions"]["17"] = "no"
+            # Line 17 is Yes: lines 18-20. Only the line 20 "Yes" answer (QDCGT worksheet) is built.
+            if part3 is None:
+                raise guided("Schedule D (Form 1040)", "Line 17",
+                    BOTH_GAINS_REFUSAL,
+                    "State in part3 whether lines 18 and 19 are zero and Form 4952 is not filed.")
+            _need(type(part3) is dict and set(part3) == {"line18", "line19", "filing_form4952", "reviewed"}
+                  and part3["reviewed"] is True and type(part3["filing_form4952"]) is bool,
+                  "part3 needs line18, line19, filing_form4952 and reviewed=True.")
+            if cents(part3["line18"]) or cents(part3["line19"]) or part3["filing_form4952"]:
+                raise guided("Schedule D (Form 1040)", "Line 20",
+                    BOTH_GAINS_REFUSAL,
+                    "Figure the Schedule D Tax Worksheet outside the package.")
+            lines["18"] = lines["19"] = 0
+            out["questions"]["17"] = "yes"
+            out["questions"]["20"] = "yes"
+        else:
+            out["questions"]["17"] = "no"
         out["questions"]["21"] = "skipped"
         form1040_7a = l16
         line21 = 0
-        out["line22_required"] = True
+        out["line22_required"] = l15 <= 0
     elif l16 < 0:
         out["questions"]["17"] = "skipped"
         limit = LOSS_LIMIT["mfs" if filing_status == "mfs" else "default"]
@@ -118,5 +133,5 @@ def schedule_d_2026(*, filing_status, line1a="0", line1b="0", line2="0", line3="
     out["tax_on_line22_computed"] = False
     if out["line22_required"]:
         out["line22"] = {"question": "qualified dividends on Form 1040 line 3a", "computed": False,
-                         "reason": LINE22_NOT_BUILT}
+                         "reason": LINE22_NOTE}
     return out

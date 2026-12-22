@@ -225,16 +225,48 @@ class Deductions2026(unittest.TestCase):
             r["standard"]["dependent_earned_income"] = earned
             self.assertEqual(deductions(r, ded_digest(r))["standard"]["standard_allowed"], expected)
 
-    def test_schedule_1a_refused_for_2026(self):
-        r = self.req2026()
-        r["employee_tips"] = [dict(owner_id="p1", source_document_id="w2", qualified_box7="1000",
-                                   qualified_4137_row_a="0", reviewed=True)]
+    def test_schedule_1a_single_phase_outs(self):
+        # Hand check (f1040s1a--2026): MAGI 170,000. Tips min(30,000, 25,000) - 20 x 100 = 23,000. Overtime
+        # min(14,000, 12,500) - 2,000 = 10,500. Car: min(11,000, 10,000) - 70 x 200 -> 0. Senior 6,000 - 6% of
+        # 95,000 = 300. Line 44 = 33,800.
+        r = self.req2026(people=[person(birth="1962-01-01")])
+        r["agi"] = r["magi"] = "170000"
+        r["employee_tips"] = [dict(owner_id="p1", source_document_id="w2", qualified_w2_tp="30000",
+                                   qualified_4137_col_c="0", reviewed=True)]
+        r["overtime"] = [dict(owner_id="p1", source_document_id="w2o", kind="w2", qualified_premium="14000",
+                              reviewed=True)]
+        r["vehicles"] = [dict(owner_id="p1", source_document_id="vli", vehicle_id="vin1",
+                              qualified_interest="11000", deducted_elsewhere="0", reviewed=True)]
+        out = deductions(r, ded_digest(r))
+        l = out["schedule1a"]["line_candidates"]
+        self.assertEqual((l["15"], l["27"], l["36"], l["43"], l["44"]),
+                         ("23000.00", "10500.00", "0.00", "300.00", "33800.00"))
+        self.assertEqual(out["return_line_candidates"]["1040.13b"], "33800.00")
+
+    def test_schedule_1a_joint_business_tips_and_round_up(self):
+        # Hand check: MAGI 200,500 MFJ. Business tips min(10,000 - 2,000, 9,000) = 8,000 (under 300,000).
+        # Overtime 1,000. Car 3,000 less ceil(500/1,000) x 200 = 2,800. Each senior 6,000 - 3,030 = 2,970.
+        r = self.req2026("mfj", people=[person(birth="1950-05-05"), person("p2", "spouse", birth="1950-05-05")])
+        r["agi"] = r["magi"] = "200500"
+        r["business_tips"] = [dict(owner_id="p1", source_document_id="nec", qualified_tips_1099="9000",
+                                   net_profit="10000", allocable_deductions="2000", reviewed=True)]
+        r["overtime"] = [dict(owner_id="p2", source_document_id="m", kind="1099", qualified_premium="1000",
+                              reviewed=True)]
+        r["vehicles"] = [dict(owner_id="p1", source_document_id="vli", vehicle_id="vin1",
+                              qualified_interest="3000", deducted_elsewhere="0", reviewed=True)]
+        l = deductions(r, ded_digest(r))["schedule1a"]["line_candidates"]
+        self.assertEqual((l["15"], l["27"], l["36"], l["43"], l["44"]),
+                         ("8000.00", "1000.00", "2800.00", "5940.00", "17740.00"))
+
+    def test_schedule_1a_senior_needs_birth_before_1962_01_02_and_mfs_refused(self):
+        r = self.req2026(people=[person(birth="1962-01-02")])
+        out = deductions(r, ded_digest(r))
+        self.assertEqual(out["schedule1a"]["line_candidates"]["43"], "0.00")
+        r = self.req2026("mfs")
+        r["overtime"] = [dict(owner_id="p1", source_document_id="w", kind="w2", qualified_premium="1",
+                              reviewed=True)]
         with self.assertRaises(WorkpaperError):
             deductions(r, ded_digest(r))
-        r = self.req2026()
-        out = deductions(r, ded_digest(r))
-        self.assertFalse(out["schedule1a"]["applicable"])
-        self.assertEqual(out["return_line_candidates"]["1040.13b"], "0.00")
 
     def test_unknown_year_refused(self):
         r = base_req()

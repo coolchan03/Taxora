@@ -1,11 +1,11 @@
 """Form 1040 (2024, 2025 and 2026) from entered data: the schedules and forms figure the lines
 that used to be hand-entered, then form1040_chain.chain adds up lines 9-37.
 
-2026 is a limited start: standard deduction only (no Schedule 1-A), simplified Form 8995 QBI,
+2026 is a limited start: standard deduction (Schedule 1-A total entered as 13b), simplified Form 8995 QBI,
 Tax Table / Tax Computation Worksheet, QDCGT worksheet, Form 8863, EIC (direct inputs or the
 Schedule EIC filer/child tests), Schedule 8812 direct inputs and Form 6251 AMT. Refused for
-2026: Schedule A workpaper, Schedule D and capital leaf forms, Form 8889, Form 8995-A, other
-Schedule 1 worksheets, Schedule 1-A amounts, MFS Form 6251 line 4 above $640,200 (the 2026
+2026: Schedule A workpaper, capital leaf forms, Form 8889, Form 8995-A, other
+Schedule 1 worksheets, MFS Form 6251 line 4 above $640,200 (the 2026
 instructions are not posted) and user-entered Schedule 2/3 lines.
 
 Order (each step feeds the next, as the 2025 forms and instructions route them):
@@ -69,6 +69,7 @@ from taxora import unsupported_forms
 from taxora.capital_leaves_1040 import capital_leaves
 from taxora.form6252 import form6252
 from taxora.schedule_d_1040 import schedule_d
+from taxora.schedule_3a_2026 import schedule_3a_2026
 from taxora.schedule_d_2026 import SCHEDULE_D_2026_REFUSAL, schedule_d_2026
 from taxora.form8889 import form8889
 from taxora.schedule1_1040 import schedule1 as schedule1_figure
@@ -97,16 +98,9 @@ OPTIONAL = ("7a",)
 FIGURED = ("8", "9", "10", "11a", "13a", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24",
            "27a", "28", "29", "31", "32", "33", "34", "37")
 OVERRIDABLE = ("13a", "16", "19", "27a", "28", "29")
-CARRYOVER_2026_REFUSAL = (
-    "2026 Capital Loss Carryover Worksheet is not built: the loss above the line 21 limit carries to 2027, and "
-    "i1040sd--2026.pdf is not pinned (data/irs-2026-pdf-sha256.json). Do not use the 2025 worksheet for 2026. "
-    "See YEAR_2026_STATUS.md."
-)
-LINE22_2026_REFUSAL = (
-    "2026 Schedule D line 16 is a gain, so line 22 applies: the tax is the Qualified Dividends and Capital Gain Tax "
-    "Worksheet or the Schedule D Tax Worksheet, and i1040sd--2026.pdf is not pinned (data/irs-2026-pdf-sha256.json). "
-    "Line 7a is computed by taxora.schedule_d_2026, but the 2026 return cannot be finished. Do not use 2025 rules "
-    "for 2026. See YEAR_2026_STATUS.md."
+CARRYOVER_2026_NOTE = (
+    "The 2026 loss above the Schedule D line 21 limit carries to 2027. The carryover worksheet that figures it is "
+    "not built; it does not change this 2026 return."
 )
 QBI_SIMPLE_LIMIT = {"mfj": 39_460_000}  # else $197,300 (Form 8995 line 11 test)
 QBI_SIMPLE_LIMIT_2024 = {"mfj": 38_390_000}  # else $191,950 (2024 Form 8995 line 11 test)
@@ -132,10 +126,11 @@ def _keys(name, given, allowed):
 def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None, schedule_a=None, schedule1=None,
                        schedule2=None, schedule3=None, capital=None, hsa=(), qbi=None, amt=None,
                        education=None, child_credits=None, eic=None, overrides=None, schedule_c=None,
-                       schedule_se=None, tax_year=2025):
+                       schedule_se=None, schedule3a=None, tax_year=2025):
     _need(filing_status in ("single", "mfj", "mfs", "hoh", "qss"), "Unsupported filing status.")
     _need(type(itemized) is bool, "Say whether the return itemizes (itemized True or False).")
     _need(type(tax_year) is int and tax_year in (2024, 2025, 2026), "Tax year must be 2024, 2025 or 2026.")
+    _need(schedule3a is None or tax_year == 2026, "Schedule 3-A is a 2026 schedule; leave schedule3a out.")
     sched_total, sched_line7 = None, None
     if schedule_a is not None:
         _need(tax_year == 2025, f"The {tax_year} Schedule A workpaper is not built; for {tax_year} pass reviewed "
@@ -227,8 +222,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     leaves = None
     schedule_a_line16 = 0
     if capital is not None and tax_year == 2026:
-        # 2026 Schedule D: lines 1a-16 and 21 from taxora.schedule_d_2026 (reviewed Form 8949 totals). Line 7a is
-        # the line 21 loss (limited) or zero. Gains need the line 22 tax, which is not pinned, so they refuse.
+        # 2026 Schedule D: lines 1a-16, 20 and 21 from taxora.schedule_d_2026 (reviewed Form 8949 totals). Net capital
+        # gain (smaller of lines 15 and 16) goes to the 2026 Qualified Dividends and Capital Gain Tax Worksheet.
         cap = _keys("capital", capital, ("schedule_d", "form4797_part1", "form6252", "form4797_inputs", "form8824",
                                          "form4684_b", "line4_other", "line11_other"))
         leaf_keys = [k for k in ("form4797_part1", "form6252", "form4797_inputs", "form8824", "form4684_b")
@@ -245,7 +240,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             raise FromDataError(f"{unpinned} for 2026 are not built. " + SCHEDULE_D_2026_REFUSAL)
         sd_in = _keys("capital.schedule_d", sd_raw,
                       ("line1a", "line1b", "line2", "line3", "line4", "line5", "line8a", "line8b", "line9",
-                       "line10", "line11", "line12", "line13", "carryover"))
+                       "line10", "line11", "line12", "line13", "carryover", "part3"))
         sd_in["line4"] = cap.get("line4_other", sd_in.get("line4", "0"))
         sd_in["line11"] = cap.get("line11_other", sd_in.get("line11", "0"))
         try:
@@ -253,12 +248,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         except WorkpaperError as exc:
             raise FromDataError(str(exc)) from None
         if sd.get("carryover_worksheet_required"):
-            raise FromDataError(CARRYOVER_2026_REFUSAL)
+            sd = dict(sd, carryover_note=CARRYOVER_2026_NOTE)
         sd15, sd16 = _c(sd["lines"]["15"], True), _c(sd["lines"]["16"], True)
-        if _c(sd["lines"]["16"], True) > 0:
-            raise FromDataError(LINE22_2026_REFUSAL)
         sd18 = sd19 = 0
-        netcg = 0
+        netcg = max(0, min(sd15, sd16))
         line7a = _c(sd["form1040_line7a"], True)
         trace["schedule_d"] = sd
     elif capital is not None:
@@ -499,14 +492,19 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
               "line 8) is not built. Figure Form 6251 by hand.")
         trace["form6251"] = figured_amt
     if tax_year == 2026:
-        _need(_c(a.get("schedule1a_line43", "0")) == 0,
-              "2026 Schedule 1-A is not built; leave amt['schedule1a_line43'] zero for a 2026 return.")
+        # Schedule 1-A 2026 line 43 (senior deduction) is added back on Form 6251 line 1a. It is part of the
+        # line 44 total entered as "13b", so it must be stated whenever 13b has an amount.
+        _need(not l13b or "schedule1a_line43" in a, "Line 13b (Schedule 1-A total) has an amount; give "
+              "amt['schedule1a_line43'] (the senior deduction on Schedule 1-A line 43, or zero).")
+        line43 = _c(a.get("schedule1a_line43", "0"))
+        _need(0 <= line43 <= min(l13b, 1_200_000),
+              "amt['schedule1a_line43'] can't exceed the Schedule 1-A total or $12,000.")
         line10_6251 = max(0, line16)  # Schedule 2 line 1z and Schedule 3 line 1 are refused for 2026.
         salt = sched_line7 if itemized else entered["12e"]
         salt_text = salt if type(salt) is str else usd(salt)
         refund = usd(_c(part1.get("1", "0")) + _c(a.get("refund_in_line_8z", "0")))
         figured_amt = amt_2026(filing_status=filing_status, agi=usd(agi), line14=usd(line14),
-                               sch1a43="0", salt_addback=salt_text, refund=refund,
+                               sch1a43=usd(line43), salt_addback=salt_text, refund=refund,
                                nol=s1["lines"].get("8a", "0.00"), regular_tax=usd(line10_6251),
                                other_adjustments=a.get("other_adjustments") or {}, net_capital_gain=usd(netcg),
                                qualified_dividends=usd(qdiv), part3_inputs=part3)
@@ -635,7 +633,27 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                                          "3a": entered["3a"]})
     if schedule_a is not None:
         trace["schedule_a"] = schedule_a
-    return {"tax_year": tax_year,
+    fpb = None
+    if tax_year == 2026:
+        refundable = sum(_c(form[k]) for k in ("27a", "28", "29", "30"))
+        if refundable and schedule3a is None:
+            fpb = {"required": True, "figured": False,
+                   "note": "Schedule 3-A was not figured (give schedule3a); lines 33, 34 and 37 do not allow for "
+                           "a line 32b amount."}
+        elif refundable:
+            fpb = dict(schedule_3a_2026(line32a=form["32"], line31=form["31"], line24a=form["24"],
+                                        schedule2_line20="0", answers=schedule3a), required=True, figured=True)
+            line32b = _c(fpb["form1040_line32b"])
+            total = _c(form["33"]) - line32b
+            form["32b"] = usd(line32b)
+            form["33"] = usd(total)
+            form["34"] = usd(max(0, total - _c(form["24"])))
+            form["37"] = usd(max(0, _c(form["24"]) - total))
+            form = dict(sorted(form.items(), key=lambda kv: _order(kv[0])))
+        else:
+            _need(schedule3a is None, "schedule3a is only used with an amount on line 27a, 28, 29 or 30.")
+    extra = {} if fpb is None else {"schedule3a": fpb}
+    return {**extra, "tax_year": tax_year,
             "form1040": dict(sorted(form.items(), key=lambda kv: _order(kv[0]))),
             "schedule1": s1["lines"], "schedule2": s2, "schedule3": s3,
             "schedule_a_line16": usd(schedule_a_line16),
