@@ -1,0 +1,23 @@
+{
+  "note": "Iowa Department of Revenue 2025 IA 1040 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "ia_1040.pdf",
+      "url": "https://revenue.iowa.gov/media/4400/download",
+      "bytes": 343170,
+      "sha256": "b3708d094ec05f0e86482109da47cd1173aa0c85e6ea48c1d1ef34d8171a00cd"
+    },
+    {
+      "file": "ia_exp.pdf",
+      "url": "https://revenue.iowa.gov/media/4435/download",
+      "bytes": 3282692,
+      "sha256": "e7cf068dbcafb5319afa6efbebde5120d8850811d4ff4d66654e1ba5687af343"
+    },
+    {
+      "file": "ia_tr.pdf",
+      "url": "https://revenue.iowa.gov/media/4387/download",
+      "bytes": 130945,
+      "sha256": "491842f92c04692766703fee0a77538ad270c6852ca823abc6f6724f0be5db1a"
+    }
+  ]
+}
