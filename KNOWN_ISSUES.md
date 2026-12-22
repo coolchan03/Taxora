@@ -1132,3 +1132,5 @@ OH-1040. **Ohio 2025 IT 1040.** New gated package `taxora/state_oh_it1040.py` (r
 IN-IT40. **Indiana 2025 IT-40.** New gated package `taxora/state_in_it40.py`, pinned; registry still unsupported. The current forms page serves 2026 forms; 2025 files come from the prior-year page. *Open:* Schedules 1, 2, 4, 5, 6, IT-2210, Perry County Kentucky adjustment, print mapping. *Closes when:* built and reviewed.
 
 WI-F1. **Wisconsin 2025 Form 1.** New gated package `taxora/state_wi_form1.py` with the printed standard deduction table as data; registry still unsupported. *Open:* dependent standard deduction, Schedules I, AD, SB, CR, H, school property tax credit tables, earned income credit percent, Form 1NPR, print mapping. *Closes when:* built and reviewed.
+
+MN-M1. **Minnesota 2025 Form M1.** New gated package `taxora/state_mn_m1.py`; registry still unsupported. *Open:* dependent standard deduction, Schedules M1M, M1MB, M1SA, M1MT, M1C, M1REF, M1NR, print mapping. *Closes when:* built and reviewed.
