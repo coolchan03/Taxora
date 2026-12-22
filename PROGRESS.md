@@ -2023,3 +2023,7 @@ VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV
 ## 2026-12-22: state resident returns, batch 3A (branch work/states-batch3a)
 
 Added gated 2025 resident returns for AZ, CA, CO, CT, IA, ID, KS, MA, MT, ND, NE, NJ, NY (with New York City tax) and OR, each with pinned official sources and hand-checked tests. Printed tax table rows were checked in full by script for OR, CA and NY during the session (the script and extracted rows are not in the repository; the tests carry samples). UT is blocked (403). Open items: KNOWN_ISSUES.md STATE-3A and STATE-UT-1.
+
+## 2026-12-22 — Tax years 2018-2023: Form 1040 core (work/years-2018-2023)
+
+Added `taxora/prior_years/` (Form 1040, Schedules 1-3 (1-5 for 2018), B, C, SE, standard deduction, Tax Table, computation and qualified dividend worksheets), one commit per year, each from that year's own IRS PDFs pinned in `data/irs-2018-2023-pdf-sha256.json`; tests `tests/test_prior_years_20YY.py` (25). Full suite with the reference archive linked: 5,837 passed, 220 skipped, 1 failed (`test_irs_manifest`: the shared local archive holds an unmanifested `f6765--2025.pdf`). Calculation only; scope and gaps are in KNOWN_ISSUES.md.
