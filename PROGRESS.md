@@ -1907,3 +1907,8 @@ PDF field mapping; storage; UI; installer.
 - Version 1.0.1: `taxora/__version__.py`, `packaging/taxora-1.0.1.spec` (renamed from 1.0.0), `tests/test_version.py`, and release notes updated.
 - Verification: focused suite `test_schedule_eic_2026 test_schedule_eic_2025 test_year_2026_from_data test_year_2026_individual test_amt_6251 test_form1040_from_data test_version test_release_check test_regular_tax_cli test_year_2024_from_data`: `Ran 154 tests - OK`; `python -B scripts/release_check.py`, `python -B -m compileall -q taxora packaging scripts tests` and `git diff --check` passed. Full suite was not rerun for this incremental change.
 - Not verified: Windows exe build/startup and real-window click-through on Windows (the release workflow runs on GitHub Actions); no native Windows/Wine here.
+
+## Session: 2025 unverified forms and 1120-S refusals
+- Forms 8867, 5472, 8858 and 8938: no 2025 revision is published. Per owner decision they use the 2026 reference copies (sha256 matches the pins in `data/irs-v1-sources-sha256.json`). Outputs carry "2026 form revision used for tax year 2025 - unverified"; the coverage registry marks them partial with that note; `KNOWN_ISSUES.md` lists each one. Covered by `tests/test_unsupported_forms_2025.py`.
+- Form 1120-S line 5, line 20 and schedule refusals (`form1120s_other_income`, `form1120s_other_deductions`, `form1120s_schedules`) now use `diagnostics.refuse` with form, line and fix. 43 plain refusals converted; 119 plain `ValueError` sites remain reachable from the four return entry points.
+- Full suite: the same 139 pre-existing failures and 21 collection errors as base 01d7a49 (missing tkinter, reference PDFs and pypdf). No new failures.
