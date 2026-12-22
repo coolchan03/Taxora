@@ -24,6 +24,9 @@ from taxora.storage import ClientStore, InvalidStoreError
 
 SUPPORTED_YEAR = 2025
 PRIMARY_FOR_ENTITY = {"1040": "1040", "1065": "1065", "1120": "1120", "1120-S": "1120s", "1120S": "1120s"}
+# Niche forms that can head a print set without a client return in it.
+STANDALONE_RETURNS = frozenset("""1041 1041es 1041n 1041qft 1041t 706 706a 706gsd 706gsd1 706gst 706na 706qdt 709 709na 4768 8892 990
+990ez 990pf 990t 8868 8282 1040nr 8840 8854 8804 8082 8978 1120nd 1120pol 1120sf 172""".split())
 ENTITY_TYPES = ("1040", "1065", "1120", "1120-S")
 
 
@@ -317,6 +320,9 @@ class Workspace:
                 chosen[form] = vals
         if not chosen:
             raise ValueError("Nothing to print: no values are entered on the chosen forms.")
+        if primary not in chosen and all(f in form_screens.NICHE_TITLES for f in chosen):
+            # A niche return (1041, 706, 990, 8840 ...) is filed on its own; its schedules print behind it.
+            primary = next((f for f in chosen if f in STANDALONE_RETURNS), primary)
         if primary not in chosen:
             raise ValueError(f"Enter values on the primary return ({form_screens.TITLES[primary]}) before printing.")
         absent = [f for f in chosen if form_library.status(self.library_dir, self.year).get(f) not in (None, "ok")]

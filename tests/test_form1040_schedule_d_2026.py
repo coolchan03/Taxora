@@ -4,12 +4,16 @@ Hand checks:
 - Single, wages $52,500, loss -1,000 (1b) and -1,500 (8b) = -2,500, under the $3,000 limit, so line 7a = -2,500.
   Line 9 = 52,500 - 2,500 = 50,000; line 11a = 50,000; standard deduction $16,100; line 15 = $33,900.
   The 2026 Tax Table row $33,900-33,950 = $3,823 (the same row used in test_year_2026_from_data.py).
-- Gains (line 16 > 0) need the line 22 tax, which is not pinned: refused.
-- Losses above the line 21 limit need the 2026 carryover worksheet: refused.
+- Losses above the line 21 limit are limited; the 2027 carryover is noted, not computed.
+- Gains: netcg = smaller of lines 15 and 16 goes to the QDCGT worksheet.
+  Single, wages $52,500, long-term gain $10,000: line 15 taxable = $46,400; $36,400 ordinary; all $10,000 is at 0%
+  (0% top $49,450). Tax Table row $36,400-36,450: $1,240 + 12% x (36,425 - 12,400) = $4,123.
+  Wages $70,000, gain $20,000: taxable $73,900, ordinary $53,900, all $20,000 at 15% = $3,000; row $53,900-53,950:
+  $5,800 + 22% x (53,925 - 50,400) = $6,575.50 -> $6,576; total $9,576.
 """
 import unittest
 
-from taxora.form1040_from_data import (CARRYOVER_2026_REFUSAL, LINE22_2026_REFUSAL, FromDataError,
+from taxora.form1040_from_data import (CARRYOVER_2026_NOTE, FromDataError,
                                        form1040_from_data)
 from taxora.schedule_d_2026 import SCHEDULE_D_2026_REFUSAL
 
@@ -42,28 +46,48 @@ class Capital2026Flows(unittest.TestCase):
         self.assertEqual(r["form1040"]["15"], "37400.00")
 
     def test_mfs_loss_limit_is_1500(self):
-        # Hand check: -2,000 total is over the MFS $1,500 limit, so the carryover worksheet is needed: refused.
-        with self.assertRaisesRegex(FromDataError, "Capital Loss Carryover Worksheet"):
-            one(filing_status="mfs", capital={"schedule_d": {"line1b": "-1000", "line8b": "-1000"}})
+        # Hand check: -2,000 total is over the MFS $1,500 limit.
+        r = one(filing_status="mfs", capital={"schedule_d": {"line1b": "-1000", "line8b": "-1000"}})
+        self.assertEqual(r["form1040"]["7a"], "-1500.00")
+        self.assertEqual(r["trace"]["schedule_d"]["carryover_note"], CARRYOVER_2026_NOTE)
+
+    def test_loss_over_limit_is_limited_and_noted(self):
+        # Hand check: -6,000 limited to -3,000; 52,500 - 3,000 - 16,100 = 33,400.
+        r = one(capital={"schedule_d": {"line1b": "-2000", "line8b": "-4000"}})
+        self.assertEqual(r["form1040"]["15"], "33400.00")
+        self.assertTrue(r["trace"]["schedule_d"]["carryover_worksheet_required"])
+
+
+PART3 = {"line18": "0", "line19": "0", "filing_form4952": False, "reviewed": True}
+
+
+class Capital2026Gains(unittest.TestCase):
+    def test_long_term_gain_in_zero_bracket(self):
+        r = one(capital={"schedule_d": {"line8b": "10000", "part3": PART3}})
+        self.assertEqual(r["form1040"]["7a"], "10000.00")
+        self.assertEqual(r["form1040"]["15"], "46400.00")
+        self.assertEqual(r["form1040"]["16"], "4123.00")
+        self.assertEqual(r["trace"]["line16_method"], "qualified_dividends_capital_gain_tax_worksheet")
+
+    def test_long_term_gain_at_15_percent(self):
+        r = one(wages="70000", capital={"schedule_d": {"line8b": "20000", "part3": PART3}})
+        self.assertEqual(r["form1040"]["16"], "9576.00")
+
+    def test_short_term_gain_is_ordinary(self):
+        # Hand check: line 16 = 1,500, line 15 loss: no net capital gain; taxable 37,900 is ordinary.
+        r = one(capital={"schedule_d": {"line1b": "2000", "line8b": "-500"}})
+        self.assertEqual(r["form1040"]["7a"], "1500.00")
+        self.assertEqual(r["trace"]["line16_method"], "tax_table_or_tax_computation_worksheet")
 
 
 class Capital2026Refusals(unittest.TestCase):
-    def test_loss_over_limit_refuses_carryover_worksheet(self):
-        # Hand check: -2,000 - 4,000 = -6,000, over $3,000: carryover to 2027 is not pinned.
-        with self.assertRaises(FromDataError) as cm:
-            one(capital={"schedule_d": {"line1b": "-2000", "line8b": "-4000"}})
-        self.assertEqual(str(cm.exception), CARRYOVER_2026_REFUSAL)
-
-    def test_both_gains_refuses_line_17_worksheet(self):
-        # Hand check: 1b -1,000, 8b 5,000: lines 15 and 16 both gains -> line 17 Yes.
+    def test_both_gains_without_part3_statement(self):
         with self.assertRaisesRegex(FromDataError, "line 17 is Yes"):
             one(capital={"schedule_d": {"line1b": "-1000", "line8b": "5000"}})
 
-    def test_gain_refuses_line_22_tax(self):
-        # Hand check: 1b 2,000, 8b -500: line 16 = 1,500 gain, line 17 No, so line 22 tax applies: refused.
-        with self.assertRaises(FromDataError) as cm:
-            one(capital={"schedule_d": {"line1b": "2000", "line8b": "-500"}})
-        self.assertEqual(str(cm.exception), LINE22_2026_REFUSAL)
+    def test_28_percent_amount_refused(self):
+        with self.assertRaisesRegex(FromDataError, "Schedule D Tax Worksheet"):
+            one(capital={"schedule_d": {"line8b": "5000", "part3": dict(PART3, line18="100")}})
 
     def test_8949_rows_refused(self):
         with self.assertRaises(FromDataError) as cm:

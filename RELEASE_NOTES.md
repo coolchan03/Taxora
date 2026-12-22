@@ -1,3 +1,7 @@
+# Taxora v1.0.5
+
+Fixes the 1.0.4 startup crash. See `docs/release-notes.md` and `docs/WHAT_IS_MISSING.md`.
+
 # Taxora v1.0.4
 
 See `docs/release-notes.md` for the list of changes since 1.0.3.

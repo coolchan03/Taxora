@@ -45,3 +45,5 @@ Other registry codes (the 35 remaining codes in `STATE_CODES`) have no package a
 the table have a package or a pin. The registry's `PRIORITY` codes (TX, MS, LA) are covered above.
 
 Second pass (2026-12-22): IL and PA pinned and started. CA, NY, MA, CO, UT serve 2025 files and are not yet pinned (KNOWN_ISSUES.md STATE-BLOCK-2).
+
+Third pass (2026-12-22): AZ, CA, CO, CT, IA, ID, KS, MA, MT, ND, NE, NJ, NY and OR pinned and started as gated resident returns (KNOWN_ISSUES.md STATE-3A). UT is blocked (STATE-UT-1). These are not in the table above.

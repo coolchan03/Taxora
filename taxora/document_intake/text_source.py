@@ -1,24 +1,27 @@
-"""Page text source: PDF text layer first, OCR backends only for pages without one.
+"""Page text source: PDF text layer first; a page without one goes to the vision model or OCR.
 
-When a page has no text layer and no OCR backend is installed, the page is
-refused with an "OCR backend unavailable" message. Nothing is guessed.
+When a local vision model is configured (taxora.document_intake.vision), pages with
+no text layer go to it. Otherwise an installed OCR backend is used, and with neither
+the page is refused with an "OCR backend unavailable" message. Nothing is guessed.
 """
 from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, Sequence
+from typing import Callable, Iterator, Protocol, Sequence
 
-try:  # PyMuPDF >= 1.24 ships as pymupdf; older installs expose fitz.
-    import pymupdf as fitz
-except ImportError:  # pragma: no cover
-    import fitz  # type: ignore[no-redef]
+import pypdfium2 as pdfium
+from PIL import Image, ImageOps
+
+RENDER_DPI = 200
+MAX_PIXELS_PER_SIDE = 2400
 
 OCR_UNAVAILABLE = "OCR backend unavailable"
 
@@ -27,8 +30,10 @@ OCR_UNAVAILABLE = "OCR backend unavailable"
 class PageText:
     page: int  # one-based
     text: str
-    source: str  # "text_layer" | "ocr" | "refused"
+    source: str  # "text_layer" | "ocr" | "vision" | "refused"
     refusal: str | None = None
+    vision: "VisionPage | None" = None  # validated vision-model reading (source == "vision")
+    refusal_code: str = "ocr_backend_unavailable"
 
 
 class OcrBackend(Protocol):
@@ -100,28 +105,59 @@ def sha256_file(path: str | Path) -> str:
     return h.hexdigest()
 
 
-def read_pages(path: str | Path, backends: Sequence[OcrBackend] = ()) -> list[PageText]:
-    """Return one ``PageText`` per page: text layer, OCR output, or a refusal."""
+def _png(image: Image.Image) -> bytes:
+    image = image.convert("RGB")
+    image.thumbnail((MAX_PIXELS_PER_SIDE, MAX_PIXELS_PER_SIDE))
+    buf = io.BytesIO()
+    image.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _iter_pages(path: Path) -> Iterator[tuple[str, Callable[[], bytes]]]:
+    """Yield (text layer, render-to-PNG) per page of a PDF or image file (multi-page TIFF included)."""
+    with open(path, "rb") as fh:
+        head = fh.read(1024)
+    if b"%PDF-" in head:
+        doc = pdfium.PdfDocument(str(path))
+        try:
+            for index in range(len(doc)):
+                page = doc[index]
+                textpage = page.get_textpage()
+                text = textpage.get_text_range().replace("\r\n", "\n")
+                textpage.close()
+                yield text, lambda page=page: _png(page.render(scale=RENDER_DPI / 72).to_pil())
+                page.close()
+        finally:
+            doc.close()
+        return
+    with Image.open(path) as image:
+        for index in range(getattr(image, "n_frames", 1)):
+            image.seek(index)
+            yield "", lambda: _png(ImageOps.exif_transpose(image))
+
+
+def read_pages(path: str | Path, backends: Sequence[OcrBackend] = (), vision=None) -> list[PageText]:
+    """Return one ``PageText`` per page: text layer, vision reading, OCR output, or a refusal.
+
+    ``vision`` is an enabled ``vision.VisionClient`` or None. When given it takes the pages with no
+    text layer, and a failed request refuses the page rather than falling back to OCR.
+    """
     out: list[PageText] = []
-    doc = fitz.open(str(path))
-    try:
-        for index, page in enumerate(doc):
-            number = index + 1
-            text = page.get_text("text")
-            if text.strip():
-                out.append(PageText(number, text, "text_layer"))
-                continue
-            usable = next((b for b in backends if b.available()), None)
-            if usable is None:
-                names = ", ".join(b.name for b in backends) or "none configured"
-                out.append(PageText(
-                    number, "", "refused",
-                    f"{OCR_UNAVAILABLE}: page {number} has no text layer and no OCR backend is "
-                    f"installed (checked: {names}). Page not read.",
-                ))
-                continue
-            png = page.get_pixmap(dpi=300).tobytes("png")
-            out.append(PageText(number, usable.recognize(png), "ocr"))
-    finally:
-        doc.close()
+    for number, (text, render) in enumerate(_iter_pages(Path(path)), start=1):
+        if text.strip():
+            out.append(PageText(number, text, "text_layer"))
+            continue
+        if vision is not None:
+            out.append(vision.read_page(number, render()))
+            continue
+        usable = next((b for b in backends if b.available()), None)
+        if usable is None:
+            names = ", ".join(b.name for b in backends) or "none configured"
+            out.append(PageText(
+                number, "", "refused",
+                f"{OCR_UNAVAILABLE}: page {number} has no text layer and no OCR backend is "
+                f"installed (checked: {names}). Page not read.",
+            ))
+            continue
+        out.append(PageText(number, usable.recognize(render()), "ocr"))
     return out

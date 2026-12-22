@@ -1,0 +1,23 @@
+{
+  "note": "Delaware Division of Revenue 2025 sources (revenuefiles.delaware.gov) fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "PIT-RES_2025-01_PaperInteractiveIPM.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/PIT-RES_2025-01_PaperInteractiveIPM.pdf",
+      "bytes": 500432,
+      "sha256": "7b7ae51e2ede914167ced0c7278c4896e02612f40913545aa722befe078145da"
+    },
+    {
+      "file": "PIT-RES_Instructions_2025-01.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/Instructions/PIT-RES_Instructions_2025-01.pdf",
+      "bytes": 824584,
+      "sha256": "55ee8119348785a27eb1d1572ec184cb673f728627c91f66ca336dab991ead02"
+    },
+    {
+      "file": "TY25_taxtable.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/TY25_taxtable.pdf",
+      "bytes": 3988259,
+      "sha256": "d5e710def827ba5d8504e512113ff1aeb08557e685fa394a7dbaf9d0941b70ee"
+    }
+  ]
+}

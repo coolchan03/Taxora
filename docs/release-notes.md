@@ -1,4 +1,19 @@
-# Taxora 1.0.4 release notes
+# Taxora 1.0.5 release notes
+
+## 1.0.5 (2026-12-22)
+**Fixes 1.0.4, which could not open:** it loaded a library the exe did not include. Do not use 1.0.4.
+
+Tax year 2025 federal remains the supported scope. Everything below is partial or unverified unless `docs/WHAT_IS_MISSING.md` says otherwise.
+
+- Scanned pages can be read by a local vision model; values are drafts you approve.
+- 63 niche 2025 forms gained entry screens and official-PDF printing; many more calculate.
+- 2026: Schedule D gains, Schedule 1-A, Schedule 3-A (from an IRS draft, unverified), more printing.
+- 2024 schedules and capital path; 2018-2023 Form 1040 core (no screens or printing).
+- State packages, switched off (`TAXORA_STATES=1`); MI, KY, VT, ME, RI, UT use unverified third-party copies.
+
+What is missing and why: `docs/WHAT_IS_MISSING.md`.
+
+Not verified: no screen-by-screen check on Windows; the exe is unsigned.
 
 ## 1.0.4 (2026-12-22)
 Tax year 2025 federal remains the supported scope. State packages stay inactive unless `TAXORA_STATES=1`.

@@ -23,7 +23,8 @@ MAPS_DIR = ROOT / "data" / "pdf_field_maps"
 REFERENCE_DIR = ROOT / "references" / "federal" / "irs" / "2026"
 
 # Forms whose 2026 print is considered: those with a visually checked 2026 field map.
-PRINT_FORMS_2026 = {form: f"f{form}--2026.pdf" for form in ("1040", "1040s1", "1040s2", "1040s3", "1040s8")}
+PRINT_FORMS_2026 = {form: f"f{form}--2026.pdf" for form in ("1040", "1040s1", "1040s2", "1040s3", "1040s8", "1040sd", "1040sse",
+                                                      "6251", "8863", "8889")}
 
 
 def _pins():

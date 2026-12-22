@@ -1,0 +1,17 @@
+{
+  "note": "Wisconsin Department of Revenue 2025 sources (revenue.wi.gov/TaxForms2025) fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "2025-Form1.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form1.pdf",
+      "bytes": 404797,
+      "sha256": "428a8c3bab9cdfc8724f0744725520f97def80e27f89c1af7733f472a61aba2e"
+    },
+    {
+      "file": "2025-Form1-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form1-Inst.pdf",
+      "bytes": 978872,
+      "sha256": "dd7e88901ac4ec560aaa85024511a918656e2d90aaf7bcc10b37d615e505913c"
+    }
+  ]
+}

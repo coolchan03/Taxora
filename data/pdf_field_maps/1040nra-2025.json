@@ -1,0 +1,92 @@
+{
+ "form": "1040nra",
+ "inventory": [
+  {
+   "field": "form1040-NR[0].Page1[0].f1_1[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_2[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Line1a_ReadOrder[0].f1_3[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_4[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Line2_ReadOrder[0].f1_5[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_6[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_7[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_8[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_9[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].Line7Entry[0].f1_10[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_11[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "form1040-NR[0].Page1[0].f1_12[0]",
+   "page": 1,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:1a": "form1040-NR[0].Page1[0].Line1a_ReadOrder[0].f1_3[0]",
+  "p1:1b": "form1040-NR[0].Page1[0].f1_4[0]",
+  "p1:2": "form1040-NR[0].Page1[0].Line2_ReadOrder[0].f1_5[0]",
+  "p1:3": "form1040-NR[0].Page1[0].f1_6[0]",
+  "p1:4": "form1040-NR[0].Page1[0].f1_7[0]",
+  "p1:5": "form1040-NR[0].Page1[0].f1_8[0]",
+  "p1:6": "form1040-NR[0].Page1[0].f1_9[0]",
+  "p1:7": "form1040-NR[0].Page1[0].f1_11[0]",
+  "p1:8": "form1040-NR[0].Page1[0].f1_12[0]",
+  "p1:w1": "form1040-NR[0].Page1[0].f1_1[0]",
+  "p1:w2": "form1040-NR[0].Page1[0].f1_2[0]",
+  "p1:w3": "form1040-NR[0].Page1[0].Line7Entry[0].f1_10[0]"
+ },
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "refused": [],
+ "review": {
+  "note": "rendered at 75 dpi; numbered keys checked against printed line numbers, other boxes positional",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "fe68349199209c1d1b440bae03e0f2f29e836a77c0612f046723284db1878462",
+ "source": "https://www.irs.gov/pub/irs-prior/f1040nra--2025.pdf",
+ "text_lines": [],
+ "year": 2025
+}

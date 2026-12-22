@@ -37,7 +37,7 @@ class EmploymentCLI(unittest.TestCase):
             r=coverage(2025,"US",name,item_type="worksheet")
             self.assertEqual(r["calculation"],"partial");self.assertEqual(r["package"],VERSION)
     def test_no_wrong_year_or_jurisdiction(self):
-        for y,j,f,t in ((2024,"US","Schedule-SE","schedule"),(2026,"US","8959","schedule"),
+        for y,j,f,t in ((2023,"US","Schedule-SE","schedule"),(2026,"US","8959","schedule"),
                         (2025,"US-TX","employment-tax","worksheet"),(2025,"US","Schedule-SE","form")):
             self.assertEqual(coverage(y,j,f,item_type=t)["calculation"],"unsupported")
     def test_registry_unique_and_nonfilable(self):

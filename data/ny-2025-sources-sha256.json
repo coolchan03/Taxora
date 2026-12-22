@@ -1,0 +1,17 @@
+{
+  "note": "New York 2025 IT-201 sources fetched 2026-12-22; the official tax table web page (it201i-2025.htm) was used to check every table row and is not pinned.",
+  "files": [
+    {
+      "file": "it201_2025_fill_in.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it201_2025_fill_in.pdf",
+      "bytes": 723740,
+      "sha256": "cfe63039ffa4374f5fff67b7d2b37c5bdb802211fac55c69386e8f15c20d3e08"
+    },
+    {
+      "file": "it201i_2025.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+      "bytes": 735283,
+      "sha256": "29489d6eed7529bc1388e57a5bf0814e6e6d94d02288c5c83a377d21e3773f72"
+    }
+  ]
+}

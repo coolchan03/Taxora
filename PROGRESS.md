@@ -1,5 +1,19 @@
 # Taxora progress
 
+## 2026-12-22 Niche 2025 screens and printing, 2026 schedule printing (branch work/print-screens)
+- Entry screens and official-PDF printing for the niche 2025 forms in `NICHE_TITLES` (estate, trust, gift, exempt organization, nonresident, foreign partner withholding and related). Each map was rendered and looked at. Screens collect and print only.
+- 2026 printing added for Schedule D, Schedule SE, Forms 6251, 8863 and 8889 (review copy).
+- Full suite: 5,822 passed, 220 skipped, 1 failed (`test_irs_manifest`: unmanifested `f6765--2025.pdf` in the local references folder).
+- Open: 2026 entry screens, state screens and printing, K-2/K-3 beyond Part IV.
+
+## 2026-12-22 State resident returns, batch 3b (branch work/states-batch3b)
+
+- New gated 2025 resident packages, each with pins, hand-checked tests and a KNOWN_ISSUES entry: OH, IN, WI, MN, MO, DE, MD, DC, HI, NM. Registry status stays unsupported.
+- Registry notes (no support implied, labeled unverified): AK, NV, SD, WA, WY, NH.
+- Blocked by HTTP 403 on official sites: MI, KY, VT, ME, RI (KNOWN_ISSUES STATE-403).
+- State tests plus activation gate: 582 passed, 9 skipped with TAXORA_STATES=1; 466 passed, 125 skipped with it off.
+- Not verified: line-by-line review by a preparer, print mapping, real returns.
+
 ## 2026-12-22: verified merge of the parallel work batch
 
 Branch claude/eager-pascal-09kdse at e453d49. Full suite under xvfb with tkinter (Python 3.13): 5,666 passed, 113 skipped,
@@ -2006,3 +2020,35 @@ VA worksheets, AL 20C Schedules B/C/D-1/E, GA Form 600, FL F-1120 Schedules I-IV
 - `taxora/mcp_server/` (standard library only): Streamable HTTP with JSON responses on 127.0.0.1 with a bearer token and Host/Origin checks, plus `--stdio`. Six tools: list_clients, get_return, list_drafts, propose_line_values, propose_categorizations, search_official_sources. None approves, applies, deletes or exports; client files are opened read-only.
 - Assistant entries are drafts marked `from_assistant` with the reason; approval needs explicit acceptance (CLI `--accept-flags`, GUI confirmation that repeats the reason) and an assistant value is never summed with another approved value. `draft_entries.py` now holds a lock file across each change.
 - Tests: `tests/test_mcp_server.py` (synthetic data). Not tested: Atlas's own client, Windows, a real model. Setup and limits: docs/ATLAS_CONNECTION.md, KNOWN_ISSUES.md MCP-1.
+
+## 2026-12-22 local vision-model adapter for scanned pages (branch work/ocr-real)
+- Owner decision: a vision model reads scanned pages; the Tesseract work was dropped.
+- `taxora/document_intake/vision.py`: off by default, `http://127.0.0.1:PORT` only, direct connection (no proxy, no redirects). Pages without a text layer go to it. Values carry page, the model's source text and its stated confidence (refused below 0.90), are flagged `from_vision_model`, and stay drafts until approved with the flag accepted.
+- Intake now reads and renders with `pypdfium2` (a declared dependency) instead of PyMuPDF, which was not declared, so an install from `pyproject.toml` (the Windows exe build) would not have had it. PNG, JPEG and TIFF files are read with Pillow. The exe has not been rebuilt or run.
+- Tests: `tests/test_vision_intake.py` (fake local server, synthetic pages). No real model was run; accuracy is unmeasured. Limits: KNOWN_ISSUES.md DI-1, DI-10 to DI-12.
+## 2026-12-22: state resident returns, batch 3A (branch work/states-batch3a)
+
+Added gated 2025 resident returns for AZ, CA, CO, CT, IA, ID, KS, MA, MT, ND, NE, NJ, NY (with New York City tax) and OR, each with pinned official sources and hand-checked tests. Printed tax table rows were checked in full by script for OR, CA and NY during the session (the script and extracted rows are not in the repository; the tests carry samples). UT is blocked (403). Open items: KNOWN_ISSUES.md STATE-3A and STATE-UT-1.
+- 2026-12-22: Michigan MI-1040 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES MI-UNVERIFIED.
+
+- 2026-12-22: Kentucky Form 740 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES KY-UNVERIFIED.
+
+- 2026-12-22: Vermont IN-111 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES VT-UNVERIFIED.
+
+- 2026-12-22: Maine 1040ME bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES ME-UNVERIFIED.
+
+- 2026-12-22: Rhode Island RI-1040 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES RI-UNVERIFIED.
+
+- 2026-12-22: Utah TC-40 bounded resident return built from third-party copies, labeled UNVERIFIED (not pinned, registry unsupported). See KNOWN_ISSUES UT-UNVERIFIED.
+
+## 2026-12-22 — Tax years 2018-2023: Form 1040 core (work/years-2018-2023)
+
+Added `taxora/prior_years/` (Form 1040, Schedules 1-3 (1-5 for 2018), B, C, SE, standard deduction, Tax Table, computation and qualified dividend worksheets), one commit per year, each from that year's own IRS PDFs pinned in `data/irs-2018-2023-pdf-sha256.json`; tests `tests/test_prior_years_20YY.py` (25). Full suite with the reference archive linked: 5,837 passed, 220 skipped, 1 failed (`test_irs_manifest`: the shared local archive holds an unmanifested `f6765--2025.pdf`). Calculation only; scope and gaps are in KNOWN_ISSUES.md.
+
+## 2026-12-22: niche corporate and entity calculations (branch work/niche-corp)
+
+Added 2025 calculations from reviewed entries for Forms 4626, 1120-C, 1120-REIT, 1120-RIC, 1120-L, 1120-PC, 4720, 5227 and 1120-F, each with pinned IRS sources and hand-checked synthetic tests. None prints, has an entry screen or a coverage-registry row, or has been checked by a person. Open items: KNOWN_ISSUES.md NC-4626 to NC-1120F.
+
+## 2026-12-22: niche international and remaining forms (branch work/niche-intl)
+
+Added calculation or record modules for every remaining inventory row without one, except the corporate, 4626, 4720 and 5227 rows owned by another branch, 8813 (no 2025-era revision served), and 706 Schedule P and 8980 (deferred by owner). Pins for Forms 56, 8288 (and instructions) and 8979 are in `data/irs-niche2-2025-pdf-sha256.json`. Synthetic hand-checked tests only; no printing or screens. Limits: KNOWN_ISSUES.md NICHE-4 and NICHE-4B.

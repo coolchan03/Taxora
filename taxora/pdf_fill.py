@@ -77,7 +77,7 @@ def fill_form(form, year, template, values, *, allow_unreviewed=False):
                 f"Page {page_no} is not in {path.name}.",
                 "Use a page number that exists in the form PDF.")
         page = writer.pages[page_no - 1]
-        _draw_checks(writer, page, boxes.get(page_no, ()))
+        _draw_checks(writer, page, boxes.get(page_no, ()), form, path.name)
         writer.update_page_form_field_values(page, {k: v for k, v in fields.items() if v != ""},
                                              auto_regenerate=False, flatten=True)
         page[NameObject("/Annots")] = ArrayObject(
@@ -98,7 +98,7 @@ def _qualified(widget):
     return ".".join(reversed(parts))
 
 
-def _draw_checks(writer, page, names):
+def _draw_checks(writer, page, names, form="", source=""):
     """Draw an X across each named check box widget, in the page content (no font needed)."""
     if not names:
         return

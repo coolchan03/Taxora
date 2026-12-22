@@ -1,0 +1,17 @@
+{
+  "note": "Idaho State Tax Commission 2025 Form 40 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "id_40.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00089",
+      "bytes": 863846,
+      "sha256": "3b6c5eebad4bdc1c0eef4df2dcc476cd756e019817bc7d13dc01b096b8895a9e"
+    },
+    {
+      "file": "forms_EIN00046.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EIN00046",
+      "bytes": 2151121,
+      "sha256": "502b15effde4a654d13a4d76b98aaae8510de6f9c8f05fb8c2364c7e29b1ef87"
+    }
+  ]
+}

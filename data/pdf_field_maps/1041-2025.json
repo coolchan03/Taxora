@@ -1,0 +1,1060 @@
+{
+ "form": "1041",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_1[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_2[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_3[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_4[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_5[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_6[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_7[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_8[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_9[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_10[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_11[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].c1_1[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].c1_2[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].c1_3[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].c1_4[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].c1_5[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].c1_6[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].c1_7[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].c1_8[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].c1_9[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesA-B[0].f1_12[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesC-E[0].f1_13[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesC-E[0].f1_14[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesC-E[0].c1_10[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesC-E[0].c1_11[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].LinesC-E[0].c1_12[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_13[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_14[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_15[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_16[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_17[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_18[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_19[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_20[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_21[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_15[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_16[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_17[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_18[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_19[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_20[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_21[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_22[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_23[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_24[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_25[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_26[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_27[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_22[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_28[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_29[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_30[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_31[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_32[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_33[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_34[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_35[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_36[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_37[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_38[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_39[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_40[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_41[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_42[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_43[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_44[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_45[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_46[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_47[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_48[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_49[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_50[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_51[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Line30cCombfield[0].f1_52[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_23[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_23[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Line30eCombfield[0].f1_53[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_54[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_24[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_24[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_55[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_25[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_56[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_57[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_58[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_59[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_60[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_1[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_2[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_3[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_4[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_5[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_6[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_7[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_8[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_9[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_10[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_11[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_12[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_13[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_14[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_15[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_16[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_17[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_18[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_19[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_20[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_21[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_22[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].Ln1a_ReadOrder[0].f2_23[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_24[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_25[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_26[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_27[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_28[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_29[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_30[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_31[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_32[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_33[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_34[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_35[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_36[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_37[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_38[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_39[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_40[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_41[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page2[0].f2_42[0]",
+   "page": 2,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_1[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_2[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_3[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_4[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_1[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_5[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_6[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_7[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_8[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_9[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_10[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_11[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_12[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_2[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_2[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].f3_13[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_3[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_3[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_4[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_4[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].SeeInstructions_ReadOrder[0].f3_14[0]",
+   "page": 3,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_5[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_5[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_6[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_6[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_7[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_8[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_9[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_10[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_10[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_11[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_11[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_12[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_12[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_13[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_13[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_14[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_14[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_15[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_15[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_16[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_16[1]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_17[0]",
+   "page": 3,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page3[0].c3_17[1]",
+   "page": 3,
+   "type": "/Btn"
+  }
+ ],
+ "mapped": {
+  "p1:1": "topmostSubform[0].Page1[0].f1_16[0]",
+  "p1:10": "topmostSubform[0].Page1[0].f1_28[0]",
+  "p1:11": "topmostSubform[0].Page1[0].f1_29[0]",
+  "p1:12": "topmostSubform[0].Page1[0].f1_30[0]",
+  "p1:13": "topmostSubform[0].Page1[0].f1_31[0]",
+  "p1:14": "topmostSubform[0].Page1[0].f1_32[0]",
+  "p1:15a": "topmostSubform[0].Page1[0].f1_33[0]",
+  "p1:15b": "topmostSubform[0].Page1[0].f1_34[0]",
+  "p1:16": "topmostSubform[0].Page1[0].f1_35[0]",
+  "p1:17": "topmostSubform[0].Page1[0].f1_36[0]",
+  "p1:18": "topmostSubform[0].Page1[0].f1_37[0]",
+  "p1:19": "topmostSubform[0].Page1[0].f1_38[0]",
+  "p1:20": "topmostSubform[0].Page1[0].f1_39[0]",
+  "p1:21": "topmostSubform[0].Page1[0].f1_40[0]",
+  "p1:22": "topmostSubform[0].Page1[0].f1_41[0]",
+  "p1:23": "topmostSubform[0].Page1[0].f1_42[0]",
+  "p1:24": "topmostSubform[0].Page1[0].f1_43[0]",
+  "p1:25a": "topmostSubform[0].Page1[0].f1_44[0]",
+  "p1:25b": "topmostSubform[0].Page1[0].f1_45[0]",
+  "p1:26": "topmostSubform[0].Page1[0].f1_46[0]",
+  "p1:27": "topmostSubform[0].Page1[0].f1_47[0]",
+  "p1:28": "topmostSubform[0].Page1[0].f1_48[0]",
+  "p1:29": "topmostSubform[0].Page1[0].f1_49[0]",
+  "p1:2a": "topmostSubform[0].Page1[0].f1_17[0]",
+  "p1:3": "topmostSubform[0].Page1[0].f1_20[0]",
+  "p1:30a": "topmostSubform[0].Page1[0].f1_50[0]",
+  "p1:30b": "topmostSubform[0].Page1[0].f1_51[0]",
+  "p1:4": "topmostSubform[0].Page1[0].f1_21[0]",
+  "p1:5": "topmostSubform[0].Page1[0].f1_22[0]",
+  "p1:6": "topmostSubform[0].Page1[0].f1_23[0]",
+  "p1:7": "topmostSubform[0].Page1[0].f1_24[0]",
+  "p1:8": "topmostSubform[0].Page1[0].f1_26[0]",
+  "p1:9": "topmostSubform[0].Page1[0].f1_27[0]",
+  "p1:cb1": "topmostSubform[0].Page1[0].LinesA-B[0].c1_1[0]",
+  "p1:cb10": "topmostSubform[0].Page1[0].LinesC-E[0].c1_11[0]",
+  "p1:cb11": "topmostSubform[0].Page1[0].LinesA-B[0].c1_9[0]",
+  "p1:cb12": "topmostSubform[0].Page1[0].LinesC-E[0].c1_12[0]",
+  "p1:cb13": "topmostSubform[0].Page1[0].c1_13[0]",
+  "p1:cb14": "topmostSubform[0].Page1[0].c1_14[0]",
+  "p1:cb15": "topmostSubform[0].Page1[0].c1_15[0]",
+  "p1:cb16": "topmostSubform[0].Page1[0].c1_16[0]",
+  "p1:cb17": "topmostSubform[0].Page1[0].c1_17[0]",
+  "p1:cb18": "topmostSubform[0].Page1[0].c1_18[0]",
+  "p1:cb19": "topmostSubform[0].Page1[0].c1_19[0]",
+  "p1:cb2": "topmostSubform[0].Page1[0].LinesA-B[0].c1_2[0]",
+  "p1:cb20": "topmostSubform[0].Page1[0].c1_20[0]",
+  "p1:cb21": "topmostSubform[0].Page1[0].c1_21[0]",
+  "p1:cb22": "topmostSubform[0].Page1[0].c1_22[0]",
+  "p1:cb23": "topmostSubform[0].Page1[0].c1_23[0]",
+  "p1:cb24": "topmostSubform[0].Page1[0].c1_23[1]",
+  "p1:cb25": "topmostSubform[0].Page1[0].c1_24[0]",
+  "p1:cb26": "topmostSubform[0].Page1[0].c1_24[1]",
+  "p1:cb27": "topmostSubform[0].Page1[0].c1_25[0]",
+  "p1:cb3": "topmostSubform[0].Page1[0].LinesA-B[0].c1_3[0]",
+  "p1:cb4": "topmostSubform[0].Page1[0].LinesA-B[0].c1_4[0]",
+  "p1:cb5": "topmostSubform[0].Page1[0].LinesA-B[0].c1_5[0]",
+  "p1:cb6": "topmostSubform[0].Page1[0].LinesA-B[0].c1_6[0]",
+  "p1:cb7": "topmostSubform[0].Page1[0].LinesA-B[0].c1_7[0]",
+  "p1:cb8": "topmostSubform[0].Page1[0].LinesC-E[0].c1_10[0]",
+  "p1:cb9": "topmostSubform[0].Page1[0].LinesA-B[0].c1_8[0]",
+  "p1:w1": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_1[0]",
+  "p1:w10": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_8[0]",
+  "p1:w11": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_9[0]",
+  "p1:w12": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_10[0]",
+  "p1:w13": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_11[0]",
+  "p1:w14": "topmostSubform[0].Page1[0].LinesA-B[0].f1_12[0]",
+  "p1:w15": "topmostSubform[0].Page1[0].f1_15[0]",
+  "p1:w16": "topmostSubform[0].Page1[0].f1_18[0]",
+  "p1:w17": "topmostSubform[0].Page1[0].f1_19[0]",
+  "p1:w18": "topmostSubform[0].Page1[0].f1_25[0]",
+  "p1:w2": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_2[0]",
+  "p1:w20": "topmostSubform[0].Page1[0].Line30cCombfield[0].f1_52[0]",
+  "p1:w21": "topmostSubform[0].Page1[0].Line30eCombfield[0].f1_53[0]",
+  "p1:w22": "topmostSubform[0].Page1[0].f1_54[0]",
+  "p1:w23": "topmostSubform[0].Page1[0].f1_55[0]",
+  "p1:w24": "topmostSubform[0].Page1[0].f1_56[0]",
+  "p1:w25": "topmostSubform[0].Page1[0].f1_57[0]",
+  "p1:w26": "topmostSubform[0].Page1[0].f1_59[0]",
+  "p1:w27": "topmostSubform[0].Page1[0].f1_58[0]",
+  "p1:w28": "topmostSubform[0].Page1[0].f1_60[0]",
+  "p1:w3": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_3[0]",
+  "p1:w4": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_4[0]",
+  "p1:w5": "topmostSubform[0].Page1[0].LinesC-E[0].f1_13[0]",
+  "p1:w6": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_5[0]",
+  "p1:w7": "topmostSubform[0].Page1[0].LinesC-E[0].f1_14[0]",
+  "p1:w8": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_6[0]",
+  "p1:w9": "topmostSubform[0].Page1[0].DateNameAddress_ReadOrder[0].f1_7[0]",
+  "p2:1a": "topmostSubform[0].Page2[0].Ln1a_ReadOrder[0].f2_23[0]",
+  "p2:1b": "topmostSubform[0].Page2[0].f2_24[0]",
+  "p2:1c": "topmostSubform[0].Page2[0].f2_25[0]",
+  "p2:1d": "topmostSubform[0].Page2[0].f2_26[0]",
+  "p2:1e": "topmostSubform[0].Page2[0].f2_27[0]",
+  "p2:2a": "topmostSubform[0].Page2[0].f2_28[0]",
+  "p2:2b": "topmostSubform[0].Page2[0].f2_29[0]",
+  "p2:2c": "topmostSubform[0].Page2[0].f2_30[0]",
+  "p2:2d": "topmostSubform[0].Page2[0].f2_31[0]",
+  "p2:2e": "topmostSubform[0].Page2[0].f2_32[0]",
+  "p2:3": "topmostSubform[0].Page2[0].f2_33[0]",
+  "p2:4": "topmostSubform[0].Page2[0].f2_34[0]",
+  "p2:5": "topmostSubform[0].Page2[0].f2_35[0]",
+  "p2:6a": "topmostSubform[0].Page2[0].f2_36[0]",
+  "p2:6b": "topmostSubform[0].Page2[0].f2_37[0]",
+  "p2:6c": "topmostSubform[0].Page2[0].f2_39[0]",
+  "p2:7": "topmostSubform[0].Page2[0].f2_40[0]",
+  "p2:8": "topmostSubform[0].Page2[0].f2_41[0]",
+  "p2:9": "topmostSubform[0].Page2[0].f2_42[0]",
+  "p2:A1": "topmostSubform[0].Page2[0].f2_1[0]",
+  "p2:A2": "topmostSubform[0].Page2[0].f2_2[0]",
+  "p2:A3": "topmostSubform[0].Page2[0].f2_3[0]",
+  "p2:A4": "topmostSubform[0].Page2[0].f2_4[0]",
+  "p2:A5": "topmostSubform[0].Page2[0].f2_5[0]",
+  "p2:A6": "topmostSubform[0].Page2[0].f2_6[0]",
+  "p2:A7": "topmostSubform[0].Page2[0].f2_7[0]",
+  "p2:B.10": "topmostSubform[0].Page2[0].f2_17[0]",
+  "p2:B.11": "topmostSubform[0].Page2[0].f2_18[0]",
+  "p2:B.12": "topmostSubform[0].Page2[0].f2_19[0]",
+  "p2:B.13": "topmostSubform[0].Page2[0].f2_20[0]",
+  "p2:B.14": "topmostSubform[0].Page2[0].f2_21[0]",
+  "p2:B.15": "topmostSubform[0].Page2[0].f2_22[0]",
+  "p2:B1": "topmostSubform[0].Page2[0].f2_8[0]",
+  "p2:B2": "topmostSubform[0].Page2[0].f2_9[0]",
+  "p2:B3": "topmostSubform[0].Page2[0].f2_10[0]",
+  "p2:B4": "topmostSubform[0].Page2[0].f2_11[0]",
+  "p2:B5": "topmostSubform[0].Page2[0].f2_12[0]",
+  "p2:B6": "topmostSubform[0].Page2[0].f2_13[0]",
+  "p2:B7": "topmostSubform[0].Page2[0].f2_14[0]",
+  "p2:B8": "topmostSubform[0].Page2[0].f2_15[0]",
+  "p2:B9": "topmostSubform[0].Page2[0].f2_16[0]",
+  "p2:w20": "topmostSubform[0].Page2[0].f2_38[0]",
+  "p3:10": "topmostSubform[0].Page3[0].f3_1[0]",
+  "p3:11": "topmostSubform[0].Page3[0].f3_2[0]",
+  "p3:12": "topmostSubform[0].Page3[0].f3_3[0]",
+  "p3:13": "topmostSubform[0].Page3[0].f3_4[0]",
+  "p3:14": "topmostSubform[0].Page3[0].f3_5[0]",
+  "p3:15": "topmostSubform[0].Page3[0].f3_6[0]",
+  "p3:16": "topmostSubform[0].Page3[0].f3_7[0]",
+  "p3:17": "topmostSubform[0].Page3[0].f3_8[0]",
+  "p3:18a": "topmostSubform[0].Page3[0].f3_9[0]",
+  "p3:18b": "topmostSubform[0].Page3[0].f3_10[0]",
+  "p3:18c": "topmostSubform[0].Page3[0].f3_11[0]",
+  "p3:19": "topmostSubform[0].Page3[0].f3_12[0]",
+  "p3:cb1": "topmostSubform[0].Page3[0].c3_1[0]",
+  "p3:cb10": "topmostSubform[0].Page3[0].c3_6[0]",
+  "p3:cb11": "topmostSubform[0].Page3[0].c3_6[1]",
+  "p3:cb12": "topmostSubform[0].Page3[0].c3_7[0]",
+  "p3:cb13": "topmostSubform[0].Page3[0].c3_8[0]",
+  "p3:cb14": "topmostSubform[0].Page3[0].c3_9[0]",
+  "p3:cb15": "topmostSubform[0].Page3[0].c3_10[0]",
+  "p3:cb16": "topmostSubform[0].Page3[0].c3_10[1]",
+  "p3:cb17": "topmostSubform[0].Page3[0].c3_11[0]",
+  "p3:cb18": "topmostSubform[0].Page3[0].c3_11[1]",
+  "p3:cb19": "topmostSubform[0].Page3[0].c3_12[0]",
+  "p3:cb2": "topmostSubform[0].Page3[0].c3_2[0]",
+  "p3:cb20": "topmostSubform[0].Page3[0].c3_12[1]",
+  "p3:cb21": "topmostSubform[0].Page3[0].c3_13[0]",
+  "p3:cb22": "topmostSubform[0].Page3[0].c3_13[1]",
+  "p3:cb23": "topmostSubform[0].Page3[0].c3_14[0]",
+  "p3:cb24": "topmostSubform[0].Page3[0].c3_14[1]",
+  "p3:cb25": "topmostSubform[0].Page3[0].c3_15[0]",
+  "p3:cb26": "topmostSubform[0].Page3[0].c3_15[1]",
+  "p3:cb27": "topmostSubform[0].Page3[0].c3_16[0]",
+  "p3:cb28": "topmostSubform[0].Page3[0].c3_16[1]",
+  "p3:cb29": "topmostSubform[0].Page3[0].c3_17[0]",
+  "p3:cb3": "topmostSubform[0].Page3[0].c3_2[1]",
+  "p3:cb30": "topmostSubform[0].Page3[0].c3_17[1]",
+  "p3:cb4": "topmostSubform[0].Page3[0].c3_3[0]",
+  "p3:cb5": "topmostSubform[0].Page3[0].c3_3[1]",
+  "p3:cb6": "topmostSubform[0].Page3[0].c3_4[0]",
+  "p3:cb7": "topmostSubform[0].Page3[0].c3_4[1]",
+  "p3:cb8": "topmostSubform[0].Page3[0].c3_5[0]",
+  "p3:cb9": "topmostSubform[0].Page3[0].c3_5[1]",
+  "p3:w1": "topmostSubform[0].Page3[0].f3_13[0]",
+  "p3:w2": "topmostSubform[0].Page3[0].SeeInstructions_ReadOrder[0].f3_14[0]"
+ },
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "refused": [],
+ "review": {
+  "note": "Rendered with every key in its box and every check box marked; numbered keys checked against the printed line numbers. Page 2: A1-A7 Schedule A, B1-B15 Schedule B, the rest Schedule G.",
+  "pages": [
+   1,
+   2,
+   3
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "95540fbdb580102735b89866554bb0b556d37f3e6c8781c677c8398db7908c10",
+ "source": "https://www.irs.gov/pub/irs-prior/f1041--2025.pdf",
+ "text_lines": [],
+ "year": 2025
+}

@@ -1,0 +1,17 @@
+{
+  "note": "Montana DOR 2025 Form 2 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "2025_Montana_Individual_Income_Tax_Return_Form_2.pdf",
+      "url": "https://revenuefiles.mt.gov/files/Forms/Montana-Individual-Income-Tax-Return-Form-2/2025_Montana_Individual_Income_Tax_Return_Form_2.pdf",
+      "bytes": 425811,
+      "sha256": "4671aef667749732670c07fd51cbeed6bc824dc6466cfe19597787b3d6ba2b37"
+    },
+    {
+      "file": "2025_Montana_Individual_Income_Tax_Return_Form_2_Instructions.pdf",
+      "url": "https://revenuefiles.mt.gov/files/Forms/Montana-Individual-Income-Tax-Return-Form-2-Instructions/2025_Montana_Individual_Income_Tax_Return_Form_2_Instructions.pdf",
+      "bytes": 2517564,
+      "sha256": "bed29192ae2fb020272962d8629101f05133ca00ccda04bf508c8bf939d2ef98"
+    }
+  ]
+}

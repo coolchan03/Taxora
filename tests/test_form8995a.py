@@ -123,9 +123,9 @@ class Form8995ATests(unittest.TestCase):
         with self.assertRaisesRegex(Form8995AError, "2026 is not built"):
             run(tax_year=2026)
 
-    def test_2024_is_refused_too(self):
-        with self.assertRaisesRegex(Form8995AError, "2024 is not built"):
-            run(tax_year=2024)
+    def test_2023_is_refused(self):
+        with self.assertRaisesRegex(Form8995AError, "2023 is not built"):
+            run(tax_year=2023)
 
     def test_2025_default_still_computes(self):
         self.assertEqual(run()["lines"]["39"], "20000.00")

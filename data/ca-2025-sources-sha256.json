@@ -1,0 +1,17 @@
+{
+  "note": "California FTB 2025 Form 540 sources fetched 2026-12-22.",
+  "files": [
+    {
+      "file": "2025-540.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-540.pdf",
+      "bytes": 235436,
+      "sha256": "3be81dcc5d2be3d303596f6fa528e8fdb7cda6644afac6ccf869fc5ebeb7bf1c"
+    },
+    {
+      "file": "2025-540-booklet.pdf",
+      "url": "https://www.ftb.ca.gov/forms/2025/2025-540-booklet.pdf",
+      "bytes": 1214841,
+      "sha256": "b48ee24bd2f9b9e74fe9a5bbc548d15bae0bd1ce53306bef1ff33fc76f8078c1"
+    }
+  ]
+}
