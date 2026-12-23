@@ -30,6 +30,9 @@ class StatePrintTests(unittest.TestCase):
                 boxes = [json.dumps(box) for box in data["lines"].values()]
                 self.assertEqual(len(boxes), len(set(boxes)), "two lines share a box")
 
+    def test_line_values_print_codes(self):
+        self.assertEqual(print_states.line_values({"1a": "code:07", "2a": "code:AZ", "3a": "code:", "4a": "code:(x)", "5a": "AZ"}), {"1a": "07", "2a": "AZ"})
+
     def test_line_values_keep_the_decimals_of_a_ratio(self):
         self.assertEqual(print_states.line_values({"19": Decimal("1.000"), "27": Decimal("0.500000"), "7": Decimal("5.00"), "8": Decimal("2.0"), "9": Decimal("1E+3")}),
                          {"19": "1.000", "27": "0.500000", "7": "5", "8": "2", "9": "1000"})
