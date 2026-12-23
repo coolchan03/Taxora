@@ -57,6 +57,8 @@ def load_view():
     pan.DiagnosticsPanel = FakePanel
     theme = types.ModuleType("taxora.ui_theme")
     theme.apply_theme = lambda *a, **k: None
+    theme.column_width = lambda _w, width: width
+    theme.empty_note = theme.use_real_pixels = lambda *a: None
     sys.modules.update({"taxora.ui.return_entry_screen": ent, "taxora.ui.diagnostics_panel": pan, "taxora.ui_theme": theme})
     sys.modules.pop("taxora.ui.workspace", None)
     import importlib

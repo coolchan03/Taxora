@@ -1,8 +1,11 @@
 /* design-system/taxora: navy and green, dense, system fonts (no web font requests). */
 :root{--primary:#1E3A5F;--on-primary:#fff;--accent:#059669;--on-accent:#000;--bg:#F8FAFC;--fg:#0F172A;--card:#fff;
 --muted:#F1F3F5;--muted-fg:#475569;--border:#CBD5E1;--control:#64748B;--bad:#B91C1C;--bad-bg:#FEF2F2;--warn:#92400E;--warn-bg:#FFFBEB}
-@media (prefers-color-scheme:dark){:root{--primary:#93C5FD;--on-primary:#0F172A;--accent:#34D399;--bg:#0F172A;--fg:#F1F5F9;
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--primary:#93C5FD;--on-primary:#0F172A;--accent:#34D399;--bg:#0F172A;--fg:#F1F5F9;
 --card:#1E293B;--muted:#1E293B;--muted-fg:#CBD5E1;--border:#475569;--control:#94A3B8;--bad:#FCA5A5;--bad-bg:#450A0A;--warn:#FCD34D;--warn-bg:#422006}}
+:root[data-theme=dark]{--primary:#93C5FD;--on-primary:#0F172A;--accent:#34D399;--bg:#0F172A;--fg:#F1F5F9;
+--card:#1E293B;--muted:#1E293B;--muted-fg:#CBD5E1;--border:#475569;--control:#94A3B8;--bad:#FCA5A5;--bad-bg:#450A0A;--warn:#FCD34D;--warn-bg:#422006}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);
 padding-bottom:calc(64px + env(safe-area-inset-bottom))}
@@ -113,3 +116,9 @@ main:has(.split){max-width:none}
 [hidden]{display:none!important}
 .field input[type=file]{max-width:100%}
 td:first-child{white-space:nowrap}td:first-child:last-child{white-space:normal}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+nav a[data-view=more] svg{stroke-width:3.5}
+nav a{flex-direction:column;gap:2px}@media (min-width:900px){nav a{flex-direction:row;gap:12px}}
+.reveal{display:flex;gap:4px}.reveal input{flex:1}
+ul.list form{align-items:flex-end;flex:1}ul.list .note{align-self:center}
+@media (max-width:599px){ul.list li,ul.list form{flex-direction:column;align-items:stretch}ul.list .note{align-self:flex-start}}

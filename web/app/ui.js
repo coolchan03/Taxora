@@ -93,14 +93,18 @@ export function toast(text) {
 }
 
 // Runs an action with the button disabled; errors are shown in `out`.
+// `out` itself is not a live region: a long result table would be read aloud whole. A short line is announced instead.
 export function action(button, out, fn) {
+  out.removeAttribute("aria-live");
   button.addEventListener("click", async () => {
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     out.replaceChildren(h("p", { role: "status" }, "Working..."));
+    document.getElementById("announce").textContent = "";
     try {
       const result = await fn();
       out.replaceChildren(...[result].flat().filter(Boolean));
+      if (out.childNodes.length) document.getElementById("announce").textContent = `${button.textContent}: done. The result follows the button.`;
     } catch (error) {
       out.replaceChildren(refusal(error));
     } finally {
@@ -117,3 +121,17 @@ export const table = (head, rows) => h("div", { class: "scroll" }, h("table", nu
 
 export const raw = (value, label = "Full result and trace (JSON)") => h("details", null, h("summary", null, label),
   h("pre", { tabindex: "0" }, JSON.stringify(value, null, 1)));
+
+// A password box with a button to show what is typed.
+export function passwordField(label, input, help) {
+  const eye = h("button", { type: "button", "aria-pressed": "false", "aria-label": `Show ${label.toLowerCase()}` }, "Show");
+  eye.addEventListener("click", () => {
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    eye.textContent = show ? "Hide" : "Show";
+    eye.setAttribute("aria-pressed", String(show));
+  });
+  const row = h("div", { class: "reveal" }, input, eye);
+  input.id = input.id || `f${++fieldId}`;
+  return h("div", { class: "field" }, h("label", { for: input.id }, label), row, help ? h("small", null, help) : null);
+}

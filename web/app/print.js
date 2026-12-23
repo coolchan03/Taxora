@@ -42,7 +42,7 @@ export async function printView(root) {
     box.checked = true;
     return { ...f, box };
   });
-  const copy = select(["client", "government", "preparer"], "client", { name: "copy" });
+  const copy = select([["client", "Client copy"], ["government", "Government copy"], ["preparer", "Preparer copy"]], "client", { name: "copy" });
   const out = h("div", { id: "print-out", "aria-live": "polite" });
   const button = action(h("button", { type: "button", class: "primary", id: "make-pdf" }, "Make PDF"), out, async () => {
     const chosen = boxes.filter((b) => b.box.checked);

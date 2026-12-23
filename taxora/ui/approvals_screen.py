@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from taxora import approvals, approved_inputs as ai, draft_entries as de
+from taxora.ui_theme import column_width, empty_note
 
 COLUMNS = (("status", 80), ("line", 90), ("value", 110), ("source", 150), ("warnings", 180), ("text", 360))
 
@@ -21,8 +22,8 @@ class ApprovalsScreen:
         holder.pack(fill=tk.BOTH, expand=True)
         self.tree = ttk.Treeview(holder, columns=[c for c, _w in COLUMNS], show="headings", selectmode="extended")
         for column, width in COLUMNS:
-            self.tree.heading(column, text=column.capitalize())
-            self.tree.column(column, width=width, anchor="e" if column == "value" else "w")
+            self.tree.heading(column, text=column.capitalize(), anchor="e" if column == "value" else "w")
+            self.tree.column(column, width=column_width(frame, width), anchor="e" if column == "value" else "w")
         bar = ttk.Scrollbar(holder, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
         self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -31,7 +32,7 @@ class ApprovalsScreen:
         self.tree.bind("<Delete>", lambda _e: self.remove())
         self.tree.bind("<Control-a>", lambda _e: self.select_all())
         actions = ttk.Frame(frame)
-        actions.pack(fill=tk.X, pady=(8, 0))
+        actions.pack(side=tk.BOTTOM, fill=tk.X, pady=(8, 0), before=holder)
         ttk.Button(actions, text="Approve selected  (Enter)", style="Primary.TButton",
                    command=self.approve).pack(side=tk.LEFT, padx=(0, 4))
         ttk.Button(actions, text="Reject / withdraw  (Delete)", command=self.remove).pack(side=tk.LEFT, padx=2)
@@ -50,6 +51,7 @@ class ApprovalsScreen:
             self.tree.insert("", "end", iid=e.entry_id, values=(
                 status, e.line_key, e.value, source, ", ".join(e.flags), e.matched_text))
             self.entries[e.entry_id] = e
+        empty_note(self.tree, "Nothing is waiting for approval.\nChoose Import document to read values from a file.")
         rows = list(self.entries)
         if rows:
             self.tree.selection_set(rows[0])

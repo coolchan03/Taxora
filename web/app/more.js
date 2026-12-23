@@ -2,6 +2,7 @@
 import { rpc, send, h, field, select, action, warning, table, raw } from "./ui.js";
 import { saveFile, printFile } from "./files.js";
 import { sectionForm } from "./sections.js";
+import { setTheme } from "./app.js";
 import { loadForms, pdfResult } from "./print.js";
 
 const json = (input, name) => {
@@ -10,6 +11,9 @@ const json = (input, name) => {
   catch { throw new Error(`${name}: the text is not valid JSON.`); }
 };
 const area = (name, placeholder) => h("textarea", { rows: "8", spellcheck: "false", name, placeholder });
+
+const NAMES = { single: "Single", mfj: "Married filing jointly", mfs: "Married filing separately", hoh: "Head of household",
+  qss: "Qualifying surviving spouse", yes: "Yes", no: "No" };
 
 async function year2026(root) {
   const screens = await rpc("screens_2026_list");
@@ -20,7 +24,7 @@ async function year2026(root) {
     const fields = await rpc("screens_2026_fields", { key: meta.key });
     const inputs = {};
     const grid = h("div", { class: "grid" }, fields.map((f) => {
-      const input = f.kind === "choice" ? select(["", ...f.choices]) : h("input", { autocomplete: "off" });
+      const input = f.kind === "choice" ? select(["", ...f.choices].map((c) => [c, NAMES[c] || c])) : h("input", { autocomplete: "off" });
       input.name = f.name;
       inputs[f.name] = input;
       return field(f.label, input);
@@ -140,6 +144,9 @@ async function workpapers(root) {
 async function about(root) {
   const info = window.taxora.about;
   const crypto = window.taxora.storage.ready ? "Client files: the desktop's AES-256-GCM container with scrypt." : window.taxora.storage.reason;
+  const theme = select([["", "Same as this device"], ["light", "Light"], ["dark", "Dark"]], localStorage.getItem("taxora-theme") || "", { name: "theme" });
+  theme.addEventListener("change", () => setTheme(theme.value));
+  root.append(field("Appearance", theme));
   root.append(h("p", null, `Taxora ${info.version}. The desktop Python engine runs in this window. Nothing is sent anywhere.`),
     h("p", null, crypto),
     h("h2", null, "Not in the web and Android versions"),
