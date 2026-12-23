@@ -40,6 +40,22 @@ class PennsylvaniaLocalTests(unittest.TestCase):
         self.assertEqual(run(pa.compute_local_services_tax, line_1=10, line_2=11999, grants_low_income_exemption=True)["5"], 0)
         self.assertEqual(run(pa.compute_local_services_tax, line_1=52, line_2=12000, exempt_military_or_disabled_veteran=True)["4"], 0)
 
+    def test_philadelphia(self):
+        # 40,000 x 3.75% = 1,500 and 40,000 x 3.74% = 1,496.
+        r = run(pa.compute_philadelphia_earnings, line_1=40000, line_2=40000, line_5=2000, line_6=500)
+        self.assertEqual([r[k] for k in ("3a", "3b", "4", "8")], [1500, 1496, 2996, 496])
+        self.assertEqual(run(pa.compute_philadelphia_earnings, line_1=1000, line_2=1000, philadelphia_resident=False)["4"], D("68.70"))
+        self.assertEqual(run(pa.compute_philadelphia_earnings, line_1=1000, line_2=1000, approved_for_state_tax_forgiveness=True)["4"], 30)
+        r = run(pa.compute_philadelphia_npt, line_1=100000, line_3=1000, line_5=3000)
+        self.assertEqual([r[k] for k in ("2", "4", "9", "10")], [3740, 2740, 260, 685])
+        self.assertEqual(run(pa.compute_philadelphia_npt, line_1=-5)["4"], 0)
+        r = run(pa.compute_philadelphia_school_income, line_1a=6000, line_1b=5000, line_2=1000, line_5=100)
+        self.assertEqual((r["4"], r["8"]), (374, 274))
+        r = run(pa.compute_philadelphia_birt, line_1=500000, line_3=100000, line_4=20000, line_7a=73)
+        self.assertEqual([r[k] for k in ("2", "6", "7", "10")], [705, 4568, 5200, 5200])
+        with self.assertRaisesRegex(ValueError, "carryforward"):
+            run(pa.compute_philadelphia_birt, line_3=5, line_4=6)
+
     def test_refusals(self):
         w = {"home_rate_percent": "1", "rate_source": "register"}
         for f, kw, words in (

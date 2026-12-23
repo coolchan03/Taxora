@@ -120,5 +120,9 @@ ROWS = (
     ("PA", "CLGS-32-1", "pa_local", "compute_clgs_32_1"),
     ("PA", "CLGS-32-1 worksheets", "pa_local", "compute_clgs_32_1_worksheets"),
     ("PA", "Local services tax", "pa_local", "compute_local_services_tax"),
+    ("PA", "Philadelphia earnings tax worksheet", "pa_local", "compute_philadelphia_earnings"),
+    ("PA", "Philadelphia net profits tax worksheet", "pa_local", "compute_philadelphia_npt"),
+    ("PA", "Philadelphia school income tax worksheet", "pa_local", "compute_philadelphia_school_income"),
+    ("PA", "Philadelphia BIRT worksheet", "pa_local", "compute_philadelphia_birt"),
 )
 UNVERIFIED = frozenset({"MO Kansas City RD-109"})

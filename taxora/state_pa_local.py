@@ -6,6 +6,10 @@ Sources: CLGS-32-1 (04/2024) with its instructions, the current form on dced.pa.
   Withholding above the home rate because of a higher nonresident rate at work is not credited: wages x (work rate - home rate).
   Another state's tax: credit = tax paid - 3.07% of the income taxed there, never below zero or above the local tax on that income. Reciprocal states give no
   credit (Maryland, New Jersey, Ohio, Virginia, West Virginia, Indiana). Philadelphia wage tax counts in full, but line 12 never exceeds line 9.
+Philadelphia: rates and rules from the city's own tax pages (phila.gov/services/payments-assistance-taxes/taxes, read December 2026): earnings tax 3.75%/3.44% to
+  June 30, 2025 and 3.74%/3.43% after; net profits tax 3.74%/3.43%; school income tax 3.74%; business income and receipts tax 1.410 mills on receipts and
+  5.71% on net income with no $100,000 exemption; 1.5% for people approved for Pennsylvania tax forgiveness. The return PDFs answer 403, so these are
+  worksheets that give the tax, not copies of the city's forms, and the credit of business income tax against net profits tax is entered.
 Whole dollars; refunds and balances of less than $1 are dropped by the rounding.
 Refused: unreviewed input, a rate without its source, rates above 5 percent, credit splits above the overpayment.
 Entered, not computed: penalty and interest, collection costs, city tax paid outside Pennsylvania.
@@ -96,3 +100,62 @@ def compute_local_services_tax(l, exempt_military_or_disabled_veteran, grants_lo
     l["4"] = ZERO if low or exempt_military_or_disabled_veteran else l["1"]
     l["5"] = max(ZERO, l["4"] - l["3"])
     l["6"] = max(ZERO, l["3"] - l["4"])
+
+
+def _split(l, owed, paid):
+    l["8"], l["9"] = max(ZERO, owed - paid), max(ZERO, paid - owed)
+
+
+@sheet("PA", "Philadelphia earnings tax worksheet", "1 taxable pay january to june; 2 taxable pay july to december; 5 philadelphia wage tax withheld; "
+       "6 quarterly earnings tax payments", cents=True, philadelphia_resident=True, approved_for_state_tax_forgiveness=False)
+def compute_philadelphia_earnings(l, philadelphia_resident, approved_for_state_tax_forgiveness):
+    """Residents: all pay. Nonresidents: pay for work in Philadelphia. Tax paid to other places gives no credit."""
+    require_state_package("PA")
+    rates = ("0.0375", "0.0374") if philadelphia_resident else ("0.0344", "0.0343")
+    if approved_for_state_tax_forgiveness:
+        rates = ("0.015", "0.015")
+    for n, rate in zip("12", rates):
+        l["3" + "ab"[int(n) - 1]] = (l[n] * Decimal(rate)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    l["4"] = l["3a"] + l["3b"]
+    l["7"] = l["5"] + l["6"]
+    _split(l, l["4"], l["7"])
+
+
+@sheet("PA", "Philadelphia net profits tax worksheet", "1 net profit subject to tax; 3 credit for business income tax; 5 estimated and extension payments; "
+       "6 credit from 2024", signed="1", philadelphia_resident=True, approved_for_state_tax_forgiveness=False)
+def compute_philadelphia_npt(l, philadelphia_resident, approved_for_state_tax_forgiveness):
+    """Residents: profit everywhere. Nonresidents: profit from business done in Philadelphia. Corporations do not pay this tax. Line 10 is each 2026 estimate."""
+    require_state_package("PA")
+    rate = "0.015" if approved_for_state_tax_forgiveness else "0.0374" if philadelphia_resident else "0.0343"
+    l["2"] = whole(max(ZERO, l["1"]) * Decimal(rate))
+    l["3"] = min(l["3"], l["2"])
+    l["4"] = l["2"] - l["3"]
+    l["7"] = l["5"] + l["6"]
+    _split(l, l["4"], l["7"])
+    l["10"] = whole(l["4"] / 4)
+
+
+@sheet("PA", "Philadelphia school income tax worksheet", "1a dividends; 1b taxable interest; 1c s corporation income; 1d limited partnership income; "
+       "1e gains on property held six months or less; 1f rents and royalties not taxed as a business; 1g other unearned income; 2 expenses allowed; "
+       "5 payments")
+def compute_philadelphia_school_income(l):
+    """Residents only. Losses in one kind of income are entered as zero."""
+    require_state_package("PA")
+    l["3"] = max(ZERO, total(l, *("1" + c for c in "abcdefg")) - l["2"])
+    l["4"] = whole(l["3"] * Decimal("0.0374"))
+    _split(l, l["4"], l["5"])
+
+
+@sheet("PA", "Philadelphia BIRT worksheet", "1 philadelphia taxable receipts; 3 net income apportioned to philadelphia; 4 loss carryforward; 7a tax credits; "
+       "7b estimated and other payments", signed="3")
+def compute_philadelphia_birt(l):
+    """Business income and receipts tax. 6 is the income part, which can be credited in part on the net profits tax. 10 is the 2026 estimate (100%)."""
+    require_state_package("PA")
+    if l["4"] > max(ZERO, l["3"]):
+        raise ValueError("Philadelphia BIRT: the loss carryforward cannot be more than the net income.")
+    l["2"] = whole(l["1"] * Decimal("0.00141"))
+    l["5"] = max(ZERO, l["3"] - l["4"])
+    l["6"] = whole(l["5"] * Decimal("0.0571"))
+    l["7"] = max(ZERO, l["2"] + l["6"] - l["7a"])
+    _split(l, l["7"], l["7b"])
+    l["10"] = l["7"]
