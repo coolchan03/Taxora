@@ -19,6 +19,7 @@ ROWS = (
     *(("MA", f"Form {n}", "ma_business", f"compute_ma{n.lower()}") for n in ("355", "355S", "3")),
     *(("MN", f"Form {n}", "mn_business", f"compute_{n.lower()}") for n in ("M4", "M8", "M3")),
     *(("AL", f"Form {n}", "al_business", f"compute_al{f}") for n, f in (("20S", "20s"), ("65", "65"), ("CPT", "_cpt"), ("PPT", "_ppt"))),
+    ("LA", "Form CIT-620", "la_business", "compute_la620"), ("LA", "Form IT-565", "la_business", "compute_la565"),
     ("TX", "Form 05-158", "tx_report", "compute_tx_05_158"), ("TX", "Form 05-169", "tx_report", "compute_tx_05_169"),
     ("NC", "Form CD-405", "nc_business", "compute_cd405"), ("NC", "Form CD-401S", "nc_business", "compute_cd401s"),
 )
