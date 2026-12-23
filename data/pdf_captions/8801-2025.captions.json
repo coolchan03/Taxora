@@ -16,7 +16,7 @@
   "p1:9": "Subtract line 8 from line 5. If zero or less, enter 0",
   "p1:w1": "Name(s) shown on return",
   "p1:w2": "Identifying number",
-  "p1:w3": "3. Open parenthesis. Minimum tax credit net operating loss deduction (see instructions). Close parenthesis",
+  "p1:w3": "3. Minimum tax credit net operating loss deduction (see instructions).",
   "p2:16": "Enter the amount from your 2024 Form 6251, line 11, or 2024 Schedule I (Form 1041), line 54",
   "p2:17": "Enter the amount from line 15",
   "p2:18": "Subtract line 17 from line 16. If less than zero, enter as a negative amount",

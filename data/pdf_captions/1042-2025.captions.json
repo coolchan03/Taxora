@@ -128,7 +128,7 @@
   "p2:cb6": "Section 4. Payments by a Qualified Derivatives Dealer (Q D D). Check here if any payments were made by a Q D D",
   "p2:w1": "63b. Tax withheld by other withholding agents: (1). For payments other than substitute dividends",
   "p2:w2": "63b. (2). For substitute dividends",
-  "p2:w3": "63c. Adjustments to withholding: Open parenthesis. (1). Adjustments to overwithholding. Close parenthesis",
+  "p2:w3": "63c. Adjustments to withholding: (1). Adjustments to overwithholding.",
   "p2:w4": "63c. (2) Adjustments to underwithholding",
   "p2:w5": "71b. Routing number",
   "p2:w6": "71d. Account number",

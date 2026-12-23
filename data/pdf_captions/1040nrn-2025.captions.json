@@ -5,7 +5,7 @@
   "p1:13": "Add lines 1a through 12 in columns (a) through (d). Column: (a) 10%",
   "p1:14": "Multiply line 13 by rate of tax at top of each column. Column: (a) 10%",
   "p1:15": "Tax on income not effectively connected with a U.S. trade or business. Add columns (a) through (d) of line 14. Enter the total here and on Form 1040-N R, line 23a",
-  "p1:17": "Add columns (f) and (g) of line 16. Open parenthesis. (f) LOSS. If (e) is more than (d), subtract (d) from (e). Close parenthesis",
+  "p1:17": "Add columns (f) and (g) of line 16. (f) LOSS. If (e) is more than (d), subtract (d) from (e).",
   "p1:18": "Capital gain. Combine columns (f) and (g) of line 17. Enter the net gain here and on line 9 above. If a loss, enter 0",
   "p1:1a": "Nature of Income. Row: 1. Dividends and dividend equivalents: a. Dividends paid by U.S. corporations. Column: (a) 10%",
   "p1:1b": "Dividends paid by foreign corporations. Column: (a) 10%",

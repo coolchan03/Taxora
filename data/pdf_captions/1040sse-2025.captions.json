@@ -5,7 +5,7 @@
   "p1:12": "Self-employment tax. Add lines 10 and 11. Enter here and on Schedule 2 (Form 1040), line 4, or Form 1040-S S, Part I, line 3",
   "p1:13": "Deduction for one-half of self-employment tax. Multiply line 12 by 50% (0.50). Enter here and on Schedule 1 (Form 1040), line 15",
   "p1:1a": "Net farm profit or (loss) from Schedule F, line 34, and farm partnerships, Schedule K-1 (Form 1065), box 14, code A",
-  "p1:1b": "Open parenthesis. If you received social security retirement or disability benefits, enter the amount of Conservation ... K-1 (Form 1065), box 20, code A Q. Close parenthesis",
+  "p1:1b": "If you received social security retirement or disability benefits, enter the amount of Conservation ... K-1 (Form 1065), box 20, code A Q.",
   "p1:2": "Net profit or (loss) from Schedule C, line 31; and Schedule K-1 (Form 1065), box 14, code A (other than farming). See ... if you are a minister or member of a religious order",
   "p1:3": "Combine lines 1a, 1b, and 2",
   "p1:4a": "If line 3 is more than zero, multiply line 3 by 92.35% (0.9235). Otherwise, enter amount from line 3. Note: If line ... Reserve Program payments on line 1b, see instructions",

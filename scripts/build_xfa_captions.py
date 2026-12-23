@@ -75,6 +75,8 @@ def descriptions(reader):
 def tidy(text):
     text = re.sub(r"\s+", " ", text).strip().rstrip(" .:")
     text = re.sub(r"^Page \d+\. ", "", text)
+    # Screen-reader notes about printed parentheses are not captions.
+    text = re.sub(r"\s*\b(?:Open|Close) parenthes[ie]s\b\.?", "", text, flags=re.I).strip().rstrip(" .:")
     if len(text) <= MAX:
         return text
     head, tail = text[: MAX - 62].rsplit(" ", 1)[0], text[-55:].split(" ", 1)[-1]

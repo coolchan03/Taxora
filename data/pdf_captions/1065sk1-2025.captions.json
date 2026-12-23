@@ -97,7 +97,7 @@
   "p1:L.ending": "L. Row: Ending capital account. $",
   "p1:L.net_income": "L. Current year net income (loss). $",
   "p1:L.other": "L. Row: Other increase (decrease) (attach explanation). $",
-  "p1:L.withdrawals": "L. Row: Withdrawals and distributions. Column: Open parenthesis. Close parenthesis. $",
+  "p1:L.withdrawals": "L. Row: Withdrawals and distributions. Column: $",
   "p1:M.no": "M. No",
   "p1:M.yes": "M. Did the partner contribute property with a built-in gain (loss)? If \"Yes,\" attach statement. See instructions. Yes",
   "p1:N.beginning": "N. Partner’s Share of Net Unrecognized Section 704(c) Gain or (Loss). Beginning. $",
