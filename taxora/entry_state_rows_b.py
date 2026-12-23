@@ -25,6 +25,8 @@ ROWS = (
     ("WI", "Form 4", "wi_business", "compute_wi4"), ("WI", "Form 5S", "wi_business", "compute_wi5s"), ("WI", "Form 3", "wi_business", "compute_wi3"),
     ("WI", "Form 1NPR", "wi_form1npr", "compute_form1npr"), ("WI", "Schedule H", "wi_schedules", "compute_schedule_h"),
     ("SC", "SC1120", "sc_business", "compute_sc1120"), ("SC", "SC1120S", "sc_business", "compute_sc1120s"), ("SC", "SC1065", "sc_business", "compute_sc1065"),
+    ("DC", "Form D-20", "dc_business", "compute_dc20"), ("DC", "Form D-30", "dc_business", "compute_dc30"),
+    ("DC", "Form D-65", "dc_business", "compute_dc65"), ("DC", "Form D-40B", "dc_business", "compute_dc40b"),
     ("NE", "Form 1120N", "ne_business", "compute_ne1120n"), ("NE", "Form 1120-SN", "ne_business", "compute_ne1120sn"),
     ("NE", "Form 1065N", "ne_business", "compute_ne1065n"),
     ("IA", "IA 1120", "ia_business", "compute_ia1120"), ("IA", "IA 1120S", "ia_business", "compute_ia1120s"),
