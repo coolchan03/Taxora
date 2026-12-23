@@ -156,9 +156,9 @@ def compute_d400(*, filing_status, federal_agi, additions="0", deductions="0", q
     if l33 > l28:
         raise ValueError("North Carolina D-400 lines 29 through 32 cannot exceed the line 28 overpayment.")
     l34 = l28 - l33
-    return {"line8": _whole(l8), "line10b": _whole(l10b), "line11": _whole(l11), "line11_method": method,
+    return {"line6": _whole(agi), "line7": _whole(adds), "line8": _whole(l8), "line9": _whole(ded), "line10b": _whole(l10b), "line11": _whole(l11), "line11_method": method,
             "line12a": _whole(l12a), "line12b": _whole(l12b), "line13": l13, "line14": _whole(l14), "line15": l15,
-            "line17": l17, "line19": l19, "line20a": l20a, "line20b": l20b, "line21a": l21a,
+            "line16": _whole(cr), "line17": l17, "line18": _whole(use), "line19": l19, "line20a": l20a, "line20b": l20b, "line21a": l21a,
             "line21b": l21b, "line21c": l21c, "line21d": l21d, "line22": l22, "line23": l23,
             "line24": l24, "line25": l25, "line26a": l26a, "line26b": l26b, "line26c": l26c,
             "line26d": l26d, "line26e": l26e, "line27": l27, "line28": l28, "line29": l29,

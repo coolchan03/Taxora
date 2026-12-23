@@ -12,6 +12,12 @@
       "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/2025-ct-1040-instructions_1225.pdf",
       "bytes": 998064,
       "sha256": "0e2cabf0fd48b9fa86d926adfb9e3c6dad3cbf17badfcf11321d8e4bceb24386"
+    },
+    {
+      "file": "ct-1040nrpy_1225.pdf",
+      "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/ct-1040nrpy_1225.pdf",
+      "sha256": "abddac561c4471ec08b0d27c537ced1a820716d7ea535d6a8a944b963b13846a",
+      "bytes": 440679
     }
   ]
 }

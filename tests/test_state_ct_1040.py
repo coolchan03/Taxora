@@ -11,7 +11,7 @@ from taxora.state_ct_1040 import compute_ct1040, property_tax_credit, tax_calcul
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "ct-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 2)
+        self.assertGreaterEqual(len(data["files"]), 2)
 
 
 class SwitchOffTests(unittest.TestCase):

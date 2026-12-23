@@ -18,6 +18,12 @@
       "url": "https://revenuefiles.delaware.gov/2025/TY25_taxtable.pdf",
       "bytes": 3988259,
       "sha256": "d5e710def827ba5d8504e512113ff1aeb08557e685fa394a7dbaf9d0941b70ee"
+    },
+    {
+      "file": "pit-non.pdf",
+      "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/PIT-NON_2025-01_PaperInteractiveIPM.pdf",
+      "sha256": "67ab63aa8f554972cf747d8fe50410d0971d00798e2bba7cada66d048597d7f5",
+      "bytes": 686950
     }
   ]
 }

@@ -49,6 +49,12 @@
       "description": "2025 Form 20C Schedules A/B instructions",
       "bytes": 90488,
       "sha256": "f7beba328fd923902e2794bc34239653598f2f9c2c30bbf3518407886c2aea9c"
+    },
+    {
+      "file": "25f40nr.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f40nr.pdf",
+      "sha256": "fe054a9b509aa546e8befca38f1a3e81e98e13b0c4a9a0e10452e6106647ac80",
+      "bytes": 2022432
     }
   ]
 }

@@ -95,7 +95,7 @@ def compute_f1120(*, federal_taxable_income, state_income_taxes_deducted="0", ad
     if l18 > overpayment:
         raise ValueError("Florida F-1120 line 18 credit cannot exceed the overpayment (line 16 less line 15).")
     l19 = overpayment - l18
-    return {"line4": l4, "line6": l6, "line7": l7, "line8": l8, "line9": l9, "line10": l10, "line11": l11, "line12": l12,
+    return {"line1": l1, "line2": l2, "line3": l3, "line4": l4, "line5": l5, "line6": l6, "line7": l7, "line8": l8, "line9": l9, "line10": l10, "line11": l11, "line12": l12,
             "line13": l13, "line14a": p14[0], "line14b": p14[1], "line14c": p14[2], "line14d": p14[3], "line14": l14,
             "line15": l15, "line16a": p16[0], "line16b": p16[1], "line16": l16,
             "line17": max(ZERO, l15 - l16), "overpayment": overpayment, "line18": l18, "line19": l19}

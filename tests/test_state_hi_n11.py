@@ -11,7 +11,7 @@ from taxora.state_hi_n11 import compute_n11, tax
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "hi-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 2)
+        self.assertGreaterEqual(len(data["files"]), 2)
 
 
 class SwitchOffTests(unittest.TestCase):

@@ -27,7 +27,7 @@ class StatePrintTests(unittest.TestCase):
                 self.assertEqual(entry_states.FORMS[data["form"]].code, code)
                 pins = json.loads((ROOT / "data" / f"{code.lower()}-2025-sources-sha256.json").read_text("utf-8"))
                 self.assertIn(data["sha256"], [f.get("sha256") for f in pins.get("files", pins.get("sources", []))])
-                boxes = [tuple(box) for box in data["lines"].values()]
+                boxes = [json.dumps(box) for box in data["lines"].values()]
                 self.assertEqual(len(boxes), len(set(boxes)), "two lines share a box")
 
     def test_line_values_keep_amounts_only(self):
@@ -46,6 +46,20 @@ class StatePrintTests(unittest.TestCase):
         self.assertIn("not for filing", text)
         with self.assertRaisesRegex(ValueError, "does not fit"):
             print_states.render(blank.getvalue(), {"2": [1, 100, 80, 210, 94, 3]}, {"2": "50000"})
+
+    def test_render_digit_cells_and_kept_pages(self):
+        writer = PdfWriter()
+        for _ in range(3):
+            writer.add_blank_page(612, 792)
+        blank = BytesIO()
+        writer.write(blank)
+        lines = {"1": [2, 100, 100, 160, 114, [110, 130, 150]]}
+        out = print_states.render(blank.getvalue(), lines, {"1": "42"}, keep=[2])
+        pages = PdfReader(BytesIO(out)).pages
+        self.assertEqual(len(pages), 1)
+        self.assertIn("4", pages[0].extract_text())
+        with self.assertRaisesRegex(ValueError, "does not fit"):
+            print_states.render(blank.getvalue(), lines, {"1": "4200"}, keep=[2])
 
     def test_wrong_pdf_and_switch_off_are_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

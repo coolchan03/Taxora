@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
+from taxora import entry_state_rows_a, entry_state_rows_b, entry_state_rows_c
 from taxora.release_scope import require_state_package
 
 # (state code, printed form name, module, function)
@@ -40,9 +41,10 @@ _ROWS = (
     ("UT", "TC-40", "ut_tc40", "compute_tc40"), ("VA", "Form 760", "va_form760", "compute_760"),
     ("VT", "IN-111", "vt_in111", "compute_in111"), ("WI", "Form 1", "wi_form1", "compute_form1"),
     ("WV", "IT-140", "wv_it140", "compute_it140"),
-)
+) + entry_state_rows_a.ROWS + entry_state_rows_b.ROWS + entry_state_rows_c.ROWS
 # Built from non-official copies (official site answered HTTP 403). See KNOWN_ISSUES.md and the module docstrings.
 UNVERIFIED = frozenset({"KY", "ME", "MI", "RI", "UT", "VT"})
+UNVERIFIED_FORMS = entry_state_rows_a.UNVERIFIED | entry_state_rows_b.UNVERIFIED | entry_state_rows_c.UNVERIFIED  # form keys
 UNVERIFIED_LABEL = ("UNVERIFIED: built from third-party copies of the form because the official site refused access. "
                     "Check every figure against the official form and instructions.")
 # Numeric filing statuses the module checks without naming them in STATUSES.
@@ -75,7 +77,7 @@ class StateForm:
 
     @property
     def label(self):
-        return UNVERIFIED_LABEL if self.code in UNVERIFIED else PARTIAL_LABEL
+        return UNVERIFIED_LABEL if self.code in UNVERIFIED or self.key in UNVERIFIED_FORMS else PARTIAL_LABEL
 
 
 FORMS = {f"{code} {name}": StateForm(f"{code} {name}", code, name, "taxora.state_" + module, function)

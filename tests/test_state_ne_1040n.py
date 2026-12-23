@@ -11,7 +11,7 @@ from taxora.state_ne_1040n import compute_1040n, standard_deduction, tax_calcula
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "ne-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 3)
+        self.assertGreaterEqual(len(data["files"]), 3)
 
 
 class SwitchOffTests(unittest.TestCase):

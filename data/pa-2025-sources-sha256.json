@@ -12,6 +12,18 @@
       "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40in.pdf",
       "bytes": 883846,
       "sha256": "e8996504a4302a65055e697ba6301a3e41a411a4802645a5fc5f653f7538c172"
+    },
+    {
+      "file": "2025_pa-40sp.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40sp.pdf",
+      "sha256": "cf8c6d0b819f90fa56993f0647895e7e4000e36e42607c36a6a89d9170d82a5b",
+      "bytes": 1305259
+    },
+    {
+      "file": "2025_pa-40o.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-40o.pdf",
+      "sha256": "06ff7081ab1dd95ea5956969a61db7d58a97b5159471c7b505df102ec6eed9f5",
+      "bytes": 565189
     }
   ]
 }
