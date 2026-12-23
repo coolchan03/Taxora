@@ -44,7 +44,7 @@ class HiTests(unittest.TestCase):
     def test_refusals(self):
         base = dict(filing_status="1", federal_agi="1000", exemptions=1, reviewed=True)
         for kw in (dict(reviewed=False), dict(filing_status="6"), dict(part_year_or_nonresident=True),
-                   dict(claimed_as_dependent=True), dict(disability_exemption=True), dict(contributions="1"),
+                   dict(claimed_as_dependent=True, n311={"persons": 1}), dict(disabled_people=2), dict(contributions="1"),
                    dict(carry_to_estimated="1")):
             with self.assertRaises(ValueError, msg=str(kw)):
                 compute_n11(**dict(base, **kw))
