@@ -32,6 +32,7 @@ The schedules themselves (Adjustments, Business Income, IT NRC, IT RC) are in st
 """
 from decimal import Decimal, ROUND_DOWN
 
+from taxora.entry_state_tables import record
 from taxora.release_scope import require_state_package
 from taxora.whole_dollars import ZERO, amount, check_common, count, signed, whole
 
@@ -90,6 +91,39 @@ def schedule_of_credits_lines(*, filing_status, magi, child_care=None, displaced
     return l
 
 
+ENTRY_TABLES = {
+    "certificate_credits": record(
+        ("17", "Schedule of Credits line 17: work-based learning"),
+        ("18", "Schedule of Credits line 18: adoption carryforward"),
+        ("19", "Schedule of Credits line 19: job retention"),
+        ("20", "Schedule of Credits line 20: enterprise zone new employees"),
+        ("21", "Schedule of Credits line 21: beginning farmer program"),
+        ("22", "Schedule of Credits line 22: commercial vehicle training"),
+        ("23", "Schedule of Credits line 23: Welcome Home Ohio"),
+        ("24", "Schedule of Credits line 24: mixed-use development"),
+        ("25", "Schedule of Credits line 25: agricultural assets to beginning farmers"),
+        ("26", "Schedule of Credits line 26: grape production"),
+        ("27", "Schedule of Credits line 27: InvestOhio"),
+        ("28", "Schedule of Credits line 28: lead abatement"),
+        ("29", "Schedule of Credits line 29: opportunity zone"),
+        ("30", "Schedule of Credits line 30: technology investment carryforward"),
+        ("31", "Schedule of Credits line 31: enterprise zone day care and training"),
+        ("32", "Schedule of Credits line 32: research and development"),
+        ("33", "Schedule of Credits line 33: historic preservation"),
+        ("34", "Schedule of Credits line 34: low-income housing"),
+        ("35", "Schedule of Credits line 35: single-family housing"),
+    ),
+    "refundable_credit_lines": record(
+        ("41", "Schedule of Credits line 41: historic preservation"),
+        ("42", "Schedule of Credits line 42: job creation and retention"),
+        ("43", "Schedule of Credits line 43: pass-through entity"),
+        ("44", "Schedule of Credits line 44: motion picture and Broadway"),
+        ("45", "Schedule of Credits line 45: film and theater capital improvements"),
+        ("46", "Schedule of Credits line 46: venture capital"),
+    ),
+}
+
+
 def business_income_deduction(filing_status, business_income, line_1):
     """Schedule of Business Income lines 11-13."""
     require_state_package("OH")
@@ -111,7 +145,8 @@ def compute_it1040(*, filing_status, federal_agi, additions="0", deductions="0",
                    both_spouses_have_qualifying_income=False, other_credits="0", interest_penalty="0", use_tax=None,
                    withholding="0", estimated_payments="0", refundable_credits="0", business_income="0",
                    part_year_or_nonresident=False, nrc_line_17_ohio_income=None, income_taxed_elsewhere="0", tax_paid_elsewhere="0",
-                   lump_sum_retirement_credit="0", lump_sum_distribution_credit="0", credit_inputs=None, reviewed=False):
+                   lump_sum_retirement_credit="0", lump_sum_distribution_credit="0", credit_inputs=None, certificate_credits=None, refundable_credit_lines=None,
+                   reviewed=False):
     """`business_income` is line 10 of the Schedule of Business Income (it may be negative). `deductions` leaves out the business income
     deduction, which is added here. `income_taxed_elsewhere` and `tax_paid_elsewhere` are the IT RC column totals."""
     require_state_package("OH")
@@ -160,6 +195,17 @@ def compute_it1040(*, filing_status, federal_agi, additions="0", deductions="0",
         pct = "0.20" if reduced <= 25000 else "0.15" if reduced <= 50000 else "0.10" if reduced <= 75000 else "0.05"
         l["C12"] = min(Decimal(650), whole(l["C11"] * Decimal(pct)))
     other = amount("Ohio IT 1040", "other credits", other_credits)
+    refundable = amount("Ohio IT 1040", "line 16", refundable_credits)
+    listed = {}
+    for table, allowed in ((certificate_credits, range(17, 36)), (refundable_credit_lines, range(41, 47))):
+        for line, value in (table or {}).items():
+            if str(line) not in [str(n) for n in allowed]:
+                raise ValueError(f"Ohio IT 1040 Schedule of Credits has no line {line} there.")
+            listed[int(line)] = l[f"C{line}"] = amount("Ohio IT 1040", f"Schedule of Credits line {line}", value)
+    if (other and any(k < 36 for k in listed)) or (refundable and any(k > 40 for k in listed)):
+        raise ValueError("Ohio IT 1040: enter the credits either one line at a time or as one total, not both.")
+    other += sum((v for k, v in listed.items() if k < 36), ZERO)
+    refundable += sum((v for k, v in listed.items() if k > 40), ZERO)
     l["C10"] = before
     l["C36"] = l["C12"] + after + other
     l["C37"] = max(ZERO, l["C11"] - l["C36"])
@@ -180,7 +226,7 @@ def compute_it1040(*, filing_status, federal_agi, additions="0", deductions="0",
     l["13"] = l["10"] + l["11"] + l["12"]
     l["14"] = amount("Ohio IT 1040", "line 14", withholding)
     l["15"] = amount("Ohio IT 1040", "line 15", estimated_payments)
-    l["16"] = amount("Ohio IT 1040", "line 16", refundable_credits)
+    l["16"] = l["C47"] = refundable
     l["17"] = l["14"] + l["15"] + l["16"]
     l["20"] = max(ZERO, l["13"] - l["17"])
     l["23"] = max(ZERO, l["17"] - l["13"])

@@ -76,12 +76,15 @@ class OhTests(unittest.TestCase):
         r = self.run_(income_taxed_elsewhere="20000", tax_paid_elsewhere="900")
         # 20,000 / 70,450 = .2838; x 1,504 = 426.84
         self.assertEqual((r["C39"], r["10"]), (D(427), D(1077)))
+        r = self.run_(certificate_credits={"26": "104"}, refundable_credit_lines={"43": "300"})
+        self.assertEqual((r["C36"], r["10"], r["16"], r["23"]), (D(104), D(1400), D(300), D(0)))
         self.assertEqual(self.run_(income_taxed_elsewhere="20000", tax_paid_elsewhere="100")["C39"], D(100))
 
     def test_refusals(self):
         for kw in (dict(reviewed=False), dict(use_tax=None), dict(part_year_or_nonresident=True), dict(filing_status="x"),
                    dict(exemptions=None), dict(claimed_as_dependent=True),
-                   dict(nrc_line_17_ohio_income="1"), dict(tax_paid_elsewhere="1"), dict(income_taxed_elsewhere="1"),
+                   dict(nrc_line_17_ohio_income="1"), dict(tax_paid_elsewhere="1"), dict(certificate_credits={"2": "1"}),
+                   dict(other_credits="1", certificate_credits={"26": "1"}), dict(income_taxed_elsewhere="1"),
                    dict(withholding="-1")):
             with self.assertRaises(ValueError, msg=str(kw)):
                 self.run_(**kw)

@@ -18,10 +18,16 @@ from decimal import Decimal
 
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import entered, ratio, total
+from taxora.entry_state_tables import record, rows
 from taxora.release_scope import require_state_package
 from taxora.state_oh_it1040 import STATUSES, business_income_deduction, residency_ratio
 
 IT_RC_STATES = ("AL AR AZ CA CO CT DC DE GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NJ NM NY OK OR PA RI SC UT VA VT WI WV").split()
+BUSINESS = ("federal_income", "depreciation_adjustment", "apportioned_income")
+ENTRY_TABLES = {"businesses": rows(*zip(BUSINESS, ("A: federal business income", "B: Ohio depreciation adjustment", "C: Ohio apportioned income")),
+                                   limit=20),
+                "income_taxed": record(*((c, f"Column A, income taxed by {c}") for c in IT_RC_STATES)),
+                "tax_paid": record(*((c, f"Column B, tax paid to {c}") for c in IT_RC_STATES))}
 
 
 def compute_adjustments(*, taxpayers=1, beneficiaries_529=1, beneficiaries_able=1, line_1_non_ohio_interest="0", line_2_ohio_pte_tax="0",
@@ -74,23 +80,30 @@ def compute_itnrc(*, part_year_resident=False, line_1a_wages_federal="0", line_1
                   line_10b_interest_while_resident="0", line_11a_pensions_federal="0", line_11b_pensions_while_resident="0",
                   line_12a_unemployment_federal="0", line_12b_unemployment_while_resident="0", line_13a_other_federal="0",
                   line_13b_other_while_resident="0", line_14a_federal_deductions="0", line_14b_deductions_while_resident="0",
-                  line_16_ohio_agi="0", section_2_federal_business_income="0", section_2_depreciation_adjustment="0",
-                  section_2_apportioned_income="0", business_income_deduction_line_13="0", credits_line_37="0", reviewed=False):
-    """Section I, and the Section II totals (line 22 columns A, B and C)."""
+                  line_16_ohio_agi="0", businesses=(), business_income_deduction_line_13="0", credits_line_37="0", reviewed=False):
+    """Sections I and II. `businesses` holds one row per business of Section II (up to 20): federal income, depreciation adjustment and
+    apportioned income (Section III lines 22 and 18)."""
     require_state_package("OH")
     l = entered("Ohio IT NRC", locals(), signed=("2a", "2b", "3a", "3b", "13a", "13b", "16"))
-    more = entered("Ohio IT NRC Section II", {"line_1_x": section_2_federal_business_income, "line_2_x": section_2_depreciation_adjustment,
-                                               "line_3_x": section_2_apportioned_income, "line_4_x": business_income_deduction_line_13,
-                                               "line_5_x": credits_line_37, "reviewed": True}, signed=("1", "2", "3"))
+    more = entered("Ohio IT NRC Section II", {"line_4_x": business_income_deduction_line_13, "line_5_x": credits_line_37, "reviewed": True})
+    if len(businesses) > 20:
+        raise ValueError("Ohio IT NRC Section II has 20 rows. Combine the smallest businesses in the last row.")
+    columns = {c: ZERO for c in "abc"}
+    for n, row in enumerate(businesses, 1):
+        found = entered(f"Ohio IT NRC Section II row {n}", {**{f"line_{c}": row.get(k, "0") for c, k in zip("abc", BUSINESS)}, "reviewed": True},
+                        signed=("a", "b", "c"))
+        for c in "abc":
+            l[f"r{n}{c}"] = found[c]
+            columns[c] += found[c]
     if not part_year_resident and any(l[f"{n}b"] for n in range(10, 15)):
         raise ValueError("Ohio IT NRC Part B is only for part-year residents of Ohio.")
-    l["22a"], l["22b"], l["22c"] = more["1"], more["2"], more["3"]
-    l["5a"], l["6b"] = more["1"], more["2"]
-    if more["3"] <= 0:
-        l["5b"] = more["3"]
+    l["22a"], l["22b"], l["22c"] = (columns[c] for c in "abc")
+    l["6b"] = l["22b"]
+    if l["22c"] <= 0:
+        l["5b"] = l["22c"]
     else:
         l["23"] = more["4"]
-        l["24"] = l["5b"] = max(ZERO, more["3"] - more["4"])
+        l["24"] = l["5b"] = max(ZERO, l["22c"] - more["4"])
     l["9"] = total(l, "1b", "2b", "3b", "4b", "5b", "6b", "7b") - l["8b"]
     l["15"] = total(l, "10b", "11b", "12b", "13b") - l["14b"]
     l["17"] = max(ZERO, l["9"] + l["15"])

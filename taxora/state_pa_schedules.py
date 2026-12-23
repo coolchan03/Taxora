@@ -20,10 +20,13 @@ from decimal import Decimal
 
 from taxora._state_lines import ZERO, whole
 from taxora._state_sheet import entered, ratio, total
+from taxora.entry_state_tables import record
 from taxora.release_scope import require_state_package
 from taxora.state_pa_pa40 import schedule_sp
 
 GIFT_LIMIT = Decimal(19000)
+
+ENTRY_TABLES = {"spouse_eligibility": record(*((str(n), f"Column C (spouse), line {n}") for n in range(1, 11)))}
 
 
 def compute_schedule_a(*, line_1_federal_interest="0", line_2_tax_exempt_interest="0", line_3_other_additions="0", line_5_federal_k1="0",
