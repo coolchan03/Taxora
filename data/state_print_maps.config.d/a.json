@@ -1338,5 +1338,331 @@
     ]
    }
   }
+ },
+ "NC-S": {
+  "form": "NC D-400",
+  "file": "2025-d-400-schedule-s-web-fill-version.pdf",
+  "section": "schedule_s",
+  "title": "Schedule S",
+  "order": 1,
+  "sections": [
+   {
+    "skip": [
+     "15",
+     "40"
+    ]
+   }
+  ],
+  "keep": [
+   2,
+   3
+  ]
+ },
+ "NC-A": {
+  "form": "NC D-400",
+  "file": "2025-d-400-schedule-a-web-fill-version.pdf",
+  "section": "schedule_a",
+  "title": "Schedule A",
+  "order": 2,
+  "sections": [
+   {
+    "skip": [
+     "9"
+    ]
+   }
+  ],
+  "keep": [
+   2
+  ]
+ },
+ "NC-PN": {
+  "form": "NC D-400",
+  "file": "2025-d-400-schedule-pn-web-fill-version.pdf",
+  "section": "schedule_pn",
+  "title": "Schedule PN",
+  "order": 3,
+  "sections": [
+   {
+    "pages": [
+     2
+    ],
+    "columns": {
+     "a": [
+      365,
+      390
+     ],
+     "b": [
+      500,
+      520
+     ]
+    }
+   },
+   {
+    "pages": [
+     3
+    ],
+    "columns": {
+     "a": [
+      365,
+      390
+     ],
+     "b": [
+      500,
+      520
+     ]
+    },
+    "skip": [
+     "22",
+     "23",
+     "24"
+    ]
+   },
+   {
+    "pages": [
+     3
+    ],
+    "lines": [
+     "22",
+     "23",
+     "24"
+    ]
+   }
+  ],
+  "keep": [
+   2,
+   3
+  ]
+ },
+ "NC-PN1": {
+  "form": "NC D-400",
+  "file": "2025-d-400-schedule-pn-1-web-fill-version.pdf",
+  "section": "schedule_pn1",
+  "title": "Schedule PN-1",
+  "order": 4,
+  "sections": [
+   {
+    "columns": {
+     "a": [
+      365,
+      390
+     ],
+     "b": [
+      500,
+      520
+     ]
+    },
+    "skip": [
+     "11",
+     "29"
+    ]
+   }
+  ],
+  "keep": [
+   2,
+   3
+  ]
+ },
+ "NC-TC": {
+  "form": "NC D-400",
+  "file": "2025-d-400tc-web-fill-version.pdf",
+  "section": "d400tc",
+  "title": "Form D-400TC",
+  "order": 5,
+  "sections": [
+   {
+    "skip": [
+     "15"
+    ]
+   }
+  ],
+  "keep": [
+   2
+  ]
+ },
+ "NC": {
+  "form": "NC D-400",
+  "file": "d400f.pdf",
+  "keep": [
+   2,
+   3
+  ],
+  "lines": [
+   "8",
+   "10b",
+   "11",
+   "12a",
+   "12b",
+   "13",
+   "14",
+   "15",
+   "17",
+   "19",
+   "20a",
+   "20b",
+   "21a",
+   "21b",
+   "21c",
+   "21d",
+   "22",
+   "23",
+   "24",
+   "25",
+   "26a",
+   "26b",
+   "26c",
+   "26d",
+   "26e",
+   "27",
+   "28",
+   "29",
+   "30",
+   "31",
+   "32",
+   "33",
+   "34",
+   "6",
+   "7",
+   "9",
+   "16",
+   "18"
+  ],
+  "static": [
+   {
+    "page": 2,
+    "label": [
+     345,
+     372
+    ],
+    "box": [
+     385,
+     481
+    ],
+    "centers": "auto",
+    "lines": [
+     "6",
+     "7",
+     "9",
+     "11",
+     "14",
+     "15"
+    ]
+   },
+   {
+    "page": 2,
+    "box": [
+     385,
+     481
+    ],
+    "centers": "auto",
+    "rows": {
+     "8": 560,
+     "12b": 663
+    }
+   },
+   {
+    "page": 2,
+    "box": [
+     419,
+     481
+    ],
+    "centers": "auto",
+    "rows": {
+     "10b": 610
+    }
+   },
+   {
+    "page": 2,
+    "box": [
+     138,
+     235
+    ],
+    "centers": "auto",
+    "rows": {
+     "12a": 663
+    }
+   },
+   {
+    "page": 3,
+    "label": [
+     425,
+     460
+    ],
+    "box": [
+     455,
+     552
+    ],
+    "centers": "auto"
+   },
+   {
+    "page": 3,
+    "box": [
+     154,
+     252
+    ],
+    "centers": "auto",
+    "rows": {
+     "20a": 178,
+     "21a": 212,
+     "21c": 245
+    }
+   },
+   {
+    "page": 3,
+    "box": [
+     321,
+     419
+    ],
+    "centers": "auto",
+    "rows": {
+     "20b": 178,
+     "21b": 212,
+     "21d": 245
+    }
+   },
+   {
+    "page": 3,
+    "box": [
+     61,
+     134
+    ],
+    "centers": "auto",
+    "rows": {
+     "26b": 396
+    }
+   },
+   {
+    "page": 3,
+    "box": [
+     178,
+     252
+    ],
+    "centers": "auto",
+    "rows": {
+     "26c": 396
+    }
+   }
+  ],
+  "extra": {
+   "13": [
+    2,
+    432,
+    91,
+    480,
+    109,
+    {
+     "digits": 4,
+     "whole": [
+      413,
+      425
+     ],
+     "centers": [
+      438,
+      450,
+      462,
+      474
+     ]
+    }
+   ]
+  }
  }
 }
