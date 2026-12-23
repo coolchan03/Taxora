@@ -1,5 +1,5 @@
 {
- "note": "Hand-written from the printed 2025 form; these replace the machine-read captions for the same keys (data/pdf_captions/1040s-2025.captions.json).",
+ "note": "Read from the text of the official 2025 form (1040-SR lines match Form 1040); see 1040-2025.overrides.json.",
  "captions": {
   "p1:cb15": "Digital assets: No",
   "p1:w5": "Deceased taxpayer: date of death (month)",

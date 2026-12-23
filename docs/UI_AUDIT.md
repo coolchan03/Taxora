@@ -39,7 +39,7 @@ How it was checked:
 
 | Rule | Finding | Result |
 |---|---|---|
-| Real labels | 192 boxes read only "Amount", "No" or "Field N" | Fixed from the printed forms; `tests/test_caption_quality.py` guards it |
+| Real labels | 200 boxes read only "Amount", "No" or "Field N" | Fixed from the printed forms; `tests/test_caption_quality.py` guards it |
 | Contrast 3:1 controls | Faint outlines, white outlines in dark mode | Fixed |
 | Clear at 125-150 % | The program did not declare its scaling, so Windows would stretch and blur it | Fixed in code; **not seen on Windows** |
 | Clipped text | At 150 % on 1366x768: Settings ran off the right edge; the Clients and Approvals buttons were below the window; "Undo delete" and amounts were cut; fixed column widths | Fixed |

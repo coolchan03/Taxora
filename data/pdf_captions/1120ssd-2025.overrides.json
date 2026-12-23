@@ -1,6 +1,6 @@
 {
- "note": "Hand-written from the printed 2025 form; these replace the machine-read captions for the same keys (data/pdf_captions/1120ssd-2025.captions.json).",
+ "note": "Read from the text of the official 2025 form.",
  "captions": {
-  "p1:cb2": "Did the corporation dispose of any investment(s) in a qualified opportunity fund during the tax year? - No"
+  "p1:cb2": "Disposed of an investment in a qualified opportunity fund: No"
  }
 }
