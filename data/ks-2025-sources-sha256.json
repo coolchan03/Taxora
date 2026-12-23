@@ -48,6 +48,36 @@
       "url": "https://ksrevenue.gov/pdf/k-120s25booklet.pdf",
       "bytes": 1104666,
       "sha256": "96d55f78e78698e6e8ec2f42ce7ce9ceac4420cfcbee817831879d3c3b719361"
+    },
+    {
+      "file": "k-40h25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-40h25.pdf",
+      "bytes": 2816644,
+      "sha256": "8dc14c0b42b21f13e3ca6ea47dd5abe70ec9b14823c9a232199098be7b78367f"
+    },
+    {
+      "file": "k-40pt25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-40pt25.pdf",
+      "bytes": 2590395,
+      "sha256": "12f4732f132da50e306262542e2e7e77eb88994d5028ff71e7d0eb145164e61d"
+    },
+    {
+      "file": "k-40svr25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-40svr25.pdf",
+      "bytes": 3496881,
+      "sha256": "6624dd6c8f531fa73e4daaff7dbf333f95614a1ffee944beefb12b89d095e7e5"
+    },
+    {
+      "file": "k-21025.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-21025.pdf",
+      "bytes": 892209,
+      "sha256": "c7f656eb8d9fb61ac0f2935b917406e9a1e0c87dd1cc91eae88ffb83b0b1dfae"
+    },
+    {
+      "file": "k-40hbook25.pdf",
+      "url": "https://www.ksrevenue.gov/pdf/k-40hbook25.pdf",
+      "bytes": 1935873,
+      "sha256": "c7eb88fe93939b48e75ac06aa251197d1a413bf8cede0a3d1849fd3976813fd8"
     }
   ]
 }

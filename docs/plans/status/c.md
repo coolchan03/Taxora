@@ -64,6 +64,7 @@ Rates from official pages where marked; the others come from a search summary or
 | West Virginia cities (city pages and a university list, partly UNVERIFIED) | flat weekly fee: Charleston 3.00, Morgantown 3.00, Parkersburg 2.50, Wheeling 2.00, Weirton 2.00, Huntington 5.00 dollars | the employer withholds; self-employed people pay the city | no |
 | New York MCTMT, self-employed | 0.60 percent (Zone 1) and 0.34 percent (Zone 2) of net earnings when a zone is over 50,000 dollars | on Form IT-201 or IT-203 | yes, by the New York stream (`state_ny_city_taxes.mctmt`) |
 | Pass 3 (fiduciary) | PA, MO, OK | PA-41; MO-1041 with the adjustment, the allocation and the federal tax deduction; OK Form 513 (all 1,611 rows of its tax table checked). Printed and looked at | PA-41 schedules, Form MO-NRF, OK 513-NR; the fiduciary returns of IN, OH, AZ, CO, OR, KY, KS, DE, WV and NM |
+| Pass 3 (claims) | KS | K-40H, K-40PT, K-40SVR property tax refund claims and Schedule K-210. Printed and looked at | claims for a person who died in 2025, installments paid late; the claim files carry a 'do not submit photocopies' watermark: review copies only |
 
 ## Requests for workstream A (files C may not edit)
 
