@@ -166,9 +166,19 @@ class Smoke:
     def pick(self, search):
         """Forms screen: search, take the first match with the keyboard; the matching field gets the focus."""
         key("ctrl", "f")
-        write(search)
+        for char in search:                 # each letter filters the list again; keep pace with it
+            write(char)
         key("tab")
         key("ctrl", "home")
+        self.still()
+
+    def still(self):
+        """Wait until a rebuilt screen is laid out: the widgets stay where they are for over a second."""
+        same, last = 0, None
+        while same < 6:
+            now = widgets(self.main)
+            same, last = (same + 1 if now == last else 0), now
+            settle()
 
     def enter(self, text):
         """Type into the field with the focus; the title's star shows that the app took it."""
@@ -249,7 +259,7 @@ def run(s):
     s.open_first()
     s.pick("wages")
     s.shot("reopened")
-    s.pick("investment interest expense paid or accrued")
+    s.pick("expense paid or accrued")
     s.enter("1000.00")
     key("tab")
     write("250.00")
@@ -262,12 +272,13 @@ def run(s):
     s.shot("calculate")
     key("enter")
     s.gone("Calculate ")
+    s.still()
     s.shot("calculated")
     s.save()
 
     # 4. Print, back up, look at every screen.
     key("ctrl", "4")
-    time.sleep(0.5)
+    s.still()
     s.shot("print")
     s.body_button(lambda boxes: max(boxes, key=lambda b: b[3]))
     s.file_dialog("Save As", out / "smoke.pdf")
@@ -275,14 +286,14 @@ def run(s):
     time.sleep(2)
     s.shot("printed")
     key("ctrl", "5")
-    time.sleep(0.5)
+    s.still()
     s.body_button(lambda boxes: min(boxes, key=lambda b: b[1]))
     s.file_dialog("Save As", out / "smoke.bak")
     s.wait("the backup", lambda: (out / "smoke.bak").is_file(), 60)
     for number, name in ((1, "clients"), (2, "forms"), (3, "problems"), (5, "backup"), (6, "audit"), (7, "settings"),
                          (8, "approvals")):
         key("ctrl", str(number))
-        time.sleep(0.7)
+        s.still()
         s.shot(f"screen-{name}")
         extra = [t for h, t in windows().items() if h != s.main and t in ("Taxora", "Saved elsewhere", "Not calculated")]
         assert not extra, f"an error box is open on {name}: {extra}"

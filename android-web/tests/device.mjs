@@ -186,6 +186,8 @@ async function print(page) {
   // Android's print screen, with its built-in "Save as PDF" printer.
   await page.click("button:text-is('Print')");
   await native("print screen", (n) => /printspooler/.test(n.package) && /page/i.test(n.text + n["content-desc"]));
+  await tap("printer list", (n) => /destination_spinner$/.test(n["resource-id"]));
+  await tap("Save as PDF printer", label(/^save as pdf$/i));
   await sleep(4000);
   shot("android-print-screen");
   await tap("print button", (n) => /printspooler/.test(n.package) && /print_button$/.test(n["resource-id"]));
