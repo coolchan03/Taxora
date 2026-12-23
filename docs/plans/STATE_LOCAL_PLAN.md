@@ -69,7 +69,7 @@ S = under half a session (a map or one worksheet). M = one module with tests, sc
 | A10 | MD 502 remainder | `state_md_502` with county rates | pension exclusion, two-income, EIC and poverty worksheets, 502CR, 502SU, 502CG | 502 mapped | 502, booklet pinned; 502CR etc. needed | L | booklet pension worksheet example |
 | A11 | MD 505 (NR) + 505NR, 515 | none | nonresident tax, special nonresident rate | neither; fillable | 505 and booklet pinned; 505NR may be in the booklet; 515 needed | M | 505NR factor by hand |
 | A12 | MD 500, 510 | none | corporate tax, apportionment; PTE tax | neither; fillable | forms pinned; instructions needed | M | rate and apportionment case |
-| A13 | MA Form 1 remainder | `state_ma_form1` | 5.85% option, Schedules B, D, HC penalty, X/Y; excess exemption worksheets; map 26 unmapped lines | Form 1 partly mapped | Form 1 pinned; schedules needed | M | surtax edge and HC table tested |
+| A13 | MA Form 1 remainder | `state_ma_form1` | 5.85% option, Schedules B, D, HC penalty, X/Y; excess exemption worksheets; map 28 unmapped lines | Form 1 partly mapped | Form 1 pinned; schedules needed | M | surtax edge and HC table tested |
 | A14 | MA 1-NR/PY, then 355, 355S, 3 | none | all | neither | mass.gov answered 403/404; recheck once | L | NR ratio by hand |
 | A15 | MN M1 remainder | `state_mn_m1` | M1M, M1SA, M1C, M1WFC (child and working family), M1REF, M1RENT; dependent standard deduction | page 1 of M1 is unmapped (13 lines) | M1 pinned; schedules needed | L | credit phase-out table rows |
 | A16 | MN M1NR, then M4, M8, M3 | none | all | neither | guessed M1NR URL 404; find | L | M1NR ratio by hand |
