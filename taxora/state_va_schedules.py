@@ -29,6 +29,7 @@ DEDUCTIONS = form_lines("8a Deduction; 8b Deduction; 8c Deduction")
 
 def adjustments(prefix, additions, subtractions, deductions, out, suffix=""):
     """Schedule ADJ lines 1-9 into `out`; each argument is a typed total or {line: amount}. Returns the three totals."""
+    require_state_package("VA")
     out["3" + suffix] = detail(prefix, "additions", additions, ("1", "2a", "2b", "2c"), out, suffix)
     out["7" + suffix] = detail(prefix, "subtractions", subtractions, ("4", "5a", "5b", "6a", "6b", "6c", "6d"), out, suffix)
     out["9" + suffix] = detail(prefix, "deductions", deductions, ("8a", "8b", "8c"), out, suffix, negative=("8a", "8b", "8c"))
@@ -37,6 +38,7 @@ def adjustments(prefix, additions, subtractions, deductions, out, suffix=""):
 
 def family_credit(prefix, form, out, *, family_income, family_size, exemptions, federal_eic, tax, disqualified):
     """Schedule ADJ lines 10-17: the low-income credit or the Virginia earned income credit. `tax` is line 18 less OSC."""
+    require_state_package("VA")
     eic = nonneg(prefix, "federal earned income credit", federal_eic)
     if family_income is None and not eic:
         return ZERO
@@ -93,6 +95,7 @@ def other_state_credit(prefix, form, claims, virginia_income, virginia_tax):
 
 def birthday(prefix, value):
     """A date, "1955-03-01" or "03/01/1955"; None when blank."""
+    require_state_package("VA")
     if value is None or isinstance(value, date):
         return value
     for style in ("%Y-%m-%d", "%m/%d/%Y"):
