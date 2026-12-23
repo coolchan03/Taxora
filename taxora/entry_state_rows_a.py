@@ -5,6 +5,7 @@ from a third-party copy; they are labeled unverified on screen.
 """
 ROWS = (
     ("CA", "Form 540NR", "ca_540nr", "compute_540nr"),
+    ("MA", "Form 1-NR/PY", "ma_form1nr", "compute_1nrpy"),
     ("MD", "Form 505", "md_505", "compute_505"), ("MD", "Form 515", "md_505", "compute_515"),
 )
 UNVERIFIED = frozenset()
