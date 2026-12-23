@@ -12,7 +12,7 @@ OUT = Path("/tmp/out")
 def print_choices():
     _current()
     w = ws()
-    forms = [f for f in form_screens.available_forms() if w.values(f) or w.print_instances(f)]
+    forms = [f["form"] for f in w.forms() if f["entered"]]     # counts Form 6765 Section G and loaded K-1s too
     required = form_library.required(2025)
     return {"primary": w.primary_form(), "forms": [{"form": f, "title": form_screens.TITLES[f], "file": required[f]["file"]}
                                                   for f in forms if f in required]}

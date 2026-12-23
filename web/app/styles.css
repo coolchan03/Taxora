@@ -23,7 +23,7 @@ a{color:var(--primary)}
 .field label{font-size:14px;font-weight:600}.field small,.note{color:var(--muted-fg);font-size:14px}
 input,select,textarea,button{font:inherit;color:inherit;min-height:44px;border:1px solid var(--control);border-radius:6px;
 background:var(--card);padding:6px 10px;max-width:100%;min-width:0}
-input[type=checkbox]{min-height:0;width:24px;height:24px;accent-color:var(--primary)}
+input[type=checkbox]{min-height:0;width:24px;height:24px;flex:none;accent-color:var(--primary)}
 textarea{width:100%;font-family:ui-monospace,monospace;font-size:14px}
 button{cursor:pointer;font-weight:600}button:disabled{opacity:.55;cursor:wait}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -110,3 +110,6 @@ main:has(.split){max-width:none}
 #toast:not(:empty){border:1px solid #94A3B8}
 @media (max-width:600px){.preview .actions{gap:6px}.preview .actions button{padding:6px 8px;min-width:44px}}
 .preview .actions button{min-width:44px}
+[hidden]{display:none!important}
+.field input[type=file]{max-width:100%}
+td:first-child{white-space:nowrap}td:first-child:last-child{white-space:normal}

@@ -112,7 +112,7 @@ export function action(button, out, fn) {
 }
 
 export const table = (head, rows) => h("div", { class: "scroll" }, h("table", null,
-  h("thead", null, h("tr", null, head.map((t) => h("th", { scope: "col" }, t)))),
+  h("thead", null, h("tr", null, head.map((t) => h("th", { scope: "col", class: t === "Amount" ? "num" : null }, t)))),
   h("tbody", null, rows.map((r) => h("tr", null, r.map((c) => h("td", null, c)))))));
 
 export const raw = (value, label = "Full result and trace (JSON)") => h("details", null, h("summary", null, label),

@@ -1,6 +1,7 @@
-import { rpc, h, field, fieldError, reveal, select, action, refusal, warning, toast } from "./ui.js";
+import { rpc, h, field, fieldError, reveal, select, action, refusal, warning, toast, table } from "./ui.js";
 import { gridView } from "./grid.js";
 import { previewPanel } from "./preview.js";
+import { sectionForm } from "./sections.js";
 
 let current = "";  // form shown
 // Typed but unsaved values, kept in this page's memory while the user looks at another form or section.
@@ -183,8 +184,39 @@ function screenView(data, { onInput, onFocus, onSaved }) {
     if (inputs[name].type === "checkbox") inputs[name].checked = value === "X"; else inputs[name].value = value;
     touched(name, inputs[name]);
   }
+  const extra = data.form === "6765" ? sectionG(onSaved) : null;
   return h("div", null, h("h2", null, data.title),
     warning("Line captions are read from the official PDF by machine or typed by hand and are only a reading aid; "
       + "the line number and the official form govern. No screen here makes a filing-ready return."),
-    problems, sections, calc, h("div", { class: "actions save-bar" }, save, unsaved), out);
+    problems, sections, extra, calc, h("div", { class: "actions save-bar" }, save, unsaved), out);
+}
+
+// Form 6765 Section G: business components, figured by the same module as the desktop window.
+function sectionG(onSaved) {
+  const body = h("div", null, h("p", { role: "status" }, "Loading..."));
+  const load = async () => {
+    const data = await rpc("section_g");
+    const form = sectionForm(data.sections, { values: data.values, open: 2, onInput: () => { reviewed.checked = false; note.textContent = "Not saved yet"; } });
+    const reviewed = h("input", { type: "checkbox", name: "g_reviewed" });
+    const note = h("span", { class: "note", role: "status" });
+    const out = h("div", { "aria-live": "polite", id: "g-out" });
+    const save = action(h("button", { type: "button", id: "save-g" }, "Save Section G"), out, async () => {
+      const made = await rpc("save_section_g", { values: form.values(), reviewed: reviewed.checked });
+      note.textContent = "Saved, encrypted, on this device";
+      onSaved();
+      return [table(["Line", "Amount"], made.lines.map(([k, v]) => [k, h("span", { class: "money" }, v)])),
+        made.excluded.length ? h("p", { class: "note" }, `No qualified expenses, so not listed on the form: ${made.excluded.join(", ")}.`) : null,
+        made.attachment ? h("p", { class: "warning" }, "More than 15 rows: the rest go on an attachment sheet you prepare.") : null].filter(Boolean);
+    });
+    const clear = data.values.components.length ? h("button", { type: "button", class: "danger", onclick: async () => {
+      if (!confirm("Remove every Section G component from this client?")) return;
+      await rpc("save_section_g", { values: null, reviewed: false });
+      onSaved();
+      await load();
+    } }, "Remove all of Section G") : null;
+    body.replaceChildren(form.node, h("label", { class: "check" }, reviewed, " I have reviewed these components"),
+      h("div", { class: "actions" }, save, clear || "", note), out);
+  };
+  load().catch((error) => body.replaceChildren(refusal(error)));
+  return h("details", { id: "section-g" }, h("summary", null, "Section G: business components"), body);
 }

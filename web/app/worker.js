@@ -21,6 +21,7 @@ async function boot() {
   py.pyimport("web_print");
   py.pyimport("web_years");
   py.pyimport("web_grids");
+  py.pyimport("web_parity");
   return { build, storage: await openStorage() };
 }
 
@@ -82,7 +83,7 @@ async function sync() {
   for (const [name, sha] of now) saved.set(name, sha);
 }
 
-const CLIENT_METHODS = /^(list_clients|create_client|open_client|lock|delete_client|change_password|import_client|screen|save_screen|calculate_screen|apply_1040|audit|grid_list|grid_open|grid_put|grid_paste|put_screen|preview_forms|preview_page|preview_line|print_choices|print_return)$/;
+const CLIENT_METHODS = /^(list_clients|create_client|open_client|lock|delete_client|change_password|import_client|screen|save_screen|calculate_screen|apply_1040|audit|grid_list|grid_open|grid_put|grid_paste|put_screen|preview_forms|preview_page|preview_line|section_g|save_section_g|k1_read|k1_load|print_choices|print_return)$/;
 
 const ops = {
   boot,

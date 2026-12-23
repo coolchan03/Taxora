@@ -50,17 +50,6 @@ def self_test_crypto():
 
 
 @method
-def form1040_fields():
-    from taxora import form1040_from_data as f
-    captions = dict(__import__("taxora.form1040_print", fromlist=["x"]).LINE_CAPTIONS)
-    return {"entered": [[k, captions.get(k, "")] for k in f.ENTERED + f.OPTIONAL],
-            "advanced": ["schedule_a_line7", "schedule_a", "schedule1", "schedule2", "schedule3", "capital", "hsa", "qbi",
-                         "amt", "education", "child_credits", "eic", "overrides", "schedule_c", "schedule_se",
-                         "schedule3a"],
-            "captions": captions}
-
-
-@method
 def compute_1040(data):
     from taxora.form1040_from_data import form1040_from_data
     return form1040_from_data(**data)
