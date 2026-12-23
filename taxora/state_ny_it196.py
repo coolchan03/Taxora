@@ -12,7 +12,7 @@ adjustments (44), tuition deduction (IT-272 or IT-203-B Schedule C).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora._state_lines import ZERO, detail, gate_inputs, nonneg, signed, status, whole
+from taxora._state_lines import form_lines, ZERO, detail, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ny_it201 import STATUSES
 
@@ -23,6 +23,30 @@ _START = {"single": 100000, "mfs": 100000, "hoh": 150000, "mfj": 200000, "widowe
 
 def _four(value):
     return value.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+ENTRY_TABLES = {
+    "other_taxes_paid": form_lines(
+        "6 Real estate taxes; 7 Personal property taxes; 8 Other taxes"),
+    "interest": form_lines(
+        "10 Mortgage interest on Form 1098; 11 Mortgage interest not on Form 1098; 12 Points not on "
+        "Form 1098; 14 Investment interest"),
+    "gifts": form_lines(
+        "16 Cash or check; 17 Other than cash; 18 Carryover from the prior year"),
+    "job_expenses": form_lines(
+        "21 Unreimbursed employee expenses; 22 Job-related education; 23 Tax preparation fees; 24 "
+        "Investment, safe deposit and other"),
+    "other_deductions": form_lines(
+        "29 Gambling losses; 30 Income-producing property casualty; 31 Federal estate tax on income "
+        "in respect of a decedent; 32 Bond premium; 33 Contingent payment debt loss; 34 Repayment "
+        "under a claim of right; 35 Unrecovered pension investment; 36 Impairment-related work "
+        "expenses; 37 Qualified disaster loss; 38 Partnership itemized deductions"),
+}
+ENTRY_CAPTIONS = {
+    "other_taxes_paid": "Lines 6-8: other taxes paid",
+    "interest": "Lines 10-14: interest",
+    "gifts": "Lines 16-18: gifts to charity",
+    "job_expenses": "Lines 21-24: job expenses",
+    "other_deductions": "Lines 29-38: other deductions",
+}
 
 
 def compute_it196(*, filing_status, federal_agi, ny_agi, medical="0", income_or_sales_tax="0", other_taxes_paid="0",

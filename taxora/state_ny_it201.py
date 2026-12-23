@@ -19,7 +19,7 @@ Entered, not computed: federal AGI (line 19), 20-23, 25-31, itemized deduction, 
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora._state_lines import ZERO, count, detail, gate_inputs, nonneg, signed, status, whole
+from taxora._state_lines import form_lines, ZERO, count, detail, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 
 _P = "New York IT-201"
@@ -143,6 +143,30 @@ def _row(agi, people, tops, rows):
         if agi <= top:
             return Decimal(row[min(people, 7) - 1] + row[7] * max(0, people - 7))
     return ZERO
+
+
+INCOME_BOXES = form_lines("1 Wages, salaries, tips; 2 Taxable interest; 3 Ordinary dividends; 4 State refunds; 5 Alimony received; "
+                          "6 Business income (loss); 7 Capital gain (loss); 8 Other gains (losses); 9 Taxable IRA distributions; 10 Taxable pensions and annuities; "
+                          "11 Rents, royalties, partnerships, S corporations, trusts; 12 Rental real estate included in line 11; 13 Farm income (loss); "
+                          "14 Unemployment compensation; 15 Taxable social security; 16 Other income; 18 Federal adjustments to income")
+ENTRY_TABLES = {
+    "federal_income": INCOME_BOXES,
+    "additions": form_lines("20 Interest on other states' bonds; 21 Public employee 414(h) contributions; "
+                            "22 529 plan distributions; 23 Other (IT-225)"),
+    "subtractions": form_lines("25 Taxable state refunds; 26 Government pensions; 27 Taxable social security; "
+                               "28 U.S. government bond interest; 29 Pension and annuity exclusion; "
+                               "30 529 plan deduction; 31 Other (IT-225)"),
+    "mctmt": form_lines("54c Zone 1 tax; 54d Zone 2 tax"),
+    "yonkers": form_lines("55 Resident surcharge; 56 Nonresident earnings tax (Y-203); 57 Part-year surcharge (IT-360.1)"),
+    "refundable_credits": form_lines("63 Empire State child credit; 64 Child and dependent care credit; "
+                                     "65 Earned income credit; 66 Noncustodial parent EIC; 67 Real property tax credit; "
+                                     "68 College tuition credit"),
+    "nyc_credits_refundable": form_lines("70 City earned income credit; 70a Other City credit; 71 Other refundable credits"),
+    "penalties": form_lines("81 Estimated tax penalty; 82 Other penalties and interest"),
+}
+ENTRY_CAPTIONS = {"federal_agi": "Line 19: federal AGI, when lines 1-18 are not entered", "federal_income": "Lines 1-18",
+                  "additions": "Lines 20-23: additions", "subtractions": "Lines 25-31: subtractions",
+                  "refundable_credits": "Lines 63-68: refundable credits", "penalties": "Lines 81-82"}
 
 
 def _federal(l, income, agi):

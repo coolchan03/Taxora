@@ -14,7 +14,7 @@ Entered, not computed: lump-sum taxes (lines 51, 52), UBT credit (line 54), accu
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora._state_lines import ZERO, count, gate_inputs, nonneg, ratio, signed, status, whole
+from taxora._state_lines import form_lines, ZERO, count, gate_inputs, nonneg, ratio, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ny_it201 import STATUSES, _CITY, _STANDARD, _exact, _group, city_household_credit
 
@@ -32,6 +32,22 @@ def _column(prefix, title, amounts, suffix):
     out["18" + suffix] = out["16" + suffix] - out["17" + suffix]
     out["20" + suffix] = out["18" + suffix] + out["19" + suffix]
     return out
+_COLUMN = form_lines(
+    "1 Wages; 2 Taxable interest; 3 Dividends; 4 State refunds; 5 Alimony received; 6 Business "
+    "income (loss); 7 Capital gain (loss); 8 Other gains (losses); 9 Taxable IRA distributions; 10 "
+    "Taxable pensions and annuities; 11 Rents, royalties, partnerships, S corporations; 12 Farm "
+    "income (loss); 13 Unemployment compensation; 14 Taxable social security; 15 Other income; 17 "
+    "Federal adjustments; 19 New York modifications")
+ENTRY_TABLES = {
+    "all_sources": _COLUMN,
+    "nyc_resident_period": _COLUMN,
+    "yonkers_resident_period": _COLUMN,
+}
+ENTRY_CAPTIONS = {
+    "all_sources": "Column A: total from all sources",
+    "nyc_resident_period": "New York City resident period",
+    "yonkers_resident_period": "Yonkers resident period",
+}
 
 
 def compute_it3601(*, filing_status, all_sources, nyc_resident_period=None, yonkers_resident_period=None,

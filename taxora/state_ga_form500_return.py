@@ -13,7 +13,7 @@ Entered, not computed: who qualifies for each credit; Schedule 2 and 2B credits;
 """
 from decimal import Decimal
 
-from taxora._state_lines import ZERO, count, detail, nonneg, signed, whole
+from taxora._state_lines import form_lines, ZERO, count, detail, nonneg, signed, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ga_form500 import form500
 from taxora.state_ga_schedule1 import compute_schedule1
@@ -24,6 +24,33 @@ _ADD = ("1", "2", "3", "4", "5")
 _SUBTRACT = ("7a", "7b", "7c", "7d", "7e", "7f", "8", "9", "10", "11", "12")
 _S3 = ("1", "2", "3", "4", "6", "7")
 _GIFTS = tuple(str(i) for i in range(32, 42))
+ENTRY_TABLES = {
+    "schedule_1_additions": form_lines(
+        "1 Interest on other states' bonds; 2 Lump sum distributions; 3 Depreciation; 4 Net operating "
+        "loss on the federal return; 5 Other"),
+    "schedule_1_subtractions": form_lines(
+        "7a Your retirement exclusion; 7b Your military retirement exclusion; 7c Your disability exclusion; "
+        "7d Spouse retirement exclusion; 7e Spouse military retirement exclusion; 7f Spouse disability exclusion; 8 "
+        "Taxable social security; 9 Path2College 529 plan; 10 U.S. obligation interest; 11 "
+        "Depreciation; 12 Other"),
+    "gifts": form_lines(
+        "32 Wildlife Conservation; 33 Children and Elderly; 34 Cancer Research; 35 Land Conservation; "
+        "36 National Guard Foundation; 37 Dog and Cat Sterilization; 38 Saving the Cure; 39 REACH; 40 "
+        "Public Safety Memorial; 41 Disabled Veterans' Scholarship"),
+    "schedule_3_total": form_lines(
+        "1 Wages; 2 Interest and dividends; 3 Business income (loss); 4 Other income (loss); 6 Form "
+        "1040 adjustments; 7 Form 500 Schedule 1 adjustments"),
+    "schedule_3_georgia": form_lines(
+        "1 Wages; 2 Interest and dividends; 3 Business income (loss); 4 Other income (loss); 6 Form "
+        "1040 adjustments; 7 Form 500 Schedule 1 adjustments"),
+}
+ENTRY_CAPTIONS = {
+    "schedule_1_additions": "Schedule 1 additions",
+    "schedule_1_subtractions": "Schedule 1 subtractions",
+    "gifts": "Lines 32-41: gifts",
+    "schedule_3_total": "Schedule 3 column A: federal",
+    "schedule_3_georgia": "Schedule 3 column C: Georgia",
+}
 
 
 def compute_ga500(*, filing_status, federal_agi, qualified_dependents="0", unborn_dependents="0", schedule_1_additions=None,
@@ -61,8 +88,8 @@ def compute_ga500(*, filing_status, federal_agi, qualified_dependents="0", unbor
     else:
         if schedule_3_total or schedule_3_georgia:
             raise ValueError(f"{_P} Schedule 3 is only for part-year residents and nonresidents.")
-        kwargs = dict(itemized_deductions_12a=itemized_deductions, itemized_adjustment_12b=itemized_adjustment,
-                      spouse_itemizes=spouse_itemizes)
+        kwargs = {"itemized_deductions_12a": itemized_deductions, "itemized_adjustment_12b": itemized_adjustment,
+                  "spouse_itemizes": spouse_itemizes}
         if schedule_1_additions or schedule_1_subtractions:
             adds, less = schedule_1_additions, schedule_1_subtractions
             s1 = {}

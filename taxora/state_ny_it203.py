@@ -15,7 +15,7 @@ Entered, not computed: 33 itemized (state_ny_it196), 41 (state_ny_it216), 43 (st
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora._state_lines import ZERO, count, detail, gate_inputs, nonneg, signed, status, whole
+from taxora._state_lines import form_lines, ZERO, count, detail, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ny_city_taxes import work_days
 from taxora.state_ny_it201 import STATUSES, _STANDARD, household_credit, state_tax
@@ -25,6 +25,39 @@ _P = "New York IT-203"
 
 _INCOME = [str(i) for i in range(1, 17) if i != 12]
 _LINES = _INCOME + ["12", "18", "20", "21", "22"] + [str(i) for i in range(24, 30)]
+NY_LINES = form_lines(
+    "1 Wages; 2 Taxable interest; 3 Dividends; 4 State refunds; 5 Alimony received; 6 Business "
+    "income (loss); 7 Capital gain (loss); 8 Other gains (losses); 9 Taxable IRA distributions; 10 "
+    "Taxable pensions and annuities; 11 Rents, royalties, partnerships, S corporations; 12 Rental "
+    "real estate included in line 11; 13 Farm income (loss); 14 Unemployment compensation; 15 "
+    "Taxable social security; 16 Other income; 18 Federal adjustments; 20 Interest on other states' "
+    "bonds; 21 Public employee 414(h) contributions; 22 Other additions (IT-225); 24 State refunds, "
+    "if not line 4; 25 Government pensions; 26 Social security, if not line 15; 27 U.S. government "
+    "bond interest; 28 Pension and annuity exclusion; 29 Other subtractions (IT-225)")
+ENTRY_TABLES = {
+    "federal": NY_LINES,
+    "new_york": NY_LINES,
+    "mctmt": form_lines(
+        "52d Zone 1 tax; 52e Zone 2 tax"),
+    "carryover_credits": form_lines(
+        "4 Long-term care insurance credit; 5 Investment credit; 6 Solar energy equipment credit; 7 "
+        "Other carryover credits"),
+    "refundable": form_lines(
+        "9 State child and dependent care credit; 9a City child and dependent care credit; 10 State "
+        "earned income credit; 11 City earned income credit; 12 Other refundable credits"),
+    "claim_of_right": form_lines(
+        "14 State; 15 New York City; 16 Yonkers; 16a MCTMT"),
+    "payments_and_refundable_credits": form_lines(
+        "60 City school tax credit (fixed amount); 60a City school tax credit (rate reduction); 60b "
+        "City income tax elimination credit; 61 Other refundable credits (IT-203-ATT); 62 State tax "
+        "withheld; 63 City tax withheld; 64 Yonkers tax withheld; 65 Estimated payments and extension"),
+    "penalties": form_lines(
+        "71 Estimated tax penalty; 72 Other penalties and interest"),
+}
+ENTRY_CAPTIONS = {
+    "federal": "Federal amount column, lines 1-29",
+    "new_york": "New York State amount column, lines 1-29",
+}
 
 
 def _column(l, title, amounts, s):

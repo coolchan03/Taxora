@@ -1,6 +1,7 @@
 """Shared input helpers for state return modules. Not a state module and has no public entry point."""
 from decimal import Decimal, ROUND_HALF_UP
 
+from taxora.entry_state_tables import record
 from taxora.money import money
 
 ZERO = Decimal(0)
@@ -66,3 +67,9 @@ def ratio(top, bottom, places=4, cap=False):
         return Decimal(1)
     out = (top / bottom).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
     return min(out, Decimal(1)) if cap else out
+
+
+def form_lines(text):
+    """"1 Wages; 2 Taxable interest" -> screen boxes named 1 and 2 (taxora/entry_state_tables.py)."""
+    pairs = [item.strip().split(" ", 1) for item in text.split(";")]
+    return record(*((name, f"Line {name}: {title}") for name, title in pairs))
