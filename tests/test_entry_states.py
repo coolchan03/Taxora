@@ -69,7 +69,7 @@ class StateScreenTests(unittest.TestCase):
             self.assertEqual(entry_states.compute("OH IT 1040", ohio)["C14"], 350)
             miss = {"filing_status": "single", "income.38.taxpayer": "30000", "reviewed": "1"}
             # 30,000 - 2,300 standard - 6,000 exemption = 21,700; (21,700 - 10,000) x 4.4% = 514.80
-            self.assertEqual(entry_states.compute("MS Form 80-105", miss)["lines"]["17"], "515.00")
+            self.assertEqual(entry_states.compute("MS Form 80-105", miss)["17"], "515.00")
 
     def test_table_refusals(self):
         with ON:
