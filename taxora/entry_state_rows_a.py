@@ -6,6 +6,7 @@ from a third-party copy; they are labeled unverified on screen.
 ROWS = (
     ("AL", "Form 40NR", "al_form40nr", "compute_40nr"),
     ("AR", "AR1000NR", "ar_return", "compute_ar1000nr"),
+    ("ID", "Form 43", "id_form43", "compute_id43"),
     ("CA", "Form 540NR", "ca_540nr", "compute_540nr"),
     ("LA", "Form IT-540", "la_it540", "compute_it540"), ("LA", "Form IT-540B", "la_it540", "compute_it540b"),
     ("MA", "Form 1-NR/PY", "ma_form1nr", "compute_1nrpy"),
