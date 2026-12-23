@@ -259,7 +259,7 @@ def run(s):
     s.open_first()
     s.pick("wages")
     s.shot("reopened")
-    s.pick("expense paid or accrued")
+    s.pick("investment interest expense paid")
     s.enter("1000.00")
     key("tab")
     write("250.00")

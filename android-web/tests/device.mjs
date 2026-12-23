@@ -247,6 +247,10 @@ function nothingReadableAtRest() {
 
 let failed = null;
 try {
+  // A fresh emulator is slow at first and its own home screen may stop responding; that dialog would cover the app.
+  // Taxora's own hangs are still caught: the log is checked at the end.
+  shell("settings put global hide_error_dialogs 1");
+  shell("am wait-for-broadcast-idle");
   adb("install", "-r", APK);
   const info = shell(`dumpsys package ${PKG}`);
   assert.ok(!/DEBUGGABLE/.test(info), "the APK is debuggable");
@@ -271,6 +275,7 @@ try {
   await exportImport(page);
   assert.deepEqual(problems, []);
   assert.ok(!/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash").toString()), "a crash was logged");
+  assert.ok(!shell("logcat -d").includes(`ANR in ${PKG}`), "the app stopped responding");
   nothingReadableAtRest();
   console.log("ok no page errors and no crash");
 } catch (error) {
