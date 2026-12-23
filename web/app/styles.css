@@ -52,3 +52,4 @@ nav a[aria-current]{border-left-color:var(--primary)}
 input,select,button{min-height:36px}
 }
 @media (prefers-reduced-motion:no-preference){button,nav a{transition:background-color .15s,color .15s,border-color .15s}}
+.card{border:1px solid var(--primary);border-left-width:6px;border-radius:8px;background:var(--card);padding:8px 12px;margin:8px 0}

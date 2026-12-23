@@ -1,7 +1,6 @@
 """JSON bridge between the web page and the Taxora Python package. No tax logic lives here or in the JavaScript:
 every figure comes from the same modules the desktop app calls."""
 import json
-import os
 import traceback
 
 from taxora.__version__ import __version__

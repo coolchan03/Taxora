@@ -1,7 +1,9 @@
 import { send, rpc, h, refusal } from "./ui.js";
 import { calcView } from "./calc.js";
+import { clientsView } from "./clients.js";
+import { entryView } from "./entry.js";
 
-const VIEWS = [["calc", "1040", calcView]];
+const VIEWS = [["clients", "Clients", clientsView], ["entry", "Entry", entryView], ["calc", "1040", calcView]];
 const main = document.getElementById("main");
 const nav = document.getElementById("nav");
 
@@ -17,10 +19,10 @@ async function show() {
 
 async function start() {
   try {
-    const { build } = await send("boot");
+    const { build, storage } = await send("boot");
     const about = await rpc("about");
     document.getElementById("scope").textContent = `Web ${about.version} - data stays on this device`;
-    window.taxora = { build, about, send, rpc };
+    window.taxora = { build, storage, about, send, rpc };
     nav.replaceChildren(...VIEWS.map(([id, title]) => h("a", { href: `#${id}`, "data-view": id }, title)));
     addEventListener("hashchange", () => { show(); main.focus(); });
     await show();

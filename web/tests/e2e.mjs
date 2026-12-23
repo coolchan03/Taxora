@@ -26,7 +26,7 @@ async function open(browser, size, extra = {}) {
   context.on("request", (r) => { if (!r.url().startsWith(ORIGIN) && !/^(blob|data):/.test(r.url())) problems.push("external " + r.url()); });
   page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
   page.on("pageerror", (e) => problems.push(String(e)));
-  await page.goto(ORIGIN + "/");
+  await page.goto(ORIGIN + "/#calc");
   await page.waitForSelector("body[data-ready]", { timeout: 180000 });
   assert.equal(await page.getAttribute("body", "data-ready"), "1", await page.textContent("main"));
   return { context, page };
@@ -72,13 +72,98 @@ async function calcMatchesDesktop(browser) {
   console.log("ok 1040 matches desktop exactly (phone and desktop)");
 }
 
-const suites = [calcMatchesDesktop];
+async function fillClient(page, secret = "correct horse battery") {
+  await page.fill("[name=number]", "C-100");
+  await page.fill("[name=code]", "PRAC");
+  await page.fill("[name=name]", "Practice Taxpayer");
+  await page.fill("[name=label]", "Practice file");
+  await page.fill("[name=password]", secret);
+  await page.fill("[name=password2]", secret);
+  await page.click("#create-client");
+  await page.waitForSelector("[name=form]", { timeout: 60000 });
+}
+
+async function go(page, view) {
+  await page.evaluate((v) => { location.hash = v; }, view);
+}
+
+async function clientsAndEntry(browser) {
+  for (const size of Object.keys(SIZES)) {
+    const { context, page } = await open(browser, size);
+    await go(page, "clients");
+    await page.fill("[name=number]", "C-100");
+    await page.fill("[name=password]", "short");
+    await page.fill("[name=password2]", "short");
+    await page.click("#create-client");
+    await page.waitForSelector("main .refusal");
+    assert.match(await page.textContent("main .refusal"), /at least 8 characters/);
+    await fillClient(page);
+    await page.fill('[name="1040:p1:1z"]', "120000.5");
+    await page.click("#save-screen");
+    await page.waitForSelector("text=Saved, encrypted");
+    await shot(page, `entry-${size}`);
+    // What is at rest is the encrypted container and nothing readable.
+    const stored = await page.evaluate(() => new Promise((resolve) => {
+      const request = indexedDB.open("taxora");
+      request.onsuccess = () => {
+        const all = request.result.transaction("files").objectStore("files").getAll();
+        all.onsuccess = () => resolve(all.result.map((bytes) => new TextDecoder("latin1").decode(bytes)));
+      };
+    }));
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].slice(0, 5), "TXENP");
+    for (const secret of ["Practice Taxpayer", "120000.5", "SQLite"]) assert.ok(!stored[0].includes(secret), secret);
+    // Reload: locked again, wrong password refused, right one brings the entry back.
+    await page.reload();
+    await page.waitForSelector("body[data-ready]", { timeout: 180000 });
+    await go(page, "clients");
+    await page.waitForSelector("#client-list");
+    await shot(page, `clients-locked-${size}`);
+    await page.fill("#client-list input[type=password]", "wrong password");
+    await page.click("text=Unlock");
+    await page.waitForSelector("#client-list .refusal", { timeout: 60000 });
+    assert.match(await page.textContent("#client-list .refusal"), /wrong password/);
+    await page.fill("#client-list input[type=password]", "correct horse battery");
+    await page.click("text=Unlock");
+    await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+    assert.equal(await page.inputValue('[name="1040:p1:1z"]'), "120000.5");
+    // A bad amount is named.
+    await page.fill('[name="1040:p1:1z"]', "abc");
+    await page.click("#save-screen");
+    await page.waitForSelector("main .refusal");
+    await shot(page, `entry-problem-${size}`);
+    // Export, delete, import the same file.
+    await go(page, "clients");
+    await page.waitForSelector("#client-list");
+    await shot(page, `clients-unlocked-${size}`);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("text=Export encrypted file")]);
+    const path = `${SHOTS}/export-${size}.taxora`;
+    await download.saveAs(path);
+    assert.equal(readFileSync(path).subarray(0, 5).toString(), "TXENP");
+    page.once("dialog", (d) => d.accept());
+    await page.click("#client-list >> text=Delete");
+    await page.waitForSelector("text=No clients yet");
+    await page.setInputFiles("[name=import]", path);
+    await page.fill("[name=import-password]", "correct horse battery");
+    await page.click("button:text-is('Import')");
+    await page.waitForSelector("#client-list", { timeout: 60000 });
+    // A second tab may not write.
+    const other = await context.newPage();
+    await other.goto(ORIGIN + "/#clients");
+    await other.waitForSelector("body[data-ready]", { timeout: 180000 });
+    assert.match(await other.textContent("main"), /open in another tab/);
+    await context.close();
+  }
+  console.log("ok clients: encrypted at rest, unlock, refusal, export, delete, import, one tab");
+}
+
+const suites = [calcMatchesDesktop, clientsAndEntry];
 
 let failed = null;
 const browser = await playwright.chromium.launch();
 try {
   await new Promise((r) => setTimeout(r, 1000));
-  for (const suite of suites) await suite(browser);
+  for (const suite of suites) if (!process.env.SUITE || process.env.SUITE.includes(suite.name)) await suite(browser);
   assert.deepEqual(problems, []);
   console.log("ok no console errors and no requests off this origin");
 } catch (error) { failed = error; }

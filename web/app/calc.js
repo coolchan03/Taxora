@@ -46,7 +46,14 @@ export async function calcView(root) {
     const data = { ...extra, filing_status: status.value, tax_year: Number(year.value), itemized: itemized.checked,
       lines: { ...lines, ...(extra.lines || {}) } };
     if (itemized.checked && line7.value.trim()) data.schedule_a_line7 = line7.value.trim();
-    return resultView(await rpc("compute_1040", { data }), info.captions);
+    const result = await rpc("compute_1040", { data });
+    const applied = h("div", { "aria-live": "polite" });
+    const copy = window.taxora.storage.ready && result.tax_year === 2025
+      ? action(h("button", { type: "button", id: "apply-1040" }, "Put on the unlocked client's Form 1040 screen"), applied, async () => {
+        const { unmapped } = await rpc("apply_1040", { data });
+        return h("p", null, "Copied to the Form 1040 screen." + (unmapped.length ? ` Not placed: ${unmapped.join(", ")}.` : ""));
+      }) : null;
+    return [...resultView(result, info.captions), copy, applied];
   });
   root.append(h("h1", null, "Form 1040 calculation"),
     h("p", null, "Enter every line; type 0 where there is none. A blank is refused, never treated as zero."),
