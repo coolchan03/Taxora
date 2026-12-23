@@ -42,6 +42,30 @@
       "url": "https://tax.idaho.gov/document-mngr/forms_EFO00093",
       "sha256": "cbfa6e1ac2e27855958204e33cc4a9e0b2e12557761c70cc06566b9758265dc1",
       "bytes": 292450
+    },
+    {
+      "file": "EFO00025.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00025",
+      "sha256": "204829b51f7d8fc5cc602e331ef74860802b18c5870366a445f93afd25899c9f",
+      "bytes": 786154
+    },
+    {
+      "file": "EFO00028.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00028",
+      "sha256": "9f7a1163bcacde7823c6d5469139f1711cefe34b466552a36afbf0872c747cdc",
+      "bytes": 721309
+    },
+    {
+      "file": "EFO00029.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00029",
+      "sha256": "1cbf21d81cc10d1a290680e845fee9968e67109572b81194e86194cf6511bde4",
+      "bytes": 299030
+    },
+    {
+      "file": "EFO00035.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00035",
+      "sha256": "077a2aa571810ad48142fe67a226589f7430005161ef7c8113c63dd3b4e3e09c",
+      "bytes": 687157
     }
   ]
 }
