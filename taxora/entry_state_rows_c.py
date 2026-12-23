@@ -4,6 +4,14 @@ ROWS: (state code, printed form name, module after "state_", function). UNVERIFI
 from a third-party copy; they are labeled unverified on screen.
 """
 ROWS = (
+    ("MO", "MO-A Part 1", "mo_schedules", "compute_mo_a"),
+    ("MO", "MO-A Part 2", "mo_schedules", "compute_mo_a_itemized"),
+    ("MO", "MO-A Part 3", "mo_schedules", "compute_mo_a_pension"),
+    ("MO", "MO-NRI", "mo_schedules", "compute_mo_nri"),
+    ("MO", "MO-CR", "mo_schedules", "compute_mo_cr"),
+    ("MO", "MO-CR Schedule 1", "mo_schedules", "compute_mo_cr_1"),
+    ("MO", "MO-PTS", "mo_schedules", "compute_mo_pts"),
+    ("MO", "MO-WFTC", "mo_schedules", "compute_mo_wftc"),
     ("AZ", "Form 140PY", "az_140py", "compute_140py"),
     ("AZ", "Form 140NR", "az_140py", "compute_140nr"),
     ("AZ", "Form 140 Schedule A", "az_140py", "compute_schedule_a"),

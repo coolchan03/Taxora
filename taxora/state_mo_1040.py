@@ -8,12 +8,13 @@ Whole dollars (instructions: 50 cents through 99 cents round up).
   14 = $15,750 single or married separate, $23,625 head of household, $31,500 combined or widow(er), plus $2,000
   (single, head of household) or $1,600 (others) per 65-or-older or blind box; itemized amounts are entered instead.
   15 = $1,400 for head of household and widow(er). 25 = 8 + 13 through 24; 26 = 6 - 25; 27 = 26 x line 7;
-  29 = 27 - 28; 30 = Tax Rate Chart (page 21); 33 = 30 - 31; 35 = 33 + 34; 36 = 35Y + 35S; 45 = 37..44; 49 or 54.
-Refused: part-year, nonresident and MO-NRI income percentages, unreviewed input, unknown status, a person claimed as a
-dependent, a negative column (line 5), a spouse column unless filing combined, box counts above the people entered.
+  29 = 27 - 28; 30 = Tax Rate Chart (page 21); 32 = MO-NRI percentage; 33 = 30 - 31, or 30 x 32; 35 = 33 + 34; 36 = 35Y + 35S; 45 = 37..44; 49 or 54.
+  With one negative line 5 column, line 7 is 0% for it and 100% for the other (instructions, line 7).
+Refused: a part-year or nonresident return without a MO-NRI percentage, both a percentage and a resident credit in one column, unreviewed input, unknown status, a person claimed as a
+dependent, a negative line 6, a spouse column unless filing combined, box counts above the people entered.
 Entered, not computed: MO-A (lines 2, 4, 8, itemized deductions), federal tax on line 11, other deductions 16-24,
 line 28, MO-CR credit (line 31), other taxes, credits 39-44, MO-2210 penalty, donations.
-Not built: those forms and schedules.
+MO-A, MO-NRI, MO-CR, MO-PTS and MO-WFTC are in state_mo_schedules.py. Not built: MO-2210, MO-TC.
 """
 from decimal import Decimal
 
@@ -51,9 +52,13 @@ def compute_mo1040(*, filing_status, federal_agi, spouse_federal_agi=None, addit
                    subtractions=("0", "0"), pension_exemption="0", federal_tax="0", itemized_deductions=None,
                    age_or_blind_boxes=0, other_deductions="0", modification=("0", "0"), resident_credit=("0", "0"),
                    other_taxes=("0", "0"), withholding="0", estimated_payments="0", other_payments="0", penalty="0",
-                   claimed_as_dependent=False, part_year_or_nonresident=False, reviewed=False):
+                   claimed_as_dependent=False, part_year_or_nonresident=False, mo_nri_percent_you=None, mo_nri_percent_spouse=None,
+                   reviewed=False):
     require_state_package("MO")
-    check_common("Missouri MO-1040", reviewed=reviewed, part_year_or_nonresident=part_year_or_nonresident,
+    mo_nri_percent = (mo_nri_percent_you, mo_nri_percent_spouse)
+    if part_year_or_nonresident and all(p in (None, "") for p in mo_nri_percent):
+        raise ValueError("Missouri MO-1040 a part-year or nonresident return needs the MO-NRI Part C percentage.")
+    check_common("Missouri MO-1040", reviewed=reviewed, part_year_or_nonresident=False,
                  filing_status=filing_status, statuses=STATUSES)
     if claimed_as_dependent:
         raise ValueError("Missouri MO-1040 returns of a person claimed as a dependent are not supported.")
@@ -67,10 +72,10 @@ def compute_mo1040(*, filing_status, federal_agi, spouse_federal_agi=None, addit
     for column, agi, i in (("Y", federal_agi, 0), ("S", spouse_federal_agi or "0", 1)):
         l["1" + column] = signed(agi)
         l["5" + column] = l["1" + column] + a("line 2", additions[i]) - a("line 4", subtractions[i])
-        if l["5" + column] < 0:
-            raise ValueError("Missouri MO-1040 a negative line 5 column is not supported.")
     l["6"] = l["5Y"] + l["5S"]
-    l["7Y"] = whole(l["5Y"] * 100 / l["6"]) if l["6"] else Decimal(100)
+    if l["6"] < 0:
+        raise ValueError("Missouri MO-1040 a negative line 6 is not supported.")
+    l["7Y"] = min(Decimal(100), max(ZERO, whole(l["5Y"] * 100 / l["6"]))) if l["6"] else Decimal(100)
     l["7S"] = Decimal(100) - l["7Y"]
     l["8"] = a("line 8", pension_exemption)
     l["11"] = a("line 11", federal_tax)
@@ -88,7 +93,16 @@ def compute_mo1040(*, filing_status, federal_agi, spouse_federal_agi=None, addit
         l["29" + column] = max(ZERO, l["27" + column] - a("line 28", modification[i]))
         l["30" + column] = tax(str(l["29" + column]))
         l["31" + column] = a("line 31", resident_credit[i])
-        l["33" + column] = max(ZERO, l["30" + column] - l["31" + column])
+        if mo_nri_percent[i] in (None, ""):
+            l["33" + column] = max(ZERO, l["30" + column] - l["31" + column])
+        else:
+            percent = Decimal(str(mo_nri_percent[i]))
+            if not 0 <= percent <= 100:
+                raise ValueError("Missouri MO-1040 line 32 must be from 0 to 100 percent.")
+            if l["31" + column]:
+                raise ValueError("Missouri MO-1040: use the resident credit or the income percentage for one person, not both.")
+            l["32" + column] = percent
+            l["33" + column] = whole(l["30" + column] * percent / 100)
         l["35" + column] = l["33" + column] + a("line 34", other_taxes[i])
     l["36"] = l["35Y"] + l["35S"]
     l["37"], l["38"] = a("line 37", withholding), a("line 38", estimated_payments)

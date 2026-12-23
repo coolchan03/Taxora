@@ -11,6 +11,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C10 | IN | Schedules 1-6, CT-40, IN-EIC, CC-40, SC-40, Lake County credit; IT-40PNR with Schedules A-G and CT-40PNR (home county and work county). Printed | Perry County lines 5-6; IN-DEP names; IN-H, IN-CR, IN-OCC, IN-EDGE, IT-40NOL, IT-2210 amounts are entered |
 | C12 | AZ | Form 140PY and Form 140NR. Printed (pages 1-3) | Page 4-6 schedules (names, other additions and subtractions) are entered as totals; Schedules A(PY), A(PYN), A(NR) entered |
 | C13 | AZ | Form 140 Schedule A. Printed | Forms 301 and 309: files not found (404); 120, 120S, 165 in pass 2 |
+| C14 | MO | MO-A (3 parts), MO-NRI and line 32 percentage, MO-CR + Schedule 1, MO-PTS with chart, MO-WFTC, one negative column, map lines 6/29Y/30S | MO-2210, MO-TC credits (pass 3); MO-1040 lines 39-44 print as one total |
 
 ## Requests for workstream A (files C may not edit)
 
