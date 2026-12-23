@@ -21,17 +21,22 @@ A guessed URL that returned 404 does not prove the form is missing: look at the 
 
 ## Workstream B (NY GA VA NJ MI WI CT SC IA NE ME RI VT DC NH WA AK)
 
+Resolved on 2026-12-23 from official pages: NY IT-360.1, NJ CBT-100 and CBT-100S for 2025, SC1040 Schedule NR, SC1120 and SC1120S (the 2025 editions are at
+dor.sc.gov `sites/dor/files/forms/`), Grand Rapids GR-1040 set, Washington capital gains tax page (the return itself is filed only online).
+
 | Item | What blocks it | First noted | Rechecked | Official source tried | Secondary source tried | Needed from owner |
 |---|---|---|---|---|---|---|
-| NYC-202, NYC-204 | 403 | 2026-12-23 | | nyc.gov finance downloads | not tried | |
-| NY IT-360.1 | 404 on guessed name | 2026-12-23 | | tax.ny.gov `it3601_2025_fill_in.pdf` | not tried | |
-| NJ CBT-100 for 2025 | the "current" file is the 2026 return | 2026-12-23 | | nj.gov `/pdf/current/cbt/cbt100.pdf` and instructions | not tried | |
-| MI-1040 set and city returns | 403 | 2026-12-22 | 2026-12-23 | michigan.gov/taxes | third-party copy in use for MI-1040 (unverified; see `state_mi_1040.py`) | official MI-1040, Schedules 1, W, NR, MI-1040CR, City of Detroit forms |
-| Grand Rapids GR-1040 | 404 on guessed name | 2026-12-23 | | grandrapidsmi.gov | not tried | |
-| ME, RI, VT returns | 403 | 2026-12-22 | | maine.gov/revenue, tax.ri.gov, tax.vermont.gov | third-party copies in use (unverified) | official 1040ME, RI-1040, IN-111 with instructions |
-| SC1040 Schedule NR, SC1120 | 404 on guessed names | 2026-12-23 | | dor.sc.gov | not tried | |
-| NH business tax and I&D note | 403 | 2026-12-22 | | revenue.nh.gov | not tried | |
-| WA capital gains return | 404 on guessed name | 2026-12-23 | | dor.wa.gov | not tried | |
+| NYC-202, NYC-204, NYC-2, NYC-2S | 403 | 2026-12-23 | 2026-12-23 | nyc.gov finance downloads, `25pdf/business_tax_forms/` (403 again) | search results only show the nyc.gov copies | NYC-202, NYC-202S, NYC-204, NYC-2, NYC-2S for 2025, each with instructions |
+| NJ-1040 schedules for 2025 | the site posts only 2026 editions; 2025 paths 404 | 2026-12-23 | 2026-12-23 | nj.gov `/pdf/current/` and `/pdf/other_forms/tgi-ee/2025/` | not found | 2025 editions of NJ-BUS-1, NJ-BUS-2, NJ-COJ, NJ-DOP, NJ-HCC, NJ-2450, NJ-2210 |
+| NJ-1065 and NJ-CBT-1065 for 2025 | current files are 2026; prior-year path 404 | 2026-12-23 | 2026-12-23 | nj.gov `/pdf/current/part/`, `/pdf/part/2025/` | not found | 2025 NJ-1065, NJK-1 and NJ-CBT-1065 with instructions |
+| Michigan individual forms | 403 | 2026-12-22 | 2026-12-23 | michigan.gov/taxes | third-party copies in use (unverified) for MI-1040, Schedule 1 rules, MI-1040CR; Schedule NR and Form 4884 not found (the NBER archive answered 503) | 2025 MI-1040, Schedules 1, W and NR, MI-1040CR, MI-1040CR-2, Form 4884, Form 5792, each with instructions |
+| Michigan business and Detroit | 403 | 2026-12-23 | 2026-12-23 | michigan.gov/taxes | not found | 2025 Form 4891 (CIT annual return) and instructions, Form 5772 flow-through entity return, City of Detroit Forms 5118, 5119, 5120 |
+| Maine individual schedules | 403 | 2026-12-22 | 2026-12-23 | maine.gov/revenue | third-party booklet in use (unverified); Schedule PTFC/STFC is listed in the NBER archive, which answered 503 | 2025 Schedule PTFC/STFC, Schedule NRH, Schedule 2, Worksheets A to C, the dependent exemption, child care and earned income credit worksheets, and the official 1040ME booklet |
+| Rhode Island individual forms | 403 | 2026-12-22 | 2026-12-23 | tax.ri.gov | third-party copies in use (unverified) | 2025 RI-1040, RI-1040NR with pages 13-15 (Schedules II and III), Schedules M, CR and U, RI-1040H, with instructions |
+| Vermont individual forms | 403 | 2026-12-22 | 2026-12-23 | tax.vermont.gov | third-party copies in use (unverified) for IN-111, IN-112, IN-113 | 2025 IN-111, IN-112, IN-113, IN-117, IN-119, IN-152, IN-153, HS-122, HI-144, RCC-146, with instructions |
+| ME, RI and VT business returns | 403 | 2026-12-23 | 2026-12-23 | maine.gov/revenue, tax.ri.gov, tax.vermont.gov | not found | 2025 Maine 1120ME; Rhode Island RI-1120C, RI-1120S, RI-1065; Vermont CO-411, BI-471, with instructions |
+| NH business taxes and I&D note | 403 | 2026-12-22 | 2026-12-23 | revenue.nh.gov | search results only show older revenue.nh.gov copies | 2025 Form BET, NH-1120, NH-1040, NH-1065, BT-Summary, with instructions |
+| AK corporation return | 403 | 2026-12-23 | 2026-12-23 | tax.alaska.gov forms | taxformfinder.org also refused access (403) | 2025 Form 6000 and Form 6100 with instructions (tax rate table) |
 
 ## Workstream C (PA OH IN AZ MO CO OR KY OK KS DE WV NM FL TN, shared local)
 
