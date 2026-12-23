@@ -72,6 +72,18 @@
       "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/505su.pdf",
       "sha256": "a98e00e8434c268fdfd275fc29d91e17a2a5bfbb9f3589c0df9e0ffc736dd6ce",
       "bytes": 214963
+    },
+    {
+      "file": "511.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/2025/511.pdf",
+      "sha256": "4a13aeceb77533f7bda840b3bf8666291f8385b196e3d3b732b1a08b88ba64f4",
+      "bytes": 686567
+    },
+    {
+      "file": "corporate-booklet.pdf",
+      "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/instructions/2025/corporate-booklet.pdf",
+      "sha256": "c298503993fb45f2d388dee1275f93628a17cc2be893eb213e2f6de1525ba140",
+      "bytes": 1176402
     }
   ]
 }

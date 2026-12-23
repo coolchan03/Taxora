@@ -8,16 +8,12 @@ A guessed URL that returned 404 does not prove the form is missing: look at the 
 
 | Item | What blocks it | First noted | Rechecked | Official source tried | Secondary source tried | Needed from owner |
 |---|---|---|---|---|---|---|
-| MA Form 1-NR/PY, 355, instructions | 403 on the first path, 404 on others | 2026-12-23 | | mass.gov `/doc/2025-form-1-nrpy-.../download`, `/doc/2025-form-1-nrpy/download`, `/doc/2025-form-355-.../download` | not tried | |
-| MS 80-108, 80-160, 80-161, 80-205 | 403 | 2026-12-22 | 2026-12-22 (108/160/161) | dor.ms.gov | not tried | official 2025 copies |
-| UT TC-40 set | 403 | 2026-12-22 | 2026-12-22 | tax.utah.gov/forms/current | incometaxpro.com (in use, unverified) | official TC-40 and instructions |
-| AR AR1000F form PDF | 404 on guessed names | 2026-12-22 | 2026-12-23 | dfa.arkansas.gov `2025_AR1000F.pdf`, `2025_AR1000F_FI.pdf` | not tried | |
-| NC CD-405 | 404 on guessed names | 2026-12-23 | | ncdor.gov `/2025-cd-405-...` | not tried | |
-| MN M1NR | 404 on guessed name | 2026-12-23 | | revenue.state.mn.us `m1nr-25.pdf` | not tried | |
-| LA IT-540B | 404 on guessed name | 2026-12-23 | | dam.ldr.la.gov | not tried | |
-| ND Schedule ND-1NR | 404 on guessed name | 2026-12-23 | | tax.nd.gov | not tried | |
-| IL Schedule M | 404 on guessed name | 2026-12-23 | | tax.illinois.gov `schedule-m.pdf` | not tried | |
-| AL Business Privilege Tax forms | 2025 URL not found | 2026-12-22 | | revenue.alabama.gov | not tried | |
+| MS 80-205, 80-107, 80-108, 80-160, 80-161, 80-401 blank forms | 403, then 404 | 2026-12-22 | 2026-12-23 | dor.ms.gov (web search finds only older years) | efile.com lists the 2025 form without a copy; 80-205 and Schedule A are computed from the official 80-100 instructions, 80-160 and 80-161 stay unverified | official 2025 Forms 80-205, 80-107, 80-108, 80-160, 80-161, 80-401 |
+| UT TC-40 set (TC-40, TC-40A, TC-40B, TC-40S, TC-40W), TC-20, TC-20S, TC-65 | 403 | 2026-12-22 | 2026-12-23 | tax.utah.gov/forms/current | incometaxpro.com (in use for the TC-40 set, unverified); none tried for TC-20, 20S, 65 | official 2025 TC-40 set, TC-20, TC-20S and TC-65 with instructions |
+| TX 05-169, 05-160, 05-102, 05-167 blanks | 403 (the pinned 05-158-A file also holds page B; 05-914 was fetched earlier) | 2026-12-23 | 2026-12-23 | comptroller.texas.gov/forms | not tried | official 2025-report 05-169, 05-160, 05-102 and 05-167 (and the 2026-report set) |
+| NC D-403 (partnership), D-407 (fiduciary) | 404 on guessed names | 2026-12-23 | | ncdor.gov/tax-forms | not tried | |
+
+Found and removed from this list on 2026-12-23: MA 1-NR/PY, 355 and 355S (mass.gov lists), AR AR1000F and AR1000NR, NC CD-405 and CD-401S (ncdor.gov/tax-forms/2025-...), MN M1NR, LA IT-540B, ND-1NR, IL Schedule M, AL PPT and CPT.
 
 ## Workstream B (NY GA VA NJ MI WI CT SC IA NE ME RI VT DC NH WA AK)
 

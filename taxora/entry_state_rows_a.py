@@ -13,5 +13,10 @@ ROWS = (
     ("LA", "Form IT-540", "la_it540", "compute_it540"), ("LA", "Form IT-540B", "la_it540", "compute_it540b"),
     ("MA", "Form 1-NR/PY", "ma_form1nr", "compute_1nrpy"),
     ("MD", "Form 505", "md_505", "compute_505"), ("MD", "Form 515", "md_505", "compute_515"),
+    *(("CA", f"Form {n}", "ca_business", f"compute_form_{n.lower()}") for n in ("100", "100S", "565", "568")),
+    *(("IL", f"Form IL-{n}", "il_business", f"compute_il{n.lower().replace('-', '')}") for n in ("1120", "1120-ST", "1065")),
+    *(("MD", f"Form {n}", "md_business", f"compute_md{n}") for n in ("500", "510", "511")),
+    ("TX", "Form 05-158", "tx_report", "compute_tx_05_158"), ("TX", "Form 05-169", "tx_report", "compute_tx_05_169"),
+    ("NC", "Form CD-405", "nc_business", "compute_cd405"), ("NC", "Form CD-401S", "nc_business", "compute_cd401s"),
 )
 UNVERIFIED = frozenset()
