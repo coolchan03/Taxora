@@ -63,7 +63,8 @@ class StorageTests(Base):
         with mock.patch.object(view, "build_print_set", fake), \
                 mock.patch.object(view.form_library, "status", return_value={}):
             self.ws.print_set(["1120", "6765"])
-        self.assertEqual(seen["6765"][(2, "42")], "1000.00")
+        sheets = seen["6765"] if isinstance(seen["6765"], list) else [seen["6765"]]   # build_print_set takes either
+        self.assertEqual([sheet[(2, "42")] for sheet in sheets], ["1000.00"])
 
 
 @unittest.skipUnless(HAVE_TK, "needs Tk and a display")
