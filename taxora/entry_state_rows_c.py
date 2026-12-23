@@ -196,5 +196,8 @@ ROWS = (
     ("FL", "F-1120 Schedules III and IV", "fl_f1120_forms", "compute_schedules_3_4"),
     ("FL", "F-1120 Schedules V and R", "fl_f1120_forms", "compute_schedules_5_r"),
     ("FL", "Form F-2220", "fl_f1120_forms", "compute_f2220"),
+    ("TN", "FAE170 Schedules J, K and M", "tn_fae170_schedules", "compute_schedule_j"),
+    ("TN", "FAE170 apportionment", "tn_fae170_schedules", "compute_apportionment"),
+    ("TN", "FAE170 Schedules D, E and T", "tn_fae170_schedules", "compute_schedules_d_e_t"),
 )
 UNVERIFIED = frozenset({"MO Kansas City RD-109"})
