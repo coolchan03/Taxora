@@ -27,7 +27,8 @@ class StateScreenTests(unittest.TestCase):
 
     def test_unverified_states_are_labeled(self):
         for form in entry_states.FORMS.values():
-            self.assertEqual(form.label.startswith("UNVERIFIED"), form.code in {"KY", "ME", "MI", "RI", "UT", "VT"})
+            self.assertEqual(form.label.startswith("UNVERIFIED"), form.code in {"KY", "ME", "MI", "RI", "UT", "VT"}
+                             or form.key in entry_states.UNVERIFIED_FORMS)
 
     def test_compute_runs_the_state_module(self):
         with ON:

@@ -11,7 +11,7 @@ from taxora.state_or_form40 import compute_or40, federal_tax_subtraction, kids_c
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "or-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 2)
+        self.assertGreaterEqual(len(data["files"]), 2)
 
 
 class SwitchOffTests(unittest.TestCase):

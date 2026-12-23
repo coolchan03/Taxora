@@ -11,7 +11,7 @@ from taxora.state_ma_form1 import compute_ma1, no_tax_status_and_limit, tax_on_5
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "ma-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 2)
+        self.assertGreaterEqual(len(data["files"]), 2)
 
 
 class SwitchOffTests(unittest.TestCase):

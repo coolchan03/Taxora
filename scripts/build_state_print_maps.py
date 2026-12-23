@@ -4,11 +4,20 @@ A field is mapped to line N when the nearest printed line number (not a "line N"
 box of at least 40 points for N on the return pages, and the state screen's result has a line N. EXCLUDE and EXTRA
 record what the visual check removed or added. Rerun after changing them, and look at the rendered pages again.
 
+A form without fillable fields uses "static" entries: page, label (the x range where a row's printed number ends), box (the
+x range of the amount column), and optionally dy (shift down), h (height), centers ("auto" finds the printed digit cells on
+the row, or a list of x centers), alias (result line -> printed number), lines (limit to these)
+and rows (line -> distance of the row's middle from the top, where no usable number is printed). Such maps are built from
+the printed row numbers alone, so the visual check is the only proof. "keep" lists the pages of a booklet to output;
+"repeat" maps a second box to the result line it copies ("7a": "7").
+A key such as NY-IT203 is a second form of that state.
+
 Usage: python3 scripts/build_state_print_maps.py <folder holding code/file.pdf> <png folder> [CODE ...]
 """
 import hashlib
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -81,9 +90,40 @@ def candidates(pdf, pages):
     return out
 
 
+def static_boxes(pdf, entry, wanted):
+    """{line: box} for one amount column of a page that has no fillable fields."""
+    import fitz                                           # development tool only, never shipped
+    page = fitz.open(pdf)[entry["page"] - 1]
+    top, (low, high), (x0, x1) = page.rect.height, entry.get("label", (0, 0)), entry["box"]
+    alias, rows = entry.get("alias", {}), {}
+    for word in words(pdf)[entry["page"] - 1]:
+        m = re.search(r"(?:^\(?|\.{2,}|[.)])(\d{1,2}[a-zA-Z]?)[.):]?$", word[4])
+        if m and low <= word[2] <= high:
+            rows.setdefault(m.group(1).lower(), []).append(word)
+    cells = [d["rect"] for d in page.get_drawings() if 7 < d["rect"].width < 18 and 9 < d["rect"].height < 24
+             and x0 - 2 <= d["rect"].x0 and d["rect"].x1 <= x1 + 2] if entry.get("centers") == "auto" else []
+    out = {}
+    for line, middle in entry.get("rows", {}).items():
+        rows[line] = [(0, 0, 0, middle + 5, line)]
+    for line in entry.get("lines", entry.get("rows", wanted)):
+        found = rows.get(alias.get(line, line), [])
+        if line not in wanted or len(found) != 1:
+            continue
+        height, bottom = entry.get("h", 12), found[0][3] + entry.get("dy", 0)
+        centers = entry.get("centers", 0)
+        if centers == "auto":
+            middle = bottom - 5
+            row = sorted({round((c.x0 + c.x1) / 2, 1): c for c in cells if c.y0 - 2 <= middle <= c.y1 + 2}.items())
+            if not row:
+                continue
+            centers, height, bottom = [x for x, _c in row], row[0][1].height, row[0][1].y1
+        out[line] = [entry["page"], x0, round(top - bottom, 2), x1, round(top - bottom + height, 2), centers]
+    return out
+
+
 def build(code, pdf, png):
     cfg = CONFIG[code]
-    found = candidates(pdf, cfg.get("pages"))
+    found = {} if "static" in cfg else candidates(pdf, cfg.get("pages"))
     mapped = {}
     for line in cfg["lines"]:
         boxes = [b for b in found.get(line, []) if b[1] >= cfg.get("min_x", 0)]
@@ -91,15 +131,22 @@ def build(code, pdf, png):
             boxes = [max(boxes, key=lambda b: b[1])]       # columns on one row: take the filer's (right) column
         if len(boxes) == 1:
             mapped[line] = boxes[0]
+    for entry in cfg.get("static", ()):
+        for line, box in static_boxes(pdf, entry, cfg["lines"]).items():
+            if line in mapped:
+                raise SystemExit(f"{code} line {line} is found twice; limit the static entries with \"lines\".")
+            mapped[line] = box
     mapped = {line: f for line, f in mapped.items() if line not in cfg.get("exclude", ())}
     mapped.update(cfg.get("extra", {}))
-    pins = json.loads((ROOT / "data" / f"{code.lower()}-2025-sources-sha256.json").read_text(encoding="utf-8"))
+    pins = json.loads((ROOT / "data" / f"{code[:2].lower()}-2025-sources-sha256.json").read_text(encoding="utf-8"))
     digest = hashlib.sha256(pdf.read_bytes()).hexdigest()
     pin = next(f for f in pins.get("files", pins.get("sources", [])) if f.get("sha256") == digest)
     out = ROOT / "data" / "state_print_maps" / f"{code}-2025.json"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({"form": cfg["form"], "file": pdf.name, "url": pin.get("url", ""), "sha256": digest,
-                               "grouped": cfg.get("grouped", False), "lines": mapped}, indent=None) + "\n", encoding="utf-8")
+    data = {"form": cfg["form"], "file": pdf.name, "url": pin.get("url") or "", "sha256": digest,
+            "grouped": cfg.get("grouped", False), "lines": mapped}
+    data.update({name: cfg[name] for name in ("keep", "repeat") if cfg.get(name)})
+    out.write_text(json.dumps(data, indent=None) + "\n", encoding="utf-8")
     missing = [line for line in cfg["lines"] if line not in mapped]
     print(code, "mapped", len(mapped), "not mapped:", " ".join(missing))
     render(code, pdf, mapped, png, cfg.get("grouped", False))
@@ -109,22 +156,26 @@ def render(code, pdf, mapped, png, grouped):
     """Each mapped box filled with its own line number; one image per page that has any."""
     blank = pdf.read_bytes()
     with tempfile.TemporaryDirectory() as tmp:
-        Path(tmp, "f.pdf").write_bytes(print_states.render(blank, mapped, {line: sample(line) for line in mapped}, grouped))
+        Path(tmp, "f.pdf").write_bytes(print_states.render(blank, mapped, {line: sample(line, box[5]) for line, box in mapped.items()}, grouped))
         for page in sorted({box[0] for box in mapped.values()}):
-            subprocess.run(["pdftoppm", "-r", "60", "-f", str(page), "-l", str(page), "-png", "-singlefile",
+            subprocess.run(["pdftoppm", "-r", os.environ.get("DPI", "60"), "-f", str(page), "-l", str(page), "-png", "-singlefile",
                             f"{tmp}/f.pdf", str(Path(png) / f"{code}-p{page:02d}")], check=True)
 
 
-def sample(line):
-    """A value that names its line: 9<line number>, with the letter dropped."""
-    return "9" + re.sub(r"\D", "", line).zfill(3)
+def sample(line, cells=0):
+    """A value that names its line: 9<line number>, with the letter dropped, cut to the digit cells of a short box."""
+    text = "9" + re.sub(r"\D", "", line).zfill(3)
+    return text[-len(cells):] if isinstance(cells, list) else text
 
 
 def main():
-    CONFIG.update(json.loads((ROOT / "data" / "state_print_maps.config.json").read_text(encoding="utf-8")))
+    # One extra config file per workstream, so parallel work never edits the same file.
+    for path in [ROOT / "data" / "state_print_maps.config.json",
+                 *sorted((ROOT / "data" / "state_print_maps.config.d").glob("*.json"))]:
+        CONFIG.update(json.loads(path.read_text(encoding="utf-8")))
     folder, png = Path(sys.argv[1]), sys.argv[2]
     for code in sys.argv[3:] or CONFIG:
-        build(code, folder / code.lower() / CONFIG[code]["file"], png)
+        build(code, folder / code[:2].lower() / CONFIG[code]["file"], png)
 
 
 if __name__ == "__main__":

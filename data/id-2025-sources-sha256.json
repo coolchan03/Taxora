@@ -12,6 +12,12 @@
       "url": "https://tax.idaho.gov/document-mngr/forms_EIN00046",
       "bytes": 2151121,
       "sha256": "502b15effde4a654d13a4d76b98aaae8510de6f9c8f05fb8c2364c7e29b1ef87"
+    },
+    {
+      "file": "id_43.pdf",
+      "url": "https://tax.idaho.gov/document-mngr/forms_EFO00091",
+      "sha256": "3274f236dae23f35255c9419950ea79aa592adfafcf6f86d302d675322c5721d",
+      "bytes": 955398
     }
   ]
 }

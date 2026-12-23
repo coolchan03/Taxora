@@ -12,6 +12,18 @@
       "url": "https://files.hawaii.gov/tax/forms/2025/n11ins.pdf",
       "bytes": 2128938,
       "sha256": "7160595e466b376ba9c14da1540d21532be9e05d48d01d877f5d953c85e4e4d4"
+    },
+    {
+      "file": "n15_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n15_i.pdf",
+      "sha256": "54f2b92963188bbbf297784ba1e622d5e301a187497748bafeba51404c5a143d",
+      "bytes": 416841
+    },
+    {
+      "file": "n15ins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n15ins.pdf",
+      "sha256": "b946db310df825bc52c8d8f7c7ba509368f7fa4135972af105f8f90cf15c5357",
+      "bytes": 1666979
     }
   ]
 }

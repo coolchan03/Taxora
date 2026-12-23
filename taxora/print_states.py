@@ -39,6 +39,8 @@ def printable(key):
 def line_values(result):
     """{line number: amount text} from a state result; text results, flags and nested schedules are skipped."""
     out = {}
+    if isinstance(result, dict) and isinstance(result.get("lines"), dict):
+        result = result["lines"]                          # the Mississippi modules keep their lines one level down
     for name, value in result.items() if isinstance(result, dict) else ():
         line = str(name).lower().removeprefix("line").lstrip("_")
         if isinstance(value, bool) or not isinstance(value, (int, Decimal, str)):
@@ -62,23 +64,30 @@ def fill(key, template, result):
     blank = Path(template).read_bytes()
     if sha256(blank).hexdigest() != data["sha256"]:
         raise ValueError(f"That file is not the pinned official PDF ({data['file']}, {data['url']}).")
-    values = {line: text for line, text in line_values(result).items() if line in data["lines"]}
+    amounts = line_values(result)
+    for line, source in data.get("repeat", {}).items():   # an amount the form asks for again on another page
+        if source in amounts:
+            amounts.setdefault(line, amounts[source])
+    values = {line: text for line, text in amounts.items() if line in data["lines"]}
     if not values:
         raise ValueError(f"{key}: the result has no amount for any mapped line.")
-    return render(blank, data["lines"], values, data.get("grouped", False)), sorted(values)
+    return render(blank, data["lines"], values, data.get("grouped", False), data.get("keep")), sorted(values)
 
 
-def render(blank, lines, values, grouped=False):
-    """Stamp `values` into the mapped boxes ([page, x0, y0, x1, y1, comb cells]) of a static copy of the PDF."""
+def render(blank, lines, values, grouped=False, keep=None):
+    """Stamp `values` into the mapped boxes of a static copy of the PDF. A box is [page, x0, y0, x1, y1, cells]: cells is
+    0 for plain right-aligned text, a comb cell count, or the list of digit centers. `keep` lists the pages to output (a
+    form printed inside a booklet)."""
     reader = PdfReader(BytesIO(blank))
     if reader.is_encrypted:
         reader.decrypt("")
     writer = PdfWriter()
-    writer.append(reader)
+    pages = keep or range(1, len(reader.pages) + 1)
+    writer.append(reader, pages=[number - 1 for number in pages])
     font = writer._add_object(DictionaryObject({
         NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
         NameObject("/BaseFont"): NameObject("/Helvetica")}))
-    for number, page in enumerate(writer.pages, 1):
+    for number, page in zip(pages, writer.pages):
         texts = [_draw(text, lines[line][1:5], lines[line][5], grouped)
                  for line, text in values.items() if lines[line][0] == number]
         # The copy is static: fillable boxes are removed so nothing stale shows over the stamped text.
@@ -103,6 +112,10 @@ def _draw(text, rect, cells=0, grouped=False):
     x0, y0, x1, y1 = rect
     size = max(6.0, min(10.0, (y1 - y0) * 0.75))
     y = y0 + max(1.0, (y1 - y0 - size * 0.7) / 2)
+    if isinstance(cells, list):
+        if len(text) > len(cells):
+            raise ValueError(f"The amount {text} does not fit its boxes on the form.")
+        return " ".join(_text(x - 0.278 * size, y, size, c) for x, c in zip(cells[len(cells) - len(text):], text))
     if cells:
         if grouped and text.lstrip("-").isdigit():
             text = f"{int(text):,}".replace(",", " ")
