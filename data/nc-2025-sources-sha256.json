@@ -1,15 +1,45 @@
 {
- "note": "North Carolina DOR 2025 D-400 sources",
- "files": [
-  {
-   "file": "d401i.pdf",
-   "url": "https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open",
-   "sha256": "ceaade9246b24d4f7e504919fafd74787ebec17db6d6bbcf1c954f71cfdc185b"
-  },
-  {
-   "file": "d400f.pdf",
-   "url": "https://www.ncdor.gov/2025-d-400-handwritten-version/open",
-   "sha256": "13baf98b51632941f80d91c6b41b9f728f43cedba309302eb65856fcc043e290"
-  }
- ]
+  "note": "North Carolina DOR 2025 D-400 sources",
+  "files": [
+    {
+      "file": "d401i.pdf",
+      "url": "https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open",
+      "sha256": "ceaade9246b24d4f7e504919fafd74787ebec17db6d6bbcf1c954f71cfdc185b"
+    },
+    {
+      "file": "d400f.pdf",
+      "url": "https://www.ncdor.gov/2025-d-400-handwritten-version/open",
+      "sha256": "13baf98b51632941f80d91c6b41b9f728f43cedba309302eb65856fcc043e290"
+    },
+    {
+      "file": "2025-d-400-schedule-s-web-fill-version.pdf",
+      "url": "https://www.ncdor.gov/2025-d-400-schedule-s-web-fill-version/open",
+      "sha256": "69f5c9f6f4b84a875855a5136d68dbed7face370c26df533c0938210df79bc01",
+      "bytes": 1822916
+    },
+    {
+      "file": "2025-d-400-schedule-a-web-fill-version.pdf",
+      "url": "https://www.ncdor.gov/2025-d-400-schedule-web-fill-version/open",
+      "sha256": "f8b7869a40f8f3ca717bf57ba830e708fa58a8ed1972ae6e11fdfd8b3cd9929f",
+      "bytes": 1815779
+    },
+    {
+      "file": "2025-d-400-schedule-pn-web-fill-version.pdf",
+      "url": "https://www.ncdor.gov/2025-d-400-schedule-pn-web-fill-version/open",
+      "sha256": "4863fc22c1d24ca62c790ea9a32d4bd701a10b8ca6eef712cf473796f93ddc65",
+      "bytes": 1853794
+    },
+    {
+      "file": "2025-d-400-schedule-pn-1-web-fill-version.pdf",
+      "url": "https://www.ncdor.gov/2025-d-400-schedule-pn-1-web-fill-version/open",
+      "sha256": "c6daecd4777db55ac3cf462a403f1c2877f24f2dc1395a73279f79c0a32b130a",
+      "bytes": 1822324
+    },
+    {
+      "file": "2025-d-400tc-web-fill-version.pdf",
+      "url": "https://www.ncdor.gov/2025-d-400tc-web-fill-version/open",
+      "sha256": "ad5e5572836392707b47afc0d279ef1826f2fe63f60643b48b1c9305df4d10aa",
+      "bytes": 1824249
+    }
+  ]
 }

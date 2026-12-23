@@ -20,7 +20,7 @@ from taxora.release_scope import require_state_package
 # (state code, printed form name, module, function)
 _ROWS = (
     ("AL", "Form 40", "al_form40", "form40"), ("AL", "Form 20C", "al_form20c", "compute_20c"),
-    ("AR", "AR1000F", "ar_ar1000f", "compute_ar1000f"), ("AZ", "Form 140", "az_140", "compute_az140"),
+    ("AR", "AR1000F", "ar_return", "compute_ar1000f"), ("AZ", "Form 140", "az_140", "compute_az140"),
     ("CA", "Form 540", "ca_540", "compute_540"), ("CO", "DR 0104", "co_0104", "compute_dr0104"),
     ("CT", "CT-1040", "ct_1040", "compute_ct1040"), ("DC", "D-40", "dc_d40", "compute_d40"),
     ("DE", "PIT-RES", "de_pitres", "compute_pitres"), ("FL", "F-1120", "fl_f1120", "compute_f1120"),
@@ -50,7 +50,7 @@ UNVERIFIED_FORMS = entry_state_rows_a.UNVERIFIED | entry_state_rows_b.UNVERIFIED
 UNVERIFIED_LABEL = ("UNVERIFIED: built from third-party copies of the form because the official site refused access. "
                     "Check every figure against the official form and instructions.")
 # Numeric filing statuses the module checks without naming them in STATUSES.
-NUMERIC_STATUSES = {"AR": (1, 2, 3, 6), "VA": (1, 2, 3), "WV": (1, 2, 3, 4, 5)}
+NUMERIC_STATUSES = {"VA": (1, 2, 3), "WV": (1, 2, 3, 4, 5)}
 # These modules take money as Decimal, not text.
 DECIMAL_STATES = frozenset({"MS", "TX"})
 # Head counts the module wants as int even though the parameter has no int default.

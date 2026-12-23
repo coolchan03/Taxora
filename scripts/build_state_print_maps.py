@@ -217,7 +217,7 @@ def sample(line, cells=0):
     if isinstance(cells, dict):
         return "0." + "123456"[:cells["digits"]]
     text = "9" + re.sub(r"\D", "", line).zfill(3)
-    return text[-len(cells):] if isinstance(cells, list) else text
+    return text[-(len(cells) if isinstance(cells, list) else cells):]
 
 
 def main():
