@@ -1,5 +1,9 @@
 # Taxora progress
 
+## 2026-12-23 CI uses the real exe and APK (branch work/r7-smoke)
+- `windows-exe.yml` drives the built exe on Windows before the release step; `web-android.yml` drives the uploaded APK on an Android 15 emulator. What they check and what still needs a person: docs/WINDOWS_TEST_CHECKLIST.md, docs/WEB_AND_ANDROID.md.
+- Fixed: Ctrl+O and Ctrl+F did nothing; no client could be picked without a mouse; clipped captions; Calculate window in the screen corner; Tk icon on the window; debuggable APK; Back closed the Android app; web address in the delete question; broken line numbers in the phone's 1040 table. Small fixes only; the UI UX Pro Max search was not run.
+
 ## 2026-12-23 Web app and Android web wrapper (branch work/web-android)
 - `web/` runs the desktop engine in the browser (Pyodide); `android-web/` packages it with no permissions. Scope and limits: docs/WEB_AND_ANDROID.md. Not full parity.
 - Browser tests (`node web/tests/e2e.mjs`) pass at phone and desktop sizes. The APK builds (debug and keystore-signed) but was not run on a device or emulator. Nothing published.

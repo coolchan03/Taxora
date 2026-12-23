@@ -44,6 +44,17 @@ class ShortcutTests(unittest.TestCase):
         self.press("<Control-f>")
         self.assertEqual(self.app.current_screen, "Forms")
 
+    def test_calculate_opens_over_the_window(self):
+        self.app._open_path(next(iter(self.app.client_paths.values())))
+        self.root.geometry("+300+200")
+        self.root.update()
+        self.app.pick_form("4952")
+        self.app.open_calculation()
+        self.root.update()
+        box = next(w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel))
+        self.assertGreater(box.winfo_rootx(), self.root.winfo_rootx())
+        self.assertGreater(box.winfo_rooty(), self.root.winfo_rooty())
+
 
 if __name__ == "__main__":
     unittest.main()

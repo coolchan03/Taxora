@@ -1,6 +1,7 @@
 package com.taxora.web;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -16,6 +17,7 @@ import android.print.PrintManager;
 import android.util.Base64;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -80,6 +82,16 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            /** The page's own question, without the "The page at https://..." heading WebView would add. */
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult answer) {
+                new AlertDialog.Builder(MainActivity.this).setMessage(message)
+                        .setPositiveButton(android.R.string.ok, (dialog, which) -> answer.confirm())
+                        .setNegativeButton(android.R.string.cancel, (dialog, which) -> answer.cancel())
+                        .setOnCancelListener(dialog -> answer.cancel()).show();
+                return true;
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (picking != null) picking.onReceiveValue(null);

@@ -219,6 +219,7 @@ with EncryptedClientStore.open_with_password(sys.argv[1], "${PASSWORD}") as stor
   // The confirmation blocks the page until it is answered, so the click is not awaited.
   const removing = page.click("#client-list >> text=Delete").catch(() => {});
   await native("delete confirmation", label(/cannot be undone/));
+  assert.ok(!nodes().some(label(/appassets/)), "the question shows an internal address");
   shot("delete-confirm");
   await tap("OK", (n) => /^ok$/i.test(n.text));
   await removing;
@@ -244,7 +245,8 @@ function nothingReadableAtRest() {
       + shell(`grep -rlaP '${utf16}' /data/data/${PKG}/app_webview/Default/IndexedDB 2>/dev/null || true`);
     assert.equal(hits.trim(), "", `"${secret}" is readable in ${hits}`);
   }
-  assert.match(shell(`ls -R /data/data/${PKG}/app_webview/Default/IndexedDB`), /blob|ldb|log/);
+  // The search does look at the stored client: its encrypted container is found there.
+  assert.notEqual(shell(`grep -rla TXENP /data/data/${PKG}/app_webview/Default/IndexedDB || true`).trim(), "", "stored client not found");
   console.log("ok nothing readable in the app's stored client files");
 }
 

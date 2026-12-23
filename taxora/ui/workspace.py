@@ -783,6 +783,7 @@ class WorkspaceApp:
         ttk.Button(buttons, text="Calculate", style="Primary.TButton", command=go).pack(side=tk.RIGHT)
         win.bind("<Return>", go)
         win.bind("<Escape>", lambda _e: win.destroy())
+        self.root.eval(f"tk::PlaceWindow {win} widget {self.root}")   # Windows would put it in the corner of the screen
         win.grab_set()
         win.focus_set()
 
