@@ -43,6 +43,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C9 | OH | IT 4738, IT 1140 (pass-through and trust), Columbus BR-25, RITA Form 27, CCA 120-17-BR with apportionment and loss schedules, calculated and printed | IT 4708 composite, IT K-1, CAT; financial institution worksheet; Cincinnati, Toledo, Dayton and Akron business returns |
 | C35 | FL | F-1120 Schedules I to V and R (with III-D) and Form F-2220, calculated and printed | F-1120X, F-1120A, F-7004, F-1158Z; Florida interest rate is entered |
 | C36 | TN | FAE 170 Schedules D, E, J, J1 to J4, K, M, N, N1, O, P, R and T calculated from the official instructions | printing (blank FAE 170 refused with 403); Schedules F2, 170NC, 170SF, X; FAE 173, FAE 174 |
+| C26 | OK | Forms 512, 512-S, 514 and 514-PT with apportionment and the 512 accrued tax; printed (the state takes them electronically) | consolidated 512-TI, 587-PTE elections, loss carryover schedules, late interest entered |
 
 ## Requests for workstream A (files C may not edit)
 
