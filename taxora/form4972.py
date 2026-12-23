@@ -6,6 +6,8 @@ at least three).
 
 Not built: multiple recipients, the NUA and death benefit worksheets (enter their results on lines 6, 8
 and 9) and printing.
+
+tax_year=2026: f4972--2026.pdf (sha256 2968f25a...): the same lines 1-30 and the same Tax Rate Schedule, printed on that file.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -15,6 +17,9 @@ from taxora.niche_inputs import ZERO, amount, require_reviewed
 FORM = "Form 4972"
 SOURCES = {
     "f4972--2025.pdf": "d3e05491dca9f7783b31e26148f9da02502ddc895e9ec80e4849e2b9796404ab",
+}
+SOURCES_2026 = {
+    "f4972--2026.pdf": "2968f25a528882666de3dab99ed9cf48ea8841e0fdbf6f409a71a4b419d4aa99",
 }
 # (over, tax at that amount, rate on the excess)
 SCHEDULE = tuple((Decimal(a), Decimal(b), Decimal(c)) for a, b, c in (
@@ -36,8 +41,10 @@ def schedule_tax(value):
 
 def figure(*, entire_balance, rolled_over, born_before_1936_qualifies, used_before, reviewed,
            capital_gain="0", use_10_year, ordinary="0", death_benefit_exclusion="0", annuity_value="0",
-           estate_tax="0"):
+           estate_tax="0", tax_year=2025):
     """born_before_1936_qualifies: a yes on line 3 or 4. ordinary is line 8."""
+    if tax_year not in (2025, 2026):
+        raise refuse(FORM, "1", "Form 4972 is built for 2025 and 2026.", "Use tax year 2025 or 2026.")
     require_reviewed(FORM, "1", reviewed)
     for line, ok, fix in (("1", entire_balance is True, "entire balance"), ("2", rolled_over is False, "rollover"),
                           ("4", born_before_1936_qualifies is True, "birth date and 5-year tests"),
@@ -76,4 +83,5 @@ def figure(*, entire_balance, rolled_over, born_before_1936_qualifies, used_befo
             v["28"] = v["27"] * 10
             v["29"] = max(v["25"] - v["28"], ZERO)
     v["30"] = v["7"] + v["29"]
-    return {"lines": v, "sources": dict(SOURCES)}
+    sources = dict(SOURCES) if tax_year == 2025 else dict(SOURCES_2026)
+    return {"lines": v, "tax_year": tax_year, "sources": sources}

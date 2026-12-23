@@ -5,13 +5,13 @@ from pathlib import Path
 from unittest import mock
 
 from taxora import release_scope
-from taxora.state_il_il1040 import compute_il1040, exemption_allowance
+from taxora.state_il_il1040 import compute_il1040, exemption_allowance, il_eitc, schedule_icr, schedule_nr
 
 
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "il-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 2)
+        self.assertEqual(len(data["files"]), 7)
         for f in data["files"]:
             self.assertEqual(len(f["sha256"]), 64)
 
@@ -59,3 +59,41 @@ class IlTests(unittest.TestCase):
                    dict(federal_agi="300000", icr_credit="1")):
             with self.assertRaises(ValueError, msg=str(kw)):
                 self.run_(**kw)
+
+
+@unittest.skipUnless(release_scope.states_active(), "state packages off")
+class IlScheduleTests(unittest.TestCase):
+    def run_(self, **kw):
+        base = dict(filing_status="single", federal_agi="40000", use_tax="0", reviewed=True)
+        base.update(kw)
+        return compute_il1040(**base)
+
+    def test_schedule_nr(self):
+        r = self.run_(nr=dict(illinois_total_income="10000"), eitc_inputs=dict(federal_eitc="1000",
+                      child_under_12=True))
+        # 10,000 / 40,000 = .250; exemption 2,850 x .25 = 713; 9,287 x 4.95% = 460
+        self.assertEqual((str(r["NR-48"]), int(r["11"]), int(r["12"])), ("0.250", 9287, 460))
+        self.assertEqual((int(r["29"]), int(r["30"])), (50, 20))
+        self.assertEqual(int(self.run_(nr=dict(illinois_total_income="90000"))["NR-48"]), 1)
+        self.assertEqual(int(self.run_(nr=dict(illinois_total_income="0"))["12"]), 0)
+
+    def test_icr(self):
+        r = self.run_(icr=dict(property_tax="4000", k12_expenses="5000", volunteer_credit="500"))
+        self.assertEqual(int(r["16"]), 200 + 750 + 500)
+        self.assertEqual(int(r["19"]), int(r["14"]) - 1450)
+
+    def test_refusals(self):
+        for kw in (dict(part_year_or_nonresident=True), dict(nr_is_nonresident=True),
+                   dict(nr=dict(illinois_total_income="1"), nr_is_nonresident=True, icr=dict(property_tax="1")),
+                   dict(federal_agi="300000", icr=dict(k12_expenses="500")), dict(icr=dict(volunteer_credit="100")),
+                   dict(icr=dict(property_tax="1"), icr_credit="1"), dict(eitc_inputs=dict(federal_eitc="1"), eitc="1")):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                self.run_(**kw)
+
+    def test_switch_off(self):
+        with mock.patch.dict("os.environ", {"TAXORA_STATES": ""}):
+            for fn in (schedule_nr, schedule_icr, il_eitc):
+                with self.assertRaisesRegex(ValueError, "not active"):
+                    fn(**({"federal_eitc": "0"} if fn is il_eitc else
+                          {"illinois_total_income": "0", "base_income_line_9": "0", "exemption_line_10": "0"}
+                          if fn is schedule_nr else {"filing_status": "single", "federal_agi": "0", "tax_line_14": "0"}))

@@ -87,6 +87,8 @@ NICHE_TITLES = {
     "8804sa": "Schedule A (Form 8804)", "8082": "Form 8082", "8978": "Form 8978", "1120nd": "Form 1120-ND",
     "1120pol": "Form 1120-POL", "1120sf": "Form 1120-SF", "4970": "Form 4970", "461": "Form 461", "172": "Form 172",
     "6198": "Form 6198", "4835": "Form 4835",
+    "1040ss": "Form 1040-SS", "1042": "Form 1042", "1120c": "Form 1120-C", "4972": "Form 4972", "8582cr": "Form 8582-CR",
+    "8621": "Form 8621", "8843": "Form 8843",
 }
 TITLES.update(NICHE_TITLES)
 _LINE_PART = re.compile(r"(\d+)")
@@ -359,9 +361,8 @@ def find_fields(query, limit=40):
 
 # pages that are mapped for printing but have no entry screen: their values are refused by print_values
 NO_SCREEN_PAGES = {"6765": (3, 4)}
-SECTION_G_REFUSAL = ("Form 6765 Section G (business components, lines 49(a) to 56, pages 3-4) is not entered in Taxora yet. "
-                     "Enter lines 1-48 here and complete Section G on the printed form, or attach your own component schedule; "
-                     "pages 3-4 are left blank in the print set.")
+SECTION_G_REFUSAL = ("Form 6765 Section G (business components, lines 49(a) to 56, pages 3-4) is not typed line by line. "
+                     "Open Form 6765 and use Section G components (Alt+G); Taxora fills pages 3-4 from those entries.")
 
 
 def print_values(form, values):

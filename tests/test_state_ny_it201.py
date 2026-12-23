@@ -11,7 +11,7 @@ from taxora.state_ny_it201 import (city_household_credit, city_tax, compute_it20
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "ny-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 2)
+        self.assertEqual(len(data["files"]), 8)
 
 
 class SwitchOffTests(unittest.TestCase):

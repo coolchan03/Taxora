@@ -15,6 +15,8 @@ properties in a casualty; a gain on property held over one year that may be reca
 negative amounts; an unreviewed input. Entered, not computed: basis, reimbursements, fair market values, line 33.
 
 tax_year=2024: f4684--2024.pdf (pinned) prints the same Section B lines 19-39 and routing.
+
+tax_year=2026: f4684--2026.pdf (sha256 3959d42d..., data/irs-2026-pdf-sha256.json). Lines 19-39 are the same arithmetic. Lines 31 and 38a go to Form 4797 line 15, line 33 comes from Form 4797 line 34, line 39 goes to Form 4797 line 3, and lines 32 and 38b to Schedule A line 17d, as printed.
 """
 from decimal import Decimal
 
@@ -66,8 +68,8 @@ def casualty(properties):
 
 def part2(casualties, *, line33="0.00", filer="individual", tax_year=2025):
     """Part II lines 29-39 across all Part I results."""
-    if tax_year not in (2024, 2025):
-        raise ValueError("Form 4684 Section B is built for 2024 and 2025.")
+    if tax_year not in (2024, 2025, 2026):
+        raise ValueError("Form 4684 Section B is built for 2024, 2025 and 2026.")
     if filer != "individual":
         raise ValueError("Partnerships, S corporations, estates and trusts route Section B differently and are not built.")
     c_short = sum((c["gains"]["short"] for c in casualties), ZERO)
@@ -85,7 +87,9 @@ def part2(casualties, *, line33="0.00", filer="individual", tax_year=2025):
     else:
         l38a = l38b = ZERO
         l39 = l36 - l37
+    r4797 = "to_form_4797_line_15" if tax_year == 2026 else "to_form_4797_line_14"
+    sch_a = "to_schedule_a_line_17d" if tax_year == 2026 else "to_schedule_a_line_16"
     return {"tax_year": tax_year, "lines": {"30b_i": s_bi, "30b_ii": s_bii, "30c": c_short, "31": l31, "32": l32, "35b_i": l_bi, "35b_ii": l_bii,
                       "36": l36, "37": l37, "38a": l38a, "38b": l38b, "39": l39},
-            "to_form_4797_line_14": l31 + l38a, "to_form_4797_line_3": l39,
-            "to_schedule_a_line_16": l32 + l38b}
+            r4797: l31 + l38a, "to_form_4797_line_3": l39,
+            sch_a: l32 + l38b}

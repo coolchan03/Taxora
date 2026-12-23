@@ -1,8 +1,8 @@
 """Move approved values (never drafts) into a client's saved return inputs.
 
 The saved inputs are the workspace draft's entry-screen values, {"screens": {form: {field: text}}}.
-This module writes only the lines in SUPPORTED_LINES, for a 2025 Form 1040 client, from entries a
-named reviewer finalized. Each written box records its source entries under
+This module writes only the lines in LINES_BY_ENTITY, for a 2025 Form 1040, 1065, 1120 or 1120-S client,
+from entries a named reviewer finalized. Only entry lines are listed: no total or computed line. Each written box records its source entries under
 draft["approved_inputs"], saved in the same transaction as the value.
 
 Rules:
@@ -26,7 +26,6 @@ from taxora import form_screens, print_from_calc
 from taxora.document_intake.pipeline import TARGET_LINES
 
 PROVENANCE_KEY = "approved_inputs"
-ENTITY_TYPE = "1040"
 TAX_YEAR = 2025
 
 # Schedule C fields of an Aera proposal that are the same printed line. Line 24b (meals) is left out:
@@ -37,7 +36,23 @@ AERA_SCHEDULE_C_LINES = {
         "8", "9", "10", "11", "14", "15", "16a", "16b", "17", "18", "19", "20a", "20b", "21", "22",
         "23", "24a", "25", "26")},
 }
-SUPPORTED_LINES = frozenset(f"{f}:{n}" for f, n in TARGET_LINES.values()) | frozenset(AERA_SCHEDULE_C_LINES.values())
+
+
+def _keys(form, numbers):
+    return frozenset(f"{form}:{n}" for n in numbers.split())
+
+
+# Amount entry lines of the 2025 forms that have an entry screen. Totals and computed lines are left out.
+LINES_BY_ENTITY = {
+    "1040": (frozenset(f"{f}:{n}" for f, n in TARGET_LINES.values()) | frozenset(AERA_SCHEDULE_C_LINES.values())
+             | _keys("1040", "1a 1b 1c 1d 1e 1f 1g 1h 1i 2a 2b 3a 3b 4a 4b 5a 5b 6a 25a 25b 25c 26")
+             | _keys("1040s1", "1 2a 7 11 18 19a 21")
+             | _keys("1040sa", "1 5a 5b 5c 8a 8b 8c 11 12")),
+    "1065": _keys("1065", "4 5 7 9 10 11 12 13 14 15 16a 16b 17 18 19 20 21"),
+    "1120": _keys("1120", "1a 1b 2 5 6 7 8 10 12 13 14 15 16 17 18 19 20 22 23 24 25 26"),
+    "1120-S": _keys("1120s", "2 5 7 8 9 10 11 12 13 14 15 16 17 18 19 20"),
+}
+SUPPORTED_LINES = frozenset().union(*LINES_BY_ENTITY.values())
 
 
 class ApplyError(ValueError):
@@ -61,14 +76,16 @@ def store_for(ws) -> de.DraftStore:
 
 def require_supported_client(ws) -> None:
     client = ws._need_store().client
-    if client["entity_type"] != ENTITY_TYPE or ws.year != TAX_YEAR:
-        raise ApplyError(f"Approved values go into a {TAX_YEAR} Form {ENTITY_TYPE} return only; this client is "
-                         f"{client['entity_type']} for {ws.year}.")
+    if client["entity_type"] not in LINES_BY_ENTITY or ws.year != TAX_YEAR:
+        raise ApplyError(f"Approved values go into a {TAX_YEAR} Form {', '.join(LINES_BY_ENTITY)} return only; this "
+                         f"client is {client['entity_type']} for {ws.year}.")
 
 
 def field_for(line_key: str) -> tuple[str, str]:
     form, line = line_key.split(":", 1)
-    page = print_from_calc._page_of(form, line, None) if line_key in SUPPORTED_LINES else None
+    # Business forms take page 1; a later page can repeat the same line number (Schedule B, K).
+    want = 1 if form in ("1065", "1120", "1120s") else None
+    page = print_from_calc._page_of(form, line, want) if line_key in SUPPORTED_LINES else None
     if page is None:
         raise ApplyError(f"{line_key} is not a line approved values can go into.")
     return form, form_screens.field_name(form, page, line)
@@ -81,7 +98,7 @@ def _number(text):
         return None
 
 
-def _approved_by_line(entries):
+def _approved_by_line(entries, allowed=SUPPORTED_LINES):
     """{line_key: [entry, ...]} and the skip reasons. For Aera, only the latest approved export counts per line."""
     lines, skipped, seen = {}, [], set()
     latest_books = {e.line_key: e.source_document_id for e in entries if e.form == de.AERA_FORM}
@@ -92,6 +109,8 @@ def _approved_by_line(entries):
         value = _number(e.value)
         if e.line_key not in SUPPORTED_LINES:
             skipped.append(f"{e.entry_id}: {e.line_key} is not a line approved values can go into")
+        elif e.line_key not in allowed:
+            skipped.append(f"{e.entry_id}: {e.line_key} is not a line of this return")
         elif "tax_year_mismatch" in e.flags:
             skipped.append(f"{e.entry_id}: the document is for another tax year")
         elif value is None or not value.is_finite() or value < 0 or value != value.quantize(Decimal("0.01")):
@@ -108,7 +127,8 @@ def apply(ws, *, overwrite: bool = False, allow_possible_duplicates: bool = Fals
     require_supported_client(ws)
     if ws.dirty:
         raise ApplyError("Save the client's other changes first.")
-    lines, skipped = _approved_by_line(store_for(ws).finalized())
+    allowed = LINES_BY_ENTITY[ws.store.client["entity_type"]]
+    lines, skipped = _approved_by_line(store_for(ws).finalized(), allowed)
     provenance = dict(ws._draft.get(PROVENANCE_KEY, {}))
     writes, clears, unchanged, conflicts, records = [], [], [], [], {}
 

@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2026-12-23 Web app and Android web wrapper (branch work/web-android)
+- `web/` runs the desktop engine in the browser (Pyodide); `android-web/` packages it with no permissions. Scope and limits: docs/WEB_AND_ANDROID.md. Not full parity.
+- Browser tests (`node web/tests/e2e.mjs`) pass at phone and desktop sizes. The APK builds (debug and keystore-signed) but was not run on a device or emulator. Nothing published.
+
+## 2026-12-22 Federal 2025 screens: captions, Calculate button, seven more forms (branch work/f25-screens)
+- Captions for mapped boxes now come from the IRS PDF descriptions; Calculate button on nine form screens; screens and printing for 1040-SS, 1042, 1120-C, 4972, 8582-CR, 8621 and 8843.
+- Full test run: the only failures left are those the base branch also has in a checkout without the untracked `references/` PDFs. `fetch_form_library.py` into an empty folder: 0 missing. Not checked by a person or on Windows. The UI UX Pro Max search was not run; the dialog follows the existing ttk theme.
+
 ## 2026-12-22 Niche 2025 screens and printing, 2026 schedule printing (branch work/print-screens)
 - Entry screens and official-PDF printing for the niche 2025 forms in `NICHE_TITLES` (estate, trust, gift, exempt organization, nonresident, foreign partner withholding and related). Each map was rendered and looked at. Screens collect and print only.
 - 2026 printing added for Schedule D, Schedule SE, Forms 6251, 8863 and 8889 (review copy).
@@ -2052,3 +2060,14 @@ Added 2025 calculations from reviewed entries for Forms 4626, 1120-C, 1120-REIT,
 ## 2026-12-22: niche international and remaining forms (branch work/niche-intl)
 
 Added calculation or record modules for every remaining inventory row without one, except the corporate, 4626, 4720 and 5227 rows owned by another branch, 8813 (no 2025-era revision served), and 706 Schedule P and 8980 (deferred by owner). Pins for Forms 56, 8288 (and instructions) and 8979 are in `data/irs-niche2-2025-pdf-sha256.json`. Synthetic hand-checked tests only; no printing or screens. Limits: KNOWN_ISSUES.md NICHE-4 and NICHE-4B.
+
+## 2026-12-22: corporate packages, Section G screen, passwords, approved values (branch work/f25-assembly)
+
+- `taxora/corporate_books.py` and `--corporate-package`: 1120-C, F, L, PC, REIT, RIC with balance sheets and reconciliations (review copy).
+- Form 6765 Section G entry dialog and printing of pages 3-4.
+- Change and remove the password of an encrypted client (Clients screen and command line).
+- Approved values now cover more 1040 lines and page 1 of 1065, 1120 and 1120-S.
+- The two new interface pieces follow design-system/taxora/MASTER.md and the existing ttk theme; the UI UX Pro Max search was not run. Not checked by a person or on Windows. Open items: KNOWN_ISSUES.md ASM-1, V1-6765-SG.
+## 2026-12-22: state depth pass (branch work/state-depth)
+
+Added 2025 part-year or nonresident calculations (CA 540NR, NY IT-203, PA, IL Schedule NR, NC Schedule PN, VA 763, NJ-1040NR) and credits or schedules (NY IT-213 and IT-215 State part, PA Schedule SP, IL ICR and IL-E/EITC, OH Schedule of Credits lines, NC other-state credit) from official pinned sources. Calculation only, gated, no UI or printing, no second-person review. Open items: KNOWN_ISSUES.md "State depth pass" and STATE-* entries after it. Full suite with the local reference archive linked: 5,970 passed, 264 skipped, 1 failed (test_irs_manifest, unmanifested local PDF, pre-existing).

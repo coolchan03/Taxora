@@ -13,10 +13,11 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from taxora import encrypted_storage, form_screens, release_scope, ui_theme
+from taxora import encrypted_storage, form_calcs, form_screens, release_scope, ui_theme
 from taxora.k1_prompt import parse_header_answers, prompt_help
 from taxora.storage import InvalidStoreError, VersionConflict
 from taxora.ui.approvals_screen import ApprovalsScreen
+from taxora.ui.entry_states import open_states
 from taxora.ui import icons as ui_icons
 from taxora.ui.diagnostics_panel import DiagnosticsPanel
 from taxora.ui.password_dialog import PasswordDialog
@@ -136,6 +137,9 @@ class WorkspaceApp:
             self.buttons[name] = b
             root.bind(f"<Control-Key-{index}>", lambda _e, n=name: self.show(n))
             self.frames[name] = ttk.Frame(self.body, padding=10)
+        if release_scope.states_active():
+            ttk.Button(side, text="State returns", style="Nav.TButton",
+                       command=lambda: open_states(root)).pack(fill=tk.X, pady=(10, 1))
         root.bind("<Control-s>", lambda _e: self.save())
         root.bind("<Control-n>", lambda _e: self.new_client())
         root.bind("<Control-o>", lambda _e: self.focus_clients())
@@ -348,6 +352,8 @@ class WorkspaceApp:
         ttk.Button(actions, text="New client...  (Ctrl+N)", command=self.new_client).pack(side=tk.LEFT, padx=2)
         ttk.Button(actions, text="Refresh", command=self.refresh_clients).pack(side=tk.LEFT, padx=2)
         ttk.Button(actions, text="Encrypt selected...", command=self.encrypt_selected).pack(side=tk.LEFT, padx=2)
+        ttk.Button(actions, text="Change password...", command=self.change_password_selected).pack(side=tk.LEFT, padx=2)
+        ttk.Button(actions, text="Remove password...", command=self.remove_password_selected).pack(side=tk.LEFT, padx=2)
         self.client_paths = {}
 
     def refresh_clients(self):
@@ -365,7 +371,25 @@ class WorkspaceApp:
         if problems:
             self.say(f"{len(problems)} file(s) in the folder are not valid client files.", error=True)
 
+    def open_section_g(self):
+        if self.ws.store is None or self.entry_form != "6765":
+            return None
+        from taxora.ui.section_g_screen import SectionGDialog
+
+        def saved(result):
+            self._save_now(announce=False)
+            self.refresh_forms()
+            if result is None:
+                self.say("Section G entries removed.")
+            else:
+                note = " Rows past 15 need an attachment sheet." if result["attachment_sheet_required"] else ""
+                self.say(f"Section G saved; line 48 is {result['lines']['48']:.2f}. It prints with Form 6765.{note}")
+
+        return SectionGDialog(self.root, self.ws, saved, palette=self.palette)
+
     def _clear_entry(self):
+        if hasattr(self, "section_g_button"):
+            self.section_g_button.pack_forget()
         self.entry = None
         self.hoa = None
         self.entry_form = None
@@ -434,6 +458,66 @@ class WorkspaceApp:
             self.header.configure(text="No client open")
             self._update_title()
         self.encrypt_path(path)
+
+    def _selected_encrypted(self):
+        """The selected encrypted client's path, closed if it was the open one; None (with a message) otherwise."""
+        selection = self.client_tree.selection()
+        path = self.client_paths.get(selection[0]) if selection else None
+        if not path:
+            self.say("Select a client on the list first.", error=True)
+            return None
+        try:
+            if not encrypted_storage.is_password_encrypted(path):
+                self.say("That client file is not encrypted.")
+                return None
+        except OSError as exc:
+            self._show_error(exc)
+            return None
+        if self.ws.store is not None and Path(self.ws.store.path) == Path(path).resolve():
+            if not self._confirm_leave() or self._guard(lambda: self.ws.close() or True) is None:
+                return None
+            self._clear_entry()
+            self.header.configure(text="No client open")
+            self._update_title()
+        return path
+
+    def change_password_selected(self):
+        path = self._selected_encrypted()
+        if not path:
+            return
+
+        def done(_result):
+            self.refresh_clients()
+            self.say("Password changed. Earlier backups still need the old password.")
+
+        def check(current):
+            encrypted_storage._decrypt_password(path, current)   # refuses a wrong password before asking for a new one
+            return current
+
+        def ask_new(current):
+            PasswordDialog(self.root, "New password",
+                           "A lost password cannot be recovered. Earlier backups keep the old password.",
+                           lambda new: self.ws.change_password(path, current, new), done,
+                           confirm=True, action_label="Change", palette=self.palette)
+
+        PasswordDialog(self.root, "Current password", f"Current password for {Path(path).name}",
+                       check, ask_new, action_label="Continue", palette=self.palette)
+
+    def remove_password_selected(self):
+        path = self._selected_encrypted()
+        if not path:
+            return
+        if not messagebox.askyesno("Remove password", "The client file will be saved unencrypted on this computer. "
+                                   "Continue?", default="no"):
+            return
+
+        def done(_result):
+            self.refresh_clients()
+            self.say("Password removed. The client file is now unencrypted.")
+
+        PasswordDialog(self.root, "Remove password", f"Password for {Path(path).name}",
+                       lambda password: self.ws.remove_password(path, password), done,
+                       action_label="Remove", palette=self.palette)
 
     def encrypt_path(self, path):
         def done(_result):
@@ -539,6 +623,10 @@ class WorkspaceApp:
         ttk.Button(bar, text="Save  (Ctrl+S)", style="Primary.TButton", command=self.save).pack(side=tk.LEFT)
         self.form_title = ttk.Label(bar, text="Select a form", style="Heading.TLabel", padding=(12, 0))
         self.form_title.pack(side=tk.LEFT)
+        self.calc_button = ttk.Button(bar, text="Calculate...", command=self.open_calculation, state="disabled")
+        self.calc_button.pack(side=tk.RIGHT)
+        self.section_g_button = ttk.Button(bar, text="Section G components...  (Alt+G)", command=self.open_section_g)
+        self.root.bind("<Alt-g>", lambda _e: self.open_section_g())
 
     def refresh_forms(self):
         self.all_forms = self.ws.forms()
@@ -593,6 +681,12 @@ class WorkspaceApp:
         self.hoa = None
         self.entry_form = form
         self.entry_baseline = dict(self.entry.values())
+        if hasattr(self, "calc_button"):
+            self.calc_button.configure(state="normal" if form in form_calcs.CALCS else "disabled")
+        if form == "6765":
+            self.section_g_button.pack(side=tk.RIGHT)
+        else:
+            self.section_g_button.pack_forget()
         if focus is None and hasattr(self, "form_filter"):
             query = self.form_filter.get()
             if isinstance(query, str) and query.strip():
@@ -622,6 +716,8 @@ class WorkspaceApp:
         self.hoa.pack(fill=tk.BOTH, expand=True)
         self.entry = None
         self.entry_form = "hoa_1120h"
+        if hasattr(self, "calc_button"):
+            self.calc_button.configure(state="disabled")
         self.entry_baseline = {}
         self.form_list.selection_clear(0, tk.END)
         if hasattr(self, "form_title"):
@@ -629,6 +725,61 @@ class WorkspaceApp:
         if focus:
             self.hoa.focus_field(focus)
         self._update_title()
+
+    def run_calculation(self, form, answers, reviewed):
+        """Figure the open form and show the results; returns True when the screen was updated."""
+        self._flush_entry()
+        try:
+            self.ws.calculate(form, answers, reviewed=reviewed)
+        except ValueError as exc:
+            messagebox.showerror("Not calculated", f"{exc}\n\nNothing was changed.")
+            return False
+        self.entry = None          # the rebuilt screen must not write the old widget values back over the results
+        self.pick_form(form)
+        self._schedule_autosave()
+        self.say("Calculated. Check every figure against the form instructions before printing.")
+        return True
+
+    def open_calculation(self):
+        """Ask the facts the printed boxes do not hold, then calculate (keyboard: Enter runs, Escape closes)."""
+        form = self.entry_form
+        calc = form_calcs.CALCS.get(form)
+        if calc is None or self.ws.store is None:
+            return
+        win = tk.Toplevel(self.root)
+        win.title(f"Calculate {form_screens.TITLES[form]}")
+        win.transient(self.root)
+        body = ttk.Frame(win, padding=12)
+        body.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(body, text=calc.scope, wraplength=460).pack(anchor="w", pady=(0, 8))
+        answers = {}
+        for q in calc.questions:
+            ttk.Label(body, text=q.label, wraplength=460).pack(anchor="w")
+            var = tk.StringVar(value="no" if q.kind == "yesno" else "")
+            if q.kind == "money":
+                widget = ttk.Entry(body, textvariable=var, width=30)
+            else:
+                widget = ttk.Combobox(body, textvariable=var, state="readonly", width=28,
+                                      values=q.choices or ("no", "yes"))
+            widget.pack(anchor="w", pady=(0, 6))
+            answers[q.key] = var
+        reviewed = tk.BooleanVar(value=False)
+        ttk.Checkbutton(body, text="I have reviewed the entries on this form and these answers",
+                        variable=reviewed).pack(anchor="w", pady=(4, 8))
+
+        def go(_event=None):
+            if self.run_calculation(form, {k: v.get().strip() for k, v in answers.items()}, bool(reviewed.get())):
+                win.destroy()
+            return "break"
+
+        buttons = ttk.Frame(body)
+        buttons.pack(fill=tk.X)
+        ttk.Button(buttons, text="Cancel", command=win.destroy).pack(side=tk.RIGHT, padx=(6, 0))
+        ttk.Button(buttons, text="Calculate", style="Primary.TButton", command=go).pack(side=tk.RIGHT)
+        win.bind("<Return>", go)
+        win.bind("<Escape>", lambda _e: win.destroy())
+        win.grab_set()
+        win.focus_set()
 
     def _flush_entry(self):
         # Write back only what the preparer changed on this screen. Writing every widget would overwrite values that

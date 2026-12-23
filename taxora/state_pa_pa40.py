@@ -1,16 +1,23 @@
-"""Pennsylvania 2025 Form PA-40 (full-year resident): lines 1a-36.
+"""Pennsylvania 2025 Form PA-40 (resident, part-year resident and nonresident): lines 1a-36, with Schedule SP.
 
 Sources (pinned in data/pa-2025-sources-sha256.json): 2025_pa-40.pdf (PA-40 MOD 04-25) and 2025_pa-40in.pdf (2025 booklet), "Losses on lines
 4, 5 and 6 only", the spouse netting rules and lines 9-12.
   Each spouse nets their own income within a class (jointly owned items already split). A class line adds the positive spouse amounts and drops the
   other spouse's loss; only when neither is positive does it add the losses. Line 1c = 1a - 1b per spouse. Line 9 adds positive class amounts only
-  (no loss offsets another class). Line 11 = 9 - 10; line 12 = 3.07% of line 11; 18 = 14 + 15 + 16; 24 = 13 + 18 + 21 + 22 + 23;
+  (no loss offsets another class). Line 11 = 9 - 10; line 12 = 3.07% of line 11; 18 = 14 + 15 + 16 + 17; 24 = 13 + 18 + 21 + 22 + 23;
   26 = 12 + 25 - 24 when positive; 28 = 12 + 25 + 27 - 24 when positive; 29 = 24 - 12 - 25 - 27 when positive; lines 30-36 must total line 29.
   Whole dollars: under $0.50 drops, $0.50 or more rounds up.
-Refused (ValueError): part-year and nonresident (line 17, Schedule NRK-1), losses in classes 1c, 2, 3, 7 or 8, line 1b above line 1a, line 10 above
+  Part-year residents and nonresidents (booklet "Instructions for Nonresidents and Part-Year Residents") use the same
+  lines; the entered class amounts must already be only PA-taxable amounts, and the caller confirms that.
+  Schedule SP (booklet "Tax Forgiveness"): 100% up to $6,500 eligibility income ($13,000 married) plus $9,500 per
+  dependent child, then 10 points less for each $250 above, nothing above $2,250 over; line 16 = (line 12 - line 22) x
+  that decimal. Nonresidents and part-year residents enter eligibility income from everywhere for the whole year.
+Refused (ValueError): an unknown residency, a part-year or nonresident return without the PA-source confirmation, line
+17 except for a nonresident, a resident credit for a nonresident, Schedule SP for a claimed dependent or more than nine
+dependent children, SP eligibility income below line 9, both an entered and a computed SP credit, losses in classes 1c, 2, 3, 7 or 8, line 1b above line 1a, line 10 above
 line 9, line 25 not entered, lines 30-36 not equal to line 29, a second spouse on a non-joint return, unreviewed input.
-Entered, not computed: every class amount (PA rules differ from federal), Schedule O deductions, Schedule SP credit, credits, use tax, penalties.
-Not built: Schedules A, B, C, D, E, J, O, SP, G-L, OC, DC, the per-spouse line 10 limit.
+Entered, not computed: every class amount (PA rules differ from federal), Schedule O deductions, Schedule SP eligibility lines and a credit not computed here, credits, use tax, penalties.
+Not built: Schedules A, B, C, D, E, J, O, NRH, G-L, OC, DC, the SP dependent-child exception, the per-spouse line 10 limit.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -38,16 +45,52 @@ def _a(label, v):
     return m
 
 
+RESIDENCY = ("resident", "part_year", "nonresident")
+
+
+def schedule_sp(*, eligibility_income, tax_line_12, resident_credit_line_22="0", married=False, dependent_children=0,
+                claimed_as_dependent=False, reviewed=False):
+    require_state_package("PA")
+    if not reviewed:
+        raise ValueError("Pennsylvania Schedule SP input must be reviewed.")
+    if claimed_as_dependent:
+        raise ValueError("Pennsylvania Schedule SP is not allowed to a dependent on another person's federal return "
+                         "(the dependent-child exception is not built).")
+    if type(dependent_children) is not int or not 0 <= dependent_children <= 9:
+        raise ValueError("Pennsylvania Schedule SP supports 0 to 9 dependent children.")
+    unknown = sorted(set(eligibility_income) - {str(n) for n in range(1, 11)})
+    if unknown:
+        raise ValueError(f"Pennsylvania Schedule SP has no eligibility income line {', '.join(unknown)}.")
+    l = {k: _a(f"Schedule SP line {k}", v) for k, v in eligibility_income.items()}
+    l["11"] = sum(l.values(), ZERO)
+    l["12"] = _a("Schedule SP line 12", tax_line_12)
+    l["13"] = _a("Schedule SP line 13", resident_credit_line_22)
+    l["14"] = max(ZERO, l["12"] - l["13"])
+    base = (13000 if married else 6500) + 9500 * dependent_children
+    over = max(ZERO, l["11"] - base)
+    steps = int((over + 249) // 250)
+    l["15"] = Decimal(max(0, 10 - steps)) / 10
+    l["16"] = _w(l["14"] * l["15"])
+    return l
+
+
 def compute_pa40(*, taxpayer, spouse=None, joint=False, deductions="0", withholding="0", prior_credit="0",
                  estimated_payments="0", extension_payment="0", sp_forgiveness_credit="0", resident_credit="0",
                  other_credits="0", use_tax=None, penalties="0", allocation=None, part_year_or_nonresident=False,
-                 reviewed=False):
+                 residency="resident", pa_source_amounts_confirmed=False, nonresident_withholding="0",
+                 sp=None, reviewed=False):
     """`taxpayer`/`spouse` map class lines '1a'-'8' to each person's PA amounts. `allocation` maps lines '30'-'36'."""
     require_state_package("PA")
     if not reviewed:
         raise ValueError("Pennsylvania PA-40 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("Pennsylvania PA-40 part-year and nonresident returns are not supported.")
+        raise ValueError("Pennsylvania PA-40 part-year and nonresident returns need residency='part_year' or "
+                         "'nonresident' and PA-taxable class amounts.")
+    if residency not in RESIDENCY:
+        raise ValueError("Pennsylvania PA-40 residency must be one of " + ", ".join(RESIDENCY) + ".")
+    if residency != "resident" and not pa_source_amounts_confirmed:
+        raise ValueError("Pennsylvania PA-40 part-year and nonresident class amounts must be confirmed as only "
+                         "PA-taxable amounts.")
     if spouse is not None and not joint:
         raise ValueError("Pennsylvania PA-40 spouse income belongs on a joint return only.")
     if use_tax is None:
@@ -79,7 +122,19 @@ def compute_pa40(*, taxpayer, spouse=None, joint=False, deductions="0", withhold
                         ("21", sp_forgiveness_credit), ("22", resident_credit), ("23", other_credits),
                         ("25", use_tax), ("27", penalties)):
         l[line] = _a(f"line {line}", value)
-    l["18"] = l["14"] + l["15"] + l["16"]
+    l["17"] = _a("line 17", nonresident_withholding)
+    if l["17"] and residency != "nonresident":
+        raise ValueError("Pennsylvania PA-40 line 17 is for nonresidents only.")
+    if l["22"] and residency == "nonresident":
+        raise ValueError("Pennsylvania PA-40 a nonresident cannot take the line 22 resident credit.")
+    if sp is not None:
+        if l["21"]:
+            raise ValueError("Pennsylvania PA-40 line 21 cannot be both entered and computed from Schedule SP.")
+        result = schedule_sp(tax_line_12=str(l["12"]), resident_credit_line_22=str(l["22"]), reviewed=True, **sp)
+        if result["11"] < l["9"]:
+            raise ValueError("Pennsylvania Schedule SP eligibility income cannot be less than PA-40 line 9.")
+        l["21"] = result["16"]
+    l["18"] = l["14"] + l["15"] + l["16"] + l["17"]
     l["24"] = l["13"] + l["18"] + l["21"] + l["22"] + l["23"]
     due = l["12"] + l["25"] - l["24"]
     l["26"] = max(ZERO, due)

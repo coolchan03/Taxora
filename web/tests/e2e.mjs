@@ -1,0 +1,333 @@
+// Browser test of the built app. Run: python web/build.py && node web/tests/e2e.mjs
+// Uses the machine's Playwright (PLAYWRIGHT_PATH overrides) and Chromium.
+import { createRequire } from "node:module";
+import { spawn, execFileSync } from "node:child_process";
+import { readFileSync, mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const require = createRequire(import.meta.url);
+let playwright;
+try { playwright = require(process.env.PLAYWRIGHT_PATH || "playwright"); }
+catch { playwright = require("/opt/node22/lib/node_modules/playwright"); }
+const WEB = fileURLToPath(new URL("..", import.meta.url));
+const SHOTS = process.env.SHOTS || `${WEB}.cache/shots`;
+const PYTHON = process.env.PYTHON || "python3";
+const PORT = 8765;
+mkdirSync(SHOTS, { recursive: true });
+const server = spawn(PYTHON, [`${WEB}serve.py`, String(PORT)], { stdio: "ignore" });
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1366, height: 900 } };
+const problems = [];
+
+async function open(browser, size, extra = {}) {
+  const context = await browser.newContext({ viewport: SIZES[size], acceptDownloads: true, ...extra });
+  const page = await context.newPage();
+  context.on("request", (r) => { if (!r.url().startsWith(ORIGIN) && !/^(blob|data):/.test(r.url())) problems.push("external " + r.url()); });
+  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+  page.on("pageerror", (e) => problems.push(String(e)));
+  await page.goto(ORIGIN + "/#calc");
+  await page.waitForSelector("body[data-ready]", { timeout: 180000 });
+  assert.equal(await page.getAttribute("body", "data-ready"), "1", await page.textContent("main"));
+  return { context, page };
+}
+
+async function shot(page, name) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(overflow <= 0, `${name}: horizontal scroll of ${overflow}px`);
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
+}
+
+async function calcMatchesDesktop(browser) {
+  const data = JSON.parse(readFileSync(`${WEB}tests/case_1040.json`, "utf8"));
+  const desktop = execFileSync(PYTHON, [`${WEB}tests/desktop_1040.py`], { encoding: "utf8" }).trim();
+  for (const size of Object.keys(SIZES)) {
+    const { context, page } = await open(browser, size);
+    const web = await page.evaluate((d) => window.taxora.send("raw", { name: "compute_1040", params: { data: d } }), data);
+    assert.equal(web, desktop, "web result differs from the desktop engine");
+    // The same return typed into the screen.
+    await page.selectOption("[name=filing_status]", "mfj");
+    for (const [line, value] of Object.entries(data.lines)) await page.fill(`[name=line_${line}]`, value);
+    const { filing_status, tax_year, itemized, lines, ...extra } = data;
+    await page.click("text=Schedules and worksheets (JSON)");
+    await page.fill("[name=advanced]", JSON.stringify(extra));
+    await page.click("#calc-run");
+    await page.waitForSelector("#calc-out table");
+    const shown = JSON.parse(desktop).result.form1040;
+    for (const [line, amount] of Object.entries(shown)) {
+      assert.equal(await page.textContent(`#calc-out [data-line="${line}"]`), String(amount), `line ${line}`);
+    }
+    await page.locator("#calc-out").scrollIntoViewIfNeeded();
+    await shot(page, `calc-result-${size}`);
+    // A missing line is refused with the engine's words.
+    await page.fill("[name=line_26]", "");
+    await page.click("#calc-run");
+    assert.match(await page.textContent("#calc-out .refusal"), /are required; enter zero explicitly/);
+    await page.locator("#calc-out").scrollIntoViewIfNeeded();
+    await shot(page, `calc-refusal-${size}`);
+    await page.evaluate(() => scrollTo(0, 0));
+    await shot(page, `calc-top-${size}`);
+    await context.close();
+  }
+  console.log("ok 1040 matches desktop exactly (phone and desktop)");
+}
+
+async function fillClient(page, secret = "correct horse battery") {
+  await page.fill("[name=number]", "C-100");
+  await page.fill("[name=code]", "PRAC");
+  await page.fill("[name=name]", "Practice Taxpayer");
+  await page.fill("[name=label]", "Practice file");
+  await page.fill("[name=password]", secret);
+  await page.fill("[name=password2]", secret);
+  await page.click("#create-client");
+  await page.waitForSelector("[name=form]", { timeout: 60000 });
+}
+
+async function go(page, view) {
+  await page.evaluate((v) => { location.hash = v; }, view);
+}
+
+async function clientsAndEntry(browser) {
+  for (const size of Object.keys(SIZES)) {
+    const { context, page } = await open(browser, size);
+    await go(page, "clients");
+    await page.fill("[name=number]", "C-100");
+    await page.fill("[name=password]", "short");
+    await page.fill("[name=password2]", "short");
+    await page.click("#create-client");
+    await page.waitForSelector("main .refusal");
+    assert.match(await page.textContent("main .refusal"), /at least 8 characters/);
+    await fillClient(page);
+    await page.fill('[name="1040:p1:1z"]', "120000.5");
+    await page.click("#save-screen");
+    await page.waitForSelector("text=Saved, encrypted");
+    await shot(page, `entry-${size}`);
+    // What is at rest is the encrypted container and nothing readable.
+    const stored = await page.evaluate(() => new Promise((resolve) => {
+      const request = indexedDB.open("taxora");
+      request.onsuccess = () => {
+        const all = request.result.transaction("files").objectStore("files").getAll();
+        all.onsuccess = () => resolve(all.result.map((bytes) => new TextDecoder("latin1").decode(bytes)));
+      };
+    }));
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].slice(0, 5), "TXENP");
+    for (const secret of ["Practice Taxpayer", "120000.5", "SQLite"]) assert.ok(!stored[0].includes(secret), secret);
+    // Reload: locked again, wrong password refused, right one brings the entry back.
+    await page.reload();
+    await page.waitForSelector("body[data-ready]", { timeout: 180000 });
+    await go(page, "clients");
+    await page.waitForSelector("#client-list");
+    await shot(page, `clients-locked-${size}`);
+    await page.fill("#client-list input[type=password]", "wrong password");
+    await page.click("text=Unlock");
+    await page.waitForSelector("#client-list .refusal", { timeout: 60000 });
+    assert.match(await page.textContent("#client-list .refusal"), /wrong password/);
+    await page.fill("#client-list input[type=password]", "correct horse battery");
+    await page.click("text=Unlock");
+    await page.waitForSelector('[name="1040:p1:1z"]', { timeout: 60000 });
+    assert.equal(await page.inputValue('[name="1040:p1:1z"]'), "120000.5");
+    // A bad amount is named.
+    await page.fill('[name="1040:p1:1z"]', "abc");
+    await page.click("#save-screen");
+    await page.waitForSelector("main .refusal");
+    await shot(page, `entry-problem-${size}`);
+    // Export, delete, import the same file.
+    await go(page, "clients");
+    await page.waitForSelector("#client-list");
+    await shot(page, `clients-unlocked-${size}`);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("text=Export encrypted file")]);
+    const path = `${SHOTS}/export-${size}.taxora`;
+    await download.saveAs(path);
+    assert.equal(readFileSync(path).subarray(0, 5).toString(), "TXENP");
+    // The desktop code opens the export and reads the entry saved last.
+    execFileSync(PYTHON, [`${WEB}tests/desktop_open.py`, path], { stdio: "inherit" });
+    page.once("dialog", (d) => d.accept());
+    await page.click("#client-list >> text=Delete");
+    await page.waitForSelector("text=No clients yet");
+    await page.setInputFiles("[name=import]", path);
+    await page.fill("[name=import-password]", "correct horse battery");
+    await page.click("button:text-is('Import')");
+    await page.waitForSelector("#client-list", { timeout: 60000 });
+    // Desktop files: an unencrypted client is stored encrypted; a password backup restores.
+    execFileSync(PYTHON, [`${WEB}tests/desktop_make.py`, SHOTS]);
+    for (const [index, source] of ["plain.taxora", "backup.txbk"].entries()) {
+      await page.setInputFiles("[name=import]", `${SHOTS}/${source}`);
+      await page.fill("[name=import-password]", "correct horse battery");
+      await page.click("button:text-is('Import')");
+      await page.waitForSelector(`text=On this device (${index + 2})`, { timeout: 60000 });
+    }
+    // A second tab may not write.
+    const other = await context.newPage();
+    await other.goto(ORIGIN + "/#clients");
+    await other.waitForSelector("body[data-ready]", { timeout: 180000 });
+    assert.match(await other.textContent("main"), /open in another tab/);
+    await context.close();
+  }
+  console.log("ok clients: encrypted at rest, unlock, refusal, export, delete, import, one tab");
+}
+
+async function printing(browser) {
+  for (const size of Object.keys(SIZES)) {
+    const { context, page } = await open(browser, size);
+    await go(page, "clients");
+    await fillClient(page);
+    await page.fill('[name="1040:p1:1z"]', "120000");
+    await page.click("#save-screen");
+    await page.waitForSelector("text=Saved, encrypted");
+    await go(page, "print");
+    await page.waitForSelector("#make-pdf");
+    await page.click("#make-pdf");
+    await page.waitForSelector("#save-pdf, #print-out .refusal", { timeout: 90000 });
+    await shot(page, `print-${size}`);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("#save-pdf")]);
+    const path = `${SHOTS}/return-${size}.pdf`;
+    await download.saveAs(path);
+    execFileSync(PYTHON, [`${WEB}tests/desktop_print.py`, path], { stdio: "inherit" });
+    await context.close();
+  }
+  console.log("ok printed PDF equals the desktop Workspace print");
+}
+
+async function offline(browser) {
+  const { context, page } = await open(browser, "phone");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
+  await go(page, "clients");
+  await fillClient(page);
+  await context.close();
+  console.log("ok reload and client creation work offline");
+}
+
+async function otherReturns(browser) {
+  const reply = (page, name, params) => page.evaluate(([n, p]) => window.taxora.rpc(n, p).then((r) => ({ r }), (e) => ({ e: e.message })), [name, params]);
+  for (const size of Object.keys(SIZES)) {
+    const { context, page } = await open(browser, size);
+    await go(page, "more");
+    await page.waitForSelector("ul.list a");
+    await shot(page, `more-${size}`);
+    await go(page, "more/2026");
+    await page.waitForSelector("#run2026");
+    await page.click("#run2026");
+    await page.waitForSelector("#out2026 > *");
+    // Calculate on the 2026 1040 screen, then its review PDF on the official 2026 forms.
+    const fields = await page.$$eval("main input[name^='1040:'], main select[name^='1040:']",
+      (nodes) => nodes.map((n) => [n.name, n.tagName]));
+    for (const [name, tag] of fields) {
+      const locator = page.locator(`[name="${name}"]`);
+      if (tag === "SELECT") await locator.selectOption({ index: 1 });
+      else if (/:(1z|12e)$/.test(name)) await locator.fill(name.endsWith("1z") ? "60000" : "16100");
+      else if (/:(2b|3a|3b|4b|5b|6b|13b|25d|26|30)$/.test(name)) await locator.fill("0");
+    }
+    await page.click("#run2026");
+    await page.waitForSelector("#out2026 pre, #out2026 .refusal");
+    console.log("   2026 calc:", (await page.textContent("#out2026")).slice(0, 160).replace(/\s+/g, " "));
+    await page.click("#pdf2026");
+    await page.waitForSelector("#out2026 #save-pdf, #out2026 .refusal", { timeout: 90000 });
+    console.log("   2026 print:", (await page.textContent("#out2026")).slice(0, 160));
+    await page.locator("#out2026").scrollIntoViewIfNeeded();
+    await shot(page, `y2026-${size}`);
+    await go(page, "more/prior");
+    await page.fill("[name=prior_data]", '{"lines": {"1": "50000"}}');
+    await page.click("#run-prior");
+    await page.waitForSelector("#prior-out > *");
+    await shot(page, `prior-${size}`);
+    assert.match(await page.textContent("#prior-out"), /2023|total|24/i);
+    await go(page, "more/states");
+    await page.check("[name=states_on]");
+    await page.selectOption("[name=state]", "KY Form 740");
+    await page.waitForSelector("#run-state");
+    assert.match(await page.textContent("main"), /UNVERIFIED: built from third-party copies/);
+    await page.click("#run-state");
+    await page.waitForSelector("#state-out .refusal");
+    await shot(page, `states-${size}`);
+    // States are off again unless asked for, in the engine too.
+    assert.match((await reply(page, "state_fields", { key: "KY Form 740", enabled: false })).e, /not active/);
+    await go(page, "more/workpapers");
+    const request = readFileSync(`${WEB}../examples/1040-settlement-2025-synthetic.json`, "utf8");
+    await page.fill("[name=workpaper]", request);
+    await page.click("#run-route");
+    await page.waitForSelector("#route-out > *:not([role=status])", { timeout: 60000 });
+    const shown = await page.textContent("#route-out pre");
+    const desktop = execFileSync(PYTHON, ["-m", "taxora", "--individual-workpaper", "examples/1040-settlement-2025-synthetic.json"],
+      { cwd: `${WEB}..`, encoding: "utf8" });
+    assert.equal(shown, desktop, "workpaper output differs from the desktop command");
+    await shot(page, `workpapers-${size}`);
+    await go(page, "more/about");
+    await page.waitForSelector("text=Not in the web and Android versions");
+    await shot(page, `about-${size}`);
+    await context.close();
+  }
+  console.log("ok 2026 screens, prior years, states switch and unverified label, workpaper equals desktop");
+}
+
+// The APK's side of the contract, in Chromium (not a device test): its origin and headers, no service worker,
+// and the native save/print bridge replaced by a recorder.
+async function androidShell(browser) {
+  const host = "https://appassets.androidplatform.net";
+  const types = { html: "text/html", js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json",
+    wasm: "application/wasm", svg: "image/svg+xml", pdf: "application/pdf" };
+  const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
+  const context = await browser.newContext({ viewport: SIZES.phone, serviceWorkers: "block" });
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== host) { problems.push("external " + url.href); return route.abort(); }
+    const path = url.pathname.slice(1) || "index.html";
+    try {
+      route.fulfill({ body: readFileSync(`${WEB}dist/${path}`), contentType: types[path.split(".").pop()] || "application/octet-stream",
+        headers: { "Content-Security-Policy": csp } });
+    } catch { route.fulfill({ status: 404, body: "" }); }
+  });
+  await context.addInitScript(() => {
+    window.calls = [];
+    window.TaxoraAndroid = { saveFile: (n, t, d) => window.calls.push(["save", n, t, d.slice(0, 8)]),
+      printPdf: (n, d) => window.calls.push(["print", n, d.slice(0, 8)]) };
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (e) => problems.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+  await page.goto(`${host}/index.html`);
+  await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
+  await go(page, "clients");
+  await fillClient(page);
+  await page.fill('[name="1040:p1:1z"]', "1000");
+  await page.click("#save-screen");
+  await page.waitForSelector("text=Saved, encrypted");
+  await go(page, "print");
+  await page.click("#make-pdf");
+  await page.waitForSelector("#save-pdf", { timeout: 90000 });
+  await page.click("#save-pdf");
+  await page.click("button:text-is('Print')");
+  await go(page, "clients");
+  await page.click("text=Export encrypted file");
+  await page.waitForFunction(() => window.calls.length === 3);
+  const calls = await page.evaluate(() => window.calls);
+  const pdf = Buffer.from("%PDF-1").toString("base64").slice(0, 8), locked = Buffer.from("TXENP\0").toString("base64").slice(0, 6);
+  assert.equal(calls[0][3], pdf);
+  assert.equal(calls[1][2], pdf);
+  assert.ok(calls[2][3].startsWith(locked));
+  await shot(page, "android-shell-clients");
+  // A calculated 1040 goes onto the unlocked client's Form 1040 screen.
+  const data = JSON.parse(readFileSync(`${WEB}tests/case_1040.json`, "utf8"));
+  const unmapped = await page.evaluate((d) => window.taxora.rpc("apply_1040", { data: d }).then((r) => r.unmapped), data);
+  const values = await page.evaluate(() => window.taxora.rpc("screen", { form: "1040" }).then((r) => r.values));
+  assert.equal(values["1040:p2:24"], "6567.18", `line 24 not copied: ${JSON.stringify(values)} ${unmapped}`);
+  await context.close();
+  console.log("ok Android shell contract (simulated): boot without network or service worker, save, print, export");
+}
+
+const suites = [calcMatchesDesktop, clientsAndEntry, printing, offline, otherReturns, androidShell];
+
+let failed = null;
+const browser = await playwright.chromium.launch();
+try {
+  await new Promise((r) => setTimeout(r, 1000));
+  for (const suite of suites) if (!process.env.SUITE || process.env.SUITE.includes(suite.name)) await suite(browser);
+  assert.deepEqual(problems, []);
+  console.log("ok no console errors and no requests off this origin");
+} catch (error) { failed = error; }
+await browser.close();
+server.kill();
+if (failed) { console.error(failed, problems); process.exit(1); }

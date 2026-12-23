@@ -12,7 +12,7 @@ VERSION = re.search(r'^__version__\s*=\s*"([^"]+)"',
 # Run-time data the app reads relative to the package (see taxora/field_map_generated.py, form_screens.py, print_set.py, the
 # state tax tables and taxora/form_library.py). data/form_library holds the blank IRS PDFs fetched by
 # scripts/fetch_form_library.py (build_windows.ps1 runs it first and stops if any form is missing or its hash differs).
-DATAS = [(str(ROOT / "data" / d), f"data/{d}") for d in ("pdf_field_maps", "pdf_captions", "pdf_print", "form_library")]
+DATAS = [(str(ROOT / "data" / d), f"data/{d}") for d in ("pdf_field_maps", "pdf_captions", "pdf_print", "form_library", "state_print_maps")]
 DATAS += [(str(f), "data") for f in sorted((ROOT / "data").glob("*.json"))]  # tax tables and source pins
 DATAS += [(str(ROOT / "taxora" / "_corporate_nodes" / "rule_packages"), "taxora/_corporate_nodes/rule_packages")]
 

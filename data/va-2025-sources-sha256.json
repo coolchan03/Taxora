@@ -1,15 +1,27 @@
 {
- "note": "Virginia Tax 2025 Form 760 sources",
- "files": [
-  {
-   "file": "2025-760-instructions.pdf",
-   "url": "https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf",
-   "sha256": "175a71bbdd7a2cc1a5638ab40dbce89a6367cd844e68729359ab93eab2f04d06"
-  },
-  {
-   "file": "760-2025.pdf",
-   "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/individual-income-tax/2025/760-2025.pdf",
-   "sha256": "bb271a15f9ad173ed900bb23dc7d154c0cb2056bdd05957fb25e5faedbc27575"
-  }
- ]
+  "note": "Virginia Tax 2025 Form 760 sources",
+  "files": [
+    {
+      "file": "2025-760-instructions.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf",
+      "sha256": "175a71bbdd7a2cc1a5638ab40dbce89a6367cd844e68729359ab93eab2f04d06"
+    },
+    {
+      "file": "760-2025.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/individual-income-tax/2025/760-2025.pdf",
+      "sha256": "bb271a15f9ad173ed900bb23dc7d154c0cb2056bdd05957fb25e5faedbc27575"
+    },
+    {
+      "file": "763-2025.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/individual-income-tax/2025/763-2025.pdf",
+      "bytes": 844006,
+      "sha256": "e66864b24d6a4a39e43ba0745dfc618059d20511a688759069a8bc70e2bcf0e9"
+    },
+    {
+      "file": "2025-763-instructions.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-763-instructions.pdf",
+      "bytes": 887401,
+      "sha256": "8ef12f22a03e298be8f1df45cfcc2741d0605b955c25689d808a4f75a8e0a43c"
+    }
+  ]
 }

@@ -17,6 +17,8 @@ exclusions apply), Form 1040 line 18 and the Schedule 3 credit total.
 Refused (ValueError): a column 'b' on a non-joint return; a person who is not eligible but has contributions entered
 (enter 0 contributions for that person); negative amounts; an unknown filing status; an unreviewed input set.
 Not built: Pub. 590-A foreign-income adjustment to line 8 (entered), the elective deferral classification.
+
+tax_year=2026: f8880--2026.pdf (sha256 a85be44f..., data/irs-2026-pdf-sha256.json). New AGI table (TABLE_2026), birth date test January 1, 2009, student and dependent tests for 2026; line 1 also includes ABLE contributions by the designated beneficiary.
 """
 from decimal import Decimal
 
@@ -42,17 +44,24 @@ def _a(label, v):
     return m
 
 
-def applicable_decimal(line8, status):
+TABLE_2026 = tuple(
+    (Decimal(u), v) for u, (_, v) in zip(
+        ("24250", "26250", "36375", "39375", "40250", "48500", "52500", "60375", "80500"), TABLE))
+
+
+def applicable_decimal(line8, status, tax_year=2025):
     if status not in STATUSES:
         raise ValueError("Form 8880 filing status must be mfj, hoh, single, mfs or qss.")
     col = STATUSES[status]
-    for upper, vals in TABLE:
+    if tax_year not in (2025, 2026):
+        raise ValueError("Form 8880 is built for 2025 and 2026.")
+    for upper, vals in (TABLE_2026 if tax_year == 2026 else TABLE):
         if line8 <= upper:
             return Decimal(vals[col])
     return Decimal("0.0")
 
 
-def savers_credit(*, filing_status, persons, line4, line8_agi, form1040_line18, schedule3_credits, reviewed):
+def savers_credit(*, filing_status, persons, line4, line8_agi, form1040_line18, schedule3_credits, reviewed, tax_year=2025):
     """persons: {"a": {...}, "b": {...}} with iras, deferrals (line 1, line 2) and eligible (bool); line4 likewise."""
     if reviewed is not True:
         raise ValueError("Form 8880 requires an explicitly reviewed input set.")
@@ -60,13 +69,15 @@ def savers_credit(*, filing_status, persons, line4, line8_agi, form1040_line18, 
         raise ValueError("Form 8880 filing status must be mfj, hoh, single, mfs or qss.")
     if "b" in persons and filing_status != "mfj":
         raise ValueError("Form 8880 column (b) is for a joint return only.")
+    if tax_year not in (2025, 2026):
+        raise ValueError("Form 8880 is built for 2025 and 2026.")
     line6 = {}
     for col, p in persons.items():
         contributions = _a("line 1", p["iras"]) + _a("line 2", p["deferrals"])
         if not isinstance(p.get("eligible"), bool):
             raise ValueError("Form 8880 needs eligible Yes/No for each person.")
         if not p["eligible"] and contributions != 0:
-            raise ValueError("Form 8880: a person born after 1/1/2008, claimed as a dependent or a student can't take "
+            raise ValueError("Form 8880: a person born after the cutoff date (1/1/2008 for 2025, 1/1/2009 for 2026), claimed as a dependent or a student can't take "
                              "the credit; enter 0 contributions for that person.")
         l5 = max(ZERO, contributions - _a("line 4", line4[col]))
         line6[col] = min(l5, CAP)
@@ -74,7 +85,7 @@ def savers_credit(*, filing_status, persons, line4, line8_agi, form1040_line18, 
     if line7 == 0:
         return {"line7": ZERO, "credit": ZERO, "reason": "line 7 is zero"}
     line8 = _a("line 8", line8_agi)
-    line9 = applicable_decimal(line8, filing_status)
+    line9 = applicable_decimal(line8, filing_status, tax_year)
     if line9 == 0:
         return {"line7": line7, "line9": line9, "credit": ZERO, "reason": "line 9 is zero"}
     line10 = line7 * line9

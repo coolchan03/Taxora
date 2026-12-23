@@ -137,3 +137,18 @@ class Schedules(unittest.TestCase):
     def test_form_8889_lines_have_boxes(self):
         figured = form8889_2026(months=["self"] * 12, line2="1000")
         p26._page_values("8889", p26._form8889(figured)[0])
+
+
+class HsaPrint(unittest.TestCase):
+    def test_data_path_form8889_lands_on_2026_schedule2_lines(self):
+        r = one(hsa=[{"months": ["self"] * 12, "line2": "1000", "line14a": "500"}])
+        out = p26._schedule2(r, r["form1040"])
+        self.assertEqual((out["13c"], out["14"], out["15"], out["21"]), ("100.00",) * 4)
+        p26._page_values("1040s2", out)
+
+    @unittest.skipUnless(HAVE_PDFS, "official 2026 PDFs not present")
+    def test_form8889_prints_from_the_result_itself(self):
+        r = one(hsa=[{"months": ["self"] * 12, "line2": "1000", "line14a": "500"}])
+        _, manifest = p26.build(r, print_2026.REFERENCE_DIR)
+        self.assertIn("8889", [f["form"] for f in manifest["forms"]])
+        self.assertNotIn("Form 8889", manifest["not_printed"])
