@@ -42,6 +42,18 @@
       "url": "https://dor.georgia.gov/document/document/2025-500-individual-income-tax-return-blank-form-printing/download",
       "sha256": "8933cb4fda483d2147bd252e980a4e1980c200c9dfce35638f2fb080731a975c",
       "bytes": 9369220
+    },
+    {
+      "file": "501b-2025.pdf",
+      "url": "https://dor.georgia.gov/document/document/2025-501-fiduciary-income-tax-return-blank-form-printing/download",
+      "bytes": 802722,
+      "sha256": "0c89709e0a647955caee5b61ae882ff7ebdfa0eb492465035f5a4af560f6a931"
+    },
+    {
+      "file": "501i-2025.pdf",
+      "url": "https://dor.georgia.gov/document/document/2025-501-and-501x-fiduciary-income-tax-instruction-booklet/download",
+      "bytes": 2205597,
+      "sha256": "848f4ca1bd81c9e6a81c6c46864ed60fd5ffa669d38c9ec94719dc40d61df450"
     }
   ]
 }

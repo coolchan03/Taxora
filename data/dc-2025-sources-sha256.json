@@ -36,6 +36,18 @@
       "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D40B_Form_012026.pdf",
       "bytes": 352850,
       "sha256": "1cc5bc24e49ef84e3473944103bf8b247986f219957c8e3673e8cd98ef3da7d7"
+    },
+    {
+      "file": "2025_D41b.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D41_Form_02232026.pdf",
+      "bytes": 222333,
+      "sha256": "75922784ee3cc780898b7e1ede51ed95d4b205c046e7aef1a84be35360bbbaa6"
+    },
+    {
+      "file": "2025_D41_Book.pdf",
+      "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D41_Book_Final_wLinks_02232026.pdf",
+      "bytes": 1930512,
+      "sha256": "5a843457cc58b3e41a0b2956ef5db12cdc56be38e4a47fb7857fe54c10fef9a6"
     }
   ]
 }
