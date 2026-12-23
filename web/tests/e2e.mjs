@@ -140,6 +140,8 @@ async function clientsAndEntry(browser) {
     const path = `${SHOTS}/export-${size}.taxora`;
     await download.saveAs(path);
     assert.equal(readFileSync(path).subarray(0, 5).toString(), "TXENP");
+    // The desktop code opens the export and reads the entry saved last.
+    execFileSync(PYTHON, [`${WEB}tests/desktop_open.py`, path], { stdio: "inherit" });
     page.once("dialog", (d) => d.accept());
     await page.click("#client-list >> text=Delete");
     await page.waitForSelector("text=No clients yet");
@@ -147,6 +149,14 @@ async function clientsAndEntry(browser) {
     await page.fill("[name=import-password]", "correct horse battery");
     await page.click("button:text-is('Import')");
     await page.waitForSelector("#client-list", { timeout: 60000 });
+    // Desktop files: an unencrypted client is stored encrypted; a password backup restores.
+    execFileSync(PYTHON, [`${WEB}tests/desktop_make.py`, SHOTS]);
+    for (const [index, source] of ["plain.taxora", "backup.txbk"].entries()) {
+      await page.setInputFiles("[name=import]", `${SHOTS}/${source}`);
+      await page.fill("[name=import-password]", "correct horse battery");
+      await page.click("button:text-is('Import')");
+      await page.waitForSelector(`text=On this device (${index + 2})`, { timeout: 60000 });
+    }
     // A second tab may not write.
     const other = await context.newPage();
     await other.goto(ORIGIN + "/#clients");
@@ -202,7 +212,7 @@ async function otherReturns(browser) {
     await page.waitForSelector("#run2026");
     await page.click("#run2026");
     await page.waitForSelector("#out2026 > *");
-    // A full 2026 return, then its review PDF on the official 2026 forms.
+    // Calculate on the 2026 1040 screen, then its review PDF on the official 2026 forms.
     const fields = await page.$$eval("main input[name^='1040:'], main select[name^='1040:']",
       (nodes) => nodes.map((n) => [n.name, n.tagName]));
     for (const [name, tag] of fields) {
@@ -253,7 +263,62 @@ async function otherReturns(browser) {
   console.log("ok 2026 screens, prior years, states switch and unverified label, workpaper equals desktop");
 }
 
-const suites = [calcMatchesDesktop, clientsAndEntry, printing, offline, otherReturns];
+// The APK's side of the contract, in Chromium (not a device test): its origin and headers, no service worker,
+// and the native save/print bridge replaced by a recorder.
+async function androidShell(browser) {
+  const host = "https://appassets.androidplatform.net";
+  const types = { html: "text/html", js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json",
+    wasm: "application/wasm", svg: "image/svg+xml", pdf: "application/pdf" };
+  const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
+  const context = await browser.newContext({ viewport: SIZES.phone, serviceWorkers: "block" });
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== host) { problems.push("external " + url.href); return route.abort(); }
+    const path = url.pathname.slice(1) || "index.html";
+    try {
+      route.fulfill({ body: readFileSync(`${WEB}dist/${path}`), contentType: types[path.split(".").pop()] || "application/octet-stream",
+        headers: { "Content-Security-Policy": csp } });
+    } catch { route.fulfill({ status: 404, body: "" }); }
+  });
+  await context.addInitScript(() => {
+    window.calls = [];
+    window.TaxoraAndroid = { saveFile: (n, t, d) => window.calls.push(["save", n, t, d.slice(0, 8)]),
+      printPdf: (n, d) => window.calls.push(["print", n, d.slice(0, 8)]) };
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (e) => problems.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+  await page.goto(`${host}/index.html`);
+  await page.waitForSelector("body[data-ready='1']", { timeout: 180000 });
+  await go(page, "clients");
+  await fillClient(page);
+  await page.fill('[name="1040:p1:1z"]', "1000");
+  await page.click("#save-screen");
+  await page.waitForSelector("text=Saved, encrypted");
+  await go(page, "print");
+  await page.click("#make-pdf");
+  await page.waitForSelector("#save-pdf", { timeout: 90000 });
+  await page.click("#save-pdf");
+  await page.click("button:text-is('Print')");
+  await go(page, "clients");
+  await page.click("text=Export encrypted file");
+  await page.waitForFunction(() => window.calls.length === 3);
+  const calls = await page.evaluate(() => window.calls);
+  const pdf = Buffer.from("%PDF-1").toString("base64").slice(0, 8), locked = Buffer.from("TXENP\0").toString("base64").slice(0, 6);
+  assert.equal(calls[0][3], pdf);
+  assert.equal(calls[1][2], pdf);
+  assert.ok(calls[2][3].startsWith(locked));
+  await shot(page, "android-shell-clients");
+  // A calculated 1040 goes onto the unlocked client's Form 1040 screen.
+  const data = JSON.parse(readFileSync(`${WEB}tests/case_1040.json`, "utf8"));
+  const unmapped = await page.evaluate((d) => window.taxora.rpc("apply_1040", { data: d }).then((r) => r.unmapped), data);
+  const values = await page.evaluate(() => window.taxora.rpc("screen", { form: "1040" }).then((r) => r.values));
+  assert.equal(values["1040:p2:24"], "6567.18", `line 24 not copied: ${JSON.stringify(values)} ${unmapped}`);
+  await context.close();
+  console.log("ok Android shell contract (simulated): boot without network or service worker, save, print, export");
+}
+
+const suites = [calcMatchesDesktop, clientsAndEntry, printing, offline, otherReturns, androidShell];
 
 let failed = null;
 const browser = await playwright.chromium.launch();

@@ -1,0 +1,79 @@
+name: Build web app and Android APK
+
+# Builds and browser-tests the web app, then the Android wrapper. Uploads workflow artifacts only; nothing is
+# published. publish-web-android.yml reuses this build.
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths: ["web/**", "android-web/**", "taxora/**", "data/**", ".github/workflows/web-android.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the web app (pinned downloads, SHA-256 checked)
+        run: |
+          python -m pip install .
+          python web/build.py --zip
+      - name: Browser tests (phone and desktop sizes)
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+          PLAYWRIGHT_PATH="$PWD/node_modules/playwright" PYTHON=python node web/tests/e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Taxora-web-screenshots
+          path: web/.cache/shots/*.png
+          if-no-files-found: warn
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build the APK (release-signed when the keystore secrets exist, else debug-signed)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TAXORA_KEYSTORE_BASE64 }}
+          TAXORA_KEYSTORE_PASSWORD: ${{ secrets.TAXORA_KEYSTORE_PASSWORD }}
+          TAXORA_KEY_ALIAS: ${{ secrets.TAXORA_KEY_ALIAS }}
+          TAXORA_KEY_PASSWORD: ${{ secrets.TAXORA_KEY_PASSWORD }}
+        run: |
+          version=$(python -c "from taxora.__version__ import __version__; print(__version__)")
+          mkdir -p out
+          cp "web/taxora-web-$version.zip" out/
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/taxora.jks"
+            export TAXORA_KEYSTORE="$RUNNER_TEMP/taxora.jks"
+            gradle -p android-web assembleRelease --no-daemon
+            cp android-web/app/build/outputs/apk/release/app-release.apk "out/Taxora-web-$version.apk"
+            rm "$RUNNER_TEMP/taxora.jks"
+          else
+            echo "::warning::No keystore secrets: building a debug-signed APK."
+            gradle -p android-web assembleDebug --no-daemon
+            cp android-web/app/build/outputs/apk/debug/app-debug.apk "out/Taxora-web-$version-DEBUG-SIGNED.apk"
+          fi
+          apk=$(ls out/*.apk)
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify "$apk"
+          if "$tools/aapt" dump permissions "$apk" | grep -q uses-permission; then
+            echo "The APK asks for a permission; it must ask for none." >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Taxora-web-android
+          path: out/*
+          if-no-files-found: error

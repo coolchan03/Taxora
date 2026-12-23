@@ -119,7 +119,7 @@ def main():
     worker.write_text(worker.read_text().replace("__CACHE__", f"taxora-{VERSION}-{digest}")
                       .replace('["__CORE__"]', json.dumps(["./"] + core)))
     if args.zip:
-        target = WEB / "dist" / f"taxora-web-{VERSION}.zip"
+        target = WEB / f"taxora-web-{VERSION}.zip"   # beside dist/, so the APK does not carry it
         files = [p for p in sorted(DIST.rglob("*")) if p.is_file()]
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
             for path in files:

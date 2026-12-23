@@ -1,0 +1,71 @@
+name: Publish web app and Android APK
+
+# Started by hand only. Deploys the web build to GitHub Pages and attaches the web zip and APK to the release
+# named by release_tag (created from the commit being run if it does not exist).
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to create or update, for example v1.0.5"
+        required: true
+        type: string
+      deploy_pages:
+        description: "Also deploy the web app to GitHub Pages"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/web-android.yml
+    secrets: inherit
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Taxora-web-android
+          path: out
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber --repo "$REPO"
+          else
+            gh release create "$TAG" out/* --repo "$REPO" --target "$SHA" --title "Taxora $TAG" \
+              --notes "Web app (static files) and Android APK. See docs/WEB_AND_ANDROID.md for what is and is not included."
+          fi
+
+  pages:
+    if: inputs.deploy_pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Taxora-web-android
+          path: out
+      - name: Unpack the web build
+        run: mkdir site && unzip -q out/taxora-web-*.zip -d site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

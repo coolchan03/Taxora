@@ -1,5 +1,9 @@
 # Taxora progress
 
+## 2026-12-23 Web app and Android web wrapper (branch work/web-android)
+- `web/` runs the desktop engine in the browser (Pyodide); `android-web/` packages it with no permissions. Scope and limits: docs/WEB_AND_ANDROID.md. Not full parity.
+- Browser tests (`node web/tests/e2e.mjs`) pass at phone and desktop sizes. The APK builds (debug and keystore-signed) but was not run on a device or emulator. Nothing published.
+
 ## 2026-12-22 Federal 2025 screens: captions, Calculate button, seven more forms (branch work/f25-screens)
 - Captions for mapped boxes now come from the IRS PDF descriptions; Calculate button on nine form screens; screens and printing for 1040-SS, 1042, 1120-C, 4972, 8582-CR, 8621 and 8843.
 - Full test run: the only failures left are those the base branch also has in a checkout without the untracked `references/` PDFs. `fetch_form_library.py` into an empty folder: 0 missing. Not checked by a person or on Windows. The UI UX Pro Max search was not run; the dialog follows the existing ttk theme.
