@@ -18,6 +18,10 @@ and gives zero credit; negative amounts; a prior-year amount above the maximum; 
 Entered, not computed: MAGI for lines 7 and 25 (and its worksheet), line 3 and 20 prior-year amounts, qualified expenses (5), Form 1040 line 18 and
 the Credit Limit Worksheet line 3 total, the 2020-2024 carryforward buckets.
 Not built: the Exclusion of Prior Year Benefits Worksheet, the more-than-three-children addendum, the MAGI worksheets.
+
+tax_year=2026: f8839--2026.pdf (sha256 6e32ea8ea412...), i8839--2026.pdf (sha256 0e933be6f55a...): $17,670 per child, phase-out from $265,080
+over the same $40,000, refundable part up to $5,120, carryforward buckets 2021-2025 (2021 expires); lines 18a and 18b are the 2025
+lines 18 and the carryforward. The child keys are final_2026 and "final_2026_or_earlier".
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -29,6 +33,15 @@ REFUNDABLE_CAP = Decimal("5000")
 PHASE_START = Decimal("259190")
 PHASE_RANGE = Decimal("40000")
 THREE = Decimal("0.001")
+# (maximum per child, refundable cap, phase-out start)
+BY_YEAR = {2025: (MAX_PER_CHILD, REFUNDABLE_CAP, PHASE_START),
+           2026: (Decimal("17670"), Decimal("5120"), Decimal("265080"))}
+
+
+def _rules(tax_year):
+    if type(tax_year) is not int or tax_year not in BY_YEAR:
+        raise ValueError("Form 8839 is built for 2025 and 2026.")
+    return BY_YEAR[tax_year]
 
 
 def _a(label, v):
@@ -42,43 +55,47 @@ def _r(x):
     return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def _ratio(magi):
-    if magi <= PHASE_START:
+def _ratio(magi, start):
+    if magi <= start:
         return Decimal("0")
-    return min((magi - PHASE_START) / PHASE_RANGE, Decimal(1)).quantize(THREE, rounding=ROUND_HALF_UP)
+    return min((magi - start) / PHASE_RANGE, Decimal(1)).quantize(THREE, rounding=ROUND_HALF_UP)
 
 
-def _check_child(c):
-    if c.get("foreign") and c.get("status") != "final_2025_or_earlier":
+def _check_child(c, tax_year):
+    wrong = [k for k in c if k.startswith("final_") and k != f"final_{tax_year}"]
+    if wrong:
+        raise ValueError(f"Form 8839 for {tax_year} takes final_{tax_year}, not {wrong[0]}.")
+    if c.get("foreign") and c.get("status") != f"final_{tax_year}_or_earlier":
         raise ValueError("Form 8839 foreign child adoption is not final; no credit until the year of finality.")
-    if c.get("foreign") and c.get("final_2025") and _a("line 22", c.get("employer_benefits", "0")) > 0:
-        raise ValueError("Form 8839 foreign child finalised in 2025 with employer benefits needs the Exclusion of Prior Year Benefits Worksheet; not supported.")
+    if c.get("foreign") and c.get(f"final_{tax_year}") and _a("line 22", c.get("employer_benefits", "0")) > 0:
+        raise ValueError(f"Form 8839 foreign child finalised in {tax_year} with employer benefits needs the Exclusion of Prior Year Benefits Worksheet; not supported.")
 
 
 def adoption_credit(children, *, magi, prior_carryforward="0", carryforward_buckets=None, line18_1040="0",
-                    credit_limit_deductions="0", reviewed=False):
+                    credit_limit_deductions="0", reviewed=False, tax_year=2025):
+    maximum, refundable_cap, start = _rules(tax_year)
     if not reviewed:
         raise ValueError("Form 8839 input must be reviewed.")
     if not 1 <= len(children) <= 3:
         raise ValueError("Form 8839 supports one to three children; more need the addendum.")
     m = _a("MAGI", magi)
-    ratio = _ratio(m)
+    ratio = _ratio(m, start)
     rows, l12, l13 = [], ZERO, ZERO
     for c in children:
-        _check_child(c)
-        l2 = _a("line 2", c.get("maximum", str(MAX_PER_CHILD)))
-        if l2 > MAX_PER_CHILD:
-            raise ValueError("Form 8839 line 2 cannot exceed $17,280.")
+        _check_child(c, tax_year)
+        l2 = _a("line 2", c.get("maximum", str(maximum)))
+        if l2 > maximum:
+            raise ValueError(f"Form 8839 line 2 cannot exceed ${maximum:,}.")
         l3 = _a("line 3", c.get("prior", "0"))
         l4 = max(l2 - l3, ZERO)
-        if c.get("special_needs") and c.get("final_2025"):
-            l5 = max(MAX_PER_CHILD - l3, ZERO)
+        if c.get("special_needs") and c.get(f"final_{tax_year}"):
+            l5 = max(maximum - l3, ZERO)
         else:
             l5 = _a("line 5", c.get("expenses", "0"))
         l6 = min(l4, l5)
         l10 = _r(l6 * ratio)
         l11a = l6 - l10
-        l11b = min(l11a, REFUNDABLE_CAP)
+        l11b = min(l11a, refundable_cap)
         rows.append(dict(line2=l2, line3=l3, line4=l4, line5=l5, line6=l6, line10=l10, line11a=l11a, line11b=l11b))
         l12 += l11a
         l13 += l11b
@@ -89,18 +106,19 @@ def adoption_credit(children, *, magi, prior_carryforward="0", carryforward_buck
     cw4 = max(l2w - l3w, ZERO)
     l17 = min(l16, cw4)
     l18 = min(l16, l17)
-    carry = _carryforward(l14, l18, carryforward_buckets)
-    return {"line8": max(m - PHASE_START, ZERO), "line9": ratio, "children": rows, "line11c": l13, "line12": l12,
+    carry = _carryforward(l14, l18, carryforward_buckets, tax_year)
+    return {"line8": max(m - start, ZERO), "line9": ratio, "children": rows, "line11c": l13, "line12": l12,
             "line13": l13, "line14": l14, "line15": l15, "line16": l16, "line17": l17, "line18": l18,
-            "credit_limit_line4": cw4, "carryforward_to_2026": carry}
+            "credit_limit_line4": cw4, f"carryforward_to_{tax_year + 1}": carry,
+            "tax_year": tax_year}
 
 
-def _carryforward(l14, l18, buckets):
+def _carryforward(l14, l18, buckets, tax_year):
     if not buckets:
         return max(l14 - l18, ZERO)
-    need = ("2020", "2021", "2022", "2023", "2024")
+    need = tuple(str(y) for y in range(tax_year - 5, tax_year))
     if set(buckets) != set(need):
-        raise ValueError("Form 8839 carryforward buckets need all five years 2020-2024.")
+        raise ValueError("Form 8839 carryforward buckets need all five years " f"{need[0]}-{need[-1]}.")
     c = {y: _a(f"{y} carryforward", buckets[y]) for y in need}
     l7 = l14 + sum(c.values(), ZERO)
     l9 = l7 - l18
@@ -111,33 +129,34 @@ def _carryforward(l14, l18, buckets):
         take = min(c[y], left)
         remain[y] = c[y] - take
         left -= take
-    l19 = remain["2021"] + remain["2022"] + remain["2023"] + remain["2024"]
-    l20 = max(l9 - l19 - remain["2020"], ZERO)
+    l19 = sum((remain[y] for y in need[1:]), ZERO)
+    l20 = max(l9 - l19 - remain[need[0]], ZERO)
     l21 = l19 + l20
     return l21
 
 
-def employer_benefits(children, *, magi, employer_plan=True, reviewed=False):
+def employer_benefits(children, *, magi, employer_plan=True, reviewed=False, tax_year=2025):
+    maximum, _, start = _rules(tax_year)
     if not reviewed:
         raise ValueError("Form 8839 input must be reviewed.")
     if not 1 <= len(children) <= 3:
         raise ValueError("Form 8839 supports one to three children; more need the addendum.")
     m = _a("MAGI", magi)
-    ratio = _ratio(m)
+    ratio = _ratio(m, start)
     l23 = l30 = ZERO
     rows = []
     for c in children:
-        _check_child(c)
-        l19 = _a("line 19", c.get("maximum", str(MAX_PER_CHILD)))
+        _check_child(c, tax_year)
+        l19 = _a("line 19", c.get("maximum", str(maximum)))
         l20 = _a("line 20", c.get("prior", "0"))
         l21 = max(l19 - l20, ZERO)
         l22 = _a("line 22", c.get("employer_benefits", "0"))
-        l24 = l21 if (c.get("special_needs") and c.get("final_2025") and employer_plan) else min(l21, l22)
+        l24 = l21 if (c.get("special_needs") and c.get(f"final_{tax_year}") and employer_plan) else min(l21, l22)
         l28 = _r(l24 * ratio)
         l29 = l24 - l28
         rows.append(dict(line19=l19, line20=l20, line21=l21, line22=l22, line24=l24, line28=l28, line29=l29))
         l23 += l22
         l30 += l29
     l31 = l23 - l30 if l30 <= l23 else -(l30 - l23)
-    return {"line26": max(m - PHASE_START, ZERO), "line27": ratio, "children": rows, "line23": l23, "line30": l30,
-            "line31": l31, "taxable_to_1040_line_1f": l31}
+    return {"line26": max(m - start, ZERO), "line27": ratio, "children": rows, "line23": l23, "line30": l30,
+            "line31": l31, "taxable_to_1040_line_1f": l31, "tax_year": tax_year}

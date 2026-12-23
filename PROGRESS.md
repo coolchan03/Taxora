@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2026-12-23 Other tax years, paused for state work (branch work/r7-years)
+- Rechecked irs.gov: no newly final 2026 forms. Four 2025 instruction files wrongly pinned as 2026 were unpinned (KNOWN_ISSUES Y26-PINS).
+- 2026 calculators: 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941, Schedules B, C, E Part I, F. Schedule F and E Part I also calculate for 2024. Calculation only.
+- Pick up at KNOWN_ISSUES Y26-CALC (2026 Schedules 2 and 3), then 2024 print maps (8889, 7206, 8824, 4684), then 2018-2023 credits and printing (none started).
+
 ## 2026-12-23 Web app and Android web wrapper (branch work/web-android)
 - `web/` runs the desktop engine in the browser (Pyodide); `android-web/` packages it with no permissions. Scope and limits: docs/WEB_AND_ANDROID.md. Not full parity.
 - Browser tests (`node web/tests/e2e.mjs`) pass at phone and desktop sizes. The APK builds (debug and keystore-signed) but was not run on a device or emulator. Nothing published.

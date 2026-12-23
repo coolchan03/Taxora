@@ -37,9 +37,13 @@ Most now calculate from typed, reviewed entries. They are **not** filing-ready r
 | Schedule 3-A | built from an IRS early-release draft, labeled unverified |
 | Form 8824 expense and recapture ordering | not verified: 2025 instructions, labeled unverified |
 | New calculators (8606, 5695, 8880, 6252, 4684, 8824 and others) flowing into the return | not built; they calculate and print on their own |
-| Forms 8801, 8941, 8993, 461, 4970, 4835, 2441, 5329, 8829, 8839, 8582, 8962, 3468, 3800 for 2026 | not built |
+| Entry screens and print maps for the 2026 Forms 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941 and Schedules B, C, E, F | not built; they calculate from Python only (hand-checked tests) |
+| Schedule 2 and Schedule 3 entries on a 2026 return | not built: refused, so the credits and taxes above do not reach Form 1040. The 2026 Schedule 2 is renumbered |
+| Forms 8993, 8962, 3468, 3800 for 2026 | not built |
+| Schedule 8812, Form 8863 and Form 8995 rules for 2026 | not verified against 2026 instructions: irs.gov still serves the 2025 text (they had been pinned as 2026 by mistake; corrected 2026-12-23) |
 | Business returns beyond page 1 of 1065, 1120-S, 1120-H; Form 1120 | not built; Form 1120 not published |
 | Niche and state returns | not built |
+| Qualified production property allowance (Form 8829), Form 8801 Part III, Form 461 for estates, trusts and 1040-NR | not built |
 | Saving 2026 screen entries; 2026 screens inside the main window | not built |
 | Partial-year, age 55+ and spouse-split Form 8889 | blocked source (2026 instructions) |
 
@@ -50,7 +54,7 @@ Most now calculate from typed, reviewed entries. They are **not** filing-ready r
 Built: Schedules 1, 2, 3, A, B, C, D, SE, Forms 8889, 8995-A, 7206, EIC child and filer tests, capital path.
 
 - Form 7206 with marketplace premium tax credit (needs Pub. 974): refused.
-- No print maps for 8889, 7206, 8824, 4684; the Schedule F map needs a person to check it; no 2024 Schedule F calculation.
+- No print maps for 8889, 7206, 8824, 4684; the Schedule F map needs a person to check it. Schedule F and Schedule E Part I calculate for 2024 but have no screen and do not flow into the return.
 - New calculators have no coverage-registry rows.
 - Not checked: whether the 2024 print summary accepts the calculation's line ids (7a, 11a, 27a).
 - State and niche returns for 2024: not built.
@@ -61,6 +65,21 @@ Built: Form 1040 line chain, Schedules 1-3 (1-5 for 2018), B, C, SE, standard de
 
 Not built: screens, printing, registry rows, Schedule D Tax Worksheet, EIC and credits, Forms 8615, 6251, 8960, 8995, Schedule 1 worksheets, 2020 self-employment tax deferral, and every business, niche and state return.
 2020 unemployment income stops with a refusal until the later-enacted exclusion is confirmed. Transcribed values have had no second review.
+
+### Tax years 2018-2026 at a glance (individual return, 2026-12-23)
+
+"Entered" means you type a reviewed amount. No year here is a filing copy except the 2025 scope in section 1.
+
+| Year | Form 1040 and tax | Schedules that calculate | Credits that calculate | Screens | Official-form printing |
+|---|---|---|---|---|---|
+| 2026 | yes; Form 1040 instructions not published | 1, B, C, D, E Part I, F, SE; 3-A from a draft; 2 and 3 entries refused | 8812, EIC, 8863 in the return; 2441, 8839, 8880, 8941, 8801 and others on their own | some, not saved | review copy of 1040, 1-3, D, SE, 8812 and several forms |
+| 2024 | yes | 1, 2, 3, A, B, C, D, E Part I, F, SE | 8812, EIC, 8863; others entered | none of its own | 1040 and most schedules; not 8889, 7206, 8824, 4684 |
+| 2023 | yes | 1-3, B, C, SE | none: entered | none | none |
+| 2022 | yes | 1-3, B, C, SE | none: entered | none | none |
+| 2021 | yes | 1-3, B, C, SE | none: entered | none | none |
+| 2020 | yes; unemployment refused until reviewed | 1-3, B, C, SE | none: entered | none | none |
+| 2019 | yes | 1-3, B, C, SE | none: entered | none | none |
+| 2018 | yes | 1-5, B, C, SE | none: entered | none | none |
 
 ## 6. States
 

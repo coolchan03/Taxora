@@ -9,6 +9,9 @@ not completed (no special allowance); if they lived apart all year line 5 is $75
 capped at $12,500 and worksheet line A starts from $12,500. Line 3 subtracts any prior-year
 unallowed CRD, as the printed line says. The per-activity allocation is in
 taxora/form8582_allocation.py. Review-only.
+
+tax_year=2026: f8582--2026.pdf (sha256 0eb48cf44c26...), i8582--2026.pdf (sha256 c0375945d7a0...): the same lines and the same $150,000,
+$75,000, $25,000 and $12,500 amounts.
 """
 from decimal import Decimal
 from taxora.money import money
@@ -20,7 +23,9 @@ class Form8582Error(ValueError):
 
 def form8582(*, filing_status, magi, rental_income, rental_loss, rental_prior,
              other_income, other_loss, other_prior, lived_with_spouse=False, crd=None,
-             prior_crd="0.00") -> dict:
+             prior_crd="0.00", tax_year=2025) -> dict:
+    if type(tax_year) is not int or tax_year not in (2025, 2026):
+        raise Form8582Error("Form 8582 is built for 2025 and 2026.")
     if crd not in (None, "0", "0.00"):
         raise Form8582Error("Enter prior-year unallowed CRD as prior_crd (a positive amount).")
     if filing_status not in ("single", "mfj", "mfs", "hoh", "qss"):
@@ -41,7 +46,7 @@ def form8582(*, filing_status, magi, rental_income, rental_loss, rental_prior,
     line1d = ri + rl + rp
     line2d = oi + ol + op
     line3 = line1d + line2d - prior_crd_v      # "subtract any prior year unallowed CRD"
-    out = {"line1d": f"{line1d:.2f}", "line2d": f"{line2d:.2f}", "line3": f"{line3:.2f}"}
+    out = {"line1d": f"{line1d:.2f}", "line2d": f"{line2d:.2f}", "line3": f"{line3:.2f}", "tax_year": tax_year}
     if line3 >= 0:
         out.update(line4="0.00", line9="0.00", crd_allowed="0.00", line10=f"{max(Decimal('0'), ri + oi):.2f}",
                    unallowed="0.00", all_allowed=True)

@@ -31,15 +31,16 @@ UA = "Taxora-reference-acquisition/1.0 (public tax forms; no taxpayer data)"
 PDF = BASE + "/pub/irs-pdf/"
 DROP = BASE + "/pub/irs-drop/"
 
-# 2026 sources not named in the 2025 manifest.
+# 2026 sources not named in the 2025 manifest. A forced year is only for a document whose printed year the text check
+# can't read; instructions are always checked, because irs.gov keeps serving the prior year under the same name.
 EXTRA = {
     "rp-25-32.pdf": (DROP + "rp-25-32.pdf", 2026),
     "p1040--2026.pdf": (PDF + "p1040.pdf", 2026),
     "f1040s--2026.pdf": (PDF + "f1040s.pdf", 2026),
-    "i1040s8--2026.pdf": (PDF + "i1040s8.pdf", 2026),
-    "i8863--2026.pdf": (PDF + "i8863.pdf", 2026),
-    "i8995--2026.pdf": (PDF + "i8995.pdf", 2026),
-    "i4562--2026.pdf": (PDF + "i4562.pdf", 2026),
+    "i1040s8--2026.pdf": (PDF + "i1040s8.pdf", None),
+    "i8863--2026.pdf": (PDF + "i8863.pdf", None),
+    "i8995--2026.pdf": (PDF + "i8995.pdf", None),
+    "i4562--2026.pdf": (PDF + "i4562.pdf", None),
 }
 
 
