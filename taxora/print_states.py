@@ -141,7 +141,7 @@ def fill(key, template, result):
 def render(blank, lines, values, grouped=False, keep=None):
     """Stamp `values` into the mapped boxes of a static copy of the PDF. A box is [page, x0, y0, x1, y1, cells]: cells is
     0 for plain right-aligned text, a comb cell count, the list of digit centers, or {"digits": n, "whole": [x0, x1]} for a
-    decimal whose point is preprinted ("centers" when its digits have their own boxes). `keep` lists the pages to output (a form printed inside a booklet)."""
+    decimal whose point is preprinted, {"cents": [centers]} for dollars and cents over digit boxes ("centers" when its digits have their own boxes). `keep` lists the pages to output (a form printed inside a booklet)."""
     reader = PdfReader(BytesIO(blank))
     if reader.is_encrypted:
         reader.decrypt("")
@@ -176,6 +176,8 @@ def _draw(text, rect, cells=0, grouped=False):
     x0, y0, x1, y1 = rect
     size = max(6.0, min(10.0, (y1 - y0) * 0.75))
     y = y0 + max(1.0, (y1 - y0 - size * 0.7) / 2)
+    if isinstance(cells, dict) and "cents" in cells:       # digit boxes whose last two are the cents
+        text, cells = f"{Decimal(text):.2f}".replace(".", ""), cells["cents"]
     if isinstance(cells, dict):                            # a decimal whose point is printed on the form
         head, _dot, tail = text.partition(".")
         if len(tail.rstrip("0")) > cells["digits"] or (int(head or 0) and "whole" not in cells):

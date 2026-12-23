@@ -10,7 +10,7 @@ A guessed URL that returned 404 does not prove the form is missing: look at the 
 |---|---|---|---|---|---|---|
 | MS 80-205, 80-107, 80-108, 80-160, 80-161, 80-401 blank forms | 403, then 404 | 2026-12-22 | 2026-12-23 | dor.ms.gov (web search finds only older years) | efile.com lists the 2025 form without a copy; 80-205 and Schedule A are computed from the official 80-100 instructions, 80-160 and 80-161 stay unverified | official 2025 Forms 80-205, 80-107, 80-108, 80-160, 80-161, 80-401 |
 | UT TC-40 set (TC-40, TC-40A, TC-40B, TC-40S, TC-40W), TC-20, TC-20S, TC-65 | 403 | 2026-12-22 | 2026-12-23 | tax.utah.gov/forms/current | incometaxpro.com (in use for the TC-40 set, unverified); none tried for TC-20, 20S, 65 | official 2025 TC-40 set, TC-20, TC-20S and TC-65 with instructions |
-| TX 05-158-B, 05-169, 05-102, 05-167, 05-914 instructions | 403 (05-158-A was fetched earlier) | 2026-12-23 | 2026-12-23 | comptroller.texas.gov/forms | not tried | official 2026-report 05-158-A/B, 05-169, 05-102, 05-167 and instructions |
+| TX 05-169, 05-160, 05-102, 05-167 blanks | 403 (the pinned 05-158-A file also holds page B; 05-914 was fetched earlier) | 2026-12-23 | 2026-12-23 | comptroller.texas.gov/forms | not tried | official 2025-report 05-169, 05-160, 05-102 and 05-167 (and the 2026-report set) |
 | NC D-403 (partnership), D-407 (fiduciary) | 404 on guessed names | 2026-12-23 | | ncdor.gov/tax-forms | not tried | |
 
 Found and removed from this list on 2026-12-23: MA 1-NR/PY, 355 and 355S (mass.gov lists), AR AR1000F and AR1000NR, NC CD-405 and CD-401S (ncdor.gov/tax-forms/2025-...), MN M1NR, LA IT-540B, ND-1NR, IL Schedule M, AL PPT and CPT.

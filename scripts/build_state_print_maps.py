@@ -214,6 +214,8 @@ def sample(line, cells=0):
     """A value that names its line: the line itself, or in digit cells 9<line number> without letters, cut to fit."""
     if not cells:
         return line
+    if isinstance(cells, dict) and "cents" in cells:
+        return "9" + "".join(c for c in line if c.isdigit()) + ".45"
     if isinstance(cells, dict):
         return "0." + "123456"[:cells["digits"]]
     text = "9" + re.sub(r"\D", "", line).zfill(3)
