@@ -3,7 +3,7 @@
 ## 2026-12-23 Spreadsheet entry, live preview and UI audit (branch work/r7-ui)
 - Twelve entry grids with detail below, on the desktop and web, feeding the existing engine (`taxora/entry_grids.py`). Live preview of the official page, in memory. Pattern in `design-system/taxora/MASTER.md`; findings in `docs/UI_AUDIT.md`.
 - Web: Section G, 8949 CSV import, K-1 sets, labelled Schedules 1-3 and 2018-2023 screens. Adds pdf.js 5.4.394 (Apache-2.0), pinned by SHA-256.
-- Desktop: scaling declared to Windows, screens fit 1366x768 at 150 %, 269 captions typed from printed forms.
+- Desktop: scaling declared to Windows, screens fit 1366x768 at 150 %, 277 captions typed from printed forms.
 - Browser suites and the related Python tests pass; the full Python suite was not run. Not checked on Windows, a real phone, or with a screen reader.
 
 ## 2026-12-23 Other tax years, paused for state work (branch work/r7-years)
