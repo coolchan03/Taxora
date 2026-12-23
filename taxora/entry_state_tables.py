@@ -238,8 +238,6 @@ def _central(module):
         return {"tuition_expenses": values("Tuition and textbook expense, one row per dependent")}
     if name == "mo_1040":
         return {k: pair(*_COLUMNS) for k in ("additions", "subtractions", "modification", "resident_credit", "other_taxes")}
-    if name == "nc_d400":
-        return {"schedule_pn": call(module.__name__, "taxable_percentage")}
     if name == "oh_it1040":
         paid = tuples(("0", "Amount paid"), ("1", "Credit taken before"), limit=2)
         return {"credit_inputs": call(module.__name__, "schedule_of_credits_lines", ("filing_status", "magi"), tables={

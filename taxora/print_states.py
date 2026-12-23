@@ -138,7 +138,7 @@ def fill(key, template, result):
 def render(blank, lines, values, grouped=False, keep=None):
     """Stamp `values` into the mapped boxes of a static copy of the PDF. A box is [page, x0, y0, x1, y1, cells]: cells is
     0 for plain right-aligned text, a comb cell count, the list of digit centers, or {"digits": n, "whole": [x0, x1]} for a
-    decimal whose point is preprinted. `keep` lists the pages to output (a form printed inside a booklet)."""
+    decimal whose point is preprinted ("centers" when its digits have their own boxes). `keep` lists the pages to output (a form printed inside a booklet)."""
     reader = PdfReader(BytesIO(blank))
     if reader.is_encrypted:
         reader.decrypt("")
@@ -177,7 +177,9 @@ def _draw(text, rect, cells=0, grouped=False):
         head, _dot, tail = text.partition(".")
         if len(tail.rstrip("0")) > cells["digits"] or (int(head or 0) and "whole" not in cells):
             raise ValueError(f"The decimal {text} does not fit its boxes on the form.")
-        out = [_text(x0 + 2, y, size, tail.ljust(cells["digits"], "0")[:cells["digits"]])]
+        tail = tail.ljust(cells["digits"], "0")[:cells["digits"]]
+        out = [_text(x - 0.278 * size, y, size, c) for x, c in zip(cells["centers"], tail)] if "centers" in cells else [
+            _text(x0 + 2, y, size, tail)]
         if "whole" in cells:
             left, right = cells["whole"]
             out.append(_text(max(left + 1, right - 2 - 0.556 * size * len(head)), y, size, head or "0"))
