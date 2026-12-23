@@ -74,6 +74,10 @@ ROWS = (
     ("MO", "MO-CR Schedule 1", "mo_schedules", "compute_mo_cr_1"),
     ("MO", "MO-PTS", "mo_schedules", "compute_mo_pts"),
     ("MO", "MO-WFTC", "mo_schedules", "compute_mo_wftc"),
+    ("MO", "St. Louis E-1", "mo_local", "compute_st_louis_e1"),
+    ("MO", "St. Louis E-1R", "mo_local", "compute_st_louis_e1r"),
+    ("MO", "St. Louis E-234", "mo_local", "compute_st_louis_e234"),
+    ("MO", "Kansas City RD-109", "mo_local", "compute_kansas_city_rd109"),
     ("AZ", "Form 140PY", "az_140py", "compute_140py"),
     ("AZ", "Form 140NR", "az_140py", "compute_140nr"),
     ("AZ", "Form 140 Schedule A", "az_140py", "compute_schedule_a"),
@@ -113,4 +117,4 @@ ROWS = (
     ("PA", "Schedule T", "pa_schedules", "compute_schedule_t"),
     ("PA", "Schedule UE", "pa_schedules", "compute_schedule_ue"),
 )
-UNVERIFIED = frozenset()
+UNVERIFIED = frozenset({"MO Kansas City RD-109"})
