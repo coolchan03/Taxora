@@ -24,6 +24,114 @@
       "url": "https://forms.in.gov/Download.aspx?id=16936",
       "bytes": 154582,
       "sha256": "65f15ef124f06fb0fbe9d784cd17e5a94508bc0699b8ee6b35aa8fcb10e4e7fe"
+    },
+    {
+      "file": "sch1.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16932",
+      "bytes": 132614,
+      "sha256": "5d870d022418a23e3e40e6980a60f5588586f2f4853e59791b96ce03732f4594"
+    },
+    {
+      "file": "sch2.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16933",
+      "bytes": 146806,
+      "sha256": "1e29c4f83b863296022ef0e2a2884cc6959223aeff8862bce5a4d554241f045a"
+    },
+    {
+      "file": "sch4.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16938",
+      "bytes": 129735,
+      "sha256": "cf9c034e4ee1df2acf41611a96eb50593483641d55c0f9b67cf1df682c115180"
+    },
+    {
+      "file": "sch5.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16939",
+      "bytes": 143441,
+      "sha256": "0d1b632a5f46c2503247a39563e93885e0f8b90d6caa68cf5f58ac3489a68cc0"
+    },
+    {
+      "file": "sch6.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16940",
+      "bytes": 157534,
+      "sha256": "d30207a4f002fae562904960c8ab15a55ab0e0f645336779f5ca2e74f86c53f1"
+    },
+    {
+      "file": "ineic.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16909",
+      "bytes": 192790,
+      "sha256": "b1e443ecbf66518484c080d911422e659caf258d78d5787d817e3bf559af7cce"
+    },
+    {
+      "file": "cc40.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16899",
+      "bytes": 207137,
+      "sha256": "616fa5e2db2deec2d339a102a1fa5a5e9320a639d37f9136a9211506aa82d1d1"
+    },
+    {
+      "file": "sc40.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16931",
+      "bytes": 210214,
+      "sha256": "590c374c08a9b466ece2032c2425ebfdd73e4f5dcbd8e5e2accc4b050ce963aa"
+    },
+    {
+      "file": "pnr-booklet.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16921",
+      "bytes": 1024523,
+      "sha256": "b8c5168eb7a64b329324d49d21ade74f4a6beb56088826cde4f621c1f9d5493a"
+    },
+    {
+      "file": "pnr.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16919",
+      "bytes": 1076770,
+      "sha256": "bdaaed95094b8ba40bb072480cf1647fddf4b205c7fe9f0006717c9c4e02e553"
+    },
+    {
+      "file": "pnr-a.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16944",
+      "bytes": 195606,
+      "sha256": "c2b5fc31a8ec2abb00cae89665346456bdf69ad470a6b0e4cdc82b9cbcd55872"
+    },
+    {
+      "file": "pnr-b.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16947",
+      "bytes": 132238,
+      "sha256": "602a8ee6c40fb791f8cdd89b6e9804e3e8be7da5a3fa273eb568ba4cff337223"
+    },
+    {
+      "file": "pnr-c.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16949",
+      "bytes": 148537,
+      "sha256": "6cf9f7641bff73b86b26697f6d18ac33a15135b001e27b24b1eb0773b74daad5"
+    },
+    {
+      "file": "pnr-d.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16950",
+      "bytes": 158218,
+      "sha256": "5350141c8ce7952d4f8a857eb53207905f9f4040931a279554f1131ab9b6dc71"
+    },
+    {
+      "file": "pnr-e.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16951",
+      "bytes": 146477,
+      "sha256": "93e3db5a2fb6bf54892fcdfcc8496384b966d36a9cdcf3eb4ce50d19afdc03df"
+    },
+    {
+      "file": "pnr-f.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16952",
+      "bytes": 146359,
+      "sha256": "d02c5bb95b6a4133c94b5e0b8412a971173ba029ea006217b45e8967cd586418"
+    },
+    {
+      "file": "pnr-g.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16953",
+      "bytes": 156550,
+      "sha256": "989b662cd16a0c8a97e74346a8ec6c7346d4ef63185c05fc1c90396b8806d64b"
+    },
+    {
+      "file": "ct40pnr.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16904",
+      "bytes": 188557,
+      "sha256": "b4bd1024d898895ba3b3fc774c01a2b2a58534982f8eeecbbb00f5f7aa224e5e"
     }
   ]
 }
