@@ -119,7 +119,8 @@ def line_values(result):
             continue
         if amount.is_finite():
             # Whole dollars print without a decimal point: most of these forms preprint the cents.
-            out[line] = str(int(amount)) if amount == amount.to_integral_value() else str(amount)
+            # A ratio or percentage keeps its decimals, so exactly 1.000 fills the boxes to the right of the point.
+            out[line] = str(int(amount)) if amount == amount.to_integral_value() and amount.as_tuple().exponent > -3 else f"{amount:f}"
     return out
 
 
