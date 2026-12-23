@@ -41,6 +41,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C30 | DE | CIT-TAX with Schedules 1 to 4B, SCT-RTN with Schedule 1, SCT-SSA, SCT-SSR, PRT-RTN with Schedule 2. Printed and looked at | BUS-CRS, CIT-SCH, SCT-TAX, CMP-TAX, DE Schedule K-1; amounts are entered |
 | C32 | WV | CIT-120 with Schedules 1, 2, B, B-1; CIT-120APT; CIT-120TC; PTE-100 with Schedules A, B, B-1; PTE-100APT; PTE-100TC. Printed and looked at | Schedules UB and UB-CR (combined groups), C, D, NOL, SP by hand; each credit schedule; amounts are entered |
 | C9 | OH | IT 4738, IT 1140 (pass-through and trust), Columbus BR-25, RITA Form 27, CCA 120-17-BR with apportionment and loss schedules, calculated and printed | IT 4708 composite, IT K-1, CAT; financial institution worksheet; Cincinnati, Toledo, Dayton and Akron business returns |
+| C35 | FL | F-1120 Schedules I to V and R (with III-D) and Form F-2220, calculated and printed | F-1120X, F-1120A, F-7004, F-1158Z; Florida interest rate is entered |
 
 ## Requests for workstream A (files C may not edit)
 
