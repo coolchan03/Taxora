@@ -128,6 +128,10 @@ def main(argv=None):
     if argv[:1] == ["approvals"]:
         from .approvals import main as approvals_main
         return approvals_main(argv[1:])
+    if argv[:1] == ["entry-2026"]:
+        from .screens_2026 import run_window
+        run_window()
+        return 0
     parser = argparse.ArgumentParser(description="Taxora professional preparation foundation")
     parser.add_argument("--version", action="version", version=f"Taxora {__version__} foundation")
     parser.add_argument("--workspace", type=Path, default=_default_workspace(),

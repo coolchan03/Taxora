@@ -111,18 +111,27 @@ def _schedule1(result, data):
 
 def _schedule2(result, data):
     lines = result["schedule2"]
-    bad = sorted(k for k in lines if k not in ("2", "3", "4", "7", "18", "21") and _nonzero(lines, k))
+    bad = sorted(k for k in lines if k not in ("2", "3", "4", "7", "13c", "13d", "14", "18", "21") and _nonzero(lines, k))
     bad += [k for k in ("7", "18") if _nonzero(lines, k)]
     if bad:
         _refuse(f"Schedule 2 amounts on data lines {', '.join(bad)} have no checked 2026 line.")
     amt, se = money(lines.get("2", "0")), money(lines.get("4", "0"))
-    if amt != money(data["17"]) or se != money(data["23"]):
+    hsa = [money(lines.get(k, "0")) for k in ("13c", "13d")]
+    other = se + sum(hsa)
+    if amt != money(data["17"]) or other != money(data["23"]):
         _refuse("Schedule 2 does not tie to Form 1040 lines 17 and 23 (check overrides).")
     out = {}
     if amt:
         out["2"] = out["3"] = f"{amt:.2f}"
     if se:
-        out["4"] = out["15"] = out["21"] = f"{se:.2f}"
+        out["4"] = f"{se:.2f}"
+    for key, value in zip(("13c", "13d"), hsa):
+        if value:
+            out[key] = f"{value:.2f}"
+    if sum(hsa):
+        out["14"] = f"{sum(hsa):.2f}"
+    if other:
+        out["15"] = out["21"] = f"{other:.2f}"
     return out
 
 
@@ -273,6 +282,7 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
     if not isinstance(result, dict) or result.get("tax_year") != 2026 or "form1040" not in result:
         _refuse("values must be the result of form1040_from_data(tax_year=2026), not a line mapping.")
     data = result["form1040"]
+    form8889_results = form8889_results or result.get("trace", {}).get("form8889", ())
     header = dict(header or {})
     names = {k: header.pop(k) for k in ("w_name", "w_ssn") if k in header}
 

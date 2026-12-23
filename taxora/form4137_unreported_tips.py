@@ -7,12 +7,15 @@ Sources (pinned): f4137--2025.pdf (Created 3/27/25), data/irs-v1c-sources-sha256
 Refused (ValueError): more than five employers; tips reported above tips received on a row; a negative amount; line 5 above line 4; 1.45% tips
 above line 6; an unreviewed input. Entered, not computed: line 5 (tips under $20 in a month), line 8 (W-2 boxes 3 and 7 and RRTA, capped at $176,100).
 Not built: the 50% penalty for unreported tips, Form 1040-SS Part I routing, and Additional Medicare Tax (Form 8959).
+
+tax_year=2026: f4137--2026.pdf (sha256 9bd93a18...). Line 7 is $184,500 and line 13 goes to Schedule 2 line 16a.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
 
 MAX_WAGE_BASE = Decimal("176100")
+WAGE_BASE = {2025: MAX_WAGE_BASE, 2026: Decimal("184500")}
 SS_RATE = Decimal("0.062")
 MEDICARE_RATE = Decimal("0.0145")
 ZERO = Decimal("0.00")
@@ -29,7 +32,10 @@ def _r(x):
     return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def unreported_tips(employers, *, tips_under_20="0", social_security_wages="0", government_tips_145_only="0", reviewed=False):
+def unreported_tips(employers, *, tips_under_20="0", social_security_wages="0", government_tips_145_only="0", reviewed=False, tax_year=2025):
+    if tax_year not in WAGE_BASE:
+        raise ValueError("Form 4137 is built for 2025 and 2026.")
+    wage_base = WAGE_BASE[tax_year]
     if not reviewed:
         raise ValueError("Form 4137 input must be reviewed.")
     if not 1 <= len(employers) <= 5:
@@ -47,13 +53,13 @@ def unreported_tips(employers, *, tips_under_20="0", social_security_wages="0", 
         raise ValueError("Form 4137 line 5 cannot exceed line 4.")
     l6 = l4 - l5
     l8 = _a("line 8", social_security_wages)
-    l9 = max(MAX_WAGE_BASE - l8, ZERO)
+    l9 = max(wage_base - l8, ZERO)
     gov = _a("1.45% tips", government_tips_145_only)
     if gov > l6:
         raise ValueError("Form 4137 1.45% tips cannot exceed line 6.")
     l10 = min(l6 - gov, l9)
     l11 = _r(l10 * SS_RATE)
     l12 = _r(l6 * MEDICARE_RATE)
-    return {"line2": l2, "line3": l3, "line4": l4, "line5": l5, "line6": l6, "line7": MAX_WAGE_BASE, "line8": l8,
+    return {"line2": l2, "line3": l3, "line4": l4, "line5": l5, "line6": l6, "line7": wage_base, "line8": l8,
             "line9": l9, "line10": l10, "line11": l11, "line12": l12, "line13": l11 + l12,
-            "form_1040_line_1c": l4, "schedule_2_line_5": l11 + l12}
+            "form_1040_line_1c": l4, ("schedule_2_line_16a" if tax_year == 2026 else "schedule_2_line_5"): l11 + l12}

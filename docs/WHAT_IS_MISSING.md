@@ -33,11 +33,15 @@ Most now calculate from typed, reviewed entries. They are **not** filing-ready r
 
 | Missing | Why |
 |---|---|
-| Final Form 8949, Schedule D instructions, Forms 8995 and 8995-A, Schedule A, Form 1040 instructions | not published (irs.gov served 2025 revisions or drafts) |
+| Final Form 8949, Schedule D instructions, Forms 8995 and 8995-A, Schedule A, 1120, 4562, 4797, Form 1040 and most other instructions | not published (irs.gov served 2025 revisions or drafts) |
 | Schedule 3-A | built from an IRS early-release draft, labeled unverified |
-| Calculations for newly posted forms (8606, 5695, 8880, 6252, 4684, 8824 and others) | not built |
-| Business, niche and state returns; 2026 entry screens | not built |
-| Printing beyond Form 1040, Schedules 1, 2, 3, 8812, D, SE and Forms 6251, 8863, 8889 | not built |
+| Form 8824 expense and recapture ordering | not verified: 2025 instructions, labeled unverified |
+| New calculators (8606, 5695, 8880, 6252, 4684, 8824 and others) flowing into the return | not built; they calculate and print on their own |
+| Forms 8801, 8941, 8993, 461, 4970, 4835, 2441, 5329, 8829, 8839, 8582, 8962, 3468, 3800 for 2026 | not built |
+| Business returns beyond page 1 of 1065, 1120-S, 1120-H; Form 1120 | not built; Form 1120 not published |
+| Niche and state returns | not built |
+| Saving 2026 screen entries; 2026 screens inside the main window | not built |
+| Partial-year, age 55+ and spouse-split Form 8889 | blocked source (2026 instructions) |
 
 2026 output is a review copy, not for filing.
 

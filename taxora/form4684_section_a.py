@@ -15,6 +15,8 @@ a loss in an event not marked federally declared whose Worksheet 1-1 input isn't
 unreviewed input; a qualified disaster loss not also marked federally declared.
 Entered, not computed: basis, reimbursements, fair market values, AGI.
 Not built: Section B and C (business property, Ponzi-type losses), the later-year reimbursement rules, the 6251 interplay.
+
+tax_year=2026: f4684--2026.pdf (sha256 3959d42d..., data/irs-2026-pdf-sha256.json). The loss exception covers federally declared or state-declared disasters (federally_declared=True means either). A qualified disaster loss goes to Schedule A line 17b, line 18 to line 16. When line 13 is zero, other personal losses are not deductible; when line 13 and other losses are both above zero the path is refused, because Worksheet 1-1 is in the 2026 instructions, which are not pinned.
 """
 from decimal import Decimal
 
@@ -57,14 +59,19 @@ def event(*, properties, federally_declared, qualified_disaster=False):
             "federally_declared": federally_declared, "qualified_disaster": qualified_disaster}
 
 
-def summary(events, *, agi, estate_or_trust=False, reviewed):
+def summary(events, *, agi, estate_or_trust=False, reviewed, tax_year=2025):
     if reviewed is not True:
         raise ValueError("Form 4684 requires an explicitly reviewed input set.")
     if estate_or_trust:
         raise ValueError("Form 4684 line 17 for estates and trusts follows its own instructions and isn't built.")
+    if tax_year not in (2025, 2026):
+        raise ValueError("Form 4684 is built for 2025 and 2026.")
     l13 = sum((e["line4"] for e in events), ZERO)
     fdd = sum((e["line12"] for e in events if e["federally_declared"]), ZERO)
     non_fdd = sum((e["line12"] for e in events if not e["federally_declared"]), ZERO)
+    if tax_year == 2026 and non_fdd > 0 and l13 > 0:
+        raise ValueError("Form 4684 2026: offsetting gains with losses from no declared disaster needs the 2026 "
+                         "instructions' worksheet, which is not pinned.")
     l14 = fdd + min(non_fdd, l13) if non_fdd > 0 else fdd
     r = {"line13": l13, "line14": l14}
     if l13 > l14:
