@@ -27,6 +27,7 @@ ROWS = (
     ("NM", "PIT-CR", "nm_schedules", "compute_pit_cr"),
     ("NM", "Child day care worksheet", "nm_schedules", "compute_child_day_care"),
     ("NM", "Other state credit worksheet", "nm_schedules", "compute_other_state_credit"),
+    ("NM", "Form CIT-1", "nm_cit1", "compute"),
     ("WV", "Schedule M", "wv_schedules", "compute_schedule_m"),
     ("WV", "Tax Credit Recap", "wv_schedules", "compute_recap"),
     ("WV", "Schedule A", "wv_schedules", "compute_schedule_a"),

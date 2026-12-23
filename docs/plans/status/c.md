@@ -44,6 +44,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C35 | FL | F-1120 Schedules I to V and R (with III-D) and Form F-2220, calculated and printed | F-1120X, F-1120A, F-7004, F-1158Z; Florida interest rate is entered |
 | C36 | TN | FAE 170 Schedules D, E, J, J1 to J4, K, M, N, N1, O, P, R and T calculated from the official instructions | printing (blank FAE 170 refused with 403); Schedules F2, 170NC, 170SF, X; FAE 173, FAE 174 |
 | C26 | OK | Forms 512, 512-S, 514 and 514-PT with apportionment and the 512 accrued tax; printed (the state takes them electronically) | consolidated 512-TI, 587-PTE elections, loss carryover schedules, late interest entered |
+| C34 | NM | Form CIT-1 with Schedules CIT-A, CIT-B and CIT-C, calculated from the official instructions (no print) | the CIT-1 form for printing, the PTE return, CIT-CR credits |
 
 ## Requests for workstream A (files C may not edit)
 
