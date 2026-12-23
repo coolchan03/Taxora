@@ -34,6 +34,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C7 | PA | RCT-101 Sections B-D and Schedule C-1, RCT-103 (20 loss years), PA-20S/PA-65 pages 1-3, Schedules H, NW, RK-1, NRK-1. Printed and looked at | Schedules behind the totals (REV-798, 802, 803, 860, 934, 1826, 1834, M, D, CP, H-Corp, OC) are entered; the loss-year dates and yes/no questions print blank |
 | C11 | IN | IT-20, IT-20S, IT-65, Schedule E, Schedule IT-20NOL, Schedule Composite, Schedule PTET (codes 01-03). Printed and looked at | Schedule E-7, Composite-COR, IT-20 Schedule F detail and IN K-1 not built; their totals are entered; interest and penalties entered |
 | C13 (business) | AZ | Form 120 with Schedules A-D, Form 120S and Form 165 with the elective entity tax, and the shared apportionment schedule. Printed and looked at | Forms 300, 220/PTE, 51, Schedules ACA and MSP, worksheet pages, owner lists and K-1s not built; their amounts are entered |
+| C16 | MO | MO-1120, MO-MS, MO-C, MO-1120S and MO-1065 with the owner page, MO-MSS, MO-NRS, MO-NRP, MO-PTE, MO-MS PTE. Printed and looked at | Schedule PTE-BD, MO-NAI, MO-2220, MO-5090 and the MO-PTE member page not built; amounts are entered |
 
 ## Requests for workstream A (files C may not edit)
 
