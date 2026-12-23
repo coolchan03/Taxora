@@ -22,6 +22,7 @@ ROWS = (
     ("NJ", "CBT-100", "nj_cbt", "compute_cbt100"), ("NJ", "CBT-100S", "nj_cbt", "compute_cbt100s"),
     ("CT", "CT-1120", "ct_business", "compute_ct1120"), ("CT", "CT-1065/CT-1120SI", "ct_business", "compute_ct1065"),
     ("CT", "CT-1040NR/PY", "ct_1040nrpy", "compute_ct1040nrpy"),
+    ("WI", "Form 4", "wi_business", "compute_wi4"), ("WI", "Form 5S", "wi_business", "compute_wi5s"), ("WI", "Form 3", "wi_business", "compute_wi3"),
     ("WI", "Form 1NPR", "wi_form1npr", "compute_form1npr"), ("WI", "Schedule H", "wi_schedules", "compute_schedule_h"),
     ("SC", "SC1120", "sc_business", "compute_sc1120"), ("SC", "SC1120S", "sc_business", "compute_sc1120s"), ("SC", "SC1065", "sc_business", "compute_sc1065"),
     ("SC", "SC1040 with Schedule NR", "sc_schedule_nr", "compute_sc1040_nr"),
