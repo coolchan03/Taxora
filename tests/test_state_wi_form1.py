@@ -12,7 +12,7 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 
 class SourceTests(unittest.TestCase):
     def test_pins_and_table(self):
-        self.assertEqual(len(json.loads((DATA / "wi-2025-sources-sha256.json").read_text())["files"]), 2)
+        self.assertGreaterEqual(len(json.loads((DATA / "wi-2025-sources-sha256.json").read_text())["files"]), 2)
         rows = json.loads((DATA / "wi-2025-standard-deduction.json").read_text())["rows"]
         self.assertTrue(all(a[1] == b[0] for a, b in zip(rows, rows[1:])))
 

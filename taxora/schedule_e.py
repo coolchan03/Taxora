@@ -5,11 +5,17 @@ sha256 c5e2c8fa0ec5ee9153a0167734df634afe0ea8bb8483040766e5f4b1b12780f3): per-pr
 lines 3 and 5 through 19, line 20 total, line 21 net, line 22 deductible loss after
 limitation (input, required for losses, at most the loss), line 23a, 24, 25 and 26.
 Royalties (line 4), Parts II to IV and Form 8582 limits are not computed here. Review-only.
+
+tax_year=2024 (f1040se--2024.pdf, sha256 92b044d286ba...): the same lines. tax_year=2026: f1040se--2026.pdf (sha256 e42733cb9e7e...), i1040se--2026.pdf (sha256 35e59e2ba83f...):
+line 13 is split into 13a (vehicle loan) and 13b (other); everything else is the same.
 """
 from decimal import Decimal
 from taxora.money import money
 
 EXPENSE_LINES = tuple(str(n) for n in range(5, 19))  # lines 5 through 18 printed per property
+
+EXPENSE_LINES_BY_YEAR = {2024: EXPENSE_LINES, 2025: EXPENSE_LINES,
+                         2026: EXPENSE_LINES[:8] + ("13a", "13b") + EXPENSE_LINES[9:]}
 
 
 class ScheduleEError(ValueError):
@@ -26,7 +32,10 @@ def _amt(v, label):
     return x
 
 
-def schedule_e_part1(properties) -> dict:
+def schedule_e_part1(properties, tax_year=2025) -> dict:
+    if type(tax_year) is not int or tax_year not in EXPENSE_LINES_BY_YEAR:
+        raise ScheduleEError(f"Schedule E is not built for tax year {tax_year!r}; use 2024, 2025 or 2026.")
+    expense_lines = EXPENSE_LINES_BY_YEAR[tax_year]
     out = []
     rents_total = Decimal("0")
     royalties_total = Decimal("0")
@@ -40,9 +49,9 @@ def schedule_e_part1(properties) -> dict:
         rents = rents + royalties
         exp = dict(p.get("expenses") or {})
         for k in exp:
-            if k not in EXPENSE_LINES and k != "19":
+            if k not in expense_lines and k != "19":
                 raise ScheduleEError(f"{p['name']}: unknown Schedule E line {k!r}.")
-        total = sum((_amt(exp.get(k, "0"), f"{p['name']} line {k}") for k in EXPENSE_LINES + ("19",)),
+        total = sum((_amt(exp.get(k, "0"), f"{p['name']} line {k}") for k in expense_lines + ("19",)),
                     Decimal("0"))
         line21 = rents - total
         line22 = None
@@ -61,7 +70,7 @@ def schedule_e_part1(properties) -> dict:
                     "line22": None if line22 is None else f"{line22:.2f}"})
     line26 = positive - losses
     return {"properties": out, "line23a": f"{rents_total:.2f}", "line23b": f"{royalties_total:.2f}",
-            "line24": f"{positive:.2f}", "line25": f"{losses:.2f}", "line26": f"{line26:.2f}"}
+            "line24": f"{positive:.2f}", "line25": f"{losses:.2f}", "line26": f"{line26:.2f}", **({"tax_year": tax_year} if tax_year != 2025 else {})}
 
 
 def schedule_e_total(*, part1, partnerships, estates_trusts, farm_4835_line32="0.00") -> dict:

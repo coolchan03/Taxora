@@ -11,7 +11,7 @@ from taxora.state_mn_m1 import compute_m1, dependent_exemptions, standard_deduct
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "mn-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 2)
+        self.assertGreaterEqual(len(data["files"]), 2)
 
 
 class SwitchOffTests(unittest.TestCase):

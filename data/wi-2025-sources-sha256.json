@@ -12,6 +12,24 @@
       "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form1-Inst.pdf",
       "bytes": 978872,
       "sha256": "dd7e88901ac4ec560aaa85024511a918656e2d90aaf7bcc10b37d615e505913c"
+    },
+    {
+      "file": "2025-Form1NPR.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form1NPR.pdf",
+      "sha256": "c9f212cd58e78373868ce782c029ad172dd16e338ee40046814112c67a4e9865",
+      "bytes": 372558
+    },
+    {
+      "file": "2025-Form1NPR-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form1NPR-Inst.pdf",
+      "sha256": "ec79685479ed59e7394ad0baf96006e70837c69b2828d27cc13cec2a5673562f",
+      "bytes": 1253296
+    },
+    {
+      "file": "2025-Form4.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form4.pdf",
+      "sha256": "3b1e721e991d309addd25087b652d2364dfd58e9e9770c2886428a2f615ebdca",
+      "bytes": 280838
     }
   ]
 }

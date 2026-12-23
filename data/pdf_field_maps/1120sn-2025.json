@@ -1,0 +1,162 @@
+{
+ "form": "1120sn",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].f1_01[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_02[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_1[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_1[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_03[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_04[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_05[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_07[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_2[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_2[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_3[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_3[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_08[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_4[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_4[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_5[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_5[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_09[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_6[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_6[1]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_10[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_11[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_7[0]",
+   "page": 1,
+   "type": "/Btn"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].c1_7[1]",
+   "page": 1,
+   "type": "/Btn"
+  }
+ ],
+ "mapped": {
+  "p1:7c": "topmostSubform[0].Page1[0].f1_11[0]",
+  "p1:cb1": "topmostSubform[0].Page1[0].c1_1[0]",
+  "p1:cb10": "topmostSubform[0].Page1[0].c1_5[1]",
+  "p1:cb11": "topmostSubform[0].Page1[0].c1_6[0]",
+  "p1:cb12": "topmostSubform[0].Page1[0].c1_6[1]",
+  "p1:cb13": "topmostSubform[0].Page1[0].c1_7[0]",
+  "p1:cb14": "topmostSubform[0].Page1[0].c1_7[1]",
+  "p1:cb2": "topmostSubform[0].Page1[0].c1_1[1]",
+  "p1:cb3": "topmostSubform[0].Page1[0].c1_2[0]",
+  "p1:cb4": "topmostSubform[0].Page1[0].c1_2[1]",
+  "p1:cb7": "topmostSubform[0].Page1[0].c1_4[0]",
+  "p1:cb8": "topmostSubform[0].Page1[0].c1_4[1]",
+  "p1:cb9": "topmostSubform[0].Page1[0].c1_5[0]",
+  "p1:w1": "topmostSubform[0].Page1[0].f1_01[0]",
+  "p1:w2": "topmostSubform[0].Page1[0].f1_02[0]",
+  "p1:w3": "topmostSubform[0].Page1[0].f1_03[0]",
+  "p1:w4": "topmostSubform[0].Page1[0].f1_04[0]",
+  "p1:w5": "topmostSubform[0].Page1[0].f1_05[0]",
+  "p1:w6": "topmostSubform[0].Page1[0].f1_07[0]",
+  "p1:w7": "topmostSubform[0].Page1[0].f1_08[0]",
+  "p1:w8": "topmostSubform[0].Page1[0].f1_09[0]",
+  "p1:w9": "topmostSubform[0].Page1[0].f1_10[0]"
+ },
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "refused": [],
+ "review": {
+  "note": "rendered pages looked at 2026-12-23 (scripts/render_map.py); printed lines and cells checked against the page",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "4fe7f3cc61edf97ace089b5889b045581f25ad9d06d1d51bbd37ada8dd1c0444",
+ "source": "https://www.irs.gov/pub/irs-prior/f1120sn--2025.pdf",
+ "text_lines": [],
+ "year": 2025
+}

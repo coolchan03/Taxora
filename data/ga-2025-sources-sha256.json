@@ -36,6 +36,12 @@
       "description": "2025 Form 700 printed blank (Rev. 09/11/25)",
       "bytes": 612756,
       "sha256": "fe5cd2db9010b668ea91aae335d9adeb503d84bc803afec16f7a654368e6a7a2"
+    },
+    {
+      "file": "2025-500.pdf",
+      "url": "https://dor.georgia.gov/document/document/2025-500-individual-income-tax-return-blank-form-printing/download",
+      "sha256": "8933cb4fda483d2147bd252e980a4e1980c200c9dfce35638f2fb080731a975c",
+      "bytes": 9369220
     }
   ]
 }

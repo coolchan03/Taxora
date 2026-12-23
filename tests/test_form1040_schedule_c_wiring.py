@@ -145,7 +145,7 @@ class ScheduleCAndScheduleSEIntoForm1040(unittest.TestCase):
                          ("657.03", "29342.97", "1314.05"))
         # A 2025 Schedule C result can't be used for another year.
         sc = schedule_c_with_4562()
-        for year, message in ((2024, "must be a 2024"), (2026, "built for 2024 and 2025")):
+        for year, message in ((2024, "must be a 2024"), (2026, "must be a 2026")):
             with self.assertRaisesRegex(FromDataError, message):
                 form1040_from_data(**base(tax_year=year), schedule_c=sc)
 

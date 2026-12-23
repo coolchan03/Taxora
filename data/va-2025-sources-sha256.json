@@ -22,6 +22,30 @@
       "url": "https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-763-instructions.pdf",
       "bytes": 887401,
       "sha256": "8ef12f22a03e298be8f1df45cfcc2741d0605b955c25689d808a4f75a8e0a43c"
+    },
+    {
+      "file": "500-2025.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/corporation-and-pass-through-entity-tax/2025/500-2025.pdf",
+      "sha256": "73aca93bfe7eb3aea0432ca4d8ad2b2b2c11dc43efbfbefb2b5953de2c4c21bd",
+      "bytes": 430894
+    },
+    {
+      "file": "760py-2025.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/individual-income-tax/2025/760py-2025.pdf",
+      "sha256": "ef6b7bdaee753d04c3196e23e53f46a9faa8af5f44ace2fda1423872a67104e5",
+      "bytes": 1033439
+    },
+    {
+      "file": "2025-760py-instructions.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760py-instructions.pdf",
+      "sha256": "06b2277209b0cad15ed19159a69e5cb49a852a67bec113481be430731b410c74",
+      "bytes": 1190059
+    },
+    {
+      "file": "502-2025.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/corporation-and-pass-through-entity-tax/2025/502-2025.pdf",
+      "sha256": "67f1162f1eec79453455d6ab4d998eb088764212e65d7f9b8966b49e09849df8",
+      "bytes": 497422
     }
   ]
 }

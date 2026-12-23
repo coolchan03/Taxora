@@ -5,6 +5,8 @@ from reviewed prior-year return workpapers. This module computes Form 4970's
 arithmetic only; it does not reconstruct historical returns or decide filing
 eligibility. Source: references/federal/irs/2025/f4970--2025.pdf, SHA-256
 ca60bf19f34733d0e9e899c2c04e60f87f6fbe3f0415293ab203de9f1044de65.
+
+tax_year=2026: f4970--2026.pdf (sha256 6a4d285a95e8...); line 13 covers 2021-2025, the other lines are the same.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -14,6 +16,7 @@ CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
 SCHEMA = "taxora/reviewed-form4970/2025/1"
 YEARS = (2020, 2021, 2022, 2023, 2024)
+YEARS_BY_TAX_YEAR = {2025: YEARS, 2026: (2021, 2022, 2023, 2024, 2025)}
 TAX_FIELDS = {"tax_with_distribution", "tax_without_distribution", "credit_adjustment", "amt_adjustment", "reviewed"}
 
 
@@ -32,7 +35,7 @@ def _round(value):
 
 def calculate(*, distribution, pre_age21_exclusion, trust_tax, tax_exempt_interest,
               throwback_distributions, taxable_income_by_year, reviewed_tax_by_year,
-              reviewed):
+              reviewed, tax_year=2025):
     """Calculate Form 4970 lines 1-28 from explicit, reviewed source amounts.
 
     Three middle taxable-income years (after removing the highest and lowest
@@ -40,6 +43,9 @@ def calculate(*, distribution, pre_age21_exclusion, trust_tax, tax_exempt_intere
     the associated credit adjustment, and AMT adjustment. No historical tax
     tables or credit/AMT returns are approximated here.
     """
+    if type(tax_year) is not int or tax_year not in YEARS_BY_TAX_YEAR:
+        raise ValueError("Form 4970 is built for 2025 and 2026.")
+    years, schema = YEARS_BY_TAX_YEAR[tax_year], SCHEMA.replace("2025", str(tax_year))
     if reviewed is not True:
         raise ValueError("Form 4970 requires an explicitly reviewed input set.")
     l1 = _amt("line 1 accumulation distribution", distribution)
@@ -62,7 +68,7 @@ def calculate(*, distribution, pre_age21_exclusion, trust_tax, tax_exempt_intere
         lines = {"1":l1,"2":l2,"3":l3,"4":l4,"5":l5,"6":l6,"7":l7,"8":l8,
                  "9":ZERO,"10":ZERO,"11":0,"12":ZERO,"14":[],"15":[],"16":[],"17":[],"18":[],
                  "19":[],"20":[],"21":[],"22":[],"23":[],"24":ZERO,"25":ZERO,"26":ZERO,"27":l4,"28":ZERO}
-        return {"schema":SCHEMA,"lines":lines,"schedule_g_line8_candidate":ZERO,"reviewed_for_filing":False}
+        return {"schema":schema,"tax_year":tax_year,"lines":lines,"schedule_g_line8_candidate":ZERO,"reviewed_for_filing":False}
 
     l9 = _round(l3 / l8)
     l10 = _round(l9 * Decimal("0.25"))
@@ -71,10 +77,10 @@ def calculate(*, distribution, pre_age21_exclusion, trust_tax, tax_exempt_intere
         raise ValueError("Form 4970 line 11 is zero; tax cannot be averaged across throwback years.")
     l12 = _round(l7 / l11)
 
-    if not isinstance(taxable_income_by_year, dict) or set(taxable_income_by_year) != {str(y) for y in YEARS}:
-        raise ValueError("Form 4970 requires taxable income for each of 2020 through 2024.")
-    income = {y:_amt(f"line 13 taxable income {y}", taxable_income_by_year[str(y)]) for y in YEARS}
-    ranked = sorted(YEARS, key=lambda y:(income[y], y))
+    if not isinstance(taxable_income_by_year, dict) or set(taxable_income_by_year) != {str(y) for y in years}:
+        raise ValueError("Form 4970 requires taxable income for each of " f"{years[0]} through {years[-1]}.")
+    income = {y:_amt(f"line 13 taxable income {y}", taxable_income_by_year[str(y)]) for y in years}
+    ranked = sorted(years, key=lambda y:(income[y], y))
     selected = ranked[1:4]
     if len({income[y] for y in (ranked[0], ranked[-1])}) != 2:
         raise ValueError("Tied highest or lowest prior-year incomes require manual Form 4970 review.")
@@ -103,7 +109,7 @@ def calculate(*, distribution, pre_age21_exclusion, trust_tax, tax_exempt_intere
     l26 = _round(l25 * l11)
     l28 = max(l26 - l4, ZERO)
     lines = {"1":l1,"2":l2,"3":l3,"4":l4,"5":l5,"6":l6,"7":l7,"8":l8,"9":l9,"10":l10,
-             "11":l11,"12":l12,"13":{str(y):income[y] for y in YEARS},"14":l14,"15":l15,"16":l16,
+             "11":l11,"12":l12,"13":{str(y):income[y] for y in years},"14":l14,"15":l15,"16":l16,
              "17":l17,"18":l18,"19":l19,"20":l20,"21":l21,"22":l22,"23":l23,"24":l24,
              "25":l25,"26":l26,"27":l4,"28":l28}
-    return {"schema":SCHEMA,"lines":lines,"schedule_g_line8_candidate":l28,"reviewed_for_filing":False}
+    return {"schema":schema,"tax_year":tax_year,"lines":lines,"schedule_g_line8_candidate":l28,"reviewed_for_filing":False}

@@ -20,6 +20,10 @@ dollar line (8, 12-15, 23-28, 29-36, 37-44, and the line 13, 24, 40 and 42 produ
 instructions (Rounding off to whole dollars) allow this for the whole return: drop under 50 cents, raise 50 to 99 cents. The 8829
 instructions print no rule of their own. Percentages are not dollars: line 3 is rounded to 0.01%, line 6 to three decimal places and
 line 7 to 0.01%, because the form prints a percentage there.
+
+tax_year=2026: f8829--2026.pdf (sha256 b2b1a269a18d...), i8829--2026.pdf (sha256 c6b824d9b6d9...): same lines. Line 41 is 2.564% for a first
+use after May 12, 1993 and before 2026, else the 2026 month table (same percentages). The special depreciation allowance for
+qualified production property (section 168(n)) is not built.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -53,9 +57,9 @@ def _r(x):
     return x.quantize(DOLLAR, rounding=ROUND_HALF_UP)
 
 
-def depreciation_percentage(first_used):
-    """first_used: 'before_2025' (after May 12, 1993) or a month 1-12 of 2025."""
-    if first_used == "before_2025":
+def depreciation_percentage(first_used, tax_year=2025):
+    """first_used: 'before_<tax_year>' (after May 12, 1993) or a month 1-12 of the tax year."""
+    if first_used == f"before_{tax_year}":
         return BEFORE_2025_PCT
     if isinstance(first_used, int) and first_used in MONTH_PCT:
         return Decimal(MONTH_PCT[first_used])
@@ -64,8 +68,11 @@ def depreciation_percentage(first_used):
 
 def home_office(*, area_business, area_total, line8, direct=None, indirect=None, carryover_operating="0",
                 excess_casualty="0", carryover_casualty_depr="0", casualty_portion="0", home_basis="0", land_value="0",
-                first_used="before_2025", daycare_hours=None, daycare_hours_available=None, more_than_one="False",
-                reviewed=False):
+                first_used=None, daycare_hours=None, daycare_hours_available=None, more_than_one="False",
+                reviewed=False, tax_year=2025):
+    if type(tax_year) is not int or tax_year not in (2025, 2026):
+        raise ValueError("Form 8829 is built for 2025 and 2026.")
+    first_used = f"before_{tax_year}" if first_used is None else first_used
     if not reviewed:
         raise ValueError("Form 8829 input must be reviewed.")
     if more_than_one in (True, "True"):
@@ -116,7 +123,7 @@ def home_office(*, area_business, area_total, line8, direct=None, indirect=None,
         raise ValueError("Form 8829 line 38 cannot exceed line 37.")
     l39 = l37 - l38
     l40 = _r(l39 * pct)
-    l41 = depreciation_percentage(first_used)
+    l41 = depreciation_percentage(first_used, tax_year)
     l42 = _r(l40 * l41 / 100)
     l30 = l42
     l32 = l29 + l30 + l31
@@ -130,5 +137,6 @@ def home_office(*, area_business, area_total, line8, direct=None, indirect=None,
                line24=l24, line25=l25, line26=l26, line27=l27, line28=l28, line29=l29, line30=l30, line31=l31, line32=l32,
                line33=l33, line34=l34, line35=l35, line36=l36, line37=l37, line38=l38, line39=l39, line40=l40, line41=l41,
                line42=l42, line43=max(l26 - l27, ZERO), line44=max(l32 - l33, ZERO), schedule_c_line30=l36)
-    out["depreciation_on_form_4562_line_19j"] = first_used != "before_2025"
+    out["depreciation_on_form_4562_line_19j"] = first_used != f"before_{tax_year}"
+    out["tax_year"] = tax_year
     return out

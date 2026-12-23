@@ -41,7 +41,7 @@ class ReturnEntryScreen(ttk.Frame):
                     text = caption                          # the caption already names the line; do not repeat it
                 else:
                     text = f"{caption} ({field.form} line {field.line})"
-                ttk.Label(frame, text=text, wraplength=450, justify="left").grid(
+                ttk.Label(frame, text=text, wraplength=415, justify="left").grid(
                     row=index, column=0, sticky="w", padx=4, pady=2)
                 var = tk.StringVar(value=str(values.get(field.name, "") or ""))
                 self._vars[field.name] = var

@@ -1,4 +1,18 @@
-# Taxora 1.0.6 release notes
+# Taxora 1.0.7 release notes
+
+## 1.0.7 (2026-12-23)
+Tax year 2025 federal remains the supported scope.
+
+- Security (Android): the 1.0.6 APK was debuggable, so someone with the unlocked phone and a USB cable could read an open client. Fixed; replace 1.0.6.
+- Windows entry: spreadsheet area for W-2, 1099-R, stock and asset sales, 1099-INT, 1099-DIV, 1099-NEC, K-1s, dependents, rentals and depreciation assets.
+- Windows: live preview of the draft form pages beside the entry screen.
+- Windows: Ctrl+O and Ctrl+F work; a client can be selected from the keyboard; captions are no longer cut off.
+- Android: Back returns to the previous screen.
+- 21 more supporting 2025 forms can be entered and printed (no calculation from those screens yet).
+- More 2026 calculations. More state schedules, credits, nonresident returns and printing (states stay switched off).
+- Each build is now started and driven on Windows and on an Android emulator before release.
+
+What is missing and why: `docs/WHAT_IS_MISSING.md`.
 
 ## 1.0.6 (2026-12-23)
 First web and Android builds. Tax year 2025 federal remains the supported scope.

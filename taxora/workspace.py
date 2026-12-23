@@ -15,7 +15,7 @@ import hashlib
 from pathlib import Path
 
 from taxora import backup as backup_mod
-from taxora import entry_grids, form6765_section_g, form_library, form_screens, print_from_calc
+from taxora import entry_grids, entry_states, form6765_section_g, form_library, form_screens, print_from_calc
 from taxora.diagnostics import Target, make
 from taxora import encrypted_storage as enc
 from taxora.print_set import build_print_set
@@ -26,7 +26,7 @@ SUPPORTED_YEAR = 2025
 PRIMARY_FOR_ENTITY = {"1040": "1040", "1065": "1065", "1120": "1120", "1120-S": "1120s", "1120S": "1120s"}
 # Niche forms that can head a print set without a client return in it.
 STANDALONE_RETURNS = frozenset("""1041 1041es 1041n 1041qft 1041t 706 706a 706gsd 706gsd1 706gst 706na 706qdt 709 709na 4768 8892 990
-990ez 990pf 990t 8868 8282 1040nr 8840 8854 8804 8082 8978 1120nd 1120pol 1120sf 172 1040ss 1042 1120c 8843""".split())
+990ez 990pf 990t 8868 8282 1040nr 8840 8854 8804 8082 8978 1120nd 1120pol 1120sf 172 1040ss 1042 1120c 8843 1040s 1040x 1120x""".split())
 ENTITY_TYPES = ("1040", "1065", "1120", "1120-S")
 
 
@@ -199,6 +199,24 @@ class Workspace:
             screens[name] = text
         else:
             screens.pop(name, None)
+        self.dirty = True
+
+    def state_entries(self, key):
+        """The saved boxes of one state form ({box: text}) for the open client and year."""
+        self._need_store()
+        return dict(self._draft.get("state_returns", {}).get(key, {}))
+
+    def set_state_entries(self, key, entries):
+        """Keep the boxes typed on a state form in the client file (written on the next save or autosave)."""
+        self._need_store()
+        kept = entry_states.entered(key, entries)
+        if kept == self.state_entries(key):
+            return
+        returns = dict(self._draft.get("state_returns", {}))
+        returns.pop(key, None)
+        if kept:
+            returns[key] = kept
+        self._draft["state_returns"] = returns
         self.dirty = True
 
     def apply_calculation(self, form, result, *, page=None, nested=None):

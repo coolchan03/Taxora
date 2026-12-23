@@ -4,6 +4,8 @@ Lines from the printed 2025 Form 4835 (https://www.irs.gov/pub/irs-prior/f4835--
 sha256 8ecc6172e79daf0224b596a4a3f7cc03f481203a71a764544ecd178a939b7b5c). Income lines 1 to 6,
 line 7 total; expense lines 8 to 30g, line 31 total; line 32 net. Line 24 (seeds and plants) is
 admitted. Income line 2a (1099-PATR gross) is refused: its taxable column is 2b. Review-only.
+
+tax_year=2026: f4835--2026.pdf (sha256 56941be657db...): the same lines and totals.
 """
 from decimal import Decimal
 from taxora.money import money
@@ -28,7 +30,9 @@ def _amt(v, label):
     return x
 
 
-def farm_rental_4835(*, income, expenses) -> dict:
+def farm_rental_4835(*, income, expenses, tax_year=2025) -> dict:
+    if type(tax_year) is not int or tax_year not in (2025, 2026):
+        raise FarmRentalError("Form 4835 is built for 2025 and 2026.")
     for k in income:
         if k not in INCOME_LINES:
             raise FarmRentalError(f"Form 4835 income line {k!r} is not built.")
@@ -39,4 +43,4 @@ def farm_rental_4835(*, income, expenses) -> dict:
     line31 = sum((_amt(v, f"line {k}") for k, v in expenses.items()), Decimal("0"))
     line32 = line7 - line31
     f = lambda d: f"{d:.2f}"
-    return {"line7": f(line7), "line31": f(line31), "line32": f(line32)}
+    return {"tax_year": tax_year, "line7": f(line7), "line31": f(line31), "line32": f(line32)}

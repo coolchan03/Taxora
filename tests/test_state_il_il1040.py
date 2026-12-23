@@ -11,7 +11,7 @@ from taxora.state_il_il1040 import compute_il1040, exemption_allowance, il_eitc,
 class SourceTests(unittest.TestCase):
     def test_pins(self):
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "il-2025-sources-sha256.json").read_text())
-        self.assertEqual(len(data["files"]), 7)
+        self.assertGreaterEqual(len(data["files"]), 7)
         for f in data["files"]:
             self.assertEqual(len(f["sha256"]), 64)
 

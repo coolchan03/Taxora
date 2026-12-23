@@ -1,0 +1,160 @@
+{
+ "form": "8995ad",
+ "inventory": [
+  {
+   "field": "topmostSubform[0].Page1[0].f1_01[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].f1_02[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row1a[0].f1_03[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row1a[0].f1_04[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row1a[0].f1_05[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row1b[0].f1_06[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row1b[0].f1_07[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row1b[0].f1_08[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row2[0].f1_09[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row2[0].f1_10[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row2[0].f1_11[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row3[0].f1_12[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row3[0].f1_13[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row3[0].f1_14[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row4[0].f1_15[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row4[0].f1_16[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row4[0].f1_17[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row5[0].f1_18[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row5[0].f1_19[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row5[0].f1_20[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row6[0].f1_21[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row6[0].f1_22[0]",
+   "page": 1,
+   "type": "/Tx"
+  },
+  {
+   "field": "topmostSubform[0].Page1[0].Table_SchD[0].Row6[0].f1_23[0]",
+   "page": 1,
+   "type": "/Tx"
+  }
+ ],
+ "mapped": {
+  "p1:1b": "topmostSubform[0].Page1[0].Table_SchD[0].Row1b[0].f1_06[0]",
+  "p1:2.A": "topmostSubform[0].Page1[0].Table_SchD[0].Row2[0].f1_09[0]",
+  "p1:2.B": "topmostSubform[0].Page1[0].Table_SchD[0].Row2[0].f1_10[0]",
+  "p1:2.C": "topmostSubform[0].Page1[0].Table_SchD[0].Row2[0].f1_11[0]",
+  "p1:3.A": "topmostSubform[0].Page1[0].Table_SchD[0].Row3[0].f1_12[0]",
+  "p1:3.B": "topmostSubform[0].Page1[0].Table_SchD[0].Row3[0].f1_13[0]",
+  "p1:3.C": "topmostSubform[0].Page1[0].Table_SchD[0].Row3[0].f1_14[0]",
+  "p1:4.A": "topmostSubform[0].Page1[0].Table_SchD[0].Row4[0].f1_15[0]",
+  "p1:4.B": "topmostSubform[0].Page1[0].Table_SchD[0].Row4[0].f1_16[0]",
+  "p1:4.C": "topmostSubform[0].Page1[0].Table_SchD[0].Row4[0].f1_17[0]",
+  "p1:5.A": "topmostSubform[0].Page1[0].Table_SchD[0].Row5[0].f1_18[0]",
+  "p1:5.B": "topmostSubform[0].Page1[0].Table_SchD[0].Row5[0].f1_19[0]",
+  "p1:5.C": "topmostSubform[0].Page1[0].Table_SchD[0].Row5[0].f1_20[0]",
+  "p1:6.A": "topmostSubform[0].Page1[0].Table_SchD[0].Row6[0].f1_21[0]",
+  "p1:6.B": "topmostSubform[0].Page1[0].Table_SchD[0].Row6[0].f1_22[0]",
+  "p1:6.C": "topmostSubform[0].Page1[0].Table_SchD[0].Row6[0].f1_23[0]",
+  "p1:w1": "topmostSubform[0].Page1[0].f1_01[0]",
+  "p1:w2": "topmostSubform[0].Page1[0].f1_02[0]",
+  "p1:w3": "topmostSubform[0].Page1[0].Table_SchD[0].Row1a[0].f1_03[0]",
+  "p1:w4": "topmostSubform[0].Page1[0].Table_SchD[0].Row1a[0].f1_04[0]",
+  "p1:w5": "topmostSubform[0].Page1[0].Table_SchD[0].Row1a[0].f1_05[0]",
+  "p1:w6": "topmostSubform[0].Page1[0].Table_SchD[0].Row1b[0].f1_07[0]",
+  "p1:w7": "topmostSubform[0].Page1[0].Table_SchD[0].Row1b[0].f1_08[0]"
+ },
+ "method": "printed line numbers by geometry; other widgets keyed by position (scripts/build_niche_maps.py)",
+ "refused": [],
+ "review": {
+  "note": "rendered pages looked at 2026-12-23 (scripts/render_map.py); printed lines and cells checked against the page",
+  "pages": [
+   1
+  ],
+  "status": "visually_checked"
+ },
+ "sha256": "993afb4447fb6d0de29319bc26e811f6cc5c19dde6b28dad818c42f13a71d8ad",
+ "source": "https://www.irs.gov/pub/irs-pdf/f8995ad.pdf",
+ "text_lines": [
+  "p1:1b"
+ ],
+ "year": 2025
+}

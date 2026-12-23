@@ -16,13 +16,15 @@ Sources (pinned in data/il-2025-sources-sha256.json): il-1040.pdf (IL-1040, R-12
   x line 48 (1 for residents); line 30 = 40% of line 29 with a dependent child under 12.
 Refused (ValueError): a part-year or nonresident flag without Schedule NR inputs, a line 16 credit above the federal AGI limit, credits above line 14 are limited by
 the form (line 18), negative amounts other than federal AGI and Schedule NR income totals, a computed and an entered amount for the same line, unknown filing status, line 38 above line 37, unreviewed input.
-Entered, not computed: Schedule M lines 3 and 7, IL-E/EITC line 10d, Schedule NR Column B, Schedules CR, 1299-C, 4255, use tax (line 21),
-payments, penalty (line 34), donations.
-Not built: those schedules, the UT worksheet, the Expanded EITC Worksheet, Schedule NR Steps 3 and 4 line by line.
+Schedule M, Schedule CR, Schedule NR by line and the UT worksheet are computed in state_il_schedules when filled in.
+Entered, not computed: IL-E/EITC line 10d, Schedules 1299-C and 4255, payments, penalty (line 34), donations.
+Not built: those schedules and the Expanded EITC Worksheet.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.money import money
+from taxora import state_il_schedules as sched
+from taxora.entry_state_tables import call
 from taxora.release_scope import require_state_package
 
 ZERO = Decimal(0)
@@ -109,6 +111,8 @@ def schedule_icr(*, filing_status, federal_agi, tax_line_14, other_state_line_15
     if over and (paid or k12):
         raise ValueError("Illinois Schedule ICR property tax and K-12 credits are not allowed above the federal AGI limit.")
     l = {"3": max(ZERO, _a("Schedule ICR line 1", tax_line_14) - _a("Schedule ICR line 2", other_state_line_15))}
+    l.update({"1": _a("line 14", tax_line_14), "2": _a("line 15", other_state_line_15), "4a": paid, "4e": business,
+              "4f": paid - business, "7a": k12, "7c": max(ZERO, k12 - 250), "10c": volunteer})
     l["4g"] = _w((paid - business) * Decimal("0.05"))
     l["5"] = min(l["3"], l["4g"])
     l["6"] = l["3"] - l["5"]
@@ -116,6 +120,7 @@ def schedule_icr(*, filing_status, federal_agi, tax_line_14, other_state_line_15
     l["8"] = min(l["6"], l["7d"])
     l["9"] = l["6"] - l["8"]
     l["11"] = min(l["9"], volunteer)
+    l["12"] = l["9"] - l["11"]
     l["13"] = l["5"] + l["8"] + l["11"]
     return l
 
@@ -130,7 +135,8 @@ def il_eitc(*, federal_eitc, child_under_12=False, nr_decimal="1", reviewed=Fals
     if not 0 <= l["8"] <= 1:
         raise ValueError("Illinois Schedule IL-E/EITC line 8 must be from 0 to 1.")
     l["9"] = _w(l["7"] * l["8"])
-    l["12"] = _w(l["9"] * Decimal("0.40")) if child_under_12 else ZERO
+    l["11"] = l["9"] if child_under_12 else ZERO
+    l["12"] = _w(l["11"] * Decimal("0.40"))
     return l
 
 
@@ -140,18 +146,32 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
                    household_employment_tax="0", use_tax=None, surcharges="0", withholding="0", estimated_payments="0",
                    pass_through_withholding="0", pte_credit="0", eitc="0", child_tax_credit="0", penalty="0",
                    donations="0", refund_requested=None, part_year_or_nonresident=False, nr=None, nr_is_nonresident=False,
-                   icr=None, eitc_inputs=None, reviewed=False):
+                   icr=None, eitc_inputs=None, schedule_m=None, nr_lines=None, schedule_cr=None,
+                   other_state_tax_paid="0", use_tax_inputs=None, reviewed=False):
     require_state_package("IL")
     if not reviewed:
         raise ValueError("Illinois IL-1040 input must be reviewed.")
-    if part_year_or_nonresident and nr is None:
+    if nr is not None and nr_lines is not None:
+        raise ValueError("Illinois IL-1040 enter Schedule NR by line or its totals, not both.")
+    nested = {}
+    if part_year_or_nonresident and nr is None and nr_lines is None:
         raise ValueError("Illinois IL-1040 part-year and nonresident returns need the Schedule NR inputs (nr=).")
-    if nr_is_nonresident and nr is None:
+    if nr_is_nonresident and nr is None and nr_lines is None:
         raise ValueError("Illinois IL-1040 a nonresident needs the Schedule NR inputs (nr=).")
+    if use_tax_inputs is not None:
+        if use_tax is not None:
+            raise ValueError("Illinois IL-1040 line 21 cannot be both entered and computed.")
+        nested["use_tax_worksheet"] = sched.use_tax_worksheet(filing_status=filing_status, federal_agi=federal_agi, **use_tax_inputs)
+        use_tax = str(nested["use_tax_worksheet"]["total"])
     if use_tax is None:
         raise ValueError("Illinois IL-1040 line 21 use tax must be entered (enter 0 when none is owed).")
     if filing_status not in STATUSES:
         raise ValueError("Illinois IL-1040 filing status must be one of " + ", ".join(STATUSES) + ".")
+    if schedule_m is not None:
+        if _a("line 3", additions) or _a("line 7", other_subtractions):
+            raise ValueError("Illinois IL-1040 lines 3 and 7 cannot be both entered and computed from Schedule M.")
+        block = nested["schedule_m"] = sched.schedule_m(filing_status=filing_status, amounts=schedule_m)
+        additions, other_subtractions = str(block["12"]), str(block["42"])
     l = {"1": _w(money(federal_agi)), "2": _a("line 2", tax_exempt_interest), "3": _a("line 3", additions)}
     l["4"] = l["1"] + l["2"] + l["3"]
     l["5"], l["6"] = _a("line 5", retirement_social_security), _a("line 6", il_refund)
@@ -169,16 +189,35 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
         step = schedule_nr(base_income_line_9=str(l["9"]), exemption_line_10=str(l["10"]), reviewed=True, **nr)
         l["11"], l["12"], decimal = step["51"], step["52"], step["48"]
         l["NR-48"] = decimal
+    if nr_lines is not None:
+        step = nested["schedule_nr"] = sched.schedule_nr_lines(
+            columns=nr_lines, federal_agi=federal_agi, base_income_line_9=l["9"], exemption_line_10=l["10"])
+        for line, own in (("39", "2"), ("40", "3"), ("42", "5"), ("43", "6"), ("44", "7")):
+            if step[line + "_A"] and step[line + "_A"] != l[own]:
+                raise ValueError(f"Illinois Schedule NR line {line} column A must equal IL-1040 line {own}.")
+            step[line + "_A"] = l[own]
+        l["11"], l["12"], decimal = step["51"], step["52"], step["48"]
+        l["NR-48"] = decimal
     l["13"] = _a("line 13", recapture)
     l["14"] = l["12"] + l["13"]
+    if schedule_cr is not None:
+        if _a("line 15", other_state_credit):
+            raise ValueError("Illinois IL-1040 line 15 cannot be both entered and computed from Schedule CR.")
+        if nr_is_nonresident:
+            raise ValueError("Illinois Schedule CR is not for a full-year nonresident.")
+        nested["schedule_cr"] = sched.schedule_cr(
+            columns=schedule_cr, tax_paid=other_state_tax_paid, il_tax_line_12=l["12"],
+            part_year=nr is not None or nr_lines is not None, base_income_line_9=l["9"], exemption_line_10=l["10"])
+        other_state_credit = str(nested["schedule_cr"]["55"])
     l["15"], l["16"] = _a("line 15", other_state_credit), _a("line 16", icr_credit)
     l["17"] = _a("line 17", credit_1299c)
     if icr is not None:
         if l["16"]:
             raise ValueError("Illinois IL-1040 line 16 cannot be both entered and computed from Schedule ICR.")
-        l["16"] = schedule_icr(filing_status=filing_status, federal_agi=federal_agi, tax_line_14=str(l["14"]),
-                               other_state_line_15=str(l["15"]), nonresident=nr_is_nonresident, reviewed=True,
-                               **icr)["13"]
+        nested["schedule_icr"] = schedule_icr(filing_status=filing_status, federal_agi=federal_agi, tax_line_14=str(l["14"]),
+                                              other_state_line_15=str(l["15"]), nonresident=nr_is_nonresident,
+                                              reviewed=True, **icr)
+        l["16"] = nested["schedule_icr"]["13"]
     if l["16"] and l["1"] > (500000 if filing_status == "mfj" else 250000):
         raise ValueError("Illinois IL-1040 line 16 Schedule ICR credit is not allowed above the federal AGI limit.")
     l["18"] = min(l["14"], l["15"] + l["16"] + l["17"])
@@ -192,7 +231,7 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
     if eitc_inputs is not None:
         if l["29"] or l["30"]:
             raise ValueError("Illinois IL-1040 lines 29 and 30 cannot be both entered and computed.")
-        credit = il_eitc(nr_decimal=decimal, reviewed=True, **eitc_inputs)
+        credit = nested["schedule_eitc"] = il_eitc(nr_decimal=decimal, reviewed=True, **eitc_inputs)
         l["29"], l["30"] = credit["9"], credit["12"]
     l["31"] = sum((l[str(n)] for n in range(25, 31)), ZERO)
     l["32"], l["33"] = max(ZERO, l["31"] - l["24"]), max(ZERO, l["24"] - l["31"])
@@ -204,4 +243,21 @@ def compute_il1040(*, filing_status, federal_agi, tax_exempt_interest="0", addit
         raise ValueError("Illinois IL-1040 line 38 refund cannot exceed the line 37 overpayment.")
     l["40"] = l["37"] - l["38"]
     l["41"] = l["33"] + l["36"] if l["33"] else max(ZERO, l["36"] - l["32"])
+    l.update(nested)
     return l
+
+
+ENTRY_TABLES = {
+    "schedule_m": sched.M_TABLE, "nr_lines": sched.NR_TABLE, "schedule_cr": sched.CR_TABLE,
+    "use_tax_inputs": call("taxora.state_il_schedules", "use_tax_worksheet", ("filing_status", "federal_agi")),
+    "nr": call(__name__, "schedule_nr", ("base_income_line_9", "exemption_line_10")),
+    "icr": call(__name__, "schedule_icr", ("filing_status", "federal_agi", "tax_line_14", "other_state_line_15", "nonresident")),
+    "eitc_inputs": call(__name__, "il_eitc", ("nr_decimal",)),
+}
+ENTRY_CAPTIONS = {
+    "schedule_m": "Schedule M: other additions and subtractions (lines 3 and 7)", "nr_lines": "Schedule NR: income by column",
+    "schedule_cr": "Schedule CR: credit for tax paid to other states", "other_state_tax_paid": "Schedule CR line 51: tax paid to other states",
+    "use_tax_inputs": "Use tax worksheet (line 21)", "use_tax": "Line 21: use tax (enter 0 when none)",
+    "icr": "Schedule ICR: property tax, K-12 and volunteer credits", "eitc_inputs": "Schedule IL-E/EITC: earned income credit",
+    "nr": "Schedule NR totals (when the schedule by column is not filled in)", "nr_is_nonresident": "Full-year nonresident",
+}

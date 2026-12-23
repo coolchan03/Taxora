@@ -6,6 +6,14 @@
 - Desktop: scaling declared to Windows, screens fit 1366x768 at 150 %, 269 captions typed from printed forms.
 - Browser suites and the related Python tests pass; the full Python suite was not run. Not checked on Windows, a real phone, or with a screen reader.
 
+## 2026-12-23 Other tax years, paused for state work (branch work/r7-years)
+- Rechecked irs.gov: no newly final 2026 forms. Four 2025 instruction files wrongly pinned as 2026 were unpinned (KNOWN_ISSUES Y26-PINS).
+- 2026 calculators: 2441, 461, 4835, 4970, 5329, 8582, 8801, 8829, 8839, 8941, Schedules B, C, E Part I, F. Schedule F and E Part I also calculate for 2024. Calculation only.
+- Pick up at KNOWN_ISSUES Y26-CALC (2026 Schedules 2 and 3), then 2024 print maps (8889, 7206, 8824, 4684), then 2018-2023 credits and printing (none started).
+## 2026-12-23 CI uses the real exe and APK (branch work/r7-smoke)
+- `windows-exe.yml` drives the built exe on Windows before the release step; `web-android.yml` drives the uploaded APK on an Android 15 emulator. What they check and what still needs a person: docs/WINDOWS_TEST_CHECKLIST.md, docs/WEB_AND_ANDROID.md.
+- Fixed: Ctrl+O and Ctrl+F did nothing; no client could be picked without a mouse; clipped captions; Calculate window in the screen corner; Tk icon on the window; debuggable APK; Back closed the Android app; web address in the delete question; broken line numbers in the phone's 1040 table. Small fixes only; the UI UX Pro Max search was not run.
+
 ## 2026-12-23 Web app and Android web wrapper (branch work/web-android)
 - `web/` runs the desktop engine in the browser (Pyodide); `android-web/` packages it with no permissions. Scope and limits: docs/WEB_AND_ANDROID.md. Not full parity.
 - Browser tests (`node web/tests/e2e.mjs`) pass at phone and desktop sizes. The APK builds (debug and keystore-signed) but was not run on a device or emulator. Nothing published.
@@ -2077,3 +2085,12 @@ Added calculation or record modules for every remaining inventory row without on
 ## 2026-12-22: state depth pass (branch work/state-depth)
 
 Added 2025 part-year or nonresident calculations (CA 540NR, NY IT-203, PA, IL Schedule NR, NC Schedule PN, VA 763, NJ-1040NR) and credits or schedules (NY IT-213 and IT-215 State part, PA Schedule SP, IL ICR and IL-E/EITC, OH Schedule of Credits lines, NC other-state credit) from official pinned sources. Calculation only, gated, no UI or printing, no second-person review. Open items: KNOWN_ISSUES.md "State depth pass" and STATE-* entries after it. Full suite with the local reference archive linked: 5,970 passed, 264 skipped, 1 failed (test_irs_manifest, unmanifested local PDF, pre-existing).
+
+## 2026-12-23: supporting 2025 forms, screens and printing (branch work/r7-f25, stopped early for the state priority)
+
+Added checked maps, captions, screens and print order for 21 supporting forms of the 1040, 1120, 1120-S and 1065 (list: COMPLETION_CHECKLIST.md 15.2a). Nothing calculates from these screens yet. The rest of the federal 2025 pass was not started.
+
+Where to pick up:
+1. `taxora/form_calcs.py` adapters for the new screens whose modules exist: 1-A (`individual_deductions`), 5329, 6781, 7203, 8889, 8993, 1040-X, 1120-X. Column cells are keyed `<line>.<column>` (for example `1.B`, `47.e`); `taxora/print_from_calc.py` accepts only plain line ids, so extend `_LINE_KEY` and `_lines_of` first.
+2. New modules for Schedules H, R and J (sources pinned: f/i1040sh, f/i1040sr, f/i1040sj --2025).
+3. Draft the remaining maps with `scripts/build_niche_maps.py <references folder> <form>`: 1065x 1045 1139 4136 8810 1118, then 1120f 1120l 1120pc 1120rei 1120ric 1120fsc 1120icd 4626 4720 5227 5471 8865 3468 1041a 1041v 8872 5768 8971 8979 8288 8288a 56 2848 8821 8822 8822b 8233 8833 706ce 5884c 7205 2439 8826. All drafted without error on 2026-12-23 and every source URL returned the pinned hash; the drafts were not committed because their pages were not looked at. Look at the render, then approve.

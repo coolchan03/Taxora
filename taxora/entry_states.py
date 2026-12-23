@@ -2,8 +2,9 @@
 
 FORMS lists each state's entry point. The fields of a screen are that function's keyword parameters, so the screen cannot
 drift from the calculation. Nothing is computed here: the text typed is converted and passed to the state module, which
-validates it and refuses what it does not support. Every call goes through release_scope.require_state_package, so the
-screens are inactive unless TAXORA_STATES is switched on.
+validates it and refuses what it does not support. A parameter that takes a table or list has one named box per amount
+(taxora/entry_state_tables.py); its boxes are stored as "parameter.box" or "parameter.row.box". Every call goes through
+release_scope.require_state_package, so the screens are inactive unless TAXORA_STATES is switched on.
 """
 import importlib
 import inspect
@@ -12,6 +13,8 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
+from taxora import entry_state_rows_a, entry_state_rows_b, entry_state_rows_c, entry_state_tables
+from taxora.entry_state_tables import caption
 from taxora.release_scope import require_state_package
 
 # (state code, printed form name, module, function)
@@ -28,7 +31,7 @@ _ROWS = (
     ("MA", "Form 1", "ma_form1", "compute_ma1"), ("MD", "Form 502", "md_502", "compute_502"),
     ("ME", "Form 1040ME", "me_1040me", "compute_1040me"), ("MI", "MI-1040", "mi_1040", "compute_mi1040"),
     ("MN", "Form M1", "mn_m1", "compute_m1"), ("MO", "MO-1040", "mo_1040", "compute_mo1040"),
-    ("MS", "Form 80-105", "ms", "prepare_resident_2025"), ("MS", "Form 83-105", "ms_corporate_return", "compute_83_105"),
+    ("MS", "Form 80-105", "ms_form80_105", "compute_80_105"), ("MS", "Form 83-105", "ms_corporate_return", "compute_83_105"),
     ("MS", "Form 84-105", "ms_pte_return", "compute_84_105"), ("MT", "Form 2", "mt_form2", "compute_mt2"),
     ("NC", "D-400", "nc_d400", "compute_d400"), ("ND", "ND-1", "nd_nd1", "compute_nd1"),
     ("NE", "Form 1040N", "ne_1040n", "compute_1040n"), ("NJ", "NJ-1040", "nj_nj1040", "compute_nj1040"),
@@ -40,9 +43,10 @@ _ROWS = (
     ("UT", "TC-40", "ut_tc40", "compute_tc40"), ("VA", "Form 760", "va_form760", "compute_760"),
     ("VT", "IN-111", "vt_in111", "compute_in111"), ("WI", "Form 1", "wi_form1", "compute_form1"),
     ("WV", "IT-140", "wv_it140", "compute_it140"),
-)
+) + entry_state_rows_a.ROWS + entry_state_rows_b.ROWS + entry_state_rows_c.ROWS
 # Built from non-official copies (official site answered HTTP 403). See KNOWN_ISSUES.md and the module docstrings.
 UNVERIFIED = frozenset({"KY", "ME", "MI", "RI", "UT", "VT"})
+UNVERIFIED_FORMS = entry_state_rows_a.UNVERIFIED | entry_state_rows_b.UNVERIFIED | entry_state_rows_c.UNVERIFIED  # form keys
 UNVERIFIED_LABEL = ("UNVERIFIED: built from third-party copies of the form because the official site refused access. "
                     "Check every figure against the official form and instructions.")
 # Numeric filing statuses the module checks without naming them in STATUSES.
@@ -59,10 +63,11 @@ PARTIAL_LABEL = ("Partial 2025 resident or entity workpaper. No second person ha
 class StateField:
     name: str
     caption: str
-    kind: str            # "text", "bool" or "choice"
+    kind: str            # "text", "bool", "choice" or "table"
     required: bool
     choices: tuple = ()
     default: str = ""
+    table: object = None  # the entry_state_tables.Table of a "table" field
 
 
 @dataclass(frozen=True)
@@ -75,7 +80,7 @@ class StateForm:
 
     @property
     def label(self):
-        return UNVERIFIED_LABEL if self.code in UNVERIFIED else PARTIAL_LABEL
+        return UNVERIFIED_LABEL if self.code in UNVERIFIED or self.key in UNVERIFIED_FORMS else PARTIAL_LABEL
 
 
 FORMS = {f"{code} {name}": StateForm(f"{code} {name}", code, name, "taxora.state_" + module, function)
@@ -93,15 +98,6 @@ def _function(form):
     return module, getattr(module, form.function)
 
 
-def caption(name):
-    match = re.match(r"^line_?(\d+[a-z]?)(?:_(.*))?$", name)
-    if match:
-        rest = (match.group(2) or "").replace("_", " ")
-        return f"Line {match.group(1)}" + (f": {rest}" if rest else "")
-    text = name.replace("_", " ")
-    return text[:1].upper() + text[1:]
-
-
 def _statuses(form, module):
     return NUMERIC_STATUSES.get(form.code) or tuple(getattr(module, "STATUSES", ()))
 
@@ -111,21 +107,53 @@ def fields(key):
     form = _form(key)
     require_state_package(form.code)
     module, function = _function(form)
+    tables = entry_state_tables.tables(module)
+    captions, picks = getattr(module, "ENTRY_CAPTIONS", {}), getattr(module, "ENTRY_CHOICES", {})
     out = []
     for p in inspect.signature(function).parameters.values():
         if p.name in ("pins", "allow_unverified_credits"):
             continue
         required = p.default is inspect.Parameter.empty
         statuses = _statuses(form, module) if p.name in ("filing_status", "status") else ()
-        if isinstance(p.default, bool) or p.name == "reviewed":
-            out.append(StateField(p.name, "I reviewed these entries" if p.name == "reviewed" else caption(p.name), "bool",
+        choices = statuses or picks.get(p.name, ())
+        label = captions.get(p.name) or caption(p.name)
+        if p.name in tables:
+            out.append(StateField(p.name, label, "table", required, table=tables[p.name]))
+        elif isinstance(p.default, bool) or p.name == "reviewed":
+            out.append(StateField(p.name, "I reviewed these entries" if p.name == "reviewed" else label, "bool",
                                   False, default="1" if p.default is True else ""))
-        elif statuses:
-            out.append(StateField(p.name, caption(p.name), "choice", required, tuple(str(s) for s in statuses)))
+        elif choices:
+            default = "" if required or p.default is None else str(p.default)
+            out.append(StateField(p.name, label, "choice", required, tuple(str(s) for s in choices), default))
         else:
             default = "" if required or p.default is None else str(p.default)
-            out.append(StateField(p.name, caption(p.name), "text", required, default=default))
+            out.append(StateField(p.name, label, "text", required, default=default))
     return tuple(out)
+
+
+def _check_names(key, names, specs):
+    for name in sorted(names):
+        head = specs.get(name.split(".", 1)[0])
+        if name not in specs and not (head is not None and head.kind == "table"
+                                      and entry_state_tables.owns(head.table, head.name, name)):
+            raise ValueError(f"{key} has no field {name!r}.")
+
+
+def entered(key, values):
+    """The boxes worth saving: known names that differ from the default. This is what the client file keeps."""
+    specs = {f.name: f for f in fields(key)}
+    _check_names(key, values, specs)
+    defaults = {f.name: f.default for f in specs.values()}
+    for f in specs.values():
+        if f.kind == "table":
+            count = max(1, entry_state_tables.row_count(f.name, values))
+            defaults.update({path: box.default for path, box in entry_state_tables.leaves(f.table, f.name, count)})
+    out = {}
+    for name, text in values.items():
+        text = str(text or "").strip()
+        if text != defaults.get(name, ""):
+            out[name] = text
+    return out
 
 
 def _pairs(text):
@@ -167,19 +195,26 @@ def compute(key, values):
     module, function = _function(form)
     parameters = inspect.signature(function).parameters
     specs = {f.name: f for f in fields(key)}
-    unknown = set(values) - set(specs)
-    if unknown:
-        raise ValueError(f"{key} has no field {sorted(unknown)[0]!r}.")
+    _check_names(key, values, specs)
+    values = {name: str(text or "") for name, text in values.items()}
     kwargs = {}
     for name, spec in specs.items():
-        text = str(values.get(name, "") or "").strip()
-        if spec.kind == "bool":
+        text = values.get(name, "").strip()
+        if spec.kind == "table" and not text:
+            table = entry_state_tables.build(spec.table, name, values, f"{spec.caption}: ",
+                                             lambda t, n=name: _convert(n, t, parameters[n], form.code))
+            if table is not None:
+                kwargs[name] = table
+            elif spec.required:
+                raise ValueError(f"{spec.caption} is required.")
+        elif spec.kind == "bool":
             kwargs[name] = text == "1"
         elif not text:
             if spec.required:
                 raise ValueError(f"{spec.caption} is required.")
         elif spec.kind == "choice":
-            match = [s for s in _statuses(form, module) if str(s) == text]
+            allowed = _statuses(form, module) if name in ("filing_status", "status") else ()
+            match = [s for s in allowed or spec.choices if str(s) == text]
             if not match:
                 raise ValueError(f"{spec.caption}: choose one of {', '.join(spec.choices)}.")
             kwargs[name] = match[0]

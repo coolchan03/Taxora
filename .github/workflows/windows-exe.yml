@@ -22,8 +22,8 @@ jobs:
     env:
       PYTHONPATH: tests
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
       - name: Install build dependencies
@@ -57,7 +57,21 @@ jobs:
           if (-not $exe) { throw "No exe was built." }
           $process = Start-Process -FilePath $exe.FullName -ArgumentList "--version" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "The exe did not start (exit code $($process.ExitCode))." }
-      - uses: actions/upload-artifact@v4
+      # Real keys and clicks on the real window; see the script. A failure stops the job before the release step below.
+      - name: Use the exe like a person (create, save, reopen, calculate, print, back up)
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $exe = Get-ChildItem .artifacts/release -Filter "Taxora-*.exe" | Select-Object -First 1
+          python -B packaging/smoke_windows.py $exe.FullName .artifacts/smoke/shots
+          if ($LASTEXITCODE -ne 0) { throw "The exe failed the smoke test; see the screenshots artifact." }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: Taxora-windows-screenshots
+          path: .artifacts/smoke/shots/*
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Taxora-windows-exe
           path: .artifacts/release/Taxora-*.exe

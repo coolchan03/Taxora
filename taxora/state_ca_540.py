@@ -8,11 +8,13 @@ Sources (pinned in data/ca-2025-sources-sha256.json): 2025 Form 540 and the 2025
   $107,988); 62 = 1% of taxable income over $1,000,000; 47-115 as printed. Whole dollars, 50 cents up.
 Refused: unreviewed input, part-year/nonresident (540NR), unknown status, negative amounts, line 98 above line 97,
 a claimed dependent with blind/senior/dependent exemptions.
-Entered, not computed: 13, 14, 16, itemized deductions, 34, 40-45, 61, 63, 71-77, 91, 92, 110, 112, 113. Not built:
-Schedules CA, P, S, FTB 3514 (EITC), 3506, 3800, 3803.
+Entered, not computed: 13, 14, 16, itemized deductions, 34, 40-45, 61, 63, 71-77, 91, 92, 110, 112, 113. Lines 14,
+16, 18, 40, 61 and 75-77 are computed when their schedules (state_ca_schedules) are filled in. Not built: Schedule S,
+Schedule P Part III beyond the care credit, FTB 3800, 3803.
 """
 from decimal import Decimal, ROUND_CEILING
 
+from taxora import state_ca_schedules as sched
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 
@@ -22,6 +24,10 @@ _RATES = ("0.01", "0.02", "0.04", "0.06", "0.08", "0.093", "0.103", "0.113", "0.
 _X = (0, 11079, 26264, 41452, 57542, 72724, 371479, 445771, 742953)
 _Y = (0, 22158, 52528, 82904, 115084, 145448, 742958, 891542, 1485906)
 _Z = (0, 22173, 52530, 67716, 83805, 98990, 505208, 606251, 1010417)
+
+
+ENTRY_TABLES = sched.TABLES
+ENTRY_CAPTIONS = sched.CAPTIONS
 
 
 def tax_on_taxable_income(*, filing_status, taxable_income):
@@ -45,7 +51,8 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
                 care_credit="0", other_credits="0", paid_rent_qualifies=False, amt="0", other_taxes="0",
                 withholding="0", estimated_payments="0", other_withholding="0", film_credit="0", eitc="0",
                 young_child_credit="0", foster_youth_credit="0", use_tax="0", isr_penalty="0",
-                apply_to_estimates="0", contributions="0", penalties="0", underpayment_penalty="0",
+                apply_to_estimates="0", contributions="0", penalties="0", underpayment_penalty="0", income_schedule=None,
+                itemized_schedule=None, care_inputs=None, eitc_inputs=None, amt_inputs=None,
                 part_year_or_nonresident=False, reviewed=False):
     require_state_package("CA")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
@@ -64,6 +71,9 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
     l = {"7": Decimal(153 * personal), "8": Decimal(153 * blind), "9": Decimal(153 * senior),
          "10": Decimal(475 * deps)}
     l["11"] = l["7"] + l["8"] + l["9"] + l["10"]
+    subtractions, additions, itemized = sched.attach(_P, l, filing_status=filing_status, federal_agi=federal_agi,
+                                                     income_schedule=income_schedule, itemized_schedule=itemized_schedule,
+                                                     typed=(subtractions, additions, itemized))
     l["13"], l["14"], l["16"] = n("13", federal_agi), n("14", subtractions), n("16", additions)
     l["15"] = signed(str(l["13"] - l["14"]))
     l["17"] = l["15"] + l["16"]
@@ -71,6 +81,8 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
     if claimed_dependent:
         standard = min(standard, max(n("18 earned income", earned_income), Decimal(1350)))
     l["18"] = max(n("18 itemized", itemized), standard)
+    if itemized_schedule is not None:
+        l["schedule_ca"]["D30"] = l["18"]
     l["19"] = max(ZERO, l["17"] - l["18"])
     l["31"] = tax_on_taxable_income(filing_status=filing_status, taxable_income=str(l["19"]))
     threshold = 504411 if joint else 378310 if filing_status == "hoh" else 252203
@@ -83,6 +95,28 @@ def compute_540(*, filing_status, federal_agi, subtractions="0", additions="0", 
     l["33"] = max(ZERO, l["31"] - l["32"])
     l["34"] = n("34", schedule_g_tax)
     l["35"] = l["33"] + l["34"]
+    if amt_inputs is not None:
+        sched.not_both(_P, "61", amt, amt_inputs)
+        block = l.get("schedule_ca", {})
+        used = l["18"] != standard or (itemized_schedule is not None and l["18"] == block["D29"])
+        if used and itemized_schedule is None:
+            raise ValueError(f"{_P} Schedule P needs the Schedule CA itemized deductions when the return itemizes.")
+        l["schedule_p"] = sched.schedule_p(
+            filing_status=filing_status, itemized_used=used, deduction_line_18=l["18"], taxable_before_floor=l["17"] - l["18"],
+            itemized_limit=block.get("Dlimit", ZERO), regular_tax_line_31=l["31"], **amt_inputs)
+        amt = str(l["schedule_p"]["26"])
+    if care_inputs is not None:
+        sched.not_both(_P, "40", care_credit, care_inputs)
+        l["ftb_3506"] = sched.care_credit_3506(filing_status=filing_status, federal_agi=federal_agi, **care_inputs)
+        care_credit = l["ftb_3506"]["12"]
+        if amt_inputs is not None:                          # Schedule P Part III: this credit reduces excess tax only
+            care_credit = min(care_credit, max(ZERO, l["35"] - l["schedule_p"]["24"]))
+        care_credit = str(care_credit)
+    if eitc_inputs is not None:
+        for line, typed in (("75", eitc), ("76", young_child_credit), ("77", foster_youth_credit)):
+            sched.not_both(_P, line, typed, eitc_inputs)
+        block = l["ftb_3514"] = sched.eitc_3514(filing_status=filing_status, federal_agi=federal_agi, **eitc_inputs)
+        eitc, young_child_credit, foster_youth_credit = str(block["20"]), str(block["28"]), str(block["39"])
     l["40"], l["43-45"] = n("40", care_credit), n("43-45", other_credits)
     l["46"] = ZERO
     limit = 53994 if filing_status in ("single", "mfs") else 107988

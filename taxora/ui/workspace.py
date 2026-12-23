@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -142,11 +143,11 @@ class WorkspaceApp:
             self.frames[name] = ttk.Frame(self.body, padding=10)
         if release_scope.states_active():
             ttk.Button(side, text="State returns", style="Nav.TButton",
-                       command=lambda: open_states(root)).pack(fill=tk.X, pady=(10, 1))
+                       command=lambda: open_states(root, self)).pack(fill=tk.X, pady=(10, 1))
         root.bind("<Control-s>", lambda _e: self.save())
         root.bind("<Control-n>", lambda _e: self.new_client())
-        root.bind("<Control-o>", lambda _e: self.focus_clients())
-        root.bind("<Control-f>", lambda _e: self.focus_form_search())
+        root.bind("<Control-o>", lambda _e: self._focus_clients())
+        root.bind("<Control-f>", lambda _e: self._focus_form_search())
         root.bind("<F6>", lambda _e: self._move_focus(forward=True))
         root.bind("<Shift-F6>", lambda _e: self._move_focus(forward=False))
         root.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -319,6 +320,10 @@ class WorkspaceApp:
         self.show("Clients")
         try:
             self.client_tree.focus_set()
+            rows = self.client_tree.get_children()
+            if rows and not self.client_tree.selection():     # arrow keys and Enter do nothing until a row has the focus
+                self.client_tree.selection_set(rows[0])
+                self.client_tree.focus(rows[0])
         except tk.TclError:
             pass
         return "break"
@@ -917,6 +922,7 @@ class WorkspaceApp:
         ttk.Button(buttons, text="Calculate", style="Primary.TButton", command=go).pack(side=tk.RIGHT)
         win.bind("<Return>", go)
         win.bind("<Escape>", lambda _e: win.destroy())
+        self.root.eval(f"tk::PlaceWindow {win} widget {self.root}")   # Windows would put it in the corner of the screen
         win.grab_set()
         win.focus_set()
 
@@ -1367,10 +1373,11 @@ class WorkspaceApp:
 def main(folder, template_dir=None):
     use_real_pixels()
     root = tk.Tk()
+    if sys.platform == "win32" and getattr(sys, "frozen", False):
+        root.iconbitmap(default=sys.executable)     # the exe's own icon instead of Tk's feather
     WorkspaceApp(root, Workspace(folder, template_dir=template_dir))
     root.mainloop()
 
 
 if __name__ == "__main__":
-    import sys
     main(sys.argv[1] if len(sys.argv) > 1 else str(Path.home() / "Taxora"), sys.argv[2] if len(sys.argv) > 2 else None)

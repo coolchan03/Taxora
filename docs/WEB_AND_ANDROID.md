@@ -1,6 +1,6 @@
 # Taxora web app and Android web wrapper
 
-Status: built and tested in desktop Chromium. **Not full parity with the desktop app.** Not published yet.
+Status: built; tested in desktop Chromium and, for the APK, on an Android emulator. **Not full parity with the desktop app.** Not published yet.
 
 ## How it works
 
@@ -63,7 +63,8 @@ Everything in `docs/WHAT_IS_MISSING.md` about the engine applies here too.
 python web/build.py --zip          # web/dist/ and web/taxora-web-<version>.zip (about 33 MB)
 python web/serve.py                # http://127.0.0.1:8080
 node web/tests/e2e.mjs             # needs Playwright, Chromium, and a Python with the package's dependencies (PYTHON=...)
-gradle -p android-web assembleDebug   # after web/build.py; Android SDK 35, Java 17+, Gradle 8.9 or later
+gradle -p android-web assembleRelease # after web/build.py; Android SDK 35, Java 17+, Gradle 8.9 or later
+node android-web/tests/device.mjs app.apk   # one running emulator, adb, Playwright; web/dist present
 ```
 
 The web app must be served over HTTPS (or from 127.0.0.1); opening `index.html` as a file does not work.
@@ -74,12 +75,31 @@ If the IRS replaces a pinned form, the build stops until the pin is reviewed.
 In Chromium at 390x844 and 1366x900: the 1040 result equals the desktop engine's output byte for byte for one synthetic
 return; encrypted storage, unlock, refusals, export/import with the desktop code; a printed PDF identical to the
 desktop's; offline reload; 2026 calculation and review PDF; one workpaper route compared with the desktop command; the
-state switch and unverified label; no requests off the app's origin and no console errors. The Android contract (origin,
-headers, save/print/export bridge) was **simulated in Chromium**.
+state switch and unverified label; no requests off the app's origin and no console errors.
 
-**Not tested:** the APK on a phone or emulator (no hardware virtualisation was available), Firefox, Safari/iOS, screen
-readers, large real returns, low-memory phones. The engine needs a current browser or Android System WebView.
-Before relying on the APK: install it, create a practice client, save, close and reopen, import, export and print.
+**The APK on an Android emulator.** `web-android.yml` installs the exact APK file it uploads on an Android 15 (API 35)
+x86_64 emulator, WebView 124, and uses it (`android-web/tests/device.mjs`). A failure turns the run red and
+`publish-web-android.yml` then publishes nothing. Screenshots: the **Taxora-android-screenshots** artifact. It checks:
+
+- the APK has no permission and is not debuggable, starts, and shows no page error, crash or "not responding" in the log;
+- the synthetic Form 1040 equals the desktop engine line by line;
+- a client is created (one field through the phone's keyboard), saved, the app force-closed, started, unlocked, and the
+  entry is there; Form 4952 is calculated and saved;
+- Back goes to the previous screen; turning the phone keeps the client open;
+- Save PDF through Android's file picker gives the desktop's pages; Print through Android's print screen ("Save as PDF")
+  gives a two-page PDF with the amount;
+- Export through the file picker opens with the desktop code; delete asks first; import through the picker brings it back;
+- the client's name, the password and the database are not readable in the app's stored client files.
+
+The APK contains no test hook. The test can look inside the page only because emulator images are "userdebug" systems, on
+which Android allows that for every app. The app is a release build even when signed with a debug key: up to 1.0.6 the APK was
+debuggable, so somebody with the phone unlocked and a USB cable could have read an open client.
+
+**Still needs a person or a device:** a real phone (ARM processor) and tablet; Android 8 to 14 and older WebViews; the owner-signed APK
+and updating it in place; paper printers; low-memory phones; being pushed out of memory in the background (the client
+locks and unsaved typing is lost); Android dark theme; large real returns; TalkBack and other screen readers;
+Firefox, Safari/iOS. The engine needs a current browser or Android System WebView. Before relying on the APK, do the same steps
+once on your own phone with a practice client.
 
 ## Publishing (manual)
 

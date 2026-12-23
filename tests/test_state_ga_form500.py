@@ -182,9 +182,9 @@ class GaForm500PartYearTests(unittest.TestCase):
     def test_schedule3_nol_limit_applies_after_line_15a(self):
         r = run_part_year(nol_2018_and_later="50000")
         self.assertEqual(r["line15a"], D("26456.00"))
-        self.assertEqual(r["line15b"], D("21164.80"))  # 80% of 26,456
-        self.assertEqual(r["line15c"], D("5291.20"))
-        self.assertEqual(r["line16"], D("275"))         # 5,291.20 x 5.19% = 274.61
+        self.assertEqual(r["line15b"], D("21164.00"))  # 80% of 26,456, whole dollars down
+        self.assertEqual(r["line15c"], D("5292.00"))
+        self.assertEqual(r["line16"], D("275"))         # 5,292 x 5.19% = 274.65
 
     def test_line_15a_floors_at_zero_when_schedule3_is_a_loss(self):
         # Column A is negative (100% ratio per the page 26 rule); 100 - 12,000 -> Schedule 3 line 14 is negative.
