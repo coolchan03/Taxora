@@ -4,6 +4,9 @@ ROWS: (state code, printed form name, module after "state_", function). UNVERIFI
 from a third-party copy; they are labeled unverified on screen.
 """
 ROWS = (
+    ("AZ", "Form 140PY", "az_140py", "compute_140py"),
+    ("AZ", "Form 140NR", "az_140py", "compute_140nr"),
+    ("AZ", "Form 140 Schedule A", "az_140py", "compute_schedule_a"),
     ("IN", "Schedule 1", "in_schedules", "compute_schedule_1"),
     ("IN", "Schedule 2", "in_schedules", "compute_schedule_2"),
     ("IN", "Schedule 3", "in_schedules", "compute_schedule_3"),

@@ -24,6 +24,24 @@
       "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140NR_f.pdf",
       "sha256": "968e6d01bdca5db7a6a5253df3bd9e8e699b415a8e28a85d44c13f5a259d0ea7",
       "bytes": 1168112
+    },
+    {
+      "file": "140pyi.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140PYBooklet.pdf",
+      "bytes": 3380210,
+      "sha256": "2fa324b5dd72c8e099d0db6a1a65c15443c5416e4767feb334d06eabafd6162c"
+    },
+    {
+      "file": "140nri.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140NRBooklet.pdf",
+      "bytes": 3312767,
+      "sha256": "e220d617bf187c98b5ca055d9d8259edbe5b97bc53ebb749914029740ad81f07"
+    },
+    {
+      "file": "scha.pdf",
+      "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140SCHA_f.pdf",
+      "bytes": 740092,
+      "sha256": "4ecef553756cd1f29ce378be10f1d0be565a67628095d67ebeb1fea0f092f450"
     }
   ]
 }

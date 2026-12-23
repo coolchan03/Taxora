@@ -9,3 +9,10 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C2 | OH | IT NRC Sections I, II and III. Printed | - |
 | C3 | OH | SD 100, both tax bases, 210 taxing districts. Printed | Estimated tax penalty (IT/SD 2210) is entered |
 | C10 | IN | Schedules 1-6, CT-40, IN-EIC, CC-40, SC-40, Lake County credit; IT-40PNR with Schedules A-G and CT-40PNR (home county and work county). Printed | Perry County lines 5-6; IN-DEP names; IN-H, IN-CR, IN-OCC, IN-EDGE, IT-40NOL, IT-2210 amounts are entered |
+| C12 | AZ | Form 140PY and Form 140NR. Printed (pages 1-3) | Page 4-6 schedules (names, other additions and subtractions) are entered as totals; Schedules A(PY), A(PYN), A(NR) entered |
+| C13 | AZ | Form 140 Schedule A. Printed | Forms 301 and 309: files not found (404); 120, 120S, 165 in pass 2 |
+
+## Requests for workstream A (files C may not edit)
+
+- `print_states.line_values` drops the decimals of a ratio of exactly 1.000, so it prints "1" at the right edge of the ratio boxes (OH IT NRC line 19, IN Schedule A
+  line 21D, AZ line 27). Keeping the text when the amount has three or more decimals would fix it: `if amount == amount.to_integral_value() and amount.as_tuple().exponent > -3`.
