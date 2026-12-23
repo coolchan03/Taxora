@@ -4,6 +4,15 @@ ROWS: (state code, printed form name, module after "state_", function). UNVERIFI
 from a third-party copy; they are labeled unverified on screen.
 """
 ROWS = (
+    ("WV", "Schedule M", "wv_schedules", "compute_schedule_m"),
+    ("WV", "Tax Credit Recap", "wv_schedules", "compute_recap"),
+    ("WV", "Schedule A", "wv_schedules", "compute_schedule_a"),
+    ("WV", "Schedule A Part II", "wv_schedules", "compute_schedule_a_part_2"),
+    ("WV", "Schedule E", "wv_schedules", "compute_schedule_e"),
+    ("WV", "Schedule HEPTC-1", "wv_schedules", "compute_heptc1"),
+    ("WV", "Schedule UT", "wv_schedules", "compute_schedule_ut"),
+    ("WV", "Schedule FTC-1", "wv_it140_worksheets", "family_tax_credit"),
+    ("WV", "Low income exclusion worksheet", "wv_it140_worksheets", "low_income_exclusion"),
     ("OK", "Form 511", "ok_511", "compute_511"),
     ("OK", "Schedules 511-A, B and C", "ok_511", "compute_511_schedules"),
     ("OK", "Form 511-NR", "ok_511", "compute_511nr"),

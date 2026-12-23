@@ -18,6 +18,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C27 | KS | Schedule S A and B, K-40 lines 9-10 for part-year and nonresidents, Schedule A, other-state credit worksheets; K-40, S and A printed | K-210, K-40PT/H (pass 3). The state file carries a 'do not submit photocopies' watermark: review copies only |
 | C29 | DE | PIT-NON, PIT-RES filing status 4 (combined separate), PIT-RSA, PIT-NSA, PIT-RSS Schedules I/II, other-state credit worksheet; maps DE-NON, DE-RES4, DE-RSA, DE-NSA, DE-RSS viewed | amended-return lines, PIT-RSS III-V and PIT-NNS lists print blank; PIT-CRS, PIT-UND, PIT-STC amounts are entered |
 | C25 | OK | Form 511 all pages (schedules D-G in the same screen), Schedules A-C, Form 511-NR with 511-NR-1 and A-F; maps OK, OK-ABC, OK-NR, OK-NR1, OK-NRABC viewed | Forms 511-TX, 511-CR, 511-EIC, 538-H/S, 573, 576, 578 amounts are entered; use tax is entered |
+| C31 | WV | IT-140 printed; nonresident/part-year (Schedule A Parts I and II), Schedules M, E, HEPTC-1, FTC-1, UT, Tax Credit Recap, low-income exclusion; 9 maps viewed | SCTC-A not built: the state accepts only the original it mails; IT-210 penalty entered; Schedules H and DP print blank |
 
 ## Requests for workstream A (files C may not edit)
 
