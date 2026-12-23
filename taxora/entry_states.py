@@ -19,7 +19,7 @@ from taxora.release_scope import require_state_package
 
 # (state code, printed form name, module, function)
 _ROWS = (
-    ("AL", "Form 40", "al_form40", "form40"), ("AL", "Form 20C", "al_form20c", "compute_20c"),
+    ("AL", "Form 40", "al_form40", "form40"), ("AL", "Form 20C", "al_business", "compute_al20c"),
     ("AR", "AR1000F", "ar_return", "compute_ar1000f"), ("AZ", "Form 140", "az_140", "compute_az140"),
     ("CA", "Form 540", "ca_540", "compute_540"), ("CO", "DR 0104", "co_0104", "compute_dr0104"),
     ("CT", "CT-1040", "ct_1040", "compute_ct1040"), ("DC", "D-40", "dc_d40", "compute_d40"),
