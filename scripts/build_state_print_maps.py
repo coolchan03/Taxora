@@ -14,7 +14,8 @@ the printed row numbers alone, so the visual check is the only proof. "keep" lis
 pages, y ([top, bottom] in points from the top of the page), columns ({"a": [x range of the box middle]}, giving "1z_a"),
 lines (limit to these) and skip. Static entries also take prefix and suffix. The names must be the schedule's result keys;
 "lines" may be left out, and then every box found by a section is mapped.
-"parens" lists lines whose parentheses are preprinted. "min_width" (40) skips narrower boxes. "decimals" marks lines whose point
+"parens" lists lines whose parentheses are preprinted. "min_width" (40) skips narrower boxes. "at" names a fillable box by page
+and lower left corner. "decimals" marks lines whose point
 is preprinted: {"38": {"digits": 4, "whole": [x0, x1]}}. "section" names the nested result a schedule prints from, "title" its name, "order" its place after the main form, "also" other screens that use it.
 A key such as NY-IT203 is a second form of that state.
 
@@ -85,7 +86,7 @@ def candidates(pdf, pages, width=40):
         middle, best = (top + bottom) / 2, None
         for wx0, wy0, wx1, wy1, word in on_page[page - 1]:
             # The line number may be glued to its dot leader ("......1").
-            m = re.fullmatch(r"(?:\(|\.+)?(\d{1,2}[a-zA-Z]?\d?|\d{3})[.):]?", word)
+            m = re.fullmatch(r"(?:\(|\.+)?([1-9]\d?[a-zA-Z]?\d?|\d{3})[.):]?", word)
             if m and (wx0, wy0) in references[page - 1]:
                 continue                                  # a cross reference ("from line 19"), not this row's number
             if m and wx1 <= x0 + 4 and abs((wy0 + wy1) / 2 - middle) <= max(5, (bottom - top) / 2 + 1):
@@ -177,6 +178,12 @@ def build(code, pdf, png):
             mapped[line] = box
     mapped = {line: f for line, f in mapped.items() if line not in cfg.get("exclude", ())}
     mapped.update(cfg.get("extra", {}))
+    fields = [box for _n, box, *_rest in widgets(pdf)] if cfg.get("at") else []
+    for line, (page, x, y) in cfg.get("at", {}).items():
+        near = [b for b in fields if b[0] == page and abs(b[1] - x) < 2 and abs(b[2] - y) < 2]
+        if len(near) != 1:
+            raise SystemExit(f"{code} line {line}: {len(near)} boxes at {page, x, y}.")
+        mapped[line] = near[0]
     for line, spec in cfg.get("decimals", {}).items():
         mapped[line] = [*mapped[line][:5], spec]
     pins = json.loads((ROOT / "data" / f"{code[:2].lower()}-2025-sources-sha256.json").read_text(encoding="utf-8"))

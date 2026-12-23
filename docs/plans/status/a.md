@@ -10,3 +10,4 @@ see `scripts/build_state_print_maps.py`). `print_states.fill_set` prints the mai
 | State | Done | Not done |
 |---|---|---|
 | CA | 540 with Schedule CA, Schedule P Parts I-II, FTB 3506, FTB 3514; 540NR with Schedule CA (540NR), 3506, 3514; maps for all | FTB 3519 voucher, Schedule S, Schedule P (540NR), Schedule P Part III beyond the care credit, business returns |
+| IL | IL-1040 (all lines mapped) with Schedules M, CR, NR by column, ICR, IL-E/EITC and the use tax worksheet, all printed | Expanded EITC worksheet, 1299-C, 4255, Schedule G; IAF and PST worksheets; business returns |
