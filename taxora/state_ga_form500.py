@@ -35,7 +35,7 @@ Not built: Form 500 UET penalty calculation (line 42 is a reviewed entry).
 Rounding: line 16 is rounded as printed, and Schedule 3 line 13 is rounded to the whole dollar as the page 27 example shows.  The pinned text does
 not state rounding for the other lines, so amounts are kept to the cent.
 """
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 
 from taxora.money import money
 from taxora.state_ga_other_state_credit import full_year_credit, part_year_credit
@@ -173,7 +173,7 @@ def form500(*, status, federal_agi, schedule1_net_adjustment="0", schedule1_inpu
         out.update({"line14": l14, "line15a": l15a})
     old, new = _a("pre-2018 NOL", nol_before_2018), _a("2018-and-later NOL", nol_2018_and_later)
     n4 = min(old, l15a)
-    n5 = min(new, (l15a * NOL_LIMIT).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), l15a - n4)
+    n5 = min(new, (l15a * NOL_LIMIT).quantize(Decimal("1"), rounding=ROUND_DOWN), l15a - n4)  # whole dollars, never over 80%
     l15b = n4 + n5
     l15c = l15a - l15b
     l16 = (l15c * RATE).quantize(Decimal("1"), rounding=ROUND_HALF_UP)

@@ -3,5 +3,17 @@
 ROWS: (state code, printed form name, module after "state_", function). UNVERIFIED: keys ("CODE form name") of forms built
 from a third-party copy; they are labeled unverified on screen.
 """
-ROWS = ()
+ROWS = (
+    ("NY", "IT-203", "ny_it203", "compute_it203"), ("NY", "IT-203-B Schedule A", "ny_it203", "allocate_wages"),
+    ("NY", "IT-203-ATT", "ny_it203", "compute_it203_att"), ("NY", "IT-196", "ny_it196", "compute_it196"),
+    ("NY", "IT-213", "ny_credits", "empire_state_child_credit"), ("NY", "IT-215", "ny_credits", "it215_state"),
+    ("NY", "IT-215 New York City", "ny_credits", "nyc_earned_income_credit"),
+    ("NY", "IT-216", "ny_it216", "compute_it216"), ("NY", "IT-360.1", "ny_city_taxes", "compute_it3601"),
+    ("NY", "Y-203", "ny_city_taxes", "compute_y203"),
+    ("NY", "IT-201 line 55 worksheet", "ny_city_taxes", "yonkers_resident_surcharge"),
+    ("NY", "IT-201 lines 54a-54e", "ny_city_taxes", "mctmt"),
+    ("GA", "Form 500", "ga_form500_return", "compute_ga500"), ("GA", "IND-CR", "ga_form500_return", "compute_ind_cr"),
+    ("NJ", "NJ-1040NR", "nj_1040nr", "compute_1040nr"), ("NJ", "NJ-1040NR Part II", "nj_1040nr", "allocate_wages"),
+    ("NJ", "NJ-2450", "nj_nj1040", "excess_contributions"),
+)
 UNVERIFIED = frozenset()
