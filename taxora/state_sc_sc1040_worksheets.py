@@ -10,10 +10,10 @@ Sources (pinned in data/sc-2025-sources-sha256.json): SC1040Instr_2025.pdf, "Lin
 Refused (ValueError): unreviewed input, negative amounts, a spouse on a non-joint return, under-6 count above the dependent count.
 Entered, not computed: the qualified retirement and military retirement income (premature-penalty distributions already removed), ages
 (age reached during 2025), dependent counts.
-Not built: lines f-o, r, s, u, v, Schedule NR.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
+from taxora._state_lines import count
 from taxora.money import money
 from taxora.release_scope import require_state_package
 
@@ -34,9 +34,7 @@ def _max(age):
 
 
 def _age(label, v):
-    if type(v) is not int or not 0 <= v <= 130:
-        raise ValueError(f"South Carolina SC1040 {label} must be a whole age from 0 to 130.")
-    return v
+    return count("South Carolina SC1040", label, v, 130)
 
 
 def retirement_and_age_deductions(*, people, surviving=(), joint=False, reviewed=False):
@@ -72,9 +70,7 @@ def dependent_deductions(*, dependents, dependents_under_6=0, reviewed=False):
     require_state_package("SC")
     if not reviewed:
         raise ValueError("South Carolina SC1040 dependent input must be reviewed.")
-    for n in (dependents, dependents_under_6):
-        if type(n) is not int or n < 0:
-            raise ValueError("South Carolina SC1040 dependent counts must be non-negative whole numbers.")
+    dependents, dependents_under_6 = (count("South Carolina SC1040", "number of dependents", n) for n in (dependents, dependents_under_6))
     if dependents_under_6 > dependents:
         raise ValueError("South Carolina SC1040 line t dependents under 6 cannot exceed all dependents.")
     return {"t": DEPENDENT * dependents_under_6, "w": DEPENDENT * dependents}

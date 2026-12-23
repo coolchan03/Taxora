@@ -17,6 +17,7 @@ ROWS = (
     ("NJ", "NJ-2450", "nj_nj1040", "excess_contributions"),
     ("CT", "CT-1040NR/PY", "ct_1040nrpy", "compute_ct1040nrpy"),
     ("WI", "Form 1NPR", "wi_form1npr", "compute_form1npr"), ("WI", "Schedule H", "wi_schedules", "compute_schedule_h"),
+    ("SC", "SC1040 with Schedule NR", "sc_schedule_nr", "compute_sc1040_nr"),
     ("VA", "Form 763", "va_form763", "compute_763"), ("VA", "Form 760PY", "va_760py", "compute_760py"),
 )
 UNVERIFIED = frozenset()

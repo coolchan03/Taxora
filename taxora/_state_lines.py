@@ -1,4 +1,5 @@
 """Shared input helpers for state return modules. Not a state module and has no public entry point."""
+import inspect
 from decimal import Decimal, ROUND_HALF_UP
 
 from taxora.entry_state_tables import record
@@ -73,3 +74,12 @@ def form_lines(text):
     """"1 Wages; 2 Taxable interest" -> screen boxes named 1 and 2 (taxora/entry_state_tables.py)."""
     pairs = [item.strip().split(" ", 1) for item in text.split(";")]
     return record(*((name, f"Line {name}: {title}") for name, title in pairs))
+
+
+def with_parameters(function, inner, drop=()):
+    """The signature of `function` with its **rest replaced by the parameters of `inner` it passes on, so the screen shows every box."""
+    own = [p for p in inspect.signature(function).parameters.values() if p.kind is not p.VAR_KEYWORD]
+    names = {p.name for p in own} | set(drop)
+    passed = [p.replace(kind=p.KEYWORD_ONLY) for p in inspect.signature(inner).parameters.values() if p.name not in names]
+    last = [p for p in own if p.name == "reviewed"]
+    return inspect.Signature([p for p in own if p.name != "reviewed"] + passed + last)
