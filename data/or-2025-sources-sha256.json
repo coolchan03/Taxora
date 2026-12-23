@@ -144,6 +144,12 @@
       "url": "https://www.oregon.gov/dor/forms/FormsPubs/schedule-or-asc-corp_102-033_2025.pdf",
       "bytes": 270295,
       "sha256": "a71de9ed348e981af1726c84c0ef189507b85aa986e8e0e2c727ad6912dd4fd0"
+    },
+    {
+      "file": "or21-i.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-21-instr_107-114-1_2025.pdf",
+      "bytes": 165925,
+      "sha256": "f8e0d7c29e23701be59797937055ab177e1a8f1a24a19a768fdb65eef67737fa"
     }
   ]
 }

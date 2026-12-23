@@ -36,7 +36,8 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C13 (business) | AZ | Form 120 with Schedules A-D, Form 120S and Form 165 with the elective entity tax, and the shared apportionment schedule. Printed and looked at | Forms 300, 220/PTE, 51, Schedules ACA and MSP, worksheet pages, owner lists and K-1s not built; their amounts are entered |
 | C16 | MO | MO-1120, MO-MS, MO-C, MO-1120S and MO-1065 with the owner page, MO-MSS, MO-NRS, MO-NRP, MO-PTE, MO-MS PTE. Printed and looked at | Schedule PTE-BD, MO-NAI, MO-2220, MO-5090 and the MO-PTE member page not built; amounts are entered |
 | C17 | CO | DR 0112 with Schedule RF, DR 0106 with Part V, DR 0106CR and Colorado K-1 DR 0106K. Printed and looked at | DR 0112CR (404), DR 1366, 1370, 1330, 0619, 1305G and 0205 not built; amounts are entered |
-| C20 | OR | OR-20, OR-20-INC, OR-20-S with Schedules SM and ES, OR-65 with Schedule I, OR-AP, OR-ASC-CORP. Printed and looked at | OR-21 and OR-21-MD (form file not found, see BLOCKERS.md); OR-20-INS, OR-FCG-20, OR-37, OR-PI, OR-24, OR-AF; amounts are entered |
+| C20 | OR | OR-20, OR-20-INC, OR-20-S with Schedules SM and ES, OR-65 with Schedule I, OR-AP, OR-ASC-CORP. Printed and looked at | OR-21 calculated, no blank posted (online filing only); OR-21-MD, OR-21-AP, OR-20-INS, OR-FCG-20, OR-37, OR-PI, OR-24, OR-AF; amounts are entered |
+| C28 | KS | K-120 with Part I credits, K-120AS, K-120S with the entity election, K-120S AS. Printed and looked at | K-121, K-121S, K-120EX, K-120EL, K-220; partner tables of K-120S by hand; the small 20A-C and 21A-C percents are not stamped |
 
 ## Requests for workstream A (files C may not edit)
 

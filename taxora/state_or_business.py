@@ -1,8 +1,8 @@
 """Oregon business returns, 2025: Forms OR-20, OR-20-INC, OR-20-S and OR-65 with Schedules OR-AP and OR-ASC-CORP.
 
 Official forms and instructions, hash-pinned in data/or-2025-sources-sha256.json. Tax is 6.6 percent to $1 million and 7.6 percent above; the minimum
-tax follows Oregon sales (C corporations) or is $150 (S corporations and partnerships). Percentages have four decimals. OR-FCG-20, OR-37, OR-PI, OR-24
-and the elective pass-through entity return OR-21 are not built; their amounts are entered or left out.
+tax follows Oregon sales (C corporations) or is $150 (S corporations and partnerships). Percentages have four decimals. OR-FCG-20, OR-37, OR-PI and
+OR-24 are not built; their amounts are entered or left out. Form OR-21 is calculated from its instructions and has no blank to print.
 """
 from decimal import Decimal
 
@@ -216,3 +216,29 @@ def compute_or_asc_corp(l):
     for i in range(1, 18, 4):
         at_most(form, l, f"d{i + 3}", l[f"d{i + 1}"] + l[f"d{i + 2}"], "the credit available")
     l["d21"] = total(l, *(f"d{i + 3}" for i in range(1, 18, 4)))
+
+
+@sheet("OR", "Form OR-21", "6 ordinary business income; 7 net rental real estate income; 8 other net rental income; 9 guaranteed payments; 10 interest income; "
+       "11 ordinary dividends; 12 royalties; 13 net gain from dispositions of property; 14 net section 1231 gain; 15 other income; "
+       "17 nonapportionable income; 21 nonapportionable income allocated to oregon; 24 pte e payments made before april 15 2026; "
+       "27 penalty and interest; 28 underpayment interest; 32 applied to next year", signed="6 7 8 13 14 15 17 21",
+       apportioned=False, oregon_percent="0")
+def compute_or_21(l, apportioned, oregon_percent):
+    """Elective pass-through entity tax. Filed on Revenue Online or by e-file only, so Oregon posts no blank to print; lines follow the instructions."""
+    require_state_package("OR")
+    l["16"] = _add(l, "", 6, 15)
+    l["18"] = l["16"] - l["17"]
+    l["19"] = _percent(oregon_percent, apportioned, "Form OR-21")
+    l["20"] = whole(l["18"] * l["19"] / 100)
+    if not apportioned and l["21"] != l["17"]:
+        raise ValueError("Form OR-21 line 21 equals line 17 when all business is done in Oregon.")
+    l["22"] = l["20"] + l["21"]
+    if l["22"] <= 0:
+        raise ValueError("Form OR-21 is not filed when line 22 is zero or a loss. Request a refund of the payments on Revenue Online.")
+    l["23"] = whole(brackets(l["22"], ((0, "0", "0.09"), (250000, "22500", "0.099"))))
+    l["25"], l["26"] = max(ZERO, l["23"] - l["24"]), max(ZERO, l["24"] - l["23"])
+    l["29"] = l["27"] + l["28"]
+    balance = l["25"] - l["26"] + l["29"]
+    l["30"], l["31"] = max(ZERO, balance), max(ZERO, -balance)
+    at_most("Form OR-21", l, "32", l["31"], "the refund on line 31")
+    l["33"] = l["31"] - l["32"]
