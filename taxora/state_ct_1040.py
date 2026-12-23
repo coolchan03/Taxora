@@ -1,20 +1,20 @@
-"""Connecticut 2025 Form CT-1040 (full-year resident): lines 1-30 and the Schedule 3 property tax credit.
+"""Connecticut 2025 Form CT-1040 (full-year resident): lines 1-30 and Schedules 1-5.
 
 Sources (pinned in data/ct-2025-sources-sha256.json): 2025 CT-1040 (Rev. 12/25) and its instructions, including
 the Tax Calculation Schedule (Tables A-E, pages 19-23), the Property Tax Credit Table (page 27) and Schedule CT-EITC
 line instructions.
   5 = 1 + 2 - 4; 6 = Tax Calculation Schedule: exemption (A), rates (B), 2% phase-out add-back (C), recapture (D),
   personal credit decimal (E); 11 = property tax paid up to $300 and line 10, reduced by the page 27 decimal;
-  12, 14, 16 floor at zero; 20a = 40% of federal EIC plus $250 with a qualifying child; 21, 22, 25, 26, 30.
+  12, 14, 16 floor at zero; 7, 13, 20a, 27-28 and Schedules 1, 2, 4 and 5: see state_ct_schedules.
 The schedule is used for every income; the DRS web tax tables (AGI up to $102,000) are not used and can differ by
 a few dollars. Whole dollars, 50 cents up.
 Refused: unreviewed input, part-year/nonresident (CT-1040NR/PY), unknown status, negative amounts, CT EITC on MFS
-(spouse allocation), a second vehicle unless joint, lines 23-24a above line 22.
-Entered, not computed: 1, 2, 4 (additions and subtractions, including Social Security and pension worksheets), 7, 9,
-13, 15, 18, 19, 20, 20b-d, 27-29. Schedules CT-IT Credit, CT-6251, CT-2210 are not built.
+without the joint AGI, a second vehicle unless joint, lines 23-24a above line 22.
+Entered, not computed: 1, 9 (CT-6251), 18, 19, 20, 20b-d, 24 (CT-CHET), 29 (CT-2210), the special-accrual income adjustment.
 """
 from decimal import Decimal, ROUND_CEILING
 
+from taxora import state_ct_schedules as sch
 from taxora._state_lines import ZERO, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 
@@ -48,6 +48,22 @@ _CREDIT_BOUNDS = {
           45000, 45500, 46000, 74000, 74500, 75000, 75500, 76000, 76500, 77000, 77500, 78000, 78500)}
 # property credit: AGI up to start has no reduction, then 0.15 per $10,000 (MFS $5,000) until 1.00
 _PROPERTY = {"s": (49500, 10000), "j": (70500, 10000), "f": (35250, 5000), "h": (54500, 10000)}
+
+ENTRY_TABLES = {
+    **sch.TABLES[0], "social_security": sch.SOCIAL_SECURITY, "pensions": sch.PENSIONS, "other_jurisdictions": sch.JURISDICTIONS,
+    "other_credits": sch.IT_CREDITS, "use_tax": sch.USE_TAX, "charity": sch.CHARITY,
+}
+ENTRY_CAPTIONS = {
+    "additions": "Schedule 1 lines 31-37: additions", "subtractions": "Schedule 1 lines 39-49: subtractions",
+    "social_security": "Line 41: Social Security worksheet", "pensions": "Line 48b: pension and annuity worksheet",
+    "other_jurisdictions": "Schedule 2: tax paid elsewhere", "modified_agi": "Line 51, if not line 5", "amt": "Line 9: CT-6251",
+    "other_jurisdiction_credit": "Line 7, if Schedule 2 is not used", "residence_property_tax": "Line 60: tax on primary residence",
+    "vehicle_tax": "Line 61: auto 1", "second_vehicle_tax": "Line 62: auto 2 (joint)", "other_credits": "Schedule CT-IT Credit: amounts applied",
+    "use_tax": "Line 69: use tax by rate", "joint_federal_agi": "CT-EITC line 13: joint AGI, if separate here only",
+    "claim_of_right_credit": "Line 20b: CT-1040 CRC", "pass_through_credit": "Line 20c: Schedule CT-PE",
+    "historic_home_credit": "Line 20d: historic home credit", "charity": "Schedule 5: contributions", "chet": "Line 24: CHET contribution",
+    "months_late": "Lines 27-28: months late, or 0", "underpayment_interest": "Line 29: CT-2210 interest",
+}
 
 
 def _steps(agi, start, step):
@@ -89,46 +105,64 @@ def property_tax_credit(*, filing_status, ct_agi, property_tax_paid, tax_before_
     return min(line65 - whole(line65 * reduction), tax)
 
 
-def compute_ct1040(*, filing_status, federal_agi, additions="0", subtractions="0", other_jurisdiction_credit="0",
+def compute_ct1040(*, filing_status, federal_agi, additions="0", subtractions="0", social_security=None, pensions=None,
+                   other_jurisdictions=(), modified_agi=None, other_jurisdiction_credit="0",
                    amt="0", residence_property_tax="0", vehicle_tax="0", second_vehicle_tax="0", other_credits="0",
                    use_tax="0", withholding="0", estimated_payments="0", extension_payment="0", federal_eic="0",
-                   eitc_qualifying_child=False, other_refundable="0", apply_to_estimates="0", chet="0",
-                   charity="0", late_charges="0", part_year_or_nonresident=False, reviewed=False):
+                   eitc_qualifying_child=False, joint_federal_agi=None, claim_of_right_credit="0", pass_through_credit="0",
+                   historic_home_credit="0", apply_to_estimates="0", chet="0", charity="0", months_late=0,
+                   underpayment_interest="0", part_year_or_nonresident=False, reviewed=False):
     require_state_package("CT")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
     n = lambda label, v: nonneg(_P, "line " + label, v)
-    l = {"1": signed(federal_agi), "2": n("2", additions), "4": n("4", subtractions)}
+    l = {"1": signed(federal_agi)}
+    l["2"], l["4"] = sch.modifications(_P, 0, l, filing_status, l["1"], additions, subtractions, social_security, pensions)
     l["3"] = l["1"] + l["2"]
     l["5"] = l["3"] - l["4"]
     l["6"] = tax_calculation(filing_status=filing_status, ct_agi=str(l["5"]))["10"]
-    l["7"] = n("7", other_jurisdiction_credit)
-    l["8"] = max(ZERO, l["6"] - l["7"])
-    l["9"] = n("9", amt)
-    l["10"] = l["8"] + l["9"]
     second = n("62", second_vehicle_tax)
     if second and filing_status not in ("mfj", "widowed"):
         raise ValueError(f"{_P} a second vehicle is only for a joint or surviving spouse return.")
-    paid = n("60", residence_property_tax) + n("61", vehicle_tax) + second
-    l["11"] = property_tax_credit(filing_status=filing_status, ct_agi=str(l["5"]), property_tax_paid=str(paid),
-                                  tax_before_credit=str(l["10"]))
+    l["60"], l["61"], l["62"] = n("60", residence_property_tax), n("61", vehicle_tax), second
+    l["63"] = l["60"] + l["61"] + second
+    credit = lambda tax: property_tax_credit(filing_status=filing_status, ct_agi=str(l["5"]), property_tax_paid=str(l["63"]),
+                                             tax_before_credit=str(tax))
+    l["7"], l["9"] = n("7", other_jurisdiction_credit), n("9", amt)
+    if other_jurisdictions:
+        if l["7"]:
+            raise ValueError(f"{_P} line 7: enter the jurisdictions (Schedule 2) or the amount, not both.")
+        base = l["5"] if modified_agi is None else n("51", modified_agi)
+        # line 55 is line 6 less line 11, and line 11 is limited by line 10; the full property credit is used here
+        l["7"] = sch.jurisdiction_credit(_P, 0, other_jurisdictions, base, l["6"] - credit(l["6"]), l)
+    l["8"] = max(ZERO, l["6"] - l["7"])
+    l["10"] = l["8"] + l["9"]
+    l["11"] = credit(l["10"])
+    if l["63"]:
+        l["65"], l["68"] = min(l["63"], Decimal(300)), l["11"]
+        start, step = _PROPERTY[_GROUP[filing_status]]
+        l["66"] = min(Decimal("1.00"), Decimal("0.15") * _steps(l["5"], start, step))
+        l["67"] = whole(l["65"] * l["66"])
     l["12"] = max(ZERO, l["10"] - l["11"])
-    l["13"] = n("13", other_credits)
+    it = sch.income_tax_credits(_P, other_credits, l["12"])
+    l["13"] = it["10"]
     l["14"] = max(ZERO, l["12"] - l["13"])
-    l["15"] = n("15", use_tax)
+    l["15"] = l["69"] = sch.use_tax(_P, use_tax, 69, l)
     l["16"] = l["17"] = l["14"] + l["15"]
-    l["18"], l["19"] = n("18", withholding), n("19", estimated_payments)
-    l["20"], l["20b-d"] = n("20", extension_payment), n("20b-d", other_refundable)
-    eic = n("20a federal EIC", federal_eic)
-    if eic and filing_status == "mfs":
-        raise ValueError(f"{_P} the earned income credit for a married separate return is not supported.")
-    l["20a"] = whole(eic * Decimal("0.40")) + (250 if eic and eitc_qualifying_child else 0)
-    l["21"] = l["18"] + l["19"] + l["20"] + l["20a"] + l["20b-d"]
-    l["22"], l["26"] = max(ZERO, l["21"] - l["17"]), max(ZERO, l["17"] - l["21"])
-    l["23"], l["24"], l["24a"] = n("23", apply_to_estimates), n("24", chet), n("24a", charity)
-    if l["23"] + l["24"] + l["24a"] > l["22"]:
-        raise ValueError(f"{_P} lines 23 to 24a cannot exceed the line 22 overpayment.")
-    l["25"] = l["22"] - l["23"] - l["24"] - l["24a"]
-    l["27-29"] = n("27-29", late_charges)
-    l["30"] = l["26"] + l["27-29"]
+    l["18"], l["19"], l["20"] = n("18", withholding), n("19", estimated_payments), n("20", extension_payment)
+    eic = sch.earned_income_credit(_P, federal_eic, eitc_qualifying_child, str(l["1"]), joint_federal_agi)
+    if eic and filing_status == "mfs" and joint_federal_agi is None:
+        raise ValueError(f"{_P} the earned income credit on a separate return needs the joint federal adjusted gross income.")
+    if eic and filing_status != "mfs" and joint_federal_agi is not None:
+        raise ValueError(f"{_P} Schedule CT-EITC lines 12-15 are only for a married separate return.")
+    l["20a"] = eic.get("16", ZERO)
+    l["20b"], l["20c"], l["20d"] = n("20b", claim_of_right_credit), n("20c", pass_through_credit), n("20d", historic_home_credit)
+    l["21"] = sum((l[k] for k in ("18", "19", "20", "20a", "20b", "20c", "20d")), ZERO)
+    gifts = l["70"] = sch.charities(_P, charity, 70, l)
+    sch.finish(_P, l, 0, apply_to_estimates=apply_to_estimates, chet=chet, charity=gifts, months_late=months_late,
+               underpayment_interest=underpayment_interest)
+    if eic:
+        l["schedule_eitc"] = eic
+    if isinstance(other_credits, dict):
+        l["schedule_it"] = it
     return l

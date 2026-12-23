@@ -15,6 +15,7 @@ ROWS = (
     ("GA", "Form 500", "ga_form500_return", "compute_ga500"), ("GA", "IND-CR", "ga_form500_return", "compute_ind_cr"),
     ("NJ", "NJ-1040NR", "nj_1040nr", "compute_1040nr"), ("NJ", "NJ-1040NR Part II", "nj_1040nr", "allocate_wages"),
     ("NJ", "NJ-2450", "nj_nj1040", "excess_contributions"),
+    ("CT", "CT-1040NR/PY", "ct_1040nrpy", "compute_ct1040nrpy"),
     ("WI", "Form 1NPR", "wi_form1npr", "compute_form1npr"), ("WI", "Schedule H", "wi_schedules", "compute_schedule_h"),
     ("VA", "Form 763", "va_form763", "compute_763"), ("VA", "Form 760PY", "va_760py", "compute_760py"),
 )
