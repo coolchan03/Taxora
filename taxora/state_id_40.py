@@ -14,12 +14,17 @@ Refused: unreviewed input, part-year/nonresident (Form 43), unknown filing statu
 line 7, line 53 above lines 51 + 52.
 Entered, not computed: lines 8, 10 (Form 39R), 13, 14, 18, 21-23, 27-30, donations, 42, 44-49, 52, 53, the
 exemption from line 31 (public assistance, blind, below the filing threshold), and how many people qualify for the
-food tax credit for the whole year. Not built: Form 39R, Form 44, part-month or actual-receipt food credit.
+food tax credit for the whole year; or, when their tables are filled in, Forms 39R, 44 and CG and the food tax credit by
+person (state_id_schedules.py) figure lines 8, 10, 21-23, 29, 43, 44 and 53.
 """
 from decimal import Decimal
 
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from taxora import state_id_schedules as _forms
+
+ENTRY_TABLES = {**_forms.ENTRY_39R, **_forms.ENTRY_COMMON}
+ENTRY_CAPTIONS = _forms.CAPTIONS
 
 _P = "Idaho Form 40"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -50,11 +55,28 @@ def compute_id40(*, filing_status, federal_agi, additions="0", subtractions="0",
                  recapture="0", qie_recapture="0", building_fund_exempt=False, donations="0", parental_choice="0",
                  food_credit_people=0, home_care_credit="0", fuel_refund="0", withholding="0",
                  estimated_payments="0", entity_payments="0", other_payments="0", penalty_interest="0",
-                 prior_year_credit="0", part_year_or_nonresident=False, reviewed=False):
+                 prior_year_credit="0", part_year_or_nonresident=False, additions_39r=None,
+                 subtractions_39r=None, retirement=None, child_care=None, energy=None, form_cg=None, other_states=None,
+                 gifts=None, form_44=None, recapture_44=None, prior_credit_44=None, home_members=0, food_people=None,
+                 reviewed=False):
     require_state_package("ID")
     gate_inputs(_P, reviewed, part_year_or_nonresident)
     status(_P, filing_status, STATUSES)
     n = lambda label, v: nonneg(_P, "line " + label, v)
+    out = {}
+
+    def figured(line, value, typed):
+        if n(line, typed):
+            raise ValueError(f"{_P} line {line} is figured from its form; leave the box blank.")
+        return str(value)
+
+    cg = out["form_cg"] = _forms.form_cg(form_cg) if form_cg else None
+    parts = {}
+    if any((additions_39r, subtractions_39r, retirement, child_care, energy, cg)):
+        parts = _forms.adjustments_39r(additions_39r, subtractions_39r, status=filing_status, retirement=retirement,
+                                       care=child_care, energy=energy, cg=cg["11"] if cg else ZERO)
+        additions = figured("8", parts["a7"], additions)
+        subtractions = figured("10", parts["b24"], subtractions)
     l = {"7": signed(federal_agi), "8": n("8", additions), "10": n("10", subtractions)}
     l["9"] = l["7"] + l["8"]
     l["11"] = l["9"] - l["10"]
@@ -66,6 +88,28 @@ def compute_id40(*, filing_status, federal_agi, additions="0", subtractions="0",
     l["18"] = n("18", qbi_and_1a)
     l["19"] = max(ZERO, l["17"] - l["18"])
     l["20"] = tax_worksheet(filing_status=filing_status, taxable_income=str(l["19"]))
+    copies = [_forms.other_state_39r(row, tax=l["20"], income=l["11"]) for row in other_states or []]
+    if len(copies) > 3:
+        raise ValueError(f"{_P} takes at most three other states here.")
+    if copies:
+        other_state_credit = figured("21", min(l["20"], sum((c["c7"] for c in copies), ZERO)), other_state_credit)
+        parts.update(copies[0])
+    business = {"1": ZERO}
+    if form_44 or recapture_44 or prior_credit_44:
+        business = out["form_44"] = _forms.form_44(form_44, recapture_44, prior_credit_44)
+        business_credits, recapture = figured("23", business["10"], business_credits), figured("29", business["r6"], recapture)
+        prior_year_credit = figured("53", business["p5"], prior_year_credit)
+    if gifts:
+        given = _forms.gift_credits(gifts, joint=filing_status == "mfj", tax=l["20"], other_state=n("21", other_state_credit),
+                                    investment=business["1"])
+        credits_39r = figured("22", given["4"], credits_39r)
+        parts.update({"d" + k: v for k, v in given.items()})
+    if home_members:
+        parts["e4"] = _forms.home_credit(home_members, parts.get("b15"))
+        home_care_credit = figured("44", parts["e4"], home_care_credit)
+    if parts:
+        out["form_39r"] = parts
+        out.update({f"form_39r_{k}": c for k, c in enumerate(copies[1:], 2)})
     l["21"], l["22"], l["23"] = n("21", other_state_credit), n("22", credits_39r), n("23", business_credits)
     kids = count(_P, "qualifying children", children_16_or_under)
     l["24"] = min(Decimal(205 * kids), max(ZERO, l["20"] - l["21"] - l["22"] - l["23"]))
@@ -77,9 +121,11 @@ def compute_id40(*, filing_status, federal_agi, additions="0", subtractions="0",
     l["32"] = sum((l[str(i)] for i in range(26, 32)), ZERO)
     l["41"] = l["32"] + n("33-40", donations)
     people = count(_P, "food credit people", food_credit_people)
-    if claimed_as_dependent and people:
+    if food_people and people:
+        raise ValueError(f"{_P} line 43: use the count of people or the table, not both.")
+    if claimed_as_dependent and (people or food_people):
         raise ValueError(f"{_P} line 43 food tax credit is not allowed to a claimed dependent.")
-    l["42"], l["43"] = n("42", parental_choice), Decimal(155 * people)
+    l["42"], l["43"] = n("42", parental_choice), Decimal(155 * people) + _forms.food_credit(food_people)
     for line, value in (("44", home_care_credit), ("45", fuel_refund), ("46", withholding),
                         ("47", estimated_payments), ("48", entity_payments), ("49", other_payments)):
         l[line] = n(line, value)
@@ -91,4 +137,4 @@ def compute_id40(*, filing_status, federal_agi, additions="0", subtractions="0",
     net = l["41"] + l["52"] - l["50"]
     l["54"] = max(ZERO, net - l["53"])
     l["55"] = max(ZERO, -net)
-    return l
+    return {**l, **{k: v for k, v in out.items() if v}}
