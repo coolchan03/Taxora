@@ -18,17 +18,17 @@ but a message with no form or line cannot jump to the field that fixes it.
 
 | Measure | Before pass | Now | Change |
 |---|---:|---:|---:|
-| Plain `ValueError` refusals | 2,464 | 2,307 | -157 |
+| Plain `ValueError` refusals | 2,464 | 2,308 | -156 |
 | - names a form and a line | 534 | 442 | -92 |
 | - names a form only | 685 | 585 | -100 |
-| - names no location | 1,235 | 1,271 | +36 |
+| - names no location | 1,235 | 1,272 | +37 |
 | - message not readable (dynamic) | 10 | 9 | -1 |
 | Structured diagnostics (`DiagnosticError`, `refuse`, `guided`, helpers) | 139 | 2,578 | +2439 |
 | Other custom `*Error` classes | 2,247 | 1,050 | -1197 |
 | Plain messages with a fix hint | 465 | 283 | -182 |
-| All refusal sites | 4,850 | 5,935 | +1085 |
+| All refusal sites | 4,850 | 5,936 | +1086 |
 
-Modules scanned: **573**. Modules with at least one refusal: **545**. Modules with plain refusals and no structured diagnostic yet: **271**. Modules that import `diagnostics`: **120**.
+Modules scanned: **576**. Modules with at least one refusal: **545**. Modules with plain refusals and no structured diagnostic yet: **271**. Modules that import `diagnostics`: **120**.
 
 ## Top modules by refusal sites (top 40)
 
@@ -134,7 +134,7 @@ Top 25 by plain refusal count:
 ## What to do next
 
 - **Add the line where only the form is named:** 585 plain messages. Each one becomes `refuse(form, line, message, fix)` with the printed line and a specific fix.
-- **Add the form and line where neither is named:** 1,271 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
+- **Add the form and line where neither is named:** 1,272 plain messages. Name the form and printed line, or raise a `DiagnosticError` with an explicit `Target`.
 - **Add a fix hint where the message already names form and line:** 442 plain messages. Convert them to `refuse(...)` so the fix is written for that field.
 - **Check the other custom `*Error` classes:** 1,050 raises. A class that subclasses `ValueError` (not `DiagnosticError`) should become `DiagnosticError` or use `refuse`.
 - **Keep the baseline honest:** update `BASELINE` in `scripts/audit_refusals.py` only when starting a new pass; the `Change` column then shows that pass's progress.
