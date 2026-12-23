@@ -15,7 +15,7 @@ import hashlib
 from pathlib import Path
 
 from taxora import backup as backup_mod
-from taxora import form6765_section_g, form_library, form_screens, print_from_calc
+from taxora import entry_states, form6765_section_g, form_library, form_screens, print_from_calc
 from taxora.diagnostics import Target, make
 from taxora import encrypted_storage as enc
 from taxora.print_set import build_print_set
@@ -187,6 +187,24 @@ class Workspace:
             screens[name] = text
         else:
             screens.pop(name, None)
+        self.dirty = True
+
+    def state_entries(self, key):
+        """The saved boxes of one state form ({box: text}) for the open client and year."""
+        self._need_store()
+        return dict(self._draft.get("state_returns", {}).get(key, {}))
+
+    def set_state_entries(self, key, entries):
+        """Keep the boxes typed on a state form in the client file (written on the next save or autosave)."""
+        self._need_store()
+        kept = entry_states.entered(key, entries)
+        if kept == self.state_entries(key):
+            return
+        returns = dict(self._draft.get("state_returns", {}))
+        returns.pop(key, None)
+        if kept:
+            returns[key] = kept
+        self._draft["state_returns"] = returns
         self.dirty = True
 
     def apply_calculation(self, form, result, *, page=None, nested=None):
