@@ -66,6 +66,30 @@
       "url": "https://www.oregon.gov/dor/forms/FormsPubs/sch_or-asc_or-asc-np-inst_101-063-1_2025.pdf",
       "bytes": 276809,
       "sha256": "ba2f85d0116a6970e9fa04662804aab57a08fc495af913a53a701c3078fe5ed9"
+    },
+    {
+      "file": "met40.pdf",
+      "url": "https://www.portland.gov/revenue/documents/2025-form-met-40-metro-shs-tax-return-full-year-resident-fill-print/download",
+      "bytes": 301569,
+      "sha256": "b9859dea2faab169413538d29a897eecd2e03cdf698ac822040ab18e1f3d110c"
+    },
+    {
+      "file": "met40np.pdf",
+      "url": "https://www.portland.gov/revenue/documents/2025-form-met-40-np-metro-shs-tax-return-non-resident-part-year-resident-fill/download",
+      "bytes": 313618,
+      "sha256": "d100d0777205b87daf67f4654dc8ef1b8e5fa5e8b088a415465ebb379e4697d2"
+    },
+    {
+      "file": "mc40.pdf",
+      "url": "https://www.portland.gov/revenue/documents/2025-form-mc-40-multco-pfa-tax-return-full-year-resident-fill-print/download",
+      "bytes": 303831,
+      "sha256": "c849831a2809e0c93983c7a68cb32fdeedce2ea50dd8031c99d18c1f1397c478"
+    },
+    {
+      "file": "mc40np.pdf",
+      "url": "https://www.portland.gov/revenue/documents/2025-form-mc-40-np-multco-pfa-tax-return-non-resident-part-year-resident-fill/download",
+      "bytes": 315915,
+      "sha256": "83f3f05a931a22ba7b97e62f415687b188e80f7bfffd47c12544c6cbfd1978e8"
     }
   ]
 }
