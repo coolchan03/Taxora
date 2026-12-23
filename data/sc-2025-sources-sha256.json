@@ -60,6 +60,24 @@
       "url": "https://dor.sc.gov/sites/dor/files/forms/SC2210_2025.pdf",
       "bytes": 114850,
       "sha256": "36b93d1729d19c594c9eac1dfecb293dbf721bdb560ca3c90d252664bd873d49"
+    },
+    {
+      "file": "SC1120_2025.pdf",
+      "url": "https://dor.sc.gov/sites/dor/files/forms/SC1120.pdf",
+      "bytes": 117944,
+      "sha256": "60d2d31f8d784024d993494e1a4d4536f81a893f894c395cd48d52e49f8d785a"
+    },
+    {
+      "file": "SC1120S_2025.pdf",
+      "url": "https://dor.sc.gov/sites/dor/files/forms/SC1120S.pdf",
+      "bytes": 121607,
+      "sha256": "7fd0f00cd40d0f992fdcff211cc034eefc6eb8a8acfde3ec69dcc0fb06800e10"
+    },
+    {
+      "file": "SC1065_2025.pdf",
+      "url": "https://dor.sc.gov/sites/dor/files/forms/SC1065_2025.pdf",
+      "bytes": 131797,
+      "sha256": "d83d32feca74dafefe92d82a120a48881c8068a79dce8ef33453e930cbc73e09"
     }
   ]
 }

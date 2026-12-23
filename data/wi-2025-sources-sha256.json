@@ -150,6 +150,60 @@
       "url": "https://www.revenue.wi.gov/TaxForms2025/2025-ScheduleWI-2441f.pdf",
       "bytes": 196230,
       "sha256": "1c996f4eba1322a7729d3ed282701bd442837e59de95bcddb8c7a4a269558cf8"
+    },
+    {
+      "file": "2025-Form5S.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form5S.pdf",
+      "bytes": 212200,
+      "sha256": "4c607a49cf47f33d6fce7448831e9858f0026bc2d9f8f8b50dc05f13e24ff24c"
+    },
+    {
+      "file": "2025-Form3.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form3.pdf",
+      "bytes": 220317,
+      "sha256": "157448fc75d1d2263fad40c8cf44f377ed51645c5325f248784a69eb6fa297f0"
+    },
+    {
+      "file": "2025-Schedule4V.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Schedule4V.pdf",
+      "bytes": 70137,
+      "sha256": "7fedfd26a2abc7ce558841dd8301d52fda95a1bb83425f7aa5cf77c34c1154c1"
+    },
+    {
+      "file": "2025-Schedule4W.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Schedule4W.pdf",
+      "bytes": 85750,
+      "sha256": "b212e971d03d37d30ed34cb2d85eb580ea00660a2ae276389e5fda2156d9ba82"
+    },
+    {
+      "file": "2025-Schedule5S-ET.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Schedule5S-ET.pdf",
+      "bytes": 62336,
+      "sha256": "0ddef095adb55c1c24ff99a5ce0346c36d60962e23e6da5ed64348bd572b8083"
+    },
+    {
+      "file": "2025-Schedule3-ET.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Schedule3-ET.pdf",
+      "bytes": 75142,
+      "sha256": "99a60f7806b8b5fb6086f8c04b74df270b2cd6d95c1f200b967704a6354fad4f"
+    },
+    {
+      "file": "2025-Form4-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form4-Inst.pdf",
+      "bytes": 503701,
+      "sha256": "3676ef70c2fe84243dc40930b20fd6e0dc6e77ff323f84d493d4b6362ab37b76"
+    },
+    {
+      "file": "2025-Form5S-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form5S-Inst.pdf",
+      "bytes": 639741,
+      "sha256": "7a0e65b0b47758ee208b8e3e6b2d8794a3a8c46a7c6b350fcfeee700560b99bd"
+    },
+    {
+      "file": "2025-Form3-Inst.pdf",
+      "url": "https://www.revenue.wi.gov/TaxForms2025/2025-Form3-Inst.pdf",
+      "bytes": 529499,
+      "sha256": "920e0b0088d5fb92d287a88f456cf6060dbdc39b73c5257de05434e0010397c1"
     }
   ]
 }

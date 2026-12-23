@@ -19,6 +19,8 @@ Not built: consolidated returns (Schedule 12), Schedules 10, 10B, 11, short-peri
 import re
 from decimal import Decimal, ROUND_HALF_UP
 
+from taxora._state_lines import form_lines
+from taxora.entry_state_tables import record
 from taxora.release_scope import require_state_package
 from taxora.state_ga_net_worth_tax import tax_per_scale
 
@@ -27,6 +29,13 @@ ZERO = Decimal(0)
 _WHOLE = re.compile(r"-?\d+")
 SCHEDULE4 = ("1", "2", "3", "4", "6", "7", "8")
 SCHEDULE5 = ("1", "2", "3", "4")
+RATIO = record(("property_georgia", "Line 1: property in Georgia"), ("property_everywhere", "Line 1: property everywhere"),
+               ("receipts_georgia", "Line 2: gross receipts in Georgia"), ("receipts_everywhere", "Line 2: gross receipts everywhere"))
+ENTRY_TABLES = {
+    "schedule4": form_lines("1 Municipal bond interest of other states; 2 Income taxes of other jurisdictions; 3 Expense of tax-exempt income; 4 Net"
+                            " operating loss on the federal return; 6 Intangible expenses and related interest; 7 Captive REIT expenses; 8 Other"),
+    "schedule5": form_lines("1 Interest on United States obligations; 2 Exception to intangible expenses; 3 Exception to captive REIT expenses; 4 Other"),
+    "schedule8": RATIO}
 
 
 def _whole(label, value):
@@ -60,6 +69,52 @@ def _ratio(label, within, everywhere):
     return (a / b).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
 
 
+def _net_worth(capital_stock, paid_in_surplus, retained_earnings, foreign, property_receipts):
+    """The net worth tax lines and, for a foreign corporation, its ratio schedule."""
+    s = {"1": _pos("net worth line 1", capital_stock), "2": _pos("net worth line 2", paid_in_surplus), "3": _whole("net worth line 3", retained_earnings)}
+    s["4"], r = s["1"] + s["2"] + s["3"], {}
+    if foreign:
+        keys = {"property_georgia", "property_everywhere", "receipts_georgia", "receipts_everywhere"}
+        if set(property_receipts or {}) != keys:
+            raise ValueError("Georgia Form 600 Schedule 8 needs property and gross receipts, Georgia and everywhere.")
+        e = {k: _pos(f"Schedule 8 {k}", v) for k, v in property_receipts.items()}
+        r = {"1a": e["property_georgia"], "1b": e["property_everywhere"], "2a": e["receipts_georgia"], "2b": e["receipts_everywhere"]}
+        r["3a"], r["3b"] = r["1a"] + r["2a"], r["1b"] + r["2b"]
+        s["5"] = r["4"] = _ratio("Schedule 8", int(r["3a"]), int(r["3b"]))
+    else:
+        if property_receipts:
+            raise ValueError("Georgia Form 600 Schedule 8 is for foreign corporations only.")
+        s["5"] = Decimal(1)
+    s["6"] = _r(s["4"] * s["5"])
+    s["7"] = tax_per_scale(int(s["6"]))
+    return s, r
+
+
+def _tax_due(income_tax, net_worth_tax, paid_a, paid_b, credits, withheld_a, withheld_b, refundable_a, refundable_b, interest, estimated, other, credited):
+    """The tax due schedule: columns a (income tax), b (net worth tax) and c (total); 12credit is the amount kept for 2026, 12 the refund."""
+    a = {"1": income_tax, "2": _pos("line 2, income tax", paid_a), "3": _pos("credits", credits), "4": _pos("line 4, income tax", withheld_a),
+         "5": _pos("line 5, income tax", refundable_a)}
+    b = {"1": net_worth_tax, "2": _pos("line 2, net worth tax", paid_b), "3": ZERO, "4": _pos("line 4, net worth tax", withheld_b),
+         "5": _pos("line 5, net worth tax", refundable_b)}
+    if a["3"] > a["1"]:
+        raise ValueError("Georgia Form 600 Schedule 3 line 3 credits cannot exceed the line 1A income tax.")
+    for col in (a, b):
+        net = col["1"] - col["2"] - col["3"] - col["4"] - col["5"]
+        col["6"], col["7"] = max(ZERO, net), max(ZERO, -net)
+    c = {k: a[k] + b[k] for k in a}
+    if c["6"] and c["7"]:
+        raise ValueError("Georgia Form 600 Schedule 3 has a balance due in one column and an overpayment in the other; "
+                         "move the payment to the other column.")
+    out = {f"{k}{name}": v for name, col in (("a", a), ("b", b), ("c", c)) for k, v in col.items()}
+    out.update({"8c": _pos("line 8", interest), "9c": _pos("line 9", estimated), "10c": _pos("line 10", other)})
+    net = c["6"] - c["7"] + out["8c"] + out["9c"] + out["10c"]
+    out["11"], out["12credit"] = max(ZERO, net), _pos("line 12 credit", credited)
+    out["12"] = max(ZERO, -net) - out["12credit"]
+    if out["12"] < 0:
+        raise ValueError("Georgia Form 600 line 12: the amount credited to 2026 cannot be more than the overpayment.")
+    return out
+
+
 def nol_schedule9(*, current_income, pre_2018_available=0, post_2017_available=0, farm_or_insurance_loss=False, reviewed=False):
     require_state_package("GA")
     if not reviewed:
@@ -82,7 +137,7 @@ def compute_600(*, federal_taxable_income, schedule4=None, schedule5=None, pre_2
                 capital_stock=0, paid_in_surplus=0, retained_earnings=0, foreign_corporation=False,
                 schedule8=None, payments_income=0, payments_net_worth=0, schedule10_credits=0, withholding_income=0,
                 withholding_net_worth=0, refundable_credits_income=0, refundable_credits_net_worth=0,
-                interest_due=0, estimated_penalty=0, other_penalty=0, consolidated=False, reviewed=False):
+                interest_due=0, estimated_penalty=0, other_penalty=0, credit_to_2026=0, consolidated=False, reviewed=False):
     require_state_package("GA")
     if not reviewed:
         raise ValueError("Georgia Form 600 input must be reviewed.")
@@ -127,40 +182,10 @@ def compute_600(*, federal_taxable_income, schedule4=None, schedule5=None, pre_2
     s1["9"] = s1["7"] - s1["8"]
     s1["10"] = _r(max(ZERO, s1["9"]) * RATE)
 
-    s2 = {"1": _pos("Schedule 2 line 1", capital_stock), "2": _pos("Schedule 2 line 2", paid_in_surplus),
-          "3": _whole("Schedule 2 line 3", retained_earnings)}
-    s2["4"] = s2["1"] + s2["2"] + s2["3"]
-    if foreign_corporation:
-        keys = {"property_georgia", "property_everywhere", "receipts_georgia", "receipts_everywhere"}
-        if set(schedule8 or {}) != keys:
-            raise ValueError("Georgia Form 600 Schedule 8 needs property and gross receipts, Georgia and everywhere.")
-        e = {k: _pos(f"Schedule 8 {k}", v) for k, v in schedule8.items()}
-        s2["5"] = _ratio("Schedule 8", int(e["property_georgia"] + e["receipts_georgia"]),
-                         int(e["property_everywhere"] + e["receipts_everywhere"]))
-    else:
-        if schedule8 is not None:
-            raise ValueError("Georgia Form 600 Schedule 8 is for foreign corporations only.")
-        s2["5"] = Decimal(1)
-    s2["6"] = _r(s2["4"] * s2["5"])
-    s2["7"] = tax_per_scale(int(s2["6"]))
-
-    a = {"1": s1["10"], "2": _pos("Schedule 3 line 2A", payments_income),
-         "3": _pos("Schedule 3 line 3", schedule10_credits), "4": _pos("Schedule 3 line 4A", withholding_income),
-         "5": _pos("Schedule 3 line 5A", refundable_credits_income)}
-    b = {"1": s2["7"], "2": _pos("Schedule 3 line 2B", payments_net_worth), "3": ZERO,
-         "4": _pos("Schedule 3 line 4B", withholding_net_worth),
-         "5": _pos("Schedule 3 line 5B", refundable_credits_net_worth)}
-    if a["3"] > a["1"]:
-        raise ValueError("Georgia Form 600 Schedule 3 line 3 credits cannot exceed the line 1A income tax.")
-    for col in (a, b):
-        net = col["1"] - col["2"] - col["3"] - col["4"] - col["5"]
-        col["6"], col["7"] = max(ZERO, net), max(ZERO, -net)
-    c = {k: a[k] + b[k] for k in a}
-    if c["6"] and c["7"]:
-        raise ValueError("Georgia Form 600 Schedule 3 has a balance due in one column and an overpayment in the other; "
-                         "move the payment to the other column.")
-    extra = (_pos("Schedule 3 line 8", interest_due) + _pos("Schedule 3 line 9", estimated_penalty)
-             + _pos("Schedule 3 line 10", other_penalty))
-    net = c["6"] - c["7"] + extra
-    return {"s1": s1, "s2": s2, "s3": {"A": a, "B": b, "C": c, "11": max(ZERO, net), "12": max(ZERO, -net)},
-            "s4": s4, "s5": s5, "s7": s7, "s9": s9}
+    s2, s8 = _net_worth(capital_stock, paid_in_surplus, retained_earnings, foreign_corporation, schedule8)
+    s3 = _tax_due(s1["10"], s2["7"], payments_income, payments_net_worth, schedule10_credits, withholding_income, withholding_net_worth,
+                  refundable_credits_income, refundable_credits_net_worth, interest_due, estimated_penalty, other_penalty, credit_to_2026)
+    s6 = {"1a": _pos("Schedule 6 within Georgia", gross_receipts_georgia), "1b": _pos("Schedule 6 everywhere", gross_receipts_everywhere),
+          "2": s7["4"]} if s7 else {}
+    parts = {"s1": s1, "s2": s2, "s3": s3, "s4": s4, "s5": s5, "s6": s6, "s7": s7 or {}, "s8": s8, "s9": s9}
+    return {f"{schedule}_{line}": v for schedule, lines in parts.items() for line, v in lines.items()}
