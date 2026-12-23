@@ -68,6 +68,14 @@ def widgets(hwnd):
     return found
 
 
+def settle():
+    """Wait until the window in front has dealt with the input so far (its message loop answers three times running)."""
+    result = ctypes.c_size_t()
+    for _ in range(3):
+        time.sleep(0.1)
+        user.SendMessageTimeoutW(user.GetForegroundWindow(), 0, 0, 0, 0, 20000, ctypes.byref(result))
+
+
 def key(*names):
     """Press a chord such as key("ctrl", "s")."""
     codes = [VK.get(n) or user.VkKeyScanW(ord(n)) & 0xFF for n in names]
@@ -75,7 +83,7 @@ def key(*names):
         user.keybd_event(code, 0, 0, 0)
     for code in reversed(codes):
         user.keybd_event(code, 0, 2, 0)
-    time.sleep(0.25)
+    settle()
 
 
 def write(text):
@@ -88,8 +96,8 @@ def write(text):
         user.keybd_event(scan & 0xFF, 0, 2, 0)
         if shift:
             user.keybd_event(VK["shift"], 0, 2, 0)
-        time.sleep(0.02)
-    time.sleep(0.2)
+        time.sleep(0.05)
+    settle()
 
 
 def click(box):
@@ -97,7 +105,7 @@ def click(box):
     time.sleep(0.1)
     user.mouse_event(2, 0, 0, 0, 0)
     user.mouse_event(4, 0, 0, 0, 0)
-    time.sleep(0.5)
+    settle()
 
 
 class Smoke:
@@ -161,7 +169,11 @@ class Smoke:
         write(search)
         key("tab")
         key("ctrl", "home")
-        time.sleep(0.5)
+
+    def enter(self, text):
+        """Type into the field with the focus; the title's star shows that the app took it."""
+        write(text)
+        self.wait("the unsaved mark", lambda: text_of(self.main).endswith(" *"))
 
     def save(self):
         key("ctrl", "s")
@@ -219,7 +231,7 @@ def run(s):
     s.gone("New client")
     s.open_first()
     s.pick("wages")
-    write("51234.00")
+    s.enter("51234.00")
     s.shot("entry-1040")
     s.save()
     s.shot("saved")
@@ -238,7 +250,7 @@ def run(s):
     s.pick("wages")
     s.shot("reopened")
     s.pick("investment interest expense paid or accrued")
-    write("1000.00")
+    s.enter("1000.00")
     key("tab")
     write("250.00")
     s.save()
@@ -294,7 +306,16 @@ def run(s):
     print("ok: nothing on the exe's error stream")
 
 
-def screen_size(width=1600, height=1000):
+def screen_size():
+    """The runner starts at 1024x768, smaller than the app's window. Take the first ordinary size it offers."""
+    mode = ctypes.create_string_buffer(220)                  # DEVMODEW; only the fields below are used
+    ctypes.memmove(ctypes.addressof(mode) + 68, ctypes.byref(ctypes.c_ushort(220)), 2)          # dmSize
+    ctypes.memmove(ctypes.addressof(mode) + 72, ctypes.byref(ctypes.c_ulong(0x180000)), 4)      # width and height set
+    for size in ((1920, 1080), (1600, 900), (1680, 1050), (1440, 900), (1366, 768), (1280, 1024)):
+        ctypes.memmove(ctypes.addressof(mode) + 172, (ctypes.c_ulong * 2)(*size), 8)
+        if user.ChangeDisplaySettingsW(mode, 0) == 0:
+            break
+    time.sleep(2)
     print("screen:", user.GetSystemMetrics(0), "x", user.GetSystemMetrics(1))
 
 

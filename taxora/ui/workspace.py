@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -1226,10 +1227,11 @@ class WorkspaceApp:
 
 def main(folder, template_dir=None):
     root = tk.Tk()
+    if sys.platform == "win32" and getattr(sys, "frozen", False):
+        root.iconbitmap(default=sys.executable)     # the exe's own icon instead of Tk's feather
     WorkspaceApp(root, Workspace(folder, template_dir=template_dir))
     root.mainloop()
 
 
 if __name__ == "__main__":
-    import sys
     main(sys.argv[1] if len(sys.argv) > 1 else str(Path.home() / "Taxora"), sys.argv[2] if len(sys.argv) > 2 else None)
