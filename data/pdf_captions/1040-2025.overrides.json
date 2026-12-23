@@ -158,6 +158,9 @@
   "p1:1z": "z Add lines 1a through 1h",
   "p1:2a": "2a Tax-exempt interest",
   "p1:3a": "3a Qualified dividends",
-  "p1:3b": "b Ordinary dividends"
+  "p1:3b": "b Ordinary dividends",
+  "p2:16": "Tax (see instructions). Check if any from Form(s) 8814, 4972 or other",
+  "p2:28": "Additional child tax credit (ACTC) from Schedule 8812",
+  "p2:35a": "Amount of line 34 you want refunded to you"
  }
 }

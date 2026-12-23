@@ -87,6 +87,7 @@
   "p1:w73": "Part II country C: (r) U.S. dollars - rents and royalties",
   "p1:w74": "Part II country C: (s) U.S. dollars - interest",
   "p1:w75": "Part II country C: (t) U.S. dollars - other foreign taxes paid or accrued",
-  "p1:w76": "Part II country C: (u) Total foreign taxes paid or accrued (add columns (q) through (t))"
+  "p1:w76": "Part II country C: (u) Total foreign taxes paid or accrued (add columns (q) through (t))",
+  "p2:10": "Carryover of foreign taxes (Schedule B, line 3, column (xiv)) plus any carrybacks to the current tax year"
  }
 }

@@ -22,6 +22,12 @@
   "p1:w8": "Line 32c: other expenses, specify",
   "p1:w9": "Line 32d: other expenses, specify",
   "p1:w10": "Line 32e: other expenses, specify",
-  "p1:w11": "Line 32f: other expenses, specify"
+  "p1:w11": "Line 32f: other expenses, specify",
+  "p1:32a": "Other expenses (specify): line 32a",
+  "p1:32b": "Other expenses (specify): line 32b",
+  "p1:32c": "Other expenses (specify): line 32c",
+  "p1:32d": "Other expenses (specify): line 32d",
+  "p1:32e": "Other expenses (specify): line 32e",
+  "p1:32f": "Other expenses (specify): line 32f"
  }
 }

@@ -204,6 +204,12 @@
   "p5:w7": "Line 15f: other credits, type",
   "p5:cb1": "Line 16a: reporting items of international tax relevance (attach Schedule K-2 and K-3)",
   "p5:cb2": "Line 16b: qualified for an exception to filing Schedule K-2",
-  "p5:w8": "Line 20c: other items and amounts (shaded on the form; attach a statement)"
+  "p5:w8": "Line 20c: other items and amounts (shaded on the form; attach a statement)",
+  "p1:16c": "Balance: line 16a less line 16b",
+  "p5:11": "Other income (loss) (see instructions)",
+  "p5:13e": "Other deductions (see instructions)",
+  "p5:15d": "Other rental real estate credits (see instructions)",
+  "p5:15e": "Other rental credits (see instructions)",
+  "p5:15f": "Other credits (see instructions)"
  }
 }

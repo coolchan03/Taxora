@@ -138,6 +138,14 @@
   "p3:w7": "Schedule K line 13e: other rental credits, type",
   "p3:w8": "Schedule K line 13g: other credits, type",
   "p3:cb15": "Schedule K line 14a: reporting items of international tax relevance (attach Schedule K-2 and K-3)",
-  "p3:cb16": "Schedule K line 14b: qualified for an exception to filing Schedule K-2"
+  "p3:cb16": "Schedule K line 14b: qualified for an exception to filing Schedule K-2",
+  "p1:25": "Estimated tax penalty (see instructions)",
+  "p1:1c": "Balance: line 1a less line 1b",
+  "p3:10": "Other income (loss) (see instructions)",
+  "p3:12d": "Section 59(e)(2) expenditures",
+  "p3:12e": "Other deductions (see instructions)",
+  "p3:13d": "Other rental real estate credits (see instructions)",
+  "p3:13e": "Other rental credits (see instructions)",
+  "p3:13g": "Other credits (see instructions)"
  }
 }

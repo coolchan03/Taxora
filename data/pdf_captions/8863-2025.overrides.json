@@ -55,6 +55,7 @@
   "p2:w27": "Line 22b(4): Second institution EIN - digit 6 of 9",
   "p2:w28": "Line 22b(4): Second institution EIN - digit 7 of 9",
   "p2:w29": "Line 22b(4): Second institution EIN - digit 8 of 9",
-  "p2:w30": "Line 22b(4): Second institution EIN - digit 9 of 9"
+  "p2:w30": "Line 22b(4): Second institution EIN - digit 9 of 9",
+  "p1:7": "Multiply line 1 by line 6"
  }
 }
