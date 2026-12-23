@@ -60,6 +60,18 @@
       "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_S_Corporation_Booklet.pdf",
       "bytes": 1197617,
       "sha256": "944df7029d4620813cb1f7812c6c02a6033a4ca9258bffb1d1ec26c1af2b00e6"
+    },
+    {
+      "file": "f_1041N.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_1041N.pdf",
+      "bytes": 906339,
+      "sha256": "31e40bfce0084accbca8d70dd1dbc85d8a6f057c910ab33c5725384449c58b4d"
+    },
+    {
+      "file": "f_Fiduciary_Booklet.pdf",
+      "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/2025/f_Fiduciary_Booklet.pdf",
+      "bytes": 1510897,
+      "sha256": "5f74f0bad30c1c583ea3e49e05c248099ee32cdcb3c5082e7bc910ac28c59ae5"
     }
   ]
 }

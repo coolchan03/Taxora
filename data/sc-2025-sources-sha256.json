@@ -78,6 +78,12 @@
       "url": "https://dor.sc.gov/sites/dor/files/forms/SC1065_2025.pdf",
       "bytes": 131797,
       "sha256": "d83d32feca74dafefe92d82a120a48881c8068a79dce8ef33453e930cbc73e09"
+    },
+    {
+      "file": "SC1041_2025.pdf",
+      "url": "https://dor.sc.gov/sites/dor/files/forms/SC1041_2025.pdf",
+      "bytes": 149779,
+      "sha256": "d5ba716e09514471e17c50cfd32784cf594007963c104b2e059f1a271d7cbc7d"
     }
   ]
 }
