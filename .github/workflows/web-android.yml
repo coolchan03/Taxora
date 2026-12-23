@@ -57,14 +57,14 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/taxora.jks"
             export TAXORA_KEYSTORE="$RUNNER_TEMP/taxora.jks"
-            gradle -p android-web assembleRelease --no-daemon
-            cp android-web/app/build/outputs/apk/release/app-release.apk "out/Taxora-web-$version.apk"
-            rm "$RUNNER_TEMP/taxora.jks"
+            name="Taxora-web-$version.apk"
           else
-            echo "::warning::No keystore secrets: building a debug-signed APK."
-            gradle -p android-web assembleDebug --no-daemon
-            cp android-web/app/build/outputs/apk/debug/app-debug.apk "out/Taxora-web-$version-DEBUG-SIGNED.apk"
+            echo "::warning::No keystore secrets: signing with this runner's debug key."
+            name="Taxora-web-$version-DEBUG-SIGNED.apk"
           fi
+          gradle -p android-web assembleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/taxora.jks"
+          cp android-web/app/build/outputs/apk/release/app-release.apk "out/$name"
           apk=$(ls out/*.apk)
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify "$apk"
@@ -72,8 +72,56 @@ jobs:
             echo "The APK asks for a permission; it must ask for none." >&2
             exit 1
           fi
+          if "$tools/aapt" dump badging "$apk" | grep -q application-debuggable; then
+            echo "The APK is debuggable; the shipped one must not be." >&2
+            exit 1
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Taxora-web-android
           path: out/*
           if-no-files-found: error
+
+  # The exact APK file from the job above, on an emulator. publish-web-android.yml waits for this job too.
+  device:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Taxora-web-android
+          path: out
+      - name: Prepare (blank forms for the desktop comparison, Playwright, KVM)
+        run: |
+          python -m pip install .
+          mkdir -p web/dist && unzip -q out/taxora-web-*.zip -d web/dist
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save playwright@1.56.1
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Use the APK like a person (create, save, relaunch, calculate, export, import, print)
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6G
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: node android-web/tests/device.mjs out/*.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: Taxora-android-screenshots
+          path: android-web/.cache/shots/*
+          if-no-files-found: warn

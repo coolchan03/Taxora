@@ -183,6 +183,13 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Back goes to the previous screen of the app, and leaves only from the first one. */
+    @Override
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
