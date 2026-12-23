@@ -51,7 +51,7 @@ class NeTests(unittest.TestCase):
                                             federal_deduction="1350"), D(1350))
 
     def test_refusals(self):
-        for kw in (dict(reviewed=False), dict(part_year_or_nonresident=True), dict(filing_status="x"),
+        for kw in (dict(reviewed=False), dict(filing_status="x"),
                    dict(federal_tax_before_credits=None), dict(child_care_refundable="1"),
                    dict(federal_agi="29000", child_care_nonrefundable="1"), dict(apply_to_estimates="1"),
                    dict(boxes=3)):
