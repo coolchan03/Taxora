@@ -90,6 +90,60 @@
       "url": "https://www.portland.gov/revenue/documents/2025-form-mc-40-np-multco-pfa-tax-return-non-resident-part-year-resident-fill/download",
       "bytes": 315915,
       "sha256": "83f3f05a931a22ba7b97e62f415687b188e80f7bfffd47c12544c6cbfd1978e8"
+    },
+    {
+      "file": "or20-i.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-20-instructions_102-020-1_2025.pdf",
+      "bytes": 300983,
+      "sha256": "207afab4ab3ca9949270db54d5e0245a5a2439fd0b4c797d34f5fa77c6429fa8"
+    },
+    {
+      "file": "or20inc.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-20-inc_102-021_2025.pdf",
+      "bytes": 384024,
+      "sha256": "0b7fdfc6ee50072e2c306f30e1b8f78aa08555e21e91dc79aaed15b67a9c10b9"
+    },
+    {
+      "file": "form-or-20-s_102-025.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-20-s_102-025_2025.pdf",
+      "bytes": 436390,
+      "sha256": "75bcb9d3bb702c189c698e871e98cf87e379f2a43475b086bc02c480937821fe"
+    },
+    {
+      "file": "or20s-i.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-20-s-instructions_102-025-1_2025.pdf",
+      "bytes": 235977,
+      "sha256": "39ca74603015669eff861473e1575f7e388b2ef633836ebd45fc8667cfcac601"
+    },
+    {
+      "file": "form-or-65_101-065.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-65_101-065_2025.pdf",
+      "bytes": 121611,
+      "sha256": "fb6c400e5baf7c8dde89fbee3630122a68ee657d9de2da6945cf677f52523330"
+    },
+    {
+      "file": "or65-i.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-65_101-065-1_2025.pdf",
+      "bytes": 159625,
+      "sha256": "0378e0cec3b27ecf260d0f4e72ff1fb1d76ab5085856fa28c41a84a884bc76e9"
+    },
+    {
+      "file": "schedule-or-ap_102-171.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/schedule-or-ap_102-171_2025.pdf",
+      "bytes": 249256,
+      "sha256": "01cd278d26b244c6ae36bc5b850ff8124849d406e8cd0ea5757952023b96581e"
+    },
+    {
+      "file": "schedule-or-ap-instructions_102-171-1.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/schedule-or-ap-instructions_102-171-1_2025.pdf",
+      "bytes": 186916,
+      "sha256": "bbf32741fa12d8f2dc38def288e8d71f51d41c380384adb6c00ef09fa8c245e7"
+    },
+    {
+      "file": "asc-corp.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/schedule-or-asc-corp_102-033_2025.pdf",
+      "bytes": 270295,
+      "sha256": "a71de9ed348e981af1726c84c0ef189507b85aa986e8e0e2c727ad6912dd4fd0"
     }
   ]
 }
