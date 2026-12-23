@@ -141,6 +141,7 @@ def home_credit(members, deduction):
 
 def adjustments_39r(additions, subtractions, *, status, retirement=None, care=None, energy=None, cg=None):
     """39R parts A and B: {"a7": ..., "b24": ...}."""
+    require_state_package("ID")
     a = {k: v for (k, _c), v in _grid("39R part A", additions, R_ADD).items()}
     b = {k: v for (k, _c), v in _grid("39R part B", subtractions, R_SUB).items()}
     a["7"] = sum(a.values(), ZERO)
@@ -154,6 +155,7 @@ def adjustments_39r(additions, subtractions, *, status, retirement=None, care=No
 
 def adjustments_39nr(additions, subtractions, *, status, retirement=None, care=None, energy=None, cg=None):
     """39NR parts A and B, keys such as a5_a (part A, line 5, column A) and b27_b."""
+    require_state_package("ID")
     a, b = _grid("39NR part A", additions, NR_ADD, "ab"), _grid("39NR part B", subtractions, NR_SUB, "ab")
     for line, column in (("20", "a"), ("22g", "a"), ("23", "b"), ("25", "a"), ("13", "a")):
         if b.pop((line, column)):
@@ -214,6 +216,7 @@ def other_state_39nr(row, *, tax, income, military):
 
 
 def form_44(credits, recapture, prior):
+    require_state_package("ID")
     one = _grid("Form 44 part I", credits, CREDITS, ("allowed", "carryover"))
     if one["3", "carryover"]:
         raise ValueError("Idaho Form 44 line 3 has no carryover.")

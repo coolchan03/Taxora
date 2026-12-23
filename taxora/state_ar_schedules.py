@@ -69,6 +69,7 @@ def _nonneg(name):
 
 
 def form_adj(table, cols):
+    require_state_package("AR")
     v = read_columns("AR1000ADJ", table, ADJ, cols, _nonneg("AR1000ADJ"))
     l = {k + c: x for (k, c), x in v.items()}
     for c in cols:
@@ -77,6 +78,7 @@ def form_adj(table, cols):
 
 
 def form_oi(table, cols):
+    require_state_package("AR")
     v = read_columns("AR-OI", table, OI, cols, signed)
     l = {k + c: x for (k, c), x in v.items()}
     for c in cols:
@@ -87,6 +89,7 @@ def form_oi(table, cols):
 
 
 def form_d(table, cols, status):
+    require_state_package("AR")
     v = read_columns("AR1000D", table, D, cols, signed)
     l = {k + c: x for (k, c), x in v.items()}
     limit = Decimal(1500 if status in (4, 5) else 3000)
@@ -105,6 +108,7 @@ def form_d(table, cols, status):
 
 def form_3(table, *, status, agi_a, agi_b):
     """`agi_a`/`agi_b`: line 25 columns A and B (statuses 4 and 5: yours and your spouse's)."""
+    require_state_package("AR")
     v = {k: x for (k, _c), x in read_columns("AR3", table, AR3, ("amount",), _nonneg("AR3")).items()}
     l, agi = dict(v), max(ZERO, agi_a + agi_b)
     if v["26"] > (2000 if status in (2, 4) else 1000):

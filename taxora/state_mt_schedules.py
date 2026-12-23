@@ -69,6 +69,7 @@ def _ratio(part, all_):
 
 
 def schedule_i(table, taxpayers=1):
+    require_state_package("MT")
     v = _read("I", table, tuple(I) + tuple("msa" + k for k in MSA))
     m = {k: v.pop("msa" + k) for k in MSA}
     if m["2"] > 4600 * taxpayers:
@@ -86,6 +87,7 @@ def schedule_i(table, taxpayers=1):
 
 def schedule_ii(table, *, worksheet):
     """`worksheet`: the page 2 tax worksheet (lines 2, 11 and 12)."""
+    require_state_package("MT")
     l = _read("II", table, II, ("6a", "7", "8", "10a", "11a", "13", "14", "16a"))
     for k in ("6", "10", "11"):
         l[k] = l[k + "a"] - l[k + "b"]
@@ -126,6 +128,7 @@ def other_state(row, *, worksheet, two=None):
 
 
 def schedule_iii(table, other_states, *, worksheet, two=None):
+    require_state_package("MT")
     l = _read("III", table, III)
     if len(other_states or []) > 3:
         raise ValueError(f"{_P} III takes at most three other states here.")
@@ -137,6 +140,7 @@ def schedule_iii(table, other_states, *, worksheet, two=None):
 
 
 def schedule_iv(table):
+    require_state_package("MT")
     l = _read("IV", table, IV)
     l["1"] = l["1a"] + l["1b"] + l["1c"] + l["1d"]
     l["8"] = sum((l[str(k)] for k in range(1, 8)), ZERO)
@@ -149,6 +153,7 @@ _CREDIT = ((35000, "1"), (37501, "0.4"), (40001, "0.3"), (42501, "0.2"), (45000,
 
 
 def schedule_2ec(table):
+    require_state_package("MT")
     l = _read("2EC", table, EC)
     l["18"] = sum((l[str(k)] for k in range(1, 18)), ZERO)
     if l["18"] >= 45000:

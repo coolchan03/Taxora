@@ -167,10 +167,12 @@ def _compute(form, nr, *, filing_status, dependents=0, taxpayer=None, spouse=Non
 
 
 def compute_ar1000f(**entries):
+    require_state_package("AR")
     return _compute("Arkansas AR1000F", False, **entries)
 
 
 def compute_ar1000nr(**entries):
+    require_state_package("AR")
     return _compute("Arkansas AR1000NR", True, **entries)
 
 
