@@ -30,6 +30,42 @@
       "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-20_102-020_2025.pdf",
       "sha256": "178b23158028224a544bca83ea7a5bae07a46a18435c76a68641a98c27208235",
       "bytes": 403362
+    },
+    {
+      "file": "or40np-i.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-n_or-40-p-inst_101-048-1_2025.pdf",
+      "bytes": 2132412,
+      "sha256": "53670a93d1c3f27ab3499e9774a4a8c8a6b198a3f011af1929a354132fb73e79"
+    },
+    {
+      "file": "schedule-or-a_101-007.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/schedule-or-a_101-007_2025.pdf",
+      "bytes": 73760,
+      "sha256": "f4a342d9dc71178ad4094cca71ab7753c431d1e512a1f10602ca378254d4f204"
+    },
+    {
+      "file": "schedule-or-a-inst_101-007-1.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/schedule-or-a-inst_101-007-1_2025.pdf",
+      "bytes": 283428,
+      "sha256": "c4958f22af09353c4714ae16f8b40e3f84f8414328ecdd8e4c67fe9489503ad4"
+    },
+    {
+      "file": "schedule-or-asc_101-063.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/schedule-or-asc_101-063_2025.pdf",
+      "bytes": 96320,
+      "sha256": "9fd4842a70033f6a78788cd3433000308a66c65d3ec2df12d7ded6f346907f7f"
+    },
+    {
+      "file": "schedule-or-asc-np_101-064.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/schedule-or-asc-np_101-064_2025.pdf",
+      "bytes": 113494,
+      "sha256": "23d3711dd238b7c11974a2062863318e70baded42ab7c0c67ae4b4e2b25f23df"
+    },
+    {
+      "file": "asc-i.pdf",
+      "url": "https://www.oregon.gov/dor/forms/FormsPubs/sch_or-asc_or-asc-np-inst_101-063-1_2025.pdf",
+      "bytes": 276809,
+      "sha256": "ba2f85d0116a6970e9fa04662804aab57a08fc495af913a53a701c3078fe5ed9"
     }
   ]
 }

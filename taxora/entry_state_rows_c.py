@@ -4,6 +4,12 @@ ROWS: (state code, printed form name, module after "state_", function). UNVERIFI
 from a third-party copy; they are labeled unverified on screen.
 """
 ROWS = (
+    ("OR", "Form OR-40-N", "or_form40np", "compute_or40n"),
+    ("OR", "Form OR-40-P", "or_form40np", "compute_or40p"),
+    ("OR", "Schedule OR-A", "or_schedules", "compute_or_a"),
+    ("OR", "Schedule OR-ASC", "or_schedules", "compute_or_asc"),
+    ("OR", "Schedule OR-ASC-NP", "or_schedules", "compute_or_asc_np"),
+    ("OR", "Kids Credit add-back worksheet", "or_schedules", "compute_kids_addback"),
     ("CO", "DR 0104AD", "co_schedules", "compute_dr0104ad"),
     ("CO", "DR 0104PN", "co_schedules", "compute_dr0104pn"),
     ("CO", "DR 0104CR", "co_schedules", "compute_dr0104cr"),

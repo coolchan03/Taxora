@@ -13,6 +13,8 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C13 | AZ | Form 140 Schedule A. Printed | Forms 301 and 309: files not found (404); 120, 120S, 165 in pass 2 |
 | C14 | MO | MO-A (3 parts), MO-NRI and line 32 percentage, MO-CR + Schedule 1, MO-PTS with chart, MO-WFTC, one negative column, map lines 6/29Y/30S | MO-2210, MO-TC credits (pass 3); MO-1040 lines 39-44 print as one total |
 | C17 | CO | DR 0104AD, PN (and DR 0104 line 13), CR, AMT, all printed | DR 0112, 0106 (pass 2); DR 0104CN, 0104TN, 0347 worksheets entered as totals |
+| C19 | OR | OR-40-N and OR-40-P complete, printed | alternative tax methods are entered; OR-ADD-DEP, OR-DONATE not built |
+| C20 | OR | OR-A, OR-ASC, OR-ASC-NP printed; Kids Credit add-back (worksheet, no form to print) | OR-20, 20-S, 65 (pass 2) |
 
 ## Requests for workstream A (files C may not edit)
 
