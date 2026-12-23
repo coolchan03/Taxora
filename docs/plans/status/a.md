@@ -3,3 +3,10 @@
 A0 done: named boxes and saved entries. For builders B and C: put `ENTRY_TABLES`, `ENTRY_CAPTIONS` and `ENTRY_CHOICES` in your
 state module (see `taxora/entry_state_tables.py`); no change to `entry_states.py` is needed. One-line change outside the state
 screen: `taxora/ui/workspace.py` passes itself to `open_states` so the screen can save.
+
+Printing: a form can have several maps ("section", "title", "order", "also", "decimals", "parens" and "sections" in the map config;
+see `scripts/build_state_print_maps.py`). `print_states.fill_set` prints the main form and every schedule that has amounts.
+
+| State | Done | Not done |
+|---|---|---|
+| CA | 540 with Schedule CA, Schedule P Parts I-II, FTB 3506, FTB 3514; 540NR with Schedule CA (540NR), 3506, 3514; maps for all | FTB 3519 voucher, Schedule S, Schedule P (540NR), Schedule P Part III beyond the care credit, business returns |

@@ -14,10 +14,12 @@ claim on other than MFS, line 53 with AGI above $98,652, renter's credit for mar
 dependent with blind/senior/dependent exemptions.
 Entered, not computed: 13, 14, 16, itemized deductions, California AGI (Schedule CA (540NR) Part II column E), 41, 50,
 58-60, 71, 73, 81-87, 91, 102, 120, 122, 123. Eligibility for credits 51-53 and the renter's credit is the preparer's.
-Not built: Schedule CA (540NR) Parts I-III, Schedule P (540NR), FTB 3506, 3514.
+Schedule CA (540NR), FTB 3506 and FTB 3514 are computed when filled in (state_ca_schedules). Not built: Schedule P (540NR),
+FTB 3514 Worksheet 4 (part-year resident with no taxable income), the residency questions of Schedule CA Part I.
 """
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
+from taxora import state_ca_schedules as sched
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 from taxora.state_ca_540 import STATUSES, tax_on_taxable_income
@@ -26,19 +28,24 @@ _P = "California Form 540NR"
 _FOUR = Decimal("0.0001")
 
 
+ENTRY_TABLES = sched.NR_TABLES
+ENTRY_CAPTIONS = {**sched.CAPTIONS, "ca_agi": "Line 32: California AGI (leave blank when Schedule CA column E is filled in)"}
+
+
 def _ratio(top, bottom):
     if bottom <= 0:
         return ZERO
     return max(ZERO, (top / bottom).quantize(_FOUR, rounding=ROUND_HALF_UP))
 
 
-def compute_540nr(*, filing_status, federal_agi, ca_agi, subtractions="0", additions="0", itemized="0",
+def compute_540nr(*, filing_status, federal_agi, ca_agi=None, subtractions="0", additions="0", itemized="0",
                   claimed_dependent=False, spouse_claimed_too=False, earned_income="0", blind=0, senior=0,
                   dependents=0, schedule_g_tax="0", care_credit="0", joint_custody_credit=False,
                   dependent_parent_credit=False, senior_hoh_credit=False, other_credits="0", renter_months=0,
                   amt="0", other_taxes="0", withholding="0", estimated_payments="0", other_withholding="0",
                   film_credit="0", eitc="0", young_child_credit="0", foster_youth_credit="0", isr_penalty="0",
-                  apply_to_estimates="0", contributions="0", penalties="0", underpayment_penalty="0", reviewed=False):
+                  apply_to_estimates="0", contributions="0", penalties="0", underpayment_penalty="0", income_schedule=None,
+                  itemized_schedule=None, care_inputs=None, eitc_inputs=None, reviewed=False):
     require_state_package("CA")
     gate_inputs(_P, reviewed, False)
     status(_P, filing_status, STATUSES)
@@ -56,6 +63,9 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi, subtractions="0", addit
     l = {"7": Decimal(153 * personal), "8": Decimal(153 * blind), "9": Decimal(153 * senior),
          "10": Decimal(475 * deps)}
     l["11"] = l["7"] + l["8"] + l["9"] + l["10"]
+    subtractions, additions, itemized = sched.attach(_P, l, filing_status=filing_status, federal_agi=federal_agi,
+                                                     income_schedule=income_schedule, itemized_schedule=itemized_schedule,
+                                                     typed=(subtractions, additions, itemized), nonresident=True)
     l["13"], l["14"], l["16"] = n("13", federal_agi), n("14", subtractions), n("16", additions)
     l["15"] = signed(str(l["13"] - l["14"]))
     l["17"] = l["15"] + l["16"]
@@ -65,6 +75,12 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi, subtractions="0", addit
     l["18"] = max(n("18 itemized", itemized), standard)
     l["19"] = max(ZERO, l["17"] - l["18"])
     l["31"] = tax_on_taxable_income(filing_status=filing_status, taxable_income=str(l["19"]))
+    if income_schedule is not None:
+        if ca_agi is not None and signed(ca_agi) != l["schedule_ca"]["27_E"]:
+            raise ValueError(f"{_P} line 32 must equal Schedule CA line 27 column E.")
+        ca_agi = str(l["schedule_ca"]["27_E"])
+    if ca_agi is None:
+        raise ValueError(f"{_P} line 32 California AGI is needed (or Schedule CA column E).")
     l["32"] = signed(ca_agi)
     l["CA-IV-3"] = min(Decimal(1), _ratio(l["32"], l["17"]))
     l["CA-IV-4"] = whole(l["18"] * l["CA-IV-3"])
@@ -80,6 +96,20 @@ def compute_540nr(*, filing_status, federal_agi, ca_agi, subtractions="0", addit
         exemption = (max(ZERO, l["7"] + l["8"] + l["9"] - cut * (personal + blind + senior))
                      + max(ZERO, l["10"] - cut * deps))
     l["39"] = whole(exemption * l["38"])
+    if income_schedule is not None or itemized_schedule is not None:
+        l["schedule_ca"].update({"D30": l["18"], "T1": l["32"], "T2": l["18"], "T3": l["CA-IV-3"], "T4": l["CA-IV-4"], "T5": l["35"]})
+    if care_inputs is not None:
+        sched.not_both(_P, "50", care_credit, care_inputs)
+        l["ftb_3506"] = sched.care_credit_3506(filing_status=filing_status, federal_agi=federal_agi, **care_inputs)
+        care_credit = str(l["ftb_3506"]["12"])
+    if eitc_inputs is not None:
+        for line, typed in (("85", eitc), ("86", young_child_credit), ("87", foster_youth_credit)):
+            sched.not_both(_P, line, typed, eitc_inputs)
+        if l["19"] <= 0:
+            raise ValueError(f"{_P} FTB 3514 Worksheet 4 (line 19 is zero) is not supported; enter lines 85-87.")
+        block = l["ftb_3514"] = sched.eitc_3514(filing_status=filing_status, federal_agi=federal_agi,
+                                                percent_line_38=l["38"], **eitc_inputs)
+        eitc, young_child_credit, foster_youth_credit = str(block["22"]), str(block["30"]), str(block["41"])
     l["40"] = max(ZERO, l["37"] - l["39"])
     l["41"] = n("41", schedule_g_tax)
     l["42"] = l["40"] + l["41"]
