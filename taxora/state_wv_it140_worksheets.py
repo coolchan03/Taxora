@@ -74,4 +74,4 @@ def family_tax_credit(*, filing_status, federal_agi, tax_line8, family_size, add
     pct = family_credit_percent(filing_status=filing_status, modified_agi=l4, family_size=family_size)
     l7 = _a("FTC-1 line 7", tax_line8)
     l8 = _w(l7 * pct / 100)
-    return {"line4": l4, "line5": family_size, "line6": pct, "line7": l7, "line8": l8}
+    return {"line1": money(federal_agi), "line2": money(additions), "line3": money(tax_exempt_interest), "line4": l4, "line5": family_size, "line6": pct, "line7": l7, "line8": l8}

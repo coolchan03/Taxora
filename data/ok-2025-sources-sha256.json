@@ -7,6 +7,12 @@
       "description": "2025 Oklahoma resident Form 511 packet: instructions, form and tax tables",
       "bytes": 1299105,
       "sha256": "c90cf30381cca6262ec94050acde8db1ee58885360f0af4ec21e045d1cc5a572"
+    },
+    {
+      "file": "511-NR-Pkt-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/511-NR-Pkt-2025.pdf",
+      "bytes": 1179030,
+      "sha256": "b9681ba7c4172cf279f173f3ece218c95ae28a7c62bfbaae79938b88e475710d"
     }
   ]
 }

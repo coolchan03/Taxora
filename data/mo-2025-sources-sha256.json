@@ -18,6 +18,30 @@
       "url": "https://dor.mo.gov/forms/MO-NRI_2025.pdf",
       "sha256": "1e435732c9544f422cca792059c47f939ea67b5e7cc49baefebb727b7aeb793d",
       "bytes": 1271430
+    },
+    {
+      "file": "MO-A.pdf",
+      "url": "https://dor.mo.gov/forms/MO-A_2025.pdf",
+      "bytes": 1232623,
+      "sha256": "2d52de8d4b29c28f0b9f2228a22ae644fb3b23bc1117e23e154f7090c61a481a"
+    },
+    {
+      "file": "MO-CR.pdf",
+      "url": "https://dor.mo.gov/forms/MO-CR_2025.pdf",
+      "bytes": 1196061,
+      "sha256": "6aa06119a2a064c26c4e9065139148017713206d1977fd3a44e6a4a83fbd5350"
+    },
+    {
+      "file": "MO-PTS.pdf",
+      "url": "https://dor.mo.gov/forms/MO-PTS_2025.pdf",
+      "bytes": 1214001,
+      "sha256": "5fc09e242071a39bb6faf9ba8c91e370db6f32cb2610ca96c1c6c5cb567a7927"
+    },
+    {
+      "file": "MO-WFTC.pdf",
+      "url": "https://dor.mo.gov/forms/MO-WFTC_2025.pdf",
+      "bytes": 658698,
+      "sha256": "ba3e734f74517386cbbac1c3447d389ad975f27ea342475305350275f183c9e4"
     }
   ]
 }

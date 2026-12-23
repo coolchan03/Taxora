@@ -12,7 +12,7 @@ from taxora._state_lines import ZERO, whole
 from taxora.money import money
 from taxora.release_scope import require_state_package
 
-_NAME = re.compile(r"line_(\d+[a-z]*\d?|[a-z]\d*)(?:_|$)")
+_NAME = re.compile(r"line_(\d+[a-z]*\d?|[a-z]\d+[a-z]?|[a-z])(?:_|$)")
 
 
 def entered(prefix, values, signed=(), cents=False):

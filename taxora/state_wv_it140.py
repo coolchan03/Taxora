@@ -11,10 +11,11 @@ Sources (pinned in data/wv-2025-sources-sha256.json): the 2025 Personal Income T
   23 = 15 withholding + 16 estimated/extended payments + 17 adoption credit + 18 senior credit + 19 homestead credit + 20 Build WV credit +
   21 property tax adjustment credits + 22 paid with original; 24 = 14 - 23 when positive (balance due); 25 = 23 - 14 when positive (overpayment);
   28 refund = 25 - 26 donations - 27 credit to 2026 estimated tax. Lines 11 and 22 are amended-return entries only.
-Refused (ValueError): part-year/nonresident (nonresident calculation schedule), taxable income from $1 to $24 (the table starts at $25), filing status outside 1-5,
+  Part-year and nonresident: line 8 is the Schedule A Part I line 4 tax (taxora/state_wv_schedules.py).
+Refused (ValueError): part-year/nonresident without that tax, taxable income from $1 to $24 (the table starts at $25), filing status outside 1-5,
 negative inputs, credits above tax, lines 11 or 22 on an original return, refundable credits/donations that exceed the overpayment, an unreviewed input.
 Entered, not computed: Schedule M additions (line 2) and subtractions (line 3), the low-income earned income exclusion (line 5), credits (Tax Credit Recap, SCTC-A, NFA-1, HEPTC-1, PVA-2, property tax credits), the IT-210 penalty and Schedule UT use tax.
-Not built: Schedule M, the exclusion worksheet, Schedule SCTC-A, credits, the IT-210 and Schedule UT calculations, direct deposit fields.
+Schedules M, A, E, HEPTC-1, UT and the recap are in taxora/state_wv_schedules.py. Not built: Schedule SCTC-A, the IT-210 calculation, direct deposit fields.
 """
 import json
 from decimal import Decimal, ROUND_HALF_UP
@@ -79,12 +80,14 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
                   withholding="0", estimated_payments="0", adoption_credit="0", senior_credit="0",
                   homestead_credit="0", build_wv_credit="0", property_tax_credits="0", paid_original="0",
                   donations="0", credit_next_year="0", amended_return=False, part_year_or_nonresident=False,
-                  reviewed=False):
+                  schedule_a_tax=None, reviewed=False):
     require_state_package("WV")
     if not reviewed:
         raise ValueError("West Virginia IT-140 input must be reviewed.")
-    if part_year_or_nonresident:
-        raise ValueError("West Virginia IT-140 part-year and nonresident returns are not supported.")
+    if part_year_or_nonresident and schedule_a_tax in (None, ""):
+        raise ValueError("West Virginia IT-140 part-year and nonresident returns need the Schedule A Part I line 4 tax. Fill Schedule A first.")
+    if schedule_a_tax not in (None, "") and not part_year_or_nonresident:
+        raise ValueError("West Virginia IT-140 Schedule A tax is only for a part-year or nonresident return.")
     if filing_status not in (1, 2, 3, 4, 5):
         raise ValueError("West Virginia IT-140 filing status must be 1 (single), 2 (head of household), 3 (joint), 4 (separate) or 5 (widow[er]).")
     if isinstance(total_exemptions, bool) or not isinstance(total_exemptions, int) or total_exemptions < 0:
@@ -94,7 +97,9 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
     l4 = l1 + l2 - l3
     l6 = Decimal(total_exemptions) * 2000 if total_exemptions else Decimal(500)
     l7 = max(Decimal(0), _w(l4 - l5 - l6))
-    if filing_status == 4 or l7 >= 100000:
+    if part_year_or_nonresident:
+        l8 = _w(_a("Schedule A tax", schedule_a_tax))
+    elif filing_status == 4 or l7 >= 100000:
         l8 = rate_schedule_tax(l7, mfs=filing_status == 4)
     else:
         l8 = tax_table_tax(l7)
@@ -124,7 +129,7 @@ def compute_it140(*, filing_status, federal_agi, additions="0", subtractions="0"
         raise ValueError("West Virginia IT-140 donations (line 26) and credit to 2026 (line 27) cannot exceed the line 25 overpayment.")
     l28 = l25 - l26 - l27
     f = lambda d: Decimal(d).quantize(Decimal("0.00"))
-    return {"line4": f(l4), "line6": f(l6), "line7": f(l7), "line8": f(l8), "line9": f(cr), "line10": f(l10),
+    return {"e": Decimal(total_exemptions), "line1": f(l1), "line2": f(l2), "line3": f(l3), "line5": f(l5), "line4": f(l4), "line6": f(l6), "line7": f(l7), "line8": f(l8), "line9": f(cr), "line10": f(l10),
             "line11": f(l11), "line12": f(l12), "line13": f(l13), "line14": f(l14), "line15": f(l15),
             "line16": f(l16), "line17": f(l17), "line18": f(l18), "line19": f(l19), "line20": f(l20),
             "line21": f(l21), "line22": f(l22), "line23": f(l23), "line24": f(l24), "line25": f(l25),

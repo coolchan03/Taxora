@@ -1,18 +1,18 @@
-"""Kansas 2025 Form K-40 (full-year resident): lines 1-43.
+"""Kansas 2025 Form K-40 (resident, and part-year or nonresident with Schedule S Part B): lines 1-43.
 
 Sources (pinned in data/ks-2025-sources-sha256.json): k-4025.pdf (K-40, 114225) and ip25.pdf (2025 booklet).
   3 = 1 + 2; 4 = standard deduction (booklet "Line 4" and its 65/blind worksheet) or itemized; 5 = $18,320 joint,
   $9,160 others, plus $2,320 for HOH, each dependent, child born in the year, stillbirth and disabled veteran;
   7 = 3 - 4 - 5, not below zero; 8 = tax table to $100,000 (tax at the middle of each $50 row; 5.2% to $23,000
   single/HOH/MFS or $46,000 joint, 5.58% above), worksheet above $100,000; 11 = 13% of federal Form 4972 tax;
-  12 = 8 + 11; 14 = 50% of the federal Form 2441 credit; 16 = 12 - 13 - 14 - 15; 17/22 = EITC worksheet (17% of
+  12 = 8 + 11, or 10 = 8 x line 9 percent for a part-year resident or nonresident; 14 = 50% of the federal Form 2441 credit; 16 = 12 - 13 - 14 - 15; 17/22 = EITC worksheet (17% of
   federal EITC, refundable part above line 16); 27 = 19..25 - 26; 28/33 = difference of 18 and 27; 32 = 28..31 plus
   35-42; 43 = 33 - 34..42. Whole dollars.
-Refused: unreviewed input, part-year/nonresident (Schedule S Part B), unknown status (surviving spouse files as
+Refused: unreviewed input, a part-year or nonresident return without line B23 or with resident-only credits, unknown status (surviving spouse files as
 HOH), a filer claimed as a dependent (no standard deduction rule in the booklet), negative amounts other than
 lines 1 and 2, line 34 plus donations above line 33, interest or penalty with an overpayment.
 Entered, not computed: line 2 (Schedule S), itemized deduction (Schedule A), 13, 15, 19-21, 23-26, 29-31, 35-42,
-and valid-SSN eligibility for credits. Not built: Schedules S, A, K-210.
+and valid-SSN eligibility for credits. Schedules S and A are in state_ks_schedules.py. Not built: K-210.
 """
 from decimal import Decimal
 
@@ -56,9 +56,20 @@ def compute_k40(*, filing_status, federal_agi, modifications="0", itemized_deduc
                 federal_eitc="0", withholding="0", estimated_payments="0", extension_payment="0",
                 other_refundable="0", amended_paid="0", pte_credit="0", amended_overpayment="0", interest="0",
                 penalty="0", estimated_tax_penalty="0", credit_forward="0", donations="0",
-                part_year_or_nonresident=False, reviewed=False):
+                part_year_or_nonresident=False, schedule_s_percentage_line_b23=None, reviewed=False):
     require_state_package("KS")
-    gate_inputs(_P, reviewed, part_year_or_nonresident)
+    share = None
+    if part_year_or_nonresident:
+        if schedule_s_percentage_line_b23 in (None, ""):
+            raise ValueError(f"{_P} part-year resident or nonresident returns need the percentage on Schedule S line B23.")
+        share = Decimal(str(schedule_s_percentage_line_b23))
+        if not 0 <= share <= 100:
+            raise ValueError(f"{_P} line 9 must be from 0 to 100 percent.")
+        if any(Decimal(str(v or 0)) for v in (federal_4972_tax, federal_care_credit, federal_eitc)):
+            raise ValueError(f"{_P} lines 11, 14 and 17 (lump sum tax, child care and earned income credits) are for residents only.")
+    elif schedule_s_percentage_line_b23 not in (None, ""):
+        raise ValueError(f"{_P} line 9 is only for a part-year resident or nonresident.")
+    gate_inputs(_P, reviewed, False)
     status(_P, filing_status, STATUSES)
     if claimed_as_dependent:
         raise ValueError(f"{_P} returns for a filer claimed as a dependent are not supported.")
@@ -75,7 +86,11 @@ def compute_k40(*, filing_status, federal_agi, modifications="0", itemized_deduc
     l["7"] = max(ZERO, l["3"] - l["6"])
     l["8"] = tax_on_taxable_income(filing_status=filing_status, taxable_income=str(l["7"]))
     l["11"] = whole(n("11 federal tax", federal_4972_tax) * Decimal("0.13"))
-    l["12"] = l["8"] + l["11"]
+    if share is None:
+        l["12"] = l["8"] + l["11"]
+    else:
+        l["9"] = share
+        l["10"] = l["12"] = whole(l["8"] * share / 100)
     l["13"], l["15"] = n("13", other_state_credit), n("15", other_credits)
     l["14"] = whole(n("14 federal credit", federal_care_credit) * Decimal("0.5"))
     l["16"] = max(ZERO, l["12"] - l["13"] - l["14"] - l["15"])

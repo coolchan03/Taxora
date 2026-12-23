@@ -9,3 +9,20 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C2 | OH | IT NRC Sections I, II and III. Printed | - |
 | C3 | OH | SD 100, both tax bases, 210 taxing districts. Printed | Estimated tax penalty (IT/SD 2210) is entered |
 | C10 | IN | Schedules 1-6, CT-40, IN-EIC, CC-40, SC-40, Lake County credit; IT-40PNR with Schedules A-G and CT-40PNR (home county and work county). Printed | Perry County lines 5-6; IN-DEP names; IN-H, IN-CR, IN-OCC, IN-EDGE, IT-40NOL, IT-2210 amounts are entered |
+| C12 | AZ | Form 140PY and Form 140NR. Printed (pages 1-3) | Page 4-6 schedules (names, other additions and subtractions) are entered as totals; Schedules A(PY), A(PYN), A(NR) entered |
+| C13 | AZ | Form 140 Schedule A. Printed | Forms 301 and 309: files not found (404); 120, 120S, 165 in pass 2 |
+| C14 | MO | MO-A (3 parts), MO-NRI and line 32 percentage, MO-CR + Schedule 1, MO-PTS with chart, MO-WFTC, one negative column, map lines 6/29Y/30S | MO-2210, MO-TC credits (pass 3); MO-1040 lines 39-44 print as one total |
+| C17 | CO | DR 0104AD, PN (and DR 0104 line 13), CR, AMT, all printed | DR 0112, 0106 (pass 2); DR 0104CN, 0104TN, 0347 worksheets entered as totals |
+| C19 | OR | OR-40-N and OR-40-P complete, printed | alternative tax methods are entered; OR-ADD-DEP, OR-DONATE not built |
+| C20 | OR | OR-A, OR-ASC, OR-ASC-NP printed; Kids Credit add-back (worksheet, no form to print) | OR-20, 20-S, 65 (pass 2) |
+| C27 | KS | Schedule S A and B, K-40 lines 9-10 for part-year and nonresidents, Schedule A, other-state credit worksheets; K-40, S and A printed | K-210, K-40PT/H (pass 3). The state file carries a 'do not submit photocopies' watermark: review copies only |
+| C29 | DE | PIT-NON, PIT-RES filing status 4 (combined separate), PIT-RSA, PIT-NSA, PIT-RSS Schedules I/II, other-state credit worksheet; maps DE-NON, DE-RES4, DE-RSA, DE-NSA, DE-RSS viewed | amended-return lines, PIT-RSS III-V and PIT-NNS lists print blank; PIT-CRS, PIT-UND, PIT-STC amounts are entered |
+| C25 | OK | Form 511 all pages (schedules D-G in the same screen), Schedules A-C, Form 511-NR with 511-NR-1 and A-F; maps OK, OK-ABC, OK-NR, OK-NR1, OK-NRABC viewed | Forms 511-TX, 511-CR, 511-EIC, 538-H/S, 573, 576, 578 amounts are entered; use tax is entered |
+| C31 | WV | IT-140 printed; nonresident/part-year (Schedule A Parts I and II), Schedules M, E, HEPTC-1, FTC-1, UT, Tax Credit Recap, low-income exclusion; 9 maps viewed | SCTC-A not built: the state accepts only the original it mails; IT-210 penalty entered; Schedules H and DP print blank |
+| C33 | NM | PIT-1 all printed lines, 25% working families credit, part-year/nonresident through PIT-B; PIT-ADJ, PIT-RC (Tables 1-4), PIT-B with page 2, PIT-CR, child day care and line 20 worksheets; maps NM, NM-ADJ, NM-RC, NM-B, NM-CR, all pages viewed | Penalty and interest, PIT-110, each PIT-CR credit's own claim form (entered), day care worksheet print |
+| C22 | KY | UNVERIFIED (third-party copies): 740 with the family size percentages from KRS 141.066, status 2 combined columns, 740-NP with section B, Schedule M, pension exclusion, Schedule A, Schedule ITC with the other-state credit, Form 8863-K; label shows on the screen and in every result | Print maps (printing needs a pinned official PDF, revenue.ky.gov 403), Schedule P, Schedule J, 2210-K, 740-NP-R |
+
+## Requests for workstream A (files C may not edit)
+
+- `print_states.line_values` drops the decimals of a ratio of exactly 1.000, so it prints "1" at the right edge of the ratio boxes (OH IT NRC line 19, IN Schedule A
+  line 21D, AZ line 27). Keeping the text when the amount has three or more decimals would fix it: `if amount == amount.to_integral_value() and amount.as_tuple().exponent > -3`.

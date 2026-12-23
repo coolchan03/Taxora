@@ -13,10 +13,11 @@ Whole dollars (instructions "Round all numbers and enter only whole dollar amoun
   22 = 18 + 19 - 20 - 21; 32 = 24 through 31; 33 = 22 - 32; 38 = 33 + 34 + 36 + 37; 39 = 32 - 22; 42 = 39 - 40 - 41.
 Filing status: "1" single, "2" married filing jointly, "3" married filing separately, "4" head of household,
 "5" qualifying surviving spouse.
-Refused: part-year, first-year and nonresident (PIT-B), a person claimed as a dependent, unreviewed input, unknown
+  Part-year, first-year and nonresident: line 18 is the PIT-B line 14 tax. 25 = 25% of the federal earned income credit (25a).
+Refused: part-year, first-year and nonresident without that tax, a person claimed as a dependent, unreviewed input, unknown
 filing status.
 Entered, not computed: lines 10, 11, 12, 15 (PIT-ADJ), 19-21, 24-26, 29-31, 34, 36, 37, 40.
-Not built: PIT-ADJ, PIT-RC, PIT-CR, PIT-B, penalty and interest.
+PIT-ADJ, PIT-RC, PIT-CR, PIT-B and the line 20 worksheet are in taxora/state_nm_schedules.py. Not built: penalty and interest.
 """
 from decimal import Decimal
 
@@ -67,9 +68,13 @@ def compute_pit1(*, filing_status, federal_agi, federal_deduction, exemptions, q
                  business_credits="0", rebates="0", working_families_credit="0", refundable_business_credits="0",
                  withholding="0", oil_gas_withholding="0", entity_withholding="0", estimated_payments="0",
                  other_payments="0", estimated_penalty="0", penalty="0", interest="0", contributions="0",
-                 carry_to_estimated="0", claimed_as_dependent=False, part_year_or_nonresident=False, reviewed=False):
+                 carry_to_estimated="0", federal_earned_income_credit="0", claimed_as_dependent=False,
+                 part_year_or_nonresident=False, pit_b_tax=None, lump_sum_tax_in_pit_b=False, reviewed=False):
     require_state_package("NM")
-    check_common("New Mexico PIT-1", reviewed=reviewed, part_year_or_nonresident=part_year_or_nonresident,
+    apportioned = pit_b_tax not in (None, "")
+    if part_year_or_nonresident and not apportioned:
+        raise ValueError("New Mexico PIT-1 part-year, first-year and nonresident returns need the PIT-B line 14 tax. Fill PIT-B first.")
+    check_common("New Mexico PIT-1", reviewed=reviewed, part_year_or_nonresident=False,
                  filing_status=filing_status, statuses=STATUSES)
     if claimed_as_dependent:
         raise ValueError("New Mexico PIT-1 returns of a person claimed as a dependent are not supported.")
@@ -84,15 +89,25 @@ def compute_pit1(*, filing_status, federal_agi, federal_deduction, exemptions, q
     if l["9"] <= limit:
         l["14"] = max(ZERO, 2500 - whole(max(ZERO, l["9"] - floor) * Decimal(rate))) * n
     l["17"] = max(ZERO, l["9"] + l["10"] + l["11"] - l["12"] - l["13"] - l["14"] - l["15"])
-    l["18"] = tax(filing_status, str(l["17"]))
+    l["18"] = a("line 18 from PIT-B", pit_b_tax) if apportioned else tax(filing_status, str(l["17"]))
     l["19"], l["20"], l["21"] = (a("line 19", lump_sum_tax), a("line 20", other_state_credit),
                                  a("line 21", business_credits))
-    l["22"] = max(ZERO, l["18"] + l["19"] - l["20"] - l["21"])
-    payments = (rebates, working_families_credit, refundable_business_credits, withholding, oil_gas_withholding,
-                entity_withholding, estimated_payments, other_payments)
-    l["32"] = sum((a("lines 24-31", v) for v in payments), ZERO)
+    if lump_sum_tax_in_pit_b and not apportioned:
+        raise ValueError("New Mexico PIT-1 line 19 can be left out of line 22 only when line 18 comes from PIT-B.")
+    l["22"] = l["23"] = max(ZERO, l["18"] + (ZERO if lump_sum_tax_in_pit_b else l["19"]) - l["20"] - l["21"])
+    l["25a"] = a("line 25a", federal_earned_income_credit)
+    if l["25a"]:
+        if a("line 25", working_families_credit):
+            raise ValueError("New Mexico PIT-1 line 25: enter the federal earned income credit or the working families credit, not both.")
+        working_families_credit = str(whole(l["25a"] * Decimal("0.25")))
+    payments = {"24": rebates, "25": working_families_credit, "26": refundable_business_credits, "27": withholding,
+                "28": oil_gas_withholding, "29": entity_withholding, "30": estimated_payments, "31": other_payments}
+    for line, value in payments.items():
+        l[line] = a("line " + line, value)
+    l["32"] = sum((l[line] for line in payments), ZERO)
     l["33"] = max(ZERO, l["22"] - l["32"])
-    l["38"] = l["33"] + a("line 34", estimated_penalty) + a("line 36", penalty) + a("line 37", interest)
+    l["34"], l["36"], l["37"] = a("line 34", estimated_penalty), a("line 36", penalty), a("line 37", interest)
+    l["38"] = l["33"] + l["34"] + l["36"] + l["37"]
     l["39"] = max(ZERO, l["32"] - l["22"])
     l["40"], l["41"] = a("line 40", contributions), a("line 41", carry_to_estimated)
     if l["40"] + l["41"] > l["39"]:

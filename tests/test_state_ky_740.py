@@ -31,15 +31,21 @@ class KyTests(unittest.TestCase):
         self.assertEqual((r["11"], r["12"], r["24"], r["26"], r["41"]), (D(50000), D(2000), D(120), D(1880), D(620)))
         self.assertTrue(r["verification"].startswith("UNVERIFIED"))
 
-    def test_family_size_credit_limit(self):
-        r = self.run_(federal_agi="20000", family_size_decimal="0.50")
-        self.assertEqual((r["12"], r["21"], r["36"]), (D(669), D(335), D(334)))
-        with self.assertRaisesRegex(ValueError, "133 percent"):
-            self.run_(federal_agi="20815", family_size_decimal="0.10")
+    def test_family_size_credit(self):
+        # Single, 20,000 / 15,650 = 1.278: 20% of 669 = 133.80.
+        r = self.run_(federal_agi="20000")
+        self.assertEqual((r["12"], r["21"], r["36"]), (D(669), D(134), D(535)))
+        self.assertEqual(self.run_(federal_agi="20815")["21"], 0)
+        # Instruction examples 1 and 2: family of two at 22,650 is 80%, family of four at 33,000 is 90%.
+        self.assertEqual(self.run_(federal_agi="22650", family_size=2)["family_size_decimal"], D("0.8"))
+        self.assertEqual(self.run_(federal_agi="33000", family_size=4, filing_status="mfj")["family_size_decimal"], D("0.9"))
+        self.assertEqual(self.run_(federal_agi="10000", filing_status="mfs", spouse_federal_agi="12000", family_size=2)["family_size_decimal"], D("0.8"))
+        with self.assertRaisesRegex(ValueError, "same household"):
+            self.run_(spouse_federal_agi="1")
 
     def test_refusals(self):
         for kw in (dict(reviewed=False), dict(use_tax=None), dict(part_year_or_nonresident=True),
                    dict(amended=True), dict(filing_status="combined"), dict(family_size=5),
-                   dict(family_size_decimal="2"), dict(credit_forward="1")):
+                   dict(credit_forward="1")):
             with self.assertRaises(ValueError, msg=str(kw)):
                 self.run_(**kw)
