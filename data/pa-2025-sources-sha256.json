@@ -120,6 +120,12 @@
       "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforbusinesses/partnerships-s-corps-llcs/documents/2025/2025_pa-20s-pa-65nrk-1.pdf",
       "bytes": 706861,
       "sha256": "036bd28a2afe799dbb7f75944954e4dd0914037daafb6506f1271cc75d3f9572"
+    },
+    {
+      "file": "pa-41.pdf",
+      "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/formsforindividuals/pit/documents/2025/2025_pa-41.pdf",
+      "bytes": 1620107,
+      "sha256": "e6f60811d7bc1b74b675b48b9757f3f00cbe8a46e2dde1c5dfbe21a81697ccdf"
     }
   ]
 }
