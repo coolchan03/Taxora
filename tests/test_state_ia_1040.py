@@ -60,7 +60,7 @@ class IaTests(unittest.TestCase):
         self.assertEqual((r["5"], r["alternate"]), (D(129), True))
 
     def test_refusals(self):
-        for kw in (dict(reviewed=False), dict(part_year_or_nonresident=True), dict(filing_status="x"),
+        for kw in (dict(reviewed=False), dict(filing_status="x"),
                    dict(surtax_percent="21"), dict(apply_to_estimates="1"), dict(age_blind_boxes=3),
                    dict(withholding="9999", estimate_penalty="1")):
             with self.assertRaises(ValueError, msg=str(kw)):

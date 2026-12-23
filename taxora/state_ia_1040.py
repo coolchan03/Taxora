@@ -1,4 +1,4 @@
-"""Iowa 2025 IA 1040 (full-year resident): lines 1a-37.
+"""Iowa 2025 IA 1040 with Schedule 1, IA 126 (nonresidents and part-year residents) and IA 130.
 
 Sources (pinned in data/ia-2025-sources-sha256.json): IA 1040 (41-001, media/4400), 2025 expanded instructions
 (media/4435) and the 2025 Income Tax Reduction Worksheet 41-146 (media/4387).
@@ -12,20 +12,53 @@ Sources (pinned in data/ia-2025-sources-sha256.json): IA 1040 (41-001, media/440
   then worksheet 41-146 for single non-dependents; 14, 16, 18 = balances; 19 = 18 x surtax rate; 20 = 18 + 19;
   22 = 20 + 21; 25 = 15% of the federal EITC; 30 = 23..29; 31a/34 = difference; 37 = 34 + 35 + 36.
   Rounding: under 50 cents drops.
-Refused: unreviewed input, part-year/nonresident (IA 126), unknown status, negative amounts other than lines 1a,
+  3 = Schedule 1 line 21; 13 = IA 126 line 34; 15 = all IA 130s, not over line 14; 19 = the 41-027 rate for the county and district.
+  Volunteer credit: $250 x months / 12.
+Refused: unreviewed input, unknown status, surtax or an IA 130 for a nonresident, IA 126 entries for a resident, negative amounts other than lines 1a,
 1c, 2 and 3, a surtax rate outside 0-20%, line 33 above line 31a, penalties with an overpayment.
-Entered, not computed: line 3 (Schedule 1), 6, 10, 15, 17, the line 19 rate (district table), 21, 23, 24, 26-29,
-35, 36, the worksheet NOL carryover and lump sum. Not built: Schedule 1, IA 126, 130, 148.
+Entered, not computed: 6 (25% of the federal Form 4972 tax), 17, 21, 23, 24, 26, 27, 29, 35, 36, lump sum, and the amounts of the schedules
+(see taxora/state_ia_schedules.py). A typed line 3 and a typed surtax percent stay possible.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
+from taxora import state_ia_schedules as sch
+from taxora._state_lines import ZERO, count, nonneg, signed, status, whole
+from taxora.entry_state_tables import values
 from taxora.money import money
 from taxora.release_scope import require_state_package
 
 _P = "Iowa IA 1040"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
 RATE = Decimal("0.038")
+
+RESIDENCY = ("resident", "part-year", "nonresident")
+ENTRY_CHOICES = {"residency": RESIDENCY}
+ENTRY_TABLES = {
+    "tuition_expenses": values("Tuition and textbook expense, one row per dependent"), "additions": sch.ADDITIONS, "subtractions": sch.SUBTRACTIONS,
+    "deductions": sch.DEDUCTIONS, "iowa_income": sch.IOWA_INCOME, "all_adjustments": sch.ADJUSTMENTS, "iowa_adjustments": sch.ADJUSTMENTS,
+    "other_states": sch.OTHER_STATES,
+}
+ENTRY_CAPTIONS = {
+    "federal_total_income": "Line 1a: federal total income", "federal_agi": "Line 1c: federal adjusted gross income",
+    "deduction_1d": "Line 1d: standard or itemized deduction", "qbi_1e": "Line 1e: qualified business income deduction",
+    "senior_1f": "Line 1f: enhanced deduction for seniors", "federal_taxable_income": "Line 2: federal taxable income",
+    "modifications": "Line 3: net modifications, if no Schedule 1 entries", "additions": "Schedule 1 column A: additions",
+    "subtractions": "Schedule 1 column B: subtractions", "deductions": "Schedule 1 lines 14-19: deductions",
+    "nol_carryover": "NOL carryover for the income tests, if not on Schedule 1", "lump_sum_income": "Form 4972 lump-sum income",
+    "aged_65": "You or your spouse is 65 or older", "age_blind_boxes": "Step 3b: age 65 and blind boxes checked", "dependents": "Step 3c: dependents",
+    "claimed_as_dependent": "Someone can claim you", "spouse_line4": "Separate filers: spouse's line 4", "spouse_total": "Separate filers: spouse's income for the tests",
+    "lump_sum_tax": "Line 6: 25% of federal Form 4972 tax", "tuition_expenses": "Line 9: K-12 tuition and textbooks",
+    "volunteer_months": "Line 10: months as a volunteer (one person)", "volunteer_credit": "Line 10: volunteer credit, other amounts",
+    "iowa_income": "IA 126 lines 1-12: Iowa income", "all_adjustments": "IA 126 column A: all-source adjustments",
+    "iowa_adjustments": "IA 126 column B: Iowa adjustments", "spouse_iowa_net": "Separate filers: spouse's IA 126 line 27",
+    "other_states": "Line 15: IA 130, one column per jurisdiction", "other_credits": "Line 17: IA 148 nonrefundable credits",
+    "county": "Line 19: Iowa county", "school_district": "Line 19: school district name or number", "surtax_percent": "Line 19: surtax percent, if no district",
+    "contributions": "Line 21: contributions", "fuel_credit": "Line 23: IA 4136", "child_care_credit": "Line 24: child care or early childhood credit",
+    "federal_eitc": "Line 25: federal earned income credit", "other_refundable": "Line 26: IA 148 refundable credits",
+    "composite_credit": "Line 27: Schedule CC", "withholding": "Line 28: Iowa tax withheld", "estimated_payments": "Line 29: estimated and other payments",
+    "apply_to_estimates": "Line 33: applied to 2026", "estimate_penalty": "Line 35: IA 2210 penalty", "penalty": "Line 36a: penalty",
+    "penalty_interest": "Line 36b: interest",
+}
 
 
 def tuition_credit(expenses=()):
@@ -34,23 +67,36 @@ def tuition_credit(expenses=()):
     return whole(sum((min(e, Decimal(2000)) for e in spent), ZERO) * Decimal("0.25"))
 
 
-def compute_ia1040(*, filing_status, federal_agi, federal_taxable_income, deduction_1d="0", qbi_1e="0",
-                   senior_1f="0", modifications="0", nol_carryover="0", lump_sum_income="0", aged_65=False,
+def compute_ia1040(*, filing_status, residency="resident", federal_total_income="", federal_agi, federal_taxable_income, deduction_1d="0", qbi_1e="0",
+                   senior_1f="0", additions=None, subtractions=None, deductions=None, modifications="0", nol_carryover="0", lump_sum_income="0", aged_65=False,
                    age_blind_boxes=0, dependents=0, claimed_as_dependent=False, spouse_line4="0", spouse_total="0",
-                   lump_sum_tax="0", tuition_expenses=(), volunteer_credit="0", out_of_state_credit="0",
-                   other_credits="0", surtax_percent="0", contributions="0", fuel_credit="0", child_care_credit="0",
+                   lump_sum_tax="0", tuition_expenses=(), volunteer_months=0, volunteer_credit="0",
+                   iowa_income=None, all_adjustments=None, iowa_adjustments=None, spouse_iowa_net="0", other_states=None,
+                   other_credits="0", county="", school_district="", surtax_percent="0", contributions="0", fuel_credit="0", child_care_credit="0",
                    federal_eitc="0", other_refundable="0", composite_credit="0", withholding="0",
-                   estimated_payments="0", apply_to_estimates="0", estimate_penalty="0", penalty_interest="0",
-                   part_year_or_nonresident=False, reviewed=False):
+                   estimated_payments="0", apply_to_estimates="0", estimate_penalty="0", penalty="0",
+                   penalty_interest="0", reviewed=False):
     require_state_package("IA")
-    gate_inputs(_P, reviewed, part_year_or_nonresident)
+    if not reviewed:
+        raise ValueError(f"{_P} input must be reviewed.")
     status(_P, filing_status, STATUSES)
+    status(f"{_P} residency:", residency, RESIDENCY)
     n = lambda label, v: nonneg(_P, "line " + label, v)
     couple = filing_status == "mfj"
     l = {"1c": signed(federal_agi), "1d": n("1d", deduction_1d), "1e": n("1e", qbi_1e), "1f": n("1f", senior_1f),
          "2": signed(federal_taxable_income), "3": signed(modifications)}
+    if str(federal_total_income or "").strip():
+        l["1a"] = signed(federal_total_income)
+        l["1b"] = l["1a"] - l["1c"]
+    elif residency != "resident" or other_states:
+        raise ValueError(f"{_P} line 1a federal total income is needed for the IA 126 and IA 130.")
+    one = sch.schedule_1(_P, additions, subtractions, deductions)
+    if additions or subtractions or deductions:
+        if l["3"]:
+            raise ValueError(f"{_P} line 3: enter Schedule 1 or the net amount, not both.")
+        l["3"] = one["21"]
     l["4"] = max(ZERO, l["2"] + l["3"])
-    total = l["4"] + min(l["1d"], max(ZERO, l["1c"])) + l["1f"] + l["1e"] + n("NOL", nol_carryover) \
+    total = l["4"] + min(l["1d"], max(ZERO, l["1c"])) + l["1f"] + l["1e"] + n("NOL", nol_carryover) + one.get("17", ZERO) \
         + n("lump sum", lump_sum_income)
     tax = whole(l["4"] * RATE)
     l["5"], l["alternate"], l["exempt"] = tax, False, False
@@ -63,6 +109,8 @@ def compute_ia1040(*, filing_status, federal_agi, federal_taxable_income, deduct
         exempt = total <= 9000 and total + spouse_g <= 13500
     else:
         exempt = total <= (32000 if aged_65 else 13500)
+    if filing_status == "mfs":
+        l["s2-3"] = spouse4
     if exempt:
         l["5"], l["exempt"] = ZERO, True
     elif filing_status != "single":
@@ -81,19 +129,51 @@ def compute_ia1040(*, filing_status, federal_agi, federal_taxable_income, deduct
     l["7"] = l["5"] + l["6"]
     people = 2 if filing_status in ("mfj", "hoh") else 1
     boxes = count(_P, "age/blind boxes", age_blind_boxes, 4 if couple else 2)
-    l["8"] = Decimal(40 * people + 20 * boxes + 40 * count(_P, "dependents", dependents))
+    kids = count(_P, "dependents", dependents)
+    l.update({"s3a-n": Decimal(people), "s3b-n": Decimal(boxes), "s3c-n": Decimal(kids), "s3a": Decimal(40 * people), "s3b": Decimal(20 * boxes),
+              "s3c": Decimal(40 * kids)})
+    l["s3d"] = l["8"] = l["s3a"] + l["s3b"] + l["s3c"]
     l["9"] = tuition_credit(tuition_expenses)
-    l["10"] = n("10", volunteer_credit)
+    l["10"] = n("10", volunteer_credit) + whole(Decimal(250 * count(_P, "volunteer months", volunteer_months, 12)) / 12)
     l["11"] = l["8"] + l["9"] + l["10"]
     l["12"] = max(ZERO, l["7"] - l["11"])
     if filing_status == "single" and not claimed_as_dependent and not l["exempt"]:
-        l["12"] = min(l["12"], max(ZERO, total - (24000 if aged_65 else 9000)))
-    l["14"] = l["12"]
-    l["15"] = n("15", out_of_state_credit)
-    l["16"] = max(ZERO, l["14"] - l["15"])
+        limit = max(ZERO, total - (24000 if aged_65 else 9000))
+        l["reduced"], l["12"] = limit < l["12"], min(l["12"], limit)
+    nested = {"schedule_1": one} if additions or subtractions or deductions else {}
+    l["13"] = ZERO
+    if residency != "resident":
+        after = l["12"] if l.get("reduced") else max(ZERO, l["5"] - l["11"])
+        nested["ia126"] = nr = sch.ia126(_P, iowa_income=iowa_income, all_adjustments=all_adjustments, iowa_adjustments=iowa_adjustments, one=one,
+                                         total_income=l["1a"], tax=l["5"], credits=l["11"], tax_after_credits=after, lump_sum=l["6"],
+                                         spouse_iowa=spouse_iowa_net if filing_status == "mfs" else "0")
+        l["13"] = min(l["12"], nr["34"])
+    elif iowa_income or all_adjustments or iowa_adjustments:
+        raise ValueError(f"{_P}: the IA 126 is for nonresidents and part-year residents.")
+    l["14"] = l["12"] - l["13"]
+    if other_states and residency == "nonresident":
+        raise ValueError(f"{_P} line 15: a nonresident cannot claim the out-of-state tax credit.")
+    l["15"] = ZERO
+    known = {} if residency == "part-year" else {"14": l.get("1a", ZERO), "15": one["13"] - one.get("10a", ZERO)}
+    income = sum(known.values(), ZERO) if known else nested["ia126"]["13"]
+    by_state = {}
+    for line, columns in (other_states or {}).items():
+        for c, v in columns.items():
+            by_state.setdefault(c, {})[line] = v
+    for i, row in enumerate((by_state[c] for c in sorted(by_state)), 1):
+        nested["ia130" + ("" if i == 1 else f"_{i}")], credit = sch.ia130(_P, row, part_year=residency == "part-year", total_income=income, resident_lines=known,
+                                                                                 balance=max(ZERO, l["14"] - l["6"]))
+        l["15"] = min(l["14"], l["15"] + credit)
+    l["16"] = l["14"] - l["15"]
     l["17"] = n("17", other_credits)
     l["18"] = max(ZERO, l["16"] - l["17"])
     rate = money(surtax_percent)
+    if str(school_district).strip():
+        if rate:
+            raise ValueError(f"{_P} line 19: enter the school district or the percent, not both.")
+        rate = sch.surtax_rate(_P, county, school_district)
+    if rate and residency == "nonresident":
+        raise ValueError(f"{_P} line 19: a nonresident does not owe the school district surtax.")
     if not 0 <= rate <= 20:
         raise ValueError(f"{_P} line 19 surtax percent must be 0 to 20.")
     l["19"] = whole(l["18"] * rate / 100)
@@ -111,8 +191,9 @@ def compute_ia1040(*, filing_status, federal_agi, federal_taxable_income, deduct
     if l["33"] > l["31a"]:
         raise ValueError(f"{_P} line 33 cannot exceed the line 31a overpayment.")
     l["32"] = l["31a"] - l["33"]
-    l["35"], l["36"] = n("35", estimate_penalty), n("36", penalty_interest)
+    l["35"], l["36a"], l["36b"] = n("35", estimate_penalty), n("36a", penalty), n("36b", penalty_interest)
+    l["36"] = l["36a"] + l["36b"]
     if l["31a"] and (l["35"] or l["36"]):
         raise ValueError(f"{_P} lines 35 and 36 with an overpayment are not supported.")
     l["37"] = l["34"] + l["35"] + l["36"]
-    return l
+    return {**l, **nested}
