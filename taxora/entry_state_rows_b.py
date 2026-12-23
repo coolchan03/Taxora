@@ -12,6 +12,8 @@ ROWS = (
     ("NY", "Y-203", "ny_city_taxes", "compute_y203"),
     ("NY", "IT-201 line 55 worksheet", "ny_city_taxes", "yonkers_resident_surcharge"),
     ("NY", "IT-201 lines 54a-54e", "ny_city_taxes", "mctmt"),
+    ("NY", "CT-3", "ny_corporation", "compute_ct3"), ("NY", "CT-3-S", "ny_corporation", "compute_ct3s"),
+    ("NY", "IT-204-LL", "ny_corporation", "filing_fee"),
     ("GA", "Form 500", "ga_form500_return", "compute_ga500"), ("GA", "IND-CR", "ga_form500_return", "compute_ind_cr"),
     ("NJ", "NJ-1040NR", "nj_1040nr", "compute_1040nr"), ("NJ", "NJ-1040NR Part II", "nj_1040nr", "allocate_wages"),
     ("NJ", "NJ-2450", "nj_nj1040", "excess_contributions"),

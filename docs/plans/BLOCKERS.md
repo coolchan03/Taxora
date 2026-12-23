@@ -37,6 +37,7 @@ dor.sc.gov `sites/dor/files/forms/`), Grand Rapids GR-1040 set, Washington capit
 | ME, RI and VT business returns | 403 | 2026-12-23 | 2026-12-23 | maine.gov/revenue, tax.ri.gov, tax.vermont.gov | not found | 2025 Maine 1120ME; Rhode Island RI-1120C, RI-1120S, RI-1065; Vermont CO-411, BI-471, with instructions |
 | NH business taxes and I&D note | 403 | 2026-12-22 | 2026-12-23 | revenue.nh.gov | search results only show older revenue.nh.gov copies | 2025 Form BET, NH-1120, NH-1040, NH-1065, BT-Summary, with instructions |
 | AK corporation return | 403 | 2026-12-23 | 2026-12-23 | tax.alaska.gov forms | taxformfinder.org also refused access (403) | 2025 Form 6000 and Form 6100 with instructions (tax rate table) |
+| NY IT-204-LL form for 2025 | tax.ny.gov now serves the 2026 edition at the 2025 address; the 2025 instructions are pinned and the fee is calculated, but nothing prints | 2026-12-23 | | tax.ny.gov `/pdf/2025/inc/` | not tried | 2025 Form IT-204-LL |
 
 ## Workstream C (PA OH IN AZ MO CO OR KY OK KS DE WV NM FL TN, shared local)
 
