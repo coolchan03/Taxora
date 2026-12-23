@@ -110,6 +110,9 @@ def line_values(result):
         line = str(name).lower().removeprefix("line").lstrip("_")
         if isinstance(value, bool) or not isinstance(value, (int, Decimal, str)):
             continue
+        if isinstance(value, str) and value.startswith("code:") and value[5:].isdigit():
+            out[line] = value[5:]                         # a printed credit or exemption code keeps its leading zeros
+            continue
         try:
             amount = Decimal(value)
         except ArithmeticError:
