@@ -1,0 +1,218 @@
+"""Rhode Island 2025 Form RI-1040NR and the RI-1040 page 3 schedules, with Form RI-1040H. UNVERIFIED.
+
+UNVERIFIED SECONDARY SOURCE: tax.ri.gov answered HTTP 403, so every rule below comes from third-party copies. Not pinned, not counted as
+verified, not final. Official sources control.
+  https://www.incometaxpro.com/forms/2025/ri/ri-1040nr-form.pdf and ri-1040nr-instructions.pdf, ri-1040-form.pdf (Revised 07/2025), ri-1040h-form.pdf (Revised 09/2025)
+Rules read: RI-1040 Schedule II = least of line 23, 23 x 24 / 25 and the tax paid. Schedule EIC = 16% of the federal credit, times the allocation on RI-1040NR.
+  RI-1040NR line 11 = line 10 x (Rhode Island income / federal income), four decimals, 0 to 1.0000: Schedule II for nonresidents (column A over B), Schedule III
+  for part-year residents (all income while resident plus Rhode Island income while nonresident), less the Part 2 credit for tax paid to another state.
+  The wage-day and three-factor business allocations of Schedule II Parts 2 and 3. RI-1040H: tax or 20% of rent less 3% to 6% of household income, up to $700.
+The copy of the form stops at page 5, so Schedules II and III (pages 13-15) are built from the line instructions alone.
+Whole dollars, 50 cents and over rounds up (rounding rule not located).
+Refused: a schedule that does not agree with line 3, household income over $40,730, both rent and property tax without rented land, more than one other state.
+"""
+from decimal import Decimal
+
+from taxora import state_ri_1040 as base
+from taxora._state_lines import ZERO, count, form_lines, nonneg, ratio, signed, whole
+from taxora.entry_state_tables import grid, record
+from taxora.release_scope import require_state_package
+
+F = "Rhode Island RI-1040NR"
+UNVERIFIED = ("UNVERIFIED: built from third-party copies of the 2025 Rhode Island RI-1040NR and RI-1040H forms and instructions "
+              "(official site refused access). Not final; check against the official 2025 forms before any use.")
+SOURCES = tuple("https://www.incometaxpro.com/forms/2025/ri/ri-" + n for n in
+                ("1040nr-form.pdf", "1040nr-instructions.pdf", "1040-form.pdf", "1040h-form.pdf"))
+INCOME = (("1", "Wages, salaries, tips"), ("2", "Interest and dividends"), ("3", "Business income"), ("4", "Sale of property"),
+          ("5", "Pensions, rents, royalties, etc."), ("6", "Farm income"), ("7", "Miscellaneous income"), ("9", "Adjustments"), ("11", "Modifications"))
+HOUSEHOLD = form_lines(
+    "14 Wages; 15 Interest and dividends, all; 16 State refunds; 17 Alimony received; 18 Business income or loss; 19 Sale of property; "
+    "20 IRA, pensions, annuities; 21 Rental, partnerships, trusts; 22 Farm income or loss; 23 Unemployment; 24 Social security, railroad (gross); "
+    "25 Other income; 27 Federal deductions, Form 1040 line 10; 29 Cash public assistance; 30 Other nontaxable income; 31 Addback of losses")
+ENTRY_TABLES = {
+    "schedule_2": grid(INCOME, ("rhode_island", "A Rhode Island"), ("federal", "B Federal return")),
+    "schedule_3": grid(INCOME, ("resident", "B While RI resident"), ("nonresident", "C While nonresident"), ("ri_source", "D Column C from RI")),
+    "other_state": record(("state", "Line 22: state", "text"), ("income", "Line 18: income taxed there while resident"),
+                          ("tax", "Line 22: tax paid"), ("agi", "Line 24: other state's AGI")),
+    "household": HOUSEHOLD,
+    **{k: record(("rhode_island", "Rhode Island"), ("everywhere", "Everywhere")) for k in ("property", "payroll", "sales")},
+}
+ENTRY_CAPTIONS = {
+    "federal_agi": "Line 1: federal AGI", "modifications": "Line 2: modifications, Schedule M", "exemptions": "Line 6: exemptions",
+    "claimed_as_dependent": "Can be claimed as a dependent", "federal_care_credit": "Line 23: federal child care credit",
+    "schedule_2": "Schedule II: nonresident", "schedule_3": "Schedule III: part-year resident", "other_state": "Schedule III Part 2: other state tax",
+    "other_credits": "Line 12: other credits, Schedule CR", "recapture": "Line 13b: recapture", "contributions": "Line 14: contributions",
+    "use_tax": "Line 15a: use tax (0 if none)", "mandate_penalty": "Line 15b: mandate penalty (0 if none)", "withholding": "Line 17a: RI tax withheld",
+    "estimated_payments": "Line 17b: estimated payments", "real_estate_withholding": "Line 17c: real estate withholding",
+    "federal_eitc": "Line 35: federal earned income credit", "other_payments": "Line 17e: other payments", "underestimating_interest": "Line 18b: RI-2210 interest",
+    "credit_to_estimated": "Line 21: applied to 2026", "wages": "Line 1: total wages", "days_in_year": "Line 2: days in the year",
+    "sick_days": "Line 3: sick days", "vacation_days": "Line 4: vacation days", "other_days": "Line 5: other nonworking days",
+    "days_outside": "Line 8: days worked outside RI", "income": "Lines 9-13: business income to allocate", "property": "Lines 1-4: property (rent x 8)",
+    "payroll": "Line 5: payroll", "sales": "Line 6: sales", "household": "Part 5: household income", "persons": "Line 1f: persons in the household",
+    "property_tax": "Line 2: property tax", "rent": "Line 7: rent paid", "rented_land": "Home on rented land",
+    "eligible": "Questions A-D answered yes",
+}
+
+
+def earned_income_credit(prefix, federal_eitc, allocation="1"):
+    """Schedule EIC."""
+    require_state_package("RI")
+    return whole(whole(nonneg(prefix, "federal earned income credit", federal_eitc) * Decimal("0.16")) * Decimal(allocation))
+
+
+def other_state_credit(prefix, other_state, *, tax, modified_agi):
+    """RI-1040 Schedule II lines 23-29 for one state (or totals from Form RI-1040MU)."""
+    require_state_package("RI")
+    n = lambda k: nonneg(prefix, "Schedule II " + k, other_state.get(k) or "0")
+    part = ratio(n("income"), modified_agi, cap=True)
+    return min(tax, whole(tax * part), n("tax"))
+
+
+def _column(table, column):
+    unknown = set(table) - {k for k, _ in INCOME}
+    if unknown:
+        raise ValueError(f"{F} schedule has no line {sorted(unknown)[0]}.")
+    v = {k: signed((table.get(k) or {}).get(column) or "0") for k, _ in INCOME}
+    v["8"] = sum((v[str(i)] for i in range(1, 8)), ZERO)
+    v["10"] = v["8"] - v["9"]
+    v["12"] = v["10"] + v["11"]
+    return v
+
+
+def compute_ri1040nr(*, filing_status, federal_agi, exemptions, modifications="0", claimed_as_dependent=False, federal_care_credit="0",
+                     schedule_2=None, schedule_3=None, other_state=None, other_credits="0", recapture="0", contributions="0", use_tax=None,
+                     mandate_penalty=None, withholding="0", estimated_payments="0", real_estate_withholding="0", federal_eitc="0", other_payments="0",
+                     underestimating_interest="0", credit_to_estimated="0", amended=False, reviewed=False):
+    require_state_package("RI")
+    if not reviewed:
+        raise ValueError(f"{F} input must be reviewed.")
+    if amended:
+        raise ValueError(f"{F} amended returns are not supported.")
+    if use_tax is None or mandate_penalty is None:
+        raise ValueError(f"{F} lines 15a use tax and 15b mandate penalty must be entered (enter 0 when none is owed).")
+    if schedule_2 and schedule_3:
+        raise ValueError(f"{F}: complete Schedule II (nonresident) or Schedule III (part-year resident), not both.")
+    if other_state and not schedule_3:
+        raise ValueError(f"{F}: the credit for tax paid to another state is for part-year residents with Schedule III.")
+    n = lambda label, v: nonneg(F, label, v)
+    resident = base.compute_ri1040(filing_status=filing_status, federal_agi=federal_agi, exemptions=count(F, "line 6 exemptions", exemptions),
+                                   modifications=modifications, claimed_as_dependent=claimed_as_dependent, use_tax="0", mandate_penalty="0", reviewed=True)
+    l = {k: resident[k] for k in "12345678"}
+    l["23"] = n("line 23", federal_care_credit)
+    l["24"] = whole(l["23"] * Decimal("0.25"))
+    l["9"] = l["25"] = min(l["8"], l["24"])
+    l["10"] = l["8"] - l["9"]
+    allocation, sheet = Decimal(1), {}
+    if schedule_2:
+        a, b = _column(schedule_2, "rhode_island"), _column(schedule_2, "federal")
+        total, part = b["12"], a["12"]
+        sheet.update({k + "A": v for k, v in a.items()} | {k + "B": v for k, v in b.items()})
+    elif schedule_3:
+        b, c, d = (_column(schedule_3, k) for k in ("resident", "nonresident", "ri_source"))
+        a = {k: b[k] + c[k] for k in b}
+        total, part = a["12"], b["12"] + d["12"]
+        sheet.update({k + name: v for name, col in zip("ABCD", (a, b, c, d)) for k, v in col.items()})
+    if schedule_2 or schedule_3:
+        if total != l["3"]:
+            raise ValueError(f"{F} schedule line 12 must equal line 3: {total} is not {l['3']}.")
+        allocation = ratio(part, total, cap=True)
+    l["allocation"] = allocation
+    l["11"] = whole(l["10"] * allocation)
+    if other_state:
+        o = lambda k: nonneg(F, "Schedule III Part 2 " + k, other_state.get(k) or "0")
+        s = {"17": l["11"], "18": o("income"), "19": part, "22": o("tax"), "24": o("agi")}
+        s["20"] = ratio(s["18"], s["19"], cap=True)
+        s["21"], s["25"] = whole(s["17"] * s["20"]), ratio(s["18"], s["24"], cap=True)
+        s["26"] = whole(s["22"] * s["25"])
+        s["27"] = min(s["17"], s["21"], s["26"])
+        l["11"] = s["28"] = s["17"] - s["27"]
+        sheet.update(s)
+    l["12"] = n("line 12", other_credits)
+    l["13a"] = max(ZERO, l["11"] - l["12"])
+    l["13b"], l["14"] = n("line 13b", recapture), n("line 14", contributions)
+    l["15a"], l["15b"] = n("line 15a", use_tax), n("line 15b", mandate_penalty)
+    l["16a"] = l["16b"] = l["13a"] + l["13b"] + l["14"] + l["15a"] + l["15b"]
+    l["35"] = n("line 35", federal_eitc)
+    l["17a"], l["17b"], l["17c"] = n("line 17a", withholding), n("line 17b", estimated_payments), n("line 17c", real_estate_withholding)
+    l["17d"] = l["39"] = earned_income_credit(F, federal_eitc, str(allocation))
+    l["17e"] = n("line 17e", other_payments)
+    l["17f"] = l["17h"] = sum((l["17" + k] for k in "abcde"), ZERO)
+    l["18b"] = n("line 18b", underestimating_interest)
+    over = l["17h"] - l["16b"]
+    l["18a"], l["18c"], l["19"] = max(ZERO, -over), max(ZERO, l["18b"] - over), max(ZERO, over - l["18b"])
+    l["21"] = n("line 21", credit_to_estimated)
+    if l["21"] > l["19"]:
+        raise ValueError(f"{F} line 21 cannot exceed the line 19 overpayment.")
+    l["20"] = l["19"] - l["21"]
+    return {**l, "schedule": sheet, "verification": UNVERIFIED, "sources": SOURCES}
+
+
+def allocate_wages(*, wages, days_outside, sick_days=0, vacation_days=0, other_days=0, days_in_year=365, reviewed=False):
+    """RI-1040NR Schedule II Part 2: wages by days worked."""
+    require_state_package("RI")
+    if not reviewed:
+        raise ValueError(f"{F} input must be reviewed.")
+    d = lambda label, v: count(F, label, v, 366)
+    l = {"1": nonneg(F, "Part 2 line 1", wages), "2": d("line 2", days_in_year), "3": d("line 3", sick_days), "4": d("line 4", vacation_days),
+         "5": d("line 5", other_days), "8": d("line 8", days_outside)}
+    l["6"] = l["3"] + l["4"] + l["5"]
+    l["7"] = l["2"] - l["6"]
+    l["9"] = l["7"] - l["8"]
+    if l["7"] <= 0 or l["9"] < 0:
+        raise ValueError(f"{F} Part 2: the nonworking and outside days are more than the days in the year.")
+    l["10"] = ratio(Decimal(l["9"]), Decimal(l["7"]))
+    l["11"] = whole(l["1"] * l["10"])
+    return {**l, "verification": UNVERIFIED, "sources": SOURCES}
+
+
+def allocate_business(*, income, property=None, payroll=None, sales=None, reviewed=False):
+    """RI-1040NR Schedule II Part 3: three-factor percentage; a factor with nothing everywhere is left out."""
+    require_state_package("RI")
+    if not reviewed:
+        raise ValueError(f"{F} input must be reviewed.")
+    l, parts = {}, []
+    for line, name, factor in (("4", "property", property), ("5", "payroll", payroll), ("6", "sales", sales)):
+        here, all_ = (nonneg(F, f"Part 3 {name}", (factor or {}).get(k) or "0") for k in ("rhode_island", "everywhere"))
+        if here > all_:
+            raise ValueError(f"{F} Part 3 {name}: Rhode Island cannot be more than everywhere.")
+        if all_:
+            l[line] = ratio(here, all_)
+            parts.append(l[line])
+    if not parts:
+        raise ValueError(f"{F} Part 3 needs at least one factor.")
+    l["7"] = sum(parts, ZERO)
+    l["8"] = ratio(l["7"], Decimal(len(parts)))
+    l["amount"] = whole(signed(income) * l["8"])
+    return {**l, "verification": UNVERIFIED, "sources": SOURCES}
+
+
+def compute_ri1040h(*, household, persons, property_tax="0", rent="0", rented_land=False, eligible=False, reviewed=False):
+    """RI-1040H property tax relief claim."""
+    require_state_package("RI")
+    f = "Rhode Island RI-1040H"
+    if not reviewed:
+        raise ValueError(f"{f} input must be reviewed.")
+    if not eligible:
+        raise ValueError(f"{f}: questions A to D (domiciled all year, taxed home, taxes current, 65 or disabled) must all be yes.")
+    people, allowed = count(f, "line 1f persons", persons), [b.name for b in HOUSEHOLD.boxes]
+    if not people:
+        raise ValueError(f"{f} line 1f persons must be at least 1.")
+    l = {k: ZERO for k in allowed}
+    for k, v in household.items():
+        if k not in allowed:
+            raise ValueError(f"{f} has no entry line {k}.")
+        l[k] = signed(v) if k in ("18", "19", "21", "22", "25") else nonneg(f, "line " + k, v)
+    l["26"] = sum((l[str(i)] for i in range(14, 26)), ZERO)
+    l["28"] = l["26"] - l["27"]
+    income = l["32"] = l["28"] + l["29"] + l["30"] + l["31"]
+    if income > 40730:
+        raise ValueError(f"{f} line 32: household income over $40,730 is not eligible.")
+    l["3"] = Decimal(3 if income < 6991 else 4 if income <= 10480 else 5 if income <= 13970 or (income <= 17460 and people > 1) else 6)
+    tax, l["7"] = nonneg(f, "line 2", property_tax), nonneg(f, "line 7", rent)
+    if tax and l["7"] and not rented_land:
+        raise ValueError(f"{f}: enter property tax or rent, not both, unless the home is on rented land.")
+    l["8"] = whole(l["7"] * Decimal("0.20"))
+    l["4"] = whole(max(ZERO, income) * l["3"] / 100)
+    l["5"] = max(ZERO, tax + l["8"] - l["4"])
+    l["13"] = min(Decimal(700), l["5"])
+    return {**l, "verification": UNVERIFIED, "sources": SOURCES}

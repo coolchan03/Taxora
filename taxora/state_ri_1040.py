@@ -13,12 +13,14 @@ tax at the row midpoint, $0 for the first row; all other rows of the copy were c
 over: computation worksheet (3.75%, 4.75% less $799, 5.99% less $3,051.46). 9a = lesser of line 8 and 25% of the
 federal child care credit.
 Whole dollars, 50 cents and over rounds up (rounding rule not located in the copies).
-Refused: unreviewed input, part-year and nonresident (RI-1040NR), amended returns, missing use tax or mandate penalty.
-Entered, not computed: lines 2, 9b, 9c, 10b, 11, 12a, 12b, 14a-14f (including Schedule EIC and RI-1040H), 15b.
-Not built: Schedules M, E, II, CR, EIC, U, RI-1040H, RI-6238, RI-2210.
+Refused: unreviewed input, part-year and nonresident filers (use RI-1040NR), amended returns, missing use tax or mandate penalty.
+Schedule II (line 9b), Schedule EIC, Form RI-1040H and Form RI-1040NR are in taxora/state_ri_schedules.py.
+Entered, not computed: lines 2, 9c, 10b, 11, 12a, 12b, 14a-14c, 14e, 14f, 15b. Not built: Schedules M, CR, U, RI-6238, RI-2210.
 """
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
+from taxora._state_lines import count
+from taxora.entry_state_tables import record
 from taxora.money import money
 from taxora.release_scope import require_state_package
 
@@ -67,17 +69,31 @@ def tax_on_income(taxable_income):
     return _w(x * Decimal("0.0599") - Decimal("3051.46"))
 
 
+ENTRY_TABLES = {"other_state": record(("state", "Line 28: state", "text"), ("income", "Line 24: income taxed there"), ("tax", "Line 28: tax paid"))}
+ENTRY_CAPTIONS = {
+    "federal_agi": "Line 1: federal AGI", "exemptions": "Line 6: exemptions", "modifications": "Line 2: modifications, Schedule M",
+    "claimed_as_dependent": "Can be claimed as a dependent", "federal_care_credit": "Line 20: federal child care credit",
+    "other_state": "Schedule II: tax paid to another state", "other_state_credit": "Line 9b, if already figured", "other_credits": "Line 9c: Schedule CR credits",
+    "recapture": "Line 10b: recapture", "contributions": "Line 11: contributions", "use_tax": "Line 12a: use tax (0 if none)",
+    "mandate_penalty": "Line 12b: mandate penalty (0 if none)", "withholding": "Line 14a: RI tax withheld", "estimated_payments": "Line 14b: estimated payments",
+    "property_tax_relief": "Line 14c: property tax relief, RI-1040H", "federal_eitc": "Schedule EIC: federal credit", "earned_income_credit": "Line 14d, if already figured",
+    "lead_paint_credit": "Line 14e: lead paint credit", "other_payments": "Line 14f: other payments", "underestimating_interest": "Line 15b: RI-2210 interest",
+    "credit_to_estimated": "Line 18: applied to 2026",
+}
+
+
 def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0", claimed_as_dependent=False,
-                   federal_care_credit="0", other_state_credit="0", other_credits="0", recapture="0",
+                   federal_care_credit="0", other_state=None, federal_eitc="0", other_state_credit="0", other_credits="0", recapture="0",
                    contributions="0", use_tax=None, mandate_penalty=None, withholding="0", estimated_payments="0",
                    property_tax_relief="0", earned_income_credit="0", lead_paint_credit="0", other_payments="0",
                    underestimating_interest="0", credit_to_estimated="0", part_year_or_nonresident=False,
                    amended=False, reviewed=False):
     require_state_package("RI")
+    from taxora import state_ri_schedules as sch
     if not reviewed:
         raise ValueError("Rhode Island RI-1040 input must be reviewed.")
     if part_year_or_nonresident:
-        raise ValueError("Rhode Island part-year and nonresident returns (RI-1040NR) are not supported.")
+        raise ValueError("Rhode Island part-year and nonresident returns go on Form RI-1040NR, not RI-1040.")
     if amended:
         raise ValueError("Rhode Island RI-1040 amended returns are not supported.")
     if filing_status not in STANDARD:
@@ -85,8 +101,7 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
     if use_tax is None or mandate_penalty is None:
         raise ValueError("Rhode Island RI-1040 lines 12a use tax and 12b mandate penalty must be entered "
                          "(enter 0 when none is owed).")
-    if type(exemptions) is not int or exemptions < 0:
-        raise ValueError("Rhode Island RI-1040 line 6 exemptions must be a whole number, zero or more.")
+    exemptions = count("Rhode Island RI-1040", "line 6 exemptions", exemptions)
     if claimed_as_dependent and exemptions:
         raise ValueError("Rhode Island RI-1040 exemptions must be 0 when the filer can be claimed by another.")
     l = {"1": _w(money(federal_agi)), "2": _w(money(modifications))}
@@ -98,6 +113,10 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
     l["8"] = tax_on_income(str(l["7"]))
     l["9a"] = min(l["8"], _w(_a("federal child care credit", federal_care_credit) * Decimal("0.25")))
     l["9b"], l["9c"] = _a("line 9b", other_state_credit), _a("line 9c", other_credits)
+    if other_state:
+        if l["9b"]:
+            raise ValueError("Rhode Island RI-1040 line 9b: enter Schedule II or the credit, not both.")
+        l["9b"] = sch.other_state_credit("Rhode Island RI-1040", other_state, tax=l["8"] - l["9a"], modified_agi=l["3"])
     l["9d"] = l["9a"] + l["9b"] + l["9c"]
     l["10a"] = max(ZERO, l["8"] - l["9d"])
     l["10b"], l["11"] = _a("line 10b", recapture), _a("line 11", contributions)
@@ -106,6 +125,10 @@ def compute_ri1040(*, filing_status, federal_agi, exemptions, modifications="0",
     for line, value in (("14a", withholding), ("14b", estimated_payments), ("14c", property_tax_relief),
                         ("14d", earned_income_credit), ("14e", lead_paint_credit), ("14f", other_payments)):
         l[line] = _a(f"line {line}", value)
+    if money(federal_eitc):
+        if l["14d"]:
+            raise ValueError("Rhode Island RI-1040 line 14d: enter the federal credit or the Rhode Island credit, not both.")
+        l["14d"] = sch.earned_income_credit("Rhode Island RI-1040", federal_eitc)
     l["14g"] = sum((l[k] for k in ("14a", "14b", "14c", "14d", "14e", "14f")), ZERO)
     l["14i"] = l["14g"]
     l["15a"] = max(ZERO, l["13a"] - l["14i"])

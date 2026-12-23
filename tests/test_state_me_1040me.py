@@ -45,7 +45,7 @@ class MeTests(unittest.TestCase):
         self.assertEqual((r["17"], r["18"]), (D(0), D(0)))
 
     def test_refusals(self):
-        for kw in (dict(reviewed=False), dict(use_tax=None), dict(nonresident_or_part_year=True),
+        for kw in (dict(reviewed=False), dict(use_tax=None), dict(residency="part-year"),
                    dict(amended=True), dict(claimed_as_dependent=True), dict(filing_status="x"),
                    dict(exemptions=2), dict(age_blind_count=3), dict(credit_forward="1")):
             with self.assertRaises(ValueError, msg=str(kw)):

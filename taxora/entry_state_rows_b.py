@@ -12,6 +12,8 @@ ROWS = (
     ("NY", "Y-203", "ny_city_taxes", "compute_y203"),
     ("NY", "IT-201 line 55 worksheet", "ny_city_taxes", "yonkers_resident_surcharge"),
     ("NY", "IT-201 lines 54a-54e", "ny_city_taxes", "mctmt"),
+    ("NY", "CT-3", "ny_corporation", "compute_ct3"), ("NY", "CT-3-S", "ny_corporation", "compute_ct3s"),
+    ("NY", "IT-204-LL", "ny_corporation", "filing_fee"), ("NY", "IT-204", "ny_it204", "compute_it204"),
     ("GA", "Form 500", "ga_form500_return", "compute_ga500"), ("GA", "IND-CR", "ga_form500_return", "compute_ind_cr"),
     ("NJ", "NJ-1040NR", "nj_1040nr", "compute_1040nr"), ("NJ", "NJ-1040NR Part II", "nj_1040nr", "allocate_wages"),
     ("NJ", "NJ-2450", "nj_nj1040", "excess_contributions"),
@@ -19,5 +21,7 @@ ROWS = (
     ("WI", "Form 1NPR", "wi_form1npr", "compute_form1npr"), ("WI", "Schedule H", "wi_schedules", "compute_schedule_h"),
     ("SC", "SC1040 with Schedule NR", "sc_schedule_nr", "compute_sc1040_nr"),
     ("VA", "Form 763", "va_form763", "compute_763"), ("VA", "Form 760PY", "va_760py", "compute_760py"),
+    ("RI", "RI-1040NR", "ri_schedules", "compute_ri1040nr"), ("RI", "RI-1040NR wage days", "ri_schedules", "allocate_wages"),
+    ("RI", "RI-1040NR business percentage", "ri_schedules", "allocate_business"), ("RI", "RI-1040H", "ri_schedules", "compute_ri1040h"),
 )
-UNVERIFIED = frozenset()
+UNVERIFIED = frozenset()  # MI, RI, VT and ME are labeled as whole states in taxora/entry_states.py
