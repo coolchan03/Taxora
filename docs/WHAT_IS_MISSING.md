@@ -1,4 +1,4 @@
-# What is missing, and why (as of v1.0.5)
+# What is missing, and why (as of v1.0.6)
 
 Written 2026-12-22. "Why" is one of: **not built**, **blocked source**, **not published**, **needs you**, **not verified**.
 Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
@@ -98,3 +98,7 @@ Packages exist for the income-tax states, but **all are switched off** (set `TAX
 - Raw-key encrypted containers have no screen.
 - State and city e-file: not built.
 - One test fails only in the build container: an extra local PDF in `references/` not listed in the manifest.
+
+## Web and Android (new in 1.0.6)
+
+Not full parity with the Windows app; see `docs/WEB_AND_ANDROID.md`. The APK has never run on a phone or emulator. Without a signing key it is debug-signed, and updating means uninstalling, which deletes stored clients: export them first.

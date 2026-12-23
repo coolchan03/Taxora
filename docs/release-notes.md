@@ -1,4 +1,16 @@
-# Taxora 1.0.5 release notes
+# Taxora 1.0.6 release notes
+
+## 1.0.6 (2026-12-23)
+First web and Android builds. Tax year 2025 federal remains the supported scope.
+
+- Web app: runs the same engine in your browser; client data stays on the device, password-encrypted.
+- Android app: the web app packaged, with no network permission. Never yet run on a phone or emulator.
+- Neither has every Windows feature: `docs/WEB_AND_ANDROID.md`.
+- Corporate packages with balance-sheet schedules, password change and removal, Form 6765 Section G screen.
+- State entry screens, printing for 19 states, some part-year and nonresident returns (switched off).
+- More 2026 calculations, printing and screens (review copies only).
+
+What is missing and why: `docs/WHAT_IS_MISSING.md`.
 
 ## 1.0.5 (2026-12-22)
 **Fixes 1.0.4, which could not open:** it loaded a library the exe did not include. Do not use 1.0.4.
