@@ -24,6 +24,30 @@
       "url": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040nri.pdf",
       "bytes": 1095450,
       "sha256": "53c2f31419964229e5f26eb8ba862de79a4562f46b2e8665447a3d6f5bd8f806"
+    },
+    {
+      "file": "25cbt100.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/cbt/2025/cbt100.pdf",
+      "bytes": 1025268,
+      "sha256": "12425c2d70561f70087ffbb9986def3c18c501c5dfb7af8fe979c1bb4e301e55"
+    },
+    {
+      "file": "25cbt100ins.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/cbt/2025/cbt100ins.pdf",
+      "bytes": 423452,
+      "sha256": "8b060a341194ca7db8cc5eacd684913c6c732ad716e5e2f5584cb43c1b7adca6"
+    },
+    {
+      "file": "25cbt100s.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/cbt/2025/cbt100s.pdf",
+      "bytes": 697667,
+      "sha256": "b715f98bea27404a0cd44609b0bf659786516d5899c28b2af9e971f4c97e1808"
+    },
+    {
+      "file": "25cbt100sins.pdf",
+      "url": "https://www.nj.gov/treasury/taxation/pdf/cbt/2025/cbt100sins.pdf",
+      "bytes": 957426,
+      "sha256": "97923f05a23d7c4774f217d80d33e9ecb82a6c426e4d586460a13cb17cf08a74"
     }
   ]
 }
