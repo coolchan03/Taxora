@@ -86,7 +86,7 @@ export async function clientsView(root) {
   });
   root.append(h("h2", null, "Import from the desktop app"), h("form", { onsubmit: (e) => e.preventDefault() },
     h("div", { class: "grid" }, field("Client file (.taxora) or password backup", file),
-      field("Its password, or a new one if the file is not encrypted", secret)),
+      passwordField("Its password, or a new one if the file is not encrypted", secret)),
     h("div", { class: "actions" }, importButton), importOut));
 }
 
@@ -100,7 +100,7 @@ function openCard(client) {
       h("a", { href: "#entry" }, "Open entry screens"),
       h("button", { type: "button", onclick: async () => { await rpc("lock"); clearDrafts(); go("#clients"); } }, "Lock")),
     h("details", null, h("summary", null, "Change password"),
-      h("div", { class: "grid" }, field("Current password", current), field("New password", next)),
+      h("div", { class: "grid" }, passwordField("Current password", current), passwordField("New password", next)),
       action(h("button", { type: "button" }, "Change"), out, async () => {
         await rpc("change_password", { current: current.value, new: next.value });
         current.value = next.value = "";
