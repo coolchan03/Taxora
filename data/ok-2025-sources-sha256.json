@@ -37,6 +37,18 @@
       "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/businesses/corporate-income-tax/past-year/2025/513-Pkt-2025.pdf",
       "bytes": 780769,
       "sha256": "65b1fdb94e57201094b7d674e1ae86081efd2aaf65af3e2797333c1c73c9eb16"
+    },
+    {
+      "file": "538-H-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/538-H-2025.pdf",
+      "bytes": 252530,
+      "sha256": "03d5bfc2ec5cbcbf5df22af49e37b902709aed85e21bb9e69af5b01da01b03d4"
+    },
+    {
+      "file": "511-EIC-2025.pdf",
+      "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/past-year/2025/511-EIC-2025.pdf",
+      "bytes": 255930,
+      "sha256": "bed4b07232f6bcdcd76284fbb1f8a46545f6ec8a6a991b1a319e3c0760cc13f9"
     }
   ]
 }
