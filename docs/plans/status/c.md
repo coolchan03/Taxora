@@ -31,6 +31,12 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C13 (credits) | AZ | Forms 301 and 309 (with the two-state income allocation), the instructions' own example is a test. Printed and looked at | The claim forms behind Form 301 (308-I, 310, 321-323, 348, 352 and so on) are entered as totals |
 | C6 | PA Philadelphia | Earnings tax, net profits tax, school income tax and BIRT worksheets from the city's web pages | The city's forms do not print (PDFs answer 403); the BIRT credit on the net profits tax is entered |
 | Blockers | all | Rechecked at the end of pass 1, secondary copies looked for, forms needed from the owner named in BLOCKERS.md | - |
+| C7 | PA | RCT-101 Sections B-D and Schedule C-1, RCT-103 (20 loss years), PA-20S/PA-65 pages 1-3, Schedules H, NW, RK-1, NRK-1. Printed and looked at | Schedules behind the totals (REV-798, 802, 803, 860, 934, 1826, 1834, M, D, CP, H-Corp, OC) are entered; the loss-year dates and yes/no questions print blank |
+| C11 | IN | IT-20, IT-20S, IT-65, Schedule E, Schedule IT-20NOL, Schedule Composite, Schedule PTET (codes 01-03). Printed and looked at | Schedule E-7, Composite-COR, IT-20 Schedule F detail and IN K-1 not built; their totals are entered; interest and penalties entered |
+| C13 (business) | AZ | Form 120 with Schedules A-D, Form 120S and Form 165 with the elective entity tax, and the shared apportionment schedule. Printed and looked at | Forms 300, 220/PTE, 51, Schedules ACA and MSP, worksheet pages, owner lists and K-1s not built; their amounts are entered |
+| C16 | MO | MO-1120, MO-MS, MO-C, MO-1120S and MO-1065 with the owner page, MO-MSS, MO-NRS, MO-NRP, MO-PTE, MO-MS PTE. Printed and looked at | Schedule PTE-BD, MO-NAI, MO-2220, MO-5090 and the MO-PTE member page not built; amounts are entered |
+| C17 | CO | DR 0112 with Schedule RF, DR 0106 with Part V, DR 0106CR and Colorado K-1 DR 0106K. Printed and looked at | DR 0112CR (404), DR 1366, 1370, 1330, 0619, 1305G and 0205 not built; amounts are entered |
+| C20 | OR | OR-20, OR-20-INC, OR-20-S with Schedules SM and ES, OR-65 with Schedule I, OR-AP, OR-ASC-CORP. Printed and looked at | OR-21 and OR-21-MD (form file not found, see BLOCKERS.md); OR-20-INS, OR-FCG-20, OR-37, OR-PI, OR-24, OR-AF; amounts are entered |
 
 ## Requests for workstream A (files C may not edit)
 

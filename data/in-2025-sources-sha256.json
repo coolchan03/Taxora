@@ -132,6 +132,66 @@
       "url": "https://forms.in.gov/Download.aspx?id=16904",
       "bytes": 188557,
       "sha256": "b4bd1024d898895ba3b3fc774c01a2b2a58534982f8eeecbbb00f5f7aa224e5e"
+    },
+    {
+      "file": "it20.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16918",
+      "bytes": 295672,
+      "sha256": "c81503d8e07b4b659cdfd4dcb395ac0713253c05beef9323871ac4dc3df70520"
+    },
+    {
+      "file": "it20-booklet.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16945",
+      "bytes": 579878,
+      "sha256": "6ffb3f1ef5dc2efb873530b7e31f0ee85f0bd18aa0ab83b228168531b40588d4"
+    },
+    {
+      "file": "it20s.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16922",
+      "bytes": 268816,
+      "sha256": "2317df68af92f579cbab9587234255d0c15eb90166f4e511c21e0b4fb9f26895"
+    },
+    {
+      "file": "it20s-booklet.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16946",
+      "bytes": 595390,
+      "sha256": "455dd4cf067a730a29f407444e2475b837519498dbb2696e593c54727e77c43b"
+    },
+    {
+      "file": "it65.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16924",
+      "bytes": 237161,
+      "sha256": "731ca8843ee6d6127cbc08ad246e192cdbbbcafa3da067691f43672b2e6acd57"
+    },
+    {
+      "file": "it65-booklet.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16948",
+      "bytes": 548899,
+      "sha256": "3f69c217a29ab3aaa382f7396dfe49f0bf9b574ce88ce01644276d68baa3b295"
+    },
+    {
+      "file": "sch-e.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16929",
+      "bytes": 258256,
+      "sha256": "c5754fbc1cc723df45185377a2d736fd2a4d7f4fc2f1959816af46d131923bf7"
+    },
+    {
+      "file": "composite.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16905",
+      "bytes": 155910,
+      "sha256": "488a90c83b7b81c9b82bfc4efffc06119be89a5d9f9b1e9394a6f0376962ad15"
+    },
+    {
+      "file": "ptet.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=16941",
+      "bytes": 156188,
+      "sha256": "6db0d2a0e9a88b1e7e4aa79f747f66e82d2fb5cdf81a87cb134e3bc10c64f318"
+    },
+    {
+      "file": "it20nol.pdf",
+      "url": "https://forms.in.gov/Download.aspx?id=15774",
+      "bytes": 737540,
+      "sha256": "f9d7124f23018e78dcc1dc8e09cbfc45455a327ed38dd70e3b6af6bb142bb791"
     }
   ]
 }
