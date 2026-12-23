@@ -503,8 +503,8 @@ class Workspace:
         chosen = {}
         for form in forms:
             sheets = self.sheets(form)
-            if sheets:
-                chosen[form] = sheets
+            if sheets:                   # a single typed sheet stays a plain mapping; K-1s and further sheets are a list
+                chosen[form] = sheets[0] if len(sheets) == 1 and not self.print_instances(form) else sheets
         if not chosen:
             raise ValueError("Nothing to print: no values are entered on the chosen forms.")
         if primary not in chosen and all(f in form_screens.NICHE_TITLES for f in chosen):

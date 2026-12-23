@@ -1,0 +1,13 @@
+{
+ "note": "Hand-written from the official 2025 form where the machine-read caption was only \"Amount\", \"No\" or a field number.",
+ "captions": {
+  "p13:cb22": "May the IRS discuss this return with the preparer: No",
+  "p2:3": "Other increases not included in line 2 (itemize)",
+  "p2:5": "Decreases not included in line 2 (itemize)",
+  "p3:8": "Penalty for underpayment of estimated tax",
+  "p7:w19": "Part VIII-A. 2. Direct charitable activity",
+  "p7:w21": "Part VIII-A. 3. Direct charitable activity",
+  "p7:w23": "Part VIII-A. 4. Direct charitable activity",
+  "p7:w27": "Part VIII-B. 2. Program-related investment"
+ }
+}

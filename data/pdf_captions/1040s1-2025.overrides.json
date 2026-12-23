@@ -14,6 +14,10 @@
   "p2:cb2": "Line 20: IRA deduction, married filing separately and lived apart from spouse all year",
   "p2:w1": "Line 19b: alimony recipient's SSN",
   "p2:w2": "Line 19c: date of original divorce or separation agreement",
-  "p2:w3": "Line 24z: other adjustments, list type"
+  "p2:w3": "Line 24z: other adjustments, list type",
+  "p1:4": "Other gains or (losses), from Form 4797 or 4684",
+  "p1:7": "Unemployment compensation",
+  "p2:14": "Moving expenses for members of the Armed Forces. Attach Form 3903",
+  "p2:20": "IRA deduction"
  }
 }

@@ -1,4 +1,4 @@
-import { rpc, send, h, field, select, action, refusal, toast } from "./ui.js";
+import { rpc, send, h, field, passwordField, select, action, refusal, toast } from "./ui.js";
 import { saveFile } from "./files.js";
 import { clearDrafts } from "./entry.js";
 
@@ -29,7 +29,8 @@ export async function clientsView(root) {
   const list = h("ul", { class: "list", id: "client-list" }, data.files.map((file) => {
     const secret = password("current-password");
     const out = h("div", { "aria-live": "polite" });
-    const title = known[file] || `Locked client ${file.slice(7, 13)}`;
+    const opened = data.open?.file === file;
+    const title = opened ? `${data.open.number} ${data.open.name}` : known[file] || `Locked client ${file.slice(7, 13)}`;
     const unlock = action(h("button", { type: "submit", class: "primary" }, "Unlock"), out, async () => {
       await rpc("open_client", { file, password: secret.value });
       clearDrafts();
@@ -46,7 +47,8 @@ export async function clientsView(root) {
     } }, "Export encrypted file");
     return h("li", null, h("strong", null, title),
       h("form", { class: "actions", onsubmit: (e) => e.preventDefault() },
-        field(`Password for ${title}`, secret), unlock, exportButton, remove), out);
+        opened ? h("span", { class: "note" }, "Unlocked now") : passwordField(`Password for ${title}`, secret),
+        opened ? null : unlock, exportButton, h("span", { class: "grow" }), remove), out);
   }));
   root.append(h("h2", null, `On this device (${data.files.length})`), data.files.length ? list : h("p", null, "No clients yet."));
 
@@ -65,7 +67,7 @@ export async function clientsView(root) {
   });
   root.append(h("h2", null, "New client"), h("form", { onsubmit: (e) => e.preventDefault() },
     h("div", { class: "grid" }, field("Client number", number), field("Client code", code), field("Client name", name),
-      field("Return type", entity), field("Password (8 or more characters)", first), field("Repeat password", second),
+      field("Return type", entity), passwordField("Password (8 or more characters)", first), passwordField("Repeat password", second),
       field("Label shown while locked (optional)", label, "Not encrypted. Do not put a name or number you need kept private.")),
     h("label", { class: "check" }, real, " Real taxpayer data (leave clear for practice data)"),
     h("div", { class: "actions" }, create), out));
@@ -84,7 +86,7 @@ export async function clientsView(root) {
   });
   root.append(h("h2", null, "Import from the desktop app"), h("form", { onsubmit: (e) => e.preventDefault() },
     h("div", { class: "grid" }, field("Client file (.taxora) or password backup", file),
-      field("Its password, or a new one if the file is not encrypted", secret)),
+      passwordField("Its password, or a new one if the file is not encrypted", secret)),
     h("div", { class: "actions" }, importButton), importOut));
 }
 
@@ -98,7 +100,7 @@ function openCard(client) {
       h("a", { href: "#entry" }, "Open entry screens"),
       h("button", { type: "button", onclick: async () => { await rpc("lock"); clearDrafts(); go("#clients"); } }, "Lock")),
     h("details", null, h("summary", null, "Change password"),
-      h("div", { class: "grid" }, field("Current password", current), field("New password", next)),
+      h("div", { class: "grid" }, passwordField("Current password", current), passwordField("New password", next)),
       action(h("button", { type: "button" }, "Change"), out, async () => {
         await rpc("change_password", { current: current.value, new: next.value });
         current.value = next.value = "";

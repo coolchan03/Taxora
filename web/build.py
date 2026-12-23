@@ -15,6 +15,7 @@ import json
 import re
 import shutil
 import sys
+import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -44,6 +45,19 @@ def fetch(url, name, digest):
         target.unlink()
         raise SystemExit(f"{name}: SHA-256 does not match web/pins.json; refusing to build.")
     return target
+
+
+def pdfjs(pin):
+    """The page renderer for the live preview: the listed members of the pinned npm package, as plain files."""
+    with tarfile.open(fetch(pin["url"], pin["file"], pin["sha256"])) as archive:
+        for member in archive.getmembers():
+            name = member.name.removeprefix("package/")
+            wanted = next((m for m in pin["members"] if name == m or m.endswith("/") and name.startswith(m)), None)
+            if wanted is None or not member.isfile():
+                continue
+            target = DIST / "pdfjs" / (name if wanted.endswith("/") else Path(name).name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(archive.extractfile(member).read())
 
 
 def app_zip(target):
@@ -107,6 +121,7 @@ def main():
         shutil.copyfile(fetch(pins["pyodide"]["base"] + name, name, digest), DIST / "pyodide" / name)
     for name, wheel in pins["wheels"].items():
         shutil.copyfile(fetch(wheel["url"], name, wheel["sha256"]), DIST / "pyodide" / name)
+    pdfjs(pins["pdfjs"])
     app_zip(DIST / "app.zip")
     index = {} if args.no_forms else forms(args.forms_from)
     (DIST / "build.json").write_text(json.dumps(

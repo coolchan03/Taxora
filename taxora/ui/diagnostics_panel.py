@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from taxora import diagnostics_panel_model as model
+from taxora.ui_theme import column_width, empty_note
 
 COLUMNS = ("severity", "form", "line", "message")
 HEADINGS = {"severity": "Severity", "form": "Form", "line": "Line", "message": "Message"}
@@ -25,7 +26,7 @@ class DiagnosticsPanel(ttk.Frame):
         self.tree = ttk.Treeview(self, columns=COLUMNS, show="headings", selectmode="browse")
         for column in COLUMNS:
             self.tree.heading(column, text=HEADINGS[column], anchor="w")
-            self.tree.column(column, width=WIDTHS[column], anchor="w", stretch=column == "message")
+            self.tree.column(column, width=column_width(self, WIDTHS[column]), anchor="w", stretch=column == "message")
         scroll = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         self.tree.grid(row=0, column=0, sticky="nsew")
@@ -42,6 +43,7 @@ class DiagnosticsPanel(ttk.Frame):
         self.tree.delete(*self.tree.get_children())
         for index, d in enumerate(self._rows):
             self.tree.insert("", "end", iid=str(index), values=(d.severity, d.form, d.line, d.message))
+        empty_note(self.tree, "No entry problems found.")
 
     def activate_row(self, iid: str):
         """Open the target of one row. Returns the resolved target."""
