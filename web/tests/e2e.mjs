@@ -165,8 +165,9 @@ async function clientsAndEntry(browser) {
     await page.waitForSelector("text=No clients yet");
     await page.setInputFiles("[name=import]", path);
     await page.fill("[name=import-password]", "correct horse battery");
+    await page.fill("[name=import-label]", "Imported sample");
     await page.click("button:text-is('Import')");
-    await page.waitForSelector("#client-list", { timeout: 60000 });
+    await page.waitForSelector("#client-list >> text=Imported sample", { timeout: 60000 });
     // Desktop files: an unencrypted client is stored encrypted; a password backup restores.
     execFileSync(PYTHON, [`${WEB}tests/desktop_make.py`, SHOTS]);
     for (const [index, source] of ["plain.taxora", "backup.txbk"].entries()) {

@@ -30,6 +30,35 @@ class EntryFlushTests(unittest.TestCase):
         finally:
             root.destroy()
 
+    def test_search_waits_for_a_pause_and_window_fits_the_screen(self):
+        import time
+        from taxora.ui.workspace import WorkspaceApp
+        from taxora.workspace import Workspace
+        ws = Workspace(tempfile.mkdtemp())
+        path = ws.create_client(number="1", code="T", name="Test, T", entity="1040")
+        root = tk.Tk()
+        root.winfo_screenwidth, root.winfo_screenheight = lambda: 1024, lambda: 768
+        try:
+            app = WorkspaceApp(root, ws)
+            root.update()
+            self.assertLessEqual((root.winfo_width(), root.winfo_height()), (1024, 768))
+            self.assertLessEqual(root.winfo_height(), 768)
+            app._client_opened(ws.open_client(path))
+            before, calls, real = list(app.form_keys), [], app._render_form_list
+            app._render_form_list = lambda: (calls.append(1), real())
+            for end in range(1, 6):
+                app.form_filter.set("wages"[:end])
+                root.update()
+            self.assertEqual((calls, app.form_keys), ([], before))
+            end = time.monotonic() + 5
+            while not calls and time.monotonic() < end:
+                root.update()
+                time.sleep(0.02)
+            self.assertEqual(calls, [1])
+            self.assertNotEqual(app.form_keys, before)
+        finally:
+            root.destroy()
+
     def test_entry_boxes_stay_inside_the_window(self):
         from tkinter import ttk
         from taxora.ui.workspace import WorkspaceApp

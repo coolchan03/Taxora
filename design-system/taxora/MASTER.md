@@ -248,7 +248,7 @@ For anything a client has several of (W-2s, 1099s, sales, K-1s, dependents, rent
 - Grid across about the top quarter, one row per item. Detail of the selected row below, every box of the paper form.
   Both edit the same value.
 - Labels are the words and box numbers printed on the official form. No text, icon or art from another product.
-- Order of the bar: count, Add row, Duplicate, Paste rows, gap, Undo delete, Delete row. Delete is never beside Add.
+- Order of the bar: count, Add row, Duplicate, Paste, gap, Undo (only after a delete), Delete row. Delete is never beside Add.
 - Header up to three lines, numbers right-aligned, a totals row that stays in view.
 - Keys: Tab / Shift+Tab by cell, Enter and Up / Down by row, Left / Right at the ends of the text, Ctrl+D duplicate,
   F2 to the detail. Tab after the last cell leaves the grid. Paste takes rows copied from a spreadsheet.

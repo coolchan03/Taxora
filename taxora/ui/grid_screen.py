@@ -63,7 +63,7 @@ class GridScreen(ttk.Frame):
         self.count = ttk.Label(bar, style="Heading.TLabel")
         self.count.pack(side=tk.LEFT, padx=(0, 10))
         self.buttons = {}
-        actions = [("Add row", self.add_row), ("Duplicate", self.duplicate_row), ("Paste rows", self.paste_rows)]
+        actions = [("Add row", self.add_row), ("Duplicate", self.duplicate_row), ("Paste", self.paste_rows)]
         if self.key == "8949":
             actions.append(("Mark all reviewed", self.mark_reviewed))
         for text, command in actions:
@@ -71,8 +71,7 @@ class GridScreen(ttk.Frame):
             self.buttons[text].pack(side=tk.LEFT, padx=2)
         self.buttons["Delete row"] = ttk.Button(bar, text="Delete row", command=self.delete_row, width=0)
         self.buttons["Delete row"].pack(side=tk.RIGHT, padx=(14, 0))
-        self.buttons["Undo delete"] = ttk.Button(bar, text="Undo delete", command=self.undo_delete, state="disabled", width=0)
-        self.buttons["Undo delete"].pack(side=tk.RIGHT, padx=2)
+        self.buttons["Undo delete"] = ttk.Button(bar, text="Undo", command=self.undo_delete, state="disabled", width=0)    # shown once there is something to undo
 
         self.pane = ttk.Panedwindow(self, orient=tk.VERTICAL)
         self.pane.pack(fill=tk.BOTH, expand=True)
@@ -592,8 +591,9 @@ class GridScreen(ttk.Frame):
         if not self.rows:
             self.rows.append({})
         self.buttons["Undo delete"].configure(state="normal")
+        self.buttons["Undo delete"].pack(side=tk.RIGHT, padx=2)
         self._rebuild(min(self.row, len(self.rows) - 1))
-        self._say("Row deleted. Undo delete (Ctrl+Z) brings it back.")
+        self._say("Row deleted. Undo (Ctrl+Z) brings it back.")
 
     def undo_delete(self):
         if not self._deleted:
@@ -605,6 +605,7 @@ class GridScreen(ttk.Frame):
         self.rows.insert(min(at, len(self.rows)), row)
         if not self._deleted:
             self.buttons["Undo delete"].configure(state="disabled")
+            self.buttons["Undo delete"].pack_forget()
         self._rebuild(min(at, len(self.rows) - 1))
 
     def mark_reviewed(self):

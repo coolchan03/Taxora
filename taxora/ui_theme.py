@@ -156,6 +156,18 @@ def use_real_pixels():
         pass                                    # older Windows, or already declared by the program's manifest
 
 
+def fit_window(root, width, height, min_width, min_height):
+    """Opens at the wanted size, or smaller when the screen (less its title and task bars) is smaller."""
+    try:
+        room_x, room_y = int(root.winfo_screenwidth()) - 16, int(root.winfo_screenheight()) - 80
+    except (TypeError, ValueError):
+        room_x, room_y = width, height
+    if room_x < 400 or room_y < 300:            # no usable answer from the display
+        room_x, room_y = width, height
+    root.geometry(f"{min(width, room_x)}x{min(height, room_y)}")
+    root.minsize(min(min_width, room_x), min(min_height, room_y))
+
+
 def column_width(widget, width):
     """A table column width given for 100 %, in the pixels of this display."""
     try:
