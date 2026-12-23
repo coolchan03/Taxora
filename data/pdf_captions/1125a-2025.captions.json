@@ -1,8 +1,4 @@
 {
- "form": "1125a",
- "year": 2025,
- "sha256": "447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2",
- "method": "words on the widget row left of the line-number box",
  "captions": {
   "p1:1": "Inventory at beginning of year",
   "p1:2": "Purchases",
@@ -10,6 +6,28 @@
   "p1:4": "Additional section 263A costs (attach schedule)",
   "p1:5": "Other costs (attach schedule)",
   "p1:6": "Total. Add lines 1 through 5",
-  "p1:7": "Inventory at end of year"
- }
+  "p1:7": "Inventory at end of year",
+  "p1:8": "Cost of goods sold. Subtract line 7 from line 6. Enter here and on Form 1120, page 1, line 2, or the appropriate line of your tax return. See instructions",
+  "p1:9a_i": "9a. Check all methods used for valuing closing inventory. See instructions. (i). Cost",
+  "p1:9a_ii": "9a. (i i). Lower of cost or market",
+  "p1:9a_iii": "9a. (i i i). Other",
+  "p1:9a_iv": "9a. For certain small business taxpayers, alternative methods of accounting for inventories: (i v). Non-incidental materials and supplies method",
+  "p1:9a_other": "9a. (i i i). Other (specify method used and attach explanation)",
+  "p1:9a_v": "9a. (v). A F S method",
+  "p1:9a_vi": "9a. (v i). Non-A F S method",
+  "p1:9b": "Check if there was a writedown of subnormal goods",
+  "p1:9c": "Check if the L I F O inventory method was adopted this tax year for any goods (if checked, attach Form 970)",
+  "p1:9d_i": "9d(i). If the L I F O inventory method was used for this tax year, enter amount of closing inventory figured under L I F O",
+  "p1:9d_ii": "9d(i i). If the L I F O inventory method was used for this tax year, enter amount of the closing L I F O Reserve",
+  "p1:9e_no": "9e. No",
+  "p1:9e_yes": "9e. If property is produced or acquired for resale, do the rules of section 263A apply to the entity? See instructions. Yes",
+  "p1:9f_no": "9f. No",
+  "p1:9f_yes": "9f. Was there any change in determining quantities, cost, or valuations between opening and closing inventory? Yes. If \"Yes,\" attach explanation",
+  "p1:ein": "Employer Identification number",
+  "p1:name": "Name"
+ },
+ "form": "1125a",
+ "method": "words on the widget row left of the line-number box",
+ "sha256": "447270f7a058c5b8e3f3e31853bf2bf97470ccc0f5f07359fbcd5ec6a23be5c2",
+ "year": 2025
 }

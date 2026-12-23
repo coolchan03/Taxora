@@ -11,7 +11,8 @@ Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
 | Professional review of judgment calls | needs you | a preparer works through `KNOWN_ISSUES.md` |
 | Forms 8867, 5472, 8858, 8938 | not verified: built from 2026 revision copies at the owner's direction | IRS 2025 revisions |
 | Code signing (Windows warns on the exe) | needs you: certificate | a signing certificate or service |
-| Some captions read "Line N" or "Field N" | not built | caption pass with a visual check |
+| About 125 boxes still read "Line N" or "Field N" (mostly Schedule B of Form 990, 990-EZ) | not built: the IRS descriptions for them cite a number not printed on the page | hand-written captions |
+| Entry captions taken from the IRS PDF descriptions can carry an earlier year's wording | not verified: only cited line numbers and dollar amounts are checked against the page | a person reads the screens against the forms |
 | Form 6765 Section G: amended, controlled-group and ASC 730 entries, attachment sheet past 15 rows (the entry screen and printing of rows 1-15 are built; December 2025 instructions) | not built | build, plus your confirmation of the instructions revision |
 
 ## 2. Niche 2025 forms
@@ -19,8 +20,9 @@ Detail and IDs live in `KNOWN_ISSUES.md`; this is the map.
 Most now calculate from typed, reviewed entries. They are **not** filing-ready returns.
 
 - **Partly assembled:** 1120-C, F, L, PC, REIT and RIC calculate with their balance sheets and reconciliations (`python -m taxora --corporate-package`, review copy only). Other niche calculations are not wired into a whole return, and most have no coverage-registry row. Schedule M-3 and attached statements are not built.
-- **Screens and printing:** 63 forms have generic screens and official-PDF printing. These screens collect and print only; they do not run the calculations. Maps were checked at low resolution and many labels are rough.
-- **Newest corporate and international modules** (1120-C/F/L/PC/REIT/RIC, 4626, 4720, 5227, 1040-SS, 1042, 8865, 5471, 8621, 8582-CR and others): no printing or screens. Several omit schedules (5227, 8865, 5471, the 990 family and 4626 among them); each module docstring lists what is left out.
+- **Screens and printing:** 70 niche forms have entry screens and official-PDF printing.
+- **Calculate button:** nine screens run their calculation (4952, 1120-POL, 1120-SF, 1120-ND, 706-A, 706-QDT, 4835, 8868, 4768). The other screens still collect and print only; results must be copied from the module. Not built: adapters for modules that need lists, prior-year figures or nested inputs (for example 1041, 706, 709, 990, 990-T, 990-PF, 1040-NR, 8804, 461, 6198, 172, and the newly screened 1120-C, 1040-SS, 1042, 4972, 8582-CR, 8621 and 8843).
+- **No screen or print yet:** 1120-F, L, PC, REIT, RIC, FSC, IC-DISC, 4626, 4720, 5227, 5471, 8865, 3468 and the other modules without a checked map. Not built: each needs a draft map and a page-by-page visual check.
 - **Record-only** (entries checked, nothing computed): 56, 2848, 8821, 8822, 8822-B, 8233, 8833, 8288-A, 8979, 706-CE.
 - **No screen or print:** 8985 (XFA form), 8986 and 990 Schedule R (no fillable fields), 706-P, 8805, 8288 (no usable pinned 2025 PDF), most of K-2/K-3 outside Part IV.
 - **Blocked source:** 8813 (only a December 2026 revision found). Several other forms are served only as later revisions; 56, 8288 and 8979 use the revisions in force during 2025 (confirm).

@@ -26,7 +26,7 @@ SUPPORTED_YEAR = 2025
 PRIMARY_FOR_ENTITY = {"1040": "1040", "1065": "1065", "1120": "1120", "1120-S": "1120s", "1120S": "1120s"}
 # Niche forms that can head a print set without a client return in it.
 STANDALONE_RETURNS = frozenset("""1041 1041es 1041n 1041qft 1041t 706 706a 706gsd 706gsd1 706gst 706na 706qdt 709 709na 4768 8892 990
-990ez 990pf 990t 8868 8282 1040nr 8840 8854 8804 8082 8978 1120nd 1120pol 1120sf 172""".split())
+990ez 990pf 990t 8868 8282 1040nr 8840 8854 8804 8082 8978 1120nd 1120pol 1120sf 172 1040ss 1042 1120c 8843""".split())
 ENTITY_TYPES = ("1040", "1065", "1120", "1120-S")
 
 
@@ -198,6 +198,21 @@ class Workspace:
         values, unmapped = print_from_calc.entry_values(form, result, page=page, nested=nested)
         for name, text in values.items():
             self.set_value(form, name, text)
+        return unmapped
+
+    def calculate(self, form, answers, *, reviewed):
+        """Run the form's connected calculation (taxora.form_calcs) on the screen values; returns the unprinted result keys.
+
+        A refusal (ValueError) from the calculation leaves the screen unchanged. A blank entry line is left blank rather
+        than filled with 0.00.
+        """
+        from taxora import form_calcs
+        entered = self.values(form)
+        result, page = form_calcs.run(form, entered, answers, reviewed=reviewed)
+        values, unmapped = print_from_calc.entry_values(form, result, page=page)
+        for name, text in values.items():
+            if not (text == "0.00" and name.rsplit(":", 1)[1] in form_calcs.CALCS[form].entry and name not in entered):
+                self.set_value(form, name, text)
         return unmapped
 
     def import_8949_csv(self, text, name, ssn, *, reviewed):

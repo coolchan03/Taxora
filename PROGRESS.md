@@ -1,5 +1,9 @@
 # Taxora progress
 
+## 2026-12-22 Federal 2025 screens: captions, Calculate button, seven more forms (branch work/f25-screens)
+- Captions for mapped boxes now come from the IRS PDF descriptions; Calculate button on nine form screens; screens and printing for 1040-SS, 1042, 1120-C, 4972, 8582-CR, 8621 and 8843.
+- Full test run: the only failures left are those the base branch also has in a checkout without the untracked `references/` PDFs. `fetch_form_library.py` into an empty folder: 0 missing. Not checked by a person or on Windows. The UI UX Pro Max search was not run; the dialog follows the existing ttk theme.
+
 ## 2026-12-22 Niche 2025 screens and printing, 2026 schedule printing (branch work/print-screens)
 - Entry screens and official-PDF printing for the niche 2025 forms in `NICHE_TITLES` (estate, trust, gift, exempt organization, nonresident, foreign partner withholding and related). Each map was rendered and looked at. Screens collect and print only.
 - 2026 printing added for Schedule D, Schedule SE, Forms 6251, 8863 and 8889 (review copy).
