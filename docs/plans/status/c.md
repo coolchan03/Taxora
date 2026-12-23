@@ -40,6 +40,7 @@ Item, what is done, what is left. "Printed" means the map was built and every re
 | C28 | KS | K-120 with Part I credits, K-120AS, K-120S with the entity election, K-120S AS. Printed and looked at | K-121, K-121S, K-120EX, K-120EL, K-220; partner tables of K-120S by hand; the small 20A-C and 21A-C percents are not stamped |
 | C30 | DE | CIT-TAX with Schedules 1 to 4B, SCT-RTN with Schedule 1, SCT-SSA, SCT-SSR, PRT-RTN with Schedule 2. Printed and looked at | BUS-CRS, CIT-SCH, SCT-TAX, CMP-TAX, DE Schedule K-1; amounts are entered |
 | C32 | WV | CIT-120 with Schedules 1, 2, B, B-1; CIT-120APT; CIT-120TC; PTE-100 with Schedules A, B, B-1; PTE-100APT; PTE-100TC. Printed and looked at | Schedules UB and UB-CR (combined groups), C, D, NOL, SP by hand; each credit schedule; amounts are entered |
+| C9 | OH | IT 4738, IT 1140 (pass-through and trust), Columbus BR-25, RITA Form 27, CCA 120-17-BR with apportionment and loss schedules, calculated and printed | IT 4708 composite, IT K-1, CAT; financial institution worksheet; Cincinnati, Toledo, Dayton and Akron business returns |
 
 ## Requests for workstream A (files C may not edit)
 
