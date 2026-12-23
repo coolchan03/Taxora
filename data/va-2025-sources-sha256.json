@@ -100,6 +100,42 @@
       "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/individual-income-tax/2025/schedule-vac-2025.pdf",
       "bytes": 528288,
       "sha256": "4ddc84db42499f2c45dd8e40053842437f5bb29155b1ea5d5c073b22ba0d08cf"
+    },
+    {
+      "file": "500a-2025.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/corporation-and-pass-through-entity-tax/2025/500a-2025.pdf",
+      "bytes": 305107,
+      "sha256": "c5512c0034f1639db9f7bf9ff860a6dd231b04ca215a3ae18971389843f214b5"
+    },
+    {
+      "file": "500adj-2025.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/corporation-and-pass-through-entity-tax/2025/500adj-2025.pdf",
+      "bytes": 302885,
+      "sha256": "fa86274ae1de37ec249d4f8ed3f5c46c18aebb8e08548ac42e6822cce2f200ff"
+    },
+    {
+      "file": "502a-2025.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/corporation-and-pass-through-entity-tax/2025/502a-2025.pdf",
+      "bytes": 817049,
+      "sha256": "f851bc2c4ea51196197df805e1c70bc00f2654da5ed282f101f9141cd2a94ef0"
+    },
+    {
+      "file": "502adj-2025.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/taxforms/corporation-and-pass-through-entity-tax/2025/502adj-2025.pdf",
+      "bytes": 485418,
+      "sha256": "82adffc5d28d5f97cdb77f52975d35765921a9b8134aeae11bb540d063a43696"
+    },
+    {
+      "file": "500i2.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-500-instructions.pdf",
+      "bytes": 1490438,
+      "sha256": "d7b0b653c602171841b76e831c960b9534298c44186c05b27eb471da9795d519"
+    },
+    {
+      "file": "502i2.pdf",
+      "url": "https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-502-instructions.pdf",
+      "bytes": 825212,
+      "sha256": "92e35dd0500fe9aa3c9a1ac58be0670caa2429cb856b963bf087156e1a47621c"
     }
   ]
 }
