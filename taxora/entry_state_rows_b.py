@@ -12,5 +12,6 @@ ROWS = (
     ("NY", "Y-203", "ny_city_taxes", "compute_y203"),
     ("NY", "IT-201 line 55 worksheet", "ny_city_taxes", "yonkers_resident_surcharge"),
     ("NY", "IT-201 lines 54a-54e", "ny_city_taxes", "mctmt"),
+    ("GA", "Form 500", "ga_form500_return", "compute_ga500"), ("GA", "IND-CR", "ga_form500_return", "compute_ind_cr"),
 )
 UNVERIFIED = frozenset()
