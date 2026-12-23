@@ -34,9 +34,12 @@ ROWS = (
     ("IA", "IA 1065", "ia_business", "compute_ia1065"),
     ("SC", "SC1040 with Schedule NR", "sc_schedule_nr", "compute_sc1040_nr"),
     ("VA", "Form 763", "va_form763", "compute_763"), ("VA", "Form 760PY", "va_760py", "compute_760py"),
+    ("MI", "Grand Rapids CF-1040 resident", "mi_city", "compute_gr1040r"), ("MI", "Grand Rapids CF-1040 nonresident", "mi_city", "compute_gr1040nr"),
+    ("MI", "Grand Rapids CF-1040 part-year", "mi_city", "compute_gr1040py"), ("MI", "Grand Rapids wage schedule", "mi_city", "allocate_city_wages"),
+    ("MI", "Other Michigan city return", "mi_city", "compute_mi_other_city"),
     ("MI", "Corporate income tax", "mi_corporate", "compute_mi_corporate"), ("ME", "Corporate income tax", "me_corporate", "compute_me_corporate"),
     ("RI", "Business corporation tax", "ri_corporate", "compute_ri_corporate"), ("VT", "Corporate income tax", "vt_corporate", "compute_vt_corporate"),
-    ("AK", "Corporation net income tax", "ak_corporate", "compute_ak_corporate"),
+    ("AK", "Corporation net income tax (from the statute, unverified)", "ak_corporate", "compute_ak_corporate"),
     ("RI", "RI-1040NR", "ri_schedules", "compute_ri1040nr"), ("RI", "RI-1040NR wage days", "ri_schedules", "allocate_wages"),
     ("RI", "RI-1040NR business percentage", "ri_schedules", "allocate_business"), ("RI", "RI-1040H", "ri_schedules", "compute_ri1040h"),
 )
