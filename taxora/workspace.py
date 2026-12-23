@@ -15,7 +15,7 @@ import hashlib
 from pathlib import Path
 
 from taxora import backup as backup_mod
-from taxora import entry_states, form6765_section_g, form_library, form_screens, print_from_calc
+from taxora import entry_grids, entry_states, form6765_section_g, form_library, form_screens, print_from_calc
 from taxora.diagnostics import Target, make
 from taxora import encrypted_storage as enc
 from taxora.print_set import build_print_set
@@ -32,6 +32,18 @@ ENTITY_TYPES = ("1040", "1065", "1120", "1120-S")
 
 def _filename(number):
     return "client-" + hashlib.sha256(number.strip().casefold().encode("utf-8")).hexdigest()[:24] + ".taxora"
+
+
+def _same_amount(a, b):
+    try:
+        return entry_grids.number(a) == entry_grids.number(b)
+    except ValueError:
+        return False
+
+
+def _grid_page(form, line):
+    """Check boxes and text boxes restart their numbers on each page; Schedule D's questions are on page 2."""
+    return "-p2" if form == "1040sd" and line.startswith("cb") else "-p1"
 
 
 class Workspace:
@@ -324,6 +336,90 @@ class Workspace:
             out.append({"form": key, "title": form_screens.TITLES[key], "entered": entered})
         return out
 
+    # ---- spreadsheet entry (taxora.entry_grids) ----
+    def grids_available(self):
+        """The grids are for a 2025 Form 1040 client."""
+        return self.store is not None and self.year == SUPPORTED_YEAR and self.store.client["entity_type"] == "1040"
+
+    def grid_rows(self, key):
+        self._need_store()
+        return [dict(r) for r in self._draft.get("grids", {}).get(key, [])]
+
+    def set_grid(self, key, rows):
+        """Store one grid and put every grid's totals on the return again. Returns entry_grids.Result."""
+        self._need_store()
+        if not self.grids_available():
+            raise ValueError("These entry grids are for a 2025 Form 1040 client.")
+        rows = entry_grids.clean_rows(key, rows)
+        grids = dict(self._draft.get("grids", {}))
+        if grids.get(key, []) != rows:
+            if rows:
+                grids[key] = rows
+            else:
+                grids.pop(key, None)
+            self._draft["grids"] = grids
+            self.dirty = True
+        return self.apply_grids()
+
+    def apply_grids(self):
+        """Fill the screens from the grids. A value the preparer typed is never replaced; the difference is noted instead.
+
+        "grid_values" records what the grids wrote, so a later change can replace or remove it.
+        """
+        self._need_store()
+        before = self._draft.get("grid_values", {})
+        typed = {("client", "name"): self.store.client["display_name"]}
+        for form, screen in self._draft["screens"].items():
+            for name, text in screen.items():
+                if before.get(name) != text:
+                    typed[(form, name.split(":", 2)[2] if name.startswith(f"{form}:p1:") else name)] = text
+                    if form == "1040sd":
+                        typed[(form, name.split(":", 2)[2])] = text
+        result = entry_grids.compute(self._draft.get("grids", {}), typed)
+        written = {}
+        for (form, line), text in result.values.items():
+            name = self._grid_field(form, line)
+            now = self._draft["screens"].get(form, {}).get(name)
+            if now is not None and now != before.get(name) and not _same_amount(now, text):
+                for key, share in result.routed.items():
+                    if (form, line) in share:
+                        result.notes[key].append(entry_grids.Note(-1, "", f"{form_screens.TITLES[form]} line {line} has {now} typed on "
+                                                 f"its screen. The grids total {text}. The typed entry was kept; clear it to use "
+                                                 "the total.", "check"))
+                continue
+            if now is None or now == before.get(name):
+                if now != text:
+                    self.set_value(form, name, text)
+                written[name] = text
+        for name, text in before.items():
+            form = name.split(":", 1)[0]
+            if name not in written and self._draft["screens"].get(form, {}).get(name) == text:
+                self.set_value(form, name, "")
+        if result.instances.get("8949"):
+            self.set_print_instances("8949", result.instances["8949"])
+        elif self._draft.get("grid_sheets"):
+            self.set_print_instances("8949", [])
+        if bool(result.instances.get("8949")) != bool(self._draft.get("grid_sheets")):
+            self._draft["grid_sheets"] = bool(result.instances.get("8949"))
+        extra = {form: [{f"{page}:{line}": text for (page, line), text in sheet.items()} for sheet in more if sheet]
+                 for form, more in result.extra.items()}
+        extra = {form: more for form, more in extra.items() if more}
+        if extra != self._draft.get("extra_sheets", {}):
+            self._draft["extra_sheets"] = extra
+            self.dirty = True
+        if written != before:
+            self._draft["grid_values"] = written
+            self.dirty = True
+        return result
+
+    @staticmethod
+    def _grid_field(form, line):
+        if line.startswith("p2:"):
+            return form_screens.field_name(form, 2, line[3:])
+        page = next(int(s.key.rsplit("-p", 1)[1]) for s in form_screens.sections_for(form) for f in s.fields
+                    if f.line == line and (line[0] not in "cw" or s.key.endswith(_grid_page(form, line))))
+        return form_screens.field_name(form, page, line)
+
     # ---- Form 6765 Section G (pages 3-4) ----
     def section_g_inputs(self):
         self._need_store()
@@ -388,19 +484,27 @@ class Workspace:
     def download_library(self):
         return form_library.download_missing(self.library_dir, self.year)
 
+    def sheets(self, form):
+        """Every sheet of a form as {(page, line): text}, as it prints now."""
+        if self.print_instances(form):
+            return self.print_instances(form)
+        vals = form_screens.print_values(form, self.values(form))
+        if form == "6765":
+            vals = self._with_section_g(vals)
+        if not vals:
+            return []
+        # More properties, K-1s or activities than one sheet holds print on further sheets (taxora.entry_grids).
+        return [vals] + [{(int(k.split(":", 1)[0]), k.split(":", 1)[1]): v for k, v in sheet.items()}
+                         for sheet in self._draft.get("extra_sheets", {}).get(form, [])]
+
     def print_set(self, forms, *, copy="client", output=None):
         store = self._need_store()
         primary = self.primary_form()
         chosen = {}
         for form in forms:
-            if self.print_instances(form):
-                chosen[form] = self.print_instances(form)
-                continue
-            vals = form_screens.print_values(form, self.values(form))
-            if form == "6765":
-                vals = self._with_section_g(vals)
-            if vals:
-                chosen[form] = vals
+            sheets = self.sheets(form)
+            if sheets:
+                chosen[form] = sheets
         if not chosen:
             raise ValueError("Nothing to print: no values are entered on the chosen forms.")
         if primary not in chosen and all(f in form_screens.NICHE_TITLES for f in chosen):

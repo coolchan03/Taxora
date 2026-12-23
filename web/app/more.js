@@ -154,6 +154,6 @@ export async function moreView(root) {
       h("li", null, h("a", { href: `#more/${key}`, class: "row" }, title)))));
     return;
   }
-  root.append(h("p", null, h("a", { href: "#more" }, "Back to More")), h("h1", null, found[1]));
+  root.append(h("p", null, h("a", { href: "#more", class: "link" }, "Back to More")), h("h1", null, found[1]));
   await found[2](root);
 }

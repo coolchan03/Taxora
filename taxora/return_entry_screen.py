@@ -112,7 +112,7 @@ def build_entry_screen(source: Mapping, *, tax_year: int, sections) -> EntryScre
         money_pattern = _SIGNED_MONEY if field.allow_negative else _MONEY
         if field.kind == "money" and not money_pattern.fullmatch(value):
             diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,
-                f"{field.caption} must be a non-negative amount with up to two decimals.",
+                f"{field.caption} must be {'an' if field.allow_negative else 'a non-negative'} amount with up to two decimals.",
                 f"Re-enter {field.caption.lower()} as digits such as 1200.50.", field.name))
         elif field.kind == "text" and (len(value) > 120 or any(ord(c) < 32 for c in value)):
             diagnostics.append(EntryDiagnostic("blocker", field.form, field.line,

@@ -171,7 +171,8 @@ def screen(form):
                                               for f in s.fields]} for s in form_screens.sections_for(form)]
     calc = form_calcs.CALCS.get(form)
     return {"form": form, "title": form_screens.TITLES[form], "sections": sections, "values": values,
-            "problems": [d.text() for d in ws().screen(form).diagnostics],
+            "problems": [{"field": d.field, "line": d.line, "message": d.message, "fix": d.fix}
+                         for d in ws().screen(form).diagnostics],
             "calc": None if calc is None else {"scope": calc.scope, "questions": [
                 {"key": q.key, "label": q.label, "kind": q.kind, "choices": list(q.choices)} for q in calc.questions]}}
 

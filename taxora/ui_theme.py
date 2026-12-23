@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from tkinter import font as tkfont
 from tkinter import ttk
 
 
@@ -36,8 +37,13 @@ def palette(mode="Light", accent="Green"):
                    "#0F172A", "#9F1239", "#92400E", "#1E3A5F", "#FFFFFF")
 
 
+def control_border(mode="Light"):
+    """Outline of boxes a person types in or presses: at least 3:1 on its background (WCAG 1.4.11)."""
+    return "#94A3B8" if mode == "Dark" else "#64748B"
+
+
 def apply_theme(root, mode="Light", accent="Green"):
-    p = palette(mode, accent)
+    p, control = palette(mode, accent), control_border(mode)
     style = ttk.Style(root)
     if style.theme_use() != "clam":
         style.theme_use("clam")
@@ -49,7 +55,9 @@ def apply_theme(root, mode="Light", accent="Green"):
     root.option_add("*TCombobox*Listbox.selectBackground", p.selection)
     root.option_add("*TCombobox*Listbox.selectForeground", p.selection_text)
     style.configure(".", font=("Segoe UI", 10), background=p.background,
-                    foreground=p.text, bordercolor=p.border, focuscolor=p.focus)
+                    foreground=p.text, bordercolor=p.border, focuscolor=p.focus,
+                    lightcolor=p.border, darkcolor=p.border)
+    row = max(28, int(tkfont.Font(root=root, font=("Segoe UI", 10)).metrics("linespace") * 1.7))
     style.configure("TFrame", background=p.background)
     style.configure("Surface.TFrame", background=p.surface)
     style.configure("Header.TFrame", background=p.surface)
@@ -69,7 +77,7 @@ def apply_theme(root, mode="Light", accent="Green"):
     style.configure("Warning.TLabel", foreground=p.warning)
     style.configure("TButton", background=p.surface, foreground=p.text,
                     borderwidth=1, padding=(10, 6), focusthickness=2,
-                    focuscolor=p.focus, bordercolor=p.border)
+                    focuscolor=p.focus, bordercolor=control, lightcolor=p.surface, darkcolor=p.surface)
     style.map("TButton", background=[("active", p.background), ("pressed", p.border)],
               foreground=[("disabled", p.muted)], bordercolor=[("focus", p.focus)])
     style.configure("Primary.TButton", background=p.primary, foreground=p.primary_text,
@@ -90,20 +98,25 @@ def apply_theme(root, mode="Light", accent="Green"):
               foreground=[("active", p.primary_text), ("disabled", p.muted)])
     style.configure("TEntry", fieldbackground=p.field, foreground=p.text,
                     insertcolor=p.text, borderwidth=1, padding=5,
+                    bordercolor=control, lightcolor=p.field, darkcolor=p.field,
                     selectbackground=p.selection, selectforeground=p.selection_text)
-    style.map("TEntry", bordercolor=[("focus", p.focus)],
+    style.map("TEntry", fieldbackground=[("readonly", p.background)], bordercolor=[("focus", p.focus)],
               lightcolor=[("focus", p.focus)], darkcolor=[("focus", p.focus)])
     style.configure("TCombobox", fieldbackground=p.field, foreground=p.text,
-                    arrowcolor=p.text, padding=4)
-    style.map("TCombobox", fieldbackground=[("readonly", p.field)],
+                    arrowcolor=p.text, padding=4, background=p.surface,
+                    bordercolor=control, lightcolor=p.field, darkcolor=p.field)
+    style.map("TCombobox", fieldbackground=[("readonly", p.field)], background=[("active", p.background)],
+              lightcolor=[("focus", p.focus)], darkcolor=[("focus", p.focus)],
               foreground=[("readonly", p.text)], bordercolor=[("focus", p.focus)],
               selectbackground=[("readonly", p.field)],
               selectforeground=[("readonly", p.text)])
-    style.configure("TCheckbutton", background=p.background, foreground=p.text, focuscolor=p.focus)
-    style.map("TCheckbutton", background=[("active", p.background)],
+    style.configure("TCheckbutton", background=p.background, foreground=p.text, focuscolor=p.focus,
+                    indicatorbackground=p.field, indicatorforeground=p.text, upperbordercolor=control, lowerbordercolor=control)
+    style.map("TCheckbutton", background=[("active", p.background)], indicatorbackground=[("pressed", p.border)],
               foreground=[("disabled", p.muted)])
-    style.configure("TRadiobutton", background=p.background, foreground=p.text, focuscolor=p.focus)
-    style.map("TRadiobutton", background=[("active", p.background)],
+    style.configure("TRadiobutton", background=p.background, foreground=p.text, focuscolor=p.focus,
+                    indicatorbackground=p.field, indicatorforeground=p.text, upperbordercolor=control, lowerbordercolor=control)
+    style.map("TRadiobutton", background=[("active", p.background)], indicatorbackground=[("pressed", p.border)],
               foreground=[("disabled", p.muted)])
     style.configure("TNotebook", background=p.background, borderwidth=0)
     style.configure("TNotebook.Tab", background=p.background, padding=(12, 7))
@@ -111,7 +124,7 @@ def apply_theme(root, mode="Light", accent="Green"):
               foreground=[("selected", p.text)],
               bordercolor=[("focus", p.focus)])
     style.configure("Treeview", background=p.surface, fieldbackground=p.surface,
-                    foreground=p.text, rowheight=28, borderwidth=1)
+                    foreground=p.text, rowheight=row, borderwidth=1)
     style.map("Treeview", background=[("selected", p.selection)],
               foreground=[("selected", p.selection_text)])
     style.configure("Treeview.Heading", background=p.background,
