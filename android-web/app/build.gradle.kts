@@ -42,6 +42,9 @@ android {
         }
     }
 
+    // Lint would download some hundred more packages in every build, and a busy Maven Central then fails the build.
+    lint { checkReleaseBuilds = false }
+
     sourceSets {
         getByName("main") { assets.srcDir(webDist) }
     }
