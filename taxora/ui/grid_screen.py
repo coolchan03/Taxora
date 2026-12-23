@@ -24,10 +24,11 @@ MARKS = {"error": "!", "check": "?", "unused": ""}
 class GridScreen(ttk.Frame):
     """workspace needs grid_rows(key) and set_grid(key, rows) -> entry_grids.Result."""
 
-    def __init__(self, master, workspace, key, *, palette=None, on_change=None, on_jump=None, say=None, scroller=None):
+    def __init__(self, master, workspace, key, *, palette=None, on_change=None, on_jump=None, say=None, scroller=None, on_place=None):
         super().__init__(master)
         self.ws, self.key, self.grid_def = workspace, key, entry_grids.GRIDS[key]
         self._palette = palette or default_palette("Light")
+        self._on_place = on_place
         self._on_change, self._on_jump, self._say = on_change, on_jump, say or (lambda text, error=False: None)
         self.rows = workspace.grid_rows(key) or [{}]
         self.result = entry_grids.Result()
@@ -194,6 +195,7 @@ class GridScreen(ttk.Frame):
         w.bind("<Return>", lambda e: (e.widget.tk_focusNext().focus_set(), "break")[1])
         w.bind("<F2>", lambda _e: (self.select(self.row, self.col), "break")[1])
         w.bind("<FocusIn>", self._show_widget, add="+")
+        w.bind("<FocusIn>", lambda _e, p=part: self._on_place and self._on_place(self.row, p), add="+")
         self.widgets[part.id] = w
         if part.kind != "computed":
             var.trace_add("write", lambda *_a, p=part, v=var: self._detail_changed(p, v))
@@ -278,6 +280,8 @@ class GridScreen(ttk.Frame):
         self._reveal_column()
         self._load_detail()
         self._place(focus=focus)
+        if focus and self._on_place:
+            self._on_place(self.row, self.columns[self.col])
 
     def _reveal_column(self):
         self.update_idletasks()

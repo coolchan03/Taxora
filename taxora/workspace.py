@@ -466,22 +466,27 @@ class Workspace:
     def download_library(self):
         return form_library.download_missing(self.library_dir, self.year)
 
+    def sheets(self, form):
+        """Every sheet of a form as {(page, line): text}, as it prints now."""
+        if self.print_instances(form):
+            return self.print_instances(form)
+        vals = form_screens.print_values(form, self.values(form))
+        if form == "6765":
+            vals = self._with_section_g(vals)
+        if not vals:
+            return []
+        # More properties, K-1s or activities than one sheet holds print on further sheets (taxora.entry_grids).
+        return [vals] + [{(int(k.split(":", 1)[0]), k.split(":", 1)[1]): v for k, v in sheet.items()}
+                         for sheet in self._draft.get("extra_sheets", {}).get(form, [])]
+
     def print_set(self, forms, *, copy="client", output=None):
         store = self._need_store()
         primary = self.primary_form()
         chosen = {}
         for form in forms:
-            if self.print_instances(form):
-                chosen[form] = self.print_instances(form)
-                continue
-            vals = form_screens.print_values(form, self.values(form))
-            if form == "6765":
-                vals = self._with_section_g(vals)
-            if vals:
-                # More properties, K-1s or activities than one sheet holds print on further sheets (taxora.entry_grids).
-                more = [{(int(k.split(":", 1)[0]), k.split(":", 1)[1]): v for k, v in sheet.items()}
-                        for sheet in self._draft.get("extra_sheets", {}).get(form, [])]
-                chosen[form] = [vals] + more if more else vals
+            sheets = self.sheets(form)
+            if sheets:
+                chosen[form] = sheets
         if not chosen:
             raise ValueError("Nothing to print: no values are entered on the chosen forms.")
         if primary not in chosen and all(f in form_screens.NICHE_TITLES for f in chosen):

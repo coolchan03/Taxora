@@ -2,7 +2,7 @@
 
 This is a thin Tk view over taxora.workspace.Workspace; every action is a method there and is tested without Tk
 (tests/test_workspace.py). The window is also tested with a real Tk display when one is available.
-Keyboard: Ctrl+1..8 switch screens, Ctrl+N new client, Ctrl+O clients, Ctrl+F find a form, Ctrl+S save,
+Keyboard: Ctrl+1..8 switch screens, F8 live preview, Ctrl+N new client, Ctrl+O clients, Ctrl+F find a form, Ctrl+S save,
 F6 / Shift+F6 move focus, Enter in a field moves to the next field.
 """
 from __future__ import annotations
@@ -85,6 +85,7 @@ class WorkspaceApp:
         self.root, self.ws = root, workspace
         self.entry: ReturnEntryScreen | None = None
         self.hoa = None
+        self.preview = None                    # the live preview panel while it is switched on
         self.grid = None                       # the open spreadsheet entry screen (taxora.ui.grid_screen)
         self.entry_form: str | None = None
         self.entry_baseline: dict = {}
@@ -207,7 +208,7 @@ class WorkspaceApp:
                                      highlightbackground=p.border, highlightcolor=p.focus)
         except (AttributeError, tk.TclError):
             pass
-        for screen in (self.entry, self.grid):
+        for screen in (self.entry, self.grid, self.preview):
             if screen is not None and hasattr(screen, "apply_palette"):
                 try:
                     screen.apply_palette(p)
@@ -395,6 +396,8 @@ class WorkspaceApp:
         self.entry = None
         self.hoa = None
         self.grid = None
+        if self.preview is not None:
+            self.toggle_preview()
         self.entry_form = None
         self.entry_baseline = {}
         for child in self.form_host.winfo_children():
@@ -596,7 +599,7 @@ class WorkspaceApp:
         self.form_keys = []
         f.columnconfigure(1, weight=1)
         f.rowconfigure(0, weight=1)
-        left = ttk.Frame(f)
+        left = self.form_side = ttk.Frame(f)
         left.grid(row=0, column=0, sticky="ns", padx=(0, 10))
         ttk.Label(left, text="Search forms, boxes or words such as wages",
                   style="Muted.TLabel").pack(anchor="w", pady=(0, 3))
@@ -617,7 +620,7 @@ class WorkspaceApp:
         self.form_host = ttk.Frame(f)
         self.form_host.grid(row=0, column=1, sticky="nsew")
         bar = ttk.Frame(f)
-        bar.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        bar.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(8, 0))
         self.save_icon_canvas = tk.Canvas(bar, width=18, height=18, highlightthickness=0, bd=0,
                                           background=self._icon_palette_color("background", "#F8FAFC"))
         self.save_icon_canvas.pack(side=tk.LEFT, padx=(0, 4))
@@ -629,7 +632,68 @@ class WorkspaceApp:
         self.calc_button = ttk.Button(bar, text="Calculate...", command=self.open_calculation, state="disabled")
         self.calc_button.pack(side=tk.RIGHT)
         self.section_g_button = ttk.Button(bar, text="Section G components...  (Alt+G)", command=self.open_section_g)
+        self.preview_button = ttk.Button(bar, text="Live preview  (F8)", command=self.toggle_preview)
+        self.preview_button.pack(side=tk.RIGHT, padx=6)
+        self.list_button = ttk.Button(bar, text="Forms list", command=self.toggle_form_list)
+        self.root.bind("<F8>", lambda _e: self.toggle_preview())
         self.root.bind("<Alt-g>", lambda _e: self.open_section_g())
+
+    def toggle_preview(self):
+        """Switch the live preview on or off (F8)."""
+        if self.preview is not None:
+            self.preview.destroy()
+            self.preview = None
+            self.list_button.pack_forget()
+            self.form_side.grid()
+            self.frames["Forms"].columnconfigure(2, weight=0, uniform="")
+            self.frames["Forms"].columnconfigure(1, weight=1, uniform="")
+            self.preview_button.configure(text="Live preview  (F8)")
+        elif self.ws.store is None:
+            return self.say("Open a client first.", error=True)
+        else:
+            from taxora.ui.preview_panel import PreviewPanel
+            if self.current_screen != "Forms":
+                self.show("Forms")
+            f = self.frames["Forms"]
+            self.preview = PreviewPanel(f, self.ws, palette=self.palette, on_close=self.toggle_preview)
+            self.preview.grid(row=0, column=2, sticky="nsew", padx=(10, 0))
+            f.columnconfigure(1, weight=5, uniform="work")
+            f.columnconfigure(2, weight=4, uniform="work")
+            if self.root.winfo_width() < 1700:
+                self.form_side.grid_remove()               # the entry screen and the page need the room; Forms list brings it back
+                self.list_button.pack(side=tk.RIGHT)
+            self.preview_button.configure(text="Hide preview  (F8)")
+            self._preview_form(self.entry_form)
+
+    def toggle_form_list(self):
+        if self.form_side.winfo_ismapped():
+            self.form_side.grid_remove()
+        else:
+            self.form_side.grid()
+            self.form_filter_entry.focus_set()
+
+    def _preview_form(self, form, name=None):
+        """Point the preview at what is being edited; name is an entry field such as 1040:p1:1a."""
+        if self.preview is None or not form:
+            return
+        if name:
+            _form, page, line = name.split(":", 2)
+            self.preview.show(form, 0, int(page[1:]), line)
+        elif form.startswith("grid:"):
+            filled = [f for f, _line in self.grid.result.routed.get(form[5:], {})] if self.grid is not None else []
+            self.preview.show("8949" if form == "grid:8949" and filled else filled[0] if filled else self.ws.primary_form())
+        elif form in form_screens.TITLES:
+            self.preview.show(form)
+
+    def _follow_grid(self, row, part):
+        """The preview follows the grid's active cell to the line it reaches."""
+        if self.preview is None or self.grid is None:
+            return
+        from taxora.preview import entry_target
+        found = entry_target(self.grid.key, row, part, self.grid.result)
+        if found:
+            form, sheet, page, line = found
+            self.preview.show(form, sheet, page, line)
 
     def refresh_forms(self):
         self.all_forms = self.ws.forms()
@@ -713,6 +777,9 @@ class WorkspaceApp:
             self.form_title.configure(text=f"{form_screens.TITLES.get(form, form)}" + (f" · {entered} lines entered" if entered else ""))
         if focus:
             self.entry.focus_field(focus)
+        for name, widget in getattr(self.entry, "_entries", {}).items():
+            widget.bind("<FocusIn>", lambda _e, n=name, k=form: self._preview_form(k, n), add="+")
+        self._preview_form(form, focus)
         self._update_title()
 
     def pick_grid(self, key, focus=None):
@@ -725,7 +792,7 @@ class WorkspaceApp:
         self.entry_baseline = {}
         self.entry_form = "grid:" + key
         self.grid = GridScreen(self.form_host, self.ws, key, palette=self.palette, on_change=self._grid_changed,
-                               on_jump=self._jump_line, say=self.say, scroller=_Scrolled)
+                               on_jump=self._jump_line, say=self.say, scroller=_Scrolled, on_place=self._follow_grid)
         self.grid.pack(fill=tk.BOTH, expand=True)
         self.calc_button.configure(state="disabled")
         self.section_g_button.pack_forget()
@@ -735,6 +802,7 @@ class WorkspaceApp:
             self.grid.focus_field(focus)
         else:
             self.grid.select(0, 0)
+        self._preview_form(self.entry_form)
         self._update_title()
 
     def _mark_form(self, key):
@@ -745,11 +813,16 @@ class WorkspaceApp:
             self.form_list.see(index)
 
     def _grid_changed(self):
+        if self.preview is not None:
+            self.preview.refresh()
         self._last_save = None
         self._schedule_autosave()
         self._update_title()
 
     def _jump_line(self, form, line):
+        if self.preview is not None:                       # with the preview open, the line is shown there and the grid stays
+            name = self.ws._grid_field(form, line)
+            return self._preview_form(form, name)
         self._flush_entry()
         self.refresh_forms()
         self.pick_form(form, focus=self.ws._grid_field(form, line))
@@ -849,6 +922,8 @@ class WorkspaceApp:
                 self._update_title()
 
     def _entry_changed(self):
+        if self.preview is not None:
+            self.preview.refresh()
         self._flush_entry()
         self._last_save = None
         self._schedule_autosave()
