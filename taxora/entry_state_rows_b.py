@@ -15,6 +15,7 @@ ROWS = (
     ("NY", "CT-3", "ny_corporation", "compute_ct3"), ("NY", "CT-3-S", "ny_corporation", "compute_ct3s"),
     ("NY", "IT-204-LL", "ny_corporation", "filing_fee"), ("NY", "IT-204", "ny_it204", "compute_it204"),
     ("GA", "Form 500", "ga_form500_return", "compute_ga500"), ("GA", "IND-CR", "ga_form500_return", "compute_ind_cr"),
+    ("GA", "Form 600S", "ga_600s_700", "compute_600s"), ("GA", "Form 700", "ga_600s_700", "compute_700"),
     ("NJ", "NJ-1040NR", "nj_1040nr", "compute_1040nr"), ("NJ", "NJ-1040NR Part II", "nj_1040nr", "allocate_wages"),
     ("NJ", "NJ-2450", "nj_nj1040", "excess_contributions"),
     ("NJ", "CBT-100", "nj_cbt", "compute_cbt100"), ("NJ", "CBT-100S", "nj_cbt", "compute_cbt100s"),
