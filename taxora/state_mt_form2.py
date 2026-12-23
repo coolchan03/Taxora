@@ -7,15 +7,18 @@ Sources (pinned in data/mt-2025-sources-sha256.json): 2025 Form 2 (2025v3, 12/20
   amount, above it 5.9% less $253 / $506 / $380 (instructions page 12). 10 = 8 - 9, not below zero; 15 = 10% of
   federal EIC; 21 = 11 through 18, less 19 and 20; 22/23 = difference; 26 = 23 - 24 - 25.
   Rounding: the form prints whole dollars only and the instructions state no rule; 50 cents and over rounds up.
-Refused: unreviewed input, part-year, mixed residency, nonresident and reciprocity returns (Schedule II), unknown
-filing status, negative amounts, lines 24 plus 25 above line 23.
-Entered, not computed: lines 4 and 5 (Schedule I, including the state income tax addback), 9, the net long-term
-gain, 11a-14, 16-20. Not built: Schedules I-IV and 2EC.
+  Schedules I, II, III (Parts I and II), IV and 2EC come from state_mt_schedules.py; part-year, mixed residency and
+  nonresident returns pay the Schedule II line 25 tax.
+Refused: unreviewed input, part-year, mixed or nonresident returns without Schedule II, unknown filing status, negative
+amounts, an amount typed for a line its schedule computes, lines 24 plus 25 above line 23.
+Entered, not computed: the net long-term gain, 11a-14, 18, 20.
 """
 from decimal import Decimal
 
 from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
+from taxora.state_mt_schedules import (ENTRY_CAPTIONS, ENTRY_TABLES, schedule_2ec, schedule_i, schedule_ii, schedule_iii,  # noqa: F401
+                                       schedule_iv)
 
 _P = "Montana Form 2"
 STATUSES = ("single", "mfj", "mfs", "hoh", "widowed")
@@ -56,19 +59,49 @@ def compute_mt2(*, filing_status, federal_agi, deductions_12e_13b, additions="0"
                 f1099_withholding="0", pte_credit="0", k1_withholding="0", loanout_withholding="0",
                 estimated_payments="0", prior_overpayment="0", extension_payment="0", federal_eic="0",
                 elderly_credit="0", refundable_credits="0", amended_paid="0", other_taxes="0",
-                amended_refunded="0", apply_to_estimates="0", deposit_529="0", part_year_or_nonresident=False,
-                reviewed=False):
+                amended_refunded="0", apply_to_estimates="0", deposit_529="0", part_year_or_nonresident=False, nonresident=False,
+                sch_i=None, sch_ii=None, sch_iii=None, other_states=None, sch_iv=None, sch_2ec=None, reviewed=False):
     require_state_package("MT")
-    gate_inputs(_P, reviewed, part_year_or_nonresident)
+    if sch_ii and not part_year_or_nonresident:
+        raise ValueError(f"{_P} Schedule II is for part-year, mixed residency and nonresident returns.")
+    gate_inputs(_P, reviewed, part_year_or_nonresident and not sch_ii)
     status(_P, filing_status, STATUSES)
     n = lambda label, v: nonneg(_P, "line " + label, v)
+    nested = {}
+
+    def from_schedule(name, result, typed):
+        for value in typed:
+            if n(name, value):
+                raise ValueError(f"{_P}: {name} is filled in, so leave the lines it computes blank.")
+        nested[name] = result
+        return result
+
+    if sch_i:
+        i = from_schedule("schedule_i", schedule_i(sch_i, 2 if filing_status == "mfj" else 1), (additions, subtractions))
+        additions, subtractions = str(i["7"]), str(i["24"])
     l = {"1": signed(federal_agi), "2": n("2", deductions_12e_13b)}
     l["3"] = max(ZERO, l["1"] - l["2"])
     l["4"], l["5"] = n("4", additions), n("5", subtractions)
     l["6"] = Decimal(5660 * count(_P, "taxpayers 65 or older", age_65_count, 2 if filing_status == "mfj" else 1))
     l["7"] = max(ZERO, l["3"] + l["4"] - l["5"] - l["6"])
-    l["8"] = tax_worksheet(filing_status=filing_status, taxable_income=str(l["7"]),
-                           net_long_term_gain=net_long_term_gain)["13"]
+    w = nested["worksheet"] = tax_worksheet(filing_status=filing_status, taxable_income=str(l["7"]),
+                                            net_long_term_gain=net_long_term_gain)
+    l["8"], two = w["13"], None
+    if sch_ii:
+        two = nested["schedule_ii"] = schedule_ii(sch_ii, worksheet=w)
+        l["8"] = two["25"]
+        del w["13"]                                       # residents only
+    if sch_iii or other_states:
+        if other_states and nonresident:
+            raise ValueError(f"{_P}: a nonresident cannot claim the credit for tax paid to another state.")
+        three, copies = schedule_iii(sch_iii, other_states, worksheet=w, two=two)
+        from_schedule("schedule_iii", three, (nonrefundable_credits, refundable_credits))
+        nonrefundable_credits, refundable_credits = str(three["14"]), str(three["17"])
+        nested.update({f"other_state_{k}": c for k, c in enumerate(copies, 1)})
+    if sch_iv:
+        other_taxes = str(from_schedule("schedule_iv", schedule_iv(sch_iv), (other_taxes,))["8"])
+    if sch_2ec:
+        elderly_credit = str(from_schedule("schedule_2ec", schedule_2ec(sch_2ec), (elderly_credit,))["30"])
     l["9"] = n("9", nonrefundable_credits)
     l["10"] = max(ZERO, l["8"] - l["9"])
     for line, value in (("11a", w2_withholding), ("11b", f1099_withholding), ("11c", pte_credit),
@@ -85,4 +118,4 @@ def compute_mt2(*, filing_status, federal_agi, deductions_12e_13b, additions="0"
     if l["24"] + l["25"] > l["23"]:
         raise ValueError(f"{_P} lines 24 and 25 cannot exceed the line 23 overpayment.")
     l["26"] = l["23"] - l["24"] - l["25"]
-    return l
+    return {**l, **nested}
