@@ -29,6 +29,12 @@ SOURCES = {   # irs.gov/pub/irs-prior, read for the labels and code lists on 202
                 "ee7697c9b29374596fd9645b157b7312d121ae3c2f76bebf68908c3fc2b739e6"),
     "1099div": ("f1099div--2024.pdf (Rev. January 2024, in use for 2025)",
                 "4ea1de804ff1db921753bd6319beeccfe4647299e03d79816e04d852a9cd1435"),
+    "k1p": ("f1065sk1--2025.pdf", "66098d4d48537ce2dac1f093d6351567957896e5843d8c524823b380068f6547"),
+    "k1s": ("f1120ssk--2025.pdf", "104ac7b1137cb78c9051d4e3424630dca233887f17928b311fef6fd578baacd0"),
+    "k1t": ("f1041sk1--2025.pdf", "d8d7b6eacabdf145474aee8385fcfeafe68bd2f69baaef52d9a8227ebcd45fc3"),
+    "dependents": ("f1040--2025.pdf", "3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982"),
+    "rentals": ("f1040se--2025.pdf", "c5e2c8fa0ec5ee9153a0167734df634afe0ea8bb8483040766e5f4b1b12780f3"),
+    "assets": ("f4562--2025.pdf", "c05f9d1f5e26b1b21e18b0a13adbbcd3d568bb9f3ca53bd7bba7c795c7799b4a"),
     "1099nec": ("f1099nec--2025.pdf (Rev. April 2025)", "7cf3272e27de046a92346375601f3211b711a9c800f9185034dd70badcab0abe"),
 }
 
@@ -72,6 +78,9 @@ class Grid:
     def columns(self):
         return tuple(p for p in self.parts if p.col)
 
+    def plural(self, n):
+        return self.item if n == 1 else self.item[:-1] + "ies" if self.item.endswith("y") else self.item + "s"
+
     def part(self, name):
         return next(p for p in self.parts if p.id == name)
 
@@ -88,6 +97,7 @@ class Note:
 class Result:
     values: dict = dfield(default_factory=dict)      # {(form, line): text}
     instances: dict = dfield(default_factory=dict)   # {form: [{(page, line): text}, ...]}
+    extra: dict = dfield(default_factory=dict)       # {form: more sheets printed after the screen's own}
     notes: dict = dfield(default_factory=dict)       # {grid key: [Note, ...]}
     routed: dict = dfield(default_factory=dict)      # {grid key: {(form, line): text}}, this grid's own share
 
@@ -295,7 +305,163 @@ NEC = Grid("1099nec", "1099-NEC nonemployee compensation", "1099-NEC", (
                                        _money("income", "7 State income")), "Add state", why=STATE_WHY))),
 ), (("1040sc", "1"), ("1040", "25b")))
 
-GRIDS = {g.key: g for g in (W2, R1099, SALES, INT, DIV, NEC)}
+K1_LINES = (("1040", "2b"), ("1040", "3a"), ("1040", "3b"), ("1040", "7a"), ("1040s1", "5"))
+_LIMITS = _money("allowed", "Loss allowed after the basis, at-risk and passive limits", to="Schedule E line 28 column (g) or (i)")
+_TREAT = _f("treat", "Your part in the activity", "choice", 95,
+            choices=(("Passive", "you did not materially participate"), ("Nonpassive", "you materially participated")))
+
+
+def _coded(id, label, why):
+    return Repeat(id, label, (_f("code", "Code"), _money("amount", "Amount", signed=True)), "Add code", why=why)
+
+
+K1P = Grid("k1p", "K-1 from a partnership (Form 1065)", "partnership K-1", (
+    ("Partnership and partner", (
+        _f("payer", "B Partnership's name, address, city, state, and ZIP code", col=190), OWNER,
+        _f("ein", "A Partnership's employer identification number"), _f("ptp", "D Publicly traded partnership (PTP)", "check",
+            why="Losses from a PTP are limited separately; see Form 8582."),
+        _f("tin", "E Partner's SSN or TIN"), _TREAT, _LIMITS)),
+    ("Part III, boxes 1 to 10", (
+        _money("1", "1 Ordinary business income (loss)", 110, signed=True, to="Schedule E line 28"),
+        _money("2", "2 Net rental real estate income (loss)", 110, signed=True, to="Schedule E line 28"),
+        _money("3", "3 Other net rental income (loss)", 100, signed=True, to="Schedule E line 28"),
+        _money("4a", "4a Guaranteed payments for services", why="Included in box 4c."),
+        _money("4b", "4b Guaranteed payments for capital", why="Included in box 4c."),
+        _money("4c", "4c Total guaranteed payments", 110, to="Schedule E line 28 column (k)"),
+        _money("5", "5 Interest income", 90, to="Form 1040 line 2b"),
+        _money("6a", "6a Ordinary dividends", 90, to="Form 1040 line 3b"), _money("6b", "6b Qualified dividends", 90, to="Form 1040 line 3a"),
+        _money("6c", "6c Dividend equivalents", why="Used by a foreign partner only."),
+        _money("7", "7 Royalties", why="Enter it as a royalty property on the rentals grid (Schedule E line 4)."),
+        _money("8", "8 Net short-term capital gain (loss)", 100, signed=True, to="Schedule D line 5"),
+        _money("9a", "9a Net long-term capital gain (loss)", 100, signed=True, to="Schedule D line 12"),
+        _money("9b", "9b Collectibles (28%) gain (loss)", signed=True, to="Schedule D line 18 worksheet"),
+        _money("9c", "9c Unrecaptured section 1250 gain", to="Schedule D line 19 worksheet"),
+        _money("10", "10 Net section 1231 gain (loss)", signed=True, why="Enter it on Form 4797 line 2."))),
+    ("Boxes 11 to 23", (
+        _coded("11", "11 Other income (loss)", "Each code has its own line; see the partner's instructions."),
+        _money("12", "12 Section 179 deduction", why="Limited on Form 4562 first; then Schedule E line 28 column (j)."),
+        _coded("13", "13 Other deductions", "Each code has its own line; see the partner's instructions."),
+        _coded("14", "14 Self-employment earnings (loss)", "Enter it on Schedule SE line 1a or 2."),
+        _coded("15", "15 Credits", "Each credit has its own form."),
+        _f("16", "16 Schedule K-3 is attached", "check", why="Foreign items are on Schedule K-3."),
+        _coded("17", "17 Alternative minimum tax (AMT) items", "Used by Form 6251."),
+        _coded("18", "18 Tax-exempt income and nondeductible expenses", "Changes the basis of the interest."),
+        _coded("19", "19 Distributions", "Taxed only when cash is more than basis."),
+        _coded("20", "20 Other information", "Each code has its own use, such as Form 8995 for section 199A items."),
+        _money("21", "21 Foreign taxes paid or accrued", why="The credit is on Form 1116 or Schedule 3 line 1."),
+        _f("22", "22 More than one activity for at-risk purposes", "check", why="Figure each activity separately."),
+        _f("23", "23 More than one activity for passive activity purposes", "check", why="Figure each activity separately."))),
+), K1_LINES)
+
+K1S = Grid("k1s", "K-1 from an S corporation (Form 1120-S)", "S corporation K-1", (
+    ("Corporation and shareholder", (
+        _f("payer", "B Corporation's name, address, city, state, and ZIP code", col=190), OWNER,
+        _f("ein", "A Corporation's employer identification number"), _f("tin", "E Shareholder's identifying number"),
+        _f("share", "G Current year allocation percentage"), _TREAT, _LIMITS)),
+    ("Part III, boxes 1 to 9", (
+        _money("1", "1 Ordinary business income (loss)", 110, signed=True, to="Schedule E line 28"),
+        _money("2", "2 Net rental real estate income (loss)", 110, signed=True, to="Schedule E line 28"),
+        _money("3", "3 Other net rental income (loss)", 100, signed=True, to="Schedule E line 28"),
+        _money("4", "4 Interest income", 90, to="Form 1040 line 2b"),
+        _money("5a", "5a Ordinary dividends", 90, to="Form 1040 line 3b"), _money("5b", "5b Qualified dividends", 90, to="Form 1040 line 3a"),
+        _money("6", "6 Royalties", why="Enter it as a royalty property on the rentals grid (Schedule E line 4)."),
+        _money("7", "7 Net short-term capital gain (loss)", 100, signed=True, to="Schedule D line 5"),
+        _money("8a", "8a Net long-term capital gain (loss)", 100, signed=True, to="Schedule D line 12"),
+        _money("8b", "8b Collectibles (28%) gain (loss)", signed=True, to="Schedule D line 18 worksheet"),
+        _money("8c", "8c Unrecaptured section 1250 gain", to="Schedule D line 19 worksheet"),
+        _money("9", "9 Net section 1231 gain (loss)", signed=True, why="Enter it on Form 4797 line 2."))),
+    ("Boxes 10 to 19", (
+        _coded("10", "10 Other income (loss)", "Each code has its own line; see the shareholder's instructions."),
+        _money("11", "11 Section 179 deduction", why="Limited on Form 4562 first; then Schedule E line 28 column (j)."),
+        _coded("12", "12 Other deductions", "Each code has its own line; see the shareholder's instructions."),
+        _coded("13", "13 Credits", "Each credit has its own form."),
+        _f("14", "14 Schedule K-3 is attached", "check", why="Foreign items are on Schedule K-3."),
+        _coded("15", "15 Alternative minimum tax (AMT) items", "Used by Form 6251."),
+        _coded("16", "16 Items affecting shareholder basis", "Used by Form 7203."),
+        _coded("17", "17 Other information", "Each code has its own use, such as Form 8995 for section 199A items."),
+        _f("18", "18 More than one activity for at-risk purposes", "check", why="Figure each activity separately."),
+        _f("19", "19 More than one activity for passive activity purposes", "check", why="Figure each activity separately."))),
+), K1_LINES)
+
+K1T = Grid("k1t", "K-1 from an estate or trust (Form 1041)", "estate or trust K-1", (
+    ("Estate or trust and beneficiary", (
+        _f("payer", "B Estate's or trust's name", col=190), OWNER, _f("ein", "A Estate's or trust's employer identification number"),
+        _f("fiduciary", "C Fiduciary's name, address, city, state, and ZIP code"), _f("tin", "F Beneficiary's identifying number"), _TREAT)),
+    ("Part III, boxes 1 to 8", (
+        _money("1", "1 Interest income", 90, to="Form 1040 line 2b"),
+        _money("2a", "2a Ordinary dividends", 90, to="Form 1040 line 3b"), _money("2b", "2b Qualified dividends", 90, to="Form 1040 line 3a"),
+        _money("3", "3 Net short-term capital gain", 100, to="Schedule D line 5"),
+        _money("4a", "4a Net long-term capital gain", 100, to="Schedule D line 12"),
+        _money("4b", "4b 28% rate gain", to="Schedule D line 18 worksheet"),
+        _money("4c", "4c Unrecaptured section 1250 gain", to="Schedule D line 19 worksheet"),
+        _money("5", "5 Other portfolio and nonbusiness income", 110, to="Schedule E line 33 column (f)"),
+        _money("6", "6 Ordinary business income", 100, to="Schedule E line 33"),
+        _money("7", "7 Net rental real estate income", 100, to="Schedule E line 33"),
+        _money("8", "8 Other rental income", 90, to="Schedule E line 33"))),
+    ("Boxes 9 to 14", (
+        _coded("9", "9 Directly apportioned deductions", "Enter the allowed amount on Schedule E line 33."),
+        _money("10", "10 Estate tax deduction", why="Enter it on Schedule A line 16."),
+        _coded("11", "11 Final year deductions", "Each code has its own line; see the beneficiary's instructions."),
+        _coded("12", "12 Alternative minimum tax adjustment", "Used by Form 6251."),
+        _coded("13", "13 Credits and credit recapture", "Each credit has its own form."),
+        _coded("14", "14 Other information", "Each code has its own use."))),
+), K1_LINES)
+
+DEPENDENTS = Grid("dependents", "Dependents", "dependent", (
+    ("Form 1040 dependents", (
+        _f("first", "(1) First name", col=130, to="Form 1040"), _f("last", "(2) Last name", col=130, to="Form 1040"),
+        _f("ssn", "(3) SSN", col=100, to="Form 1040"), _f("relationship", "(4) Relationship", col=110, to="Form 1040"),
+        _f("lived", "(5)(a) Lived with you more than half of 2025", "check", 120, to="Form 1040"),
+        _f("us", "(5)(b) And in the U.S.", "check", 75, to="Form 1040"),
+        _f("student", "(6) Full-time student", "check", 75, to="Form 1040"),
+        _f("disabled", "(6) Permanently and totally disabled", "check", 95, to="Form 1040"),
+        _f("ctc", "(7) Child tax credit", "check", 80, to="Form 1040"),
+        _f("odc", "(7) Credit for other dependents", "check", 95, to="Form 1040"))),
+    ("Kept with the client", (
+        _f("born", "Date of birth", "date", why="Not printed on Form 1040. Use it to check the credits."),
+        _f("months", "Months lived with you in 2025", why="Not printed on Form 1040. Used by Schedule EIC line 6."))),
+))
+
+_EXPENSES = (("5", "Advertising"), ("6", "Auto and travel"), ("7", "Cleaning and maintenance"), ("8", "Commissions"), ("9", "Insurance"),
+             ("10", "Legal and other professional fees"), ("11", "Management fees"), ("12", "Mortgage interest paid to banks, etc."),
+             ("13", "Other interest"), ("14", "Repairs"), ("15", "Supplies"), ("16", "Taxes"), ("17", "Utilities"),
+             ("18", "Depreciation expense or depletion"), ("19", "Other"))
+RENTALS = Grid("rentals", "Rentals and royalties", "property", (
+    ("Property", (
+        _f("address", "1a Physical address", col=200, to="Schedule E"),
+        _f("type", "1b Type", "choice", 60, to="Schedule E", choices=(
+            ("1", "Single Family Residence"), ("2", "Multi-Family Residence"), ("3", "Vacation/Short-Term Rental"), ("4", "Commercial"),
+            ("5", "Land"), ("6", "Royalties"), ("7", "Self-Rental"), ("8", "Other"))),
+        _f("days", "2 Fair Rental Days", col=70, to="Schedule E"), _f("personal", "2 Personal Use Days", col=75, to="Schedule E"),
+        _f("qjv", "2 QJV", "check", to="Schedule E"), _f("other_type", "1b Type 8 (other), describe", to="Schedule E"))),
+    ("Income", (_money("3", "3 Rents received", 100, to="Schedule E line 3"), _money("4", "4 Royalties received", 100, to="Schedule E line 4"))),
+    ("Expenses", tuple(_money(n, f"{n} {label}", to="Schedule E line " + n) for n, label in _EXPENSES)
+     + (_f("19_text", "19 Other (list)", to="Schedule E line 19"),)),
+    ("Result", (
+        _f("20", "20 Total expenses", "computed", 100), _f("21", "21 Income or (loss)", "computed", 100),
+        _money("22", "22 Deductible rental real estate loss after limitation, if any, on Form 8582", 120, to="Schedule E line 22"))),
+), (("1040s1", "5"),))
+
+_CLASSES = (("3", "3-year property"), ("5", "5-year property"), ("7", "7-year property"), ("10", "10-year property"),
+            ("15", "15-year property"), ("20", "20-year property"))
+ASSETS = Grid("assets", "Assets for depreciation", "asset", (
+    ("Asset", (
+        _f("description", "Description of property", col=190), _f("activity", "Business or activity", col=120, to="Form 4562"),
+        _f("placed", "Date placed in service", "date", 100), _money("cost", "Cost or other basis", 110, to="Form 4562"),
+        _f("percent", "Business use %", col=75, to="Form 4562"), _f("class", "Recovery period", "choice", 85, choices=_CLASSES, to="Form 4562"),
+        _f("convention", "Convention", "choice", 90, to="Form 4562", choices=(
+            ("HY", "half-year"), ("Q1", "mid-quarter, placed in service January to March"), ("Q2", "mid-quarter, April to June"),
+            ("Q3", "mid-quarter, July to September"), ("Q4", "mid-quarter, October to December"))),
+        _money("s179", "Section 179 elected cost", 100, why="It lowers the MACRS basis here. The deduction is limited in Form 4562 Part I; "
+               "complete lines 1 to 12 there."),
+        _money("special", "Special depreciation allowance", 100, to="Form 4562 line 14"),
+        _f("macrs", "MACRS depreciation for 2025", "computed", 110))),
+    ("Other facts", (
+        _money("prior", "Depreciation allowed in prior years", why="Kept for the sale of the asset; the tables do not use it."),
+        _f("disposed", "Date disposed of", "date"))),
+))
+
+GRIDS = {g.key: g for g in (W2, R1099, SALES, INT, DIV, NEC, K1P, K1S, K1T, DEPENDENTS, RENTALS, ASSETS)}
 
 
 # ---- reading entries ----
@@ -410,6 +576,13 @@ def cell(part, row):
         return summary(part, row)
     if part.kind == "computed":
         try:
+            if part.id in ("20", "21"):
+                spent = sum((number(row.get(n)) or 0 for n, _t in _EXPENSES), Decimal(0))
+                income = sum((number(row.get(n)) or 0 for n in ("3", "4")), Decimal(0))
+                return "" if is_blank(row) else f"{spent if part.id == '20' else income - spent:.2f}"
+            if part.id == "macrs":
+                made = _macrs(row)
+                return "" if made is None else f"{made[1]:.2f}"
             values = [number(row.get(k)) for k in ("proceeds", "cost", "adjustment")]
         except ValueError:
             return ""
@@ -417,6 +590,28 @@ def cell(part, row):
             return ""
         return f"{values[0] - values[1] + (values[2] or 0):.2f}"
     return row.get(part.id, "")
+
+
+def _macrs(row):
+    """(basis, 2025 deduction) from taxora.macrs, or None while the row cannot be figured."""
+    from taxora.macrs import schedule
+    placed, cost = parse_date(row.get("placed", "")), number(row.get("cost"))
+    if placed is None or cost is None or row.get("class") not in dict(_CLASSES) or row.get("disposed") or not row.get("convention"):
+        return None
+    try:
+        percent = Decimal(row.get("percent") or "100")
+    except InvalidOperation:
+        return None
+    if not percent.is_finite() or not 0 < percent <= 100:
+        return None
+    # The basis after the section 179 and special allowance amounts (Form 4562 instructions, line 19 column (c)).
+    basis = (cost * percent / 100).quantize(CENT) - (number(row.get("s179")) or 0) - (number(row.get("special")) or 0)
+    if basis < 0:
+        return None
+    convention = {"HY": "half_year"}.get(row["convention"], "mid_quarter_" + row["convention"].lower())
+    year = YEAR - placed.year + 1
+    amount = next((r["amount"] for r in schedule(basis, int(row["class"]), convention) if r["recovery_year"] == year), Decimal(0)) if basis else Decimal(0)
+    return basis, Decimal(amount)
 
 
 def totals(key, rows):
@@ -621,15 +816,15 @@ def _status(typed):
     return None
 
 
-def _schedule_d(rows, div, typed, feeds, notes):
+def _schedule_d(rows, div, typed, feeds, notes, short=Decimal(0), long=Decimal(0), sec1250=Decimal(0), rate28=Decimal(0), where=None):
     from taxora.form8949 import LONG, SHORT, box_totals
     from taxora.form8949_print import sheets
     from taxora.schedule_d_1040 import schedule_d
-    mine = notes.setdefault("8949" if rows else "1099div", [])
+    mine = notes.setdefault(where or ("8949" if rows else "1099div"), [])
     distributions = _sum(div, "2a")
     leaf = {n: typed.get(("1040sd", n)) or "0" for n in ("4", "5", "6", "11", "12", "13", "14")}
     other_d = any(number(v) for v in leaf.values())
-    if not rows and not other_d and not _sum(div, "2b", "2c", "2d"):
+    if not rows and not other_d and not _sum(div, "2b", "2c", "2d") and not (short or long or sec1250 or rate28):
         if distributions:
             feeds[("1040", "7a")] = distributions
             mine.append(Note(-1, "2a", "Schedule D is not needed for these distributions alone. Check the box on line 7b.", "check"))
@@ -638,6 +833,11 @@ def _schedule_d(rows, div, typed, feeds, notes):
         mine.append(Note(-1, "2a", "Schedule D line 13 is typed; the 1099-DIV box 2a total was not added to it.", "check"))
     elif distributions:
         leaf["13"] = f"{distributions:.2f}"
+    for n, amount in (("5", short), ("12", long)):
+        if amount and number(leaf[n]):
+            mine.append(Note(-1, "", f"Schedule D line {n} is typed; the K-1 capital gains were not added to it.", "check"))
+        elif amount:
+            leaf[n] = f"{amount:.2f}"
     engine_rows = [{"box": r.get("box", ""), "description": r.get("description", ""), "acquired": r.get("acquired", ""),
                     "sold": r.get("sold", ""), "proceeds": r.get("proceeds", "0"), "cost": r.get("cost", "0"),
                     "adjustment": r.get("adjustment", "0.00"), "code": r.get("code", ""), "reviewed": True,
@@ -648,9 +848,9 @@ def _schedule_d(rows, div, typed, feeds, notes):
                 line12=leaf["12"], line13=leaf["13"], carryover={"line6": leaf["6"].lstrip("-"), "line14": leaf["14"].lstrip("-")},
                 qualified_dividends=f"{_sum(div, '1b'):.2f}")
     made = schedule_d(**args)
-    if made["questions"].get("17") == "yes" and _sum(div, "2b", "2d"):
-        made = schedule_d(**args, section_1250={"reported_other": f"{_sum(div, '2b'):.2f}"},
-                          rate_28={"reported_collectibles": f"{_sum(div, '2d'):.2f}"})
+    if made["questions"].get("17") == "yes" and (_sum(div, "2b", "2d") or sec1250 or rate28):
+        made = schedule_d(**args, section_1250={"reported_other": f"{_sum(div, '2b') + sec1250:.2f}"},
+                          rate_28={"reported_collectibles": f"{_sum(div, '2d') + rate28:.2f}"})
     lines = made["lines"]
     page = {}
     for box, total in box_totals(engine_rows).items():
@@ -658,6 +858,9 @@ def _schedule_d(rows, div, typed, feeds, notes):
         for n, column in enumerate(("proceeds", "cost", "adjustment", "gain")):
             name = ("1040sd", f"w{_D_ROWS[line] + n}")
             page[name] = page.get(name, Decimal(0)) + Decimal(total[column])
+    for n in ("5", "12"):
+        if number(leaf[n]):
+            page[("1040sd", n)] = leaf[n]
     for n in ("7", "13", "15", "16", "18", "19"):
         if Decimal(lines.get(n, "0")) or n in ("7", "15", "16"):
             page[("1040sd", n)] = lines.get(n, "0.00")
@@ -709,6 +912,237 @@ def _sales_ready(rows, notes):
     return ready
 
 
+# K-1 boxes by kind: partnership, S corporation, estate or trust.
+_K1 = {
+    "k1p": {"interest": "5", "ordinary": "6a", "qualified": "6b", "short": "8", "long": "9a", "rate28": "9b", "sec1250": "9c"},
+    "k1s": {"interest": "4", "ordinary": "5a", "qualified": "5b", "short": "7", "long": "8a", "rate28": "8b", "sec1250": "8c"},
+    "k1t": {"interest": "1", "ordinary": "2a", "qualified": "2b", "short": "3", "long": "4a", "rate28": "4b", "sec1250": "4c"},
+}
+
+
+def _k1_activity(shown, notes):
+    """Schedule E Part II and III columns for each K-1 with business or rental amounts; None for a K-1 still missing a fact."""
+    out = {"k1p": [], "k1s": [], "k1t": []}
+    for key in out:
+        for i, row in enumerate(shown[key]):
+            boxes = ("6", "7", "8") if key == "k1t" else ("1", "2", "3")
+            amounts = [_amt(row, n) for n in boxes]
+            gain, loss = sum(a for a in amounts if a > 0), -sum(a for a in amounts if a < 0)
+            fixed = _amt(row, "5" if key == "k1t" else "4c") if key != "k1s" else Decimal(0)
+            if not (gain or loss or fixed):
+                continue
+            passive = row.get("treat") == "Passive"
+            if (gain or loss) and not row.get("treat"):
+                notes[key].append(Note(i, "treat", "Choose passive or nonpassive. This K-1's business income is not on the return yet.",
+                                       "check"))
+                continue
+            allowed = number(row.get("allowed"))
+            if loss and allowed is None:
+                notes[key].append(Note(i, "allowed", f"The K-1 shows a loss of {loss:.2f}. Enter the loss allowed after the limits (0 if "
+                                       "none). This K-1's business income is not on the return yet.", "check"))
+                continue
+            if (allowed or 0) > loss:
+                notes[key].append(Note(i, "allowed", "The loss allowed cannot be more than the loss on the K-1.", "check"))
+                continue
+            allowed = allowed or Decimal(0)
+            out[key].append({"name": row.get("payer") or "Name not entered", "type": "P" if key == "k1p" else "S", "ein": row.get("ein", ""),
+                             "g": allowed if passive else Decimal(0), "h": gain if passive else Decimal(0),
+                             "i": Decimal(0) if passive else allowed, "k": fixed + (Decimal(0) if passive else gain)})
+    return out
+
+
+def _schedule_e(rentals, activity, typed, notes, extra):
+    """Schedule E lines 1 to 41 from the rentals and K-1 grids; totals from taxora.schedule_e."""
+    from taxora.schedule_e import schedule_e_part1, schedule_e_total
+    page, held = {}, False
+    share = {"rentals": {}, "k1p": {}, "k1s": {}, "k1t": {}}
+    for i, row in enumerate(rentals):
+        if is_blank(row):
+            continue
+        loss = -number(cell(RENTALS.part("21"), row))
+        if loss > 0 and not row.get("22"):
+            notes["rentals"].append(Note(i, "22", f"This property lost {loss:.2f}. Enter the loss allowed on line 22 after the at-risk and "
+                                         "passive limits (0 if none). No property is on the return until then.", "check"))
+            held = True
+        if loss <= 0 and _amt(row, "22"):
+            notes["rentals"].append(Note(i, "22", "Line 22 is only for a loss. Clear it.", "check"))
+            held = True
+        elif row.get("22") and _amt(row, "22") > loss > 0:
+            notes["rentals"].append(Note(i, "22", "Line 22 cannot be more than the loss on line 21.", "check"))
+            held = True
+        for n in ("days", "personal"):
+            if row.get(n) and not (row[n].isdigit() and int(row[n]) <= 365):
+                notes["rentals"].append(Note(i, n, "Enter whole days, 0 to 365.", "check"))
+                held = True
+        if row.get("personal", "").isdigit() and int(row["personal"]) > 14:
+            notes["rentals"].append(Note(i, "personal", "More than 14 personal days can limit the expenses. See the Schedule E instructions.",
+                                         "check"))
+    rentals = [] if held else [r for r in rentals if not is_blank(r)]
+    part1 = {"line26": "0.00"}
+    if rentals:
+        part1 = schedule_e_part1([{
+            "name": r.get("address") or f"Property {n + 1}", "rents": r.get("3", "0"), "royalties": r.get("4", "0"),
+            "expenses": {n: r[n] for n, _t in _EXPENSES if r.get(n)},
+            **({"line22": r["22"]} if _amt(r, "22") or number(cell(RENTALS.part("21"), r)) < 0 else {})} for n, r in enumerate(rentals)])
+        mine = share["rentals"]
+        for n in range(0, len(rentals), 3):
+            sheet = {}
+            for column, row in enumerate(rentals[n:n + 3]):
+                for name, line in (("address", f"w{3 + column}"), ("type", f"w{6 + 3 * column}"), ("days", f"w{7 + 3 * column}"),
+                                   ("personal", f"w{8 + 3 * column}"), ("qjv", f"cb{5 + column}"), ("other_type", "w15"), ("19_text", "w48")):
+                    if row.get(name):
+                        sheet[line] = row[name]
+                for k in range(3, 23):
+                    text = cell(RENTALS.part(str(k)), row)
+                    if text and number(text):
+                        first = {19: 49, 20: 51, 21: 53, 22: 55}.get(k, 16 + 2 * (k - 3))
+                        sheet[str(k) if column == 0 else f"w{first + column - 1}"] = text
+            if n == 0:
+                mine.update({("1040se", k): v for k, v in sheet.items()})
+            else:
+                extra.setdefault("1040se", []).append({(1, k): v for k, v in sheet.items()})
+        mine.update({("1040se", "23a"): Decimal(part1["line23a"]), ("1040se", "23b"): Decimal(part1["line23b"]),
+                     ("1040se", "23c"): _sum(rentals, "12"), ("1040se", "23d"): _sum(rentals, "18"),
+                     ("1040se", "23e"): sum((number(cell(RENTALS.part("20"), r)) for r in rentals), Decimal(0)),
+                     ("1040se", "24"): Decimal(part1["line24"]), ("1040se", "25"): Decimal(part1["line25"]),
+                     ("1040se", "26"): Decimal(part1["line26"])})
+        if len(rentals) > 3:
+            notes["rentals"].append(Note(-1, "", f"{len(rentals)} properties print on {-(-len(rentals) // 3)} Schedules E. The totals are "
+                                         "on the first.", "check"))
+    entities = activity["k1p"] + activity["k1s"]
+    for n, e in enumerate(entities):
+        line, sheet_no = n % 4, n // 4
+        cells = {f"w{3 + 3 * line}": e["name"], f"w{4 + 3 * line}": e["type"], f"w{5 + 3 * line}": e["ein"]}
+        cells.update({f"w{15 + 5 * line + k}": f"{e[c]:.2f}" for k, c in enumerate("ghi") if e[c]})
+        if e["k"]:
+            cells[f"w{19 + 5 * line}"] = f"{e['k']:.2f}"
+        if sheet_no == 0:
+            page.update(cells)
+        else:
+            sheets_ = extra.setdefault("1040se", [])
+            while len(sheets_) < sheet_no:
+                sheets_.append({})
+            sheets_[sheet_no - 1].update({(2, k): v for k, v in cells.items() if v})
+    trusts = activity["k1t"]
+    for n, e in enumerate(trusts):
+        cells = {f"w{45 + 2 * (n % 2)}": e["name"], f"w{46 + 2 * (n % 2)}": e["ein"]}
+        cells.update({f"w{50 + 4 * (n % 2)}": f"{e['h']:.2f}"} if e["h"] else {})
+        cells.update({f"w{52 + 4 * (n % 2)}": f"{e['k']:.2f}"} if e["k"] else {})
+        if n < 2:
+            page.update(cells)
+        else:
+            sheets_ = extra.setdefault("1040se", [])
+            while len(sheets_) < n // 2:
+                sheets_.append({})
+            sheets_[n // 2 - 1].update({(2, k): v for k, v in cells.items() if v})
+    if not (rentals or entities or trusts):
+        return share, held
+    total = schedule_e_total(
+        part1=part1, farm_4835_line32=typed.get(("1040se", "40")) or "0.00",
+        partnerships=[{"name": e["name"], "passive_loss_allowed": f"{-e['g']:.2f}", "passive_income": f"{e['h']:.2f}",
+                       "nonpassive_loss": f"{-e['i']:.2f}", "nonpassive_income": f"{e['k']:.2f}"} for e in entities],
+        estates_trusts=[{"name": e["name"], "passive_income": f"{e['h']:.2f}", "other_income": f"{e['k']:.2f}"} for e in trusts])
+    add = lambda rows, c: sum((e[c] for e in rows), Decimal(0))
+    if entities:
+        page.update({"w36": add(entities, "h"), "w39": add(entities, "k"), "w40": add(entities, "g"), "w42": add(entities, "i"),
+                     "30": Decimal(total["line30"]), "31": -Decimal(total["line31"]), "32": Decimal(total["line32"])})
+    if trusts:
+        page.update({"w58": add(trusts, "h"), "w60": add(trusts, "k"), "35": Decimal(total["line35"]), "37": Decimal(total["line37"])})
+    owner = next((k for k in ("k1p", "k1s", "k1t") if activity[k]), "rentals")
+    line41 = Decimal(total["line41"]) + (number(typed.get(("1040se", "39"))) or 0)
+    # Boxes on page 2 repeat page 1's numbers, so they carry their page.
+    share[owner].update({("1040se", f"p2:{k}" if k[0] in "wc" else k): v for k, v in page.items()})
+    if entities or trusts or number(typed.get(("1040se", "39"))) or number(typed.get(("1040se", "40"))):
+        share[owner][("1040se", "41")] = line41
+    share[owner][("1040s1", "5")] = line41
+    return share, held
+
+
+def _dependents(rows, notes):
+    out = {}
+    for n, row in enumerate(rows[:4]):
+        for name, first, step in (("first", 31, 1), ("last", 35, 1), ("ssn", 39, 1), ("relationship", 43, 1)):
+            if row.get(name):
+                out[("1040", f"w{first + n * step}")] = row[name]
+        for name, first, step in (("lived", 16, 1), ("us", 21, 1), ("student", 25, 2), ("disabled", 26, 2), ("ctc", 33, 2), ("odc", 34, 2)):
+            if row.get(name):
+                out[("1040", f"cb{first + n * step}")] = "X"
+    if len(rows) > 4:
+        out[("1040", "cb20")] = "X"
+        notes.append(Note(-1, "", f"Form 1040 has room for four dependents. Attach a statement for the other {len(rows) - 4}.", "check"))
+    return out
+
+
+_CLASS_ROW = {"3": 10, "5": 16, "7": 22, "10": 28, "15": 34, "20": 40}
+
+
+def _assets(rows, typed, notes, extra):
+    """Form 4562 lines 14, 17 and 19a to 19f, one form for each activity. Line 22 stays with the preparer."""
+    ready, fourth, whole = [], Decimal(0), Decimal(0)
+    for i, row in enumerate(rows):
+        if is_blank(row):
+            continue
+        placed = parse_date(row.get("placed", ""))
+        made = _macrs(row)
+        if row.get("disposed"):
+            notes.append(Note(i, "disposed", "The year of disposal is not figured here. This asset is kept and not on Form 4562.", "unused"))
+            continue
+        if made is None:
+            notes.append(Note(i, "macrs", "Not figured yet. It needs a date, a cost, a business use from 1 to 100, a recovery period and a "
+                              "convention, and the deductions taken first cannot be more than the business cost.", "check"))
+            continue
+        if placed.year > YEAR:
+            notes.append(Note(i, "placed", "Placed in service after 2025, so there is no 2025 depreciation.", "check"))
+            continue
+        if placed.year < 1987:
+            notes.append(Note(i, "placed", "MACRS tables start with 1987. Enter this asset on Form 4562 line 16.", "check"))
+            continue
+        if placed.year == YEAR:
+            base = made[0] + _amt(row, "special")
+            whole += base
+            fourth += base if placed.month >= 10 else 0
+        elif _amt(row, "special") or _amt(row, "s179"):
+            notes.append(Note(i, "special", "For an earlier year these amounts only lower the basis; nothing goes on lines 6 or 14.", "check"))
+        if row["convention"] != "HY" and (placed.month + 2) // 3 != int(row["convention"][1]):
+            notes.append(Note(i, "convention", "The date is in a different quarter from the convention.", "check"))
+        ready.append((row, placed, made))
+    new = [r for r in ready if r[1].year == YEAR]
+    if whole:
+        over, half = fourth > whole * Decimal("0.4"), any(r[0]["convention"] == "HY" for r in new)
+        if over and half:
+            notes.append(Note(-1, "", "More than 40% of the 2025 property was placed in service in the last three months. The mid-quarter "
+                              "convention applies (Form 4562 instructions, line 19 column (e)).", "check"))
+        elif not over and any(r[0]["convention"] != "HY" for r in new):
+            notes.append(Note(-1, "", "The last three months hold 40% or less of the 2025 property, so the half-year convention applies.", "check"))
+    if any(int(r[0]["class"]) in (15, 20) for r in ready) or ready:
+        notes.append(Note(-1, "", "Complete Form 4562 line 22 on its screen and carry it to the schedule for the activity.", "check"))
+    forms = {}
+    for row, placed, (basis, amount) in ready:
+        f = forms.setdefault(row.get("activity", ""), {})
+        add = lambda k, v: f.__setitem__(k, f.get(k, Decimal(0)) + v)
+        if placed.year < YEAR:
+            add("17", amount)
+            continue
+        add("14", _amt(row, "special"))
+        if not basis:
+            continue
+        w = _CLASS_ROW[row["class"]]
+        add(f"w{w + 1}", basis)
+        add(f"w{w + 5}", amount)
+        f[f"w{w + 2}"], f[f"w{w + 3}"] = f"{row['class']} yrs", "HY" if row["convention"] == "HY" else "MQ"
+        f[f"w{w + 4}"] = "150 DB" if row["class"] in ("15", "20") else "200 DB"
+    out = {}
+    for n, (activity, f) in enumerate(forms.items()):
+        f = {k: v for k, v in f.items() if v}
+        if activity:
+            f["w2"] = activity
+        if n == 0:
+            out = {("4562", k): v for k, v in f.items()}
+        else:
+            extra.setdefault("4562", []).append({(1, k): v if isinstance(v, str) else f"{v:.2f}" for k, v in f.items()})
+    return out
+
+
 def compute(grids, typed=None):
     """Route every grid to the return. typed: {(form, line): text} the preparer typed on the screens."""
     typed = dict(typed or {})
@@ -731,8 +1165,20 @@ def compute(grids, typed=None):
         "1099div": {("1040", "3b"): _sum(usable["1099div"], "1a"), ("1040", "3a"): _sum(usable["1099div"], "1b"),
                     ("1040", "2a"): _sum(usable["1099div"], "12"), ("1040", "25b"): _sum(usable["1099div"], "4")},
         "1099nec": {("1040sc", "1"): _sum(usable["1099nec"], "1"), ("1040", "25b"): _sum(usable["1099nec"], "4")},
-        "8949": {},
+        "8949": {}, "dependents": _dependents(usable["dependents"], result.notes["dependents"]),
+        "assets": _assets(shown["assets"], typed, result.notes["assets"], result.extra), "k1p": {}, "k1s": {}, "k1t": {},
     }
+    k1 = {name: Decimal(0) for name in _K1["k1p"]}
+    for key, boxes in _K1.items():
+        for name, box in boxes.items():
+            k1[name] += _sum(usable[key], box)
+        parts[key] = {("1040", "2b"): _sum(usable[key], boxes["interest"]), ("1040", "3b"): _sum(usable[key], boxes["ordinary"]),
+                      ("1040", "3a"): _sum(usable[key], boxes["qualified"])}
+    activity = _k1_activity(shown, result.notes)
+    shares, held = _schedule_e(shown["rentals"], activity, typed, result.notes, result.extra)
+    parts["rentals"] = {}
+    for key, share in shares.items():
+        parts[key].update(share)
     for i, row in enumerate(shown["1099div"]):
         if _amt(row, "1b") > _amt(row, "1a"):
             result.notes["1099div"].append(Note(i, "1b", "Qualified dividends cannot be more than box 1a. Check both boxes.", "check"))
@@ -740,20 +1186,26 @@ def compute(grids, typed=None):
     if sales:
         parts["8949"][("1040", "25b")] = _sum(sales, "withheld")
     blocked = {line for key, grid in GRIDS.items() for line in grid.lines
-               if any(n.kind == "error" for n in result.notes[key]) or key == "8949" and usable[key] and not sales}
-    extra = _schedule_b(_payers(usable["1099int"], "1", "3"), _payers(usable["1099div"], "1a"), typed, result.notes) \
+               if any(n.kind == "error" for n in result.notes[key]) or key == "8949" and usable[key] and not sales
+               or key == "rentals" and held}
+    extra = _schedule_b(
+        _payers(usable["1099int"], "1", "3") + [p for k, b in _K1.items() for p in _payers(usable[k], b["interest"])],
+        _payers(usable["1099div"], "1a") + [p for k, b in _K1.items() for p in _payers(usable[k], b["ordinary"])], typed, result.notes) \
         if not {("1040", "2b"), ("1040", "3b")} & blocked else {}
     parts["1099int"].update({k: v for k, v in extra.items() if k[1] in ("2", "4") or k[1].startswith("w") and int(k[1][1:]) < 31})
     parts["1099div"].update({k: v for k, v in extra.items() if k not in parts["1099int"]})
-    if ("1040", "7a") not in blocked and (sales or _sum(usable["1099div"], "2a")):
+    if ("1040", "7a") not in blocked and (sales or _sum(usable["1099div"], "2a") or k1["short"] or k1["long"]):
+        gains = "8949" if sales else "1099div" if _sum(usable["1099div"], "2a") else \
+            next(k for k, b in _K1.items() if _sum(usable[k], b["short"]) or _sum(usable[k], b["long"]))
         try:
             made = {}
-            printed = _schedule_d(sales, usable["1099div"], typed, made, result.notes)
-            parts["8949" if sales else "1099div"].update(made)
+            printed = _schedule_d(sales, usable["1099div"], typed, made, result.notes, k1["short"], k1["long"], k1["sec1250"],
+                                  k1["rate28"], gains)
+            parts[gains].update(made)
             if printed:
                 result.instances["8949"] = printed
         except ValueError as exc:
-            result.notes["8949" if sales else "1099div"].append(Note(-1, "", f"{exc} No sale is on the return.", "error"))
+            result.notes[gains].append(Note(-1, "", f"{exc} No capital gain is on the return.", "error"))
             blocked |= set(SALES.lines)
     totals_ = {}
     for key, values in parts.items():

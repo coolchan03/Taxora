@@ -42,7 +42,8 @@ class Figures(Case):
         # A box with neither a line nor a reason would be silently ignored.
         identifying = {"employer", "owner", "ein", "ssn", "employee", "employee_address", "control", "payer", "payer_tin",
                        "recipient_tin", "recipient", "account", "box", "description", "acquired", "sold", "code", "gain", "reviewed",
-                       "collectible", "exclusion", "statutory", "2b_nd", "2b_total", "7", "ira", "box12"}
+                       "collectible", "exclusion", "statutory", "share", "tin", "fiduciary", "treat",
+                       "20", "21", "macrs", "disposed", "placed", "2b_nd", "2b_total", "7", "ira", "box12"}
         for grid in eg.GRIDS.values():
             for part in grid.parts:
                 if not (part.why or getattr(part, "to", "") or part.id in identifying):
@@ -150,6 +151,77 @@ class Figures(Case):
         self.assertFalse(self.ws.grids_available())
         with self.assertRaises(ValueError):
             self.ws.set_grid("w2", [{"1": "1"}])
+
+
+class Items(Case):
+    def test_k1_income_and_portfolio_items(self):
+        self.ws.set_value("1040", "1040:p1:cb8", "X")
+        r = self.ws.set_grid("k1p", [
+            {"payer": "Sample LP", "ein": "00-0000000", "treat": "passive", "1": "1000", "4c": "200", "5": "30", "6a": "20", "6b": "10",
+             "8": "5", "9a": "7", "20": [{"code": "Z", "amount": "9"}]},
+            {"payer": "Loss LP", "treat": "Nonpassive", "1": "-900", "allowed": "400"}])
+        self.assertEqual([self.value("1040", n) for n in ("2b", "3b", "3a", "7a")], ["30.00", "20.00", "10.00", "12.00"])
+        self.assertEqual([self.value("1040se", n) for n in ("30", "31", "32", "41")], ["1200.00", "400.00", "800.00", "800.00"])
+        self.assertEqual(self.value("1040s1", "5"), "800.00")
+        self.assertEqual(self.ws.values("1040se")["1040se:p2:w3"], "Sample LP")
+        self.assertIn((0, "20"), {(n.row, n.field) for n in self.notes(r, "k1p", "unused")})
+
+    def test_a_k1_loss_waits_for_the_allowed_amount(self):
+        r = self.ws.set_grid("k1s", [{"payer": "S", "treat": "Passive", "1": "-900"}])
+        self.assertEqual(self.value("1040s1", "5"), "")
+        self.assertIn("loss of 900.00", self.notes(r, "k1s", "check")[0].text)
+
+    def test_trust_k1(self):
+        self.ws.set_grid("k1t", [{"payer": "Trust", "treat": "Nonpassive", "5": "50", "6": "60"}])
+        self.assertEqual([self.value("1040se", "35"), self.value("1040se", "37"), self.value("1040s1", "5")], ["110.00"] * 3)
+
+    def test_dependents(self):
+        rows = [{"first": f"Child{n}", "last": "Sample", "ssn": "000-00-0000", "relationship": "Son", "lived": "x", "ctc": "x"} for n in range(5)]
+        r = self.ws.set_grid("dependents", rows)
+        v = self.ws.values("1040")
+        self.assertEqual([v["1040:p1:w31"], v["1040:p1:w34"], v["1040:p1:cb39"], v["1040:p1:cb20"]], ["Child0", "Child3", "X", "X"])
+        self.assertIn("the other 1", self.notes(r, "dependents", "check")[0].text)
+
+    def test_rentals_on_two_sheets(self):
+        rows = [{"address": f"{n} Main St", "type": "1", "days": "365", "3": "1000", "5": "100", "18": "50"} for n in range(4)]
+        self.ws.set_grid("rentals", rows)
+        self.assertEqual([self.value("1040se", n) for n in ("3", "20", "21", "23a", "23d", "26")],
+                         ["1000.00", "150.00", "850.00", "4000.00", "200.00", "3400.00"])
+        self.assertEqual(self.ws.values("1040se")["1040se:p1:w54"], "850.00")
+        self.assertEqual(self.value("1040s1", "5"), "3400.00")
+        self.assertEqual(self.ws._draft["extra_sheets"]["1040se"][0]["1:w3"], "3 Main St")
+
+    def test_a_rental_loss_needs_line_22(self):
+        self.ws.set_grid("rentals", [{"address": "A", "3": "10", "5": "100"}])
+        self.assertEqual(self.value("1040s1", "5"), "")
+        self.ws.set_grid("rentals", [{"address": "A", "3": "10", "5": "100", "22": "40"}])
+        self.assertEqual(self.value("1040s1", "5"), "-40.00")
+
+    def test_assets_use_the_macrs_tables(self):
+        new = {"description": "Van", "activity": "Shop", "placed": "03/01/2025", "cost": "10000", "class": "5", "convention": "HY"}
+        r = self.ws.set_grid("assets", [new, {**new, "placed": "03/01/2024"}, {**new, "special": "4000", "class": "7"},
+                                        {**new, "activity": "Farm"}, {**new, "disposed": "05/01/2025"}])
+        v = self.ws.values("4562")
+        self.assertEqual([v["4562:p1:" + n] for n in ("14", "17", "w17", "w21", "w23", "w27", "w2")],
+                         ["4000.00", "3200.00", "10000.00", "2000.00", "6000.00", "857.40", "Shop"])
+        self.assertEqual(self.ws._draft["extra_sheets"]["4562"][0]["1:w21"], "2000.00")
+        self.assertEqual(self.notes(r, "assets", "unused")[0].row, 4)
+        r = self.ws.set_grid("assets", [{**new, "placed": "12/01/2025"}])
+        self.assertTrue(any("mid-quarter" in n.text for n in r.notes["assets"]))
+
+    def test_the_entry_screens_accept_every_value_the_grids_write(self):
+        self.test_k1_income_and_portfolio_items()
+        self.ws.set_grid("rentals", [{"address": "A", "type": "3", "days": "9", "personal": "20", "3": "10", "5": "100", "22": "40"}])
+        self.ws.set_grid("assets", [{"placed": "03/01/2025", "cost": "10", "class": "3", "convention": "HY"}])
+        self.assertEqual([d.text() for d in self.ws.diagnostics()], [])
+
+    def test_every_grid_takes_500_rows(self):
+        for key, grid in eg.GRIDS.items():
+            money = next((c.id for c in grid.columns if getattr(c, "kind", "") == "money" and not c.signed), None)
+            start = time.time()
+            self.ws.set_grid(key, [{money: "10"} if money else {"first": "A"}] * 500)
+            self.assertLess(time.time() - start, 6, key)
+            self.ws.set_grid(key, [])
 
 
 class Paste(unittest.TestCase):

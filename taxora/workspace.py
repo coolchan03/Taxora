@@ -383,6 +383,12 @@ class Workspace:
             self.set_print_instances("8949", [])
         if bool(result.instances.get("8949")) != bool(self._draft.get("grid_sheets")):
             self._draft["grid_sheets"] = bool(result.instances.get("8949"))
+        extra = {form: [{f"{page}:{line}": text for (page, line), text in sheet.items()} for sheet in more if sheet]
+                 for form, more in result.extra.items()}
+        extra = {form: more for form, more in extra.items() if more}
+        if extra != self._draft.get("extra_sheets", {}):
+            self._draft["extra_sheets"] = extra
+            self.dirty = True
         if written != before:
             self._draft["grid_values"] = written
             self.dirty = True
@@ -390,6 +396,8 @@ class Workspace:
 
     @staticmethod
     def _grid_field(form, line):
+        if line.startswith("p2:"):
+            return form_screens.field_name(form, 2, line[3:])
         page = next(int(s.key.rsplit("-p", 1)[1]) for s in form_screens.sections_for(form) for f in s.fields
                     if f.line == line and (line[0] not in "cw" or s.key.endswith(_grid_page(form, line))))
         return form_screens.field_name(form, page, line)
@@ -470,7 +478,10 @@ class Workspace:
             if form == "6765":
                 vals = self._with_section_g(vals)
             if vals:
-                chosen[form] = vals
+                # More properties, K-1s or activities than one sheet holds print on further sheets (taxora.entry_grids).
+                more = [{(int(k.split(":", 1)[0]), k.split(":", 1)[1]): v for k, v in sheet.items()}
+                        for sheet in self._draft.get("extra_sheets", {}).get(form, [])]
+                chosen[form] = [vals] + more if more else vals
         if not chosen:
             raise ValueError("Nothing to print: no values are entered on the chosen forms.")
         if primary not in chosen and all(f in form_screens.NICHE_TITLES for f in chosen):

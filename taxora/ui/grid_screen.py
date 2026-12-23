@@ -170,8 +170,14 @@ class GridScreen(ttk.Frame):
     def _detail_field(self, holder, part):
         var = self.vars[part.id] = tk.StringVar()
         if part.kind == "check":
-            w = ttk.Checkbutton(holder, text=part.label, variable=var, onvalue="X", offvalue="")
-            w.pack(anchor="w")
+            # The label is separate because a Checkbutton's own text cannot wrap.
+            line = ttk.Frame(holder)
+            line.pack(fill=tk.X)
+            w = ttk.Checkbutton(line, variable=var, onvalue="X", offvalue="")
+            w.pack(side=tk.LEFT, anchor="n")
+            label = ttk.Label(line, text=part.label, justify="left")
+            label.pack(side=tk.LEFT, anchor="w", fill=tk.X, expand=True)
+            label.bind("<Button-1>", lambda _e, b=w: b.invoke())
         else:
             label = ttk.Label(holder, text=part.label, justify="left")
             label.pack(anchor="w")
@@ -210,6 +216,8 @@ class GridScreen(ttk.Frame):
             for child in holder.winfo_children():
                 if isinstance(child, ttk.Label):
                     child.configure(wraplength=(width - 24) if wide else cell)
+                elif getattr(part, "kind", "") == "check":
+                    child.winfo_children()[1].configure(wraplength=cell - 26)
             c += 1
             if wide or c >= columns:
                 r, c = r + 1, 0
@@ -259,7 +267,7 @@ class GridScreen(ttk.Frame):
         sums = entry_grids.totals(self.key, self.rows)
         self.total.item("t", values=["Total"] + [sums.get(c.id, "") for c in self.columns])
         n = sum(1 for r in self.rows if not entry_grids.is_blank(r))
-        self.count.configure(text=f"{n} {self.grid_def.item}{'' if n == 1 else 's'}")
+        self.count.configure(text=f"{n} {self.grid_def.plural(n)}")
 
     def select(self, row, col, *, focus=True):
         self._commit()
@@ -385,24 +393,25 @@ class GridScreen(ttk.Frame):
     def _show_flow(self, notes):
         for w in self.flow.winfo_children():
             w.destroy()
-        share = [(k, v) for k, v in self.result.routed.get(self.key, {}).items() if not k[1].startswith(("w", "cb"))]
+        share = [(k, v) for k, v in self.result.routed.get(self.key, {}).items() if not k[1].startswith(("w", "cb", "p2:"))]
         errors = sum(1 for n in notes if n.kind == "error" and n.row >= 0)
         checks = sum(1 for n in notes if n.kind == "check")
         unused = len({(n.row, n.field) for n in notes if n.kind == "unused"})
-        text = "On the return:" if share else "Nothing from this grid is on the return yet."
-        ttk.Label(self.flow, text=text).pack(side=tk.LEFT)
+        counts = [(errors, "to fix", "Error.TLabel"), (checks, "to check", "Check.TLabel"), (unused, "kept, not used", "Muted.TLabel")]
+        for n, words, style in reversed(counts):               # packed first, so a narrow window cannot hide them
+            if n:
+                ttk.Label(self.flow, text=f"{n} {words}", style=style).pack(side=tk.RIGHT, padx=(10, 0))
+        named = lambda form: {"1040s1": "Sch. 1", "1040sb": "Sch. B", "1040sc": "Sch. C", "1040sd": "Sch. D",
+                              "1040se": "Sch. E"}.get(form, form)
         share.sort(key=lambda kv: kv[0][0] != "1040")          # the return's own lines first
+        filled = sorted({f for f, _n in self.result.routed.get(self.key, {})})
+        text = "On the return:" if share else f"On the return: Form {filled[0]}" if filled else "Nothing from this grid is on the return yet."
+        ttk.Label(self.flow, text=text).pack(side=tk.LEFT)
         for (form, line), value in share[:3]:
-            name = {"1040": "1040", "1040s1": "Sch. 1", "1040sb": "Sch. B", "1040sc": "Sch. C", "1040sd": "Sch. D",
-                    "1040se": "Sch. E"}.get(form, form_screens.TITLES[form].split(" ")[0] + " " + form)
-            ttk.Button(self.flow, text=f"{name} line {line}: {self._comma(value)}",
+            ttk.Button(self.flow, text=f"{named(form)} line {line}: {self._comma(value)}",
                        command=lambda f=form, n=line: self._on_jump and self._on_jump(f, n)).pack(side=tk.LEFT, padx=(6, 0))
         if len(share) > 3:
             ttk.Label(self.flow, text=f"and {len(share) - 3} more", style="Muted.TLabel").pack(side=tk.LEFT, padx=8)
-        counts = [(errors, "to fix", "Error.TLabel"), (checks, "to check", "Check.TLabel"), (unused, "kept, not used", "Muted.TLabel")]
-        for n, words, style in reversed(counts):
-            if n:
-                ttk.Label(self.flow, text=f"{n} {words}", style=style).pack(side=tk.RIGHT, padx=(10, 0))
 
     @staticmethod
     def _comma(value):
