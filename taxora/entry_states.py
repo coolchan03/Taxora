@@ -20,7 +20,7 @@ from taxora.release_scope import require_state_package
 # (state code, printed form name, module, function)
 _ROWS = (
     ("AL", "Form 40", "al_form40", "form40"), ("AL", "Form 20C", "al_form20c", "compute_20c"),
-    ("AR", "AR1000F", "ar_ar1000f", "compute_ar1000f"), ("AZ", "Form 140", "az_140", "compute_az140"),
+    ("AR", "AR1000F", "ar_return", "compute_ar1000f"), ("AZ", "Form 140", "az_140", "compute_az140"),
     ("CA", "Form 540", "ca_540", "compute_540"), ("CO", "DR 0104", "co_0104", "compute_dr0104"),
     ("CT", "CT-1040", "ct_1040", "compute_ct1040"), ("DC", "D-40", "dc_d40", "compute_d40"),
     ("DE", "PIT-RES", "de_pitres", "compute_pitres"), ("FL", "F-1120", "fl_f1120", "compute_f1120"),
@@ -31,8 +31,8 @@ _ROWS = (
     ("MA", "Form 1", "ma_form1", "compute_ma1"), ("MD", "Form 502", "md_502", "compute_502"),
     ("ME", "Form 1040ME", "me_1040me", "compute_1040me"), ("MI", "MI-1040", "mi_1040", "compute_mi1040"),
     ("MN", "Form M1", "mn_m1", "compute_m1"), ("MO", "MO-1040", "mo_1040", "compute_mo1040"),
-    ("MS", "Form 80-105", "ms_form80_105", "compute_80_105"), ("MS", "Form 83-105", "ms_corporate_return", "compute_83_105"),
-    ("MS", "Form 84-105", "ms_pte_return", "compute_84_105"), ("MT", "Form 2", "mt_form2", "compute_mt2"),
+    ("MS", "Form 80-105", "ms_form80_105", "compute_80_105"), ("MS", "Form 83-105", "ms_entity_returns", "compute_corporation"),
+    ("MS", "Form 84-105", "ms_entity_returns", "compute_pass_through"), ("MT", "Form 2", "mt_form2", "compute_mt2"),
     ("NC", "D-400", "nc_d400", "compute_d400"), ("ND", "ND-1", "nd_nd1", "compute_nd1"),
     ("NE", "Form 1040N", "ne_1040n", "compute_1040n"), ("NJ", "NJ-1040", "nj_nj1040", "compute_nj1040"),
     ("NM", "PIT-1", "nm_pit1", "compute_pit1"), ("NY", "IT-201", "ny_it201", "compute_it201"),
@@ -50,7 +50,7 @@ UNVERIFIED_FORMS = entry_state_rows_a.UNVERIFIED | entry_state_rows_b.UNVERIFIED
 UNVERIFIED_LABEL = ("UNVERIFIED: built from third-party copies of the form because the official site refused access. "
                     "Check every figure against the official form and instructions.")
 # Numeric filing statuses the module checks without naming them in STATUSES.
-NUMERIC_STATUSES = {"AR": (1, 2, 3, 6), "VA": (1, 2, 3), "WV": (1, 2, 3, 4, 5)}
+NUMERIC_STATUSES = {"VA": (1, 2, 3), "WV": (1, 2, 3, 4, 5)}
 # These modules take money as Decimal, not text.
 DECIMAL_STATES = frozenset({"MS", "TX"})
 # Head counts the module wants as int even though the parameter has no int default.

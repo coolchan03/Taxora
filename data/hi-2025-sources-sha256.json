@@ -24,6 +24,30 @@
       "url": "https://files.hawaii.gov/tax/forms/2025/n15ins.pdf",
       "sha256": "b946db310df825bc52c8d8f7c7ba509368f7fa4135972af105f8f90cf15c5357",
       "bytes": 1666979
+    },
+    {
+      "file": "n311_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/n311_i.pdf",
+      "sha256": "fbe0bca213df2e97cb5a9f92ec155e3ab29959758c40cda72efe4f26754da2f7",
+      "bytes": 748706
+    },
+    {
+      "file": "schx_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/schx_i.pdf",
+      "sha256": "43c82bbfe24a73cb5953aec1bfd43cb277fd18c64e8b59be682a22456f3cf39b",
+      "bytes": 1311418
+    },
+    {
+      "file": "schcr_i.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/schcr_i.pdf",
+      "sha256": "e1e0eba2515400b7776316c8cd67007376c15f5f9ff417ec011429b4638645e9",
+      "bytes": 219757
+    },
+    {
+      "file": "schcrins.pdf",
+      "url": "https://files.hawaii.gov/tax/forms/2025/schcrins.pdf",
+      "sha256": "d97d500dcbcf9e405c0a061e6a18cb2e95a105a6564e59e5680b0df005b74a1c",
+      "bytes": 554633
     }
   ]
 }
