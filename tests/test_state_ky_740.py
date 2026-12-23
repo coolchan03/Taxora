@@ -1,3 +1,4 @@
+import json
 import unittest
 from decimal import Decimal as D
 from pathlib import Path
@@ -10,7 +11,9 @@ from taxora.state_registry import jurisdiction_status
 
 class UnverifiedTests(unittest.TestCase):
     def test_not_pinned_and_registry_unsupported(self):
-        self.assertFalse((Path(__file__).resolve().parent.parent / "data" / "ky-2025-sources-sha256.json").exists())
+        # The third-party Form 740 copies must never be pinned as official. Only the Secretary of State's local form is.
+        pins = json.loads((Path(__file__).resolve().parent.parent / "data" / "ky-2025-sources-sha256.json").read_text(encoding="utf-8"))
+        self.assertTrue(all(row["url"].startswith("https://web.sos.ky.gov/") and "740" not in row["file"] for row in pins["files"]))
         self.assertEqual(jurisdiction_status("KY", 2025)["status"], "unsupported")
 
     def test_refused_when_off(self):

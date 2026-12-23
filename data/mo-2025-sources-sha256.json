@@ -42,6 +42,30 @@
       "url": "https://dor.mo.gov/forms/MO-WFTC_2025.pdf",
       "bytes": 658698,
       "sha256": "ba3e734f74517386cbbac1c3447d389ad975f27ea342475305350275f183c9e4"
+    },
+    {
+      "file": "stl-e1-2026.pdf",
+      "url": "https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/documents/upload/E-1_2026.pdf",
+      "bytes": 933103,
+      "sha256": "e22492de1f2b007c177b825f037d276b9d3f5daeb2d20c5ebfcf9ec10b1f6c66"
+    },
+    {
+      "file": "stl-e-1r_2026.pdf",
+      "url": "https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/documents/upload/E-1R_2026.pdf",
+      "bytes": 796197,
+      "sha256": "0b85e3533cb6953261361f254f3e50c6045cc1be95a8249e04ff9a1d5dc5bd26"
+    },
+    {
+      "file": "stl-e-234_2026.pdf",
+      "url": "https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/documents/upload/E-234_2026.pdf",
+      "bytes": 651895,
+      "sha256": "914bf202cbd826dfd8956806221ffe42d2e44d516f82f2806cd6b99efd0347be"
+    },
+    {
+      "file": "stl-e-234-instructions_2026.pdf",
+      "url": "https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/documents/upload/E-234-Instructions_2026.pdf",
+      "bytes": 2199665,
+      "sha256": "7110bb7c9faabae72b203f32b4b71c61e732bb0052da6cc58bbd16bc20d1a4ea"
     }
   ]
 }
