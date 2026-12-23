@@ -17,7 +17,6 @@ Refused: Part 3 line 8 above line 7, loss deductions above the income they reduc
   New York amount (the form prints 0), overpayment uses above the overpayment.
 Entered, not computed: amounts from CT-3.1 to CT-3.4, CT-225 and credit claim forms, penalties and interest.
 Not built: CT-3-A combined returns, CT-3-M (the MTA surcharge), CT-34-SH, REIT and RIC minimum tax table, DISC returns.
-IT-204-LL has no print map: the 2025 form is no longer posted.
 """
 from decimal import Decimal
 
@@ -332,9 +331,10 @@ def filing_fee(*, owner="LLC or LLP", income=None, reviewed=False):
     if owner == "disregarded LLC":
         if s["4"]:
             raise ValueError(f"{p}: a disregarded LLC pays the flat $25 fee and enters no income.")
-        return {"5": Decimal(25)}
+        return {"7": Decimal(25), "8": Decimal(25)}
     if owner == "regular partnership" and s["4"] < 1000000:
         s["5"] = ZERO       # no fee and no form
         return s
     s["5"] = Decimal(500) if owner == "regular partnership" and s["4"] == 1000000 else _minimum("LLC", s["4"], 12)
+    s["8"] = s["5"]
     return s
