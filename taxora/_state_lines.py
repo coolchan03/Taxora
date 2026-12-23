@@ -23,6 +23,8 @@ def nonneg(prefix, label, v):
 
 
 def count(prefix, label, v, maximum=99):
+    if isinstance(v, str) and v.strip().isdigit():        # typed on a screen
+        v = int(v)
     if type(v) is not int or not 0 <= v <= maximum:
         raise ValueError(f"{prefix} {label} must be a whole number from 0 to {maximum}.")
     return v
@@ -38,3 +40,29 @@ def gate_inputs(prefix, reviewed, part_year_or_nonresident):
         raise ValueError(f"{prefix} input must be reviewed.")
     if part_year_or_nonresident:
         raise ValueError(f"{prefix} part-year and nonresident returns are not supported.")
+
+
+def detail(prefix, label, value, allowed, out, suffix="", negative=()):
+    """A typed total, or {line: amount} for the form lines `allowed`. Each given line is stored in `out`; returns the total.
+
+    Lines named in `negative` may be losses."""
+    if not isinstance(value, dict):
+        return nonneg(prefix, "line " + label, value)
+    total = ZERO
+    for line, amount in value.items():
+        line = str(line).lower().removeprefix("line").strip(" _")
+        if line not in allowed:
+            raise ValueError(f"{prefix} {label} has no line {line}; use {', '.join(allowed)}.")
+        out[line + suffix] = signed(amount) if line in negative else nonneg(prefix, "line " + line, amount)
+        total += out[line + suffix]
+    return total
+
+
+def ratio(top, bottom, places=4, cap=False):
+    """top / bottom rounded half up; 0 when the top is not positive, 1 when only the bottom is not positive."""
+    if top <= 0:
+        return ZERO
+    if bottom <= 0:
+        return Decimal(1)
+    out = (top / bottom).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    return min(out, Decimal(1)) if cap else out

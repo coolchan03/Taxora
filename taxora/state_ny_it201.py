@@ -13,12 +13,13 @@ bases, except the joint State column, which follows unrounded bases); every row 
 Refused: unreviewed input, part-year/nonresident (IT-203), unknown status, negative amounts, a claimed filer on a
 joint return, NYC residents on a joint return where only one spouse lived in NYC (line 51), line 79 above 77.
 Entered, not computed: federal AGI (line 19), 20-23, 25-31, itemized deduction, 41, 42, 45, 50, 51, 53, 54e,
-55-57, 59, 60, 63-68 (child credit, EIC, IT-216), 70-75, 81-82. Charitable Gifts Trust Fund line 47 worksheet and
-Forms IT-196, IT-215, IT-201-ATT are not built. Yonkers surcharge is entered.
+55-57, 59, 60, 63-68, 70-75, 81-82. A range (20-23, 25-31, 55-57, 63-68, 70-71, 81-82) takes one total or each line
+("63=500, 65=200"). Computed elsewhere: 34 state_ny_it196; 50, 54a-57 state_ny_city_taxes; 63, 65, 70 state_ny_credits;
+64 state_ny_it216; IT-201-ATT is entered as lines 42, 45, 51, 53, 71.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from taxora._state_lines import ZERO, count, gate_inputs, nonneg, signed, status, whole
+from taxora._state_lines import ZERO, count, detail, gate_inputs, nonneg, signed, status, whole
 from taxora.release_scope import require_state_package
 
 _P = "New York IT-201"
@@ -144,9 +145,24 @@ def _row(agi, people, tops, rows):
     return ZERO
 
 
-def compute_it201(*, filing_status, federal_agi, additions="0", subtractions="0", itemized="0",
-                  claimed_dependent=False, dependents=0, resident_credit="0", other_credits="0", other_taxes="0",
-                  nyc_resident=False, nyc_one_spouse_only=False, nyc_other_taxes="0", nyc_part_year_tax="0",
+def _federal(l, income, agi):
+    """Line 19: the typed federal AGI, or the total of lines 1-11 and 13-16 less line 18."""
+    if income is None:
+        if agi is None:
+            raise ValueError(f"{_P} needs federal AGI (line 19) or the federal income lines.")
+        return signed(agi)
+    lines = [str(i) for i in range(1, 17)] + ["18"]
+    detail(_P, "federal income", income, lines, l, negative=lines[:-1])
+    l["17"] = sum((l.get(k, ZERO) for k in lines if k not in ("12", "18")), ZERO)
+    out = l["17"] - l.get("18", ZERO)
+    if agi is not None and signed(agi) != out:
+        raise ValueError(f"{_P} line 19 is {out} from the income lines but {signed(agi)} was entered.")
+    return out
+
+
+def compute_it201(*, filing_status, federal_agi=None, federal_income=None, additions="0", subtractions="0", itemized="0",
+                  claimed_dependent=False, dependents=0, resident_credit="0", other_credits="0",
+                  other_taxes="0", gifts_trust="0", nyc_resident=False, nyc_one_spouse_only=False, nyc_other_taxes="0", nyc_part_year_tax="0",
                   nyc_credits="0", mctmt="0", yonkers="0", use_tax="0", contributions="0",
                   refundable_credits="0", nyc_credits_refundable="0", state_withholding="0", nyc_withholding="0",
                   yonkers_withholding="0", estimated_payments="0", apply_to_estimates="0", penalties="0",
@@ -160,7 +176,12 @@ def compute_it201(*, filing_status, federal_agi, additions="0", subtractions="0"
         raise ValueError(f"{_P} only one spouse living in New York City (line 51) is not supported.")
     n = lambda label, v: nonneg(_P, "line " + label, v)
     deps = count(_P, "dependents", dependents)
-    l = {"19": signed(federal_agi), "20-23": n("20-23", additions), "25-31": n("25-31", subtractions)}
+    l = {}
+    d = lambda label, v, allowed: detail(_P, label, v, allowed.split(), l)
+    l["19"] = _federal(l, federal_income, federal_agi)
+    l["20-23"] = d("20-23", additions, "20 21 22 23")
+    l["24"] = l["19"] + l["20-23"]
+    l["25-31"] = l["32"] = d("25-31", subtractions, "25 26 27 28 29 30 31")
     l["33"] = l["19"] + l["20-23"] - l["25-31"]
     if l["33"] < 0:
         raise ValueError(f"{_P} negative New York adjusted gross income is not supported.")
@@ -168,7 +189,7 @@ def compute_it201(*, filing_status, federal_agi, additions="0", subtractions="0"
     l["34"] = max(n("34 itemized", itemized), standard)
     l["35"] = max(ZERO, l["33"] - l["34"])
     l["36"] = Decimal(1000 * deps)
-    l["38"] = max(ZERO, l["35"] - l["36"])
+    l["37"] = l["38"] = max(ZERO, l["35"] - l["36"])
     l["39"] = state_tax(filing_status=filing_status, ny_agi=str(l["33"]), taxable_income=str(l["38"]))
     l["40"] = ZERO if claimed_dependent else household_credit(filing_status=filing_status,
                                                               federal_agi=str(l["19"]), dependents=deps)
@@ -177,7 +198,10 @@ def compute_it201(*, filing_status, federal_agi, additions="0", subtractions="0"
     l["44"] = max(ZERO, l["39"] - l["43"])
     l["45"] = n("45", other_taxes)
     l["46"] = l["44"] + l["45"]
-    l["47"] = l["38"] if nyc_resident else ZERO
+    gifts = n("47 worksheet line 2", gifts_trust)
+    if gifts and l["34"] == standard:
+        raise ValueError(f"{_P} the line 47 gifts worksheet applies only when the gift was itemized.")
+    l["47"] = max(ZERO, l["33"] + gifts - l["34"] - l["36"]) if nyc_resident else ZERO
     l["47a"] = city_tax(filing_status=filing_status, taxable_income=str(l["47"]))
     l["48"] = ZERO
     if nyc_resident and not claimed_dependent:
@@ -187,11 +211,13 @@ def compute_it201(*, filing_status, federal_agi, additions="0", subtractions="0"
     l["52"] = l["49"] + l["50"] + l["51"]
     l["53"] = n("53", nyc_credits)
     l["54"] = max(ZERO, l["52"] - l["53"])
-    l["54e"], l["55-57"] = n("54e", mctmt), n("55-57", yonkers)
+    l["54e"] = d("54e", mctmt, "54c 54d")
+    l["55-57"] = d("55-57", yonkers, "55 56 57")
     l["58"] = l["54"] + l["54e"] + l["55-57"]
     l["59"], l["60"] = n("59", use_tax), n("60", contributions)
     l["61"] = l["46"] + l["58"] + l["59"] + l["60"]
-    l["63-68"] = n("63-68", refundable_credits)
+    l["62"] = l["61"]
+    l["63-68"] = d("63-68", refundable_credits, "63 64 65 66 67 68")
     l["69"] = l["69a"] = ZERO
     if nyc_resident and not claimed_dependent:
         if l["19"] <= 250000:
@@ -200,11 +226,11 @@ def compute_it201(*, filing_status, federal_agi, additions="0", subtractions="0"
             limit, base = {"j": (21600, 37), "s": (12000, 21), "h": (14400, 25)}[_group(filing_status)]
             l["69a"] = whole(l["47"] * Decimal("0.00171")) if l["47"] <= limit else whole(
                 base + (l["47"] - limit) * Decimal("0.00228"))
-    l["70-71"] = n("70-71", nyc_credits_refundable)
+    l["70-71"] = d("70-71", nyc_credits_refundable, "70 70a 71")
     l["72"], l["73"] = n("72", state_withholding), n("73", nyc_withholding)
     l["74"], l["75"] = n("74", yonkers_withholding), n("75", estimated_payments)
     l["76"] = sum((l[k] for k in ("63-68", "69", "69a", "70-71", "72", "73", "74", "75")), ZERO)
-    l["81-82"] = n("81-82", penalties)
+    l["81-82"] = d("81-82", penalties, "81 82")
     net = l["76"] - l["61"] - l["81-82"]
     l["77"], l["80"] = max(ZERO, net), max(ZERO, -net)
     l["79"] = n("79", apply_to_estimates)

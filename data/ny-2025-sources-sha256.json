@@ -132,6 +132,48 @@
       "url": "https://www.tax.ny.gov/pdf/2025/inc/y203_2025_fill_in.pdf",
       "sha256": "820576d4d38519f335443d191402fdb63b16a505b55c193531ffd9f2e6c3cc1c",
       "bytes": 465401
+    },
+    {
+      "file": "it360_1_2025_fill_in.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it360_1_2025_fill_in.pdf",
+      "bytes": 447882,
+      "sha256": "e302d691172980b3a75bc6335d4b3b93b85dbb550a046781bd9820447e0cdb10"
+    },
+    {
+      "file": "it360_1i_2025.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it360_1i_2025.pdf",
+      "bytes": 322063,
+      "sha256": "4e758133540d558e5eed78b73870033a826012bc2a7d46feb62efa71991a1828"
+    },
+    {
+      "file": "it196i_2025.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it196i_2025.pdf",
+      "bytes": 384860,
+      "sha256": "f8e773dda17e48a5a2e51f2fe63285c62a71b92bec9c9e14bc3928091d206b2a"
+    },
+    {
+      "file": "it204lli_2025.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it204lli_2025.pdf",
+      "bytes": 293673,
+      "sha256": "b10269eb6678e365c9baef0bcc454316ce6f2ff8d75fbe9acd24c595159e4340"
+    },
+    {
+      "file": "it112r_2025_fill_in.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it112r_2025_fill_in.pdf",
+      "bytes": 432660,
+      "sha256": "eadefeaab85bdafb823a33e83031d238b4d737a84c8ca469cfac35e2110af185"
+    },
+    {
+      "file": "it225_2025_fill_in.pdf",
+      "url": "https://www.tax.ny.gov/pdf/2025/inc/it225_2025_fill_in.pdf",
+      "bytes": 433096,
+      "sha256": "61a68dd697edb0fe1a55bd38304f7047c8b96092367dc9898b2e39b9c6d240d3"
+    },
+    {
+      "file": "y203i_2025.pdf",
+      "url": "https://www.tax.ny.gov/pdf/current_forms/it/y203i.pdf",
+      "bytes": 243938,
+      "sha256": "a7922641d74babdbb7582631dc6b02efc4de6408194ff380cad846b588eb9f8c"
     }
   ]
 }
