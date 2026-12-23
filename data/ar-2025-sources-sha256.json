@@ -1,13 +1,73 @@
 {
- "note": "Arkansas DFA 2025 AR1000F sources (https://www.dfa.arkansas.gov/wp-content/uploads/)",
- "files": [
-  {
-   "file": "2025_TaxTables.pdf",
-   "sha256": "4fcca7d4cc483781067dbef7059a04dc05a8e5c2f1eea622825de7a42dcb9b42"
-  },
-  {
-   "file": "2025_AR1000F_and_AR1000NR_Instructions.pdf",
-   "sha256": "9f24e23cfcfcc35633b288253f6d7e89ec7384f836010619798c105fddbf4857"
-  }
- ]
+  "note": "Arkansas DFA 2025 AR1000F sources (https://www.dfa.arkansas.gov/wp-content/uploads/)",
+  "files": [
+    {
+      "file": "2025_TaxTables.pdf",
+      "sha256": "4fcca7d4cc483781067dbef7059a04dc05a8e5c2f1eea622825de7a42dcb9b42"
+    },
+    {
+      "file": "2025_AR1000F_and_AR1000NR_Instructions.pdf",
+      "sha256": "9f24e23cfcfcc35633b288253f6d7e89ec7384f836010619798c105fddbf4857"
+    },
+    {
+      "file": "ar1000f.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR1000F_FullYearResidentIndividualIncomeTaxReturn_1.pdf",
+      "sha256": "30265c7d372966307b6086aca5d95a9918202349a42c126d887ba4e6ec3d86b0",
+      "bytes": 1359685
+    },
+    {
+      "file": "ar1000nr.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR1000NR_PartYear_or_Non-ResidentIndividualIncomeTaxReturn_1.pdf",
+      "sha256": "5f5485b9a7ac3691bee6c7ea7f22632f10f4e8e732b33b33e0f26dc448c0ce21",
+      "bytes": 1371037
+    },
+    {
+      "file": "ar3.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR3_ItemizedDeduction.pdf",
+      "sha256": "82716c4f1435cc727a4ba48f346cf29e8de2807819f08b5b5150a5ecb093e70e",
+      "bytes": 1269924
+    },
+    {
+      "file": "d.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR1000D_CapitalGains.pdf",
+      "sha256": "33a188b7895927212a3ecc48680006c251455cd5db10f6bc4ba178ebb737eb9d",
+      "bytes": 1275685
+    },
+    {
+      "file": "adj.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR1000ADJ_AdjustmentsSchedule.pdf",
+      "sha256": "bd6c69f4b6fdadd770ec4c25874bfc44bb9a8f3c6ec4c207284a626249afc769",
+      "bytes": 1232931
+    },
+    {
+      "file": "oi.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR-OI_OtherIncomeLoss_and_DepreciationDifferences.pdf",
+      "sha256": "dd16ec8065257da408e7a95bb5d3d0044acb05e4a003b0d4452433558140a8aa",
+      "bytes": 1250895
+    },
+    {
+      "file": "ar2441.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR2441_Child_andDependentCareExpenses.pdf",
+      "sha256": "9642953dabad5479dca479305c0c76707d5d2b67ba5025cb56f3079fd7389eb6",
+      "bytes": 1284625
+    },
+    {
+      "file": "tc.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR1000TC_Schedule_of_TaxCredits_andBusiness_IncentiveCredits.pdf",
+      "sha256": "f9aa4f7e7477c14cf4369c6809ffa3a1b6c544c1f34281e284a060fdc34aa273",
+      "bytes": 1267104
+    },
+    {
+      "file": "tci.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR1000TC_Instructions.pdf",
+      "sha256": "e96e7cbb03db5f186085e372e5d29e2e55bcafac153a46692b404efc010a7738",
+      "bytes": 237856
+    },
+    {
+      "file": "addl.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_Final_AdditionalTaxCreditforQualifiedIndividuals_FI.pdf",
+      "sha256": "06cf9bb0acc6a45984fc6f06cc6b7ec9b528709a8f32a82b9497a7b13509925f",
+      "bytes": 1241950
+    }
+  ]
 }
