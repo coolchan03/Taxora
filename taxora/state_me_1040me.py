@@ -88,6 +88,7 @@ ENTRY_CAPTIONS = {
     "schedule_1a": "Schedule 1A: additions", "schedule_1s": "Schedule 1S: subtractions", "pensions": "Schedule 1S line 4: pension deduction",
     "additions": "Line 15a, if no Schedule 1A", "subtractions": "Line 15b, if no Schedule 1S", "itemized_deductions": "Line 17: Maine itemized (blank: standard)",
     "recapture": "Line 20a: credit recapture", "schedule_nr": "Schedule NR: income by source", "other_jurisdictions": "Schedule A line 14: other jurisdictions",
+    "dependents": "Line 13a: dependents (Schedule A line 1 credit)", "dependents_under_six": "Dependents under age 6",
     "adult_care": "Schedule A lines 3, 12: adult dependent care", "nonrefundable_credits": "Line 23: other nonrefundable credits", "withholding": "Line 25a: Maine tax withheld",
     "estimated_payments": "Line 25b: estimated payments", "refundable_credits": "Line 25c: other refundable credits", "property_tax_credit": "Line 25d: property tax fairness",
     "sales_tax_fairness": "Line 25e: sales tax fairness", "sales_tax_credit": "Line 25e, if already figured", "use_tax": "Line 30: use tax (0 if none)",
@@ -97,7 +98,7 @@ ENTRY_CAPTIONS = {
 
 
 def compute_1040me(*, filing_status, federal_agi, exemptions, residency="resident", schedule_1a=None, schedule_1s=None, pensions=(), schedule_nr=None,
-                   other_jurisdictions=(), adult_care=None, sales_tax_fairness=None, age_blind_count=0, additions="0", subtractions="0",
+                   other_jurisdictions=(), adult_care=None, sales_tax_fairness=None, dependents=0, dependents_under_six=0, age_blind_count=0, additions="0", subtractions="0",
                    itemized_deductions=None, recapture="0", nonrefundable_credits="0", withholding="0",
                    estimated_payments="0", refundable_credits="0", property_tax_credit="0", sales_tax_credit="0",
                    use_tax=None, rental_sales_tax="0", contributions="0", estimated_tax_penalty="0",
@@ -110,8 +111,8 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
         raise ValueError("Maine 1040ME residency must be one of " + ", ".join(RESIDENCY) + ".")
     if (residency == "resident") == bool(schedule_nr):
         raise ValueError("Maine 1040ME: part-year, nonresident and safe harbor filers, and only they, complete Schedule NR.")
-    if residency != "resident" and (other_jurisdictions or sales_tax_fairness or adult_care):
-        raise ValueError("Maine 1040ME: the other-jurisdiction, adult care and sales tax fairness schedules are figured here for full-year residents only.")
+    if residency != "resident" and (other_jurisdictions or sales_tax_fairness or adult_care or dependents):
+        raise ValueError("Maine 1040ME: the other-jurisdiction, adult care, dependent exemption and sales tax fairness schedules are figured here for full-year residents only.")
     if amended:
         raise ValueError("Maine 1040ME amended returns are not supported.")
     if claimed_as_dependent:
@@ -152,7 +153,8 @@ def compute_1040me(*, filing_status, federal_agi, exemptions, residency="residen
     for line, value in (("25a", withholding), ("25b", estimated_payments), ("25c", refundable_credits),
                         ("25d", property_tax_credit), ("25e", sales_tax_credit)):
         l[line] = _a(f"line {line}", value)
-    l["25c"] += l["A3"]
+    l["A1"] = sch.dependent_exemption_credit(filing_status, dependents, dependents_under_six, maine_agi=l["16"])
+    l["25c"] += l["A1"] + l["A3"]
     if sales_tax_fairness:
         if l["25e"]:
             raise ValueError("Maine 1040ME line 25e: enter the schedule or the credit, not both.")

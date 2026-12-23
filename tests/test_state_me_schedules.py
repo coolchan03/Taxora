@@ -14,7 +14,7 @@ class SwitchOffTests(unittest.TestCase):
         with mock.patch.dict("os.environ", {"TAXORA_STATES": ""}):
             for call in (lambda: sch.schedules_1({}, {}), lambda: sch.schedule_nr({}, maine_agi=D(1), tax=D(1)),
                          lambda: sch.other_jurisdiction_credit((), maine_agi=D(1), tax=D(1)), lambda: sch.adult_dependent_care("0", 1, federal_agi=D(0)),
-                         lambda: sch.sales_tax_fairness_credit("single", {})):
+                         lambda: sch.dependent_exemption_credit("single", 0, maine_agi=D(0)), lambda: sch.sales_tax_fairness_credit("single", {})):
                 with self.assertRaisesRegex(ValueError, "not active"):
                     call()
 
@@ -54,6 +54,13 @@ class MeScheduleTests(unittest.TestCase):
         self.assertEqual((r["25c"], r["23"]), (150, 0))
         with self.assertRaises(ValueError):
             sch.adult_dependent_care("1", 0, federal_agi=D(0))
+
+    def test_dependent_exemption(self):
+        f = lambda agi, status="hoh", d=2, y=1: sch.dependent_exemption_credit(status, d, y, maine_agi=D(agi))
+        self.assertEqual((f(125000), f(125001), f(126000), f(200000), f(75500, "mfs", 1, 0)), (915, 895, 875, 0, 285))
+        self.assertEqual(compute_1040me(**BASE, dependents=1)["25c"], 305)
+        with self.assertRaises(ValueError):
+            f(1, "single", 1, 2)
 
     def test_sales_tax_fairness_tables(self):
         f = lambda status, income, dependents=0: sch.sales_tax_fairness_credit(status, dict(total_income=str(income), dependents=dependents))

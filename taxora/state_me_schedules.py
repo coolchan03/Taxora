@@ -9,9 +9,11 @@ Rules read: pension deduction = military pension in full plus other pensions up 
   Adult dependent care = expenses up to $3,000 ($6,000 for two) x 35% to 20% x 25%, the first $500 refundable.
   Other jurisdiction = the lesser of its tax and Maine tax x income taxed there / Maine AGI. The booklet example gives $352.
   Schedule NR: 2 = non-Maine / total income; 6 = non-Maine income less adjustments, with modifications; 7 = 6 / Maine AGI; 9 = line 20 tax x 7.
+  Dependent exemption credit = $305 per dependent, $610 under age 6, less $20 for each started $500 of Maine AGI over $100,000 single, $125,000 head of
+  household, $150,000 joint or surviving spouse, $75,000 separate (taken from the total credit; the worksheet itself was not found).
   Sales tax fairness credit: the three printed tables, each checked against the steps used here.
 Refused: married filing separately for the sales tax credit, the municipal benefit on 1S line 16 over $1,465, more than one other jurisdiction per entry row.
-Not built because no copy was found: Schedule PTFC/STFC lines 6-16, the dependent exemption, child care and earned income credit worksheets, Schedule 2,
+Not built because no copy was found: Schedule PTFC/STFC lines 6-16, the child care and earned income credit worksheets, Schedule 2,
   Worksheets A to C, Schedule NRH computations, Schedule A lines 5-20 (amounts are typed).
 """
 from decimal import Decimal, ROUND_CEILING
@@ -117,3 +119,13 @@ def sales_tax_fairness_credit(filing_status, amounts):
     else:
         base, start, step, cut = (215, 250, 280)[min(dependents, 2)], 50950, 1000, 20
     return max(ZERO, base - cut * max(ZERO, ((income - start) / step).to_integral_value(ROUND_CEILING)))
+
+
+def dependent_exemption_credit(filing_status, dependents, under_six=0, *, maine_agi):
+    """Schedule A line 1 for a full-year resident."""
+    require_state_package("ME")
+    all_, young = count(F, "line 13a dependents", dependents), count(F, "dependents under age 6", under_six)
+    if young > all_:
+        raise ValueError(f"{F}: dependents under age 6 cannot be more than line 13a.")
+    start = {"single": 100000, "hoh": 125000, "mfs": 75000}.get(filing_status, 150000)
+    return max(ZERO, Decimal(305 * (all_ + young)) - 20 * max(ZERO, ((maine_agi - start) / 500).to_integral_value(ROUND_CEILING)))
