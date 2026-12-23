@@ -4,6 +4,11 @@ ROWS: (state code, printed form name, module after "state_", function). UNVERIFI
 from a third-party copy; they are labeled unverified on screen.
 """
 ROWS = (
+    ("OK", "Form 511", "ok_511", "compute_511"),
+    ("OK", "Schedules 511-A, B and C", "ok_511", "compute_511_schedules"),
+    ("OK", "Form 511-NR", "ok_511", "compute_511nr"),
+    ("OK", "Schedule 511-NR-1", "ok_511", "compute_511nr_1"),
+    ("OK", "Schedules 511-NR-A, B and C", "ok_511", "compute_511nr_schedules"),
     ("DE", "PIT-NON", "de_schedules", "compute_pit_non"),
     ("DE", "PIT-RES combined separate", "de_schedules", "compute_pitres_combined"),
     ("DE", "PIT-RSA", "de_schedules", "compute_pit_rsa"),
