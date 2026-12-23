@@ -68,6 +68,84 @@
       "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_Final_AdditionalTaxCreditforQualifiedIndividuals_FI.pdf",
       "sha256": "06cf9bb0acc6a45984fc6f06cc6b7ec9b528709a8f32a82b9497a7b13509925f",
       "bytes": 1241950
+    },
+    {
+      "file": "ctinst.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/CorporationIncomeTaxInstructions_2025.pdf",
+      "sha256": "4fa9cf442214c90fa04d0c18968a1f49e43378b5d0a0ebc26431c78dbbdbb6b8",
+      "bytes": 484255
+    },
+    {
+      "file": "ar1100ct.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100CT_CorporationIncomeTaxReturn_2025.pdf",
+      "sha256": "1a70cd20c773e71ac959d2300579c41981e38cdea291a99641b17c0a5ab72c70",
+      "bytes": 1336695
+    },
+    {
+      "file": "ar1100bic.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100BIC_ScheduleofBusinessIncentiveCredits_2025.pdf",
+      "sha256": "59116ba3b95c068b625576673bfec81ae8e344c8a61196ff370bbf61659b3cd0",
+      "bytes": 1265487
+    },
+    {
+      "file": "ar1100nol.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100NOL_Schedule_ofNetOperatingLoss_2025.pdf",
+      "sha256": "f6074348edcad0cff30a301e6f74352c30a28dfe058417d7f01030b80a468d17",
+      "bytes": 1217735
+    },
+    {
+      "file": "ar1100nolinst.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100NOL_Instructions_2025.pdf",
+      "sha256": "f0818434e1715b0c28bdae72aba34c20edc1edecd3ef1c88da19eeb419b9ac58",
+      "bytes": 215562
+    },
+    {
+      "file": "ar1100rec.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100REC_ReconciliationSchedule_2025.pdf",
+      "sha256": "680b52f539870ec7fcc5daa3d851cbcfa978bf14d70926a0476a971cf84cf3fc",
+      "bytes": 1214595
+    },
+    {
+      "file": "ar1100recinst.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100REC_Instructions_2025.pdf",
+      "sha256": "fba32b66a8e439567056733c73ce63599a354292a76edbecb8e6d2150b389dd6",
+      "bytes": 177866
+    },
+    {
+      "file": "ar1050.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1050_Partnership_2025.pdf",
+      "sha256": "27177aa561f3cf59d2bf0aa1fc1e3d7936332fcf1ccfe8c8c8126abff2c36775",
+      "bytes": 1359596
+    },
+    {
+      "file": "partinst.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/PartnershipTaxInstructions_2025.pdf",
+      "sha256": "0ab91b74e2a94c53ef337d87d6a69be3c14385cc10a39089804684a355ca16bf",
+      "bytes": 328346
+    },
+    {
+      "file": "ar1100s.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100S_SubS_2025.pdf",
+      "sha256": "7bd2e1f39a48f7cc8bd35224c2130f5d9f0a70c366d73cdb08bdfa2aa9bf59e8",
+      "bytes": 1337208
+    },
+    {
+      "file": "subsinst.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/SubS_Corp_IncomeTaxInst_2025.pdf",
+      "sha256": "4fa71af2b7308595763a2ff25076569787c48718b69989539eb0f827a5a0c757",
+      "bytes": 459415
+    },
+    {
+      "file": "ar1100pet.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100PET_PassThroughEntityTaxReturn_2025.pdf",
+      "sha256": "9c92570ee5df158a61ffe429fcdcea2eba51744dc41d1608da3a454178fa817f",
+      "bytes": 1378991
+    },
+    {
+      "file": "petinst.pdf",
+      "url": "https://www.dfa.arkansas.gov/wp-content/uploads/AR1100PET_Instructions_2025_1.pdf",
+      "sha256": "1d02dc9ef3def1c68de01dfc8e332274f1045864479bbeadccd9dad2c5ef0d7d",
+      "bytes": 414114
     }
   ]
 }

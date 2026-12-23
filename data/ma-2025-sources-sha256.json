@@ -96,6 +96,54 @@
       "url": "https://www.mass.gov/doc/2025-schedule-cms-credit-manager-schedule/download",
       "sha256": "1abf9bb5cb80b6e30a66f95e7871619083c69c96901352a7187aea8a6fa7ccf8",
       "bytes": 146996
+    },
+    {
+      "file": "f355.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-355-businessmanufacturing-corporation-excise-return/download",
+      "sha256": "ea9f6efde2f33430b374ea0907086644180a105099fa02b951366779e381205a",
+      "bytes": 816759
+    },
+    {
+      "file": "f355i.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-355-instructions/download",
+      "sha256": "afbe07702ce652832d836981b01fc4f580b5d7e8caaec0e81c0c3570b9fa4082",
+      "bytes": 340404
+    },
+    {
+      "file": "f355s.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-355s-s-corporation-excise-return/download",
+      "sha256": "8aed37e1a7747ca1e3a1d35a369b2cce6e23ec471b1798fb3aa891e8290bf7e9",
+      "bytes": 817588
+    },
+    {
+      "file": "f355si.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-355s-instructions/download",
+      "sha256": "eb4523071ea27967b1f7fc1b1d97fbc067deaae1db671355a8c0c80fc8510d3d",
+      "bytes": 339241
+    },
+    {
+      "file": "schf355.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-f-income-apportionment/download",
+      "sha256": "b14b8013c2725b1fa467253615cab4bc419c69d58259759fc1dbe40c8966312c",
+      "bytes": 713283
+    },
+    {
+      "file": "schs355s.pdf",
+      "url": "https://www.mass.gov/doc/2025-schedule-s-s-corporation-distributive-income/download",
+      "sha256": "fe5c61a68c069dc11d2767a98a0bc9f6499f42163dbcb99193604cd684d5caea",
+      "bytes": 825914
+    },
+    {
+      "file": "form3.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-3-partnership-return-of-income/download",
+      "sha256": "78143bd46157cf13ee5362bcff83aa5669020974daf3e50bca63033e15691ea5",
+      "bytes": 779045
+    },
+    {
+      "file": "form3i.pdf",
+      "url": "https://www.mass.gov/doc/2025-form-3-instructions/download",
+      "sha256": "fcab7c9eaf442da1b4fe6259ecc518656c5fc7dc1b28a5c2d87d61363d750364",
+      "bytes": 266455
     }
   ]
 }

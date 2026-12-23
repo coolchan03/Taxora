@@ -61,6 +61,72 @@
       "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f40nrbk.pdf",
       "sha256": "54601bb5dd776130bebf00191174925161506899c9c4d8450d3de6632dff1f6f",
       "bytes": 1774488
+    },
+    {
+      "file": "25f20cschab.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f20cschab.pdf",
+      "sha256": "f430ba7b7ddd70a9330da5466448e3e19338f55035bb6087f301d32d99fc2f66",
+      "bytes": 674449
+    },
+    {
+      "file": "25fschecB1.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25fschecB1.pdf",
+      "sha256": "ccaf091dff72ec0e53445c174fbea83d87d0be56819d86384a1d88e665b966af",
+      "bytes": 99904
+    },
+    {
+      "file": "25fschbc.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25fschbc.pdf",
+      "sha256": "8519500790482ecd81eb42d8c6c26ffabd2096dff87479e40f510f3a5aa161d3",
+      "bytes": 179265
+    },
+    {
+      "file": "25fschbcinstr.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25fschbcinstr.pdf",
+      "sha256": "a449a7e5dfe5c39f482c38d18b3d8d0607d5faa606904bf09db60b5cbfcc9cff",
+      "bytes": 278102
+    },
+    {
+      "file": "25schpc.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25schpc.pdf",
+      "sha256": "3e72273570ce4a1c5457d6001e011a8beeaa090b02f655ff61bf18de67d09699",
+      "bytes": 158380
+    },
+    {
+      "file": "26fcpt.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/26fcpt.pdf",
+      "sha256": "d9d8015177a811abff0f0aebfa25b383b865387b4ec133f7236d6b77c645d9eb",
+      "bytes": 931375
+    },
+    {
+      "file": "26fcptinstr.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/26fcptinstr.pdf",
+      "sha256": "f83744d8bb5d8519484c17dd13247784b89a3fc16b2025d0f8b5562171211cb5",
+      "bytes": 119771
+    },
+    {
+      "file": "26fppt.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/26fppt.pdf",
+      "sha256": "aaedde4fdd9344a020897a84e0dc50fce5c0f9efa44c2ab113df0c4aa27cb161",
+      "bytes": 487105
+    },
+    {
+      "file": "26fpptinstr.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/26fpptinstr.pdf",
+      "sha256": "61cb5b20fc3dd5a578f70a7a9946bbd91446ce43dd9eb0c9bb0144a034877b1e",
+      "bytes": 122968
+    },
+    {
+      "file": "25f20sinstr.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2025/12/25f20sinstr.pdf",
+      "sha256": "167917770255b7821a42b9096130158c6853725701a93e0acbb02da0ecd93cf1",
+      "bytes": 252843
+    },
+    {
+      "file": "25f65instr.pdf",
+      "url": "https://www.revenue.alabama.gov/wp-content/uploads/2025/12/25f65instr.pdf",
+      "sha256": "e57a76bcd91b455549f7b8bc9a6a9a18a722b100492625a85ac3d8f5659f6568",
+      "bytes": 246117
     }
   ]
 }

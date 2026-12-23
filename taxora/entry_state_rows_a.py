@@ -16,6 +16,13 @@ ROWS = (
     *(("CA", f"Form {n}", "ca_business", f"compute_form_{n.lower()}") for n in ("100", "100S", "565", "568")),
     *(("IL", f"Form IL-{n}", "il_business", f"compute_il{n.lower().replace('-', '')}") for n in ("1120", "1120-ST", "1065")),
     *(("MD", f"Form {n}", "md_business", f"compute_md{n}") for n in ("500", "510", "511")),
+    *(("MA", f"Form {n}", "ma_business", f"compute_ma{n.lower()}") for n in ("355", "355S", "3")),
+    *(("MN", f"Form {n}", "mn_business", f"compute_{n.lower()}") for n in ("M4", "M8", "M3")),
+    *(("AL", f"Form {n}", "al_business", f"compute_al{f}") for n, f in (("20S", "20s"), ("65", "65"), ("CPT", "_cpt"), ("PPT", "_ppt"))),
+    ("LA", "Form CIT-620", "la_business", "compute_la620"), ("LA", "Form IT-565", "la_business", "compute_la565"),
+    *(("ID", f"Form {n}", "id_business", f"compute_id{n.lower()}") for n in ("41", "41S", "65")),
+    *(("HI", f"Form N-{n}", "hi_business", f"compute_n{n}") for n in ("30", "35", "20")),
+    *(("AR", n, "ar_business", f"compute_{n.lower()}") for n in ("AR1100CT", "AR1100S", "AR1050", "AR1100PET")),
     ("TX", "Form 05-158", "tx_report", "compute_tx_05_158"), ("TX", "Form 05-169", "tx_report", "compute_tx_05_169"),
     ("NC", "Form CD-405", "nc_business", "compute_cd405"), ("NC", "Form CD-401S", "nc_business", "compute_cd401s"),
 )
