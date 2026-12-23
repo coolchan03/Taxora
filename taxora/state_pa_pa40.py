@@ -17,7 +17,7 @@ Refused (ValueError): an unknown residency, a part-year or nonresident return wi
 dependent children, SP eligibility income below line 9, both an entered and a computed SP credit, losses in classes 1c, 2, 3, 7 or 8, line 1b above line 1a, line 10 above
 line 9, line 25 not entered, lines 30-36 not equal to line 29, a second spouse on a non-joint return, unreviewed input.
 Entered, not computed: every class amount (PA rules differ from federal), Schedule O deductions, Schedule SP eligibility lines and a credit not computed here, credits, use tax, penalties.
-Not built: Schedules A, B, C, D, E, J, O, NRH, G-L, OC, DC, the SP dependent-child exception, the per-spouse line 10 limit.
+Not built here: Schedules C, NRH, G-L, OC, DC and the SP dependent-child exception. Schedules A, B, D, E, J, O, SP, T and UE are in state_pa_schedules.py.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
